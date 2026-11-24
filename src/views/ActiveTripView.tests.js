@@ -16684,6 +16684,93 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     }
   })();
 
+  // The Triggers row is a set of PILLS, not one dashed string (user request
+  // 2026-11-24): each condition carries its own stroke-SVG mark, the weather
+  // tags read the same thresholds as the designer strip, and every label stays
+  // escaped. The round-trip pill also pins a real bug: `isRoundTrip` was
+  // declared BELOW the trigger block, so the hoisted var read undefined and
+  // the trigger never appeared.
+  (function () {
+    var prevWx = w.__tdWeatherService;
+    var prevGlobalPlugin = sb.globalIsPluginEnabled;
+    var prevGlobalPluginW = w.globalIsPluginEnabled;
+    var prevIsPlugin = w.isPluginEnabled;
+    var prevIcons = w.UL_ICONS;
+    var icons = {
+      svgRepeat: '<svg class="ul-ico-svg" data-ico="repeat"></svg>',
+      svgMoon: '<svg class="ul-ico-svg" data-ico="moon"></svg>',
+      svgPaw: '<svg class="ul-ico-svg" data-ico="paw"></svg>',
+      svgCamp: '<svg class="ul-ico-svg" data-ico="camp"></svg>',
+      svgCloudRain: '<svg class="ul-ico-svg" data-ico="rain"></svg>',
+      svgWind: '<svg class="ul-ico-svg" data-ico="wind"></svg>',
+      svgThermometer: '<svg class="ul-ico-svg" data-ico="temp"></svg>'
+    };
+    try {
+      w.localStorage.setItem('crew_partners_list', JSON.stringify([
+        { id: 'pet-1', name: 'Nala', type: 'pet' }
+      ]));
+      var allOn = function () { return true; };
+      sb.globalIsPluginEnabled = allOn;
+      w.globalIsPluginEnabled = allOn;
+      w.isPluginEnabled = allOn;
+      w.UL_ICONS = icons;
+      w.__tdWeatherService = {
+        getWeatherData: function () {
+          return {
+            location: 'Balloch, Scotland',
+            current: { temp: 3, rain: 70, wind: 40, condition: 'Rain' },
+            days: [{ hourly: [{ slot: { temp: 3, rain: 70, wind: 40, condition: 'Rain' } }] }]
+          };
+        }
+      };
+      var trip = {
+        activity: 'run', origin: 'Balloch, Scotland', destination: 'Conic Hill',
+        roundTrip: true, crew: 'pet-1', durationSource: 'overnight', durationDays: 0.97
+      };
+      var row = w.atComposeTripConditions(trip, {}).rows.filter(function (r) {
+        return r.label === 'Triggers';
+      })[0];
+      var byLabel = {};
+      for (var pi = 0; pi < row.pills.length; pi++) byLabel[row.pills[pi].label] = row.pills[pi];
+      tester.assert(!!byLabel['Round trip'] && byLabel['Round trip'].icon === 'svgRepeat',
+        'a round trip is a trigger pill (the hoisted isRoundTrip used to swallow it)');
+      tester.assert(!!byLabel['Overnight'] && byLabel['Overnight'].icon === 'svgMoon',
+        'an overnight shape is a trigger pill');
+      tester.assert(!!byLabel['Pet companion'] && byLabel['Pet companion'].icon === 'svgPaw',
+        'a pet on the trip is a trigger pill with the stroke paw');
+      tester.assert(!!byLabel['Pitch guide on'] && byLabel['Pitch guide on'].icon === 'svgCamp',
+        'with the pitch plugin enabled its pill says so');
+      tester.assert(!!byLabel['Rainy'] && byLabel['Rainy'].icon === 'svgCloudRain'
+        && byLabel['Rainy'].tone === 'warn', 'rain in the trip window is a warned pill');
+      tester.assert(!!byLabel['Windy'] && byLabel['Windy'].icon === 'svgWind',
+        'wind in the trip window is a pill');
+      tester.assert(!!byLabel['Cold'] && byLabel['Cold'].icon === 'svgThermometer',
+        'a sub-5°C trip window is a pill');
+      tester.assert(row.value.indexOf('Rainy') !== -1,
+        'the row keeps its plain-text value for non-HTML readers (got ' + row.value + ')');
+      var markup = sb.atConditionsRowsHtml([row]);
+      tester.assert(markup.indexOf('at-tl-cond-drow--pills') !== -1
+        && (markup.match(/at-tl-cond-pill"/g) || []).length === row.pills.length,
+        'the dialog renders one pill per trigger (got ' + markup.slice(0, 240) + ')');
+      tester.assert(markup.indexOf('data-ico="paw"') !== -1
+        && markup.indexOf('data-tone="warn"') !== -1
+        && markup.indexOf('data-tone="cool"') !== -1,
+        'each pill carries its stroke SVG and its weather tone');
+      var hostile = sb.atConditionsRowsHtml([{
+        label: 'Triggers', pills: [{ icon: 'svgPaw', label: '<img src=x onerror=1>' }]
+      }]);
+      tester.assert(hostile.indexOf('<img') === -1 && hostile.indexOf('&lt;img') !== -1,
+        'a pill label is text, never markup (got ' + hostile + ')');
+    } finally {
+      w.__tdWeatherService = prevWx;
+      sb.globalIsPluginEnabled = prevGlobalPlugin;
+      w.globalIsPluginEnabled = prevGlobalPluginW;
+      w.isPluginEnabled = prevIsPlugin;
+      w.UL_ICONS = prevIcons;
+      w.localStorage.removeItem('crew_partners_list');
+    }
+  })();
+
   // Clear conditions: the review is NOT owed, so the weather row is satisfied
   // WITHOUT a stamp and leaves the denominator (user request 2026-11: "sometimes
   // we don't need to review the weather due to good conditions").

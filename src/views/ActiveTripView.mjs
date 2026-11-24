@@ -9878,6 +9878,55 @@ function atHasCompanionPets(draft) {
   return !!(d.crewPets || d.hasPets);
 }
 
+// The conditions dialog's weather pills. Same thresholds and same reading
+// order as the designer's Triggers strip (`_tdTriggersWeatherTags`,
+// js/views/trip-designer/triggers.mjs), so the planning card and this dialog
+// cannot call one trip rainy on one surface and dry on the other. The trip
+// window is the forecast slice, with the current read kept as a fallback for a
+// window the provider no longer covers (a finished or far-future trip).
+var AT_COND_WX = { COLD_C: 5, RAIN_PCT: 30, WIND_KMH: 25 };
+
+function atConditionWeatherTags(draft) {
+  var d = draft || {};
+  var seen = {};
+  try {
+    if (!atIsPluginEnabled('weather')) return [];
+    var ws = atWxService();
+    if (!ws || typeof ws.getWeatherData !== 'function') return [];
+    var origin = String(d.origin || d.originName || '').trim();
+    var data = ws.getWeatherData(origin, false, d.forecastSource || 'live');
+    if (!data) return [];
+    if (typeof _atWeatherCoversOrigin === 'function' && !_atWeatherCoversOrigin(data, origin)) return [];
+    var slots = [];
+    if (data.current) slots.push(data.current);
+    var days = atTripWindowDays(Array.isArray(data.days) ? data.days : [], d);
+    for (var di = 0; di < days.length; di++) {
+      var hourly = days[di] && Array.isArray(days[di].hourly) ? days[di].hourly : [];
+      for (var hi = 0; hi < hourly.length; hi++) {
+        var entry = hourly[hi] || {};
+        slots.push(entry.slot && typeof entry.slot === 'object' ? entry.slot : entry);
+      }
+    }
+    for (var si = 0; si < slots.length; si++) {
+      var s = slots[si];
+      if (!s || typeof s !== 'object') continue;
+      var rain = Number(s.rain != null ? s.rain : s.r);
+      var condition = String(s.condition || '').toLowerCase();
+      if (/rain|drizzle|shower|storm|thunder/.test(condition)
+          || (isFinite(rain) && rain >= AT_COND_WX.RAIN_PCT)) seen.rain = true;
+      var wind = Number(s.wind != null ? s.wind : s.g);
+      if (isFinite(wind) && wind >= AT_COND_WX.WIND_KMH) seen.wind = true;
+      var temp = Number(s.temp);
+      if (isFinite(temp) && temp < AT_COND_WX.COLD_C) seen.cold = true;
+    }
+  } catch (_) { return []; }
+  var out = [];
+  if (seen.rain) out.push('rain');
+  if (seen.wind) out.push('wind');
+  if (seen.cold) out.push('cold');
+  return out;
+}
+
 // Everything the first line states and the dialog explains. One composer, so
 // the summary and its detail cannot drift.
 function atComposeTripConditions(draft, cs) {
@@ -9950,11 +9999,30 @@ function atComposeTripConditions(draft, cs) {
     ? _atT('at.timeline.condOffline', 'Offline ready')
     : _atT('at.timeline.condOnline', 'Online only');
   var checksTxt = _atT('at.timeline.condChecks', '{n} of {total} checks', { n: done, total: owed });
+  // The shape fields are read HERE, before the trigger strip: `isRoundTrip` used
+  // to be declared below this block, so the hoisted `var` read `undefined` and
+  // the "Round trip" trigger never appeared in the dialog.
+  var isRoundTrip = !!d.roundTrip;
   var triggers = [];
-  if (isRoundTrip) triggers.push(_atT('at.timeline.condRoundTrip', 'Round trip'));
-  if (isOvernight) triggers.push(_atT('at.timeline.condOvernight', 'Overnight'));
-  if (pets) triggers.push(_atT('at.timeline.condPets', 'Pet companion'));
-  if (pitch) triggers.push(_atT('at.timeline.condPitch', 'Pitch guide on'));
+  var triggerPills = [];
+  var pushTrigger = function (icon, label, tone) {
+    triggers.push(label);
+    triggerPills.push({ icon: icon, label: label, tone: tone || '' });
+  };
+  if (isRoundTrip) pushTrigger('svgRepeat', _atT('at.timeline.condRoundTrip', 'Round trip'));
+  if (isOvernight) pushTrigger('svgMoon', _atT('at.timeline.condOvernight', 'Overnight'));
+  if (pets) pushTrigger('svgPaw', _atT('at.timeline.condPets', 'Pet companion'));
+  if (pitch) pushTrigger('svgCamp', _atT('at.timeline.condPitch', 'Pitch guide on'));
+  var wxTriggerTags = atConditionWeatherTags(d);
+  for (var wt = 0; wt < wxTriggerTags.length; wt++) {
+    if (wxTriggerTags[wt] === 'rain') {
+      pushTrigger('svgCloudRain', _atT('at.timeline.condRain', 'Rainy'), 'warn');
+    } else if (wxTriggerTags[wt] === 'wind') {
+      pushTrigger('svgWind', _atT('at.timeline.condWind', 'Windy'), 'warn');
+    } else if (wxTriggerTags[wt] === 'cold') {
+      pushTrigger('svgThermometer', _atT('at.timeline.condCold', 'Cold'), 'cool');
+    }
+  }
   var windowTxt = '';
   if (isFinite(startMs) && startMs > 0) {
     windowTxt = atTimelineWhen(startMs);
@@ -9975,7 +10043,6 @@ function atComposeTripConditions(draft, cs) {
   // read, and the two counters state the plan only when a plan exists — a
   // plugin that is off, or a pack nobody has started, is not a "0".
   var activity = String(d.activity || d.activityType || '').trim();
-  var isRoundTrip = !!d.roundTrip;
   var originName = String(d.origin || d.originName || '').trim();
   var places = [];
   var pushPlace = function (name) {
@@ -10041,7 +10108,11 @@ function atComposeTripConditions(draft, cs) {
   ];
   if (mealsTxt) rows.push({ label: _atT('at.timeline.condMealsLbl', 'Meals'), value: mealsTxt });
   if (gearTxt) rows.push({ label: _atT('at.timeline.condGearLbl', 'Gear packed'), value: gearTxt });
-  rows.push({ label: _atT('at.timeline.condTriggersLbl', 'Triggers'), value: triggers.length ? triggers.join(' · ') : '—' });
+  rows.push({
+    label: _atT('at.timeline.condTriggersLbl', 'Triggers'),
+    value: triggers.length ? triggers.join(' · ') : '—',
+    pills: triggerPills
+  });
   rows.push({ label: _atT('at.timeline.condOfflineLbl', 'Offline'), value: offlineTxt });
   rows.push({ label: _atT('at.timeline.condChecksLbl', 'Pre-departure checks'), value: checksTxt });
   return { parts: parts, rows: rows };
@@ -12160,6 +12231,37 @@ function atShowPaceDialog(draftIn) {
   } catch (_) { return false; }
 }
 
+// The dialog's rows. A row whose value is a set of CONDITIONS (today: the
+// Triggers row) renders as stroke-SVG pills; every other row stays a
+// label/value pair. Pills are built from `{icon, label}` records so the icon
+// name is data, never markup spliced into a label.
+function atConditionsRowsHtml(rows) {
+  var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+  var body = '';
+  for (var i = 0; i < rows.length; i++) {
+    var row = rows[i] || {};
+    if (Array.isArray(row.pills) && row.pills.length) {
+      body += '<div class="at-tl-cond-drow at-tl-cond-drow--pills">'
+        + '<span class="at-tl-cond-dlbl">' + escapeHtml(row.label || '') + '</span>'
+        + '<span class="at-tl-cond-pills">';
+      for (var p = 0; p < row.pills.length; p++) {
+        var pill = row.pills[p] || {};
+        body += '<span class="at-tl-cond-pill"'
+          + (pill.tone ? ' data-tone="' + escapeHtml(pill.tone) + '"' : '') + '>'
+          + '<span class="at-tl-cond-pill-ico" aria-hidden="true">' + (icons[pill.icon] || '') + '</span>'
+          + '<span class="at-tl-cond-pill-txt">' + escapeHtml(pill.label || '') + '</span>'
+          + '</span>';
+      }
+      body += '</span></div>';
+      continue;
+    }
+    body += '<div class="at-tl-cond-drow"><span class="at-tl-cond-dlbl">'
+      + escapeHtml(row.label || '') + '</span><span class="at-tl-cond-dval">'
+      + escapeHtml(row.value || '') + '</span></div>';
+  }
+  return body;
+}
+
 // The conditions door's dialog: read-only, because every fact it states is
 // owned by the surface that produces it (schedule, crew roster, offline gate).
 // Reuses the finish-preview overlay styles, so the dialog a user sees here is
@@ -12177,12 +12279,7 @@ function atShowTripConditionsDialog(draftIn, csIn) {
     card.setAttribute('role', 'dialog');
     card.setAttribute('aria-modal', 'true');
     card.setAttribute('aria-labelledby', 'at-tl-cond-title');
-    var body = '';
-    for (var i = 0; i < cond.rows.length; i++) {
-      body += '<div class="at-tl-cond-drow"><span class="at-tl-cond-dlbl">'
-        + escapeHtml(cond.rows[i].label) + '</span><span class="at-tl-cond-dval">'
-        + escapeHtml(cond.rows[i].value) + '</span></div>';
-    }
+    var body = atConditionsRowsHtml(cond.rows);
     card.innerHTML = '<div class="at-fp-head"><div class="at-fp-head-t">'
       + '<h3 id="at-tl-cond-title">' + escapeHtml(_atT('at.timeline.condTitle', 'Trip conditions')) + '</h3>'
       + '</div></div><div class="at-fp-body"><div class="at-tl-cond-dlist">' + body + '</div></div>'
