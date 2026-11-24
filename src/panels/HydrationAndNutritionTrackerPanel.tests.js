@@ -5121,6 +5121,42 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + JSON.stringify(handed) + ')');
   });
 
+  await tester.group('a checklist row with no plan author is handed over again (the stray plan ghosts)', (t) => {
+    // User report 2026-11-24: "Dense fruit cake" and "Muesli, cold-soak" were
+    // listed only by the Edit Pack modal's ghost debug while the Hydration &
+    // Nutrition section carried the water/tabs rows alone. Both meals were on
+    // the checklist (unpacked) and in the plan, but their placeholders came from
+    // an older bulk write: no `src: 'plan'`, nothing in the authorship record.
+    // Presence used to end the sync (`hasRow` true = "already handed over"), so
+    // the one call that stamps authorship — and repairs the placeholder's
+    // filing/weight — never ran. Ask AUTHORSHIP as well as presence.
+    const run = (authored) => {
+      const handed = [];
+      const { api } = loadPanel({
+        storage: withTrip(),
+        bridges: {
+          MealLibrary: packStore({ u_pack: 2 }), MealPlanner: mkMealPlanner(),
+          HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return []; } }),
+          globalIsPluginEnabled() { return true; },
+          gearPackChecklistProgress: {
+            addMealRow(opts) { handed.push(opts && opts.name); return { changed: true }; },
+            hasRow() { return true; },          // the stale row IS on the checklist
+            isPlanRow() { return authored; },
+            syncPlanRows() { return { changed: false }; },
+            planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 1, packed: 0, added: false }; },
+          },
+        },
+      });
+      api.mount(mkSlot());
+      return handed;
+    };
+    t.assert(run(false).indexOf('Pack curry') !== -1,
+      'THE REPORT: a row the pack does not name the plan as author of is handed over again '
+        + '(that write is what repairs the stray ghost into the plan section)');
+    t.assert(run(true).indexOf('Pack curry') === -1,
+      'while a row the pack already names the plan as author of is left untouched');
+  });
+
   await tester.group('the plan bar renders no recalculate action (user request 2026-11-23)', (t) => {
     // Hiding the control IS the request. A deployed trip still has corrected
     // numbers available through `recalculateTripPlan` — which is exactly why the

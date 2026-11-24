@@ -13639,6 +13639,45 @@ async function runTests() {
     t.assert(repaired && repaired.wt === 30,
       'without losing the weight the placeholder recorded');
 
+    // THE ORPHAN GHOST (user report 2026-11-24: two picked meals listed as
+    // stray ghosts instead of in the planner\u2019s section). An older bulk write
+    // stored a bare 0 g placeholder filed under Essentials with no `src`, and the
+    // row\u2019s checklist key then made the plan\u2019s sync skip it. The pack reads
+    // that ghost as the USER\u2019s, so an unticked one is dropped from the list \u2014
+    // present in the packed map, invisible everywhere but the debug \u2014 while
+    // the plan still lists the meal. The same re-hand is the repair.
+    const sbOrphan = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({ 'Dense fruit cake': false }),
+        'td_gear_packed_missing': JSON.stringify({
+          'Dense fruit cake': { cat: 'Essentials', wt: 0 },
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOrphan.sandbox);
+    const orphanSlot = buildMockSlot();
+    sbOrphan.sandbox.window.mountGearPackWidget(orphanSlot);
+    t.assert(String(orphanSlot._innerHTML).indexOf('data-gp-item="Dense fruit cake"') === -1,
+      'an unticked placeholder with no plan author is not drawn (the reported ghost)');
+    const orphanRes = sbOrphan.sandbox.window.gearPackChecklistProgress.addMealRow({
+      name: 'Dense fruit cake', grams: 480, category: 'Cook & Hydration', sub: 'Food',
+    });
+    t.assert(!!orphanRes, 'the plan re-hand answers with the row it wrote');
+    const orphanGhost = JSON.parse(sbOrphan.storage['td_gear_packed_missing'] || '{}')['Dense fruit cake'];
+    t.assert(orphanGhost && orphanGhost.src === 'plan',
+      'the re-hand stamps the plan as the ghost\u2019s author (got ' + JSON.stringify(orphanGhost) + ')');
+    t.assert(orphanGhost && orphanGhost.wt === 480 && orphanGhost.cat === 'Cook & Hydration',
+      'and repairs the 0 g Essentials placeholder with the meal\u2019s own facts (got '
+        + JSON.stringify(orphanGhost) + ')');
+    const repairedSlot = buildMockSlot();
+    sbOrphan.sandbox.window.mountGearPackWidget(repairedSlot);
+    const repairedHtml = String(repairedSlot._innerHTML);
+    const repairedPlanAt = repairedHtml.indexOf('data-gp-sub-plan="1"');
+    t.assert(repairedPlanAt !== -1
+      && repairedHtml.slice(repairedPlanAt).indexOf('data-gp-item="Dense fruit cake"') !== -1,
+      'and the meal now renders in the Hydration & Nutrition section, not as a stray ghost');
+
     // The plan→pack VERDICT, on the same bridge: the planner's "Gear Pack sync"
     // strip is an inlined include too, and its `window.GearPackCore` read was
     // dead for the same reason — so the mode/counts it states come from here.

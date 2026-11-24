@@ -9161,6 +9161,28 @@ function _packOpenHtml() {
   }
 
   /**
+   * Does the pack state the PLAN as this row's author?
+   *
+   * Presence and authorship are different questions. A row can sit on the
+   * checklist without the plan's authorship record: an older bulk writer stored
+   * a bare placeholder (no `src: 'plan'`) and the sync then read the existing
+   * entry as "already handed over", so the one write that stamps authorship
+   * never ran again. The pack reads that orphan as the USER's — and drops an
+   * unticked ghost from the list — while its checklist key keeps it in the
+   * packed map, which is exactly a ghost only the debug could see and the plan
+   * section could not (user report 2026-11-24: "Dense fruit cake" and "Muesli,
+   * cold-soak" listed as stray ghosts instead of in the planner's section).
+   */
+  function _packPlanAuthored(label) {
+    var b = _packBridge();
+    // A bridge that cannot answer authorship is not evidence of an orphan:
+    // leave the row alone rather than rewriting a list on a guess. The pack
+    // publishes `isPlanRow`, so the repair still reaches the real surface.
+    if (!b || typeof b.isPlanRow !== 'function') return true;
+    try { return b.isPlanRow(label) === true; } catch (_) { return true; }
+  }
+
+  /**
    * The pack's pair for THIS panel's subject.
    *
    * `packableCount()` counts the pack's whole universe, so the pair is trimmed
@@ -9283,11 +9305,13 @@ function _packOpenHtml() {
    * The picks the bulk press would still put on the checklist.
    *
    * `_gearFootHtml` states the list that press writes, and that list is the
-   * pack's own subject PLUS every picked meal that is not on it yet. Counting
+   * pack's own subject PLUS every picked meal that is not on it yet — or is on
+   * it without the plan named as its author (see `_packPlanAuthored`). Counting
    * only the former made the strip's promise and its result disagree by exactly
    * those rows (user report: "mark all packed (3) … in the end it shows 4 packed
-   * items"). A label already on the checklist (any spelling the pack normalizes)
-   * is not pending, and a pick that shares a label with another is counted once.
+   * items"). A label the pack already attributes to the plan (any spelling the
+   * pack normalizes) is not pending, and a pick that shares a label with another
+   * is counted once.
    */
   function _packPendingMealLabels() {
     var bridge = _packBridge();
@@ -9303,7 +9327,10 @@ function _packOpenHtml() {
       var label = meal ? _mealName(meal) : '';
       if (!label || labels.indexOf(label) !== -1) return;
       try {
-        if (bridge.hasRow(label) === true) return;
+        // A row the plan did not author is still pending a write: re-handing it
+        // is what lets `addMealRow` repair the placeholder (see
+        // `_packPlanAuthored`).
+        if (bridge.hasRow(label) === true && _packPlanAuthored(label)) return;
       } catch (_) { return; }
       labels.push(label);
     });
@@ -9480,7 +9507,12 @@ function _packOpenHtml() {
       var meal = _mealById(id);
       if (!meal) return;
       var label = _mealName(meal);
-      if (!label || _packHasMeal(label)) return;
+      if (!label) return;
+      // Presence alone is not enough: a row already on the checklist whose
+      // author the pack does not name is re-handed so `addMealRow` stamps the
+      // plan's authorship and repairs the placeholder's filing/weight. The call
+      // is idempotent and never changes the tick, so a settled row costs nothing.
+      if (_packHasMeal(label) && _packPlanAuthored(label)) return;
       if (_addToPack(meal, n, { packed: alsoPack, fromSync: true })) added++;
     });
     return added;
