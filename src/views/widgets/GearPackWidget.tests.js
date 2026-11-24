@@ -15995,6 +15995,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       storage: {
         'td_gear_pack_strategy': 'recommended',
         'mission_deployed_at': '1700000000000',
+        // A started trip carries the Active Trip's own confirm state. Without
+        // it `_readConfirmState` answers its default pre-deploy object, and the
+        // phase reads pre-deploy even though the trip has a deploy stamp (the
+        // strategy rule is phase-gated now).
+        'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active', packedComplete: false }),
         'td_hnp_frozen_plan': JSON.stringify({
           v: 3, deployStamp: 1700000000000,
           result: {
@@ -16015,6 +16020,39 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const chip = (html.match(/gp-strat-chip-lbl">([^<]*)</) || ['', 'none'])[1];
     t.assert(chip === 'Show Ultralight',
       'the strategy the pack was built with stands (chip reads "' + chip + '")');
+  });
+
+  // A PRE-DEPLOY PACK OBEYS THE USER (user report 2026-11-24: "I cannot change
+  // it" with the strategy chip still reading Show Recommendations and the pack
+  // unconfirmed). `tripRunning()` also answers yes for a shell that reports
+  // 'deployed' before departure, so the recorded basis outranked the mode the
+  // user had just picked: storage moved to ultralight and every re-mount put
+  // the chip back on the recorded "recommended", with no lock to explain it.
+  // The recorded strategy is the STARTED trip's rule; pre-deploy it must not
+  // override an enabled chip.
+  await tester.group('a pre-deploy pack follows the strategy the user picks', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'plugin_weather': 'true',
+        'td_gear_pack_strategy': 'ultralight',
+        'td_gear_rec_locked': JSON.stringify({
+          strategy: 'recommended',
+          wx: { tempLow: 4, tempHigh: 9, windKmh: 10, rain: 0 },
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.PluginKeyAvailability = { computeStatus: () => ({ available: true }) };
+    // The false positive the report hit: the shell says the trip is deployed
+    // while no trip has started and the pack is not confirmed.
+    sb.sandbox.window.globalShellMode = { currentMode: 'deployed' };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const chip = (String(slot._innerHTML).match(/gp-strat-chip-lbl">([^<]*)</) || ['', 'none'])[1];
+    t.assert(chip === 'Show Ultralight',
+      'the picked mode is the one rendered (chip reads "' + chip + '")');
+    t.assert(sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
+      'and the mount does not rewrite the mode the user picked');
   });
 
   // A RUNNING TRIP WITHOUT A HYDRATION PLAN IS STILL A FROZEN BASIS (user report
