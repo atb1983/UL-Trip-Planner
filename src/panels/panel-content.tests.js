@@ -14213,7 +14213,16 @@ async function runTests() {
       t.assert(/\.gop-cell:has\(> \.cell-req-indicator\) > \.gop-cell-chips > \.gop-chip \{[^}]*max-width/.test(cssSrc) === false,
         'the cap override that only lifted the 300px limit is retired with it');
       t.assert(/\.gop-chip \.gop-c-name \{[^}]*text-overflow:\s*ellipsis/.test(cssSrc),
-        'a long name still truncates inside the full-width chip');
+        'a long name still ends with an ellipsis rather than running past the chip');
+      // Cell chips WRAP to two lines: a product row can be a whole description,
+      // and one ellipsized line cut it after a few words (user report
+      // 2026-11-24: "name too long, add some wrapping or something"). The base
+      // rule keeps the pickers/role lists on one line; only the cell chip wraps.
+      t.assert(/\.gop-cell-chips > \.gop-chip \.gop-c-name \{[^}]*-webkit-line-clamp:\s*2/.test(cssSrc)
+        && /\.gop-cell-chips > \.gop-chip \.gop-c-name \{[^}]*white-space:\s*normal/.test(cssSrc),
+        'matrix cell names wrap to two lines instead of cutting a long item name');
+      t.assert(/\.gop-chip \{\s*display:\s*inline-flex[^}]*height:\s*auto[^}]*min-height:\s*32px/.test(cssSrc),
+        'the chip grows with the wrapped name instead of clipping it');
       // Narrow screens (user report: "if small screens we need to increase the
       // lines"): the tab stops shrinking so its meta row can wrap, instead of
       // clipping the weight inside it.
