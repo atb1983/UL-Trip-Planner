@@ -256,7 +256,14 @@ class SimpleTester {
       packPacked: ['Down Parka', 'Buff / Neck Gaiter'], panelAnswerNames: ['T-Shirt', 'Down Parka'],
     }));
     t.assert(!picks.drift && picks.packPickDiffs.join() === 'Buff / Neck Gaiter',
-      'two different CATALOG picks for one layer are reported, not failed');
+      'two different CATALOG picks for one layer are classified by the comparison');
+    t.assert(audit.pickBaselineGaps(
+      ['Clothing::day::range2_5::clear::recommended::acc'],
+      new Set(['Clothing::day::range2_5::clear::recommended::acc'])).length === 0
+      && audit.pickBaselineGaps(
+        ['Clothing::day::range2_5::clear::recommended::acc', 'Clothing::day::range2_5::clear::recommended::shell'],
+        new Set(['Clothing::day::range2_5::clear::recommended::acc'])).length === 1,
+      'the SECTION gate fails anything the recorded baseline does not name');
 
     // The two documented exemptions: inputs the surfaces were never given in
     // common (an Ultralight scenario against a pack with no mode; a bare weather
@@ -793,8 +800,11 @@ class SimpleTester {
     t.assert(result.siblingDrift === 0 && result.summaryDrift === 0,
       'ZERO owned items the pack packs are missing from the optimizer\'s answer or its Pack Summary'
         + (result.siblingDrift || result.summaryDrift ? ' — ' + result.notes.join(' | ') : ''));
+    t.assert(Array.isArray(result.pickDiffSections)
+      && audit.pickBaselineGaps(result.pickDiffSections, audit.loadPickBaseline()).length === 0,
+      `every pick-diff section is recorded, so a new one fails the gate (${result.pickDiffSections.length} recorded)`);
     t.assert(Array.isArray(result.pickDiffExamples) && typeof result.pickDiffs === 'number',
-      `catalog picks the two surfaces chose differently stay reported (${result.pickDiffs})`);
+      `catalog picks the two surfaces chose differently are counted (${result.pickDiffs})`);
   });
 
   const ok = tester.report();
