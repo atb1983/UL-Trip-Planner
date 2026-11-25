@@ -614,7 +614,12 @@
         // subcategory invisible in the matrix (user report 2026-11-24: "we are
         // missing the new subcategories … it should get them from 1 single
         // source of truth").
-        subs: _taxSubs('Clothing', ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes']) },
+        // 'Others' is a FILING sub, not a body-region column: the matrix keeps
+        // the head → feet progression its row slices assume. A row filed there
+        // still paints in the column its NAME classifies into (`layerFor`), so
+        // underwear filed Others shows in Bottoms rather than vanishing.
+        subs: _taxSubs('Clothing', ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'])
+          .filter(function (s) { return s !== 'Others'; }) },
       'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
         subs: _taxSubs('Companion', ['Dog Gear', 'Dog Sleep']) },
       'Sleep': { label: 'Sleep', icon: '🛌', color: '#a78bfa',

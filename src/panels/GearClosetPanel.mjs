@@ -648,6 +648,7 @@
     'Mobile': 'panel.gearCloset.sub.mobile',
     'Navigation': 'panel.gearCloset.sub.navigation',
     'Other': 'panel.gearCloset.sub.other',
+    'Others': 'panel.gearCloset.sub.others',
     'Pack': 'panel.gearCloset.sub.pack',
     'Pack Liner': 'panel.gearCloset.sub.packLiner',
     'Pad': 'panel.gearCloset.sub.pad',

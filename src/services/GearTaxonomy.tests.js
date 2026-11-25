@@ -99,8 +99,8 @@ function run() {
   // edit dialog and GearPackWidget mirror, so a drift here reorders every
   // surface.
   assert.deepEqual(norm(t.subs('Clothing')),
-    ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'],
-    'Clothing subcategories ordered head → hands → torso → legs → bottom/feet');
+    ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Others'],
+    'Clothing subcategories ordered head → hands → torso → legs → bottom/feet, with the catch-all last');
   // The renamed subcategory VALUE (user request: "rename it anywhere else we
   // still show Camp Layer"). The old token is DATA — it is on every item saved
   // before the rename — so it must keep normalizing, and the map that owns it
