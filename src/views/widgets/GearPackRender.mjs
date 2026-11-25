@@ -1964,8 +1964,9 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
             '<span><b>Nearly full</b> — ~' + Math.round(utilizationPct) + '% of capacity used. Dense gear may need strapping outside.</span>' +
             '<span class="right">' + Math.round(utilizationPct) + '%</span></div>');
         } else if (utilizationPct > 0 && loadG < capG * 0.2) {
+          var suggestedL = Math.max(10, capacityL - 5);
           chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#129718;</span>' +
-            '<span><b>Consider a smaller pack</b> — only ' + _fmtWt(loadG) + ' for a ' + capacityL + ' L pack. A 20–30 L daypack may suit this trip.</span></div>');
+            '<span><b>Consider a smaller pack</b> — only ' + _fmtWt(loadG) + ' for a ' + capacityL + ' L pack. A ' + suggestedL + ' L daypack may suit this trip.</span></div>');
         }
         if (chips.length === (load.chip ? 1 : 0) && !compact) {
           chips.push('<div class="gp-bp-chip gp-bp-chip--ok"><span class="ic">&#128230;</span>' +
