@@ -8455,6 +8455,47 @@ async function runTests() {
     t.assert(vis(2) && vis(4) && bar.hidden, '✕ Clear restores the full list and hides the bar');
   });
 
+  // ─── GearClosetPanel findings: items with no recorded weight are flagged ──
+  // User request 2026-11-25: "also include if some elements got 0grs we need
+  // to flag those". A 0 g item is refused by the duplicate scan (never sold)
+  // and by the pack (never recommended), so the digest is where the owner can
+  // see WHICH items the totals cannot weigh.
+  await tester.group('GearClosetPanel: recommendations digest flags items with no recorded weight', (t) => {
+    const items = [
+      { id: '1', name: 'Rain Shell', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shells', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+      { id: '2', name: 'Blue Socks Five Finger', weight: 0, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+      { id: '3', name: 'Tent', weight: 1200, category: 'Shelter' },
+    ];
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: items });
+    const gcObj = gcWin.GearClosetPanel;
+    const GK = gcWin.GearKit;
+    const data = gcObj._recoCompute(items, GK);
+    t.assert(data.findings.weightless === 1,
+      'the findings model counts the item with no recorded weight (got ' + data.findings.weightless + ')');
+    t.assert(Array.isArray(data.weightless) && data.weightless.length === 1
+      && data.weightless[0].name === 'Blue Socks Five Finger',
+      'and names it, so the digest can list it rather than print a bare number');
+    const set = gcObj._recoFindIdxSet('weightless', data, GK);
+    t.assert(set['2'] && !set['1'] && !set['3'],
+      'the pill maps to exactly the weightless item by id (not the weighed gear)');
+
+    const html = gcObj.buildRecommendations(items, GK);
+    t.assert(html.indexOf('data-gcr-find="weightless"') !== -1
+      && html.indexOf('</strong> no weight') !== -1,
+      'the findings row carries a weightless pill with the count');
+    t.assert(html.indexOf('data-gcr-sec="weightless"') !== -1
+      && html.indexOf('Blue Socks Five Finger') !== -1,
+      'and the dialog has a section that names the item');
+
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+    const hero = slotEl.querySelector('.gc-hero-reco-btn');
+    t.assert(hero !== null && (hero.textContent || '').indexOf('no weight') !== -1,
+      'the hero summary pill states the count too (got '
+      + (hero ? (hero.textContent || '').trim() : 'no pill') + ')');
+  });
+
   // ─── GearClosetPanel gaps pill opens the dialog focused on Top gaps ──
   // Gaps are MISSING layers — there are no items to filter to, so the gaps
   // pill opens the Trip Dialer Recommendations dialog with the 🩹 Top gaps
