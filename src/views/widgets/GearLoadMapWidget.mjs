@@ -1439,16 +1439,8 @@ function packSceneHtml(m, state) {
        the note the aside column used to print, moved onto the part it is about:
        it rides the four attachment STRIPS only, because the body bands are the
        bag's own thirds and an empty crown is already stated by its weight. */
-    /* ONLY A STRIP THE TAXONOMY CAN FILL SAYS IT IS EMPTY. The belt pocket is
-       the user's to fill, and the app has no control that sets a Pack zone on
-       an item — so the old "set a Pack zone" note pointed at a feature that
-       does not exist (user report 2026-11-25: "we don't really have that
-       feature so disable that"). An empty derivable strip still says so; the
-       belt simply prints nothing. */
-    if (isAttachStrip(b.zone) && !bucket.n && derivable[b.zone]) {
-      bandsOut += '<p class="glmpack-band-empty">' + _esc(
-        _t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')) + '</p>';
-    }
+    /* Empty strips print no label (user request) — the zone band/header already
+       communicates the state. */
   });
   /* The aim tag rides WITH the items, in front of them, because it has to be
      readable at the orientation the band exists for. It is RIGHT-aligned: the
@@ -2831,10 +2823,7 @@ function loadMapStylesCss() {
     '.glmpack-loft{position:absolute;inset:0;} ' +
     '.glmpack-loft-f{position:absolute;inset:0;} ' +
     '.glmpack-loft-f svg{display:block;width:100%;height:100%;} ' +
-    /* THE EMPTY COMPARTMENT'S SENTENCE, inside the band that is empty (see the
-       band loop). Small and muted: it is a reason, not a control. */
-    '.glmpack-band-empty{position:absolute;left:8px;right:8px;top:20px;margin:0;font-size:9px;line-height:1.3;' +
-      'color:var(--glm-mute,#94a3b8);text-align:center;pointer-events:none;} ' +
+
     /* What you are looking at, orthogonal to HOW you turned it. `only-outside` is
        the pack itself — its shell, its wall and its lid, pockets and belt;
        `only-inside` is the SECTION through it (one band per compartment, with
