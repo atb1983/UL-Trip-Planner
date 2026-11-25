@@ -1348,6 +1348,15 @@ const run = async () => {
     /* NINE guidance rules, and only rule 1 carries a SOURCE line \u2014 the one place a
        rule points back at what the figure actually does. */
     ok((html.match(/class="glm-rule"/g) || []).length === 9, 'nine guidance rules (' + (html.match(/class="glm-rule"/g) || []).length + ')');
+    /* A rule row unfolds with the CANONICAL chevron, vertically centered beside
+       a two-line summary (user request 2026-11-25). */
+    ok((html.match(/class="glm-rule-chev wg-sec-chevron" aria-hidden="true">\u25be/g) || []).length === 9,
+      'every rule carries the canonical .wg-sec-chevron glyph');
+    ok(/\.glm-rule-sum\{[^}]*align-items:center/.test(SRC),
+      'the rule summary centers its icon, copy and chevron');
+    ok(/\.glm-rule-chev\{[^}]*transform:rotate\(-90deg\)/.test(SRC)
+      && /\.glm-rule\[open\] \.glm-rule-chev\{transform:rotate\(0deg\)/.test(SRC),
+      'closed points right and open points down, the canonical reading');
     ok((html.match(/class="glm-src"/g) || []).length === 1, 'exactly one rule carries a source line, and it is the one the figure implements');
   }
 
