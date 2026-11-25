@@ -126,6 +126,24 @@ var SECTION_BANDS = SECTION_ORDER.map(function (z) {
   return { zone: z, fraction: frac || ATTACH_STRIP[z] || 0.08 };
 });
 var SECTION_ZONES = SECTION_ORDER.slice();
+
+/* ONE READ ORDER, AND IT IS THE DRAWING'S. The pills, the distribution bar and
+   the list used to follow `PACK_ZONES` (base first), while the bag itself stacks
+   from the lid down (`SECTION_ORDER`) — so a reader looking at the 3D bag had to
+   jump to the bottom of the list to find the lid's four items (user request
+   2026-11-25: "put the categories in order. i.e. LID should be first as that is
+   what we show in the backpack 3d layout"). The order is read from the drawing's
+   own constant rather than restated, and a zone the drawing does not stack keeps
+   a place at the end instead of disappearing. */
+function zonesInReadOrder(list) {
+  var rank = {};
+  SECTION_ORDER.forEach(function (z, i) { rank[z] = i; });
+  return list.slice().sort(function (a, b) {
+    var ra = rank[a.id] === undefined ? SECTION_ORDER.length : rank[a.id];
+    var rb = rank[b.id] === undefined ? SECTION_ORDER.length : rank[b.id];
+    return ra - rb;
+  });
+}
 /* The four zones that hang off the body, from the module that DECLARES them —
    this list used to be a literal here as well, which is a second owner of the
    seven-zone vocabulary the header promises lives in one place. The order is the
@@ -1792,7 +1810,7 @@ function distributionHtml(m, state) {
   var out = '<div class="glm-tabs" role="group" aria-label="' + _esc(_t('widget.gearPack.loadmap.filterZones', 'Filter by zone')) + '">';
   out += '<button type="button" class="glm-tab' + (state.zone ? '' : ' is-on') + '" data-zone="" aria-pressed="' + (!state.zone) + '">' +
     _esc(_t('widget.gearPack.loadmap.allZones', 'All zones')) + ' <b>' + _esc(fmtKg(m.totalG)) + '</b></button>';
-  PACK_ZONES.forEach(function (z) {
+  zonesInReadOrder(PACK_ZONES).forEach(function (z) {
     var b = m.byZone[z.id];
     if (!b || !b.n) return;
     out += '<button type="button" class="glm-tab' + (state.zone === z.id ? ' is-on' : '') + '" data-zone="' + z.id + '" aria-pressed="' + (state.zone === z.id) + '">' +
@@ -1801,7 +1819,7 @@ function distributionHtml(m, state) {
   });
   out += '</div>';
   var bar = '';
-  PACK_ZONES.forEach(function (z) {
+  zonesInReadOrder(PACK_ZONES).forEach(function (z) {
     var b = m.byZone[z.id];
     if (!b || !b.n) return;
     var pct = m.totalG ? (b.g / m.totalG * 100) : 0;
@@ -2197,11 +2215,11 @@ function figuresHtml(m, state) {
    totals, not the load centre. */
 function wornHtml(m, state) {
   if (!m.wornCount) return '';
-  var out = '<div class="glm-zonegroup glm-worngroup" data-zonegroup="worn"' +
+  var out = '<details class="glm-zonegroup glm-worngroup" data-zonegroup="worn"' +
     (state && state.zone && state.zone !== 'worn' ? ' hidden' : '') + '>' +
-    '<h4 class="glm-zonehead"><span class="glm-sw glm-worn-sw"></span>' +
+    '<summary class="glm-zonehead"><span class="glm-sw glm-worn-sw"></span>' +
     _esc(_t('widget.gearPack.loadmap.wornCap', 'Worn — on body')) +
-    '<span class="glm-zsum">' + _esc(fmtKg(m.wornG) + ' \u00b7 ' + m.wornCount) + '</span></h4>' +
+    '<span class="glm-zsum">' + _esc(fmtKg(m.wornG) + ' \u00b7 ' + m.wornCount) + '</span></summary>' +
     '<p class="glm-wornnote">' + _esc(_t('widget.gearPack.loadmap.wornSub',
       'You are wearing these — they are not in the bag.')) + '</p><div class="glm-rows">';
   m.worn.forEach(function (r) {
@@ -2212,7 +2230,7 @@ function wornHtml(m, state) {
       _esc(r.known ? fmtKg(r.weightG) : '0 g') + '</span></div>';
   });
   out += '</div>';
-  return out + '</div>';
+  return out + '</details>';
 }
 
 function listHtml(m, state) {
@@ -2265,21 +2283,27 @@ function listHtml(m, state) {
     all.forEach(function (r) { out += rowHtml(r); });
     return out + '</div></div>' + wornHtml(m, state) + '</div>';
   }
-  PACK_ZONES.forEach(function (z) {
+  zonesInReadOrder(PACK_ZONES).forEach(function (z) {
     var bucket = m.byZone[z.id];
     if (!bucket || !bucket.n) return;
     var g = bucket.g;
     var pct = m.totalG ? Math.round(g / m.totalG * 100) : 0;
     /* `hidden`, not a dim class: a group that is present but faint still reads out
        every one of its rows to a screen reader, which is the opposite of a filter. */
-    out += '<div class="glm-zonegroup" data-zonegroup="' + z.id + '"' +
+    /* A GROUP IS A <details>: collapsed by default, because a dialog that lists
+       every packed item at once is the wall of rows the reader has to scroll past
+       to reach the checks (user request 2026-11-25: "make the groups collapsable
+       and collapsed by default so it is a bit easier to read and not so
+       overwhelming"). The summary IS the group header — same swatch, name and
+       kg/share — so collapsing hides rows, never the numbers. */
+    out += '<details class="glm-zonegroup" data-zonegroup="' + z.id + '"' +
       (state.zone && state.zone !== z.id ? ' hidden' : '') + '>' +
-      '<h4 class="glm-zonehead"><span class="glm-sw" style="background:' + COLORS[z.id] + '"></span>' +
-      _esc(zoneLabel(z.id)) + '<span class="glm-zsum">' + _esc(fmtKg(g) + ' \u00b7 ' + pct + '%') + '</span></h4><div class="glm-rows">';
+      '<summary class="glm-zonehead"><span class="glm-sw" style="background:' + COLORS[z.id] + '"></span>' +
+      _esc(zoneLabel(z.id)) + '<span class="glm-zsum">' + _esc(fmtKg(g) + ' \u00b7 ' + pct + '%') + '</span></summary><div class="glm-rows">';
     bucket.rows.slice().sort(function (a, b) {
       return (b.weightG - a.weightG) || String(a.name).localeCompare(String(b.name));
     }).forEach(function (r) { out += rowHtml(r); });
-    out += '</div></div>';
+    out += '</div></details>';
   });
   return out + wornHtml(m, state) + '</div>';
 }
@@ -3411,12 +3435,26 @@ function loadMapStylesCss() {
       'clip:rect(0 0 0 0);white-space:nowrap;border:0;} ' +
     /* The list, GROUPED BY ZONE: a header per zone carrying its own kg and share,
        so the list states the same numbers the figure and the bar do. */
-    '.glm-zonegroup{margin-bottom:12px;} ' +
-    '.glm-zonehead{display:flex;align-items:center;gap:6px;margin:0 0 5px;font-size:10.5px;' +
-      'letter-spacing:.08em;text-transform:uppercase;font-weight:700;color:var(--glm-mute,#94a3b8);} ' +
+    /* A HEADER THAT LOOKS CLICKABLE, because it is one. Native <details> gives
+       the keyboard and aria-expanded for free; `list-style:none` plus the
+       ::-webkit-details-marker rule remove the default triangle, and the CSS
+       caret after the share is the one affordance. The header is a full-width
+       row with a real surface, so it reads as a control rather than a caption,
+       and the summary carries the zone's own numbers — a collapsed group hides
+       rows, never the weights. */
+    '.glm-zonegroup{margin-bottom:8px;} ' +
+    '.glm-zonehead{display:flex;align-items:center;gap:6px;margin:0;padding:8px 10px;' +
+      'font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;' +
+      'color:var(--glm-dim,#cbd5e1);background:rgba(255,255,255,0.04);' +
+      'border:1px solid var(--glm-line);border-radius:9px;cursor:pointer;list-style:none;} ' +
+    '.glm-zonehead::-webkit-details-marker{display:none;} ' +
+    '.glm-zonehead:hover{background:rgba(255,255,255,0.07);} ' +
+    '.glm-zonehead:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
+    '.glm-zonehead::after{content:"▸";margin-left:2px;font-size:9px;color:var(--glm-mute,#94a3b8);} ' +
+    '.glm-zonegroup[open]>.glm-zonehead::after{content:"▾";} ' +
     '.glm-zsum{margin-left:auto;font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none;' +
       'color:var(--glm-dim,#cbd5e1);} ' +
-    '.glm-rows{display:flex;flex-direction:column;gap:3px;} ' +
+    '.glm-rows{display:flex;flex-direction:column;gap:4px;margin-top:6px;} ' +
     '.glm-row[data-zeroweight="1"] .glm-wt{color:var(--warning,#fbbf24);} ' +
     '.glm-tag.is-why{color:var(--warning,#fbbf24);border-color:rgba(251,191,36,0.4);} ' +
     '.glm-src{display:block;margin-top:2px;font-size:10.5px;color:var(--glm-mute,#94a3b8);} ' +
@@ -3593,7 +3631,7 @@ function loadMapStylesCss() {
        drawing stops being the primary control and the 44px list rows are. */
     '@media (max-width:620px){.glm-col.is-full{grid-column:auto;}} ' +
     /* The touch-target floor for every control this card owns. */
-    '@media (max-width:720px),(pointer:coarse){.glm-mode,.glm-tab,.glm-sort button{min-height:44px;padding:8px 14px;}.glm-row,.glm-export,.glm-find-in{min-height:44px;}} ' +
+    '@media (max-width:720px),(pointer:coarse){.glm-mode,.glm-tab,.glm-sort button,.glm-zonehead{min-height:44px;padding:8px 14px;}.glm-row,.glm-export,.glm-find-in{min-height:44px;}} ' +
     /* Motion is decoration here, so it goes when the reader asks for none. */
     '@media (prefers-reduced-motion:reduce){.glmpack-item{transition:none;}.glmpack-rig{transition:none;}} ' +
     /* The touch floor for every control the orbit view owns. */
@@ -3726,6 +3764,12 @@ function pageState(tab) {
  * open, so the default is restored by not asking for the tab. */
 var _openTab = 'pack';
 
+/** A collapsed group prints as its header and nothing else, and paper cannot be
+ *  clicked: the print body opens every zone group it prints. */
+function openGroupsForPrint(html) {
+  return String(html).replace(/<details class="glm-zonegroup"/g, '<details open class="glm-zonegroup"');
+}
+
 /** One print card: a titled card with no collapse affordance and no persisted key. */
 function _printCard(title, inner) {
   return '<section class="glm-card glm-print-card">' +
@@ -3751,7 +3795,7 @@ function loadMapPrintBodyHtml(m) {
     '<p class="glm-plate-cap">' + _esc(_t('widget.gearPack.loadmap.onBack', 'On your back')) + '</p>' +
     '<div class="glm glm-print">' + subHtml(m, state) + emptyStateHtml(m) +
       _printCard(_t('widget.gearPack.loadmap.onBack', 'On your back'), scene) +
-      _printCard(_t('widget.gearPack.loadmap.inside', 'Inside the bag'), listHtml(m, state) + checksHtml(m)) +
+      _printCard(_t('widget.gearPack.loadmap.inside', 'Inside the bag'), openGroupsForPrint(listHtml(m, state)) + checksHtml(m)) +
     '</div></section>';
   var bodyPlate = '<section class="glm-plate">' +
     '<p class="glm-plate-cap">' + _esc(_t('widget.gearPack.loadmap.layeringTitle', 'Layering order')) + '</p>' +
@@ -3998,6 +4042,9 @@ function _wire(hostRoot) {
        one of its rows to a screen reader, which is the opposite of a filter. */
     root.querySelectorAll('[data-zonegroup]').forEach(function (g) {
       g.hidden = !!state.zone && g.dataset.zonegroup !== state.zone;
+      /* Picking a zone asks to look INSIDE it, so the group opens. Collapsed
+         stays the default for "all zones", where nothing was asked for. */
+      if (g.tagName === 'DETAILS' && state.zone) g.open = g.dataset.zonegroup === state.zone;
     });
     /* The NAME filter is the other half of "what is shown", so it re-applies
        wherever the zone filter does — including after a re-render, when the
@@ -4039,6 +4086,11 @@ function _wire(hostRoot) {
       var any = false;
       for (var ri = 0; ri < inside.length; ri++) { if (!inside[ri].hidden) { any = true; break; } }
       g.hidden = !any;
+      /* A collapsed group is a closed question: a name search that matched
+         inside it must OPEN it, or the reader is told "3 of 30" and shown no
+         rows. It only opens — closing is the reader's, so typing never slams a
+         group they had opened themselves. */
+      if (q && any && g.tagName === 'DETAILS') g.open = true;
     }
     var status = root.querySelector('[data-glm-search-status]');
     if (status) {
