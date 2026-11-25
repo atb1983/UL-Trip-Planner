@@ -295,10 +295,21 @@
   }
 
   .edit-modal-card .sub-pill.active {
-    background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(255, 255, 255, 0.22);
+    /* The SAME canonical shade this sub carries in the closet group band and
+       the pack's subcategory badge (GearTaxonomy.subColor), delivered by the
+       inline --cat-tint on the pill (user request 2026-11-25). */
+    background: color-mix(in srgb, var(--cat-tint, var(--accent, #06b6d4)) 12%, transparent);
+    border-color: color-mix(in srgb, var(--cat-tint, var(--accent, #06b6d4)) 52%, transparent);
     color: var(--text-primary, #f8fafc);
     font-weight: 600;
+  }
+
+  /* The canonical mark itself carries the category/sub tint, so eleven pills
+     are separable at a glance even before one is selected. Text stays neutral
+     (identity in the icon, selection in the pill surface). */
+  .edit-modal-card .cat-pill .emc-pill-ico,
+  .edit-modal-card .sub-pill .emc-pill-ico {
+    color: var(--cat-tint, var(--accent, #06b6d4));
   }
 
   .edit-modal-card .item-name-row {
@@ -3153,6 +3164,18 @@
       }
       return 'var(--accent, #06b6d4)';
     };
+    // Canonical SUBCATEGORY tint: the same GearTaxonomy.subColor shade the
+    // closet group band and the pack's subcategory badge paint, so the picker
+    // cannot invent a second colour for a sub (user request 2026-11-25).
+    const _subTint = (catId, subId) => {
+      if (String(catId).indexOf('Backpack') === 0) return 'var(--accent, #06b6d4)';
+      if (typeof window.GearTaxonomy === 'object' && window.GearTaxonomy
+        && typeof window.GearTaxonomy.subColor === 'function') {
+        const c = window.GearTaxonomy.subColor(catId, subId);
+        if (c) return c;
+      }
+      return _catTint(catId);
+    };
     const categoryPillsHtml = mainCats.map(c => {
       const isActive = currentCats.includes(c.id);
       return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" style="--cat-tint:${_catTint(c.id)}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${_pillContent(c.label, _pillIconSvg(c.id))}</button>`;
@@ -3186,7 +3209,7 @@
       }
       const html = mainCat.subs.map(sub => {
         const isActive = parentTokens.includes(subTokenOf(mainCat.id, sub.id));
-        return `<button type="button" class="sub-pill${isActive ? ' active' : ''}" data-sub="${sub.id}" data-parent="${mainCat.id}" data-multi-val="${subTokenOf(mainCat.id, sub.id)}" aria-pressed="${isActive ? 'true' : 'false'}">${_pillContent(sub.label, _pillIconSvg(mainCat.id, sub.id))}</button>`;
+        return `<button type="button" class="sub-pill${isActive ? ' active' : ''}" data-sub="${sub.id}" data-parent="${mainCat.id}" data-multi-val="${subTokenOf(mainCat.id, sub.id)}" aria-pressed="${isActive ? 'true' : 'false'}" style="--cat-tint:${_subTint(mainCat.id, sub.id)}">${_pillContent(sub.label, _pillIconSvg(mainCat.id, sub.id))}</button>`;
       }).join('');
       return { html, autoToken };
     };

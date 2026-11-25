@@ -72,6 +72,23 @@ function run() {
   // the two must never collapse back onto the shared tag glyph.
   assert.equal(t.subIconName('Clothing', 'Head'), 'svgBeanie', 'Clothing>Head names the beanie mark');
   assert.equal(t.subIconName('Clothing', 'Neck'), 'svgScarf', 'Clothing>Neck names the scarf mark');
+  // Distinct marks per filing role (user request 2026-11-25): the picker used
+  // to draw four glyphs across eleven Clothing pills.
+  assert.equal(t.subIconName('Clothing', 'Bottoms'), 'svgPants', 'Bottoms names the trouser mark');
+  assert.equal(t.subIconName('Clothing', 'Gloves'), 'svgMitten', 'Gloves names the mitten mark');
+  assert.equal(t.subIconName('Clothing', 'Shell'), 'svgShell', 'Shell names the shell-jacket mark');
+  assert.equal(t.subIconName('Clothing', 'Shoes'), 'svgBoot', 'Shoes names the boot mark');
+  assert.equal(t.subIconName('Clothing', 'Socks'), 'svgSock', 'Socks names the sock mark');
+  assert.equal(t.subIconName('Clothing', 'Static'), 'svgPuffer', 'Static names the puffer mark');
+  assert.equal(t.subIconName('Clothing', 'Accessories'), 'svgCarabiner', 'Accessories names the carabiner mark');
+  assert.equal(t.subIconName('Clothing', 'Active Layer'), 'svgBaseLayer', 'Active Layer names the base-layer mark');
+  assert.equal(t.subIconName('Clothing', 'Others'), 'svgTag', 'Others keeps the neutral tag mark');
+  {
+    const subs = ['Accessories', 'Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Others', 'Shell', 'Shoes', 'Socks', 'Static'];
+    const names = subs.map(function (s) { return t.subIconName('Clothing', s); });
+    assert.equal(new Set(names).size, names.length,
+      'every Clothing subcategory has its own canonical mark (got ' + names.join(', ') + ')');
+  }
 
   const svgTax = loadTaxonomy({
     svgShirt: '<svg class="shirt"></svg>',
