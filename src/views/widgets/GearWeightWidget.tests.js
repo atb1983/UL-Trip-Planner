@@ -197,17 +197,19 @@ async function runTests() {
       'the duplicated SUB-4.5KG flag / status badge CSS is gone');
     t.assert(/gw-note-under/.test(mjsSrc) && /gw-note-over/.test(mjsSrc),
       'the hero target-delta notes remain (single state statement)');
-    // Audit O2: this card's target is the BASE pack weight (4.5 kg), the Pack
-    // Weight cards' target is the TOTAL packed weight (5.0 kg). Both numbers
-    // come from the GearLogicCore service now — no local literal, and the copy
-    // is derived from the constant so the two can't silently converge/diverged.
+    // Audit O2: this card's target is the BASE pack weight, the Pack Weight
+    // cards' target is the TOTAL packed weight (5.0 kg). The base target is no
+    // longer a constant either — it is the SELECTED backpack's (comfort load,
+    // else 100 g per litre), resolved through the SAME helper the advisory
+    // beside it uses, so the two cards can never state different targets.
     t.assert(!/=\s*4500\b/.test(mjsSrc),
-      'no assigned 4500 literal — the base-pack target is read from GearLogicCore');
-    t.assert(/import \{[^}]*GearLogicCore[^}]*\} from '\/js\/services\/GearLogicCore\.mjs'/.test(mjsSrc),
-      'imports the canonical GearLogicCore service');
-    t.assert(/GearLogicCore\.UL_BASE_TARGET_GRAMS/.test(mjsSrc), 'compares against UL_BASE_TARGET_GRAMS');
-    t.assert(/targetKg = \(GearLogicCore\.UL_BASE_TARGET_GRAMS \/ 1000\)\.toFixed\(1\)/.test(mjsSrc),
-      'the displayed target text is derived from the constant (one home for the number)');
+      'no assigned 4500 literal — the base-pack target comes from the selected pack');
+    t.assert(/import \{[^}]*_bpTargetG[^}]*\} from '\/js\/widgets\/GearPackRender\.mjs'/.test(mjsSrc),
+      'imports the shared target resolver from GearPackRender');
+    t.assert(/var targetUl = _bpTargetG\(packedBp\)/.test(mjsSrc),
+      'targets the packed backpack through _bpTargetG');
+    t.assert(/targetKg = \(targetUl \/ 1000\)\.toFixed\(1\)/.test(mjsSrc),
+      'the displayed target text is derived from the resolved target');
     t.assert(!/gw-bpw-badge/.test(mjsSrc),
       'no status pill — the target-delta note is the only statement of over/under');
     t.assert(/gw-wbars/.test(mjsSrc), 'renders the 3-segment weight bars stack');
