@@ -43,7 +43,7 @@
   var TR_CSS = ''
     // Expanded body — map first, stats strip, pills, footer.
     + '.tr-widget-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
-    + '.tr-body{padding:2px 2px 0;display:flex;flex-direction:column;gap:6px}'
+    + '.tr-body{padding:2px 2px 0;display:flex;flex-direction:column;gap:8px}'
     // Map host — the CANONICAL preview markup (mapLeaflet.mapPreviewHtml →
     // `mp-cond-map map-readonly`), whose 180px box, border, background and
     // pointer-events live in MapPanel.css (inlined by the shell for every
@@ -73,12 +73,17 @@
     // third row on a narrow rail; the cells share one width rule so the mode
     // chip lines up with the figures around it.
     + '.tr-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}'
-    + '.tr-stat{min-width:0;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:6px 4px;text-align:center}'
-    + '.tr-stat-val{font-family:Sora,sans-serif;font-weight:850;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // Fewer than three facts is a short row, not a broken three-column grid:
+    // two tiles in a 3-col grid left a dead cell and read as a missing figure
+    // (user report 2026-11-25). The count modifier keeps the row complete.
+    + '.tr-stats--1{grid-template-columns:minmax(0,1fr)}'
+    + '.tr-stats--2{grid-template-columns:repeat(2,minmax(0,1fr))}'
+    + '.tr-stat{min-width:0;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px 5px;text-align:center}'
+    + '.tr-stat-val{font-family:Sora,sans-serif;font-weight:850;font-size:13px;color:var(--text-primary,#f8fafc);line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.tr-stat-val.accent{color:var(--accent,#06b6d4)}'
     + '.tr-stat-val.green{color:var(--success,#10b981)}'
     + '.tr-stat-val.pink{color:#f472b6}'
-    + '.tr-stat-lbl{font-size:7.5px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.tr-stat-lbl{font-size:8.5px;font-weight:800;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.45px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     // An ESTIMATED figure (no routing ETA on this route) is marked at the
     // label so the dash-underline, the ~ prefix and the tooltip all say the
     // same thing: this number was derived, not measured.
@@ -131,6 +136,15 @@
     + '.tr-wp-pill--current .tr-wp-type{color:var(--accent,#06b6d4)}'
     + '.tr-wp-here{display:none;width:6px;height:6px;border-radius:50%;background:var(--accent,#06b6d4);box-shadow:0 0 0 3px rgba(6,182,212,0.22);flex-shrink:0}'
     + '.tr-wp-pill--current .tr-wp-here{display:block}'
+    // The planned / live timing line. One row of label+value pairs (or one
+    // sentence when the facts are prose), never an inline-styled string: the
+    // old markup carried font-size/colour/gap in a style attribute, which is
+    // both a cascade leak and unreadable at 9.5px (user report 2026-11-25).
+    + '.tr-timing{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 1px;font-size:10px;color:var(--text-tertiary,#64748b);line-height:1.45}'
+    + '.tr-timing-item{display:inline-flex;align-items:baseline;gap:4px;min-width:0}'
+    + '.tr-timing-item+.tr-timing-item::before{content:"·";margin-right:2px;color:var(--text-muted,#64748b);opacity:.7}'
+    + '.tr-timing-k{font-size:8.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;color:var(--text-tertiary,#64748b);white-space:nowrap}'
+    + '.tr-timing-v{font-weight:750;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums;white-space:nowrap}'
     // Mini preview (collapsed Everything-Else state).
     // One progress line (read-only card): label + percent + bar + next stop.
     + '.tr-progress{display:flex;flex-direction:column;gap:3px;padding:1px 1px 0}'
@@ -168,7 +182,7 @@
     + '.tr-progress .tp-progress-mark--pitch{--tp-mark:#a3e635}'
     + '.tr-progress .atf-status-bar-lbl{font-size:9.5px;font-weight:700;color:var(--text-muted,#94a3b8);font-family:var(--font-sans,"Inter",sans-serif)}'
     + '@media (prefers-reduced-motion:reduce){.tr-progress .atf-status-bar-fill{transition:none}}'
-    + '.tr-progress-next{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.tr-progress-next{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     // On-trail action: the one thing a walking user does on this card. Full
     // width, 44px tall (the touch-target floor, §5.2), success-toned so it
     // reads as the next step rather than a destructive control.
@@ -827,54 +841,73 @@
           + '<div class="tr-stat-val accent">' + _esc(_fmtDist(leg.kmTo)) + '</div>'
           + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.toNext', 'To next')) + '</div></div>');
       }
-      if (leg.climb != null) {
+      // `legAscent` / `legDescent` default to 0 for every stop, so a route
+      // without an elevation line reports 0 m of climb — which `_fmtElev`
+      // renders as "--". A dash is not a measurement: the tile is omitted
+      // instead of shipped as a placeholder (user report 2026-11-25: the whole
+      // strip was "Leg climb --" + "Leg drop --" beside a third empty column).
+      if (leg.climb != null && _fmtElev(leg.climb) !== '--') {
         cells.push('<div class="tr-stat">'
           + '<div class="tr-stat-val green">' + _esc(_fmtElev(leg.climb)) + '</div>'
           + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.legClimb', 'Leg climb')) + '</div></div>');
       }
-      if (leg.drop != null) {
+      if (leg.drop != null && _fmtElev(leg.drop) !== '--') {
         cells.push('<div class="tr-stat">'
           + '<div class="tr-stat-val pink">' + _esc(_fmtElev(leg.drop)) + '</div>'
           + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.legDrop', 'Leg drop')) + '</div></div>');
       }
-      if (leg.sec != null) {
+      if (leg.sec != null && _fmtDur(leg.sec) !== '--') {
         cells.push('<div class="tr-stat tr-stat--est" title="' + _esc(_t('widget.tripRoute.legTimeHint', 'This leg\u2019s share of the route duration')) + '">'
           + '<div class="tr-stat-val">' + _esc(_fmtDur(leg.sec)) + '</div>'
           + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.legTime', 'Leg time'))
              + ' ' + _esc(_t('widget.tripRoute.estSuffix', 'est.')) + '</div></div>');
       }
-    } else
-    // A route with no located stop has no length to show: `_computeStats`
-    // reports 0 for it, and "0,0 km" is a fabricated figure, not a fact.
-    if (typeof stats.dist === 'number' && isFinite(stats.dist) && stats.dist > 0) {
-      cells.push('<div class="tr-stat"><div class="tr-stat-val accent">' + _esc(_fmtDist(stats.dist))
-        + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.distance', 'Distance')) + '</div></div>');
     }
-    if (!leg && stats.ascent != null && isFinite(Number(stats.ascent))) {
-      cells.push('<div class="tr-stat"><div class="tr-stat-val green">' + _esc(_fmtElev(stats.ascent))
-        + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.ascent', 'Ascent')) + '</div></div>');
+    // A leg that measured nothing must not leave the strip as a row of dashes.
+    // When the current leg produced no factual tile, the ROUTE TOTALS take the
+    // strip — the same figures the card states off trail. (The totals used to
+    // be gated on `!leg`, so a leg with no elevation printed two "--" tiles
+    // instead of the route it belongs to: the reported 2026-11-25 state.)
+    if (!cells.length) {
+      // A route with no located stop has no length to show: `_computeStats`
+      // reports 0 for it, and "0,0 km" is a fabricated figure, not a fact.
+      if (typeof stats.dist === 'number' && isFinite(stats.dist) && stats.dist > 0) {
+        cells.push('<div class="tr-stat"><div class="tr-stat-val accent">' + _esc(_fmtDist(stats.dist))
+          + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.distance', 'Distance')) + '</div></div>');
+      }
+      if (stats.ascent != null && isFinite(Number(stats.ascent)) && _fmtElev(stats.ascent) !== '--') {
+        cells.push('<div class="tr-stat"><div class="tr-stat-val green">' + _esc(_fmtElev(stats.ascent))
+          + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.ascent', 'Ascent')) + '</div></div>');
+      }
+      if (stats.descent != null && isFinite(Number(stats.descent)) && _fmtElev(stats.descent) !== '--') {
+        cells.push('<div class="tr-stat"><div class="tr-stat-val pink">' + _esc(_fmtElev(stats.descent))
+          + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.descent', 'Descent')) + '</div></div>');
+      }
+      if (dur && dur.text && dur.text !== '--') {
+        cells.push('<div class="tr-stat' + (dur.estimated ? ' tr-stat--est' : '') + '"'
+          + (dur.estimated ? ' title="' + _esc(_t('widget.tripRoute.durationEstimated', 'Estimated from this route\u2019s distance and elevation \u2014 it carries no routing ETA')) + '"' : '') + '>'
+          + '<div class="tr-stat-val">' + _esc(dur.text) + '</div>'
+          + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.duration', 'Duration'))
+            + (dur.estimated ? ' ' + _esc(_t('widget.tripRoute.estSuffix', 'est.')) : '') + '</div></div>');
+      }
+      if (stats.count) {
+        cells.push('<div class="tr-stat"><div class="tr-stat-val">' + stats.count
+          + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div></div>');
+      }
+      if (modeHtml) cells.push(modeHtml);
     }
-    if (!leg && stats.descent != null && isFinite(Number(stats.descent))) {
-      cells.push('<div class="tr-stat"><div class="tr-stat-val pink">' + _esc(_fmtElev(stats.descent))
-        + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.descent', 'Descent')) + '</div></div>');
-    }
-    if (!leg && dur && dur.text && dur.text !== '--') {
-      cells.push('<div class="tr-stat' + (dur.estimated ? ' tr-stat--est' : '') + '"'
-        + (dur.estimated ? ' title="' + _esc(_t('widget.tripRoute.durationEstimated', 'Estimated from this route\u2019s distance and elevation \u2014 it carries no routing ETA')) + '"' : '') + '>'
-        + '<div class="tr-stat-val">' + _esc(dur.text) + '</div>'
-        + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.duration', 'Duration'))
-          + (dur.estimated ? ' ' + _esc(_t('widget.tripRoute.estSuffix', 'est.')) : '') + '</div></div>');
-    }
-    if (!leg && stats.count) {
-      cells.push('<div class="tr-stat"><div class="tr-stat-val">' + stats.count
-        + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div></div>');
-    }
-    if (!leg && modeHtml) cells.push(modeHtml);
     return cells;
   }
 
+  // One column count for both the first render and the in-place repaint.
+  function _statsModifier(n) {
+    return n === 1 ? 'tr-stats--1' : (n === 2 ? 'tr-stats--2' : '');
+  }
+
   function _statsStripHtml(stats, modeHtml, data, state, onTrail) {
-    return '<div class="tr-stats">' + _statsCells(stats, modeHtml, data, state, onTrail).join('') + '</div>';
+    var cells = _statsCells(stats, modeHtml, data, state, onTrail);
+    var mod = _statsModifier(cells.length);
+    return '<div class="tr-stats' + (mod ? ' ' + mod : '') + '">' + cells.join('') + '</div>';
   }
 
   /** The next-location check-in — the ONE action this card offers, and only on
@@ -1501,13 +1534,19 @@
           }
         }
         if (_liveParts.length) {
-          timingHtml = '<div class="tr-timing" style="font-size:9.5px;color:var(--text-tertiary,#64748b);display:flex;gap:10px;flex-wrap:wrap;margin:0 1px;">'
-            + _liveParts.map(function (x) { return '<span>' + _esc(x) + '</span>'; }).join('') + '</div>';
+          timingHtml = '<div class="tr-timing">'
+            + _liveParts.map(function (x) { return '<span class="tr-timing-item">' + _esc(x) + '</span>'; }).join('') + '</div>';
         } else if (_sLabel || _eLabel) {
           var parts = [];
-          if (_sLabel) parts.push(_t('widget.activeTrip.route.plannedStartShort','Start') + ': ' + _sLabel);
-          if (_eLabel) parts.push(_t('widget.activeTrip.route.plannedReturnShort','Return') + ': ' + _eLabel);
-          if (parts.length) timingHtml = '<div class="tr-timing" style="font-size:9.5px;color:var(--text-tertiary,#64748b);display:flex;gap:10px;flex-wrap:wrap;margin:0 1px;">' + parts.map(function(x){return '<span>'+_esc(x)+'</span>';}).join('') + '</div>';
+          if (_sLabel) parts.push({ k: _t('widget.activeTrip.route.plannedStartShort', 'Start'), v: _sLabel });
+          if (_eLabel) parts.push({ k: _t('widget.activeTrip.route.plannedReturnShort', 'Return'), v: _eLabel });
+          if (parts.length) {
+            timingHtml = '<div class="tr-timing">'
+              + parts.map(function (p) {
+                return '<span class="tr-timing-item"><span class="tr-timing-k">' + _esc(p.k)
+                  + '</span><span class="tr-timing-v">' + _esc(p.v) + '</span></span>';
+              }).join('') + '</div>';
+          }
         }
       } catch (_) {}
     }
@@ -1836,7 +1875,8 @@
           host._trMarkers[mi].setLatLng(latlngs[mi]);
           host._trMarkers[mi].setIcon(window.L.divIcon(_markerIconOpts(mi, wps.length,
             !!(restate && restate.passed[rid]),
-            !!(restate && restate.currentId != null && restate.currentId === rid))));
+            !!(restate && restate.currentId != null && restate.currentId === rid),
+            (host._trMarkerOffsets && host._trMarkerOffsets[mi]) || 0)));
           host._trMarkers[mi].bindPopup(_popupHtml(wps[mi], mi, wps.length, stats, restate, _resupplyTags(data)), { closeButton: false });
         }
         host._trBounds = window.L.latLngBounds(lineLatLngs.length >= 2 ? lineLatLngs : latlngs);
@@ -2090,7 +2130,14 @@
     try {
       var strip = slotEl.querySelector('.tr-stats');
       if (strip && strip.innerHTML != null) {
-        strip.innerHTML = _statsCells(stats, modeHtml, data, state, onTrail).join('');
+        var stripCells = _statsCells(stats, modeHtml, data, state, onTrail);
+        strip.innerHTML = stripCells.join('');
+        if (strip.classList) {
+          strip.classList.remove('tr-stats--1');
+          strip.classList.remove('tr-stats--2');
+          var stripMod = _statsModifier(stripCells.length);
+          if (stripMod) strip.classList.add(stripMod);
+        }
       }
     } catch (_) { /* cosmetic only */ }
     try {
