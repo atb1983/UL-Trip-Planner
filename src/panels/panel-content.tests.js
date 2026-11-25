@@ -5996,14 +5996,14 @@ async function runTests() {
     // and count order (the no-bridge degradation). Keep the ORDER + subs here
     // canonical so the test measures the shipped ordering contract.
     const TAX = {
-      ORDER: ['Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
+      ORDER: ['Backpack', 'Clothing', 'Companion', 'Cook & Hydration', 'Essentials', 'Other', 'Shelter', 'Sleep'],
       label: (c) => String(c).replace(/\s*\p{Extended_Pictographic}.*$/u, '').trim(),
       color: () => '#38bdf8',
       normalizeSubcategory: (s) => String(s),
       subs: (c) => ({
-        Sleep: ['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories'],
-        Shelter: ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes'],
-        'Cook & Hydration': ['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Hydration', 'Food'],
+        Sleep: ['Accessories', 'Bag', 'Bottoms', 'Pad', 'Top'],
+        Shelter: ['Bivy', 'Groundsheet', 'Stakes', 'Tarp', 'Tent'],
+        'Cook & Hydration': ['Bottle', 'Cookware', 'Filter', 'Food', 'Hydration', 'Stove', 'Winter Fuel'],
       }[String(c)] || []),
     };
     const gcWin = loadPanel('GearClosetPanel.mjs', {
@@ -6024,11 +6024,11 @@ async function runTests() {
     t.assert(tree.map(g => g.key).join(',') === 'hiking,walk',
       'level 1 is the ACTIVITY (got ' + tree.map(g => g.key).join(',') + ')');
     const hiking = tree.find(g => g.key === 'hiking');
-    t.assert(hiking.subgroups.map(g => g.key).join(',') === 'Sleep,Shelter',
-      'level 2 is the CATEGORY in canonical order (got ' + hiking.subgroups.map(g => g.key).join(',') + ')');
+    t.assert(hiking.subgroups.map(g => g.key).join(',') === 'Shelter,Sleep',
+      'level 2 is the CATEGORY in canonical (A–Z) order (got ' + hiking.subgroups.map(g => g.key).join(',') + ')');
     const shelter = hiking.subgroups.find(g => g.key === 'Shelter');
-    t.assert(shelter.subgroups.map(g => g.key).join(',') === 'Shelter ⛺>Tent,Shelter ⛺>Tarp',
-      'level 3 is the SUBCATEGORY token in canonical order (got ' + shelter.subgroups.map(g => g.key).join(',') + ')');
+    t.assert(shelter.subgroups.map(g => g.key).join(',') === 'Shelter ⛺>Tarp,Shelter ⛺>Tent',
+      'level 3 is the SUBCATEGORY token in canonical (A–Z) order (got ' + shelter.subgroups.map(g => g.key).join(',') + ')');
     t.assert(shelter.items.length === 2 && shelter.subgroups[0].items.length === 1,
       'every level keeps its own item list for the header count');
     t.assert(shelter.subgroups[0].label === 'Tent' && shelter.subgroups[0].sub === 'Tent'
@@ -6041,12 +6041,12 @@ async function runTests() {
     // 2. The two flat modes are still offered — and stay FLAT (no subgroups).
     const flatSub = gcObj._computeGroups(ITEMS, 'subcategory');
     t.assert(flatSub.length === 4 && !flatSub[0].subgroups
-      && flatSub.map(g => g.key).join(',') === 'Sleep 🛌>Sleeping Bag,Shelter ⛺>Tent,Shelter ⛺>Tarp,Cook & Hydration 🍳>Stove'
-      && flatSub[1].key === 'Shelter ⛺>Tent',
-      'subcategory mode is still one flat level, ordered by parent category then canonical sub');
+      && flatSub.map(g => g.key).join(',') === 'Cook & Hydration 🍳>Stove,Shelter ⛺>Tarp,Shelter ⛺>Tent,Sleep 🛌>Sleeping Bag'
+      && flatSub[1].key === 'Shelter ⛺>Tarp',
+      'subcategory mode is still one flat level, ordered by parent category (A–Z) then sub (A–Z)');
     const flatCat = gcObj._computeGroups(ITEMS, 'category');
     t.assert(flatCat.length === 3 && !flatCat[0].subgroups
-      && flatCat.map(g => g.key).join(',') === 'Sleep,Shelter,Cook & Hydration',
+      && flatCat.map(g => g.key).join(',') === 'Cook & Hydration,Shelter,Sleep',
       'category mode is canonical, not count-desc (got ' + flatCat.map(g => g.key).join(',') + ')');
 
     // 3. The rendered grid/table/card walk the same tree, and the depth is on
@@ -6082,7 +6082,7 @@ async function runTests() {
         return m[2] + ':' + m[1]
           .replace(/&amp;/g, '&').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&#39;/g, "'");
       });
-    t.assert(seqOf(gridHtml).join(' | ') === '1:hiking | 2:Sleep | 3:Sleep 🛌>Sleeping Bag | 2:Shelter | 3:Shelter ⛺>Tent | 3:Shelter ⛺>Tarp | 1:walk | 2:Cook & Hydration | 3:Cook & Hydration 🍳>Stove',
+    t.assert(seqOf(gridHtml).join(' | ') === '1:walk | 2:Cook & Hydration | 3:Cook & Hydration 🍳>Stove | 1:hiking | 2:Shelter | 3:Shelter ⛺>Tarp | 3:Shelter ⛺>Tent | 2:Sleep | 3:Sleep 🛌>Sleeping Bag',
       'grid headers follow canonical category + subcategory order (got ' + seqOf(gridHtml).join(' | ') + ')');
     t.assert(atDepth(cardHtml, 1) === 2 && atDepth(cardHtml, 3) === 4,
       'the card view scan grid walks the same nested tree');
@@ -6622,6 +6622,52 @@ async function runTests() {
     // Header state (aria-sort + .sorted) is driven from applySort.
     t.assert(src.indexOf('setAttribute(\'aria-sort\'') !== -1 && src.indexOf('toggle(\'sorted\', isActive)') !== -1,
       'applySort marks the active header with aria-sort + .sorted');
+  });
+
+  // ─── GearClosetPanel: a column sort orders the WHOLE table (A–Z / Z–A) ──
+  // The reported gap: with the default Subcategory grouping, clicking Item /
+  // Model only reordered rows inside each group, so the table never read A–Z
+  // (user request 2026-11-25: "it should allow me to sort by A-Z and Z-A").
+  // An explicit header sort renders the table flat and flips on re-click.
+  await tester.group('GearClosetPanel: a column sort orders the whole table A–Z and Z–A', (t) => {
+    const sortStore = { td_gc_view: 'table', td_gc_sort: '{"field":"name","dir":"asc"}' };
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (k in sortStore ? sortStore[k] : null),
+        setItem: (k, v) => { sortStore[k] = String(v); },
+        removeItem: (k) => { delete sortStore[k]; },
+      },
+      cachedGearItems: [
+        { id: '1', name: 'Zebra Tent', weight: 1200, category: 'Shelter ⛺', subcategory: ['Shelter ⛺>Tent'] },
+        { id: '2', name: 'Apple Stove', weight: 200, category: 'Cook & Hydration 🍳', subcategory: ['Cook & Hydration 🍳>Stove'] },
+        { id: '3', name: 'Mango Pot', weight: 300, category: 'Cook & Hydration 🍳', subcategory: ['Cook & Hydration 🍳>Cookware'] },
+      ],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+    const tableHtml = () => {
+      const html = slotEl.innerHTML || '';
+      const s = html.indexOf('id="gc-view-table"');
+      const e = html.indexOf('</table>', s);
+      return (s === -1 || e === -1) ? '' : html.slice(s, e);
+    };
+    const names = () => (tableHtml().match(/class="gc-table-row"[\s\S]*?data-name="([^"]*)"/g) || [])
+      .map((m) => /data-name="([^"]*)"/.exec(m)[1]);
+    t.assert(names().join(',') === 'Apple Stove,Mango Pot,Zebra Tent',
+      'a saved ascending sort renders the whole table A–Z across groups (got ' + names().join(',') + ')');
+    t.assert(tableHtml().indexOf('class="gc-group-row"') === -1,
+      'and the table drops the group rows it was sorting inside of');
+    // The mock DOM does not parse table rows into nodes, so the click path
+    // cannot be dispatched here; it is pinned as a source contract directly
+    // above (doSort flips asc → desc). What IS behavioural is the reverse
+    // direction: the same header, saved as descending, renders Z–A.
+    sortStore.td_gc_sort = '{"field":"name","dir":"desc"}';
+    gcWin.GearClosetPanel.mount(slotEl);
+    t.assert(names().join(',') === 'Zebra Tent,Mango Pot,Apple Stove',
+      'a saved descending sort renders the whole table Z–A (got ' + names().join(',') + ')');
+    t.assert(tableHtml().indexOf('class="gc-group-row"') === -1,
+      'and the descending table is flat too');
   });
 
   // ─── GearClosetPanel table Best-for-Temperature column ─────────
@@ -11344,8 +11390,9 @@ async function runTests() {
       // VALUE now as well (renamed from 'Camp Layer'), so one vocabulary
       // covers the layer, the column and the stored sub.
       // Head and Neck come from the taxonomy's own subs list (one source of
-      // truth for the matrix columns), so the sequence is the owner's order.
-      const seq = ['Head', 'Neck', 'Accessories', 'Gloves', 'Active', 'Static', 'Shell', 'Bottom', 'Socks', 'Shoes'];
+      // truth for the matrix columns), so the sequence is the owner's order —
+      // A–Z.
+      const seq = ['Accessories', 'Active', 'Bottom', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static'];
       let prev = -1;
       let ordered = thead.length > 0;
       for (let si = 0; si < seq.length; si++) {
@@ -11354,7 +11401,7 @@ async function runTests() {
         prev = pos;
       }
       t.assert(ordered,
-        'Clothing matrix columns ordered head → torso → legs → bottom (Head, Neck, Accessories, Gloves, Active, Static, Shell, Bottom, Socks, Shoes)');
+        'Clothing matrix columns ordered A–Z (Accessories, Active, Bottom, Gloves, Head, Neck, Shell, Shoes, Socks, Static)');
     }
 
     // 1. The FULL matrix always renders — all 8 temperature groups × the 4
@@ -11724,8 +11771,8 @@ async function runTests() {
         const barCats = (html.match(/class="gop-cond-bar[^"]*" data-gop-cat="([^"]+)"/g) || [])
           .map((m) => /data-gop-cat="([^"]+)"/.exec(m)[1])
           .map((k) => k.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
-        const ORDER = ['Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter',
-          'Cook & Hydration', 'Essentials', 'Other'];
+        const ORDER = ['Backpack', 'Clothing', 'Companion', 'Cook & Hydration',
+          'Essentials', 'Other', 'Shelter', 'Sleep'];
         const rankOf = (k) => { const i = ORDER.indexOf(k); return i === -1 ? 99 : i; };
         const ranks = barCats.map(rankOf);
         t.assert(barCats.length >= 7, 'the bar strip parsed for an order check (got ' + barCats.length + ')');
@@ -12186,8 +12233,8 @@ async function runTests() {
       };
       // Head / Neck / Accessories share the engine's `acc` role but are three
       // columns now, so each one is sliced by its own position here.
-      const LAYER_ORDER = ['head', 'neck', 'acc', 'gloves', 'active', 'static', 'shell', 'bottom', 'socks', 'shoes'];
-      const LAYER_LABEL = ['Head', 'Neck', 'Accessories', 'Gloves', 'Active', 'Static', 'Shell', 'Bottom', 'Socks', 'Shoes'];
+      const LAYER_ORDER = ['acc', 'active', 'bottom', 'gloves', 'head', 'neck', 'shell', 'shoes', 'socks', 'static'];
+      const LAYER_LABEL = ['Accessories', 'Active', 'Bottom', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static'];
       const layerOffset = (row) => (/gop-cell-combo--act/.test(row.split('</td>')[1] || '') ? 2 : 1);
       const layerTd = (row, layer) => {
         const i = LAYER_ORDER.indexOf(layer);
@@ -19829,7 +19876,7 @@ async function runTests() {
     t.assert(fuelRow !== undefined && fuelRow.why === '≤ 1 °C',
       'the Winter Fuel row keeps its own tier line');
     t.assert(cookCold.map((r) => r.layer + '=' + r.why).join(', ')
-      === 'stove=always carried, winter-fuel=≤ 1 °C, cookware=always carried, filter=always carried, bottle=always carried',
+      === 'bottle=always carried, cookware=always carried, filter=always carried, stove=always carried, winter-fuel=≤ 1 °C',
       'the whole Cook kitchen states its own reason per row, and food is no longer a column at all (rows: '
         + cookCold.map((r) => r.layer + '=' + r.why).join(', ') + ')');
     // The fourth state — a role the ladder does not name anywhere — would get the

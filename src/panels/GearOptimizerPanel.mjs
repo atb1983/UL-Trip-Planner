@@ -612,44 +612,45 @@
     return list;
   }
   var TAXONOMY = {
-    ORDER: [GTX_PACK.key, 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
+    // A–Z, mirroring GearTaxonomy.ORDER (the runtime list, when present, is the
+    // owner; this literal only covers the no-taxonomy degradation).
+    ORDER: [GTX_PACK.key, 'Clothing', 'Companion', 'Cook & Hydration', 'Essentials', 'Other', 'Shelter', 'Sleep'],
     CATEGORIES: {
       'Backpack': { label: GTX_PACK.label, icon: GTX_PACK.icon, color: GTX_PACK.color,
         subs: GTX_PACK_SUBS },
       'Clothing': { label: 'Clothing', icon: '🧥', color: '#38bdf8',
         // One column per taxonomy sub, read straight from the owner. Head and
-        // Neck are the accessory role's two other FILING subs (the taxonomy
-        // lists them first, head → neck → torso order), so they get their own
-        // columns and `_chipInColumn` keeps each chip in the column it is
+        // Neck are the accessory role's two other FILING subs; each gets its
+        // own column and `_chipInColumn` keeps each chip in the column it is
         // filed under — the old `.filter(...)` here is what made a new
         // subcategory invisible in the matrix (user report 2026-11-24: "we are
         // missing the new subcategories … it should get them from 1 single
-        // source of truth").
-        // 'Others' is a FILING sub, not a body-region column: the matrix keeps
-        // the head → feet progression its row slices assume. A row filed there
+        // source of truth"). Columns are A–Z (user request 2026-11-25), like
+        // the taxonomy list they are read from.
+        // 'Others' is a FILING sub, not a body-region column. A row filed there
         // still paints in the column its NAME classifies into (`layerFor`), so
         // underwear filed Others shows in Bottoms rather than vanishing.
-        subs: _taxSubs('Clothing', ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'])
+        subs: _taxSubs('Clothing', ['Accessories', 'Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static'])
           .filter(function (s) { return s !== 'Others'; }) },
       'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
         subs: _taxSubs('Companion', ['Dog Gear', 'Dog Sleep']) },
       'Sleep': { label: 'Sleep', icon: '🛌', color: '#a78bfa',
-        subs: _taxSubs('Sleep', ['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories']) },
+        subs: _taxSubs('Sleep', ['Accessories', 'Bag', 'Bottoms', 'Pad', 'Top']) },
       'Shelter': { label: 'Shelter', icon: '⛺', color: '#60a5fa',
         // ONE ground column, not two. A groundsheet and a tent footprint are
         // the same job and the engine has always classified both as `ground`
         // (`foot` was a dead key); two adjacent columns for one role read as
         // two separate requirements. The Groundsheet column answers for either.
-        subs: _taxSubs('Shelter', ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes']) },
+        subs: _taxSubs('Shelter', ['Bivy', 'Groundsheet', 'Stakes', 'Tarp', 'Tent']) },
       'Cook & Hydration': { label: 'Cook & Hydration', icon: '🍳', color: '#f472b6',
         // One column per FILING role, and 'Food' is the only one for eating —
         // the taxonomy publishes no 'Nutrition' sub any more (user request),
         // so this list is not extended. 'Hydration' is a taxonomy sub with no
         // column here on purpose: `layerFor` answers `bottle` for it, and a
         // second column on an existing key would list every water item twice.
-        subs: _taxSubs('Cook & Hydration', ['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Food']) },
+        subs: _taxSubs('Cook & Hydration', ['Bottle', 'Cookware', 'Filter', 'Food', 'Stove', 'Winter Fuel']) },
       'Essentials': { label: 'Essentials', icon: '🧭', color: '#f59e0b',
-        subs: _taxSubs('Essentials', ['Navigation', 'Mobile', 'First Aid', 'Headlamp', 'Poles', 'Repair', 'Sun Protection']) },
+        subs: _taxSubs('Essentials', ['First Aid', 'Headlamp', 'Mobile', 'Navigation', 'Poles', 'Repair', 'Sun Protection']) },
       // 'Electronics' is the personal-electronics filing (speaker, earbuds,
       // e-reader) and 'Other' the catch-all bucket — both are subcategories a
       // row can actually be saved under, so both need a column or those chips

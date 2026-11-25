@@ -114,21 +114,22 @@ function run() {
   assert.equal(t.storageId('Cook & Hydration'), 'Cook & Hydration 🍳', 'storage id carries the icon');
 
   // ── order ───────────────────────────────────────────────────────────
-  // The pack LEADS. It is the primary carry, so its closet chip row, its pack
-  // tab and the optimizer's rail entry come before every other category — and
-  // it is in the planned set because the engine publishes a carry
-  // recommendation for every trip, which a category outside `ORDER` cannot
-  // render (the optimizer builds its columns from `subs`).
-  assert.deepEqual(norm(t.ORDER.slice()), ['Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other'],
-    'canonical display order, pack first');
+  // A–Z, one rule for categories and subcategories (user request 2026-11-25).
+  // Every surface reads its category order from this list — closet chips,
+  // pack sections, checklist, optimizer rail, coverage matrix — so this pin is
+  // the one that keeps them from drifting apart. Backpack still answers by the
+  // letter B first, which is also why it is in the planned set (the engine
+  // publishes a carry recommendation for every trip, and a category outside
+  // `ORDER` cannot be rendered: the optimizer builds its columns from `subs`).
+  assert.deepEqual(norm(t.ORDER.slice()), ['Backpack', 'Clothing', 'Companion', 'Cook & Hydration', 'Essentials', 'Other', 'Shelter', 'Sleep'],
+    'canonical display order is A–Z');
 
-  // Clothing subcategories follow the body-part progression (user request) —
-  // this is the SINGLE source of truth that GearOptimizerPanel, the Gear
-  // edit dialog and GearPackWidget mirror, so a drift here reorders every
-  // surface.
+  // Clothing subcategories are A–Z too — this is the SINGLE source of truth
+  // that GearOptimizerPanel, the Gear edit dialog and GearPackWidget mirror,
+  // so a drift here reorders every surface.
   assert.deepEqual(norm(t.subs('Clothing')),
-    ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Others'],
-    'Clothing subcategories ordered head → hands → torso → legs → bottom/feet, with the catch-all last');
+    ['Accessories', 'Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Others', 'Shell', 'Shoes', 'Socks', 'Static'],
+    'Clothing subcategories ordered A–Z');
   // The renamed subcategory VALUE (user request: "rename it anywhere else we
   // still show Camp Layer"). The old token is DATA — it is on every item saved
   // before the rename — so it must keep normalizing, and the map that owns it
@@ -164,7 +165,7 @@ function run() {
   // through the enum instead of falling back to its own raw label, which is
   // what makes `label/icon/color/subs` reachable for a real closet row.
   assert.deepEqual(norm(t.subs('Backpack')),
-    ['Pack', 'Pack Liner', 'Waterproof Cover', 'Other'],
+    ['Other', 'Pack', 'Pack Liner', 'Waterproof Cover'],
     'the category declares the ONE subcategory a stored backpack carries (Pack), which is the optimizer\'s carry column');
   assert.equal(t.icon('Backpack'), t.BACKPACK.icon, 'the category icon is the descriptor icon');
   assert.equal(t.color('Backpack'), t.BACKPACK.color, '…the colour likewise');
@@ -172,7 +173,7 @@ function run() {
   assert.equal(t.icon('Backpack 🎒'), t.BACKPACK.icon, '…and its icon');
   assert.equal(t.color('Backpack 🎒'), t.BACKPACK.color, '…and its colour');
   assert.deepEqual(norm(t.subs('Backpack 🎒')),
-    ['Pack', 'Pack Liner', 'Waterproof Cover', 'Other'], '…and its subs');
+    ['Other', 'Pack', 'Pack Liner', 'Waterproof Cover'], '…and its subs, A–Z');
   assert.equal(t.storageId('Backpack'), t.BACKPACK.storageId,
     'and the storage id the descriptor publishes is the one the enum computes');
   assert.equal(t.normalizeCategory('Backpack 🎒'), 'Backpack',
@@ -204,8 +205,8 @@ function run() {
   assert.equal(t.isBackpackSubcategory('Essentials 🧭>Pack'), true,
     'the Pack sub itself is');
   assert.deepEqual(norm(t.subs('Shelter')),
-    ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes'],
-    'Shelter subs keep their canonical order, and Footprint is gone from them');
+    ['Bivy', 'Groundsheet', 'Stakes', 'Tarp', 'Tent'],
+    'Shelter subs are A–Z, and Footprint is gone from them');
   // Footprint retired INTO Groundsheet (a footprint and a groundsheet are one
   // `ground` role), so an already-saved value still reads and still saves as
   // something the surfaces render — it is migrated, never stranded (AGENTS
@@ -429,10 +430,13 @@ function run() {
     assert.equal(t.normalizeSubcategory('Essentials 🧭>Mobile'), 'Essentials 🧭>Mobile',
       'the rename is idempotent — a migrated row does not drift on a second pass');
     // The ORDER is the reading order the matrix and the pack section render in,
-    // so Navigation → Mobile has to be the declared order, not an accident of
-    // how the array was written.
-    assert.ok(subs.indexOf('Mobile') === subs.indexOf('Navigation') + 1,
-      'the two navigation answers sit next to each other (Navigation, then Mobile)');
+    // and that order is A–Z (user request 2026-11-25), so the two answers are
+    // adjacent only by alphabet, not by curation. What still has to hold is
+    // that BOTH are published and that the list is sorted — the sub is what
+    // gives each one its own column, section and chip.
+    assert.deepEqual(subs.slice(), subs.slice().sort(function (a, b) {
+      return String(a).localeCompare(String(b), 'en', { sensitivity: 'base' });
+    }), 'Essentials subs are A–Z like every taxonomy list');
   }
 
   // ── classifyImportCategory — a foreign CSV's vocabulary ────────────────

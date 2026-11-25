@@ -1628,9 +1628,15 @@ function run() {
     vm.createContext(txSandbox);
     vm.runInContext(txSource, txSandbox, { filename: 'GearTaxonomy.mjs' });
     const order = txWindow.GearTaxonomy.ORDER.slice();
-    assert.equal(JSON.stringify(Object.keys(k.LAYER_SETS)), JSON.stringify(order),
-      'the ladder plans exactly the taxonomy ORDER (Backpack leads) — no third list');
-    assert.equal(JSON.stringify(Object.keys(ENGINE_FIXTURE.coverageModel)), JSON.stringify(order),
+    // The claim is about the SET, not the object's key order: `LAYER_SETS` and
+    // the documented model are read by key, and the taxonomy's display order is
+    // A–Z (2026-11-25) while these literals stay in the historical writing
+    // order. Comparing sorted copies keeps the drift guard and stops a display
+    // sort from forcing two edits in two unrelated files.
+    const sorted = (arr) => arr.slice().sort();
+    assert.equal(JSON.stringify(sorted(Object.keys(k.LAYER_SETS))), JSON.stringify(sorted(order)),
+      'the ladder plans exactly the taxonomy ORDER set (Backpack included) — no third list');
+    assert.equal(JSON.stringify(sorted(Object.keys(ENGINE_FIXTURE.coverageModel))), JSON.stringify(sorted(order)),
       'and the documented coverage model covers exactly that set');
     assert.equal(order[0], 'Backpack',
       'the pack LEADS the order — the pack is the primary carry, so its group, tab and rail entry come first');

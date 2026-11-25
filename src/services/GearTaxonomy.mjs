@@ -84,8 +84,16 @@ const BACKPACK = Object.freeze({
   storageId: 'Backpack 🎒',
 });
 
+// A–Z, and that is the whole rule (user request 2026-11-25: "make the
+// categories and subcategories sorted A-Z in the canonical place … and in
+// other places where we display the categories and subcategories"). Every
+// surface that renders a category row or group reads this list for its order,
+// so sorting here sorts the closet chips, the pack sections, the checklist,
+// the optimizer rail and the coverage matrix together. Backpack still leads by
+// alphabet, so the pack-first precedence the earlier hand order gave it is
+// preserved without a special case.
 const ORDER = Object.freeze([
-  'Backpack', 'Clothing', 'Companion', 'Sleep', 'Shelter', 'Cook & Hydration', 'Essentials', 'Other',
+  'Backpack', 'Clothing', 'Companion', 'Cook & Hydration', 'Essentials', 'Other', 'Shelter', 'Sleep',
 ]);
 
 // Canonical category → { label, icon, color, subs }. `subs` is the display
@@ -112,15 +120,18 @@ const CATEGORIES = Object.freeze({
   // stays the DEFAULT answer for an unfiled pack row.
   'Backpack': {
     label: BACKPACK.label, icon: BACKPACK.icon, color: BACKPACK.color,
-    subs: Object.freeze(['Pack', 'Pack Liner', 'Waterproof Cover', 'Other']),
+    subs: Object.freeze(['Other', 'Pack', 'Pack Liner', 'Waterproof Cover']),
   },
   'Clothing': {
     label: 'Clothing', icon: '🧥', color: '#38bdf8',
-    // Clothing subcategory ORDER is the body-part progression (user request):
-    // head (Head, Neck) → hands (Gloves) → torso (Active Layer, Static, Shell)
-    // → legs (Bottoms) → bottom/feet (Socks, Shoes). This is the SINGLE source
+    // Clothing subcategory ORDER is A–Z (user request 2026-11-25), like every
+    // other list here and like every category list. It used to be the
+    // body-part progression (head → hands → torso → legs → feet), which reads
+    // well on a body but made the same list impossible to scan in the closet
+    // chips, the pack's empty-sub row and the optimizer columns: the reader
+    // had to remember the anatomy to find "Socks". This is the SINGLE source
     // of truth — GearOptimizerPanel, GearEditDialog, GearPackWidget and
-    // GearClosetPanel all render their Clothing subs in this order.
+    // GearClosetPanel all render their Clothing subs from it.
     //
     // 'Head' and 'Neck' are the two filing targets the item's own name can
     // answer (a beanie is headwear, a buff is neckwear). 'Accessories' stays as
@@ -133,7 +144,7 @@ const CATEGORIES = Object.freeze({
     // It is a FILING target, not a new requirement: the engine still classifies
     // the row's ROLE from its name (`layerFor` reads "underwear" as `bottom`),
     // so the optimizer keeps advising the layer it belongs to.
-    subs: Object.freeze(['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Others']),
+    subs: Object.freeze(['Accessories', 'Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Others', 'Shell', 'Shoes', 'Socks', 'Static']),
   },
   'Companion': {
     label: 'Companion', icon: '🐕', color: '#52d399',
@@ -141,7 +152,7 @@ const CATEGORIES = Object.freeze({
   },
   'Sleep': {
     label: 'Sleep', icon: '🛌', color: '#a78bfa',
-    subs: Object.freeze(['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories']),
+    subs: Object.freeze(['Accessories', 'Bag', 'Bottoms', 'Pad', 'Top']),
   },
   'Shelter': {
     label: 'Shelter', icon: '⛺', color: '#60a5fa',
@@ -153,7 +164,7 @@ const CATEGORIES = Object.freeze({
     // `SUBCATEGORY_ALIASES` below reads and rewrites them as `Groundsheet`.
     // Name-based classification keeps the word (see `layerFor`'s `ground`
     // tokens), so an item merely NAMED "Tent Footprint" still files correctly.
-    subs: Object.freeze(['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes']),
+    subs: Object.freeze(['Bivy', 'Groundsheet', 'Stakes', 'Tarp', 'Tent']),
   },
   'Cook & Hydration': {
     label: 'Cook & Hydration', icon: '🍳', color: '#f472b6',
@@ -179,7 +190,7 @@ const CATEGORIES = Object.freeze({
     // value is DATA (written onto every gear item), so this is a rename and not
     // a caption edit — `SUBCATEGORY_ALIASES` below reads it as 'Food' and the
     // same one-pass migrations that handle 'Camp Layer' rewrite it.
-    subs: Object.freeze(['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Hydration', 'Food']),
+    subs: Object.freeze(['Bottle', 'Cookware', 'Filter', 'Food', 'Hydration', 'Stove', 'Winter Fuel']),
   },
   'Essentials': {
     label: 'Essentials', icon: '🧭', color: '#f59e0b',
@@ -212,7 +223,7 @@ const CATEGORIES = Object.freeze({
     // longer one of this category's own subs, so `resolveCategory`'s unique-owner
     // rule relocates them to Other on read, and the one-pass heal rewrites the
     // stored category.
-    subs: Object.freeze(['Navigation', 'Mobile', 'First Aid', 'Headlamp', 'Poles', 'Repair', 'Sun Protection']),
+    subs: Object.freeze(['First Aid', 'Headlamp', 'Mobile', 'Navigation', 'Poles', 'Repair', 'Sun Protection']),
   },
   'Other': {
     label: 'Other', icon: '📦', color: '#94a3b8',
@@ -528,8 +539,8 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // 2026-11-26), and the import table names the object so a CSV row that named only the object
   // fell past every rule to Other. Placed BEFORE First Aid so the earlier rule
   // wins, exactly as the detector orders them.
-  { re: /\b(toothbrush(?:es)?|tooth ?paste|tooth powder|dental|\bfloss\b|mouth ?wash|tongue scraper|soap|body wash|shampoo|deodorant|razor|hairbrush|\bwipes\b|sanitizer|hand gel|hygiene|toilet paper)\b/, category: 'Other', sub: 'Hygiene' },
-  { re: /\b(first aid|med ?kit|medkit|survival|whistles?|tick card)\b/, category: 'Essentials', sub: 'First Aid' },
+  { re: /\b(toothbrush(?:es)?|tooth ?paste|tooth powder|dental|\bfloss\b|mouth ?wash|tongue scraper|soap|body wash|shampoo|deodorant|razor|hairbrush|\bwipes\b|sanitizer|hand gel|hygiene|toilet paper|trowels?|cathole|\btoilet\b|tick cards?|tick removers?|tick twisters?|wag bags?)\b/, category: 'Other', sub: 'Hygiene' },
+  { re: /\b(first aid|med ?kit|medkit|survival|whistles?)\b/, category: 'Essentials', sub: 'First Aid' },
   { re: /\b(repair|tools?|multi ?tools?|multitools?|knives?|knife|shovels?|spades?|pumps?|screwdrivers?|wrenches?|pliers?)\b/, category: 'Essentials', sub: 'Repair' },
   { re: /\b(sun ?protect(?:ion)?|sunscreens?|sun cream|lip balm|balsam|spf)\b/, category: 'Essentials', sub: 'Sun Protection' },
   { re: /\b(navigation|compass|maps?|gps)\b/, category: 'Essentials', sub: 'Navigation' },
@@ -1024,9 +1035,15 @@ function subColor(key, sub) {
   return _hslToHex(hue, sat, lig);
 }
 
+// Always A–Z. The arrays above are authored sorted, and this re-sorts the copy
+// so a category that gains a sub in the wrong place cannot render out of order
+// on any surface — the guarantee lives in the reader, not in the author's care.
 function subs(key) {
   const m = meta(key);
-  return m ? m.subs.slice() : [];
+  if (!m) return [];
+  return m.subs.slice().sort(function (a, b) {
+    return String(a).localeCompare(String(b), 'en', { sensitivity: 'base' });
+  });
 }
 
 /** The emoji-suffixed STORAGE id ('Clothing 🧥', 'Cook & Hydration 🍳',
