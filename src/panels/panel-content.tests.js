@@ -5335,8 +5335,8 @@ async function runTests() {
     gcWin.GearClosetPanel.mount(slotEl);
 
     t.assert(slotEl.querySelector('#gc-filter-pill') !== null
-      && slotEl.querySelectorAll('.gc-filter-item').length === 3,
-      'the ribbon ships the ⚡ Filters pill with its three options');
+      && slotEl.querySelectorAll('.gc-filter-item').length === 4,
+      'the ribbon ships the ⚡ Filters pill with its four options');
     t.assert(slotEl.querySelector('.gc-toolbar-row--search') === null,
       'the old stacked search row is gone (one ribbon row)');
     const ribbonHtml = slotEl.innerHTML || '';
@@ -5429,6 +5429,65 @@ async function runTests() {
     t.assert(visibleCount('.gc-card') === 1,
       'Heavy at 1000g keeps only the 1200g item (the 300g one drops)');
     toggle('heavy');
+  });
+
+  // ─── GearClosetPanel: the No weight filter shows only the unweighable rows ──
+  // User request 2026-11-25: "include another filter that allows me to display
+  // only the items with 0 or emtpy weight". A stored 0 and a missing weight
+  // both render `data-weight="0"`, and both are rows every total has to skip,
+  // so one lens covers the two shapes the user named.
+  await tester.group('GearClosetPanel: the No weight quick filter keeps only the 0 g / empty-weight items', (t) => {
+    const lsStore = {};
+    const lsSpy = {
+      getItem: (k) => (k in lsStore ? lsStore[k] : null),
+      setItem: (k, v) => { lsStore[k] = String(v); },
+      removeItem: (k) => { delete lsStore[k]; },
+    };
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      localStorage: lsSpy,
+      cachedGearItems: [
+        { id: '1', name: 'Zero Socks', weight: 0, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range8_12', bestForActivity: 'hiking' },
+        { id: '2', name: 'Unweighed Tent', category: 'Shelter', bestForActivity: 'hiking' }, // empty weight
+        { id: '3', name: 'Weighed Tent', weight: 1200, category: 'Shelter', bestForActivity: 'hiking' },
+      ],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const filterRow = slotEl.querySelector('.gc-filter-item[data-filter="weightless"]');
+    t.assert(filterRow !== null, 'the quick-filter menu offers a No weight option');
+    t.assert(filterRow.querySelector('.gc-filter-thr') === null,
+      'it has no threshold to type — the rule is "nothing recorded"');
+
+    // Query the three view copies SEPARATELY: the harness's mock
+    // querySelectorAll does not resolve a comma selector, and each view keeps
+    // its own copy of the same data-idx.
+    const visible = (idx) => {
+      const sels = ['.gc-card', '.vis-card', '.gc-table-row'];
+      for (const sel of sels) {
+        const els = slotEl.querySelectorAll(sel);
+        for (let i = 0; i < els.length; i++) {
+          if (els[i].getAttribute('data-idx') === String(idx)) return (els[i].style.display || '') !== 'none';
+        }
+      }
+      return false;
+    };
+    t.assert(visible(0) && visible(1) && visible(2), 'precondition: every item is visible before filtering');
+
+    // ONE press, ONE toggle: the panel binds its controls once per rendered
+    // DOM (see `_bindEvents`), so a click must not need a second one.
+    filterRow.dispatchEvent({ type: 'click' });
+    t.assert(JSON.parse(lsStore['td_gc_quick_filters'] || '{}').weightless === true,
+      'the choice persists to td_gc_quick_filters');
+    t.assert(slotEl.querySelector('#gc-filter-badge').textContent === '1',
+      'the badge counts the No weight filter');
+    t.assert(visible(0) && visible(1) && !visible(2),
+      'only the 0 g and empty-weight items remain (the 1200 g tent is hidden)');
+
+    filterRow.dispatchEvent({ type: 'click' });
+    t.assert(visible(0) && visible(1) && visible(2) && slotEl.querySelector('#gc-filter-badge').hasAttribute('hidden'),
+      'toggling it off restores the full list and hides the badge');
   });
 
   // ─── GearClosetPanel: filtering to nothing says so where the rows were ───
