@@ -1625,6 +1625,34 @@
         isMust: true,
         description: "Thermal cycling tights for cold rides — windproof knees and full leg coverage.",
       },
+      // One row per foot sport: the gap-fill suggestion names the garment the
+      // trip's activity actually wears (a walking trip is not handed a runner's
+      // shoe — user report 2026-11-25). The engine's window starts at 0–2 °C in
+      // every case: sub-zero belongs to Insulated Boots.
+      {
+        id: "suggest-walking-shoes",
+        name: "Walking Shoes",
+        icon: "🥾",
+        layer: "shoes",
+        weightGrams: 480,
+        weightDisplay: "480 g",
+        tempBands: ["range0_2", "range2_5", "range5_8", "range8_12", "range12_15"],
+        activities: ["walk"],
+        isMust: true,
+        description: "Supportive everyday walking shoes with a cushioned sole for road-and-path distance.",
+      },
+      {
+        id: "suggest-hiking-shoes",
+        name: "Hiking Shoes",
+        icon: "🥾",
+        layer: "shoes",
+        weightGrams: 520,
+        weightDisplay: "520 g",
+        tempBands: ["range0_2", "range2_5", "range5_8", "range8_12", "range12_15"],
+        activities: ["hiking"],
+        isMust: true,
+        description: "Low-cut hiking shoes with a protective rand and a lugged outsole for trail distance.",
+      },
       {
         id: "suggest-trail-shoes",
         name: "Trail Running Shoes",
@@ -1633,7 +1661,7 @@
         weightGrams: 520,
         weightDisplay: "520 g",
         tempBands: ["lt0", "range0_2", "range2_5", "range5_8", "range8_12", "range12_15"],
-        activities: ["walk", "hiking", "running"],
+        activities: ["running"],
         isMust: true,
         description: "High-traction quick-draining trail footwear engineered for rocky and muddy terrain.",
       },
