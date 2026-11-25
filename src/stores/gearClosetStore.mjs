@@ -99,6 +99,39 @@ function readPersisted() {
 }
 
 /**
+ * Normalize a category/subcategory pair that disagrees about which category
+ * owns the sub (`Essentials 🧭` + `Essentials 🧭>Hygiene` after Hygiene moved
+ * to Other). The rule is the taxonomy's own (`correctedCategoryPair` — the
+ * write side of `resolveCategory`), applied to the SHARED objects so every
+ * reader of the one list sees the corrected pair.
+ *
+ * Why here and not only in the one-pass heal: `appDataStore.getGearList()`
+ * heals and persists, but the panel and the pack read THIS store, which does
+ * not pass through it. A closet fetched from the server therefore kept showing
+ * a moved sub under its old category until something else happened to rewrite
+ * storage (user report 2026-11-25: a Hygiene item still listed under
+ * Essentials although the taxonomy had moved it to Other). Dirty-detecting per
+ * item, so a clean list is returned byte-identical and a second read is a
+ * no-op.
+ */
+function _healPairs(items) {
+  if (!Array.isArray(items) || !items.length) return items;
+  let tax = null;
+  try { tax = (typeof window !== 'undefined') ? window.GearTaxonomy : null; } catch (_) { tax = null; }
+  if (!tax || typeof tax.correctedCategoryPair !== 'function') return items;
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (!item) continue;
+    let pair = null;
+    try { pair = tax.correctedCategoryPair(item); } catch (_) { pair = null; }
+    if (!pair) continue;
+    item.category = pair.category;
+    if (item.subcategory != null) item.subcategory = pair.subcategory;
+  }
+  return items;
+}
+
+/**
  * The current closet. A NON-EMPTY global wins; otherwise storage is consulted
  * and cached back into the global. An empty global never shadows a populated
  * store - that guard is bug 2 above and it is the reason `isArray` is not
@@ -107,11 +140,11 @@ function readPersisted() {
 function read() {
   if (typeof window === 'undefined') return [];
   let cur = window[GLOBAL];
-  if (Array.isArray(cur) && cur.length) return cur;
+  if (Array.isArray(cur) && cur.length) return _healPairs(cur);
   const persisted = readPersisted();
   if (persisted && persisted.length) {
     try { window[GLOBAL] = persisted; } catch (_) { /* noop */ }
-    return persisted;
+    return _healPairs(persisted);
   }
   // Nothing anywhere. An empty closet is a real state, not a missing read.
   try { if (!Array.isArray(cur)) window[GLOBAL] = []; } catch (_) { /* noop */ }
