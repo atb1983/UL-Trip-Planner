@@ -6073,7 +6073,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearCloset.keep': 'Keep',
     // ── Gear Optimizer panel i18n keys (en) — classic include panel (EN+ES) ──
     'panel.gearOptimizer.title': 'Gear Optimizer',
-    'panel.gearOptimizer.offlineReady': 'Gear optimizer available offline from this device',
     'panel.gearOptimizer.subtitle': 'Multi-season layering matrix &amp; adaptive gap solver',
     'panel.gearOptimizer.condSub': 'Temperature × activity matrix, derived live from your Gear Closet',
     'panel.gearOptimizer.openFull': 'Open Gear Optimizer',
@@ -17804,7 +17803,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearCloset.keep': 'Conservar',
     // ── Gear Optimizer panel i18n keys (es) — classic include panel (EN+ES) ──
     'panel.gearOptimizer.title': 'Optimizador de Equipo',
-    'panel.gearOptimizer.offlineReady': 'Optimizador de equipo disponible sin conexión en este dispositivo',
     'panel.gearOptimizer.subtitle': 'Matriz de capas multi-temporada y solucionador adaptativo de huecos',
     'panel.gearOptimizer.condSub': 'Matriz de temperatura × actividad, derivada en vivo de tu Armario de Equipo',
     'panel.gearOptimizer.openFull': 'Abrir Optimizador de Equipo',
