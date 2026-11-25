@@ -1970,6 +1970,21 @@
       if (dupes.groups[gi].kind === 'exact') dupExact++;
       else dupRedundant++;
     }
+    // NO RECORDED WEIGHT is a finding of its own (user request 2026-11-25:
+    // "also include if some elements got 0grs we need to flag those"). The
+    // duplicate scan already refuses to sell a 0 g item, and the pack refuses
+    // to recommend one; that left the owner with no surface saying WHICH items
+    // the totals cannot weigh. The digest names them so the number in every
+    // total is explainable, and the pill filters the closet to the same rows.
+    var weightless = [];
+    for (var wl = 0; wl < list.length; wl++) {
+      if (_itemWeightG(list[wl]) > 0) continue;
+      weightless.push({
+        idx: wl,
+        name: String(list[wl].name || list[wl].item || 'Item'),
+        category: _itemCategory(list[wl])
+      });
+    }
     return {
       snapshot: {
         totalItems: totalItems, totalWeight: totalWeight, baseWeight: baseWeight,
@@ -1981,11 +1996,13 @@
       // cards/rows), so the shared _recoFindIdxSet can map keys to indices.
       items: list,
       coverage: coverage, kitCoverage: kitCoverage, gaps: gaps, dupes: dupes,
+      weightless: weightless,
       findings: {
         coveragePct: (hasClothing && coverage.total) ? Math.round(((coverage.covered + coverage.partial * 0.5) / coverage.total) * 100) : null,
         gaps: gaps.length,
         duplicates: dupExact,
         redundant: dupRedundant,
+        weightless: weightless.length,
         shed: dupes.drop
       }
     };
@@ -6459,6 +6476,7 @@
       : _t('panel.gearCloset.recoGaps', 'gap areas')));
     if (f && f.duplicates) parts.push('<strong>' + f.duplicates + '</strong> ' + _t('panel.gearCloset.recoDup', 'dup'));
     if (f && f.redundant) parts.push('<strong>' + f.redundant + '</strong> ' + _t('panel.gearCloset.recoRedundant', 'redundant'));
+    if (f && f.weightless) parts.push('<strong>' + f.weightless + '</strong> ' + _t('panel.gearCloset.recoNoWeight', 'no weight'));
     return ico + (parts.length ? parts.join(' · ') : _t('panel.gearCloset.recoRecommendations', 'Recommendations'));
   }
 
@@ -6490,6 +6508,8 @@
           + (f.shed ? ' · ' + _esc(_t('panel.gearCloset.recoShed', 'shed')) + ' <strong>' + _fmtWeight(f.shed) + '</strong>' : ''))
       + pill(f.redundant === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn', 'redundant', _t('panel.gearCloset.findRedundantTitle', 'Filter to the redundant same-role items'),
         _gcSvg('svgRepeat', _GCR_REPEAT), '<strong>' + f.redundant + '</strong> ' + _esc(_t('panel.gearCloset.recoRedundant', 'redundant')))
+      + pill((f.weightless || 0) === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn', 'weightless', _t('panel.gearCloset.findNoWeightTitle', 'Filter to the items with no recorded weight'),
+        _gcSvg('svgScale', '⚖️'), '<strong>' + (f.weightless || 0) + '</strong> ' + _esc(_t('panel.gearCloset.recoNoWeight', 'no weight')))
       + '</div>';
   }
 
@@ -6498,7 +6518,8 @@
     coverage: _t('panel.gearCloset.findCoverage', '🧥 Coverage items'),
     gaps: _t('panel.gearCloset.findGaps', '🩹 Gap-related Clothing'),
     dup: _t('panel.gearCloset.findDup', '♻️ Duplicates'),
-    redundant: _t('panel.gearCloset.findRedundant', '🔁 Redundant')
+    redundant: _t('panel.gearCloset.findRedundant', '🔁 Redundant'),
+    weightless: _t('panel.gearCloset.findNoWeight', '⚖️ Missing weights')
   };
 
   // Active pill-driven find filter on the closet list — { key, idSet, label }.
@@ -6545,6 +6566,14 @@
       return set;
     }
     var items2 = Array.isArray(data.items) ? data.items : [];
+    // weightless → every item whose weight the totals cannot count, whatever
+    // its category (an unweighed tent is as unwiegheable as a sock).
+    if (key === 'weightless') {
+      for (var wi = 0; wi < items2.length; wi++) {
+        if (_itemWeightG(items2[wi]) <= 0) set[_recoItemKey(items2[wi], wi)] = true;
+      }
+      return set;
+    }
     var kit = GK || _recoGk();
     var cov = data.coverage;
     var rows = cov && cov.rows ? cov.rows : [];
@@ -6817,6 +6846,18 @@
       dupHtml = '<div class="gcr-empty gcr-empty--ok">🎉 ' + _t('panel.gearCloset.noDuplicates', 'No obvious duplicates — everything earns its weight.') + '</div>';
     }
 
+    // Missing weights: the items every total has to skip. Reuses the gaps list
+    // styling (category · name) so the digest stays one visual vocabulary.
+    var noWtHtml;
+    if (data.weightless && data.weightless.length) {
+      noWtHtml = '<ul class="gcr-gaps">' + data.weightless.map(function (it) {
+        return '<li class="gcr-gap"><span class="gcr-gap-band">' + _esc(it.category) + '</span>'
+          + '<span class="gcr-gap-missing">' + _esc(it.name) + ' · ' + _t('panel.gearCloset.recoNoWeight', 'no weight') + '</span></li>';
+      }).join('') + '</ul>';
+    } else {
+      noWtHtml = '<div class="gcr-empty gcr-empty--ok">🎉 ' + _t('panel.gearCloset.recoNoWeightOk', 'Every item has a recorded weight.') + '</div>';
+    }
+
     return '<div class="gcr-modal" role="dialog" aria-modal="true" aria-labelledby="gcr-title">'
       + '<div class="gcr-head">'
       // ONE MARK, NOT TWO. The icon tile carries the plate glyph, so the title
@@ -6840,6 +6881,8 @@
       + '<section class="gcr-sec" data-gcr-sec="dupes"><div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgTrash', '♻️') + '</span><span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoDuplicates', '♻️ Duplicates &amp; things to sell')) + '</span>'
       + (data.dupes.count ? ' <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoKeepLightest', 'keep the lightest · shed') + ' ' + _fmtWeight(data.dupes.drop) + '</span>' : '') + '</div>'
       + dupHtml + '</section>'
+      + '<section class="gcr-sec" data-gcr-sec="weightless"><div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgScale', '⚖️') + '</span><span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoWeightless', '⚖️ Missing weights')) + '</span> <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoWeightlessSub', 'Items with no recorded weight — no total can count them') + '</span></div>'
+      + noWtHtml + '</section>'
       + '</div>'
       + '</div>';
   }
