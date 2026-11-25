@@ -267,6 +267,32 @@
   }
 
   /**
+   * The compact card's on-trail summary: what is LEFT in the pack and on the
+   * plan, from the same rows, store and intake log this dialog's bars read. The
+   * card used to answer that question with the briefing's carry totals, which
+   * say what was packed, not what remains (user request 2026-11-25: "see how
+   * much we have left"). One owner, two surfaces, no second arithmetic.
+   */
+  function onTrailCardSummary() {
+    var items = _items();
+    var state = _dayState(todayISO());
+    var progress = _progress(items);
+    var totals = onTrailTotals(items, state, progress);
+    var supply = onTrailSupply(items, state, progress, _readIntake());
+    return {
+      hasPlan: items.length > 0,
+      waterLeftL: supply.leftL,
+      waterCarryL: supply.totalL,
+      waterLoggedL: supply.loggedL,
+      mealsLeft: Math.max(0, totals.mealsTotal - totals.mealsLogged),
+      mealsTotal: totals.mealsTotal,
+      mealsLogged: totals.mealsLogged,
+      logged: totals.logged,
+      total: totals.total
+    };
+  }
+
+  /**
    * The resupply block: what the pack holds, and the one-press actions that
    * change it — refill from a found source, or log water drunk. The undo press
    * appears only when there is a refill to take back.
@@ -1294,6 +1320,10 @@
       // ("water carry" for a drink, "supply" for a resupply). A group is the
       // honest answer there: there is no one row the door could claim.
       var focusGroup = String((opts && opts.group) || '').trim();
+      // …and an optional RECIPE: the compact card's meal recommendation shows
+      // the same step-by-step the row's 👣 opens, without making the reader
+      // find the row first (user request 2026-11-25).
+      var guideName = String((opts && opts.guide) || '').trim();
       var api = show({
         title: _t('widget.hydration.onTrailTitle', 'On trail'),
         messageHtml: onTrailBodyHtml(items, _dayState(day), {
@@ -1437,6 +1467,10 @@
               _openCook(name);
             }
           };
+          // A meal recommendation's "Steps" door lands straight on the guide.
+          // `openGuide` falls back to the panel when the meal has no method, so
+          // a shared name can never open an empty pane.
+          if (guideName) openGuide(guideName, null);
           overlay.addEventListener('click', function (event) {
             var target = event && event.target;
             if (!target || typeof target.closest !== 'function') return;
@@ -1582,5 +1616,5 @@ export {
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,
   onTrailTripTotals, onTrailTripHtml, onTrailReplyText,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
-  logOnTrailRefill, logOnTrailUse, undoOnTrailRefill
+  logOnTrailRefill, logOnTrailUse, undoOnTrailRefill, onTrailCardSummary
 };

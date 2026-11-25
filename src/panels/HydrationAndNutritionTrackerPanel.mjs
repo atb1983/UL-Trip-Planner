@@ -10908,6 +10908,18 @@ function _packOpenHtml() {
             return true;
           } catch (_) { return false; }
         };
+        // DOES this meal HAVE a step-by-step? A recommendation may only offer
+        // the door when the guide exists (user request 2026-11-25), and the
+        // panel is the owner of that answer — the compact card must not guess
+        // from the item's type. Same meal lookup + step builder the pane uses.
+        window.HydrationAndNutritionTrackerPanel.mealStepsFor = function (name) {
+          if (!name) return 0;
+          try {
+            var meal = cookGuideMeal(String(name));
+            if (!meal) return 0;
+            return _cookStepsFor(_mealIngredients(meal), _mealMethod(meal)).length;
+          } catch (_) { return 0; }
+        };
       } catch (_) { /* a frozen global leaves the panel itself usable */ }
     }
 
