@@ -6972,6 +6972,27 @@ function _scanTripTemps(dayArr, draft) {
     return false;
   }
 
+  /** What a BAG counts as when a stored type claims it is consumable.
+   *
+   *  A bag, pack or belt is never eaten. Imported closet gear often carries
+   *  `weightType: 2` (the consumable default) regardless of what the item is,
+   *  so a chest bag read "Counts As: Consumable" and its grams landed in the
+   *  food/water figure (user report 2026-11-25: "a bag isn't consumable — it
+   *  should be Worn or Carry"). The item's declared type is a DEFAULT, so this
+   *  clamp may overrule it; the reader's own pill choice still wins above it.
+   *
+   *  Body-worn carry answers Worn (a chest bag / waist belt rides on the body);
+   *  the pack itself answers Carry, because the sack is the base weight.
+   */
+  function _bagCountsAs(name, item) {
+    var nm = String(name || (item && (item.name || item.item)) || '').toLowerCase();
+    if (!nm && !item) return '';
+    if (/\b(chest (?:bags?|packs?)|waist (?:bags?|belts?|packs?)|sport belts?|fanny packs?|bumbags?|hip (?:bags?|packs?|belts?)|lumbar (?:packs?|belts?)|pouches?|holsters?|satchels?)\b/.test(nm)) return 'worn';
+    if (/\b(backpacks?|rucksacks?|daypacks?|fastpacks?|packs?)\b/.test(nm)) return 'carry';
+    if (item && _catOfItem(item) === 'Backpack') return 'carry';
+    return '';
+  }
+
   /** What this row COUNTS AS, when the renderer knows a layer the item itself
    *  may not state.
    *
@@ -7035,13 +7056,19 @@ function _scanTripTemps(dayArr, draft) {
     if (key && Object.prototype.hasOwnProperty.call(map, key)) return 'carry';
     var t = '';
     try { t = _wtType(item); } catch (_) { t = ''; }
-    if (t === 'worn' || t === 'consumable') return t;
+    if (t === 'worn' || t === 'consumable') {
+      // A carry item's stored Consumable is a data default contradicted by the
+      // item itself — see `_bagCountsAs`. A reader's stored pill choice was
+      // answered above and is untouched.
+      if (t === 'consumable') return _bagCountsAs(name, item) || t;
+      return t;
+    }
     // Any OTHER non-empty `weightType` ('carry', 'base', 'wear') is the item
     // DECLARING carry; only a row that states nothing at all is inferred.
     if (t) return 'carry';
     // Consumed is tried before worn: a name cannot be both, and `food` is the
     // more specific of the two claims.
-    if (_isConsumedLayer(name)) return 'consumable';
+    if (_isConsumedLayer(name)) return _bagCountsAs(name, item) || 'consumable';
     if (item && _catOfItem(item) === 'Sleep') return 'carry';
     if (item) {
       // An item that already carries its resolved layer (a ghost, an engine
