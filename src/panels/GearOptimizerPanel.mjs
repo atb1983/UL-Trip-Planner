@@ -4851,17 +4851,33 @@
   // the Pack Summary report the SAME totals for the SAME simulated trip
   // (they previously disagreed: the drawer counted food/bottles as packed
   // while the summary counted them as consumables on top of the estimate).
-  // worn = worn on the body (active layer, socks/shoes, warm-weather
-  // bottoms, rain/snow shell, sun protection / InReach); consumable =
+  // worn = the garment is ON your body for these conditions; consumable =
   // food & bottles — owned items ADD to the baseline Food/Water estimate
   // (the estimate covers consumables you don't own; never double-counted
   // within one surface); everything else is packed in the bag.
+  //
+  // WORN IS THE BODY COLUMNS, not a weather guess. Head, neck, gloves, active,
+  // shell, bottom, socks and shoes are the matrix's own rows: a garment the
+  // table picked for these conditions is being worn, and the pack exists to
+  // carry the SPARES (the static insulation layer and the Accessories
+  // catch-all). Only active/socks/shoes used to answer `worn` — bottoms needed
+  // >10 °C and a shell needed rain/snow — so a 5–7 °C walking kit drew its
+  // beanie, buff, gloves, windbreaker and trousers inside the bag while the
+  // Load Map, which reads these roles verbatim, listed them as worn on the
+  // body nowhere (user report 2026-11-25: "the shell category should be
+  // counted as worn in body, head and neck, gloves, bottom, socks, and
+  // shoes").
   function _simRole(it, catKey) {
     if (catKey === 'Clothing') {
-      if (['active', 'socks', 'shoes'].indexOf(it.layer) !== -1) return 'worn';
-      if (it.layer === 'bottom' && _simTemp > 10) return 'worn';
-      var wxToken = _simWeatherToken();
-      if (it.layer === 'shell' && (wxToken === 'rain' || wxToken === 'snow')) return 'worn';
+      /* Head and Neck share the engine's one `acc` role and are told apart by
+         their filing sub — the same question `_chipInColumn` asks to decide
+         which column a chip is painted in. Catalog picks carry no stored sub,
+         so they are resolved from their name by the same taxonomy rule. */
+      if (it.layer === 'acc') {
+        var accSub = it.filingSub || _filingSubFor(it, catKey, 'acc');
+        return (accSub === 'Head' || accSub === 'Neck') ? 'worn' : 'packed';
+      }
+      if (['gloves', 'active', 'shell', 'bottom', 'socks', 'shoes'].indexOf(it.layer) !== -1) return 'worn';
       return 'packed';
     }
     // A BOTTLE is a vessel, not a consumable: it is gear you carry, and the
