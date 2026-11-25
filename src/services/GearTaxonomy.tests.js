@@ -68,17 +68,25 @@ function run() {
   assert.equal(t.iconName('Nutrition 🍳'), 'svgFlame', 'renamed category resolves through normalizeCategory');
   assert.equal(t.subIconName('Shelter', 'Tent'), 'svgCamp', 'Shelter>Tent names the camp mark');
   assert.equal(t.subIconName('Essentials', 'First Aid'), 'svgBandage', 'Essentials>First Aid names the bandage mark');
+  // Head and Neck are INDEPENDENT accessory subs: each has its own mark, and
+  // the two must never collapse back onto the shared tag glyph.
+  assert.equal(t.subIconName('Clothing', 'Head'), 'svgBeanie', 'Clothing>Head names the beanie mark');
+  assert.equal(t.subIconName('Clothing', 'Neck'), 'svgScarf', 'Clothing>Neck names the scarf mark');
 
   const svgTax = loadTaxonomy({
     svgShirt: '<svg class="shirt"></svg>',
     svgFlame: '<svg class="flame"></svg>',
     svgCamp: '<svg class="camp"></svg>',
-    svgBandage: '<svg class="bandage"></svg>'
+    svgBandage: '<svg class="bandage"></svg>',
+    svgBeanie: '<svg class="beanie"></svg>',
+    svgScarf: '<svg class="scarf"></svg>'
   });
   assert.equal(svgTax.iconSvg('Clothing 🧥'), '<svg class="shirt"></svg>', 'category chrome mark comes from UL_ICONS');
   assert.equal(svgTax.iconSvg('Cook & Hydration'), '<svg class="flame"></svg>', 'Cook & Hydration uses the flame mark');
   assert.equal(svgTax.subIconSvg('Shelter', 'Tent'), '<svg class="camp"></svg>', 'Tent sub mark comes from UL_ICONS');
   assert.equal(svgTax.subIconSvg('Essentials', 'First Aid'), '<svg class="bandage"></svg>', 'First Aid sub mark comes from UL_ICONS');
+  assert.equal(svgTax.subIconSvg('Clothing', 'Head'), '<svg class="beanie"></svg>', 'Head renders the beanie mark');
+  assert.equal(svgTax.subIconSvg('Clothing', 'Neck'), '<svg class="scarf"></svg>', 'Neck renders its own scarf mark (never the tag)');
   assert.equal(svgTax.storageId('Clothing'), 'Clothing 🧥', 'chrome marks never leak into the stored id');
   assert.equal(t.color('Cook & Hydration'), '#f472b6', 'Cook & Hydration color');
   assert.equal(t.color('Unknown Category'), '#94a3b8', 'unknown color → neutral fallback');
