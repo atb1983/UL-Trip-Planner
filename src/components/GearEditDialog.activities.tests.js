@@ -742,6 +742,39 @@ function hiddenActivityValue(bodyHtml) {
     'the unplaceable-layer fallback is the catch-all bucket');
 }
 
+// ── CASE: the dialog opens on the row's OWN category, never on a default ──
+// User report 2026-11-25: an item the closet badges as "Sleep · Sleep pad"
+// ("as this is a sleep -> pad") opened the editor with no category selected and
+// the subcategory picker disabled. The category cell can carry the whole pair,
+// or be absent entirely, while the SUBCATEGORY still names its parent.
+{
+  const { html: body } = openDialog({}, {
+    name: 'Naturehike Sleeping Pad R 5.8',
+    category: 'Sleep 🛌>Pad',
+    subcategory: 'Sleep 🛌>Pad',
+  });
+  assert.ok(/class="cat-pill active"[^>]*data-cat="Sleep 🛌"/.test(body),
+    'a category cell carrying the whole pair opens on its PARENT pill');
+  assert.ok(body.indexOf('id="edit-gear-category" value="Sleep 🛌"') !== -1,
+    'and the form will save the parent category, not the pair');
+  assert.ok(/class="sub-pill active"[^>]*data-sub="Pad"/.test(body),
+    'the Pad subcategory pill is preselected from the same token');
+  assert.ok(body.indexOf('id="edit-gear-subcategory" value="Sleep 🛌>Pad"') !== -1,
+    'and the hidden subcategory value keeps the canonical pair');
+}
+{
+  const { html: body } = openDialog({}, {
+    name: 'Naturehike Sleeping Pad R 5.8',
+    subcategory: 'Sleep 🛌>Pad',
+  });
+  assert.ok(/class="cat-pill active"[^>]*data-cat="Sleep 🛌"/.test(body),
+    'a MISSING category is resolved from the subcategory token (Sleep -> Pad), not defaulted to Clothing');
+  assert.ok(body.indexOf('id="edit-gear-category" value="Clothing 🧥"') === -1,
+    '…and the fresh-create default never overwrites that answer');
+  assert.ok(/class="sub-pill active"[^>]*data-sub="Pad"/.test(body),
+    'the subcategory chip is enabled and shows Pad');
+}
+
 // ── Usage & details: the disclosure bar is gone, the fields stay.
 // The collapsible "Usage & details" header was removed (user request: it is no
 // longer needed), so temperature, activity, tags and notes sit directly in the
