@@ -317,6 +317,14 @@ function run() {
     'the ambiguous case is not rewritten either — a heal must not guess where the read declines');
   assert.equal(pair({ name: 'Sneaky', category: 'Footwear', subcategory: 'Shoes' }), null,
     'a non-canonical category is never rewritten');
+  // 'Hygiene' moved from Essentials to Other (user request 2026-11-26). The
+  // generic unique-owner rule skips 'Other' on purpose, so the relocation is an
+  // explicit rule — and the heal must REWRITE the pair, not just render around it.
+  assert.deepEqual(pair({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Hygiene' }),
+    { category: 'Other 📦', subcategory: 'Other 📦>Hygiene' },
+    'a stale Essentials>Hygiene pair is re-parented to Other');
+  assert.equal(t.resolveCategory({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Hygiene' }), 'Other',
+    'and it READS as Other before the heal runs');
   assert.equal(pair({ name: 'Kestrel 48', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack' }), null,
     'a pack row is left to the backpack heal (it drops the Pack sub; this must not re-parent it)');
   assert.equal(pair({ name: 'No sub', category: 'Clothing' }), null,
@@ -484,10 +492,10 @@ function run() {
     // only "Toothbrush" fell past every rule, and "Kindle e-reader" was not
     // recognized as personal electronics (user request: import into the new
     // subcategories, not into First Aid / Other-with-no-sub).
-    assert.equal(pair('', 'Toothbrush'), 'Essentials 🧭|Essentials 🧭>Hygiene',
-      'a toothbrush files in Essentials>Hygiene, not First Aid');
-    assert.equal(pair('Essentials', 'Dental floss'), 'Essentials 🧭|Essentials 🧭>Hygiene',
-      'a canonical Essentials column plus a care item still answers its sub from the name');
+    assert.equal(pair('', 'Toothbrush'), 'Other 📦|Other 📦>Hygiene',
+      'a toothbrush files in Other>Hygiene, not First Aid');
+    assert.equal(pair('Essentials', 'Dental floss'), 'Other 📦|Other 📦>Hygiene',
+      'a stale Essentials heading still re-parents a care item by its NAME');
     assert.equal(pair('', 'Kindle e-reader'), 'Other 📦|Other 📦>Electronics',
       'an e-reader files in Other>Electronics');
 
@@ -541,8 +549,8 @@ function run() {
       'Other declares the Electronics sub (got ' + JSON.stringify(t.subs('Other')) + ')');
     // Dental/wash kit is its own Essentials section, not First Aid (user request
     // 2026-11-22: "an essentials → toothbrush care section").
-    assert.ok(t.subs('Essentials').indexOf('Hygiene') !== -1,
-      'Essentials declares the Hygiene sub (got ' + JSON.stringify(t.subs('Essentials')) + ')');
+    assert.ok(t.subs('Other').indexOf('Hygiene') !== -1,
+      'Other declares the Hygiene sub (got ' + JSON.stringify(t.subs('Other')) + ')');
 
     // The ACTIVITY vocabulary is CLOSED. A stored camping/climbing tag is a word
     // a file carried, not an activity the app offers, so the normalizer drops it

@@ -2929,10 +2929,6 @@
       { id: "Essentials 🧭", label: "🧭 Essentials", subs: [
         { id: "Navigation", label: "🧭 Navigation" }, { id: "Mobile", label: "📱 Mobile" },
         { id: "First Aid", label: "🩹 First Aid" },
-        // The taxonomy's care section (see GearTaxonomy). The runtime sync
-        // below also pulls it from the bridge, so this fallback only has to
-        // keep an early-boot dialog honest.
-        { id: "Hygiene", label: "🪥 Hygiene" },
         { id: "Headlamp", label: "🔦 Headlamp" }, { id: "Poles", label: "🥾 Poles" }, { id: "Repair", label: "🔧 Repair" },
         { id: "Sun Protection", label: "🧴 Sun Protection" }
       ]},
@@ -2940,8 +2936,11 @@
       // e-reader is not trip power). The runtime sync fills it from
       // GearTaxonomy too; the entry keeps the fallback from dropping a
       // subcategory the importer already writes.
+      // Hygiene moved here from Essentials (user request 2026-11-26): personal
+      // care is Other's filing, not a trip-critical essentials role.
       { id: "Other 📦", label: "📦 Other", subs: [
-        { id: "Electronics", label: "🎧 Electronics" }
+        { id: "Electronics", label: "🎧 Electronics" },
+        { id: "Hygiene", label: "🪥 Hygiene" }
       ]}
     ];
     // Single source of truth for the subcategory ORDER: GearTaxonomy (the

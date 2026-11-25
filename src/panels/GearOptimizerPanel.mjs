@@ -638,13 +638,16 @@
         // second column on an existing key would list every water item twice.
         subs: _taxSubs('Cook & Hydration', ['Stove', 'Winter Fuel', 'Cookware', 'Filter', 'Bottle', 'Food']) },
       'Essentials': { label: 'Essentials', icon: '🧭', color: '#f59e0b',
-        subs: _taxSubs('Essentials', ['Navigation', 'Mobile', 'First Aid', 'Hygiene', 'Headlamp', 'Poles', 'Repair', 'Sun Protection']) },
+        subs: _taxSubs('Essentials', ['Navigation', 'Mobile', 'First Aid', 'Headlamp', 'Poles', 'Repair', 'Sun Protection']) },
       // 'Electronics' is the personal-electronics filing (speaker, earbuds,
       // e-reader) and 'Other' the catch-all bucket — both are subcategories a
       // row can actually be saved under, so both need a column or those chips
       // render nowhere.
+      // 'Hygiene' moved here from Essentials (user request 2026-11-26); its
+      // `hygiene` layer key and column are unchanged, only the category that
+      // owns them.
       'Other': { label: 'Other', icon: '📦', color: '#94a3b8',
-        subs: _taxSubs('Other', ['Electronics'], ['Other']) }
+        subs: _taxSubs('Other', ['Electronics', 'Hygiene'], ['Other']) }
     }
   };
 

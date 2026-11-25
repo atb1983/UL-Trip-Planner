@@ -289,9 +289,10 @@
       // toothbrush filed it under Essentials > First Aid with the med kit (user
       // report 2026-11-22: "this is imported as first aid kit … maybe we could
       // have an essentials → toothbrush care section"). They get their own
-      // Essentials sub, BEFORE First Aid so the earlier rule wins.
-      category: 'Essentials 🧭', subCategory: 'Hygiene', weightType: 0,
-      tags: ['essentials', 'hygiene'],
+      // Other sub (moved from Essentials, user request 2026-11-26), BEFORE
+      // First Aid so the earlier rule wins.
+      category: 'Other 📦', subCategory: 'Hygiene', weightType: 0,
+      tags: ['other', 'hygiene'],
       regex: /toothbrush|tooth paste|toothpaste|dental floss|\bfloss\b|mouthwash|mouth wash|tongue scraper|tooth powder|toothpaste tablets|soap|body wash|shampoo|deodorant|razor|comb|hairbrush|\bwipes\b|wet wipes|sanitizer|hand gel|\bbidet\b|culoclean|toilet paper/i
     },
     {

@@ -295,7 +295,8 @@ function run() {
   // group heading mapped to (user reports 2026-11-22).
   {
     const brush = det.detect('UL toothbrush');
-    assert.equal(brush.category, 'Essentials 🧭', 'a toothbrush is Essentials gear');
+    // Personal care moved out of Essentials into Other (user request 2026-11-26).
+    assert.equal(brush.category, 'Other 📦', 'a toothbrush is Other-category gear');
     assert.equal(brush.subCategory, 'Hygiene', '…filed in the Hygiene/dental section, not First Aid');
     assert.equal(det.detect('Toothpaste tablets').subCategory, 'Hygiene', 'toothpaste files there too');
     assert.equal(det.detect('Dental floss').subCategory, 'Hygiene', 'so does floss');
