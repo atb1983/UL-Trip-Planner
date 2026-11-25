@@ -6547,8 +6547,9 @@
           ? _t('panel.gearCloset.recoGap', 'gap area')
           : _t('panel.gearCloset.recoGaps', 'gap areas')))
       + pill(f.duplicates === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn', 'dup', _t('panel.gearCloset.findDupTitle', 'Filter to the duplicate items (same name & category)'),
-        _gcSvg('svgTrash', '♻️'), '<strong>' + f.duplicates + '</strong> ' + _esc(_t('panel.gearCloset.recoDup', 'dup'))
-          + (f.shed ? ' · ' + _esc(_t('panel.gearCloset.recoShed', 'shed')) + ' <strong>' + _fmtWeight(f.shed) + '</strong>' : ''))
+        // The shed figure is stated once, in the Duplicates tab's caption;
+        // repeating it on the summary pill put the same saving on screen twice.
+        _gcSvg('svgTrash', '♻️'), '<strong>' + f.duplicates + '</strong> ' + _esc(_t('panel.gearCloset.recoDup', 'dup')))
       + pill(f.redundant === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn', 'redundant', _t('panel.gearCloset.findRedundantTitle', 'Filter to the redundant same-role items'),
         _gcSvg('svgRepeat', _GCR_REPEAT), '<strong>' + f.redundant + '</strong> ' + _esc(_t('panel.gearCloset.recoRedundant', 'redundant')))
       + pill((f.weightless || 0) === 0 ? 'gcr-finding--ok' : 'gcr-finding--warn', 'weightless', _t('panel.gearCloset.findNoWeightTitle', 'Filter to the items with no recorded weight'),
@@ -6781,10 +6782,16 @@
       // Zero segments are DROPPED: a closet with nothing worn read
       // "27.4kg Carry · 0g Worn · 0g consumable", which restated the total and
       // printed two absences. The card states only the weights that exist.
-      + '<div class="gcr-stat gcr-stat--wide"><span class="gcr-stat-ico" aria-hidden="true">' + _gcSvg('svgLayers', '📦') + '</span>'
-      + '<span class="gcr-stat-v">' + _fmtWeight(s.baseWeight) + '</span><span class="gcr-stat-l">' + _t('panel.gearCloset.carry', 'Carry')
-      + (s.wornWeight > 0 ? ' · ' + _fmtWeight(s.wornWeight) + ' ' + _t('panel.gearCloset.worn', 'Worn') : '')
-      + (s.consumableWeight > 0 ? ' · ' + _fmtWeight(s.consumableWeight) + ' ' + _t('panel.gearCloset.consumable', 'consumable') : '') + '</span></div>'
+      // The breakdown is a SECOND telling of the total, and it only earns its
+      // row when the numbers actually differ: an all-carry closet printed
+      // "34.5kg total" beside "34.5kg Carry". With worn/consumable weight the
+      // line explains the total instead of repeating it.
+      + ((s.wornWeight > 0 || s.consumableWeight > 0)
+        ? '<div class="gcr-stat gcr-stat--wide"><span class="gcr-stat-ico" aria-hidden="true">' + _gcSvg('svgLayers', '📦') + '</span>'
+          + '<span class="gcr-stat-v">' + _fmtWeight(s.baseWeight) + '</span><span class="gcr-stat-l">' + _t('panel.gearCloset.carry', 'Carry')
+          + (s.wornWeight > 0 ? ' · ' + _fmtWeight(s.wornWeight) + ' ' + _t('panel.gearCloset.worn', 'Worn') : '')
+          + (s.consumableWeight > 0 ? ' · ' + _fmtWeight(s.consumableWeight) + ' ' + _t('panel.gearCloset.consumable', 'consumable') : '') + '</span></div>'
+        : '')
       + '</div>';
     // Findings pills row (user request) — shared renderer, same pills as the
     // full hero. Hidden when the closet has no Clothing items (no coverage
@@ -6900,6 +6907,31 @@
     } else {
       noWtHtml = '<div class="gcr-empty gcr-empty--ok">🎉 ' + _t('panel.gearCloset.recoNoWeightOk', 'Every item has a recorded weight.') + '</div>';
     }
+    // Missing weights belong to the OVERVIEW, not a fifth tab: it is one list
+    // about the totals beside it, and a tab that appears only when some item
+    // lacks a weight is a tab that moves the other three around.
+    var weightlessSection = '<section class="gcr-sec" data-gcr-sec="weightless">'
+      + '<div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgScale', '⚖️') + '</span>'
+      + '<span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoWeightless', '⚖️ Missing weights')) + '</span>'
+      + ' <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoWeightlessSub', 'Items with no recorded weight — no total can count them') + '</span></div>'
+      + noWtHtml + '</section>';
+    // FOUR TABS over four panels (user request). The dialog used to stack every
+    // section into one scroll: the same counts appeared in the stat row, the
+    // findings pills and again in each section heading, and the reader had to
+    // travel past three sections to reach the fourth.
+    var tabDefs = [
+      { key: 'overview', label: _t('panel.gearCloset.recoTabOverview', 'Overview') },
+      { key: 'coverage', label: _t('panel.gearCloset.recoTabCoverage', 'Coverage') },
+      { key: 'gaps', label: _t('panel.gearCloset.recoTabGaps', 'Gaps') },
+      { key: 'dupes', label: _t('panel.gearCloset.recoTabDupes', 'Duplicates') }
+    ];
+    var tabsHtml = '<div class="gcr-tabs" role="tablist" aria-label="' + _esc(_t('panel.gearCloset.recoTabsAria', 'Recommendations sections')) + '">'
+      + tabDefs.map(function (td, ti) {
+        return '<button type="button" class="gcr-tab' + (ti === 0 ? ' is-active' : '') + '" role="tab"'
+          + ' id="gcr-tab-' + td.key + '" aria-controls="gcr-panel-' + td.key + '"'
+          + ' aria-selected="' + (ti === 0 ? 'true' : 'false') + '" tabindex="' + (ti === 0 ? '0' : '-1') + '"'
+          + ' data-gcr-tab="' + td.key + '">' + _esc(td.label) + '</button>';
+      }).join('') + '</div>';
 
     return '<div class="gcr-modal" role="dialog" aria-modal="true" aria-labelledby="gcr-title">'
       + '<div class="gcr-head">'
@@ -6914,18 +6946,23 @@
       + '</div></div>'
       + '<button type="button" class="gcr-close" data-gcr-close aria-label="' + _t('panel.gearCloset.close', 'Close') + '">✕</button>'
       + '</div>'
+      + tabsHtml
       + '<div class="gcr-body">'
-      + '<section class="gcr-sec" data-gcr-sec="snapshot"><div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgBox', '🎒') + '</span><span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoAtAGlance', '🎒 Closet at a glance')) + '</span></div>'
-      + snap + findHtml + '<div class="gcr-verdict">' + data.verdict + bp + '</div></section>'
-      + '<section class="gcr-sec" data-gcr-sec="coverage"><div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgLayers', '🧥') + '</span><span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoLayerCoverage', '🧥 Layer coverage')) + '</span> <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoLayerCoverageSub', 'Clothing × temperature × activity') + '</span></div>'
-      + matrix + legend + kitRow + '</section>'
-      + '<section class="gcr-sec" data-gcr-sec="gaps"><div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgTarget', '🩹') + '</span><span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoTopGaps', '🩹 Top gaps')) + '</span></div>'
+      + '<section class="gcr-panel" id="gcr-panel-overview" role="tabpanel" aria-labelledby="gcr-tab-overview" data-gcr-sec="snapshot" data-gcr-panel="overview">'
+      + snap + findHtml + '<div class="gcr-verdict">' + data.verdict + bp + '</div>'
+      + kitRow + weightlessSection + '</section>'
+      // One panel per tab. The tab label IS the section name, so the panels
+      // carry no second title: "Layer coverage" heading a Coverage tab was the
+      // same words twice, and the row of four headings is what made the dialog
+      // a 2000px scroll.
+      + '<section class="gcr-panel" id="gcr-panel-coverage" role="tabpanel" aria-labelledby="gcr-tab-coverage" data-gcr-sec="coverage" data-gcr-panel="coverage" hidden>'
+      + '<p class="gcr-cap">' + _t('panel.gearCloset.recoLayerCoverageSub', 'Clothing × temperature × activity') + '</p>'
+      + matrix + legend + '</section>'
+      + '<section class="gcr-panel" id="gcr-panel-gaps" role="tabpanel" aria-labelledby="gcr-tab-gaps" data-gcr-sec="gaps" data-gcr-panel="gaps" hidden>'
       + gapsHtml + '</section>'
-      + '<section class="gcr-sec" data-gcr-sec="dupes"><div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgTrash', '♻️') + '</span><span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoDuplicates', '♻️ Duplicates &amp; things to sell')) + '</span>'
-      + (data.dupes.count ? ' <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoKeepLightest', 'keep the lightest · shed') + ' ' + _fmtWeight(data.dupes.drop) + '</span>' : '') + '</div>'
+      + '<section class="gcr-panel" id="gcr-panel-dupes" role="tabpanel" aria-labelledby="gcr-tab-dupes" data-gcr-sec="dupes" data-gcr-panel="dupes" hidden>'
+      + (data.dupes.count ? '<p class="gcr-cap">' + _t('panel.gearCloset.recoKeepLightest', 'keep the lightest · shed') + ' ' + _fmtWeight(data.dupes.drop) + '</p>' : '')
       + dupHtml + '</section>'
-      + '<section class="gcr-sec" data-gcr-sec="weightless"><div class="gcr-sec-title"><span class="gcr-sec-ico" aria-hidden="true">' + _gcSvg('svgScale', '⚖️') + '</span><span class="gcr-sec-name">' + _gcStripLeadEmoji(_t('panel.gearCloset.recoWeightless', '⚖️ Missing weights')) + '</span> <span class="gcr-sec-sub">' + _t('panel.gearCloset.recoWeightlessSub', 'Items with no recorded weight — no total can count them') + '</span></div>'
-      + noWtHtml + '</section>'
       + '</div>'
       + '</div>';
   }
@@ -6974,6 +7011,35 @@
     document.addEventListener('keydown', onKey);
     var closers = overlay.querySelectorAll('[data-gcr-close]');
     for (var i = 0; i < closers.length; i++) closers[i].addEventListener('click', close);
+    // ── Tabs: click to switch, arrows/Home/End to move ───────────────────
+    // A tablist is one tab stop with roving tabindex, so Left/Right must move
+    // BOTH the selection and focus; without the key handler the other three
+    // tabs were mouse-only.
+    var tabBtns = overlay.querySelectorAll('[data-gcr-tab]');
+    for (var tb = 0; tb < tabBtns.length; tb++) {
+      tabBtns[tb].addEventListener('click', function () {
+        _gcrActivateTab(overlay, this.getAttribute('data-gcr-tab'));
+      });
+    }
+    var tabRow = overlay.querySelector ? overlay.querySelector('.gcr-tabs') : null;
+    if (tabRow && typeof tabRow.addEventListener === 'function') {
+      tabRow.addEventListener('keydown', function (e) {
+        var k = e && e.key;
+        if (k !== 'ArrowRight' && k !== 'ArrowLeft' && k !== 'Home' && k !== 'End') return;
+        var tabs = overlay.querySelectorAll('[data-gcr-tab]');
+        if (!tabs.length) return;
+        var at = -1;
+        for (var ti = 0; ti < tabs.length; ti++) {
+          if (tabs[ti].getAttribute('aria-selected') === 'true') at = ti;
+        }
+        var next = k === 'Home' ? 0
+          : (k === 'End' ? tabs.length - 1
+            : (k === 'ArrowRight' ? (at + 1) % tabs.length : (at - 1 + tabs.length) % tabs.length));
+        if (e.preventDefault) e.preventDefault();
+        _gcrActivateTab(overlay, tabs[next].getAttribute('data-gcr-tab'));
+        if (typeof tabs[next].focus === 'function') { try { tabs[next].focus(); } catch (_) {} }
+      });
+    }
     overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
     var selectors = overlay.querySelectorAll('[data-gcr-select]');
     for (var s = 0; s < selectors.length; s++) {
@@ -7018,8 +7084,33 @@
   // Scroll a recommendations-dialog section into view and pulse-highlight it
   // (used by the gaps pill: gaps are MISSING layers, so instead of filtering
   // to nothing the pill deep-links to the gap list).
+  // Which tab a deep-link lands on. The dialog's sections are panels now, so
+  // "focus the gaps section" means "select the Gaps tab" — a hidden panel
+  // cannot be scrolled into view.
+  var _GCR_TAB_FOR_SECTION = { overview: 'overview', snapshot: 'overview', weightless: 'overview', coverage: 'coverage', gaps: 'gaps', dupes: 'dupes' };
+  function _gcrActivateTab(overlay, key) {
+    if (!overlay || typeof overlay.querySelectorAll !== 'function') return '';
+    var map = _GCR_TAB_FOR_SECTION;
+    var want = map[key] || '';
+    if (!want) return '';
+    var tabs = overlay.querySelectorAll('[data-gcr-tab]');
+    for (var i = 0; i < tabs.length; i++) {
+      var on = tabs[i].getAttribute('data-gcr-tab') === want;
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+      tabs[i].setAttribute('tabindex', on ? '0' : '-1');
+      if (tabs[i].classList) tabs[i].classList.toggle('is-active', on);
+    }
+    var panels = overlay.querySelectorAll('[data-gcr-panel]');
+    for (var p = 0; p < panels.length; p++) {
+      if (panels[p].getAttribute('data-gcr-panel') === want) panels[p].removeAttribute('hidden');
+      else panels[p].setAttribute('hidden', '');
+    }
+    return want;
+  }
+
   function _recoFocusSection(overlay, secKey) {
     if (!overlay || typeof overlay.querySelector !== 'function') return;
+    _gcrActivateTab(overlay, secKey);
     var sec = overlay.querySelector('[data-gcr-sec="' + secKey + '"]');
     if (!sec || typeof sec.classList === 'undefined') return;
     sec.classList.add('gcr-sec-focus');
