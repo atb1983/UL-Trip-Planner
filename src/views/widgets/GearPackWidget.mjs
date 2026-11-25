@@ -7952,25 +7952,8 @@ function mountGearPackWidget(slotEl, props) {
     var stratLockIco = '<span class="gp-strat-chip-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 1 1 8 0v3"></path></svg></span>';
     var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
     if (stratLocked) stratAria = _tGpFormat('widget.gearpack.strategy.chipLockedAria', 'Pack strategy locked: {mode}', { mode: pcModeLbl });
-    body += '<div class="gp-pc-row1">' +
-
-      // THE WEATHER READINGS SIT BESIDE THE STRATEGY THEY QUALIFY — same row,
-      // no second status line. The warn chip ("Needs a forecast") belongs here
-      // too: it is one word about the readings next to it, not a row of its own.
-      '<span class="gp-pc-pills">' + _triggerStrip(wxCtx, draft, hasWeather, true) + pcChip + '</span>' +
-      '<div class="gp-pc-right">' +
-        _getGearShortcutsHtml() +
-        (pcCanExpand
-          ? '<button type="button" class="gp-pc-help" data-gp-wx-open="1"'
-            + ' aria-haspopup="dialog"'
-            + ' aria-label="' + _esc(pcDiscloseLbl) + '" title="' + _esc(pcDiscloseLbl) + '">?</button>'
-          : '') +
-      '</div>' +
-    '</div>';
-    // THE ACTION BAR (user request): the CTA the popover's choices feed. Autofill
-    // applies the selected (or staged) list; Reset returns to the user's own
-    // pack without touching a single checklist tick.
-    body += '<div class="gp-plan-bar">'
+    body += '<div class="gp-pc-row1 gp-pc-row1--combined">' +
+      '<div class="gp-pc-actions">'
       + '<div class="gp-plan-split">'
       + '<button type="button" class="gp-autofill-btn" data-gp-autofill="1"'
       + (stratLocked ? ' disabled aria-disabled="true"' : '')
@@ -8021,7 +8004,17 @@ function mountGearPackWidget(slotEl, props) {
       + '<button type="button" class="gp-autofill-reset" data-gp-autofill-reset="1"'
       + (stratLocked ? ' disabled aria-disabled="true"' : '')
       + '>' + _esc(_tGp('widget.gearpack.autofill.reset', 'Reset')) + '</button>'
-      + '</div>';
+      + '</div>'
+      + '<span class="gp-pc-pills">' + _triggerStrip(wxCtx, draft, hasWeather, true) + pcChip + '</span>' +
+      '<div class="gp-pc-right">' +
+        _getGearShortcutsHtml() +
+        (pcCanExpand
+          ? '<button type="button" class="gp-pc-help" data-gp-wx-open="1"'
+            + ' aria-haspopup="dialog"'
+            + ' aria-label="' + _esc(pcDiscloseLbl) + '" title="' + _esc(pcDiscloseLbl) + '">?</button>'
+          : '') +
+      '</div>' +
+    '</div>';
     // THE RULES ARE A REAL DIALOG (user request: "show this in a dialog"), and
     // the SHELL owns it: `globalShowSharedModal` brings the backdrop, the ✕,
     // Escape, the focus trap and the restoration to this `?`. The card therefore
@@ -11025,6 +11018,8 @@ function mountGearPackWidget(slotEl, props) {
       // and the panel shortcuts. No bottom rule — there is no second row under
       // it any more, and a divider with nothing beneath it reads as a seam.
       '.gp-pc-row1 { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px; } ' +
+      '.gp-pc-row1--combined { justify-content:flex-start; gap:10px; } ' +
+      '.gp-pc-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:0 0 auto; } ' +
       // position:relative is the popover's CONTAINING BLOCK. `.gp-strat-pop`
       // positions itself with `top:calc(100% + 8px); left:0`, which only means
       // "below the chip" when it resolves against this row — without it the box

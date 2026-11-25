@@ -9094,11 +9094,11 @@ async function runTests() {
     // the status row), always to the right of Strategy.
     const rightIdx = slot._innerHTML.indexOf('gp-pc-right');
     const pillsIdx = slot._innerHTML.indexOf('gp-pc-pills');
-    const planBarIdx = slot._innerHTML.indexOf('gp-plan-bar');
-    t.assert(pillsIdx !== -1 && rightIdx > pillsIdx
+    const actionsIdx = slot._innerHTML.indexOf('gp-pc-actions');
+    t.assert(actionsIdx !== -1 && pillsIdx > actionsIdx && rightIdx > pillsIdx
       && slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') > rightIdx
-      && planBarIdx !== -1 && slot._innerHTML.indexOf('gp-plan-split') > planBarIdx,
-      'row1 keeps weather pills and right shortcuts, plan bar carries autofill/options split');
+      && slot._innerHTML.indexOf('gp-plan-split') > actionsIdx,
+      'combined row1 keeps autofill/actions, weather pills, and right shortcuts in one row');
     // Two-path placeholder (user: "it is a search and you can also add
     // elements to your gear pack directly without gear closet") — the bar
     // must say it searches the closet AND can pack new items directly.
