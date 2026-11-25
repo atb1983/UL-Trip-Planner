@@ -49,6 +49,16 @@ test('the grid render wraps each leaf group\'s cards in its own block', () => {
     'the group header is never placed inside the card block');
 });
 
+test('a flat subcategory header names its parent category too', () => {
+  // User report 2026-11-25: "we are missing the category here, it only shows the
+  // subcategory". The flat subcategory mode has no parent header row above it
+  // (unlike the nested activity tree), so the leaf alone was the whole address.
+  assert.ok(PANEL.includes("label = subParent ? (_catLabel(subParent) + ' \\u203A ' + subLabel) : subLabel;"),
+    'the header label prefixes the leaf with its category');
+  assert.match(PANEL, /var subParent = _subParentCat\(key\);/,
+    'the parent is read back off the full path token rather than guessed from the leaf name');
+});
+
 test('the table group band carries a hover-revealed select-all checkbox', () => {
   assert.match(PANEL, /<td class="gc-group-row-cb"><input type="checkbox" class="gc-item-checkbox gc-group-checkbox"/,
     'the group row starts with a checkbox cell in the item checkbox column');
