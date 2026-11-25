@@ -201,6 +201,11 @@
     return _t('widget.score.ded.whySee', 'See weather conditions');
   }
 
+  // Demo data means the provider is serving its demo fixtures because no key
+  // is configured. A missing/stale forecast is NOT demo data — it is a data
+  // gap, already stated by the verdict copy — so this seam never turns
+  // "unavailable" into the demo badge (user report: a stale forecast badged
+  // "Demo data — add API key").
   function _demoReason(wData) {
     // Delegate isDemo detection to WeatherDemoState (single source of truth).
     try {
@@ -215,7 +220,6 @@
         if (st && st.available === false) return 'api-key';
       }
     } catch (_) {}
-    if (!wData || !wData.current) return 'unavailable';
     return null;
   }
 
@@ -837,12 +841,11 @@
       try { var fEl = slotEl.querySelector('#' + fillIds[fi]); if (fEl && fEl.style) fEl.style.width = fillPcts[fi] + '%'; } catch (_) {}
     }
 
-    // Demo / API-key strategy — parity with ScoreWidget: when the score
-    // cannot be computed from live weather, the panel head badge reads
-    // "Demo data" (gold, clickable → shared DemoDataDialog deep-linked to
-    // the OpenWeather API-key config) or "Demo data" when no live
-    // source is reachable. Same badge + copy as the dashboard widget so
-    // both surfaces always agree.
+    // Demo / API-key strategy — parity with ScoreWidget: the panel head badge
+    // reads "Demo data" ONLY when the provider is serving demo fixtures (no
+    // key configured), gold and clickable → shared DemoDataDialog deep-linked
+    // to the OpenWeather API-key config. A stale or out-of-window forecast is a
+    // data gap, not demo data, and keeps the plain badge.
     var demoReason = _demoReason(wData);
     if (demoReason === 'api-key') {
       // User request: the Demo badge + shared demo dialog are the demo
@@ -875,9 +878,6 @@
           });
         }
       }
-    } else if (demoReason === 'unavailable') {
-      // Same contract as 'api-key': badge + dialog explain, score data stays.
-      setBind(slotEl, 'at-insp-score-badge', 'Demo data');
     }
   }
 

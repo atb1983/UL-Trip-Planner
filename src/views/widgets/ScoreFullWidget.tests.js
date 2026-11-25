@@ -181,7 +181,7 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed', 'verdict set');
   });
 
-  await tester.group('demo/unavailable: no live source flips badge to Demo data (parity with widget)', (t) => {
+  await tester.group('no live source is a data gap, not demo data (badge stays the score)', (t) => {
     const draft = { origin: 'Yosemite' };
     const sb = buildSandbox({
       atReadTripDraft: function() { return draft; },
@@ -190,8 +190,10 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreFull(slot);
-    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === 'Demo data',
-      'badge reads Demo data without a live source');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === '85/100',
+      'badge keeps the score — no live source is not demo data');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] !== 'Demo data',
+      'and never claims Demo data for a data gap');
     // User request: the demo badge carries the demo signal — the verdict
     // keeps showing the REAL score data (score 85 → 'Well dialed').
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed',
@@ -253,9 +255,10 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreFull(slot);
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '88', 'score from designer draft');
-    // No live weather in this sandbox → the demo path flips the badge
-    // (same contract as the other groups), but the score data must stay.
-    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === 'Demo data', 'demo badge (no live source)');
+    // No live weather in this sandbox is a data gap, not demo data: the badge
+    // keeps the score and the verdict keeps the real advice.
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] !== 'Demo data',
+      'no Demo data badge without a demo signal');
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed', 'verdict set');
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-dedtotal"'] === '\u221212', 'deduction total set');
   });
