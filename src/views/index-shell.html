@@ -1609,9 +1609,35 @@
             try { window.globalArrangeActiveTripWidgets(); } catch (_) { /* best-effort */ }
           }
         }
+        // …AND THE OPEN INSPECTOR PANEL. Panels bake their copy at mount with
+        // `_t()` rather than `[data-i18n]` hooks, so the Language panel's own
+        // intro/option names — and every other open panel — stayed in the old
+        // language until a reload (user report 2026-11-25). `refreshActive()`
+        // is the panel contract's repaint hook; InspectorSlot falls back to a
+        // full mount for a panel that has no `refresh`.
+        try {
+          var _insp = window.globalRightInspector;
+          if (_insp && typeof _insp.refreshActive === 'function') _insp.refreshActive();
+        } catch (_) { /* no panel open / detached inspector */ }
+        // The sidebar's status pill ("Packed · 18/19") is built by renderRail
+        // at render time and is not a [data-i18n] node, so it needs its own pass.
+        try {
+          if (typeof window.globalRefreshSidebar === 'function') window.globalRefreshSidebar();
+        } catch (_) { /* sidebar not mounted */ }
       }
       applyI18nBridge(document, merged, locale);
       _i18nLastLocale = locale;
+      // ONE hook for surfaces that render their own copy outside the walk and
+      // outside the inspector (an already-open modal, a custom view). A surface
+      // that cannot re-render from [data-i18n] listens for this instead of
+      // polling localStorage or waiting for a reload.
+      try {
+        if (typeof window.CustomEvent === 'function') {
+          var _localeEvt = new window.CustomEvent('td:locale-changed', { detail: { locale: locale } });
+          if (typeof window.dispatchEvent === 'function') window.dispatchEvent(_localeEvt);
+          if (typeof document !== 'undefined' && typeof document.dispatchEvent === 'function') document.dispatchEvent(_localeEvt);
+        }
+      } catch (_) { /* the walk + panel refresh already ran */ }
     }
     document.addEventListener('DOMContentLoaded', () => {
       window.globalReapplyI18n();
