@@ -10004,7 +10004,19 @@ function _scanTripTemps(dayArr, draft) {
         if (!cName) continue;
         var cKey = _checklistKeyFor(state, cName);
         if (anyUnpacked) state[cKey] = true;
-        else delete state[cKey];
+        else {
+          delete state[cKey];
+          // A rendered GHOST row is part of this subject too. The placeholder
+          // IS the packed state, so unpacking the category has to remove it:
+          // leaving it behind kept the row packed, and the coverage scan then
+          // withheld the recommendation the ghost stands in for — a Pack all →
+          // Unpack all cycle on Clothing never brought its recommendation rows
+          // back (caught by "the Clothing group renders recommendation rows
+          // beside its checklist rows").
+          var cGhostKey = _checklistKeyFor(ghosts, cName);
+          if (cGhostKey) delete ghosts[cGhostKey];
+          if (cGhostKey !== cName && Object.prototype.hasOwnProperty.call(ghosts, cName)) delete ghosts[cName];
+        }
         if (cItem.packed !== undefined) cItem.packed = anyUnpacked;
         result.changed = true;
       }
