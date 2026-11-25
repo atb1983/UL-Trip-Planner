@@ -804,6 +804,73 @@
     window.__prefHnpLimitsInit();
   }
 
+  // Gear Manager's temperature ranges — the configuration card inside its
+  // extension detail. Delegated on document for the same reason the cards
+  // above are: the detail is injected into the right inspector after
+  // Preferences mounts and can be re-opened at any time. The write goes
+  // through the one band table (GearTempBands.setEnabled), which owns the
+  // key, normalizes legacy spellings and stores the DISABLED keys so a range
+  // added later arrives enabled.
+  window.__prefGearBandsInit = function () {
+    if (window.__prefGearBandsBound) return;
+    window.__prefGearBandsBound = true;
+    function gearBandsApi() {
+      return (window.GearKit && window.GearKit.gearBands) || null;
+    }
+    function tr(key, fallback) {
+      return (typeof window.globalT === 'function') ? window.globalT(key, fallback) : fallback;
+    }
+    function syncReset(section) {
+      if (!section) return;
+      var btn = section.querySelector('[data-pref-bands-reset]');
+      if (!btn) return;
+      var anyHidden = section.querySelectorAll('.pref-detail-band-row.is-hidden').length > 0;
+      if (anyHidden) btn.removeAttribute('hidden'); else btn.setAttribute('hidden', '');
+    }
+    function paintRow(row, on) {
+      if (!row) return;
+      if (row.classList) row.classList.toggle('is-hidden', !on);
+      var state = row.querySelector ? row.querySelector('.pref-detail-band-state') : null;
+      if (state) state.textContent = on
+        ? tr('preferences.surface.gearBandsShown', 'Shown')
+        : tr('preferences.surface.gearBandsHidden', 'Hidden');
+    }
+    document.addEventListener('change', function (e) {
+      var tgt = e.target;
+      if (!tgt || typeof tgt.getAttribute !== 'function') return;
+      var key = tgt.getAttribute('data-pref-band');
+      if (!key) return;
+      var api = gearBandsApi();
+      if (!api || typeof api.setEnabled !== 'function') return;
+      var on = !!tgt.checked;
+      try { api.setEnabled(key, on); } catch (_) { return; }
+      var row = (typeof tgt.closest === 'function') ? tgt.closest('[data-pref-band-row]') : null;
+      paintRow(row, on);
+      syncReset((typeof tgt.closest === 'function') ? tgt.closest('[data-pref-gear-bands]') : null);
+    });
+    document.addEventListener('click', function (e) {
+      var btn = (e.target && e.target.closest) ? e.target.closest('[data-pref-bands-reset]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      var api = gearBandsApi();
+      if (!api || typeof api.resetEnabled !== 'function') return;
+      try { api.resetEnabled(); } catch (_) { /* the stored preference stands */ }
+      var section = btn.closest('[data-pref-gear-bands]');
+      if (!section) return;
+      var boxes = section.querySelectorAll('[data-pref-band]');
+      for (var i = 0; i < boxes.length; i++) {
+        boxes[i].checked = true;
+        paintRow(boxes[i].closest('[data-pref-band-row]'), true);
+      }
+      syncReset(section);
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window.__prefGearBandsInit);
+  } else {
+    window.__prefGearBandsInit();
+  }
+
   /* ── Sidebar settings (configurable sidebar) ──────────────────────
      The Preferences → Sidebar tile + its right-panel config sub-panel
      drive the same persisted state as the rail ⋯ menu. Switches carry
@@ -1992,9 +2059,9 @@
           + '<div class="pref-api-garmin-sync-copy">'
           +   '<div class="pref-api-garmin-sync-title">Garmin sync</div>'
           +   '<div class="pref-api-garmin-sync-status" data-garmin-sync-status>' + statusLine + '</div>'
-          +   '<div class="pref-api-garmin-sync-hint" style="font-size:11px;color:var(--text-tertiary,#64748b);line-height:1.4;">' + hintLine + '</div>'
+          +   '<div class="pref-api-garmin-sync-hint">' + hintLine + '</div>'
           + '</div>'
-          + '<div class="pref-api-garmin-sync-actions" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">'
+          + '<div class="pref-api-garmin-sync-actions">'
           +   '<button type="button" class="pref-btn pref-btn-secondary pref-btn-sm" data-garmin-sync-now>Sync now</button>'
           +   '<button type="button" class="pref-btn pref-btn-secondary pref-btn-sm" data-garmin-sync-backfill title="Fetch older Garmin activities in pages (may take longer)">Backfill older</button>'
           +   '<button type="button" class="pref-btn pref-btn-ghost pref-btn-sm" data-garmin-sync-summary title="Show last sync summary">Summary</button>'
@@ -3368,6 +3435,59 @@
         + '</section>';
     }
 
+    // Extension CONFIGURATION card — the Gear Manager's temperature ranges.
+    // `src/services/GearTempBands.mjs` is the ONE table; this card is the one
+    // place the user decides which ranges their pickers offer. Hiding a range
+    // is a DISPLAY preference: a trip at that temperature still resolves to
+    // the same kit, the range is just no longer offered as a chip.
+    function _renderGearBandsCard() {
+      if (String(p.id || '') !== 'gearManager') return '';
+      var gb = (window.GearKit && window.GearKit.gearBands) || null;
+      if (!gb || typeof gb.bandList !== 'function') return '';
+      var list = [];
+      try { list = gb.bandList() || []; } catch (_) { list = []; }
+      if (!list.length) return '';
+      var tr = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
+      function _esc(s) {
+        return String(s == null ? '' : s)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+      var shownLabel = tr('preferences.surface.gearBandsShown', 'Shown');
+      var hiddenLabel = tr('preferences.surface.gearBandsHidden', 'Hidden');
+      var hidden = 0;
+      // Each switch is named by its RANGE (the degrees read the same in every
+      // locale); the visible Shown/Hidden word restates what role="switch"
+      // already exposes as aria-checked, so it is decoration to AT.
+      var rows = list.map(function (b) {
+        var on = b.enabled !== false;
+        if (!on) hidden++;
+        var key = _esc(b.key);
+        return '<div class="pref-detail-band-row' + (on ? '' : ' is-hidden') + '" data-pref-band-row="' + key + '">'
+          + '<span class="pref-detail-band-label">'
+          + '<span class="pref-detail-band-ico" aria-hidden="true">' + _esc(b.icon) + '</span> ' + _esc(b.label) + '</span>'
+          + '<label class="pref-detail-band-toggle">'
+          + '<input type="checkbox" role="switch" data-pref-band="' + key + '" aria-label="' + _esc(b.label) + '"' + (on ? ' checked' : '') + '>'
+          + '<span class="pref-detail-band-state" aria-hidden="true">' + (on ? shownLabel : hiddenLabel) + '</span>'
+          + '</label>'
+          + '</div>';
+      }).join('');
+      return '<section class="pref-detail-config-card pref-detail-bands" aria-labelledby="pref-gear-bands-title" data-pref-gear-bands>'
+        + '<div class="pref-detail-config-heading">'
+        + '<span class="pref-detail-config-icon" aria-hidden="true">\ud83c\udf21\ufe0f</span>'
+        + '<div class="pref-detail-config-copy">'
+        + '<h3 id="pref-gear-bands-title">' + tr('preferences.surface.gearBandsTitle', 'Gear temperature ranges') + '</h3>'
+        + '<p>' + tr('preferences.surface.gearBandsDesc', 'The ranges your gear is rated for. Hiding one keeps it out of the temperature picker; a trip in that range still carries that kit.') + '</p>'
+        + '</div>'
+        + '</div>'
+        + '<div class="pref-detail-band-list">' + rows + '</div>'
+        + '<button type="button" class="pref-detail-config-cta" data-pref-bands-reset' + (hidden ? '' : ' hidden') + '>'
+        + '<span class="pref-detail-config-cta-ico" aria-hidden="true">\u2699\ufe0f</span> '
+        + tr('preferences.surface.gearBandsShowAll', 'Show all ranges')
+        + '</button>'
+        + '</section>';
+    }
+
     var safeTitle = String(title).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     var safeDescription = String(_pluginDesc(p)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     var translate = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
@@ -3383,6 +3503,7 @@
       + '<div class="pref-detail-offline-status">' + capabilityText + '</div>'
       + _renderConfigCard()
       + _renderCarryLimitsCard()
+      + _renderGearBandsCard()
       // Every surface chip is read-only: the legend explains the status
       // badges and where the extension appears (widget/button/panel).
       + '<p class="pref-surface-legend">' + translate('preferences.surface.legend', 'Status badges show where this extension appears and whether each surface is currently visible.') + '</p>'
@@ -7919,6 +8040,38 @@
         .pref-detail-config-cta:hover,
         .pref-detail-config-cta:focus-visible { background: rgba(167,139,250,0.25); border-color: rgba(196,181,253,0.72); }
         .pref-detail-config-cta:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+        .pref-detail-band-list { margin-top: 10px; display: flex; flex-direction: column; }
+        .pref-detail-band-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          min-height: 44px;
+          padding: 2px 0;
+          border-top: 1px solid rgba(148,163,184,0.14);
+        }
+        .pref-detail-band-row:first-child { border-top: 0; }
+        .pref-detail-band-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          color: var(--text-primary, #f8fafc);
+          font-size: 11.5px;
+          font-weight: 700;
+        }
+        .pref-detail-band-ico { font-size: 13px; }
+        .pref-detail-band-row.is-hidden .pref-detail-band-label { color: var(--text-tertiary, #94a3b8); }
+        .pref-detail-band-toggle {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          min-height: 44px;
+          color: var(--text-secondary, #cbd5e1);
+          font-size: 10.5px;
+          cursor: pointer;
+        }
+        .pref-detail-band-toggle input { width: 18px; height: 18px; accent-color: var(--accent-light, #a78bfa); cursor: pointer; }
+        .pref-detail-band-toggle input:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
         .pref-detail-tier-wrap { margin-bottom: 12px; }
         .pref-detail-tier {
           display: inline-block;
@@ -8067,7 +8220,14 @@
           color: var(--text-secondary, #94a3b8);
           line-height: 1.4;
         }
-        .pref-api-garmin-sync-actions { flex: 0 0 auto; }
+        .pref-api-garmin-sync-hint { font-size: 11px; color: var(--text-tertiary, #64748b); line-height: 1.4; }
+        .pref-api-garmin-sync-actions {
+          flex: 0 0 auto;
+          display: flex;
+          gap: 8px;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+        }
         .pref-api-garmin-sync [data-garmin-sync-now],
         .pref-api-garmin-sync [data-garmin-sync-backfill],
         .pref-api-garmin-sync [data-garmin-sync-summary] { flex: 0 0 auto; white-space: nowrap; }

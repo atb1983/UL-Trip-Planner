@@ -1882,6 +1882,13 @@
   // vocabulary). Side-effect import sets window.GearKit before the
   // optimizer include below runs. See src/services/GearKit.mjs.
   import '/js/services/GearKit.mjs';
+  // Gear temperature ranges — the same one table (src/services/GearTempBands.mjs)
+  // that generates the vocabulary above. The classic PreferencesPanel and
+  // GearEditDialog includes cannot `import`, so the range DISPLAY preference
+  // (which ranges the temperature picker offers) rides on the existing gear
+  // bridge instead of adding a new window global. Default: every range shown.
+  import * as __gearTempBands from '/src/services/GearTempBands.mjs';
+  if (typeof window !== 'undefined' && window.GearKit) window.GearKit.gearBands = __gearTempBands;
   // WeatherGrades — the app's ONE weather grading (wind / rain / humidity /
   // temperature colour thresholds). It was served and precached
   // (js/offline-cache.mjs SHELL_MODULE_PATHS) but never IMPORTED, so

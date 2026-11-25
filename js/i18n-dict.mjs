@@ -1777,6 +1777,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.surface.weatherSettings': 'Weather settings',
     'preferences.surface.weatherConfigDesc': 'Control how often weather data is refreshed from the provider.',
     'preferences.surface.openWeatherSettings': 'Open Weather settings',
+    'preferences.surface.gearBandsTitle': 'Gear temperature ranges',
+    'preferences.surface.gearBandsDesc': 'The ranges your gear is rated for. Hiding one keeps it out of the temperature picker; a trip in that range still carries that kit.',
+    'preferences.surface.gearBandsShown': 'Shown',
+    'preferences.surface.gearBandsHidden': 'Hidden',
+    'preferences.surface.gearBandsShowAll': 'Show all ranges',
     // Surface item nouns — e.g. "Skyline widget", "Skytime button", "Skytime panel"
     'preferences.surface.suffix.widget': 'widget',
     'preferences.surface.suffix.button': 'button',
@@ -13775,6 +13780,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'preferences.surface.weatherSettings': 'Ajustes del clima',
     'preferences.surface.weatherConfigDesc': 'Controla la frecuencia con la que se actualiza el clima desde el proveedor.',
     'preferences.surface.openWeatherSettings': 'Abrir ajustes del clima',
+    'preferences.surface.gearBandsTitle': 'Rangos de temperatura del equipo',
+    'preferences.surface.gearBandsDesc': 'Los rangos para los que está calificado tu equipo. Ocultar uno lo quita del selector de temperatura; un viaje en ese rango sigue llevando ese equipo.',
+    'preferences.surface.gearBandsShown': 'Visible',
+    'preferences.surface.gearBandsHidden': 'Oculto',
+    'preferences.surface.gearBandsShowAll': 'Mostrar todos los rangos',
     // Sustantivos de elementos de superficie — p. ej. "Skyline widget", "botón Skytime", "panel Skytime"
     'preferences.surface.suffix.widget': 'widget',
     'preferences.surface.suffix.button': 'botón',
