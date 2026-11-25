@@ -11095,7 +11095,7 @@ function mountGearPackWidget(slotEl, props) {
       // it any more, and a divider with nothing beneath it reads as a seam.
       '.gp-pc-row1 { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; padding:10px 12px; } ' +
       '.gp-pc-row1--combined { justify-content:flex-start; gap:10px; } ' +
-      '.gp-pc-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:0 0 auto; } ' +
+      '.gp-pc-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:0 0 auto; padding-right:10px; border-right:1px solid rgba(255,255,255,0.1); } ' +
       // position:relative is the popover's CONTAINING BLOCK. `.gp-strat-pop`
       // positions itself with `top:calc(100% + 8px); left:0`, which only means
       // "below the chip" when it resolves against this row — without it the box
