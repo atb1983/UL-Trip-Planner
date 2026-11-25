@@ -8001,9 +8001,6 @@ function mountGearPackWidget(slotEl, props) {
       + '</div>'
       + '</div>'
       + '</div>'
-      + '<button type="button" class="gp-autofill-reset" data-gp-autofill-reset="1"'
-      + (stratLocked ? ' disabled aria-disabled="true"' : '')
-      + '>' + _esc(_tGp('widget.gearpack.autofill.reset', 'Reset')) + '</button>'
       + '</div>'
       + '<span class="gp-pc-pills">' + _triggerStrip(wxCtx, draft, hasWeather, true) + pcChip + '</span>' +
       '<div class="gp-pc-right">' +
@@ -8084,7 +8081,10 @@ function mountGearPackWidget(slotEl, props) {
         + '<span class="gp-empty-ico" aria-hidden="true">&#10010;</span>'
         + '<span class="gp-empty-txt">' + _esc(emptyTxt) + '</span>'
         + '<span class="gp-empty-go" aria-hidden="true">' + _esc(emptyCta) + ' \u2192</span>'
-        + '</button>';
+        + '</button>'
+        + '<button type="button" class="gp-autofill-reset gp-autofill-reset--below-empty" data-gp-autofill-reset="1"'
+        + (stratLocked ? ' disabled aria-disabled="true"' : '')
+        + '>' + _esc(_tGp('widget.gearpack.autofill.reset', 'Reset')) + '</button>';
     }
 
     var confirmState = _readConfirmState();
@@ -11046,7 +11046,8 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-autofill-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '.gp-autofill-btn[disabled] { opacity:0.45; cursor:not-allowed; } ' +
       '.gp-autofill-btn-ico { display:inline-flex; } ' +
-      '.gp-autofill-reset { display:inline-flex; align-items:center; min-height:32px; margin-left:auto; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); color:var(--text-secondary,#94a3b8); font:800 11px/1 Inter,system-ui,sans-serif; cursor:pointer; } ' +
+      '.gp-autofill-reset { display:inline-flex; align-items:center; min-height:32px; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); color:var(--text-secondary,#94a3b8); font:800 11px/1 Inter,system-ui,sans-serif; cursor:pointer; position:relative; } ' +
+      '.gp-autofill-reset--below-empty { display:flex; width:fit-content; margin:10px auto 0; } ' +
       '.gp-autofill-reset:hover:not([disabled]) { border-color:rgba(255,255,255,0.28); color:var(--text-primary,#f8fafc); } ' +
       '.gp-autofill-reset[disabled] { opacity:0.45; cursor:not-allowed; } ' +
       '.gp-autofill-btn::after, .gp-autofill-reset::after { content:""; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY(-50%); } ' +
