@@ -1670,22 +1670,7 @@ function itemHtml(c, state, col) {
  * move it cannot make. The block is part of the facts strip, which is rebuilt
  * on every render, so a completed move repaints with the new zone. */
 function moveHtml(m, state) {
-  var bridge = (typeof window !== 'undefined' && window.GearClosetPanel
-    && typeof window.GearClosetPanel.setPackZone === 'function') ? window.GearClosetPanel : null;
-  var row = state && state.row;
-  if (!bridge || !row) return '';
-  var mine = null;
-  (m.rows || []).forEach(function (r) { if (r.name === row) mine = r; });
-  if (!mine || mine.ghost) return '';
-  var cur = mine.zone;
-  var out = '<div class="glm-move" data-move="' + _esc(row) + '">' +
-    '<span class="glm-move-lbl">' + _esc(_t('widget.gearPack.loadmap.moveTo', 'Move to')) + '</span>';
-  PACK_ZONES.forEach(function (z) {
-    if (z.id === cur) return;
-    out += '<button type="button" class="glm-move-btn" data-move-row="' + _esc(row) + '" data-move-zone="' + z.id + '">' +
-      '<span class="glm-move-dot" style="background:' + COLORS[z.id] + '"></span>' + _esc(zoneLabel(z.id)) + '</button>';
-  });
-  return out + '</div>';
+  return '';
 }
 
 function subHtml(m, state) {

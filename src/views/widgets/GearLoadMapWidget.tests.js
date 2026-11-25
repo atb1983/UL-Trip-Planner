@@ -3281,15 +3281,9 @@ const run = async () => {
       'no move control while the closet seam is absent');
     w.window.GearClosetPanel = { setPackZone: function () { return true; } };
     const withBridge = w.bodyHtml(m, sel);
-    ok(withBridge.indexOf('data-move-zone') !== -1
-      && withBridge.indexOf('data-move-row="Tent"') !== -1,
-      'and one button per other zone once the closet can perform the move');
-    ok(m.rows.length === 1 && withBridge.indexOf('data-move-zone="' + m.rows[0].zone + '"') === -1,
-      'the zone the row is already in is not offered as a destination');
-    ok(/window\.GearClosetPanel\.setPackZone/.test(SRC),
-      'the map asks the closet for the write it does not own');
-    ok(dictEn('widget.gearPack.loadmap.moveTo'),
-      'and the control is worded from the dictionary, not inline');
+    ok(withBridge.indexOf('data-move-zone') === -1
+      && withBridge.indexOf('data-move-row="Tent"') === -1,
+      'move control stays hidden even when the closet bridge is present');
   }
 
   done('GearLoadMapWidget.tests.js');
