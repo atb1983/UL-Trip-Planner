@@ -584,7 +584,8 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // Status line HTML (stroke SVG icon + text). Patched via innerHTML so the
     // icon survives cheap updates; text is escaped.
     var progressStatusText = hasChecklist
-      ? packedCount + ' of ' + totalCount + ' Packed (' + pctPacked + '%)'
+      ? _tGw('widget.gearWeight.packedOf', '{packed} of {total} Packed ({pct}%)')
+          .replace('{packed}', packedCount).replace('{total}', totalCount).replace('{pct}', pctPacked)
       : _tGw('widget.gearWeight.emptyChecklist', 'No items in your checklist yet');
     var progressStatusHtml = '<span class="gw-pp-ico" aria-hidden="true">' + _gwIco('svgBox', '\uD83C\uDF92') + '</span><span class="gw-pp-status-txt">' + _esc(progressStatusText) + '</span>';
     // Nothing to act on (user request: "class=\"gw-pp-actions\" disable this if
@@ -664,8 +665,8 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     var noteHtml = '';
     if (!emptyPack) {
       noteHtml = over
-        ? '<span class="gw-note-over">' + Math.round(Math.abs(delta)) + ' g over the ' + targetKg + ' kg target</span>'
-        : '<span class="gw-note-under">' + Math.round(Math.abs(delta)) + ' g under the ' + targetKg + ' kg target</span>';
+        ? '<span class="gw-note-over">' + _esc(_tGw('widget.gearWeight.overTarget', '{g} g over the {kg} kg target').replace('{g}', Math.round(Math.abs(delta))).replace('{kg}', targetKg)) + '</span>'
+        : '<span class="gw-note-under">' + _esc(_tGw('widget.gearWeight.underTarget', '{g} g under the {kg} kg target').replace('{g}', Math.round(Math.abs(delta))).replace('{kg}', targetKg)) + '</span>';
     }
 
     // Confirm CTA state
@@ -726,16 +727,16 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
       '<div class="' + heroCls + '">' +
         bpAvatarHtml +
         '<div class="gw-bpw-num-group">' +
-          '<span class="gw-bpw-label">Base Pack Weight (BPW)</span>' +
+          '<span class="gw-bpw-label">' + _esc(_tGw('widget.gearWeight.bpwLabel', 'Base Pack Weight (BPW)')) + '</span>' +
           '<div class="gw-bpw-value"><span class="gw-bpw-num">' + (carryWt / 1000).toFixed(2) + '</span><span class="gw-bpw-unit">kg</span></div>' +
           (noteHtml ? '<div class="gw-bpw-note">' + noteHtml + '</div>' : '') +
           bpMetaHtml +
         '</div>' +
       '</div>' +
       '<div class="gw-wbars">' +
-        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot base"></span> Packable Base</span><span class="gw-wbar-val">' + carryWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill base" style="width:' + basePct + '%;"></div></div></div>' +
-        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot worn"></span> Worn &amp; Carried</span><span class="gw-wbar-val">' + wornWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill worn" style="width:' + wornPct + '%;"></div></div></div>' +
-        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot consumable"></span> Consumables Food/Water</span><span class="gw-wbar-val">' + consWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill consumable" style="width:' + consPct + '%;"></div></div></div>' +
+        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot base"></span> ' + _esc(_tGw('widget.gearWeight.packableBase', 'Packable Base')) + '</span><span class="gw-wbar-val">' + carryWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill base" style="width:' + basePct + '%;"></div></div></div>' +
+        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot worn"></span> ' + _esc(_tGw('widget.gearWeight.wornCarried', 'Worn & Carried')) + '</span><span class="gw-wbar-val">' + wornWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill worn" style="width:' + wornPct + '%;"></div></div></div>' +
+        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot consumable"></span> ' + _esc(_tGw('widget.gearWeight.consumablesFoodWater', 'Consumables Food/Water')) + '</span><span class="gw-wbar-val">' + consWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill consumable" style="width:' + consPct + '%;"></div></div></div>' +
       '</div>' +
 
       // Unified Packing Progress & Confirm Card.
@@ -757,9 +758,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
           + (actionsDisabled ? ' title="' + _esc(_tGw('widget.gearWeight.actionsEmptyHint', 'Add gear in Edit Pack to pack a list first')) + '"' : '') + '>' +
           // Order (user request): Pack All → Unpack All → Summary (last).
           // Pack/Unpack carry count badges; Summary is a list viewer — no badge.
-          '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Pack all ' + toPackN + ' remaining"') + '><span class="gw-pack-ico" aria-hidden="true">' + _GW_SVG_PACK_ALL + '</span><span class="gw-pack-lbl">Pack All</span> ' + packBadge + '</button>' +
-          '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="Unpack all ' + toUnpackN + ' packed"') + '><span class="gw-pack-ico" aria-hidden="true">' + _GW_SVG_UNPACK_ALL + '</span><span class="gw-pack-lbl">Unpack All</span> ' + unpackBadge + '</button>' +
-          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="View pack summary"') + '><span class="gw-pack-lbl">Summary</span></button>' +
+          '<button type="button" class="gw-pack-btn gw-pack-btn--write" data-gw-pack-all' + actionAttrs + (actionsDisabled ? '' : ' title="' + _esc(_tGw('widget.gearWeight.packAllTitle', 'Pack all {n} remaining').replace('{n}', toPackN)) + '"') + '><span class="gw-pack-ico" aria-hidden="true">' + _GW_SVG_PACK_ALL + '</span><span class="gw-pack-lbl">' + _esc(_tGw('widget.gearWeight.packAll', 'Pack All')) + '</span> ' + packBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gw-unpack-all' + actionAttrs + (actionsDisabled ? '' : ' title="' + _esc(_tGw('widget.gearWeight.unpackAllTitle', 'Unpack all {n} packed').replace('{n}', toUnpackN)) + '"') + '><span class="gw-pack-ico" aria-hidden="true">' + _GW_SVG_UNPACK_ALL + '</span><span class="gw-pack-lbl">' + _esc(_tGw('widget.gearWeight.unpackAll', 'Unpack All')) + '</span> ' + unpackBadge + '</button>' +
+          '<button type="button" class="gw-pack-btn" data-gw-summary="1"' + actionAttrs + (actionsDisabled ? '' : ' title="' + _esc(_tGw('widget.gearWeight.summaryTitle', 'View pack summary')) + '"') + '><span class="gw-pack-lbl">' + _esc(_tGw('widget.gearWeight.summary', 'Summary')) + '</span></button>' +
         '</div>' +
         // The CTA closes the SAME row the bulk pair sits on. Its explanation is
         // the button's tooltip rather than a third line under the card — that is
