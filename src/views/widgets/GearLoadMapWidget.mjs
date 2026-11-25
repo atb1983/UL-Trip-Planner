@@ -1439,11 +1439,15 @@ function packSceneHtml(m, state) {
        the note the aside column used to print, moved onto the part it is about:
        it rides the four attachment STRIPS only, because the body bands are the
        bag's own thirds and an empty crown is already stated by its weight. */
-    if (isAttachStrip(b.zone) && !bucket.n) {
-      bandsOut += '<p class="glmpack-band-empty">' + _esc(derivable[b.zone]
-        ? _t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')
-        : _t('widget.gearPack.loadmap.attManual',
-          'Nothing here — set a Pack zone on an item to use this pocket.')) + '</p>';
+    /* ONLY A STRIP THE TAXONOMY CAN FILL SAYS IT IS EMPTY. The belt pocket is
+       the user's to fill, and the app has no control that sets a Pack zone on
+       an item — so the old "set a Pack zone" note pointed at a feature that
+       does not exist (user report 2026-11-25: "we don't really have that
+       feature so disable that"). An empty derivable strip still says so; the
+       belt simply prints nothing. */
+    if (isAttachStrip(b.zone) && !bucket.n && derivable[b.zone]) {
+      bandsOut += '<p class="glmpack-band-empty">' + _esc(
+        _t('widget.gearPack.loadmap.attEmpty', 'Nothing packed in this zone.')) + '</p>';
     }
   });
   /* The aim tag rides WITH the items, in front of them, because it has to be
@@ -3403,6 +3407,10 @@ function loadMapStylesCss() {
        centered"). */
     '.glm-rule-sum{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;} ' +
     '.glm-rule-sum::-webkit-details-marker{display:none;} ' +
+    /* ONE disclosure mark. A legacy `summary::after` arrow was still painting
+       a second, bright chevron beside the canonical chip (user report
+       2026-11-25: "shows 2 chevrons (remove the blue one)"). */
+    '.glm-rule-sum::after{content:none;display:none;} ' +
     '.glm-rule-ico{flex:0 0 auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#7dd3fc;background:rgba(125,211,252,0.1);border:1px solid rgba(125,211,252,0.18);} ' +
     '.glm-rule-copy{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;} ' +
     '.glm-rule-title{font:700 12.5px/1.35 Inter,system-ui,sans-serif;color:var(--glm-fg,#f8fafc);} ' +

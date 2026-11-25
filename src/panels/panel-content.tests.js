@@ -18684,6 +18684,35 @@ async function runTests() {
         && badge && badge.textContent === '2',
         'persisted Lightweight and Cold-rated filters restore while legacy Wildcards stays retired');
     }
+    {
+      // The No weight quick filter keeps only the rows whose weight is 0 or
+      // empty — the rows every total has to skip (user request 2026-11-25:
+      // "do the same here", on the closet's own lens).
+      const win = loadPanel('GearOptimizerPanel.mjs', base({
+        cachedGearItems: [
+          { name: 'Zero Cap', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'range8_12', bestForActivity: 'any', weight: 0 },
+          { name: 'Unweighed Cap', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'range8_12', bestForActivity: 'any' },
+          { name: 'Weighed Cap', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories', bestForTemp: 'range8_12', bestForActivity: 'any', weight: 120 },
+        ],
+      }));
+      const slot = mount(win);
+      const row = slot.querySelector('[data-filter="weightless"]');
+      t.assert(row !== null, 'the No weight filter is offered in the optimizer menu');
+      t.assert(slot.querySelector('[data-filter="weightless"] .gop-filter-thr') === null,
+        'it carries no editable limit — "nothing recorded" is the whole rule');
+      toggleFilter(slot, evt, 'weightless');
+      t.assert(slot.querySelectorAll('[data-chip-id="1"]').length > 0
+        && slot.querySelectorAll('[data-chip-id="2"]').length > 0
+        && slot.querySelectorAll('[data-chip-id="3"]').length === 0,
+        'No weight keeps the 0 g and the unweighed item and drops the measured one');
+      const badge = slot.querySelector('#gop-filter-badge');
+      t.assert(badge !== null && !badge.hasAttribute('hidden') && badge.textContent === '1',
+        'the badge counts the No weight filter (got ' + (badge && badge.textContent) + ')');
+      toggleFilter(slot, evt, 'weightless');
+      t.assert(slot.querySelectorAll('[data-chip-id="3"]').length > 0
+        && slot.querySelector('#gop-filter-badge').hasAttribute('hidden'),
+        'a second press clears it and the measured item comes back');
+    }
 
     // 2b. Category-rail badge counters follow the ACTIVE filters (user:
     //     "gop-cat-rail badge counters should account for filtering") — the

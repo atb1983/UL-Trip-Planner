@@ -1407,6 +1407,15 @@ function layerFor(item, catKey) {
     if (token.indexOf('navigation') >= 0 || token.indexOf('gps') >= 0 || token.indexOf('map') >= 0 || token.indexOf('compass') >= 0) return 'nav';
     if (token.indexOf('first aid') >= 0 || token.indexOf('fak') >= 0 || token.indexOf('medic') >= 0) return 'first';
     if (token.indexOf('headlamp') >= 0 || token.indexOf('lamp') >= 0 || token.indexOf('light') >= 0) return 'light';
+    // POLES is its own Essentials role, and the NAME must be read before the
+    // generic keyword sweep below: 'Ultralight Carbon Trekking Poles' contains
+    // 'light', which that sweep took for a headlamp and filed a pair of poles
+    // as Essentials > Headlamp (user report 2026-11-25: "Ultralight Carbon
+    // Trekking Poles is a essentials->poles but it is displayed as
+    // essentails->headlamp"). The word-boundary test is what keeps 'poles'
+    // from also claiming 'pole tent' rows filed under Shelter — those never
+    // reach this catKey.
+    if (token.indexOf('pole') >= 0 || /\bpoles?\b/.test(name)) return 'poles';
     if (token.indexOf('repair') >= 0 || token.indexOf('tape') >= 0 || token.indexOf('patch') >= 0) return 'repair';
     // Eyewear is a CLOTHING accessory, not an Essentials role: sunglasses,
     // goggles and "eye protection" all answer the Accessories requirement.
@@ -3495,7 +3504,11 @@ var SUGGEST = {
     // warm beanie deep cold (beanie is the only must); cycling cap when hot
     // (cycling)
     { name: 'Sun Hat / Cap',        icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking'] },
-    { name: 'Buff / Neck Gaiter',   icon: '🧣', layer: 'acc',    wt: '35 g',  temp: ['range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'] },
+    // Neckwear is rated through 0-2 C and below: the buff is the layer a cold
+    // trip needs most, and listing it only from 2-5 C left the Neck column
+    // empty on exactly the bands that ask for it (user report 2026-11-25:
+    // "some neck items could be recommend if those cold temperatures").
+    { name: 'Buff / Neck Gaiter',   icon: '🧣', layer: 'acc',    wt: '35 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'] },
     { name: 'Warm Beanie',          icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], recommended: true },
     // A run's sun answer is a visor, not a wide-brim hat: a brim flaps on foot
     // and a cap is what the sport actually wears. Same layer, same requirement,

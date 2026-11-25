@@ -1888,7 +1888,11 @@
         layer: "acc",
         weightGrams: 35,
         weightDisplay: "35 g",
-        tempBands: ["range2_5", "range5_8", "range8_12"],
+        // Neckwear is rated through 0-2 C and below: the buff is the layer a
+        // cold trip needs most, and starting at 2-5 C left the Neck column
+        // empty on exactly the bands that ask for it (user report 2026-11-25:
+        // "some neck items could be recommend if those cold temperatures").
+        tempBands: ["lt0", "range0_2", "range2_5", "range5_8", "range8_12"],
         activities: ["walk", "hiking", "running"],
         isMust: false,
         description: "Versatile head and neck coverage for wind, sun, and light cold.",
