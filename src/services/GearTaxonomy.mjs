@@ -205,13 +205,14 @@ const CATEGORIES = Object.freeze({
     // list every phone twice. The rename from 'Phone' is a migration and not a
     // caption edit: the value is DATA on saved rows, so `SUBCATEGORY_ALIASES`
     // reads — and the one-pass heals rewrite — `Essentials 🧭>Phone` as 'Mobile'.
-    // 'Hygiene' is the dental/wash-kit section (user request 2026-11-22: "an
-    // essentials → toothbrush care section so we can import toothbrush and
-    // toothpaste related items"). It is named Hygiene rather than after one
-    // object because the same filing answers for the toothbrush, the paste,
-    // floss, soap and the bidet — the tokens that used to be classified as
-    // First Aid, which put a dental kit beside the bandages.
-    subs: Object.freeze(['Navigation', 'Mobile', 'First Aid', 'Hygiene', 'Headlamp', 'Poles', 'Repair', 'Sun Protection']),
+    // 'Hygiene' USED to live here and was MOVED to the Other category (user
+    // request 2026-11-26). It is a personal-care filing, not a trip-critical
+    // essentials role, so it belongs with the other catch-all gear. Rows
+    // already saved as `Essentials 🧭>Hygiene` are not stranded: Hygiene is no
+    // longer one of this category's own subs, so `resolveCategory`'s unique-owner
+    // rule relocates them to Other on read, and the one-pass heal rewrites the
+    // stored category.
+    subs: Object.freeze(['Navigation', 'Mobile', 'First Aid', 'Headlamp', 'Poles', 'Repair', 'Sun Protection']),
   },
   'Other': {
     label: 'Other', icon: '📦', color: '#94a3b8',
@@ -220,7 +221,13 @@ const CATEGORIES = Object.freeze({
     // that one is the lamp/battery/cable a trip depends on, while a headband
     // with a speaker is simply the thing the user owns (user request
     // 2026-11-22: "maybe this one can be imported as others → electronics").
-    subs: Object.freeze(['Electronics']),
+    //
+    // 'Hygiene' is the dental/wash kit (toothbrush, paste, floss, soap, bidet).
+    // It moved here from Essentials (user request 2026-11-26: "move the
+    // essentails->hygiene subcategory to Others->hygiene"): it is personal
+    // care, not a trip-critical essentials role, and Other is the category for
+    // exactly that.
+    subs: Object.freeze(['Electronics', 'Hygiene']),
   },
 });
 
@@ -517,11 +524,11 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // Essentials
   { re: /\b(headlamps?|flash ?lights?|torches?|lights?|lamps?|head lights?)\b/, category: 'Essentials', sub: 'Headlamp' },
   // Dental/wash kit is NOT first aid. The detection service already files a
-  // toothbrush under Essentials > Hygiene (user request 2026-11-22), but the
-  // import table had no hygiene rule, so a CSV row that named only the object
+  // toothbrush under Other > Hygiene (moved there from Essentials, user request
+  // 2026-11-26), and the import table names the object so a CSV row that named only the object
   // fell past every rule to Other. Placed BEFORE First Aid so the earlier rule
   // wins, exactly as the detector orders them.
-  { re: /\b(toothbrush(?:es)?|tooth ?paste|tooth powder|dental|\bfloss\b|mouth ?wash|tongue scraper|soap|body wash|shampoo|deodorant|razor|hairbrush|\bwipes\b|sanitizer|hand gel|hygiene|toilet paper)\b/, category: 'Essentials', sub: 'Hygiene' },
+  { re: /\b(toothbrush(?:es)?|tooth ?paste|tooth powder|dental|\bfloss\b|mouth ?wash|tongue scraper|soap|body wash|shampoo|deodorant|razor|hairbrush|\bwipes\b|sanitizer|hand gel|hygiene|toilet paper)\b/, category: 'Other', sub: 'Hygiene' },
   { re: /\b(first aid|med ?kit|medkit|survival|whistles?|tick card)\b/, category: 'Essentials', sub: 'First Aid' },
   { re: /\b(repair|tools?|multi ?tools?|multitools?|knives?|knife|shovels?|spades?|pumps?|screwdrivers?|wrenches?|pliers?)\b/, category: 'Essentials', sub: 'Repair' },
   { re: /\b(sun ?protect(?:ion)?|sunscreens?|sun cream|lip balm|balsam|spf)\b/, category: 'Essentials', sub: 'Sun Protection' },
@@ -656,7 +663,24 @@ function classifyImportCategory(rawCategory, contextText) {
 
   if (raw) {
     const exact = Object.keys(CATEGORIES).filter((k) => _importLabel(k) === raw)[0];
-    if (exact && exact !== 'Backpack') return _importPair(exact, subFromName(exact));
+    if (exact && exact !== 'Backpack') {
+      const own = subFromName(exact);
+      if (own) return _importPair(exact, own);
+      /* A heading can outlive the sub it used to file: 'Hygiene' moved from
+         Essentials to Other (user request 2026-11-26), so an Essentials sheet's
+         toothbrush row would otherwise keep the heading and lose its section.
+
+         This is stated ONLY for that moved sub, not as a general "another
+         category's rule may refile" pass: a description's words must never
+         refile a row's own group (a Clothing row whose notes mention socks is
+         still Clothing). The rule is read from the table, never re-typed. */
+      if (exact === 'Essentials') {
+        const moved = IMPORT_CATEGORY_RULES.filter(
+          (r) => r.category === 'Other' && r.sub === 'Hygiene' && r.re.test(text))[0];
+        if (moved) return _importPair('Other', 'Hygiene');
+      }
+      return _importPair(exact, '');
+    }
   }
 
   // Only the row's own CATEGORY is matched by the vocabulary table. Words in a
@@ -860,6 +884,13 @@ function resolveCategory(item) {
   if (item.isBackpack === true) return BACKPACK.key;
   if (key === BACKPACK.key || key.indexOf('🎒') !== -1) return BACKPACK.key;
   if (key === 'Essentials' && isBackpackSubcategory(item.subcategory)) return BACKPACK.key;
+  // 'Hygiene' moved from Essentials to Other (user request 2026-11-26). The
+  // generic unique-owner rule below cannot answer it: that rule skips 'Other'
+  // on purpose, because a catch-all must not claim a row by its name. A row
+  // saved while the sub lived in Essentials therefore needs this ONE explicit
+  // relocation, exactly like the `Essentials 🧭>Pack` → Backpack rule above.
+  if (key === 'Essentials'
+    && _tokenSegments(item.subcategory).some((seg) => seg.toLowerCase() === 'hygiene')) return 'Other';
   // A subcategory that names a canonical sub of ANOTHER category — and none of
   // this category's own — decides the category.
   //
@@ -980,6 +1011,16 @@ function correctedCategoryPair(item) {
   if (!isCanonical(key)) return null;              // a legacy label keeps its own group
   const segs = _tokenSegments(item.subcategory);
   if (!segs.length || _hasSub(key, segs)) return null;   // nothing mispaired
+  // 'Hygiene' moved from Essentials to Other (user request 2026-11-26). The
+  // unique-owner rule skips 'Other' by design, so the relocation is stated
+  // here: the one-pass heal must REWRITE the stored pair, not merely render
+  // around it.
+  if (key === 'Essentials' && segs.some((seg) => seg.toLowerCase() === 'hygiene')) {
+    return {
+      category: storageId('Other'),
+      subcategory: reparentSubcategoryValue(item.subcategory, storageId('Other')),
+    };
+  }
   const owner = _subOwnerExcept(item.subcategory, key);
   if (!owner) return null;                         // ambiguous / unowned → decline
   // The Backpack rules own the pack; never re-parent a pack row here (the

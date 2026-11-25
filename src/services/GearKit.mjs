@@ -1185,14 +1185,13 @@ const SAMPLE_SUBCAT_BY_LAYER = Object.freeze({
   'Cook & Hydration': Object.freeze({ stove: 'Stove', 'winter-fuel': 'Winter Fuel', cookware: 'Cookware', filter: 'Filter', bottle: 'Bottle', food: 'Food' }),
   // `phone` is the engine's own role; its sub is 'Mobile' (GearTaxonomy's
   // ESSENTIALS subs), not 'Navigation'.
-  // `hygiene` is the dental/wash kit (toothbrush, paste, floss, soap, bidet) —
-  // its own Essentials sub, not First Aid (see GearTaxonomy's note).
-  'Essentials': Object.freeze({ nav: 'Navigation', phone: 'Mobile', first: 'First Aid', hygiene: 'Hygiene', light: 'Headlamp', poles: 'Poles', repair: 'Repair', sun: 'Sun Protection' }),
+  'Essentials': Object.freeze({ nav: 'Navigation', phone: 'Mobile', first: 'First Aid', light: 'Headlamp', poles: 'Poles', repair: 'Repair', sun: 'Sun Protection' }),
   'Companion': Object.freeze({ dog: 'Dog Gear', 'dog-sleep': 'Dog Sleep' }),
   // `electronics` is the personal-electronics sub (speaker, earbuds, e-reader)
   // — separate from the `power` role in Essentials, which is the lamp/battery/
-  // cable a trip needs.
-  'Other': Object.freeze({ electronics: 'Electronics' })
+  // cable a trip needs. `hygiene` is the dental/wash kit, moved here from
+  // Essentials (user request 2026-11-26) with its role unchanged.
+  'Other': Object.freeze({ electronics: 'Electronics', hygiene: 'Hygiene' })
 });
 
 /** Canonical subcategory name for a catalog row, or '' when the catalog owns no
