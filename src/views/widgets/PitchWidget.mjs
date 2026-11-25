@@ -767,8 +767,10 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
   // ── Demo / API-key strategy (mirrors InsightsWidget / ScoreWidget) ──
   // The pitch guide is only trustworthy with live weather. When the weather
   // provider key is missing, the card badge reads "Demo data" and doubles
-  // as the API-key setup CTA; without any live data it reads "Limited
-  // data". Pitch shares Weather's OpenWeather key (GlobalCore PLUGIN_KEYS).
+  // as the API-key setup CTA. A stale or missing forecast is a DATA gap, not
+  // demo data (user request 2026-11-25), so it reads "No data" beside the
+  // existing "Live pitch conditions unavailable" body. Pitch shares Weather's
+  // OpenWeather key (GlobalCore PLUGIN_KEYS).
   function _demoReason(wData) {
     // Delegate isDemo detection to WeatherDemoState (single source of truth).
     try {
@@ -783,7 +785,6 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
         if (st && st.available === false) return 'api-key';
       }
     } catch (_) {}
-    if (!wData || !wData.current) return 'unavailable';
     return null;
   }
 
@@ -965,7 +966,9 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     var departureLabel = departureTime || _t('widget.pitch.departureStart.planned', 'Planned start');
     var score = hasLiveData ? _computePitchScore(data) : null;
     var scoreColor = hasLiveData ? _scoreColor(score) : '#fbbf24';
-    var scoreLabel = hasLiveData ? _scoreLabel(score) : _t('widget.pitch.demo.label', 'Demo data');
+    // A data gap is not demo data: the badge names the gap, and only the
+    // api-key demo seam paints the "Demo data" label below.
+    var scoreLabel = hasLiveData ? _scoreLabel(score) : _t('widget.pitch.noData.badge', 'No data');
 
     var demoReason = data.hasWeather === false ? _demoReason(data.weather) : null;
     var badgeTxt = scoreLabel;

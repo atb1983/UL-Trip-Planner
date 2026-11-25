@@ -116,7 +116,9 @@
         if (st && st.available === false) return 'api-key';
       }
     } catch (_) {}
-    if (!wx || !wx.current) return 'unavailable';
+    // A missing/stale reading is a data gap, not demo data (user request
+    // 2026-11-25): the status line already says what is unavailable, and the
+    // demo banner's API-key CTA would misdiagnose it.
     return null;
   }
 
@@ -1032,8 +1034,9 @@ var headerHtml = window.BaseWidget.header('\uD83C\uDF21\uFE0F', 'Weather Detail'
   i18nKey: 'widget.title.weatherDetail'
 });
 
-    // Demo/API-key strategy: when the provider has no key (or no live
-    // data), label the synthesized conditions honestly + offer the setup CTA.
+    // Demo/API-key strategy: when the provider has no key, label the demo
+    // fixtures honestly + offer the setup CTA. No live data is a separate
+    // state and never claims to be demo data.
     var demoReason = _demoReason(wx);
 
     var weatherStatusUpdated = wx && (wx.lastUpdated || wx.updatedAt || wx.timestamp || wx.fetchedAt);
