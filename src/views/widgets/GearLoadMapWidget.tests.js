@@ -1328,6 +1328,18 @@ const run = async () => {
     ok(groups.length >= 3, 'the list is grouped by zone (' + groups.length + ' groups)');
     ok(/class="glm-zonehead"[^>]*>[\s\S]*?class="glm-zsum">[0-9.]+ (kg|g) \u00b7 [0-9]+%/.test(html),
       'each group header states that zone\u2019s own weight and share');
+    /* ONE READ ORDER, THE DRAWING'S, and every group collapsible (user request
+       2026-11-25: "put the categories in order. i.e. LID should be first as that
+       is what we show in the backpack 3d layout" / "make the groups collapsable
+       and collapsed by default"). The ranks are the bag's own top-down stack. */
+    const BAG_ORDER = ['lid', 'crown', 'core', 'side', 'outside', 'base', 'belt'];
+    const ids = groups.map((g) => /data-zonegroup="([a-z]+)"/.exec(g)[1]);
+    const ranks = ids.map((id) => BAG_ORDER.indexOf(id));
+    ok(ranks.every((r) => r !== -1), 'every group is a zone the bag draws (got ' + ids.join(',') + ')');
+    ok(ranks.every((r, i) => i === 0 || r > ranks[i - 1]),
+      'the groups follow the bag\u2019s own top-down order (got ' + ids.join(' \u2192 ') + ')');
+    ok(/<details class="glm-zonegroup"/.test(html), 'each zone group is a native, collapsible <details>');
+    ok(!/<details class="glm-zonegroup"[^>]*\bopen\b/.test(html), 'and starts COLLAPSED, so the list opens as headers');
 
     /* the two row-level states that are NOT about size */
     ok(/class="glmpack-item[^"]*"[^>]*data-zeroweight="1"/.test(html) || /data-zeroweight="0"/.test(html),
