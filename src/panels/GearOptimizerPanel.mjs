@@ -4679,11 +4679,11 @@
       var c = sorted[b];
       var cat = CATS[c.key];
       var cScore = c.total ? Math.round(((c.covered + c.partial * 0.5) / c.total) * 100) : 0;
-      bars += '<button type="button" class="gop-cond-bar' + (c.key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(c.key) + '" style="--cat-c:' + cat.color + '" title="' + _esc(c.key) + ' — ' + cScore + '% ' + _t('panel.gearOptimizer.coverage', 'coverage') + (c.gap ? ' — ' + c.gap + ' ' + _t('panel.gearOptimizer.gap', 'gap') + (c.gap === 1 ? '' : 's') : '') + '">' +
+      bars += '<div class="gop-cond-bar" data-gop-bar-cat="' + _esc(c.key) + '" style="--cat-c:' + cat.color + '" title="' + _esc(c.key) + ' — ' + cScore + '% ' + _t('panel.gearOptimizer.coverage', 'coverage') + (c.gap ? ' — ' + c.gap + ' ' + _t('panel.gearOptimizer.gap', 'gap') + (c.gap === 1 ? '' : 's') : '') + '">' +
         '<span class="gop-cond-bar-label">' + cat.icon + ' ' + _esc(c.key) + '</span>' +
         '<span class="gop-cond-bar-track"><span class="gop-cond-bar-fill" style="width:' + Math.max(cScore, 2) + '%"></span></span>' +
         '<span class="gop-cond-bar-val">' + cScore + '%' + (c.gap ? '<span class="gop-cond-bar-gap"> ⚠' + c.gap + '</span>' : '') + '</span>' +
-      '</button>';
+      '</div>';
     }
 
     var covBlock = '';

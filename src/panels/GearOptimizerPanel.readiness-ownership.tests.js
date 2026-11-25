@@ -179,7 +179,7 @@ test('the readiness summary states the trip\u2019s dark window through GearKit',
 function digestOf(html) {
   const num = (re) => { const m = re.exec(html); return m ? Number(m[1]) : NaN; };
   const bars = {};
-  const re = /data-gop-cat="([^"]+)"[\s\S]*?gop-cond-bar-val">(\d+)%/g;
+  const re = /data-gop-bar-cat="([^"]+)"[\s\S]*?gop-cond-bar-val">(\d+)%/g;
   let m;
   while ((m = re.exec(html)) !== null) bars[m[1].replace(/&amp;/g, '&')] = Number(m[2]);
   return {
