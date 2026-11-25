@@ -109,20 +109,14 @@
    digest read as two summaries of one number. The cells-checked total — its
    only unique fact — is now part of the stats line. */
 .gop-cond-cells { color: var(--text-tertiary, #64748b); }
-/* Per-category coverage bars — weakest first, tappable to switch the active category */
+/* Per-category coverage bars — informational digest (not tappable). */
 .gop-cond-bars { display: flex; flex-direction: column; gap: 2px; }
-.gop-cond-bar { font-family:inherit;
+.gop-cond-bar {
   display: flex; align-items: center; gap: 8px;
   background: transparent; border: 1px solid transparent; border-radius: 8px;
   padding: 4px 8px; font-size: 11.5px; font-weight: 500; color: var(--text-secondary, #94a3b8);
-  cursor: pointer; transition: border-color 0.14s ease, background-color 0.14s ease, color 0.14s ease; text-align: left;
-  width: 100%; margin: 0; /* reset legacy unscoped button margin leak */
-}
-.gop-cond-bar:hover { border-color: var(--cat-c, var(--accent, #22d3ee)); color: var(--text-primary, #f8fafc); }
-.gop-cond-bar.active {
-  border-color: var(--cat-c, var(--accent, #22d3ee));
-  background: color-mix(in srgb, var(--cat-c, #22d3ee) 10%, transparent);
-  color: var(--text-primary, #f8fafc);
+  text-align: left;
+  width: 100%; margin: 0;
 }
 .gop-cond-bar-label { flex-shrink: 0; min-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gop-cond-bar-track { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,0.08); overflow: hidden; }

@@ -11756,8 +11756,10 @@ async function runTests() {
         'no dead donut/ring CSS left behind after the density pass');
       t.assert(html.indexOf('gop-cond-bar') !== -1 && (html.match(/gop-cond-bar/g) || []).length >= 7,
         'condensed digest renders one coverage bar per category (got ' + (html.match(/gop-cond-bar/g) || []).length + ')');
-      t.assert((html.match(/data-gop-cat=/g) || []).length >= 7,
-        'coverage bars stay tappable category switchers (data-gop-cat)');
+      t.assert((html.match(/class="gop-cond-bar"/g) || []).length >= 7,
+        'condensed coverage bars render as non-tappable digest rows');
+      t.assert((html.match(/<button[^>]*class="gop-cond-bar"/g) || []).length === 0,
+        'condensed coverage bars are not tappable buttons');
       // The bars are in CANONICAL category order — the same TAXONOMY.ORDER the
       // rail beneath uses. They used to sort by gap count then ALPHABETICALLY,
       // so the strip read "Companion, Cook & Hydration, …" while the rail it
@@ -11768,8 +11770,8 @@ async function runTests() {
         // The attribute is HTML-escaped on the way out (`Cook &amp; Hydration`),
         // so it is unescaped before it is compared with a category key — reading
         // the escaped form made a correct order look wrong.
-        const barCats = (html.match(/class="gop-cond-bar[^"]*" data-gop-cat="([^"]+)"/g) || [])
-          .map((m) => /data-gop-cat="([^"]+)"/.exec(m)[1])
+        const barCats = (html.match(/class="gop-cond-bar"[^>]*data-gop-bar-cat="([^"]+)"/g) || [])
+          .map((m) => /data-gop-bar-cat="([^"]+)"/.exec(m)[1])
           .map((k) => k.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
         const ORDER = ['Backpack', 'Clothing', 'Companion', 'Cook & Hydration',
           'Essentials', 'Other', 'Shelter', 'Sleep'];
@@ -11835,8 +11837,8 @@ async function runTests() {
         localStorage: ls({ 'td_gop_sim': '1', 'td_gop_style': 'day', 'td_gop_mode': 'recommended' }),
       }));
       const html = win.GearOptimizerPanel.getContent({});
-      const barCats = (html.match(/class="gop-cond-bar[^"]*" data-gop-cat="([^"]+)"/g) || [])
-        .map((m) => /data-gop-cat="([^"]+)"/.exec(m)[1])
+      const barCats = (html.match(/class="gop-cond-bar"[^>]*data-gop-bar-cat="([^"]+)"/g) || [])
+        .map((m) => /data-gop-bar-cat="([^"]+)"/.exec(m)[1])
         .map((k) => k.replace(/&amp;/g, '&'));
       t.assert(barCats.length === 6,
         'a Day Fastpack digest scores the same 6 categories as its rail (got: ' + barCats.join(', ') + ')');
