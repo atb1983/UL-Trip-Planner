@@ -70,22 +70,20 @@ test('the table group band carries a hover-revealed select-all checkbox', () => 
     'a partial selection stays visible');
 });
 
-test('the Sort by menu picks ascending; only column headers toggle direction', () => {
-  // User report 2026-11-24: "elements of the groups are not sorted A-Z, even
-  // when I have Name" checked. The menu's radio state names the FIELD, so a
-  // second click on the checked Name must not silently flip to Z-A.
-  assert.match(PANEL, /function doSort\(field, forceAsc\)/,
-    'doSort accepts the menu\'s ascending-only flag');
-  assert.match(PANEL, /var dir = forceAsc \? 'asc'/,
-    'a menu pick forces ascending');
-  assert.match(PANEL, /_onAll\('\.gc-sort-name', function \(\) \{ doSort\('name', true\); \}\);/,
-    'Name from the menu always sorts A-Z');
-  assert.match(PANEL, /_onAll\('\.gc-sort-weight', function \(\) \{ doSort\('weight', true\); \}\);/,
-    'and so does Weight');
-  assert.match(PANEL, /_onAll\('\.gc-sort-cat', function \(\) \{ doSort\('cat', true\); \}\);/,
-    'and Category');
+test('sorting belongs to the column headers, not the overflow menu', () => {
+  // User request 2026-11-26: the ⋯ menu's "Sort by" section is removed. The
+  // menu is for what has no other home (view, group by); the headers already
+  // name every sortable field and show the direction, so the radio list was a
+  // second control for one job.
+  assert.doesNotMatch(PANEL, /gc-sort-name|gc-sort-weight|gc-sort-cat/,
+    'no sort radio survives in the overflow menu');
+  assert.doesNotMatch(PANEL, /panel\.gearCloset\.sortBy/,
+    'and its section label is not rendered');
   assert.match(PANEL, /doSort\(this\.getAttribute\('data-sort'\)\)/,
-    'column headers still use the toggle form, so asc -> desc remains available');
+    'the column headers are the sort entry point');
+  assert.match(PANEL,
+    /var dir = \(_activeTableSort && _activeTableSort\.field === field && _activeTableSort\.dir === 'asc'\) \? 'desc' : 'asc';/,
+    'and a header click still toggles asc -> desc');
 });
 
 test('a group block is a full-width grid item with its own card grid', () => {
