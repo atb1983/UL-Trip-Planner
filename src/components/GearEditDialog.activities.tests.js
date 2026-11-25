@@ -581,6 +581,14 @@ function hiddenActivityValue(bodyHtml) {
     'the active category pill draws its canonical stroke mark beside a plain label');
   assert.ok(/<span class="emc-pill-ico" aria-hidden="true"><svg class="tax-socks"><\/svg><\/span><span class="emc-pill-txt">Socks<\/span>/.test(iconDialog.html),
     'the subcategory pill draws its own stroke mark too');
+  // Canonical SUBCATEGORY tint (user request 2026-11-25): the same
+  // GearTaxonomy.subColor shade the closet group band paints, on the pill
+  // itself so the icon + active surface follow it.
+  assert.ok(/data-sub="Socks" data-parent="Clothing 🧥" data-multi-val="Clothing 🧥>Socks" aria-pressed="[a-z]+" style="--cat-tint:#[0-9a-f]{6}"/.test(iconDialog.html),
+    'the subcategory pill carries its canonical shade as --cat-tint');
+  const bpTintDialog = openDialog({}, { name: 'Osprey Aether 60', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack' });
+  assert.ok(bpTintDialog.html.indexOf('style="--cat-tint:var(--accent, #06b6d4)"') !== -1,
+    'a dialog-only parent (Backpack) still degrades to the accent identity');
   assert.ok(/id="gear-category-summary"><span class="emc-pill-ico"/.test(iconDialog.html)
     && /id="gear-subcategory-summary"><span class="emc-pill-ico"/.test(iconDialog.html),
     'the picker summaries carry the same marks as the pills');
