@@ -2945,8 +2945,8 @@
   // against the user's `coldMax` (default 8°C = through range5_8) instead of a
   // hardcoded rank, so moving the limit moves the band set with it.
   var _BAND_UPPER = {
-    lt0: 0, range_lt0: 0, range0_2: 2, range2_5: 5, range5_8: 8,
-    range8_12: 12, range12_15: 15, range15_18: 18, range18_20: 20, gt18: 99, range_gt18: 99
+    lt0: -4, range_lt0: -4, range0_2: 0, range2_5: 4, range5_8: 8,
+    range8_12: 12, range12_15: 16, range15_18: 20, gt18: 99, range_gt18: 99
   };
   // Cold-weather filter: keep gear rated at the threshold or colder. An Any-
   // temperature item stays because its rating explicitly covers cold bands.
@@ -3881,7 +3881,7 @@
       // same table, kept for that load only.
       shelterSystem = (GK && typeof GK.shelterSystemForBand === 'function')
         ? GK.shelterSystemForBand(kitBand, _mode)
-        : (kitBand === 'gt18' || kitBand === 'range18_20') ? 'bivy'
+        : (kitBand === 'gt18') ? 'bivy'
         : (kitBand === 'range15_18' && _mode === 'ultralight') ? 'tarp'
         : 'tent';
       if (layer !== shelterSystem) return null;
@@ -4638,9 +4638,6 @@
     // heatstrip for the active category, and the open-full CTA.
     var cov = _coverageParts();
     var digest = _matrixDigest();
-    // Condensed offline/status note — above the hero so availability context is
-    // visible before the digest content.
-    var status = '<div class="panel-data-status gop-data-status" role="status" aria-live="polite">' + _esc(_t('panel.gearOptimizer.offlineReady', 'Gear optimizer available offline from this device')) + '</div>';
     // Hero stats strip — the digest's ONE numeric summary (user request: the
     // card was repeating itself; the donut's `✓ covered / ◐ partial / ✕ gaps`
     // line restated two of these three numbers verbatim and was removed).
@@ -4712,7 +4709,6 @@
       '</div>';
     }
     return '<div class="gop-condensed">' +
-      status +
       '<div class="gop-cond-head panel-hero-tinted panel-hero-tint--red">' +
         '<div class="gop-cond-ico" aria-hidden="true">⚡</div>' +
         '<div class="gop-cond-title-group">' +
