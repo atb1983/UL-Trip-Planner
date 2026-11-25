@@ -94,6 +94,11 @@ export const SOURCES = Object.freeze({
 /** Subcategories that exist as filing targets, not as layer roles. */
 export const FILING_SUBS = Object.freeze([
   'Hydration', // GearTaxonomy: a FILING sub for plan-derived auto rows
+  // GearTaxonomy: Clothing's catch-all (user request 2026-11-26). It files a
+  // row no body-part name answers (underwear) without naming a layer of its
+  // own: `layerFor` still classifies the row's real role from its NAME, so the
+  // matrix column and the pack section are filled by the row itself.
+  'Others',
 ]);
 
 /**

@@ -109,7 +109,10 @@ const UNIFIED_GEAR_TAXONOMY = {
       gloves:     { icon: '🧤', color: '#0284c7', label: 'Gloves' },
       head:       { icon: '🎩', color: '#38bdf8', label: 'Head' },
       neck:       { icon: '🧣', color: '#0ea5e9', label: 'Neck' },
-      accessories:{ icon: '🧣', color: '#0ea5e9', label: 'Accessories' }
+      accessories:{ icon: '🧣', color: '#0ea5e9', label: 'Accessories' },
+      // The catch-all filing bucket (see GearTaxonomy): a Clothing row no
+      // body-part sub names, e.g. underwear.
+      others:     { icon: '📦', color: '#38bdf8', label: 'Others' }
     }
   },
   companion: {

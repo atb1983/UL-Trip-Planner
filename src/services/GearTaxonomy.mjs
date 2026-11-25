@@ -127,7 +127,13 @@ const CATEGORIES = Object.freeze({
     // the general Clothing accessory target — eyewear, and every row filed
     // before the split — so no saved subcategory is stranded. All three answer
     // the engine's `acc` role: they are filing targets, not new requirements.
-    subs: Object.freeze(['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes']),
+    // 'Others' is the honest bucket for a Clothing row none of the body-part
+    // names answer — the shipped case is underwear, filed by the user rather
+    // than forced into Bottoms (which names a leg layer, not a base garment).
+    // It is a FILING target, not a new requirement: the engine still classifies
+    // the row's ROLE from its name (`layerFor` reads "underwear" as `bottom`),
+    // so the optimizer keeps advising the layer it belongs to.
+    subs: Object.freeze(['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Others']),
   },
   'Companion': {
     label: 'Companion', icon: '🐕', color: '#52d399',
@@ -277,6 +283,7 @@ const SUBCATEGORY_ICON_NAMES = Object.freeze({
   'Poles': 'svgRoute',
   'Repair': 'svgSettings',
   'Sun Protection': 'svgCloudSun',
+  'Others': 'svgTag',
 });
 
 function _svgIcon(name) {
