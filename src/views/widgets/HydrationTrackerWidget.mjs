@@ -37,7 +37,7 @@ import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.
 // meals (and hands a meal to the planner's step-by-step). It reads the
 // planner's own row list and the consumption store, so the card's count and the
 // dialog's ticks are one log.
-import { openOnTrailDialog } from '/js/widgets/HydrationOnTrailDialog.mjs';
+import { openOnTrailDialog, onTrailCardSummary } from '/js/widgets/HydrationOnTrailDialog.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
 // plugin gate are owned with the keys they read: GearPackCore.
 import { gearPackPlanSyncState, gearPackPlanRowNames, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
@@ -200,6 +200,33 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.htw-btn--quiet:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.htw-btn-ico{font-size:11px;line-height:1;flex:0 0 auto}'
     + '.htw-btn-txt{min-width:0}'
+    // ── ON TRAIL ─────────────────────────────────────────────────────────
+    // A started trip is a different question from a briefing. The carry tiles
+    // and the pack/meal doorways state what was PACKED; on trail the walker
+    // needs what is NEXT, what is LEFT, and when to restock (user request
+    // 2026-11-25). Same data owners as the timeline and the On-trail dialog.
+    + '.ht-trail{display:flex;flex-direction:column;gap:9px}'
+    + '.ht-trail-left{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;font-weight:750;color:var(--text-secondary,#94a3b8);line-height:1.4}'
+    + '.ht-trail-left b{font-family:Sora,sans-serif;font-variant-numeric:tabular-nums;color:var(--text-primary,#f8fafc);font-weight:850}'
+    + '.ht-next-stack{display:flex;flex-direction:column;gap:8px}'
+    + '.ht-next{display:flex;align-items:stretch;gap:6px;border-radius:12px;border:1px solid rgba(6,182,212,.32);background:linear-gradient(135deg,rgba(6,182,212,.14),rgba(15,23,42,.35));overflow:hidden}'
+    + '.ht-next--food{border-color:rgba(245,158,11,.32);background:linear-gradient(135deg,rgba(245,158,11,.13),rgba(15,23,42,.35))}'
+    + '.ht-next-main{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;min-height:56px;padding:9px 11px;margin:0;border:0;background:none;color:var(--text-primary,#f8fafc);font-family:inherit;text-align:left;cursor:pointer}'
+    + '.ht-next-main:hover{background:rgba(255,255,255,.05)}'
+    + '.ht-next-main:focus-visible,.ht-next-steps:focus-visible,.ht-trail-more:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}'
+    + '.ht-next-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:9px;background:rgba(6,182,212,.18);font-size:15px;line-height:1}'
+    + '.ht-next--food .ht-next-ico{background:rgba(245,158,11,.18)}'
+    + '.ht-next-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}'
+    + '.ht-next-kicker{font-size:8.5px;font-weight:850;letter-spacing:.55px;text-transform:uppercase;color:var(--text-secondary,#94a3b8)}'
+    + '.ht-next-title{font-family:Sora,sans-serif;font-size:12.5px;font-weight:850;line-height:1.25;color:var(--text-primary,#f8fafc);overflow-wrap:anywhere}'
+    + '.ht-next-sub{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums}'
+    + '.ht-next-act{flex:0 0 auto;align-self:center;padding:4px 9px;border-radius:999px;background:rgba(6,182,212,.2);color:#a5f3fc;font:850 9px/1.4 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap}'
+    + '.ht-next--food .ht-next-act{background:rgba(245,158,11,.2);color:#fde68a}'
+    + '.ht-next-steps{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;min-width:44px;min-height:44px;margin:0 6px 0 0;align-self:center;padding:4px 8px;border-radius:9px;border:1px solid rgba(251,146,60,.32);background:rgba(251,146,60,.1);color:#fdba74;font:800 9px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+    + '.ht-next-steps:hover{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.55)}'
+    + '.ht-trail-more{align-self:flex-start;min-height:30px;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);color:var(--accent,#06b6d4);font:800 9.5px/1.3 Inter,system-ui,sans-serif;cursor:pointer}'
+    + '.ht-trail-more:hover{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.35)}'
+    + '@media (max-width:360px){.ht-next-steps-txt{display:none}}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
     + '@media (max-width:360px){.ht-visual{gap:8px}.ht-stat{padding:11px 7px 9px}.ht-water-orb{width:68px;height:68px}.ht-amt{font-size:18px}.ht-fuel-value{font-size:18px}}'
@@ -905,6 +932,170 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
   var _htHydSlot = null;
   var _htHydProps = null;
 
+  // ── ON TRAIL — the card's second layout ────────────────────────────────
+  // Every figure has an owner: the timeline's `atTimelineNextIntake` makes the
+  // recommendation, the On-trail dialog's own totals state what is left, and
+  // the planner owns whether a meal HAS a step-by-step. This block composes
+  // them; it never derives a second plan (user request 2026-11-25).
+
+  function _nextAdvice(kind) {
+    try {
+      if (typeof window === 'undefined' || typeof window.atTimelineNextIntake !== 'function') return null;
+      var rows = window.atTimelineNextIntake(Date.now(), 8) || [];
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        if (r && String(r.kind || '') === kind && Number(r.at) > 0) return r;
+      }
+    } catch (_) { /* no timeline on this page — no invented advice */ }
+    return null;
+  }
+
+  /** The advice row's clock, worded for a card line ("in 47 min · 17:45"). */
+  function _adviceWhen(row) {
+    var at = Number(row && row.at) || 0;
+    if (!(at > 0)) return '';
+    var clock = '';
+    try { clock = new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); } catch (_) { clock = ''; }
+    if (!clock) return '';
+    var mins = Math.round((at - Date.now()) / 60000);
+    if (mins > 0 && mins <= 120) {
+      return _t('widget.hydration.onTrailInMins', 'in {mins} min').replace('{mins}', String(mins))
+        + ' · ' + clock;
+    }
+    return _t('widget.hydration.onTrailAtTime', 'at {time}').replace('{time}', clock);
+  }
+
+  /** The row's own wording without its "Recommended · " prefix. */
+  function _adviceTitle(row) {
+    var label = String((row && row.label) || '').trim();
+    var cut = label.indexOf(' · ');
+    return cut > 0 ? label.slice(cut + 3) : label;
+  }
+
+  /** The meal a food recommendation names, ONLY when its guide has steps. */
+  function _mealForAdvice(row) {
+    try {
+      var title = _adviceTitle(row).toLowerCase();
+      if (!title) return '';
+      var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+      if (!panel || typeof panel.itemsFor !== 'function') return '';
+      var items = panel.itemsFor('') || [];
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (!it || !it.isMeal || !it.name) continue;
+        if (title.indexOf(String(it.name).toLowerCase()) === -1) continue;
+        var steps = 0;
+        try { steps = (typeof panel.mealStepsFor === 'function') ? Number(panel.mealStepsFor(it.name)) || 0 : 0; } catch (_) { steps = 0; }
+        if (steps > 0) return String(it.name);
+      }
+    } catch (_) { /* no planner → no steps door, never a dead one */ }
+    return '';
+  }
+
+  function _nextAdviceCardHtml(kind, row) {
+    var isWater = kind === 'water';
+    var title = _adviceTitle(row);
+    var when = _adviceWhen(row);
+    var stepsMeal = isWater ? '' : _mealForAdvice(row);
+    var kicker = _t(isWater ? 'widget.hydration.onTrailNextWater' : 'widget.hydration.onTrailNextFood',
+      isWater ? 'Next water' : 'Next food');
+    var aria = _t(isWater ? 'widget.hydration.onTrailNextWaterAria' : 'widget.hydration.onTrailNextFoodAria',
+      'Log {what} as taken').replace('{what}', title);
+    var stepsTxt = _t('widget.hydration.onTrailStepsShort', 'Steps');
+    var out = '<div class="ht-next ht-next--' + kind + '">'
+      + '<button type="button" class="ht-next-main" data-ht-next="' + kind + '"'
+        + ' data-ht-next-group="' + (isWater ? 'water' : 'meals') + '"'
+        + ' aria-label="' + _esc(aria) + '">'
+        + '<span class="ht-next-ico" aria-hidden="true">' + (isWater ? '💧' : '🍽️') + '</span>'
+        + '<span class="ht-next-body">'
+          + '<span class="ht-next-kicker">' + _esc(kicker) + '</span>'
+          + '<span class="ht-next-title">' + _esc(title) + '</span>'
+          + (when ? '<span class="ht-next-sub">' + _esc(when) + '</span>' : '')
+        + '</span>'
+        + '<span class="ht-next-act">' + _esc(_t('widget.hydration.onTrailLog', 'Log')) + '</span>'
+      + '</button>'
+      + (stepsMeal
+        ? '<button type="button" class="ht-next-steps" data-ht-steps="' + _esc(stepsMeal) + '"'
+          + ' aria-label="' + _esc(_t('widget.hydration.onTrailStepsAria', 'Show the step-by-step for {name}')
+            .replace('{name}', stepsMeal)) + '"'
+          + ' title="' + _esc(stepsTxt) + '">'
+          + '<span aria-hidden="true">👣</span>'
+          + '<span class="ht-next-steps-txt">' + _esc(stepsTxt) + '</span></button>'
+        : '')
+      + '</div>';
+    return out;
+  }
+
+  function _onTrailRemainingHtml() {
+    var s = null;
+    try { s = (typeof onTrailCardSummary === 'function') ? onTrailCardSummary() : null; } catch (_) { s = null; }
+    if (!s) return '';
+    var parts = [];
+    if (Number(s.waterCarryL) > 0) {
+      parts.push(_t('widget.hydration.onTrailWaterLeft', '{n} left')
+        .replace('{n}', _volumeText(s.waterLeftL)));
+    }
+    if (Number(s.mealsTotal) > 0) {
+      parts.push(_t('widget.hydration.onTrailMealsLeft', '{n} of {total} meals left')
+        .replace('{n}', String(s.mealsLeft)).replace('{total}', String(s.mealsTotal)));
+    }
+    if (!parts.length) return '';
+    return '<div class="ht-trail-left" role="status">' + _esc(parts.join(' · ')) + '</div>';
+  }
+
+  function _onTrailHtml() {
+    var water = _nextAdvice('water');
+    var food = _nextAdvice('food');
+    var moreAria = _t('widget.hydration.onTrailMoreAria', 'Open the full hydration planner');
+    return '<div class="ht-trail">'
+      + _onTrailRemainingHtml()
+      + ((water || food)
+        ? '<div class="ht-next-stack">'
+            + (water ? _nextAdviceCardHtml('water', water) : '')
+            + (food ? _nextAdviceCardHtml('food', food) : '')
+          + '</div>'
+        : '')
+      + '<button type="button" class="ht-trail-more" data-ht-trail-more="1"'
+        + ' aria-label="' + _esc(moreAria) + '" title="' + _esc(moreAria) + '">'
+        + _esc(_t('widget.hydration.onTrailMore', 'Plan & portions')) + '</button>'
+      + '</div>';
+  }
+
+  /** The on-trail block's doors: a recommendation opens the log on its group, a
+   *  meal's Steps opens the guide directly, and the quiet link is the planner. */
+  function _wireOnTrailNext(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var host = null;
+    try { host = slotEl.querySelector('.ht-trail'); } catch (_) { host = null; }
+    if (!host || host._wired || typeof host.addEventListener !== 'function') return;
+    host._wired = true;
+    host.addEventListener('click', function (e) {
+      var target = e && e.target;
+      if (!target || typeof target.closest !== 'function') return;
+      var steps = target.closest('[data-ht-steps]');
+      if (steps) {
+        var meal = steps.getAttribute('data-ht-steps');
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+        try { openOnTrailDialog({ guide: meal }); } catch (_) { /* no dialog seam */ }
+        return;
+      }
+      var more = target.closest('[data-ht-trail-more]');
+      if (more) {
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+        _openTrackerFullPanel();
+        return;
+      }
+      var next = target.closest('[data-ht-next]');
+      if (!next) return;
+      var group = next.getAttribute('data-ht-next-group') || '';
+      if (e.preventDefault) e.preventDefault();
+      if (e.stopPropagation) e.stopPropagation();
+      try { openOnTrailDialog({ group: group }); } catch (_) { /* no dialog seam */ }
+    });
+  }
+
   function mountHydrationTrackerWidget(slotEl, props) {
     props = props || {};
     if (!slotEl) return;
@@ -1142,7 +1333,36 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       + '</div>'
     + '</div>';
 
-    var bodyHtml = '<div class="ht-body">'
+    // The log row is the SAME door in both layouts (briefing: the targets pill;
+    // on trail: the On-trail log), so it is built once and placed by each
+    // branch — no second copy to drift.
+    var logRowHtml = (function () {
+      if (_inActiveTrip()) {
+        // A LOG ROW NEEDS A STARTED TRIP (user request 2026-11-20). Before
+        // the start the card states the plan's targets instead.
+        if (!_tripHasStarted()) {
+          return (draft && (draft.waterTargetL != null || draft.kcalTarget != null))
+            ? _targetsPillHtml(draft) : '';
+        }
+        var today = new Date();
+        var y = today.getFullYear();
+        var m = String(today.getMonth() + 1).padStart(2, '0');
+        var d = String(today.getDate()).padStart(2, '0');
+        return _consumptionChipHtml(y + '-' + m + '-' + d);
+      }
+      if (draft && (draft.waterTargetL != null || draft.kcalTarget != null)) {
+        return _targetsPillHtml(draft);
+      }
+      return '';
+    })();
+    // ON TRAIL's own layout: next advice + what is left + resupply, instead of
+    // the briefing's carry targets and pack/meal doorways (user request
+    // 2026-11-25). The log row and the resupply warning are shared by both.
+    var onTrail = _inActiveTrip() && _tripHasStarted();
+    var bodyHtml = onTrail
+      ? ('<div class="ht-body">' + _onTrailHtml() + logRowHtml
+          + _buildResupplyWarningHtml(scen) + '</div>')
+      : '<div class="ht-body">'
       // ── THE TWO NUMBERS, AS PEERS ───────────────────────────────────────
       // Water and fuel are both "what you carry", so they get equal tiles
       // instead of a big orb with a column squeezed beside it (user request
@@ -1213,25 +1433,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       // ── HNP consumption (PR 3) ─────────────────────────────────────────
       // On-trip: consumption chip "X of Y items consumed today".
       // Briefing: read-only targets pill below the water/kcal chips.
-      + (function () {
-          if (_inActiveTrip()) {
-            // A LOG ROW NEEDS A STARTED TRIP (user request 2026-11-20). Before
-            // the start the card states the plan's targets instead.
-            if (!_tripHasStarted()) {
-              return (draft && (draft.waterTargetL != null || draft.kcalTarget != null))
-                ? _targetsPillHtml(draft) : '';
-            }
-            var today = new Date();
-            var y = today.getFullYear();
-            var m = String(today.getMonth() + 1).padStart(2, '0');
-            var d = String(today.getDate()).padStart(2, '0');
-            return _consumptionChipHtml(y + '-' + m + '-' + d);
-          }
-          if (draft && (draft.waterTargetL != null || draft.kcalTarget != null)) {
-            return _targetsPillHtml(draft);
-          }
-          return '';
-        })()
+      + logRowHtml
       // Carry-limit advisory (user request). It was WRITTEN but never rendered:
       // `_buildResupplyWarningHtml` had no caller, so the widget the user asked
       // to warn about resupply showed nothing at all.
@@ -1279,6 +1481,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     wireMealPlanLine(slotEl);
     _wireConsumePdf(slotEl);
     _wireOnTrail(slotEl);
+    _wireOnTrailNext(slotEl);
 
     // Resupply warning (user request: warn when a trip needs water/food
   // resupply stops because the carry capacity per leg is exceeded).

@@ -938,6 +938,53 @@ async function runTests() {
       'the invitation rides the same bound count node, so a repaint cannot split them');
   });
 
+  // User request 2026-11-25: a started trip needs a different layout from the
+  // briefing. What is NEXT and when, what is LEFT, how to restock — and the
+  // meal's steps when the next recommendation is a meal that has them.
+  await tester.group('on trail the card leads with the next advice, not the pack', (t) => {
+    const sb = buildSandbox({ storage: {
+      'td_shell_mode': 'deployed',
+      'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' })
+    } });
+    const now = Date.now();
+    sb.sandbox.window.atTimelineNextIntake = function () {
+      return [
+        { at: now + 47 * 60000, kind: 'water', amountMl: 400, label: 'Recommended · Drink 400 ml and take a 10 min break', key: 'advice-water-1-400' },
+        { at: now + 44 * 60000, kind: 'food', amountMl: 0, label: 'Recommended · Eat Muesli, cold-soak and take a 10 min break', key: 'advice-food-2-0' }
+      ];
+    };
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel = {
+      itemsFor: function () { return [{ name: 'Muesli, cold-soak', isMeal: true }]; },
+      mealStepsFor: function (name) { return name === 'Muesli, cold-soak' ? 3 : 0; },
+      openMealGuide: function () { return true; }
+    };
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { activity: 'hike', durationDays: 1 } });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('class="ht-trail"') !== -1, 'a started trip gets the on-trail layout');
+    t.assert(html.indexOf('class="ht-visual"') === -1 && html.indexOf('data-ht-pack-link') === -1,
+      'the packing tiles and the gear-pack doorway are gone (they answer the briefing)');
+    t.assert(html.indexOf('data-ht-next="water"') !== -1 && html.indexOf('data-ht-next="food"') !== -1,
+      'the next water and food recommendations lead the card');
+    t.assert(html.indexOf('Drink 400 ml and take a 10 min break') !== -1
+      && html.indexOf('Eat Muesli, cold-soak and take a 10 min break') !== -1,
+      'with the timeline’s own wording (got ' + html.slice(0, 120) + ')');
+    t.assert(/in \d+ min · /.test(html), 'and when each is due');
+    t.assert(/data-ht-steps="Muesli, cold-soak"/.test(html),
+      'a meal recommendation with a guide offers Steps');
+    t.assert(html.indexOf('data-ht-trail-more="1"') !== -1,
+      'and the full planner stays one press away');
+    t.assert(html.indexOf('data-ht-on-trail') !== -1, 'the log door is still there');
+
+    // A meal with NO steps must not offer a dead Steps door.
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel.mealStepsFor = function () { return 0; };
+    const slot2 = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot2, { draft: { activity: 'hike', durationDays: 1 } });
+    t.assert(slot2._innerHTML.indexOf('data-ht-steps') === -1,
+      'no Steps button when the meal has no step-by-step');
+  });
+
   await tester.group('reduced-motion CSS disables decorative animation', (t) => {
     t.assert(/prefers-reduced-motion:reduce/.test(mjsSrc), 'reduced-motion media query exists');
     t.assert(/\.ht-water-fill,\.ht-water-fill::before\{animation:none!important\}/.test(mjsSrc),
