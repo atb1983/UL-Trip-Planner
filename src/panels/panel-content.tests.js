@@ -5335,8 +5335,9 @@ async function runTests() {
     gcWin.GearClosetPanel.mount(slotEl);
 
     t.assert(slotEl.querySelector('#gc-filter-pill') !== null
-      && slotEl.querySelectorAll('.gc-filter-item').length === 4,
-      'the ribbon ships the ⚡ Filters pill with its four options');
+      && slotEl.querySelectorAll('.gc-filter-item').length === 5
+      && slotEl.querySelector('.gc-filter-item[data-filter="noPhoto"]') !== null,
+      'the ribbon ships the ⚡ Filters pill with its five options (No weight and No photo included)');
     t.assert(slotEl.querySelector('.gc-toolbar-row--search') === null,
       'the old stacked search row is gone (one ribbon row)');
     const ribbonHtml = slotEl.innerHTML || '';
@@ -5484,6 +5485,55 @@ async function runTests() {
       'the badge counts the No weight filter');
     t.assert(visible(0) && visible(1) && !visible(2),
       'only the 0 g and empty-weight items remain (the 1200 g tent is hidden)');
+
+    filterRow.dispatchEvent({ type: 'click' });
+    t.assert(visible(0) && visible(1) && visible(2) && slotEl.querySelector('#gc-filter-badge').hasAttribute('hidden'),
+      'toggling it off restores the full list and hides the badge');
+  });
+
+  await tester.group('GearClosetPanel: the No photo quick filter keeps only the items without an image', (t) => {
+    const lsStore = {};
+    const lsSpy = {
+      getItem: (k) => (k in lsStore ? lsStore[k] : null),
+      setItem: (k, v) => { lsStore[k] = String(v); },
+      removeItem: (k) => { delete lsStore[k]; },
+    };
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      localStorage: lsSpy,
+      cachedGearItems: [
+        { id: '1', name: 'Photo Socks', weight: 60, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range8_12', bestForActivity: 'hiking', imgUrl: 'https://img.example.com/a.jpg' },
+        { id: '2', name: 'Imported Photo Tent', weight: 900, category: 'Shelter', bestForActivity: 'hiking', imageUrl: 'https://img.example.com/b.jpg' },
+        { id: '3', name: 'Bare Item', weight: 300, category: 'Shelter', bestForActivity: 'hiking' },
+      ],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+
+    const filterRow = slotEl.querySelector('.gc-filter-item[data-filter="noPhoto"]');
+    t.assert(filterRow !== null, 'the quick-filter menu offers a No photo option');
+    t.assert(filterRow.querySelector('.gc-filter-thr') === null,
+      'it has no threshold to type — the rule is "no image recorded"');
+
+    const visible = (idx) => {
+      const sels = ['.gc-card', '.vis-card', '.gc-table-row'];
+      for (const sel of sels) {
+        const els = slotEl.querySelectorAll(sel);
+        for (let i = 0; i < els.length; i++) {
+          if (els[i].getAttribute('data-idx') === String(idx)) return (els[i].style.display || '') !== 'none';
+        }
+      }
+      return false;
+    };
+    t.assert(visible(0) && visible(1) && visible(2), 'precondition: every item is visible before filtering');
+
+    filterRow.dispatchEvent({ type: 'click' });
+    t.assert(JSON.parse(lsStore['td_gc_quick_filters'] || '{}').noPhoto === true,
+      'the choice persists to td_gc_quick_filters');
+    t.assert(slotEl.querySelector('#gc-filter-badge').textContent === '1',
+      'the badge counts the No photo filter');
+    t.assert(!visible(0) && !visible(1) && visible(2),
+      'both photo spellings (imgUrl and imageUrl) count as having an image; only the bare row remains');
 
     filterRow.dispatchEvent({ type: 'click' });
     t.assert(visible(0) && visible(1) && visible(2) && slotEl.querySelector('#gc-filter-badge').hasAttribute('hidden'),

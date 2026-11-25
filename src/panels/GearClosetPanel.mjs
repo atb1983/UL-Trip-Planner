@@ -971,7 +971,7 @@
     } else {
       photo = '<span class="vis-fallback-emoji" aria-hidden="true">' + _itemGlyph(item) + '</span>';
     }
-    return '<div class="vis-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + t.label + '" data-weight-class="' + (t.cls === 'worn' ? 'worn' : (t.cls === 'cons' ? 'consumable' : 'carry')) + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    return '<div class="vis-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + t.label + '" data-weight-class="' + (t.cls === 'worn' ? 'worn' : (t.cls === 'cons' ? 'consumable' : 'carry')) + '" data-photo="' + (_itemPhoto(item) ? '1' : '0') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<div class="vis-photo' + (img ? '' : ' vis-photo--fallback') + '"' + (img ? '' : ' style="background:' + _catGradient(item.category) + '"') + '>'
       +   photo
       +   '<div class="vis-chip-row">'
@@ -1003,7 +1003,7 @@
     // under the brand/category (user request: it's important info).
     var brandCat = (item.brand ? item.brand + ' · ' : '') + _catLabel(item.category || 'Other');
     var sub = _subLabel(item);
-    return '<div class="gc-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-weight-class="' + (typeCls === 'worn' ? 'worn' : (typeCls === 'cons' ? 'consumable' : 'carry')) + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
+    return '<div class="gc-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-weight-class="' + (typeCls === 'worn' ? 'worn' : (typeCls === 'cons' ? 'consumable' : 'carry')) + '" data-photo="' + (_itemPhoto(item) ? '1' : '0') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<div class="gc-card-top">'
       + '<input type="checkbox" class="gc-card-checkbox gc-item-checkbox" data-idx="' + idx + '" />'
       + '<div class="gc-card-ico-wrap" aria-hidden="true">' + _cardVisual(item) + '</div>'
@@ -1091,7 +1091,7 @@
     // The class and `data-cat` stay byte-exact: the panel's search/select
     // contract and tests pin `class="gc-table-row" data-cat=`. Compactness
     // rides on a trailing data attribute.
-    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-weight-class="' + (isW ? 'worn' : (isC ? 'consumable' : 'carry')) + '" data-brand="' + _esc(item.brand || '') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-link="' + (linkUrl ? '1' : '0') + '" data-search="' + _esc(_searchHaystack(item)) + '"' + (compact ? ' data-gc-compact="1"' : '') + '>'
+    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-weight-class="' + (isW ? 'worn' : (isC ? 'consumable' : 'carry')) + '" data-photo="' + (_itemPhoto(item) ? '1' : '0') + '" data-brand="' + _esc(item.brand || '') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-link="' + (linkUrl ? '1' : '0') + '" data-search="' + _esc(_searchHaystack(item)) + '"' + (compact ? ' data-gc-compact="1"' : '') + '>'
       + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + idx + '" /></td>'
       // Name/Brand/Weight: the CELL VALUE itself is the edit control (user
       // choice: no pencil — a dotted underline on hover signals
@@ -2514,7 +2514,7 @@
   // `weightless` is the fourth: the items whose weight is 0 or empty, which
   // every total has to skip (user request 2026-11-25: "include another filter
   // that allows me to display only the items with 0 or emtpy weight").
-  var _gcQuickFilters = { lightweight: false, heavy: false, cold: false, weightless: false, weightClass: null };
+  var _gcQuickFilters = { lightweight: false, heavy: false, cold: false, weightless: false, noPhoto: false, weightClass: null };
   // The limits those three filters compare against. They are USER-EDITABLE
   // (the number in each menu row) and shared with the Gear Optimizer through
   // ONE key, so "heavy" means the same weight on both surfaces: a closet that
@@ -2584,6 +2584,7 @@
           _gcQuickFilters.heavy = !!f.heavy;
           _gcQuickFilters.cold = !!f.cold;
           _gcQuickFilters.weightless = !!f.weightless;
+          _gcQuickFilters.noPhoto = !!f.noPhoto;
           _gcQuickFilters.weightClass = wc;
         }
       } catch (_) { }
@@ -3111,6 +3112,7 @@
         + _gcFilterItemHtml('heavy', _gcSvg('svgScale', _GC_SVG_WEIGHT), _t('panel.gearCloset.filterHeavy', 'Heavy'), '>', 'heavyMin', _t('panel.gearFilters.grams', 'g'))
         + _gcFilterItemHtml('cold', _GC_SVG_SNOW, _t('panel.gearCloset.filterCold', 'Cold-rated'), '≤', 'coldMax', _t('panel.gearFilters.celsius', '°C'))
         + _gcFilterItemHtml('weightless', _gcSvg('svgScale', '⚖️'), _t('panel.gearCloset.filterNoWeight', 'No weight'))
+        + _gcFilterItemHtml('noPhoto', _gcSvg('svgCamera', '📷'), _t('panel.gearCloset.filterNoPhoto', 'No photo'))
         + '<div class="gc-filter-sep" aria-hidden="true"></div>'
         + '<div class="gc-filter-class" role="group" aria-label="' + _t('panel.gearCloset.weightClass', 'Weight class') + '">'
         +   '<div class="gc-filter-class-label">' + _t('panel.gearCloset.weightClass', 'Weight class') + '</div>'
@@ -3932,6 +3934,7 @@
       + Number(!!_gcQuickFilters.heavy)
       + Number(!!_gcQuickFilters.cold)
       + Number(!!_gcQuickFilters.weightless)
+      + Number(!!_gcQuickFilters.noPhoto)
       + (_gcQuickFilters.weightClass ? 1 : 0);
   }
   function _gcClassFilterBtn(cls, ico, label) {
@@ -4008,6 +4011,7 @@
       _gcQuickFilters.heavy = false;
       _gcQuickFilters.cold = false;
       _gcQuickFilters.weightless = false;
+      _gcQuickFilters.noPhoto = false;
       _gcQuickFilters.weightClass = null;
       _writePref('td_gc_quick_filters', JSON.stringify(_gcQuickFilters));
       var filterItems = slotEl.querySelectorAll('.gc-filter-item');
@@ -4079,6 +4083,11 @@
         // numeric weight parses as NaN — both are exactly the rows the totals
         // cannot count, which is what this lens is for.
         if (ok && _gcQuickFilters.weightless && isFinite(w) && w > 0) ok = false;
+        // No photo keeps only the rows whose tile falls back to a glyph.
+        // `data-photo` is written from the SAME `_itemPhoto()` reader the card
+        // uses, so the filter and the picture cannot disagree about what
+        // counts as having one.
+        if (ok && _gcQuickFilters.noPhoto && el.getAttribute('data-photo') !== '0') ok = false;
         if (ok && _gcQuickFilters.weightClass
           && el.getAttribute('data-weight-class') !== _gcQuickFilters.weightClass) ok = false;
         el.style.display = ok ? '' : 'none';
