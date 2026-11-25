@@ -6478,7 +6478,7 @@ async function runTests() {
     // how three assertions here could fail against a table that renders and
     // sorts perfectly.
     const renderedTable = slotEl.innerHTML || '';
-    const fields = ['name', 'brand', 'cat', 'weight', 'temp'];
+    const fields = ['name', 'brand', 'cat', 'weight', 'temp', 'link'];
     t.assert(fields.every((f) => renderedTable.indexOf('data-sort="' + f + '"') !== -1),
       'every column header carries a data-sort attr (rendered, not grepped from source)');
     // Table rows expose every sortable column's value as a data-* attr, so
@@ -6488,6 +6488,12 @@ async function runTests() {
       && renderedTable.indexOf('data-temp="') !== -1
       && renderedTable.indexOf('data-sort="temp"') !== -1,
       'rows carry data-brand/weight/temp attrs to sort by any field');
+    t.assert(renderedTable.indexOf('data-link="') !== -1,
+      'rows carry data-link too, so the Link header sorts by whether a product link exists');
+    // Brand and Link used to sort but not PERSIST: the hydration whitelist named
+    // only the original four fields. Every sortable header is remembered now.
+    t.assert(src.indexOf("s.field === 'brand' || s.field === 'link'") !== -1,
+      'every sortable header persists, brand and link included');
     // The removed Type column no longer renders a header or badge cell.
     t.assert(src.indexOf('data-sort="type"') === -1 && src.indexOf('gc-table-type-badge') === -1,
       'the Type column header and badge are removed from the table');

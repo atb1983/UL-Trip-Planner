@@ -1077,7 +1077,7 @@
     // The class and `data-cat` stay byte-exact: the panel's search/select
     // contract and tests pin `class="gc-table-row" data-cat=`. Compactness
     // rides on a trailing data attribute.
-    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-weight-class="' + (isW ? 'worn' : (isC ? 'consumable' : 'carry')) + '" data-brand="' + _esc(item.brand || '') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '"' + (compact ? ' data-gc-compact="1"' : '') + '>'
+    return '<tr class="gc-table-row" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + type + '" data-weight-class="' + (isW ? 'worn' : (isC ? 'consumable' : 'carry')) + '" data-brand="' + _esc(item.brand || '') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-link="' + (linkUrl ? '1' : '0') + '" data-search="' + _esc(_searchHaystack(item)) + '"' + (compact ? ' data-gc-compact="1"' : '') + '>'
       + '<td><input type="checkbox" class="gc-item-checkbox" data-idx="' + idx + '" /></td>'
       // Name/Brand/Weight: the CELL VALUE itself is the edit control (user
       // choice: no pencil — a dotted underline on hover signals
@@ -2113,6 +2113,9 @@
     if (field === 'brand') return String(item.brand || '').toLowerCase();
     if (field === 'cat') return String(_itemCategory(item) || '').toLowerCase();
     if (field === 'temp') return _tempRank(item.bestForTemp);
+    // Link sorts by PRESENCE, matching the row's `data-link` (see `_thCol`):
+    // linked items gather together rather than ordering by URL text.
+    if (field === 'link') return (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? '1' : '0';
     return '';
   }
 
@@ -2442,7 +2445,8 @@
   // Owner: this panel. Three single-purpose, optional keys:
   //   td_gc_view   'visual' | 'grid' | 'table'   (legacy 'card' → visual,
   //                                               legacy 'list' → table)
-  //   td_gc_sort   JSON { field: 'name'|'weight'|'cat'|'temp', dir: 'asc'|'desc' }
+  //   td_gc_sort   JSON { field: 'name'|'brand'|'cat'|'weight'|'temp'|'link',
+  //                      dir: 'asc'|'desc' }
   //   td_gc_group  'category' | 'subcategory' | 'activity'
   // All three are read once per mount BEFORE the first paint
   // (_hydrateBrowsePrefs), so the ⋯ menu's checked state and the grouping are
@@ -2502,7 +2506,10 @@
     if (rawSort) {
       try {
         var s = JSON.parse(rawSort);
-        if (s && (s.field === 'name' || s.field === 'weight' || s.field === 'cat' || s.field === 'temp')) {
+        // EVERY sortable header persists, not just the original four: Brand and
+        // Link were clickable but their choice was dropped on the next mount.
+        if (s && (s.field === 'name' || s.field === 'weight' || s.field === 'cat' || s.field === 'temp'
+          || s.field === 'brand' || s.field === 'link')) {
           _activeTableSort = { field: s.field, dir: s.dir === 'desc' ? 'desc' : 'asc' };
         }
       } catch (_) { }
@@ -3125,7 +3132,12 @@
         + _thCol({ sort: 'cat', icon: 'svgLayers', key: 'panel.gearCloset.colCategory', label: 'Category' })
         + _thCol({ sort: 'weight', icon: 'svgScale', key: 'panel.gearCloset.colWeight', label: 'Weight' })
         + _thCol({ sort: 'temp', icon: 'svgThermometer', title: _t('panel.gearCloset.bestForTemp', 'Best for temperature'), key: 'panel.gearCloset.colTemp', label: 'Temp' })
-        + _thCol({ icon: 'svgLink', title: _t('panel.gearCloset.productLink', 'Product link'), key: 'panel.gearCloset.colLink', label: 'Link' })
+        /* EVERY column header sorts, Link included (user request 2026-11-26:
+           "allow me to sort by any header"). Link sorts by PRESENCE: a row with
+           a product URL carries `data-link="1"`, one without `0`, so the click
+           gathers the linked items at one end instead of ordering by a URL
+           nobody reads. */
+        + _thCol({ sort: 'link', icon: 'svgLink', title: _t('panel.gearCloset.productLink', 'Product link'), key: 'panel.gearCloset.colLink', label: 'Link' })
         + '<th></th>'
         + '</tr></thead><tbody>';
       var _tableGroups = _computeGroups(items, _groupBy, groupFilter);
