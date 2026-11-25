@@ -12376,7 +12376,12 @@ async function runTests() {
     //    has a populated Pad section, so only its remaining subcategories
     //    appear as chips. Shelter and Essentials are fully empty here and
     //    still expose their complete subcategory sets.
-    const sleepGroup = html.slice(html.indexOf('data-gp-cat="Sleep"'), html.indexOf('data-gp-cat="Shelter"'));
+    // The group is delimited by the NEXT group marker, not by a named
+    // neighbour: category order is A–Z, so Shelter now renders before Sleep and
+    // a Sleep→Shelter slice would be empty.
+    const sleepAt = html.indexOf('data-gp-cat="Sleep"');
+    const nextCatAt = sleepAt === -1 ? -1 : html.indexOf('data-gp-cat="', sleepAt + 1);
+    const sleepGroup = sleepAt === -1 ? '' : html.slice(sleepAt, nextCatAt === -1 ? html.length : nextCatAt);
     t.assert(sleepGroup.indexOf('data-gp-item="Sleeping Pad"') !== -1,
       'Sleep populated subcategory renders its item section');
     for (const sub of ['Pad', 'Bag', 'Top', 'Bottoms', 'Accessories']) {

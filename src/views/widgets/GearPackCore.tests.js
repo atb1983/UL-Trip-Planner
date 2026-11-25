@@ -4787,8 +4787,8 @@ async function runTests() {
     // category, while `_catRank('Cook & Hydration')` returned 4 for the very
     // same group. Both spellings must answer the same rank.
     ['Cook', 'Hydration', 'Cookware'].forEach((alias) => {
-      t.assert(a.api._catRank(alias) === 4,
-        '_catRank("' + alias + '") ranks where its canonical key does (got ' + a.api._catRank(alias) + ', expected 4)');
+      t.assert(a.api._catRank(alias) === 2,
+        '_catRank("' + alias + '") ranks where its canonical key does (got ' + a.api._catRank(alias) + ', expected 2)');
       t.assert(a.api._catRank(alias) === a.api._catRank('Cook & Hydration'),
         'and "' + alias + '" can never sort apart from "Cook & Hydration"');
     });
@@ -4800,17 +4800,22 @@ async function runTests() {
       'sorting by _catRank reproduces the taxonomy ORDER exactly (got ' + ranked.join(' > ') + ')');
 
     // ── `_checklistSubRank` — the checklist's own subcategory sequence ───────
-    // Clothing's subs are a body-part progression, so a flat list has to order
-    // by that progression rather than by the order the closet happens to be in.
+    // Clothing's subs are A–Z, so a flat list has to order by that sequence
+    // rather than by the order the closet happens to be in.
     const socks = { name: 'Socks', category: 'Clothing', subcategory: 'Clothing>Socks' };
     const active = { name: 'Hoody', category: 'Clothing', subcategory: 'Clothing>Active Layer' };
     const shell = { name: 'Shell', category: 'Clothing', subcategory: 'Clothing>Shell' };
     t.assert(a.api._checklistSubRank(active) < a.api._checklistSubRank(shell),
-      'a Clothing row ranks by the body-part progression (Active Layer before Shell)');
+      'a Clothing row ranks A–Z (Active Layer before Shell)');
     t.assert(a.api._checklistSubRank(shell) < a.api._checklistSubRank(socks),
       '…and Shell before Socks, as the taxonomy lists them');
-    t.assert(a.api._checklistSubRank({ name: 'Map', category: 'Essentials', subcategory: '' }) === 0,
-      'a category with no canonical subs ranks every row equally, so nothing is reordered');
+    // A row with no stored sub still ranks by the section its NAME buckets
+    // into, so the expectation is that section's position in the taxonomy's
+    // own (now A–Z) list — not a hardcoded 0, which was only true while
+    // Navigation happened to be first.
+    const essSubs = a.api.window.GearTaxonomy.subs('Essentials') || [];
+    t.assert(a.api._checklistSubRank({ name: 'Map', category: 'Essentials', subcategory: '' }) === essSubs.indexOf('Navigation'),
+      'a row with no stored sub ranks by the A–Z section its name buckets into');
     // A row whose stored sub is not canonical is ranked by the SAME bucketing the
     // checklist paints with, layer heuristic and all — not by a second rule, and
     // not simply pushed last (a name the layer heuristic recognises belongs in

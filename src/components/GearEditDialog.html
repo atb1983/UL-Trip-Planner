@@ -3015,7 +3015,7 @@
     const _shelterSubs = (window.GearTaxonomy && typeof window.GearTaxonomy.subs === 'function'
       && Array.isArray(window.GearTaxonomy.subs('Shelter')) && window.GearTaxonomy.subs('Shelter').length)
       ? window.GearTaxonomy.subs('Shelter').slice()
-      : ['Tent', 'Tarp', 'Bivy', 'Groundsheet', 'Stakes'];
+      : ['Bivy', 'Groundsheet', 'Stakes', 'Tarp', 'Tent'];
     const _hasShelterSub = function () {
       for (let i = 0; i < currentSubTokens.length; i++) {
         const last = String(currentSubTokens[i]).split('>').pop().trim().toLowerCase();
