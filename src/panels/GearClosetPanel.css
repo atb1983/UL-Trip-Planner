@@ -3157,6 +3157,30 @@
 .gcr-close:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 
 .gcr-body { padding: 16px 20px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+
+/* Tabs (user request). One panel at a time instead of four stacked sections:
+   the header row is the navigation, and the panel below it is the whole body. */
+.gcr-tabs {
+  display: flex; gap: 2px; padding: 0 16px;
+  background: rgba(0, 0, 0, 0.18);
+  border-bottom: 1px solid var(--border, rgba(255,255,255,0.08));
+  overflow-x: auto; flex-shrink: 0;
+  scrollbar-width: thin;
+}
+.gcr-tab {
+  width: auto; /* neutralize the legacy button{width:100%} leak */
+  flex: 0 0 auto; min-height: 44px; padding: 10px 12px; margin: 0;
+  border: 0; border-bottom: 2px solid transparent; background: transparent;
+  color: var(--text-tertiary, #64748b);
+  font-family: inherit; font-size: 12px; font-weight: 650; line-height: 1;
+  cursor: pointer; white-space: nowrap;
+}
+.gcr-tab:hover { color: var(--text-secondary, #94a3b8); }
+.gcr-tab.is-active { color: var(--text-primary, #f8fafc); border-bottom-color: var(--accent, #06b6d4); }
+.gcr-tab:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: -2px; }
+.gcr-panel { display: flex; flex-direction: column; gap: 12px; }
+.gcr-panel[hidden] { display: none !important; }
+.gcr-cap { margin: 0; font-size: 11px; color: var(--text-tertiary, #64748b); }
 .gcr-sec { display: flex; flex-direction: column; gap: 10px; }
 .gcr-sec-title {
   font-size: 12px; font-weight: 650; text-transform: none; letter-spacing: 0;

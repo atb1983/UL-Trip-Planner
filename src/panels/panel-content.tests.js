@@ -6785,6 +6785,21 @@ async function runTests() {
     t.assert(html.indexOf('gcr-modal') !== -1 && html.indexOf('Gear Recommendations &amp; Gaps') !== -1
       && html.indexOf('data-gcr-sec="coverage"') !== -1 && html.indexOf('data-gcr-sec="dupes"') !== -1,
       'buildRecommendations renders the snapshot/coverage/gaps/dupes modal sections under the renamed title');
+    // TABS (user request): four sections became four tabs over four panels, so
+    // the dialog opens on one screen instead of a 2000px scroll, and the panel
+    // headings that repeated the tab names are gone.
+    t.assert(html.indexOf('role="tablist"') !== -1
+      && (html.match(/role="tab"/g) || []).length === 4
+      && (html.match(/role="tabpanel"/g) || []).length === 4,
+      'the dialog is four tabs over four panels (Overview / Coverage / Gaps / Duplicates)');
+    t.assert((html.match(/data-gcr-panel="(?:coverage|gaps|dupes)" hidden/g) || []).length === 3,
+      'exactly one panel is open on mount, and it is the overview');
+    t.assert(html.indexOf('Closet at a glance') === -1 && html.indexOf('Layer coverage') === -1,
+      'the tab labels replace the section headings that repeated them');
+    // ONE NUMBER, ONE TELLING (user request): the duplicate pill used to quote
+    // the same saving the Duplicates tab already states.
+    t.assert(html.indexOf(' dup · shed') === -1,
+      'the duplicate pill states its count only; the shed figure lives in the Duplicates tab');
     // ONE MARK IN THE HEAD (user request: "remove the duplicated icon"): the icon
     // tile carries the glyph and the title is text only — it used to open with the
     // same 📊 the tile already showed.
