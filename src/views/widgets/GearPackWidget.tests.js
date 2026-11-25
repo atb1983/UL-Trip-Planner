@@ -1996,8 +1996,8 @@ async function runTests() {
       'the rules content is built once, into a <template> the dialog copies');
     t.assert(/\.gp-pc-pills \{[^}]*flex:1 1 auto/.test(mjsSrc),
       'the pills share the one row with the strategy chip');
-    t.assert(/\.gp-pc-strat::after \{[^}]*width:1px/.test(mjsSrc),
-      'a vertical rule separates the strategy chip from the readings beside it');
+    t.assert(/\.gp-plan-split \{/.test(mjsSrc) && /gp-autofill-opts/.test(mjsSrc),
+      'autofill action and options trigger are combined in the plan bar split');
     t.assert(/\.gp-pc-right \{[^}]*margin-left:auto/.test(mjsSrc),
       'shortcuts stay pinned to the RIGHT of row 1 (margin-left:auto)');
     // The advisory row is icon + sentence (user report: "the components of this
@@ -9093,13 +9093,12 @@ async function runTests() {
     // Shortcuts must sit in row 1's right cluster (after the segment, before
     // the status row), always to the right of Strategy.
     const rightIdx = slot._innerHTML.indexOf('gp-pc-right');
-    // PR-GP-1: the strategy group is `.gp-pc-strat` (the mode CHIP + the `⋯`
-    // trigger + its popover); the three-segment bar it replaced is gone.
-    const stratSegIdx = slot._innerHTML.indexOf('gp-pc-strat"');
     const pillsIdx = slot._innerHTML.indexOf('gp-pc-pills');
-    t.assert(stratSegIdx !== -1 && pillsIdx > stratSegIdx && rightIdx > pillsIdx
-      && slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') > rightIdx,
-      'one row: strategy, then the weather pills, then the right cluster with the shortcuts');
+    const planBarIdx = slot._innerHTML.indexOf('gp-plan-bar');
+    t.assert(pillsIdx !== -1 && rightIdx > pillsIdx
+      && slot._innerHTML.indexOf('data-gp-action="open-gear-closet"') > rightIdx
+      && planBarIdx !== -1 && slot._innerHTML.indexOf('gp-plan-split') > planBarIdx,
+      'row1 keeps weather pills and right shortcuts, plan bar carries autofill/options split');
     // Two-path placeholder (user: "it is a search and you can also add
     // elements to your gear pack directly without gear closet") — the bar
     // must say it searches the closet AND can pack new items directly.
