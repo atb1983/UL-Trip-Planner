@@ -18762,9 +18762,12 @@ async function runTests() {
       // `role-*` class id stays the one the colour rules and the weight split
       // are keyed on.
       const roleBadges = slot.querySelectorAll('.sum-role-badge').map((b) => (b.textContent || '').trim().toLowerCase());
-      t.assert(roleBadges.length === 4 && roleBadges.indexOf('carried') !== -1
-        && roleBadges.indexOf('packed') === -1,
-        'every summary row states its role with "carried", never "packed" (got ' + JSON.stringify(roleBadges) + ')');
+      // This band WEARS every row it lists (base layer, bottoms, neckwear), so
+      // the positive "carried" half of the vocabulary is pinned on the -5 °C
+      // summary in 3b, where packed rows exist. What is pinned here is that no
+      // row ever calls itself "packed".
+      t.assert(roleBadges.length === 4 && roleBadges.indexOf('packed') === -1,
+        'no summary row states its role as "packed" (got ' + JSON.stringify(roleBadges) + ')');
       t.assert(slot.querySelectorAll('.sum-role-badge.role-carried').length === 0
         && roleBadges.length === slot.querySelectorAll('.summary-item-row').length,
         'the DOM class stays one of the three role ids — only the word changed');
@@ -18802,6 +18805,12 @@ async function runTests() {
       const rows = slot.querySelectorAll('.summary-item-row').length;
       t.assert(rows > 4,
         'recommended summary lists more than the manual closet rows (got ' + rows + ')');
+      // The positive half of the role vocabulary: a row the pack CARRIES is
+      // badged with the shared word "carried" (the `role-*` class id stays the
+      // one the colour rules read).
+      const carriedWords = slot.querySelectorAll('.sum-role-badge').map((b) => (b.textContent || '').trim().toLowerCase());
+      t.assert(carriedWords.indexOf('carried') !== -1 && carriedWords.indexOf('packed') === -1,
+        'a packed row states its role with "carried", never "packed" (got ' + JSON.stringify(carriedWords) + ')');
     }
 
     // 3b2. Ultralight Pack Summary preserves the EXACT one-per-layer matrix
