@@ -4018,6 +4018,29 @@
     for (var rw = 0; rw < railItems.length; rw++) railWt += _wtNum(railItems[rw]) || _wtG(railItems[rw]);
     var sameSummary = railItems.length === visibleItems.length
       && Math.round(railWt) === Math.round(totalWt);
+    // EMPTY KIT. The kit projection advises roles, so an empty closet is
+    // normally still an answer (an Essentials pick renders as a suggestion).
+    // But a category with no gear and no role to advise draws nothing at all:
+    // the shipped case is Other, 0 items in a fresh trip, where the panel
+    // rendered the rail, a blank kit view and no explanation — it read as a
+    // broken panel rather than an empty category (user report 2026-11-25: "if 0
+    // we need an empty state in the gop-kit-view"). The copy and the way out
+    // are the matrix empty view's own (`#gop-empty-clear` is wired once), so
+    // the two views cannot disagree about what an empty view says.
+    if (!picks.length) {
+      // "No gear matches this view" is only true when the category HAS gear to
+      // narrow: a category that holds nothing says that, whatever the activity.
+      var narrowedKit = cat.items.length > 0 && (_searchQ !== '' || _activeAct !== 'all'
+        || !!(_activeFilters && (_activeFilters.lightweight || _activeFilters.heavy || _activeFilters.cold)));
+      return '<div class="gop-empty" id="gop-kit-empty" role="status">' +
+        '<strong>' + _esc(narrowedKit
+          ? _t('panel.gearOptimizer.emptyFilteredTitle', 'No gear matches this view')
+          : _t('panel.gearOptimizer.emptyCategoryTitle', 'This category has no gear yet')) + '</strong>' +
+        (narrowedKit
+          ? '<button type="button" class="gop-empty-clear" id="gop-empty-clear">' + _t('panel.gearOptimizer.emptyClear', 'Clear filters') + '</button>'
+          : '<span>' + _t('panel.gearOptimizer.emptyAddGear', 'Add gear from the Gear Closet to fill this category.') + '</span>') +
+        '</div>';
+    }
     var html = '';
     if (!sameSummary) {
       html += '<div class="gop-kit-head">' +
