@@ -248,6 +248,20 @@ svgTrash: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" 
     svgTag: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0l-7-7A2 2 0 0 1 3 12V5a2 2 0 0 1 2-2h7a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.6z"></path>'
       + '<circle cx="7.5" cy="7.5" r="1.2"></circle></svg>',
+    // Head and Neck are INDEPENDENT accessory subs (a beanie warms the head, a
+    // neck gaiter the throat), so they cannot share the generic tag mark: the
+    // two columns sat side by side wearing the same glyph. Sock-hat silhouette
+    // for Head (dome + folded cuff + pom), cowl silhouette for Neck (top band,
+    // U-shaped loop, two hanging tails). Both are stroke-only so they inherit
+    // currentColor at the 11px header size.
+    svgBeanie: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M6 14a6 6 0 0 1 12 0"></path>'
+      + '<path d="M4 14h16v3a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z"></path>'
+      + '<path d="M12 7.5V5.5"></path><circle cx="12" cy="4" r="1.5"></circle></svg>',
+    svgScarf: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M7 5h10"></path>'
+      + '<path d="M8 5v5a4 4 0 0 0 8 0V5"></path>'
+      + '<path d="M10 13.5 9 20"></path><path d="M14 13.5 15 20"></path></svg>',
     svgLayers: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg>',
     svgLink: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
