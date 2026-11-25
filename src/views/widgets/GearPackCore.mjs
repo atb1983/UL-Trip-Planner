@@ -8473,50 +8473,49 @@ function _scanTripTemps(dayArr, draft) {
         : (rank >= 3 ? 'Head Protection · wind & sun coverage'
           : 'Cold Weather Safety · Head heat loss prevention for ' + (wxCtx.nightTemp || '--')));
     applyTier(accRow, 'acc');
-    // THE ACCESSORY ROLE HAS TWO FILING TARGETS — HEAD *AND* NECK — and the
-    // cold bands ask for both: GearKit lists 'Buff / Neck Gaiter' beside the
-    // beanie for lt0–range8_12, and the optimizer's acc column draws both.
-    // This scan produced ONE acc row and pushIfMissing() drops it whenever any
-    // headwear is present, so a 3 °C trip with a beanie got no Neck row at all
-    // while the simulator showed the buff (user report 2026-11-25: "no neck
-    // recommendations when it is 3 degrees"). The role rule stays ONE row: if
-    // the head is already covered, the half still missing is the neck, so the
-    // row NAMES the buff and sections under Clothing › Neck. When nothing
-    // covers the head, the beanie row above is still the answer (unchanged).
-    if (hasWarmHat && !hasNeck && _accessorySubForName(accRow) !== 'Neck') {
+    pushIfMissing('acc', accRow);
+    // HEAD AND NECK ARE INDEPENDENT SUBCATEGORIES (user direction 2026-11-25).
+    // The engine's accessory layer is ONE role, but the pack sections it under
+    // Clothing › Head and Clothing › Neck — and the cold bands ask for BOTH:
+    // the catalogue lists a neck pick beside the beanie for lt0–range8_12, and
+    // the optimizer's acc column draws both. A head row therefore does not
+    // stand in for the neck: a beanie says nothing about a buff. The neck pick
+    // gets its own row whenever this band's catalogue offers one and the trip
+    // carries no neck item (so a 3 °C beanie trip stops showing an empty Neck
+    // section — user report 2026-11-25: "no neck recommendations when it is 3
+    // degrees").
+    if (!hasNeck && gk && typeof gk.suggestFor === 'function' && plan && plan.bandKey) {
       var neckPick = null;
       try {
-        if (gk && typeof gk.suggestFor === 'function' && plan && plan.bandKey) {
-          var neckSugs = gk.suggestFor('Clothing', plan.bandKey, sugAct, gearMode, tripShape,
-            { rainPercent: (wxCtx && wxCtx.rain) || 0,
-              windKmh: (wxCtx && wxCtx.windKmh != null) ? wxCtx.windKmh : null,
-              precipMm: (wxCtx && wxCtx.precipMm != null) ? wxCtx.precipMm : null,
-              snowMm: (wxCtx && wxCtx.snowMm != null) ? wxCtx.snowMm : null }) || [];
-          for (var nsi = 0; nsi < neckSugs.length; nsi++) {
-            var nSug = neckSugs[nsi];
-            if (nSug && nSug.layer === 'acc' && _accessorySubForName(nSug) === 'Neck') { neckPick = nSug; break; }
-          }
+        var neckSugs = gk.suggestFor('Clothing', plan.bandKey, sugAct, gearMode, tripShape,
+          { rainPercent: (wxCtx && wxCtx.rain) || 0,
+            windKmh: (wxCtx && wxCtx.windKmh != null) ? wxCtx.windKmh : null,
+            precipMm: (wxCtx && wxCtx.precipMm != null) ? wxCtx.precipMm : null,
+            snowMm: (wxCtx && wxCtx.snowMm != null) ? wxCtx.snowMm : null }) || [];
+        for (var nsi = 0; nsi < neckSugs.length; nsi++) {
+          var nSug = neckSugs[nsi];
+          if (!nSug || nSug.layer !== 'acc') continue;
+          if (_accessorySubForName(nSug) !== 'Neck') continue;
+          // The head row above may itself BE the neck pick (its name is chosen
+          // by band); asking for it twice would draw the same item twice.
+          if (_normGearName(nSug.name) === _normGearName(accRow._name || accRow.name)) continue;
+          neckPick = nSug;
+          break;
         }
       } catch (_) { neckPick = null; }
       if (neckPick) {
-        accRow = {
+        var neckRow = {
           category: 'Clothing', _isMissing: true, _thumb: neckPick.icon || '🧣',
           _layer: LAYERS.accessory, _name: neckPick.name, name: neckPick.name
         };
         // The tier is the catalogue row's own, not the headwear row's: the
         // engine marks the buff OPTIONAL beside the recommended beanie.
         var neckTier = _recTier(plan && plan.required, 'acc', neckPick);
-        accRow._badge = neckTier;
-        accRow._must = neckTier === _recTierValue('RECOMMENDED');
-        accRow._reason = 'Neck Protection · wind & cold coverage';
-        missing.push(accRow);
+        neckRow._badge = neckTier;
+        neckRow._must = neckTier === _recTierValue('RECOMMENDED');
+        neckRow._reason = 'Neck Protection · wind & cold coverage';
+        missing.push(neckRow);
       }
-    } else if (hasWarmHat && !hasNeck) {
-      // The row already names a neck item (rank ≥ 3): headwear does not
-      // satisfy it, so push it rather than letting pushIfMissing drop it.
-      missing.push(accRow);
-    } else {
-      pushIfMissing('acc', accRow);
     }
 
     // ── NON-CLOTHING CATEGORIES: SAME SUGGEST catalog as the optimizer ──

@@ -2757,6 +2757,9 @@ async function runTests() {
     t.assert(neck.length === 1, 'the 2–4 °C trip asks for neckwear beside the beanie (got ' + neck.length + ')');
     t.assert(/buff|neck/i.test(String(neck[0]._name || neck[0].name)),
       'and the row names neckwear (got ' + (neck[0] && (neck[0]._name || neck[0].name)) + ')');
+    // INDEPENDENT SECTIONS (user direction 2026-11-25): the owned beanie is the
+    // HEAD answer, so it correctly produces no Head recommendation — the Neck
+    // row is the missing half, not a replacement for the head.
 
     // Owned neckwear answers the role — no second Neck row.
     const buff = {
@@ -2774,6 +2777,9 @@ async function runTests() {
     t.assert(noHat.some((m) => m._layer && m._layer.cls === 'accessory'
       && win._rowSub(m, true, SUBS) === 'Head'),
       'with nothing warm on the head the beanie row is still the answer');
+    t.assert(noHat.some((m) => m._layer && m._layer.cls === 'accessory'
+      && win._rowSub(m, true, SUBS) === 'Neck'),
+      'and the Neck row is drawn BESIDE it \u2014 the two sections are independent');
   });
 
   await tester.group('gearPackOnePerSub: one unpresented recommendation per section', (t) => {
@@ -5359,9 +5365,18 @@ async function runTests() {
         if (row._badge !== wantTier) {
           failures.push(label + ': row ' + row._name + ' tier ' + row._badge + ' \u2260 engine ' + wantTier);
         }
-        const layerKey = planCat + '::' + engineKey;
+        // HEAD / NECK are independent sections of the ONE accessory layer
+        // (user direction 2026-11-25): the cold bands ask for a beanie AND a
+        // buff, and the pack files them under Head and Neck. Two acc rows are
+        // therefore legal when their sections differ; the required-layer check
+        // below stays per LAYER, so it still asks for one acc answer.
+        const section = engineKey === 'acc'
+          ? (a.api._rowSub(row, true, ['Head', 'Neck', 'Accessories']) || '')
+          : '';
+        const layerKey = planCat + '::' + engineKey + (section ? '::' + section : '');
         if (seenLayers[layerKey]) failures.push(label + ': two rows for ' + layerKey);
         seenLayers[layerKey] = true;
+        seenLayers[planCat + '::' + engineKey] = true;
         checkedRows++;
       });
       // Every required layer of the plan has a row when the closet is empty —

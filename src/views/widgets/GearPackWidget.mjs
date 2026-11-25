@@ -7220,7 +7220,17 @@ function mountGearPackWidget(slotEl, props) {
               _missingCandidates.push({
                 name: mciItem._name || mciItem.name || mciItem.item,
                 category: _catOfItem(mciItem),
-                layer: mciItem._layer.cls,
+                // HEAD / NECK / ACCESSORIES are ONE engine layer but THREE
+                // independent sections (user direction 2026-11-25). The
+                // selector's cardinality is per category+layer, so projecting
+                // them all under plain `acc` let it keep only one — and a
+                // 3 °C trip with a beanie lost the buff row entirely (the
+                // simulator still drew it). The SECTION is the role here,
+                // exactly as `_sharedSections` already treats it for owned
+                // rows.
+                layer: (mciItem._layer.cls === 'acc' || mciItem._layer.cls === 'accessory')
+                  ? 'acc:' + (_rowSub(mciItem, true, ['Head', 'Neck', 'Accessories']) || 'Other')
+                  : mciItem._layer.cls,
                 weight: _typicalWeight(mciItem),
                 bestForTemp: 'any',
                 bestForActivity: 'any'
