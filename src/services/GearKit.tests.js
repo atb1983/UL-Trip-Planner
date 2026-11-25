@@ -38,16 +38,14 @@ function run() {
   const k = loadKit();
   assert.ok(k, 'window.GearKit bridge is set');
 
-  // ── TEMPS: 9 bands, every band its own tone (no repeated colors) ────
-  assert.equal(k.TEMPS.length, 9, 'nine canonical temperature bands');
+  // ── TEMPS: 8 bands, every band its own tone (no repeated colors) ────
+  assert.equal(k.TEMPS.length, 8, 'eight canonical temperature bands');
   const colors = k.TEMPS.map((b) => b.color);
-  assert.equal(new Set(colors).size, 9, 'every band has its own color (repeated colors were the user bug)');
+  assert.equal(new Set(colors).size, 8, 'every band has its own color (repeated colors were the user bug)');
   const icons = k.TEMPS.map((b) => b.icon);
-  assert.equal(new Set(icons).size, 9, 'every band has its own icon — 15–18 and 18–20 both said ☀️ (user report 2026-11-23)');
+  assert.equal(new Set(icons).size, 8, 'every band has its own icon (repeated marks were the user bug)');
   const warmBand = k.TEMPS.find((b) => b.key === 'range15_18') || {};
-  const warmestBand = k.TEMPS.find((b) => b.key === 'range18_20') || {};
-  assert.notEqual(warmBand.color, warmestBand.color, 'the two warm bands carry distinct tints');
-  assert.notEqual(warmBand.icon, warmestBand.icon, 'the two warm bands carry distinct icons');
+  assert.equal(warmBand.label, '17–20°C', 'the warm band states its 17–20°C window');
 
   // ── Key normalization: short + legacy tokens resolve identically ────
   assert.equal(k.normTempKey('lt0'), 'lt0', 'short lt0 key');
@@ -61,10 +59,10 @@ function run() {
   // ── tempBadgeLabel: the chip format the Gear Closet detail uses ─────
   // Must match the exact emoji + label strings the detail panel renders.
   assert.equal(k.tempBadgeLabel('any'), '🌡️ Any Temp', 'any temp chip label');
-  assert.equal(k.tempBadgeLabel('range_lt0'), '🏔️ <0°C', 'legacy cold token chip label');
-  assert.equal(k.tempBadgeLabel('lt0'), '🏔️ <0°C', 'short cold key chip label (same label)');
+  assert.equal(k.tempBadgeLabel('range_lt0'), '🏔️ ≤−5°C', 'legacy cold token chip label');
+  assert.equal(k.tempBadgeLabel('lt0'), '🏔️ ≤−5°C', 'short cold key chip label (same label)');
   assert.equal(k.tempBadgeLabel('range_gt18'), '🔥 21°C+', 'legacy hot token chip label');
-  assert.equal(k.tempBadgeLabel('range0_2'), '🧊 0–1°C', '0–2 band chip label');
+  assert.equal(k.tempBadgeLabel('range0_2'), '🧊 −4–0°C', '−4…0 band chip label');
 
   // ── actBadgeLabel: activity chips, same emoji + title format ────────
   assert.equal(k.actBadgeLabel('any'), '🌟 Any Activity', 'any activity chip label');
@@ -146,21 +144,17 @@ function run() {
   assert.equal(k.wornRoleByName(''), '', 'no name, no worn role');
 
   // ── bandForTemp: live temps land on the row the optimizer shows ─────
-  assert.equal(k.bandForTemp(-2), 'lt0', 'below zero → lt0');
-  assert.equal(k.bandForTemp(5), 'range5_8', '5°C → 2–5 band (top edge)');
-  assert.equal(k.bandForTemp(8), 'range8_12', '8°C → 5–8 band (top edge)');
-  assert.equal(k.bandForTemp(18), 'range18_20', '18°C → 15–18 band (top edge)');
-  // ── 18–20 °C: a window between warm and hot, borrowing the hot rating ──
-  assert.equal(k.bandForTemp(19), 'range18_20', '19°C → the 18–20 window');
-  assert.equal(k.bandForTemp(20), 'range18_20', '20°C belongs to the >20 band');
-  assert.equal(k.bandForTemp(21), 'gt18', 'above 20 stays in the hot band');
-  assert.equal((k.TEMPS.find((t) => t.key === 'range18_20') || {}).label, '18–20°C', 'the chip states the window');
-  const hotRows = k.suggestFor('Clothing', 'gt18', 'hiking', 'recommended', 'day').map((r) => r.name).sort();
-  const windowRows = k.suggestFor('Clothing', 'range18_20', 'hiking', 'recommended', 'day').map((r) => r.name).sort();
-  assert.deepEqual(windowRows, hotRows, '18–20 recommends exactly the >18 gear (one rating, one answer)');
-  const hotShelter = k.suggestFor('Shelter', 'gt18', 'any', 'recommended', 'overnight').map((r) => r.name).sort();
-  const windowShelter = k.suggestFor('Shelter', 'range18_20', 'any', 'recommended', 'overnight').map((r) => r.name).sort();
-  assert.deepEqual(windowShelter, hotShelter, 'the shelter system follows the borrowed rating');
+  assert.equal(k.bandForTemp(-6), 'lt0', '−5 and below → lt0');
+  assert.equal(k.bandForTemp(-4), 'range0_2', '−4°C starts the −4…0 band');
+  assert.equal(k.bandForTemp(0), 'range0_2', '0°C → the −4…0 band');
+  assert.equal(k.bandForTemp(1), 'range2_5', '1°C starts the 1–4 band');
+  assert.equal(k.bandForTemp(5), 'range5_8', '5°C starts the 5–8 band');
+  assert.equal(k.bandForTemp(9), 'range8_12', '9°C starts the 9–12 band');
+  assert.equal(k.bandForTemp(13), 'range12_15', '13°C starts the 13–16 band');
+  assert.equal(k.bandForTemp(17), 'range15_18', '17°C starts the 17–20 band');
+  assert.equal(k.bandForTemp(20), 'range15_18', '20°C is the last warm band');
+  assert.equal(k.bandForTemp(21), 'gt18', '21°C starts the hot band');
+  assert.equal((k.TEMPS.find((t) => t.key === 'range15_18') || {}).label, '17–20°C', 'the chip states the window');
   assert.equal(k.bandForTemp(25), 'gt18', '25°C → gt18');
 
   // ── tempColorForDisplay: universal display color grading ─────────────
@@ -425,7 +419,7 @@ function run() {
     range8_12: 'Down Quilt',
     range12_15: 'Down Quilt',
     range15_18: 'Summer Quilt',
-    range18_20: 'Summer Quilt',
+    range15_18: 'Summer Quilt',
     gt18: 'Summer Quilt'
   };
   // The BUDGET rows sit beside the ultralight one (user request: "lets have a
@@ -620,7 +614,7 @@ function run() {
   // survive (user request: hot meals must keep the stove and fuel, whatever the
   // mode would otherwise pick). One input, one answer: the ROLES and the
   // CATALOGUE both come from it.
-  const ultraCooking = k.strategyPlan('ultralight', { tempLow: 1, tempHigh: 8, activity: 'hiking', shape: 'overnight', hotMeals: true });
+  const ultraCooking = k.strategyPlan('ultralight', { tempLow: 0, tempHigh: 8, activity: 'hiking', shape: 'overnight', hotMeals: true });
   const cookCat = ultraCooking.categories['Cook & Hydration'];
   assert.ok(cookCat.required.req.indexOf('stove') !== -1 && cookCat.required.req.indexOf('winter-fuel') !== -1,
     'a trip whose meals cook keeps the stove AND the cold-band fuel in Ultralight (got ' + JSON.stringify(cookCat.required.req) + ')');
@@ -660,14 +654,14 @@ function run() {
   // simulator has no way to express, and it escalates the CATALOG answer
   // (never the requirement spec) — pinned separately below.
   const fromOptimizer = k.strategyPlan('recommended', { tempKey: 'range0_2', activity: 'hiking', weather: 'rain' });
-  const fromPack = k.strategyPlan('recommended', { tempLow: 1, tempHigh: 8, activity: 'hiking', rain: 25 });
+  const fromPack = k.strategyPlan('recommended', { tempLow: 0, tempHigh: 8, activity: 'hiking', rain: 25 });
   assert.equal(fromOptimizer.bandKey, fromPack.bandKey, 'band agrees (optimizer token vs pack temps)');
   assert.equal(fromOptimizer.weatherToken, fromPack.weatherToken, 'weather agrees (optimizer token vs pack rain %)');
   assert.deepEqual(fromOptimizer.required.req, fromPack.required.req, 'required spec identical on both sides');
   assert.equal(fromOptimizer.suggestions.length, fromPack.suggestions.length, 'suggestion set identical on both sides');
   // The same trip, forecast into a storm: the requirement spec is UNCHANGED
   // (the ladder never escalated) and only the shell ANSWER is promoted.
-  const stormyPack = k.strategyPlan('recommended', { tempLow: 1, tempHigh: 8, activity: 'hiking', rain: 60 });
+  const stormyPack = k.strategyPlan('recommended', { tempLow: 0, tempHigh: 8, activity: 'hiking', rain: 60 });
   assert.deepEqual(stormyPack.required.req, fromPack.required.req,
     'a 60% forecast requires exactly the same layers as a 25% one (critical is a catalog promotion, not a new requirement)');
   assert.equal(stormyPack.weatherSeverity, 'critical', 'the plan reports the severity it resolved');
@@ -741,7 +735,7 @@ function run() {
   const warmRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 25, activity: 'hiking', closetItems: shelterCloset });
   const warmUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 25, activity: 'hiking', closetItems: shelterCloset });
   const midRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 14, activity: 'hiking', closetItems: shelterCloset });
-  const midUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 16, activity: 'hiking', closetItems: shelterCloset });
+  const midUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 17, activity: 'hiking', closetItems: shelterCloset });
   const coldRecommended = k.selectStrategyItems({ mode: 'recommended', temperature: 5, activity: 'hiking', closetItems: shelterCloset });
   const coldUltralight = k.selectStrategyItems({ mode: 'ultralight', temperature: 5, activity: 'hiking', closetItems: shelterCloset });
   const names = (items) => items.map((item) => item.name).join('|');
@@ -755,7 +749,7 @@ function run() {
     'Tent|Tent Footprint|Titanium Stakes',
     '15 °C recommended keeps the Tent, the system the catalog carries up to 18 °C');
   assert.equal(names(midUltralight), 'Tarp|Tent Footprint|Titanium Stakes',
-    '16 °C Ultralight selects the Tarp — the lightest system that band admits');
+    '17 °C Ultralight selects the Tarp — the lightest system that band admits');
   assert.equal(names(k.selectStrategyItems({ mode: 'ultralight', temperature: 14, activity: 'hiking', closetItems: shelterCloset })),
     'Tent|Tent Footprint|Titanium Stakes',
     '14 °C Ultralight still keeps the Tent, which is the mode’s own 15 °C boundary');
@@ -773,7 +767,7 @@ function run() {
     'UL Canister Stove', 'recommended selects one stove and does not treat winter fuel as a warm-trip stove');
   assert.equal(names(k.selectStrategyItems({ mode: 'ultralight', temperature: 18, closetItems: stoveCloset })),
     'UL Canister Stove', 'ultralight also selects one stove on a warm trip');
-  assert.equal(names(k.selectStrategyItems({ mode: 'recommended', temperature: 1, closetItems: stoveCloset })),
+  assert.equal(names(k.selectStrategyItems({ mode: 'recommended', temperature: 0, closetItems: stoveCloset })),
     'Winter Gas Mix|UL Canister Stove', 'freezing recommendations select one stove plus one separate fuel role');
   const cookwareCloset = [
     { name: 'Titanium Pot', category: 'Cook & Hydration', subcategory: 'Cookware', weight: 80, bestForTemp: 'any', bestForActivity: 'any' },
@@ -908,7 +902,7 @@ function run() {
     }
     // The tier text the doc's table prints comes from here, so the strings are
     // the contract rather than a detail of the renderer.
-    assert.equal(k.categoryAxisProfile('Shelter').tierTriggers.join(', '), '≤ 1 °C',
+    assert.equal(k.categoryAxisProfile('Shelter').tierTriggers.join(', '), '≤ 0 °C',
       'Shelter states its tier trigger (the card rendering cannot show it)');
     assert.equal(k.categoryAxisProfile('Shelter').tierAdds.join(', '), 'ground',
       'and names the role it adds');
@@ -1093,7 +1087,7 @@ function run() {
   const criticalWx = { rainPercent: THRESHOLDS.rain.criticalMinPercent };
   const criticalWind = { windKmh: THRESHOLDS.wind.criticalMinKmh };
   const ordinaryBands = { lt0: 'Insulated Pants', range8_12: 'Softshell Pants',
-    range18_20: 'Trail Pants / Shorts', gt18: 'Trail Pants / Shorts' };
+    range15_18: 'Trail Pants / Shorts', gt18: 'Trail Pants / Shorts' };
   for (const band of Object.keys(ordinaryBands)) {
     // Advisory rain (the ladder's own trigger) must NOT promote: the catalog's
     // ordinary answer stays exactly as it is on a dry day.
@@ -1375,7 +1369,7 @@ function run() {
       `bandForTemp(${JSON.stringify(blank)}) never invents a sub-zero band`);
   }
   assert.equal(k.bandForTemp(0), 'range0_2', 'a REAL 0 °C is still sub-zero (the fix is not "everything unknown")');
-  assert.equal(k.bandForTemp(1), 'range0_2', '1 °C still resolves to the 0–2 band');
+  assert.equal(k.bandForTemp(1), 'range2_5', 'a real 1 °C resolves to the 1–4 band');
   // …and the plan treats an empty field exactly like a missing one, so a
   // touched-and-cleared temperature box is the same question as an untouched
   // one (and still defers to a real high when only the low is blank).
@@ -1383,7 +1377,7 @@ function run() {
     'an empty low resolves the same band as no low at all');
   assert.equal(k.strategyPlan('recommended', { tempLow: '  ' }).bandKey, k.strategyPlan('recommended', {}).bandKey,
     'a whitespace low is a missing low, not a cold one');
-  assert.equal(k.strategyPlan('recommended', { tempLow: '', tempHigh: 1 }).bandKey, 'range0_2',
+  assert.equal(k.strategyPlan('recommended', { tempLow: '', tempHigh: 1 }).bandKey, 'range2_5',
     'a blank low still defers to a real high');
   assert.equal(k.strategyPlan('recommended', { tempLow: 0 }).bandKey, 'range0_2',
     'a real 0 °C low is honoured, not treated as blank');
@@ -2784,10 +2778,9 @@ function run() {
     const gatedBands = k.TEMPS.map((t) => t.key).filter((b) =>
       names('Clothing', b, 'hiking', 'recommended').includes('Packable Windbreaker')
       && !names('Clothing', b, 'hiking', 'ultralight').includes('Packable Windbreaker'));
-    // Three bands, not two: 18–20 °C borrows the >18 rating, so the window the
-    // band was carved out of is answered by the same row (the gate is still
-    // exact — every OTHER band is excluded, which is what this asserts).
-    assert.equal(JSON.stringify(gatedBands), JSON.stringify(['range15_18', 'range18_20', 'gt18']),
+    // Two bands: the warm band (17–20 °C) and the hot band (21 °C+). The gate
+    // is still exact — every OTHER band is excluded, which is what this asserts.
+    assert.equal(JSON.stringify(gatedBands), JSON.stringify(['range15_18', 'gt18']),
       'the windbreaker is the Recommended-only row, gated at exactly the warm bands it was asked for');
 
     // 5. NO ROW IS DEAD. Every catalog row must be renderable by SOME input: a

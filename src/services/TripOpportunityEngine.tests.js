@@ -26,13 +26,14 @@ test('normalizeActivity maps common activities to canonical IDs', () => {
 });
 
 test('bandForTemp maps temperatures to canonical 8 bands', () => {
-  assert.equal(bandForTemp(-2), 'lt0');
-  assert.equal(bandForTemp(1), 'range0_2');
+  assert.equal(bandForTemp(-6), 'lt0');
+  assert.equal(bandForTemp(-2), 'range0_2');
+  assert.equal(bandForTemp(1), 'range2_5');
   assert.equal(bandForTemp(4), 'range2_5');
   assert.equal(bandForTemp(7), 'range5_8');
   assert.equal(bandForTemp(10), 'range8_12');
   assert.equal(bandForTemp(14), 'range12_15');
-  assert.equal(bandForTemp(16), 'range15_18');
+  assert.equal(bandForTemp(16), 'range12_15');
   assert.equal(bandForTemp(22), 'gt18');
 });
 

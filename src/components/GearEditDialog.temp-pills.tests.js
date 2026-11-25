@@ -43,7 +43,7 @@ const TEMPS = [
   { key: 'lt0', label: '<0°C', icon: '🏔️' },
   { key: 'range0_2', label: '0–1°C', icon: '🧊' },
   { key: 'range15_18', label: '15–17°C', icon: '☀️' },
-  { key: 'range18_20', label: '18–20°C', icon: '🌞' },
+  { key: 'range15_18', label: '18–20°C', icon: '🌞' },
   { key: 'gt18', label: '21°C+', icon: '🔥' },
 ];
 
@@ -59,7 +59,7 @@ const sandbox = {
 sandbox.globalThis = sandbox;
 vm.createContext(sandbox);
 vm.runInContext(helpers
-  + '\nthis.__pills = _tempPillOptions("range18_20;range_gt18");'
+  + '\nthis.__pills = _tempPillOptions("range15_18;range_gt18");'
   + '\nthis.__mixed = _tempPillOptions("gt18;range15_18");'
   + '\nthis.__mixedValue = _tempCanonicalValue("gt18;range15_18");'
   + '\nthis.__legacyHot = _tempCanonicalValue("hot");', sandbox, {
@@ -67,11 +67,11 @@ vm.runInContext(helpers
 });
 
 const html = String(sandbox.__pills || '');
-assert(html.indexOf('data-temp="range18_20"') !== -1 && html.indexOf('18–20°C') !== -1,
+assert(html.indexOf('data-temp="range15_18"') !== -1 && html.indexOf('18–20°C') !== -1,
   'the 18–20 °C band renders from the table');
 assert(html.indexOf('data-temp="range_gt18"') !== -1 && html.indexOf('21°C+') !== -1,
   'the >20 °C band renders, under the legacy token the closet stores');
-assert(/data-temp="range18_20"[^>]*aria-pressed="true"/.test(html),
+assert(/data-temp="range15_18"[^>]*aria-pressed="true"/.test(html),
   'a picked band is pressed, not merely drawn');
 assert(html.indexOf('data-temp="range_lt0"') !== -1 && html.indexOf('&lt;0°C') !== -1,
   'a label with a bracket is escaped into text, never markup');

@@ -1411,7 +1411,7 @@ async function runTests() {
       } });
       sb.sandbox.window.HydrationScenarioCalculator = { mealCooks: () => cooks };
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      return sb.sandbox._tripPlan({ tempLow: 1, tempHigh: 9, rain: 0, windKmh: 0 }, null, 'ultralight');
+      return sb.sandbox._tripPlan({ tempLow: 0, tempHigh: 9, rain: 0, windKmh: 0 }, null, 'ultralight');
     };
     const coldPlan = planFor(false);
     const cookingPlan = planFor(true);
@@ -5110,8 +5110,8 @@ async function runTests() {
     // gap-fill recommendations (including the phone and the hot-band windbreaker)
     // + the 2 derived hydration rows. The count is the sum of published things,
     // so it moves when a published thing moves.
-    t.assert(rec.rows === 28,
-      'Recommended draws 28 rows — 3 owned + the gap-fill recommendations (including the phone and the hot-band windbreaker) + the 2 derived hydration rows (got ' + rec.rows + ')');
+    t.assert(rec.rows === 29,
+      'Recommended draws 29 rows — 3 owned + the gap-fill recommendations (including the phone and the hot-band windbreaker) + the 2 derived hydration rows (got ' + rec.rows + ')');
     t.assert(rec.progress.total === rec.rows,
       'the counter states those same rows (got ' + rec.progress.total + ' for ' + rec.rows + ' rows)');
     // The derived hydration rows are part of the list, so they are part of the
@@ -5259,7 +5259,7 @@ async function runTests() {
       storage: {
         'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': JSON.stringify({
-          origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 19, tempHigh: 24,
+          origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 22, tempHigh: 24,
         }),
       },
     });
@@ -5294,7 +5294,7 @@ async function runTests() {
           { name: 'Quilt', category: 'Sleep', weight: 540, bestForTemp: 'range0_2' },
         ]),
         'td_shell_designer_draft': JSON.stringify({
-          origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 19, tempHigh: 24,
+          origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 22, tempHigh: 24,
         }),
       },
     });
@@ -6116,7 +6116,7 @@ async function runTests() {
       ['8-12  10', 10, 16, 'UL Trekking Pole Tent', 'UL Trekking Pole Tent'],
       ['12-15 14', 14, 20, 'UL Trekking Pole Tent', 'UL Trekking Pole Tent'],
       ['15-18 17', 17, 22, 'UL Trekking Pole Tent', 'Flat Tarp'],
-      ['gt18  20', 20, 28, 'Bivy Sack', 'Bivy Sack'],
+      ['gt18  20', 22, 28, 'Bivy Sack', 'Bivy Sack'],
       ['gt18  33', 33, 36, 'Bivy Sack', 'Bivy Sack'],
     ];
     for (const mode of ['recommended', 'ultralight']) {
@@ -6442,7 +6442,7 @@ async function runTests() {
     const sb = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: { 'td_gear_pack_strategy': 'recommended',
-        'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2}' },
+        'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-6}' },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
@@ -11953,8 +11953,8 @@ async function runTests() {
     const actsIdx3 = html3.indexOf('gp-dp-actions', popStart3);
     const popRegion3 = html3.slice(popStart3, html3.indexOf('</div>', actsIdx3));
     t.assert(popRegion3.indexOf('dh-temp') !== -1 && popRegion3.indexOf('Any temp') === -1
-      && popRegion3.indexOf('&lt;0°C') !== -1 && popRegion3.indexOf('0–1°C') !== -1,
-      'rated item chip lists its bands (<0°C · 0–1°C) instead of Any temp');
+      && popRegion3.indexOf('≤−5°C') !== -1 && popRegion3.indexOf('−4–0°C') !== -1,
+      'rated item chip lists its bands (≤−5°C · −4–0°C) instead of Any temp');
 
     // Non-REQUIRED item (mild trip, no matching rule) renders NO reason line.
     const sb2 = buildSandbox({
@@ -12720,8 +12720,8 @@ async function runTests() {
 
     // Canonical GearKit labels (not private hand-rolled text):
     // tent rated 0–1°C + hiking; beanie any-activity; bottle multi-activity.
-    t.assert(html.indexOf('0–1°C') !== -1 || html.indexOf('0-2') !== -1,
-      'temp badge uses the GearKit 0–1°C band label for the tent');
+    t.assert(html.indexOf('−4–0°C') !== -1 || html.indexOf('0-2') !== -1,
+      'temp badge uses the GearKit −4–0°C band label for the tent');
     t.assert(html.indexOf('Any Activity') !== -1,
       'any-activity rating renders the GearKit any-activity label on the beanie');
     t.assert(html.indexOf('+2') !== -1 && /walk.*hiking.*running|walk.*·.*hiking.*·.*running/i.test(html.replace(/\s+/g, ' ')) ||
@@ -14372,7 +14372,7 @@ async function runTests() {
         // A quick day out: no night in it, so the pet's bed is not advice.
         'td_shell_designer_draft': JSON.stringify({
           origin: 'Sierra', dogComing: true, duration: 'quick', tripType: 'quick',
-          durationHours: 5, tempHigh: 24, tempLow: 20,
+          durationHours: 5, tempHigh: 24, tempLow: 22,
         }),
       },
     });
@@ -14399,7 +14399,7 @@ async function runTests() {
         'plugin_adventureTeam': 'true',
         'td_shell_designer_draft': JSON.stringify({
           origin: 'Sierra', dogComing: true, durationDays: 2, nights: 1,
-          tempHigh: 24, tempLow: 20,
+          tempHigh: 24, tempLow: 22,
         }),
       },
     });
@@ -14425,7 +14425,7 @@ async function runTests() {
       storage: {
       // PR-GP-3: stated, not inherited from the default.
       'td_gear_pack_strategy': 'recommended',
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 22 }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -14456,7 +14456,7 @@ async function runTests() {
       storage: {
       // PR-GP-3: stated, not inherited from the default.
       'td_gear_pack_strategy': 'recommended',
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 1 }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 0 }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sbColdNight.sandbox);
@@ -14500,8 +14500,8 @@ async function runTests() {
 
     // Shared vocabulary contract: the pack's band mapping + matcher are the
     // SAME GearKit instances the optimizer renders with (window.GearKit).
-    t.assert(sb.sandbox.window.GearKit && sb.sandbox.window.GearKit.bandForTemp(20) === 'range18_20'
-      && sb.sandbox.window.GearKit.bandForTemp(18) === 'range18_20',
+    t.assert(sb.sandbox.window.GearKit && sb.sandbox.window.GearKit.bandForTemp(20) === 'range15_18'
+      && sb.sandbox.window.GearKit.bandForTemp(18) === 'range15_18',
       'window.GearKit exposes the canonical band mapping (20°C → gt18)');
     t.assert(sb.sandbox.window.GearKit && sb.sandbox.window.GearKit.fmtWt(124) === '124 g',
       'shared weight formatter resolves through the GearKit bridge');
@@ -14586,7 +14586,7 @@ async function runTests() {
         // Stove-subcategory fuel surfaced as its own winter-fuel role) only
         // exists on a trip with a kitchen; on a day fastpack the whole
         // category is trimmed and both assertions would be vacuous.
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 2, tempLow: 1, nights: 1 }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 2, tempLow: 0, nights: 1 }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sbFuel.sandbox);
@@ -14664,7 +14664,7 @@ async function runTests() {
         storage: {
         // PR-GP-3: stated, not inherited from the default.
         'td_gear_pack_strategy': 'recommended',
-          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }),
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 22 }),
         },
       });
       vm.runInContext(stripEsm(mjsSrc), hostile.sandbox);
@@ -14689,7 +14689,7 @@ async function runTests() {
         storage: {
         // PR-GP-3: stated, not inherited from the default.
         'td_gear_pack_strategy': 'recommended',
-          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }),
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 22 }),
           'td_locale': 'es',
         },
       });
@@ -14780,7 +14780,7 @@ async function runTests() {
     const cold = buildSandbox({
       gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
       storage: { 'td_gear_pack_strategy': 'recommended',
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 4, nights: 1 }) },
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -6, tempHigh: 4, nights: 1 }) },
     });
     vm.runInContext(stripEsm(mjsSrc), cold.sandbox);
     const coldSlot = buildMockSlot();
@@ -17476,7 +17476,7 @@ await tester.group('pack rows show the item\'s OWN visual, not the category glyp
             { name: 'Bivy Sack', category: 'Shelter', weight: 410, imgUrl: 'https://example.test/bivy.jpg' },
           ]),
           'td_shell_designer_draft': JSON.stringify({
-            origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 19, tempHigh: 24,
+            origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 22, tempHigh: 24,
           }),
         },
       });
@@ -20631,7 +20631,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       storage: {
         'td_gear_pack_strategy': 'manual',
         'td_gear_checklist': JSON.stringify({}),
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -4, tempHigh: 2, activity: 'hike' }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -6, tempHigh: 2, activity: 'hike' }),
       },
     });
     const md = buildModalDoc();
@@ -21316,7 +21316,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       storage: {
         'td_gear_pack_strategy': 'recommended',
         'td_gear_checklist': JSON.stringify({ 'Down Jacket': false, 'T-Shirt': false }),
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 20 }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hike', tempHigh: 24, tempLow: 22 }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), unrated.sandbox);

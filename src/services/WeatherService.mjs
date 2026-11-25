@@ -160,14 +160,13 @@ export { BaseWeatherProvider, OpenWeatherMapProvider, MockWeatherProvider, Weath
  */
 export const MANUAL_TEMP_BUCKETS = {
   gt18: { label: "21°C+", temp: 22 },
-  range18_20: { label: "18–20°C", temp: 19 },
-  range15_18: { label: "15–17°C", temp: 16 },
-  range12_15: { label: "12–14°C", temp: 13 },
-  range8_12: { label: "8–11°C", temp: 9 },
-  range5_8: { label: "5–7°C", temp: 6 },
-  range2_5: { label: "2–4°C", temp: 3 },
-  range0_2: { label: "0–1°C", temp: 0 },
-  lt0: { label: "<0°C", temp: -1 },
+  range15_18: { label: "17–20°C", temp: 18 },
+  range12_15: { label: "13–16°C", temp: 14 },
+  range8_12: { label: "9–12°C", temp: 10 },
+  range5_8: { label: "5–8°C", temp: 6 },
+  range2_5: { label: "1–4°C", temp: 2 },
+  range0_2: { label: "−4–0°C", temp: -2 },
+  lt0: { label: "≤−5°C", temp: -1 },
 };
 
 // ── module-level weather-data cache (Phase 24) ─────────────────────────────

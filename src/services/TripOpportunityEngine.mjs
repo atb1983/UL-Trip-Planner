@@ -150,22 +150,25 @@ export function normalizeActivity(activityRaw) {
 // from it.
 
 /**
- * Maps Celsius temperature to canonical band key:
- * lt0, range0_2, range2_5, range5_8, range8_12, range12_15, range15_18, gt18
+ * Maps Celsius temperature to canonical band key (the SAME 8 bands as the one
+ * table in `src/services/GearTempBands.mjs`): lt0 = ≤−5, range0_2 = −4–0,
+ * range2_5 = 1–4, range5_8 = 5–8, range8_12 = 9–12, range12_15 = 13–16,
+ * range15_18 = 17–20, gt18 = 21+. Kept local because this module is imported
+ * by sandboxes without the GearKit bridge; the windows must move with the table.
  */
 export function bandForTemp(t) {
   if (typeof window !== 'undefined' && window.GearKit && typeof window.GearKit.bandForTemp === 'function') {
     return window.GearKit.bandForTemp(t);
   }
   var n = Number(t);
-  if (isNaN(n)) return 'range8_12';
-  if (n < 0) return 'lt0';
-  if (n <= 2) return 'range0_2';
-  if (n <= 5) return 'range2_5';
+  if (t == null || (typeof t === 'string' && t.trim() === '') || isNaN(n)) return 'range5_8';
+  if (n <= -5) return 'lt0';
+  if (n <= 0) return 'range0_2';
+  if (n <= 4) return 'range2_5';
   if (n <= 8) return 'range5_8';
   if (n <= 12) return 'range8_12';
-  if (n <= 15) return 'range12_15';
-  if (n <= 18) return 'range15_18';
+  if (n <= 16) return 'range12_15';
+  if (n <= 20) return 'range15_18';
   return 'gt18';
 }
 

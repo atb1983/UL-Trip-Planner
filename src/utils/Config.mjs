@@ -126,24 +126,22 @@ export const APP_CONSTANTS = {
   AVG_ITEM_WEIGHT: 0.380, // kg
   MANUAL_TEMP_BUCKETS: {
     gt18: { label: "21°C+", temp: 22 },
-    range18_20: { label: "18–20°C", temp: 19 },
-    range15_18: { label: "15–17°C", temp: 16 },
-    range12_15: { label: "12–14°C", temp: 13 },
-    range8_12: { label: "8–11°C", temp: 9 },
-    range5_8: { label: "5–7°C", temp: 6 },
-    range2_5: { label: "2–4°C", temp: 3 },
-    range0_2: { label: "0–1°C", temp: 0 },
-    lt0: { label: "<0°C", temp: -1 },
+    range15_18: { label: "17–20°C", temp: 18 },
+    range12_15: { label: "13–16°C", temp: 14 },
+    range8_12: { label: "9–12°C", temp: 10 },
+    range5_8: { label: "5–8°C", temp: 6 },
+    range2_5: { label: "1–4°C", temp: 2 },
+    range0_2: { label: "−4–0°C", temp: -2 },
+    lt0: { label: "≤−5°C", temp: -1 },
   },
   THRESHOLDS: [
-    { max: -0.000001, label: "<0°C" },
-    { max: 1.999999, label: "0–1°C" },
-    { max: 4.999999, label: "2–4°C" },
-    { max: 7.999999, label: "5–7°C" },
-    { max: 11.999999, label: "8–11°C" },
-    { max: 14.999999, label: "12–14°C" },
-    { max: 17.999999, label: "15–17°C" },
-    { max: 20.999999, label: "18–20°C" },
+    { max: -4.000001, label: "≤−5°C" },
+    { max: 0.999999, label: "−4–0°C" },
+    { max: 4.999999, label: "1–4°C" },
+    { max: 8.999999, label: "5–8°C" },
+    { max: 12.999999, label: "9–12°C" },
+    { max: 16.999999, label: "13–16°C" },
+    { max: 20.999999, label: "17–20°C" },
     { max: 99, label: "21°C+" }
   ],
   NUTRITION: {
@@ -371,14 +369,13 @@ export const UNIFIED_ACTIVITIES_WITH_ALL = [
 export const UNIFIED_TEMP_RANGES = [
   { val: "any", label: "ANY TEMP (default)", i: "🌡️", enabled: true },
   { val: "gt18", label: "21°C+", i: "🔥", enabled: true },
-  { val: "range18_20", label: "18–20°C", i: "🌞", enabled: true },
-  { val: "range15_18", label: "15–17°C", i: "☀️", enabled: true },
-  { val: "range12_15", label: "12–14°C", i: "🍃", enabled: true },
-  { val: "range8_12", label: "8–11°C", i: "🌤️", enabled: true },
-  { val: "range5_8", label: "5–7°C", i: "🥶", enabled: true },
-  { val: "range2_5", label: "2–4°C", i: "❄️", enabled: true },
-  { val: "range0_2", label: "0–1°C", i: "🧊", enabled: true },
-  { val: "lt0", label: "<0°C", i: "🏔️", enabled: true }
+  { val: "range15_18", label: "17–20°C", i: "☀️", enabled: true },
+  { val: "range12_15", label: "13–16°C", i: "🍃", enabled: true },
+  { val: "range8_12", label: "9–12°C", i: "🌤️", enabled: true },
+  { val: "range5_8", label: "5–8°C", i: "🥶", enabled: true },
+  { val: "range2_5", label: "1–4°C", i: "❄️", enabled: true },
+  { val: "range0_2", label: "−4–0°C", i: "🧊", enabled: true },
+  { val: "lt0", label: "≤−5°C", i: "🏔️", enabled: true }
 ];
 
 // Temperature badge styling. Single source of truth: the canonical GearKit
