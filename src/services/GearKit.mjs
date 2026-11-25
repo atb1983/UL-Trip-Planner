@@ -3237,7 +3237,15 @@ var SUGGEST = {
     // a warmer lining are the garment below zero, not a preference, so the
     // ordinary shoe starts at 0–2 °C and this row answers the freezing band.
     { name: 'Insulated Boots',      icon: '🥾', layer: 'shoes',  wt: '700 g', temp: ['lt0'], act: ['walk', 'hiking', 'running'], recommended: true, replaceOnSevere: true },
-    { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk', 'hiking', 'running'], recommended: true, replaceOnSevere: true },
+    // ONE ROW PER FOOT SPORT (user report 2026-11-25: a 5–7 °C WALKING trip with
+    // no shoes in the closet was handed "Trail Running Shoes" — a runner's shoe
+    // is not a walking answer). The gap-fill catalog names the garment the trip
+    // would actually buy, so the ordinary shoe states the activity instead of
+    // borrowing the trail runner's name for all three. Same window, same flags:
+    // this is a NAME per activity, not a second wardrobe.
+    { name: 'Walking Shoes',        icon: '🥾', layer: 'shoes',  wt: '480 g', temp: ['range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['walk'],    recommended: true, replaceOnSevere: true },
+    { name: 'Hiking Shoes',         icon: '🥾', layer: 'shoes',  wt: '520 g', temp: ['range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['hiking'],  recommended: true, replaceOnSevere: true },
+    { name: 'Trail Running Shoes',  icon: '👟', layer: 'shoes',  wt: '520 g', temp: ['range0_2', 'range2_5', 'range5_8', 'range8_12', 'range12_15'], act: ['running'], recommended: true, replaceOnSevere: true },
     // Running's own hot-band shoes. Taking `running` off the sandals row (the
     // user's report: no trail sandal for a run) removed running's ONLY answer at
     // 15–18 °C and >18 °C, and `shoes` is required at every band — so a 30 °C run
@@ -3390,7 +3398,11 @@ var SUGGEST = {
     // old list kept every band but the freezing one, which made this shoe a
     // universal replacement for the 520 g trail shoe / 280 g light runner / 420 g
     // sandals and left the closet's duplicate view recommending they be sold.
-    { name: 'UL Trail Runners',     icon: '👟', layer: 'shoes',  wt: '230 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk', 'hiking', 'running'], replaceOnSevere: true, strategies: ['ultralight'] },
+    // …and Ultralight splits the same way, so a light WALKING answer is not a
+    // trail runner either (same user report).
+    { name: 'UL Walking Shoes',     icon: '🥾', layer: 'shoes',  wt: '230 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['walk'],    replaceOnSevere: true, strategies: ['ultralight'] },
+    { name: 'UL Hiking Shoes',      icon: '🥾', layer: 'shoes',  wt: '230 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['hiking'],  replaceOnSevere: true, strategies: ['ultralight'] },
+    { name: 'UL Trail Runners',     icon: '👟', layer: 'shoes',  wt: '230 g', temp: ['range5_8', 'range8_12', 'range12_15', 'range15_18', 'gt18'], act: ['running'], replaceOnSevere: true, strategies: ['ultralight'] },
     // `preferWind` (not `weather`) on the CYCLING windbreaker on purpose: it is
     // a long-standing catalog pick that must stay visible in an ordinary
     // weather-blind lookup — scoping it to wind deleted it from the

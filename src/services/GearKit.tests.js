@@ -491,8 +491,25 @@ function run() {
     .filter((s) => s.layer === 'shoes').map((s) => s.name);
   assert.equal(shoesAt('lt0', 'recommended')[0], 'Insulated Boots',
     'recommended below zero answers with insulated boots (got ' + JSON.stringify(shoesAt('lt0', 'recommended')) + ')');
-  assert.equal(shoesAt('range0_2', 'recommended')[0], 'Trail Running Shoes',
-    'the ordinary trail shoe starts at 0–2 °C');
+  assert.equal(shoesAt('range0_2', 'recommended')[0], 'Walking Shoes',
+    'the ordinary walking shoe starts at 0–2 °C');
+  // The shoe a MISSING-item suggestion names is the garment the trip's activity
+  // wears — a walking trip is not handed a runner's shoe (user report
+  // 2026-11-25). One row per foot sport, same window.
+  const shoeFor = (band, act) => k.suggestFor('Clothing', band, act, 'recommended')
+    .filter((s) => s.layer === 'shoes').map((s) => s.name);
+  assert.equal(shoeFor('range5_8', 'walk')[0], 'Walking Shoes',
+    'a walking trip is offered walking shoes');
+  assert.equal(shoeFor('range5_8', 'hiking')[0], 'Hiking Shoes',
+    'a hike is offered hiking shoes');
+  assert.equal(shoeFor('range5_8', 'running')[0], 'Trail Running Shoes',
+    'a run keeps the trail runner');
+  // The UL row does not win by list order — the mode's own pick rule decides,
+  // exactly as it does for the UL sleep pair above.
+  const ulShoes = k.suggestFor('Clothing', 'range5_8', 'walk', 'ultralight')
+    .filter((s) => s.layer === 'shoes');
+  assert.equal(k.pickLayerItem(ulShoes, 'ultralight').name, 'UL Walking Shoes',
+    'and the UL answer is activity-specific too');
   assert.ok(shoesAt('lt0', 'ultralight').indexOf('UL Trail Runners') === -1,
     'the UL runner never claims the freezing band (got ' + JSON.stringify(shoesAt('lt0', 'ultralight')) + ')');
   assert.equal(shoesAt('lt0', 'ultralight')[0], 'Insulated Boots',
