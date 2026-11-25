@@ -4486,30 +4486,48 @@
       }
     } else {
       var acts = _actsForHero();
-      for (var t = 0; t < TEMPS.length; t++) {
+      // Build in inverted temp order (warm → cold) so the list reads top-down
+      // from mildest to most demanding; group contiguous bands with identical
+      // state + missing needs to keep the dialog compact.
+      var bandEntries = [];
+      for (var t = TEMPS.length - 1; t >= 0; t--) {
         var tr = TEMPS[t];
         var st = _ownedStripState(catKey, tr.key);
         total++;
         if (st === 'covered') covered++;
         else if (st === 'partial') partial++;
         else gaps++;
-        var stLabel = st === 'covered' ? coveredWord : (st === 'partial' ? partialWord : gapWord);
         var miss = _bandOwnedMissing(catKey, tr.key, acts);
+        bandEntries.push({ label: tr.label, st: st, miss: miss, missKey: miss.join('|') });
+      }
+      var groups = [];
+      for (var bi = 0; bi < bandEntries.length; bi++) {
+        var be = bandEntries[bi];
+        var prev = groups[groups.length - 1];
+        if (prev && prev.st === be.st && prev.missKey === be.missKey) {
+          prev.endLabel = be.label;
+          prev.count++;
+        } else {
+          groups.push({ startLabel: be.label, endLabel: be.label, st: be.st, miss: be.miss, missKey: be.missKey, count: 1 });
+        }
+      }
+      for (var gi = 0; gi < groups.length; gi++) {
+        var gr = groups[gi];
+        var stLabel = gr.st === 'covered' ? coveredWord : (gr.st === 'partial' ? partialWord : gapWord);
+        var condLabel = gr.count > 1 ? (gr.startLabel + ' – ' + gr.endLabel) : gr.startLabel;
         var chips = '';
-        for (var mi = 0; mi < miss.length; mi++) chips += '<span class="gop-score-need-chip">' + _esc(miss[mi]) + '</span>';
+        for (var mi = 0; mi < gr.miss.length; mi++) chips += '<span class="gop-score-need-chip">' + _esc(gr.miss[mi]) + '</span>';
         rows += '<div class="gop-score-gap">'
-          + '<div class="gop-score-detail-row" data-state="' + _escAttr(st === 'any' ? 'covered' : st) + '">'
+          + '<div class="gop-score-detail-row" data-state="' + _escAttr(gr.st === 'any' ? 'covered' : gr.st) + '">'
             + '<div class="gop-score-detail-head">'
-              + '<span class="gop-score-detail-condition">' + _esc(tr.label) + '</span>'
-              + '<span class="gop-score-detail-state">' + STATE_MARK[st] + ' ' + _esc(stLabel) + '</span>'
+              + '<span class="gop-score-detail-condition">' + _esc(condLabel) + '</span>'
+              + '<span class="gop-score-detail-state">' + STATE_MARK[gr.st] + ' ' + _esc(stLabel) + '</span>'
             + '</div>'
           + '</div>'
           + (chips ? '<div class="gop-score-detail-needs"><span class="gop-score-needs-lead">' + needsLabel + '</span>' + chips + '</div>' : '')
           + '</div>';
       }
-      // Nothing needs adding: the eight "✓ covered" lines repeated what the
-      // verdict, the stat row and the hero strip already say. One statement
-      // replaces the list; the per-band rows return as soon as a band is short.
+      // Nothing needs adding: one statement replaces the repeated covered rows.
       if (!partial && !gaps) {
         rows = '<div class="gop-score-complete"><strong><span class="gop-ui-ico" aria-hidden="true">' + '<svg class=\"ul-ico-svg gop-ui-svg\" viewBox=\"0 0 24 24\" width=\"1em\" height=\"1em\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M20 6 9 17l-5-5\"></path></svg>' + '</span> ' + _esc(_t('panel.gearOptimizer.coverageAllBands', 'All {n} bands covered — nothing to add.').replace('{n}', total)) + '</strong></div>';
       }
