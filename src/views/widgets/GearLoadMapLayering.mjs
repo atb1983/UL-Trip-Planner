@@ -74,22 +74,15 @@ function chipListHtml(list, worn, state, fmtKg, place, region) {
   }).join('');
 }
 
-/** Worn and bag rows inside one card, each under its own label so the two
- *  populations never blur into one weight. */
-function groupHtml(wornRows, bagRows, state, fmtKg, place, region) {
+/** Worn rows inside one card. The Worn-in-body view only shows what is on the
+ *  body/companion, not packed-in-bag duplicates. */
+function groupHtml(wornRows, _bagRows, state, fmtKg, place, region) {
   var out = '';
   if (wornRows.length) {
     out += '<div class="glm-ana-grp"><span class="glm-ana-grp-label">'
       + _esc(_t('widget.gearPack.loadmap.layWornGroup', 'Worn')) + '</span>'
       + '<span class="glm-ana-zone-items">'
       + chipListHtml(wornRows, true, state, fmtKg, place, region)
-      + '</span></div>';
-  }
-  if (bagRows.length) {
-    out += '<div class="glm-ana-grp"><span class="glm-ana-grp-label">'
-      + _esc(_t('widget.gearPack.loadmap.layBagGroup', 'In the bag')) + '</span>'
-      + '<span class="glm-ana-zone-items">'
-      + chipListHtml(bagRows, false, state, fmtKg, place, region)
       + '</span></div>';
   }
   return out;
@@ -111,14 +104,14 @@ var ZONES = [
 function zoneCardHtml(zone, worn, rows, state, fmtKg) {
   var wornRows = worn.filter(function (r) { return zoneForRow(r) === zone.id; });
   var bagRows = rows.filter(function (r) { return zoneForRow(r) === zone.id; });
-  if (!wornRows.length && !bagRows.length) return '';
+  if (!wornRows.length) return '';
   var title = zone.title();
   var weightTitle = _t('widget.gearPack.loadmap.zoneWeight', 'Zone weight');
   return '<div class="glm-ana-zone glm-ana-zone--' + zone.id + '">'
     + '<span class="glm-ana-zone-title">' + _esc(title) + '</span>'
     + groupHtml(wornRows, bagRows, state, fmtKg, title, zone.id)
     + '<span class="glm-ana-zone-wt" title="' + _esc(weightTitle) + '">'
-    + _esc(fmtKg(sumWeight(wornRows.concat(bagRows)))) + '</span></div>';
+    + _esc(fmtKg(sumWeight(wornRows))) + '</span></div>';
 }
 
 var STACK_ROWS = [
@@ -144,7 +137,7 @@ function stackRowHtml(n, meta, worn, rows, state, fmtKg) {
   var bagRows = rows.filter(function (r) { return r.layer === meta.layer; });
   var title = _t(meta.titleKey, meta.titleFallback);
   var role = _t(meta.roleKey, meta.roleFallback);
-  var body = (wornRows.length || bagRows.length)
+  var body = wornRows.length
     ? groupHtml(wornRows, bagRows, state, fmtKg, _t('widget.gearPack.loadmap.layBagGroup', 'In the bag'), 'torso')
     : '<p class="glm-ana-empty">' + _esc(_t('widget.gearPack.loadmap.layNone', 'Nothing from this pack in this layer.')) + '</p>';
   return '<div class="glm-ana-layer-row glm-ana-layer-row--' + meta.cls + '">'

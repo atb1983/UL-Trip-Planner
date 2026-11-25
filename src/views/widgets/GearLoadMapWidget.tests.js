@@ -1423,8 +1423,8 @@ const run = async () => {
       'and a real toggle button, not a decoration');
     ok(/class="glmpack-bodychip glm-ana-chip[^"]*"[^>]*data-worn="1"/.test(html),
       'a worn entry says it is worn');
-    ok(/class="glmpack-bodychip glm-ana-chip[^"]*"[^>]*data-worn="0"/.test(html),
-      'and a carried entry says it is carried');
+    ok(!/class="glmpack-bodychip glm-ana-chip[^"]*"[^>]*data-worn="0"/.test(html),
+      'bag/carried entries are not shown in the worn-in-body view');
     ok(/class="glm-ana-layer-row glm-ana-layer-row--base"/.test(html)
       && /class="glm-ana-layer-row glm-ana-layer-row--mid"/.test(html)
       && /class="glm-ana-layer-row glm-ana-layer-row--shell"/.test(html),
@@ -2632,17 +2632,22 @@ const run = async () => {
     orderKeys.forEach(([key, chip], i) => {
       const part = layer(i + 1);
       ok(part.indexOf(T(key)) !== -1, 'layer ' + (i + 1) + ' is the ' + T(key) + ' row');
-      ok(part.indexOf(chip) !== -1, 'which holds its own item (' + chip + ')');
+      if (key === 'layShell') {
+        var shellOnly = part.split('</section>')[0];
+        ok(shellOnly.indexOf(chip) === -1, 'carried-only shell item is not shown in worn-in-body view (' + chip + ')');
+        ok(shellOnly.indexOf(T('layNone')) !== -1, 'shell row shows nothing when only bag items exist in that layer');
+      } else {
+        ok(part.indexOf(chip) !== -1, 'which holds its own item (' + chip + ')');
+      }
     });
     ok(layer(1).indexOf(T('layWornGroup')) !== -1 && layer(1).indexOf(T('layBagGroup')) === -1,
       'the base row files its worn item under "' + T('layWornGroup') + '" and shows no bag group');
     ok(layer(2).indexOf(T('layMid')) !== -1 && layer(2).indexOf('Grid Fleece') !== -1,
-      'the mid row holds the carried fleece');
-    ok(layer(2).indexOf('Grid Fleece') !== -1
-      && (layer(2).indexOf(T('layWornGroup')) !== -1 || layer(2).indexOf(T('layBagGroup')) !== -1),
-      'the mid row files its chip under a wear state, never loose');
-    ok(layer(3).indexOf(T('layBagGroup')) !== -1,
-      'the shell row files the spare under "' + T('layBagGroup') + '" — a carried shell is not worn');
+      'the mid row holds the worn fleece');
+    ok(layer(2).indexOf('Grid Fleece') !== -1 && layer(2).indexOf(T('layWornGroup')) !== -1,
+      'the mid row files its chip under worn state');
+    ok(layer(3).indexOf(T('layBagGroup')) === -1,
+      'the shell row does not show bag/carried elements in worn-in-body view');
 
     const chips = layHtml.match(/class="glmpack-bodychip glm-ana-chip[^"]*" data-row="[^"]+"/g) || [];
     ok(chips.length >= 5, 'every clothing row is a chip (' + chips.length + ' chips across zones and stack)');
