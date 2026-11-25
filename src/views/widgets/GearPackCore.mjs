@@ -7676,7 +7676,7 @@ function _scanTripTemps(dayArr, draft) {
     var vStyle = color ? ' style="color:' + color + ';"' : '';
     return '<div class="gp-fc-pill"' + tint + '>' +
       '<span class="gp-fc-ico" aria-hidden="true">' + icon + '</span>' +
-      '<span class="gp-fc-l">Activity</span>' +
+      '<span class="gp-fc-l">' + _esc(_t('widget.gearpack.trigger.activity', 'Activity')) + '</span>' +
       '<span class="gp-fc-v"' + vStyle + '>' + _esc(label) + '</span>' +
       '</div>';
   }
@@ -7861,7 +7861,7 @@ function _scanTripTemps(dayArr, draft) {
       if (valN == null) return null;
       var color = (_gradeTempColor && _gradeTempColor(valN)) || (mode === 'tripdialer' ? '#22d3ee' : '#67e8f9');
       var label = showActive ? _t('widget.forecastFull.active', 'Real feel') : _t('widget.forecastFull.feels', 'Feels');
-      var shortLabel = 'COLDEST REAL FEEL';
+      var shortLabel = _t('widget.gearpack.trigger.coldestRealFeel', 'COLDEST REAL FEEL');
       var titleTxt = (showActive ? _t('widget.forecast.activeExplainRealFeel', 'Trip Dialer Real Feel') : _t('widget.forecast.activeExplainProviderFeels', 'Feels like')) + ': ' + Math.round(valN) + '°C';
       var vStyle = ' style="color:' + color + ';"';
       var tint = ' style="background:' + _fcHexToRgba(color, 0.10) + ';border-color:' + _fcHexToRgba(color, 0.30) + ';"';
