@@ -12363,6 +12363,25 @@ async function runTests() {
         'the compact card still says the uncovered REQUIRED layer is missing gear');
       t.assert(compactGloves.indexOf('gop-compact-missing') === -1 && compactGloves.indexOf('--row-color:var(--gop-red)') === -1,
         'the compact card never calls the optional Gloves row missing gear at 30 °C');
+
+      // 5. Head and Neck are INDEPENDENT accessory columns. The catalog offers
+      //    a beanie (Head) AND a buff (Neck) on every cold band, but the
+      //    one-pick-per-weather-role collapse treated the whole accessory role
+      //    as one question, kept the beanie and silently dropped the buff — so
+      //    a required Neck column sat empty with a bare ＋ (user report
+      //    2026-11-25: "neck is a required layout but nothing is shown").
+      const coldTable = warmHtml({ td_gop_temp: '-6' }, []);
+      const coldRow = rowAt(coldTable, 'lt0', 'walk');
+      const coldHead = layerTd(coldRow, 'head');
+      const coldNeck = layerTd(coldRow, 'neck');
+      t.assert(coldHead.indexOf('Beanie') !== -1,
+        'the cold Walk row fills Head with the beanie suggestion (got: '
+          + coldHead.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + ')');
+      t.assert(coldNeck.indexOf('Neck Gaiter') !== -1,
+        'and fills the independent Neck column with the buff/neck-gaiter suggestion (got: '
+          + coldNeck.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + ')');
+      t.assert(coldNeck.indexOf('Beanie') === -1 && coldHead.indexOf('Neck Gaiter') === -1,
+        'neither accessory chip leaks into the other sub column');
     }
 
     // 10c-5. An ALTERNATIVE-GROUP role in a compact row: the gap line asks

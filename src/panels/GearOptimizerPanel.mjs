@@ -2288,6 +2288,16 @@
       for (var srole = 0; srole < sugs.length; srole++) {
         var roleKey = (sugs[srole].severeOnly ? 'severe' : 'ordinary')
           + (sugs[srole].replaceOnSevere ? '+retiring' : '');
+        // A role split across FILING SUBS asks one question per sub. Clothing's
+        // accessory role has three columns (Head / Neck / Accessories), and
+        // collapsing them as one role kept the beanie and silently dropped the
+        // buff — so the required Neck column sat empty on every cold band even
+        // though the catalog had a neck answer (user report 2026-11-25). The sub
+        // comes from the same owner `_chipInColumn` uses to draw the chip in its
+        // column, so drawing and surviving the collapse cannot disagree.
+        var roleSub = (catKey === 'Clothing' && layer === 'acc')
+          ? _filingSubFor(sugs[srole], catKey, layer) : '';
+        if (roleSub) roleKey += '|' + roleSub;
         var prevSug = byRole[roleKey];
         if (!prevSug) { byRole[roleKey] = sugs[srole]; keptSugs.push(sugs[srole]); continue; }
         var betterSug = _bestItem([prevSug, sugs[srole]]) || sugs[srole];
