@@ -156,7 +156,15 @@ function run() {
     assert.equal(rec.weightType, 0, 'default weight type');
     assert.deepEqual(norm(rec.tags), ['essentials', 'navigation'], 'navigation tags');
     assert.equal(det.detect('Sawyer Squeeze Water Filter').category, 'Cook & Hydration 🍳', 'hydration category');
-    assert.equal(det.detect('Deuce of Spades Trowel').category, 'Essentials 🧭', 'spades does not trip the pad matcher');
+    const trowel = det.detect('Deuce of Spades Trowel');
+    assert.equal(trowel.category, 'Other 📦', 'cathole trowel files as hygiene, not repair');
+    assert.equal(trowel.subCategory, 'Hygiene', 'cathole trowel subcategory is Hygiene');
+    const toiletShovel = det.detect('Titanium Shovel Spade Toilet');
+    assert.equal(toiletShovel.category, 'Other 📦', 'toilet shovel/spade files as hygiene');
+    assert.equal(toiletShovel.subCategory, 'Hygiene', 'toilet shovel/spade subcategory is Hygiene');
+    const tickCard = det.detect('Tick card');
+    assert.equal(tickCard.category, 'Other 📦', 'tick card files as hygiene');
+    assert.equal(tickCard.subCategory, 'Hygiene', 'tick card subcategory is Hygiene');
     assert.equal(det.detect('Enlightened Equipment Revelation Quilt').category, 'Sleep 🛌', 'quilt → sleep');
     assert.equal(det.detect('Zpacks Duplex Tent').category, 'Shelter ⛺', 'duplex → shelter');
     assert.equal(det.detect('Hyperlite Mountain Gear Southwest 3400').brand, 'Hyperlite Mountain Gear', 'HMG multi-word brand');

@@ -293,7 +293,7 @@
       // First Aid so the earlier rule wins.
       category: 'Other 📦', subCategory: 'Hygiene', weightType: 0,
       tags: ['other', 'hygiene'],
-      regex: /toothbrush|tooth paste|toothpaste|dental floss|\bfloss\b|mouthwash|mouth wash|tongue scraper|tooth powder|toothpaste tablets|soap|body wash|shampoo|deodorant|razor|comb|hairbrush|\bwipes\b|wet wipes|sanitizer|hand gel|\bbidet\b|culoclean|toilet paper/i
+      regex: /toothbrush|tooth paste|toothpaste|dental floss|\bfloss\b|mouthwash|mouth wash|tongue scraper|tooth powder|toothpaste tablets|soap|body wash|shampoo|deodorant|razor|comb|hairbrush|\bwipes\b|wet wipes|sanitizer|hand gel|\bbidet\b|culoclean|toilet paper|\btrowel\b|cathole|\btoilet\b|tick card|tick remover|tick twister|wag bag/i
     },
     {
       category: 'Essentials 🧭', subCategory: 'First Aid', weightType: 0,
