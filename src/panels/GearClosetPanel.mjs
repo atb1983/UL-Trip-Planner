@@ -2922,13 +2922,12 @@
         + '<button class="ov-chk gc-ov-view-table gc-ov-view-list" role="menuitemradio" aria-checked="' + (_viewMode === 'table' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _GC_SVG_LIST + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.list', 'List')) + '</span></button>'
         + '</div>'
         + '</div>'
-        + '<div class="ov-section"><div class="ov-section-label">' + _t('panel.gearCloset.sortBy', 'Sort by') + '</div>'
-        + '<div class="ov-row">'
-        + '<button class="ov-chk gc-sort-name" role="menuitemradio" aria-checked="' + (!_activeTableSort || _activeTableSort.field === 'name' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _GC_SVG_NAME + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.name', 'Name')) + '</span></button>'
-        + '<button class="ov-chk gc-sort-weight" role="menuitemradio" aria-checked="' + (_activeTableSort && _activeTableSort.field === 'weight' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgScale', _GC_SVG_WEIGHT) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.weight', 'Weight')) + '</span></button>'
-        + '<button class="ov-chk gc-sort-cat" role="menuitemradio" aria-checked="' + (!_activeTableSort || _activeTableSort.field === 'cat' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _GC_SVG_FOLDER + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.category', 'Category')) + '</span></button>'
-        + '</div>'
-        + '</div>'
+        /* NO SORT SECTION. The menu keeps what has no other home (view, group
+           by); the table headers already name every sortable field and show the
+           direction with aria-sort + ▲/▼, so a radio list that only re-picked
+           the same fields was a second control for one job (user request
+           2026-11-26). The stored `td_gc_sort` still applies — a header pick or
+           a saved choice from before this change is not lost. */
         + '<div class="ov-section"><div class="ov-section-label">' + _t('panel.gearCloset.groupBy', 'Group by') + '</div>'
         + '<div class="ov-row">'
         + '<button class="ov-chk gc-group-cat" role="menuitemradio" aria-checked="' + (_groupBy === 'category' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _GC_SVG_FOLDER + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.category', 'Category')) + '</span></button>'
@@ -4487,7 +4486,6 @@
     }
 
     // ── Sort ────────────────────────────────────────────────────
-    var allSort = slotEl.querySelectorAll('.gc-sort-name, .gc-sort-weight, .gc-sort-cat');
     // Group-aware sorter: when the grid/table carry per-category headers,
     // items sort INSIDE their group (headers stay put — a Name sort never
     // scatters a category across the list). Sorting by Category also
@@ -4560,9 +4558,6 @@
     }
     function applySort(key, desc) {
       desc = !!desc;
-      for (var s = 0; s < allSort.length; s++) {
-        allSort[s].setAttribute('aria-checked', allSort[s].classList.contains('gc-sort-' + key) ? 'true' : 'false');
-      }
       // Reflect the active sort on the column headers. Plain tag scan + a
       // data-sort read, not `th[data-sort]`: the same lookup has to work in
       // the test sandbox, whose selector engine handles tags and classes but
@@ -4592,16 +4587,11 @@
         if (visGridEl) _flatSort(visGridEl, 'vis-card', key, desc);
       }
     }
-    // Unified entry. The ⋯ menu names a FIELD, not a direction: its options are
-    // radio items whose only visible state is `aria-checked`, so re-clicking the
-    // checked "Name" used to flip the rows to Z–A with no cue that anything had
-    // changed (user report 2026-11-24: "elements of the groups are not sorted
-    // A-Z, even when I have Name" checked — the screenshot was reverse-alpha).
-    // A menu pick therefore always starts ASCENDING; the table column headers
-    // keep the asc → desc toggle and show it with aria-sort + ▲/▼.
-    function doSort(field, forceAsc) {
-      var dir = forceAsc ? 'asc'
-        : ((_activeTableSort && _activeTableSort.field === field && _activeTableSort.dir === 'asc') ? 'desc' : 'asc');
+    // Unified entry, and now the ONLY one (the ⋯ menu's radio sort is gone): a
+    // header names a FIELD and toggles its direction, shown on the header itself
+    // with aria-sort + ▲/▼. A new field starts ASCENDING; the same field flips.
+    function doSort(field) {
+      var dir = (_activeTableSort && _activeTableSort.field === field && _activeTableSort.dir === 'asc') ? 'desc' : 'asc';
       _activeTableSort = { field: field, dir: dir };
       _writePref('td_gc_sort', JSON.stringify(_activeTableSort));
       applySort(field, dir);
@@ -4611,10 +4601,6 @@
       // their old order (user report: the Item / Model header sorted nothing).
       mount(slotEl);
     }
-    _onAll('.gc-sort-name', function () { doSort('name', true); });
-    _onAll('.gc-sort-weight', function () { doSort('weight', true); });
-    _onAll('.gc-sort-cat', function () { doSort('cat', true); });
-
     // ── Sortable column headers (user request: sort by ANY field) ──
     // Each sortable <th data-sort> toggles asc/desc on click. The last
     // chosen field/dir is kept in _activeTableSort so a re-render (inline

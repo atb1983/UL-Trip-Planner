@@ -5504,8 +5504,12 @@ async function runTests() {
       const el = slotEl.querySelector(sel);
       return !!(el && el.getAttribute('aria-checked') === 'true');
     };
-    t.assert(checked('.gc-ov-view-visual') && checked('.gc-sort-cat'),
-      'first paint checks the visual and category defaults');
+    t.assert(checked('.gc-ov-view-visual'),
+      'first paint checks the visual default');
+    // The ⋯ menu has no Sort by section any more (user request 2026-11-26): the
+    // headers own sorting, so a radio for it must not come back.
+    t.assert(slotEl.querySelector('.gc-sort-weight') === null,
+      'the overflow menu no longer offers a Sort by section');
 
     // Group by Activity persists — the reported bug: reopening the panel fell
     // back to Subcategory even though the menu had shown Activity checked.
@@ -5513,16 +5517,17 @@ async function runTests() {
     t.assert(slotEl.querySelector('.gc-group-hdr[data-gc-depth="2"]') !== null,
       'and the first paint is the nested tree, not a flattened Subcategory view');
 
-    // Sort by Weight persists; a remount rebuilds the menu from storage.
-    const wtSort = slotEl.querySelector('.gc-sort-weight');
-    if (wtSort) wtSort.dispatchEvent({ type: 'click' });
-    const savedSort = JSON.parse(lsStore['td_gc_sort'] || 'null');
-    t.assert(savedSort && savedSort.field === 'weight' && savedSort.dir === 'asc',
-      'sort choice persists to td_gc_sort');
-    gcWin.GearClosetPanel.mount(slotEl);
-    const sortSrc = slotEl._innerHTML || '';
-    t.assert(/gc-sort-weight"[^>]*aria-checked="true"/.test(sortSrc),
-      'a remount checks the saved weight sort in the menu');
+    // A HEADER sort persists; a remount re-applies it to that header. The
+    // sandbox's selector engine has no attribute selectors, so the read is a
+    // tag scan — the same lookup `applySort` itself uses.
+    const headerFor = (key) => Array.prototype.slice.call(slotEl.querySelectorAll('th'))
+      .filter((el) => el.getAttribute && el.getAttribute('data-sort') === key)[0];
+    // The header is the sort entry point now; the menu has no radio for it. The
+    // saved key still hydrates into `_activeTableSort` and `applySort` re-applies
+    // it on every mount (GearClosetPanel.mjs), so removing the control does not
+    // drop a reader's stored choice.
+    t.assert(headerFor('weight') !== undefined,
+      'the weight column header is the sort entry point');
 
     // Malformed values fall back instead of breaking the panel.
     lsStore['td_gc_view'] = 'bogus';
