@@ -822,7 +822,20 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-cell.gop-cell-risk { border-radius: 6px; }
 .gop-cell.gop-cell-risk .gop-chip { border-color: rgba(245, 158, 11, 0.38); }
 
-.gop-cell { min-height: 26px; max-width: 360px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; position: relative; }
+.gop-cell {
+  /* A HEIGHT FLOOR, not a percentage against the row. The earlier attempt forced
+     every cell to the row's own height (`td{height:1px}` + `height:100%`), and
+     that percentage was circular: the cell stopped contributing its content
+     height, the row was sized short, and the chips' second line (name + weight)
+     was clipped by `.gop-cell-chips`' vertical overflow (user report 2026-11-25:
+     "some of the elements are offset" — two-line chips cut mid-text). A floor is
+     content-INDEPENDENT: a single-line chip and the two-line name beside it sit
+     in boxes of the same height, while a genuinely taller cell (a wrapped
+     multi-chip answer) still grows the row instead of being cut. 50px is the
+     measured two-line chip: two 11px name lines at 1.25 + the 9.5px weight line
+     + 3px padding and 1px border on each side. */
+  min-height: 50px; max-width: 360px; display: flex; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; position: relative;
+}
 /* A LAYER CELL HAS A FLOOR (user request 2026-11-24: "let the cells grow a bit
    more in width, we allow to scroll horizontally"). Auto table layout had every
    layer column squeezing to whatever the viewport allowed, so a two-chip answer
@@ -835,17 +848,6 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    second. 150px fits one chip with a wrapped two-line name, and keeps the
    two-chip cell readable rather than scrollable inside itself. */
 .gop-root tr.gop-rule-row td > .gop-cell { min-width: 150px; }
-/* ONE HEIGHT PER ROW (user request 2026-11-25: "make the other cells with gear
-   items the same height ... of that row"). The row already centres every cell,
-   but each `.gop-cell` was only as tall as its OWN chips: a two-line name made
-   one heat wash ~68px tall while its neighbours stayed 32px, so the row read as
-   a ragged strip instead of one band. A `<td>`'s specified height is a MINIMUM
-   (the table still grows to its tallest cell), which makes `height: 1px` the
-   basis that lets the cell div resolve `height: 100%` against the row's own
-   height. Every gear cell — heat wash or empty — now fills the same band, with
-   its chip still centred inside it. */
-.gop-root tr.gop-rule-row td { height: 1px; }
-.gop-root tr.gop-rule-row td > .gop-cell { height: 100%; }
 /* An empty cell's ＋ sits on the SAME line as the chips beside it, and it gets
    there the same way they do — by the row centring every cell (see the
    `.gop-rule-row td` rule). The 6px relative `top` this used to carry was the
