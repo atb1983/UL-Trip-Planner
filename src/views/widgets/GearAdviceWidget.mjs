@@ -69,15 +69,15 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 // `scripts/audit-pack-mode-copy.mjs` is the gate that holds both of them to it.
 var MODE_LABELS = {
   manual: {
-    cta: ['widget.gearpack.strategy.manual', 'Your pack'],
+    cta: ['widget.gearpack.strategy.manual', 'Manual'],
     noun: ['widget.gearpack.mode.manual', 'Your pack']
   },
   recommended: {
-    cta: ['widget.gearpack.strategy.recommended', 'Show Recommendations'],
+    cta: ['widget.gearpack.strategy.recommended', 'Normal recommendations'],
     noun: ['widget.gearpack.mode.recommended', 'Recommendations']
   },
   ultralight: {
-    cta: ['widget.gearpack.strategy.ultralight', 'Show Ultralight'],
+    cta: ['widget.gearpack.strategy.ultralight', 'Ultralight focus'],
     noun: ['widget.gearpack.mode.ultralight', 'Ultralight']
   }
 };

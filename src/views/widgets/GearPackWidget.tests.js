@@ -9320,8 +9320,8 @@ async function runTests() {
     // menu a user opens to change it can never disagree. The assertions below
     // therefore name the LONG labels — and they are the dict-RESOLVED ones,
     // which is why the ES cases still pass with an overridden dictionary.
-    t.assert(/<span class="gp-strat-chip-lbl">Show Recommendations<\/span>/.test(slot._innerHTML),
-      'recommended mode names the MODE in the row-1 chip ("Show Recommendations")');
+    t.assert(/<span class="gp-strat-chip-mode">Normal recommendations<\/span>/.test(slot._innerHTML),
+      'recommended mode names the MODE beside the Autofill CTA ("Normal recommendations")');
     t.assert(slot._innerHTML.indexOf('gp-pc-chip--rec') === -1
       && slot._innerHTML.indexOf('gp-pc-chip--manual') === -1,
       'and row 2 no longer repeats the mode (the duplicate chip is gone)');
@@ -9344,9 +9344,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbU.sandbox);
     const slotU = buildMockSlot();
     sbU.sandbox.window.mountGearPackWidget(slotU);
-    t.assert(/<span class="gp-strat-chip-lbl">Show Ultralight<\/span>/.test(slotU._innerHTML)
-      && slotU._innerHTML.indexOf('gp-strat-chip-lbl">Show Recommendations<') === -1,
-      'ultralight mode names "Show Ultralight" in the chip, not the recommended label');
+    t.assert(/<span class="gp-strat-chip-mode">Ultralight focus<\/span>/.test(slotU._innerHTML)
+      && slotU._innerHTML.indexOf('gp-strat-chip-mode">Normal recommendations<') === -1,
+      'ultralight mode names "Ultralight focus" in the chip, not the recommended label');
     const sbM = buildSandbox({ storage: {
       'td_gear_pack_strategy': 'manual',
       'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
@@ -9354,9 +9354,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbM.sandbox);
     const slotM = buildMockSlot();
     sbM.sandbox.window.mountGearPackWidget(slotM);
-    t.assert(/<span class="gp-strat-chip-lbl">Your pack<\/span>/.test(slotM._innerHTML)
+    t.assert(/<span class="gp-strat-chip-mode">Manual<\/span>/.test(slotM._innerHTML)
       && slotM._innerHTML.indexOf('weather is <b>advisory</b> only') !== -1,
-      'manual mode names "Your pack" in the chip AND keeps its advisory sentence');
+      'manual mode names "Manual" in the chip AND keeps its advisory sentence');
   });
 
   // The mode chip used to build its label from HARDCODED English literals, so it
@@ -9394,7 +9394,7 @@ async function runTests() {
   tester.assert(slotNoIco._innerHTML.indexOf('gp-strat-chip-ico') === -1,
     '...and it degrades to nothing before the registry loads (no empty icon span)');
 
-  tester.assert(/gp-strat-chip-lbl">Tu mochila</.test(slotEs._innerHTML),
+  tester.assert(/gp-strat-chip-mode">Tu mochila</.test(slotEs._innerHTML),
     'the mode chip label comes from the dictionary, not a hardcoded literal '
       + '(a Spanish locale renders the Spanish label)');
   tester.assert(/aria-label="Estrategia: Tu mochila"/.test(slotEs._innerHTML),
@@ -9429,8 +9429,8 @@ async function runTests() {
 
     // 2. The mode is stated ONCE, in a chip that names it.
     t.assert(html.indexOf('gp-strat-chip') !== -1
-      && /gp-strat-chip-lbl">Show Recommendations</.test(html),
-      'row 1 carries a chip naming the active mode');
+      && /gp-strat-chip-mode">Normal recommendations</.test(html),
+      'row 1 carries an Autofill CTA that names the active list');
     t.assert(html.indexOf('gp-pc-chip--rec') === -1 && html.indexOf('gp-pc-chip--manual') === -1,
       'row 2 no longer repeats it — the mode is stated exactly once per card');
 
@@ -9441,7 +9441,7 @@ async function runTests() {
       && /aria-controls="gp-strat-pop"/.test(trig[0])
       && !/aria-haspopup/.test(trig[0]),
       'the trigger names the popover it owns and starts collapsed, without claiming a dialog');
-    t.assert(!!trig && /aria-label="Pack strategy: Show Recommendations"/.test(trig[0]),
+    t.assert(!!trig && /aria-label="Pack strategy: Normal recommendations"/.test(trig[0]),
       'and its accessible name carries the mode, not the glyph');
 
     // 4. The popover is hidden until asked for (the [hidden] contract), and it
@@ -9459,7 +9459,8 @@ async function runTests() {
     // 5. The modes are a radiogroup, with one checked radio and roving tabindex.
     t.assert(html.indexOf('role="radiogroup"') !== -1, 'the modes are a radiogroup');
     t.assert((html.match(/role="radio"/g) || []).length === 3, 'with three radios');
-    t.assert((html.match(/aria-checked="true"/g) || []).length === 1, 'exactly one is checked');
+    t.assert((html.match(/class="gp-strat-radio[^"]*"[^>]*aria-checked="true"/g) || []).length === 1,
+      'exactly one radio is checked (the switches carry their own aria-checked, so the count is scoped to the radios)');
     // Scoped to the popover: the card has other tab stops (the disclosure, the
     // search input), so a card-wide count would prove nothing about the group.
     const popHtml = html.slice(html.indexOf('id="gp-strat-pop"'), html.indexOf('gp-pc-right'));
@@ -9478,9 +9479,9 @@ async function runTests() {
     sbNoWx.sandbox.window.mountGearPackWidget(slotNoWx);
     t.assert(slotNoWx._innerHTML.indexOf('Needs a forecast') !== -1,
       'with no forecast the row-2 warning survives (got chip: '
-        + ((/gp-strat-chip-lbl">([^<]*)</.exec(slotNoWx._innerHTML)) || [])[1] + ')');
-    t.assert(/gp-strat-chip-lbl">Your pack</.test(slotNoWx._innerHTML),
-      'and the chip names the forced mode (Your pack) — the mode is never hidden');
+        + ((/gp-strat-chip-mode">([^<]*)</.exec(slotNoWx._innerHTML)) || [])[1] + ')');
+    t.assert(/gp-strat-chip-mode">Manual</.test(slotNoWx._innerHTML),
+      'and the chip names the forced mode (Manual) — the mode is never hidden');
 
     // 7. Switching a mode still WRITES NOTHING (engine doc §16.3) — the popover
     //    is a surface change, not a licence to tick.
@@ -10290,9 +10291,9 @@ async function runTests() {
     // surfaces still agree on WHICH mode is set; only the wording differs.
     // The class, not `class="…">`: the title span now carries the id its row
     // points at for its accessible name, so its tag has attributes after the class.
-    t.assert(/class="gp-strat-radio-t"[^>]*>Your pack</.test(m0) && /class="gp-strat-radio-t"[^>]*>Show Recommendations</.test(m0)
-      && /class="gp-strat-radio-t"[^>]*>Show Ultralight</.test(m0),
-      'popover rows read as actions: Your pack / Show Recommendations / Show Ultralight');
+    t.assert(/class="gp-strat-radio-t"[^>]*>Manual</.test(m0) && /class="gp-strat-radio-t"[^>]*>Normal recommendations</.test(m0)
+      && /class="gp-strat-radio-t"[^>]*>Ultralight focus</.test(m0),
+      'popover rows are the autofill options: Manual / Normal recommendations / Ultralight focus');
     // _gpModalIcon wraps as `<span class="..." aria-hidden="true"><svg …>`, so
     // the svg is not adjacent to the class name.
     t.assert((m0.match(/gp-strat-radio-ico[^>]*><svg class="ul-ico-svg"/g) || []).length === 3,
@@ -10426,7 +10427,7 @@ async function runTests() {
     const popHeadRule = (mjsSrc.match(/\.gp-strat-pop-h \{[^}]*\}/g) || [])[0] || '';
     t.assert(/margin:0/.test(popHeadRule),
       'the heading rule zeroes the UA margin a real h2 brings (got: ' + popHeadRule.slice(0, 60) + ')');
-    t.assert((m0.match(/aria-checked="true"/g) || []).length === 1,
+    t.assert((m0.match(/class="gp-strat-radio[^"]*"[^>]*aria-checked="true"/g) || []).length === 1,
       'exactly one radio is aria-checked (the active mode)');
     // A row's icon, its text body and its switch share ONE line. The base
     // `.gp-strat-radio` rule declares `flex-direction:column`, and the layout
@@ -16129,8 +16130,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = String(slot._innerHTML);
-    const chip = (html.match(/gp-strat-chip-lbl">([^<]*)</) || ['', 'none'])[1];
-    t.assert(chip === 'Show Ultralight',
+    const chip = (html.match(/gp-strat-chip-mode">([^<]*)</) || ['', 'none'])[1];
+    t.assert(chip === 'Ultralight focus',
       'the strategy the pack was built with stands (chip reads "' + chip + '")');
   });
 
@@ -16160,8 +16161,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     sb.sandbox.window.globalShellMode = { currentMode: 'deployed' };
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    const chip = (String(slot._innerHTML).match(/gp-strat-chip-lbl">([^<]*)</) || ['', 'none'])[1];
-    t.assert(chip === 'Show Ultralight',
+    const chip = (String(slot._innerHTML).match(/gp-strat-chip-mode">([^<]*)</) || ['', 'none'])[1];
+    t.assert(chip === 'Ultralight focus',
       'the picked mode is the one rendered (chip reads "' + chip + '")');
     t.assert(sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
       'and the mount does not rewrite the mode the user picked');
@@ -16495,8 +16496,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(bridge.requestNewRecommendations() === true, 'the press is accepted');
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    const chip = (String(slot._innerHTML).match(/gp-strat-chip-lbl">([^<]*)</) || ['', 'none'])[1];
-    t.assert(chip === 'Show Recommendations',
+    const chip = (String(slot._innerHTML).match(/gp-strat-chip-mode">([^<]*)</) || ['', 'none'])[1];
+    t.assert(chip === 'Normal recommendations',
       'the card re-plans on the device-wide mode instead of the held basis (chip reads "' + chip + '")');
     t.assert(storage['td_gear_rec_bypass'] === undefined,
       'the release is one-shot — the next render holds the basis it just recorded');
