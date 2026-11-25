@@ -10762,7 +10762,7 @@ function mountGearPackWidget(slotEl, props) {
       // would be eaten by that overhang — the strip would paint straight over it
       // and the visible gap would be 14px smaller than declared. An outer margin
       // is unaffected by anything the child does.
-      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0; margin:8px 0; background:none; border:0; } ' +
+      '.gp-filter-bar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0; margin:4px 0 8px; background:none; border:0; } ' +
       //  The strip SCROLLS, and a scroll container clips hit testing, so the
       //  tap target and the visible row have to be reconciled. CONDENSED (user
       //  request: "make this more condensed (less height)"): the chip is a

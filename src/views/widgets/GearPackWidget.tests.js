@@ -19925,7 +19925,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     //       top and bottom gap"). Asserted as the BAR's margin because the
     //       strip's -14px port-growth margin would swallow padding on the bar —
     //       the gap has to be outside the thing that overhangs.
-    t.assert(/\.gp-filter-bar \{[^}]*margin:8px 0;/.test(mjsSrc),
+    t.assert(/\.gp-filter-bar \{[^}]*margin:4px 0 8px;/.test(mjsSrc),
       'the filter bar is spaced above and below (margin, not padding — the strip overhangs it)');
     // 3b-iii. ONE vertical unit for the whole column: the bar pads 12, every
     //         card is 12 above and 0 below (the next card supplies the gap), and
