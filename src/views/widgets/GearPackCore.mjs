@@ -8037,6 +8037,7 @@ function _scanTripTemps(dayArr, draft) {
     var hasGloves = false;
     var hasWarmHat = false; // beanie/toque/knit hat — required at sub-freezing
     var hasAcc = false;     // any headwear incl. sun cap/buff — counts when milder
+    var hasNeck = false;    // buff / neck gaiter / neck warmer — the acc role's OTHER half
     var hasInsulation = false;
     var hasShell = false;
 
@@ -8074,6 +8075,9 @@ function _scanTripTemps(dayArr, draft) {
       // (audit fix). Sub-freezing bands are unaffected: they require
       // hasWarmHat, not hasAcc.
       if (warmHat || nm.indexOf('sun hat') >= 0 || /\bhat\b/.test(nm) || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0 || /\bcap\b/.test(nm)) hasAcc = true;
+      // The acc role has TWO filing targets and the cold bands ask for both:
+      // a beanie alone satisfies `acc` but leaves the Neck column empty.
+      if (/\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?|balaclavas?)\b/.test(nm)) hasNeck = true;
       if (warmHat) hasWarmHat = true;
       if (lyr.cls === 'insulation' || nm.indexOf('puffy') >= 0 || nm.indexOf('down') >= 0 || nm.indexOf('fleece') >= 0) hasInsulation = true;
       if (lyr.cls === 'shell' || nm.indexOf('shell') >= 0 || nm.indexOf('rain') >= 0 || nm.indexOf('waterproof') >= 0) hasShell = true;
@@ -8442,7 +8446,51 @@ function _scanTripTemps(dayArr, draft) {
         : (rank >= 3 ? 'Head Protection · wind & sun coverage'
           : 'Cold Weather Safety · Head heat loss prevention for ' + (wxCtx.nightTemp || '--')));
     applyTier(accRow, 'acc');
-    pushIfMissing('acc', accRow);
+    // THE ACCESSORY ROLE HAS TWO FILING TARGETS — HEAD *AND* NECK — and the
+    // cold bands ask for both: GearKit lists 'Buff / Neck Gaiter' beside the
+    // beanie for lt0–range8_12, and the optimizer's acc column draws both.
+    // This scan produced ONE acc row and pushIfMissing() drops it whenever any
+    // headwear is present, so a 3 °C trip with a beanie got no Neck row at all
+    // while the simulator showed the buff (user report 2026-11-25: "no neck
+    // recommendations when it is 3 degrees"). The role rule stays ONE row: if
+    // the head is already covered, the half still missing is the neck, so the
+    // row NAMES the buff and sections under Clothing › Neck. When nothing
+    // covers the head, the beanie row above is still the answer (unchanged).
+    if (hasWarmHat && !hasNeck && _accessorySubForName(accRow) !== 'Neck') {
+      var neckPick = null;
+      try {
+        if (gk && typeof gk.suggestFor === 'function' && plan && plan.bandKey) {
+          var neckSugs = gk.suggestFor('Clothing', plan.bandKey, sugAct, gearMode, tripShape,
+            { rainPercent: (wxCtx && wxCtx.rain) || 0,
+              windKmh: (wxCtx && wxCtx.windKmh != null) ? wxCtx.windKmh : null,
+              precipMm: (wxCtx && wxCtx.precipMm != null) ? wxCtx.precipMm : null,
+              snowMm: (wxCtx && wxCtx.snowMm != null) ? wxCtx.snowMm : null }) || [];
+          for (var nsi = 0; nsi < neckSugs.length; nsi++) {
+            var nSug = neckSugs[nsi];
+            if (nSug && nSug.layer === 'acc' && _accessorySubForName(nSug) === 'Neck') { neckPick = nSug; break; }
+          }
+        }
+      } catch (_) { neckPick = null; }
+      if (neckPick) {
+        accRow = {
+          category: 'Clothing', _isMissing: true, _thumb: neckPick.icon || '🧣',
+          _layer: LAYERS.accessory, _name: neckPick.name, name: neckPick.name
+        };
+        // The tier is the catalogue row's own, not the headwear row's: the
+        // engine marks the buff OPTIONAL beside the recommended beanie.
+        var neckTier = _recTier(plan && plan.required, 'acc', neckPick);
+        accRow._badge = neckTier;
+        accRow._must = neckTier === _recTierValue('RECOMMENDED');
+        accRow._reason = 'Neck Protection · wind & cold coverage';
+        missing.push(accRow);
+      }
+    } else if (hasWarmHat && !hasNeck) {
+      // The row already names a neck item (rank ≥ 3): headwear does not
+      // satisfy it, so push it rather than letting pushIfMissing drop it.
+      missing.push(accRow);
+    } else {
+      pushIfMissing('acc', accRow);
+    }
 
     // ── NON-CLOTHING CATEGORIES: SAME SUGGEST catalog as the optimizer ──
     // Companion, Sleep, Shelter, Cook & Hydration, Essentials and Other all
@@ -8651,6 +8699,13 @@ function _scanTripTemps(dayArr, draft) {
         // acc requirement (warm hat vs any headwear) decides what satisfies it.
         if (!(_satisfiesLayer(oit, mm._layer.cls, rank, mm.category)
           || (mm.category === 'Sleep' && mm._layer.cls === 'accessory' && _isAnyTempSleepAccessory(oit)))) continue;
+        // A NECK row is answered by NECKWEAR, never by the nearest beanie. The
+        // layer test above accepts any accessory, so the Buff row's stand-in
+        // match picked the user's spare beanie and drew it a second time under
+        // Neck (own test: "and the substitute twin is not drawn either"). The
+        // row's own filing is the narrower gate.
+        if (mm._layer.cls === 'accessory' && _accessorySubForName(mm) === 'Neck'
+            && _accessorySubForName(oit) !== 'Neck') continue;
         // A WEIGHTLESS ITEM IS NOT AN ANSWER (user report 2026-11-25: an owned
         // pair of socks with no recorded grams carried the ✨ RECOMMENDED badge
         // and a `--` weight on the socks row). The checklist projection already

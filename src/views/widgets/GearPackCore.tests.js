@@ -2732,6 +2732,50 @@ async function runTests() {
       'a caption that already names its section keeps its extra tokens');
   });
 
+  await tester.group('_detectMissingMandatory: a cold band asks for the NECK half as well as the head', (t) => {
+    // User report 2026-11-25: at 3 °C the pack's Clothing group carried no
+    // Neck row while the optimizer's 2–4 °C acc column showed the neck warmer.
+    // The acc role was ONE row whose name only changed with the band, and any
+    // headwear dropped the row — so a beanie silenced the buff the engine
+    // lists beside it.
+    const { api: win } = buildCore();
+    const base = [
+      { name: 'Merino Baselayer', category: 'Clothing' },
+      { name: 'Hiking Pants', category: 'Clothing' },
+      { name: 'Trail Shoes', category: 'Clothing' },
+      { name: 'Wool Socks', category: 'Clothing' },
+    ];
+    const SUBS = ['Head', 'Neck', 'Accessories'];
+    const beanie = {
+      name: 'Blue Hat Bennie - Merino', category: 'Clothing',
+      subcategory: 'Clothing \uD83E\uDDE5>Accessories', bestForTemp: 'range2_5', weight: 38,
+    };
+    const cool = { tempHigh: 4, tempLow: 2, rain: 0, precip: '0%', nightTemp: '2\u00B0C' };
+    const rows = win._detectMissingMandatory(base.concat([beanie]), cool, { activity: 'hiking' }) || [];
+    const neck = rows.filter((m) => m._layer && m._layer.cls === 'accessory'
+      && win._rowSub(m, true, SUBS) === 'Neck');
+    t.assert(neck.length === 1, 'the 2–4 °C trip asks for neckwear beside the beanie (got ' + neck.length + ')');
+    t.assert(/buff|neck/i.test(String(neck[0]._name || neck[0].name)),
+      'and the row names neckwear (got ' + (neck[0] && (neck[0]._name || neck[0].name)) + ')');
+
+    // Owned neckwear answers the role — no second Neck row.
+    const buff = {
+      name: 'Blue Neck Warmer Merino', category: 'Clothing',
+      subcategory: 'Clothing \uD83E\uDDE5>Accessories', bestForTemp: 'range2_5', weight: 54,
+    };
+    const covered = win._detectMissingMandatory(base.concat([beanie, buff]), cool, { activity: 'hiking' }) || [];
+    t.assert(!covered.some((m) => m._layer && m._layer.cls === 'accessory'
+      && win._rowSub(m, true, SUBS) === 'Neck'),
+      'an owned neck warmer answers the Neck role');
+
+    // A headwear-only trip still gets the beanie row — the neck half is ADDED
+    // beside it, never instead of it.
+    const noHat = win._detectMissingMandatory(base, cool, { activity: 'hiking' }) || [];
+    t.assert(noHat.some((m) => m._layer && m._layer.cls === 'accessory'
+      && win._rowSub(m, true, SUBS) === 'Head'),
+      'with nothing warm on the head the beanie row is still the answer');
+  });
+
   await tester.group('gearPackOnePerSub: one unpresented recommendation per section', (t) => {
     const { api: win } = buildCore();
     const rows = [
