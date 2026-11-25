@@ -7139,11 +7139,15 @@ function mountGearPackWidget(slotEl, props) {
             if (_presentCarry || _carryRecommended) continue;
             _carryRecommended = true;
           }
-          // Unfrozen: the historical rule, unchanged (`badge || present ||
-          // backpack`). Frozen: the ghost exemption replaces the badge one — a
-          // packed ghost is on the pack by definition, so it stays, while the
-          // engine's ✨ pick does not.
-          if (lPresent || lIsBackpack || (_recFrozen ? lIt._ghost === true : !!lIt._badge)) _listRows.push(lIt);
+          // A PACKED GHOST IS ON THE PACK IN BOTH MODES. Before confirmation
+          // the rule read `badge || present || backpack`, and `_tagItem`
+          // deliberately gives a ghost NO badge — so an unfrozen trip dropped
+          // every ghost without a checklist entry of its own, and two packed
+          // rows simply vanished from the list (user report 2026-11-25:
+          // "there are 2 ghost rows not showing"). Presence, ghost and the
+          // Backpack rail always survive; only an engine BADGE needs the
+          // unfrozen mode (a confirmed pack draws no new ✨ pick).
+          if (lPresent || lIsBackpack || lIt._ghost === true || (!!lIt._badge && !_recFrozen)) _listRows.push(lIt);
         }
         filtered = _listRows;
         // ONE RECOMMENDATION PER SUBCATEGORY (user request 2026-11-24: "don't
@@ -7164,6 +7168,10 @@ function mountGearPackWidget(slotEl, props) {
               return _rowSub(row, false, _subsByCat[cat]) || '';
             },
             isPresent: function (row) {
+              // A ghost is packed by definition — the same fact the list rule
+              // above states — so one-per-sub must not drop a ghost in favour
+              // of an engine pick sharing its section.
+              if (row && row._ghost === true) return true;
               return _packedKeyHas(_listPresent, row._name || row.name || row.item || '');
             },
             isPick: function (row) {

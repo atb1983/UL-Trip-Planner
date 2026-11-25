@@ -5171,6 +5171,35 @@ async function runTests() {
       'and a ghost is packed, so the pair reaches 2/2 (got ' + add.progress.packed + ')');
   });
 
+  await tester.group('packed ghost rows render in Recommended mode without a checklist entry', (t) => {
+    // User report 2026-11-25: "there are 2 ghost rows not showing". A ghost IS
+    // a packed placeholder — that is what the map means — but the unfrozen list
+    // rule kept only `badge || present || backpack`, and `_tagItem` gives a
+    // ghost no badge on purpose, so every packed placeholder without its own
+    // checklist entry disappeared from an unconfirmed Recommended pack.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Tent', category: 'Shelter', subcategory: 'Tents', weight: 900, bestForTemp: 'any', bestForActivity: 'hiking' },
+      ],
+      packedItems: { Tent: true },
+      storage: Object.assign({
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_packed_missing': JSON.stringify({
+          'Stove + Pot': { cat: 'Cook & Hydration', wt: 300 },
+          'Rain Mitts': { cat: 'Clothing', wt: 60 },
+        }),
+      }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(html.indexOf('data-gp-item="Stove + Pot"') !== -1,
+      'the packed Cook & Hydration ghost is drawn');
+    t.assert(html.indexOf('data-gp-item="Rain Mitts"') !== -1,
+      'and so is the packed Clothing ghost');
+  });
+
   // Recommended applies the SAME shelter projection as Ultralight, with the
   // band and the mode between them picking the system. This group used to pin
   // the opposite — "no hot-weather Bivy in Recommended" — which is the exact
