@@ -835,6 +835,17 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    second. 150px fits one chip with a wrapped two-line name, and keeps the
    two-chip cell readable rather than scrollable inside itself. */
 .gop-root tr.gop-rule-row td > .gop-cell { min-width: 150px; }
+/* ONE HEIGHT PER ROW (user request 2026-11-25: "make the other cells with gear
+   items the same height ... of that row"). The row already centres every cell,
+   but each `.gop-cell` was only as tall as its OWN chips: a two-line name made
+   one heat wash ~68px tall while its neighbours stayed 32px, so the row read as
+   a ragged strip instead of one band. A `<td>`'s specified height is a MINIMUM
+   (the table still grows to its tallest cell), which makes `height: 1px` the
+   basis that lets the cell div resolve `height: 100%` against the row's own
+   height. Every gear cell — heat wash or empty — now fills the same band, with
+   its chip still centred inside it. */
+.gop-root tr.gop-rule-row td { height: 1px; }
+.gop-root tr.gop-rule-row td > .gop-cell { height: 100%; }
 /* An empty cell's ＋ sits on the SAME line as the chips beside it, and it gets
    there the same way they do — by the row centring every cell (see the
    `.gop-rule-row td` rule). The 6px relative `top` this used to carry was the

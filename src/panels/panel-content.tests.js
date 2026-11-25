@@ -10625,6 +10625,13 @@ async function runTests() {
       t.assert(!!covBtnRule && /cursor:\s*pointer/.test(covBtnRule[0])
         && /width:\s*100%/.test(covBtnRule[0]),
         'the hero bar itself is the dialog trigger and carries the click affordance');
+      // User report 2026-11-25: one cell's two-line item name made its heat wash
+      // taller than every neighbour in the same row. A `<td>`'s specified height
+      // is a minimum, so the 1px basis plus the cell's `height: 100%` is what
+      // makes every gear cell fill the row's one band (chips stay centred).
+      t.assert(/\.gop-root tr\.gop-rule-row td \{ height: 1px; \}/.test(gopCss)
+        && /tr\.gop-rule-row td > \.gop-cell \{ height: 100%; \}/.test(gopCss),
+        'every matrix gear cell fills the row height (a tall chip no longer leaves its neighbours short)');
       const chipRule = gopCss.match(/\n\.gop-chip \{[\s\S]*?\}/);
       const iconRule = gopCss.match(/\.gop-chip \.gop-c-ico \{[\s\S]*?\}/);
       t.assert(!!chipRule && /box-sizing:\s*border-box/.test(chipRule[0])
