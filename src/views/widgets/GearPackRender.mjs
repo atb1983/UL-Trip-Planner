@@ -1199,6 +1199,18 @@ function _tierWord(which) {
    *   it. hide the full details buttons too"). Quick-add keeps both.
    * @returns {string} hidden `.gp-detail-pop` shell (revealed by a row click)
    */
+  // Canonical SUBCATEGORY tint (user request 2026-11-25): a subcategory badge
+  // borrows its category's hue and takes its own shade of it
+  // (GearTaxonomy.subColor), the same shade the gear closet's group bands use.
+  // The row's layer STRIP keeps its role colour; only the taxonomy badge moves.
+  function _subTint(catKey, sub, fallback) {
+    var tx = (typeof window !== 'undefined') ? window.GearTaxonomy : null;
+    try {
+      if (tx && typeof tx.subColor === 'function') return tx.subColor(catKey, sub) || fallback;
+    } catch (_) { /* bridge absent — keep the caller's colour */ }
+    return fallback;
+  }
+
   function _buildQaDetailHtml(item, opts) {
     opts = opts || {};
     var it = item || {};
@@ -1219,6 +1231,7 @@ function _tierWord(which) {
     var gHasRealTags = (Array.isArray(it.tags) && it.tags.length > 0)
       || (typeof it.tags === 'string' && String(it.tags).trim() !== '');
     var lyr = _layer(it);
+    var mSubClr = _subTint(mCatKey, mSub, lyr && lyr.color);
     var readOnly = opts.readOnly === true;
     // The row's Counts-As: worn / carry / consumable — stated in its own detail
     // popover so the reader knows how the item counts toward the pack before
@@ -1239,7 +1252,7 @@ function _tierWord(which) {
         metaHtml:
           '<div class="gid-tax">' +
             '<span class="gid-badge gid-badge-cat" style="color:' + _esc(mCatClr) + ';background:' + _hexA(mCatClr, 0.12) + ';border-color:' + _hexA(mCatClr, 0.35) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
-            (mSub ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(lyr && lyr.color) + ';background:' + _hexA(lyr && lyr.color, 0.10) + ';border-color:' + _hexA(lyr && lyr.color, 0.30) + ';">' + _giIco('box') + ' ' + _esc(mSub) + '</span>' : '') +
+            (mSub ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(mSubClr) + ';background:' + _hexA(mSubClr, 0.10) + ';border-color:' + _hexA(mSubClr, 0.30) + ';">' + _giIco('box') + ' ' + _esc(mSub) + '</span>' : '') +
           '</div>' +
           // Counts-As pill — worn / carry / consumable — the same vocabulary the
           // pack row's toggle cycles through, asked from the same resolver so the
@@ -2225,6 +2238,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         var mCatLbl = _catLabel(mCatKey);
         var mCatIco = _catIcon(mCatKey);
         var mCatClr = _catColor(mCatKey);
+        // Canonical sub token, NOT the caption: the caption may read 'Sleep pad
+        // · Insulation', which names no subcategory and would answer the flat
+        // category colour for every sub.
+        var mSubClr = _subTint(mCatKey, mSub, m._layer && m._layer.color);
         // The row CLASS keeps its identity contract: an unowned
         // recommendation is ALWAYS `.gp-item-missing` (purple tint + the
         // pulse + the closest() target the Add-to-Closet flow resolves),
@@ -2308,7 +2325,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               metaHtml:
                 '<div class="gid-tax">' +
                   '<span class="gid-badge gid-badge-cat" style="color:' + _esc(mCatClr) + ';background:' + _hexA(mCatClr, 0.12) + ';border-color:' + _hexA(mCatClr, 0.35) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
-                  (mSubTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(m._layer && m._layer.color) + ';background:' + _hexA(m._layer && m._layer.color, 0.10) + ';border-color:' + _hexA(m._layer && m._layer.color, 0.30) + ';">' + _giIco('box') + ' ' + _esc(mSubTxt) + '</span>' : '') +
+                  (mSubTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(mSubClr) + ';background:' + _hexA(mSubClr, 0.10) + ';border-color:' + _hexA(mSubClr, 0.30) + ';">' + _giIco('box') + ' ' + _esc(mSubTxt) + '</span>' : '') +
                   // Counts-As pill (user request: the item detail was missing the
                   // WORN / CARRY / CONSUMABLE label). It answers the SAME fact the
                   // row's own toggle answers — `mRowCountsAs` above, already
@@ -2531,6 +2548,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         var gCatLbl = _catLabel(gCatKey);
         var gCatIco = _catIcon(gCatKey);
         var gCatClr = _catColor(gCatKey);
+        var gSubClr = _subTint(gCatKey, gSub, lyr && lyr.color);
         var gHasRealTags = (Array.isArray(g.tags) && g.tags.length > 0)
           || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
         var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + ' style="--gp-layer-color:' + lyr.color + '">' +
@@ -2587,7 +2605,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               metaHtml:
                 '<div class="gid-tax">' +
                   '<span class="gid-badge gid-badge-cat" style="color:' + _esc(gCatClr) + ';background:' + _hexA(gCatClr, 0.12) + ';border-color:' + _hexA(gCatClr, 0.35) + ';">' + gCatIco + ' ' + _esc(gCatLbl) + '</span>' +
-                  (subTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(lyr && lyr.color) + ';background:' + _hexA(lyr && lyr.color, 0.10) + ';border-color:' + _hexA(lyr && lyr.color, 0.30) + ';">' + _giIco('box') + ' ' + _esc(subTxt) + '</span>' : '') +
+                  (subTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(gSubClr) + ';background:' + _hexA(gSubClr, 0.10) + ';border-color:' + _hexA(gSubClr, 0.30) + ';">' + _giIco('box') + ' ' + _esc(subTxt) + '</span>' : '') +
                   // Counts-As pill (user request: the item detail was missing the
                   // WORN / CARRY / CONSUMABLE label). `countsAsType` is the SAME
                   // resolver the row's own pill uses two blocks up, so the popover
