@@ -3156,7 +3156,7 @@ function loadMapStylesCss() {
     '.glm-mode.is-on,.glm-tab.is-on,.glm-sort button[aria-pressed="true"]{background:rgba(56,189,248,0.18);border-color:rgba(56,189,248,0.55);color:#e0f2fe;} ' +
     '.glm-mode:hover,.glm-tab:hover,.glm-sort button:hover{filter:brightness(1.25);} ' +
     '.glm-mode:focus-visible,.glm-tab:focus-visible,.glm-sort button:focus-visible,.glm-row:focus-visible{outline:2px solid var(--accent,#38bdf8);outline-offset:2px;} ' +
-    '.glm-tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;} ' +
+    '.glm-tabs{display:none;} ' +
     '.glm-tab{display:inline-flex;align-items:center;gap:5px;} ' +
     /* ── THE PACK / WORN-IN-BODY TABS, and that view's stack. The markup is
        GearLoadMapLayering.mjs's; the stylesheet stays here, because this file
@@ -3355,7 +3355,7 @@ function loadMapStylesCss() {
     '.glm-ana-layer-row--shell .glm-ana-role{color:#38bdf8;} ' +
     '.glm-ana-empty{margin:0;font-size:11px;color:var(--glm-mute,#94a3b8);} ' +
     '.glm-dot{width:8px;height:8px;border-radius:50%;flex:none;} ' +
-    '.glm-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,0.06);} ' +
+    '.glm-bar{display:flex;height:14px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,0.06);margin-bottom:10px;} ' +
     '.glm-seg{border:0;padding:0;cursor:pointer;min-width:3px;} ' +
     '.glm-seg:hover{filter:brightness(1.3);} ' +
     '.glm-seg:focus-visible{outline:2px solid #f8fafc;outline-offset:-2px;} ' +
