@@ -576,7 +576,8 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
         if (st && st.available === false) return 'api-key';
       }
     } catch (_) {}
-    if (!wData || !wData.current) return 'unavailable';
+    // Demo only from a demo seam: a stale/missing forecast is a data gap and
+    // must not render the demo banner or its "add API key" CTA.
     return null;
   }
 

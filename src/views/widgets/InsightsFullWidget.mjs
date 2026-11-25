@@ -252,7 +252,9 @@ import { _hasCompanionPet } from '/js/widgets/GearPackCore.mjs';
         if (st && st.available === false) return 'api-key';
       }
     } catch (_) {}
-    if (!wData || !wData.current) return 'unavailable';
+    // No data is NOT demo data (user report 2026-11-25): a stale or
+    // out-of-window forecast is a data gap, and the demo banner's "add API key"
+    // CTA would be a wrong diagnosis. Only a demo seam answers here.
     return null;
   }
 

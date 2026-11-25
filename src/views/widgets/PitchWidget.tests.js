@@ -420,6 +420,8 @@ async function runTests() {
       'no-data title explains why the pitch score is unavailable');
     t.assert(slot._innerHTML.indexOf('Connect live weather data') !== -1,
       'no-data body explains the required source');
+    t.assert(slot._innerHTML.indexOf('No data') !== -1 && slot._innerHTML.indexOf('Demo data') === -1,
+      'a data gap reads No data — never Demo data (user request 2026-11-25)');
     t.assert(slot._innerHTML.indexOf('<div class="pw-score-ring">') === -1,
       'no score ring is rendered without live weather');
     t.assert(slot._innerHTML.indexOf('Lake Serene Shore') === -1,
