@@ -8651,14 +8651,21 @@ function _scanTripTemps(dayArr, draft) {
         // acc requirement (warm hat vs any headwear) decides what satisfies it.
         if (!(_satisfiesLayer(oit, mm._layer.cls, rank, mm.category)
           || (mm.category === 'Sleep' && mm._layer.cls === 'accessory' && _isAnyTempSleepAccessory(oit)))) continue;
+        // A WEIGHTLESS ITEM IS NOT AN ANSWER (user report 2026-11-25: an owned
+        // pair of socks with no recorded grams carried the ✨ RECOMMENDED badge
+        // and a `--` weight on the socks row). The checklist projection already
+        // ignores 0 g picks (user request 2026-11-24); the OWNED match was the
+        // remaining way such an item reached a recommendation row. Skipping it
+        // leaves the role as the catalog's to answer — a row that states a real
+        // weight — instead of naming gear that adds nothing to the pack.
+        var gotWt = Number(oit.weight);
+        if (!isFinite(gotWt) || gotWt <= 0) continue;
         var score = 0;
         // −2, not −1: a sample can also win the weight-proximity point below
         // (it often weighs exactly what the plan expects), so the sample
         // penalty has to outrank the whole weight range to stay decisive.
         if (_isSampleClosetItem(oit)) score -= 2;
-        var gotWt = Number(oit.weight);
-        if (!isFinite(gotWt) || gotWt <= 0) gotWt = 0;
-        if (wantWt > 0 && gotWt > 0) score -= Math.min(1, Math.abs(gotWt - wantWt) / wantWt);
+        if (wantWt > 0) score -= Math.min(1, Math.abs(gotWt - wantWt) / wantWt);
         if (score > bestScore) { bestScore = score; bestMatch = oit; }
       }
       if (bestMatch) mm._closetMatch = bestMatch;
