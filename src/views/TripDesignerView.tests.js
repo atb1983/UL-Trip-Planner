@@ -6963,12 +6963,10 @@ async function runTests() {
     sb.sandbox.tdRefreshNextStep(sb.canvas, st);
 
     const where = sb.canvas.querySelector('#td-sec-where');
-    t.assert(callout && callout.getAttribute('hidden') === null,
-      'missing required section → Next-step callout visible');
-    t.assert(textEl && textEl.textContent.length > 0
-      && textEl.textContent.indexOf('highlighted sections') !== -1
-      && textEl.textContent.indexOf('Where') !== -1,
-      'callout names the missing section (got: ' + (textEl && textEl.textContent) + ')');
+    t.assert(callout && callout.getAttribute('hidden') !== null,
+      'missing required section → Next-step CTA stays hidden');
+    t.assert(textEl && textEl.textContent === '',
+      'hidden Next-step CTA has no text (got: ' + (textEl && textEl.textContent) + ')');
     t.assert(where && where.classList.contains('td-next-target'),
       'first missing section (Where) carries the pulsing next-target ring');
     const what = sb.canvas.querySelector('#td-sec-what');

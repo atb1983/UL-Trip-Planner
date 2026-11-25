@@ -139,37 +139,9 @@ globalThis.tdRefreshNextStep = function tdRefreshNextStep(canvasEl, state) {
     sEl.classList.toggle('td-next-target', sEl === firstTarget);
   }
   if (!callout || !textEl) return;
-  if (!firstTarget) {
-    // Idempotent — tdRefreshCompletion runs on every form change.
-    if (callout.getAttribute('hidden') === null) callout.setAttribute('hidden', '');
-    if (textEl.textContent) textEl.textContent = '';
-    return;
-  }
-  // Label: "Next — fill Where, What" — name the still-missing sections so
-  // the handoff is explicit, not just a generic nudge. Resolve each section
-  // name from its i18n title key (deterministic, works in real DOM + tests)
-  // rather than scraping the rendered header text.
-  var SECTION_TITLE_KEYS = {
-    '#td-sec-where': 'designer.where.title',
-    '#td-sec-what': 'designer.what.title',
-    '#td-sec-who': 'designer.who.title',
-    '#td-sec-when': 'designer.when.title',
-    '#td-sec-details': 'designer.details.title'
-  };
-  var names = [];
-  for (var m = 0; m < missingSecs.length; m++) {
-    var key = SECTION_TITLE_KEYS[missingSecs[m]];
-    var name = key ? tdResolveBadgeText(key, '') : '';
-    if (name && names.indexOf(name) === -1) names.push(name);
-  }
-  var label = tdResolveBadgeText('designer.nextstep.label',
-    'Next — fill the highlighted sections');
-  var text = names.length ? label + ': ' + names.join(', ') : label;
-  // Idempotent write — tdRefreshCompletion runs on every form change;
-  // avoid pointless live-region churn when nothing changed (mirrors the
-  // sticky-hint guard below).
-  if (textEl.textContent !== text) textEl.textContent = text;
-  if (callout.getAttribute('hidden') !== null) callout.removeAttribute('hidden');
+  // Next-step CTA hidden by design; keep section target highlighting above.
+  if (callout.getAttribute('hidden') === null) callout.setAttribute('hidden', '');
+  if (textEl.textContent) textEl.textContent = '';
 };
 
 globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, state) {
