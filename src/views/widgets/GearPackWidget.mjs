@@ -3634,7 +3634,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         // `deadWeightSummary` the companion card and the list read, so the
         // caption's arithmetic cannot disagree with the bars beside it. Any
         // other mode passes the mode alone and gets today's card unchanged.
-        var advOpts = { mode: activeMode };
+        // COMPACT in every tab but Dead Weight: the Weight Breakdown card right
+        // above this dock states the pack, its capacity, the carried weight and
+        // the target, so this card only answers with its verdict (user request:
+        // "combine … but simplify and do not show duplicated data"). Dead Weight
+        // unmounts that card, so there the advisory keeps its own caption.
+        var advOpts = { mode: activeMode, compact: activeMode !== 'deadweight' };
         if (activeMode === 'deadweight') {
           try {
             var dwSum = deadWeightSummary(_editModalDeadWeightViewModel(), _editModalDeadWeightCompanionContext(repaint));
@@ -3675,6 +3680,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
           // it, which is what makes a collapsed advisory STAY collapsed while
           // its numbers keep updating underneath the caption. Its own key, so
           // this never shares state with the weight card's toggle beside it.
+          if (advOpts.compact) {
+            // Compact verdicts have no card chrome and no caption to keep —
+            // nothing to collapse, so the toggle is not wired.
+          } else {
           try {
             wireCardToggle(bpEl, {
               card: '[data-gp-bp-advisory]',
@@ -3682,6 +3691,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
               keep: '.gp-bp-cap'
             });
           } catch (_) { /* a stub slot without a DOM never breaks the panel */ }
+          }
           // NOT-IN-CLOSET warning → View all → summary modal (teleported to
           // <body> so the advisory card's containing block cannot trap the
           // overlay). Re-bound with the markup; a second click never stacks two
@@ -9830,6 +9840,19 @@ function mountGearPackWidget(slotEl, props) {
       _gpHydDocWired = true;
       document.addEventListener('td:hydration-changed', _gpHydOnChange);
       document.addEventListener('td:hydration-hover', _gpHydOnHover);
+      // THE PANEL ANNOUNCES ON `window` — the pack used to listen on `document`
+      // only, so every plan announcement the Hydration & Nutrition panel made
+      // (freeze, recalculate, step) went unheard and the plan section kept the
+      // plan it painted at mount (user report 2026-11-25: the pack "shows stale
+      // rows … this section should always show the same as the hydration and
+      // nutrition plugin"). The panel itself listens on BOTH targets; the pack
+      // does the same, and the handlers are idempotent.
+      try { window.addEventListener('td:hydration-changed', _gpHydOnChange); } catch (_) { /* no event seam */ }
+      // A meal pick and a stepped amount are plan ANSWER changes too, each with
+      // its own announcement. Without these the section kept the meals/amounts
+      // it mounted with until some other surface remounted the card.
+      try { window.addEventListener('td:meals-changed', _gpOnDraftSaved); } catch (_) { /* no event seam */ }
+      try { window.addEventListener('td:hnp-plan-adjust-changed', _gpOnDraftSaved); } catch (_) { /* no event seam */ }
       try { window.addEventListener('at:draft_saved', _gpOnDraftSaved); } catch (_) { /* no event seam */ }
     }
     // The used/unused map is canonical pack state (the Edit Pack dead-weight
@@ -10490,6 +10513,7 @@ function mountGearPackWidget(slotEl, props) {
       // (border/pad/bg/radius) comes from .gc-card; this class only stacks
       // cap + chips and hides when the slot has nothing to measure.
       '.gp-bp-advisory { display:flex; flex-direction:column; gap:7px; } ' +
+      '.gp-bp-verdicts { display:flex; flex-direction:column; gap:7px; } ' +
       '.gp-em-side [data-gp-em-advisory]:empty { display:none; } ' +
       // ── The pack advice card (GearAdviceWidget) ─────────────────────────
       // It rides the same `.gc-card` side-panel chrome as the advisory beside

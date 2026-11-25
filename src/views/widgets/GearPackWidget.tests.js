@@ -931,8 +931,12 @@ async function runTests() {
     // comment from code would have to be deleted the moment this defect was
     // explained in place.
     const advisoryBody = renderSrc
+      // The window covers the loop that classifies each row; the compact-mode
+      // comment block above it grows with the card's contract, so the probe is
+      // anchored to the function and sized past it rather than to a byte count
+      // that a comment can push out of range.
       .slice(renderSrc.indexOf('function _buildBackpackAdvisory('),
-        renderSrc.indexOf('function _buildBackpackAdvisory(') + 2400)
+        renderSrc.indexOf('function _buildBackpackAdvisory(') + 3400)
       .replace(/\/\*[\s\S]*?\*\//g, '')
       .replace(/^\s*\/\/.*$/gm, '');
     t.assert(/itType !== 'consumable'/.test(renderSrc)
@@ -1490,6 +1494,20 @@ async function runTests() {
     ], { 'Exos 45 L': true, Stove: true, Cookware: true, 'Water Filter': true, 'Food Bag': true, Spork: true });
     t.assert(comfortWins.indexOf('Over the 1.0 kg target') !== -1,
       'a pack\u2019s stated comfort load is the target');
+    // COMPACT mode is the Edit Pack dock's shape: the Weight Breakdown card
+    // above already states the pack, capacity, carried weight and target, so
+    // the advisory contributes only a verdict — and nothing at all when it has
+    // none (the dock's empty slot hides itself).
+    const compactQuiet = sb.sandbox._buildBackpackAdvisory([], {}, { compact: true });
+    t.assert(compactQuiet === '', 'compact: no verdict → no second card');
+    const compactHeavy = sb.sandbox._buildBackpackAdvisory([
+      { name: 'Exos 45 L', weight: 300, comfortWeightG: 1000, category: 'Backpack' },
+      { name: 'Tent', weight: 1200, category: 'Shelter' },
+    ], { 'Exos 45 L': true, Tent: true }, { compact: true });
+    t.assert(compactHeavy.indexOf('Heaviest carry') !== -1
+      && compactHeavy.indexOf('gp-bp-cap') === -1
+      && compactHeavy.indexOf('data-gp-bp-advisory') === -1,
+      'compact: keeps the verdict, drops the caption/card chrome');
     t.assert(comfortWins.indexOf('4.5 kg') === -1,
       'and the hardcoded 4.5 kg does not override the pack’s own figure');
     const sizeDerived = sb.sandbox._buildBackpackAdvisory([

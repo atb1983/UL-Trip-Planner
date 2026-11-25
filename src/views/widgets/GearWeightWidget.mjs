@@ -30,12 +30,13 @@ import { _getGhostPacked, _ghostRow, _readConfirmState, _persistConfirm, gearPac
 // Canonical packed-items summary builder (the SAME one the Gear Pack's 🎒
 // Summary modal renders) — the weight card's Summary button opens its own
 // modal with this shared markup so both surfaces never drift.
-import { _buildPackSummaryModalHtml, _wirePackSummaryActions } from '/js/widgets/GearPackRender.mjs';
+import { _buildPackSummaryModalHtml, _wirePackSummaryActions, _bpTargetG } from '/js/widgets/GearPackRender.mjs';
 // Canonical weight targets + gear-name key (services layer). UL_BASE_TARGET_GRAMS
 // is THIS card's target (base pack weight, carry only) — it used to be a local
 // 4500 literal, which is how the 4.5 kg card and the 5.0 kg Pack Weight cards
 // could each be labelled "UL target" while measuring different quantities (O2).
-import { GearLogicCore } from '/js/services/GearLogicCore.mjs';
+// (Targets now come from the selected pack through GearPackRender's
+// `_bpTargetG`; the canonical UL constants still back its no-pack fallback.)
 // The collapsible-card switch has ONE owner: same `.br-card-toggle` class,
 // same markup builder and same wiring as the Briefing / Active Trip cards
 // (user request). Not a second collapse pattern.
@@ -613,12 +614,18 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // request: "we can confirm gear with 0 items, this is optional, not
     // mandatory").
     var emptyPack = packedCount === 0;
-    // UL base-pack (carry-only) target — 4.5 kg, read from the canonical
-    // GearLogicCore constants. NOT the 5.0 kg UL_TARGET_GRAMS the Pack Weight
-    // cards compare: that one measures TOTAL packed weight (carry + worn +
-    // consumables), so the two are deliberately different quantities
-    // (audit O2 — each surface must name the one it measures).
-    var targetUl = GearLogicCore.UL_BASE_TARGET_GRAMS;
+    // The pack the checklist draws — resolved BEFORE the target, because the
+    // target is the SELECTED backpack's, not a constant (user request: "this
+    // should be based on the selected backpack, and not in a hardcoded value"):
+    // its stated comfort load, else 100 g per litre, else the ultralight
+    // constant when no pack is packed. The advisory beside this card derives it
+    // through the same helper, so the two can never state different targets.
+    // NOT the 5.0 kg UL_TARGET_GRAMS the Pack Weight cards compare: that one
+    // measures TOTAL packed weight (carry + worn + consumables), so the two are
+    // deliberately different quantities (audit O2 — each surface must name the
+    // one it measures).
+    var packedBp = _packedBackpack(items, packedKeys);
+    var targetUl = _bpTargetG(packedBp);
     var over = carryWt > targetUl;
     var delta = carryWt - targetUl;
     // Weight sub-bar fills scale to the largest of the three segments so the
@@ -653,7 +660,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     //
     // Display form of THIS card's target (base pack weight) — derived from the
     // canonical constant instead of a second hardcoded "4.5" (audit O2).
-    var targetKg = (GearLogicCore.UL_BASE_TARGET_GRAMS / 1000).toFixed(1);
+    var targetKg = (targetUl / 1000).toFixed(1);
     var noteHtml = '';
     if (!emptyPack) {
       noteHtml = over
@@ -700,7 +707,6 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // Packed backpack on the hero (user request): avatar + capacity + the
     // pack's own UL-calculated weight, only while that pack is on the
     // checklist. Unpacking drops both segments with the next re-render.
-    var packedBp = _packedBackpack(items, packedKeys);
     var bpAvatarHtml = packedBp ? _bpAvatarHtml(packedBp) : '';
     var bpMetaHtml = packedBp ? _bpMetaHtml(packedBp) : '';
     var heroCls = 'gw-bpw-hero'

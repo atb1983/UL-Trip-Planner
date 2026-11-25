@@ -1408,8 +1408,9 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     var s = (GLC && typeof GLC.computePackWeightSummary === 'function')
       ? GLC.computePackWeightSummary(list, packed || {}, { resolveCountsAs: _rowCountsAs })
       : { carryWt: 0, carryCount: 0, packedCount: 0 };
-    var out = { chip: '', carryG: s.carryWt || 0, targetG: targetG };
+    var out = { chip: '', carryG: s.carryWt || 0, targetG: targetG, kind: 'none' };
     if (!s.packedCount) {
+      out.kind = 'empty';
       out.chip = '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128161;</span>' +
         '<span>' + _esc(_bpTargetText('widget.gearPack.advisory.selectToCalculate',
           'Select items in the checklist to calculate your Base Pack Weight against the {target} kg target.', targetKg)) + '</span></div>';
@@ -1421,6 +1422,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       // packed" — that sentence was printed over a list of twelve packed carry
       // placeholders, which is exactly the case this branch separates (user
       // report: "but I did add carry elements").
+      out.kind = 'noWeight';
       out.chip = s.carryCount > 0
         ? '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128161;</span>' +
           '<span><b>' + _esc(_tR('widget.gearPack.advisory.carryNoWeight',
@@ -1433,6 +1435,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       return out;
     }
     if (s.carryWt > targetG) {
+      out.kind = 'over';
       // Name the heaviest carried item when it is worth naming — "swap
       // something" is only advice if the reader knows what.
       var heaviest = null;
@@ -1734,6 +1737,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
   // beside it skips rows, so it is more relevant here than anywhere else.
   function _buildBackpackAdvisory(filtered, packed, opts) {
     var deadMode = !!(opts && opts.mode === 'deadweight');
+    // COMPACT is what the Edit Pack dock asks for: the Weight Breakdown card
+    // directly above it already states the pack, its capacity, the carried
+    // weight and the target, so this card contributes only what that one
+    // cannot — a verdict (over target / comfort load / capacity, the mode
+    // delta, a ghost warning). No caption, no restatement of the pack, and no
+    // card at all when there is nothing to say.
+    var compact = !!(opts && opts.compact);
     var dead = (opts && opts.dead) || null;
     var bp = null;
     var bpWt = 0;
@@ -1780,6 +1790,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     var capacityL = packCapacityL(bp);
     var comfortG = (bp && bp.comfortWeightG != null && !isNaN(Number(bp.comfortWeightG))) ? Number(bp.comfortWeightG) : null;
     var load = _baseWeightAdvice(filtered, packed, _bpTargetG(bp));
+    // COMPACT drops the two informational chips (`empty`, `noWeight`): the
+    // Weight Breakdown beside this card already states the load and the target,
+    // so there is nothing here to add until there is a verdict.
+    if (compact && (load.kind === 'empty' || load.kind === 'noWeight')) load.chip = '';
     // The mode delta: compare Ultralight vs Recommended for this trip.
     // In Ultralight mode the chip is the comparison door (what did this mode buy?).
     // In Recommended mode it offers the saving and a CTA to switch to Ultralight.
@@ -1899,7 +1913,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       // call. The Base Pack Weight chip above already says the same thing in
       // that state, so it is not repeated.
       if (otherPacked === 0) {
-        if (!load.chip) {
+        if (!load.chip && !compact) {
           chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128230;</span>' +
             '<span><b>' + capLabel + '</b> — pack your gear and this will flag when your kit is nearly full or over your comfort load.</span></div>');
         }
@@ -1953,7 +1967,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#129718;</span>' +
             '<span><b>Consider a smaller pack</b> — only ' + _fmtWt(loadG) + ' for a ' + capacityL + ' L pack. A 20–30 L daypack may suit this trip.</span></div>');
         }
-        if (chips.length === (load.chip ? 1 : 0)) {
+        if (chips.length === (load.chip ? 1 : 0) && !compact) {
           chips.push('<div class="gp-bp-chip gp-bp-chip--ok"><span class="ic">&#128230;</span>' +
             '<span><b>All in, comfy</b> — ' + _fmtWt(totalG) + ' carried is inside ' + _esc(capLabel) + '.</span></div>');
         }
@@ -1976,6 +1990,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     // Trip cards. GearPackWidget wires it right after it paints this markup
     // under its own key, `td_gp_backpack_advisory_expanded`, so collapsing
     // the pack advice never moves the summary cards beside it.
+    if (compact) {
+      var verdicts = chips.join('') + ghostRow;
+      return verdicts ? '<div class="gp-bp-verdicts">' + verdicts + '</div>' : '';
+    }
     return '<div class="gc-card gp-bp-advisory" data-gp-bp-advisory="1">' +
       '<div class="gp-bp-cap"><span>' + capLeft + '</span>' +
       '<span>' + capRight + '</span>' +
@@ -3223,4 +3241,4 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     return html;
   }
 
-export { _recBadge, _packedRowBadges, _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _lastPlanCount, _getGearShortcutsHtml, _hexA, _hydrationBadgeHtml, LAYER_ICOS, _tempChipHtml };
+export { _recBadge, _packedRowBadges, _packSummaryModel, _buildPackSummaryHtml, _buildPackSummaryModalHtml, _wirePackSummaryActions, _packSummaryText, _gpSummaryFrame, gpMiniReading, gpMiniPreviewHtml, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _buildDriftReviewHtml, _buildItems, _buildQuickAddBar, _buildQaDetailHtml, _buildBackpackAdvisory, _bpTargetG, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _buildFilterBar, _lastPlanCount, _getGearShortcutsHtml, _hexA, _hydrationBadgeHtml, LAYER_ICOS, _tempChipHtml };
