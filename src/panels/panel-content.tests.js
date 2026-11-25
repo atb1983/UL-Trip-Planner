@@ -19542,8 +19542,16 @@ async function runTests() {
       t.assert((html.match(/class="gop-role-why"/g) || []).length === rows.length,
         cat + ': every role row states a reason (got '
           + (html.match(/class="gop-role-why"/g) || []).length + ' reasons for ' + rows.length + ' rows)');
-      t.assert(html.indexOf('class="gop-role-list"') !== -1,
-        cat + ': the rows are one list, not scattered blocks');
+      // A category with no gear carries no rows to list, and the kit view says
+      // so instead of drawing a list over nothing (see
+      // GearOptimizerPanel.empty-kit.tests.js). The list assertion therefore
+      // only applies where there are rows to hold together.
+      t.assert(rows.length
+        ? html.indexOf('class="gop-role-list"') !== -1
+        : html.indexOf('id="gop-kit-empty"') !== -1,
+        cat + (rows.length
+          ? ': the rows are one list, not scattered blocks'
+          : ': an empty category states the emptiness instead of listing nothing'));
     }
 
     // 2. The stated reason is the ENGINE's classification, row by row.
