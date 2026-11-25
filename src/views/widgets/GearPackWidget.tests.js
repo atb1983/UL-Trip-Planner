@@ -5200,6 +5200,49 @@ async function runTests() {
       'and so is the packed Clothing ghost');
   });
 
+  await tester.group('a staged strategy pick is persisted when the autofill bar applies it', (t) => {
+    // User request 2026-11-25: "persist selected option". With auto-apply OFF
+    // the radio is STAGED, and the bar's press applied the list without ever
+    // writing the mode key — the next mount read the old mode and the choice
+    // was gone.
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      storage: Object.assign({
+        'td_gear_pack_strategy': 'recommended',
+        'td_gp_autofill_prefs': JSON.stringify({ auto: false, advice: false }),
+      }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const card = slot._card;
+
+    // 1. Pick Ultralight while auto-apply is OFF: the pick is only STAGED.
+    card.fire('click', {
+      stopPropagation: function () {},
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-strategy]'
+            ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'ultralight' : null; } }
+            : null;
+        },
+      },
+    });
+    t.assert(String(sb.storage['td_gear_pack_strategy'] || '') === 'recommended',
+      'staging alone does not write the mode key (got ' + sb.storage['td_gear_pack_strategy'] + ')');
+
+    // 2. The bar's press turns the staged pick into the pack — AND the mode.
+    card.fire('click', {
+      stopPropagation: function () {},
+      target: {
+        closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; },
+      },
+    });
+    const stored = String(sb.storage['td_gear_pack_strategy'] || '');
+    t.assert(stored === 'ultralight',
+      'the applied option is persisted for the next mount (got ' + stored + ')');
+  });
+
   // Recommended applies the SAME shelter projection as Ultralight, with the
   // band and the mode between them picking the system. This group used to pin
   // the opposite — "no hot-weather Bivy in Recommended" — which is the exact

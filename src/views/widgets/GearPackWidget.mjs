@@ -8538,6 +8538,13 @@ function mountGearPackWidget(slotEl, props) {
         if (e.stopPropagation) e.stopPropagation();
         var afTarget = _gpStagedStrategy || currentStrategy;
         _gpStagedStrategy = null;
+        // THE PICK IS THE MODE FROM HERE ON. With auto-apply OFF the radio is
+        // STAGED and this bar is what turns it into the pack — but this path
+        // never wrote the mode key, so the list changed while the next mount
+        // read the old mode and the choice was gone (user report 2026-11-25:
+        // "persist selected option"). Same write the auto-apply path makes, so
+        // the chip, the menu and the next mount agree on the option chosen.
+        try { _setGearMode(afTarget); } catch (_) {}
         _applyPackStrategy(slotEl, props, afTarget);
         return;
       }
