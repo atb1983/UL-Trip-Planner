@@ -911,6 +911,56 @@ const tester = new SimpleTester();
       'unrecognized transport mode renders no cell (element omitted)');
   });
 
+  // User report 2026-11-25: the on-trail card printed "Leg climb --" and
+  // "Leg drop --" in a three-column grid — two placeholder tiles and a dead
+  // third cell. `legAscent`/`legDescent` default to 0 per stop, so a route with
+  // no elevation line reports 0 m of climb, and `_fmtElev` renders that as
+  // "--". A dash is not a measurement.
+  await tester.group('10b. A leg with no measured elevation is not a strip of dashes', (t) => {
+    const g = checkinGlobals(null);
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active'
+    });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    // Read the BODY markup: a freshly rendered strip lives in the parsed DOM,
+    // not in the stub's selector map until the in-place repaint writes it.
+    const bodyBefore = bodyMarkup(slot.innerHTML);
+    t.assert(bodyBefore.indexOf('>--<') === -1,
+      'no placeholder tile in the strip at the start of the walk');
+    t.assert(bodyBefore.indexOf('>Distance<') !== -1,
+      'the route totals take the strip instead of the empty leg (got '
+        + bodyBefore.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 140) + ')');
+
+    // Record the start: the card is now on leg 1, which has a distance and a
+    // duration but no elevation line — exactly two facts.
+    const root = slot.querySelector('.tr-widget-root');
+    const btn = createMockElement('button', { 'data-tr-wp-idx': '0' });
+    root.trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-checkin]' ? btn : null) },
+      stopPropagation() {}
+    });
+    const strip = slot.querySelector('.tr-stats');
+    t.assert(strip.innerHTML.indexOf('>--<') === -1,
+      'and the repainted leg states only what it measured');
+    t.assert(strip.className.indexOf('tr-stats--2') !== -1,
+      'two facts use two columns, not two cells of a three-column grid (got class="'
+        + strip.className + '")');
+  });
+
+  await tester.group('10c. The timing line is styled by the stylesheet, not inline', (t) => {
+    t.assert(!/class="tr-timing"[^>]*style=/.test(mjsSrc),
+      'no inline timing typography (cascade leak + 9.5px legibility)');
+    t.assert(/\.tr-timing\{[^}]*font-size:10px/.test(mjsSrc),
+      'the timing line ships its own 10px rule');
+    t.assert(/\.tr-stats--2\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/.test(mjsSrc),
+      'the two-fact strip has a two-column rule');
+  });
+
   await tester.group('11. Start-only mode — a bare start point is not an empty state', (t) => {
     // User request: an active trip has at minimum a START point — show the
     // origin info instead of the dead-end "no route" empty card.
