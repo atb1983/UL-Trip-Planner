@@ -113,5 +113,21 @@ assert(SRC.indexOf('group.hidden = !hasClothing') === -1,
 assert(!/id="best-temp-group"[^>]*\shidden/.test(SRC),
   'the picker group is never rendered hidden');
 
+// The range DISPLAY preference (Preferences → Extensions → Gear Manager, one
+// table in src/services/GearTempBands.mjs) hides a range from the picker. It
+// is a display filter, not a data migration: a range already stored on the
+// item still renders pressed, so opening the form never silently drops it.
+sandbox.window.GearKit.gearBands = { isEnabled: (key) => key !== 'range0_2' };
+vm.runInContext(
+  'this.__filtered = _tempPillOptions("any");'
+  + '\nthis.__keptHidden = _tempPillOptions("range0_2");',
+  sandbox, { filename: 'GearEditDialog.html#temp-pills-filtered' });
+assert(String(sandbox.__filtered).indexOf('data-temp="range0_2"') === -1,
+  'a hidden range is not offered by the picker');
+assert(String(sandbox.__filtered).indexOf('data-temp="range15_18"') !== -1,
+  'the ranges that are still shown render as before');
+assert(/data-temp="range0_2"[^>]*aria-pressed="true"/.test(String(sandbox.__keptHidden)),
+  'an item already rated for a hidden range still shows that range pressed');
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

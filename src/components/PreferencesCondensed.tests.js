@@ -210,6 +210,10 @@ checkAbsent(cardBody, '_esc(', 'the plugin card never reaches for an undefined _
     'window', 'resolvePluginState', '_sidebarModeItems', '_pluginName', '_pluginDesc',
     'resolvePrefPluginIcon', 'prefConfigureTarget', 'renderPrefTile', 'OFFLINE_CAPABILITY_LABELS',
     '_offlineCapabilityText', 'resolveOfflineCapability', 'offlineCapabilityBadge',
+    // `_prefIcon` is the shared icon helper the card legitimately calls; it
+    // lives in the panel closure, so the isolated card body must be handed a
+    // stub or every render throws ReferenceError before its markup is read.
+    '_prefIcon',
     escSrc + '\n' + pluginCardRenderer + '\nreturn renderPluginCard;'
   );
   const tiles = [];
@@ -228,7 +232,8 @@ checkAbsent(cardBody, '_esc(', 'the plugin card never reaches for an undefined _
     { 'cached-readonly': { key: 'preferences.plugins.offlineCached', label: 'Cached read-only' } },
     (key, fallback) => fallback,
     () => 'cached-readonly',
-    () => '<badge>'
+    () => '<badge>',
+    (name, fallback) => fallback || name
   );
   const plugin = { id: 'weather', label: 'Weather', category: 'Weather', tier: 'pro', surfaces: { widget: [1, 2] } };
   let markup = '';
@@ -452,7 +457,7 @@ checkAbsent(component, 'style="', 'static Preferences inline style attributes');
   ["t('preferences.tier.downgrade.title'", 'downgrade dialog title i18n hook'],
   ["t('preferences.tier.downgrade.confirm'", 'downgrade dialog confirm label hook'],
   ["localStorage.getItem('plugin_' + p.id) === 'true'", 'downgrade counter reads plugin enable flags'],
-  ['display: inline-flex;\n          align-items: center;\n          justify-content: center;\n          width: fit-content;', 'base .pref-btn inline-flex centered fit-content rule (legacy button stretch override)'],
+  ['display: inline-flex;\n          align-items: center;\n          justify-content: center;\n          gap: 6px;\n          width: fit-content;', 'base .pref-btn inline-flex centered fit-content rule (legacy button stretch override)'],
   ["renderSubsection('preferences.plugins.basicTitle'", 'basic Extensions subsection reuses renderSubsection with count badge'],
   ["renderSubsection('preferences.plugins.proTitle'", 'pro Extensions subsection renders via renderSubsection'],
   ['gridId ? \'id="\' + gridId + \'"\' : \'\'', 'renderSubsection preserves optional grid id (ext-grid)']
@@ -509,6 +514,16 @@ checkPresent(component, '.pref-switch::before {', 'compact switch visual track')
 checkPresent(component, 'Status badges show where this extension appears', 'ownership versus visibility legend copy');
 checkPresent(component, 'justify-content: flex-start; }', 'surface lists are left aligned');
 checkPresent(component, 'window.__prefDiscoveryConfigInit', 'delegated Discovery configuration CTA wiring');
+// Gear Manager's configuration section: the extension detail shows the one
+// canonical temperature-range table with its enabled state, and the switches
+// write the display preference through that table.
+checkPresent(component, 'function _renderGearBandsCard', 'Gear Manager configuration card');
+checkPresent(component, 'data-pref-band="', 'per-range configuration switches');
+checkPresent(component, 'data-pref-bands-reset', 'reset-all-ranges action');
+checkPresent(component, 'window.__prefGearBandsInit', 'delegated range-switch wiring');
+checkPresent(component, "api.setEnabled(key, on)", 'range switch writes through the band table');
+checkPresent(englishDictionary, 'preferences.surface.gearBandsTitle', 'Gear ranges title i18n key (en)');
+checkPresent(spanishDictionary, 'preferences.surface.gearBandsTitle', 'Gear ranges title i18n key (es)');
 checkPresent(component, "insp.openSubPanel(panelId, {", 'config CTA wiring opens the target config panel id');
 checkPresent(component, "'activities-config':", 'Activities Customisation config panel metadata');
 checkPresent(component, 'preferences.surface.activitiesConfigDesc', 'Activities Customisation config description');

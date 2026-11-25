@@ -2136,6 +2136,17 @@
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
+  // A range the user hid in Preferences → Extensions → Gear Manager is not
+  // OFFERED as a pill (the display preference lives in the one band table,
+  // which this classic include cannot import — it reads the same gear bridge
+  // the pill table comes from). A missing bridge, or an older page without
+  // it, offers every range.
+  function _tempBandHidden(key) {
+    try {
+      const gb = window.GearKit && window.GearKit.gearBands;
+      return !!(gb && typeof gb.isEnabled === 'function' && !gb.isEnabled(key));
+    } catch (_) { return false; }
+  }
   /** The pill row, coldest → hottest, then "Any". */
   function _tempPillOptions(currentValue) {
     const picked = window.globalSplitGearMultiValue(_tempCanonicalValue(currentValue));
@@ -2147,6 +2158,10 @@
       if (!b.key) continue;
       const tok = _tempTokenOf(b.key);
       const on = has(tok);
+      // Hiding a range is a display preference, not a data migration: a value
+      // already stored on the item still renders (pressed) instead of
+      // silently disappearing from the form.
+      if (!on && _tempBandHidden(b.key)) continue;
       out += '<button type="button" class="temp-pill ' + (on ? 'active' : '') + '"'
         + ' data-temp="' + _tempEsc(tok) + '" data-multi-val="' + _tempEsc(tok) + '"'
         + ' aria-pressed="' + (on ? 'true' : 'false') + '">'
