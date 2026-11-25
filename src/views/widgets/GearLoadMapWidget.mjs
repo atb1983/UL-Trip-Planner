@@ -2428,6 +2428,7 @@ function guidanceHtml() {
           '<span class="glm-rule-title">' + _esc(title) + '</span>' +
           '<span class="glm-rule-short">' + _esc(shortDesc) + '</span>' +
         '</span>' +
+        '<span class="glm-rule-chev wg-sec-chevron" aria-hidden="true">\u25be</span>' +
       '</summary>' +
       '<div class="glm-rule-body">' +
         '<p>' + _esc(body) + '</p>' +
@@ -3406,11 +3407,17 @@ function loadMapStylesCss() {
     '.glm-rule-copy{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;} ' +
     '.glm-rule-title{font:700 12.5px/1.35 Inter,system-ui,sans-serif;color:var(--glm-fg,#f8fafc);} ' +
     '.glm-rule-short{font:500 11.5px/1.4 Inter,system-ui,sans-serif;color:var(--glm-mute,#94a3b8);} ' +
-    /* The canonical chevron box: a 24px circle with a faint surface, the glyph
-       pointing DOWN when open and rotated right when closed — the same reading
-       `.wg-sec-chevron` has in the widget and Preferences sections. No
-       margin-top: the summary centers it. */
-
+    /* The canonical chevron chip, shared with `.wg-sec-chevron` in the widget
+       and Preferences sections and `.htfp-dash-chev` in the hydration page: a
+       24px round chip that points DOWN when open and rotates to the right when
+       closed, so a collapsed rule reads as collapsed before the click. The
+       glyph carries `wg-sec-chevron` for shape; the sky tint is this surface's
+       own palette, matching the `.glm-rule-ico` box beside it. No margin-top:
+       the summary centers it. */
+    '.glm-rule-chev{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;font-size:12px;font-weight:800;line-height:1;color:#7dd3fc;background:rgba(125,211,252,0.12);border:1px solid rgba(125,211,252,0.3);transition:transform 0.2s ease,background 0.15s ease,border-color 0.15s ease;} ' +
+    '.glm-rule:not([open]) .glm-rule-chev{transform:rotate(-90deg);color:var(--glm-mute,#94a3b8);background:rgba(255,255,255,0.04);border-color:rgba(255,255,255,0.1);} ' +
+    '.glm-rule-sum:hover .glm-rule-chev{background:rgba(125,211,252,0.24);border-color:rgba(125,211,252,0.48);} ' +
+    '@media (prefers-reduced-motion:reduce){.glm-rule-chev{transition:none}} ' +
     '.glm-rule-body{padding:0 12px 12px 52px;font:500 12px/1.55 Inter,system-ui,sans-serif;color:var(--glm-dim,#cbd5e1);} ' +
     '.glm-rule-body p{margin:0;} ' +
     '.glm-rule-body p + p{margin-top:6px;} ' +
