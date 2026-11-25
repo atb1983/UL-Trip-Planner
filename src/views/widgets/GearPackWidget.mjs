@@ -11075,8 +11075,8 @@ function mountGearPackWidget(slotEl, props) {
       // The divider under the options and the two switches. A switch is a
       // BUTTON with role=switch (native semantics would be a checkbox, but the
       // popover has no form around it and the row is the label + the track).
-      '.gp-strat-sep { height:1px; margin:8px 2px; background:rgba(255,255,255,0.12); } ' +
-      '.gp-strat-switch { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; margin:0; padding:6px 4px; border:0; background:transparent; color:var(--text-primary,#f8fafc); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
+      '.gp-strat-sep { height:1px; margin:6px 2px; background:rgba(255,255,255,0.12); } ' +
+      '.gp-strat-switch { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; margin:0; padding:4px 4px; border:0; background:transparent; color:var(--text-primary,#f8fafc); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
       '.gp-strat-switch:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; border-radius:8px; } ' +
       '.gp-strat-switch-lbl { flex:1 1 auto; min-width:0; } ' +
       '.gp-strat-switch-track { position:relative; flex:0 0 auto; width:34px; height:20px; border-radius:999px; background:rgba(148,163,184,0.35); border:1px solid rgba(255,255,255,0.18); transition:background 0.15s ease, border-color 0.15s ease; } ' +
@@ -11435,7 +11435,7 @@ function mountGearPackWidget(slotEl, props) {
       // two stops, still the first `linear-gradient` in the rule \u2014 because the AA
       // arithmetic in the suite reads it out of this string; the sheen is a radial
       // layer painted over it.
-      '.gp-strat-pop { --gp-strat-ico:26px; --gp-strat-pad:11px; --gp-strat-gap:9px; position:absolute; top:calc(100% + 8px); left:0; z-index:61; width:min(440px, calc(100vw - 48px)); max-height:min(72vh, 560px); overflow:auto; padding:var(--gp-strat-pad); border-radius:14px; background:radial-gradient(120% 90% at 10% 0%,rgba(125,211,252,0.10),transparent 58%),linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 24px 56px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.06); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
+      '.gp-strat-pop { --gp-strat-ico:22px; --gp-strat-pad:10px; --gp-strat-gap:8px; position:absolute; top:calc(100% + 8px); left:0; z-index:61; width:min(420px, calc(100vw - 48px)); max-height:min(72vh, 560px); overflow:auto; padding:var(--gp-strat-pad); border-radius:12px; background:radial-gradient(120% 90% at 10% 0%,rgba(125,211,252,0.10),transparent 58%),linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 24px 56px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.06); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
       // The option rows transition their surface, so reduced motion turns that
       // off as well. Stated HERE and not at the end of the block on purpose: the
       // suite reads the LAST `.gp-strat-radio { … }` rule to prove the icon + body
@@ -11446,7 +11446,7 @@ function mountGearPackWidget(slotEl, props) {
       // <h2>, and the UA sheet gives every h2 a block margin. The global reset
       // zeroes form controls only, so without this the heading pushes the first
       // radio down by ~0.83em.
-      '.gp-strat-pop-h { margin:0; display:flex; align-items:center; gap:7px; font-size:10px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; color:var(--gp-strat-fg-dim); padding:0 2px 10px; } ' +
+      '.gp-strat-pop-h { margin:0; display:flex; align-items:center; gap:7px; font-size:10px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; color:var(--gp-strat-fg-dim); padding:0 2px 8px; } ' +
       // The accent tick beside the heading: the panel's one bit of chrome, and it
       // costs no copy (nothing to translate) while giving the three cards a
       // visible top edge to belong to.
@@ -11463,8 +11463,8 @@ function mountGearPackWidget(slotEl, props) {
       // content-sized container does not have \u2014 measured 64/64/50 with both.
       // `grid-auto-rows:1fr` is the property that actually states "same height",
       // and the 4px gap carries over unchanged, so the rhythm is untouched.
-      '.gp-strat-group { display:grid; grid-auto-rows:1fr; gap:6px; } ' +
-      '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:10px var(--gp-strat-pad); text-align:left; cursor:pointer; font-family:inherit; color:inherit; border-radius:11px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.07); transition:background .15s ease, border-color .15s ease, box-shadow .15s ease; } ' +
+      '.gp-strat-group { display:grid; grid-auto-rows:1fr; gap:4px; } ' +
+      '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:8px var(--gp-strat-pad); text-align:left; cursor:pointer; font-family:inherit; color:inherit; border-radius:10px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.07); transition:background .15s ease, border-color .15s ease, box-shadow .15s ease; } ' +
       '.gp-strat-radio:hover { background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.15); } ' +
       '.gp-strat-radio:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       // The checked row carries THREE cues, because one tint is not enough to
@@ -11479,7 +11479,7 @@ function mountGearPackWidget(slotEl, props) {
       // (overlapping it). A vertical gap between two inline spans is not a
       // thing `gap` can express, because they are not two flex items.
       '.gp-strat-radio-t { display:block; font-size:13px; font-weight:750; letter-spacing:0.1px; color:var(--gp-strat-fg); } ' +
-      '.gp-strat-radio-h { display:block; margin-top:3px; font-size:11px; line-height:1.45; color:var(--gp-strat-fg-dim); } ' +
+      '.gp-strat-radio-h { display:block; margin-top:2px; font-size:11px; line-height:1.35; color:var(--gp-strat-fg-dim); } ' +
       
       // Unavailable is a STATED reason, not a 0.4-opacity greyed button: the
       // old segments explained themselves only in a `title` hover. The dim is
@@ -11511,7 +11511,7 @@ function mountGearPackWidget(slotEl, props) {
       // hint. `display:block` for the same reason as the two above — a bare
       // <span> would run on from the hint text. Tabular figures so two rows'
       // numbers line up for a glance comparison.
-      '.gp-strat-radio-wt { display:block; margin-top:3px; font-size:10px; font-weight:750; line-height:1.35; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; font-feature-settings:\'tnum\' on; } ' +
+      '.gp-strat-radio-wt { display:block; margin-top:2px; font-size:10px; font-weight:750; line-height:1.3; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; font-feature-settings:\'tnum\' on; } ' +
       '.gp-strat-radio.is-active .gp-strat-radio-wt { color:#bae6fd; } ' +
       // The net delta is the row's headline number, so it is a tinted badge on
       // its own line: amber when the list is HEAVIER than the pack on screen,
@@ -11522,7 +11522,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-wt-rest { display:block; margin-top:3px; font-size:10px; font-weight:650; line-height:1.35; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; } ' +
       // Separated by a hairline so the caveat reads as the panel's footer rather
       // than as a fourth, dimmer option.
-      '.gp-strat-note { margin:8px 2px 0; padding-top:8px; border-top:1px solid rgba(255,255,255,0.08); font-size:10px; line-height:1.5; color:var(--gp-strat-fg-dim); } ' +
+      '.gp-strat-note { margin:6px 2px 0; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08); font-size:10px; line-height:1.4; color:var(--gp-strat-fg-dim); } ' +
       '@media (max-width:400px) { .gp-strat-pop { width:calc(100vw - 32px); } } ' +
       '@media (prefers-reduced-motion:reduce) { .gp-strat-pop { transition:none!important; } } ' +
       // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize
