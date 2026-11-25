@@ -1711,6 +1711,41 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return Object.keys(restored).length;
   }
 
+  // ── Autofill preferences ─────────────────────────────────────────────────
+  // ONE JSON key holds both switches the autofill menu offers. Defaults are
+  // applied on READ, so a session that has never opened the menu gets
+  // auto-apply on and the Pack advice card off (user request) without a write
+  // happening behind their back. An unparsable value falls back to the same
+  // defaults rather than throwing the card away.
+  var GP_AUTOFILL_PREFS_KEY = 'td_gp_autofill_prefs';
+  function _gpAutofillPrefs() {
+    var out = { auto: true, advice: false };
+    try {
+      var raw = (window.localStorage && window.localStorage.getItem(GP_AUTOFILL_PREFS_KEY)) || '';
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          if (typeof parsed.auto === 'boolean') out.auto = parsed.auto;
+          if (typeof parsed.advice === 'boolean') out.advice = parsed.advice;
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
+  function _gpSetAutofillPref(key, value) {
+    var prefs = _gpAutofillPrefs();
+    if (key !== 'auto' && key !== 'advice') return prefs;
+    prefs[key] = !!value;
+    try {
+      if (window.localStorage) window.localStorage.setItem(GP_AUTOFILL_PREFS_KEY, JSON.stringify(prefs));
+    } catch (_) {}
+    return prefs;
+  }
+  // The list picked while auto-apply is OFF. It is deliberately module-scoped
+  // rather than persisted: it is a choice waiting for the CTA press, and a
+  // reload should not silently apply a list the user never confirmed.
+  var _gpStagedStrategy = null;
+
   function _applyPackStrategy(slotEl, props, stratKey) {
     if (stratKey === 'manual') {
       // Manual: no persistence changes — just feedback + re-render. The title
@@ -3517,6 +3552,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // rule for the same reason (it is the other mode-dependent surface).
     var aEl = ov.querySelector ? ov.querySelector('[data-gp-em-advice]') : null;
     if (aEl) {
+      // "Show Pack advice card" (off by default, user request): the card is
+      // still mounted — its own re-render discipline is untouched — but the dock
+      // is hidden, so the modal opens without it until the switch is turned on.
+      aEl.hidden = !_gpAutofillPrefs().advice;
       if (String(mode == null ? 'edit' : mode) === 'edit') {
         try {
           mountGearPackAdvice(aEl, {
@@ -7714,10 +7753,10 @@ function mountGearPackWidget(slotEl, props) {
     // string. That disagreement is `audit:pack-mode-copy`'s static half, and the
     // rendered wording is unchanged either way because the dictionary resolves.
     var pcModeLbl = currentStrategy === 'manual'
-      ? _tGp('widget.gearpack.strategy.manual', 'Your pack')
+      ? _tGp('widget.gearpack.strategy.manual', 'Manual')
       : (currentStrategy === 'ultralight'
-        ? _tGp('widget.gearpack.strategy.ultralight', 'Show Ultralight')
-        : _tGp('widget.gearpack.strategy.recommended', 'Show Recommendations'));
+        ? _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus')
+        : _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations'));
     // Chrome icons are inline SVG from the shared UL_ICONS registry, never
     // hand-inlined glyphs: a text-default pictograph asks the platform for an
     // emoji no ordinary text font carries, and audit:emoji-presentation fails a
@@ -7900,24 +7939,34 @@ function mountGearPackWidget(slotEl, props) {
         + '</button>';
     };
     var stratLocked = _gpTripPhase() !== 'pre-deploy';
+    // The autofill switches, read once per render so the popover and the CTA
+    // cannot disagree about which state is on.
+    var afPrefs = _gpAutofillPrefs();
+    var switchHtml = function (attr, on, label) {
+      return '<button type="button" class="gp-strat-switch' + (on ? ' is-on' : '') + '" role="switch"'
+        + ' aria-checked="' + (on ? 'true' : 'false') + '" ' + attr + '>'
+        + '<span class="gp-strat-switch-lbl">' + _esc(label) + '</span>'
+        + '<span class="gp-strat-switch-track" aria-hidden="true"><span class="gp-strat-switch-knob"></span></span>'
+        + '</button>';
+    };
     var stratLockIco = '<span class="gp-strat-chip-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 1 1 8 0v3"></path></svg></span>';
     var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
     if (stratLocked) stratAria = _tGpFormat('widget.gearpack.strategy.chipLockedAria', 'Pack strategy locked: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1">' +
       '<div class="gp-pc-strat">' +
-        '<span class="gp-pc-strat-lbl">' + _esc(_tGp('widget.gearpack.strategy.label', 'Strategy')) + '</span>' +
+        '<span class="gp-pc-strat-lbl">' + _esc(_tGp('widget.gearpack.autofill.label', 'Autofill')) + '</span>' +
         _gpStratHintHtml() +
         // NO `aria-haspopup="dialog"`: this popover is not a dialog (see the
         // role note below), and the attribute was the only place the card still
         // advertised one.
-        '<button type="button" class="gp-strat-chip' + (stratLocked ? ' is-locked' : '') + '" id="gp-strat-trigger"'
+        '<button type="button" class="gp-strat-chip gp-strat-chip--cta' + (stratLocked ? ' is-locked' : '') + '" id="gp-strat-trigger"'
         + (stratLocked ? '' : ' data-gp-strat-menu="1" aria-expanded="false" aria-controls="gp-strat-pop"')
         + (stratLocked ? ' disabled aria-disabled="true"' : '')
         + ' aria-label="' + _esc(stratAria) + '"'
         + ' title="' + _esc(stratAria) + '">'
-        + (stratLocked ? stratLockIco : pcModeIco)
-        + '<span class="gp-strat-chip-lbl">' + _esc(pcModeLbl) + '</span>'
-        + (stratLocked ? '' : '<span class="gp-strat-chev" aria-hidden="true">\u25BE</span>')
+        + (stratLocked ? stratLockIco : pcModeIco)        + '<span class="gp-strat-chip-lbl">' + _esc(_tGp('widget.gearpack.autofill.cta', 'Autofill')) + '</span>' +
+        '<span class="gp-strat-chip-mode">' + _esc(pcModeLbl) + '</span>' +
+        (stratLocked ? '' : '<span class="gp-strat-chev" aria-hidden="true">\u25BE</span>')
         + '</button>' +
         // The heading the user SEES labels the group. It is a real heading (h2,
         // the app's `gop-score-modal-title` convention) and the group points at
@@ -7933,21 +7982,21 @@ function mountGearPackWidget(slotEl, props) {
         // weather panel hit before 454b5c1a). A non-modal popover is a group.
         '<div class="gp-strat-pop" id="gp-strat-pop" role="group"' +
         ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.menu', 'Pack strategy options')) + '" hidden>' +
-          '<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Which list')) + '</h2>' +
+          '<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Autofill options')) + '</h2>' +
           '<div class="gp-strat-group" role="radiogroup"' +
           // The rows stack vertically, so the orientation is stated rather than
           // left to the default; both arrow axes move it either way.
           ' aria-labelledby="gp-strat-pop-h" aria-orientation="vertical">' +
             stratRadio('manual',
-              _tGp('widget.gearpack.strategy.manual', 'Your pack'),
+              _tGp('widget.gearpack.strategy.manual', 'Manual'),
               _tGp('widget.gearpack.strategy.manualHint', 'Starts empty, no suggestions \u2014 weather is advisory only.'),
               'svgPencil') +
             stratRadio('recommended',
-              _tGp('widget.gearpack.strategy.recommended', 'Show Recommendations'),
+              _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations'),
               _tGp('widget.gearpack.strategy.recommendedHint', "The trip's own list for this forecast, one best pick per layer."),
               'svgLayers', _stratWeightHtml('recommended')) +
             stratRadio('ultralight',
-              _tGp('widget.gearpack.strategy.ultralight', 'Show Ultralight'),
+              _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus'),
               _tGp('widget.gearpack.strategy.ultralightHint', 'One lightest pick per layer, band-agnostic.'),
               'svgScale', _stratWeightHtml('ultralight')) +
           '</div>' +
@@ -7958,6 +8007,14 @@ function mountGearPackWidget(slotEl, props) {
           (stratWts
             ? '<p class="gp-strat-note">' + _esc(_tGp('widget.gearpack.strategy.heavierNote', 'Recommendations can weigh more \u2014 it is the safer, more comfortable list.')) + '</p>'
             : '') +
+          // The rule separates "which list" from "how it is applied": the
+          // switches below are preferences about the autofill, not a fourth
+          // list to choose between.
+          '<div class="gp-strat-sep" role="separator"></div>' +
+          switchHtml('data-gp-autofill-auto="1"', afPrefs.auto,
+            _tGp('widget.gearpack.autofill.auto', 'Apply autofill automatically')) +
+          switchHtml('data-gp-advice-show="1"', afPrefs.advice,
+            _tGp('widget.gearpack.autofill.advice', 'Show Pack advice card')) +
         '</div>' +
       '</div>' +
       // THE WEATHER READINGS SIT BESIDE THE STRATEGY THEY QUALIFY — same row,
@@ -7973,6 +8030,20 @@ function mountGearPackWidget(slotEl, props) {
           : '') +
       '</div>' +
     '</div>';
+    // THE ACTION BAR (user request): the CTA the popover's choices feed. Autofill
+    // applies the selected (or staged) list; Reset returns to the user's own
+    // pack without touching a single checklist tick.
+    body += '<div class="gp-plan-bar">'
+      + '<button type="button" class="gp-autofill-btn" data-gp-autofill="1"'
+      + (stratLocked ? ' disabled aria-disabled="true"' : '')
+      + ' aria-label="' + _esc(_tGp('widget.gearpack.autofill.cta', 'Autofill')) + '">'
+      + _gpModalIcon('svgLayers', 'gp-autofill-btn-ico')
+      + '<span>' + _esc(_tGp('widget.gearpack.autofill.cta', 'Autofill')) + '</span>'
+      + '</button>'
+      + '<button type="button" class="gp-autofill-reset" data-gp-autofill-reset="1"'
+      + (stratLocked ? ' disabled aria-disabled="true"' : '')
+      + '>' + _esc(_tGp('widget.gearpack.autofill.reset', 'Reset')) + '</button>'
+      + '</div>';
     // THE RULES ARE A REAL DIALOG (user request: "show this in a dialog"), and
     // the SHELL owns it: `globalShowSharedModal` brings the backdrop, the ✕,
     // Escape, the focus trap and the restoration to this `?`. The card therefore
@@ -8440,6 +8511,61 @@ function mountGearPackWidget(slotEl, props) {
       // trigger's own open/close discipline, mirroring the row detail popover:
       // ESC closes and returns focus to the trigger, and an outside click
       // closes.
+      // ── AUTOFILL BAR + SWITCHES ───────────────────────────────────────────
+      // These sit beside the strategy menu, and they must be handled before the
+      // outside-click dismissal for the same reason the radios are: the
+      // switches live INSIDE the popover, so a click on one is never an outside
+      // click.
+      var afBar = e.target.closest('[data-gp-autofill]');
+      if (afBar) {
+        if (afBar.disabled) return;
+        if (e.stopPropagation) e.stopPropagation();
+        var afTarget = _gpStagedStrategy || currentStrategy;
+        _gpStagedStrategy = null;
+        _applyPackStrategy(slotEl, props, afTarget);
+        return;
+      }
+      var afReset = e.target.closest('[data-gp-autofill-reset]');
+      if (afReset) {
+        if (afReset.disabled) return;
+        if (e.stopPropagation) e.stopPropagation();
+        // Reset returns the card to the user's own list. It does NOT clear the
+        // checklist: resetting a filter is not the same request as throwing
+        // away someone's packing.
+        _gpStagedStrategy = null;
+        try { _setGearMode('manual'); } catch (_) {}
+        _applyPackStrategy(slotEl, props, 'manual');
+        return;
+      }
+      var afAutoSw = e.target.closest('[data-gp-autofill-auto]');
+      if (afAutoSw) {
+        if (e.stopPropagation) e.stopPropagation();
+        var afNext = _gpSetAutofillPref('auto', !_gpAutofillPrefs().auto);
+        afAutoSw.setAttribute('aria-checked', afNext.auto ? 'true' : 'false');
+        if (afAutoSw.classList) {
+          if (afNext.auto) afAutoSw.classList.add('is-on');
+          else afAutoSw.classList.remove('is-on');
+        }
+        return;
+      }
+      var afAdviceSw = e.target.closest('[data-gp-advice-show]');
+      if (afAdviceSw) {
+        if (e.stopPropagation) e.stopPropagation();
+        var afShow = _gpSetAutofillPref('advice', !_gpAutofillPrefs().advice);
+        afAdviceSw.setAttribute('aria-checked', afShow.advice ? 'true' : 'false');
+        if (afAdviceSw.classList) {
+          if (afShow.advice) afAdviceSw.classList.add('is-on');
+          else afAdviceSw.classList.remove('is-on');
+        }
+        // The dock may be open right now in the Edit Pack modal, so the switch
+        // is honoured immediately as well as on the next mount.
+        var afDocks = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-em-advice]') : [];
+        for (var afi = 0; afi < afDocks.length; afi++) {
+          if (afDocks[afi]) afDocks[afi].hidden = !afShow.advice;
+        }
+        return;
+      }
+
       var stratTrigger = e.target.closest('[data-gp-strat-menu]');
       if (stratTrigger) {
         if (_gpTripPhase() !== 'pre-deploy') return;
@@ -8482,6 +8608,27 @@ function mountGearPackWidget(slotEl, props) {
           return;
         }
         if (e.stopPropagation) e.stopPropagation();
+        // Auto-apply OFF: the pick is STAGED, not applied. The menu stays open
+        // so the choice is visible, and the bar's Autofill button is what turns
+        // it into the pack. The check mark moves with the pick without a
+        // re-mount, which would otherwise lose the click and close the menu.
+        if (!_gpAutofillPrefs().auto) {
+          _gpStagedStrategy = stratKey;
+          var afRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-strat-radio') : [];
+          for (var afr = 0; afr < afRows.length; afr++) {
+            var afRow = afRows[afr];
+            if (!afRow || typeof afRow.getAttribute !== 'function') continue;
+            var afOn = afRow.getAttribute('data-gp-strategy') === stratKey;
+            afRow.setAttribute('aria-checked', afOn ? 'true' : 'false');
+            afRow.setAttribute('tabindex', afOn ? '0' : '-1');
+            if (afRow.classList) {
+              if (afOn) afRow.classList.add('is-active');
+              else afRow.classList.remove('is-active');
+            }
+          }
+          return;
+        }
+        _gpStagedStrategy = null;
         try { _setGearMode(stratKey); } catch (_) {}
         _applyPackStrategy(slotEl, props, stratKey, strategySource, strategySource, strategyMissing, wxCtx);
         _refocusStrategyTrigger(slotEl);
@@ -10907,6 +11054,37 @@ function mountGearPackWidget(slotEl, props) {
       // which put it over the quick-add bar and the rows below.
       '.gp-pc-strat { position:relative; display:flex; align-items:center; gap:8px; min-width:0; flex-wrap:wrap; } ' +
       '.gp-pc-strat-lbl { font-size:11px; font-weight:750; color:var(--text-secondary,#94a3b8); } ' +
+      // THE AUTOFILL CTA + BAR (user request): the chip is now an action ("Autofill")
+      // that names the list it will apply, and the bar below the row carries the
+      // same action plus Reset. Purple is the app's "generated for you" tint
+      // (the HNP plan bar uses it too), so a filled pack reads as a plan rather
+      // than as the user's own typing.
+      '.gp-strat-chip--cta { border-color:rgba(168,85,247,0.45); background:rgba(139,92,246,0.14); } ' +
+      '.gp-strat-chip--cta:hover:not([disabled]) { border-color:rgba(192,132,252,0.7); background:rgba(139,92,246,0.22); } ' +
+      '.gp-strat-chip-mode { font-weight:700; opacity:0.82; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:130px; } ' +
+      '.gp-plan-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:0 12px 10px; } ' +
+      '.gp-autofill-btn { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:6px 12px; border-radius:999px; border:1px solid rgba(192,132,252,0.55); background:rgba(168,85,247,0.22); color:#f3e8ff; font:800 11px/1 Sora,Inter,sans-serif; cursor:pointer; position:relative; } ' +
+      '.gp-autofill-btn:hover:not([disabled]) { border-color:rgba(192,132,252,0.85); background:rgba(168,85,247,0.34); color:#faf5ff; } ' +
+      '.gp-autofill-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-autofill-btn[disabled] { opacity:0.45; cursor:not-allowed; } ' +
+      '.gp-autofill-btn-ico { display:inline-flex; } ' +
+      '.gp-autofill-reset { display:inline-flex; align-items:center; min-height:32px; margin-left:auto; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); color:var(--text-secondary,#94a3b8); font:800 11px/1 Inter,system-ui,sans-serif; cursor:pointer; } ' +
+      '.gp-autofill-reset:hover:not([disabled]) { border-color:rgba(255,255,255,0.28); color:var(--text-primary,#f8fafc); } ' +
+      '.gp-autofill-reset[disabled] { opacity:0.45; cursor:not-allowed; } ' +
+      '.gp-autofill-btn::after, .gp-autofill-reset::after { content:""; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY(-50%); } ' +
+      // The divider under the options and the two switches. A switch is a
+      // BUTTON with role=switch (native semantics would be a checkbox, but the
+      // popover has no form around it and the row is the label + the track).
+      '.gp-strat-sep { height:1px; margin:8px 2px; background:rgba(255,255,255,0.12); } ' +
+      '.gp-strat-switch { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; margin:0; padding:6px 4px; border:0; background:transparent; color:var(--text-primary,#f8fafc); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
+      '.gp-strat-switch:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; border-radius:8px; } ' +
+      '.gp-strat-switch-lbl { flex:1 1 auto; min-width:0; } ' +
+      '.gp-strat-switch-track { position:relative; flex:0 0 auto; width:34px; height:20px; border-radius:999px; background:rgba(148,163,184,0.35); border:1px solid rgba(255,255,255,0.18); transition:background 0.15s ease, border-color 0.15s ease; } ' +
+      '.gp-strat-switch-knob { position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#f8fafc; transition:transform 0.15s ease; } ' +
+      '.gp-strat-switch.is-on .gp-strat-switch-track { background:rgba(168,85,247,0.75); border-color:rgba(192,132,252,0.9); } ' +
+      '.gp-strat-switch.is-on .gp-strat-switch-knob { transform:translateX(16px); } ' +
+      '@media (prefers-reduced-motion: reduce) { .gp-strat-switch-track, .gp-strat-switch-knob { transition:none; } } ' +
+      '[data-gp-em-advice][hidden] { display:none; } ' +
       // "Start here" badge (user request): onboarding chrome for a new user,
       // pointing at the strategy chip. Amber, like the unset home-base badge
       // and the dashboard CTA hint, so "act here" reads the same everywhere.

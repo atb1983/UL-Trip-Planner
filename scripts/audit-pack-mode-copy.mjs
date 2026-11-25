@@ -107,7 +107,7 @@ export const STATES = ['empty', 'packed'];
  */
 export const MODE_TOKENS = {
   en: {
-    manual: ['Your pack'],
+    manual: ['Manual'],
     // NOT the bare word "Recommended": that is the pack's RECOMMENDED TIER, which
     // badges every layer the plan asks for and appears in a dozen strings that
     // have nothing to do with a strategy. The sweep was built with it in and
@@ -115,13 +115,13 @@ export const MODE_TOKENS = {
     // detector was wrong, not the copy. "Recommendations" (plural, the NOUN) is a
     // DIFFERENT word and is listed here: the caption speaks in nouns, and a
     // detector that only knew the choice labels could not see it name a mode.
-    recommended: ['Show Recommendations', 'Recommendations'],
-    ultralight: ['Show Ultralight', 'Ultralight'],
+    recommended: ['Normal recommendations', 'Recommendations'],
+    ultralight: ['Ultralight focus', 'Ultralight'],
   },
   es: {
-    manual: ['Tu mochila'],
-    recommended: ['Mostrar recomendaciones', 'Recomendaciones'],
-    ultralight: ['Mostrar ultraliviana', 'Ultraligero', 'ultraligero'],
+    manual: ['Manual'],
+    recommended: ['Recomendaciones normales', 'Recomendaciones'],
+    ultralight: ['Enfoque ultraligero', 'Ultraligero', 'ultraligero'],
   },
 };
 
