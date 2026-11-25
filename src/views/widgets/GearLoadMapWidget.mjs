@@ -2379,19 +2379,10 @@ function checksHtml(m) {
       : head;
   };
   if (m.guessed.length) {
-    /* THE GUESS WORK IS AN ACTION, not a lecture (user request: turn the
-       guesswork count into an action that opens the move control). "Set a zone in
-       the gear editor" sent the reader somewhere else to find a row this surface
-       is already drawing; the button selects that row here, which is exactly the
-       condition the move control renders under — so the fix is one tap away and
-       the row is the one the sentence just named. */
-    var guessRow = m.guessed[0] ? String(m.guessed[0].name) : '';
+    /* Guesswork is surfaced as a named warning; the reader can set a zone in the
+       gear editor if any of these are exceptions. */
     out.push(['warn', '?', '<b>' + m.guessed.length + ' ' + _esc(_t('widget.gearPack.loadmap.guessedN', 'row(s) placed by guesswork')) + '</b> — ' +
-      _esc(_t('widget.gearPack.loadmap.guessedWhy', 'nothing knows where {names} belong, so the shares above are a starting point. Set a zone on any of them in the gear editor if this is an exception.', { names: nameUpTo(m.guessed) })) +
-      (guessRow
-        ? ' <button type="button" class="glm-move-btn" data-guess-row="' + _esc(guessRow) + '">' +
-          _esc(_t('widget.gearPack.loadmap.fixGuess', 'Move {name}', { name: guessRow })) + '</button>'
-        : '')]);
+      _esc(_t('widget.gearPack.loadmap.guessedWhy', 'nothing knows where {names} belong, so the shares above are a starting point. Set a zone on any of them in the gear editor if this is an exception.', { names: nameUpTo(m.guessed) }))]);
   }
   if (m.unknown.length) {
     out.push(['bad', '!', '<b>' + m.unknown.length + ' ' + _esc(_t('widget.gearPack.loadmap.unknownN', 'row(s) with no known weight')) + '</b> — ' +
@@ -2452,10 +2443,6 @@ function guidanceHtml() {
           '<span class="glm-rule-title">' + _esc(title) + '</span>' +
           '<span class="glm-rule-short">' + _esc(shortDesc) + '</span>' +
         '</span>' +
-        /* THE CANONICAL DISCLOSURE GLYPH: the same `.wg-sec-chevron` span the
-           widget and Preferences sections use — one chevron vocabulary in the
-           app rather than a per-surface arrow (user request 2026-11-25). */
-        '<span class="glm-rule-chev wg-sec-chevron" aria-hidden="true">\u25be</span>' +
       '</summary>' +
       '<div class="glm-rule-body">' +
         '<p>' + _esc(body) + '</p>' +
@@ -3438,13 +3425,7 @@ function loadMapStylesCss() {
        pointing DOWN when open and rotated right when closed — the same reading
        `.wg-sec-chevron` has in the widget and Preferences sections. No
        margin-top: the summary centers it. */
-    '.glm-rule-chev{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;' +
-      'width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,0.04);' +
-      'border:1px solid rgba(255,255,255,0.1);color:var(--glm-mute,#94a3b8);' +
-      'font-size:15px;font-weight:800;line-height:1;transform:rotate(-90deg);' +
-      'transition:transform .15s ease,background .15s ease,color .15s ease;} ' +
-    '.glm-rule[open] .glm-rule-chev{transform:rotate(0deg);} ' +
-    '.glm-rule-sum:hover .glm-rule-chev{background:rgba(255,255,255,0.08);color:var(--glm-fg,#f8fafc);} ' +
+
     '.glm-rule-body{padding:0 12px 12px 52px;font:500 12px/1.55 Inter,system-ui,sans-serif;color:var(--glm-dim,#cbd5e1);} ' +
     '.glm-rule-body p{margin:0;} ' +
     '.glm-rule-body p + p{margin-top:6px;} ' +
@@ -4578,22 +4559,6 @@ function _wire(hostRoot) {
   }
 
   root.addEventListener('click', function (ev) {
-    /* THE GUESS-WORK ACTION: select the row the check named, then repaint, which
-       is what renders the move control for it (the control exists only for the
-       SELECTED row, so selecting is the whole interaction). */
-    var guessBtn = ev.target.closest ? ev.target.closest('[data-guess-row]') : null;
-    if (guessBtn) {
-      var guessName = guessBtn.getAttribute('data-guess-row') || '';
-      if (guessName) {
-        state.row = guessName;
-        try { render(); } catch (_) { /* the next open re-renders anyway */ }
-        var mv = root.querySelector('.glm-move');
-        if (mv && typeof mv.scrollIntoView === 'function') {
-          try { mv.scrollIntoView({ block: 'nearest' }); } catch (_) { mv.scrollIntoView(); }
-        }
-      }
-      return;
-    }
     /* MOVE TO ZONE. The closet owns the write (its vocabulary, its cache), so
        this asks it and then repaints: the box moves to the compartment it was
        sent to, and the zone tab counts follow from the same model. */

@@ -310,12 +310,9 @@ const run = async () => {
     const m = w.buildModel();
     ok(m.rows[0].source === 'default', 'an unknown layer is a default placement');
     ok(m.guessed.length === 1, 'and the model knows it was a guess');
-    // …AND THE CHECK OFFERS THE FIX (user request: turn the guesswork count into
-    // an action that opens the move control). Naming the row and sending the
-    // reader to another surface was a lecture; the button selects that row here,
-    // which is the condition the move control renders under.
-    ok(/data-guess-row="Mystery Tool"/.test(w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' })),
-      'and the guesswork check carries a button that selects that row, so the move control opens here');
+    // Guesswork is surfaced as a named warning; no inline move/fix-guess button.
+    ok(!/data-guess-row="Mystery Tool"/.test(w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both' })),
+      'and the guesswork check does not render an inline move/fix-guess button');
     console.log('  ✓ a placement made by guesswork is tracked as such');
   }
 
@@ -1348,15 +1345,11 @@ const run = async () => {
     /* NINE guidance rules, and only rule 1 carries a SOURCE line \u2014 the one place a
        rule points back at what the figure actually does. */
     ok((html.match(/class="glm-rule"/g) || []).length === 9, 'nine guidance rules (' + (html.match(/class="glm-rule"/g) || []).length + ')');
-    /* A rule row unfolds with the CANONICAL chevron, vertically centered beside
-       a two-line summary (user request 2026-11-25). */
-    ok((html.match(/class="glm-rule-chev wg-sec-chevron" aria-hidden="true">\u25be/g) || []).length === 9,
-      'every rule carries the canonical .wg-sec-chevron glyph');
+    // Guidance rules are scannable disclosures without an extra per-rule chevron glyph.
+    ok(!/class="glm-rule-chev/.test(html),
+      'guidance rules render without the extra rule chevron glyph');
     ok(/\.glm-rule-sum\{[^}]*align-items:center/.test(SRC),
-      'the rule summary centers its icon, copy and chevron');
-    ok(/\.glm-rule-chev\{[^}]*transform:rotate\(-90deg\)/.test(SRC)
-      && /\.glm-rule\[open\] \.glm-rule-chev\{transform:rotate\(0deg\)/.test(SRC),
-      'closed points right and open points down, the canonical reading');
+      'the rule summary keeps its icon and copy aligned');
     ok((html.match(/class="glm-src"/g) || []).length === 1, 'exactly one rule carries a source line, and it is the one the figure implements');
   }
 
