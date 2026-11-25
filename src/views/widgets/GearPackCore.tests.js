@@ -4332,6 +4332,22 @@ async function runTests() {
       'an owned closet Worn (numeric 1 or the string) still wins \u2014 the heuristic adds a default, it does not replace a stated one');
     t.assert(a.api._countsAs('Freeze-Dried Meal', { name: 'Freeze-Dried Meal', markedAsWeightType: 2 }) === 'consumable',
       'an owned closet Consumable (numeric 2) still wins');
+    // A BAG IS NOT EATEN. Imported closet gear carries weightType 2 whatever the
+    // item is, so the chest bag read "Counts As: Consumable" and its grams sat
+    // in the food/water figure (user report 2026-11-25). Body-worn carry reads
+    // Worn; the pack itself reads Carry; an actual meal still reads Consumable.
+    t.assert(a.api._countsAs('Blue chest waist bag Osprey UL',
+      { name: 'Blue chest waist bag Osprey UL', category: 'Backpack', markedAsWeightType: 2 }) === 'worn',
+      'a chest bag with weightType 2 reads Worn, not Consumable');
+    t.assert(a.api._countsAs('Invisible Travel Waist Belt',
+      { name: 'Invisible Travel Waist Belt', category: 'Backpack', markedAsWeightType: 2 }) === 'worn',
+      'a waist belt with weightType 2 reads Worn');
+    t.assert(a.api._countsAs('Backpack Black/Blue Aonijie Running 18L Fastpacking',
+      { name: 'Backpack Black/Blue Aonijie Running 18L Fastpacking', category: 'Backpack', markedAsWeightType: 2 }) === 'carry',
+      'the pack itself with weightType 2 reads Carry \u2014 the sack is base weight');
+    t.assert(a.api._countsAs('Freeze-Dried Meal',
+      { name: 'Freeze-Dried Meal', category: 'Cook & Hydration', markedAsWeightType: 2 }) === 'consumable',
+      'and the bag clamp does not swallow real food');
     t.assert(a.api._countsAs('Sun Hoody', owned('Sun Hoody', { weightType: 'carry' })) === 'carry',
       'an owned item the closet set to Carry keeps Carry \u2014 an explicit weightType is never inferred away');
     t.assert(a.api._countsAs('Stove', { name: 'Ul Canister Stove', category: 'Cook & Hydration' }) === 'carry',
