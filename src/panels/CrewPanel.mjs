@@ -783,14 +783,23 @@
       '</div>';
   }
 
+  function _isDevUser() {
+    try { if (typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) return true; } catch (_) {}
+    try { return !!(window.__userIdentity && window.__userIdentity.isDeveloper); } catch (_) {}
+    return false;
+  }
+
   function _buildAddCard() {
+    var canAddHuman = _isDevUser();
     return '<div class="cv2-add-card" data-action="add-menu" role="button" tabindex="0" aria-label="' + _t('panel.crew.addMember', 'Add Member') + '" title="' + _t('panel.crew.addMember', 'Add Member') + '">' +
       '<div class="cv2-add-card-title">' + _t('panel.crew.addMember', 'Add Member') + '</div>' +
       '<div class="cv2-add-card-btns">' +
-        '<button class="cv2-add-btn" data-action="add-human" type="button">' +
-          '<span class="cv2-add-btn-ico" aria-hidden="true">🧍</span>' +
-          '<span class="cv2-add-btn-lbl">' + _t('panel.crew.human', 'Human') + '</span>' +
-        '</button>' +
+        (canAddHuman
+          ? '<button class="cv2-add-btn" data-action="add-human" type="button">' +
+              '<span class="cv2-add-btn-ico" aria-hidden="true">🧍</span>' +
+              '<span class="cv2-add-btn-lbl">' + _t('panel.crew.human', 'Human') + '</span>' +
+            '</button>'
+          : '') +
         '<button class="cv2-add-btn cv2-add-btn--pet" data-action="add-pet" type="button">' +
           '<span class="cv2-add-btn-ico" aria-hidden="true">🐾</span>' +
           '<span class="cv2-add-btn-lbl">' + _t('panel.crew.pet', 'Pet') + '</span>' +
@@ -952,7 +961,7 @@
       '<span class="cv2-hero-pill cv2-hero-pill--meta cv2-hero-pill--weight">' + _t('panel.crew.totalWeight', 'Total weight') + ' <strong>' + totalWeight.toFixed(1) + ' kg</strong></span>' +
       '<span class="cv2-hero-pill cv2-hero-pill--meta">' + _t('panel.crew.leader', 'Leader') + ' ' + (leader ? '<strong>👑 ' + _esc(leader.name) + '</strong>' : '<strong>—</strong>') + '</span>' +
       '</div>' +
-      '<button type="button" class="cv2-plan-btn" id="crew-full-plan-trip">🧭 ' + _t('panel.crew.planTrip', 'Plan Trip') + '</button>' +
+      '' +
       '</div>' +
       '<div class="cv2-hero-ring" aria-label="' + activeCount + ' ' + _t('panel.crew.active', 'active') + ' ' + _t('panel.crew.members', 'members') + '">' +
       '<svg viewBox="0 0 56 56">' +
@@ -2156,7 +2165,7 @@
     }
 
     // Wire Plan Trip buttons (condensed + full hero)
-    var planTripBtns = slotEl.querySelectorAll('#crew-condensed-plan-trip, #crew-full-plan-trip');
+    var planTripBtns = slotEl.querySelectorAll('#crew-condensed-plan-trip');
     for (var ptb = 0; ptb < planTripBtns.length; ptb++) {
       planTripBtns[ptb].addEventListener('click', function (ev) {
         ev.stopPropagation();
@@ -2180,6 +2189,7 @@
     for (var ah = 0; ah < addHumanBtns.length; ah++) {
       addHumanBtns[ah].addEventListener('click', function (e) {
         e.stopPropagation();
+        if (!_isDevUser()) return;
         _openEditPanel(null);  // default type is explorer
       });
     }
@@ -2190,13 +2200,14 @@
         _openEditPanel(null, 'partner');
       });
     }
-    // Keyboard: Enter/Space on the add card opens the Human option
+    // Keyboard: Enter/Space on the add card opens Human (dev) or Pet.
     var addCards = slotEl.querySelectorAll('[data-action="add-menu"]');
     for (var ac = 0; ac < addCards.length; ac++) {
       addCards[ac].addEventListener('keydown', function (e) {
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
-          _openEditPanel(null);
+          if (_isDevUser()) _openEditPanel(null);
+          else _openEditPanel(null, 'partner');
         }
       });
     }
