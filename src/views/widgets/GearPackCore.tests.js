@@ -2593,6 +2593,37 @@ async function runTests() {
       'overnight trip includes Sleep recommendations');
   });
 
+  await tester.group('_detectMissingMandatory: a 0 g closet item is not a recommendation', (t) => {
+    // User report 2026-11-25: an owned pair of socks with no recorded grams
+    // rendered as a ✨ RECOMMENDED row with a `--` weight. The checklist
+    // projection already ignores 0 g picks; the owned MATCH was the remaining
+    // path, so the role now falls to the catalog (which states a real weight).
+    const closet = (sockWt) => [
+      { name: 'Merino Baselayer', category: 'Clothing', subcategory: 'Clothing>Active Layer', weight: 150 },
+      { name: 'Hiking Pants', category: 'Clothing', subcategory: 'Clothing>Bottoms', weight: 300 },
+      { name: 'Trail Running Shoes', category: 'Clothing', subcategory: 'Clothing>Shoes', weight: 620 },
+      { name: 'Blue Socks Five Finger', category: 'Clothing', subcategory: 'Clothing>Socks', weight: sockWt },
+    ];
+    const wx = { tempHigh: 10, tempLow: 4, rain: 0, precip: '0%' };
+    const socksRow = (sockWt) => {
+      const { api } = buildCore({ storage: { td_gear_closet: JSON.stringify(closet(sockWt)) } });
+      const rows = api._detectMissingMandatory([], wx, { activity: 'hiking' }) || [];
+      return rows.filter((r) => r && r._layer && r._layer.cls === 'socks')[0];
+    };
+    const unweighed = socksRow(0);
+    t.assert(!!unweighed, 'precondition: the socks role is still reported');
+    t.assert(!!unweighed && !unweighed._closetMatch,
+      'a 0 g owned pair is not attached as the recommendation (got '
+        + ((unweighed && unweighed._closetMatch && unweighed._closetMatch.name) || 'no match') + ')');
+    // Two-sided: the SAME item with a weight is the answer, so the rule is the
+    // weight and not a blanket refusal to match socks.
+    const weighed = socksRow(40);
+    t.assert(!!weighed && !!weighed._closetMatch
+      && weighed._closetMatch.name === 'Blue Socks Five Finger',
+      'the same pair with a recorded weight IS the recommendation (got '
+        + ((weighed && weighed._closetMatch && weighed._closetMatch.name) || 'no match') + ')');
+  });
+
   await tester.group('_detectMissingMandatory: socks do not answer the shoes requirement', (t) => {
     // The user's closet had two pairs of socks and no shoes: the pack matched
     // "Water shoes socks" (filed Clothing › Socks) to the Trail Running Shoes
