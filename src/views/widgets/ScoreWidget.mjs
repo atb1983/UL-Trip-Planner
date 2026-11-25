@@ -305,6 +305,14 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     }
   }
 
+  // "Demo" means ONE thing: the weather provider is answering from its
+  // built-in demo fixtures because no key is configured. It does NOT mean "no
+  // data" — a stale forecast, a trip window the forecast does not cover, or a
+  // provider that answered nothing is a DATA problem, and calling it demo data
+  // is a false claim with a wrong call to action (the badge offers "add API
+  // key" when the key may be fine). The no-data path already states the honest
+  // reason ("No forecast in this trip window" / "No forecast available yet"),
+  // so this seam answers demo only when a demo seam says so.
   function _demoReason(wData) {
     // Delegate isDemo detection to WeatherDemoState (single source of truth).
     try {
@@ -319,7 +327,6 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
         if (st && st.available === false) return 'api-key';
       }
     } catch (_) {}
-    if (!wData || !wData.current) return 'unavailable';
     return null;
   }
 

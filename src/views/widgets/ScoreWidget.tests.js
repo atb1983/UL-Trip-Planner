@@ -589,7 +589,11 @@ async function runTests() {
       'demo score still shown behind the honest badge');
   });
 
-  await tester.group('demo/API-key strategy: no live data without key status → Demo data', (t) => {
+  // A missing/stale forecast is a DATA gap, not demo data (user report: a
+  // stale trip window was badged "Demo data — add API key" while the card's
+  // own copy said "No forecast in this trip window"). The badge belongs to the
+  // demo provider only.
+  await tester.group('no live data is not demo data — the badge stays hidden', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' } });
     sb.sandbox.window.atComputeWeatherScore = function () { return 90; };
     vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
@@ -597,10 +601,10 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreWidget(slot);
     const demoNode = slot._nodesByFp['#ov-score-demo'];
-    t.assert(demoNode && demoNode.hidden === false,
-      'header demo badge revealed when no live weather is available');
-    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf("Demo data") !== -1,
-      'demo badge reads Demo data');
+    t.assert(demoNode && demoNode.hidden === true,
+      'the demo badge stays hidden without a demo signal — no data is not demo data');
+    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf("Demo data") === -1,
+      'and no Demo data label is painted');
     t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('preview') === -1,
       'advice no longer calls the score a preview (grade copy only)');
   });
