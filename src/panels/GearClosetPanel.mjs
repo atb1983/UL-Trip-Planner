@@ -2502,7 +2502,10 @@
   // optimizer's; weightClass is the closet's own carry / worn / consumable
   // filter — ONE filter with three mutually exclusive choices, so the badge
   // counts it as one regardless of which class is selected.
-  var _gcQuickFilters = { lightweight: false, heavy: false, cold: false, weightClass: null };
+  // `weightless` is the fourth: the items whose weight is 0 or empty, which
+  // every total has to skip (user request 2026-11-25: "include another filter
+  // that allows me to display only the items with 0 or emtpy weight").
+  var _gcQuickFilters = { lightweight: false, heavy: false, cold: false, weightless: false, weightClass: null };
   // The limits those three filters compare against. They are USER-EDITABLE
   // (the number in each menu row) and shared with the Gear Optimizer through
   // ONE key, so "heavy" means the same weight on both surfaces: a closet that
@@ -2562,12 +2565,17 @@
         if (f && typeof f === 'object') {
           var wc = (f.weightClass === 'carry' || f.weightClass === 'worn' || f.weightClass === 'consumable')
             ? f.weightClass : null;
-          _gcQuickFilters = {
-            lightweight: !!f.lightweight,
-            heavy: !!f.heavy,
-            cold: !!f.cold,
-            weightClass: wc
-          };
+          // MERGE, never replace: a stored object written before a filter
+          // existed carries no key for it, and replacing the state dropped
+          // that key — so the new row rendered inert (its toggle guard saw an
+          // undefined key and returned) for every user upgrading with saved
+          // filters. Assigning the stored fields keeps every default the
+          // object was built with.
+          _gcQuickFilters.lightweight = !!f.lightweight;
+          _gcQuickFilters.heavy = !!f.heavy;
+          _gcQuickFilters.cold = !!f.cold;
+          _gcQuickFilters.weightless = !!f.weightless;
+          _gcQuickFilters.weightClass = wc;
         }
       } catch (_) { }
     }
@@ -3093,6 +3101,7 @@
         + _gcFilterItemHtml('lightweight', _GC_SVG_FEATHER, _t('panel.gearCloset.filterLightweight', 'Lightweight'), '≤', 'lightMax', _t('panel.gearFilters.grams', 'g'))
         + _gcFilterItemHtml('heavy', _gcSvg('svgScale', _GC_SVG_WEIGHT), _t('panel.gearCloset.filterHeavy', 'Heavy'), '>', 'heavyMin', _t('panel.gearFilters.grams', 'g'))
         + _gcFilterItemHtml('cold', _GC_SVG_SNOW, _t('panel.gearCloset.filterCold', 'Cold-rated'), '≤', 'coldMax', _t('panel.gearFilters.celsius', '°C'))
+        + _gcFilterItemHtml('weightless', _gcSvg('svgScale', '⚖️'), _t('panel.gearCloset.filterNoWeight', 'No weight'))
         + '<div class="gc-filter-sep" aria-hidden="true"></div>'
         + '<div class="gc-filter-class" role="group" aria-label="' + _t('panel.gearCloset.weightClass', 'Weight class') + '">'
         +   '<div class="gc-filter-class-label">' + _t('panel.gearCloset.weightClass', 'Weight class') + '</div>'
@@ -3913,6 +3922,7 @@
     return Number(!!_gcQuickFilters.lightweight)
       + Number(!!_gcQuickFilters.heavy)
       + Number(!!_gcQuickFilters.cold)
+      + Number(!!_gcQuickFilters.weightless)
       + (_gcQuickFilters.weightClass ? 1 : 0);
   }
   function _gcClassFilterBtn(cls, ico, label) {
@@ -3922,14 +3932,19 @@
       + '<span class="gc-filter-ico" aria-hidden="true">' + ico + '</span><span class="gc-filter-txt">' + _esc(label) + '</span></button>';
   }
 
+  // `thrKey` is optional: a filter with no limit (No weight) has nothing to
+  // compare against, so it renders the label + checkbox and no number input.
   function _gcFilterItemHtml(key, ico, label, cmp, thrKey, unit) {
     var on = !!_gcQuickFilters[key];
     var aria = _t('panel.gearFilters.thresholdAria', 'Quick-filter threshold') + ' · ' + label;
+    var thrHtml = thrKey
+      ? '<span class="gc-filter-thr-wrap"><span aria-hidden="true">' + cmp + '</span>'
+        + '<input type="number" class="gc-filter-thr" data-thr="' + thrKey + '" value="' + _gcThresholds[thrKey] + '" min="' + (thrKey === 'coldMax' ? -30 : 0) + '" max="' + (thrKey === 'coldMax' ? 20 : 5000) + '" step="' + (thrKey === 'coldMax' ? 1 : 10) + '" inputmode="numeric" aria-label="' + _esc(aria) + '" />'
+        + '<span class="gc-filter-unit">' + _esc(unit) + '</span></span>'
+      : '';
     return '<div class="gc-filter-item' + (on ? ' active' : '') + '" data-filter="' + key + '" role="checkbox" aria-checked="' + on + '" tabindex="0">'
       + '<span class="gc-filter-name"><span class="gc-filter-ico" aria-hidden="true">' + ico + '</span><span>' + _esc(label) + '</span></span>'
-      + '<span class="gc-filter-thr-wrap"><span aria-hidden="true">' + cmp + '</span>'
-      + '<input type="number" class="gc-filter-thr" data-thr="' + thrKey + '" value="' + _gcThresholds[thrKey] + '" min="' + (thrKey === 'coldMax' ? -30 : 0) + '" max="' + (thrKey === 'coldMax' ? 20 : 5000) + '" step="' + (thrKey === 'coldMax' ? 1 : 10) + '" inputmode="numeric" aria-label="' + _esc(aria) + '" />'
-      + '<span class="gc-filter-unit">' + _esc(unit) + '</span></span>'
+      + thrHtml
       + '<span class="gc-filter-chk" aria-hidden="true">' + (on ? '☑' : '◻') + '</span>'
       + '</div>';
   }
@@ -3983,6 +3998,7 @@
       _gcQuickFilters.lightweight = false;
       _gcQuickFilters.heavy = false;
       _gcQuickFilters.cold = false;
+      _gcQuickFilters.weightless = false;
       _gcQuickFilters.weightClass = null;
       _writePref('td_gc_quick_filters', JSON.stringify(_gcQuickFilters));
       var filterItems = slotEl.querySelectorAll('.gc-filter-item');
@@ -4049,6 +4065,11 @@
         if (ok && _gcQuickFilters.lightweight && (!isFinite(w) || w > _gcThresholds.lightMax)) ok = false;
         if (ok && _gcQuickFilters.heavy && !(isFinite(w) && w > _gcThresholds.heavyMin)) ok = false;
         if (ok && _gcQuickFilters.cold && !_isColdRated(el.getAttribute('data-temp'))) ok = false;
+        // No weight keeps ONLY the rows with nothing recorded. `data-weight`
+        // writes 0 for both a stored 0 and a missing value, and a row with no
+        // numeric weight parses as NaN — both are exactly the rows the totals
+        // cannot count, which is what this lens is for.
+        if (ok && _gcQuickFilters.weightless && isFinite(w) && w > 0) ok = false;
         if (ok && _gcQuickFilters.weightClass
           && el.getAttribute('data-weight-class') !== _gcQuickFilters.weightClass) ok = false;
         el.style.display = ok ? '' : 'none';
@@ -4283,6 +4304,15 @@
   // replaceChild, btn.parentNode is null").
   var _imgFallbackSlots = typeof WeakSet === 'function' ? new WeakSet() : null;
   function _bindEvents(slotEl) {
+    if (!slotEl) return;
+    // ONE BIND PER RENDERED DOM. The fast fetch path repaints and binds inside
+    // `updateWithItems`, and mount's own final bind then ran over those SAME
+    // nodes — every control carried two listeners, so one press on a quick
+    // filter toggled it twice and the row appeared inert. A repaint replaces
+    // the slot's children, so the first child is the generation marker.
+    var genNode = (slotEl.children && slotEl.children.length) ? slotEl.children[0] : null;
+    if (genNode && slotEl._gcBoundNode === genNode) return;
+    if (genNode) slotEl._gcBoundNode = genNode;
     // A product photo that fails to load (a 410 from the retailer, a dead
     // CDN) must not leave a blank 1x1 tile where the item's visual belongs.
     // Capture phase: image `error` events do not bubble, and no inline
