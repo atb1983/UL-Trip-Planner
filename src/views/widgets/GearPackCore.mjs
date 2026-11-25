@@ -7408,8 +7408,23 @@ function _scanTripTemps(dayArr, draft) {
   // report). When the label is the canonical sub plus a description, state
   // the sub; otherwise keep the label ('Shelter · Tent', 'Other · Kit') — the
   // taxonomy names no other sub for those roles.
-  function _roleCaption(item, layerObj) {
+  function _roleCaption(item, layerObj, sectionSub) {
     var stored = _subCaption(item);
+    // THE CAPTION STATES THE SECTION THE ROW SITS IN. `_rowSub` sections by
+    // ROLE (a fleece filed 'Active Layer' is the trip's Static layer), so
+    // captioning the stored filing put "Active Layer" on a row standing under
+    // Static — beside the real active layer it read as two active layers
+    // recommended for one trip (user report 2026-11-25: "still recommending 2
+    // active layers"). A caption that already names its section keeps its
+    // extra tokens ('Active Layer · Sun Protection').
+    if (stored && sectionSub) {
+      var toks = stored.split('\u00B7');
+      var hit = false;
+      for (var ti = 0; ti < toks.length; ti++) {
+        if (String(toks[ti]).trim().toLowerCase() === String(sectionSub).trim().toLowerCase()) { hit = true; break; }
+      }
+      if (!hit) return sectionSub;
+    }
     if (stored) return stored;
     var cls = layerObj && layerObj.cls;
     var canon = cls ? LAYER_CLS_SUB[cls] : '';

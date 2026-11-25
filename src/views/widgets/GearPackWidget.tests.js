@@ -11736,8 +11736,14 @@ async function runTests() {
     const popRegion2 = html2.slice(popStart2, popEnd2);
     t.assert(popRegion2.indexOf('class="dh-tags"') !== -1 && popRegion2.indexOf('>down</span>') !== -1,
       'item with real tags keeps its dh-tags row');
-    t.assert((popRegion2.match(/Active Layer/g) || []).length === 1,
-      'tagged item: sub still once in the popover (tags are real, no dup)');
+    // The caption states the SECTION the row sits in: a down jacket filed
+    // 'Active Layer' is the trip's STATIC layer, so its popover badge reads
+    // Static, exactly once (user report 2026-11-25: the stored filing next to
+    // the real active layer read as two active layers recommended).
+    t.assert((popRegion2.match(/Static/g) || []).length === 1,
+      'tagged item: the section sub appears once in the popover (tags are real, no dup)');
+    t.assert(popRegion2.indexOf('Active Layer') === -1,
+      'and the filing it sits away from is not restated as its caption');
 
     // NOT-IN-CLOSET recommendation row: tags show ONLY 'Recommendation' — the
     // old '<Recommendation><sub>' pairing (repeated sub) is gone.
