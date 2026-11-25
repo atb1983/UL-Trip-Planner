@@ -34,8 +34,8 @@ const SRC = fs.readFileSync(path.join(ROOT, 'src/views/widgets/GearPackWidget.mj
 const DICT = fs.readFileSync(path.join(ROOT, 'js/i18n-dict.mjs'), 'utf8');
 
 test('the strategy row renders a Start here badge', () => {
-  assert.match(SRC, /'<span class="gp-pc-strat-lbl">Strategy<\/span>' \+\s*\n\s*_gpStratHintHtml\(\)/,
-    'the badge is not placed beside the Strategy label');
+  assert.match(SRC, /_gpStratHintHtml\(\)\s*\+[\s\S]{0,120}?'<button type="button" class="gp-strat-chip gp-strat-chip--cta gp-autofill-opts" id="gp-strat-trigger"/,
+    'the badge is not placed beside the autofill options trigger');
   assert.match(SRC, /_gpStratHintHtml\s*\(/, 'no badge builder');
   assert.match(SRC, /_tGp\('widget\.gearpack\.strategy\.startHere', 'Start here'\)/,
     'the badge copy is hardcoded instead of resolved through the dictionary');
@@ -88,7 +88,7 @@ test('the spotlight dims the app and retires itself', () => {
   // card — otherwise a re-mount restarts the dim for a user who just read it.
   assert.match(SRC, /if \(_gpStratHintArmed \|\| _gpStratHintAllowedThisPage !== true\) return;/,
     'a re-mount can re-arm the spotlight');
-  assert.match(SRC, /slotEl\.innerHTML = html;\s*\n[\s\S]{0,400}?_gpStratHintArm\(slotEl\)/,
+  assert.match(SRC, /slotEl\.innerHTML = html;\s*\n[\s\S]{0,600}?_gpStratHintArm\(slotEl\)/,
     'the spotlight is not armed with the markup that carries the badge');
   assert.match(SRC, /try \{ _gpStratHintHide\(\); \} catch \(_\) \{\}\s*\n\s*if \(slotEl\) slotEl\.innerHTML = ''/,
     'unmount leaves the dim on #shell');

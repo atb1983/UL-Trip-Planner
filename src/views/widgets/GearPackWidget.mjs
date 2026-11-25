@@ -7953,70 +7953,7 @@ function mountGearPackWidget(slotEl, props) {
     var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
     if (stratLocked) stratAria = _tGpFormat('widget.gearpack.strategy.chipLockedAria', 'Pack strategy locked: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1">' +
-      '<div class="gp-pc-strat">' +
-        '<span class="gp-pc-strat-lbl">' + _esc(_tGp('widget.gearpack.autofill.label', 'Autofill')) + '</span>' +
-        _gpStratHintHtml() +
-        // NO `aria-haspopup="dialog"`: this popover is not a dialog (see the
-        // role note below), and the attribute was the only place the card still
-        // advertised one.
-        '<button type="button" class="gp-strat-chip gp-strat-chip--cta' + (stratLocked ? ' is-locked' : '') + '" id="gp-strat-trigger"'
-        + (stratLocked ? '' : ' data-gp-strat-menu="1" aria-expanded="false" aria-controls="gp-strat-pop"')
-        + (stratLocked ? ' disabled aria-disabled="true"' : '')
-        + ' aria-label="' + _esc(stratAria) + '"'
-        + ' title="' + _esc(stratAria) + '">'
-        + (stratLocked ? stratLockIco : pcModeIco)        + '<span class="gp-strat-chip-lbl">' + _esc(_tGp('widget.gearpack.autofill.cta', 'Autofill')) + '</span>' +
-        '<span class="gp-strat-chip-mode">' + _esc(pcModeLbl) + '</span>' +
-        (stratLocked ? '' : '<span class="gp-strat-chev" aria-hidden="true">\u25BE</span>')
-        + '</button>' +
-        // The heading the user SEES labels the group. It is a real heading (h2,
-        // the app's `gop-score-modal-title` convention) and the group points at
-        // it, so the visible words are the single source of the group's name
-        // instead of a second copy of the same string in an `aria-label` that
-        // could drift from what is on screen.
-        //
-        // `role="group"`, NEVER `role="dialog"` — the shell treats any VISIBLE
-        // dialog-role element as a modal and stops handling the surface beneath
-        // it. This popover lives inside the card, so while it was open the card
-        // was inert: the strategy chip could not be re-activated and the
-        // quick-add search could not gain focus (the exact failure the inline
-        // weather panel hit before 454b5c1a). A non-modal popover is a group.
-        '<div class="gp-strat-pop" id="gp-strat-pop" role="group"' +
-        ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.menu', 'Pack strategy options')) + '" hidden>' +
-          '<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Autofill options')) + '</h2>' +
-          '<div class="gp-strat-group" role="radiogroup"' +
-          // The rows stack vertically, so the orientation is stated rather than
-          // left to the default; both arrow axes move it either way.
-          ' aria-labelledby="gp-strat-pop-h" aria-orientation="vertical">' +
-            stratRadio('manual',
-              _tGp('widget.gearpack.strategy.manual', 'Manual'),
-              _tGp('widget.gearpack.strategy.manualHint', 'Starts empty, no suggestions \u2014 weather is advisory only.'),
-              'svgPencil') +
-            stratRadio('recommended',
-              _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations'),
-              _tGp('widget.gearpack.strategy.recommendedHint', "The trip's own list for this forecast, one best pick per layer."),
-              'svgLayers', _stratWeightHtml('recommended')) +
-            stratRadio('ultralight',
-              _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus'),
-              _tGp('widget.gearpack.strategy.ultralightHint', 'One lightest pick per layer, band-agnostic.'),
-              'svgScale', _stratWeightHtml('ultralight')) +
-          '</div>' +
-          // The trade the weights above describe is not free: the lighter list
-          // trims safety/comfort margin, and saying so once under the choice is
-          // the honest half of the comparison (user request: "mention that
-          // Recommendation might be heavier but safer and more comfortable").
-          (stratWts
-            ? '<p class="gp-strat-note">' + _esc(_tGp('widget.gearpack.strategy.heavierNote', 'Recommendations can weigh more \u2014 it is the safer, more comfortable list.')) + '</p>'
-            : '') +
-          // The rule separates "which list" from "how it is applied": the
-          // switches below are preferences about the autofill, not a fourth
-          // list to choose between.
-          '<div class="gp-strat-sep" role="separator"></div>' +
-          switchHtml('data-gp-autofill-auto="1"', afPrefs.auto,
-            _tGp('widget.gearpack.autofill.auto', 'Apply autofill automatically')) +
-          switchHtml('data-gp-advice-show="1"', afPrefs.advice,
-            _tGp('widget.gearpack.autofill.advice', 'Show Pack advice card')) +
-        '</div>' +
-      '</div>' +
+
       // THE WEATHER READINGS SIT BESIDE THE STRATEGY THEY QUALIFY — same row,
       // no second status line. The warn chip ("Needs a forecast") belongs here
       // too: it is one word about the readings next to it, not a row of its own.
@@ -8034,12 +7971,53 @@ function mountGearPackWidget(slotEl, props) {
     // applies the selected (or staged) list; Reset returns to the user's own
     // pack without touching a single checklist tick.
     body += '<div class="gp-plan-bar">'
+      + '<div class="gp-plan-split">'
       + '<button type="button" class="gp-autofill-btn" data-gp-autofill="1"'
       + (stratLocked ? ' disabled aria-disabled="true"' : '')
       + ' aria-label="' + _esc(_tGp('widget.gearpack.autofill.cta', 'Autofill')) + '">'
       + _gpModalIcon('svgLayers', 'gp-autofill-btn-ico')
       + '<span>' + _esc(_tGp('widget.gearpack.autofill.cta', 'Autofill')) + '</span>'
       + '</button>'
+      + '<div class="gp-plan-opts">'
+      + _gpStratHintHtml()
+      + '<button type="button" class="gp-strat-chip gp-strat-chip--cta gp-autofill-opts" id="gp-strat-trigger"'
+      + (stratLocked ? '' : ' data-gp-strat-menu="1" aria-expanded="false" aria-controls="gp-strat-pop"')
+      + (stratLocked ? ' disabled aria-disabled="true"' : '')
+      + ' aria-label="' + _esc(stratAria) + '"'
+      + ' title="' + _esc(stratAria) + '">'
+      + (stratLocked ? stratLockIco : pcModeIco)
+      + '<span class="gp-strat-chip-mode">' + _esc(pcModeLbl) + '</span>'
+      + (stratLocked ? '' : '<span class="gp-strat-chev" aria-hidden="true">\u25BE</span>')
+      + '</button>'
+      + '<div class="gp-strat-pop" id="gp-strat-pop" role="group"'
+      + ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.menu', 'Pack strategy options')) + '" hidden>'
+      + '<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Autofill options')) + '</h2>'
+      + '<div class="gp-strat-group" role="radiogroup"'
+      + ' aria-labelledby="gp-strat-pop-h" aria-orientation="vertical">'
+      + stratRadio('manual',
+          _tGp('widget.gearpack.strategy.manual', 'Manual'),
+          _tGp('widget.gearpack.strategy.manualHint', 'Starts empty, no suggestions \u2014 weather is advisory only.'),
+          'svgPencil')
+      + stratRadio('recommended',
+          _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations'),
+          _tGp('widget.gearpack.strategy.recommendedHint', "The trip's own list for this forecast, one best pick per layer."),
+          'svgLayers', _stratWeightHtml('recommended'))
+      + stratRadio('ultralight',
+          _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus'),
+          _tGp('widget.gearpack.strategy.ultralightHint', 'One lightest pick per layer, band-agnostic.'),
+          'svgScale', _stratWeightHtml('ultralight'))
+      + '</div>'
+      + (stratWts
+        ? '<p class="gp-strat-note">' + _esc(_tGp('widget.gearpack.strategy.heavierNote', 'Recommendations can weigh more \u2014 it is the safer, more comfortable list.')) + '</p>'
+        : '')
+      + '<div class="gp-strat-sep" role="separator"></div>'
+      + switchHtml('data-gp-autofill-auto="1"', afPrefs.auto,
+        _tGp('widget.gearpack.autofill.auto', 'Apply autofill automatically'))
+      + switchHtml('data-gp-advice-show="1"', afPrefs.advice,
+        _tGp('widget.gearpack.autofill.advice', 'Show Pack advice card'))
+      + '</div>'
+      + '</div>'
+      + '</div>'
       + '<button type="button" class="gp-autofill-reset" data-gp-autofill-reset="1"'
       + (stratLocked ? ' disabled aria-disabled="true"' : '')
       + '>' + _esc(_tGp('widget.gearpack.autofill.reset', 'Reset')) + '</button>'
@@ -11063,6 +11041,11 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-chip--cta:hover:not([disabled]) { border-color:rgba(192,132,252,0.7); background:rgba(139,92,246,0.22); } ' +
       '.gp-strat-chip-mode { font-weight:700; opacity:0.82; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:130px; } ' +
       '.gp-plan-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:0 12px 10px; } ' +
+      '.gp-plan-split { display:inline-flex; align-items:stretch; gap:0; position:relative; } ' +
+      '.gp-plan-opts { position:relative; display:inline-flex; } ' +
+      '.gp-plan-split .gp-autofill-btn { border-radius:999px 0 0 999px; border-right-width:0; } ' +
+      '.gp-plan-split .gp-autofill-opts { min-height:32px; padding:6px 10px; border-radius:0 999px 999px 0; border:1px solid rgba(192,132,252,0.55); background:rgba(168,85,247,0.14); color:#f3e8ff; font:700 11px/1 Sora,Inter,sans-serif; gap:5px; } ' +
+      '.gp-plan-split .gp-autofill-opts:hover:not([disabled]) { border-color:rgba(192,132,252,0.85); background:rgba(168,85,247,0.24); color:#faf5ff; } ' +
       '.gp-autofill-btn { display:inline-flex; align-items:center; gap:6px; min-height:32px; padding:6px 12px; border-radius:999px; border:1px solid rgba(192,132,252,0.55); background:rgba(168,85,247,0.22); color:#f3e8ff; font:800 11px/1 Sora,Inter,sans-serif; cursor:pointer; position:relative; } ' +
       '.gp-autofill-btn:hover:not([disabled]) { border-color:rgba(192,132,252,0.85); background:rgba(168,85,247,0.34); color:#faf5ff; } ' +
       '.gp-autofill-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
