@@ -999,10 +999,12 @@
 
       // Type toggle — segmented Human/Pet control (role=radio + aria-checked
       // announce the selected type; the class drives the visual state).
-      '<div class="cv2-form-type-grid" role="radiogroup" aria-label="' + _t('panel.crew.memberType', 'Member type') + '">' +
-        '<button id="edit-type-explorer" data-edit-type="explorer" role="radio" aria-checked="' + !isPet + '" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--inactive' : 'cv2-form-type-btn--active') + '">🧍 ' + _t('panel.crew.human', 'Human') + '</button>' +
-        '<button id="edit-type-partner" data-edit-type="partner" role="radio" aria-checked="' + isPet + '" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--pet-active' : 'cv2-form-type-btn--inactive') + '">🐾 ' + _t('panel.crew.pet', 'Pet') + '</button>' +
-      '</div>' +
+      (_isDevUser()
+        ? '<div class="cv2-form-type-grid" role="radiogroup" aria-label="' + _t('panel.crew.memberType', 'Member type') + '">' +
+            '<button id="edit-type-explorer" data-edit-type="explorer" role="radio" aria-checked="' + !isPet + '" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--inactive' : 'cv2-form-type-btn--active') + '">🧍 ' + _t('panel.crew.human', 'Human') + '</button>' +
+            '<button id="edit-type-partner" data-edit-type="partner" role="radio" aria-checked="' + isPet + '" class="cv2-form-type-btn ' + (isPet ? 'cv2-form-type-btn--pet-active' : 'cv2-form-type-btn--inactive') + '">🐾 ' + _t('panel.crew.pet', 'Pet') + '</button>' +
+          '</div>'
+        : '') +
 
       // Identity: one face, one name. The avatar IS the photo button and the
       // emoji is a badge on its corner — the same pairing the read-only detail
@@ -1144,7 +1146,7 @@
     if (isNew) {
       // Pre-fill new member data so adding is quicker: random image,
       // sequential name ("Member 1", "Member 2"...), random role + emoji.
-      var isPet = preferredType === 'partner';
+      var isPet = preferredType === 'partner' || !_isDevUser();
       var existingCount = _allMembers.length + 1;
       var images = isPet ? RANDOM_DOGS : RANDOM_IMAGES;
       var rolePresets = isPet ? ROLE_PRESETS.partner : ROLE_PRESETS.explorer;
@@ -2295,7 +2297,9 @@
   // opts.onSaved(member) fires once after the member is persisted.
   function globalOpenCrewMemberEditor(preferredType, opts) {
     opts = opts || {};
-    _openEditPanel(null, preferredType || 'explorer', opts.onSaved);
+    var pt = preferredType || 'explorer';
+    if (!_isDevUser()) pt = 'partner';
+    _openEditPanel(null, pt, opts.onSaved);
   }
 
   // ═══ Mount / Unmount ═══════════════════════════════════════════════════
