@@ -5023,6 +5023,16 @@
            from scoring full readiness. */
         if (_isKit(catKey)) {
           // A kit counts as ONE role, covered when none of its roles is missing.
+          //
+          // A KIT WITH NO ROLES IS NOT A COVERED ROLE. `_kitMissing` is empty
+          // when the band asks the kit for nothing (a day trip's Companion, a
+          // warm band's winter fuel), so scoring it 1/1 handed an EMPTY CLOSET
+          // a point: the dial read 8% while the details modal listed every
+          // layer missing (user report 2026-11-25: "why 17% gap if I don't have
+          // gear closet items at all?"). Nothing to own is not something
+          // covered — the same rule the digest already states for an empty
+          // requirement set.
+          if (!_kitRoleCount(catKey)) continue;
           requiredHere += 1;
           var kitGaps = _kitMissing(catKey);
           if (!kitGaps.length) coveredHere += 1;
@@ -5064,6 +5074,11 @@
         }
       }
 
+      // A CONDITION WITH NOTHING TO OWN IS NOT A CHECK. Scoring it 1.0 is the
+      // other half of the empty-closet score: a row the trip asks nothing of
+      // must leave the denominator alone rather than add a full point — with no
+      // required roles the fraction below defaults to 1.
+      if (!requiredHere) continue;
       model.total++;
       model.reuseLayers += reuseHere;
       // The verdict comes from the OWNERSHIP read above, not from

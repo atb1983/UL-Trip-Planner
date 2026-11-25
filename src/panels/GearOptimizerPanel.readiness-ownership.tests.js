@@ -61,6 +61,27 @@ function fractions(html) {
   return out;
 }
 
+/** The HUD score, as the panel itself states it (the ring's accessible name). */
+function hudScore(html) {
+  const m = /gear readiness score is (\d+)%/.exec(html);
+  return m ? Number(m[1]) : NaN;
+}
+
+// THE DIAL ITSELF (user report 2026-11-25: "why 17% gap if I don't have gear
+// closet items at all?"). Ghosts were already excluded from each ROLE, but two
+// whole ROLES were credited without ownership: a kit the band asks nothing of
+// (`_kitMissing` empty → "covered"), and a condition with no required roles
+// (`roleFraction` defaults to 1). An empty closet therefore read a few percent
+// while listing every layer as missing.
+test('an EMPTY closet reads 0% on the readiness dial', () => {
+  const empty = hudScore(loadPanel([]).GearOptimizerPanel.getContent({}));
+  assert.equal(empty, 0, 'nothing owned is 0% readiness (got ' + empty + '%)');
+  const owned = hudScore(loadPanel([
+    { name: 'Merino Base Layer', category: 'Clothing', weight: 150, bestForTemp: 'any', bestForActivity: 'any' },
+  ]).GearOptimizerPanel.getContent({}));
+  assert.ok(owned > 0, 'owning a required layer still moves the dial off zero (got ' + owned + '%)');
+});
+
 test('an EMPTY closet scores zero, not full readiness', () => {
   const html = loadPanel([]).GearOptimizerPanel.getContent({});
   const fr = fractions(html);
