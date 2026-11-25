@@ -324,6 +324,7 @@ State: problem + user/operational impact; scope + non-goals; files changed; data
  - **Trip-plan readers gate:** `npm run audit:hydration-plan-readers` fails when a surface recomputes `calculate(tripDraftScenario(…))` instead of asking `tripPlanResult` (`src/services/HydrationScenario.mjs`), and fails any production file that recomputes without ever mentioning it. Guarded fallbacks are baselined; growth fails. It also fails any surface that builds the **sandbox** plan itself (`calculateScenario(dashboardScenario(…))`): the dashboard's dialled scenario has one home (`sandboxPlanResult`/`sandboxScenario`, which refuse while a trip runs and mark what they answer so `freezeTripResult` refuses it), because a simulation carried into a trip is the 4.4 L-vs-1.1 L report of 2026-11-22 — "never carry the dashboard simulation data into the active trip". The reader table is `docs/01-architecture/HYDRATION_NUTRITION_ENGINE.md` §9.
  - **Dead source gate:** `npm run audit:dead-source` finds superseded files; `npm run prune:served` removes sourceless served files at build.
  - **Doc inventory gate:** `npm run audit:doc-inventory` enforces doc hygiene.
+ - **Locale refresh gate:** `npm run audit:locale-refresh` fails if a real `td_locale` flip stops refreshing the open inspector panel, re-rendering the sidebar, walking `[data-i18n]`, or publishing `td:locale-changed` — the fan-out that keeps rendered-at-mount copy from waiting for a reload.
  - **This manual is ONE file:** `npm run check:agents-manual` measures duplication + structural integrity.
  
  ---
