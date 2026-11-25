@@ -3048,11 +3048,18 @@
     const _resolveMainCatId = (raw) => {
       const s = String(raw == null ? '' : raw).trim();
       if (!s) return '';
+      // A category CELL can carry the whole pair ('Sleep 🛌>Pad'): old CSV
+      // imports and the pack's row mapping both wrote shapes like that, and the
+      // category is the PARENT token. Without this the dialog opened on
+      // "Choose category" (subcategory picker disabled) for an item the closet
+      // already badges as Sleep>Pad (user report 2026-11-25).
+      const catPart = s.indexOf('>') !== -1 ? s.split('>')[0].trim() : s;
+      if (!catPart) return '';
       // Exact match first.
-      let hit = mainCats.find(c => c.id === s);
+      let hit = mainCats.find(c => c.id === catPart);
       if (hit) return hit.id;
-      const low = s.toLowerCase();
-      const stripped = _pillText(s).toLowerCase();
+      const low = catPart.toLowerCase();
+      const stripped = _pillText(catPart).toLowerCase();
       const first = low.split(/\s+/)[0].replace(/[^a-z&]/g, '');
       const keyMap = {
         clothing: 'Clothing 🧥',
@@ -3071,6 +3078,38 @@
       return hit ? hit.id : s;
     };
     currentCats = currentCats.map(_resolveMainCatId);
+    // ── An item whose CATEGORY cell cannot name a pill ──────────────────
+    // A stored row can carry NO category, or only the subcategory token. The
+    // closet still badges it (its detail renderer resolves the pair), while
+    // this dialog opened on "Choose category" with the subcategory picker
+    // disabled — the item could not be filed from the dialog at all. Resolve
+    // from the subcategory's PARENT token, then from the taxonomy owner, and
+    // only fall through to the fresh-create default when neither answers: a
+    // silent default would SAVE the item into the wrong group (user report
+    // 2026-11-25: "as this is a sleep -> pad").
+    const _knownCat = (id) => mainCats.some((c) => c.id === id);
+    if (!currentCats.some(_knownCat)) {
+      let resolved = '';
+      const subParent = currentSubTokens.length ? String(currentSubTokens[0]).split('>')[0].trim() : '';
+      if (subParent) {
+        const fromSub = _resolveMainCatId(subParent);
+        if (_knownCat(fromSub)) resolved = fromSub;
+      }
+      if (!resolved && currentCategory) {
+        const tx = (typeof window !== 'undefined') ? window.GearTaxonomy : null;
+        if (tx && typeof tx.resolveCategory === 'function') {
+          try {
+            const fromTx = _resolveMainCatId(tx.resolveCategory({
+              category: currentCategory,
+              subcategory: itemData.subcategory,
+              name: itemData.name || itemData.item || '',
+            }));
+            if (_knownCat(fromTx)) resolved = fromTx;
+          } catch (_) { /* no taxonomy bridge — leave the cell unresolved */ }
+        }
+      }
+      if (resolved) currentCats = [resolved];
+    }
     currentSubTokens = currentSubTokens.map((t) => {
       const s = String(t == null ? '' : t);
       const sep = s.indexOf('>');
