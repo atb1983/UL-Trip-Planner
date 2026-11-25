@@ -202,7 +202,17 @@
   // retired `td_gop_reuse` switch is neither read nor written.
   var _anatomyTemp = 'range5_8';
   var _anatomyAct = 'hiking';
-  var _activeFilters = { lightweight: false, heavy: false, cold: false };
+  // `weightless` is the fourth quick filter: the rows whose weight is 0 or
+  // empty, which every total has to skip (user request 2026-11-25: "do the
+  // same here", on the closet's own No weight lens). It has no limit to edit —
+  // "nothing recorded" is the whole rule.
+  var _activeFilters = { lightweight: false, heavy: false, cold: false, weightless: false };
+  // ONE count for the badge, the pill's hidden state and the "is the view
+  // narrowed" checks below, so a fifth filter cannot update three of them.
+  function _activeFilterCount() {
+    return Number(!!_activeFilters.lightweight) + Number(!!_activeFilters.heavy)
+      + Number(!!_activeFilters.cold) + Number(!!_activeFilters.weightless);
+  }
   // The limits those three filters compare against. They are USER-EDITABLE
   // (the number in each menu row) and shared with the Gear Closet through one
   // key, so "heavy" means the same weight on both surfaces. Clamped on read;
@@ -242,7 +252,7 @@
   function _clearManualViewFilters() {
     _activeAct = 'all';
     _compactAll = false;
-    _activeFilters = { lightweight: false, heavy: false, cold: false };
+    _activeFilters = { lightweight: false, heavy: false, cold: false, weightless: false };
     _searchQ = '';
   }
 
@@ -313,7 +323,8 @@
             _activeFilters = {
               lightweight: !!parsed.lightweight,
               heavy: !!parsed.heavy,
-              cold: !!parsed.cold
+              cold: !!parsed.cold,
+              weightless: !!parsed.weightless
             };
           }
         } catch (_) { /* a corrupt filter falls back to the defaults */ }
@@ -2898,7 +2909,7 @@
   }
 
   function _searchFiltered(items) {
-    if (!_searchQ && !_activeFilters.lightweight && !_activeFilters.heavy && !_activeFilters.cold) return items;
+    if (!_searchQ && !_activeFilterCount()) return items;
     var q = _searchQ.toLowerCase();
     var out = [];
     for (var i = 0; i < items.length; i++) {
@@ -2909,6 +2920,10 @@
       // is shared; the direction is this panel's.
       if (_activeFilters.heavy && _wtG(it) > _filterThresholds.heavyMin) continue;
       if (_activeFilters.cold && !_isColdRated(it)) continue;
+      // No weight keeps ONLY the rows with nothing recorded: `_wtG` answers 0
+      // for a missing weight and for a stored 0 alike, which are the same fact
+      // to every total.
+      if (_activeFilters.weightless && _wtG(it) > 0) continue;
       if (q && String(it.name || '').toLowerCase().indexOf(q) === -1) continue;
       out.push(it);
     }
@@ -4039,7 +4054,7 @@
       // "No gear matches this view" is only true when the category HAS gear to
       // narrow: a category that holds nothing says that, whatever the activity.
       var narrowedKit = cat.items.length > 0 && (_searchQ !== '' || _activeAct !== 'all'
-        || !!(_activeFilters && (_activeFilters.lightweight || _activeFilters.heavy || _activeFilters.cold)));
+        || _activeFilterCount());
       return '<div class="gop-empty" id="gop-kit-empty" role="status">' +
         '<strong>' + _esc(narrowedKit
           ? _t('panel.gearOptimizer.emptyFilteredTitle', 'No gear matches this view')
@@ -7473,12 +7488,13 @@
         '<button type="button" class="gop-search-clear" id="gop-search-clear" aria-label="' + _escAttr(_t('panel.gearOptimizer.clearSearch', 'Clear search')) + '" title="' + _escAttr(_t('panel.gearOptimizer.clearSearch', 'Clear search')) + '"' + (_searchQ ? '' : ' hidden') + '>' + _gopSvg('x','✕') + '</button>' +
       '</div>' +
       '<div class="gop-filter-wrap" id="gop-filter-wrap">' +
-        '<button type="button" class="gop-filter-pill" id="gop-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _escAttr(_t('panel.gearOptimizer.quickFilters', 'Quick filters')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.quickFilters', 'Quick filters')) + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('zap','⚡') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.filters', 'Filters'))) + '<span class="gop-filter-badge" id="gop-filter-badge"' + (_activeFilters.lightweight || _activeFilters.heavy || _activeFilters.cold ? '' : ' hidden') + '>' +
-          (Number(!!_activeFilters.lightweight) + Number(!!_activeFilters.heavy) + Number(!!_activeFilters.cold)) + '</span></button>' +
+        '<button type="button" class="gop-filter-pill" id="gop-filter-pill" aria-haspopup="true" aria-expanded="false" title="' + _escAttr(_t('panel.gearOptimizer.quickFilters', 'Quick filters')) + '" aria-label="' + _escAttr(_t('panel.gearOptimizer.quickFilters', 'Quick filters')) + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('zap','⚡') + '</span> ' + _esc(_gopStripLeadEmoji(_t('panel.gearOptimizer.filters', 'Filters'))) + '<span class="gop-filter-badge" id="gop-filter-badge"' + (_activeFilterCount() ? '' : ' hidden') + '>' +
+          _activeFilterCount() + '</span></button>' +
         '<div class="gop-filter-menu" id="gop-filter-menu" role="group" aria-label="' + _t('panel.gearOptimizer.quickFilters', 'Quick filters') + '" hidden>' +
           '<div class="gop-filter-item' + (_activeFilters.lightweight ? ' active' : '') + '" data-filter="lightweight" role="checkbox" aria-checked="' + (_activeFilters.lightweight) + '" tabindex="0"><span class="gop-filter-name">🪶 ' + _t('panel.gearOptimizer.filterLightweight', 'Lightweight') + '</span>' + _gopThrHtml('lightMax', '≤', _t('panel.gearFilters.grams', 'g'), _t('panel.gearOptimizer.filterLightweight', 'Lightweight')) + '<span class="gop-filter-chk">' + (_activeFilters.lightweight ? '☑' : '◻') + '</span></div>' +
           '<div class="gop-filter-item' + (_activeFilters.heavy ? ' active' : '') + '" data-filter="heavy" role="checkbox" aria-checked="' + (_activeFilters.heavy) + '" tabindex="0"><span class="gop-filter-name">⚖️ ' + _t('panel.gearOptimizer.filterHeavy', 'Heavy') + '</span>' + _gopThrHtml('heavyMin', '>', _t('panel.gearFilters.grams', 'g'), _t('panel.gearOptimizer.filterHeavy', 'Heavy')) + '<span class="gop-filter-chk">' + (_activeFilters.heavy ? '☑' : '◻') + '</span></div>' +
           '<div class="gop-filter-item' + (_activeFilters.cold ? ' active' : '') + '" data-filter="cold" role="checkbox" aria-checked="' + (_activeFilters.cold) + '" tabindex="0"><span class="gop-filter-name">🥶 ' + _t('panel.gearOptimizer.filterCold', 'Cold-rated') + '</span>' + _gopThrHtml('coldMax', '≤', _t('panel.gearFilters.celsius', '°C'), _t('panel.gearOptimizer.filterCold', 'Cold-rated')) + '<span class="gop-filter-chk">' + (_activeFilters.cold ? '☑' : '◻') + '</span></div>' +
+          '<div class="gop-filter-item' + (_activeFilters.weightless ? ' active' : '') + '" data-filter="weightless" role="checkbox" aria-checked="' + (_activeFilters.weightless) + '" tabindex="0"><span class="gop-filter-name"><span aria-hidden="true">' + _gopSvg('svgScale', '⚖️') + '</span><span>' + _t('panel.gearOptimizer.filterNoWeight', 'No weight') + '</span></span><span class="gop-filter-chk">' + (_activeFilters.weightless ? '☑' : '◻') + '</span></div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -7569,7 +7585,7 @@
       var viewPool = _searchFiltered((CATS[_activeCat] || NO_ENTRY).items || []);
       if (!viewPool.length) {
         var narrowedView = _searchQ !== '' || _activeAct !== 'all'
-          || !!(_activeFilters && (_activeFilters.lightweight || _activeFilters.heavy || _activeFilters.cold));
+          || _activeFilterCount() > 0;
         emptyViewHtml = '<div class="gop-empty" id="gop-empty-view" role="status">' +
           '<strong>' + _esc(narrowedView
             ? _t('panel.gearOptimizer.emptyFilteredTitle', 'No gear matches this view')
@@ -8839,7 +8855,7 @@
       emptyClearBtn.addEventListener('click', function () {
         if (searchInput) searchInput.value = '';
         _searchQ = '';
-        _activeFilters = { lightweight: false, heavy: false, cold: false };
+        _activeFilters = { lightweight: false, heavy: false, cold: false, weightless: false };
         _activeAct = 'all';
         syncSearchClear();
         _softRefreshAll();
@@ -8852,7 +8868,7 @@
     var filterMenu = container.querySelector('#gop-filter-menu');
     var filterBadge = container.querySelector('#gop-filter-badge');
     function syncFilterBadge() {
-      var n = Number(!!_activeFilters.lightweight) + Number(!!_activeFilters.heavy) + Number(!!_activeFilters.cold);
+      var n = _activeFilterCount();
       if (filterBadge) {
         if (n > 0) { filterBadge.removeAttribute('hidden'); filterBadge.textContent = n; }
         else filterBadge.setAttribute('hidden', '');

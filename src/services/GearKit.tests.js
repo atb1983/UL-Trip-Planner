@@ -2983,6 +2983,13 @@ function run() {
     // which is a test that proves nothing.
     assert.equal(k.layerFor({ name: 'iPhone 15' }, 'Essentials'), 'phone',
       'an owned iPhone classifies into the phone role');
+    // POLES is its own Essentials role, and the keyword sweep must not match
+    // 'light' inside a word: 'Ultralight Carbon Trekking Poles' used to classify
+    // as a headlamp because its NAME contains 'light' (user report 2026-11-25).
+    assert.equal(k.layerFor({ name: 'Ultralight Carbon Trekking Poles', subcategory: 'Essentials>Poles' }, 'Essentials'), 'poles',
+      'trekking poles filed as poles stay poles');
+    assert.equal(k.layerFor({ name: 'Ultralight Carbon Trekking Poles' }, 'Essentials'), 'poles',
+      'and the name alone classifies them as poles, not a headlamp');
     assert.equal(k.layerFor({ name: 'Mobile Phone' }, 'Essentials'), 'phone',
       '…and so does a phone named in full');
     // …and the new keywords did not STEAL a neighbouring role. `nav` owns the

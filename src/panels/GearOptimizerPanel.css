@@ -171,6 +171,12 @@
   outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px;
 }
 .gop-filter-item .gop-filter-chk { margin-left: 2px; }
+/* The row's three parts: icon+label (flexes, may shrink), the optional limit
+   field, the checkbox. Without the flex label the icon and the text collided on
+   a narrow menu and the unit sat on its own line. */
+.gop-filter-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.gop-filter-name > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gop-filter-unit { font-size: 10px; font-weight: 600; color: var(--text-tertiary, #64748b); }
 
 /* ── Hero (v3 mockup match: brand row + coverage bar) ── */
 .gop-hero-zone { display: block; }
