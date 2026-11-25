@@ -22021,10 +22021,13 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
       t.assert(typeof UL_ICONS[col[1]] === 'string' && UL_ICONS[col[1]].indexOf('ul-ico-svg') !== -1,
         col[1] + ' exists in UL_ICONS as inline SVG (an unknown name renders no mark at all)');
     });
-    const linkTh = thHtml.match(/<th title="Product link">([\s\S]*?)<\/th>/);
+    // Link was the one header with no sort (it now sorts by presence — user
+    // request 2026-11-26: "allow me to sort by any header"), so the read is the
+    // sortable form, not a bare title.
+    const linkTh = thHtml.match(/<th data-sort="link"[^>]*title="Product link"[^>]*>([\s\S]*?)<\/th>/);
     t.assert(!!linkTh && /aria-hidden="true"/.test(linkTh[1]) && linkTh[1].indexOf('>Link<') !== -1
       && typeof UL_ICONS.svgLink === 'string',
-      'the unsorted Link header carries its mark too');
+      'the Link header carries its mark and is sortable like the rest');
     t.assert((thHtml.match(/class="ul-ico gc-th-ico"/g) || []).length === 6,
       'every labelled column has exactly one mark (no double-draw, none skipped)');
 
