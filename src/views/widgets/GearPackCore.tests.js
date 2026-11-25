@@ -2691,6 +2691,14 @@ async function runTests() {
     // trip asked for, so a fleece filed Active Layer is the Static row.
     t.assert(win._rowSub({ name: 'Polar Fleece', subcategory: 'Clothing \uD83E\uDDE5>Active Layer', _layer: { cls: 'insulation' } }, false, CLOTHING_SUBS) === 'Static',
       'a role wins over a stored filing in another section (no two rows in one sub)');
+    // …and the row's CAPTION has to say the same thing. Captioning the stored
+    // filing left a fleece standing under Static while its own row read
+    // "Active Layer", which next to the real active layer looked like two
+    // active layers recommended for one trip (user report 2026-11-25).
+    t.assert(win._roleCaption({ name: 'Polar Fleece', subcategory: 'Clothing \uD83E\uDDE5>Active Layer' }, { cls: 'insulation' }, 'Static') === 'Static',
+      'the caption states the SECTION the row sits in, not the filing it carries');
+    t.assert(win._roleCaption({ name: 'Sun Hoody', subcategory: ['Clothing>Active Layer', 'Clothing>Sun Protection'] }, { cls: 'active' }, 'Active Layer') === 'Active Layer \u00B7 Sun Protection',
+      'a caption that already names its section keeps its extra tokens');
   });
 
   await tester.group('gearPackOnePerSub: one unpresented recommendation per section', (t) => {

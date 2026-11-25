@@ -2210,11 +2210,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // in Shelter, like the closet and the optimizer show it. It used to be
         // re-homed into Sleep and captioned 'Bag', which is what left the
         // Shelter card with accessories only on a hot night.
-        var mSubTxt = _roleCaption(match || m, m._layer);
+        // The section decides the caption: `_rowSub` sections by ROLE, so the
+        // caption is resolved WITH that section and the two cannot disagree.
+        var mSub = _rowSub(match || m, true, canonSubs);
+        var mSubTxt = _roleCaption(match || m, m._layer, mSub);
         // Tier row class is exclusive: owned recs tint amber (gp-item-rec),
         // unowned tint purple (gp-item-missing) — never both, or the later
         // CSS rule would win and paint an owned row purple.
-        var mSub = _rowSub(match || m, true, canonSubs);
         // Popover category chrome (user: item details lacked badges/icons/
         // color grading): the recommendation's OWN category icon + label in
         // the canonical category color, and the subcategory caption in the
@@ -2496,7 +2498,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // Layer' instead of 'Accessory · Detail'); layer label is the
         // fallback for items without a subcategory. Carries the category
         // tint (same canonical color as the Gear Category widgets).
-         var subTxt = _roleCaption(g, lyr);
+        // Read the row's SECTION first: `_rowSub` sections by ROLE, so the
+        // caption resolved with it cannot state a filing the row is not
+        // standing under.
+        var gSub = _rowSub(g, false, canonSubs);
+        var subTxt = _roleCaption(g, lyr, gSub);
         // weightType / markedAsWeightType may be numeric (canonical closet
         // shape: 1 = worn, 2 = consumable) or strings ('worn'/'carry').
         // _wtType maps the numeric forms (1 → worn) matching the Gear Closet
@@ -2516,7 +2522,6 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
             countsAsP.label +
           '</span>';
 
-        var gSub = _rowSub(g, false, canonSubs);
         // Popover category chrome (user: item details lacked badges/icons/
         // color grading): category icon + label in the canonical category
         // color, subcategory caption in the layer color (the row's strip
