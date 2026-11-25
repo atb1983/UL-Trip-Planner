@@ -19341,6 +19341,15 @@ async function runTests() {
         'anatomy ships a weather requirement strip under the band chips');
       t.assert(/body-zone-wt/.test(mjs) && /\.body-zone-wt\s*\{/.test(css),
         'anatomy zones carry per-zone weight sub-lines (builder + CSS)');
+      // Long gear names must stay INSIDE their mannequin zone: a nowrap chip in
+      // a flex row cannot shrink below its min-content width, so it escaped the
+      // card and overlapped the layer rows beside it (user report 2026-11-25:
+      // "some elements are showing offset … allow scroll vertically").
+      t.assert(/\.ana-chip \{[^}]*white-space: normal/.test(css)
+        && /\.ana-chip \{[^}]*overflow-wrap: anywhere/.test(css)
+        && /\.body-zone-items \{[^}]*min-width: 0/.test(css)
+        && /\.anatomy-modal-body \{[^}]*overflow-x: hidden/.test(css),
+        'mannequin chips wrap inside their zone and the modal never scrolls sideways');
       t.assert(html.indexOf('role="dialog"') !== -1
         && (html.match(/class="anatomy-modal"/g) || []).length === 1,
         'the dialog shell exists exactly once in the embed (no nested wrapper)');

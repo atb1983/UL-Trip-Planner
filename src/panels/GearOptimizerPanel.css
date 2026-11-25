@@ -2140,7 +2140,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 /* Body = THE flex scroll region: the shell is `overflow: hidden` +
    max-height, so without `flex: 1 1 auto; min-height: 0` this child grows
    to content, gets clipped and its own overflow never scrolls. */
-.anatomy-modal-body { padding: 20px; overflow-y: auto; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
+.anatomy-modal-body { padding: 20px; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
 .anatomy-mannequin-grid { display: grid; grid-template-columns: 280px 1fr; gap: 24px; align-items: start; }
 @media (max-width: 800px) { .anatomy-mannequin-grid { grid-template-columns: 1fr; } }
 
@@ -2148,9 +2148,9 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   display: flex; flex-direction: column; align-items: center; gap: 14px; background: #141b26;
   border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 18px; text-align: center;
 }
-.mannequin-diagram { width: 100%; max-width: 220px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.mannequin-diagram { width: 100%; max-width: 100%; display: flex; flex-direction: column; gap: 8px; align-items: center; min-width: 0; }
 .body-zone {
-  width: 100%; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 100%; min-width: 0; border-radius: 8px; padding: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center;
   border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(255, 255, 255, 0.02); transition: all 0.2s ease;
 }
 .body-zone.zone-head { border-color: rgba(167, 139, 250, 0.3); }
@@ -2164,6 +2164,12 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .body-zone-items {
   font-size: 10.5px; font-weight: 750; color: #fff; text-align: center;
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px;
+  /* A flex line cannot shrink below its content's min-content width, so the
+     long UNBREAKABLE chip used to push the whole zone past the mannequin card
+     and over the layer rows beside it (user report 2026-11-25: "some elements
+     are showing offset"). `min-width: 0` re-enables shrinking and lets the
+     chip's own wrap (below) place the text inside its box. */
+  width: 100%; min-width: 0;
 }
 .body-zone-wt {
   font-size: 9px; font-weight: 700; color: var(--text-tertiary, #64748b); margin-top: 3px;
@@ -2172,8 +2178,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
    cyan / gloves purple / acc violet / feet green) instead of a comma
    list, so the zone reads as a stack. */
 .ana-chip {
-  display: inline-block; max-width: 100%; padding: 2px 7px; border-radius: 99px;
-  font-size: 10px; font-weight: 750; line-height: 1.35; white-space: nowrap;
+  display: inline-block; max-width: 100%; min-width: 0; padding: 2px 7px; border-radius: 99px;
+  /* A gear name is a WHOLE description ("Dark Blue Kiprun Wind 900 UL
+     Windbreaker running jacket foldable Decathlon"), and `nowrap` drew it
+     straight out of the card. It wraps INSIDE its pill instead, so the zone
+     grows downward (the modal body scrolls) and never sideways. */
+  font-size: 10px; font-weight: 750; line-height: 1.35; white-space: normal;
+  overflow-wrap: anywhere; word-break: break-word;
   border: 1px solid transparent; vertical-align: middle;
 }
 .ana-chip--base { background: rgba(16, 185, 129, 0.14); color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
@@ -2231,7 +2242,11 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   color: #fca5a5;
 }
 
-.thermal-prog-stack { display: flex; flex-direction: column; gap: 8px; }
+.thermal-prog-stack { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+/* The layer rows put a badge + the layer name + a right-hand role label on one
+   line; without `min-width: 0` on the text column the longest item name sets
+   the row's floor and pushes the role label out of the card. */
+.thermal-layer-row > div { min-width: 0; }
 .thermal-layer-row {
   background: #141b26; border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;
   padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; transition: all 0.15s ease;
