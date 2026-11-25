@@ -8,18 +8,18 @@
 export var STORAGE_KEY = "tripdialed.storage.v1.gear.bands.disabled";
 
 export var DEFAULT_BANDS = [
-  {"key":"lt0","label":"<0°C","min":null,"max":0,"maxExclusive":true,"icon":"🏔️","color":"#fca5a5"},
-  {"key":"range0_2","label":"0–1°C","min":0,"max":2,"maxExclusive":true,"icon":"🧊","color":"#d8b4fe"},
-  {"key":"range2_5","label":"2–4°C","min":2,"max":5,"maxExclusive":true,"icon":"❄️","color":"#c4b5fd"},
-  {"key":"range5_8","label":"5–7°C","min":5,"max":8,"maxExclusive":true,"icon":"🥶","color":"#a5b4fc"},
-  {"key":"range8_12","label":"8–11°C","min":8,"max":12,"maxExclusive":true,"icon":"🌤️","color":"#67e8f9"},
-  {"key":"range12_15","label":"12–14°C","min":12,"max":15,"maxExclusive":true,"icon":"🍃","color":"#5eead4"},
-  {"key":"range15_18","label":"15–17°C","min":15,"max":18,"maxExclusive":true,"icon":"☀️","color":"#fcd34d"},
-  {"key":"range18_20","label":"18–20°C","min":18,"max":21,"maxExclusive":true,"icon":"🌞","color":"#f59e0b"},
+  {"key":"lt0","label":"≤−5°C","min":null,"max":-4,"maxExclusive":true,"icon":"🏔️","color":"#fca5a5"},
+  {"key":"range0_2","label":"−4–0°C","min":-4,"max":1,"maxExclusive":true,"icon":"🧊","color":"#d8b4fe"},
+  {"key":"range2_5","label":"1–4°C","min":1,"max":5,"maxExclusive":true,"icon":"❄️","color":"#c4b5fd"},
+  {"key":"range5_8","label":"5–8°C","min":5,"max":9,"maxExclusive":true,"icon":"🥶","color":"#a5b4fc"},
+  {"key":"range8_12","label":"9–12°C","min":9,"max":13,"maxExclusive":true,"icon":"🌤️","color":"#67e8f9"},
+  {"key":"range12_15","label":"13–16°C","min":13,"max":17,"maxExclusive":true,"icon":"🍃","color":"#5eead4"},
+  {"key":"range15_18","label":"17–20°C","min":17,"max":21,"maxExclusive":true,"icon":"☀️","color":"#fcd34d"},
   {"key":"gt18","label":"21°C+","min":21,"max":null,"maxExclusive":true,"icon":"🔥","color":"#fb923c"}
 ];
 
 export var LEGACY_KEYS = {
+  "range18_20": "range15_18",
   "range_lt0": "lt0",
   "range_gt18": "gt18",
   "cold": "lt0",

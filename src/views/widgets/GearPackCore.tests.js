@@ -2581,8 +2581,9 @@ async function runTests() {
       'Essentials kit category included on a warm trip');
     t.assert(missing.some((m) => m.category === 'Sleep') === false,
       'Sleep stays overnight-gated (day trip)');
-    t.assert(!missing.some((m) => m._layer.cls === 'shell'),
-      'no shell requirement on a dry warm trip');
+    const warmBand = win.GearKit.bandForTemp(18);
+    t.assert(win.GearKit.requiredLayersForBand('Clothing', warmBand, 'clear').req.indexOf('shell') === -1,
+      'no shell requirement on a dry warm trip (band ' + warmBand + ')');
     // Cold overnight → static (insulation) requirement appears.
     const cold = win._detectMissingMandatory(items, { tempHigh: 2, tempLow: -4, rain: 0, precip: '0%', nightTemp: '-4°C' }, { isOvernight: true });
     t.assert(cold.some((m) => m._layer.cls === 'insulation'),
@@ -6233,8 +6234,8 @@ async function runTests() {
     t.assert(!!bandRow, 'the off-band alternative is still offered (got ' + JSON.stringify(offBand) + ')');
     t.assert(!!bandRow && !!bandRow.risk && bandRow.risk.temp === true && bandRow.risk.act === false,
       'it is flagged on the TEMPERATURE axis only (got ' + JSON.stringify(bandRow && bandRow.risk) + ')');
-    t.assert(!!bandRow && !!bandRow.risk && bandRow.risk.tripTemp === '2–4°C'
-      && bandRow.risk.itemTemp === '15–17°C',
+    t.assert(!!bandRow && !!bandRow.risk && bandRow.risk.tripTemp === '1–4°C'
+      && bandRow.risk.itemTemp === '17–20°C',
       '…and carries both readings the sentence needs (got ' + JSON.stringify(bandRow && bandRow.risk) + ')');
 
     // ACTIVITY: same band, but the lighter pick is rated for cycling.

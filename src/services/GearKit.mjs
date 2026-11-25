@@ -58,25 +58,24 @@ function escAttr(s) {
 // repeated colors), and 15–18 / 18–20 sharing ☀️ and a near-identical amber
 // made the two warm bands unpickable by sight (user report 2026-11-23).
 var TEMPS = [
-  { key: "lt0", label: "<0°C", icon: "🏔️", color: "#fca5a5", min: null, max: 0, maxExclusive: true },
-  { key: "range0_2", label: "0–1°C", icon: "🧊", color: "#d8b4fe", min: 0, max: 2, maxExclusive: true },
-  { key: "range2_5", label: "2–4°C", icon: "❄️", color: "#c4b5fd", min: 2, max: 5, maxExclusive: true },
-  { key: "range5_8", label: "5–7°C", icon: "🥶", color: "#a5b4fc", min: 5, max: 8, maxExclusive: true },
-  { key: "range8_12", label: "8–11°C", icon: "🌤️", color: "#67e8f9", min: 8, max: 12, maxExclusive: true },
-  { key: "range12_15", label: "12–14°C", icon: "🍃", color: "#5eead4", min: 12, max: 15, maxExclusive: true },
-  { key: "range15_18", label: "15–17°C", icon: "☀️", color: "#fcd34d", min: 15, max: 18, maxExclusive: true },
-  { key: "range18_20", label: "18–20°C", icon: "🌞", color: "#f59e0b", min: 18, max: 21, maxExclusive: true },
+  { key: "lt0", label: "≤−5°C", icon: "🏔️", color: "#fca5a5", min: null, max: -4, maxExclusive: true },
+  { key: "range0_2", label: "−4–0°C", icon: "🧊", color: "#d8b4fe", min: -4, max: 1, maxExclusive: true },
+  { key: "range2_5", label: "1–4°C", icon: "❄️", color: "#c4b5fd", min: 1, max: 5, maxExclusive: true },
+  { key: "range5_8", label: "5–8°C", icon: "🥶", color: "#a5b4fc", min: 5, max: 9, maxExclusive: true },
+  { key: "range8_12", label: "9–12°C", icon: "🌤️", color: "#67e8f9", min: 9, max: 13, maxExclusive: true },
+  { key: "range12_15", label: "13–16°C", icon: "🍃", color: "#5eead4", min: 13, max: 17, maxExclusive: true },
+  { key: "range15_18", label: "17–20°C", icon: "☀️", color: "#fcd34d", min: 17, max: 21, maxExclusive: true },
   { key: "gt18", label: "21°C+", icon: "🔥", color: "#fb923c", min: 21, max: null, maxExclusive: true },
 ];
 var TEMP_IDX = {};
 (function () { for (var i = 0; i < TEMPS.length; i++) TEMP_IDX[TEMPS[i].key] = i; })();
 
 var TEMP_KEY_NORM = {
-  'any': 'any', 'range_gt18': 'gt18', 'range18_20': 'range18_20', 'range15_18': 'range15_18', 'range12_15': 'range12_15',
+  'any': 'any', 'range_gt18': 'gt18', 'range15_18': 'range15_18', 'range12_15': 'range12_15',
   'range8_12': 'range8_12', 'range5_8': 'range5_8', 'range2_5': 'range2_5', 'range0_2': 'range0_2', 'range_lt0': 'lt0'
 };
 var TEMP_TOKEN_BY_KEY = {
-  'any': 'any', 'gt18': 'range_gt18', 'range18_20': 'range18_20', 'range15_18': 'range15_18', 'range12_15': 'range12_15',
+  'any': 'any', 'gt18': 'range_gt18', 'range15_18': 'range15_18', 'range12_15': 'range12_15',
   'range8_12': 'range8_12', 'range5_8': 'range5_8', 'range2_5': 'range2_5', 'range0_2': 'range0_2', 'lt0': 'range_lt0'
 };
 var TEMP_LEGACY = { 'cold': 'range_lt0', 'cool': 'range0_2', 'moderate': 'range5_8', 'mild': 'range8_12', 'warm': 'range15_18', 'hot': 'range_gt18' };
@@ -89,7 +88,7 @@ var TEMP_LEGACY = { 'cold': 'range_lt0', 'cool': 'range0_2', 'moderate': 'range5
 // catalog never matches), so the window resolves to the rating it was carved
 // out of, in ONE place, at lookup time. Display still uses the band itself:
 // the chip says 18–20°C, the gear behind it is the hot-weather set.
-var BAND_ROW_ALIAS = { 'range18_20': 'gt18' };
+var BAND_ROW_ALIAS = {};
 function rowsBandKey(tempKey) {
   var k = normTempKey(tempKey);
   return BAND_ROW_ALIAS[k] || k;
@@ -1504,8 +1503,8 @@ var LAYER_SETS = {
     // the coldest band's upper degree that still carries the role, read against
     // the band's own window, so re-labelling cannot move it.
     tiers: [
-      { maxC: 11, add: ['gloves', 'shell'] }, // through the 8–11 °C band
-      { maxC: 1, add: ['static'] }            // the 0–1 °C band only
+      { maxC: 12, add: ['gloves', 'shell'] }, // through the 9–12 °C band
+      { maxC: 0, add: ['static'] }            // the −4–0 °C band and colder
     ]
   },
   // `dog-sleep` is a BASE role — a night out needs the pet's bed whether or
@@ -1531,12 +1530,12 @@ var LAYER_SETS = {
   'Shelter': {
     anyOf: [['tent', 'tarp', 'bivy']],
     base: ['stakes'],
-    tiers: [{ maxC: 1, add: ['ground'] }]
+    tiers: [{ maxC: 0, add: ['ground'] }]
   },
   'Cook & Hydration': {
     anyOf: [],
     base: ['stove', 'cookware', 'filter', 'bottle'],
-    tiers: [{ maxC: 1, add: ['winter-fuel'] }]
+    tiers: [{ maxC: 0, add: ['winter-fuel'] }]
   },
   // `light` (Headlamp) is a base role every trip has EXCEPT a day trip — see
   // the `day` trim in STRATEGY_SHAPE_POLICY below (user: "this is added (as a
@@ -1833,7 +1832,7 @@ var STRATEGY_SHAPE_POLICY = {
 var CONSUMABLE_MODEL = {
   waterLitresPerDay: {
     lt0: 2, range0_2: 2, range2_5: 2.5, range5_8: 3,
-    range8_12: 3, range12_15: 3.5, range15_18: 3.5, range18_20: 4, gt18: 4
+    range8_12: 3, range12_15: 3.5, range15_18: 4, gt18: 4
   },
   defaultWaterLitresPerDay: 3,
   foodGramsPerDay: 800,

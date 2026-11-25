@@ -1140,7 +1140,6 @@
       TEMP_LABELS = {
         'any': kit.tempBadgeLabel('any'),
         'range_gt18': kit.tempBadgeLabel('range_gt18'),
-        'range18_20': kit.tempBadgeLabel('range18_20'),
         'range15_18': kit.tempBadgeLabel('range15_18'),
         'range12_15': kit.tempBadgeLabel('range12_15'),
         'range8_12': kit.tempBadgeLabel('range8_12'),
@@ -1153,28 +1152,30 @@
       TEMP_LABELS = {
         'any': '🌡️ Any Temp',
         'range_gt18': '🔥 21°C+',
-        'range18_20': '🌞 18–20°C',
-        'range15_18': '☀️ 15–17°C',
-        'range12_15': '🍃 12–14°C',
-        'range8_12': '🌤️ 8–11°C',
-        'range5_8': '🥶 5–7°C',
-        'range2_5': '❄️ 2–4°C',
-        'range0_2': '🧊 0–1°C',
-        'range_lt0': '🏔️ <0°C'
+        'range15_18': '☀️ 17–20°C',
+        'range12_15': '🍃 13–16°C',
+        'range8_12': '🌤️ 9–12°C',
+        'range5_8': '🥶 5–8°C',
+        'range2_5': '❄️ 1–4°C',
+        'range0_2': '🧊 −4–0°C',
+        'range_lt0': '🏔️ ≤−5°C'
       };
     }
     // Normalize legacy/canonical aliases and keep hot/cold band labels human.
     if (TEMP_LABELS) {
-      // ONE SOURCE: the hot label is the table's, not a literal that drifts
-      // when the window is re-labelled. The literal is only the pre-kit fallback.
-      var hotLabel = (kit && typeof kit.tempBadgeLabel === 'function')
-        ? (kit.tempBadgeLabel('range_gt18') || kit.tempBadgeLabel('gt18'))
-        : '';
+      // ONE SOURCE: these labels are the table's, not literals that drift when
+      // a window is re-labelled. The literals are only the pre-kit fallback.
+      var _kitLabel = function (k) {
+        return (kit && typeof kit.tempBadgeLabel === 'function') ? kit.tempBadgeLabel(k) : '';
+      };
+      var hotLabel = _kitLabel('range_gt18') || _kitLabel('gt18');
+      var coldLabel = _kitLabel('range_lt0') || _kitLabel('lt0');
+      var warmLabel = _kitLabel('range15_18');
       TEMP_LABELS['gt18'] = hotLabel || '🔥 21°C+';
       TEMP_LABELS['range_gt18'] = hotLabel || '🔥 21°C+';
-      TEMP_LABELS['range18_20'] = '🌞 18–20°C';
-      TEMP_LABELS['lt0'] = '🏔️ <0°C';
-      TEMP_LABELS['range_lt0'] = '🏔️ <0°C';
+      TEMP_LABELS['range15_18'] = warmLabel || '☀️ 17–20°C';
+      TEMP_LABELS['lt0'] = coldLabel || '🏔️ ≤−5°C';
+      TEMP_LABELS['range_lt0'] = coldLabel || '🏔️ ≤−5°C';
     }
     if (kit && typeof kit.actBadgeLabel === 'function') {
       ACT_LABELS = {
@@ -1342,14 +1343,13 @@
   // Fallback temperature bands (used only when window.GearKit.TEMPS is
   // unavailable at early boot) mirror the canonical kit's 8-band list.
   var RECO_TEMPS = [
-    { key: "lt0", label: "<0°C", icon: "🏔️" },
-    { key: "range0_2", label: "0–1°C", icon: "🧊" },
-    { key: "range2_5", label: "2–4°C", icon: "❄️" },
-    { key: "range5_8", label: "5–7°C", icon: "🥶" },
-    { key: "range8_12", label: "8–11°C", icon: "🌤️" },
-    { key: "range12_15", label: "12–14°C", icon: "🍃" },
-    { key: "range15_18", label: "15–17°C", icon: "☀️" },
-    { key: "range18_20", label: "18–20°C", icon: "🌞" },
+    { key: "lt0", label: "≤−5°C", icon: "🏔️" },
+    { key: "range0_2", label: "−4–0°C", icon: "🧊" },
+    { key: "range2_5", label: "1–4°C", icon: "❄️" },
+    { key: "range5_8", label: "5–8°C", icon: "🥶" },
+    { key: "range8_12", label: "9–12°C", icon: "🌤️" },
+    { key: "range12_15", label: "13–16°C", icon: "🍃" },
+    { key: "range15_18", label: "17–20°C", icon: "☀️" },
     { key: "gt18", label: "21°C+", icon: "🔥" }
   ];
   // Friendly names for the Clothing layer keys required by the weather spec.
@@ -2642,7 +2642,7 @@
   // it whenever concrete bands exist), and when it does render it is the widest
   // statement, not the coldest one.
   var TEMP_COLD_TO_HOT = ['range_lt0', 'lt0', 'range0_2', 'range2_5', 'range5_8',
-    'range8_12', 'range12_15', 'range15_18', 'range18_20', 'range_gt18', 'gt18', 'any'];
+    'range8_12', 'range12_15', 'range15_18', 'range15_18', 'range_gt18', 'gt18', 'any'];
 
   function _gcTempBadges(val) {
     var out = [];
@@ -6093,7 +6093,7 @@
     // showed the icon twice. The old character-class stripped lone surrogates
     // (no /u flag), leaving the low half of 🧊 behind — a real duplicate mark
     // for every astral emoji.
-    var _gcStripLead = function(s){ return String(s == null ? '' : s).replace(/^[\s\uFEFF]+/, '').replace(/^(?:[\u{1F000}-\u{1FAFF}\u{2190}-\u{23FF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{20E3}]+\s*)+/u, '').trim(); };
+    var _gcStripLead = function(s){ return String(s == null ? '' : s).replace(/^[\s\uFEFF]+/, '').replace(/^(?:[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]+\s*)+/u, '').trim(); };
     var _gcThermSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0z"></path></svg>';
     var _gcActSvg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>';
     var badgeChips = '';
