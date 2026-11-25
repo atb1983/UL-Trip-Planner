@@ -2452,6 +2452,10 @@ function guidanceHtml() {
           '<span class="glm-rule-title">' + _esc(title) + '</span>' +
           '<span class="glm-rule-short">' + _esc(shortDesc) + '</span>' +
         '</span>' +
+        /* THE CANONICAL DISCLOSURE GLYPH: the same `.wg-sec-chevron` span the
+           widget and Preferences sections use — one chevron vocabulary in the
+           app rather than a per-surface arrow (user request 2026-11-25). */
+        '<span class="glm-rule-chev wg-sec-chevron" aria-hidden="true">\u25be</span>' +
       '</summary>' +
       '<div class="glm-rule-body">' +
         '<p>' + _esc(body) + '</p>' +
@@ -3396,14 +3400,27 @@ function loadMapStylesCss() {
 '.glm-rules{display:flex;flex-direction:column;gap:8px;margin:0;} ' +
     '.glm-rule{border:1px solid rgba(148,163,184,0.18);border-radius:12px;background:rgba(255,255,255,0.02);overflow:hidden;} ' +
     '.glm-rule[open]{background:rgba(255,255,255,0.035);border-color:rgba(125,211,252,0.22);} ' +
-    '.glm-rule-sum{list-style:none;display:flex;align-items:flex-start;gap:10px;padding:10px 12px;cursor:pointer;} ' +
+    /* CENTERED, not top-aligned: the copy is two lines while the icon and the
+       chevron are single boxes, and flex-start left the chevron riding high
+       against the title (user request 2026-11-25: "make it vertically
+       centered"). */
+    '.glm-rule-sum{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;} ' +
     '.glm-rule-sum::-webkit-details-marker{display:none;} ' +
     '.glm-rule-ico{flex:0 0 auto;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;color:#7dd3fc;background:rgba(125,211,252,0.1);border:1px solid rgba(125,211,252,0.18);} ' +
     '.glm-rule-copy{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;} ' +
     '.glm-rule-title{font:700 12.5px/1.35 Inter,system-ui,sans-serif;color:var(--glm-fg,#f8fafc);} ' +
     '.glm-rule-short{font:500 11.5px/1.4 Inter,system-ui,sans-serif;color:var(--glm-mute,#94a3b8);} ' +
-    '.glm-rule-chev{flex:0 0 auto;color:var(--glm-mute,#94a3b8);margin-top:2px;transition:transform .15s ease;} ' +
-    '.glm-rule[open] .glm-rule-chev{transform:rotate(180deg);} ' +
+    /* The canonical chevron box: a 24px circle with a faint surface, the glyph
+       pointing DOWN when open and rotated right when closed — the same reading
+       `.wg-sec-chevron` has in the widget and Preferences sections. No
+       margin-top: the summary centers it. */
+    '.glm-rule-chev{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;' +
+      'width:24px;height:24px;border-radius:50%;background:rgba(255,255,255,0.04);' +
+      'border:1px solid rgba(255,255,255,0.1);color:var(--glm-mute,#94a3b8);' +
+      'font-size:15px;font-weight:800;line-height:1;transform:rotate(-90deg);' +
+      'transition:transform .15s ease,background .15s ease,color .15s ease;} ' +
+    '.glm-rule[open] .glm-rule-chev{transform:rotate(0deg);} ' +
+    '.glm-rule-sum:hover .glm-rule-chev{background:rgba(255,255,255,0.08);color:var(--glm-fg,#f8fafc);} ' +
     '.glm-rule-body{padding:0 12px 12px 52px;font:500 12px/1.55 Inter,system-ui,sans-serif;color:var(--glm-dim,#cbd5e1);} ' +
     '.glm-rule-body p{margin:0;} ' +
     '.glm-rule-body p + p{margin-top:6px;} ' +
