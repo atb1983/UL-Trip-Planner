@@ -1546,6 +1546,19 @@ const run = async () => {
       'the ZOOM is published on the STAGE, where the rig reads it by inheritance');
     ok(!/\.glmpack-figures\{[^}]*--glm-zoom/.test(SRC),
       'and the figures no longer read it — a panel body does not scale with an orbit');
+    /* ZOOM MUST NOT EAT THE ENDS OF THE BAG (user report 2026-11-25: "when
+       zoomming in, I can't scroll up and see the top and bottom of the 3d
+       backpack. the scroll doesn't take into account when we zoom in"). A
+       transform about the rig's centre paints the top half ABOVE y=0, and
+       scrollable overflow never extends upward — so the rig shifts DOWN by the
+       growth and the stage reserves the scaled bag as scroll range. */
+    ok(/translateY\(calc\(var\(--glm-bh,300px\) \* \(var\(--glm-zoom,1\) - 1\) \/ 2\)\)/.test(SRC),
+      'the zoomed rig keeps its top edge and grows into the scroll range instead of above it');
+    ok(/\.glmpack-stage::after\{[^}]*--glm-zoom/.test(SRC)
+      && /max\(var\(--glm-bh,300px\) \/ 2, 46%\)/.test(SRC),
+      'and the stage reserves the SCALED bag as scrollable height, anchored where the rig is');
+    ok(/scene\.scrollTop = scene\.scrollHeight > scene\.clientHeight\s*\?\s*Math\.max\(0, \(scene\.scrollHeight - scene\.clientHeight\) \/ 2\)/.test(SRC),
+      'a zoom change re-centres the scene, so the middle you zoomed on stays in view');
     /* Where there is no room for a body beside the pack, the figure is REMOVED
        rather than clipped: half a person, or a chip over the pack, is a worse
        answer than none \u2014 and the worn group in the list still carries the

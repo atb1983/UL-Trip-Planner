@@ -2786,7 +2786,31 @@ function loadMapStylesCss() {
       'margin-left:calc(var(--glm-bw,240px) / -2);margin-top:calc(var(--glm-bh,300px) / -2);' +
       'transform-style:preserve-3d;transform-origin:50% 50%;pointer-events:none;' +
       'transition:transform .12s ease-out;' +
-      'transform:scale(var(--glm-zoom,1)) rotateX(calc(var(--glm-rx,0) * 1deg)) rotateY(calc(var(--glm-ry,0) * 1deg));} ' +
+      'transform:translateY(calc(var(--glm-bh,300px) * (var(--glm-zoom,1) - 1) / 2)) ' +
+        'scale(var(--glm-zoom,1)) rotateX(calc(var(--glm-rx,0) * 1deg)) rotateY(calc(var(--glm-ry,0) * 1deg));} ' +
+    /* THE SCROLL RANGE OF THE ZOOMED SCENE, as an in-flow spacer: the scroll
+       container must offer at least the scaled bag's bottom (its 100% top edge
+       plus `bh*(2z-1)/2`) or the lower half is unreachable exactly as the upper
+       half was. `max()` repeats the rig's own `top` so the two cannot drift; at
+       100% the result is under the stage's own height, so a normal scene gains
+       no scrollbar. */
+    '.glmpack-stage::after{content:"";display:block;pointer-events:none;' +
+      'height:calc(max(var(--glm-bh,300px) / 2, 46%) + var(--glm-bh,300px) * (2 * var(--glm-zoom,1) - 1) / 2 + 24px);} ' +
+    /* SCALING SHALL NOT EAT THE ENDS OF THE BAG (user report 2026-11-25: "when
+       zoomming in, I can't scroll up and see the top and bottom of the 3d
+       backpack. the scroll doesn't take into account when we zoom in").
+
+       A transform does not grow a scroll container's content box: the rig is an
+       absolutely positioned box of the bag's own size, `transform-origin` is its
+       centre, so a 2x bag extended 50% of its height ABOVE y=0 — and scrollable
+       overflow never extends in the negative direction. The top half was painted
+       outside the scroll range, so no scroll could reach it.
+
+       The translate keeps the bag's TOP EDGE where 100% puts it (`top` still
+       centres the unscaled box) and pushes the growing half DOWN into the scroll
+       range: at zoom z the box spans the 100% top edge to `bh*(2z-1)/2` below the
+       rig's centre. The `::after` below reserves exactly that much scroll height,
+       so the scrollbar and the zoom describe the same bag. */
     /* DRAGGING IS NOT ANIMATED. The `transition` above is what makes the eased
        zoom buttons and the arrow-key nudges feel smooth; on a DRAG it IS the
        lag. Every `pointermove` retargets the transform and restarts a fresh
@@ -4228,9 +4252,23 @@ function _wire(hostRoot) {
        it cannot change while the zoom string does not. */
     var zoomStr = orbit.zoom.toFixed(3);
     if (els.zoom !== zoomStr) {
+      /* A zoom VALIDATED against the previous value: the first paint sets 100%
+         and must not scroll a scene nobody asked to zoom. */
+      var zoomed = els.zoom !== null;
       if (els.stage) els.stage.style.setProperty('--glm-zoom', zoomStr);
       if (els.level) els.level.textContent = Math.round(orbit.zoom * 100) + '%';
       els.zoom = zoomStr;
+      /* KEEP THE BAG'S MIDDLE IN VIEW. `::after` makes the scrollable scene grow
+         downward as it scales, so a scroll position of 0 would show the bag's lid
+         and a reader who zoomed on the middle would lose what they were looking
+         at. Centring the range lands the bag's middle where it already was; at
+         100% the range shrinks back and this is 0. */
+      if (zoomed && els.stage) {
+        var scene = els.stage;
+        scene.scrollTop = scene.scrollHeight > scene.clientHeight
+          ? Math.max(0, (scene.scrollHeight - scene.clientHeight) / 2)
+          : 0;
+      }
     }
     /* WHICH SIDE IS LIT, from the yaw sign \u2014 see `.glmpack-side`. The gradient
        angle is what moves the highlight; a pair of colour sets would not,
