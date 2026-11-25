@@ -707,23 +707,16 @@ const run = async () => {
       const next = rest.indexOf('data-zone-band="');
       return next === -1 ? rest : rest.slice(0, next);
     };
-    const noteOf = (h, z) => {
-      const mm = /<p class="glmpack-band-empty">([^<]*)<\/p>/.exec(bandOf(h, z));
-      return mm ? mm[1] : null;
-    };
     ok(emptyM.rows.filter(r => r.zone === 'lid').length === 2,
       'a map and a headlamp both derive to the LID from their TYPE alone');
-    ok(noteOf(emptyHtml, 'lid') === null, 'so the lid prints no empty note at all');
+    ok(emptyHtml.indexOf('glmpack-band-empty') === -1, 'empty zones render no empty-zone label');
     ok(/class="glmpack-item[^"]*" data-row="Map &amp; Compass" data-zone="lid"/.test(emptyHtml),
       'the map is a box drawn IN the lid band, like every other row');
-    ok(noteOf(emptyHtml, 'belt') === null, 'while the belt IS empty — nothing derives to it');
     /* The belt is the user's own pocket and NOTHING in the app can set a Pack
        zone on an item, so the old "set a Pack zone" line described a control
        that does not exist (user report 2026-11-25). It prints no note at all. */
     ok(emptyHtml.indexOf('set a Pack zone') === -1,
       'no surface offers a Pack zone control the app does not have');
-    ok(!/Nothing packed in this zone/.test(noteOf(emptyHtml, 'belt') || ''),
-      'and the belt is not blamed with the generic empty line either');
 
     /* SHAPE — the rule the flat figure could not state. Read each item's shape and
        drawn size back out of the markup, keyed by row. */
