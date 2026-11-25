@@ -2079,8 +2079,17 @@
         if (isCatBucket) {
           label = key;
         } else {
+          // A SUBCATEGORY HEADER NAMES BOTH HALVES (user report 2026-11-25:
+          // "we are missing the category here, it only shows the subcategory").
+          // "Headlamp" alone is not an address: the same leaf exists under more
+          // than one category, and the flat subcategory mode has no parent header
+          // above it to supply the missing half — unlike the nested activity tree,
+          // where the category is the row above. The leaf still sorts and files
+          // exactly as before; only the visible label gained its parent.
           var subLeaf = _canonSubName(key);
-          label = _subCatDisplayLabel(subLeaf || key);
+          var subParent = _subParentCat(key);
+          var subLabel = _subCatDisplayLabel(subLeaf || key);
+          label = subParent ? (_catLabel(subParent) + ' \u203A ' + subLabel) : subLabel;
         }
         iconHtml = isCatBucket
           ? _catIcon(key)
@@ -4677,7 +4686,11 @@
       var dir = (_activeTableSort && _activeTableSort.field === field && _activeTableSort.dir === 'asc') ? 'desc' : 'asc';
       _activeTableSort = { field: field, dir: dir };
       _writePref('td_gc_sort', JSON.stringify(_activeTableSort));
-      applySort(field, dir);
+      // The DOM pass is an optimisation of the re-render below, never a
+      // precondition for it: if a view it walks is not on screen (a hidden table,
+      // or the grouping the user just left), the model sort inside mount() still
+      // has to run — otherwise the header updates aria-sort and nothing moves.
+      try { applySort(field, dir); } catch (_) {}
       _syncClosetGroupHeaders(slotEl);
       // The model order is what every view renders (see _sortGroupItems), so
       // rebuild the panel: DOM shuffling alone left the rows of each group in
@@ -4701,7 +4714,7 @@
     // Re-apply any previously chosen sort after this mount's render + bind
     // (keeps a header sort sticky across re-renders, like the filters).
     if (_activeTableSort) {
-      applySort(_activeTableSort.field, _activeTableSort.dir);
+      try { applySort(_activeTableSort.field, _activeTableSort.dir); } catch (_) {}
       _syncClosetGroupHeaders(slotEl);
     }
 
