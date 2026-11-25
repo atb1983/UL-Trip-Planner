@@ -499,6 +499,19 @@
     if (tx && typeof tx.color === 'function') return tx.color(cat);
     return '#38bdf8';
   }
+  // Canonical SUBCATEGORY tint (user request 2026-11-25): a subcategory group
+  // borrows its category's hue and takes its own shade of it
+  // (GearTaxonomy.subColor), so the group bands read as one family — the same
+  // shade the pack's subcategory badge paints. Falls back to the category tint
+  // when the taxonomy bridge is absent, which is the old behaviour.
+  function _subColorFor(cat, sub) {
+    var tx = _tax();
+    if (tx && typeof tx.subColor === 'function') {
+      var c = tx.subColor(cat, sub);
+      if (c) return c;
+    }
+    return _catColor(cat);
+  }
 
   // Donut ring = the closet's weight split across its categories. The top four
   // categories fill the ring; anything left is a neutral remainder arc. This
@@ -2062,10 +2075,20 @@
         label = key;
         iconHtml = _catIcon(key);
       }
-      // Canonical tint per group (user request): category/subcategory groups
-      // carry their category's GearTaxonomy color ('Clothing 🧥>Active Layer'
-      // normalizes to the Clothing tint); activity groups have none (neutral).
-      var tint = (groupBy === 'activity') ? '' : _catColor(key);
+      // Canonical tint per group (user request): a CATEGORY group carries the
+      // category colour; a SUBCATEGORY group carries that sub's shade of it
+      // ('Clothing 🧥>Active Layer' → Clothing's blue grading); activity groups
+      // are neutral. One owner for the shades (GearTaxonomy.subColor), so the
+      // closet band and the pack badge cannot drift into two palettes.
+      var tint = '';
+      if (groupBy === 'subcategory') {
+        var sepIdx = key.indexOf('>');
+        tint = (!isCatBucket && sepIdx !== -1)
+          ? _subColorFor(key.slice(0, sepIdx).trim(), key.slice(sepIdx + 1).trim())
+          : _catColor(key);
+      } else if (groupBy !== 'activity') {
+        tint = _catColor(key);
+      }
       groups.push({ key: key, label: label, iconHtml: iconHtml, tint: tint, items: map[key] });
     }
     // Category and subcategory sections follow the taxonomy's reading order.
@@ -2212,7 +2235,7 @@
         iconHtml: isCatBucket
           ? _catIcon(key)
           : (firstRow ? (_subCatIcon(firstRow) || '🏷️') : '🏷️'),
-        tint: _catColor(key),
+        tint: isCatBucket ? _catColor(key) : _subColorFor(catKey, child || key),
         items: map[key],
         cat: catKey,
         sub: child

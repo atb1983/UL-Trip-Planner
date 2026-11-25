@@ -950,6 +950,80 @@ function color(key) {
   return m ? m.color : '#94a3b8';
 }
 
+/* ── Subcategory tints ────────────────────────────────────────────────
+   A subcategory does not own a colour of its own: it borrows its CATEGORY's
+   hue and takes one shade of it, so a category reads as one family (Head and
+   Gloves are two blues of Clothing, not a sky blue and a pink). The ramp is
+   index-based over the canonical `subs` order, which makes it deterministic:
+   the closet group band, the pack detail badge and every other surface that
+   asks this function paint the SAME shade for the same sub. Before this the
+   pack used the layer-strip role colour while the closet used the flat
+   category tint, so one subcategory had two unrelated colours. */
+function _hexToHsl(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  const r = ((n >> 16) & 255) / 255;
+  const g = ((n >> 8) & 255) / 255;
+  const b = (n & 255) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  let h = 0;
+  let s = 0;
+  if (d) {
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+  }
+  return { h: h, s: s * 100, l: l * 100 };
+}
+
+function _hslToHex(h, s, l) {
+  const hh = (((h % 360) + 360) % 360) / 360;
+  const ss = Math.min(100, Math.max(0, s)) / 100;
+  const ll = Math.min(100, Math.max(0, l)) / 100;
+  const ch = (n) => {
+    const k = (n + hh * 12) % 12;
+    const a = ss * Math.min(ll, 1 - ll);
+    return Math.round((ll - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255)
+      .toString(16).padStart(2, '0');
+  };
+  return '#' + ch(0) + ch(8) + ch(4);
+}
+
+/** The canonical shade of a subcategory: `key` may be the category key or a
+ *  full 'Parent>Sub' token, and `sub` the sub name (optional then). Returns the
+ *  category colour for an unknown/empty sub, so a caller never paints a
+ *  neighbour category's hue. */
+function subColor(key, sub) {
+  const rawKey = String(key == null ? '' : key).trim();
+  const catPart = rawKey.indexOf('>') !== -1 ? rawKey.split('>')[0].trim() : rawKey;
+  const rawSub = String(sub == null ? '' : sub).trim()
+    || (rawKey.indexOf('>') !== -1 ? rawKey.split('>').slice(1).join('>').trim() : '');
+  const catKey = normalizeCategory(catPart);
+  const m = meta(catKey);
+  const base = m ? m.color : '#94a3b8';
+  const list = (m && Array.isArray(m.subs)) ? m.subs : [];
+  const segs = _tokenSegments(rawSub);
+  const want = (segs.length ? segs[segs.length - 1] : rawSub).toLowerCase();
+  const idx = want ? list.findIndex((s) => String(s).toLowerCase() === want) : -1;
+  if (idx < 0 || !list.length) return base;
+  const hsl = _hexToHsl(base);
+  if (!hsl) return base;
+  const t = list.length > 1 ? idx / (list.length - 1) : 0;
+  // Same hue family (a narrow rotation), graded light → deep so neighbouring
+  // subs are visibly different. Saturation gets a floor so a low-chroma
+  // category (Other is slate) still separates its subs by more than lightness.
+  const hue = hsl.h - 10 + 20 * t;
+  const sat = Math.min(94, Math.max(24, hsl.s + 6 - 12 * t));
+  const lig = 79 - 22 * t;
+  return _hslToHex(hue, sat, lig);
+}
+
 function subs(key) {
   const m = meta(key);
   return m ? m.subs.slice() : [];
@@ -1062,6 +1136,7 @@ const GearTaxonomy = {
   CATEGORY_ICON_NAMES,
   SUBCATEGORY_ICON_NAMES,
   color,
+  subColor,
   subs,
   storageId,
 };

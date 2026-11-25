@@ -141,8 +141,10 @@
       // Category + subcategory BADGES (user: "the ACTIVE could be a badge
       // with an icon (subcategory) we need the category (clothing) as well
       // before the active") — icon pills in a wrap row. The category badge
-      // carries its canonical category color inline (caller-provided), the
-      // sub badge is neutral here and layer-colored in the pack.
+      // carries its canonical category color inline (caller-provided). The sub
+      // badge is neutral by default; callers that know the category pass the
+      // canonical graded shade (GearTaxonomy.subColor), so one subcategory is
+      // the same shade of its category everywhere.
       '.gid-pop .gid-tax { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px; } ' +
       '.gid-pop .gid-badge { display:inline-flex; align-items:center; gap:4px; font-size:8.5px; font-weight:800; letter-spacing:0.2px; padding:3px 8px; border-radius:99px; border:1px solid; white-space:nowrap; } ' +
       '.gid-pop .gid-badge-sub { background:rgba(255,255,255,0.06); color:var(--text-secondary,#cbd5e1); border-color:rgba(255,255,255,0.16); } ' +

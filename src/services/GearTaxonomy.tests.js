@@ -82,6 +82,34 @@ function run() {
   assert.equal(svgTax.storageId('Clothing'), 'Clothing 🧥', 'chrome marks never leak into the stored id');
   assert.equal(t.color('Cook & Hydration'), '#f472b6', 'Cook & Hydration color');
   assert.equal(t.color('Unknown Category'), '#94a3b8', 'unknown color → neutral fallback');
+
+  // Subcategory tints (user request 2026-11-25): every sub borrows its OWN
+  // category's hue and gets its own shade — a grading inside the family, not a
+  // second palette. Deterministic, so every surface that asks paints the same
+  // shade for the same sub.
+  const _hueOf = (hex) => {
+    const n = parseInt(String(hex).slice(1), 16);
+    const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (!d) return 0;
+    let h;
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    return (h * 60 + 360) % 360;
+  };
+  const _hueGap = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  const cSubs = t.subs('Clothing');
+  const cShades = cSubs.map((s) => t.subColor('Clothing', s));
+  assert.equal(new Set(cShades).size, cSubs.length, 'every Clothing subcategory has its own shade');
+  assert.ok(cShades.every((c) => /^#[0-9a-f]{6}$/i.test(c)), 'shades are plain hex colours');
+  const cBaseHue = _hueOf(t.color('Clothing'));
+  assert.ok(cShades.every((c) => _hueGap(_hueOf(c), cBaseHue) <= 45),
+    '…and every shade stays inside the category hue family');
+  assert.equal(t.subColor('Clothing', 'Active Layer'), t.subColor('Clothing 🧥>Active Layer'),
+    'a full Parent>Sub token resolves exactly like (category, sub)');
+  assert.equal(t.subColor('Clothing', 'Not A Sub'), t.color('Clothing'),
+    'an unknown sub answers the category colour, never a neighbour\'s hue');
   assert.equal(t.storageId('Shelter'), 'Shelter ⛺', 'storage id is emoji-suffixed');
   assert.equal(t.storageId('Cook & Hydration'), 'Cook & Hydration 🍳', 'storage id carries the icon');
 
