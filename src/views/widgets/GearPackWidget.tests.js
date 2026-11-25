@@ -21686,6 +21686,47 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'a stored plan meal is listed once, not once per derivation (got ' + occurrences + ')');
   });
 
+  // Backpack specs are CLOSET data: a pack row (the plan/API list) carries no
+  // isBackpack/capacityL/comfortWeightG, so the dialog payload has to resolve
+  // them from the owned closet row or the form reopens blank every time — and a
+  // weight-sync payload that omits them makes the sheets mirror clear them
+  // (user report 2026-11-25: "I filled in … but when I saved it and open it
+  // again the values are gone").
+  await tester.group('a pack edit payload carries the closet backpack specs', (t) => {
+    const packName = 'Backpack Black/Blue Aonijie Running 18L Fastpacking';
+    const sb = buildSandbox({
+      gear: [{
+        name: packName, category: 'Backpack', weight: 325,
+        isBackpack: true, capacityL: 18, comfortWeightG: 12000, packZone: 'core',
+      }],
+      storage: { 'td_gear_checklist': JSON.stringify({ [packName]: true }) },
+    });
+    const editCalls = [];
+    sb.sandbox.window.globalShowEditGearModal = function (data) { editCalls.push(data); };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    slot._card.fire('click', {
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-edit]' ? { getAttribute: function () { return packName; } } : null;
+        },
+      },
+    });
+    const item = editCalls[0];
+    t.assert(item && item.capacityL === 18 && item.comfortWeightG === 12000
+      && item.isBackpack === true && item.packZone === 'core',
+      'edit tap hands the dialog the closet specs (got ' + JSON.stringify(item) + ')');
+    // BOTH payload builders, pinned at the source: the dialog's item payload
+    // resolves the specs through the owned closet row, and the weight-only sync
+    // payload carries them too — the server's sheets mirror writes '' for an
+    // absent spec, so omission CLEARS the pack's capacity and comfort load.
+    t.assert(/function _itemForDialog[\s\S]*?_findOwnedClosetItem[\s\S]*?capacityL:[\s\S]*?comfortWeightG:/.test(mjsSrc),
+      'the dialog payload resolves capacity/comfort from the owned closet row');
+    t.assert(/function _closetPayloadForWeight[\s\S]*?isBackpack:[\s\S]*?capacityL:[\s\S]*?comfortWeightG:/.test(mjsSrc),
+      'the weight-sync payload carries the backpack specs as well');
+  });
+
   return tester.report();
 }
 

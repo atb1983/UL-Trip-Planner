@@ -547,7 +547,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       bestForTemp: it.bestForTemp != null ? it.bestForTemp : 'any',
       bestForActivity: it.bestForActivity != null ? it.bestForActivity : 'any',
       weight: Number(gramsC) || 0,
-      tags: Array.isArray(it.tags) ? it.tags.slice() : []
+      tags: Array.isArray(it.tags) ? it.tags.slice() : [],
+      // The backpack specs travel with every edit payload, even one whose
+      // SUBJECT is the weight: the server's sheets mirror writes '' for an
+      // absent spec, so omitting them here cleared the capacity and comfort
+      // load of the pack whose weight the user just synced.
+      isBackpack: it.isBackpack === true ? true : undefined,
+      capacityL: it.capacityL != null ? it.capacityL : undefined,
+      comfortWeightG: it.comfortWeightG != null ? it.comfortWeightG : undefined,
+      packZone: it.packZone != null ? it.packZone : undefined
     };
   }
 
@@ -1272,6 +1280,21 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   function _itemForDialog(it) {
     if (!it) return null;
     var n = it.name || it.item || it._name || '';
+    // BACKPACK SPECS COME FROM THE CLOSET, NOT THE PACK ROW (user report
+    // 2026-11-25: "I filled in [capacity + comfort weight] but when I saved it
+    // and open it again the values are gone"). This payload omitted
+    // isBackpack/capacityL/comfortWeightG entirely, so the dialog opened the
+    // pack with an empty specs row every time, however often the save had
+    // persisted them — and a second save from that blank form wrote the
+    // blanks back. Pack rows are drawn from the plan/API list, which does not
+    // carry the closet's spec columns, so resolve each field through the owned
+    // closet row when the row under the cursor has none.
+    var owned = _findOwnedClosetItem(n) || {};
+    var spec = function (key) { return it[key] != null ? it[key] : owned[key]; };
+    var bpFlag = spec('isBackpack');
+    var capL = spec('capacityL');
+    var comfortG = spec('comfortWeightG');
+    var zone = spec('packZone');
     return {
       name: n,
       item: it.item || it.name || n,
@@ -1286,7 +1309,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       url: it.url || '',
       tags: it.tags || [],
       quantity: it.quantity || 1,
-      unit: it.unit || 'g'
+      unit: it.unit || 'g',
+      isBackpack: bpFlag === true ? true : undefined,
+      capacityL: (capL != null && capL !== '' && !isNaN(Number(capL))) ? Number(capL) : undefined,
+      comfortWeightG: (comfortG != null && comfortG !== '' && !isNaN(Number(comfortG))) ? Number(comfortG) : undefined,
+      packZone: zone != null && String(zone).trim() !== '' ? String(zone).trim().toLowerCase() : undefined
     };
   }
 
