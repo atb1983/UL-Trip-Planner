@@ -1543,6 +1543,39 @@ await tester.group('the NOT-IN-CLOSET warning has MOVED to the pack advisory (no
       'Confirm calls props.onConfirmed so a hosting surface (the Edit Pack modal) can dismiss itself');
   });
 
+  // The user's own pack — an 18 L fastpacking vest that states its size in its
+  // NAME and fills no comfort figure — must measure against 18 × 100 g = 1.8 kg,
+  // not the 4.5 kg ultralight constant (user request 2026-11-25: "it should be
+  // based on the liters of the backpack and the comfortable parametres of that
+  // backpack (if filled)").
+  await tester.group('the BPW target is the packed pack\u2019s (litres, else comfort)', (t) => {
+    const packName = 'Backpack Black/Blue Aonijie Running 18L Fastpacking';
+    const sb = buildSandbox({
+      lastApiResult: { totalList: [{ name: packName, weight: 325, weightType: 0, isBackpack: true }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ [packName]: true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearWeightWidget(slot);
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('under the 1.8 kg target') !== -1,
+      '18 L pack → 1.8 kg target (got ' + (html.match(/gw-note-[a-z]+">[^<]+/) || ['missing'])[0] + ')');
+    t.assert(html.indexOf('4.5 kg target') === -1,
+      '…and never the hardcoded ultralight constant');
+
+    // A FILLED comfort load outranks the litre ratio — it is the maker's own
+    // number for what the pack carries well.
+    const sbComfy = buildSandbox({
+      lastApiResult: { totalList: [{ name: 'Osprey Exos 45', weight: 1000, weightType: 0, isBackpack: true, capacityL: 45, comfortWeightG: 3000 }] },
+      storage: { 'td_gear_checklist': JSON.stringify({ 'Osprey Exos 45': true }) },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbComfy.sandbox);
+    const slotComfy = buildMockSlot();
+    sbComfy.sandbox.window.mountGearWeightWidget(slotComfy);
+    t.assert(slotComfy._innerHTML.indexOf('under the 3.0 kg target') !== -1,
+      'filled comfort load outranks litres (got ' + (slotComfy._innerHTML.match(/gw-note-[a-z]+">[^<]+/) || ['missing'])[0] + ')');
+  });
+
   await tester.group('unmount clears the slot', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
