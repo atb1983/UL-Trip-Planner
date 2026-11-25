@@ -1887,7 +1887,11 @@
   // GearEditDialog includes cannot `import`, so the range DISPLAY preference
   // (which ranges the temperature picker offers) rides on the existing gear
   // bridge instead of adding a new window global. Default: every range shown.
-  import * as __gearTempBands from '/src/services/GearTempBands.mjs';
+  // `/js/services/` is the SERVED copy (sync:esm mirrors src/services → public/js/services),
+  // and the only one the dev server may hand out: `/src/services/…` is outside
+  // `server.fs.allow` and 403s. It is also the URL GearKit above resolves to, so
+  // both imports share one module instance.
+  import * as __gearTempBands from '/js/services/GearTempBands.mjs';
   if (typeof window !== 'undefined' && window.GearKit) window.GearKit.gearBands = __gearTempBands;
   // WeatherGrades — the app's ONE weather grading (wind / rain / humidity /
   // temperature colour thresholds). It was served and precached
