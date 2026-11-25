@@ -1345,9 +1345,19 @@ const run = async () => {
     /* NINE guidance rules, and only rule 1 carries a SOURCE line \u2014 the one place a
        rule points back at what the figure actually does. */
     ok((html.match(/class="glm-rule"/g) || []).length === 9, 'nine guidance rules (' + (html.match(/class="glm-rule"/g) || []).length + ')');
-    // Guidance rules are scannable disclosures without an extra per-rule chevron glyph.
-    ok(!/class="glm-rule-chev/.test(html),
-      'guidance rules render without the extra rule chevron glyph');
+    // Each rule owns the app's canonical disclosure chip (`.wg-sec-chevron`
+    // shape): a 24px circle that points down when open and rotates right when
+    // closed, instead of the browser's default marker.
+    ok((html.match(/class="glm-rule-chev wg-sec-chevron"/g) || []).length === 9,
+      'every guidance rule carries the canonical chevron chip (' + (html.match(/class="glm-rule-chev/g) || []).length + ')');
+    ok(html.indexOf('<span class="glm-rule-chev wg-sec-chevron" aria-hidden="true">\u25be</span>') !== -1,
+      'the chevron chip is the shared down-pointing glyph, hidden from the accessibility tree');
+    ok(/\.glm-rule-chev\{[^}]*width:24px;height:24px;border-radius:50%/.test(SRC),
+      'the chip is the canonical 24px circular disclosure');
+    ok(/\.glm-rule:not\(\[open\]\) \.glm-rule-chev\{transform:rotate\(-90deg\)/.test(SRC),
+      'and it rotates right while the rule is collapsed');
+    ok(/@media \(prefers-reduced-motion:reduce\)\{\.glm-rule-chev\{transition:none\}\}/.test(SRC),
+      'the chevron rotation respects reduced motion');
     ok(/\.glm-rule-sum\{[^}]*align-items:center/.test(SRC),
       'the rule summary keeps its icon and copy aligned');
     ok((html.match(/class="glm-src"/g) || []).length === 1, 'exactly one rule carries a source line, and it is the one the figure implements');
