@@ -1448,7 +1448,7 @@ async function runTests() {
       'the popover\'s empty-state prompt is now a chip on this card');
     t.assert(empty.indexOf('gp-bp-chip--info') !== -1,
       'and it carries the info treatment (instructional, not a warning)');
-    t.assert(empty.indexOf('Base Pack Weight') !== -1 && empty.indexOf('4.5 kg UL target') !== -1,
+    t.assert(empty.indexOf('Base Pack Weight') !== -1 && empty.indexOf('4.5 kg target') !== -1,
       'the caption states the load the advice is about when no pack is packed');
     t.assert(empty.indexOf('30 L') === -1,
       'and states no capacity it cannot measure');
@@ -1471,6 +1471,34 @@ async function runTests() {
     t.assert(bpOnly.indexOf('Heaviest carry:') !== -1
       && bpOnly.indexOf('pack your gear and this will flag') === -1,
       'one empty-state message, not two lines saying the same thing');
+
+    // 1d. THE TARGET COMES FROM THE SELECTED BACKPACK (user report 2026-11-25:
+    //     the card "should be based on the selected backpack, and not in a
+    //     hardcoded value"). A stated comfort load wins; a pack that states
+    //     only its size uses 100 g per litre; only with no pack at all is the
+    //     canonical 4.5 kg ultralight figure stated.
+    const comfortWins = sb.sandbox._buildBackpackAdvisory([
+      { name: 'Exos 45 L', weight: 300, capacityL: 45, comfortWeightG: 1000, category: 'Backpack' },
+      { name: 'Stove', weight: 300, category: 'Cook & Hydration' },
+      { name: 'Cookware', weight: 300, category: 'Cook & Hydration' },
+      { name: 'Water Filter', weight: 300, category: 'Cook & Hydration' },
+      { name: 'Food Bag', weight: 300, category: 'Cook & Hydration' },
+      // A fifth CARRY row: the four above total 900 g once the Food Bag is
+      // bucketed as a consumable, which is under the 1.0 kg comfort load and
+      // so would never cross the target these assertions are about.
+      { name: 'Spork', weight: 300, category: 'Cook & Hydration' },
+    ], { 'Exos 45 L': true, Stove: true, Cookware: true, 'Water Filter': true, 'Food Bag': true, Spork: true });
+    t.assert(comfortWins.indexOf('Over the 1.0 kg target') !== -1,
+      'a pack\u2019s stated comfort load is the target');
+    t.assert(comfortWins.indexOf('4.5 kg') === -1,
+      'and the hardcoded 4.5 kg does not override the pack’s own figure');
+    const sizeDerived = sb.sandbox._buildBackpackAdvisory([
+      { name: 'Hip Pack 5 L', weight: 200, category: 'Backpack' },
+      { name: 'Snacks', weight: 300, category: 'Cook & Hydration' },
+      { name: 'Liner', weight: 300, category: 'Sleep' },
+    ], { 'Hip Pack 5 L': true, Snacks: true, Liner: true });
+    t.assert(sizeDerived.indexOf('Over the 0.5 kg target') !== -1,
+      'a pack that states only its size measures against 100 g per litre (5 L → 0.5 kg)');
 
     // 2. A packed backpack over its comfort load, carrying more than the UL
     //    base target: ONE card, BOTH subjects — the capacity call and the
@@ -15835,6 +15863,18 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'and it keeps the card\'s own blocks (meals / hydration & essentials)');
     t.assert((html.match(/data-gp-item="Water Carry 1\.0L"/g) || []).length === 1,
       'a plan row renders once — in the plan section, never duplicated beside it');
+    // THE SECTION FOLLOWS THE PANEL, NOT ITS MOUNT-TIME SNAPSHOT (user report
+    // 2026-11-25: the pack's plan section "shows stale rows … it is not
+    // synched", while the Hydration & Nutrition panel showed the current
+    // plan). The panel announces on `window`; the pack listened on `document`
+    // only, so freeze / recalculate / step announcements went unheard. Meal
+    // picks and stepped amounts have their own announcements as well.
+    t.assert(/window\.addEventListener\('td:hydration-changed', _gpHydOnChange\)/.test(mjsSrc),
+      'the pack hears the planner\u2019s plan announcement on window, not document only');
+    t.assert(/window\.addEventListener\('td:meals-changed', _gpOnDraftSaved\)/.test(mjsSrc),
+      'a meal pick repaints the plan section (same rows as the panel)');
+    t.assert(/window\.addEventListener\('td:hnp-plan-adjust-changed', _gpOnDraftSaved\)/.test(mjsSrc),
+      'a stepped amount repaints the plan section');
     t.assert(cookGroup.indexOf('data-gp-item="Water Carry 1.0L"') === -1
       && cookGroup.indexOf('data-gp-item="Electrolyte Tabs x2"') === -1,
       'the Cook & Hydration group carries gear only — no plan rows are added there');

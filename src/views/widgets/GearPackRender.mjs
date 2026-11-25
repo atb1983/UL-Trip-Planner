@@ -1353,9 +1353,39 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
   // latter component"). Returns `{ chip, carryG, targetG }`; `chip` is '' when
   // there is nothing to advise (a pack inside the target says so in its own
   // numbers and must not repeat itself).
-  function _baseWeightAdvice(items, packed) {
+  // THE TARGET IS THE SELECTED BACKPACK'S, not a constant (user request
+  // 2026-11-25: "this should be based on the selected backpack, and not in a
+  // hardcoded value"). Two facts the pack itself states, in order of authority:
+  //   1. its COMFORT LOAD (`comfortWeightG`) — the maker's own figure for what
+  //      this pack carries well;
+  //   2. else its SIZE at 100 g of base weight per litre, the ratio the 4.5 kg
+  //      ultralight figure has always implied (45 L → 4.5 kg), so a 30 L pack
+  //      measures against 3.0 kg and a 60 L pack against 6.0 kg.
+  // With no backpack packed there is no pack to derive from, and the canonical
+  // ultralight constant is the honest fallback (it is the trip's target, not a
+  // claim about a pack nobody selected).
+  function _bpTargetG(bp) {
+    var packG = Number(bp && bp.comfortWeightG);
+    if (bp && bp.comfortWeightG != null && isFinite(packG) && packG > 0) return Math.round(packG);
+    var capL = packCapacityL(bp);
+    if (capL != null && capL > 0) return Math.round(capL * 100);
     var GLC = (typeof window !== 'undefined') ? window.GearLogicCore : null;
-    var targetG = (GLC && GLC.UL_BASE_TARGET_GRAMS) || 4500;
+    return (GLC && GLC.UL_BASE_TARGET_GRAMS) || 4500;
+  }
+
+  // Advisory copy carries the target as `{target}`: the number comes from the
+  // pack, so it cannot be baked into the dictionary string (the old strings
+  // said "4.5 kg" in both locales and overrode the computed fallback).
+  function _bpTargetText(key, fallback, targetKg) {
+    var s = _tR(key, fallback);
+    return String(s == null ? '' : s).split('{target}').join(String(targetKg));
+  }
+
+  function _baseWeightAdvice(items, packed, targetGIn) {
+    var GLC = (typeof window !== 'undefined') ? window.GearLogicCore : null;
+    // The caller passes the NUMBER it derived from the selected pack; a direct
+    // reader (or an older call) still gets the no-pack fallback.
+    var targetG = (typeof targetGIn === 'number' && targetGIn > 0) ? targetGIn : _bpTargetG(null);
     var targetKg = (targetG / 1000).toFixed(1);
     var list = [];
     var src = items || [];
@@ -1381,8 +1411,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     var out = { chip: '', carryG: s.carryWt || 0, targetG: targetG };
     if (!s.packedCount) {
       out.chip = '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128161;</span>' +
-        '<span>' + _esc(_tR('widget.gearPack.advisory.selectToCalculate',
-          'Select items in the checklist to calculate your Base Pack Weight against the ' + targetKg + ' kg target.')) + '</span></div>';
+        '<span>' + _esc(_bpTargetText('widget.gearPack.advisory.selectToCalculate',
+          'Select items in the checklist to calculate your Base Pack Weight against the {target} kg target.', targetKg)) + '</span></div>';
       return out;
     }
     if (!s.carryWt) {
@@ -1395,11 +1425,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         ? '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128161;</span>' +
           '<span><b>' + _esc(_tR('widget.gearPack.advisory.carryNoWeight',
             'Carry items packed, none with a weight yet.')) + '</b> ' +
-          _esc(_tR('widget.gearPack.advisory.carryNoWeightHint',
-            'Add a weight to the checked rows and your base weight appears against the ' + targetKg + ' kg target.')) + '</span></div>'
+          _esc(_bpTargetText('widget.gearPack.advisory.carryNoWeightHint',
+            'Add a weight to the checked rows and your base weight appears against the {target} kg target.', targetKg)) + '</span></div>'
         : '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128161;</span>' +
           '<span><b>' + _esc(_tR('widget.gearPack.advisory.onlyWorn', 'Only worn / consumable gear packed.')) + '</b> ' +
-          _esc(_tR('widget.gearPack.advisory.addCarry', 'Add carry items to evaluate base weight against the ' + targetKg + ' kg UL target.')) + '</span></div>';
+          _esc(_bpTargetText('widget.gearPack.advisory.addCarry', 'Add carry items to evaluate base weight against the {target} kg target.', targetKg)) + '</span></div>';
       return out;
     }
     if (s.carryWt > targetG) {
@@ -1424,7 +1454,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           _esc(_tR('widget.gearPack.advisory.swapHint', 'Swapping it can dial your BPW.')) + '</span></div>';
       } else {
         out.chip = '<div class="gp-bp-chip gp-bp-chip--warn"><span class="ic">&#9888;&#65039;</span>' +
-          '<span><b>' + _esc(_tR('widget.gearPack.advisory.overTarget', 'Over the ' + targetKg + ' kg UL target:')) + '</b> ' +
+          '<span><b>' + _esc(_bpTargetText('widget.gearPack.advisory.overTarget', 'Over the {target} kg target:', targetKg)) + '</b> ' +
           _esc(_tR('widget.gearPack.advisory.overTargetHint', 'move non-essential items or swap to lighter alternatives.')) + '</span></div>';
       }
     }
@@ -1749,7 +1779,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     // capacity verdict was skipped for it (see packCapacityL).
     var capacityL = packCapacityL(bp);
     var comfortG = (bp && bp.comfortWeightG != null && !isNaN(Number(bp.comfortWeightG))) ? Number(bp.comfortWeightG) : null;
-    var load = _baseWeightAdvice(filtered, packed);
+    var load = _baseWeightAdvice(filtered, packed, _bpTargetG(bp));
     // The mode delta: compare Ultralight vs Recommended for this trip.
     // In Ultralight mode the chip is the comparison door (what did this mode buy?).
     // In Recommended mode it offers the saving and a CTA to switch to Ultralight.
@@ -1933,7 +1963,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       // advice is about — the Base Pack Weight against its UL target. NOT the
       // dead-weight branch above: that one has already stated its own caption.
       capLeft = _esc(_tR('widget.gearPack.advisory.baseWeight', 'Base Pack Weight'));
-      capRight = '<b>' + _fmtWt(load.carryG) + '</b> ' + _esc(_tR('widget.gearPack.advisory.ofTarget', 'of the ' + (load.targetG / 1000).toFixed(1) + ' kg UL target'));
+      capRight = '<b>' + _fmtWt(load.carryG) + '</b> ' + _esc(_bpTargetText('widget.gearPack.advisory.ofTarget', 'of the {target} kg target', (load.targetG / 1000).toFixed(1)));
     }
     // Side-panel card (user request): the advisory is an OWN gc-card
     // sibling on the Edit Pack modal's right column — chrome comes from
