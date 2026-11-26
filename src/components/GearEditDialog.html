@@ -2191,7 +2191,7 @@
     const anyOn = has('any');
     out += '<button type="button" class="temp-pill ' + (anyOn ? 'active' : '') + '" data-temp="any"'
       + ' data-multi-val="any" aria-pressed="' + (anyOn ? 'true' : 'false') + '"'
-      + ' title="Selecting this clears specific temperature selections">🌡️ ANY TEMP</button>';
+      + ' title="' + _tempEsc(_uiText('gear.edit.anyTempTitle', 'Selecting this clears specific temperature selections')) + '">' + _tempEsc(_uiText('gear.edit.anyTemp', '🌡️ ANY TEMP')) + '</button>';
     return out;
   }
   /** A token's label, from the same table the pills are drawn from. */
@@ -3305,7 +3305,7 @@
             ${_fieldLabel('svgTag', _uiText('gear.edit.itemName', 'Item name'), { required: true })}
             <div class="item-name-row">
               <div class="popover-anchor">
-                <button type="button" class="image-avatar-trigger" id="avatar-btn" title="Click to attach item photo" aria-haspopup="dialog" aria-expanded="false">
+                <button type="button" class="image-avatar-trigger" id="avatar-btn" title="${_uiText('gear.edit.attachPhoto', 'Click to attach item photo')}" aria-haspopup="dialog" aria-expanded="false">
                   <span id="avatar-icon" style="font-size: 18px; ${avatarPreviewUrl ? 'display:none;' : ''}">📷</span>
                   <img id="avatar-img-preview" src="${avatarPreviewUrl}" style="${avatarPreviewUrl ? 'display:block;' : 'display:none;'}" alt="Preview" referrerpolicy="no-referrer" decoding="async">
                 </button>
@@ -3346,8 +3346,8 @@
                    the error from the control itself. -->
               <input type="text" class="std-input" id="edit-gear-name" aria-label="${_uiText('gear.edit.itemName', 'Item name')}" aria-required="true" aria-describedby="edit-gear-name-error" aria-invalid="false" placeholder="${_uiText('gear.edit.itemNamePlaceholder', 'Item Name (e.g. Therm-a-Rest NeoAir XLite NXT)')}" value="${currentName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}" required>
 
-              <button type="button" class="magic-wand-btn" id="magic-wand-trigger" title="Auto-detect specs from name">
-                <span class="magic-wand-txt"><img class="magic-wand-img" src="assets/svg/robot.svg" alt="" aria-hidden="true" draggable="false"> Auto-Fill</span>
+              <button type="button" class="magic-wand-btn" id="magic-wand-trigger" title="${_uiText('gear.edit.autoDetectTitle', 'Auto-detect specs from name')}">
+                <span class="magic-wand-txt"><img class="magic-wand-img" src="assets/svg/robot.svg" alt="" aria-hidden="true" draggable="false"> ${_uiText('gear.edit.autoFill', 'Auto-Fill')}</span>
               </button>
             </div>
             <span id="edit-gear-name-error" class="emc-field-error" role="alert">${_uiText('gear.edit.nameRequired', 'Item name is required.')}</span>
@@ -3429,7 +3429,7 @@
                          aria-label="Weight" placeholder="" value="${displayWeight}" />
                   <span class="cp-metric-pill-unit" id="weight-display-unit" aria-hidden="true">${currentWeightUnit}</span>
                 </span>
-                <button type="button" class="cp-metric-pill-pick" id="weight-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Fine-tune weight" title="Fine-tune weight">▾</button>
+                <button type="button" class="cp-metric-pill-pick" id="weight-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="${_uiText('gear.edit.fineTuneWeight', 'Fine-tune weight')}" title="${_uiText('gear.edit.fineTuneWeight', 'Fine-tune weight')}">▾</button>
               </div>
               <div class="popover-box" id="weight-popover" style="left: 0; top: 52px; width: 300px;">
                 <div class="popover-header">
@@ -3521,7 +3521,7 @@
                              aria-label="Capacity (L)" placeholder="" value="${bpCapacityVal !== null ? bpCapacityVal : ''}" />
                       <span class="cp-metric-pill-unit" aria-hidden="true">L</span>
                     </span>
-                    <button type="button" class="cp-metric-pill-pick" id="bp-capacity-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Pick capacity" title="Pick capacity">▾</button>
+                    <button type="button" class="cp-metric-pill-pick" id="bp-capacity-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="${_uiText('gear.edit.pickCapacity', 'Pick capacity')}" title="${_uiText('gear.edit.pickCapacity', 'Pick capacity')}">▾</button>
                   </div>
                   <div class="popover-box" id="bp-capacity-popover" style="left:0; top:52px; width:270px;">
                     <div class="popover-header">
@@ -3545,7 +3545,7 @@
                              aria-label="Comfort weight (kg)" placeholder="" value="${bpComfortKgVal !== null ? bpComfortKgVal : ''}" />
                       <span class="cp-metric-pill-unit" aria-hidden="true">kg</span>
                     </span>
-                    <button type="button" class="cp-metric-pill-pick" id="bp-comfort-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Pick comfort weight" title="Pick comfort weight">▾</button>
+                    <button type="button" class="cp-metric-pill-pick" id="bp-comfort-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="${_uiText('gear.edit.pickComfortWeight', 'Pick comfort weight')}" title="${_uiText('gear.edit.pickComfortWeight', 'Pick comfort weight')}">▾</button>
                   </div>
                   <div class="popover-box" id="bp-comfort-popover" style="left:0; top:52px; width:300px;">
                     <div class="popover-header">
