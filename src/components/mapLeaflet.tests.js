@@ -465,12 +465,12 @@ function run() {
     {
       const start = mapViewFile.indexOf('function renderSingleMarker');
       const singleSrc = mapViewFile.slice(start, mapViewFile.indexOf('\n  function renderMultiMarkers', start));
-      t.assert(start !== -1 && /ml\.makeLocationMarker\(L, lat, lon, \{ label: label \}\)/.test(singleSrc),
-        'renderSingleMarker draws the canonical location pin through the seam');
+      t.assert(start !== -1 && /ml\.makeLocationMarker\(L, lat, lon, \{ label: label, variant: 'selected' \}\)/.test(singleSrc),
+        'renderSingleMarker draws the canonical location pin through the seam — as the SELECTED-place variant');
       t.assert(!/mapview-dest-marker|#e67e22/.test(singleSrc),
         'the single-location marker never uses a route marker (destination class / orange)');
-      t.assert(/#06b6d4/.test(singleSrc),
-        'the seam-less fallback pin keeps the location accent, not a route colour');
+      t.assert(/#f59e0b/.test(singleSrc),
+        'the seam-less fallback pin keeps the selected-place gold (not the home cyan, not a route colour)');
       t.assert(/label: label/.test(singleSrc) && /panel\.map\.locationPin/.test(singleSrc),
         'the text-free pin is given an accessible name (i18n panel.map.locationPin)');
     }
@@ -486,6 +486,12 @@ function run() {
       t.assert(!/\.mapview-loc-pin-body \{[^}]*content:/.test(pinCss)
         && !/\.mapview-loc-pin-body \{[^}]*content\s*:/.test(pinCss),
         'the location pin body paints no text content (no number inside the pin)');
+      // A selected place is not the home base: different colour, still ring, and
+      // the pulsing halo stays the home base's own signature (user request).
+      t.assert(/\.mapview-loc-pin--selected \.mapview-loc-pin-body \{[^}]*background: #f59e0b/.test(pinCss),
+        'the selected-place pin is a different colour from the cyan home pin');
+      t.assert(/\.mapview-loc-pin--selected \.mapview-loc-pin-halo \{[^}]*border: 2px solid/.test(pinCss),
+        '...and wears a still ring instead of the home pin\u2019s halo');
 
       const singlePlaceHosts = [
         path.join(__dirname, 'SetLocationPicker.mjs'),

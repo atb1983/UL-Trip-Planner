@@ -3008,6 +3008,9 @@ import {
     var label = _t('panel.map.homeBase', 'Home base');
     var name = home && home.name ? _friendlyName(home.name) : '';
     var marker = window.mapLeaflet.makeLocationMarker(L, lat, lon, {
+      // Explicit: this is the HOME pin (cyan, pulsing). A selected point wears
+      // the gold 'selected' variant instead, so the two can never be mistaken.
+      variant: 'home',
       label: name ? label + ' · ' + name : label
     });
     if (!marker) return;

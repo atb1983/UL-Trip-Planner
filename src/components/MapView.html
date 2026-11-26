@@ -1516,6 +1516,9 @@
   // location preview could be mistaken for a route view (user report).
   // `label` names the pin for hover + assistive tech (the pin itself carries
   // no text, so it is otherwise a nameless glyph); the map still centres on it.
+  // The pin is the SELECTED-place variant: this is the point a search, a picker
+  // or a place preview chose, and it must not wear the home base's cyan pulsing
+  // teardrop (user request 2026-11-26).
   function renderSingleMarker(L, lat, lon, name) {
     const config = getConfig();
     const ml = window.mapLeaflet;
@@ -1524,14 +1527,14 @@
       || 'Your location';
     let marker = null;
     if (ml && typeof ml.makeLocationMarker === 'function') {
-      marker = ml.makeLocationMarker(L, lat, lon, { label: label });
+      marker = ml.makeLocationMarker(L, lat, lon, { label: label, variant: 'selected' });
     }
     if (marker) {
       leafletMarker = marker.addTo(mapInstance);
     } else {
       // Degraded env (seam not loaded): keep a pin, but never the route
       // destination colour — a preview must not read as a route even then.
-      leafletMarker = L.marker([lat, lon], { icon: buildMarkerIcon(L, '#06b6d4') }).addTo(mapInstance);
+      leafletMarker = L.marker([lat, lon], { icon: buildMarkerIcon(L, '#f59e0b') }).addTo(mapInstance);
       if (name) leafletMarker.bindTooltip(_escHtml(name), { permanent: false, direction: 'top' });
     }
     mapInstance.setView([lat, lon], mapInstance.getZoom() || (config.defaults && config.defaults.zoom) || 12);
