@@ -449,14 +449,21 @@
       var atMs = _remindAtMs(ev);
       var id = _remindScheduleId(ev);
       if (!id || atMs == null || atMs <= Date.now()) return false;
-      var body = ev.name ? String(ev.name) : _t('panel.calendar.untitled', 'Untitled trip');
+      var name = ev.name ? String(ev.name) : _t('panel.calendar.untitled', 'Untitled trip');
       var when = ev.remind === 'dayBefore'
         ? _t('panel.calendar.remindDayBefore', 'Day before')
         : _t('panel.calendar.remindMorningOf', 'Morning of');
+      var details = [];
+      if (ev.activity) details.push(String(ev.activity));
+      if (ev.type && String(ev.type).toLowerCase() !== String(ev.activity || '').toLowerCase()) details.push(String(ev.type));
+      if (ev.origin) details.push(String(ev.origin));
+      if (ev.spanDays > 1) details.push(ev.spanDays + ' ' + _t('panel.calendar.days', 'days'));
+      else if (ev.spanDays === 1) details.push('1 ' + _t('panel.calendar.day', 'day'));
+      var body = when + (details.length ? ' · ' + details.join(' · ') : '');
       return !!nc.scheduleEvent({
         id: id,
-        title: '⏰ ' + body,
-        body: when,
+        title: '⏰ ' + name,
+        body: body,
         atMs: atMs,
         icon: '⏰'
       }, opts || {});

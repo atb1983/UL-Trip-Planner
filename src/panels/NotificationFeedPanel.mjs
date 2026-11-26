@@ -29,6 +29,7 @@ var NOTIFICATION_FEED_PANEL_ID = 'notification-feed';
 var _FEED_KEY = 'td_notification_feed';
 var _MAX_ENTRIES = 50;
 var _FEED_RETENTION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+var _nfUpcomingExpanded = false;
 
 // ── Type → icon/label mapping (mirrors NotificationCenter.WIRED_TYPES —
 // the types that have a real producer; icons/labels match the catalog's
@@ -359,25 +360,43 @@ function _buildBodyHtml() {
   // Upcoming Reminders: queued one-off reminders with fire times + cancel.
   var upcomingHtml = '';
   if (upcoming.length > 0) {
+    var showAllUpcoming = !!_nfUpcomingExpanded;
+    var upcomingVisible = showAllUpcoming ? upcoming : upcoming.slice(0, 1);
     var uItems = [];
-    for (var u = 0; u < upcoming.length; u++) {
-      var ev = upcoming[u];
+    for (var u = 0; u < upcomingVisible.length; u++) {
+      var ev = upcomingVisible[u];
       var cancelLabel = _nfT('notif.feed.cancelReminder', 'Cancel reminder');
+      var detail = String(ev.body || '').trim();
       uItems.push(''
         + '<div class="notif-feed-upcoming-item">'
         +   '<span class="notif-feed-upcoming-ico" aria-hidden="true">' + (ev.icon || '⏰') + '</span>'
         +   '<div class="notif-feed-upcoming-body">'
         +     '<div class="notif-feed-upcoming-title">' + _nfEscHtml(ev.title || 'Reminder') + '</div>'
         +     '<div class="notif-feed-upcoming-time">' + _fireTimeLabel(ev.atMs) + '</div>'
+        +     (detail ? '<div class="notif-feed-upcoming-detail">' + _nfEscHtml(detail) + '</div>' : '')
         +   '</div>'
         +   '<button type="button" class="notif-feed-upcoming-cancel" data-cancel-event="' + _nfEscHtml(ev.id) + '" title="' + _nfEscHtml(cancelLabel) + '" aria-label="' + _nfEscHtml(cancelLabel) + ': ' + _nfEscHtml(ev.title || '') + '">' + _nfEscHtml(_nfT('notif.feed.cancel', 'Cancel')) + '</button>'
         + '</div>'
       );
     }
+    var upcomingCount = upcoming.length;
+    var canToggleUpcoming = upcomingCount > 1;
+    var toggleLabel = showAllUpcoming
+      ? _nfT('notif.feed.upcomingShowLess', 'Show less')
+      : _nfT('notif.feed.upcomingShowMore', 'Show {n} more', { n: Math.max(0, upcomingCount - 1) });
     upcomingHtml = ''
       + '<div class="notif-feed-upcoming">'
-      +   '<div class="notif-feed-upcoming-label">' + _nfEscHtml(_nfT('notif.feed.upcoming', 'Upcoming reminders')) + '</div>'
-      +   uItems.join('')
+      +   (canToggleUpcoming
+        ? '<button type="button" class="notif-feed-upcoming-toggle" aria-expanded="' + (showAllUpcoming ? 'true' : 'false') + '">'
+          + '<span class="notif-feed-upcoming-label">' + _nfEscHtml(_nfT('notif.feed.upcoming', 'Upcoming reminders')) + ' <span class="notif-feed-upcoming-count">(' + upcomingCount + ')</span></span>'
+          + '<span class="notif-feed-upcoming-toggle-meta">' + _nfEscHtml(toggleLabel) + ' <span class="notif-feed-upcoming-chevron" aria-hidden="true">' + (showAllUpcoming ? '▾' : '▸') + '</span></span>'
+          + '</button>'
+        : '<div class="notif-feed-upcoming-toggle notif-feed-upcoming-toggle--static">'
+          + '<span class="notif-feed-upcoming-label">' + _nfEscHtml(_nfT('notif.feed.upcoming', 'Upcoming reminders')) + '</span>'
+          + '</div>')
+      +   '<div class="notif-feed-upcoming-list"' + (showAllUpcoming ? '' : ' data-collapsed="true"') + '>'
+      +     uItems.join('')
+      +   '</div>'
       + '</div>';
   }
 
@@ -532,6 +551,15 @@ function _wireEvents(slotEl) {
       }, 220);
     });
   });
+
+  // Toggle upcoming reminders collapse/expand.
+  var upcomingToggle = slotEl.querySelector('.notif-feed-upcoming-toggle[aria-expanded]');
+  if (upcomingToggle) {
+    upcomingToggle.addEventListener('click', function () {
+      _nfUpcomingExpanded = !_nfUpcomingExpanded;
+      _notificationFeedPanelRefreshDelayed(slotEl);
+    });
+  }
 
   // Cancel an upcoming reminder (Upcoming Reminders section).
   slotEl.querySelectorAll('.notif-feed-upcoming-cancel').forEach(function (btn) {
