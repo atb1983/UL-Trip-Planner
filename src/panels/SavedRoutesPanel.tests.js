@@ -1732,6 +1732,19 @@ async function runTests() {
       '.sr-root traps the overlay so it never covers the inspector sheet head chrome');
   });
 
+  await tester.group('SavedRoutesPanel: preview map fills the height the panel leaves', (t) => {
+    // User request: "expand the map if we have enough height available". The
+    // preview used to be pinned at flex: 0 0 clamp(220px, 34vh, 360px), so a
+    // tall window left dead space under the route. The map is now the column's
+    // ONE grow item — the details strip (flex: 0 0 auto) and the detail body
+    // (flex-shrink: 0) keep their content size and the map takes the rest.
+    const cssSrc = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(/\.sr-map \{[\s\S]{0,400}?flex: 1 1 clamp\(220px, 34vh, 360px\);/.test(cssSrc),
+      'the preview map GROWS into spare column height (no fixed flex basis)');
+    t.assert(/\.sr-map \{[\s\S]{0,400}?min-height: 220px;/.test(cssSrc),
+      'and keeps its 220px floor, so a short panel scrolls instead of crushing the map');
+  });
+
   await tester.group('SavedRoutesPanel: map preview survives closing the import dialog (blank-map fix)', (t) => {
     // Regression: closing the GPX import dialog re-renders the panel, which
     // rescues + re-boots the singleton Leaflet map. Two failure modes made

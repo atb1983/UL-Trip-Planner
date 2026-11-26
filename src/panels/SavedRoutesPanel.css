@@ -560,9 +560,19 @@
   overflow-y: auto;
 }
 
-/* Map preview (SVG) */
+/* Map preview (SVG).
+   The map is the column's ONE flexible item (user request: "expand the map if
+   we have enough height available"). `34vh` clamped to 360px stays the
+   PREFERRED preview height, but grow:1 lets the map absorb whatever height the
+   panel has left after `.sr-map-details` and `.sr-detail` (both
+   flex-shrink:0) are laid out — a tall window used to leave dead space under
+   the route instead of a bigger map. The 220px floor is unchanged, so a short
+   panel still scrolls `.sr-main` rather than crushing the map.
+   Leaflet re-measures this growth on its own: bootInlineMap (mapLeaflet.js)
+   puts a ResizeObserver on #map-inline-container, which is `pp-fill` — it
+   tracks this box exactly. */
 .sr-map {
-  flex: 0 0 clamp(220px, 34vh, 360px);
+  flex: 1 1 clamp(220px, 34vh, 360px);
   min-height: 220px; background: #0b0c10;
   position: relative; overflow: hidden;
   /* Containment: trap the inline Leaflet map's own stacking context here.
