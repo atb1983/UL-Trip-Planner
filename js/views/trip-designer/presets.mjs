@@ -1688,10 +1688,24 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
           if (originInput) originInput.value = homeOrigin;
         }
 
+        // A LOADED ROUTE TAKES THE ACTIVITY OVER, and it does so above this
+        // point (map.mjs `tdApplyRoute` fills the route-derived fields —
+        // activity included — for a library route). The chip's own activity was
+        // written BEFORE that, so a saved route tagged `cycle` turned a Walk
+        // idea into a Cycle trip while the radio grid below was painted from
+        // the CHIP's value: the grid showed Walk and the Trip Summary showed
+        // "Cycle · High" (user report 2026-11-26). The chip is the answer the
+        // user just picked — its popover named that activity — so it is
+        // re-asserted after the route, and the grid is painted from the LIVE
+        // state so no later writer can desync the two surfaces again.
+        state.activity = suggest.activity;
+        state.intensity = suggest.intensity
+          || ((typeof tdIntensityFor === 'function') ? tdIntensityFor(state) : '');
+
         // Set activity UI.
         var actBtns = canvasEl.querySelectorAll('#td-activity-grid .td-activity-opt');
         for (var a = 0; a < actBtns.length; a++) {
-          var isMatch = actBtns[a].getAttribute('data-activity') === suggest.activity;
+          var isMatch = actBtns[a].getAttribute('data-activity') === state.activity;
           actBtns[a].setAttribute('aria-checked', isMatch ? 'true' : 'false');
           actBtns[a].classList.toggle('active', isMatch);
         }
