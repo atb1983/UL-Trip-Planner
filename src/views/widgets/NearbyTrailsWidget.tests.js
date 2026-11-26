@@ -458,7 +458,9 @@ const tester = new SimpleTester();
         scenario: { duration: 10 }
       })
     };
-    const { sandbox: sr } = runSandbox({ HydrationScenarioCalculator: hscResupply });
+    // ON TRAIL: the resupply CTA belongs to trail mode (pre-trip shows the
+    // fuelling summary instead), so this group deploys the trip.
+    const { sandbox: sr } = runSandbox({ HydrationScenarioCalculator: hscResupply, mission_deployed_at: Date.now() - 3600000 });
     const slotR = createMockElement('div');
     sr.mountNearbyTrailsWidget(slotR, {});
     t.assert(slotR.innerHTML.indexOf('data-wr-cta="resupply"') !== -1, 'resupply CTA renders');
@@ -468,10 +470,21 @@ const tester = new SimpleTester();
     const hscNoLegs = Object.assign({}, hscResupply, {
       calculate: () => ({ resupply: { totalResupplyPoints: 1, legsNeedingResupply: [] } })
     });
-    const { sandbox: snl } = runSandbox({ HydrationScenarioCalculator: hscNoLegs });
+    const { sandbox: snl } = runSandbox({ HydrationScenarioCalculator: hscNoLegs, mission_deployed_at: Date.now() - 3600000 });
     const slotNL = createMockElement('div');
     snl.mountNearbyTrailsWidget(slotNL, {});
     t.assert(slotNL.innerHTML.indexOf('data-wr-cta="resupply"') === -1, 'no resupply CTA when no legs need resupply');
+
+    // PRE-TRIP: the same shortfall stays visible, but as summary text — not as
+    // an intake prompt, because there is nothing to log yet.
+    const { sandbox: sp } = runSandbox({ HydrationScenarioCalculator: hscResupply });
+    const slotP = createMockElement('div');
+    sp.mountNearbyTrailsWidget(slotP, {});
+    t.assert(slotP.innerHTML.indexOf('data-wr-cta="resupply"') === -1,
+      'no resupply prompt before the trip');
+    t.assert(slotP.innerHTML.indexOf('Mountain Store') !== -1
+      && slotP.innerHTML.indexOf('1.4L water') !== -1,
+      'the summary still states the resupply stop and its shortfall');
   });
 
   // ── Food/water CTAs and nearby POIs ─────────────
@@ -569,6 +582,45 @@ const tester = new SimpleTester();
     sandbox.mountNearbyTrailsWidget(slotB);
     t.assert(slotB.innerHTML.includes('Hut'), 'trip B shows its own POI');
     t.assert(!slotB.innerHTML.includes('Spring'), 'trip B does not show trip A POI');
+  });
+
+  // Pre-trip is a SUMMARY, not a prompt (user request 2026-11-26): the card
+  // states what the route carries — water, electrolytes, meal breaks, resupply —
+  // and shows the saved places near the line, with no next-water/next-meal CTA.
+  await tester.group('10b. Pre-trip fuelling summary and saved places in the POI list', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (s) => s,
+      calculate: () => ({
+        totalWater: 6.2, electrolytes: 9, foodKg: 2.4,
+        people: [{ meals: [{}, {}, {}, {}] }],
+        scenario: { duration: 10 }
+      })
+    };
+    const { sandbox } = runSandbox({ HydrationScenarioCalculator: hsc });
+    sandbox.RouteUiHelpers.routePoisNearby = function () {
+      return [{ poi: { id: 'p1', name: 'Cedar Spring', pointType: 'water', lat: 40.01, lon: -3.01 }, name: 'Cedar Spring', km: null }];
+    };
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, {
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+        { lat: 40.1, lon: -3.1, name: 'Village', type: 'waypt' }
+      ]
+    });
+    const html = slot.innerHTML;
+    t.assert(html.indexOf('wr-fuel') !== -1, 'pre-trip renders the fuelling summary');
+    t.assert(html.indexOf('6.2 L') !== -1, 'water total comes from the plan');
+    t.assert(html.indexOf('9 tabs') !== -1, 'electrolyte tabs come from the plan');
+    t.assert(html.indexOf('4 meals') !== -1, 'meal breaks come from the plan');
+    t.assert(html.indexOf('2.4 kg') !== -1, 'food weight comes from the plan');
+    t.assert(html.indexOf('1 water stops') !== -1, 'and the water sources on the route are counted');
+    t.assert(html.indexOf('data-wr-cta=') === -1,
+      'no next-water / next-meal CTA before the trip');
+    t.assert(html.indexOf('Cedar Spring') !== -1, 'a saved place near the route is listed');
+    t.assert(html.indexOf('1 saved place nearby') !== -1, 'the shared count is stated');
+    t.assert(html.indexOf('wr-saved-chip') !== -1, 'and the row says it is a saved place');
   });
 
   await tester.group('11. CTA shows next water recommendation', (t) => {

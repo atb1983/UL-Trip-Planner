@@ -2105,6 +2105,48 @@ function _savedPoiCache(env, overrideStore) {
  * is one spring). This is the single answer the Saved Routes detail row and the
  * Nearby Trails card both show.
  */
+/**
+ * Distance in km from a coordinate to the route LINE (the segments between
+ * consecutive waypoints), not just to its stops: a spring beside the middle of a
+ * long leg is on the route, and a stop-only rule called it far away. The nearest
+ * point on a segment is found in a local equirectangular projection (at a 300 m
+ * radius the error is centimetres) and the distance itself is the same
+ * `haversineKm` used everywhere else — one distance implementation.
+ */
+function _kmToRouteLine(points, lat, lon) {
+  var best = Infinity;
+  var prev = null;
+  if (!Array.isArray(points)) return best;
+  for (var i = 0; i < points.length; i++) {
+    var cur = points[i];
+    if (!cur) { prev = null; continue; }
+    var clat = Number(cur.lat);
+    var clon = Number(typeof cur.lon === 'number' ? cur.lon : cur.lng);
+    if (!isFinite(clat) || !isFinite(clon)) { prev = null; continue; }
+    var d = haversineKm(lat, lon, clat, clon);
+    if (d < best) best = d;
+    if (prev) {
+      var kx = Math.cos(lat * Math.PI / 180);
+      var ax = (prev[1] - lon) * kx;   // offset from the point, in degrees
+      var ay = prev[0] - lat;
+      var bx = (clon - lon) * kx;
+      var by = clat - lat;
+      var dx = bx - ax;
+      var dy = by - ay;
+      var len2 = dx * dx + dy * dy;
+      if (len2 > 0) {
+        var t = Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2));
+        var nx = ax + t * dx;
+        var ny = ay + t * dy;
+        var dd = haversineKm(lat, lon, lat + ny, lon + nx / kx);
+        if (dd < best) best = dd;
+      }
+    }
+    prev = [clat, clon];
+  }
+  return best;
+}
+
 export function routePoisNearby(waypoints, pois, maxKm) {
   // No list given → read the library from its one cache, so a surface that has
   // no store handle (the Nearby Trails card) asks the same question as one that
@@ -2113,21 +2155,24 @@ export function routePoisNearby(waypoints, pois, maxKm) {
     ? pois
     : _savedPoiCache((typeof window !== 'undefined') ? window : null, null);
   var wps = Array.isArray(waypoints) ? waypoints : [];
+  var radius = (typeof maxKm === 'number' && isFinite(maxKm)) ? maxKm : POI_NEARBY_MAX_KM;
   var seen = {};
   var out = [];
-  for (var i = 0; i < wps.length; i++) {
-    var wp = wps[i];
-    if (!wp) continue;
-    var hits = poisWithinKm(list, wp.lat, (typeof wp.lon === 'number' ? wp.lon : wp.lng), maxKm);
-    for (var j = 0; j < hits.length; j++) {
-      var poi = hits[j].poi;
-      var key = (poi && poi.id != null)
-        ? 'id:' + String(poi.id)
-        : 'at:' + Number(poi.lat).toFixed(5) + ',' + Number(poi.lon).toFixed(5);
-      if (seen[key]) continue;
-      seen[key] = true;
-      out.push(hits[j]);
-    }
+  for (var i = 0; i < list.length; i++) {
+    var poi = list[i];
+    if (!poi) continue;
+    var plat = Number(poi.lat);
+    var plon = Number(poi.lon);
+    if (!isFinite(plat) || !isFinite(plon)) continue;
+    // Measured to the route LINE: a place beside a long leg counts, not only
+    // one beside a named stop.
+    if (_kmToRouteLine(wps, plat, plon) > radius) continue;
+    var key = (poi.id != null)
+      ? 'id:' + String(poi.id)
+      : 'at:' + plat.toFixed(5) + ',' + plon.toFixed(5);
+    if (seen[key]) continue;
+    seen[key] = true;
+    out.push({ poi: poi, name: String(poi.name || '').trim(), km: null });
   }
   return out;
 }

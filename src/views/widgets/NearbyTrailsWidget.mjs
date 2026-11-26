@@ -80,7 +80,25 @@ var WR_CSS = ''
   + '.wr-reliability-tag.medium{color:#f59e0b;background:rgba(245,158,11,0.15);}'
   + '.wr-reliability-tag.low{color:#ef4444;background:rgba(239,68,68,0.15);}'
   + '.wr-source-card--poi{border-left:none;}'
-  + '.wr-empty-cat{text-align:center;padding:10px;font-size:10px;color:var(--text-tertiary,#64748b);border:1px dashed var(--border-subtle,rgba(255,255,255,0.10));border-radius:8px;}';
+  + '.wr-empty-cat{text-align:center;padding:10px;font-size:10px;color:var(--text-tertiary,#64748b);border:1px dashed var(--border-subtle,rgba(255,255,255,0.10));border-radius:8px;}'
+  // The route's fuelling summary (water / electrolytes / meals / resupply):
+  // what the trip CARRIES, before any trail-mode prompt.
+  + '.wr-fuel{display:flex;flex-direction:column;gap:8px;background:linear-gradient(160deg,rgba(6,182,212,0.10),rgba(15,23,42,0.55));border:1px solid var(--border-subtle,rgba(255,255,255,0.10));border-radius:12px;padding:12px;}'
+  + '.wr-fuel-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}'
+  + '.wr-fuel-title{font-size:9px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
+  + '.wr-fuel-sub{font-size:9.5px;color:var(--text-tertiary,#64748b);}'
+  + '.wr-fuel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;}'
+  + '.wr-fuel-tile{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
+  + '.wr-fuel-ico{font-size:14px;line-height:1;}'
+  + '.wr-fuel-val{font-family:var(--font-display,Sora,sans-serif);font-size:16px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1.15;overflow-wrap:anywhere;}'
+  + '.wr-fuel-lbl{font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.25;}'
+  + '.wr-fuel-tile--water .wr-fuel-val{color:#67e8f9;}'
+  + '.wr-fuel-tile--salt .wr-fuel-val{color:#c4b5fd;}'
+  + '.wr-fuel-tile--food .wr-fuel-val{color:#fcd34d;}'
+  + '.wr-fuel-tile--resupply .wr-fuel-val{color:#7dd3fc;}'
+  + '.wr-source-card.saved{border-left:3px solid #a78bfa;}'
+  + '.wr-saved-chip{font-size:8.5px;font-weight:750;text-transform:uppercase;padding:1px 5px;border-radius:3px;color:#a78bfa;background:rgba(167,139,250,0.15);}'
+  + '.wr-pois-saved{font-size:9.5px;color:#a78bfa;font-weight:750;}';
 
 // PR-TF.4 — resource categories aligned with RouteUiHelpers.POINT_TYPES.
 // Categories mirror the canonical RouteUiHelpers.POINT_TYPES so the map
@@ -763,7 +781,11 @@ function _tripPreStart() {
 }
 
 function _preStartIntakeSummary() {
-  var out = { waterStops: 0, foodStops: 0, waterL: 0, meals: 0, resupplyNeeded: false, resupplyWhen: '', resupplyText: '' };
+  var out = {
+    hasPlan: false, waterStops: 0, foodStops: 0, waterL: 0, meals: 0,
+    electrolytes: 0, foodKg: 0,
+    resupplyNeeded: false, resupplyWhen: '', resupplyText: ''
+  };
   try {
     var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
     if (hsc) {
@@ -771,7 +793,12 @@ function _preStartIntakeSummary() {
       if (typeof hsc.tripPlanResult === 'function') res = hsc.tripPlanResult() || {};
       else if (typeof hsc.calculate === 'function' && typeof hsc.readTripDraftScenario === 'function') res = hsc.calculate(hsc.readTripDraftScenario()) || {};
       if (res) {
+        out.hasPlan = true;
         out.waterL = Math.round((Number(res.totalWater) || 0) * 10) / 10;
+        var el = Number(res.electrolytes);
+        if (isFinite(el) && el > 0) out.electrolytes = Math.round(el);
+        var fkg = Number(res.foodKg);
+        if (isFinite(fkg) && fkg > 0) out.foodKg = Math.round(fkg * 100) / 100;
         var meals = 0;
         if (Array.isArray(res.people)) {
           for (var pi = 0; pi < res.people.length; pi++) {
@@ -812,45 +839,95 @@ function _preStartIntakeSummary() {
   return out;
 }
 
-function _renderPreStartCta(kind, props) {
+function _fmtLitres(l) {
+  return String(Math.round(Number(l) * 10) / 10) + ' L';
+}
+
+/** Water sources ON the route: tagged water waypoints plus saved water places
+ *  near the line, each name counted once (a saved spring that is also a waypoint
+ *  is one stop). */
+function _waterStopsOnRoute(props, saved) {
+  var seen = {};
+  var n = 0;
+  var tagged = _buildCategorySources('water', props || {});
+  for (var i = 0; i < tagged.length; i++) {
+    var nm = String(tagged[i] && tagged[i].name || '').trim().toLowerCase();
+    if (seen[nm]) continue;
+    seen[nm] = true;
+    n++;
+  }
+  for (var j = 0; j < (saved || []).length; j++) {
+    var e = saved[j];
+    if (!e || !e.cat || e.cat.id !== 'water') continue;
+    var sn = String(e.src && e.src.name || '').trim().toLowerCase();
+    if (seen[sn]) continue;
+    seen[sn] = true;
+    n++;
+  }
+  return n;
+}
+
+function _fuelTile(cls, icon, value, label) {
+  return '<div class="wr-fuel-tile wr-fuel-tile--' + cls + '">'
+    + '<span class="wr-fuel-ico" aria-hidden="true">' + icon + '</span>'
+    + '<span class="wr-fuel-val">' + _esc(value) + '</span>'
+    + '<span class="wr-fuel-lbl">' + _esc(label) + '</span>'
+    + '</div>';
+}
+
+/**
+ * THE ROUTE'S FUELLING SUMMARY (user request 2026-11-26: "the whole is having
+ * the info about the water, electrolytes, and meals for the route, like a
+ * summary"). Four tiles: how much water to carry and how many sources are on
+ * the line, electrolyte tabs, meal breaks and food weight, and whether any leg
+ * needs a resupply. Every figure is READ from the plan the trip carries
+ * (`tripPlanResult` through `_preStartIntakeSummary`) — nothing is re-derived —
+ * and a missing figure is an honest dash, never a plausible zero.
+ *
+ * This is the non-trail surface: on trail the same numbers are split into the
+ * next-intake CTAs, which is why this card does not repeat them as actions.
+ */
+function _renderFuelSummary(props) {
   var s = _preStartIntakeSummary();
-  if (kind === 'resupply') {
-    if (!s.resupplyNeeded) return '';
-    var when = s.resupplyWhen ? (s.resupplyWhen + (s.resupplyText ? ' · ' + s.resupplyText : '')) : (s.resupplyText || _t('widget.nearbyTrails.resupplyNeeded', 'Resupply needed'));
-    var sub = s.resupplyShortfall ? (s.resupplyShortfall + (when ? ' · ' + when : '')) : when;
-    return '<div class="wr-cta wr-cta--resupply" data-wr-cta="resupply" role="status">'
-      + '<span class="wr-cta-icon" aria-hidden="true">📦</span>'
-      + '<span class="wr-cta-body">'
-      + '<span class="wr-cta-kicker">' + _esc(_t('widget.nearbyTrails.cta.resupplyPlan', 'Resupply')) + '</span>'
-      + '<span class="wr-cta-title">' + _esc(s.resupplyText || _t('widget.nearbyTrails.resupplyNeeded', 'Resupply needed')) + '</span>'
-      + '<span class="wr-cta-sub">' + _esc(sub) + '</span>'
-      + '</span></div>';
+  var saved = _savedPoiEntries(props);
+  var waterStops = _waterStopsOnRoute(props, saved);
+  var dash = '—';
+  var title = _t('widget.nearbyTrails.tripSummary', 'Trip summary');
+  if (!s.hasPlan && !waterStops) {
+    return '<div class="wr-fuel" role="group" aria-label="' + _esc(title) + '">'
+      + '<div class="wr-fuel-head"><span class="wr-fuel-title">' + _esc(title) + '</span></div>'
+      + '<div class="wr-empty-cat" role="status">' + _esc(_t('widget.nearbyTrails.fuelNoPlan', 'No water or food plan yet')) + '</div></div>';
   }
-  var wantWater = kind === 'water';
-  if (wantWater) {
-    var wTitle = s.waterL > 0 ? (s.waterL.toFixed(1).replace(/\.0$/, '') + ' L') : _t('widget.nearbyTrails.waterPlan', 'Water plan');
-    var wSub = s.waterStops > 0 ? _t('widget.nearbyTrails.drinkStopsCount', '{n} drink stops').replace('{n}', String(s.waterStops)) : _t('widget.nearbyTrails.plannedForTrip', 'Planned for this trip');
-    return '<div class="wr-cta wr-cta--' + kind + '" role="status">'
-      + '<span class="wr-cta-icon" aria-hidden="true">💧</span>'
-      + '<span class="wr-cta-body">'
-      + '<span class="wr-cta-kicker">' + _esc(_t('widget.nearbyTrails.tripSummary', 'Trip summary')) + '</span>'
-      + '<span class="wr-cta-title">' + _esc(wTitle) + '</span>'
-      + '<span class="wr-cta-sub">' + _esc(wSub) + '</span>'
-      + '</span></div>';
-  }
-  var fTitle = s.meals > 0 ? _t('widget.nearbyTrails.mealsCount', '{n} meals').replace('{n}', String(s.meals)) : _t('widget.nearbyTrails.foodPlan', 'Food plan');
-  var fSub = s.foodStops > 0 ? _t('widget.nearbyTrails.foodStopsCount', '{n} food stops').replace('{n}', String(s.foodStops)) : _t('widget.nearbyTrails.plannedForTrip', 'Planned for this trip');
-  return '<div class="wr-cta wr-cta--' + kind + '" role="status">'
-    + '<span class="wr-cta-icon" aria-hidden="true">🍽️</span>'
-    + '<span class="wr-cta-body">'
-    + '<span class="wr-cta-kicker">' + _esc(_t('widget.nearbyTrails.tripSummary', 'Trip summary')) + '</span>'
-    + '<span class="wr-cta-title">' + _esc(fTitle) + '</span>'
-    + '<span class="wr-cta-sub">' + _esc(fSub) + '</span>'
-    + '</span></div>';
+  var waterVal = s.waterL > 0 ? _fmtLitres(s.waterL) : dash;
+  var waterLabel = _t('widget.nearbyTrails.fuelWater', 'Water')
+    + (waterStops > 0
+      ? ' · ' + _t('widget.nearbyTrails.waterStopsCount', '{n} water stops').replace('{n}', String(waterStops))
+      : '');
+  var saltVal = s.electrolytes > 0
+    ? _t('widget.nearbyTrails.electrolyteTabs', '{n} tabs').replace('{n}', String(s.electrolytes))
+    : dash;
+  var mealVal = s.meals > 0
+    ? _t('widget.nearbyTrails.mealsCount', '{n} meals').replace('{n}', String(s.meals))
+    : dash;
+  var mealLabel = _t('widget.nearbyTrails.fuelMeals', 'Meal breaks')
+    + (s.foodKg > 0 ? ' · ' + s.foodKg + ' kg' : '');
+  var resupplyVal = s.resupplyNeeded
+    ? (s.resupplyText || _t('widget.nearbyTrails.resupplyNeeded', 'Resupply needed'))
+    : (s.hasPlan ? _t('widget.nearbyTrails.fuelNone', 'Not needed') : dash);
+  var resupplyLabel = _t('widget.nearbyTrails.fuelResupply', 'Resupply')
+    + (s.resupplyShortfall ? ' · ' + s.resupplyShortfall : '');
+  return '<div class="wr-fuel" role="group" aria-label="' + _esc(title) + '">'
+    + '<div class="wr-fuel-head"><span class="wr-fuel-title">' + _esc(title) + '</span>'
+    + '<span class="wr-fuel-sub">' + _esc(_t('widget.nearbyTrails.fuelBeforeLeave', 'Before you leave')) + '</span></div>'
+    + '<div class="wr-fuel-grid">'
+    + _fuelTile('water', '💧', waterVal, waterLabel)
+    + _fuelTile('salt', '🧂', saltVal, _t('widget.nearbyTrails.fuelElectrolytes', 'Electrolytes'))
+    + _fuelTile('food', '🍽️', mealVal, mealLabel)
+    + _fuelTile('resupply', '📦', resupplyVal, resupplyLabel)
+    + '</div></div>';
 }
 
 function _renderCta(kind, props) {
-  if (_tripPreStart()) return _renderPreStartCta(kind, props);
   if (kind === 'resupply') {
     var rs = _resupplyData();
     if (!rs) return '';
@@ -944,10 +1021,61 @@ function _renderCta(kind, props) {
  * place is nearby in one and far away in the other. Silent when the shared
  * seam is absent or the route has no coordinates.
  */
+/**
+ * The user's saved places that sit near this route, as list entries in the same
+ * shape as tagged stops. The rule is the shared one (`routePoisNearby`: 300 m to
+ * the route LINE, so a place beside a long leg counts, not only one beside a
+ * named stop), which is also what the Saved Routes detail row counts — one
+ * source of truth for "nearby".
+ */
+function _savedPoiEntries(props) {
+  var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+  if (!helpers || typeof helpers.routePoisNearby !== 'function') return [];
+  var wps = _readTripWaypoints(props);
+  if (!wps.length) return [];
+  var hits = [];
+  try { hits = helpers.routePoisNearby(wps) || []; } catch (_) { hits = []; }
+  var out = [];
+  for (var i = 0; i < hits.length; i++) {
+    var poi = hits[i] && hits[i].poi;
+    if (!poi) continue;
+    var id = poi.id != null
+      ? String(poi.id)
+      : String(poi.name || '') + '@' + poi.lat + ',' + poi.lon;
+    var pt = String(poi.pointType || '');
+    var catMeta = null;
+    for (var c = 0; c < POI_CATEGORIES.length; c++) {
+      if (POI_CATEGORIES[c].id === pt) { catMeta = POI_CATEGORIES[c]; break; }
+    }
+    if (!catMeta) {
+      catMeta = {
+        id: 'saved',
+        icon: '\uD83D\uDCCD',
+        label: poi.customPointType ? String(poi.customPointType) : _t('widget.nearbyTrails.savedPoi', 'Saved')
+      };
+    }
+    out.push({
+      src: {
+        id: 'poi-' + id,
+        name: String(poi.name || ''),
+        lat: poi.lat, lon: poi.lon,
+        km: null,
+        type: catMeta.label,
+        status: 'saved',
+        flow: '',
+        lastReport: '',
+        saved: true
+      },
+      cat: catMeta
+    });
+  }
+  return out;
+}
+
 function _savedPlacesNearLine(props) {
   var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
   if (!helpers || typeof helpers.routePoisNearby !== 'function') return '';
-  var wps = (props && Array.isArray(props.waypoints)) ? props.waypoints : [];
+  var wps = _readTripWaypoints(props);
   if (!wps.length) return '';
   var hits = [];
   try { hits = helpers.routePoisNearby(wps) || []; } catch (_) { hits = []; }
@@ -970,6 +1098,12 @@ function _renderNearbyPois(props) {
       all.push({ src: src, cat: cat });
     }
   }
+  // THE USER'S SAVED PLACES, not only the route-tagged stops (user request
+  // 2026-11-26: "make sure we do display nearby POIs here … across the route or
+  // nearby"). Same list, distinguished by the Saved chip and listed after the
+  // tagged stops (a saved place has no along-route distance of its own).
+  var saved = _savedPoiEntries(props);
+  for (var s = 0; s < saved.length; s++) all.push(saved[s]);
   all.sort(function (a, b) {
     var ak = (a.src && typeof a.src.km === 'number') ? a.src.km : 1e9;
     var bk = (b.src && typeof b.src.km === 'number') ? b.src.km : 1e9;
@@ -995,9 +1129,12 @@ function _renderNearbyPois(props) {
   var rows = all.map(function (entry) {
     var src = entry.src;
     var cat = entry.cat;
-    var relClass = _poiStatusClass(src.status);
-    var rel = _poiStatusLabel(src.status);
-    var kmBadge = src.km != null ? '<span class="wr-dist-badge">+' + _fmtKm(src.km) + '</span>' : '';
+    var isSaved = !!src.saved;
+    var relClass = isSaved ? 'saved' : _poiStatusClass(src.status);
+    var rel = isSaved ? _t('widget.nearbyTrails.savedPoi', 'Saved') : _poiStatusLabel(src.status);
+    var kmBadge = isSaved
+      ? '<span class="wr-saved-chip">' + _esc(_t('widget.nearbyTrails.onRoute', 'near route')) + '</span>'
+      : (src.km != null ? '<span class="wr-dist-badge">+' + _fmtKm(src.km) + '</span>' : '');
     return '<div class="wr-source-card wr-source-card--poi ' + _esc(src.status) + '" data-wr-poi-id="' + _esc(src.id) + '">'
       + '<div class="wr-src-left">'
       + '<div class="wr-src-name"><span>' + cat.icon + '</span> ' + _esc(src.name) + '</div>'
@@ -1012,8 +1149,18 @@ function _renderNearbyPois(props) {
 }
 
 function _renderBody(catId, props) {
-  var ctas = [_renderCta('water', props), _renderCta('food', props), _renderCta('resupply', props)].filter(Boolean).join('');
-  return (ctas ? '<div class="wr-cta-stack">' + ctas + '</div>' : '')
+  // NEXT WATER / NEXT MEAL ARE TRAIL-MODE PROMPTS (user request 2026-11-26:
+  // "if the trip hasn't started yet, don't show the next water or next meal").
+  // Before the trip the card states what the route CARRIES instead; on trail it
+  // keeps the intake CTAs. The summary itself is always on top, because the
+  // totals are useful in both modes and are the one thing the card is asked for.
+  var preStart = _tripPreStart();
+  var summary = _renderFuelSummary(props);
+  var ctas = preStart
+    ? ''
+    : [_renderCta('water', props), _renderCta('food', props), _renderCta('resupply', props)].filter(Boolean).join('');
+  return (summary || '')
+    + (ctas ? '<div class="wr-cta-stack">' + ctas + '</div>' : '')
     + _renderNearbyPois(props);
 }
 
