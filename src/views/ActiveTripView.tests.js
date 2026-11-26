@@ -14143,6 +14143,17 @@ tester.group('Group 33-D2 — Category + Hydration side cards collapse to their 
   tester.assert(btnRule !== null && /margin: 0;/.test(btnRule[0]),
     'at-side-collapse-btn resets margin so the _forms.css button margin cannot push it down');
 
+  // Sidebar collapse handle (user report 2026-11-26: "the collapsable toggle is
+  // missing now"). The handle is ABSOLUTE (`top:60px; left:-16px`) and lives
+  // inside `.at-canvas-side`, which became a plain grid child in the
+  // one-scroll-surface change. As `position: static` it was no longer a
+  // containing block, so the handle anchored to the page and rendered off the
+  // canvas' left edge. The panel must stay a positioned ancestor.
+  const sideRule = /\.at-canvas-side \{[\s\S]*?\n  \}/.exec(cssSrc);
+  tester.assert(sideRule !== null && /position: relative;/.test(sideRule[0]),
+    '.at-canvas-side is a positioned ancestor, so the absolute sidebar toggle stays on its edge (got '
+    + (sideRule && (/position: [a-z]+;/.exec(sideRule[0]) || ['none'])[0]) + ')');
+
   // Functional: restore persisted state, toggle via chevron click, persist
   // the new state, keep aria-expanded + aria-label in sync, and never bind
   // a chevron twice.
