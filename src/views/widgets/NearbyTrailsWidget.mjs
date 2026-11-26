@@ -98,7 +98,13 @@ var WR_CSS = ''
   + '.wr-fuel-tile--resupply .wr-fuel-val{color:#7dd3fc;}'
   + '.wr-source-card.saved{border-left:3px solid #a78bfa;}'
   + '.wr-saved-chip{font-size:8.5px;font-weight:750;text-transform:uppercase;padding:1px 5px;border-radius:3px;color:#a78bfa;background:rgba(167,139,250,0.15);}'
-  + '.wr-pois-saved{font-size:9.5px;color:#a78bfa;font-weight:750;}';
+  + '.wr-pois-saved{font-size:9.5px;color:#a78bfa;font-weight:750;}'
+  // A POI row OPENS THE MAP (user request 2026-11-26), so it is a real control:
+  // pointer cursor, keyboard focus ring and the 44px touch target its neighbours
+  // already keep.
+  + '.wr-source-card--poi[role="button"]{cursor:pointer;min-height:44px;}'
+  + '.wr-source-card--poi[role="button"]:hover{background:rgba(255,255,255,0.05);}'
+  + '.wr-source-card--poi[role="button"]:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}';
 
 // PR-TF.4 — resource categories aligned with RouteUiHelpers.POINT_TYPES.
 // Categories mirror the canonical RouteUiHelpers.POINT_TYPES so the map
@@ -639,15 +645,16 @@ function _renderHeader(nextSrc) {
   return '<div class="w-h"><span class="w-emoji" aria-hidden="true">🧭</span><span class="w-title" id="nearby-trails-title">Nearby Trails POIs</span>' + meta + '</div>';
 }
 
-function _renderMiniPreview(nextSrc) {
+function _renderMiniPreview(entry) {
+  var nextSrc = entry && entry.src ? entry.src : null;
   if (!nextSrc) {
     return '<div class="wr-mini-preview" aria-hidden="true">'
       + '<div class="wr-mini-capsule"><span>🧭</span> <strong>No POI sources yet</strong></div>'
       + '</div>';
   }
-  var kmTxt = nextSrc.km != null ? ' (' + _fmtKm(nextSrc.km) + ' km)' : '';
-  var catMeta = POI_CATEGORIES.reduce(function (found, c) { return nextSrc._cat === c.id ? c : found; }, POI_CATEGORIES[0]);
-  var icon = catMeta.icon || '📍';
+  var shownKm = typeof nextSrc.baseKm === 'number' ? nextSrc.baseKm : nextSrc.km;
+  var kmTxt = shownKm != null ? ' (' + _fmtKm(shownKm) + ')' : '';
+  var icon = (entry.cat && entry.cat.icon) || '📍';
   var label = _tripStarted() ? icon + ' Next:' : icon + ' First:';
   return '<div class="wr-mini-preview" aria-hidden="true">'
     + '<div class="wr-mini-capsule"><span style="color:var(--accent,#06b6d4);">' + label + '</span> <strong>' + _esc(nextSrc.name) + '</strong>' + kmTxt + '</div>'
@@ -884,6 +891,10 @@ function _preStartIntakeSummary() {
     // Intake BREAKS the timeline plans (its own advice rows), per kind — the
     // count the summary tiles state (user request 2026-11-26).
     waterBreaks: 0, foodBreaks: 0,
+    // Electrolyte DOSES the timeline plans — the salt tile states how many times
+    // to take one, not only how many tabs the bag carries (user request
+    // 2026-11-26: "mention how many breaks to take" for electrolytes too).
+    electrolyteBreaks: 0,
     electrolytes: 0, foodKg: 0,
     resupplyNeeded: false, resupplyWhen: '', resupplyText: ''
   };
@@ -934,6 +945,7 @@ function _preStartIntakeSummary() {
       if (counts) {
         out.waterBreaks = Number(counts.water) || 0;
         out.foodBreaks = Number(counts.food) || 0;
+        out.electrolyteBreaks = Number(counts.electrolyte) || 0;
       }
     }
   } catch (_) {}
@@ -1064,7 +1076,10 @@ function _renderFuelSummary(props) {
     + '<span class="wr-fuel-sub">' + _esc(_t('widget.nearbyTrails.fuelBeforeLeave', 'Before you leave')) + '</span></div>'
     + '<div class="wr-fuel-grid">'
     + _fuelTile('water', '💧', waterVal, waterLabel)
-    + _fuelTile('salt', '🧂', saltVal, _t('widget.nearbyTrails.fuelElectrolytes', 'Electrolytes'))
+    + _fuelTile('salt', '🧂', saltVal, _t('widget.nearbyTrails.fuelElectrolytes', 'Electrolytes')
+      + (s.electrolyteBreaks > 0
+        ? ' · ' + _t('widget.nearbyTrails.electrolyteBreaks', '{n} doses').replace('{n}', String(s.electrolyteBreaks))
+        : ''))
     + _fuelTile('food', '🍽️', mealVal, mealLabel)
     + _fuelTile('resupply', '📦', resupplyVal, resupplyLabel)
     + '</div></div>';
@@ -1224,22 +1239,39 @@ function _savedPoiEntries(props, maxKm) {
   return out;
 }
 
-function _savedPlacesNearLine(props) {
-  var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-  if (!helpers || typeof helpers.routePoisNearby !== 'function') return '';
-  var wps = _readTripWaypoints(props);
-  if (!wps.length) return '';
-  var hits = [];
-  try { hits = helpers.routePoisNearby(wps) || []; } catch (_) { hits = []; }
-  if (!hits.length) return '';
-  var label = hits.length === 1
-    ? _t('widget.nearbyTrails.savedNearbyOne', '1 saved place nearby')
-    : _t('widget.nearbyTrails.savedNearby', '{n} saved places nearby')
-      .replace('{n}', String(hits.length));
-  return '<div class="wr-pois-saved" role="note"><span aria-hidden="true">\uD83D\uDCCD</span> ' + _esc(label) + '</div>';
+/**
+ * THE POINT EVERY DISTANCE ON THIS CARD IS MEASURED FROM (user request
+ * 2026-11-26: "the NEAR by POI should say how far it is from the base home or
+ * user location"). Home base is the trip's own first stop — the place the walker
+ * leaves from — so the number is available before any GPS prompt and does not
+ * change while the card is on screen. A host that already knows a better origin
+ * (a live fix, a chosen base) passes `props.base`.
+ */
+function _basePoint(props, wps) {
+  var explicit = props && props.base;
+  if (explicit && typeof explicit.lat === 'number' && typeof explicit.lon === 'number') {
+    return { lat: explicit.lat, lon: explicit.lon, name: String(explicit.name || '') };
+  }
+  var list = Array.isArray(wps) ? wps : _readTripWaypoints(props);
+  if (list.length) {
+    var first = list[0] || {};
+    if (typeof first.lat === 'number' && typeof first.lon === 'number') {
+      return { lat: first.lat, lon: first.lon, name: String(first.name || '') };
+    }
+  }
+  var draft = _readDraft(props) || {};
+  var lat = Number(draft.originLat);
+  var lon = Number(draft.originLon);
+  if (isFinite(lat) && isFinite(lon) && (lat !== 0 || lon !== 0)) {
+    return { lat: lat, lon: lon, name: String(draft.originName || draft.origin || '') };
+  }
+  return null;
 }
 
-function _renderNearbyPois(props) {
+// The card's rows, in ONE place: the list is rendered from them and the mini
+// capsule states the first of them, so the collapsed preview can never say "no
+// POI sources" beside a list that has one (user report 2026-11-26).
+function _poiEntries(props) {
   var all = [];
   for (var i = 0; i < POI_CATEGORIES.length; i++) {
     var cat = POI_CATEGORIES[i];
@@ -1250,25 +1282,74 @@ function _renderNearbyPois(props) {
       all.push({ src: src, cat: cat });
     }
   }
-  // THE USER'S SAVED PLACES, not only the route-tagged stops (user request
-  // 2026-11-26: "make sure we do display nearby POIs here … across the route or
-  // nearby"). Same list, distinguished by the Saved chip and listed after the
-  // tagged stops (a saved place has no along-route distance of its own).
+  _ensureCategories();
   var saved = _savedPoiEntries(props);
   for (var s = 0; s < saved.length; s++) all.push(saved[s]);
   // NOTHING ON THE LINE: the map can still hold saved places a few hundred
   // metres off it, so fall back to the nearest ones inside a STATED radius
   // rather than answering "no points of interest" beside visible pins.
-  var wideOnly = false;
   if (!all.length) {
     var wide = _savedPoiEntries(props, POI_WIDE_NEARBY_KM);
-    if (wide.length) { all = wide; wideOnly = true; }
+    if (wide.length) all = wide;
   }
-  all.sort(function (a, b) {
-    var ak = (a.src && typeof a.src.km === 'number') ? a.src.km : 1e9;
-    var bk = (b.src && typeof b.src.km === 'number') ? b.src.km : 1e9;
+  var base = _basePoint(props);
+  for (var b = 0; b < all.length; b++) {
+    var e = all[b];
+    if (!e || !e.src || !base) continue;
+    if (typeof e.src.lat === 'number' && typeof e.src.lon === 'number') {
+      e.src.baseKm = _haversineKm(base.lat, base.lon, e.src.lat, e.src.lon);
+    }
+  }
+  all.sort(function (a, b2) {
+    var ak = (a.src && typeof a.src.baseKm === 'number') ? a.src.baseKm
+      : ((a.src && typeof a.src.km === 'number') ? a.src.km : 1e9);
+    var bk = (b2.src && typeof b2.src.baseKm === 'number') ? b2.src.baseKm
+      : ((b2.src && typeof b2.src.km === 'number') ? b2.src.km : 1e9);
     return ak - bk;
   });
+  return all;
+}
+
+/** Open one POI on the app's map with the place it was measured FROM, so the map
+ *  frames exactly the pair the row just described (user request 2026-11-26: tap a
+ *  POI → full map preview with the user location and the POI, zoomed to fit).
+ *  The Map panel already fits its waypoint group, so handing it the base + place
+ *  is the fit — no new map API, no second map surface. */
+function _openPoiOnMap(base, poi) {
+  if (!poi || typeof poi.lat !== 'number' || typeof poi.lon !== 'number') return false;
+  var wps = [];
+  if (base && typeof base.lat === 'number' && typeof base.lon === 'number') {
+    wps.push({
+      lat: base.lat, lon: base.lon, type: 'origin',
+      name: base.name || _t('widget.nearbyTrails.baseHome', 'Home base')
+    });
+  }
+  wps.push({ lat: poi.lat, lon: poi.lon, name: String(poi.name || ''), type: 'waypt' });
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+      // `lat`/`lon`/`name` travel beside the pair because that is how the map's
+      // read-only drill-in names the place it was opened on (DiscoveryPanel does
+      // the same); the waypoints are what it fits.
+      if (window.globalShowPanel('map', {
+        readOnly: true, waypoints: wps,
+        lat: poi.lat, lon: poi.lon, name: String(poi.name || '')
+      })) return true;
+    }
+  } catch (_) { /* fall through to the picker map */ }
+  try {
+    if (typeof window !== 'undefined' && window.mapLeaflet
+        && typeof window.mapLeaflet.openMap === 'function') {
+      window.mapLeaflet.openMap({ lat: poi.lat, lon: poi.lon, name: poi.name, pick: false });
+      return true;
+    }
+  } catch (_) { /* no map available */ }
+  return false;
+}
+
+function _renderNearbyPois(props) {
+  var all = _poiEntries(props);
+  var base = _basePoint(props);
+  var wideOnly = !!(all.length && all[0].src && all[0].src.wide);
   if (!all.length) {
     var started = _tripStarted();
     // THIS LIST IS EVERY POI CATEGORY (water, shelter, camp, food), so the empty
@@ -1283,7 +1364,6 @@ function _renderNearbyPois(props) {
       ? _t('widget.nearbyTrails.emptyLive', 'No points of interest on this route yet.')
       : _t('widget.nearbyTrails.emptyPreTrip', 'No points of interest tagged yet. Before you leave, tag water, shelter and camp on the route map.');
     return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span></div>'
-      + _savedPlacesNearLine(props)
       + '<div class="wr-empty-cat" role="status">' + _esc(emptyCopy) + '</div></div>';
   }
   var rows = all.map(function (entry) {
@@ -1297,17 +1377,48 @@ function _renderNearbyPois(props) {
         ? '<span class="wr-dist-badge">' + _esc(_t('panel.map.poiRouteDistance', '{d} from the route').replace('{d}', _fmtKm(src.routeKm))) + '</span>'
         : '<span class="wr-saved-chip">' + _esc(_t('widget.nearbyTrails.onRoute', 'near route')) + '</span>')
       : (src.km != null ? '<span class="wr-dist-badge">+' + _fmtKm(src.km) + '</span>' : '');
-    return '<div class="wr-source-card wr-source-card--poi ' + _esc(src.status) + '" data-wr-poi-id="' + _esc(src.id) + '">'
+    // DISTANCE FROM THE BASE IS THE ROW'S HEADLINE NUMBER (user request
+    // 2026-11-26: "the NEAR by POI should say how far it is from the base home or
+    // user location"). It replaces the value-less "near route" chip — the Saved
+    // tag on the right still says WHAT the row is, so nothing is stated twice.
+    var baseChip = (typeof src.baseKm === 'number')
+      ? '<span class="wr-dist-badge">' + _esc(_t('widget.nearbyTrails.poiFromBase', '{d} from base').replace('{d}', _fmtKm(src.baseKm))) + '</span>'
+      : kmBadge;
+    // The wide fallback's distance-from-the-line is why those rows are listable at
+    // all, so it moves to the meta line instead of disappearing behind the base
+    // distance.
+    var wideMeta = (isSaved && src.wide && src.routeKm != null)
+      ? ' · ' + _t('panel.map.poiRouteDistance', '{d} from the route').replace('{d}', _fmtKm(src.routeKm))
+      : '';
+    // A tagged stop keeps its along-route figure, in the meta line, when the
+    // badge slot is taken by the base distance.
+    var routeMeta = (!isSaved && src.km != null && typeof src.baseKm === 'number')
+      ? ' · +' + _fmtKm(src.km)
+      : '';
+    // TAPPING A POI OPENS THE MAP ON IT (user request 2026-11-26): the row
+    // carries the coordinates and the base, so the map can frame exactly the pair
+    // the badge just described.
+    var canOpen = (typeof src.lat === 'number' && typeof src.lon === 'number');
+    return '<div class="wr-source-card wr-source-card--poi ' + _esc(src.status) + '" data-wr-poi-id="' + _esc(src.id) + '"'
+      + (canOpen
+        ? ' role="button" tabindex="0" data-wr-poi-lat="' + _esc(src.lat) + '" data-wr-poi-lon="' + _esc(src.lon) + '"'
+          + ' data-wr-poi-name="' + _esc(src.name || '') + '"'
+          + ' aria-label="' + _esc(_t('widget.nearbyTrails.poiOpenMapAria', 'Show {name} on the map').replace('{name}', String(src.name || ''))) + '"'
+        : '')
+      + '>'
       + '<div class="wr-src-left">'
       + '<div class="wr-src-name"><span>' + cat.icon + '</span> ' + _esc(src.name) + '</div>'
-      + '<div class="wr-src-meta"><span>' + _esc(cat.label) + '</span>' + (src.flow ? ' · <span style="color:var(--accent,#06b6d4);">' + _esc(src.flow) + '</span>' : '') + '</div>'
+      + '<div class="wr-src-meta"><span>' + _esc(cat.label) + '</span>' + routeMeta + _esc(wideMeta) + (src.flow ? ' · <span style="color:var(--accent,#06b6d4);">' + _esc(src.flow) + '</span>' : '') + '</div>'
       + '</div>'
-      + '<div class="wr-src-right">' + kmBadge + '<span class="wr-reliability-tag ' + relClass + '">' + rel + '</span></div>'
+      + '<div class="wr-src-right">' + baseChip + '<span class="wr-reliability-tag ' + relClass + '">' + rel + '</span></div>'
       + '</div>';
   }).join('');
+  // NO SECOND SAVED-PLACES COUNT: the row and the head's own count already say
+  // what is here (user request 2026-11-26: "remove duplicated data"). Only the
+  // wide fallback keeps a note, because its radius is information no row states.
   var savedNote = wideOnly
     ? '<div class="wr-pois-saved" role="note">' + _esc(_t('widget.nearbyTrails.wideNearbyNote', 'Nothing on the route line — nearest saved places, up to {n} km away').replace('{n}', String(POI_WIDE_NEARBY_KM))) + '</div>'
-    : _savedPlacesNearLine(props);
+    : '';
   return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span><span class="wr-pois-count">' + all.length + '</span></div>'
     + savedNote
     + '<div class="wr-poi-list">' + rows + '</div></div>';
@@ -1589,7 +1700,48 @@ function _reRender(slotEl, props, cat) {
   }
 }
 
+function _poiRowEl(target) {
+  if (!target) return null;
+  if (typeof target.closest === 'function') return target.closest('[data-wr-poi-lat]');
+  if (typeof target.getAttribute === 'function' && target.getAttribute('data-wr-poi-lat') != null) return target;
+  return null;
+}
+
+function _openPoiRow(rowEl, props) {
+  if (!rowEl || typeof rowEl.getAttribute !== 'function') return;
+  var lat = Number(rowEl.getAttribute('data-wr-poi-lat'));
+  var lon = Number(rowEl.getAttribute('data-wr-poi-lon'));
+  if (!isFinite(lat) || !isFinite(lon)) return;
+  var poi = { lat: lat, lon: lon, name: rowEl.getAttribute('data-wr-poi-name') || '' };
+  if (_openPoiOnMap(_basePoint(props), poi)) return;
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+      window.globalShowToast(_t('widget.activeTrip.status.openMapFailed', 'Map unavailable right now — try again in a moment.'), 'error');
+    }
+  } catch (_) { /* no toast seam */ }
+}
+
 function _wireBodyControls(slotEl, props, cat) {
+  // ONE delegated pair on the card body, so the POI rows stay tappable across
+  // every re-render (the rows are rebuilt by innerHTML). The props are read at
+  // press time, never captured from the first mount.
+  slotEl.__wrPoiProps = props;
+  if (typeof slotEl.addEventListener === 'function' && !slotEl.__wrPoiBound) {
+    slotEl.__wrPoiBound = true;
+    slotEl.addEventListener('click', function (ev) {
+      var rowEl = _poiRowEl(ev && ev.target);
+      if (!rowEl) return;
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      _openPoiRow(rowEl, slotEl.__wrPoiProps);
+    });
+    slotEl.addEventListener('keydown', function (ev) {
+      if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+      var rowEl = _poiRowEl(ev.target);
+      if (!rowEl) return;
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      _openPoiRow(rowEl, slotEl.__wrPoiProps);
+    });
+  }
   slotEl.querySelectorAll('[data-wr-cta]').forEach(function (btn) {
     if (!btn || typeof btn.addEventListener !== 'function' || btn.__wrCtaBound) return;
     btn.__wrCtaBound = true;
@@ -1675,8 +1827,12 @@ function mountNearbyTrailsWidget(slotEl, props) {
     ? props.poi.water
     : _buildCategorySources('water', props);
 
+  var poiEntries = _poiEntries(props);
   var headerHtml = _renderHeader(sources[0]);
-  var miniHtml = _renderMiniPreview(sources[0]);
+  // The collapsed capsule states the SAME first place the list opens with, so a
+  // card whose list has a POI never claims it has none (user report 2026-11-26: a
+  // duplicate state on one card).
+  var miniHtml = _renderMiniPreview(poiEntries[0]);
   var bodyHtml = '<div class="wr-body">' + _renderBody(cat, props) + '</div>';
 
   var fullHtml = '<style>' + WR_CSS + '</style>';

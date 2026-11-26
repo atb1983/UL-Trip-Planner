@@ -176,6 +176,25 @@ function createMockElement(tag) {
         this._mealSig = this._innerHTML;
         return btns;
       }
+      if (selector === '[data-wr-poi-lat]') {
+        // Parsed from the markup like the CTA buttons, so a test can press the
+        // row the card actually rendered.
+        if (this._poiRows && this._poiSig === this._innerHTML) return this._poiRows;
+        const rows = [];
+        const rePoi = /<div class="wr-source-card wr-source-card--poi[^"]*"[^>]*data-wr-poi-lat="([^"]+)"[^>]*data-wr-poi-lon="([^"]+)"[^>]*>/g;
+        let mPoi;
+        while ((mPoi = rePoi.exec(this._innerHTML)) !== null) {
+          const r = createMockElement('div');
+          r.setAttribute('data-wr-poi-lat', mPoi[1]);
+          r.setAttribute('data-wr-poi-lon', mPoi[2]);
+          const nm = mPoi[0].match(/data-wr-poi-name="([^"]*)"/);
+          if (nm) r.setAttribute('data-wr-poi-name', nm[1]);
+          rows.push(r);
+        }
+        this._poiRows = rows;
+        this._poiSig = this._innerHTML;
+        return rows;
+      }
       if (selector === '[data-wr-cta]') {
         if (this._ctaBtns && this._ctaSig === this._innerHTML) return this._ctaBtns;
         const btns = [];
@@ -534,10 +553,11 @@ const tester = new SimpleTester();
     t.assert(slotL.innerHTML.includes('wr-pois'), 'live shows nearby POIs section');
   });
 
-  // The saved places near the route (user request 2026-11-26): one count, from
-  // the SAME helper the Saved Routes detail row shows. The list under the
-  // heading stays the route-TAGGED stops — this line is the saved library.
-  await tester.group('9b. Saved places near the route use the shared count', (t) => {
+  // The saved places near the route (user request 2026-11-26): read through the
+  // SAME helper the Saved Routes detail row shows, and listed as ROWS — the old
+  // "1 saved place nearby" caption restated the head count and the row beneath
+  // it, so it is gone (user request 2026-11-26: "remove duplicated data").
+  await tester.group('9b. Saved places near the route come from the shared helper', (t) => {
     const { sandbox } = runSandbox();
     let seen = null;
     sandbox.RouteUiHelpers.routePoisNearby = function (wps) {
@@ -552,8 +572,10 @@ const tester = new SimpleTester();
     sandbox.mountNearbyTrailsWidget(slot, { waypoints: wps });
     t.assert(Array.isArray(seen) && seen.length === 2,
       'the card asks the shared helper for THIS route\u2019s stops');
-    t.assert(slot.innerHTML.indexOf('1 saved place nearby') !== -1,
-      'and prints the singular count it answered');
+    t.assert(slot.innerHTML.indexOf('saved place nearby') === -1,
+      'without a caption that restates the count');
+    t.assert(slot.innerHTML.indexOf('wr-pois-count') !== -1,
+      'the head count is the one place the total is stated');
     const { sandbox: sb2 } = runSandbox();
     sb2.RouteUiHelpers.routePoisNearby = function () { return []; };
     const slot2 = createMockElement('div');
@@ -619,8 +641,9 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('data-wr-cta=') === -1,
       'no next-water / next-meal CTA before the trip');
     t.assert(html.indexOf('Cedar Spring') !== -1, 'a saved place near the route is listed');
-    t.assert(html.indexOf('1 saved place nearby') !== -1, 'the shared count is stated');
-    t.assert(html.indexOf('wr-saved-chip') !== -1, 'and the row says it is a saved place');
+    t.assert(html.indexOf('1 saved place nearby') === -1,
+      'the saved-places count note is gone \u2014 the head count and the row already state it');
+    t.assert(html.indexOf('wr-saved-chip') !== -1, 'the row still says it is a saved place');
   });
 
   await tester.group('11. CTA shows next water recommendation', (t) => {
@@ -952,6 +975,50 @@ const tester = new SimpleTester();
       'and how far the place sits from the route, not an along-route badge');
     t.assert(html.indexOf('No points of interest') === -1,
       'never claims the route has none while listing a place');
+  });
+
+  // THE ROW STATES ITS DISTANCE FROM THE BASE, opens the map on the POI, and the
+  // salt tile states how many doses the route plans (user request 2026-11-26).
+  await tester.group('21. Base distance, map tap and electrolyte doses', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (s) => s,
+      calculate: () => ({ totalWater: 1.2, electrolytes: 1, foodKg: 0.1, people: [] })
+    };
+    const mapCalls = [];
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      globalShowPanel: function (id, panelProps) { mapCalls.push({ id: id, props: panelProps }); return true; },
+      atTimelineIntakeCounts: function () { return { water: 2, food: 1, electrolyte: 3, total: 6 }; }
+    });
+    sandbox.RouteUiHelpers.routePoisNearby = function () {
+      return [{ poi: { id: 'p1', name: 'Cedar Spring', pointType: 'water', lat: 40.05, lon: -3.05 }, routeKm: 0.1 }];
+    };
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Home', type: 'origin' },
+      { lat: 40.1, lon: -3.1, name: 'Village', type: 'waypt' }
+    ] });
+    const html = slot.innerHTML;
+    t.assert(/[\d.,]+ km from base/.test(html),
+      'the POI row states its distance from the home base');
+    t.assert(html.indexOf('near route') === -1,
+      'the value-less near-route chip is replaced by that distance');
+    t.assert(/Electrolytes[^<]*\u00b7 3 doses/.test(html),
+      'the salt tile states how many electrolyte doses the route plans');
+    t.assert(/data-wr-poi-lat="40.05"/.test(html) && /role="button"/.test(html),
+      'the row is a map control (coordinates + button semantics)');
+    const rows = slot.querySelectorAll('[data-wr-poi-lat]');
+    t.assert(rows.length === 1, 'one POI row parsed from the markup (got ' + rows.length + ')');
+    if (rows.length) slot.trigger('click', { target: rows[0], stopPropagation: function () {} });
+    t.assert(mapCalls.length === 1 && mapCalls[0].id === 'map',
+      'tapping the row opens the map panel');
+    const wps = (mapCalls[0] && mapCalls[0].props && mapCalls[0].props.waypoints) || [];
+    t.assert(wps.length === 2 && wps[0].lat === 40.0 && wps[1].lat === 40.05,
+      'with the base and the POI, so the map fits exactly that pair');
+    t.assert(mapCalls[0] && mapCalls[0].props.readOnly === true,
+      'in read-only mode (the card is a preview, not an edit)');
   });
 
   const success = tester.report();
