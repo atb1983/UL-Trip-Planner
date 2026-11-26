@@ -774,6 +774,13 @@ function _tripPreStart() {
     if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
       var st = String(window.atDeriveTripState() || '');
       if (st === 'complete' || st === 'completed') return false;
+      // 'pre-deploy' IS the canonical before-departing state (ActiveTripView's
+      // own state machine), so it answers directly. It used to fall through to
+      // the deploy-stamp clock, where a stamp left behind by an earlier trip made
+      // an undeployed trip announce live "next water in 57 min" CTAs (user report
+      // 2026-11-26: "in the before departing mode don't show" them) — nothing is
+      // due before departure, so there is nothing to log.
+      if (st === 'pre-deploy' || st === 'predeploy') return true;
       if (st === 'active') return !_tripStarted();
     }
   } catch (_) {}

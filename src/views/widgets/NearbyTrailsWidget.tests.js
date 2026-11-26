@@ -780,6 +780,42 @@ const tester = new SimpleTester();
       '...counting the food stop the route carries (tile: ' + tile + ')');
   });
 
+  // Before departing there is nothing due to be eaten or drunk, so the next-water
+  // / next-food CTAs must not be offered (user report 2026-11-26). The trip is
+  // 'pre-deploy' in ActiveTripView's state machine, and a deploy stamp left by an
+  // earlier trip used to make the card think the walk had begun.
+  await tester.group('15. No next-intake CTAs before departure', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ totalWater: 0.2, electrolytes: 1, foodKg: 0.06, people: [] }),
+    };
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (30 * 60 * 1000),
+    });
+    sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
+    sandbox.window.atTimelineNextIntake = function () {
+      return [
+        { at: Date.now() + (57 * 60 * 1000), mins: 57, kind: 'water', amountMl: 80, label: 'Drink 80 ml', key: 'advice-water-1-80' },
+        { at: Date.now() + (57 * 60 * 1000), mins: 57, kind: 'food', amountMl: 0, label: 'Eat', key: 'advice-food-1-0' },
+      ];
+    };
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.036, lon: -3.036, name: 'Village store', type: 'waypt', pointType: 'food' },
+    ] });
+    const html = slot.innerHTML;
+    t.assert(html.indexOf('data-wr-cta="water"') === -1, 'no next-water CTA before departure');
+    t.assert(html.indexOf('data-wr-cta="food"') === -1, 'no next-food CTA before departure');
+    t.assert(html.indexOf('wr-fuel-grid') !== -1, 'the summary itself stays (water to carry, food stops, resupply)');
+    t.assert(html.indexOf('Antes de salir') !== -1 || html.indexOf('Before you leave') !== -1
+      || html.indexOf('widget.nearbyTrails.fuelBeforeLeave') !== -1,
+      '...labelled as the pre-departure summary');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();
