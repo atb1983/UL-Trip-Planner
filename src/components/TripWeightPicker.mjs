@@ -230,8 +230,9 @@
         + '<span class="twt-tick-lbl">' + (i === 0 ? minLabel : (i === 2 ? midLabel : (i === 4 ? maxLabel : '&nbsp;'))) + '</span>'
         + '</span>';
     }
+    var fineTuneHint = (typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.arrowKeysFineTune', '← → arrow keys fine-tune') : '← → arrow keys fine-tune';
     return '<div class="twt-ticks" id="' + prefix + '-ticks">' + marks + '</div>'
-      + '<div class="twt-kbd-hint" aria-hidden="true">← → arrow keys fine-tune</div>';
+      + '<div class="twt-kbd-hint" aria-hidden="true">' + fineTuneHint + '</div>';
   }
 
   function globalGetTripWeightPickerHtml(opts) {
@@ -269,23 +270,31 @@
       // − / + fine-tune steppers (user request): nudge the value by a small
       // step around the current readout. Hidden when a host opts out
       // (opts.steppers === false).
-      var fineTuneNoun = r.isVolume ? 'capacity' : 'weight';
-      displayHtml = '<div class="twt-steppers" role="group" aria-label="Fine-tune ' + _escAttr(fineTuneNoun) + '">'
-        + '<button type="button" class="twt-step twt-step--minus" id="' + id('step-minus') + '" aria-label="Decrease ' + _escAttr(fineTuneNoun) + '">−</button>'
+      var fineTuneNoun = r.isVolume ? ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.capacity', 'capacity') : 'capacity') : ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.weight', 'weight') : 'weight');
+      var fineTuneLabel = ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.fineTune', 'Fine-tune {noun}') : 'Fine-tune {noun}').replace('{noun}', fineTuneNoun);
+      var decreaseLabel = ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.decrease', 'Decrease {noun}') : 'Decrease {noun}').replace('{noun}', fineTuneNoun);
+      var increaseLabel = ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.increase', 'Increase {noun}') : 'Increase {noun}').replace('{noun}', fineTuneNoun);
+      displayHtml = '<div class="twt-steppers" role="group" aria-label="' + _escAttr(fineTuneLabel) + '">'
+        + '<button type="button" class="twt-step twt-step--minus" id="' + id('step-minus') + '" aria-label="' + _escAttr(decreaseLabel) + '">−</button>'
         + displayHtml
-        + '<button type="button" class="twt-step twt-step--plus" id="' + id('step-plus') + '" aria-label="Increase ' + _escAttr(fineTuneNoun) + '">+</button>'
+        + '<button type="button" class="twt-step twt-step--plus" id="' + id('step-plus') + '" aria-label="' + _escAttr(increaseLabel) + '">+</button>'
       + '</div>';
     }
 
+    var sliderLabel = r.isVolume
+      ? ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.capacitySlider', 'Capacity slider') : 'Capacity slider')
+      : (r.isGear
+        ? ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.itemWeightSlider', 'Item weight slider') : 'Item weight slider')
+        : ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.packWeightSlider', 'Pack weight slider') : 'Pack weight slider'));
     return '<div class="twt-root" id="' + id('root') + '">'
       + (hideLabel ? '' : '<div class="twt-label">' + label + '</div>')
       + displayHtml
-      + '<input type="range" class="twt-slider" id="' + id('range') + '" min="' + displayMin + '" max="' + displayMax + '" step="' + _stepOf(r.unitSystem, r.unit) + '" value="' + _round(displayVal, r.unitSystem, r.unit) + '" aria-label="' + (r.isVolume ? 'Capacity slider' : (r.isGear ? 'Item weight slider' : 'Pack weight slider')) + '">'
+      + '<input type="range" class="twt-slider" id="' + id('range') + '" min="' + displayMin + '" max="' + displayMax + '" step="' + _stepOf(r.unitSystem, r.unit) + '" value="' + _round(displayVal, r.unitSystem, r.unit) + '" aria-label="' + _escAttr(sliderLabel) + '">'
       + (showTicks ? _tickRulerHtml(prefix, r, displayMin, displayMax) : '')
       + presets
       + (hideFooter ? '' : '<div class="twt-footer">'
         + '<button type="button" class="twt-cancel" id="' + id('cancel') + '">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>'
-        + '<button type="button" class="twt-confirm" id="' + id('confirm') + '">Confirm</button>'
+        + '<button type="button" class="twt-confirm" id="' + id('confirm') + '">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.confirm', 'Confirm')) || 'Confirm') + '</button>'
       + '</div>')
     + '</div>';
   }

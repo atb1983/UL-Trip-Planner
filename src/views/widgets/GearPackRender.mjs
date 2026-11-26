@@ -1029,9 +1029,9 @@ function _tierWord(which) {
     var closeAttr = opts.closeAttr || 'data-gp-summary-close';
     var strategy = opts.strategyLabel ? '<span class="summary-strategy-badge">' + _esc(opts.strategyLabel) + '</span>' : '';
     var metrics = '<div class="summary-metrics-ribbon">' +
-      '<div class="summary-metric-box"><span class="sum-metric-lbl">🎒 In Bag</span><span class="sum-metric-val">' + _esc(_fmtWt(model.packedWt)) + '</span></div>' +
-      '<div class="summary-metric-box"><span class="sum-metric-lbl">👕 Worn</span><span class="sum-metric-val">' + _esc(_fmtWt(model.wornWt)) + '</span></div>' +
-      '<div class="summary-metric-box"><span class="sum-metric-lbl">💧 Consumed</span><span class="sum-metric-val">' + _esc(_fmtWt(model.consWt)) + '</span></div>' +
+      '<div class="summary-metric-box"><span class="sum-metric-lbl">🎒 ' + _esc(_tR('widget.gearpack.summary.inBag', 'In Bag')) + '</span><span class="sum-metric-val">' + _esc(_fmtWt(model.packedWt)) + '</span></div>' +
+      '<div class="summary-metric-box"><span class="sum-metric-lbl">👕 ' + _esc(_tR('widget.gearpack.summary.worn', 'Worn')) + '</span><span class="sum-metric-val">' + _esc(_fmtWt(model.wornWt)) + '</span></div>' +
+      '<div class="summary-metric-box"><span class="sum-metric-lbl">💧 ' + _esc(_tR('widget.gearpack.summary.consumed', 'Consumed')) + '</span><span class="sum-metric-val">' + _esc(_fmtWt(model.consWt)) + '</span></div>' +
       /* THE DEAD WEIGHT IS PART OF WHAT THE PACK WEIGHED, so the ribbon states
          it \u2014 user request: "include the dead weight in the summary … add if the
          user has an item marked as USED or NOT USED".
@@ -1054,7 +1054,7 @@ function _tierWord(which) {
             '<span class="sum-metric-val">' + _esc(model.unusedCount > 0 ? _fmtWt(model.unusedWt) : _tR('widget.gearpack.modal.deadweight.none', 'None')) + '</span>' +
           '</div>'
         : '') +
-      '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ Total</span><span class="sum-metric-val" style="color:var(--accent,#22d3ee);">' + _esc(_fmtWt(totalWt)) + '</span></div>' +
+      '<div class="summary-metric-box" style="background:rgba(34,211,238,0.1); border-color:rgba(34,211,238,0.3);"><span class="sum-metric-lbl" style="color:var(--accent,#22d3ee);">⚖️ ' + _esc(_tR('widget.gearpack.summary.total', 'Total')) + '</span><span class="sum-metric-val" style="color:var(--accent,#22d3ee);">' + _esc(_fmtWt(totalWt)) + '</span></div>' +
       '</div>';
     var body = model.count ? _packSummarySectionsHtml(model) : '<div class="summary-empty">' + _tR('widget.gearPack.loadmap.empty', 'Nothing packed yet — mark items in the checklist and this fills in.') + '</div>';
     // `embedded` = the summary is PAINTED INSIDE another surface (the gear
@@ -2915,9 +2915,9 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       // GearKit.matchForBandActivity; OFF shows the whole closet. State lives in
       // the widget (td_gear_qa_relevance); this builder only ships the shell the
       // mount paints.
-      '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="' + _esc(_gprT('widget.gearpack.forThisTripHint', 'Only gear that fits this trip’s activity and temperature')) + '" aria-label="' + _esc(_gprT('widget.gearpack.forThisTripAria', 'For this trip — only gear that fits this trip’s activity and temperature')) + '"><span class="gp-ui-ico" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>' + '</span> For this trip</button>' +
+      '<button type="button" class="gp-qa-rel" data-gp-qa-rel aria-pressed="true" title="' + _esc(_gprT('widget.gearpack.forThisTripHint', 'Only gear that fits this trip’s activity and temperature')) + '" aria-label="' + _esc(_gprT('widget.gearpack.forThisTripAria', 'For this trip — only gear that fits this trip’s activity and temperature')) + '"><span class="gp-ui-ico" aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg>' + '</span> ' + _esc(_gprT('widget.gearpack.forThisTrip', 'For this trip')) + '</button>' +
       '<div class="gp-qa-results" hidden>' +
-        '<div class="gp-qa-empty" hidden>No matching items in your gear closet.</div>' +
+        '<div class="gp-qa-empty" hidden>' + _esc(_gprT('widget.gearpack.noMatchingCloset', 'No matching items in your gear closet.')) + '</div>' +
       '</div>' +
       // The bar's CLOSE: right-justified, ends the search outright. The embedded
       // clear ✕ sits inside the field and only empties it (focus stays, so the
