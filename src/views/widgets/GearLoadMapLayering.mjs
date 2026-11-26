@@ -24,10 +24,16 @@ import { resolveText } from '/js/i18n-bridge.mjs';
 function _t(key, fallback, vars) { return resolveText(key, fallback, vars); }
 
 /** Body region for a row, from its layer — the same bucket the old figure used,
- *  minus the hands slot: gloves read as part of the torso card here. */
+ *  minus the hands slot: gloves read as part of the torso card here.
+ *
+ *  An ACCESSORY sits on the HEAD card, not the torso (user request: match the
+ *  anatomy modal, where the buff / beanie chip is called out under "Head &
+ *  Neck"). The `hands` slot stays folded into the torso, because the gloves
+ *  finish the torso's layering chain rather than forming a body part of their
+ *  own on this view. */
 var ANA_REGION = {
-  head: 'head', accessory: 'torso', acc: 'torso', hat: 'head',
-  active: 'torso', base: 'torso', insulation: 'torso', mid: 'torso',
+  head: 'head', accessory: 'head', acc: 'head', hat: 'head', beanie: 'head', cap: 'head',
+  active: 'torso', base: 'torso', insulation: 'torso', mid: 'torso', static: 'torso',
   shell: 'torso', outer: 'torso', gloves: 'torso',
   bottom: 'legs', legs: 'legs', trousers: 'legs',
   socks: 'feet', shoes: 'feet', feet: 'feet',
@@ -36,6 +42,37 @@ var ANA_REGION = {
 function zoneForRow(row) {
   var k = String((row && row.layer) || '').trim().toLowerCase();
   return ANA_REGION[k] || '';
+}
+
+/** The LAYER ROLE a chip wears, which is what tints it.
+ *
+ *  The anatomy modal colour-codes every chip by the job it does — base teal,
+ *  mid amber, shell cyan, gloves magenta, accessory violet, bottoms blue, feet
+ *  green — so a zone reads as a stack instead of a list (user request: match
+ *  that modal; "we are missing … tint colors"). One map from the row's layer
+ *  to that role, so the zone chip and the thermal stack below it cannot give
+ *  one item two colours. */
+var ANA_ROLE = {
+  active: 'base', base: 'base',
+  insulation: 'mid', mid: 'mid', static: 'mid',
+  shell: 'shell', outer: 'shell',
+  gloves: 'gloves',
+  accessory: 'acc', acc: 'acc', head: 'acc', hat: 'acc', beanie: 'acc', cap: 'acc',
+  bottom: 'bottom', legs: 'bottom', trousers: 'bottom',
+  socks: 'feet', shoes: 'feet', feet: 'feet'
+};
+function roleForRow(row) {
+  var k = String((row && row.layer) || '').trim().toLowerCase();
+  return ANA_ROLE[k] || '';
+}
+
+/** The order a person actually dresses in: base, then loft, then the shell,
+ *  with the gloves pulled on last. Used only by the torso card, where more than
+ *  one role can be present at once. */
+var TORSO_ORDER = { base: 0, mid: 1, shell: 2, gloves: 3 };
+function torsoRank(row) {
+  var role = roleForRow(row);
+  return Object.prototype.hasOwnProperty.call(TORSO_ORDER, role) ? TORSO_ORDER[role] : 4;
 }
 function companionRowsFor(m) {
   if (!m || m.hasPet !== true) return [];
@@ -54,9 +91,11 @@ function anaChipAria(name, where, weight) {
 
 function anaChip(r, worn, state, fmtKg, place, region) {
   var on = !!(state && state.row === r.name);
+  var role = roleForRow(r);
   var w = r.known ? fmtKg(r.weightG) : '\u2014';
   var where = worn ? _t('widget.gearPack.loadmap.wornOnBody', 'worn on body') : place;
-  return '<button type="button" class="glmpack-bodychip glm-ana-chip' + (on ? ' is-on' : '') + '"'
+  return '<button type="button" class="glmpack-bodychip glm-ana-chip'
+    + (role ? ' glm-ana-chip--' + role : '') + (on ? ' is-on' : '') + '"'
     + ' data-row="' + _esc(r.name) + '"'
     + ' data-zeroweight="' + (r.known ? '0' : '1') + '"'
     + ' data-body="' + _esc(region) + '"'
@@ -74,15 +113,37 @@ function chipListHtml(list, worn, state, fmtKg, place, region) {
   }).join('');
 }
 
+/** The torso's chips in DRESSING order, with the layer boundaries drawn: base
+ *  ➔ mid ➔ shell, then · before the gloves. Same chain the anatomy modal and
+ *  the thermal stack state in words, so "how the clothing is positioned on the
+ *  body" is visible in the zone card and not only inferred from the list beside
+ *  it (user request). */
+function chipListDressedHtml(list, worn, state, fmtKg, place, region) {
+  var sorted = list.slice().sort(function (a, b) { return torsoRank(a) - torsoRank(b); });
+  var out = '';
+  for (var i = 0; i < sorted.length; i++) {
+    var role = roleForRow(sorted[i]);
+    if (i > 0 && role !== roleForRow(sorted[i - 1])) {
+      var isGloves = role === 'gloves';
+      out += '<span class="' + (isGloves ? 'glm-ana-dot' : 'glm-ana-sep') + '" aria-hidden="true">'
+        + (isGloves ? '\u00b7' : '\u2794') + '</span>';
+    }
+    out += anaChip(sorted[i], worn, state, fmtKg, place, region);
+  }
+  return out;
+}
+
 /** Worn rows inside one card. The Worn-in-body view only shows what is on the
  *  body/companion, not packed-in-bag duplicates. */
-function groupHtml(wornRows, _bagRows, state, fmtKg, place, region) {
+function groupHtml(wornRows, _bagRows, state, fmtKg, place, region, dressed) {
   var out = '';
   if (wornRows.length) {
     out += '<div class="glm-ana-grp"><span class="glm-ana-grp-label">'
       + _esc(_t('widget.gearPack.loadmap.layWornGroup', 'Worn')) + '</span>'
       + '<span class="glm-ana-zone-items">'
-      + chipListHtml(wornRows, true, state, fmtKg, place, region)
+      + (dressed
+        ? chipListDressedHtml(wornRows, true, state, fmtKg, place, region)
+        : chipListHtml(wornRows, true, state, fmtKg, place, region))
       + '</span></div>';
   }
   return out;
@@ -109,7 +170,9 @@ function zoneCardHtml(zone, worn, rows, state, fmtKg) {
   var weightTitle = _t('widget.gearPack.loadmap.zoneWeight', 'Zone weight');
   return '<div class="glm-ana-zone glm-ana-zone--' + zone.id + '">'
     + '<span class="glm-ana-zone-title">' + _esc(title) + '</span>'
-    + groupHtml(wornRows, bagRows, state, fmtKg, title, zone.id)
+    // The torso is the ONE card that can hold all three thermal layers plus
+    // gloves, so it is the one card that draws the dressing chain.
+    + groupHtml(wornRows, bagRows, state, fmtKg, title, zone.id, zone.id === 'torso')
     + '<span class="glm-ana-zone-wt" title="' + _esc(weightTitle) + '">'
     + _esc(fmtKg(sumWeight(wornRows))) + '</span></div>';
 }

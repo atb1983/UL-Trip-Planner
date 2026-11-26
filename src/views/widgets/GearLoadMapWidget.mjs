@@ -3317,6 +3317,24 @@ function loadMapStylesCss() {
       'align-items:center;justify-content:flex-start;text-align:left;gap:6px;padding:4px 8px;' +
       'font-size:10px;line-height:1.25;border-radius:9px;} ' +
     '.glm-lay .glm-ana-chip::after{display:none;} ' +
+    /* Layer TINTS (Gear Optimizer anatomy parity): one colour per job — base
+       teal, mid amber, shell cyan, gloves magenta, accessory violet, bottoms
+       blue, feet green. Every chip in a card wears the tint of its layer, so
+       the body reads as a stack of layers instead of a list of names (user
+       request: match the anatomy modal, which is missing here). The two-class
+       selector outranks the figure's own `.glmpack-bodychip` purple. */
+    '.glm-lay .glm-ana-chip--base{background:rgba(16,185,129,0.14);border-color:rgba(16,185,129,0.45);color:#34d399;} ' +
+    '.glm-lay .glm-ana-chip--mid{background:rgba(251,191,36,0.14);border-color:rgba(251,191,36,0.45);color:#fbbf24;} ' +
+    '.glm-lay .glm-ana-chip--shell{background:rgba(56,189,248,0.14);border-color:rgba(56,189,248,0.45);color:#38bdf8;} ' +
+    '.glm-lay .glm-ana-chip--gloves{background:rgba(232,121,249,0.14);border-color:rgba(232,121,249,0.45);color:#e879f9;} ' +
+    '.glm-lay .glm-ana-chip--acc{background:rgba(167,139,250,0.14);border-color:rgba(167,139,250,0.45);color:#c4b5fd;} ' +
+    '.glm-lay .glm-ana-chip--bottom{background:rgba(96,165,250,0.14);border-color:rgba(96,165,250,0.45);color:#60a5fa;} ' +
+    '.glm-lay .glm-ana-chip--feet{background:rgba(52,211,153,0.14);border-color:rgba(52,211,153,0.45);color:#34d399;} ' +
+    /* The dressing chain inside the torso card: ➔ between thermal layers, ·
+       before the gloves. Chrome, so it is aria-hidden in the markup. */
+    '.glm-ana-sep,.glm-ana-dot{align-self:center;line-height:1;color:var(--glm-mute,#94a3b8);} ' +
+    '.glm-ana-sep{font-size:10px;font-weight:800;} ' +
+    '.glm-ana-dot{font-size:11px;} ' +
     '.glm-ana-stack{display:flex;flex-direction:column;gap:8px;min-width:0;} ' +
     '.glm-ana-layer-row{display:flex;gap:10px;padding:10px 11px;border:1px solid var(--glm-line);' +
       'border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.02));} ' +
