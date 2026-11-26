@@ -3123,7 +3123,7 @@
       // Ultralight suggestion chips are NOT in the closet — keep the purple
       // NOT-IN-CLOSET badge alongside the rec/feather (same rule as the
       // matrix suggestion chips).
-      (isSug ? '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' : '') +
+      (isSug ? '<span class="gop-c-badge gop-b-ico gop-b-missing" title="' + _esc(_t('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET')) + '" data-i18n-title="panel.gearOptimizer.notInCloset"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' : '') +
       (risk ? '<span class="gop-c-badge gop-b-ico gop-b-risk" title="' + _riskTitleEsc(_t('panel.gearOptimizer.riskBadgeTitle', 'Risky here — {why}'), riskAxes) + '">&#9888;&#65039;</span>' : '') +
       '<span class="gop-c-ico">' + _itemVisual(item, catIcon) + '</span>' +
       '<span class="gop-c-main">' +
@@ -8589,7 +8589,7 @@
       // mirroring the chip popover.
       list += '<button type="button" class="gop-compact-pick gop-compact-pick--sug" data-gop-swap-sug="' + _esc(sugArr[s2].name) + '">' +
         '<span class="gop-c-badge gop-b-ico ' + ((sugArr[s2].required || sugArr[s2].recommended) ? 'gop-b-must' : 'gop-b-rec') + '" title="' + _t('panel.gearOptimizer.recSuggested', 'RECOMMENDED') + '">' + ((sugArr[s2].required || sugArr[s2].recommended) ? '&#9888;' : '&#10022;') + '</span>' +
-        '<span class="gop-c-badge gop-b-ico gop-b-missing" title="NOT IN CLOSET"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' +
+        '<span class="gop-c-badge gop-b-ico gop-b-missing" title="' + _esc(_t('panel.gearOptimizer.notInCloset', 'NOT IN CLOSET')) + '" data-i18n-title="panel.gearOptimizer.notInCloset"><span class="gop-b-miss-ico" aria-hidden="true"></span></span>' +
         '<span class="gop-c-ico">' + (sugArr[s2].icon || cat.icon) + '</span><span class="gop-c-name">' + _esc(sugArr[s2].name) + '</span><span class="gop-c-wt">' + _esc(sugArr[s2].wt) + '</span></button>';
     }
     if (!list) list = '<span class="gop-compact-pick-title">' + _t('panel.gearOptimizer.nothingToSwap', 'Nothing to swap in — create it in the Gear Closet') + '</span>';
