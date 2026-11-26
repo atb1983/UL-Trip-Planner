@@ -21501,7 +21501,7 @@ function atWireHeroSosChip(canvas) {
     } else {
       showDialog({
         title: _atSosT('widget.activeTrip.sos.noContactTitle', '🚨 No emergency contact set'),
-        messageHtml: '<div class="atf-sos-warn"><span aria-hidden="true">⚠️</span><span>' + _atSosT('widget.activeTrip.sos.noContactBody', 'No emergency contact is configured yet — add a name and phone so your trip card can show who to call in an emergency.') + '</span></div>',
+        messageHtml: '<div class="atf-sos-warn"><span aria-hidden="true">⚠️</span><span>' + _atSosT('widget.activeTrip.sos.noContactBody', 'No emergency contact is configured yet — add a name and phone so your trip card can show who to call in an emergency.') + '<br><span>' + _atSosT('widget.activeTrip.sos.emergencyCall', 'In an emergency, call') + ' <a href="tel:112" class="atf-sos-tel">112</a> / <a href="tel:911" class="atf-sos-tel">911</a>.</span></span></div>',
         confirmLabel: _atSosT('widget.activeTrip.sos.setupNow', 'Set up now'),
         cancelLabel: _atSosT('widget.activeTrip.sos.close', 'Close'),
         type: 'warning',
