@@ -3886,6 +3886,10 @@ import {
     var pt = mi.latLngToContainerPoint(target);
     popover.style.left = pt.x + 'px';
     popover.style.top = pt.y + 'px';
+    if (typeof window !== 'undefined' && window.globalT) {
+      popover.querySelectorAll('[data-i18n]').forEach(function (n) { var k = n.getAttribute('data-i18n'); if (k) n.textContent = window.globalT(k, n.textContent); });
+      popover.querySelectorAll('[data-i18n-aria-label]').forEach(function (n) { var k = n.getAttribute('data-i18n-aria-label'); if (k) n.setAttribute('aria-label', window.globalT(k, n.getAttribute('aria-label') || '')); });
+    }
     popover.classList.remove('hidden');
     return true;
   }
@@ -3932,6 +3936,10 @@ import {
     var pt = mi.latLngToContainerPoint(target);
     popover.style.left = pt.x + 'px';
     popover.style.top = pt.y + 'px';
+    if (typeof window !== 'undefined' && window.globalT) {
+      popover.querySelectorAll('[data-i18n]').forEach(function (n) { var k = n.getAttribute('data-i18n'); if (k) n.textContent = window.globalT(k, n.textContent); });
+      popover.querySelectorAll('[data-i18n-aria-label]').forEach(function (n) { var k = n.getAttribute('data-i18n-aria-label'); if (k) n.setAttribute('aria-label', window.globalT(k, n.getAttribute('aria-label') || '')); });
+    }
     popover.classList.remove('hidden');
     return true;
   }
