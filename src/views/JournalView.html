@@ -305,7 +305,7 @@
     if (draft.notes || draft.challenges) {
       html += `<div style="margin-top: 20px; background: rgba(0,0,0,0.15); border-radius: 12px; padding: 15px; border: 1px solid rgba(255,255,255,0.05);">`;
       if (draft.notes) html += `<div style="margin-bottom: 12px;"><small style="color:var(--accent); font-size:9px; text-transform:uppercase; font-weight:800;">🔥 Mission Highs</small><p style="margin:5px 0 0 0; font-size:13px; font-style:italic; color:#eee; line-height:1.4;">"${draft.notes}"</p></div>`;
-      if (draft.challenges) html += `<div><small style="color:#ff7675; font-size:9px; text-transform:uppercase; font-weight:800;">🧗 Key Challenges</small><p style="margin:5px 0 0 0; font-size:13px; font-style:italic; color:#ccc; line-height:1.4;">"${draft.challenges}"</p></div>`;
+      if (draft.challenges) html += `<div><small style="color:#ff7675; font-size:9px; text-transform:uppercase; font-weight:800;">${(window.globalT&&window.globalT('journal.form.keyChallenges','🧗 Key Challenges'))||'🧗 Key Challenges'}</small><p style="margin:5px 0 0 0; font-size:13px; font-style:italic; color:#ccc; line-height:1.4;">"${draft.challenges}"</p></div>`;
       html += `</div>`;
     }
 
@@ -754,14 +754,14 @@
             </span> <!-- No change here -->
             <div class="journal-section-content">
               <div class="log-textarea-group" style="margin-bottom: 0;">
-                <label>Adventure Title <span style="color:#ff7675;">*</span></label>
+                <label>${(window.globalT&&window.globalT('journal.form.adventureTitle','Adventure Title'))||'Adventure Title'} <span style="color:#ff7675;">*</span></label>
                 <input type="text" id="journal-title" class="log-textarea ${draft.isPreFilled ? 'sparkle-prefill' : ''}" style="padding: 12px; min-height: auto;"
                        placeholder="${(window.globalT&&window.globalT('journal.form.titlePlaceholder','A memorable title for your adventure...'))||'A memorable title for your adventure...'}" value="${draft.title || ''}"
                        oninput="this.classList.remove('sparkle-prefill'); globalUpdateCharCounter('journal-title', 50); globalDebouncedSaveJournalDraft();">
                 <span id="journal-title-counter" class="char-counter">0/50</span> <!-- No change here -->
               </div>
               <div class="log-textarea-group" style="margin-top: 25px; margin-bottom: 0;">
-                <label>Short Description</label>
+                <label>${(window.globalT&&window.globalT('journal.form.shortDescription','Short Description'))||'Short Description'}</label>
                 <textarea id="journal-desc" class="log-textarea" rows="2" // No change here
                        placeholder="${(window.globalT&&window.globalT('journal.form.descPlaceholder','Quick summary of the day\'s vibe...'))||'Quick summary of the day\'s vibe...'}"
                        oninput="globalUpdateCharCounter('journal-desc', 140); globalDebouncedSaveJournalDraft();">${draft.desc || ''}</textarea>
@@ -839,9 +839,9 @@
                      onerror="this.classList.add('hidden')">
               </div>
               <div class="log-textarea-group" style="margin-top: 15px; margin-bottom: 0; max-width: 350px;">
-                <label>🔗 Activity Link (e.g., Strava)</label>
+                <label>${(window.globalT&&window.globalT('journal.form.activityLinkLabel','🔗 Activity Link (e.g., Strava)'))||'🔗 Activity Link (e.g., Strava)'}</label>
                 <input type="text" id="activity-link" class="log-textarea" style="padding: 12px; min-height: auto;"
-                       placeholder="Paste link to Strava, GaiaGPS, etc." value="${draft.activityLink || ''}" // No change here
+                       placeholder="${(window.globalT&&window.globalT('journal.form.activityLinkPlaceholder','Paste link to Strava, GaiaGPS, etc.'))||'Paste link to Strava, GaiaGPS, etc.'}" value="${draft.activityLink || ''}"
                        oninput="globalDebouncedSaveJournalDraft();">
               </div>
             </div>
@@ -1072,22 +1072,22 @@
       ], draft.overallReflection)}
 
               <div class="log-textarea-group">
-                <label>Highlights & Wins</label>
-                <textarea id="trip-notes" class="log-textarea" placeholder="What went well? Top moments..." rows="3" oninput="globalUpdateCharCounter('trip-notes', 500); globalDebouncedSaveJournalDraft();">${draft.notes || ''}</textarea>
+                <label>${(window.globalT&&window.globalT('journal.form.highlightsLabel','Highlights & Wins'))||'Highlights & Wins'}</label>
+                <textarea id="trip-notes" class="log-textarea" placeholder="${(window.globalT&&window.globalT('journal.form.notesPlaceholder','What went well? Top moments...'))||'What went well? Top moments...'}" rows="3" oninput="globalUpdateCharCounter('trip-notes', 500); globalDebouncedSaveJournalDraft();">${draft.notes || ''}</textarea>
                 <span id="trip-notes-counter" class="char-counter">0/500</span>
               </div>
 
               <div class="log-textarea-group">
-                <label>Challenges & Lessons</label>
+                <label>${(window.globalT&&window.globalT('journal.form.challengesLabel','Challenges & Lessons'))||'Challenges & Lessons'}</label>
                 <textarea id="trip-challenges" class="log-textarea" rows="3" // No change here
-                       placeholder="What failed? Lessons for next time..." oninput="globalUpdateCharCounter('trip-challenges', 500); globalDebouncedSaveJournalDraft();">${draft.challenges || ''}</textarea>
+                       placeholder="${(window.globalT&&window.globalT('journal.form.challengesPlaceholder','What failed? Lessons for next time...'))||'What failed? Lessons for next time...'}" oninput="globalUpdateCharCounter('trip-challenges', 500); globalDebouncedSaveJournalDraft();">${draft.challenges || ''}</textarea>
                 <span id="trip-challenges-counter" class="char-counter">0/500</span> <!-- No change here -->
               </div>
 
               <div class="log-textarea-group">
-                <label>Unexpected Events / Surprises</label>
+                <label>${(window.globalT&&window.globalT('journal.form.surprisesLabel','Unexpected Events / Surprises'))||'Unexpected Events / Surprises'}</label>
                 <textarea id="unexpected-events" class="log-textarea" rows="3"
-                       placeholder="Did anything unexpected happen? Good or bad surprises..."
+                       placeholder="${(window.globalT&&window.globalT('journal.form.surprisesPlaceholder','Did anything unexpected happen? Good or bad surprises...'))||'Did anything unexpected happen? Good or bad surprises...'}"
                        oninput="globalUpdateCharCounter('unexpected-events', 500); globalDebouncedSaveJournalDraft();">${draft.unexpectedEvents || ''}</textarea>
                 <span id="unexpected-events-counter" class="char-counter">0/500</span>
               </div>
@@ -2351,7 +2351,7 @@
             <h4 style="color: #95a5a6; margin-top: 0;">📝 Reflections</h4>
             <p><strong>Overall Reflection:</strong> ${fmtVal(j.overallReflection)}</p>
             ${j.notes ? `<p><strong>Highlights & Wins:</strong> ${j.notes}</p>` : ''}
-            ${j.challenges ? `<p><strong>Challenges & Lessons:</strong> ${j.challenges}</p>` : ''}
+            ${j.challenges ? `<p><strong>${(window.globalT&&window.globalT('journal.form.challengesLabel','Challenges & Lessons'))||'Challenges & Lessons'}:</strong> ${j.challenges}</p>` : ''}
             ${j.unexpectedEvents ? `<p><strong>Unexpected Events:</strong> ${j.unexpectedEvents}</p>` : ''}
           </div>
         </div>
