@@ -5118,9 +5118,11 @@ function mountActiveTripFull(slotEl, props) {
                 '<div class="atf-ql-jtxt">' +
                   '<div class="atf-ql-jtitle">' + _esc(_t('widget.activeTrip.journal.dayReadiness', 'Day Readiness')) + '</div>' +
                   '<div class="atf-ql-jsub">' +
-                    (_jTotal === 0 ? 'Journal sections loading…'
-                      : (_jCompleted === _jTotal ? 'All sections logged ✓'
-                        : (_jCompleted > 0 ? (_jTotal - _jCompleted) + ' sections remaining' : 'Start logging your day'))) +
+                    (_jTotal === 0 ? _esc(_t('widget.activeTrip.journal.sectionsLoading', 'Journal sections loading…'))
+                      : (_jCompleted === _jTotal ? _esc(_t('widget.activeTrip.journal.allSectionsLogged', 'All sections logged ✓'))
+                        : (_jCompleted > 0
+                          ? _esc(_t('widget.activeTrip.journal.sectionsRemaining', '{n} sections remaining').replace('{n}', String(_jTotal - _jCompleted)))
+                          : _esc(_t('widget.activeTrip.journal.startLogging', 'Start logging your day'))))) +
                   '</div>' +
                 '</div>' +
               '</div>' +
