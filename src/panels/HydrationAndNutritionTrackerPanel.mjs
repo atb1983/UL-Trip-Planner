@@ -10092,6 +10092,11 @@ function _packOpenHtml() {
     var kcalVal = meal && meal.kcal ? String(meal.kcal) : '';
     var gramsVal = meal && meal.grams ? String(meal.grams) : '';
     var portionsVal = String((meal && meal.portions) || 1);
+    // The default copy opens with a literal "+"; computing it here keeps that
+    // "+" out of the attribute expression (the attr-escaping gate splits a
+    // concatenation on "+", quoted copy included) and it is escaped once, at
+    // the attribute boundary.
+    var bestForPlaceholderRaw = _t('panel.hydrationNutrition.fieldActivitiesPlaceholder', '+ Type an activity and press Enter');
     var bodyHtml = '<form class="hnp-form" id="hnp-meal-form" novalidate>' +
       // NO PREVIEW HEAD (user request 2026-11-20: remove `hnp-m-preview-head`).
       // It restated the icon, the name and the two numbers a few pixels above
@@ -10150,7 +10155,7 @@ function _packOpenHtml() {
           '<div class="hnp-bestfor-chips" id="hnp-m-bestfor-display"></div>' +
           '<input type="text" class="hnp-bestfor-input" id="hnp-m-bestfor-input" autocomplete="off"' +
             ' maxlength="24" aria-describedby="hnp-m-bestfor-hint"' +
-            ' placeholder="' + _esc(_t('panel.hydrationNutrition.fieldActivitiesPlaceholder', '+ Type an activity and press Enter')) + '" />' +
+            ' placeholder="' + _esc(bestForPlaceholderRaw) + '" />' +
           '<div class="hnp-bestfor-suggest" id="hnp-m-bestfor-suggest">' +
             ['run', 'bike', 'hike', 'walk'].map(function (k) {
               return '<button type="button" class="hnp-bestfor-suggest-btn" data-hnp-bestfor-suggest="' + k + '"' +

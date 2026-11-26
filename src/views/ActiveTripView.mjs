@@ -11074,7 +11074,7 @@ function atTimelineFiltersHtml(draft, rows) {
     pills += '<button type="button" class="at-tl-filter-pill' + (on ? ' on' : '') + '"'
       + ' data-at-tl-filter="' + f.id + '" aria-pressed="' + (on ? 'true' : 'false') + '"'
       // The chip is a bare digit, so the accessible name says what it counts.
-      + ' aria-label="' + escapeHtml(label + ', ' + countText) + '">'
+      + ' aria-label="' + escapeHtml(label) + ', ' + escapeHtml(countText) + '">'
       + '<span class="at-tl-filter-check" aria-hidden="true"></span>'
       // The pill wears the same mark and tint as the rows it governs (user
       // request 2026-11-17), so the switch and its category read as one.
@@ -11141,7 +11141,7 @@ function atTimelineTripWindowHtml(draft, filtersHtml) {
   // band, on its right, because both are about the window the log covers.
   return '<div class="td-env-band-more at-tl-trip-window">'
     + '<button type="button" class="td-env-range at-tl-trip-range" data-at-tl-conditions="1"'
-    + ' aria-haspopup="dialog" aria-label="' + escapeHtml(rangeAria + ' — ' + condAria) + '"'
+    + ' aria-haspopup="dialog" aria-label="' + escapeHtml(rangeAria) + ' — ' + escapeHtml(condAria) + '"'
     + ' title="' + escapeHtml(condAria) + '">'
     + '<span class="td-env-range-seg td-env-range-start">'
     + '<span class="td-env-range-ico" aria-hidden="true">' + (icons.svgCalendar || '📅') + '</span>'
@@ -11754,9 +11754,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       if (!tripHasStarted && (row.kind === 'intakeAdvice'
           || row.kind === 'plannedStart'
           || row.kind === 'destination' || row.kind === 'return')) {
-        var lockWhy = escapeHtml(_atT('at.timeline.lockedUntilStart', 'Unlocks when the trip starts'));
-        lockedHint = ' <span class="at-tl-locked" role="img" aria-label="' + lockWhy
-          + '" title="' + lockWhy + '">'
+        var lockWhy = _atT('at.timeline.lockedUntilStart', 'Unlocks when the trip starts');
+        lockedHint = ' <span class="at-tl-locked" role="img" aria-label="' + escapeHtml(lockWhy)
+          + '" title="' + escapeHtml(lockWhy) + '">'
           + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
           + '<rect x="4.5" y="10.5" width="15" height="10" rx="2"></rect>'
           + '<path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"></path></svg></span>';
@@ -11801,7 +11801,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             + ' data-at-tl-at="' + Number(row.at) + '"'
             + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
             + rowDoor
-            + ' aria-label="' + escapeHtml(label + ' \u2014 ' + rowDoorHint) + '">'
+            + ' aria-label="' + escapeHtml(label) + ' \u2014 ' + escapeHtml(rowDoorHint) + '">'
             + innerHtml + '</button>'
           : '<div class="' + rowCls + '" data-at-tl-at="' + Number(row.at) + '" data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
             + innerHtml + '</div>');

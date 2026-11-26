@@ -834,10 +834,12 @@
     var leg = onTrail ? _onTrailLeg(data, stats, state) : null;
     if (leg) {
       var totalDistTxt = (typeof stats.dist === 'number' && stats.dist > 0) ? _fmtDist(stats.dist) : '';
+      // Raw text here, escaped at the attribute: `_esc` at the boundary is the
+      // one place that owns the attribute context.
       var totalHint = totalDistTxt
-        ? _esc(_t('widget.tripRoute.routeTotal', 'Whole route') + ': ' + totalDistTxt) : '';
+        ? (_t('widget.tripRoute.routeTotal', 'Whole route') + ': ' + totalDistTxt) : '';
       if (leg.kmTo > 0) {
-        cells.push('<div class="tr-stat"' + (totalHint ? ' title="' + totalHint + '"' : '') + '>'
+        cells.push('<div class="tr-stat"' + (totalHint ? ' title="' + _esc(totalHint) + '"' : '') + '>'
           + '<div class="tr-stat-val accent">' + _esc(_fmtDist(leg.kmTo)) + '</div>'
           + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.toNext', 'To next')) + '</div></div>');
       }
