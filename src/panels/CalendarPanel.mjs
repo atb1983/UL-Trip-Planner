@@ -398,6 +398,80 @@
     return '<span class="cp-agenda-badge cp-badge--remind" aria-label="' + _escAttr(aria) + '" title="' + _escAttr(aria) + '">⏰ ' + _esc(label) + '</span>';
   }
 
+  // ═══ Calendar reminders ═════════════════════════════════════════════════
+  // The remind field is stored on the planned trip record; delivery is owned by
+  // NotificationCenter.scheduleEvent (durable, localStorage-backed). The panel
+  // bridges the two: on save/delete it schedules/cancels explicitly, and on
+  // reload it syncs missing reminders so existing reminded trips actually fire.
+  function _remindScheduleId(ev) {
+    var id = ev && (ev.id || ev.baseId);
+    return id ? 'cal-remind:' + String(id) : '';
+  }
+
+  function _remindAtMs(ev) {
+    if (!ev || !ev.remind || ev.undated || ev.startMs == null) return null;
+    var d = new Date(Number(ev.startMs));
+    if (!isFinite(d.getTime())) return null;
+    if (ev.remind === 'dayBefore') d.setDate(d.getDate() - 1);
+    // morningOf and dayBefore both fire at 08:00 local; dayBefore is the
+    // previous calendar day. 08:00 is a practical default for trip planning.
+    d.setHours(8, 0, 0, 0);
+    return d.getTime();
+  }
+
+  function _cancelCalendarReminder(ev) {
+    try {
+      var nc = (typeof window !== 'undefined' && window.NotificationCenter) || null;
+      var id = _remindScheduleId(ev);
+      if (nc && id && typeof nc.cancelScheduledEvent === 'function') nc.cancelScheduledEvent(id);
+    } catch (_) { /* reminder cancel is best-effort */ }
+  }
+
+  function _cancelCalendarRemindersForBase(baseId) {
+    try {
+      var nc = (typeof window !== 'undefined' && window.NotificationCenter) || null;
+      if (!nc || typeof nc.getScheduledEvents !== 'function' || typeof nc.cancelScheduledEvent !== 'function') return;
+      var prefix = 'cal-remind:' + String(baseId || '');
+      if (!baseId) return;
+      var queued = nc.getScheduledEvents() || [];
+      for (var i = 0; i < queued.length; i++) {
+        var id = String((queued[i] && queued[i].id) || '');
+        if (id === prefix || id.indexOf(prefix + '@occ@') === 0) nc.cancelScheduledEvent(id);
+      }
+    } catch (_) { /* best-effort */ }
+  }
+
+  function _scheduleCalendarReminder(ev, opts) {
+    try {
+      var nc = (typeof window !== 'undefined' && window.NotificationCenter) || null;
+      if (!nc || typeof nc.scheduleEvent !== 'function') return false;
+      if (!ev || !ev.remind || ev.undated) return false;
+      var atMs = _remindAtMs(ev);
+      var id = _remindScheduleId(ev);
+      if (!id || atMs == null || atMs <= Date.now()) return false;
+      var body = ev.name ? String(ev.name) : _t('panel.calendar.untitled', 'Untitled trip');
+      var when = ev.remind === 'dayBefore'
+        ? _t('panel.calendar.remindDayBefore', 'Day before')
+        : _t('panel.calendar.remindMorningOf', 'Morning of');
+      return !!nc.scheduleEvent({
+        id: id,
+        title: '⏰ ' + body,
+        body: when,
+        atMs: atMs,
+        icon: '⏰'
+      }, opts || {});
+    } catch (_) { return false; }
+  }
+
+  function _syncCalendarReminders(events, opts) {
+    if (!Array.isArray(events) || !events.length) return;
+    for (var i = 0; i < events.length; i++) {
+      var ev = events[i];
+      if (!ev || !ev.planned || !ev.remind) continue;
+      _scheduleCalendarReminder(ev, opts);
+    }
+  }
+
   // ═══ Reading the trips ══════════════════════════════════════════════════
   function _parseList(raw) {
     if (raw == null) return [];
@@ -1218,6 +1292,9 @@
     _events = _collectEvents();
     _eventsLoaded = true;
     _eventsSig = _eventsSignature();
+    // Bridge stored remind intent -> durable NotificationCenter schedules.
+    // Silent sync: no feed confirmation spam on reload.
+    _syncCalendarReminders(_events, { confirmInFeed: false });
     return _events;
   }
   /**
@@ -3098,6 +3175,19 @@
       return;
     }
     _reloadEvents();
+    // Re-sync reminders for this trip explicitly: cancel stale schedules for the
+    // base (remind removed/changed/occurrences moved), then schedule current ones
+    // with feed confirmation so an explicit save confirms the reminder.
+    var _savedBaseId = String((stored && (stored.id || stored.tripId)) || record.id || '');
+    if (_savedBaseId) {
+      _cancelCalendarRemindersForBase(_savedBaseId);
+      var _savedEvents = [];
+      for (var _sei = 0; _sei < _events.length; _sei++) {
+        var _sev = _events[_sei];
+        if (_sev && _sev.planned && String(_sev.baseId || _sev.id || '') === _savedBaseId) _savedEvents.push(_sev);
+      }
+      _syncCalendarReminders(_savedEvents, { confirmInFeed: true });
+    }
     _paint(slot);
     _toast(_t('panel.calendar.futureTripSaved', 'Future trip saved to your calendar.'), 'success');
   }
@@ -3113,6 +3203,7 @@
       if (typeof window !== 'undefined' && typeof window.globalCloseSharedModal === 'function') {
         window.globalCloseSharedModal(CP_FORM_MODAL_ID);
       }
+      _cancelCalendarRemindersForBase(id);
       _planned().remove(id);
     } catch (_) { /* the store reports its own failures */ }
     _reloadEvents();
