@@ -763,13 +763,13 @@ globalThis.tdEnvRenderDemoBadge = function tdEnvRenderDemoBadge(card) {
       badgeKey = st && st.keyName ? String(st.keyName) : '';
     }
   } catch (_) { /* best-effort badge key */ }
-  var title = 'Weather API key required for live data — showing demo data. Click to manage API keys'
-    + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
+  var title = tdI18nText('widget.forecast.demo.badgeTitle.apiKey', 'Weather API key required for live data — showing DEMO. Click to manage API keys')
+    + (badgeKey ? ' (' + badgeKey + ')' : '');
   slot.innerHTML = '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"'
-    + ' aria-label="' + tdI18nText('designer.env.demo.badgeAria', 'Demo data — add API key') + '"'
+    + ' aria-label="' + tdI18nText('designer.env.demo.badgeAria', 'DEMO — add API key') + '"'
     + ' title="' + title + '">'
     + '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> '
-    + tdI18nText('designer.env.demo.badge', 'Demo data')
+    + tdI18nText('designer.env.demo.badge', 'DEMO')
     + '</span>';
   slot.hidden = false;
 };
