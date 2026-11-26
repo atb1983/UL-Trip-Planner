@@ -2042,6 +2042,51 @@ export function isCoordinateLabel(label) {
   return coordinatePair(label) !== null;
 }
 
+/**
+ * The saved POIs a preview map may draw: only the ones with usable
+ * coordinates, de-duplicated against the route's own stops and against each
+ * other. A place that is already a numbered stop must not get a second pin on
+ * the same coordinate (two markers, one point), and a POI whose lat is a
+ * string would throw inside Leaflet — so both are filtered HERE, where they
+ * can be tested, instead of inside a draw loop.
+ *
+ * Pure: the caller owns the store (the POIs) and Leaflet (the pins).
+ */
+export function previewPois(pois, waypoints) {
+  function coord(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    if (typeof v === 'string' && v.trim()) {
+      var n = parseFloat(v);
+      return isFinite(n) ? n : null;
+    }
+    return null;
+  }
+  function keyOf(lat, lon) { return lat.toFixed(5) + ',' + lon.toFixed(5); }
+  var taken = {};
+  function reserve(list) {
+    for (var i = 0; i < (list || []).length; i++) {
+      var p = list[i];
+      if (!p) continue;
+      var lat = coord(p.lat), lon = coord(p.lon);
+      if (lat === null || lon === null) continue;
+      taken[keyOf(lat, lon)] = true;
+    }
+  }
+  reserve(waypoints);
+  var out = [];
+  for (var j = 0; j < (pois || []).length; j++) {
+    var poi = pois[j];
+    if (!poi) continue;
+    var plat = coord(poi.lat), plon = coord(poi.lon);
+    if (plat === null || plon === null) continue;
+    var key = keyOf(plat, plon);
+    if (taken[key]) continue;
+    taken[key] = true;
+    out.push(poi);
+  }
+  return out;
+}
+
 export function tripPlaceLabel(state, role) {
   var st = (state && typeof state === 'object') ? state : null;
   if (!st) return '';
@@ -2659,6 +2704,7 @@ if (typeof window !== 'undefined') {
     tripEndsLabel: tripEndsLabel,
     isCoordinateLabel: isCoordinateLabel,
     coordinatePair: coordinatePair,
+    previewPois: previewPois,
     activeRouteKey: activeRouteKey,
     ACTIVITY_EMOJI: ACTIVITY_EMOJI,
     ACTIVITY_LABELS: ACTIVITY_LABELS,

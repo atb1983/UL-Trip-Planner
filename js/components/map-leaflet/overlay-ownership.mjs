@@ -79,6 +79,11 @@ export var SHARED_MAP_LAYER_OWNERSHIP = [
 
   // ── SavedRoutesPanel — route preview + draw mode ─────────────────────
   { key: '_srPreviewGroup', owner: 'SavedRoutesPanel', kind: 'layer', reset: 'route' },
+  // The saved POIs ride the same preview but their OWN group: a saved place far
+  // from the route must never stretch the preview's fit bounds, so they are not
+  // a child of _srPreviewGroup — and being registered here is what lets every
+  // clear/open drop them with the rest of the route content.
+  { key: '_srPreviewPoiGroup', owner: 'SavedRoutesPanel', kind: 'layer', reset: 'route' },
   { key: '_srDrawGroup', owner: 'SavedRoutesPanel', kind: 'layer', reset: 'route' },
   // Draw mode's click handler: the group's removal alone does not unbind it,
   // so a click in the NEXT surface's map would keep dropping draw pins.

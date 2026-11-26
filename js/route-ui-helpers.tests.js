@@ -72,7 +72,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, staleInlineRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, ACTIVITY_LABEL_KEYS, activityLabel, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeClosedLoopLatLngs, routeClosedLoopPoints, routeRoundTripWaypoints, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml, tripPlaceLabel, tripEndsLabel, isCoordinateLabel, coordinatePair };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, staleInlineRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, ACTIVITY_LABEL_KEYS, activityLabel, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeClosedLoopLatLngs, routeClosedLoopPoints, routeRoundTripWaypoints, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml, tripPlaceLabel, tripEndsLabel, isCoordinateLabel, coordinatePair, previewPois };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -1565,6 +1565,37 @@ async function runTests() {
     ]);
     t.assert(home.length === 2, 'a route that already ends at the origin is left alone');
     t.assert(h.routeRoundTripWaypoints({}, two).length === 2, 'a one-way trip is left alone');
+  });
+
+  await tester.group('previewPois \u2014 the saved places a preview map may draw', (t) => {
+    const loaded = loadHelpers();
+    const h = loaded.exports;
+    const wps = [
+      { lat: 40.0, lon: -3.0, name: 'Start' },
+      { lat: 40.2, lon: -3.2, name: 'Finish' }
+    ];
+    const pois = [
+      { id: 'spring', lat: 40.5, lon: -3.5, name: 'Spring' },
+      { id: 'town', lat: 40.0, lon: -3.0, name: 'Town' },          // already a route stop
+      { id: 'dupe', lat: 40.5, lon: -3.5, name: 'Spring again' },  // same coordinate
+      { id: 'strings', lat: '40.7', lon: '-3.7', name: 'String coords' },
+      { id: 'nowhere', name: 'No coordinates' },
+      { id: 'nulls', lat: null, lon: null, name: 'Nulls' },
+      null
+    ];
+    const got = h.previewPois(pois, wps);
+    t.assert(got.length === 2 && got[0].id === 'spring' && got[1].id === 'strings',
+      'only usable, unique, non-stop POIs survive (got ' + got.map((p) => p && p.id).join(',') + ')');
+    t.assert(pois.length === 7, 'the caller\u2019s list is not mutated');
+    t.assert(h.previewPois(pois, null).map((p) => p.id).join(',') === 'spring,town,strings',
+      'without a route the (still valid) stop-like POI is drawn \u2014 nothing is dropped for not matching');
+    t.assert(h.previewPois([], wps).length === 0 && h.previewPois(null, null).length === 0,
+      'empty or missing lists yield no pins instead of throwing');
+    const nearStop = h.previewPois([{ id: 'nudge', lat: 40.000001, lon: -3.000001 }], wps);
+    t.assert(nearStop.length === 0,
+      'a POI within 5 decimals of a stop counts as the same point (no double pin)');
+    t.assert(typeof (loaded.win.RouteUiHelpers || {}).previewPois === 'function',
+      'and the transitional window.RouteUiHelpers bridge exposes it too');
   });
 
   await tester.group('file parses cleanly', (t) => {
