@@ -3223,8 +3223,10 @@ import {
         h += '<div class="mp-poi" title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
           + '<div class="mp-poi-icon">' + _mpPoiTypeIconSvg(rWp) + '</div>'
+          + '<div class="mp-poi-body">'
           + '<div class="mp-poi-name">' + _escM(rWp.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
           + '<span class="mp-poi-label">' + _escM(rInfo ? rInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
+          + '</div>'
           + '</div>';
       }
     }
@@ -3450,8 +3452,13 @@ import {
         poiH += '<div class="mp-poi is-global" data-poi-id="' + gId + '" data-poi-lat="' + gPoi.lat + '" data-poi-lon="' + gPoi.lon + '" role="button" tabindex="0" title="' + gPoi.lat.toFixed(5) + ', ' + gPoi.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
           + _poiTypeIconHtml('data-poi-id="' + gId + '"', gInfo, gPoi.name || _t('panel.map.poiLabel', 'POI'))
+          // TWO lines (user request 2026-11-26): the name owns the first row and
+          // the type label the second, so a long name and its type no longer
+          // fight the forecast/action buttons for the sidebar's ~300px.
+          + '<div class="mp-poi-body">'
           + '<div class="mp-poi-name" data-poi-id="' + gId + '" title="' + _escM(_t('panel.map.renameHint', 'Double-click to rename')) + '">' + _escM(gPoi.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
           + '<span class="mp-poi-label">' + _escM(gInfo ? gInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
+          + '</div>'
           + '<div class="mp-poi-actions">'
           + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-poi-rename-btn" title="' + _escM(_t('common.edit', 'Edit')) + '" aria-label="' + _escM(_t('common.edit', 'Edit')) + '" data-poi-id="' + gId + '">' + ICO_EDIT + '</button>'
           + '<button type="button" class="panel-icon-btn-sm mp-icon-btn danger mp-poi-delete-btn" title="' + _escM(_t('common.delete', 'Delete')) + '" aria-label="' + _escM(_t('common.delete', 'Delete')) + '" data-poi-id="' + gId + '">' + ICO_TRASH + '</button>'
@@ -3466,8 +3473,10 @@ import {
         poiH += '<div class="mp-poi" data-wp-idx="' + pIdx + '" data-wp-lat="' + pWp.lat + '" data-wp-lon="' + pWp.lon + '" role="button" tabindex="0" title="' + pWp.lat.toFixed(5) + ', ' + pWp.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
           + _poiTypeIconHtml('data-wp-idx="' + pIdx + '"', ptInfo, pWp.name || 'Waypoint')
+          + '<div class="mp-poi-body">'
           + '<div class="mp-poi-name" data-wp-idx="' + pIdx + '">' + _escM(pWp.name || 'Waypoint') + '</div>'
           + '<span class="mp-poi-label">' + _escM(ptInfo ? ptInfo.label : 'poi') + '</span>'
+          + '</div>'
           + '<div class="mp-poi-actions">'
           + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-edit-btn" title="' + _escM(_t('common.edit', 'Edit')) + '" aria-label="' + _escM(_t('common.edit', 'Edit')) + '" data-wp-idx="' + pIdx + '">' + ICO_EDIT + '</button>'
           + '<button type="button" class="panel-icon-btn-sm mp-icon-btn danger mp-delete-btn" title="' + _escM(_t('common.delete', 'Delete')) + '" aria-label="' + _escM(_t('common.delete', 'Delete')) + '" data-wp-idx="' + pIdx + '">' + ICO_TRASH + '</button>'
