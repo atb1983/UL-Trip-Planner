@@ -1923,11 +1923,10 @@ import {
   // ── Condensed view (inspector slot) ──
   function _buildCondensedHtml(home) {
     var h = '<div class="mp-condensed' + (_readOnlyMode ? ' mp-readonly-mode' : '') + '">';
-    // Truthful availability, not a blanket "offline": the preview's tiles are
-    // fetched live, while a route the user downloaded still opens.
-    h += '<div class="panel-data-status map-data-status" role="status" aria-live="polite">'
-      + _escM(_t('panel.map.offlineNote', 'Map tiles need a connection; saved routes stay available'))
-      + '</div>';
+    // NO availability banner (user request 2026-11-26: remove it). It stated a
+    // limitation on every mount, online or not, above the first thing the reader
+    // came for; the offline story belongs to the Download-map control that owns
+    // it.
 
     // Hero card with the clean location name (no internal marker, no fake
     // elevation — the coordinates live inside the map itself).
