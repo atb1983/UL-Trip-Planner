@@ -526,7 +526,8 @@
   color: var(--text-primary, #e0f2fe);
   box-shadow: 0 6px 18px color-mix(in srgb, var(--accent, #06b6d4) 20%, transparent);
 }
-.gc-empty-actions-row { display: flex; gap: 10px; width: 100%; }
+.gc-empty-actions-row { display: flex; gap: 10px; width: 100%; justify-content: center; flex-wrap: wrap; }
+.gc-empty-actions-row .btn-can { width: auto !important; flex: 0 1 auto !important; max-width: 100% !important; }
 @media (prefers-reduced-motion: reduce) {
   .gc-empty-ico { animation: none; }
 }
