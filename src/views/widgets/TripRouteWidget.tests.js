@@ -304,12 +304,20 @@ function checkinGlobals(seed, mem, extraWindow) {
 // checks to read back each marker's icon className/html and bound popup.
 function fakeLeaflet() {
   const markers = [];
+  const groups = [];
   const map = {
     fitBounds: function () {}, setView: function () {}, invalidateSize: function () {},
-    getZoom: function () { return 13; }, flyTo: function () {}, remove: function () {}
+    getZoom: function () { return 13; }, flyTo: function () {}, remove: function () {},
+    removeLayer: function () {}
   };
   const api = {
     _markers: markers,
+    // Each layer group the widget adds (the nearby-POI pins ride their own).
+    _layerGroups: groups,
+    layerGroup: function () {
+      const g = { _layers: [], addLayer: function (m) { g._layers.push(m); return g; }, addTo: function () { groups.push(g); return g; } };
+      return g;
+    },
     // The options the widget booted with — the canonical preview instance is
     // PASSIVE, so this is where a re-enabled drag/zoom would show up.
     _lastOpts: null,
@@ -1083,6 +1091,36 @@ const tester = new SimpleTester();
     t.assert(L._markers[1]._popup.indexOf('along route') !== -1, 'the km-along-route line survives');
     t.assert(L._markers[2]._popup.indexOf('Heading to') !== -1 && L._markers[1]._popup.indexOf('Heading to') === -1,
       'the position line follows the pointer as next target (waypoint 3, not 2)');
+  });
+
+  await tester.group('15b. Nearby saved places ride the route map as context pins', (t) => {
+    const L = fakeLeaflet();
+    const s = runSandbox({
+      L: L,
+      RouteUiHelpers: {
+        routePoisNearby: function () {
+          return [
+            { poi: { lat: 40.15, lon: -3.15, name: 'Cedar Spring', pointType: 'water' }, routeKm: 0.4 },
+            // A place that IS a stop must not get a second pin on the same point.
+            { poi: { lat: 40.2, lon: -3.2, name: 'Canyon View' }, routeKm: 0 }
+          ];
+        }
+      }
+    });
+    const slot = createMockElement('div');
+    s.sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const group = L._layerGroups[0];
+    t.assert(!!group, 'the nearby places get their own layer group (bounds untouched)');
+    t.assert(!!group && group._layers.length === 1,
+      'one pin per saved place, the stop copy dropped (got ' + (group && group._layers.length) + ')');
+    t.assert(!!group && group._layers[0]._icon.className === 'tr-poi-marker',
+      'the pin reads as context, not a numbered route stop');
+    // No shared rule loaded → no pins invented (a second distance rule would
+    // disagree with the Nearby Trails list).
+    const L2 = fakeLeaflet();
+    const s2 = runSandbox({ L: L2 });
+    s2.sandbox.mountTripRouteWidget(createMockElement('div'), { routeData: ROUTE_DATA });
+    t.assert(L2._layerGroups.length === 0, 'without the shared rule no pins are invented');
   });
 
   await tester.group('16. Canonical route line (v10 colour unification)', (t) => {
