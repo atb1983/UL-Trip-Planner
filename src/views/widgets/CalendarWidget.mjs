@@ -348,6 +348,9 @@ function buildWidgetHtml(props) {
     // we never render "Nothing planned today" alongside a "starts today" row.
     if (st === 'future' && _daysBetween(ev.startMs, todayMs) === 0) st = 'current';
     if (st === 'current') { if (!current) current = ev; continue; }
+    // Upcoming rows show future trips only. A past-started event that is not
+    // current is stale and should not read as "started X days ago".
+    if (_startOfDay(ev.startMs) < todayMs) continue;
     rows.push(ev);
   }
 
