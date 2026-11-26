@@ -2049,6 +2049,16 @@ export function isCoordinateLabel(label) {
 export var POI_NEARBY_MAX_KM = 0.3;
 
 /**
+ * The radius a COUNT of POIs uses (the route facts chip, the saved-route row):
+ * a place up to this far off the line is "nearby" — a spring 1.2 km beside the
+ * leg is worth knowing about, and a chip that answered "0 POIs" beside a map
+ * full of pins read as broken (user report 2026-11-26: "it is not detecting the
+ * POIs near by the waypoints"). This does NOT change the 300 m "on the route"
+ * answer the map pill, the Saved Routes row and the report give.
+ */
+export var POI_NEARBY_COUNT_KM = 2;
+
+/**
  * Every POI within `maxKm` of one coordinate, nearest first. `{ poi, name,
  * km }` — the caller decides how many to show; nothing is capped here, because
  * a cap is a presentation decision and a silently dropped place reads as "no
@@ -2800,6 +2810,7 @@ if (typeof window !== 'undefined') {
     hasRouteLineGeometry: hasRouteLineGeometry,
     routeStatsSource: routeStatsSource,
     routeStatsAreEstimated: routeStatsAreEstimated,
+    POI_NEARBY_COUNT_KM: POI_NEARBY_COUNT_KM,
     routeLinePoints: routeLinePoints,
     routeLineLatLngs: routeLineLatLngs,
     routeClosedLoopLatLngs: routeClosedLoopLatLngs,
