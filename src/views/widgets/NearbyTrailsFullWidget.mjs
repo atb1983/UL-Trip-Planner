@@ -41,6 +41,10 @@ var NTF_CSS = ''
   + '.ntf-pill:hover{background:rgba(255,255,255,0.07);color:var(--text-primary,#f8fafc);}'
   + '.ntf-pill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
   + '.ntf-pill.is-active{background:color-mix(in srgb,var(--accent,#06b6d4) 18%,transparent);border-color:color-mix(in srgb,var(--accent,#06b6d4) 45%,transparent);color:var(--text-primary,#f8fafc);}'
+  // Per-pill count badge (user request): how many places that filter holds,
+  // before the reader presses it.
+  + '.ntf-pill-count{min-width:16px;padding:0 4px;border-radius:999px;background:rgba(255,255,255,0.10);color:var(--text-secondary,#94a3b8);font-family:var(--font-display,Sora,sans-serif);font-size:10px;font-weight:850;line-height:16px;text-align:center;font-variant-numeric:tabular-nums;}'
+  + '.ntf-pill.is-active .ntf-pill-count{background:color-mix(in srgb,var(--accent,#06b6d4) 30%,transparent);color:var(--text-primary,#f8fafc);}'
   + '.ntf-map{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin:2px 0 0;padding:8px 12px;border-radius:12px;border:1px solid color-mix(in srgb,var(--accent,#06b6d4) 32%,transparent);background:color-mix(in srgb,var(--accent,#06b6d4) 10%,transparent);color:var(--text-primary,#f8fafc);font:inherit;font-size:12px;font-weight:800;cursor:pointer;}'
   + '.ntf-map:hover{background:color-mix(in srgb,var(--accent,#06b6d4) 16%,transparent);}'
   + '.ntf-map:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
@@ -89,15 +93,19 @@ function nearbyTrailsFullHtml(props, type) {
   var visible = _ntfFilter(data.pois, active);
   // Types actually present, in the order the places first appear (which is the
   // distance order), so the pill row never offers a filter that empties it.
+  // Each type carries its own COUNT so a pill states how many places it holds
+  // before the reader presses it (user request) — counted from the full list,
+  // never from the filtered one.
   var types = [];
   for (var i = 0; i < data.pois.length; i++) {
     var p = data.pois[i];
     if (!p || !p.catId) continue;
-    var seen = false;
+    var seen = null;
     for (var j = 0; j < types.length; j++) {
-      if (types[j].id === p.catId) { seen = true; break; }
+      if (types[j].id === p.catId) { seen = types[j]; break; }
     }
-    if (!seen) types.push({ id: p.catId, icon: p.catIcon, label: p.catLabel });
+    if (seen) seen.count += 1;
+    else types.push({ id: p.catId, icon: p.catIcon, label: p.catLabel, count: 1 });
   }
   var fuel = '';
   try {
@@ -114,14 +122,16 @@ function nearbyTrailsFullHtml(props, type) {
 
   var pills = '<button type="button" class="ntf-pill' + (active ? '' : ' is-active')
     + '" data-ntf-filter="" aria-pressed="' + (active ? 'false' : 'true') + '">'
-    + _ntfEsc(_ntfT('widget.nearbyTrails.filterAll', 'All')) + '</button>';
+    + _ntfEsc(_ntfT('widget.nearbyTrails.filterAll', 'All'))
+    + '<span class="ntf-pill-count">' + data.pois.length + '</span></button>';
   for (var t = 0; t < types.length; t++) {
     var ty = types[t];
     var on = active === ty.id;
     pills += '<button type="button" class="ntf-pill' + (on ? ' is-active' : '')
       + '" data-ntf-filter="' + _ntfEsc(ty.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
       + (ty.icon ? '<span aria-hidden="true">' + ty.icon + '</span> ' : '')
-      + _ntfEsc(ty.label || ty.id) + '</button>';
+      + _ntfEsc(ty.label || ty.id)
+      + '<span class="ntf-pill-count">' + ty.count + '</span></button>';
   }
 
   var empty = !data.pois.length
