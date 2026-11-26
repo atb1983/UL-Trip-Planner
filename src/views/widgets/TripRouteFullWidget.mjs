@@ -109,6 +109,8 @@
     + '.trf-body--embedded .trf-map-host{pointer-events:none}'
     + '.trf-body--embedded .trf-map-wrap{cursor:pointer}'
     + '.trf-map .td-leaflet-start-icon,.trf-map .td-leaflet-dest-icon{font-size:20px;line-height:24px;text-align:center}'
+    + '.trf-map .tr-poi-marker{display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(167,139,250,0.95);border:1px solid rgba(255,255,255,0.65);box-shadow:0 1px 5px rgba(0,0,0,0.45);color:#1e1b4b}'
+    + '.trf-map .tr-poi-tip{font:800 10px/1.3 Inter,system-ui,sans-serif;padding:3px 6px}'
     + '.trf-map-empty{display:none;align-items:center;justify-content:center;height:105px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);color:var(--text-tertiary,#64748b);font-size:10px}'
     // Waypoint rows — the card's pills, given the room to be a real list.
     + '.trf-wps{display:flex;flex-direction:column;gap:5px}'
@@ -674,6 +676,75 @@
       + '</div>';
   }
 
+  function _trfPoiPinHtml() {
+    return '<span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%">'
+      + '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
+      + '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path>'
+      + '<circle cx="12" cy="11" r="2"></circle></svg></span>';
+  }
+
+  function _trfNearbyPoiPins(points, wps) {
+    try {
+      var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (!RH || typeof RH.routePoisNearby !== 'function') return [];
+      if (!Array.isArray(points) || points.length < 2) return [];
+      var hits = RH.routePoisNearby(points) || [];
+      var taken = {};
+      for (var i = 0; i < (wps || []).length; i++) {
+        var w = wps[i] || {};
+        if (typeof w.lat === 'number' && typeof w.lon === 'number') {
+          taken[w.lat.toFixed(5) + ',' + w.lon.toFixed(5)] = true;
+        }
+      }
+      var out = [];
+      for (var j = 0; j < hits.length; j++) {
+        var poi = hits[j] && hits[j].poi;
+        if (!poi) continue;
+        var plat = Number(poi.lat);
+        var plon = Number(poi.lon);
+        if (!isFinite(plat) || !isFinite(plon)) continue;
+        var key = plat.toFixed(5) + ',' + plon.toFixed(5);
+        if (taken[key]) continue;
+        taken[key] = true;
+        out.push({ lat: plat, lon: plon, name: String(poi.name || '').trim() });
+      }
+      return out;
+    } catch (_) { return []; }
+  }
+
+  function _trfDrawRoutePois(host, points, wps) {
+    if (!host) return;
+    var map = host._tdLeafletMap;
+    if (!map) return;
+    var L = (typeof window !== 'undefined') ? window.L : null;
+    if (host._trfPoiGroup) {
+      try { map.removeLayer(host._trfPoiGroup); } catch (_) {}
+      host._trfPoiGroup = null;
+    }
+    if (!L || typeof L.layerGroup !== 'function') return;
+    var pins = _trfNearbyPoiPins(points, wps);
+    if (!pins.length) return;
+    var group = L.layerGroup();
+    for (var i = 0; i < pins.length; i++) {
+      var marker;
+      try {
+        marker = L.marker([pins[i].lat, pins[i].lon], {
+          icon: L.divIcon({
+            html: _trfPoiPinHtml(), className: 'tr-poi-marker',
+            iconSize: [16, 16], iconAnchor: [8, 8]
+          }),
+          keyboard: false, riseOnHover: true
+        });
+      } catch (_) { continue; }
+      if (pins[i].name && typeof marker.bindTooltip === 'function') {
+        try { marker.bindTooltip(pins[i].name, { direction: 'top', offset: [0, -8], className: 'tr-poi-tip', permanent: false }); } catch (_) {}
+      }
+      group.addLayer(marker);
+    }
+    group.addTo(map);
+    host._trfPoiGroup = group;
+  }
+
   // ZOOM TO FIT, FRAMED BY THIS PANEL (user request 2026-11-23: "half the
   // height and zoom to fit (only in that component)"). The shared seam fits
   // once at render, but Leaflet caches the container size at creation and this
@@ -759,6 +830,10 @@
     // The shared seam framed the route for a 210px preview; this strip is half
     // that, so it frames the route for the box it actually has.
     if (drawn) _fitRouteMap(host, points);
+    if (drawn) {
+      var wpsForPoi = (tripData && Array.isArray(tripData.waypoints)) ? tripData.waypoints : [];
+      _trfDrawRoutePois(host, points, wpsForPoi);
+    }
     // Stop-pin navigation is NOT wired here: it is one document-level listener
     // (`_onStopPinClick`) so a pin on ANY private preview reaches this panel,
     // and so this panel's own map and another surface's map cannot disagree
@@ -874,6 +949,10 @@
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var host = slotEl.querySelector('.trf-map-host');
     var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+    if (host && host._trfPoiGroup && host._tdLeafletMap) {
+      try { host._tdLeafletMap.removeLayer(host._trfPoiGroup); } catch (_) {}
+      host._trfPoiGroup = null;
+    }
     if (host && ml && typeof ml.destroyMiniRouteMap === 'function') {
       try { ml.destroyMiniRouteMap(host); } catch (_) { /* best-effort */ }
     }
