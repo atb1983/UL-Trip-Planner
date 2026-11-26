@@ -1721,36 +1721,28 @@ function run() {
     { hasWeather: true }).filter((b) => b.key === 'gear.trigger.uv')[0];
   assert.equal(uvFallback.value, 'Sun protection', 'the no-UVI fallback keeps the translated wording (it has no number to state)');
 
-  // Min/Max are DATA, not triggers: they must not suppress the neutral pill,
-  // or every trip that merely has temperatures would lose it.
-  assert.ok(keys({ tempLow: 5, tempHigh: 15, wind: 0, rain: 0 }).indexOf('gear.trigger.nominal') !== -1,
-    'a 5–15°C dry calm day states "Conditions Nominal" (temps alone are not triggers)');
+  // "Conditions Nominal" pill intentionally hidden per UI request.
+  assert.ok(keys({ tempLow: 5, tempHigh: 15, wind: 0, rain: 0 }).indexOf('gear.trigger.nominal') === -1,
+    'calm weather does not emit the hidden Conditions Nominal pill');
   assert.ok(keys({ tempLow: 5, tempHigh: 15, wind: 0, rain: 0 }, { hasWeather: false }).indexOf('gear.trigger.nominal') === -1,
     'no weather data → no Nominal badge');
   assert.ok(keys({ tempLow: 5, tempHigh: 15, wind: 0, rain: 0 }, { overnight: true, nightsText: '1 night' }).indexOf('gear.trigger.overnight') !== -1,
     'an overnight shape states the Overnight badge');
 
   // ── The trip SHAPE is stated, never implied ─────────────────────────────
-  // A plain day trip used to print NOTHING here, so a reader could not tell
-  // whether overnight gear had been considered at all (the reported gap).
   const CALM = { tempLow: 5, tempHigh: 15, wind: 0, rain: 0 };
   assert.ok(keys(CALM).indexOf('gear.trigger.notOvernight') !== -1,
     'a day trip states "Not overnight" instead of staying silent about the shape');
-  // It is DATA, not a weather trigger — in the same family as COLDEST/WARMEST —
-  // so it must NOT consume the neutral pill the way a trigger would.
-  assert.ok(keys(CALM).indexOf('gear.trigger.nominal') !== -1
+  assert.ok(keys(CALM).indexOf('gear.trigger.nominal') === -1
     && keys(CALM).indexOf('gear.trigger.notOvernight') !== -1,
-    'a calm dry day trip keeps "Conditions Nominal" AND gains the shape statement');
+    'calm dry day trip states shape without hidden Conditions Nominal pill');
   assert.ok(keys(CALM, { hasWeather: false }).indexOf('gear.trigger.notOvernight') !== -1
     && keys(CALM, { hasWeather: false }).indexOf('gear.trigger.nominal') === -1,
     'no weather data still states the shape, and still no Nominal pill');
-  // The shape cannot be stated about a trip that does not exist: `shapeKnown`
-  // defaults to FALSE, so a caller that never said the shape was knowable gets
-  // silence rather than a claim about nothing.
   const noShape = k.triggerBadges(CALM, { hasWeather: true }).map((b) => b.key);
   assert.ok(noShape.indexOf('gear.trigger.notOvernight') === -1
-    && noShape.indexOf('gear.trigger.nominal') !== -1,
-    'an unstated shape is NOT assumed: no "Not overnight" without shapeKnown');
+    && noShape.indexOf('gear.trigger.nominal') === -1,
+    'an unstated shape is NOT assumed and Nominal stays hidden');
   assert.ok(k.triggerBadges(CALM, { hasWeather: true, shapeKnown: false, overnight: true }).length > 0
     && k.triggerBadges(CALM, { hasWeather: true, shapeKnown: false, overnight: true })
       .map((b) => b.key).indexOf('gear.trigger.overnight') !== -1,
@@ -1778,14 +1770,13 @@ function run() {
     JSON.stringify(['gear.trigger.minTemp', 'gear.trigger.veryCold', 'gear.trigger.hot', 'gear.trigger.uv', 'gear.trigger.windy', 'gear.trigger.rainy', 'gear.trigger.notOvernight']),
     'badge order is Min → conditions in the fixed trigger order → shape');
   assert.equal(JSON.stringify(keys({ tempLow: 5, tempHigh: 15, wind: 0, rain: 0 })),
-    JSON.stringify(['gear.trigger.minTemp', 'gear.trigger.maxTemp', 'gear.trigger.notOvernight', 'gear.trigger.nominal']),
-    'the shape precedes the neutral pill on a calm dry day trip');
+    JSON.stringify(['gear.trigger.minTemp', 'gear.trigger.maxTemp', 'gear.trigger.notOvernight']),
+    'calm dry day trip states shape without hidden Nominal pill');
 
   // The renderer takes a SURFACE PREFIX so no consumer copies another's CSS.
-  // The optimizer's own copy is retired, so `gp-fc` is the live consumer —
-  // the prefix is still honoured, which is what the parameter is for.
-  const packHtml = k.triggerBadgesHtml(k.triggerBadges({ tempLow: 5, tempHigh: 5, wind: 0, rain: 0 }, { hasWeather: true }), 'gp-fc');
-  const altHtml = k.triggerBadgesHtml(k.triggerBadges({ tempLow: 5, tempHigh: 5, wind: 0, rain: 0 }, { hasWeather: true }), 'alt-fc');
+  // Use a case that emits badges (nominal is hidden per UI request).
+  const packHtml = k.triggerBadgesHtml(k.triggerBadges({ tempLow: -5, tempHigh: 5, wind: 0, rain: 0 }, { hasWeather: true }), 'gp-fc');
+  const altHtml = k.triggerBadgesHtml(k.triggerBadges({ tempLow: -5, tempHigh: 5, wind: 0, rain: 0 }, { hasWeather: true }), 'alt-fc');
   assert.ok(packHtml.indexOf('class="gp-fc-pill"') !== -1, 'the Gear Pack strip renders with its own pill classes');
   assert.ok(altHtml.indexOf('class="alt-fc-pill"') !== -1 && altHtml.indexOf('gp-fc-pill') === -1,
     'the prefix parameter is honoured — a caller gets its own classes, never another surface\'s');

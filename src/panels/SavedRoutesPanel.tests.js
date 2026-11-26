@@ -638,16 +638,15 @@ async function runTests() {
     // default-white beside its coloured siblings.
     t.assert(/\.sr-stat-val\.pink \{ color: var\(--rose, #f472b6\)/.test(cssSrc),
       'the descent value has its own colour rule');
-    // Action order: the offline-map CTA leads the row (user request), with
-    // Edit + Plan Trip + the ⋯ overflow after it.
+    // Action order: Download-map CTA hidden per UI request; Edit + Plan Trip +
+    // the ⋯ overflow remain.
     const actionsIdx = mjsSrc.indexOf('class="sr-detail-actions"');
-    const cacheIdx = mjsSrc.indexOf('id="sr-cache-btn"', actionsIdx);
     const editIdx = mjsSrc.indexOf('id="sr-edit-btn"', actionsIdx);
     const planIdx = mjsSrc.indexOf('id="sr-plan-btn"', actionsIdx);
-    t.assert(actionsIdx !== -1 && cacheIdx !== -1 && editIdx !== -1 && planIdx !== -1,
-      'the detail actions row renders all three CTAs');
-    t.assert(cacheIdx < editIdx && editIdx < planIdx,
-      'Download map sits LEFT of Edit Route (then Plan Trip, then the ⋯ menu)');
+    t.assert(actionsIdx !== -1 && editIdx !== -1 && planIdx !== -1,
+      'the detail actions row renders Edit, Plan Trip, and ⋯ CTAs');
+    t.assert(editIdx < planIdx,
+      'Edit Route sits LEFT of Plan Trip (then the ⋯ menu)');
   });
 
   await tester.group('route detail: the stats row says when its numbers are estimates', (t) => {
@@ -824,19 +823,11 @@ async function runTests() {
   });
 
   await tester.group('SavedRoutesPanel: offline map cache contract (offline-map proposal)', (t) => {
-    // Detail view ships a Download-map CTA whose label + spinner are paint
-    // targets of the SHARED OfflineMapAction controller (one offline-map flow
-    // for the whole app — this panel only supplies route/target/persistence).
-    t.assert(/id="sr-cache-btn"/.test(mjsSrc), 'detail view has #sr-cache-btn (Download map)');
-    t.assert(/window\.OfflineMapAction\.attach\(\{/.test(mjsSrc)
-      && /getButton: function \(\) \{ return slotEl\.querySelector\('#sr-cache-btn'\); \}/.test(mjsSrc)
-      && /label: '\[data-cache-label\]'/.test(mjsSrc)
-      && /progress: '\[data-cache-progress\]'/.test(mjsSrc),
-      'sr-cache-btn is bound to the shared OfflineMapAction controller');
-    // Cost line: the controller prices the area BEFORE the download starts.
-    t.assert(/<span data-cache-hint hidden><\/span>/.test(mjsSrc)
-      && /hint: '\[data-cache-hint\]'/.test(mjsSrc),
-      'the detail CTA carries the offline cost node the shared controller paints');
+    // Download-map CTA intentionally hidden per UI request.
+    t.assert(!/id="sr-cache-btn"/.test(mjsSrc), 'detail view hides #sr-cache-btn (Download map) per UI request');
+    t.assert(/_cacheActionForDetail/.test(mjsSrc)
+      && /querySelector\('#sr-cache-btn'\)/.test(mjsSrc),
+      'cache controller binding is guarded when #sr-cache-btn is absent');
     // The migration's point: no second warm/check/clear flow in the panel.
     t.assert(!/warmRouteTiles/.test(mjsSrc) && !/clearRouteCache\(/.test(mjsSrc)
       && !/function _downloadRouteMap/.test(mjsSrc)
@@ -994,17 +985,9 @@ async function runTests() {
       'the shared controller reports unavailable/empty warming instead of claiming success');
     t.assert(/maxTiles/.test(ctlSrc) && /var MAX_TILES = 2000;/.test(ctlSrc),
       'the shared controller bounds the number of tiles requested');
-    t.assert(/sr-cache-progress/.test(mjsSrc)
-      && /data-cache-progress aria-hidden="true" hidden/.test(mjsSrc),
-      'the button ships the warming progress affordance the controller animates');
-    // The spinner's own display rule beats the UA [hidden] rule — without this
-    // override it spins at rest (it is toggled by the hidden attribute). Same
-    // for the cost hint the controller hides once the area is stored.
+    t.assert(!/id="sr-cache-btn"/.test(mjsSrc),
+      'download-map button is hidden per UI request (no warming progress affordance rendered)');
     const cssSrc = readSrc(path.join(__dirname, 'SavedRoutesPanel.css'), 'utf8');
-    t.assert(/\.sr-cache-progress\[hidden\] \{ display: none; \}/.test(cssSrc)
-      && /#sr-cache-btn \{ gap: \d+px; \}/.test(cssSrc)
-      && /#sr-cache-btn \[data-cache-hint\]\[hidden\] \{ display: none; \}/.test(cssSrc),
-      'the resting spinner + cost hint are actually hidden, and the button stays single-line');
     t.assert(/result\.coverage/.test(ctlSrc) && /result\.capped/.test(ctlSrc),
       'the shared controller reports coverage and bounded partial completion');
     // Persistence gate: never claim “Cached” unless the warm step VERIFIED the

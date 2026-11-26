@@ -807,7 +807,7 @@ function _tierWord(which) {
         html += '<div class="summary-item-row"><div class="sum-item-left">' +
           '<span class="summary-item-visual" aria-hidden="true">' + _summaryItemVisual(row.item, row.cat, row.name) + '</span>' +
           '<div><span class="summary-item-name">' + _esc(row.name) + '</span> ' + rowQtyHtml +
-          (subCap ? '<span class="summary-item-meta">(' + _esc(subCap) + ')</span>' : '') + rowBadges.html + '</div></div>' +
+          (subCap ? '<span class="summary-item-meta">(' + _esc(subCap) + ')</span>' : '') + (rowBadges.html ? ' ' + rowBadges.html : '') + '</div></div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
           '<span class="sum-role-badge role-' + row.role + '">' + _esc(_roleLabel(row.role)) + '</span>' +
           /* THE ROW'S OWN VERDICT, beside its class. A dead-weight TOTAL with no
