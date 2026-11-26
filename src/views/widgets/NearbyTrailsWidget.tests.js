@@ -883,6 +883,50 @@ const tester = new SimpleTester();
     t.assert(/Meal breaks/.test(foodTile), '...labelled as meal breaks');
   });
 
+  // THE DRAFT'S KEY IS THE SEAM'S, NOT A LITERAL (user report 2026-11-26: "I'm
+  // not able to see POIS even if I do have POIS around that area" — the map drew
+  // the route while the card said it had no points). The sibling widgets resolve
+  // the deployed-draft key through window.__tdDesignerDraftKey / AT_DRAFT_KEY;
+  // this card read the legacy literal, so any session whose key differed left it
+  // with no waypoints at all.
+  await tester.group('18. Reads the deployed draft through the draft-key seam', (t) => {
+    const { sandbox } = runSandbox({ __tdDesignerDraftKey: 'td_designer_draft_v2' });
+    sandbox.localStorage.setItem('td_designer_draft_v2', JSON.stringify({
+      origin: 'Boulder', destination: 'Flatiron', startDate: '2026-11-18T13:48', durationDays: 1, activity: 'hike',
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+        { lat: 40.036, lon: -3.036, name: 'Cedar Spring', type: 'waypt', pointType: 'water' }
+      ]
+    }));
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot);
+    const html = slot.innerHTML;
+    t.assert(html.indexOf('Cedar Spring') !== -1,
+      'a POI on the seam-keyed draft is listed');
+    t.assert(html.indexOf('No points of interest') === -1,
+      'and the card does not claim the route has none');
+  });
+
+  // POINT TYPES RESOLVE WHEN THE CARD ASKS, NOT WHEN THIS FILE LOADED (same user
+  // report): RouteUiHelpers is published by a sibling module, and a widget
+  // evaluated before it saw an empty POINT_TYPES — which emptied the category map
+  // for the rest of the session, so every tagged stop was filtered out.
+  await tester.group('19. Point-type categories resolve at use, not at load', (t) => {
+    const { sandbox } = runSandbox({ RouteUiHelpers: undefined });
+    t.assert(typeof sandbox.RouteUiHelpers === 'undefined', 'no RouteUiHelpers at load');
+    sandbox.RouteUiHelpers = {
+      POINT_TYPES: [{ key: 'water', icon: '\uD83D\uDCA7', labelKey: 'panel.map.pointTypeWater' }],
+      migratePointType: (k) => k
+    };
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.036, lon: -3.036, name: 'Cedar Spring', type: 'waypt', pointType: 'water' }
+    ] });
+    t.assert(slot.innerHTML.indexOf('Cedar Spring') !== -1,
+      'a tagged stop is listed once the point types are available');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();

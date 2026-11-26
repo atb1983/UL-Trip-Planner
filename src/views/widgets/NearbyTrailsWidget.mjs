@@ -116,7 +116,7 @@ var HERO_LABELS = {
   trailhead: 'Trailhead',
   hazard: 'Hazard'
 };
-(function syncCategories() {
+function syncCategories() {
   var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
   var types = (RU && Array.isArray(RU.POINT_TYPES)) ? RU.POINT_TYPES : [];
   for (var i = 0; i < types.length; i++) {
@@ -131,7 +131,20 @@ var HERO_LABELS = {
     CATEGORY_POINT_TYPES[id] = [id];
     POINT_TYPE_LABELS[id] = pt.labelKey ? pt.key.charAt(0).toUpperCase() + pt.key.slice(1) : id;
   }
-})();
+}
+syncCategories();
+
+// THE CATEGORIES ARE READ WHEN THE CARD ASKS, NOT WHEN THIS FILE LOADED (user
+// report 2026-11-26: "I'm not able to see POIS even if I do have POIS around
+// that area" — the map listed a tagged place while the card said it had none).
+// `RouteUiHelpers.POINT_TYPES` is published by a sibling module, and a widget
+// evaluated before it saw an empty list, which emptied CATEGORY_POINT_TYPES too:
+// every tagged stop was then filtered out for the rest of the session. Re-read
+// once, on first use, when the load-time pass found nothing.
+function _ensureCategories() {
+  if (POI_CATEGORIES.length) return;
+  syncCategories();
+}
 
 function _pointTypeLabel(pt, wp) {
   if (POINT_TYPE_LABELS[pt]) return POINT_TYPE_LABELS[pt];
@@ -180,14 +193,40 @@ function _haversineKm(lat1, lon1, lat2, lon2) {
 }
 
 // ── Data resolution ─────────────────────────────────────────────────
+/** The key the deployed trip draft actually lives under. The Trip Designer pins
+ *  it (`window.__tdDesignerDraftKey`) and the Active Trip republishes it as
+ *  `window.AT_DRAFT_KEY`; every sibling widget resolves through those first, so
+ *  this card must too. A hardcoded key read the wrong entry whenever the
+ *  session had a different draft key, and the card answered "no POIs on this
+ *  route" beside a map that draws the route (user report 2026-11-26). */
+function _tripDraftKey() {
+  try {
+    if (typeof window === 'undefined') return TRIP_DRAFT_KEY;
+    if (typeof window.tdDraftKey === 'function') {
+      var fromFn = window.tdDraftKey();
+      if (fromFn) return String(fromFn);
+    }
+    return String(window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || TRIP_DRAFT_KEY);
+  } catch (_) { return TRIP_DRAFT_KEY; }
+}
+
 function _readDraft(props) {
   if (props && Array.isArray(props.waypoints)) return { waypoints: props.waypoints };
   if (typeof window === 'undefined' || !window.localStorage) return null;
   try {
-    var raw = window.localStorage.getItem(TRIP_DRAFT_KEY);
+    var raw = window.localStorage.getItem(_tripDraftKey());
     var draft = raw ? JSON.parse(raw) : null;
-    return (draft && typeof draft === 'object') ? draft : null;
-  } catch (_) { return null; /* malformed draft — treat as no route */ }
+    if (draft && typeof draft === 'object') return draft;
+  } catch (_) { /* malformed draft — fall through to the trip reader */ }
+  // The Active Trip owns the draft seam and can restore it from the server copy,
+  // so ask it before concluding the trip has no route.
+  try {
+    if (typeof window.atReadRawTripDraft === 'function') {
+      var fallback = window.atReadRawTripDraft();
+      if (fallback && typeof fallback === 'object') return fallback;
+    }
+  } catch (_) { /* reader unavailable */ }
+  return null;
 }
 
 /** Every waypoint with a numeric `lon`, whichever spelling it arrived in. Saved
@@ -526,6 +565,7 @@ function _clearToday(props) {
 // ── Source list builder ──────────────────────────────────────────────
 function _buildCategorySources(cat, props) {
   if (props && props.poi && Array.isArray(props.poi[cat])) return props.poi[cat];
+  _ensureCategories();
   var types = CATEGORY_POINT_TYPES[cat] || [];
   var wps = _readTripWaypoints(props);
   var sources = [];
