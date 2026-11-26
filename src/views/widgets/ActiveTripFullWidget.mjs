@@ -3519,11 +3519,12 @@ var _runSosAction = function () {
     var telHref = 'tel:' + String(contact.phone).replace(/[^+\d]/g, '');
     var hasCoords = (typeof window !== 'undefined' && typeof window.CoordFormatter === 'object' && window.CoordFormatter && typeof window.CoordFormatter.bundle === 'function');
     if (hasCoords) {
-      // Raw coordinates section (PR-TF.8): populated once the user taps
-      // "Get my coordinates" (geolocation) — shown with DD/DMS/UTM/MGRS
-      // + altitude + copy + the SOS protocol. All labels/copy are static
-      // i18n strings; no user-controlled value is interpolated unwrapped.
-      var coordsHtml = '<div class="atf-sos-coords">'
+      var quickCallHtml = '<div class="atf-sos-quick">'
+        + '<span class="atf-sos-quick-lbl">' + _esc(_t('widget.activeTrip.sos.emergencyNumbers', 'Emergency numbers')) + '</span>'
+        + '<a href="tel:112" aria-label="112">112</a>'
+        + '<a href="tel:911" aria-label="911">911</a>'
+        + '</div>';
+      var coordsHtml = hasCoords ? ('<div class="atf-sos-coords">'
         + '<div class="atf-sos-coords-hdr">'
         + '<span class="atf-sos-coords-title">' + _esc(_t('widget.activeTrip.sos.rawCoords', 'Raw coordinates')) + '</span>'
         + '<span class="atf-sos-cta-row">'
@@ -3539,18 +3540,24 @@ var _runSosAction = function () {
         + '<div class="atf-sos-box"><div class="atf-sos-box-lbl">MGRS</div><div class="atf-sos-box-val" data-sos-mgrs>—</div></div>'
         + '</div>'
         + '<div class="atf-sos-alt"><span>' + _esc(_t('widget.activeTrip.sos.altitude', 'Altitude')) + '</span> <b data-sos-alt>—</b></div>'
+        + '</div>') : '';
+      var detailsHtml = '<details class="atf-sos-details">'
+        + '<summary>' + _esc(_t('widget.activeTrip.sos.moreDetails', 'Coordinates & safety details')) + '</summary>'
+        + '<div class="atf-sos-details-body">'
+        + coordsHtml
         + '<div class="atf-sos-protocol"><b>' + _esc(_t('widget.activeTrip.sos.protocol', 'SOS protocol')) + ':</b> ' + _esc(_t('widget.activeTrip.sos.protocolBody', 'Whistle: 3 blasts every 30 s. Flash: 6 flashes every 60 s. Stay put unless in immediate danger; conserve phone battery.')) + '</div>'
-        + '</div>';
+        + safetyBlock
+        + copyCardBtn
+        + '</div></details>';
       var messageHtml2 = '<div class="atf-sos-body">'
+        + quickCallHtml
         + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.contact', 'Contact') + '</span><span class="atf-sos-value">' + _esc(contact.name || '—') + '</span></div>'
         + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.phone', 'Phone') + '</span>'
         + (telHref
           ? '<a class="atf-sos-call" href="' + _esc(telHref) + '" rel="noopener noreferrer">' + _esc(contact.phone || '—') + '</a>'
           : '<span class="atf-sos-value">' + _esc(contact.phone || '—') + '</span>')
         + '</div>'
-        + coordsHtml
-        + safetyBlock
-        + copyCardBtn
+        + detailsHtml
         + '</div>';
       showDialog({
         title: _t('widget.activeTrip.sos.title', '🚨 Emergency SOS'),
@@ -3566,35 +3573,14 @@ var _runSosAction = function () {
       });
     } else {
       showDialog({
-        title: _t('widget.activeTrip.sos.title', '🚨 Emergency SOS'),
-        messageHtml: '<div class="atf-sos-body">'
-          + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.contact', 'Contact') + '</span><span class="atf-sos-value">' + _esc(contact.name || '—') + '</span></div>'
-          + '<div class="atf-sos-line"><span class="atf-sos-label">' + _t('widget.activeTrip.sos.phone', 'Phone') + '</span>'
-          + (telHref
-            ? '<a class="atf-sos-call" href="' + _esc(telHref) + '" rel="noopener noreferrer">' + _esc(contact.phone || '—') + '</a>'
-            : '<span class="atf-sos-value">' + _esc(contact.phone || '—') + '</span>')
-          + '</div>'
-          + safetyBlock
-          + copyCardBtn
-          + '</div>',
-        confirmLabel: _t('widget.activeTrip.sos.edit', '✏️ Edit contact'),
+        title: _t('widget.activeTrip.sos.noContactTitle', '🚨 No emergency contact set'),
+        messageHtml: '<div class="atf-sos-warn"><span aria-hidden="true">⚠️</span><span>' + _t('widget.activeTrip.sos.noContactBody', 'No emergency contact is configured yet — add a name and phone so your trip card can show who to call in an emergency.') + '<br><span>' + _t('widget.activeTrip.sos.emergencyCall', 'In an emergency, call') + ' <a href="tel:112" class="atf-sos-tel">112</a> / <a href="tel:911" class="atf-sos-tel">911</a>.</span></span></div>',
+        confirmLabel: _t('widget.activeTrip.sos.setupNow', 'Set up now'),
         cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
-        type: 'danger',
-        onConfirm: _openEmergencySetup,
-        onOpen: function (overlayEl) {
-          _wireSosCopyCard(overlayEl, safety);
-        }
+        type: 'warning',
+        onConfirm: _openEmergencySetup
       });
     }
-  } else {
-    showDialog({
-      title: _t('widget.activeTrip.sos.noContactTitle', '🚨 No emergency contact set'),
-      messageHtml: '<div class="atf-sos-warn"><span aria-hidden="true">⚠️</span><span>' + _t('widget.activeTrip.sos.noContactBody', 'No emergency contact is configured yet — add a name and phone so your trip card can show who to call in an emergency.') + '<br><span>' + _t('widget.activeTrip.sos.emergencyCall', 'In an emergency, call') + ' <a href="tel:112" class="atf-sos-tel">112</a> / <a href="tel:911" class="atf-sos-tel">911</a>.</span></span></div>',
-      confirmLabel: _t('widget.activeTrip.sos.setupNow', 'Set up now'),
-      cancelLabel: _t('widget.activeTrip.sos.close', 'Close'),
-      type: 'warning',
-      onConfirm: _openEmergencySetup
-    });
   }
 };
 
