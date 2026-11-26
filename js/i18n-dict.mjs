@@ -11903,6 +11903,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.weatherFull.showMountainProfile': 'Show Mountain Profile',
     'widget.weatherFull.elevationProfileAria': 'Elevation profile from {from} m to {to} m with freezing isotherm',
     'widget.weatherFull.selectDay': 'Select day',
+    'widget.weatherTimeline.empty.body': 'Set trip dates to see your weather timeline.',
+    'widget.weatherTimeline.empty.title': 'No timeline yet',
     'widget.weatherTimeline.stale.body': 'Timeline data is from the original trip window',
     'widget.weatherTimeline.stale.title': 'Trip window has passed',
 
@@ -22964,6 +22966,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.weatherFull.showMountainProfile': 'Mostrar perfil de montaña',
     'widget.weatherFull.elevationProfileAria': 'Perfil de elevación de {from} m a {to} m con isoterma de congelación',
     'widget.weatherFull.selectDay': 'Seleccionar día',
+    'widget.weatherTimeline.empty.body': 'Establece las fechas del viaje para ver tu cronología del tiempo.',
+    'widget.weatherTimeline.empty.title': 'Aún no hay cronología',
     'widget.weatherTimeline.stale.body': 'Los datos pueden haber cambiado. Actualiza para ver la línea de tiempo más reciente.',
     'widget.weatherTimeline.stale.title': 'Línea de tiempo desactualizada',
     // ── Key coverage (helper-referenced keys) ──
