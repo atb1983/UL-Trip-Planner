@@ -1625,6 +1625,9 @@ async function runTests() {
     const legHit = h.routePoisNearby([{ lat: 40.0, lon: -3.0 }, { lat: 40.01, lon: -3.0 }], [legMid]);
     t.assert(legHit.length === 1 && legHit[0].routeKm < 0.1,
       'a place beside a leg reports its distance to the LINE');
+    const fromArrays = h.routePoisNearby([[40.0, -3.0], [40.01, -3.0]], [legMid]);
+    t.assert(fromArrays.length === 1 && fromArrays[0].routeKm < 0.1,
+      'route line [lat,lon] arrays count the same as {lat,lon} points');
     // No list given: read the owner's cache, so a surface without a store
     // handle (the Nearby Trails card) still gets the same answer.
     const store = {

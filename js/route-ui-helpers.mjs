@@ -2128,8 +2128,10 @@ function _kmToRouteLine(points, lat, lon) {
   for (var i = 0; i < points.length; i++) {
     var cur = points[i];
     if (!cur) { prev = null; continue; }
-    var clat = Number(cur.lat);
-    var clon = Number(typeof cur.lon === 'number' ? cur.lon : cur.lng);
+    var clat = Array.isArray(cur) ? Number(cur[0]) : Number(cur.lat);
+    var clon = Array.isArray(cur)
+      ? Number(cur[1])
+      : Number(typeof cur.lon === 'number' ? cur.lon : cur.lng);
     if (!isFinite(clat) || !isFinite(clon)) { prev = null; continue; }
     var d = haversineKm(lat, lon, clat, clon);
     if (d < best) best = d;
