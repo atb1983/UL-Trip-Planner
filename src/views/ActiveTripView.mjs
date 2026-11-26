@@ -6231,20 +6231,27 @@ function atDeriveWeatherOnlyAdvisories(draft) {
         }
       } else {
         var _dDay = _noteDay(d);
-        if (typeof d.actualLow === 'number' && (temp === null || d.actualLow < temp)) { temp = d.actualLow; _peakDay.temp = _dDay; }
-        if (d.cold && typeof d.cold.temp === 'number' && (temp === null || d.cold.temp < temp)) { temp = d.cold.temp; _peakDay.temp = _dDay; }
+        var _dWhen = (function () {
+          try {
+            if (d && d.dateISO) { var t = Date.parse(String(d.dateISO)); if (isFinite(t)) return t; }
+            if (_dDay) { var t2 = Date.parse(String(_dDay) + 'T12:00:00'); if (isFinite(t2)) return t2; }
+          } catch (_) {}
+          return null;
+        })();
+        if (typeof d.actualLow === 'number' && (temp === null || d.actualLow < temp)) { temp = d.actualLow; _peakDay.temp = _dDay; if (_dWhen != null) _peakWhen.temp = _dWhen; }
+        if (d.cold && typeof d.cold.temp === 'number' && (temp === null || d.cold.temp < temp)) { temp = d.cold.temp; _peakDay.temp = _dDay; if (_dWhen != null) _peakWhen.temp = _dWhen; }
         if (d.peak) {
-          if (typeof d.peak.wind === 'number' && d.peak.wind > wind) { wind = d.peak.wind; _peakDay.wind = _dDay; }
-          if (typeof d.peak.rain === 'number' && d.peak.rain > rain) { rain = d.peak.rain; _peakDay.rain = _dDay; }
-          if (typeof d.peak.uvi === 'number' && d.peak.uvi > uvi) { uvi = d.peak.uvi; _peakDay.uvi = _dDay; }
-          if (typeof d.peak.precipMm === 'number' && isFinite(d.peak.precipMm) && (precipMm == null || d.peak.precipMm > precipMm)) { precipMm = d.peak.precipMm; _peakDay.precipMm = _dDay; }
-          if (typeof d.peak.snowMm === 'number' && isFinite(d.peak.snowMm) && (snowMm == null || d.peak.snowMm > snowMm)) { snowMm = d.peak.snowMm; _peakDay.snowMm = _dDay; }
-          if (typeof d.peak.visibility === 'number' && isFinite(d.peak.visibility) && (visibility == null || d.peak.visibility < visibility)) { visibility = d.peak.visibility; _peakDay.visibility = _dDay; }
+          if (typeof d.peak.wind === 'number' && d.peak.wind > wind) { wind = d.peak.wind; _peakDay.wind = _dDay; if (_dWhen != null) _peakWhen.wind = _dWhen; }
+          if (typeof d.peak.rain === 'number' && d.peak.rain > rain) { rain = d.peak.rain; _peakDay.rain = _dDay; if (_dWhen != null) _peakWhen.rain = _dWhen; }
+          if (typeof d.peak.uvi === 'number' && d.peak.uvi > uvi) { uvi = d.peak.uvi; _peakDay.uvi = _dDay; if (_dWhen != null) _peakWhen.uvi = _dWhen; }
+          if (typeof d.peak.precipMm === 'number' && isFinite(d.peak.precipMm) && (precipMm == null || d.peak.precipMm > precipMm)) { precipMm = d.peak.precipMm; _peakDay.precipMm = _dDay; if (_dWhen != null) _peakWhen.precipMm = _dWhen; }
+          if (typeof d.peak.snowMm === 'number' && isFinite(d.peak.snowMm) && (snowMm == null || d.peak.snowMm > snowMm)) { snowMm = d.peak.snowMm; _peakDay.snowMm = _dDay; if (_dWhen != null) _peakWhen.snowMm = _dWhen; }
+          if (typeof d.peak.visibility === 'number' && isFinite(d.peak.visibility) && (visibility == null || d.peak.visibility < visibility)) { visibility = d.peak.visibility; _peakDay.visibility = _dDay; if (_dWhen != null) _peakWhen.visibility = _dWhen; }
         }
         if (d.start) {
-          if (typeof d.start.wind === 'number' && d.start.wind > wind) { wind = d.start.wind; _peakDay.wind = _dDay; }
-          if (typeof d.start.rain === 'number' && d.start.rain > rain) { rain = d.start.rain; _peakDay.rain = _dDay; }
-          if (typeof d.start.uvi === 'number' && d.start.uvi > uvi) { uvi = d.start.uvi; _peakDay.uvi = _dDay; }
+          if (typeof d.start.wind === 'number' && d.start.wind > wind) { wind = d.start.wind; _peakDay.wind = _dDay; if (_dWhen != null) _peakWhen.wind = _dWhen; }
+          if (typeof d.start.rain === 'number' && d.start.rain > rain) { rain = d.start.rain; _peakDay.rain = _dDay; if (_dWhen != null) _peakWhen.rain = _dWhen; }
+          if (typeof d.start.uvi === 'number' && d.start.uvi > uvi) { uvi = d.start.uvi; _peakDay.uvi = _dDay; if (_dWhen != null) _peakWhen.uvi = _dWhen; }
         }
       }
     }
