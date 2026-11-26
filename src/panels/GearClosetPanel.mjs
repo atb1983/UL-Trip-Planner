@@ -1935,7 +1935,7 @@
         ? '<span class="gc-badge gc-badge--super">🟢 Super Ultralight (&lt;4.5kg)</span>'
         : (baseWeight < 9000
           ? '<span class="gc-badge gc-badge--light">🟡 Lightweight (&lt;9.0kg)</span>'
-          : '<span class="gc-badge gc-badge--heavy">🔴 Traditional (&gt;9.0kg)</span>');
+          : '');
     }
     var coverage = _recoCoverage(list, kit);
     var kitCoverage = _recoKitCoverage(list, kit);
