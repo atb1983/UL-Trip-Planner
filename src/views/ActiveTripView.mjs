@@ -9740,8 +9740,113 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     if (sdn && checkedPlaces && checkedPlaces[sdn]) startDoorChecked[sd] = true;
   }
   out = out.filter(function (r, i) { return !startDoorChecked[i]; });
+  // The drinks and meals re-space themselves around what the reader has ACTUALLY
+  // taken (user request 2026-11-26), before the list is ordered.
+  out = atAdaptIntakeSpacing(out, plannedNowMs);
   out.sort(function (a, b) { return a.at - b.at; });
   return out;
+}
+
+// ── Adaptive intake spacing (user request 2026-11-26) ──────────────────────
+// ".water, suggested breaks, food breaks etc should be adaptable depending on
+// when the last break was taken … or perhaps it is skipped … then we need to
+// adjust the suggested times again."
+//
+// The drink and meal rows were spaced by the PLAN alone — even fractions of the
+// trip window — so the log could not answer its own history: a reader who
+// ticked the 19:43 drink as taken could still be told the next one was due at
+// 19:58, and a reader who skipped one got a row whose time was already behind
+// the clock.
+//
+// THE ANCHOR IS THE LAST ROW THAT WAS TAKEN. The consumption store keeps a
+// boolean per advice key and the key carries the row's PLANNED stamp; the actual
+// press time is not stored anywhere, so this never pretends to know it. What it
+// does know is which breaks the reader has had, and therefore that the plan's
+// remaining rows belong at least one planned interval after the last of them.
+//
+// Rules:
+//   • only rows still AHEAD of the clock move (a past row keeps the time it was
+//     shown with — its key is its identity in the consumption log);
+//   • they move FORWARD only, never earlier than their planned time;
+//   • consecutive rows of one kind keep at least the plan's own rhythm apart;
+//   • a skipped row (past, not taken) sets the floor at NOW instead of its own
+//     stamp, so the next suggestion is not born overdue;
+//   • nothing is scheduled after the trip's own last moment — a break the plan
+//     cannot hold is dropped rather than printed past the destination.
+function atIntakeAdviceKey(row) {
+  var vars = (row && row.vars) || {};
+  return 'advice-' + String(vars.kind || 'intake') + '-'
+    + String(Number(row.at) || 0) + '-'
+    + String(Math.round(Number(vars.amountMl) || 0));
+}
+
+function atIsoDayOf(ms) {
+  try {
+    var d = new Date(Number(ms));
+    if (!isFinite(d.getTime())) return '';
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
+      + '-' + String(d.getDate()).padStart(2, '0');
+  } catch (_) { return ''; }
+}
+
+function atAdaptIntakeSpacing(rows, nowIn) {
+  if (!Array.isArray(rows) || rows.length < 2) return rows;
+  var doc = {};
+  try {
+    var store = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+    if (store && typeof store.getConsumptionState === 'function') doc = store.getConsumptionState() || {};
+  } catch (_) { doc = {}; }
+  var now = Number(nowIn);
+  if (!isFinite(now) || now <= 0) now = Date.now();
+  var ceiling = 0;
+  for (var c = 0; c < rows.length; c++) {
+    if (rows[c] && rows[c].at > ceiling) ceiling = rows[c].at;
+  }
+  var dead = [];
+  ['water', 'food'].forEach(function (kind) {
+    var mine = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (!r || r.kind !== 'intakeAdvice') continue;
+      if (String((r.vars && r.vars.kind) || '') !== kind) continue;
+      mine.push(r);
+    }
+    if (mine.length < 2) return;
+    mine.sort(function (a, b) { return a.at - b.at; });
+    // The plan's own rhythm: the tightest gap it states, so two rows of one kind
+    // never belong closer than the plan already placed them.
+    var gap = 0;
+    for (var g = 1; g < mine.length; g++) {
+      var diff = mine[g].at - mine[g - 1].at;
+      if (diff > 0 && (!gap || diff < gap)) gap = diff;
+    }
+    if (!gap) return;
+    var lastTakenAt = null;
+    var skipped = false;
+    for (var t = 0; t < mine.length; t++) {
+      var row = mine[t];
+      var dayMap = doc[atIsoDayOf(row.at)] || null;
+      var taken = !!(dayMap && dayMap[atIntakeAdviceKey(row)] === true);
+      if (taken) lastTakenAt = row.at;
+      else if (row.at <= now) skipped = true;
+    }
+    var floor = lastTakenAt != null ? lastTakenAt + gap : 0;
+    if (skipped) floor = Math.max(floor, now);
+    var prevAt = 0;
+    for (var u = 0; u < mine.length; u++) {
+      var adv = mine[u];
+      if (adv.at <= now) continue;       // already shown in the past
+      var dayPost = doc[atIsoDayOf(adv.at)] || null;
+      if (dayPost && dayPost[atIntakeAdviceKey(adv)] === true) { prevAt = adv.at; continue; }
+      var at = Math.max(adv.at, floor);
+      if (prevAt && at < prevAt + gap) at = prevAt + gap;
+      if (ceiling > 0 && at > ceiling) { dead.push(adv); continue; }
+      adv.at = at;
+      prevAt = at;
+    }
+  });
+  if (!dead.length) return rows;
+  return rows.filter(function (r) { return dead.indexOf(r) === -1; });
 }
 
 // ── The briefing checklist ─────────────────────────────────────────────────

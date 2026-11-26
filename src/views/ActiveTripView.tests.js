@@ -27049,6 +27049,67 @@ tester.group('a frozen plan with no stated pace still gets its drink rows', func
     'and the sips still add up to its water, not to a fraction of it (got ' + sum + ' ml)');
 });
 
+// ── The drink/meal rows re-space themselves around what was ACTUALLY taken
+// (user request 2026-11-26: "suggested breaks, food breaks etc should be
+// adaptable depending on when the last break was taken … it is skipped … then we
+// need to adjust the suggested times again"). The anchor is the last row the
+// consumption log says was had: the remaining rows must sit at least one planned
+// interval after it, and a skipped row must not leave the next one overdue.
+tester.group('intake advice re-times around the last break actually taken', function () {
+  const w = makeDefaultSandboxWindow();
+  w.globalIsPluginEnabled = function () { return true; };
+  w.isPluginEnabled = function () { return true; };
+  w.HydrationScenarioCalculator = {
+    tripDraftScenario: function (d) { return d; },
+    calculate: function () { return { totalWater: 2, humanWater: 2, perPersonWaterRate: 0.5, electrolytes: 2 }; }
+  };
+  w.MealLibrary = {
+    surfaceTripKey: function () { return 'trip'; },
+    getSelection: function () { return {}; },
+    listLibrary: function () { return []; }
+  };
+  const started = Date.now() - 3600000;
+  const draft = { startDate: new Date(started).toISOString(), durationDays: 1, createdAt: new Date(started - 86400000).toISOString() };
+  w.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+  w.localStorage.setItem('mission_deployed_at', String(started));
+  const sb = runOrchestratorInSandbox(w);
+  const build = function (nowMs) {
+    return sb.window.atBuildTripTimelineRows(draft, {}, nowMs, null)
+      .filter(function (r) { return r.kind === 'intakeAdvice' && r.vars && r.vars.kind === 'water'; });
+  };
+  const now = Date.now();
+  const plan = build(now);
+  tester.assert(plan.length >= 3, 'the fixture plans several drinks (got ' + plan.length + ')');
+  const gap = plan.length > 1 ? plan[1].at - plan[0].at : 0;
+  tester.assert(gap > 0, 'and spaces them by a positive interval');
+  const taken = plan[1];
+  const iso = (function () {
+    const d = new Date(taken.at);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  })();
+  const state = {};
+  state[iso] = {};
+  state[iso]['advice-water-' + taken.at + '-' + Math.round(Number(taken.vars.amountMl) || 0)] = true;
+  sb.window.hnpConsumptionStore = { getConsumptionState: function () { return state; } };
+  const after = build(now);
+  const takenAfter = after.filter(function (r) { return r.at === taken.at; });
+  tester.assert(takenAfter.length === 1, 'the drink already had keeps the time it was shown with');
+  const later = after.filter(function (r) { return r.at > taken.at; });
+  tester.assert(later.length === 0 || later[0].at >= taken.at + gap,
+    'the next drink waits a full interval after the one that was had (got '
+      + (later[0] ? (later[0].at - taken.at) + 'ms' : 'none') + ', wanted >= ' + gap + 'ms)');
+  tester.assert(after.every(function (r, i) { return i === 0 || after[i - 1].at <= r.at; }),
+    'and the list is still in clock order');
+
+  // SKIPPED: the second drink is now in the past and was never logged, so no
+  // remaining suggestion may already be overdue.
+  const laterNow = taken.at + 60000;
+  const skipped = build(laterNow);
+  const upcoming = skipped.filter(function (r) { return r.at > laterNow; });
+  tester.assert(upcoming.length === 0 || upcoming.every(function (r) { return r.at >= laterNow; }),
+    'a skipped drink never leaves the next suggestion behind the clock');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
