@@ -103,16 +103,22 @@ function _fmtDate(ms) {
   return months[d.getMonth()] + ' ' + d.getDate();
 }
 
+function _isRaceEvent(ev) {
+  return !!(ev && String(ev.type || '').toLowerCase() === 'race');
+}
+function _raceOverlayHtml() {
+  return '<span class="cp-race-overlay" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg></span>';
+}
 /** The trip's activity glyph, read from the SHARED activity metadata
  *  (`window.GearKit.actMeta(...).icon` — the same map the Gear Optimizer's chips
  *  and pills read), so the card cannot invent a second activity vocabulary. No
  *  map on this surface → nothing drawn, never a wrong glyph. */
-function _actGlyph(activity) {
+function _actGlyph(activity, ev) {
   if (!activity) return '';
   try {
     var GK = (typeof window !== 'undefined' && window.GearKit) || null;
     var meta = GK && typeof GK.actMeta === 'function' ? GK.actMeta(activity) : null;
-    if (meta && meta.icon) return '<span class="wc-ico" aria-hidden="true">' + meta.icon + '</span>';
+    if (meta && meta.icon) return '<span class="wc-ico" aria-hidden="true">' + meta.icon + (_isRaceEvent(ev) ? _raceOverlayHtml() : '') + '</span>';
   } catch (_) { /* no activity map — the row's own words still say it */ }
   return '';
 }
@@ -428,7 +434,7 @@ function buildWidgetHtml(props) {
         + '<span class="wc-today-k">' + _esc(_t('widget.calendar.today', 'Today')) + '</span>'
         + '<span class="wc-today-dates">' + _esc(_fmtDate(current.startMs) + ' \u2013 ' + _fmtDate(current.endMs)) + '</span>'
         + '</span>'
-        + '<span class="wc-today-name">' + _actGlyph(current.activity) + _esc(current.name) + '</span>'
+        + '<span class="wc-today-name">' + _actGlyph(current.activity, current) + _esc(current.name) + '</span>'
         + '<span class="wc-today-when">' + _esc(_progress(current, todayMs) + ' \u00b7 ' + _endsIn(current, todayMs)) + '</span>'
         + '</button>'
         + '<button type="button" class="wc-resume" data-wc-action="resume">'
@@ -448,7 +454,7 @@ function buildWidgetHtml(props) {
         // The weekday leads the row: it is the fact a person plans around, and
         // it is what makes "Oct 20" mean something at a glance.
         body += '<button type="button" class="wc-row" data-wc-action="open">'
-          + '<span class="wc-row-name">' + _actGlyph(rows[r].activity) + _esc(rows[r].name) + '</span>'
+          + '<span class="wc-row-name">' + _actGlyph(rows[r].activity, rows[r]) + _esc(rows[r].name) + '</span>'
           + '<span class="wc-row-when">' + _esc(_dow(rows[r].startMs) + ', ' + _fmtDate(rows[r].startMs) + ' \u00b7 ' + _relative(rows[r], todayMs)) + '</span>'
           + '</button>';
       }

@@ -1600,12 +1600,18 @@
    *  (`window.GearKit.actMeta`, the same map the optimizer's chips use) so the
    *  calendar cannot invent a second activity vocabulary. Named `actMeta`, never
    *  a raw literal: an unmapped activity draws nothing rather than a wrong box. */
-  function _actIco(activity) {
+  function _isRaceEvent(ev) {
+    return !!(ev && String(ev.type || '').toLowerCase() === 'race');
+  }
+  function _raceOverlayHtml() {
+    return '<span class="cp-race-overlay" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg></span>';
+  }
+  function _actIco(activity, ev) {
     if (!activity) return '';
     try {
       var GK = (typeof window !== 'undefined' && window.GearKit) || null;
       var meta = GK && typeof GK.actMeta === 'function' ? GK.actMeta(activity) : null;
-      if (meta && meta.icon) return '<span class="cp-act-ico" aria-hidden="true">' + meta.icon + '</span>';
+      if (meta && meta.icon) return '<span class="cp-act-ico" aria-hidden="true">' + meta.icon + (_isRaceEvent(ev) ? _raceOverlayHtml() : '') + '</span>';
     } catch (_) { /* no activity map — the row's words still say it */ }
     return '';
   }
@@ -2062,7 +2068,7 @@
       html += '<li class="cp-agenda-row cp-st--' + stClass + ' ' + _colorClass(ev) + (isLogged ? ' cp-trip--logged' : '') + (isActive ? ' cp-trip--active' : '') + '">'
         + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
         + ' aria-label="' + _escAttr(openLabel) + '">'
-        + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_dayLabel(ev.startMs)) + '</span>'
+        + '<span class="cp-agenda-date">' + _actIco(ev.activity, ev) + _esc(_dayLabel(ev.startMs)) + '</span>'
         + '<span class="cp-agenda-main">'
         + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
         + '<span class="cp-agenda-meta">' + metaParts.join(' · ') + '</span></span>'
@@ -2098,7 +2104,7 @@
         html += '<li class="cp-agenda-row cp-st--all' + (isLogged ? ' cp-trip--logged' : '') + (isActive ? ' cp-trip--active' : '') + '">'
           + '<button type="button" class="cp-agenda-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
-          + '<span class="cp-agenda-date">' + _actIco(ev.activity) + _esc(_t('panel.calendar.noDate', 'No date set')) + '</span>'
+          + '<span class="cp-agenda-date">' + _actIco(ev.activity, ev) + _esc(_t('panel.calendar.noDate', 'No date set')) + '</span>'
           + '<span class="cp-agenda-main">'
           + '<span class="cp-agenda-nm">' + _esc(ev.name) + '</span>'
           + '<span class="cp-agenda-meta">' + metaParts.join(' · ') + '</span></span>'
@@ -2405,7 +2411,7 @@
         html += '<div class="cp-daypanel-row cp-st--' + stClass + (isLogged ? ' cp-trip--logged' : '') + (isActive ? ' cp-trip--active' : '') + '">'
           + '<button type="button" class="cp-daypanel-open" data-cp-open-trip="' + _escAttr(ev.id) + '"'
           + ' aria-label="' + _escAttr(openLabel) + '">'
-          + _actIco(ev.activity)
+          + _actIco(ev.activity, ev)
           + '<span class="cp-pill-dot cp-st--' + (isActive ? 'current' : stClass) + ' ' + _colorClass(ev) + (isLogged ? ' cp-trip--logged' : '') + '" aria-hidden="true"></span>'
           + '<span class="cp-daypanel-main">'
           +   '<span class="cp-daypanel-nm">' + _esc(ev.name) + '</span>'
@@ -4247,7 +4253,7 @@
     return '<div class="panel-featured-item cp-cond-item' + (isActive ? ' cp-cond-item--active' : '') + '" role="button" tabindex="0" data-cp-cond-trip="' + _escAttr(ev.id) + '">'
       // The shared 34px icon box draws the state glyph; the meta line still
       // STATES the state in words, so nothing here is glyph- or colour-only.
-      + '<div class="panel-featured-ico' + ((st === 'current' || st === 'today') ? ' cp-cond-ico--now' : '') + ' ' + _colorClass(ev) + '">' + _statusIco((displaySt === 'past' || displaySt === 'missed' || displaySt === 'completed' || displaySt === 'cancelled') ? 'past' : ((displaySt === 'current' || displaySt === 'today') ? 'current' : 'future')) + '</div>'
+      + '<div class="panel-featured-ico' + ((st === 'current' || st === 'today') ? ' cp-cond-ico--now' : '') + ' ' + _colorClass(ev) + '">' + (_actIco(ev.activity, ev) || _statusIco((displaySt === 'past' || displaySt === 'missed' || displaySt === 'completed' || displaySt === 'cancelled') ? 'past' : ((displaySt === 'current' || displaySt === 'today') ? 'current' : 'future'))) + '</div>'
       + '<div class="panel-featured-body">'
       + '<div class="panel-featured-name"><span class="panel-featured-name-text">' + _esc(ev.name) + '</span></div>'
       + '<div class="panel-featured-cat">' + meta.join(' \u00b7 ') + '</div>'
