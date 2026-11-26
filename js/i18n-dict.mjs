@@ -7391,7 +7391,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.addWaypointClickFirst': 'Select a point on the map to add it',
     'panel.map.addWaypoint': '+ Add Waypoint',
     'panel.map.actions': 'Actions',
-        'panel.map.calcRoute': 'Calculate route',
+        // "Get directions" (user request 2026-11-26): the control produces the
+        // turn-by-turn steps, and "Directions" alone is already the name of the
+        // route-details page/link — two different things under one word.
+        'panel.map.calcRoute': 'Get directions',
     // Says what Calculate is NOT: the commit actions (Save/Update/Create) live in
     // their own block below it (user request: the two read as one action).
     'panel.map.calcRouteHint': 'Builds the route line & steps from your stops. Saving is a separate step.',
@@ -19163,7 +19166,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.addWaypointClickFirst': 'Selecciona un punto en el mapa para añadirlo',
     'panel.map.addWaypoint': '+ Añadir Waypoint',
     'panel.map.actions': 'Acciones',
-    'panel.map.calcRoute': 'Calcular ruta',
+    'panel.map.calcRoute': 'Cómo llegar',
     'panel.map.calcRouteHint': 'Crea la línea y los pasos desde tus paradas. Guardar es otro paso.',
     'panel.map.createTrip': 'Crear Viaje desde Ruta',
     'panel.map.saveRoute': 'Guardar Ruta',
