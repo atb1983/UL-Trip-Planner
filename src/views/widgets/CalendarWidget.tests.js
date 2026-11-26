@@ -361,9 +361,9 @@ async function runTests() {
     t.assert(html.indexOf('Next Ridge') !== -1 && html.indexOf('Far Coast') !== -1,
       'both upcoming trips render as rows');
     t.assert(html.indexOf('Long Gone') === -1, 'a past trip is not offered as upcoming');
-    // The badge counts the non-past set, which INCLUDES the trip you are on
-    // (it is not past) — current + the two future rows.
-    t.assert(html.indexOf('3 upcoming') !== -1, 'the badge counts the non-past trips');
+    // The badge counts future upcoming rows only, matching the panel's
+    // "Upcoming" stat — current/today is reported by the Today block, not here.
+    t.assert(html.indexOf('2 upcoming') !== -1, 'the badge counts future upcoming trips, not current');
     // The rows LEAD with the weekday: the fact a person plans around.
     const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(dayMs(5)).getDay()];
     t.assert(html.indexOf(wd + ', ') !== -1, 'each upcoming row leads with its weekday');
@@ -542,7 +542,7 @@ async function runTests() {
     const enSlot = buildMockSlot();
     en.window.mountCalendarWidget(enSlot);
     const enHtml = enSlot.innerHTML;
-    t.assert(enHtml.indexOf('2 upcoming') !== -1, 'en: badge is the pluralized phrase, not a key');
+    t.assert(enHtml.indexOf('1 upcoming') !== -1, 'en: badge counts future upcoming trips, not current');
     t.assert(enHtml.indexOf('Day 2 of 4') !== -1, 'en: today states the day-of-trip progress');
     t.assert(enHtml.indexOf('ends in 2 days') !== -1,
       'en: the current trip reads its end as a phrase');
@@ -559,7 +559,7 @@ async function runTests() {
     const esSlot = buildMockSlot();
     es.window.mountCalendarWidget(esSlot);
     const esHtml = esSlot.innerHTML;
-    t.assert(esHtml.indexOf('2 próximos') !== -1, 'es: the badge is Spanish');
+    t.assert(esHtml.indexOf('1 próximos') !== -1, 'es: the badge counts future upcoming trips in Spanish');
     t.assert(esHtml.indexOf('Día 2 de 4') !== -1, 'es: the progress is Spanish');
     t.assert(esHtml.indexOf('termina en 2 días') !== -1, 'es: the current end reads Spanish');
     t.assert(esHtml.indexOf('en 5 días') !== -1, 'es: the next start reads Spanish');
@@ -580,7 +580,7 @@ async function runTests() {
     const echoSlot = buildMockSlot();
     echo.window.mountCalendarWidget(echoSlot);
     const echoHtml = echoSlot.innerHTML;
-    t.assert(echoHtml.indexOf('2 upcoming') !== -1,
+    t.assert(echoHtml.indexOf('1 upcoming') !== -1,
       'an echoed key falls back to the English literal');
     t.assert(echoHtml.indexOf('Day 2 of 4') !== -1,
       'the today line falls back to the English literal too');

@@ -369,7 +369,7 @@ function buildWidgetHtml(props) {
   var head = '<div class="w-h">'
     + '<span class="w-emoji" aria-hidden="true">' + _iconHtml('w-emoji-img') + '</span>'
     + '<span class="w-title" id="wc-title" data-i18n="panel.calendar.title">Calendar</span>'
-    + '<span class="w-meta">' + _esc(_t('widget.calendar.badgeUpcoming', '{n} upcoming').replace('{n}', String(up.length))) + '</span>'
+    + '<span class="w-meta">' + _esc(_t('widget.calendar.badgeUpcoming', '{n} upcoming').replace('{n}', String(rows.length))) + '</span>'
     + '</div>';
 
   // The collapsed reading: the trip you are on, else the next one, else the
