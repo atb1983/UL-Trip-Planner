@@ -1122,7 +1122,7 @@ import {
   function _poiNearRadiusKm() {
     var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     return (helpers && typeof helpers.POI_NEARBY_MAX_KM === 'number')
-      ? helpers.POI_NEARBY_MAX_KM : 0.3;
+      ? helpers.POI_NEARBY_MAX_KM : 2;
   }
 
   /** Does the SHARED rule count this place as near the route? Asks

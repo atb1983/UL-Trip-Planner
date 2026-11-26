@@ -258,15 +258,11 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
   // "mention here how many POIS are detected in the route"). The typed loop
   // answers only what someone TAGGED on the chain, so a manual start→finish
   // route always read zero beside a map full of pins. `routePoisNearby` is the
-  // same shared 300 m rule the route facts chip, the map pill and the report
+  // same shared 2 km rule the route facts chip, the map pill and the report
   // read; a place already tagged on the chain is not counted twice.
   if (_rowRU && typeof _rowRU.routePoisNearby === 'function' && wps.length >= 2) {
     try {
-      // A COUNT gets the nearby radius (RouteUiHelpers.POI_NEARBY_COUNT_KM),
-      // not the 300 m on-the-line answer: the row summarises what the map shows
-      // around the route.
-      var _countKm = (typeof _rowRU.POI_NEARBY_COUNT_KM === 'number') ? _rowRU.POI_NEARBY_COUNT_KM : 2;
-      var _nearHits = _rowRU.routePoisNearby(wps, _countKm) || [];
+      var _nearHits = _rowRU.routePoisNearby(wps) || [];
       for (var _hi = 0; _hi < _nearHits.length; _hi++) {
         var _hp = _nearHits[_hi] && _nearHits[_hi].poi;
         if (!_hp || typeof _hp.lat !== 'number' || typeof _hp.lon !== 'number') continue;
