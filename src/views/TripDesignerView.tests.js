@@ -3277,6 +3277,20 @@ async function runTests() {
     // Draft restore.
     t.assert(/globalThis\.tdSuppressFlash = true;[\s\S]*?tdRefreshCompletion\(canvasEl, st\);[\s\S]*?globalThis\.tdSuppressFlash = false;/.test(mjsSrc),
       'draft restore suppresses the amber flash');
+    // A LOADED ROUTE OWNS THE ACTIVITY (map.mjs tdApplyRoute rewrites it for a
+    // library route), and a suggested chip applies its route AFTER writing the
+    // chip's own activity. The chip then won nothing: the radio grid was
+    // painted from the CHIP's value while state held the ROUTE's, so a Walk
+    // idea matched to a Cycling route showed Walk on the grid and
+    // "Cycle · High" in the Trip Summary (user report 2026-11-26). The chip
+    // re-asserts its activity after the route, and the grid paints the live
+    // state, so the two surfaces cannot name two trips.
+    const routeApplyAt = mjsSrc.indexOf('tdApplyRoute(canvasEl, _suggestedRoute)');
+    const chipReassertAt = mjsSrc.indexOf('state.activity = suggest.activity;', routeApplyAt + 1);
+    t.assert(routeApplyAt !== -1 && chipReassertAt > routeApplyAt,
+      'a suggested chip re-asserts its activity AFTER the route it loads takes it over');
+    t.assert(mjsSrc.indexOf("getAttribute('data-activity') === state.activity") !== -1,
+      'and the activity grid paints the live state, not the chip value, so a later writer cannot desync it');
 
     // Runtime — a suppressed pass leaves the flash node set untouched and
     // still advances the snapshot (so the next manual edit diffs cleanly).
