@@ -747,9 +747,11 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
      * User input (waypoint names, custom point types) is escaped — this string
      * becomes tooltip markup (AGENTS §3.6).
      *
-     * values: { name, type, lat, lon, distanceKm?, elev?, prevElev?,
+     * values: { name, type, lat, lon, distanceKm?, elev?, prevElev?, fromHomeKm?,
      *           nameIcon?, typeIcon?, menu? }
      *   distanceKm — leg distance from the PREVIOUS waypoint (omit for start)
+     *   fromHomeKm — straight-line distance from the reader's saved home base
+     *                (omit when no home is set — the row then simply is not there)
      *   prevElev   — previous waypoint's elevation (omit to hide the delta)
      *   nameIcon   — emoji shown before the name (role icon / point type)
      *   typeIcon   — emoji shown in the type badge
@@ -813,6 +815,13 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
             + (delta >= 0 ? '+' : '') + Math.round(delta) + ' m</span>';
         }
         rows += row('⛰️', t('panel.map.wpTooltipElevation', 'Elevation'), Math.round(values.elev) + ' m' + deltaHtml);
+      }
+      // How far this point is from the reader's HOME BASE — the question a POI
+      // popover raises the moment you look at it (user request). Straight-line
+      // distance, not along the route: the card says where the place is, and a
+      // route leg does not exist for a POI that is not on this route.
+      if (typeof values.fromHomeKm === 'number' && isFinite(values.fromHomeKm)) {
+        rows += row('🏠', t('panel.map.fromHomeBase', 'From home base'), esc(dist(values.fromHomeKm)));
       }
       rows += row('🧭', t('panel.map.wpTooltipCoords', 'Coordinates'), esc(coord(values.lat) + ', ' + coord(values.lon)));
       html += '<div class="mp-wp-tip-rows">' + rows + '</div>';

@@ -7374,6 +7374,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.weather.tripLocation': 'Trip location',
     'dashboard.widget.weather.fetchingConditions': 'Fetching live conditions…',
     'panel.map.homeBase': 'Home base',
+    // The pin card's distance row (POI / waypoint popover): how far the point is
+    // from the saved home base, straight line.
+    'panel.map.fromHomeBase': 'From home base',
     'map.ctx.actionsAria': 'Map actions',
     'map.ctx.editType': 'Edit type',
     'map.ctx.copyCoords': 'Copy Coordinates',
@@ -7591,6 +7594,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.transportLabel': 'Transport',
     'panel.map.routeByLabel': 'Route by',
     'panel.map.activityLabel': 'Activity',
+    'panel.map.activity.hiking': 'Hiking',
+    'panel.map.activity.walking': 'Walking',
+    'panel.map.activity.running': 'Running',
+    'panel.map.activity.cycling': 'Cycling',
     'panel.map.titleLabel': 'Title',
     'panel.map.routeTitlePlaceholder': 'Route title\u2026',
     // MapPanel search
@@ -19440,6 +19447,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.weather.tripLocation': 'Ubicación del viaje',
     'dashboard.widget.weather.fetchingConditions': 'Cargando condiciones en vivo…',
     'panel.map.homeBase': 'Base de inicio',
+    'panel.map.fromHomeBase': 'Desde la base de inicio',
     'map.ctx.actionsAria': 'Acciones del mapa',
     'map.ctx.editType': 'Editar tipo',
     'map.ctx.copyCoords': 'Copiar coordenadas',
@@ -19608,6 +19616,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.transportLabel': 'Transporte',
     'panel.map.routeByLabel': 'Por',
     'panel.map.activityLabel': 'Actividad',
+    'panel.map.activity.hiking': 'Senderismo',
+    'panel.map.activity.walking': 'Caminata',
+    'panel.map.activity.running': 'Correr',
+    'panel.map.activity.cycling': 'Ciclismo',
     'panel.map.titleLabel': 'Título',
     'panel.map.routeTitlePlaceholder': 'Título de la ruta\u2026',
     // MapPanel search
