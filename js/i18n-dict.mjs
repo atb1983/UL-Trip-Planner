@@ -10701,6 +10701,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // trip you are).
     'widget.calendar.today': 'Today',
     'widget.calendar.resumeTrip': 'Resume trip',
+    'widget.calendar.startTrip': 'Start trip',
     'widget.calendar.weekAria': 'This week',
     'widget.calendar.nothingToday': 'Nothing planned today',
     'widget.calendar.dayOf': 'Day {n} of {t}',
@@ -11956,6 +11957,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.calendar.badgeUpcoming': '{n} próximos',
     'widget.calendar.today': 'Hoy',
     'widget.calendar.resumeTrip': 'Reanudar viaje',
+    'widget.calendar.startTrip': 'Iniciar viaje',
     'widget.calendar.weekAria': 'Esta semana',
     'widget.calendar.nothingToday': 'Nada planificado hoy',
     'widget.calendar.dayOf': 'Día {n} de {t}',

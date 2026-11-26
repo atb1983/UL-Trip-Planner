@@ -335,6 +335,7 @@ function buildWidgetHtml(props) {
   // The upcoming set, split ONCE: the current trip leads, the rest are rows.
   // The collapsed preview reads the same first fact the expanded card states.
   var current = null;
+  var currentStarted = false;
   var rows = [];
   for (var i = 0; i < up.length; i++) {
     var ev = up[i];
@@ -343,11 +344,12 @@ function buildWidgetHtml(props) {
     // in-progress) from 'current' (explicitly inProgress/live-matched). Both
     // mean the trip is on today — the "Today" block must show either, never
     // "Nothing planned today" while a same-day trip is pushed to rows.
+    var started = (st === 'current');
     if (st === 'today') st = 'current';
     // Defensive: a trip whose start falls today must be treated as current so
     // we never render "Nothing planned today" alongside a "starts today" row.
     if (st === 'future' && _daysBetween(ev.startMs, todayMs) === 0) st = 'current';
-    if (st === 'current') { if (!current) current = ev; continue; }
+    if (st === 'current') { if (!current) { current = ev; currentStarted = started; } continue; }
     // Upcoming rows show future trips only. A past-started event that is not
     // current is stale and should not read as "started X days ago".
     if (_startOfDay(ev.startMs) < todayMs) continue;
@@ -415,9 +417,11 @@ function buildWidgetHtml(props) {
     // retired footer CTA it is one of the card's two routes into the panel.
     body = _weekStripHtml(up, todayMs);
     if (current) {
-      // Today info + resume are one combined card. The info opens the panel;
-      // resume goes back to the running trip. Two buttons, one card — no nested
-      // interactive controls.
+      // Today info + start/resume are one combined card. The info opens the
+      // panel; the action returns to the trip. "Resume" when actively started,
+      // "Start trip" when covering today but not yet started.
+      var tripActionKey = currentStarted ? 'widget.calendar.resumeTrip' : 'widget.calendar.startTrip';
+      var tripActionLabel = currentStarted ? _t('widget.calendar.resumeTrip', 'Resume trip') : _t('widget.calendar.startTrip', 'Start trip');
       body += '<div class="wc-today wc-today--active">'
         + '<button type="button" class="wc-today-open" data-wc-action="open">'
         + '<span class="wc-today-top">'
@@ -429,7 +433,7 @@ function buildWidgetHtml(props) {
         + '</button>'
         + '<button type="button" class="wc-resume" data-wc-action="resume">'
         + '<svg class="wc-resume-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>'
-        + '<span data-i18n="widget.calendar.resumeTrip">' + _esc(_t('widget.calendar.resumeTrip', 'Resume trip')) + '</span>'
+        + '<span data-i18n="' + tripActionKey + '">' + _esc(tripActionLabel) + '</span>'
         + '</button>'
         + '</div>';
     } else {
