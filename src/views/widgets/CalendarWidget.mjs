@@ -428,6 +428,13 @@ function buildWidgetHtml(props) {
       // "Start trip" when covering today but not yet started.
       var tripActionKey = currentStarted ? 'widget.calendar.resumeTrip' : 'widget.calendar.startTrip';
       var tripActionLabel = currentStarted ? _t('widget.calendar.resumeTrip', 'Resume trip') : _t('widget.calendar.startTrip', 'Start trip');
+      // The two labels are two different DESTINATIONS: a started trip resumes
+      // (Active Trip), an unstarted one still has to be planned — it opens the
+      // Trip Designer (user request 2026-11-26). The event id rides the button
+      // so the handler reads the very event this card painted instead of
+      // re-deriving which trip is current.
+      var tripActionAction = currentStarted ? 'resume' : 'start';
+      var tripActionId = (current && current.id) ? _esc(String(current.id)) : '';
       body += '<div class="wc-today wc-today--active">'
         + '<button type="button" class="wc-today-open" data-wc-action="open">'
         + '<span class="wc-today-top">'
@@ -437,7 +444,8 @@ function buildWidgetHtml(props) {
         + '<span class="wc-today-name">' + _actGlyph(current.activity, current) + _esc(current.name) + '</span>'
         + '<span class="wc-today-when">' + _esc(_progress(current, todayMs) + ' \u00b7 ' + _endsIn(current, todayMs)) + '</span>'
         + '</button>'
-        + '<button type="button" class="wc-resume" data-wc-action="resume">'
+        + '<button type="button" class="wc-resume" data-wc-action="' + tripActionAction + '"'
+        + (tripActionId ? ' data-wc-trip="' + tripActionId + '"' : '') + '>'
         + '<svg class="wc-resume-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>'
         + '<span data-i18n="' + tripActionKey + '">' + _esc(tripActionLabel) + '</span>'
         + '</button>'
@@ -489,13 +497,74 @@ function mountCalendarWidget(slotEl, props) {
       if (!el) return;
       var action = el.getAttribute('data-wc-action');
       // 'add' runs the panel's own add flow (the create gate + the designer
-      // seam live there); 'resume' hands the shell back to the running trip;
+      // seam live there); 'start' opens the Trip Designer pre-filled with the
+      // planned trip; 'resume' hands the shell back to the running trip;
       // 'open' just opens the panel.
+      if (action === 'start') {
+        var tripId = (typeof el.getAttribute === 'function') ? el.getAttribute('data-wc-trip') : null;
+        _startCurrentTrip(tripId);
+        return;
+      }
       if (action === 'resume') { _resumeCurrentTrip(); return; }
       _openPanel(action === 'add' ? { openAdd: true } : undefined);
     };
     slotEl.addEventListener('click', slotEl._wcOnClick);
   }
+}
+
+/** The event this card's action button was rendered for. The id rides the
+ *  button, so the handler reads the SAME event the card painted instead of
+ *  re-deriving "which trip is current" — that question has one owner (the
+ *  panel's `readEvents`/`statusOf`, which this reads through the same seam). */
+function _eventById(id) {
+  if (!id) return null;
+  var list = _events();
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && String(list[i].id) === String(id)) return list[i];
+  }
+  return null;
+}
+
+/**
+ * "Start trip" — open the TRIP DESIGNER pre-filled with the trip, not the
+ * Active Trip (user request 2026-11-26). A trip that covers today but has not
+ * been started is still a PLAN: the designer is where a plan is reviewed and
+ * created, and jumping to Active Trip skipped that review. "Resume trip"
+ * (already started) keeps its destination.
+ *
+ * The handoff is `_sharedPanel.planTripFromRecord` — the ONE seam every
+ * "start / plan this trip" entry uses (trip detail, journal), so the create-trip
+ * gate, the designer prefill and the planned-trip linkage stay in one place.
+ */
+function _startCurrentTrip(eventId) {
+  var ev = _eventById(eventId);
+  // The panel's events carry the trip record they were planned from, and the
+  // seed reads THAT (origin / destination / activity / duration), never the
+  // event's calendar fields.
+  var record = (ev && ev.trip) ? ev.trip : ev;
+  var shared = null;
+  try { shared = (typeof window !== 'undefined' && window._sharedPanel) || null; } catch (_) { shared = null; }
+  if (record && shared && typeof shared.planTripFromRecord === 'function') {
+    try {
+      shared.planTripFromRecord(record, {
+        mountCanvas: true,
+        // The event owns the DATE, the clock owns the TIME — the same rule the
+        // trip detail's "Start trip" follows.
+        startAtNow: true,
+        toast: _t('widget.calendar.startTripToast', 'Trip opened in the designer \u2014 review it, then create the trip.')
+      });
+      return;
+    } catch (_) { /* the mode flip below is the fallback */ }
+  }
+  // No handoff on this host (sandbox / partial mount): the designer's own mode
+  // seam, so the button is never a dead tap.
+  try {
+    if (typeof window !== 'undefined' && window.globalShellMode &&
+        typeof window.globalShellMode.set === 'function' && window.globalShellMode.set('designing')) {
+      return;
+    }
+  } catch (_) { /* fall through to the panel */ }
+  _openPanel();
 }
 
 /**

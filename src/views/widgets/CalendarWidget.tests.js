@@ -137,6 +137,8 @@ function buildSandbox(opts) {
     CalendarPanel: panel,
     globalRightInspector: opts.inspector || null,
   };
+  // Bridges a group needs on `window` (shell mode, the shared panel handoff).
+  if (opts.window) Object.assign(win, opts.window);
   const sb = {
     console,
     window: win,
@@ -213,11 +215,15 @@ function referencedKeys(src) {
   return out;
 }
 
-function mkTarget(action) {
+function mkTarget(action, attrs) {
+  const extra = attrs || {};
   return {
     closest(sel) {
       if (sel !== '[data-wc-action]') return null;
-      return { getAttribute: (a) => (a === 'data-wc-action' ? action : null) };
+      return {
+        getAttribute: (a) => (a === 'data-wc-action' ? action
+          : (Object.prototype.hasOwnProperty.call(extra, a) ? extra[a] : null)),
+      };
     },
   };
 }
@@ -512,6 +518,93 @@ async function runTests() {
     // A click that lands outside any [data-wc-action] is ignored.
     slot.fire('click', { target: { closest: () => null } });
     t.assert(calls.length === 2, 'an unrelated click routes nowhere');
+  });
+
+  // User report 2026-11-26: clicking "Start trip" dropped the user straight
+  // into the Active Trip. A trip that covers today but has not been started is
+  // still a PLAN, so the button destinates to the Trip Designer (pre-filled);
+  // "Resume trip" (already started) keeps the Active Trip.
+  await tester.group('Start trip opens the Trip Designer; Resume trip still resumes', (t) => {
+    const calls = [];
+    const planned = event('plan-1', 'Planned Ridge', 0, 1);
+    const plannedPanel = mkPanel([planned]);
+    // The panel's own classification, as it answers for a trip that covers
+    // today but is not in progress.
+    plannedPanel.statusOf = () => 'today';
+    const sb = buildSandbox({
+      panel: plannedPanel,
+      window: {
+        _sharedPanel: { planTripFromRecord: (record, opts) => calls.push({ record, opts }) },
+        globalShellMode: { set: (m) => { calls.push({ mode: m }); return true; } },
+      },
+    });
+    const slot = buildMockSlot();
+    sb.window.mountCalendarWidget(slot);
+    t.assert(slot.innerHTML.indexOf('data-wc-action="start"') !== -1,
+      'an unstarted trip renders the start action, not resume');
+    t.assert(slot.innerHTML.indexOf('data-wc-action="resume"') === -1,
+      'and not both actions at once');
+    t.assert(slot.innerHTML.indexOf('data-wc-trip="plan-1"') !== -1,
+      'the button carries the event it was rendered for');
+    t.assert(slot.innerHTML.indexOf('>Start trip<') !== -1,
+      'the label still says Start trip');
+
+    slot.fire('click', { target: mkTarget('start', { 'data-wc-trip': 'plan-1' }) });
+    t.assert(calls.length === 1 && calls[0].record && calls[0].record.id === 'plan-1',
+      'the click hands the trip over through the ONE designer handoff (_sharedPanel.planTripFromRecord)');
+    t.assert(calls[0].opts && calls[0].opts.startAtNow === true && calls[0].opts.mountCanvas === true,
+      'the handoff starts the trip now and mounts the designer when the mode does not change');
+    t.assert(calls.every(c => c.mode !== 'deployed'),
+      'the click never jumps straight to the Active Trip');
+
+    // The trip record the event was planned from is what gets seeded (origin /
+    // destination / activity) — not the event's calendar fields.
+    const withTrip = event('plan-2', 'Planned Coast', 0, 0);
+    withTrip.trip = { id: 'trip-2', name: 'Planned Coast', origin: 'Home', destination: 'Coast' };
+    const tripPanel = mkPanel([withTrip]);
+    tripPanel.statusOf = () => 'today';
+    const calls2 = [];
+    const sb2 = buildSandbox({
+      panel: tripPanel,
+      window: { _sharedPanel: { planTripFromRecord: (record, opts) => calls2.push({ record, opts }) } },
+    });
+    const slot2 = buildMockSlot();
+    sb2.window.mountCalendarWidget(slot2);
+    slot2.fire('click', { target: mkTarget('start', { 'data-wc-trip': 'plan-2' }) });
+    t.assert(calls2.length === 1 && calls2[0].record && calls2[0].record.id === 'trip-2',
+      'the event\u2019s own trip record is seeded when it carries one');
+
+    // No handoff on the host (sandbox / partial mount): the designer mode seam,
+    // so the button is never a dead tap.
+    const barePanel = mkPanel([event('plan-3', 'Lone Ridge', 0, 1)]);
+    barePanel.statusOf = () => 'today';
+    const modes = [];
+    const sb3 = buildSandbox({
+      panel: barePanel,
+      window: { globalShellMode: { set: (m) => { modes.push(m); return true; } } },
+    });
+    const slot3 = buildMockSlot();
+    sb3.window.mountCalendarWidget(slot3);
+    slot3.fire('click', { target: mkTarget('start', { 'data-wc-trip': 'plan-3' }) });
+    t.assert(modes.length === 1 && modes[0] === 'designing',
+      'without the handoff the click still opens the designer');
+
+    // A STARTED trip keeps its destination.
+    const startedPanel = mkPanel([event('live-1', 'On Trail Now', -1, 1)]);
+    const liveModes = [];
+    const sb4 = buildSandbox({
+      panel: startedPanel,
+      window: { globalShellMode: { set: (m) => { liveModes.push(m); return true; } } },
+    });
+    const slot4 = buildMockSlot();
+    sb4.window.mountCalendarWidget(slot4);
+    t.assert(slot4.innerHTML.indexOf('data-wc-action="resume"') !== -1,
+      'a started trip still renders the resume action');
+    t.assert(slot4.innerHTML.indexOf('>Resume trip<') !== -1,
+      'with its own label');
+    slot4.fire('click', { target: mkTarget('resume') });
+    t.assert(liveModes.length === 1 && liveModes[0] === 'deployed',
+      'resume still returns to the running trip');
   });
 
   await tester.group('unmount clears the slot and detaches the listener', (t) => {
