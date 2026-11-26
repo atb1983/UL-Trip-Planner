@@ -635,7 +635,10 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
         }).catch(function (_) { /* offline/no session — fall through to toast */ });
       }
       if (typeof window.globalShowToast === 'function') {
-        window.globalShowToast('No saved draft found. Fill out the form to create one!', 'info');
+        var _msg = (typeof tdI18nFmt === 'function')
+          ? tdI18nFmt('designer.draft.noSaved', 'No saved draft found. Fill out the form to create one!')
+          : 'No saved draft found. Fill out the form to create one!';
+        window.globalShowToast(_msg, 'info');
       }
       return;
     }
@@ -694,7 +697,12 @@ globalThis.tdLoadMostRecentDraft = function tdLoadMostRecentDraft(canvasEl) {
     try { tdSelectCustomPreset(canvasEl); } catch (_) { /* presentation only */ }
 
     if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('Draft loaded: ' + (st.origin || 'Unnamed trip') + ' (' + st.durationDays + 'd)', 'success');
+      var _unnamed = (typeof tdI18nFmt === 'function') ? tdI18nFmt('designer.draft.unnamedTrip', 'Unnamed trip') : 'Unnamed trip';
+      var _origin = st.origin || _unnamed;
+      var _msg = (typeof tdI18nFmt === 'function')
+        ? tdI18nFmt('designer.draft.loaded', 'Draft loaded: {origin} ({days}d)', { origin: _origin, days: st.durationDays })
+        : ('Draft loaded: ' + _origin + ' (' + st.durationDays + 'd)');
+      window.globalShowToast(_msg, 'success');
     }
   } catch (_) {
     _tdHandleCorruptDraft(canvasEl, 'Failed to load draft');
@@ -903,7 +911,10 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
         }).catch(function (_) { /* offline/no session — fall through to toast */ });
       }
     if (typeof window.globalShowToast === 'function') {
-      window.globalShowToast('No active trip found. Create a new trip to begin!', 'info');
+      var _msg = (typeof tdI18nFmt === 'function')
+        ? tdI18nFmt('designer.draft.noActiveTrip', 'No active trip found. Create a new trip to begin!')
+        : 'No active trip found. Create a new trip to begin!';
+      window.globalShowToast(_msg, 'info');
     }
     return;
   }
@@ -1110,7 +1121,11 @@ globalThis.tdHydrateEditDraft = function tdHydrateEditDraft(canvasEl) {
   try { tdSelectCustomPreset(canvasEl); } catch (_) { /* presentation only */ }
 
   if (typeof window.globalShowToast === 'function') {
-    var editName = draft.tripName || draft.originName || draft.origin || 'your trip';
-    window.globalShowToast('Editing: ' + editName + ' — update and continue', 'success');
+    var _yourTrip = (typeof tdI18nFmt === 'function') ? tdI18nFmt('designer.draft.yourTrip', 'your trip') : 'your trip';
+    var editName = draft.tripName || draft.originName || draft.origin || _yourTrip;
+    var _msg = (typeof tdI18nFmt === 'function')
+      ? tdI18nFmt('designer.draft.editing', 'Editing: {name} — update and continue', { name: editName })
+      : ('Editing: ' + editName + ' — update and continue');
+    window.globalShowToast(_msg, 'success');
   }
 };
