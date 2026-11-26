@@ -5100,6 +5100,54 @@ async function runTests() {
     t.assert(bulkCountEl !== null, 'Bulk count element exists');
     t.assert(bulkCountEl && bulkCountEl.textContent === '2',
       `Bulk count shows unique item count 2 (got ${bulkCountEl ? bulkCountEl.textContent : 'null'}), NOT doubled grid+table count 4`);
+
+    // ── Select-all speaks for the VISIBLE rows (user request 2026-11-26) ──
+    // With a filter narrowing 111 items to 6, "Seleccionar todo" selected all
+    // 111. The filters hide a row by setting `style.display` (and the inactive
+    // view container hides itself the same way), so that is what the test does.
+    const label = slotEl.querySelector('#gc-bulk-select-all-lbl');
+    const headerAll = slotEl.querySelector('#gc-select-all');
+    const tableCont = slotEl.querySelector('#gc-view-table');
+    const visualCont = slotEl.querySelector('#gc-view-visual');
+    // Clear the earlier selection while the whole closet is still on screen, so
+    // the measured count below is the filtered action's own doing.
+    if (selectAllBtn) {
+      selectAllBtn.checked = false;
+      selectAllBtn.dispatchEvent({ type: 'change' });
+    }
+    t.assert(bulkCountEl && bulkCountEl.textContent === '0',
+      'deselect-all clears the earlier selection (precondition)');
+    // Hide every copy (grid card, table row) of ONE item: the filter hides rows,
+    // not only one view's copy, so the visible set is exactly the other item.
+    let hidden = 0;
+    for (const idxCb of Array.from(slotEl.querySelectorAll('.gc-item-checkbox'))) {
+      if (idxCb.getAttribute('data-idx') !== '1') continue;
+      let host = idxCb;
+      while (host && host !== slotEl && !(host.classList && (host.classList.contains('gc-card') || host.classList.contains('gc-table-row')))) {
+        host = host.parentElement;
+      }
+      if (host && host !== slotEl) { host.style.display = 'none'; hidden++; }
+    }
+    t.assert(hidden >= 1, 'a filtered row was hidden (precondition)');
+    if (selectAllBtn) {
+      selectAllBtn.checked = true;
+      selectAllBtn.dispatchEvent({ type: 'change' });
+    }
+    t.assert(bulkCountEl && bulkCountEl.textContent === '1',
+      `select-all while filtered selects ONLY the visible row (got ${bulkCountEl ? bulkCountEl.textContent : 'null'})`);
+    // …and the control says so once a filter is active.
+    const searchEl = slotEl.querySelector('#gc-panel-search');
+    if (searchEl) {
+      searchEl.value = 'tent';
+      if (selectAllBtn) {
+        selectAllBtn.checked = false;
+        selectAllBtn.dispatchEvent({ type: 'change' });
+      }
+    }
+    t.assert(label && /visible/i.test(label.textContent),
+      `a filtered closet labels the control "Select all visible" (got "${label ? label.textContent : 'null'}")`);
+    t.assert(headerAll && /visible/i.test(headerAll.getAttribute('title') || ''),
+      'the table header select-all carries the same visible-only title');
   });
 
   // ─── GearClosetPanel bulk bar is pinned to the panel bottom ─────────
