@@ -3359,7 +3359,7 @@ tester.group('Group 13-D — canvas-head badges neutralize the legacy button mar
   // top gap on the first section head.
   tester.assert(/\.at-canvas-grid \{[\s\S]*?align-items: start/.test(htmlSrc),
     'CSS: .at-canvas-grid top-aligns both columns');
-  tester.assert(/\.at-canvas-main \.ov-section:first-child \.ov-section-head \{[\s\S]*?margin-top: 8px/.test(htmlSrc),
+  tester.assert(/\.at-canvas-main \.ov-section:first-child \.ov-section-head \{[\s\S]*?margin-top: 4px/.test(htmlSrc),
     'CSS: first section head has reduced top margin');
   // Reskin (user request: the activetrip side panel was too dark and
   // didn't match .at-side-briefing). The panel now shares the briefing
