@@ -2061,7 +2061,7 @@
         prefixBadges += '<span class="cp-agenda-badge cp-badge--active">' + _esc(_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active'))) + '</span>';
       } else {
         if (ev && ev.garmin) prefixBadges += '<span class="cp-agenda-badge cp-badge--garmin">' + _esc(_t('panel.calendar.garmin', 'Garmin')) + '</span>';
-        if (typeLabel && !(ev && ev.garmin)) prefixBadges += '<span class="cp-agenda-badge cp-badge--type">' + _esc(typeLabel) + '</span>';
+        if (typeLabel && !(ev && ev.garmin) && _cleanTypeKey(ev.type) !== 'trip') prefixBadges += '<span class="cp-agenda-badge cp-badge--type">' + _esc(typeLabel) + '</span>';
         if (isLogged && !(ev && ev.garmin)) prefixBadges += '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>';
         else if (ev.planned) prefixBadges += '<span class="cp-agenda-badge cp-badge--planned">' + _esc(_t('panel.calendar.planned', 'Planned')) + '</span>';
       }
@@ -2097,7 +2097,7 @@
         if (isActive) {
           prefixBadges += '<span class="cp-agenda-badge cp-badge--active">' + _esc(_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active'))) + '</span>';
         } else {
-          if (typeLabel) prefixBadges += '<span class="cp-agenda-badge cp-badge--type">' + _esc(typeLabel) + '</span>';
+          if (typeLabel && _cleanTypeKey(ev.type) !== 'trip') prefixBadges += '<span class="cp-agenda-badge cp-badge--type">' + _esc(typeLabel) + '</span>';
           if (isLogged) prefixBadges += '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>';
           else if (ev.planned) prefixBadges += '<span class="cp-agenda-badge cp-badge--planned">' + _esc(_t('panel.calendar.planned', 'Planned')) + '</span>';
         }
@@ -2404,7 +2404,7 @@
         if (isActive) {
           prefixBadges += '<span class="cp-agenda-badge cp-badge--active">' + _esc(_t('panel.calendar.activeTrip', _t('panel.calendar.current', 'Active'))) + '</span>';
         } else {
-          if (typeLabel) prefixBadges += '<span class="cp-agenda-badge cp-badge--type">' + _esc(typeLabel) + '</span>';
+          if (typeLabel && _cleanTypeKey(ev.type) !== 'trip') prefixBadges += '<span class="cp-agenda-badge cp-badge--type">' + _esc(typeLabel) + '</span>';
           if (isLogged) prefixBadges += '<span class="cp-agenda-badge cp-badge--logged">' + _esc(_t('panel.calendar.logged', 'Logged')) + '</span>';
           else if (ev.planned) prefixBadges += '<span class="cp-agenda-badge cp-badge--planned">' + _esc(_t('panel.calendar.planned', 'Planned')) + '</span>';
         }
