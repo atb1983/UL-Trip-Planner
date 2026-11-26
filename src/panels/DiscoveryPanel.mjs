@@ -198,7 +198,7 @@
   }
 
   function _readDiscoveryRadius() {
-    var fallback = 50;
+    var fallback = 10;
     try {
       var stored = parseInt(window.localStorage.getItem('td_disc_radius'), 10);
       if (!isNaN(stored) && stored > 0) return stored;
@@ -2049,7 +2049,7 @@
       return;
     }
     // Read scan radius (stored selection is authoritative; pill text is display-only)
-    var radiusM = (_readDiscoveryRadius() || 50) * 1000;
+    var radiusM = (_readDiscoveryRadius() || 10) * 1000;
     if (window.API && typeof window.API.rpc === 'function') {
       window.API.rpc('fetchNearbyLocations', home.lat, home.lon, true, radiusM, 'all')
         .then(function (landmarks) {
@@ -2510,7 +2510,7 @@
         // already reports that scan stand as the answer.
         if (_isScanBusy()) return;
         // Get scan radius (stored selection is authoritative; pill text is display-only)
-        var radiusM = (_readDiscoveryRadius() || 50) * 1000;
+        var radiusM = (_readDiscoveryRadius() || 10) * 1000;
 
         // Progress reports in the bottom-right pill the background home-base
         // scan already uses; nothing covers the panel any more.
@@ -2706,7 +2706,7 @@
             item.addEventListener('click', function () {
               var val = item.getAttribute('data-val');
               var prevKm = _readDiscoveryRadius();
-              var nextKm = parseFloat(val) || 50;
+              var nextKm = parseFloat(val) || 10;
               // Update radius control text
               var valEl = radiusPill.querySelector('.disc-hero-radius-val');
               if (valEl) valEl.textContent = nextKm + ' km';
