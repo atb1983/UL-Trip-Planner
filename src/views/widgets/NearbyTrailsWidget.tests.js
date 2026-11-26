@@ -635,8 +635,11 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('wr-fuel') !== -1, 'pre-trip renders the fuelling summary');
     t.assert(html.indexOf('6.2 L') !== -1, 'water total comes from the plan');
     t.assert(html.indexOf('9 tabs') !== -1, 'electrolyte tabs come from the plan');
-    t.assert(html.indexOf('4 meals') !== -1, 'meal breaks come from the plan');
-    t.assert(html.indexOf('2.4 kg') !== -1, 'food weight comes from the plan');
+    // The WEIGHT is the headline and the breaks are the caption (user request
+    // 2026-11-26), matching the water tile's shape.
+    t.assert(html.indexOf('2.4 kg') !== -1, 'food weight is the tile\u2019s headline figure');
+    t.assert(html.indexOf('Meal breaks \u00b7 4') !== -1,
+      'meal breaks come from the plan, as the caption (got ' + (html.match(/wr-fuel-lbl">[^<]*Meal[^<]*/) || [''])[0] + ')');
     t.assert(html.indexOf('1 water stops') !== -1, 'and the water sources on the route are counted');
     t.assert(html.indexOf('data-wr-cta=') === -1,
       'no next-water / next-meal CTA before the trip');
@@ -799,8 +802,8 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('wr-fuel-grid') !== -1,
       'the fuel summary grid renders (grid=' + html.indexOf('wr-fuel-grid') + ' len=' + html.length + ')');
     t.assert(tile.indexOf('\u2014') === -1, 'the food tile states a count, not a dash, beside the next-meal CTA');
-    t.assert(/<span class="wr-fuel-val">1<\/span>/.test(tile),
-      '...counting the food stop the route carries (tile: ' + tile + ')');
+    t.assert(/Meal breaks \u00b7 1/.test(tile),
+      '...counting the food stop the route carries in its caption (tile: ' + tile + ')');
   });
 
   // Before departing there is nothing due to be eaten or drunk, so the next-water
@@ -902,8 +905,9 @@ const tester = new SimpleTester();
     t.assert(/2 drink breaks/.test(waterTile), 'the water tile states the 2 drink breaks (got ' + waterTile + ')');
     const foodStart = html.indexOf('class="wr-fuel-tile wr-fuel-tile--food"');
     const foodTile = html.slice(foodStart, html.indexOf('wr-fuel-tile--resupply', foodStart));
-    t.assert(/<span class="wr-fuel-val">2<\/span>/.test(foodTile), 'the food tile states the 2 meal breaks');
-    t.assert(/Meal breaks/.test(foodTile), '...labelled as meal breaks');
+    t.assert(/<span class="wr-fuel-val">0\.06 kg<\/span>/.test(foodTile),
+      'the food tile carries the weight as its figure, like water\u2019s litres (got ' + foodTile + ')');
+    t.assert(/Meal breaks \u00b7 2/.test(foodTile), '...and states the 2 meal breaks in its caption');
   });
 
   // THE DRAFT'S KEY IS THE SEAM'S, NOT A LITERAL (user report 2026-11-26: "I'm
@@ -1014,10 +1018,17 @@ const tester = new SimpleTester();
     if (rows.length) slot.trigger('click', { target: rows[0], stopPropagation: function () {} });
     t.assert(mapCalls.length === 1 && mapCalls[0].id === 'map',
       'tapping the row opens the map panel');
-    const wps = (mapCalls[0] && mapCalls[0].props && mapCalls[0].props.waypoints) || [];
-    t.assert(wps.length === 2 && wps[0].lat === 40.0 && wps[1].lat === 40.05,
-      'with the base and the POI, so the map fits exactly that pair');
-    t.assert(mapCalls[0] && mapCalls[0].props.readOnly === true,
+    const props = (mapCalls[0] && mapCalls[0].props) || {};
+    // The place rides `focusPois`, never `waypoints`: it is already a row in the
+    // panel's own list, and seeding it as a stop listed it twice (user report
+    // 2026-11-26). The base stays the one stop, so the frame is user + place.
+    const wps = props.waypoints || [];
+    t.assert(wps.length === 1 && wps[0].lat === 40.0,
+      'the home base is the only stop it seeds (got ' + wps.length + ')');
+    const focus = props.focusPois || [];
+    t.assert(focus.length === 1 && focus[0].lat === 40.05,
+      'and the place is framed, so the map fits exactly that pair');
+    t.assert(props.readOnly === true,
       'in read-only mode (the card is a preview, not an edit)');
   });
 
