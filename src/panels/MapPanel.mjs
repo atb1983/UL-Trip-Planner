@@ -3045,6 +3045,10 @@ import {
         menu: !_readOnlyMode,
         lat: poi.lat,
         lon: poi.lon,
+        // How far this saved place is from home — the first question a POI card
+        // raises (user request). Straight line, so it also answers for a POI
+        // that is not on this route at all.
+        fromHomeKm: _homeDistanceKm(poi.lat, poi.lon),
         elev: typeof poi.elev === 'number' ? poi.elev : null
       });
       var marker = window.mapLeaflet.makeWaypointMarker(L, poi.lat, poi.lon, i + 1,
@@ -3809,6 +3813,9 @@ import {
         // Leg distance from the PREVIOUS waypoint — the same number the sidebar
         // row shows (→ X km). The start has no leg, so the line is omitted.
         distanceKm: w > 0 ? _haversineKm(visible[w - 1].lat, visible[w - 1].lon, wp.lat, wp.lon) : null,
+        // …and how far it is from home, the same row a POI card carries, so the
+        // two cards answer the same questions.
+        fromHomeKm: _homeDistanceKm(wp.lat, wp.lon),
         elev: typeof wp.elev === 'number' ? wp.elev : null,
         prevElev: (w > 0 && typeof visible[w - 1].elev === 'number') ? visible[w - 1].elev : null
       });
@@ -3893,11 +3900,26 @@ import {
    *  confirmation behind each says so. Rewritten on every open (the dictionary
    *  is read then), the 🗑️ span untouched — it carries U+FE0F.
    *  ONE writer for both openers, so the labels cannot drift apart. */
-  function _setMapCtxDeleteLabel(text) {
+  function _setMapCtxDeleteLabel(text, i18nKey) {
     var popover = document.getElementById('map-ctx-popover');
     var item = popover ? popover.querySelector('[data-ctx-action="delete-waypoint"]') : null;
     if (!item || !text) return false;
-    // The label is the item's last non-empty TEXT node; the icon span stays.
+    // Prefer the explicit label span (data-i18n); fall back to the last direct
+    // child span that isn't the icon, then to a trailing text node. Updating the
+    // data-i18n key keeps locale reapply in sync and avoids duplicate text.
+    var label = item.querySelector('[data-i18n]');
+    if (!label) {
+      var spans = item.querySelectorAll('span');
+      for (var s = spans.length - 1; s >= 0; s--) {
+        if (spans[s].getAttribute('aria-hidden') !== 'true') { label = spans[s]; break; }
+      }
+    }
+    if (label) {
+      if (i18nKey) label.setAttribute('data-i18n', i18nKey);
+      else label.removeAttribute('data-i18n');
+      label.textContent = text;
+      return true;
+    }
     var nodes = item.childNodes || [];
     for (var i = nodes.length - 1; i >= 0; i--) {
       if (nodes[i] && nodes[i].nodeType === 3 && String(nodes[i].nodeValue).trim()) {
@@ -3933,7 +3955,7 @@ import {
     var delBtn = popover.querySelector('[data-ctx-action="delete-waypoint"]');
     if (delBtn) delBtn.style.display = '';
     // …and the item says what it removes HERE: this menu is on a route stop.
-    _setMapCtxDeleteLabel(_t('panel.map.removeWaypoint', 'Remove waypoint'));
+    _setMapCtxDeleteLabel(_t('panel.map.removeWaypoint', 'Remove waypoint'), 'panel.map.removeWaypoint');
     // Show "Clear waypoint type" only when the waypoint actually has one;
     // otherwise keep it hidden (it shares the _mpCtxWpIdx delete bridge).
     var clearTypeBtn = popover.querySelector('[data-ctx-action="clear-waypoint-type"]');
@@ -3989,7 +4011,7 @@ import {
     if (delBtn) delBtn.style.display = '';
     // …and the item says what it removes HERE: this menu is on a saved place,
     // whose removal takes it out of the library for every route.
-    _setMapCtxDeleteLabel(_t('panel.map.removePoi', 'Remove POI'));
+    _setMapCtxDeleteLabel(_t('panel.map.removePoi', 'Remove POI'), 'panel.map.removePoi');
     var clearTypeBtn = popover.querySelector('[data-ctx-action="clear-waypoint-type"]');
     if (clearTypeBtn) clearTypeBtn.style.display = (poi.pointType || poi.customPointType) ? '' : 'none';
     _ctxPoiId = id;
@@ -4140,6 +4162,21 @@ import {
   }
 
   // ── Haversine distance (km) ──
+  // Straight-line distance from the reader's saved HOME BASE to a point on this
+  // map — the number the pin cards state (user request: "in the popover we need
+  // to include how far we are from the current user location"). null when no
+  // home resolves, so the card simply does not carry the row rather than print
+  // a distance to a fabricated base.
+  function _homeDistanceKm(lat, lon) {
+    var la = Number(lat), lo = Number(lon);
+    if (!isFinite(la) || !isFinite(lo)) return null;
+    var home = _mapPanelReadHome(null);
+    var hla = home ? Number(home.lat) : NaN;
+    var hlo = home ? Number(home.lon) : NaN;
+    if (!isFinite(hla) || !isFinite(hlo)) return null;
+    return _haversineKm(hla, hlo, la, lo);
+  }
+
   function _haversineKm(lat1, lon1, lat2, lon2) {
     try {
       if (typeof window !== 'undefined' && window.RouteUiHelpers && typeof window.RouteUiHelpers.haversineKm === 'function') {
