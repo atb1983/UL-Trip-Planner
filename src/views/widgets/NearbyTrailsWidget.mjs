@@ -1380,10 +1380,24 @@ function _openPoiOnMap(base, poi) {
   return false;
 }
 
-function _renderNearbyPois(props) {
+function _renderNearbyPois(props, opts) {
   var all = _poiEntries(props);
-  var base = _basePoint(props);
   var wideOnly = !!(all.length && all[0].src && all[0].src.wide);
+  // A TYPE FILTER is presentation only: the entries are already ordered by
+  // distance from the base, so the filtered list keeps that order.
+  var filterType = (opts && opts.type) ? String(opts.type) : '';
+  if (filterType) {
+    all = all.filter(function (e) { return !!(e && e.cat && e.cat.id === filterType); });
+    wideOnly = !!(all.length && all[0].src && all[0].src.wide);
+  }
+  // THE CARD SHOWS THE NEAREST ONE, the panel shows them all (user request
+  // 2026-11-26: "this only should show the nearest POI in regards to the user,
+  // but also show a badge of the total near by POIs"). The count badge keeps
+  // stating the TOTAL, so a short list never hides how much there is — the
+  // panel's own count is the same number from the same list.
+  var total = all.length;
+  var limit = (opts && typeof opts.limit === 'number') ? opts.limit : 1;
+  var shown = (limit > 0) ? all.slice(0, limit) : all;
   if (!all.length) {
     var started = _tripStarted();
     // THIS LIST IS EVERY POI CATEGORY (water, shelter, camp, food), so the empty
@@ -1400,7 +1414,8 @@ function _renderNearbyPois(props) {
     return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span></div>'
       + '<div class="wr-empty-cat" role="status">' + _esc(emptyCopy) + '</div></div>';
   }
-  var rows = all.map(function (entry) {
+  var base = _basePoint(props);
+  var rows = shown.map(function (entry) {
     var src = entry.src;
     var cat = entry.cat;
     var isSaved = !!src.saved;
@@ -1453,7 +1468,7 @@ function _renderNearbyPois(props) {
   var savedNote = wideOnly
     ? '<div class="wr-pois-saved" role="note">' + _esc(_t('widget.nearbyTrails.wideNearbyNote', 'Nothing on the route line — nearest saved places, up to {n} km away').replace('{n}', String(POI_WIDE_NEARBY_KM))) + '</div>'
     : '';
-  return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span><span class="wr-pois-count">' + all.length + '</span></div>'
+  return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span><span class="wr-pois-count" title="' + _esc(_t('widget.nearbyTrails.poiTotalTitle', '{n} nearby places in total').replace('{n}', String(total))) + '" aria-label="' + _esc(_t('widget.nearbyTrails.poiTotalTitle', '{n} nearby places in total').replace('{n}', String(total))) + '">' + total + '</span></div>'
     + savedNote
     + '<div class="wr-poi-list">' + rows + '</div></div>';
 }
@@ -1893,6 +1908,52 @@ function refreshNearbyTrailsWidget(slotEl, data) {
   if (!slotEl) return;
   mountNearbyTrailsWidget(slotEl, data || {});
 }
+
+// ── Panel seams for NearbyTrailsFullWidget ───────────────────────────────────
+// The full view is a SECOND HOST for this widget's data, not a second model
+// (user request 2026-11-26): it asks these bridges, so the panel can never
+// list a place, a distance or a fuel figure the card disagrees with. Kept as
+// `window.*` because the Full widgets load through the include pipeline and
+// share no import graph with the cards (same contract TripRouteFull uses).
+globalThis.nearbyTrailsFuelHtml = function nearbyTrailsFuelHtml(props) {
+  try { return _renderFuelSummary(props || {}); } catch (_) { return ''; }
+};
+globalThis.nearbyTrailsPoiListHtml = function nearbyTrailsPoiListHtml(props, type) {
+  // `limit: 0` — the PANEL lists every place; the card's default is the nearest
+  // one (see the limit in _renderNearbyPois).
+  try { return _renderNearbyPois(props || {}, { type: type || '', limit: 0 }); } catch (_) { return ''; }
+};
+/** The entries the panel filters and frames, as plain data: `{ base, pois }` with
+ *  each place's coordinates, type and distance from the base, already ordered
+ *  by that distance. */
+globalThis.nearbyTrailsPanelData = function nearbyTrailsPanelData(props) {
+  var base = null;
+  var out = [];
+  try {
+    base = _basePoint(props || {});
+    var all = _poiEntries(props || {});
+    for (var i = 0; i < all.length; i++) {
+      var e = all[i];
+      if (!e || !e.src) continue;
+      var src = e.src;
+      if (typeof src.lat !== 'number' || typeof src.lon !== 'number') continue;
+      var cat = e.cat || {};
+      out.push({
+        id: String(src.id || ''),
+        name: String(src.name || ''),
+        catId: String(cat.id || 'saved'),
+        catIcon: String(cat.icon || ''),
+        catLabel: String(cat.label || ''),
+        lat: src.lat,
+        lon: src.lon,
+        baseKm: (typeof src.baseKm === 'number') ? src.baseKm : null,
+        saved: !!src.saved,
+        status: String(src.status || '')
+      });
+    }
+  } catch (_) { out = []; }
+  return { base: base, pois: out };
+};
 
 if (typeof window !== 'undefined') {
   window.mountNearbyTrailsWidget = mountNearbyTrailsWidget;

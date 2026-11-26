@@ -2372,6 +2372,10 @@
     import '/js/widgets/WeatherTimelineWidget.mjs';
     import '/js/widgets/WeatherTimelineFullWidget.mjs';
     import '/js/widgets/NearbyTrailsWidget.mjs';
+    // NearbyTrailsFullWidget — the inspector view of the nearby places. MUST load
+    // so the card's ⛶ resolves (globalOpenWidgetFullPanel('NearbyTrails') → the
+    // NearbyTrailsFull variant); without it the header offers no expand button.
+    import '/js/widgets/NearbyTrailsFullWidget.mjs';
    /* Shared map module — ESM seam stack (js/components/map-leaflet/index.mjs).
         The classic <script> include of src/components/mapLeaflet.js above owns
         the map CORE and creates window.mapLeaflet; these modules (routes ·

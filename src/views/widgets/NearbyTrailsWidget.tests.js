@@ -374,8 +374,14 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('data-wr-cta="food"') !== -1, 'renders next food CTA');
     t.assert(html.indexOf('Muesli, cold-soak') !== -1, 'food CTA shows next unconsumed meal');
     t.assert(html.indexOf('wr-pois') !== -1, 'renders nearby POIs section');
-    t.assert(html.indexOf('Spring') !== -1, 'nearby POIs include tagged water source');
-    t.assert(html.indexOf('Shelter rock') !== -1, 'nearby POIs include tagged shelter source');
+    t.assert(html.indexOf('Spring') !== -1, 'nearby POIs state the NEAREST tagged water source');
+    // The card lists ONE row and badges the total (user request 2026-11-26); the
+    // fuller list lives in the Near by POIs panel.
+    t.assert(html.indexOf('Shelter rock') === -1,
+      'the card does not list the further sources');
+    const totalM = html.match(/class="wr-pois-count"[^>]*>(\d+)</);
+    t.assert(!!totalM && Number(totalM[1]) >= 2,
+      'and the badge states how many were detected in total (got ' + (totalM && totalM[1]) + ')');
 
     const ctas = slot.querySelectorAll('[data-wr-cta]');
     const foodCta = ctas.find(function (b) { return b.getAttribute('data-wr-cta') === 'food'; });
@@ -403,10 +409,11 @@ const tester = new SimpleTester();
     });
     const html = slot.innerHTML;
     t.assert(html.includes('wr-pois'), 'renders nearby POIs section');
-    t.assert(html.includes('Cedar Spring'), 'shows water POI');
-    t.assert(html.includes('Ridge Hut'), 'shows shelter POI');
-    t.assert(html.includes('General Store'), 'shows food POI');
-    t.assert(html.includes('Old Tower'), 'shows landmark POI');
+    t.assert(html.includes('Cedar Spring'), 'shows the nearest POI');
+    const totalM = html.match(/class="wr-pois-count"[^>]*>(\d+)</);
+    t.assert(!!totalM && Number(totalM[1]) === 4,
+      'and badges the total detected across types (got ' + (totalM && totalM[1]) + ')');
+    t.assert(!html.includes('Old Tower'), 'without listing the further ones — the panel does');
   });
 
   await tester.group('5. Unmount Cleanup', (t) => {
@@ -432,10 +439,11 @@ const tester = new SimpleTester();
       ]
     });
     const html = slot.innerHTML;
-    t.assert(html.includes('Cedar Spring'), 'Water-tagged waypoint renders as POI');
-    t.assert(html.includes('Ridge Hut'), 'Shelter-tagged waypoint renders as POI');
-    t.assert(html.includes('Peak View'), 'Summit-tagged waypoint renders as POI');
-    t.assert(/\+[\d.]+ km/.test(html), 'POI shows km-along-route distance');
+    t.assert(html.includes('Cedar Spring'), 'the nearest tagged waypoint renders as the row');
+    const counted = html.match(/class="wr-pois-count"[^>]*>(\d+)</);
+    t.assert(!!counted && Number(counted[1]) === 3,
+      'all three tagged types are counted (water, shelter, summit) — got ' + (counted && counted[1]));
+    t.assert(/\+[\d.]+ km/.test(html), 'the row shows its km-along-route distance');
   });
 
   // ── Legacy poi injection + honest no-data fallback ─────────────────
@@ -870,8 +878,9 @@ const tester = new SimpleTester();
     t.assert(asked > 0, 'the card asks readActiveRouteWaypoints for the trip\u2019s route');
     t.assert(html.indexOf('Cedar Spring') !== -1,
       '...and lists the places on a route the draft only references by id');
-    t.assert(html.indexOf('Rock tank') !== -1,
-      '...including every placed point, read despite the saved route spelling lon as lng');
+    const readM = html.match(/class="wr-pois-count"[^>]*>(\d+)</);
+    t.assert(!!readM && Number(readM[1]) === 2,
+      '...including every placed point (both counted) read despite the saved route spelling lon as lng — got ' + (readM && readM[1]));
   });
 
   // The summary must state the SAME break counts the briefing timeline lists
