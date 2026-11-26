@@ -3319,21 +3319,21 @@
 
                 <div class="popover-box" id="img-popover" style="left: 0; top: 52px;">
                   <div class="popover-header">
-                    <span>📷 Item Photo URL</span>
-                    <button type="button" class="popover-close-btn" aria-label="Close photo URL popover">✕</button>
+                    <span>📷 ${_uiText('gear.edit.photoUrlTitle', 'Item Photo URL')}</span>
+                    <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closePhotoPopover', 'Close photo URL popover')}">✕</button>
                   </div>
                   <input type="url" class="std-input" id="popover-img-url" value="${currentImg}" placeholder="https://…/photo.jpg" style="font-size: 12px;">
                   <div class="emc-img-preview" id="popover-img-preview" hidden>
-                    <img id="popover-img-preview-img" alt="Photo preview" referrerpolicy="no-referrer" decoding="async">
+                    <img id="popover-img-preview-img" alt="${_uiText('gear.edit.photoPreview', 'Photo preview')}" referrerpolicy="no-referrer" decoding="async">
                     <div class="emc-img-preview-empty" id="popover-img-empty" hidden>
                       <span class="emc-img-empty-emoji" id="popover-img-empty-emoji">📷</span>
-                      <span class="emc-img-empty-label" id="popover-img-empty-label">No photo yet</span>
+                      <span class="emc-img-empty-label" id="popover-img-empty-label">${_uiText('gear.edit.noPhotoYet', 'No photo yet')}</span>
                     </div>
-                    <span class="emc-img-preview-err" id="popover-img-preview-err" role="status" hidden>Couldn't load that image — check the URL.</span>
-                    <span class="emc-img-preview-hint" id="popover-img-preview-hint" hidden>That's not a direct image URL — paste one (…jpg / …png).</span>
+                    <span class="emc-img-preview-err" id="popover-img-preview-err" role="status" hidden>${_uiText('gear.edit.photoLoadError', "Couldn't load that image — check the URL.")}</span>
+                    <span class="emc-img-preview-hint" id="popover-img-preview-hint" hidden>${_uiText('gear.edit.photoNotDirectUrl', "That's not a direct image URL — paste one (…jpg / …png).")}</span>
                   </div>
                   <div style="display: flex; align-items: center; justify-content: flex-end;">
-                    <button type="button" class="btn-primary popover-done-btn" style="padding: 7px 12px; font-size: 11px;">Done</button>
+                    <button type="button" class="btn-primary popover-done-btn" style="padding: 7px 12px; font-size: 11px;">${_uiText('gear.edit.done', 'Done')}</button>
                   </div>
                 </div>
               </div>
@@ -3378,7 +3378,7 @@
                   <div class="category-pills-row emc-picker-options" id="gearPrimaryCats">
                     ${categoryPillsHtml}
                   </div>
-                  <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button></div>
+                  <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">${_uiText('gear.edit.done', 'Done')}</button></div>
                 </div>
               </div>
               <div class="popover-anchor emc-picker-anchor">
@@ -3395,7 +3395,7 @@
                   <div id="gear-subcategory-body">${activeSubList.length
                     ? `<div class="category-sub-row emc-picker-options" id="categorySubRow">${subCatsHtml}</div>`
                     : `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">${_uiIcon('svgLayers')}</span><span class="emc-picker-empty-title">${activeMainCat ? 'No subcategories to choose' : 'Pick a category first'}</span><span class="emc-picker-empty-hint">${activeMainCat ? 'This category files items directly — nothing to pick here.' : 'The subcategory list follows the category you choose.'}</span></div>`}</div>
-                  <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button></div>
+                  <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">${_uiText('gear.edit.done', 'Done')}</button></div>
                 </div>
               </div>
               <!-- Counts As LAST in the picker row (user request). It stays
@@ -3419,7 +3419,7 @@
                     <button type="button" class="wt-option ${currentWeightType === 1 ? 'active' : ''}" data-wt="1" aria-pressed="${currentWeightType === 1 ? 'true' : 'false'}">${_wtSvg(1)} Worn on Body</button>
                     <button type="button" class="wt-option ${currentWeightType === 2 ? 'active' : ''}" data-wt="2" aria-pressed="${currentWeightType === 2 ? 'true' : 'false'}">${_wtSvg(2)} Consumed</button>
                   </div>
-                  <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button></div>
+                  <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">${_uiText('gear.edit.done', 'Done')}</button></div>
                 </div>
               </div>
             </div>
@@ -3433,15 +3433,15 @@
               <div class="cp-metric-pill emc-metric-pill" id="weight-chip">
                 <span class="cp-metric-pill-main">
                   <input class="cp-input cp-metric-pill-input" id="weight-display-val" type="text" inputmode="decimal" maxlength="10"
-                         aria-label="Weight" placeholder="" value="${displayWeight}" />
+                         aria-label="${_uiText('gear.edit.weight', 'Weight')}" placeholder="" value="${displayWeight}" />
                   <span class="cp-metric-pill-unit" id="weight-display-unit" aria-hidden="true">${currentWeightUnit}</span>
                 </span>
                 <button type="button" class="cp-metric-pill-pick" id="weight-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="${_uiText('gear.edit.fineTuneWeight', 'Fine-tune weight')}" title="${_uiText('gear.edit.fineTuneWeight', 'Fine-tune weight')}">▾</button>
               </div>
               <div class="popover-box" id="weight-popover" style="left: 0; top: 52px; width: 300px;">
                 <div class="popover-header">
-                  <span>⚖️ Fine-Tune Weight</span>
-                  <button type="button" class="popover-close-btn" aria-label="Close weight popover">✕</button>
+                  <span>⚖️ ${_uiText('gear.edit.fineTuneWeight', 'Fine-tune weight')}</span>
+                  <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closeWeightPopover', 'Close weight popover')}">✕</button>
                 </div>
                 ${(typeof window.globalGetTripWeightPickerHtml === 'function')
                   ? window.globalGetTripWeightPickerHtml({
@@ -3484,13 +3484,13 @@
 
               <div class="popover-box" id="url-popover" style="top: 52px; width: 300px;">
                 <div class="popover-header">
-                  <span>🌐 Product Page Link</span>
-                  <button type="button" class="popover-close-btn" aria-label="Close product link popover">✕</button>
+                  <span>🌐 ${_uiText('gear.edit.productPageLink', 'Product Page Link')}</span>
+                  <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closeProductLinkPopover', 'Close product link popover')}">✕</button>
                 </div>
-                <input type="url" class="std-input" id="popover-prod-url" aria-label="Product page URL" value="${currentUrl}" placeholder="https://store.com/product" style="font-size: 12px;">
+                <input type="url" class="std-input" id="popover-prod-url" aria-label="${_uiText('gear.edit.productPageUrl', 'Product page URL')}" value="${currentUrl}" placeholder="${_uiText('gear.edit.productPageUrlPlaceholder', 'https://store.com/product')}" style="font-size: 12px;">
                 <div style="display: flex; gap: 6px; align-items: center; justify-content: space-between;">
-                  <button type="button" class="emc-url-visit" id="url-visit-btn" hidden>↗ Visit product page</button>
-                  <button type="button" class="btn-primary popover-done-btn" style="padding: 7px 12px; font-size: 11px;">Done</button>
+                  <button type="button" class="emc-url-visit" id="url-visit-btn" hidden>${_uiText('gear.edit.visitProductPage', '↗ Visit product page')}</button>
+                  <button type="button" class="btn-primary popover-done-btn" style="padding: 7px 12px; font-size: 11px;">${_uiText('gear.edit.done', 'Done')}</button>
                 </div>
               </div>
             </div>
@@ -3525,17 +3525,17 @@
                   <div class="cp-metric-pill emc-metric-pill" id="bp-capacity-chip">
                     <span class="cp-metric-pill-main">
                       <input class="cp-input cp-metric-pill-input" id="bp-capacity-val" type="text" inputmode="decimal" maxlength="6"
-                             aria-label="Capacity (L)" placeholder="" value="${bpCapacityVal !== null ? bpCapacityVal : ''}" />
+                             aria-label="${_uiText('gear.edit.capacityL', 'Capacity (L)')}" placeholder="" value="${bpCapacityVal !== null ? bpCapacityVal : ''}" />
                       <span class="cp-metric-pill-unit" aria-hidden="true">L</span>
                     </span>
                     <button type="button" class="cp-metric-pill-pick" id="bp-capacity-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="${_uiText('gear.edit.pickCapacity', 'Pick capacity')}" title="${_uiText('gear.edit.pickCapacity', 'Pick capacity')}">▾</button>
                   </div>
                   <div class="popover-box" id="bp-capacity-popover" style="left:0; top:52px; width:270px;">
                     <div class="popover-header">
-                      <span>🎒 Capacity (L)</span>
-                      <button type="button" class="popover-close-btn" aria-label="Close capacity picker">✕</button>
+                      <span>🎒 ${_uiText('gear.edit.capacityL', 'Capacity (L)')}</span>
+                      <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closeCapacityPicker', 'Close capacity picker')}">✕</button>
                     </div>
-                    <div class="bp-preset-pills bp-preset-pills--scroll" id="bp-capacity-presets" role="group" aria-label="Common pack capacities">
+                    <div class="bp-preset-pills bp-preset-pills--scroll" id="bp-capacity-presets" role="group" aria-label="${_uiText('gear.edit.commonPackCapacities', 'Common pack capacities')}">
                       ${bpCapacityPillsHtml}
                     </div>
                     ${bpCapacityPickerHtml}
@@ -3549,7 +3549,7 @@
                   <div class="cp-metric-pill emc-metric-pill" id="bp-comfort-chip">
                     <span class="cp-metric-pill-main">
                       <input class="cp-input cp-metric-pill-input" id="bp-comfort-val" type="text" inputmode="decimal" maxlength="6"
-                             aria-label="Comfort weight (kg)" placeholder="" value="${bpComfortKgVal !== null ? bpComfortKgVal : ''}" />
+                             aria-label="${_uiText('gear.edit.comfortWeightKg', 'Comfort weight (kg)')}" placeholder="" value="${bpComfortKgVal !== null ? bpComfortKgVal : ''}" />
                       <span class="cp-metric-pill-unit" aria-hidden="true">kg</span>
                     </span>
                     <button type="button" class="cp-metric-pill-pick" id="bp-comfort-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="${_uiText('gear.edit.pickComfortWeight', 'Pick comfort weight')}" title="${_uiText('gear.edit.pickComfortWeight', 'Pick comfort weight')}">▾</button>
@@ -3603,7 +3603,7 @@
                   </div>
                   <div class="emc-picker-footer emc-picker-footer--split">
                     <button type="button" class="btn-ghost emc-picker-clear" data-clear-multi="temp" style="padding:7px 10px;font-size:11px;">Clear to Any</button>
-                    <button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button>
+                    <button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">${_uiText('gear.edit.done', 'Done')}</button>
                   </div>
                 </div>
               </div>
@@ -3627,7 +3627,7 @@
                   </div>
                   <div class="emc-picker-footer emc-picker-footer--split">
                     <button type="button" class="btn-ghost emc-picker-clear" data-clear-multi="activity" style="padding:7px 10px;font-size:11px;">Clear to Any</button>
-                    <button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">Done</button>
+                    <button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">${_uiText('gear.edit.done', 'Done')}</button>
                   </div>
                 </div>
               </div>
@@ -3638,8 +3638,8 @@
             <div class="field-group">
               <div class="tag-bubbles-container" id="tag-container">
                 <div id="edit-gear-tags-display" style="display: flex; flex-wrap: wrap; gap: 5px; align-items: center;"></div>
-                <input type="text" class="tag-inline-input" id="edit-gear-tag-input" placeholder="+ Type tag and press Enter" aria-label="Add a tag">
-                <div class="tag-suggestions" id="edit-gear-tag-suggestions" hidden aria-label="Suggested tags"></div>
+                <input type="text" class="tag-inline-input" id="edit-gear-tag-input" placeholder="${_uiText('gear.edit.tagPlaceholder', '+ Type tag and press Enter')}" aria-label="${_uiText('gear.edit.addTag', 'Add a tag')}">
+                <div class="tag-suggestions" id="edit-gear-tag-suggestions" hidden aria-label="${_uiText('gear.edit.suggestedTags', 'Suggested tags')}"></div>
               </div>
             </div>
 
@@ -3766,7 +3766,7 @@
           const catInput = topDoc.getElementById('edit-gear-category');
           const catLabel = catInput ? String(catInput.value || '').trim() : '';
           emptyEmoji.textContent = _gearCategoryEmoji(catLabel);
-          emptyLabel.textContent = catLabel || 'No photo yet — paste a direct image URL';
+          emptyLabel.textContent = catLabel || (_uiText ? _uiText('gear.edit.noPhotoYetDirectUrl', 'No photo yet — paste a direct image URL') : 'No photo yet — paste a direct image URL');
           emptyEl.hidden = false;
         }
         return;
