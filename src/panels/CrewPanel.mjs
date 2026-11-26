@@ -1024,7 +1024,7 @@
             '<div class="cv2-popover-arrow"></div>' +
             '<div class="cv2-popover-label">' + _t('panel.crew.imageUrl', 'Image URL') + '</div>' +
             '<div class="cv2-form-input-wrap">' +
-              '<input type="text" id="edit-img-url" value="' + _escAttr(m.imgUrl || '') + '" placeholder="https://..." class="cv2-popover-input" spellcheck="false" autocomplete="off">' +
+              '<input type="text" id="edit-img-url" value="' + _escAttr(m.imgUrl || '') + '" placeholder="' + _escAttr(_t('panel.crew.imageUrlPlaceholder', 'https://...')) + '" class="cv2-popover-input" spellcheck="false" autocomplete="off">' +
               '<button id="edit-random-img" class="cv2-popover-rand-btn" type="button" title="' + _t('panel.crew.random', 'Random') + '">🎲</button>' +
             '</div>' +
             '<div class="cv2-popover-hint">' + _t('panel.crew.imageHint', 'Paste an image URL or click 🎲 for a random photo') + '</div>' +

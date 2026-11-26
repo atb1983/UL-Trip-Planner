@@ -2753,7 +2753,7 @@ var AT_CANVAS_TEMPLATE =
         // and what has already happened. The tab strip is a real tablist; the
         // panes are toggled by atSetBriefingTab, never by two copies of the
         // briefing content.
-        '<div class="at-side-tabs" role="tablist" aria-label="Briefing views">' +
+        '<div class="at-side-tabs" role="tablist" aria-label="Briefing views" data-i18n-aria-label="at.timeline.tabsAria">' +
           '<button type="button" class="at-side-tab is-active" id="at-side-tab-briefing" role="tab" aria-selected="true" aria-controls="at-side-briefing-pane" data-at-briefing-tab="briefing" data-i18n="at.timeline.tabBriefing">Briefing</button>' +
           '<button type="button" class="at-side-tab" id="at-side-tab-timeline" role="tab" aria-selected="false" aria-controls="at-side-timeline-pane" data-at-briefing-tab="timeline" data-i18n="at.timeline.tab">Timeline</button>' +
           // Route & Stops is the Active Trip panel's third view (user request
