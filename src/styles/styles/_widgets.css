@@ -1943,24 +1943,36 @@
 .wc-today {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 10px;
     width: 100%;
     padding: 12px;
     border-radius: 10px;
     background: rgba(6, 182, 212, 0.08);
     border: 1px solid rgba(6, 182, 212, 0.22);
     color: inherit;
-    text-align: left;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
 }
 
-.wc-today:hover {
-    background: rgba(6, 182, 212, 0.14);
+.wc-today-open {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    width: 100%;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.wc-today-open:hover .wc-today-name {
+    color: #a5f3fc;
 }
 
 /* Nothing planned: informational, so no pointer affordance and no tint. */
 .wc-today--none {
+    gap: 3px;
     cursor: default;
     background: rgba(255, 255, 255, 0.03);
     border-color: rgba(255, 255, 255, 0.06);
@@ -2006,19 +2018,14 @@
     color: var(--text-secondary);
 }
 
-/* Resume: the one action a RUNNING trip affords that the today block does not.
-   A slim pill under the block, not a second card — the card stays quiet while
-   the live trip is unmistakably actionable (user request 2026-11). */
-.wc-actions {
-    display: flex;
-    margin-top: -4px;
-}
-
+/* Resume: the one action a RUNNING trip affords. Combined into the today
+   card so the live trip is one compact, actionable block. */
 .wc-resume {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: 8px;
+    width: 100%;
     min-height: 44px;
     padding: 8px 14px;
     border-radius: 999px;
@@ -2043,8 +2050,9 @@
 }
 
 .wc-resume-ico {
-    font-size: 9px;
-    line-height: 1;
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
 }
 
 .wc-rows {
@@ -2076,7 +2084,7 @@
 }
 
 .wc-row:focus-visible,
-.wc-today:focus-visible,
+.wc-today-open:focus-visible,
 .wc-cta:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
@@ -2318,7 +2326,7 @@
 
 @media (prefers-reduced-motion: reduce) {
     .wc-row,
-    .wc-today,
+    .wc-resume,
     .wc-cta {
         transition: none !important;
     }
