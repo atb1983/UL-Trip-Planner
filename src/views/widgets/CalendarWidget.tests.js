@@ -384,6 +384,30 @@ async function runTests() {
     t.assert(oneSlot.innerHTML.indexOf('One day') !== -1,
       'a one-day trip says so instead of "Day 1 of 1"');
 
+    // A trip covering today but classified as 'today' by the panel (planned,
+    // not actively inProgress/live-matched) must still fill the Today block —
+    // never "Nothing planned today" with the same trip pushed to rows as
+    // "started X days ago" (user report: Calendar widget vs panel disagreed).
+    const todayPanel = {
+      readEvents() { return [event('run', 'Training', -12, 0)]; },
+      statusOf() { return 'today'; },
+      lastDayOf(ev) { const e = new Date(ev.endMs); return new Date(e.getFullYear(), e.getMonth(), e.getDate() - 1).getTime(); },
+      spanOf(ev) { return ev.spanDays; },
+    };
+    const todaySb = buildSandbox({ panel: todayPanel });
+    const todaySlot = buildMockSlot();
+    todaySb.window.mountCalendarWidget(todaySlot);
+    const todayHtml = todaySlot.innerHTML;
+    t.assert(todayHtml.indexOf('wc-today--none') === -1,
+      'a status=today trip does not render the "nothing today" variant');
+    t.assert(todayHtml.indexOf('Nothing planned today') === -1,
+      'a status=today trip must not say "Nothing planned today"');
+    t.assert(todayHtml.indexOf('Training') !== -1, 'the today trip is rendered');
+    t.assert(todayHtml.indexOf('Day 13 of 13') !== -1 || todayHtml.indexOf('Day 13 of') !== -1,
+      'a covering-today trip states its day-of-trip progress');
+    t.assert(todayHtml.indexOf('started 12 days ago') === -1,
+      'a covering-today trip is not demoted to an upcoming row with "started X days ago"');
+
     // No trip covers today: the line still renders, and says so honestly.
     const none = buildSandbox({ panel: mkPanel([event('n', 'Next Ridge', 5, 7)]) });
     const noneSlot = buildMockSlot();

@@ -339,6 +339,11 @@ function buildWidgetHtml(props) {
   for (var i = 0; i < up.length; i++) {
     var ev = up[i];
     var st = _status(ev);
+    // The panel distinguishes 'today' (covers today by date, not actively
+    // in-progress) from 'current' (explicitly inProgress/live-matched). Both
+    // mean the trip is on today — the "Today" block must show either, never
+    // "Nothing planned today" while a same-day trip is pushed to rows.
+    if (st === 'today') st = 'current';
     // Defensive: a trip whose start falls today must be treated as current so
     // we never render "Nothing planned today" alongside a "starts today" row.
     if (st === 'future' && _daysBetween(ev.startMs, todayMs) === 0) st = 'current';

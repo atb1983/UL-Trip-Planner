@@ -104,7 +104,14 @@ function _events() {
 function _status(ev) {
   var p = _panel();
   if (p && typeof p.statusOf === 'function') {
-    try { return p.statusOf(ev); } catch (_) { /* fall through */ }
+    try {
+      var st = p.statusOf(ev);
+      // The panel distinguishes 'today' (covers today by date) from 'current'
+      // (actively in-progress). Both mean the trip is on today — this surface
+      // has one "current" slot, so treat them the same.
+      if (st === 'today') return 'current';
+      return st;
+    } catch (_) { /* fall through */ }
   }
   var d = new Date();
   var today = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
