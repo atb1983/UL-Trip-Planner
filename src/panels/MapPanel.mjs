@@ -4864,7 +4864,16 @@ import {
     // When NOT full, restore the sheet-head's default title block if this
     // panel had hidden it earlier (e.g. it owns a prior mount).
     if (isFull) _relocateHeaderToSheetHead();
-    else _restoreSheetHeadTitleBlock();
+    else {
+      // Full → condensed (the sheet collapsed, or the reader pressed back): the
+      // relocated .mp-header belonged to the FULL markup this render just
+      // replaced. Leaving it in the shared head drew a SECOND header beside the
+      // sheet's own ← / title / ✕ (user report: "if I go to the map view and go
+      // back, the navigation bar shows like this"). It is removed, not moved
+      // back into the card — the condensed card has no header of its own.
+      _dropRelocatedHeader();
+      _restoreSheetHeadTitleBlock();
+    }
     bindEvents(_slotEl);
     // Preserve any in-flight route-file import overlay across a view-switch
     // re-render (innerHTML wipe above destroys the old .mp-full). The shared
@@ -4891,6 +4900,21 @@ import {
       _renderWaypointMarkers();
     }
     _initInlineMap(home);
+  }
+
+  // Remove a header this panel relocated into the shared sheet head. Used when
+  // the panel re-renders CONDENSED (the relocated header belonged to the full
+  // markup that was just replaced). `unmount` uses `_restoreSheetHeadHeader`
+  // instead: there the slot still exists for the next mount, so the header is
+  // parked back inside it rather than dropped.
+  function _dropRelocatedHeader() {
+    var _panel = (_slotEl && typeof _slotEl.closest === 'function') ? _slotEl.closest('.rail-sheet-panel') : null;
+    var _head = (_panel && typeof _panel.querySelector === 'function') ? _panel.querySelector('.rail-sheet-head') : null;
+    var headerEl = (_head && typeof _head.querySelector === 'function') ? _head.querySelector('.mp-header') : null;
+    if (headerEl && headerEl.parentNode) {
+      try { headerEl.parentNode.removeChild(headerEl); } catch (_) {}
+    }
+    _headerHostEl = null;
   }
 
   // Restore the sheet-head's default title block if this panel hid it on a
