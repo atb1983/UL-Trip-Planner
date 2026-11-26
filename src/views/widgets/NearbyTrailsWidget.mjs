@@ -904,6 +904,10 @@ function _preStartIntakeSummary() {
     // 2026-11-26: "mention how many breaks to take" for electrolytes too).
     electrolyteBreaks: 0,
     electrolytes: 0, foodKg: 0,
+    // The food tile states KCAL, not weight (user request 2026-11-26): what the
+    // day costs to walk is the number a walker plans against; kilos are the
+    // packing consequence. Read from the same plan result, never re-derived.
+    foodKcal: 0,
     resupplyNeeded: false, resupplyWhen: '', resupplyText: ''
   };
   try {
@@ -919,6 +923,8 @@ function _preStartIntakeSummary() {
         if (isFinite(el) && el > 0) out.electrolytes = Math.round(el);
         var fkg = Number(res.foodKg);
         if (isFinite(fkg) && fkg > 0) out.foodKg = Math.round(fkg * 100) / 100;
+        var fcal = Number(res.totalCalories);
+        if (isFinite(fcal) && fcal > 0) out.foodKcal = Math.round(fcal);
         var meals = 0;
         if (Array.isArray(res.people)) {
           for (var pi = 0; pi < res.people.length; pi++) {
@@ -1093,9 +1099,11 @@ function _renderFuelSummary(props) {
   // timeline's meal rows first, then the plan's per-person meals, then the food
   // places on the route — so the caption never disagrees with the plan.
   var foodCount = foodBreaks ? s.foodBreaks : (s.meals > 0 ? s.meals : foodStops);
-  var mealVal = s.foodKg > 0
-    ? (s.foodKg + ' kg')
-    : (foodCount > 0 ? String(foodCount) : dash);
+  var mealVal = s.foodKcal > 0
+    ? (String(s.foodKcal) + ' kcal')
+    : (s.foodKg > 0
+      ? (s.foodKg + ' kg')
+      : (foodCount > 0 ? String(foodCount) : dash));
   var mealLabel = _t(foodBreaks ? 'widget.nearbyTrails.fuelMealBreaks' : 'widget.nearbyTrails.fuelMeals', 'Meal breaks')
     + (foodCount > 0 ? ' · ' + String(foodCount) : '');
   var resupplyVal = s.resupplyNeeded
@@ -1107,12 +1115,14 @@ function _renderFuelSummary(props) {
     + '<div class="wr-fuel-head"><span class="wr-fuel-title">' + _esc(title) + '</span>'
     + '<span class="wr-fuel-sub">' + _esc(_t('widget.nearbyTrails.fuelBeforeLeave', 'Before you leave')) + '</span></div>'
     + '<div class="wr-fuel-grid">'
-    + _fuelTile('water', waterVal, waterLabel)
+    // FOOD FIRST, WATER LAST (user request 2026-11-26: "swap the meal cell for
+    // the water cell and viceversa") — food, electrolytes, water, resupply.
+    + _fuelTile('food', mealVal, mealLabel)
     + _fuelTile('salt', saltVal, _t('widget.nearbyTrails.fuelElectrolytes', 'Electrolytes')
       + (s.electrolyteBreaks > 0
         ? ' · ' + _t('widget.nearbyTrails.electrolyteBreaks', '{n} doses').replace('{n}', String(s.electrolyteBreaks))
         : ''))
-    + _fuelTile('food', mealVal, mealLabel)
+    + _fuelTile('water', waterVal, waterLabel)
     + _fuelTile('resupply', resupplyVal, resupplyLabel)
     + '</div></div>';
 }

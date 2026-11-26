@@ -623,7 +623,7 @@ const tester = new SimpleTester();
       readTripDraftScenario: () => ({}),
       normalizeScenario: (s) => s,
       calculate: () => ({
-        totalWater: 6.2, electrolytes: 9, foodKg: 2.4,
+        totalWater: 6.2, electrolytes: 9, foodKg: 2.4, totalCalories: 8400,
         people: [{ meals: [{}, {}, {}, {}] }],
         scenario: { duration: 10 }
       })
@@ -643,9 +643,10 @@ const tester = new SimpleTester();
     t.assert(html.indexOf('wr-fuel') !== -1, 'pre-trip renders the fuelling summary');
     t.assert(html.indexOf('6.2 L') !== -1, 'water total comes from the plan');
     t.assert(html.indexOf('9 tabs') !== -1, 'electrolyte tabs come from the plan');
-    // The WEIGHT is the headline and the breaks are the caption (user request
-    // 2026-11-26), matching the water tile's shape.
-    t.assert(html.indexOf('2.4 kg') !== -1, 'food weight is the tile\u2019s headline figure');
+    // KCAL is the headline and the breaks are the caption (user request
+    // 2026-11-26: "instead of showing the weight we need to show the kcals").
+    t.assert(html.indexOf('8400 kcal') !== -1, 'the food tile states the plan\u2019s calories');
+    t.assert(html.indexOf('2.4 kg') === -1, 'and no longer its weight');
     t.assert(html.indexOf('Meal breaks \u00b7 4') !== -1,
       'meal breaks come from the plan, as the caption (got ' + (html.match(/wr-fuel-lbl">[^<]*Meal[^<]*/) || [''])[0] + ')');
     t.assert(html.indexOf('1 water stops') !== -1, 'and the water sources on the route are counted');
@@ -892,7 +893,7 @@ const tester = new SimpleTester();
       tripDraftScenario: () => ({}),
       readTripDraftScenario: () => ({}),
       normalizeScenario: (sc) => sc,
-      calculate: () => ({ totalWater: 0.2, electrolytes: 1, foodKg: 0.06, people: [] }),
+      calculate: () => ({ totalWater: 0.2, electrolytes: 1, foodKg: 0.06, totalCalories: 210, people: [] }),
     };
     let asked = 0;
     const { sandbox } = runSandbox({
@@ -914,8 +915,8 @@ const tester = new SimpleTester();
     t.assert(/2 drink breaks/.test(waterTile), 'the water tile states the 2 drink breaks (got ' + waterTile + ')');
     const foodStart = html.indexOf('class="wr-fuel-tile wr-fuel-tile--food"');
     const foodTile = html.slice(foodStart, html.indexOf('wr-fuel-tile--resupply', foodStart));
-    t.assert(/<span class="wr-fuel-val">0\.06 kg<\/span>/.test(foodTile),
-      'the food tile carries the weight as its figure, like water\u2019s litres (got ' + foodTile + ')');
+    t.assert(/<span class="wr-fuel-val">210 kcal<\/span>/.test(foodTile),
+      'the food tile carries the calories as its figure, like water\u2019s litres (got ' + foodTile + ')');
     t.assert(/Meal breaks \u00b7 2/.test(foodTile), '...and states the 2 meal breaks in its caption');
   });
 
