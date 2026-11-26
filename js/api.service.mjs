@@ -581,6 +581,18 @@ async function _rpcOnce(method, args) {
   try {
     data = await response.json();
   } catch (err) {
+    // A body that aborts MID-READ is not a malformed answer: a 200 had already
+    // arrived, then the connection died under it (an idle keep-alive socket the
+    // server closed, a page unload, or our own timeout). Reporting it as
+    // "non-JSON response (status 200)" sends readers looking for a proxy that
+    // rewrites bodies, so the transport failure takes a transport code: TIMEOUT
+    // when our abort caused it, NETWORK when the socket went away.
+    if (err && err.name === 'AbortError') {
+      const abortedErr = new Error(`API.rpc: ${method} response was aborted before it finished reading`);
+      abortedErr.code = controller.signal.aborted ? OFFLINE_CODES.TIMEOUT : OFFLINE_CODES.NETWORK;
+      console.warn(`[API.rpc] response body aborted for ${method} (status ${response.status})`);
+      throw abortedErr;
+    }
     console.error(`[API.rpc] non-JSON response from ${method} (status ${response.status}):`, err);
     throw err;
   }

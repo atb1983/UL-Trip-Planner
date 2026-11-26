@@ -296,6 +296,32 @@ async function runTests() {
     ).finally(restoreFetch);
   });
 
+  // 6b. Response body aborted mid-read ─────────────────────────────────
+  await tester.group('API.rpc — response body aborted mid-read (connection closed under it)', (t) => {
+    // A 200 can arrive and the body still die: an idle keep-alive socket the
+    // server closed, a page unload, or our own timeout. That is a transport
+    // failure, not a proxy rewriting the body — it used to be logged as
+    // "non-JSON response … (status 200)" with the raw DOMException (user console:
+    // "non-JSON response from getSyncRevisions (status 200): DOMException: The
+    // operation was aborted"), which misdirects the reader. The transport code
+    // must survive so the caller's degrade path can recognise it.
+    const abortErr = new Error('The operation was aborted');
+    abortErr.name = 'AbortError';
+    setMockFetch(() => ({
+      ok: true,
+      status: 200,
+      json: async () => { throw abortErr; }
+    }));
+
+    return t.assertThrows(
+      () => rpc('getSyncRevisions'),
+      err => err instanceof Error
+        && err.code === 'NETWORK'
+        && /aborted/i.test(err.message),
+      'rejects with a transport error that says the response was aborted'
+    ).finally(restoreFetch);
+  });
+
   // 7. Multi-arg passthrough ────────────────────────────────────────────
   await tester.group('API.rpc — multi-arg passthrough', (t) => {
     setMockFetch(() => okJson({ result: 'ok' }));
