@@ -740,6 +740,32 @@ async function runTests() {
   // USER REQUEST: the welcome dialog surfaces WHAT the generated gear
   // contains (base layer, sleep system, cook kit, …) as category chips,
   // not just a total count. This group pins the breakdown contract.
+  // ── 6c. The starter list is IMPORTED in the reader's language ──────────
+  // User request 2026-11-26: "if loading default values they should be imported
+  // in spanish if the user has selected the spanish language". The catalog is
+  // English, but these names become the user's own rows, so they resolve through
+  // the flat i18n catalogue at import time.
+  await tester.group('globalGenerateSampleGear — names arrive in the selected language', (t) => {
+    const prev = sandbox.window.globalT;
+    try {
+      sandbox.window.globalT = function (k) {
+        return k === 'gear.suggest.dog-booties' ? 'Botines para perro' : k;
+      };
+      const es = globalGenerateSampleGear();
+      t.assert(es.filter((it) => it.name === 'Botines para perro').length === 1,
+        'a translated catalogue name is imported in Spanish');
+      t.assert(es.filter((it) => it.name === 'Dog Booties').length === 0,
+        'and the English name is not imported alongside it (one row per entry)');
+
+      sandbox.window.globalT = function (k) { return k; };
+      const en = globalGenerateSampleGear();
+      t.assert(en.filter((it) => it.name === 'Dog Booties').length === 1,
+        'with no translation the catalogue name is kept (never a blank)');
+    } finally {
+      sandbox.window.globalT = prev;
+    }
+  });
+
   await tester.group('globalGetSampleGearBreakdown — per-category report for the success step', (t) => {
     const items = globalGenerateSampleGear();
     const bd = globalGetSampleGearBreakdown();

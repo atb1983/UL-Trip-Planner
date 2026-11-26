@@ -3377,7 +3377,7 @@
         // starter catalog is exactly what an empty closet is missing. The
         // ⚖️ switch keeps its home in the hero above, where items exist and the
         // comparison means something.
-        + '<button type="button" class="btn-can gc-empty-defaults"' + (_importJobBusy() ? ' disabled aria-disabled="true" aria-busy="true"' : '') + ' title="' + _esc(_importJobBusy() ? _t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish') : _t('panel.gearCloset.loadDefaultsTitle', 'Load the pre-populated gear list into your closet')) + '"><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgSparkle || '🧰') + '</span> ' + (_importJobBusy() ? _esc(_t('panel.gearCloset.importing', 'Importing…')) : _t('panel.gearCloset.loadDefaults', 'Load defaults').replace(/^🧰\s*/, '')) + '</button>'
+        + '<button type="button" class="btn-can gc-empty-defaults"' + (_importJobBusy() ? ' disabled aria-disabled="true" aria-busy="true"' : '') + ' title="' + _esc(_importJobBusy() ? _t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish') : _t('panel.gearCloset.loadDefaultsTitle', 'Load the default gear list into your closet')) + '"><span class="gc-btn-ico" aria-hidden="true">' + (_gcIcons.svgSparkle || '🧰') + '</span> ' + (_importJobBusy() ? _esc(_t('panel.gearCloset.importing', 'Importing…')) : _t('panel.gearCloset.loadDefaults', 'Load default list').replace(/^🧰\s*/, '')) + '</button>'
         + '</div>'
         + '</div></div>';
       }
@@ -3393,7 +3393,7 @@
     // about the selection contract. Hidden until something is selected.
     if (items.length) {
       html += '<div class="gc-bulk-bar" id="gc-bulk-bar" hidden>'
-        + '<label class="gc-bulk-select-all-lbl"><input type="checkbox" id="gc-bulk-select-all" /> ' + _t('panel.gearCloset.selectAll', 'Select all') + '</label>'
+        + '<label class="gc-bulk-select-all-lbl"><input type="checkbox" id="gc-bulk-select-all" /> <span id="gc-bulk-select-all-lbl">' + _t('panel.gearCloset.selectAll', 'Select all') + '</span></label>'
         + '<span class="gc-bulk-bar-divider">·</span>'
         + '<span class="bulk-count" id="gc-bulk-count">0</span> ' + _t('panel.gearCloset.selected', 'selected')
         + '<span class="bulk-wt" id="gc-bulk-wt"></span>'
@@ -3528,8 +3528,8 @@
       else bd.removeAttribute('disabled');
       bd.disabled = busy;
       bd.setAttribute('aria-disabled', busy ? 'true' : 'false');
-      bd.title = busy ? _t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish') : _t('panel.gearCloset.loadDefaultsTitle', 'Load the pre-populated gear list into your closet');
-      _setCtaLabel(bd, busy ? _t('panel.gearCloset.importing', 'Importing…') : _t('panel.gearCloset.loadDefaults', 'Load defaults').replace(/^🧰\s*/, ''));
+      bd.title = busy ? _t('panel.gearCloset.waitImportTitle', 'Waiting for the current import to finish') : _t('panel.gearCloset.loadDefaultsTitle', 'Load the default gear list into your closet');
+      _setCtaLabel(bd, busy ? _t('panel.gearCloset.importing', 'Importing…') : _t('panel.gearCloset.loadDefaults', 'Load default list').replace(/^🧰\s*/, ''));
     }
   }
 
@@ -4141,6 +4141,11 @@
     // filters composed instead of the browse pass un-hiding its rows.
     if (_recoFindApplied) _recoApplyFindFilter(slotEl);
     _syncClosetGroupHeaders(slotEl);
+    // A filter just changed what is on screen, so the select-all controls have
+    // to re-read it: their state and their copy both describe the visible set.
+    if (typeof slotEl._gcUpdateCount === 'function') {
+      try { slotEl._gcUpdateCount(); } catch (_) { /* selection state is best-effort */ }
+    }
   }
 
   function mount(slotEl) {
@@ -4969,6 +4974,77 @@
       }
     }
 
+    /** Is this element (or any container above it) painted out of view? The
+     *  filters hide a row with `style.display`, and the grid / table / visual
+     *  containers hide themselves the same way, so walking up is what makes
+     *  "visible" mean what the reader sees — not merely "this copy is on". */
+    function _isHiddenEl(el) {
+      var node = el;
+      while (node && node !== slotEl) {
+        if (node.hidden === true) return true;
+        if (node.style && String(node.style.display || '') === 'none') return true;
+        node = node.parentNode || node.parentElement;
+      }
+      return false;
+    }
+
+    /** The filters are on when any of them can narrow the list. The quick
+     *  filters and the findings lens hide rows without touching the chips, so
+     *  reading only the search / chips would call a filtered list unfiltered. */
+    function _filtersActive() {
+      try {
+        var si = slotEl.querySelector('#gc-panel-search');
+        if (si && String(si.value || '').trim()) return true;
+        var catChip = slotEl.querySelector('.gc-chip.active[data-cat]');
+        if (catChip && String(catChip.getAttribute('data-cat') || 'all') !== 'all') return true;
+        var actChip = slotEl.querySelector('.gc-chip.active[data-activity]');
+        if (actChip && String(actChip.getAttribute('data-activity') || 'all') !== 'all') return true;
+      } catch (_) { /* a fixture without chips is simply unfiltered */ }
+      var qf = _gcQuickFilters;
+      if (qf && (qf.lightweight || qf.heavy || qf.cold || qf.weightless || qf.noPhoto || qf.weightClass)) return true;
+      return !!_recoFindApplied;
+    }
+
+    /** The THREE select-all controls say what they will do: "Select all" when
+     *  the whole closet is on screen, "Select all visible" once a filter narrows
+     *  it (user request 2026-11-26: "since we are filtering, select all should
+     *  be applicable to the visible ones"). */
+    function syncSelectAllCopy() {
+      var visibleOnly = _filtersActive();
+      var label = visibleOnly
+        ? _t('panel.gearCloset.selectAllVisible', 'Select all visible')
+        : _t('panel.gearCloset.selectAll', 'Select all');
+      var title = visibleOnly
+        ? _t('panel.gearCloset.selectAllVisibleTitle', 'Select all visible gear items')
+        : _t('panel.gearCloset.selectAllTitle', 'Select all gear items');
+      var bulkLbl = slotEl.querySelector('#gc-bulk-select-all-lbl');
+      if (bulkLbl) bulkLbl.textContent = label;
+      var boxes = [selectAll, bulkSelectAll, searchSelectAll];
+      for (var b = 0; b < boxes.length; b++) {
+        if (!boxes[b]) continue;
+        boxes[b].title = title;
+        // Both, deliberately: the property is the DOM's own reflection, and the
+        // attribute is what a fixture/DOM shim can read back.
+        boxes[b].setAttribute('title', title);
+        boxes[b].setAttribute('aria-label', title);
+      }
+    }
+
+    /** Unique item indices whose row is currently on screen (grid, table and
+     *  visual copies of one item share an index). */
+    function _visibleIdxSet() {
+      var map = {};
+      for (var c = 0; c < checkboxes.length; c++) {
+        var cb = checkboxes[c];
+        if (cb.classList && cb.classList.contains('gc-group-checkbox')) continue;
+        var idxAttr = cb.getAttribute('data-idx');
+        if (idxAttr === null || map[idxAttr]) continue;
+        if (_isHiddenEl(cb)) continue;
+        map[idxAttr] = cb.checked ? 'on' : 'off';
+      }
+      return map;
+    }
+
     function updateCount() {
       var items = _readItems();
       var selectedMap = {};
@@ -5009,8 +5085,24 @@
       if (bulkCountEl) bulkCountEl.textContent = selectedCount;
       if (bulkWtEl) bulkWtEl.textContent = 'Total: ' + _fmtWeight(tw);
 
-      var isAllSelected = (totalItemsCount > 0 && selectedCount === totalItemsCount);
-      var isSomeSelected = (selectedCount > 0 && selectedCount < totalItemsCount);
+      // The select-all boxes state the VISIBLE rows, so a filter that narrows
+      // 111 items to 6 reads "all" once those 6 are ticked (user request
+      // 2026-11-26). With no filter the sets are identical.
+      var visibleMap = _visibleIdxSet();
+      var visTotal = 0;
+      var visChecked = 0;
+      for (var vk in visibleMap) {
+        if (!Object.prototype.hasOwnProperty.call(visibleMap, vk)) continue;
+        visTotal++;
+        if (visibleMap[vk] === 'on') visChecked++;
+      }
+      var isAllSelected = (visTotal > 0 && visChecked === visTotal);
+      var isSomeSelected = (visChecked > 0 && visChecked < visTotal);
+      if (visTotal === 0) {
+        // Nothing on screen: the box cannot claim the closet is selected.
+        isAllSelected = false;
+        isSomeSelected = false;
+      }
 
       if (bulkSelectAll) {
         bulkSelectAll.checked = isAllSelected;
@@ -5025,6 +5117,7 @@
         searchSelectAll.indeterminate = isSomeSelected;
       }
       syncGroupCheckboxes();
+      syncSelectAllCopy();
     }
 
     function syncCheckboxGroup(targetCb) {
@@ -5049,13 +5142,27 @@
 
     function toggleAll(chk) {
       for (var c = 0; c < checkboxes.length; c++) {
+        var cb = checkboxes[c];
         // Group bands follow their rows (syncGroupCheckboxes); writing them here
         // too would let the select-all state fight the per-item state.
-        if (checkboxes[c].classList && checkboxes[c].classList.contains('gc-group-checkbox')) continue;
-        checkboxes[c].checked = chk;
+        if (cb.classList && cb.classList.contains('gc-group-checkbox')) continue;
+        // The table header box is not an item.
+        if (cb.getAttribute('data-idx') === null) continue;
+        // FILTERED OUT IS NOT SELECTABLE: "select all" speaks for the rows the
+        // reader can see (user request 2026-11-26: with 6 visible of 111 it
+        // selected all 111). Selections already made stay as they are — a
+        // filter must never silently drop a choice the user made.
+        if (_isHiddenEl(cb)) continue;
+        cb.checked = chk;
       }
       updateCount();
     }
+
+    // Let a later filter pass re-read the selection state (defined here, where
+    // the checkboxes live; `_applyClosetBrowseFilters` runs before this on the
+    // first paint and after it on every filter change).
+    slotEl._gcUpdateCount = updateCount;
+    updateCount();
 
     if (selectAll) selectAll.addEventListener('change', function () { toggleAll(selectAll.checked); });
     if (bulkSelectAll) bulkSelectAll.addEventListener('change', function () { toggleAll(bulkSelectAll.checked); });

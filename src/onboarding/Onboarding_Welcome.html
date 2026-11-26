@@ -1765,6 +1765,27 @@
   // consume). Guarded: returns [] when the canonical vocabularies are not
   // loaded (early boot / test harness) — callers then no-op or surface an
   // error instead of seeding an empty closet.
+  // THE STARTER CATALOGUE IS WRITTEN IN ENGLISH, THE CLOSET IS NOT (user
+  // request 2026-11-26: "if loading default values they should be imported in
+  // spanish if the user has selected the spanish language"). These names
+  // BECOME the user's own rows, so they are resolved at import time through the
+  // flat i18n catalogue (`gear.suggest.*`) and frozen in the closet — a later
+  // locale flip does not rename items the user now owns and may have edited.
+  // A name without a translation keeps its catalogue name, so the generator
+  // never invents a blank.
+  function _sampleGearName(name) {
+    const s = String(name == null ? '' : name).trim();
+    if (!s) return s;
+    const key = 'gear.suggest.' + s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        const tr = window.globalT(key);
+        if (tr && tr !== key) return tr;
+      }
+    } catch (_) { /* no i18n seam → the catalogue name */ }
+    return s;
+  }
+
   function globalGenerateSampleGear() {
     const kit = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
     const tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
@@ -1788,7 +1809,7 @@
         if (_entryWeightType === 'worn' || entry.markedAsWeightType === 1) _markedAsWeightType = 1;
         else if (_entryWeightType === 'consumable' || entry.markedAsWeightType === 2) _markedAsWeightType = 2;
         items.push({
-          name: entry.name,
+          name: _sampleGearName(entry.name),
           category: storageCat,
           subcategory: subName ? [storageCat + '>' + subName] : [],
           weight: weightGrams,
