@@ -1932,7 +1932,9 @@
     line-height: 1;
     margin-right: 6px;
     flex-shrink: 0;
+    position: relative;
 }
+.wc-ico .cp-race-overlay { right: -4px; bottom: -4px; }
 
 /* ── Today ────────────────────────────────────────────────────────────
    The trip you are on, or the honest absence of one. It replaced the old

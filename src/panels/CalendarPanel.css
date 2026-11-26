@@ -880,7 +880,25 @@
 /* The activity glyph (from `window.GearKit.actMeta`) and the leading icon in a
    row: small, aligned to the text baseline, and decorative — the words around
    it carry the meaning, so the glyph itself is aria-hidden where it is written. */
-.cp-act-ico { display: inline-flex; align-items: center; font-size: 13px; line-height: 1; margin-right: 6px; flex-shrink: 0; }
+.cp-act-ico { display: inline-flex; align-items: center; font-size: 13px; line-height: 1; margin-right: 6px; flex-shrink: 0; position: relative; }
+.cp-race-overlay {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  width: 12px;
+  height: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--surface-1, #0f172a);
+  color: var(--text-primary, #f8fafc);
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.12);
+}
+.cp-race-overlay svg { width: 8px; height: 8px; display: block; }
+.panel-featured-ico { position: relative; }
+.panel-featured-ico .cp-act-ico { margin-right: 0; font-size: 16px; line-height: 1; }
+.panel-featured-ico .cp-race-overlay { right: -2px; bottom: -2px; }
 
 /* ── Keyboard: ONE focus ring for every control this panel owns ─────────── */
 .cp-add:focus-visible,
