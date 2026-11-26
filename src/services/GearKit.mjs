@@ -3750,7 +3750,91 @@ var SUGGEST = {
   ]
 };
 
+// ─── Catalogue lookup by the name a closet ROW carries ────────────────────
+// A row's name is user-owned: the starter list is imported under the name the
+// reader sees (`_sampleGearName` in Onboarding_Welcome.html), so a Spanish
+// reader owns 'Botines para perro' while the catalogue says 'Dog Booties'.
+// Every name→catalogue match (the closet's per-item icon, the pack's row
+// category) compared the raw name and therefore missed EVERY seeded row the
+// moment it was imported in another language — the row fell back to the
+// generic category glyph, which is the exact bug the `_kitIcon` comment
+// describes. One resolver, used by all of them, matches either spelling.
+
+/** The flat i18n key an entry's translated name lives under. SAME derivation
+ *  as the starter import's `_sampleGearName`, so the two can never drift. */
+function suggestNameKey(name) {
+  var s = String(name == null ? '' : name).trim();
+  if (!s) return '';
+  return 'gear.suggest.' + s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+}
+
+var _suggestNameIdx = null;
+var _suggestNameIdxStamp = '';
+
+function _suggestTranslator() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') return window.globalT;
+  } catch (_) { /* partial boot — the catalogue name still matches */ }
+  return null;
+}
+
+/** lowercased name → { catKey, entry } for BOTH spellings. Rebuilt when the
+ *  locale or the translator changes, so a flip is picked up without a reload. */
+function _suggestNameIndex() {
+  var t = _suggestTranslator();
+  var locale = '';
+  try {
+    locale = (typeof window !== 'undefined' && typeof window.tdGetLocale === 'function') ? String(window.tdGetLocale() || '') : '';
+  } catch (_) { /* no locale seam */ }
+  var stamp = locale + '|' + (t ? 't' : '-');
+  if (_suggestNameIdx && stamp === _suggestNameIdxStamp) return _suggestNameIdx;
+  var idx = Object.create(null);
+  Object.keys(SUGGEST).forEach(function (catKey) {
+    (SUGGEST[catKey] || []).forEach(function (entry) {
+      if (!entry || !entry.name) return;
+      var en = String(entry.name).trim().toLowerCase();
+      if (en && !idx[en]) idx[en] = { catKey: catKey, entry: entry };
+      if (t) {
+        var key = suggestNameKey(entry.name);
+        var tr = '';
+        try { tr = t(key); } catch (_) { tr = ''; }
+        if (tr && tr !== key) {
+          var loc = String(tr).trim().toLowerCase();
+          if (loc && !idx[loc]) idx[loc] = { catKey: catKey, entry: entry };
+        }
+      }
+    });
+  });
+  _suggestNameIdx = idx;
+  _suggestNameIdxStamp = stamp;
+  return idx;
+}
+
+/** The catalogue entry a row name came from — the English catalogue name or the
+ *  localized name it was imported (or created) under.
+ *
+ *  @param {string} name
+ *  @param {object} [opts] `prefix: true` also accepts a row name that STARTS
+ *    with a catalogue name (the pack's 'Rain Pants / Shorts' picks).
+ *  @returns {{catKey: string, entry: object}|null}
+ */
+function catalogEntryForName(name, opts) {
+  var want = String(name == null ? '' : name).trim().toLowerCase();
+  if (!want) return null;
+  var idx = _suggestNameIndex();
+  if (idx[want]) return idx[want];
+  if (!opts || !opts.prefix) return null;
+  var keys = Object.keys(idx).sort(function (a, b) { return b.length - a.length; });
+  for (var i = 0; i < keys.length; i++) {
+    if (want.indexOf(keys[i]) === 0) return idx[keys[i]];
+  }
+  return null;
+}
+
 var GearKit = {
+  // Name→catalogue lookup that survives a localized import (see above).
+  suggestNameKey: suggestNameKey,
+  catalogEntryForName: catalogEntryForName,
   esc: esc,
   escAttr: escAttr,
   TEMPS: TEMPS,

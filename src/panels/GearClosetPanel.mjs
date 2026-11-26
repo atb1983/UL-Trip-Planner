@@ -870,6 +870,14 @@
   function _kitIcon(name) {
     var kit = (typeof window !== 'undefined') ? window.GearKit : null;
     if (!kit || !kit.SUGGEST || !name) return '';
+    // The starter list is imported under the reader's LANGUAGE, so a seeded row
+    // is 'Botines para perro' while the catalogue says 'Dog Booties'. Resolve
+    // through GearKit's both-spellings lookup first — otherwise every seeded
+    // row loses its catalogue glyph the moment it is imported in Spanish.
+    if (typeof kit.catalogEntryForName === 'function') {
+      var hit = kit.catalogEntryForName(name);
+      if (hit && hit.entry && hit.entry.icon) return hit.entry.icon;
+    }
     var want = String(name).trim().toLowerCase();
     var cats = Object.keys(kit.SUGGEST);
     for (var ci = 0; ci < cats.length; ci++) {

@@ -801,6 +801,13 @@
   function _catalogCategory(name) {
     var gkS = _gk();
     if (!gkS || !gkS.SUGGEST || !name) return '';
+    // A row imported under the reader's language ('Botines para perro') is the
+    // SAME catalogue row as 'Dog Booties'; resolving through GearKit's
+    // both-spellings lookup keeps its origin category (prefix picks included).
+    if (typeof gkS.catalogEntryForName === 'function') {
+      var hit = gkS.catalogEntryForName(name, { prefix: true });
+      if (hit && hit.catKey) return hit.catKey;
+    }
     var nm = String(name);
     for (var c in gkS.SUGGEST) {
       if (!Object.prototype.hasOwnProperty.call(gkS.SUGGEST, c)) continue;
@@ -6760,6 +6767,12 @@ function _scanTripTemps(dayArr, draft) {
   function _suggestForName(name) {
     var gk = _gk();
     if (!gk || !gk.SUGGEST) return null;
+    // Both spellings: a row created/imported under the reader's language still
+    // carries the catalogue entry's weight, icon and rating bands.
+    if (typeof gk.catalogEntryForName === 'function') {
+      var hit = gk.catalogEntryForName(name, { prefix: true });
+      if (hit && hit.entry) return hit.entry;
+    }
     for (var c in gk.SUGGEST) {
       if (!Object.prototype.hasOwnProperty.call(gk.SUGGEST, c)) continue;
       var list = gk.SUGGEST[c];
