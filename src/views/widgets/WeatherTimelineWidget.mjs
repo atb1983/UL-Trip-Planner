@@ -2126,6 +2126,30 @@ function mountWeatherTimelineWidget(slotEl, props) {
   var currentDay = _wtInitialDayKey(multiDayData);
 
   function render(dayKey) {
+    var dayKeys = Object.keys(multiDayData || {});
+    if (!dayKeys.length) {
+      var emptyHeader = _renderHeader(isDemo, null);
+      var emptyBody = '<div class="wt-mini-body wt-mini-body--empty" role="status">'
+        + '<div class="wt-empty" style="padding:18px 14px;text-align:center;color:var(--text-secondary,#94a3b8);">'
+        + '<div style="font-size:22px;line-height:1;margin-bottom:8px;opacity:.75;" aria-hidden="true">📊</div>'
+        + '<div style="font-size:12px;font-weight:700;color:var(--text-primary,#f8fafc);margin-bottom:4px;">'
+        + _esc(_t('widget.weatherTimeline.empty.title', 'No timeline yet'))
+        + '</div>'
+        + '<div style="font-size:11px;line-height:1.45;">'
+        + _esc(_t('widget.weatherTimeline.empty.body', 'Set trip dates to see your weather timeline.'))
+        + '</div></div></div>';
+      var emptyHtml = '<style>' + WT_CSS + '</style>';
+      if (typeof window !== 'undefined' && window.BaseWidget && typeof window.BaseWidget.container === 'function') {
+        emptyHtml += window.BaseWidget.container(emptyHeader + emptyBody, 'weather-timeline-widget', { labelledBy: 'weather-timeline-title' });
+      } else {
+        emptyHtml += '<div class="widget weather-timeline-widget" role="region" aria-labelledby="weather-timeline-title">' + emptyHeader + emptyBody + '</div>';
+      }
+      slotEl.innerHTML = emptyHtml;
+      if (isDemo) _wireDemoBadge(slotEl);
+      _wireFullPanelTap(slotEl);
+      return;
+    }
+
     currentDay = (dayKey && multiDayData[dayKey]) ? dayKey : _wtInitialDayKey(multiDayData);
     var d = multiDayData[currentDay] || DEFAULT_MULTI_DAY[1];
 
