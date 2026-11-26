@@ -63,12 +63,12 @@ function globalRenderRecentLocationsComponent(containerId) {
           return `
             <div class="recent-loc-chip has-tooltip" onclick="${onclickAttr}">
               <span>📍 ${loc.name}</span>
-              <span class="delete-recent-btn" onclick="${deleteOnclick}" title="Remove from history"
+              <span class="delete-recent-btn" onclick="${deleteOnclick}" title="${(window.globalT&&window.globalT('recentLocations.remove','Remove from history'))||'Remove from history'}"
                     style="margin-left: 6px; opacity: 0.3; transition: all 0.2s; font-size: 14px; padding: 0 4px;">&times;</span>
               <div class="custom-tooltip" style="width: 200px; text-transform: none; letter-spacing: normal; font-weight: normal;">
                 <div style="font-weight: 800; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px; margin-bottom: 6px; color: var(--accent);">${loc.name}</div>
                 <div style="font-family: monospace; font-size: 10px; opacity: 0.6; margin-bottom: 6px;">LAT: ${lat} • LON: ${lon}</div>
-                <div style="font-size: 11px; font-weight: 800; color: #fff;">${loc.distanceLabel || 'Distance unknown'}</div>
+                <div style="font-size: 11px; font-weight: 800; color: #fff;">${loc.distanceLabel || ((window.globalT&&window.globalT('recentLocations.distanceUnknown','Distance unknown'))||'Distance unknown')}</div>
               </div>
             </div>
           `;

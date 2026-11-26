@@ -144,7 +144,7 @@ window._renderCrewModalContent = function() {
             <!-- Drag Handle affordance -->
             <div class="crew-drag-handle">⋮⋮</div>
             
-            <div class="active-toggle-orb ${exp.isActive !== false ? 'on' : ''}" onclick="window._toggleMemberActive(event, 'explorer', ${idx})" title="Toggle Active Status"></div>
+            <div class="active-toggle-orb ${exp.isActive !== false ? 'on' : ''}" onclick="window._toggleMemberActive(event, 'explorer', ${idx})" title="${(window.globalT&&window.globalT('crewQuick.toggleActive','Toggle Active Status'))||'Toggle Active Status'}"></div>
             ${idx === 0 ? '<div class="main-badge-mini">LEAD</div>' : ''}
             <div class="card-avatar" style="--accent: var(--accent); background-image: url('${exp.imgUrl || window._EXPLORER_IMAGES[idx % window._EXPLORER_IMAGES.length]}');">
                <div class="avatar-emoji-overlay">${exp.icon}</div>
@@ -170,7 +170,7 @@ window._renderCrewModalContent = function() {
             <!-- Drag Handle affordance -->
             <div class="crew-drag-handle">⋮⋮</div>
             
-            <div class="active-toggle-orb ${p.isActive !== false ? 'on' : ''}" onclick="window._toggleMemberActive(event, 'partner', ${idx})" title="Toggle Active Status"></div>
+            <div class="active-toggle-orb ${p.isActive !== false ? 'on' : ''}" onclick="window._toggleMemberActive(event, 'partner', ${idx})" title="${(window.globalT&&window.globalT('crewQuick.toggleActive','Toggle Active Status'))||'Toggle Active Status'}"></div>
             <div class="card-avatar" style="--accent: #9b59b6; background-image: url('${p.imgUrl || window._DOG_IMAGES[idx % window._DOG_IMAGES.length]}');">
                <div class="avatar-emoji-overlay">${p.icon}</div>
                <div class="edit-pencil-mini">✏️</div>
@@ -185,13 +185,13 @@ window._renderCrewModalContent = function() {
 
         <!-- Add Team Members Grid Slots -->
         <div class="crew-adds-container" style="display: flex; flex-direction: column; gap: 10px; justify-content: center;">
-           <div class="crew-add-button-modern" onclick="window._addExplorerModal()" title="Add Explorer Hiker">
+           <div class="crew-add-button-modern" onclick="window._addExplorerModal()" title="${(window.globalT&&window.globalT('crewQuick.addExplorerTitle','Add Explorer Hiker'))||'Add Explorer Hiker'}">
              <div class="btn-circle"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="8.5" cy="7" r="4"></circle><line x1="20" y1="8" x2="20" y2="14"></line><line x1="17" y1="11" x2="23" y2="11"></line></svg></div>
-             <span>Add Explorer</span>
+             <span>${(window.globalT&&window.globalT('crewQuick.addExplorer','Add Explorer'))||'Add Explorer'}</span>
            </div>
-           <div class="crew-add-button-modern partner" onclick="window._addPartnerModal()" title="Add Support Partner">
+           <div class="crew-add-button-modern partner" onclick="window._addPartnerModal()" title="${(window.globalT&&window.globalT('crewQuick.addPartnerTitle','Add Support Partner'))||'Add Support Partner'}">
              <div class="btn-circle"><svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.5" fill="none"><path d="M12 5c.67 0 1.35.09 2 .26 1.78-2 3.82-2.67 5-1.26.77.92.81 2.43.54 3.74.8 1.25 1.46 3 1.46 5.26 0 5.3-3.4 8-9 8s-9-2.7-9-8c0-2.26.66-4 1.46-5.26C3.19 7.43 3.23 5.92 4 5c1.18-1.41 3.22-.74 5 1.26.65-.17 1.33-.26 2-.26z"></path></svg></div>
-             <span>Add Partner</span>
+             <span>${(window.globalT&&window.globalT('crewQuick.addPartner','Add Partner'))||'Add Partner'}</span>
            </div>
         </div>
       </div>
@@ -219,7 +219,7 @@ window._renderCrewModalContent = function() {
                    onblur="window._promptForMemberImageUrl()"
                    style="flex:1; min-width:0; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:6px 8px; color:#fff; font-size:11px; outline:none;"
                    aria-label="Image URL">
-            <div class="panel-close-btn" onclick="window._setActiveMember(-1)" title="Unselect Member">×</div>
+            <div class="panel-close-btn" onclick="window._setActiveMember(-1)" title="${(window.globalT&&window.globalT('crewQuick.unselectMember','Unselect Member'))||'Unselect Member'}">×</div>
           </div>
         </div>
 

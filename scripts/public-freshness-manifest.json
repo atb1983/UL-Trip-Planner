@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "7ca70b6d8fbb43dd",
+      "dest": "f55527a796b0e7a6",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -27,7 +27,7 @@
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
         "src/components/BulkActionsBar.html": "4b78159b123fa15b",
         "src/components/CalendarAuth.html": "e3b0c44298fc1c14",
-        "src/components/CrewQuickEditor.html": "6bfc4852d726297b",
+        "src/components/CrewQuickEditor.html": "f8c98844d4cfe0f2",
         "src/components/DemoDataDialog.mjs": "c93b7b5acca2fc08",
         "src/components/DurationSelection.html": "bd17216404d81a4c",
         "src/components/Error.html": "e3b0c44298fc1c14",
@@ -52,7 +52,7 @@
         "src/components/PluginsManager.html": "527935864b20f241",
         "src/components/PreferencesPanel.html": "2be614145cbc126c",
         "src/components/PrepSteps.mjs": "003d264c8f6def6f",
-        "src/components/RecentLocations.html": "45fe15fabd67cc8f",
+        "src/components/RecentLocations.html": "a7ddb48dc5189c37",
         "src/components/SetLocationPicker.css": "a3bbb6764dd10385",
         "src/components/SetLocationPicker.mjs": "b1dac86d682ceac6",
         "src/components/StartDateSelection.html": "13d5692b28d72d05",
@@ -236,7 +236,7 @@
         "src/utils/UiKit.html": "5c176ca3e51ea471",
         "src/utils/UiRenderers.html": "7a4c1333619e7082",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "a559d0712b809324",
+        "src/utils/ver.html": "f20392d8ad0aee33",
         "src/views/ActiveTripView.html": "4137daad9d0f8538",
         "src/views/ActiveTripView.mjs": "08fd651ffac3432d",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -259,7 +259,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "af219962bcbf6993",
+      "dest": "1fecf33fc1389d11",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -329,7 +329,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "229e1f0b010830c1",
+      "dest": "4e17f7fc10c0a23d",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "6e852df271749c76"
