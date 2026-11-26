@@ -14573,6 +14573,19 @@ async function runTests() {
       t.assert(/\.gop-cat-tab \{ flex: 0 0 auto; max-width: 92vw/.test(cssSrc)
         && /\.gop-cat-tab \.gop-cat-meta \{ flex-wrap: wrap/.test(cssSrc),
         'narrow screens grow the rail tab and wrap its meta instead of clipping it');
+      // …and the BASE rules do it too, because the 560px breakpoint keys off the
+      // VIEWPORT: a narrow rail inside a wide window (inspector panel, split
+      // view) never reached it and clipped the weight (user report 2026-11-26:
+      // "if screen is small the text is cutoff").
+      const tabBase = (cssSrc.match(/\.gop-cat-tab \{[^}]*\}/) || [''])[0];
+      t.assert(/flex:\s*0 0 auto/.test(tabBase),
+        'the rail tab never shrinks below its content, so its own overflow clip can never cut a word');
+      const metaBase = (cssSrc.match(/\.gop-cat-tab \.gop-cat-meta \{[^}]*\}/) || [''])[0];
+      t.assert(/flex-wrap:\s*wrap/.test(metaBase),
+        'and its meta row wraps at any container width, not only under a viewport breakpoint');
+      const railBase = (cssSrc.match(/\.gop-cat-rail \{[^}]*\}/) || [''])[0];
+      t.assert(/overflow-x:\s*auto/.test(railBase) && /min-width:\s*0/.test(railBase),
+        'the rail shrinks inside its column and scrolls, instead of overflowing the edge that clips it');
       t.assert(/gop-cell-chips \{[^}]*width:\s*100%/.test(cssSrc),
         'the chips container fills the cell so chips can use the space');
       t.assert(/\.gop-role-items \.gop-chip \{[^}]*max-width:\s*none/.test(cssSrc),

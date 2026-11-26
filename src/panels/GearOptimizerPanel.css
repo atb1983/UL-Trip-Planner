@@ -524,12 +524,23 @@
 .gop-bl-reuse  { color: #6ee7b7; background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.4); }
 
 /* ── Category rail (DYNAMIC — all 7 canonical categories) ── */
-.gop-cat-rail { display: flex; gap: 10px; overflow-x: auto; padding: 8px 20px 4px; scrollbar-width: thin; }
+/* `min-width: 0` is what lets this rail SHRINK as a flex item: without it the
+   rail keeps its content width, overflows the column that holds it, and the
+   clipping starts at the column edge — the last tab's weight then reads as cut
+   text no matter that the rail itself scrolls. */
+.gop-cat-rail { display: flex; gap: 10px; overflow-x: auto; padding: 8px 20px 4px; scrollbar-width: thin; min-width: 0; }
 .gop-cat-tab {
   display: flex; align-items: center; gap: 9px; white-space: nowrap; cursor: pointer;
   background: var(--gop-bg-surface); border: 1px solid var(--gop-border); border-radius: 12px;
   padding: 9px 13px; transition: all 0.16s; color: var(--text-secondary, #9aa7b8); position: relative; overflow: hidden;
   font-family: inherit; font-size: inherit;
+  /* NEVER SHRINK. A flex item's default `flex-shrink: 1` let the rail squeeze a
+     tab below its content width, and this rule's `overflow: hidden` then cut
+     the tail — the weight and part of the tier marker read as clipped text at
+     narrow widths (user report 2026-11-26: "if screen is small the text is
+     cutoff"). At its content width the tab cannot clip; the rail's own
+     `overflow-x: auto` is the scroller, and the meta row below wraps. */
+  flex: 0 0 auto;
   width: auto; margin: 0; /* reset legacy unscoped button width/margin leaks */
 }
 .gop-cat-tab:hover { border-color: var(--gop-border-strong); background: rgba(255,255,255,0.05); }
@@ -556,6 +567,11 @@
    touch, where :hover never fires for an unfocused tab. */
 .gop-cat-tab .gop-cat-meta {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px;
+  /* WRAPS AT EVERY WIDTH, not only under a 560px VIEWPORT. The pills are three
+     nowrap runs (items · tier marker · weight); when the rail is narrow inside a
+     wide window — inspector panel, split view — the old breakpoint never fired
+     and the last pill was clipped. Wrapping costs nothing when they fit. */
+  flex-wrap: wrap;
 }
 .gop-cat-tab .gop-nm { font-weight: 750; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gop-cat-tab .gop-cat-wt { font-size: 10px; color: var(--text-tertiary, #64748b); font-weight: 700; white-space: nowrap; }
