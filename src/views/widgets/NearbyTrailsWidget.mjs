@@ -87,7 +87,11 @@ var WR_CSS = ''
   + '.wr-fuel-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}'
   + '.wr-fuel-title{font-size:9px;font-weight:850;letter-spacing:.6px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);}'
   + '.wr-fuel-sub{font-size:9.5px;color:var(--text-tertiary,#64748b);}'
-  + '.wr-fuel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;}'
+  // 2×2, not a squeezed 3-across (user request): the four tiles (food, salt,
+  // water, resupply) each carry a figure AND a caption, so auto-fit kept
+  // collapsing the captions in a wide panel. Two columns give every tile the
+  // half-width it needs at both card and full-panel size.
+  + '.wr-fuel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}'
   + '.wr-fuel-tile{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
   + '.wr-fuel-top{display:flex;align-items:center;gap:6px;min-width:0;}'
   + '.wr-fuel-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:14px;height:14px;color:var(--text-secondary,#94a3b8);}'
