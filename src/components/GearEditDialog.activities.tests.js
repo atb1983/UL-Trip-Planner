@@ -557,6 +557,20 @@ function hiddenActivityValue(bodyHtml) {
     'capacity input carries the stored 60 L');
   assert.ok(bp.html.indexOf('id="edit-gear-weight-type" value="0"') !== -1,
     'backpack forces Base Weight (Carry) in the hidden weight-type input');
+  // DEEP LINK (user request: the Load Map's "comfort load unknown" hint must
+  // let the reader EDIT the pack and highlight the comfort field). The dialog
+  // takes an optional third argument, reveals the drawer, rings the chip and
+  // puts the caret in its input; the ring is a static rule, so reduced motion
+  // has nothing to disable.
+  assert.ok(/globalShowEditGearModal = function \(itemData, onSaveCallback, opts\)/.test(DIALOG_SRC),
+    'the gear dialog accepts the optional focus options');
+  assert.ok(/opts\.focusField === 'comfortWeight'/.test(DIALOG_SRC)
+    && /getElementById\('bp-comfort-chip'\)/.test(DIALOG_SRC)
+    && /classList\.add\('emc-field-flash'\)/.test(DIALOG_SRC)
+    && /getElementById\('bp-comfort-val'\)/.test(DIALOG_SRC),
+    'and a comfort deep link rings + focuses the comfort field');
+  assert.ok(/\.edit-modal-card \.emc-field-flash \{/.test(DIALOG_SRC),
+    'the ring has its own rule (static outline, no animation)');
   // Category pills carry their canonical GearTaxonomy tint (same palette as
   // the Gear Closet group headers); Backpack — dialog-only, outside the
   // canonical enum — takes the accent as its identity color.

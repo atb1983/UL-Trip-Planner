@@ -706,6 +706,16 @@
     border-left: 2px solid rgba(255, 255, 255, 0.18);
     border-radius: 10px;
   }
+  /* Deep-link target (`opts.focusField`, added by the Load Map's "comfort load
+     unknown" hint): rings the field the reader was sent to. A static outline —
+     no animation, so reduced-motion needs no special case — and the caret goes
+     into the chip's own input on top of it. */
+  .edit-modal-card .emc-field-flash {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 4px rgba(6, 182, 212, 0.18);
+    border-radius: 8px;
+  }
   /* Backpack Specs picker chips fill their drawer column so the two specs
      sit side by side at equal width (the row is flex:1 per field-group). */
   .edit-modal-card .bp-spec-chip {
@@ -2587,7 +2597,11 @@
     if (typeof window._gearSyncBackpackSpecs === 'function') window._gearSyncBackpackSpecs();
   };
 
-  window.globalShowEditGearModal = function (itemData, onSaveCallback) {
+  // `opts` is the optional DEEP LINK: `{ focusField: 'comfortWeight' }` opens
+  // the dialog on the Backpack Specs comfort field (see the block at the end of
+  // the body wiring). Every existing caller passes two arguments and is
+  // unaffected.
+  window.globalShowEditGearModal = function (itemData, onSaveCallback, opts) {
     // PR: a raw string id (e.g. the legacy AGM row's empty data-agm-id)
     // would render a blank "Create New Gear Item" dialog because the item
     // can't be resolved from an id alone — callers must pass the full item
@@ -4152,6 +4166,31 @@
     // Initial zone state (comfort pre-filled on edit); syncBackpackSpecs
     // re-calls this on every classification change.
     syncBackpackZones();
+
+    /* ── Optional deep link: land on the Comfort weight field ─────────────
+       A caller that opened this dialog FOR a missing pack spec passes
+       `{ focusField: 'comfortWeight' }` — the Load Map's "Comfort load
+       unknown · set it on <pack>" hint does, so the affordance lands on the
+       control it named instead of at the top of a long form. The drawer is
+       revealed when the item's subcategory would keep it hidden (the reader
+       asked for this field); the ring is a STATIC outline, so there is nothing
+       to disable under reduced motion, and it clears itself. */
+    if (opts && opts.focusField === 'comfortWeight') {
+      const specsGroup = topDoc.getElementById('backpack-specs-group');
+      if (specsGroup && specsGroup.hidden) specsGroup.hidden = false;
+      const comfortChip = topDoc.getElementById('bp-comfort-chip');
+      if (comfortChip) {
+        comfortChip.classList.add('emc-field-flash');
+        try { comfortChip.scrollIntoView({ block: 'center' }); } catch (_) { /* no layout (headless) */ }
+        setTimeout(function () {
+          try { comfortChip.classList.remove('emc-field-flash'); } catch (_) {}
+        }, 2400);
+      }
+      const comfortInput = topDoc.getElementById('bp-comfort-val');
+      if (comfortInput && typeof comfortInput.focus === 'function') {
+        try { comfortInput.focus({ preventScroll: true }); comfortInput.select(); } catch (_) { /* leave focus alone */ }
+      }
+    }
 
     const _subPickerEmptyHtml = (activeMain) => (
       `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">${_uiIcon('svgLayers')}</span><span class="emc-picker-empty-title">${activeMain ? 'No subcategories to choose' : 'Pick a category first'}</span><span class="emc-picker-empty-hint">${activeMain ? 'This category files items directly — nothing to pick here.' : 'The subcategory list follows the category you choose.'}</span></div>`

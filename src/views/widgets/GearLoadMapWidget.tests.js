@@ -336,6 +336,15 @@ const run = async () => {
     const html = noComfort.bodyHtml(m2, { zone: '', row: '', sort: 'zone', mode: 'both' });
     ok(/Comfort load unknown/.test(html), 'and the dialog SAYS so');
     ok(!/%\s*of the comfort load/.test(html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')), 'it prints no percentage against a comfort load it does not have');
+    /* The pack name is the FIX, not a label (user request: "this should allow us
+       to edit the gear pack and highlight the comfort field"). It has to be a
+       button the delegated handler can recognise, and the handler has to open
+       the gear dialog ON that field — a data attribute with nothing listening
+       would render an affordance that lies. */
+    ok(/<button type="button" class="glm-hint-act" data-glm-edit-pack="Daypack"[^>]*aria-label="Edit Daypack to set its comfort load"/.test(html),
+      'the pack name is a button that names the pack to edit (and states what it is for)');
+    ok(/\[data-glm-edit-pack\]/.test(SRC) && /focusField: 'comfortWeight'/.test(SRC),
+      'the delegated handler opens that pack editor with the comfort field highlighted');
     console.log('  ✓ the pack is found by predicate; the comfort verdict is gated on having one');
   }
 

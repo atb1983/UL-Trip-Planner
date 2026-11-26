@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "0eb63cd9e971dd7f",
+      "dest": "79966dffde7c22cd",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -32,7 +32,7 @@
         "src/components/DurationSelection.html": "bd17216404d81a4c",
         "src/components/Error.html": "e3b0c44298fc1c14",
         "src/components/FetchBadge.html": "3dedaee27315c798",
-        "src/components/GearEditDialog.html": "de7808cccba5f285",
+        "src/components/GearEditDialog.html": "88d30f7aa4ca2afd",
         "src/components/GearItemDetail.mjs": "f1890b4ea2fee173",
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "9724d1f7ad5fc75b",
@@ -41,7 +41,7 @@
         "src/components/Journal.html": "f8696fedc7c3c915",
         "src/components/Loader.html": "0c87b8a93956087d",
         "src/components/LocationInput.html": "0b1782d63e10a541",
-        "src/components/MapView.html": "5dfab49896246879",
+        "src/components/MapView.html": "b71141835caabf12",
         "src/components/NetworkStats.html": "3622035ee1b5f5f6",
         "src/components/NotificationCenter.html": "7892c211eb8d015b",
         "src/components/OfflineMapAction.mjs": "262d4f1c53abf02f",
@@ -236,7 +236,7 @@
         "src/utils/UiKit.html": "5c176ca3e51ea471",
         "src/utils/UiRenderers.html": "7a4c1333619e7082",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "15b4000eb6bc6e50",
+        "src/utils/ver.html": "6eb1fee12bcbeaed",
         "src/views/ActiveTripView.html": "4137daad9d0f8538",
         "src/views/ActiveTripView.mjs": "08fd651ffac3432d",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -259,7 +259,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "fb2beff70b27e7c3",
+      "dest": "bd5438675d55117d",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -321,15 +321,15 @@
     "public/fragments/map-view.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "5dfab49896246879",
+      "dest": "b71141835caabf12",
       "inputs": {
-        "src/components/MapView.html": "5dfab49896246879"
+        "src/components/MapView.html": "b71141835caabf12"
       }
     },
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "93218179786dca0e",
+      "dest": "a0e7ca0b28b33e73",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "6e852df271749c76"

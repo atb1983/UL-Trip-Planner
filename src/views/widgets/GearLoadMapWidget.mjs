@@ -1710,7 +1710,16 @@ function subHtml(m, state) {
       _esc(_t('widget.gearPack.loadmap.noComfort', 'Comfort load unknown')) + '</span>' +
       (m.packName
         ? ' \u00b7 ' + _esc(_t('widget.gearPack.loadmap.setItOn', 'set it on')) +
-          ' <button type="button" class="glm-hint-act">' + _esc(m.packName) + '</button>'
+          // The pack name is the ACTION (user request: "this should allow us to
+          // edit the gear pack and highlight the comfort field"): it opens that
+          // pack's gear dialog with the Backpack Specs comfort field ringed and
+          // focused. `data-glm-edit-pack` rides the button because the facts
+          // strip is rebuilt on every render — the delegated handler in `_wire`
+          // reads the name from the DOM instead of a per-element listener.
+          ' <button type="button" class="glm-hint-act" data-glm-edit-pack="' + _esc(m.packName) + '"' +
+            ' aria-label="' + _esc(_t('widget.gearPack.loadmap.editPackAria',
+              'Edit {pack} to set its comfort load', { pack: m.packName })) + '">' +
+            _esc(m.packName) + '</button>'
         : '') +
       '</span>';
   }
@@ -4548,6 +4557,33 @@ function _wire(hostRoot) {
       try { wireCardToggle(c, { card: c, key: c.dataset.cardKey, keep: '.glm-card-head' }); } catch (_) { /* headless */ }
     });
   }
+  /* "Comfort load unknown · set it on <pack>" — the pack name is the way to
+     FIX it. Opens the pack's gear dialog and asks it to highlight the comfort
+     field (`focusField`), which is the one value the sentence is missing. The
+     item object is copied: the gear dialog normalises tags/categories in place
+     on open, and this dialog is still drawing the model it came from. */
+  function editPackGear(name) {
+    if (typeof window === 'undefined' || typeof window.globalShowEditGearModal !== 'function') return false;
+    var pack = null;
+    try { pack = buildModel(_activeOverride).pack; } catch (_) { pack = null; }
+    if (!pack) return false;
+    var label = String(pack.name || pack.item || '');
+    if (name && label !== String(name)) return false;
+    var item = {};
+    for (var k in pack) {
+      if (Object.prototype.hasOwnProperty.call(pack, k)) item[k] = pack[k];
+    }
+    item.name = label;
+    try {
+      window.globalShowEditGearModal(item, function () {
+        /* Saved: the comfort load this dialog printed as "unknown" is a number
+           now, so repaint the facts strip from the fresh model. */
+        try { render(); } catch (_) { /* the next open reads it anyway */ }
+      }, { focusField: 'comfortWeight' });
+      return true;
+    } catch (_) { return false; }
+  }
+
   function selectRow(name) {
     state.row = (state.row === name) ? '' : name;
     /* In place; see `applyRowSel`. Focus is never disturbed, so the old
@@ -4566,6 +4602,16 @@ function _wire(hostRoot) {
   }
 
   root.addEventListener('click', function (ev) {
+    /* THE COMFORT FIX FIRST: the pack-name button in the facts strip is a real
+       control (it opens that pack's gear dialog on the comfort field), and it
+       sits INSIDE the strip rather than on a row — so the row/chip branches
+       below must not swallow it. */
+    var fixPack = ev.target.closest ? ev.target.closest('[data-glm-edit-pack]') : null;
+    if (fixPack) {
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      editPackGear(fixPack.getAttribute('data-glm-edit-pack') || '');
+      return;
+    }
     /* MOVE TO ZONE. The closet owns the write (its vocabulary, its cache), so
        this asks it and then repaints: the box moves to the compartment it was
        sent to, and the zone tab counts follow from the same model. */
