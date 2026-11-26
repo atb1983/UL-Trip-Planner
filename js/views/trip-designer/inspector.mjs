@@ -987,10 +987,13 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     setLunarText('env-lunar-label', tdResolveBadgeText('designer.env.lunar.title', 'Lunar phase'));
     if (lunar) {
       var lunarGlyphs = ['🌑', '🌒', '🌓', '🌔', '🌕', '🌖', '🌗', '🌘'];
+      var lunarPhaseName = String(lunar.phaseName || '');
+      var lunarPhaseKey = 'lunar.phase.' + lunarPhaseName.toLowerCase().replace(/\s+/g, '-');
+      var lunarPhaseLabel = tdResolveBadgeText(lunarPhaseKey, lunarPhaseName || tdResolveBadgeText('designer.env.lunar.title', 'Lunar phase'));
       setLunarText('env-lunar-icon', lunarGlyphs[Math.min(7, Math.round((lunar.fraction || 0) * 8) % 8)]);
-      setLunarText('env-lunar-phase', lunar.phaseName);
+      setLunarText('env-lunar-phase', lunarPhaseLabel);
       setLunarText('env-lunar-illum', lunar.illumination + '%');
-      setLunarText('env-lunar-phase-lg', lunar.phaseName);
+      setLunarText('env-lunar-phase-lg', lunarPhaseLabel);
       setLunarText('env-lunar-illum-lg', lunar.illumination + '% ' + tdResolveBadgeText('designer.env.lunar.illuminated', 'illuminated'));
       // User request: the card shows a moon with the RIGHT phase — an SVG
       // disc whose terminator matches the actual illumination/waxing state.
