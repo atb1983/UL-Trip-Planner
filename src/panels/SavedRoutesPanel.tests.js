@@ -116,18 +116,21 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('SavedRoutesPanel.mjs: static source check', (t) => {
-    // Exactly TWO imports, both shared seams taken by name rather than as
+    // Exactly THREE imports, all shared seams taken by name rather than as
     // second copies or window bridges (AGENTS §4.6): the Details-and-Elevation
-    // strip the Map panel mounts (js/route-details.mjs), and the ONE
-    // "open the designer with this route" journey (js/route-actions.mjs) that
-    // the row menu's 🧭 Use in a Trip runs too (user request: both CTAs do the
-    // same thing). Any OTHER import is still a regression.
+    // strip the Map panel mounts (js/route-details.mjs), the ONE "open the
+    // designer with this route" journey (js/route-actions.mjs) that the row
+    // menu's 🧭 Use in a Trip runs too, and the saved-place store
+    // (src/services/PoiStore.mjs) whose POIs the preview map now draws. Any
+    // OTHER import is still a regression.
     const imports = mjsSrc.match(/^\s*import\s+.*$/gm) || [];
-    t.assert(imports.length === 2, 'exactly two import statements (got ' + imports.length + ')');
+    t.assert(imports.length === 3, 'exactly three import statements (got ' + imports.length + ')');
     t.assert(String(imports[0] || '').trim() === "import { mountRouteDetails as _rdMount, statsFromRoute as _rdStatsFromRoute } from '/js/route-details.mjs';",
       'the first is the shared route-details strip seam (the Map panel\'s own component)');
     t.assert(String(imports[1] || '').trim() === "import { planTripWithRoute as _planTripWithRoute } from '/js/route-actions.mjs';",
       'the second is the shared plan-trip journey (the row menu\'s Use in a Trip seam)');
+    t.assert(String(imports[2] || '').trim() === "import { getPoiStore } from '/js/services/PoiStore.mjs';",
+      'the third is the saved-place store the preview reads its POIs from (never its cache key)');
     t.assert(/window\.SavedRoutesPanel\s*=/.test(mjsSrc), 'window contract exported');
     t.assert(/saveRoute:\s*saveRoute/.test(mjsSrc), 'saveRoute exposed on API');
     t.assert(/PluginEventBus\.emit\('saved-routes', 'data:updated'/.test(mjsSrc), 'emits data:updated after save');
@@ -1812,6 +1815,28 @@ async function runTests() {
       '_drawPreviewRoute draws + fits geometry-only routes (no bare waypoints gate)');
     t.assert(/if \(_srSel && _routeHasMapData\(_srSel\)\) \{\s*_wirePreviewMap\(_srSel\)/.test(mjsSrc),
       'the preview boot guard accepts geometry-only routes');
+  });
+
+  await tester.group('SavedRoutesPanel: the preview draws the saved POIs', (t) => {
+    // User request 2026-11-26: the preview showed only the route, so the user's
+    // saved water sources / campsites were invisible exactly where the route is
+    // judged. The pins come from the store's owner (never its cache key) and
+    // from the shared filter, so an invalid or duplicated coordinate is dropped
+    // before Leaflet sees it.
+    t.assert(/function _previewPois\(wps\)[\s\S]*?getPoiStore\(\)[\s\S]*?store\.snapshot\(\)\.pois[\s\S]*?helpers\.previewPois\(all, wps\)/.test(mjsSrc),
+      'the pins read the POI store\'s snapshot and filter it through RouteUiHelpers.previewPois');
+    t.assert(!/td_poi_places/.test(mjsSrc),
+      'and never read the store\'s own cache key (one owner per key, AGENTS §4.3)');
+    t.assert(/function _drawPreviewPoiPins\(mi, wps\)[\s\S]*?var group = L\.layerGroup\(\)[\s\S]*?mi\._srPreviewPoiGroup = group/.test(mjsSrc),
+      'they draw into their OWN layer group, not the route group');
+    t.assert(/fitBounds\(group\.getBounds\(\)[\s\S]*?_ensurePreviewFitControl\(mi\);[\s\S]{0,400}?_drawPreviewPoiPins\(mi, wps\)/.test(mjsSrc),
+      'and are added AFTER the route fit, so a far-away saved place cannot zoom the route out');
+    t.assert(/className: 'sr-poi-marker'/.test(mjsSrc)
+      && /\.sr-poi-marker \{[\s\S]{0,320}?border-radius: 50%/.test(readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8')),
+      'the pin carries the violet POI family style (distinct from the route-stop colours)');
+    const ownershipSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'components', 'map-leaflet', 'overlay-ownership.mjs'), 'utf8');
+    t.assert(/key: '_srPreviewPoiGroup'[^\n]*reset: 'route'/.test(ownershipSrc),
+      'the POI group is registered as route content, so every clear/open drops it with the route');
   });
 
   await tester.group('SavedRoutesPanel: _drawPreviewRoute declares wps before the loop (regression)', (t) => {

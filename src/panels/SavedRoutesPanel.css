@@ -587,6 +587,33 @@
    flex item directly under the map: `.mp-details` brings its own look (top
    border, dark blurred card, full width), so this only has to hold its place
    in the column and vanish when there is no route to describe. */
+/* A saved POI's pin on the preview map (user request 2026-11-26: the preview
+   showed only the route, so saved water sources / campsites were invisible
+   exactly where the user decides whether a route is walkable). Violet is the
+   POI family's colour everywhere else in the app, and it is deliberately NOT
+   one of the route-stop colours (green start / orange finish / blue mid), so
+   18px + no number keeps a place from reading as a step of the route. */
+.sr-poi-marker {
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: rgba(167,139,250,0.22);
+  border: 1.5px solid rgba(167,139,250,0.65);
+  color: #ddd6fe;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.45);
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.sr-poi-marker:hover {
+  background: rgba(167,139,250,0.42);
+  border-color: var(--violet, #a78bfa);
+  color: #fff;
+}
+/* Its name label: same family as the waypoint labels, one shade quieter. */
+.sr-poi-tip {
+  background: rgba(11,15,25,0.92);
+  border: 1px solid rgba(167,139,250,0.35);
+  color: var(--text-secondary, #94a3b8);
+  font: 600 10px/1.2 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
 .sr-map-details {
   flex: 0 0 auto;
   position: relative;

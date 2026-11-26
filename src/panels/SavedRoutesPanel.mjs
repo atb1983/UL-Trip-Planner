@@ -36,6 +36,11 @@
   // CTAs must perform the same action, so neither may own a private copy.
   import { planTripWithRoute as _planTripWithRoute } from '/js/route-actions.mjs';
 
+  // The user's saved places, from their ONE owner (src/services/PoiStore.mjs) —
+  // the same store the Map panel draws. Read through the store's own API; its
+  // persisted cache key belongs to that store (AGENTS §4.3), never to a reader.
+  import { getPoiStore } from '/js/services/PoiStore.mjs';
+
   /* ═══════════════════════════════════════════════════════════════
      HELPERS
      ═══════════════════════════════════════════════════════════════ */
@@ -2219,6 +2224,78 @@
   }
 
   // Draw numbered waypoint markers + connecting polyline, fit bounds.
+  /** Saved POIs to draw under the preview, resolved through their owner and
+   *  filtered by the shared helper (valid coordinates, no duplicates of the
+   *  route's own stops). Empty when the seams are absent — a preview without
+   *  POIs is a smaller loss than a preview that throws. */
+  function _previewPois(wps) {
+    var store = null;
+    try {
+      // The import is stripped by the classic vm harness, so the binding can be
+      // genuinely missing — `typeof` is the safe probe.
+      if (typeof getPoiStore === 'function') store = getPoiStore();
+    } catch (_) { store = null; }
+    if (!store || typeof store.snapshot !== 'function') return [];
+    var all = [];
+    try { all = store.snapshot().pois || []; } catch (_) { return []; }
+    var helpers = window.RouteUiHelpers;
+    if (!helpers || typeof helpers.previewPois !== 'function') return [];
+    return helpers.previewPois(all, wps);
+  }
+
+  /** A saved POI's pin: the stroke marker glyph in the panel's violet, so a
+   *  place reads as context and never as a route stop (those are numbered). */
+  function _previewPoiPinHtml() {
+    return '<span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;">'
+      + '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
+      + '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path>'
+      + '<circle cx="12" cy="11" r="2"></circle>'
+      + '</svg></span>';
+  }
+
+  /** Draw the saved POIs of a preview route. They live in their OWN layer group
+   *  (`_srPreviewPoiGroup`, registered in overlay-ownership.mjs) so a saved
+   *  place far from the route can never stretch the preview's fit bounds, and
+   *  every clear/open drops them with the rest of the route content. Each pin
+   *  names its place on tap; none of them takes a route number. */
+  function _drawPreviewPoiPins(mi, wps) {
+    var L = window.L;
+    if (!L || !mi) return;
+    if (mi._srPreviewPoiGroup) { try { mi.removeLayer(mi._srPreviewPoiGroup); } catch (_) {} }
+    mi._srPreviewPoiGroup = null;
+    var pois = _previewPois(wps);
+    if (!pois.length) return;
+    var group = L.layerGroup();
+    mi._srPreviewPoiGroup = group;
+    for (var i = 0; i < pois.length; i++) {
+      var poi = pois[i];
+      var marker;
+      try {
+        marker = L.marker([Number(poi.lat), Number(poi.lon)], {
+          icon: L.divIcon({
+            html: _previewPoiPinHtml(),
+            className: 'sr-poi-marker',
+            iconSize: [18, 18], iconAnchor: [9, 9]
+          }),
+          // A preview is read-only: the pin is a landmark, not a tab stop.
+          keyboard: false,
+          riseOnHover: true
+        });
+      } catch (_) { continue; }
+      var name = String(poi.name || '').trim();
+      if (name && typeof marker.bindTooltip === 'function') {
+        try {
+          marker.bindTooltip(name, {
+            direction: 'top', offset: [0, -10],
+            className: 'sr-poi-tip', permanent: false
+          });
+        } catch (_) { /* a pin without its label still shows the place */ }
+      }
+      group.addLayer(marker);
+    }
+    group.addTo(mi);
+  }
+
   function _drawPreviewRoute(route) {
     var L = window.L;
     var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
@@ -2347,6 +2424,10 @@
     // diagnostics and the "you are here" pin, and a panel copy would be a
     // second, weaker implementation of all three.
     _ensurePreviewFitControl(mi);
+
+    // Saved POIs LAST, after the fit: they are context around the route, so
+    // they are added to their own group once the route's bounds are settled.
+    _drawPreviewPoiPins(mi, wps);
   }
 
   // The preview's fit control is NOT a panel widget — it is the canonical
