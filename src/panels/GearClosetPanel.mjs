@@ -2544,6 +2544,10 @@
   // Active sort ({ field, dir }) — module-scoped so a header sort survives the
   // re-render/refresh cycle (mount re-applies it at bind time).
   var _activeTableSort = null;
+  // Set by the Group by control and consumed by the next mount: ONLY a grouping
+  // change animates the rows into their new sections — filters, edits and data
+  // refreshes repaint without replaying it.
+  var _gcRegroupAnimPending = false;
 
   function _readPref(key) {
     try {
@@ -4155,6 +4159,17 @@
     _recoApplyFindFilter(slotEl);
     // Quick filters restore with the view, before anything is read as visible.
     _applyClosetBrowseFilters(slotEl);
+    // A Group by change fades the rows/cards into their new sections. The class
+    // rides on the SLOT because `innerHTML` replaces the painted tree; CSS kills
+    // the animation under prefers-reduced-motion, and the timer clears it so a
+    // later repaint never replays it.
+    if (_gcRegroupAnimPending) {
+      _gcRegroupAnimPending = false;
+      try {
+        slotEl.classList.add('gc-regroup-anim');
+        setTimeout(function () { slotEl.classList.remove('gc-regroup-anim'); }, 340);
+      } catch (_) {}
+    }
     slotEl._gcPaintSig = _paintSignature(_readItems());
     // Which copy of the empty state this paint is: the waiting one or the real
     // one. The paint gate below compares it as well, because the ANSWER can
@@ -4764,6 +4779,7 @@
             : this.classList.contains('gc-group-none') ? 'none' : 'activity';
         if (_groupBy === key) return;
         _groupBy = key;
+        _gcRegroupAnimPending = true;
         _writePref('td_gc_group', key);
         mount(slotEl);
       });
