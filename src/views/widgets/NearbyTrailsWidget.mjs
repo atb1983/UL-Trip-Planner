@@ -190,8 +190,49 @@ function _readDraft(props) {
   } catch (_) { return null; /* malformed draft — treat as no route */ }
 }
 
+/** Every waypoint with a numeric `lon`, whichever spelling it arrived in. Saved
+ *  routes store `lng` in places while the trip's own record stores `lon`, and a
+ *  source is dropped (not mis-measured) when only one of them is read. */
+function _normaliseWaypointLng(wps) {
+  var out = [];
+  if (!Array.isArray(wps)) return out;
+  for (var i = 0; i < wps.length; i++) {
+    var w = wps[i];
+    if (!w) continue;
+    if (w.lon == null && w.lng != null) {
+      out.push(Object.assign({}, w, { lon: w.lng }));
+    } else {
+      out.push(w);
+    }
+  }
+  return out;
+}
+
+/**
+ * The route this card speaks about.
+ *
+ * IT IS THE ROUTE THE MAP DRAWS (user request 2026-11-26: "make the Nearby POIs
+ * widget follow the route drawn on the map, not only the deployed trip draft").
+ * The trip's active route is not always inline in the draft — a trip can point
+ * at a SAVED route through `draft.routeId`, and that association is what the
+ * map, the Active Trip hero, the Trip Dialer and the exported report read.
+ * `RouteUiHelpers.readActiveRouteWaypoints` is that one resolver (it refuses to
+ * synthesize a route that does not exist), so asking it here means this card
+ * and the map answer from the same geometry instead of this card reading a
+ * subset of the draft and answering "no POIs on this route" beside a map that
+ * plainly shows one.
+ *
+ * An explicit `props.waypoints` still wins: a host that already resolved the
+ * route for this mount is the most specific answer.
+ */
 function _draftWaypoints(draft, props) {
   if (props && Array.isArray(props.waypoints)) return props.waypoints;
+  var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+  if (helpers && typeof helpers.readActiveRouteWaypoints === 'function') {
+    var resolved = null;
+    try { resolved = helpers.readActiveRouteWaypoints(draft || {}); } catch (_) { resolved = null; }
+    if (Array.isArray(resolved) && resolved.length) return _normaliseWaypointLng(resolved);
+  }
   if (draft && draft.route && Array.isArray(draft.route.waypoints)) return draft.route.waypoints;
   if (draft && Array.isArray(draft.waypoints)) return draft.waypoints;
   return [];

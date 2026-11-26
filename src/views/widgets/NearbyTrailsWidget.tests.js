@@ -816,6 +816,36 @@ const tester = new SimpleTester();
       '...labelled as the pre-departure summary');
   });
 
+  // The card read only the draft's INLINE waypoints, so a trip whose route is a
+  // saved route (`draft.routeId`, which the map draws) looked empty to it (user
+  // request 2026-11-26: "follow the route drawn on the map, not only the deployed
+  // trip draft"). It now asks the one resolver every other route surface uses.
+  await tester.group('16. Route comes from the shared active-route resolver', (t) => {
+    const { sandbox } = runSandbox();
+    let asked = 0;
+    sandbox.window.RouteUiHelpers.readActiveRouteWaypoints = function () {
+      asked++;
+      // Both placed points arrive with the saved route's `lng` spelling, which
+      // the card normalises to `lon` (otherwise the source is silently dropped).
+      return [
+        { lat: 40.0, lng: -3.0, name: 'Trailhead', type: 'origin' },
+        { lat: 40.036, lng: -3.036, name: 'Cedar Spring', type: 'waypt', pointType: 'water' },
+        { lat: 40.07, lng: -3.07, name: 'Rock tank', type: 'waypt', pointType: 'water' },
+      ];
+    };
+    sandbox.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      routeId: 'saved-1', origin: 'Boulder', destination: 'Flatiron',
+    }));
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot);
+    const html = slot.innerHTML;
+    t.assert(asked > 0, 'the card asks readActiveRouteWaypoints for the trip\u2019s route');
+    t.assert(html.indexOf('Cedar Spring') !== -1,
+      '...and lists the places on a route the draft only references by id');
+    t.assert(html.indexOf('Rock tank') !== -1,
+      '...including every placed point, read despite the saved route spelling lon as lng');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();
