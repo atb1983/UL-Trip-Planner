@@ -701,7 +701,6 @@
           ' aria-expanded="' + (expanded ? 'true' : 'false') + '"' +
           ' aria-label="' + _esc(toggleLabelFull) + '"' +
           ' title="' + _esc(toggleLabel) + '">' +
-          '<span class="tvh-card-toggle-ico" aria-hidden="true">' + (expanded ? '▾' : '▸') + '</span>' +
           '<span class="tvh-title">' + _esc(title) + '</span>' +
         '</button>' +
       '</div>';
@@ -710,6 +709,14 @@
       '</div>';
       contentHtml = emojiHtml + '<div class="tvh-body">' + headHtml + detailsHtml + '</div>';
     }
+    var chevronHtml = (!compact && !triage)
+      ? '<button type="button" class="tvh-card-chevron" data-tvh-card-toggle="' + recId + '"' +
+          ' aria-expanded="' + (_isTvhCardExpanded(rec.id || '') ? 'true' : 'false') + '"' +
+          ' aria-label="' + _esc((_isTvhCardExpanded(rec.id || '') ? _t('travelHelper.card.collapse', 'Collapse details') : _t('travelHelper.card.expand', 'Expand details')) + ' — ' + title) + '"' +
+          ' title="' + _esc(_isTvhCardExpanded(rec.id || '') ? _t('travelHelper.card.collapse', 'Collapse details') : _t('travelHelper.card.expand', 'Expand details')) + '">' +
+          '<span class="tvh-card-toggle-ico" aria-hidden="true">' + (_isTvhCardExpanded(rec.id || '') ? '▾' : '▸') + '</span>' +
+        '</button>'
+      : '';
     return '<div class="tvh-card' + (compact ? ' tvh-card--digest' : '') +
       (triage ? ' tvh-card--triage' : '') +
       ((!compact && !triage && !_isTvhCardExpanded(rec.id || '')) ? ' tvh-card--collapsed' : '') +
@@ -727,6 +734,7 @@
       ' data-tvh-text="' + _esc(_searchHaystack(rec)) + '">' +
       contentHtml +
       priorityBadge +
+      chevronHtml +
       _cardToolsHtml(rec) +
     '</div>';
   }
@@ -2817,20 +2825,26 @@
     _setTvhCardExpanded(id, nowExpanded);
     _toggleClass(card, 'tvh-card--collapsed', !nowExpanded);
     if (body) body.hidden = !nowExpanded;
-    if (typeof el.setAttribute === 'function') {
-      var title = '';
-      try {
-        var rec = _cardById(id);
-        title = rec ? _str(rec.title) : '';
-      } catch (_) { title = ''; }
-      var label = nowExpanded
-        ? _t('travelHelper.card.collapse', 'Collapse details')
-        : _t('travelHelper.card.expand', 'Expand details');
-      el.setAttribute('aria-expanded', nowExpanded ? 'true' : 'false');
-      el.setAttribute('aria-label', (label + (title ? ' — ' + title : '')));
-      el.setAttribute('title', label);
-      var ico = (typeof el.querySelector === 'function') ? el.querySelector('.tvh-card-toggle-ico') : null;
+    var title = '';
+    try {
+      var rec = _cardById(id);
+      title = rec ? _str(rec.title) : '';
+    } catch (_) { title = ''; }
+    var label = nowExpanded
+      ? _t('travelHelper.card.collapse', 'Collapse details')
+      : _t('travelHelper.card.expand', 'Expand details');
+    var toggles = (typeof card.querySelectorAll === 'function')
+      ? card.querySelectorAll('[data-tvh-card-toggle="' + id + '"]')
+      : [el];
+    for (var ti = 0; ti < toggles.length; ti++) {
+      var tgl = toggles[ti];
+      if (!tgl || typeof tgl.setAttribute !== 'function') continue;
+      tgl.setAttribute('aria-expanded', nowExpanded ? 'true' : 'false');
+      tgl.setAttribute('aria-label', (label + (title ? ' — ' + title : '')));
+      tgl.setAttribute('title', label);
+      var ico = (typeof tgl.querySelector === 'function') ? tgl.querySelector('.tvh-card-toggle-ico') : null;
       if (ico) ico.textContent = nowExpanded ? '▾' : '▸';
+      else if (String(tgl.className == null ? '' : tgl.className).indexOf('tvh-card-toggle-ico') >= 0) tgl.textContent = nowExpanded ? '▾' : '▸';
     }
     return true;
   }
