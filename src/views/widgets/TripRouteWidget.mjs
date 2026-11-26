@@ -58,6 +58,10 @@
     // stands on its own instead of collapsing to a zero-height sliver.
     + '.tr-map-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700;letter-spacing:0.3px;text-transform:uppercase;min-height:140px}'
     + '.tr-map-host~.tr-map-placeholder{position:absolute;inset:0;min-height:0}'
+    // Nearby-POI pins: a saved place is CONTEXT on this map, never a stop, so
+    // it gets a small landmark glyph instead of a route number.
+    + '.tr-poi-marker{display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(167,139,250,0.95);border:1px solid rgba(255,255,255,0.65);box-shadow:0 1px 5px rgba(0,0,0,0.45);color:#1e1b4b}'
+    + '.tr-poi-tip{font:800 10px/1.3 Inter,system-ui,sans-serif;padding:3px 6px}'
     // Numbered marker icons (Leaflet divIcon).
     + '.tr-marker{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50% 50% 50% 4px;background:linear-gradient(140deg,#10b981,#0d9488);border:2px solid rgba(255,255,255,0.85);box-shadow:0 2px 8px rgba(0,0,0,0.45);color:#fff;font:800 10px/1 Sora,sans-serif;transform:rotate(-45deg)}'
     + '.tr-marker>span{transform:rotate(45deg)}'
@@ -1853,6 +1857,9 @@
       host._trMarkers = markers;
       host._trMarkerOffsets = markerOffsets;
       host._trBounds = bounds;
+      // Nearby saved places (user request): the card's map is the one place a
+      // walker sees the route AND what is around it, so the pins ride here too.
+      _drawRoutePois(host, lineLatLngs.length >= 2 ? lineLatLngs : latlngs, wps);
       try {
         if (lineLatLngs.length >= 2) {
           map.fitBounds(bounds, { padding: [28, 28] });
@@ -1887,6 +1894,7 @@
           host._trMarkers[mi].bindPopup(_popupHtml(wps[mi], mi, wps.length, stats, restate, _resupplyTags(data)), { closeButton: false });
         }
         host._trBounds = window.L.latLngBounds(lineLatLngs.length >= 2 ? lineLatLngs : latlngs);
+        _drawRoutePois(host, lineLatLngs.length >= 2 ? lineLatLngs : latlngs, wps);
         if (lineLatLngs.length >= 2) {
           host._trMap.fitBounds(host._trBounds, { padding: [28, 28] });
         } else {
@@ -1895,6 +1903,88 @@
         setTimeout(function () { try { host._trMap.invalidateSize(); } catch (_) {} }, 60);
       } catch (_) {}
     }
+  }
+
+  /** The small landmark pin a nearby POI gets on this card's map. Shape, not a
+   *  number: two pins must never look like route stops. */
+  function _poiPinHtml() {
+    return '<span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%">'
+      + '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
+      + '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path>'
+      + '<circle cx="12" cy="11" r="2"></circle></svg></span>';
+  }
+
+  /** The saved places near this route — asked of the SAME `routePoisNearby`
+   *  rule the map's "Near route" pill, the Saved Routes row, the Nearby Trails
+   *  card and the printed report use (POI_NEARBY_MAX_KM to the route LINE, one
+   *  place counted once), so this card can never disagree about what "nearby"
+   *  means. Stops are excluded: a numbered stop already has its pin. */
+  function _nearbyPoiPins(points, wps) {
+    try {
+      var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (!RH || typeof RH.routePoisNearby !== 'function') return [];
+      if (!Array.isArray(points) || points.length < 2) return [];
+      var hits = RH.routePoisNearby(points) || [];
+      var taken = {};
+      for (var i = 0; i < (wps || []).length; i++) {
+        var w = wps[i] || {};
+        if (typeof w.lat === 'number' && typeof w.lon === 'number') {
+          taken[w.lat.toFixed(5) + ',' + w.lon.toFixed(5)] = true;
+        }
+      }
+      var out = [];
+      for (var j = 0; j < hits.length; j++) {
+        var poi = hits[j] && hits[j].poi;
+        if (!poi) continue;
+        var plat = Number(poi.lat);
+        var plon = Number(poi.lon);
+        if (!isFinite(plat) || !isFinite(plon)) continue;
+        var key = plat.toFixed(5) + ',' + plon.toFixed(5);
+        if (taken[key]) continue;
+        taken[key] = true;
+        out.push({ lat: plat, lon: plon, name: String(poi.name || '').trim() });
+      }
+      return out;
+    } catch (_) { return []; }
+  }
+
+  /** Draw those pins in their OWN layer group, so a place beside the route can
+   *  never stretch the fit bounds (the card frames the route LINE) and a route
+   *  swap replaces them instead of stacking a second set. */
+  function _drawRoutePois(host, points, wps) {
+    if (!host || !host._trMap) return;
+    var L = (typeof window !== 'undefined') ? window.L : null;
+    if (host._trPoiGroup) {
+      try { host._trMap.removeLayer(host._trPoiGroup); } catch (_) {}
+      host._trPoiGroup = null;
+    }
+    if (!L || typeof L.layerGroup !== 'function') return;
+    var pins = _nearbyPoiPins(points, wps);
+    if (!pins.length) return;
+    var group = L.layerGroup();
+    for (var i = 0; i < pins.length; i++) {
+      var marker;
+      try {
+        marker = L.marker([pins[i].lat, pins[i].lon], {
+          icon: L.divIcon({
+            html: _poiPinHtml(), className: 'tr-poi-marker',
+            iconSize: [16, 16], iconAnchor: [8, 8]
+          }),
+          // A preview is read-only: the pin is a landmark, not a tab stop.
+          keyboard: false, riseOnHover: true
+        });
+      } catch (_) { continue; }
+      if (pins[i].name && typeof marker.bindTooltip === 'function') {
+        try {
+          marker.bindTooltip(pins[i].name, {
+            direction: 'top', offset: [0, -8], className: 'tr-poi-tip', permanent: false
+          });
+        } catch (_) { /* a pin without its label still shows the place */ }
+      }
+      group.addLayer(marker);
+    }
+    group.addTo(host._trMap);
+    host._trPoiGroup = group;
   }
 
   function _teardownMap(slotEl) {
@@ -1906,6 +1996,7 @@
       host._trPolyline = null;
       host._trTrack = null;
       host._trMarkers = null;
+      host._trPoiGroup = null;
       host._trBounds = null;
     }
   }
