@@ -2889,8 +2889,20 @@ async function runTests() {
   t.assert(/if \(_paintSavedRouteStats\(\)\) \{/.test(mpBootSrc)
     && /function _paintSavedRouteStats\(\) \{\s*var savedStats = _savedRouteStats\(\);\s*if \(!savedStats \|\| !_slotEl\) return false;/.test(mpBootSrc),
     '_updateStats prefers the saved route\'s real stats before the estimate');
-  t.assert(/_paintStatsRow\(\{\s*km: sDistNum, durationSec: sDurNum, ascentM: sAscentNum, descentM: sDescentNum\s*\}\);/.test(mpBootSrc),
+  t.assert(/_paintStatsRow\(\{\s*km: sDistNum, durationSec: sDurNum, ascentM: sAscentNum, descentM: sDescentNum,[\s\S]{0,320}?estimated: savedEstimated\s*\}\);/.test(mpBootSrc),
     'the saved route path hands its REAL stored numbers to the strip (not the x25 estimate)');
+  // THE CAVEAT IS THE RECORD'S, NOT AN ASSUMPTION (user report 2026-11-26: the
+  // "no calculated route" warning the Saved Routes row carries was missing here,
+  // and the icon must sit at the trailing edge). A straight-line saved route
+  // stores straight-line numbers; painting them as facts left the map strip
+  // silent while the row beside it warned. Both read one shared rule.
+  t.assert(/routeStatsAreEstimated/.test(mpBootSrc)
+    && /savedEstimated = !!ruStats\.routeStatsAreEstimated\(savedRec \|\| \{\}\)/.test(mpBootSrc),
+    'the saved-route strip asks the shared provenance rule whether its numbers are estimates');
+  t.assert(/\.mp-preview-stats \.sr-stats-warn \{[^}]*?justify-self: end/.test(mapPanelCss)
+    && /\.mp-preview-stats \.sr-stats-warn::after \{[^}]*?inset: -8px/.test(mapPanelCss)
+    && /@media \(max-width: 560px\) \{[\s\S]{0,400}?\.mp-preview-stats\.is-estimated \.sr-stats-warn \{ grid-column: 1 \/ -1; \}/.test(mapPanelCss),
+    'the estimate warning hugs the strip\'s right edge (and keeps its 44px hit area)');
 
   // F3 — unit-safe persistence. The panel used to parse its own UNIT-FORMATTED
   // stat strings ("8.8 mi"/"2,690 ft" under the Imperial preference) back into

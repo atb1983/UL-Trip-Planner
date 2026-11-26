@@ -7897,10 +7897,31 @@ import {
       ? Math.round(savedStats.descent) : _deriveRouteDescent();
     // F3: the stored route IS the canonical source here (already metric).
     _lastNumericStats = { distance: sDistNum, ascent: sAscentNum, descent: sDescentNum, duration: sDurNum };
-    // Stored numbers were measured when the route was calculated, so nothing
-    // here is marked estimated — the strip paints them as facts.
+    // PROVENANCE COMES FROM THE RECORD, NOT FROM AN ASSUMPTION. A route saved
+    // from a straight-line draft stores the same straight-line numbers the strip
+    // would estimate, and painting them as facts left this row with no caveat
+    // while the Saved Routes row beside it had one (user report 2026-11-26: the
+    // estimate warning belongs "here too"). `routeStatsAreEstimated` is the one
+    // shared rule that row reads, so both surfaces flag the same records.
+    var savedRec = _savedRouteRecord();
+    var savedEstimated = false;
+    try {
+      var ruStats = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (ruStats && typeof ruStats.routeStatsAreEstimated === 'function') {
+        savedEstimated = !!ruStats.routeStatsAreEstimated(savedRec || {});
+      } else if (savedRec) {
+        savedEstimated = savedRec.statsSource === 'estimated'
+          || (!(savedRec.routeFeature && savedRec.routeFeature.geometry
+            && Array.isArray(savedRec.routeFeature.geometry.coordinates)
+            && savedRec.routeFeature.geometry.coordinates.length > 2)
+            && !(typeof savedRec.gpx === 'string' && savedRec.gpx.length > 0));
+      }
+    } catch (_) { savedEstimated = false; }
     _paintStatsRow({
-      km: sDistNum, durationSec: sDurNum, ascentM: sAscentNum, descentM: sDescentNum
+      km: sDistNum, durationSec: sDurNum, ascentM: sAscentNum, descentM: sDescentNum,
+      // Drives the strip's caveat icon only: the cells keep printing the stored
+      // numbers exactly as the Saved Routes row prints them.
+      estimated: savedEstimated
     });
     return true;
   }

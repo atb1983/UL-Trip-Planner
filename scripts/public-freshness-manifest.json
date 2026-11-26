@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "8d2138d4e15f46a6",
+      "dest": "c61e4bc67ebdd8b4",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -102,7 +102,7 @@
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
         "src/panels/CelestialOutlookPanel.css": "cc0e8f69c421254a",
-        "src/panels/CelestialOutlookPanel.mjs": "44880a313fddd950",
+        "src/panels/CelestialOutlookPanel.mjs": "2f59e1fe70ddd781",
         "src/panels/ColorTintPanel.css": "ecd427835a308167",
         "src/panels/ColorTintPanel.mjs": "1f99c69e3236eb67",
         "src/panels/CrewPanel.css": "fb1d0e860a49e5f9",
@@ -127,9 +127,9 @@
         "src/panels/InspirationConfigPanel.mjs": "fd7176139fa52bd1",
         "src/panels/LanguagePanel.css": "9a040f08f201e3e1",
         "src/panels/LanguagePanel.mjs": "ab56081aa0e723c0",
-        "src/panels/LunarForecastPanel.css": "ef1fd31e257629f3",
+        "src/panels/LunarForecastPanel.css": "8b6d4da2707e6826",
         "src/panels/LunarForecastPanel.mjs": "1f93b03f5afa742c",
-        "src/panels/MapPanel.css": "f816e13040fe6612",
+        "src/panels/MapPanel.css": "304edb46d6fb1ac1",
         "src/panels/NetworkConfigPanel.css": "f60d4232f51ffedf",
         "src/panels/NetworkConfigPanel.mjs": "484e544fedf73e69",
         "src/panels/NotificationFeedPanel.css": "cfd5323d90da4be2",
@@ -236,7 +236,7 @@
         "src/utils/UiKit.html": "5c176ca3e51ea471",
         "src/utils/UiRenderers.html": "7a4c1333619e7082",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "d3f4977b536bcf5c",
+        "src/utils/ver.html": "c982fc196e001ab5",
         "src/views/ActiveTripView.html": "4137daad9d0f8538",
         "src/views/ActiveTripView.mjs": "34ddda85fcf5b5c6",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -259,7 +259,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "588a7baba1088fdb",
+      "dest": "d2e383bcfb95fed2",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -329,7 +329,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "94991a0ed1db88d5",
+      "dest": "f4cb824cb4e3ec61",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "6e852df271749c76"

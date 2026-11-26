@@ -1207,13 +1207,30 @@
 @media (max-width: 560px) {
   .mp-preview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mp-preview-stats.is-estimated { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+  /* Four cells fill two columns, so the fifth item lands on a row of its own;
+     spanning that row keeps the caveat on the right edge instead of parked
+     under the first cell. */
+  .mp-preview-stats.is-estimated .sr-stats-warn { grid-column: 1 / -1; }
 }
+/* The caveat icon is the ROW’s trailing mark, so it sits flush against the
+   right edge of the strip (user request 2026-11-26: "all the way to the right"),
+   on the trailing edge of its own auto track rather than floating in it. */
 .mp-preview-stats .sr-stats-warn {
-  align-self: center; justify-self: center;
+  align-self: center; justify-self: end;
   display: inline-flex; align-items: center; justify-content: center;
   width: 28px; height: 28px;
   color: var(--warning, #f59e0b);
   cursor: help;
+  /* The 28px glyph is a 44px touch target without moving the layout box. */
+  position: relative;
+}
+.mp-preview-stats .sr-stats-warn::after {
+  content: ''; position: absolute; inset: -8px; border-radius: 8px;
+}
+.mp-preview-stats .sr-stats-warn:focus-visible {
+  outline: 2px solid var(--warning, #f59e0b);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 .mp-preview-stats .sr-stats-warn[hidden] { display: none !important; }
 .mp-stat-est {
