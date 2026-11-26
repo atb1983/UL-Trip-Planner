@@ -834,6 +834,9 @@ function _tripPreStart() {
 function _preStartIntakeSummary() {
   var out = {
     hasPlan: false, waterStops: 0, foodStops: 0, waterL: 0, meals: 0,
+    // Intake BREAKS the timeline plans (its own advice rows), per kind — the
+    // count the summary tiles state (user request 2026-11-26).
+    waterBreaks: 0, foodBreaks: 0,
     electrolytes: 0, foodKg: 0,
     resupplyNeeded: false, resupplyWhen: '', resupplyText: ''
   };
@@ -872,6 +875,18 @@ function _preStartIntakeSummary() {
             out.resupplyShortfall = items.join(' · ');
           }
         }
+      }
+    }
+  } catch (_) {}
+  // THE TIMELINE'S OWN BREAKS: the summary must state the same number of stops
+  // for drinking and eating that the briefing timeline lists, so it asks the
+  // timeline for its counts instead of inferring one from the plan's weights.
+  try {
+    if (typeof window !== 'undefined' && typeof window.atTimelineIntakeCounts === 'function') {
+      var counts = window.atTimelineIntakeCounts() || null;
+      if (counts) {
+        out.waterBreaks = Number(counts.water) || 0;
+        out.foodBreaks = Number(counts.food) || 0;
       }
     }
   } catch (_) {}
@@ -968,20 +983,29 @@ function _renderFuelSummary(props) {
       + '<div class="wr-empty-cat" role="status">' + _esc(_t('widget.nearbyTrails.fuelNoPlan', 'No water or food plan yet')) + '</div></div>';
   }
   var waterVal = s.waterL > 0 ? _fmtLitres(s.waterL) : dash;
+  // Water: the drinks the timeline plans, else the sources on the route (a trip
+  // with no timeline yet still knows where the water is).
   var waterLabel = _t('widget.nearbyTrails.fuelWater', 'Water')
-    + (waterStops > 0
-      ? ' · ' + _t('widget.nearbyTrails.waterStopsCount', '{n} water stops').replace('{n}', String(waterStops))
-      : '');
+    + (s.waterBreaks > 0
+      ? ' · ' + _t('widget.nearbyTrails.waterBreaksCount', '{n} drink breaks').replace('{n}', String(s.waterBreaks))
+      : (waterStops > 0
+        ? ' · ' + _t('widget.nearbyTrails.waterStopsCount', '{n} water stops').replace('{n}', String(waterStops))
+        : ''));
   var saltVal = s.electrolytes > 0
     ? _t('widget.nearbyTrails.electrolyteTabs', '{n} tabs').replace('{n}', String(s.electrolytes))
     : dash;
   // Meal breaks when the plan states them; otherwise the number of food stops it
   // plans (or the route offers). A bare count beside the "Food stops" label, so
   // singular/plural never needs a second string.
-  var mealVal = s.meals > 0
-    ? _t('widget.nearbyTrails.mealsCount', '{n} meals').replace('{n}', String(s.meals))
-    : (foodStops > 0 ? String(foodStops) : dash);
-  var mealLabel = _t('widget.nearbyTrails.fuelMeals', 'Meal breaks')
+  // Food: the MEAL BREAKS the timeline plans (the same rows the briefing lists),
+  // then the plan's per-person meals, then the food places on the route.
+  var foodBreaks = s.foodBreaks > 0;
+  var mealVal = foodBreaks
+    ? String(s.foodBreaks)
+    : (s.meals > 0
+      ? _t('widget.nearbyTrails.mealsCount', '{n} meals').replace('{n}', String(s.meals))
+      : (foodStops > 0 ? String(foodStops) : dash));
+  var mealLabel = _t(foodBreaks ? 'widget.nearbyTrails.fuelMealBreaks' : 'widget.nearbyTrails.fuelMeals', 'Meal breaks')
     + (s.foodKg > 0 ? ' · ' + s.foodKg + ' kg' : '');
   var resupplyVal = s.resupplyNeeded
     ? (s.resupplyText || _t('widget.nearbyTrails.resupplyNeeded', 'Resupply needed'))
