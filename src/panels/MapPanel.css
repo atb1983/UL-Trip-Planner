@@ -822,16 +822,27 @@
 .mp-poi-icon-btn:active { transform: scale(0.92); }
 .mp-poi-icon-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .mp-poi-icon-btn[aria-expanded="true"] { background: rgba(167,139,250,0.28); border-color: var(--violet, #a78bfa); }
+/* The row reads on TWO lines (user request 2026-11-26): the name owns the
+   first, its type label the second, and the icon, forecast and actions stay on
+   the right of both. One line forced the name to ellipsis early so the label
+   could keep its slot — the row is the same height either way, because the two
+   lines together are no taller than the buttons beside them. */
+.mp-poi-body {
+  flex: 1 1 auto; min-width: 0;
+  display: flex; flex-direction: column; align-items: flex-start; gap: 1px;
+}
 .mp-poi-name {
-  flex: 1; min-width: 0;
+  min-width: 0; max-width: 100%;
   font-weight: 600; font-size: 11px;
   color: var(--text-secondary, #94a3b8);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .mp-poi-label {
+  max-width: 100%;
   font-size: 8px; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.4px;
   color: var(--text-tertiary, #64748b); opacity: 0.7;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .mp-poi-actions {
   display: flex; gap: 2px; flex-shrink: 0;
