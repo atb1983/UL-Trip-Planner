@@ -2042,6 +2042,96 @@ export function isCoordinateLabel(label) {
   return coordinatePair(label) !== null;
 }
 
+/** How close a saved place must be to count as "nearby" (300 m). ONE value:
+ *  the stop-row label, the Saved Routes detail row and the Nearby Trails card
+ *  all quote this number, so a place can never be nearby in one surface and
+ *  far away in another. */
+export var POI_NEARBY_MAX_KM = 0.3;
+
+/**
+ * Every POI within `maxKm` of one coordinate, nearest first. `{ poi, name,
+ * km }` — the caller decides how many to show; nothing is capped here, because
+ * a cap is a presentation decision and a silently dropped place reads as "no
+ * place". Number() tolerates a numeric string (the store's DTOs are numbers,
+ * but imported libraries have held strings); anything else is skipped.
+ */
+export function poisWithinKm(pois, lat, lon, maxKm) {
+  var la = Number(lat);
+  var lo = Number(lon);
+  var max = (typeof maxKm === 'number' && isFinite(maxKm)) ? maxKm : POI_NEARBY_MAX_KM;
+  if (!isFinite(la) || !isFinite(lo) || !Array.isArray(pois)) return [];
+  var out = [];
+  for (var i = 0; i < pois.length; i++) {
+    var p = pois[i];
+    if (!p) continue;
+    var plat = Number(p.lat);
+    var plon = Number(p.lon);
+    if (!isFinite(plat) || !isFinite(plon)) continue;
+    var km = haversineKm(la, lo, plat, plon);
+    if (km <= max) out.push({ poi: p, name: String(p.name || '').trim(), km: km });
+  }
+  out.sort(function (a, b) { return a.km - b.km; });
+  return out;
+}
+
+/**
+ * The saved POI list, read from PoiStore's own persisted cache. READ-ONLY and
+ * the only place in this module that knows the key: a caller that already has
+ * the store passes its snapshot instead.
+ */
+function _savedPoiCache(env, overrideStore) {
+  try {
+    var raw = null;
+    var TS = (env && env.TripDialedStorage) ? env.TripDialedStorage : null;
+    if (TS && typeof TS.get === 'function') {
+      try { raw = TS.get('td_poi_places', null); } catch (_) { raw = null; }
+    }
+    var store = overrideStore || (env && env.localStorage) || null;
+    if (!raw && store) {
+      try {
+        raw = store.getItem('tripdialed.storage.v1.td_poi_places')
+          || store.getItem('td_poi_places');
+      } catch (_) { raw = null; }
+    }
+    var rec = raw;
+    if (typeof raw === 'string') { try { rec = JSON.parse(raw); } catch (_) { rec = null; } }
+    return (rec && Array.isArray(rec.pois)) ? rec.pois : (Array.isArray(rec) ? rec : []);
+  } catch (_) { return []; }
+}
+
+/**
+ * The saved places near a ROUTE: each place within `maxKm` of ANY of the
+ * route's waypoints, counted ONCE (a detour that crosses the same spring twice
+ * is one spring). This is the single answer the Saved Routes detail row and the
+ * Nearby Trails card both show.
+ */
+export function routePoisNearby(waypoints, pois, maxKm) {
+  // No list given → read the library from its one cache, so a surface that has
+  // no store handle (the Nearby Trails card) asks the same question as one that
+  // does (the Saved Routes panel passes its store snapshot).
+  var list = Array.isArray(pois)
+    ? pois
+    : _savedPoiCache((typeof window !== 'undefined') ? window : null, null);
+  var wps = Array.isArray(waypoints) ? waypoints : [];
+  var seen = {};
+  var out = [];
+  for (var i = 0; i < wps.length; i++) {
+    var wp = wps[i];
+    if (!wp) continue;
+    var hits = poisWithinKm(list, wp.lat, (typeof wp.lon === 'number' ? wp.lon : wp.lng), maxKm);
+    for (var j = 0; j < hits.length; j++) {
+      var poi = hits[j].poi;
+      var key = (poi && poi.id != null)
+        ? 'id:' + String(poi.id)
+        : 'at:' + Number(poi.lat).toFixed(5) + ',' + Number(poi.lon).toFixed(5);
+      if (seen[key]) continue;
+      seen[key] = true;
+      out.push(hits[j]);
+    }
+  }
+  return out;
+}
+
 /**
  * The saved POIs a preview map may draw: only the ones with usable
  * coordinates, de-duplicated against the route's own stops and against each
@@ -2384,39 +2474,17 @@ export function routeStopRows(opts) {
 
   // A stop can have the user's own places next to it: the global POI library is
   // read from its one cache (`td_poi_places`, owned by PoiStore) and a POI
-  // within 300 m of the stop is named on that stop's row. Read-only.
+  // within POI_NEARBY_MAX_KM of the stop is named on that stop's row. Read-only.
   function nearbyPois(wp) {
     try {
       var lat = Number(wp && wp.lat);
       var lon = Number(wp && (typeof wp.lon === 'number' ? wp.lon : wp.lng));
       if (!isFinite(lat) || !isFinite(lon)) return [];
-      var raw = null;
-      var TS = (env && env.TripDialedStorage) ? env.TripDialedStorage : null;
-      if (TS && typeof TS.get === 'function') {
-        try { raw = TS.get('td_poi_places', null); } catch (_) { raw = null; }
-      }
-      if (!raw && store) {
-        try {
-          raw = store.getItem('tripdialed.storage.v1.td_poi_places')
-            || store.getItem('td_poi_places');
-        } catch (_) { raw = null; }
-      }
-      var rec = raw;
-      if (typeof raw === 'string') { try { rec = JSON.parse(raw); } catch (_) { rec = null; } }
-      var pois = (rec && Array.isArray(rec.pois)) ? rec.pois : (Array.isArray(rec) ? rec : []);
-      var out = [];
-      var rad = function (d) { return d * Math.PI / 180; };
-      for (var pi = 0; pi < pois.length && out.length < 4; pi++) {
-        var p = pois[pi];
-        if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') continue;
-        var dLat = rad(p.lat - lat);
-        var dLon = rad(p.lon - lon);
-        var h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-          + Math.cos(rad(lat)) * Math.cos(rad(p.lat)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        var km = 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
-        if (km <= 0.3) out.push({ name: String(p.name || '').trim(), km: km });
-      }
-      return out;
+      var pois = _savedPoiCache(env, store);
+      // The shared proximity rule — the same one the Saved Routes detail row
+      // counts with, so "nearby" never means two distances.
+      return poisWithinKm(pois, lat, lon, POI_NEARBY_MAX_KM).slice(0, 4)
+        .map(function (hit) { return { name: hit.name, km: hit.km }; });
     } catch (_) { return []; }
   }
 
@@ -2704,6 +2772,9 @@ if (typeof window !== 'undefined') {
     tripEndsLabel: tripEndsLabel,
     isCoordinateLabel: isCoordinateLabel,
     coordinatePair: coordinatePair,
+    POI_NEARBY_MAX_KM: POI_NEARBY_MAX_KM,
+    poisWithinKm: poisWithinKm,
+    routePoisNearby: routePoisNearby,
     previewPois: previewPois,
     activeRouteKey: activeRouteKey,
     ACTIVITY_EMOJI: ACTIVITY_EMOJI,

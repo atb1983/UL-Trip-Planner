@@ -1823,8 +1823,9 @@ async function runTests() {
     // judged. The pins come from the store's owner (never its cache key) and
     // from the shared filter, so an invalid or duplicated coordinate is dropped
     // before Leaflet sees it.
-    t.assert(/function _previewPois\(wps\)[\s\S]*?getPoiStore\(\)[\s\S]*?store\.snapshot\(\)\.pois[\s\S]*?helpers\.previewPois\(all, wps\)/.test(mjsSrc),
-      'the pins read the POI store\'s snapshot and filter it through RouteUiHelpers.previewPois');
+    t.assert(/function _savedPois\(\)[\s\S]*?getPoiStore\(\)[\s\S]*?store\.snapshot\(\)\.pois/.test(mjsSrc)
+      && /function _previewPois\(wps\)[\s\S]*?helpers\.previewPois\(_savedPois\(\), wps\)/.test(mjsSrc),
+      'the pins read the POI store\'s snapshot (one reader, _savedPois) and filter it through RouteUiHelpers.previewPois');
     t.assert(!/td_poi_places/.test(mjsSrc),
       'and never read the store\'s own cache key (one owner per key, AGENTS §4.3)');
     t.assert(/function _drawPreviewPoiPins\(mi, wps\)[\s\S]*?var group = L\.layerGroup\(\)[\s\S]*?mi\._srPreviewPoiGroup = group/.test(mjsSrc),
@@ -1837,6 +1838,25 @@ async function runTests() {
     const ownershipSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'components', 'map-leaflet', 'overlay-ownership.mjs'), 'utf8');
     t.assert(/key: '_srPreviewPoiGroup'[^\n]*reset: 'route'/.test(ownershipSrc),
       'the POI group is registered as route content, so every clear/open drops it with the route');
+  });
+
+  await tester.group('SavedRoutesPanel: the detail rows report POIs near the route', (t) => {
+    // User request 2026-11-26: the detail block said nothing about the user's
+    // saved places, and the Nearby Trails card answered the same question its
+    // own way. Both now ask RouteUiHelpers.routePoisNearby, so "nearby" is one
+    // radius and one count across the panel and the widget.
+    t.assert(/function _poisNearby\(wps\)[\s\S]*?helpers\.POI_NEARBY_MAX_KM[\s\S]*?helpers\.routePoisNearby\(wps, _savedPois\(\)\)/.test(mjsSrc),
+      'the count comes from the shared helper over the SAME snapshot the preview draws');
+    t.assert(/var metres = String\(Math\.round\(maxKm \* 1000\)\)/.test(mjsSrc),
+      'the radius printed in the row is derived from the shared constant, not typed twice');
+    t.assert(/_t\('panel\.savedRoutes\.poisNearbyLabel', 'POIs nearby'\)[\s\S]*?_esc\(_poisNearby\(wps\)\.text\)/.test(mjsSrc),
+      'the row is rendered next to the waypoint rows with its shared answer');
+    const i18nSrcPoi = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    ['poisNearbyLabel', 'poisNearbyNone', 'poisNearbyOne', 'poisNearbyCount'].forEach(function (k) {
+      const re = new RegExp("'panel\\.savedRoutes\\." + k + "':");
+      t.assert(i18nSrcPoi.split(re).length - 1 >= 2,
+        'panel.savedRoutes.' + k + ' exists in EN and ES');
+    });
   });
 
   await tester.group('SavedRoutesPanel: _drawPreviewRoute declares wps before the loop (regression)', (t) => {

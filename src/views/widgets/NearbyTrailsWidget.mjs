@@ -934,6 +934,31 @@ function _renderCta(kind, props) {
     + '</button>';
 }
 
+/**
+ * Saved places near THIS route, as one quiet line under the POI heading.
+ *
+ * The list below it is route-TAGGED stops (a waypoint the user categorised);
+ * this line is the library of saved places, and the count comes from the SAME
+ * `RouteUiHelpers.routePoisNearby` the Saved Routes detail row shows — one
+ * proximity rule, one radius, one number, so the two surfaces can never say a
+ * place is nearby in one and far away in the other. Silent when the shared
+ * seam is absent or the route has no coordinates.
+ */
+function _savedPlacesNearLine(props) {
+  var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+  if (!helpers || typeof helpers.routePoisNearby !== 'function') return '';
+  var wps = (props && Array.isArray(props.waypoints)) ? props.waypoints : [];
+  if (!wps.length) return '';
+  var hits = [];
+  try { hits = helpers.routePoisNearby(wps) || []; } catch (_) { hits = []; }
+  if (!hits.length) return '';
+  var label = hits.length === 1
+    ? _t('widget.nearbyTrails.savedNearbyOne', '1 saved place nearby')
+    : _t('widget.nearbyTrails.savedNearby', '{n} saved places nearby')
+      .replace('{n}', String(hits.length));
+  return '<div class="wr-pois-saved" role="note"><span aria-hidden="true">\uD83D\uDCCD</span> ' + _esc(label) + '</div>';
+}
+
 function _renderNearbyPois(props) {
   var all = [];
   for (var i = 0; i < POI_CATEGORIES.length; i++) {
@@ -964,6 +989,7 @@ function _renderNearbyPois(props) {
       ? _t('widget.nearbyTrails.emptyLive', 'No points of interest on this route yet.')
       : _t('widget.nearbyTrails.emptyPreTrip', 'No points of interest tagged yet. Before you leave, tag water, shelter and camp on the route map.');
     return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span></div>'
+      + _savedPlacesNearLine(props)
       + '<div class="wr-empty-cat" role="status">' + _esc(emptyCopy) + '</div></div>';
   }
   var rows = all.map(function (entry) {
@@ -981,6 +1007,7 @@ function _renderNearbyPois(props) {
       + '</div>';
   }).join('');
   return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span><span class="wr-pois-count">' + all.length + '</span></div>'
+    + _savedPlacesNearLine(props)
     + '<div class="wr-poi-list">' + rows + '</div></div>';
 }
 
