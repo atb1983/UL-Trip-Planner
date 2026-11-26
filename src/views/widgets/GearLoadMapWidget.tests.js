@@ -1419,10 +1419,18 @@ const run = async () => {
     });
     const html = w.bodyHtml(m, { zone: '', row: '', sort: 'zone', mode: 'both', tab: 'layering' });
     ok(/class="glm-lay glm-lay--ana"/.test(html), 'the worn-in-body view uses the anatomy layout');
-    ok(/glm-ana-zone--torso/.test(html) && /glm-ana-zone--feet/.test(html),
+    // A worn ACCESSORY sits on the head card (user request: match the anatomy
+    // modal, where the buff is called out under "Head & Neck"), so this
+    // fixture's worn rows land on head + feet and the torso card — which holds
+    // nothing worn here — is correctly absent.
+    ok(/glm-ana-zone--head/.test(html) && /glm-ana-zone--feet/.test(html),
       'the zones that hold this fixture’s clothing are drawn');
-    ok(html.indexOf('data-body="torso"') < html.indexOf('data-body="feet"'),
+    ok(html.indexOf('data-body="head"') < html.indexOf('data-body="feet"'),
       'the zone cards run head-to-feet, not heaviest-first');
+    ok(/class="glmpack-bodychip glm-ana-chip glm-ana-chip--acc/.test(html),
+      'a worn accessory wears the accessory tint, like the anatomy modal');
+    ok(/class="glmpack-bodychip glm-ana-chip glm-ana-chip--feet/.test(html),
+      'and worn shoes wear the feet tint');
     ok(/class="glmpack-bodychip glm-ana-chip[^"]*"[^>]*data-row="/.test(html),
       'every zone entry is the SAME data-row toggle the items and rows use');
     ok(/class="glmpack-bodychip glm-ana-chip[^"]*"[^>]*aria-pressed="false"/.test(html),
@@ -1445,7 +1453,7 @@ const run = async () => {
       'and an anatomy chip goes through the ONE click delegation');
     const selName = (m.worn[0] || {}).name;
     const sel = w.bodyHtml(m, { zone: '', row: selName, sort: 'zone', mode: 'both', tab: 'layering' });
-    ok(/glm-ana-chip is-on/.test(sel) && /aria-pressed="true"/.test(sel),
+    ok(/glm-ana-chip[^"]*is-on/.test(sel) && /aria-pressed="true"/.test(sel),
       'a selected row is pressed in the anatomy chips too');
     ok(!/class="glm-worn"/.test(html), 'the sub-header copy is still gone');
     ok(/\.glm-ana-zone\{/.test(SRC) && /\.glm-ana-layer-row\{/.test(SRC),
@@ -2663,6 +2671,22 @@ const run = async () => {
       'a chip is addressed by the SAME data-row the list uses, and states its pressed state');
     ok(/<button type="button" class="glmpack-bodychip glm-ana-chip[^"]*" data-row="Grid Fleece"/.test(layHtml),
       'and it is a real button, so Enter and Space already work');
+    // TINTS + DRESSING ORDER (anatomy-modal parity, user request: the load map
+    // is "missing … tint colors and how we position the clothing in the body").
+    ok(/class="glmpack-bodychip glm-ana-chip glm-ana-chip--base[^"]*" data-row="Merino Base Layer"/.test(layHtml),
+      'a base-layer chip wears the base tint');
+    ok(/class="glmpack-bodychip glm-ana-chip glm-ana-chip--mid[^"]*" data-row="Grid Fleece"/.test(layHtml),
+      'a static-layer chip wears the mid tint');
+    ok(/class="glmpack-bodychip glm-ana-chip glm-ana-chip--acc[^"]*" data-row="Beanie"/.test(layHtml),
+      'a worn accessory wears the accessory tint');
+    const torsoCard = (layHtml.match(/<div class="glm-ana-zone glm-ana-zone--torso">[\s\S]*?<span class="glm-ana-zone-wt"/) || [''])[0];
+    ok(torsoCard.indexOf('Merino Base Layer') !== -1 && torsoCard.indexOf('glm-ana-sep') !== -1
+      && torsoCard.indexOf('Merino Base Layer') < torsoCard.indexOf('glm-ana-sep')
+      && torsoCard.indexOf('glm-ana-sep') < torsoCard.indexOf('Grid Fleece'),
+      'the torso card dresses the base layer BEFORE the mid layer, joined by the chain arrow');
+    ok(layHtml.indexOf('data-body="head"') !== -1
+      && layHtml.indexOf('data-body="head"') < layHtml.indexOf('data-body="torso"'),
+      'the accessory card sits on the head, above the torso');
 
     ok(layHtml.indexOf(T('layNote')) !== -1, 'the stack states the rule it is drawing');
 
