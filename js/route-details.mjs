@@ -104,12 +104,21 @@ export const DETAILS_IDS = {
 /** Profile viewBox constants — the chart is drawn in this coordinate space. */
 export const ELEVATION_VIEWBOX = { W: 800, H: 130, padX: 24, padY: 22 };
 
+function _rdStatIcon(name) {
+  var base = '<svg class="ul-ico-svg mp-stat-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
+  if (name === 'distance') return base + '<path d="M4 7h16"></path><path d="M7 4v6"></path><path d="M17 4v6"></path><path d="M12 4v3"></path></svg>';
+  if (name === 'duration') return base + '<circle cx="12" cy="12" r="8"></circle><path d="M12 8v4l3 2"></path></svg>';
+  if (name === 'ascent') return base + '<path d="M4 18h16"></path><path d="M7 18l5-9 5 9"></path><path d="M10.5 13h3"></path></svg>';
+  if (name === 'descent') return base + '<path d="M4 6h16"></path><path d="M7 6l5 9 5-9"></path><path d="M10.5 11h3"></path></svg>';
+  return base + '<circle cx="12" cy="12" r="8"></circle></svg>';
+}
+
 /** The four cells, in display order, with their label key, icon and tone. */
 const STAT_CELLS = [
-  { key: 'distance', id: 'distance', icon: '📏', i18n: 'panel.map.distance', label: 'Distance', tone: 'accent' },
-  { key: 'duration', id: 'duration', icon: '⏱️', i18n: 'panel.map.duration', label: 'Duration', tone: '', est: true },
-  { key: 'ascent', id: 'ascent', icon: '⛰️', i18n: 'panel.map.ascent', label: 'Ascent', tone: 'green' },
-  { key: 'descent', id: 'descent', icon: '⛷️', i18n: 'panel.map.descent', label: 'Descent', tone: 'pink' }
+  { key: 'distance', id: 'distance', icon: _rdStatIcon('distance'), i18n: 'panel.map.distance', label: 'Distance', tone: 'accent' },
+  { key: 'duration', id: 'duration', icon: _rdStatIcon('duration'), i18n: 'panel.map.duration', label: 'Duration', tone: '', est: true },
+  { key: 'ascent', id: 'ascent', icon: _rdStatIcon('ascent'), i18n: 'panel.map.ascent', label: 'Ascent', tone: 'green' },
+  { key: 'descent', id: 'descent', icon: _rdStatIcon('descent'), i18n: 'panel.map.descent', label: 'Descent', tone: 'pink' }
 ];
 
 /** The resting values the cells show before a route exists. */
@@ -179,6 +188,23 @@ export function statValues(stats, opts) {
     out.descent = (s.descentEstimated ? '~' : '') + _rdFmt(opts, 'elevation', s.descentM);
   }
   return out;
+}
+
+function _rdStatsEstimated(stats) {
+  var s = stats || {};
+  if (s.estimated || s.distanceEstimated || s.ascentEstimated || s.descentEstimated) return true;
+  return s.source === 'estimated';
+}
+
+function _rdStatsWarnHtml(opts, estimated) {
+  var msg = _rdT2(opts, 'panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.');
+  var escMsg = _rdEsc2(opts, msg);
+  return '<span class="sr-stats-warn" role="img"'
+    + ' title="' + escMsg + '"'
+    + ' aria-label="' + escMsg + '"'
+    + (estimated ? '' : ' hidden')
+    + '><svg class="ul-ico-svg sr-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+    + '<path d="M12 4 3.5 19h17L12 4z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path></svg></span>';
 }
 
 /**
@@ -282,10 +308,12 @@ export function buildRouteDetailsHtml(opts) {
       + ' value="' + _rdEsc2(o, titleField.value == null ? '' : titleField.value) + '">'
       + '</div>';
   }
-  out += '<div class="mp-preview-stats" id="' + ids.stats + '">';
+  var est = o.statsEstimated === true || (_rdStatsEstimated(o.stats) && !!o.stats);
+  out += '<div class="mp-preview-stats' + (est ? ' is-estimated' : '') + '" id="' + ids.stats + '">';
   for (var i = 0; i < STAT_CELLS.length; i++) {
     out += _rdStatCellHtml(STAT_CELLS[i], ids, values, o);
   }
+  out += _rdStatsWarnHtml(o, est);
   out += '</div>'
     + '<div class="mp-elevation-chart" id="' + ids.chart + '">'
     + elevationEmptyHtml(o)
@@ -311,6 +339,14 @@ export function paintRouteStats(root, stats, opts) {
     if (!el) continue;
     el.textContent = values[cell.key];
     wrote = true;
+  }
+  var statsEl = root.querySelector('#' + ids.stats);
+  if (statsEl) {
+    var est = _rdStatsEstimated(stats) && !!stats;
+    if (est) statsEl.classList.add('is-estimated');
+    else statsEl.classList.remove('is-estimated');
+    var warn = statsEl.querySelector('.sr-stats-warn');
+    if (warn) warn.hidden = !est;
   }
   return wrote;
 }
