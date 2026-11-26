@@ -316,7 +316,6 @@ globalThis.WHERE_TEMPLATE = `
             <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
             <span class="td-route-time" id="td-route-time" hidden aria-live="polite">
               <span class="td-route-time-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgClock || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>'}</span>
-              <span class="td-route-time-lbl" data-bind="td-route-time-lbl"></span>
               <span class="td-route-time-val" data-bind="td-route-time-val"></span>
             </span>
             <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
@@ -372,8 +371,16 @@ globalThis.WHERE_TEMPLATE = `
               </button>
             </div>
 
+            <!-- THE STEPS DOOR is one action among the actions, not a facts chip
+                 (user request 2026-11-26: the bar stated the same directions
+                 three times). It sits OUTSIDE #td-route-actions so the strip
+                 hiding itself never takes the door with it. -->
+            <button type="button" class="td-route-action td-route-action--dirs" id="td-route-dirs" hidden data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
+              <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || ''}</span>
+              <span data-i18n="designer.where.dirs">Directions</span>
+            </button>
+
             <span class="td-route-applied-actions">
-              <button type="button" class="td-route-action td-route-action--dl" id="td-route-download" hidden data-i18n="designer.where.cacheDownload">Download map</button>
               <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
               <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
             </span>
@@ -389,22 +396,33 @@ globalThis.WHERE_TEMPLATE = `
                 <circle class="td-route-preview-dot is-end" cx="0" cy="0" r="4"></circle>
               </svg>
               <span class="td-route-preview-spark" id="td-route-preview-spark" hidden></span>
+              <!-- The shape thumbnail EXTENDS the label instead of replacing it:
+                   an unlabelled square told the user nothing about where it
+                   went (user request 2026-11-26). -->
               <span class="td-route-preview-label">
                 <span class="td-route-preview-label-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg></span>
+                <span class="td-route-preview-text" data-i18n="designer.where.viewOnMap">View on map</span>
               </span>
             </button>
 
-            <button type="button" class="td-route-fact td-route-fact--dirs" id="td-route-dirs" hidden data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
-              <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || ''}</span>
-              <span class="td-route-meta" id="td-route-meta"></span>
-              <span data-i18n="designer.where.dirs">Directions</span>
+            <!-- THE SECONDARY JOBS live behind one quiet control (user request
+                 2026-11-26): Remove sat beside Save at the same visual weight,
+                 and Download had a row of its own. Their IDs are unchanged, so
+                 every existing writer still finds them where it left them. -->
+            <button type="button" class="td-route-more" id="td-route-more" aria-haspopup="menu" aria-expanded="false" aria-label="More route actions" data-i18n-aria-label="designer.where.moreActions">
+              <span aria-hidden="true">⋯</span>
             </button>
-
-            <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
-            <button type="button" class="td-route-change-btn" id="td-route-change" aria-label="Change Route" data-i18n-aria-label="designer.where.routeSwap" title="Change Route" data-i18n-title="designer.where.routeSwap" hidden>
-              <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || '↺'}</span>
-              <span data-i18n="designer.where.routeSwap">Change Route</span>
-            </button>
+            <div class="td-route-more-menu" id="td-route-more-menu" role="menu" aria-label="More route actions" data-i18n-aria-label="designer.where.moreActions" hidden>
+              <button type="button" class="td-route-change-btn td-route-more-item" id="td-route-change" role="menuitem" aria-label="Change Route" data-i18n-aria-label="designer.where.routeSwap" title="Change Route" data-i18n-title="designer.where.routeSwap" hidden>
+                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || '↺'}</span>
+                <span data-i18n="designer.where.routeSwap">Change Route</span>
+              </button>
+              <button type="button" class="td-route-action td-route-action--dl td-route-more-item" id="td-route-download" role="menuitem" hidden data-i18n="designer.where.cacheDownload">Download map</button>
+              <button type="button" class="td-route-clear" id="td-route-clear" role="menuitem" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">
+                <span aria-hidden="true">✕</span>
+                <span data-i18n="designer.where.routeClear">Clear route</span>
+              </button>
+            </div>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and
              end point.", #td-stops-hint, removed on user request). The rule it
