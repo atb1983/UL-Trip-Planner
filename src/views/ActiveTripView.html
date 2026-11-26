@@ -8711,7 +8711,14 @@
        plain grid child: it grows with the canvas, and the canvas scrolls
        with the page. The margin keeps its top aligned with the main
        column's first card. */
-    position: static;
+    /* RELATIVE, not static: the sidebar's collapse handle
+       (`.at-side-collapse-btn`) is ABSOLUTE at `left:-16px` and needs this
+       panel to be its containing block. It became a plain grid child in the
+       one-scroll-surface change, and `static` re-anchored the handle to the
+       page — it rendered off the canvas' left edge, so the toggle read as
+       missing (user report 2026-11-26). Relative without offsets keeps the
+       layout exactly the same in flow; it only re-anchors absolute children. */
+    position: relative;
     top: auto;
     margin-top: 46px;
     max-height: none;
