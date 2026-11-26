@@ -2189,9 +2189,10 @@
         + (b.icon ? _tempEsc(b.icon) + ' ' : '') + _tempEsc(b.label || b.key) + '</button>';
     }
     const anyOn = has('any');
+    var _tempTxt = function(k,f){ return (typeof window.resolveText === 'function') ? window.resolveText(k,f) : f; };
     out += '<button type="button" class="temp-pill ' + (anyOn ? 'active' : '') + '" data-temp="any"'
       + ' data-multi-val="any" aria-pressed="' + (anyOn ? 'true' : 'false') + '"'
-      + ' title="' + _tempEsc(_uiText('gear.edit.anyTempTitle', 'Selecting this clears specific temperature selections')) + '">' + _tempEsc(_uiText('gear.edit.anyTemp', '🌡️ ANY TEMP')) + '</button>';
+      + ' title="' + _tempEsc(_tempTxt('gear.edit.anyTempTitle', 'Selecting this clears specific temperature selections')) + '">' + _tempEsc(_tempTxt('gear.edit.anyTemp', '🌡️ ANY TEMP')) + '</button>';
     return out;
   }
   /** A token's label, from the same table the pills are drawn from. */
