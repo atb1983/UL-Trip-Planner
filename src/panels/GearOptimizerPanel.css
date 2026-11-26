@@ -1323,13 +1323,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 
 /* 3. Trip Simulator Drawer & v2 Cockpit */
 .gop-sim-drawer {
-  background: linear-gradient(145deg, rgba(17, 24, 39, 0.96) 0%, rgba(11, 17, 32, 0.98) 100%);
-  border: 1px solid rgba(245, 158, 11, 0.32);
-  border-radius: 16px;
-  padding: 16px 18px 18px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 14px 16px 16px;
   margin-bottom: 18px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  display: flex; flex-direction: column; gap: 14px;
+  box-shadow: none;
+  display: flex; flex-direction: column; gap: 12px;
 }
 /* The entry fade is NOT a property of the drawer being present: the panel is
    rebuilt wholesale (`slot.innerHTML = _buildHtml(...)`) on every search
@@ -1357,14 +1357,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   display: flex; align-items: center; gap: 8px;
 }
 .sim-pulse-dot {
-  width: 8px; height: 8px; border-radius: 50%;
-  background: #34d399; box-shadow: 0 0 10px #34d399;
-  display: inline-block; animation: simPulse 2s infinite;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--accent, #06b6d4); box-shadow: 0 0 0 3px rgba(6,182,212,0.12);
+  display: inline-block;
 }
-@keyframes simPulse { 0% { transform: scale(0.9); opacity: 0.7; } 50% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(0.9); opacity: 0.7; } }
 .sim-cockpit-title {
   font-family: var(--font-display, 'Sora', sans-serif);
-  font-size: 14px; font-weight: 800; color: #fbbf24; letter-spacing: 0.3px;
+  font-size: 13px; font-weight: 700; color: var(--text-primary, #f8fafc); letter-spacing: 0.1px;
 }
 /* COLLAPSED PEEK — the scenario and its verdict stay in the header while the
    body is parked, so a collapsed simulator still answers what trip the pack is
