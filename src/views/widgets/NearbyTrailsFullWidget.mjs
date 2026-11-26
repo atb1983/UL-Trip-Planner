@@ -170,14 +170,29 @@ function nearbyTrailsFullOpenMap(props, type) {
   for (var i = 0; i < visible.length; i++) {
     focus.push({ lat: visible[i].lat, lon: visible[i].lon, name: visible[i].name, pointType: visible[i].catId });
   }
+  return _ntfOpenMap({
+    readOnly: true,
+    waypoints: wps,
+    focusPois: focus,
+    lat: visible[0].lat, lon: visible[0].lon, name: String(visible[0].name || '')
+  });
+}
+
+/**
+ * Mount the read-only map as the FULL modal (user request), with the condensed
+ * right-panel card as the early-boot fallback — the same pair the card's POI
+ * rows use, so both surfaces open one view. Returns true when a map opened.
+ */
+function _ntfOpenMap(mapProps) {
+  try {
+    if (typeof window !== 'undefined' && window.globalRightInspector
+        && typeof window.globalRightInspector.mountPanel === 'function') {
+      if (window.globalRightInspector.mountPanel('map', mapProps, { push: true, fullscreen: true }) !== false) return true;
+    }
+  } catch (_) { /* fall through to the condensed panel */ }
   try {
     if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-      if (window.globalShowPanel('map', {
-        readOnly: true,
-        waypoints: wps,
-        focusPois: focus,
-        lat: visible[0].lat, lon: visible[0].lon, name: String(visible[0].name || '')
-      })) return true;
+      if (window.globalShowPanel('map', mapProps)) return true;
     }
   } catch (_) { /* no map */ }
   return false;
@@ -222,16 +237,12 @@ function mountNearbyTrailsFull(slotEl, props) {
     if (data.base && typeof data.base.lat === 'number') {
       wps.push({ lat: data.base.lat, lon: data.base.lon, type: 'origin', name: String(data.base.name || '') });
     }
-    try {
-      if (typeof window.globalShowPanel === 'function') {
-        window.globalShowPanel('map', {
-          readOnly: true,
-          waypoints: wps,
-          focusPois: [{ lat: lat, lon: lon, name: String(row.getAttribute('data-wr-poi-name') || '') }],
-          lat: lat, lon: lon, name: String(row.getAttribute('data-wr-poi-name') || '')
-        });
-      }
-    } catch (_) { /* stays here */ }
+    _ntfOpenMap({
+      readOnly: true,
+      waypoints: wps,
+      focusPois: [{ lat: lat, lon: lon, name: String(row.getAttribute('data-wr-poi-name') || '') }],
+      lat: lat, lon: lon, name: String(row.getAttribute('data-wr-poi-name') || '')
+    });
   });
 }
 
