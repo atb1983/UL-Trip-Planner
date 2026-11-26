@@ -2012,6 +2012,15 @@
   // { key, label, iconHtml, items }. An item with multiple subcategories or
   // activities appears in each of its groups (multi-membership grouping).
   function _computeGroups(items, groupBy, activityFilter) {
+    // 'none' = NO grouping (user request 2026-11-26: "add a None group by").
+    // ONE flat pseudo-group keeps every renderer's walk uniform; `flat` is what
+    // tells them to skip its header, so the rows/cards read as one continuous
+    // list while the active column sort still orders them.
+    if (groupBy === 'none') {
+      var flatGroup = { key: '', label: '', iconHtml: '', tint: '', flat: true, items: items.slice() };
+      _sortGroupItems([flatGroup]);
+      return [flatGroup];
+    }
     var map = {};
     var order = [];
     function add(key, item) {
@@ -2497,7 +2506,7 @@
   //                                               legacy 'list' → table)
   //   td_gc_sort   JSON { field: 'name'|'brand'|'cat'|'weight'|'temp'|'link',
   //                      dir: 'asc'|'desc' }
-  //   td_gc_group  'category' | 'subcategory' | 'activity'
+  //   td_gc_group  'category' | 'subcategory' | 'activity' | 'none'
   // All three are read once per mount BEFORE the first paint
   // (_hydrateBrowsePrefs), so the ⋯ menu's checked state and the grouping are
   // correct without a flash. Every value is validated on read; an unreadable
@@ -2554,7 +2563,7 @@
         : (v === 'card') ? 'visual'
           : 'visual';
     var g = _readPref('td_gc_group');
-    if (g === 'category' || g === 'subcategory' || g === 'activity') _groupBy = g;
+    if (g === 'category' || g === 'subcategory' || g === 'activity' || g === 'none') _groupBy = g;
     var rawSort = _readPref('td_gc_sort');
     if (rawSort) {
       try {
@@ -2999,6 +3008,9 @@
         + '<button class="ov-chk gc-group-cat" role="menuitemradio" aria-checked="' + (_groupBy === 'category' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _GC_SVG_FOLDER + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.category', 'Category')) + '</span></button>'
         + '<button class="ov-chk gc-group-subcat" role="menuitemradio" aria-checked="' + (_groupBy === 'subcategory' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgTag', _GC_SVG_FOLDER) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.subcategory', 'Subcategory')) + '</span></button>'
         + (actSelectable.length ? '<button class="ov-chk gc-group-act" role="menuitemradio" aria-checked="' + (_groupBy === 'activity' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true">' + _gcSvg('svgActivity', _GC_SVG_NAME) + '</span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.activity', 'Activity')) + '</span></button>' : '')
+        /* None = one continuous list, no bands (user request 2026-11-26). It is
+           always offered: unlike Activity, it depends on nothing in the closet. */
+        + '<button class="ov-chk gc-group-none" role="menuitemradio" aria-checked="' + (_groupBy === 'none' ? 'true' : 'false') + '"><span class="ov-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg></span><span>' + _gcStripLeadEmoji(_t('panel.gearCloset.groupNone', 'None')) + '</span></button>'
         + '</div>'
         + '</div>'
         + '<div class="ov-divider"></div>'
@@ -3173,7 +3185,8 @@
       _walkGroups(_gridGroups, 1,
         function (grp, depth, path) {
           if (_gridBlockOpen) { html += '</div>'; _gridBlockOpen = false; }
-          html += _groupHdrHtml(grp, depth, path);
+          // Group by ▸ None: one flat pseudo-group, so there is no band to paint.
+          if (!grp.flat) html += _groupHdrHtml(grp, depth, path);
         },
         function (grp, item) {
           if (!_gridBlockOpen) { html += '<div class="gc-group-cards">'; _gridBlockOpen = true; }
@@ -3212,6 +3225,8 @@
       // still the one the user picked (A→Z, or Z→A on a re-click).
       _walkGroups(_tableGroups, 1,
         function (grp, depth, path) {
+          // Group by ▸ None: no band row, just its rows.
+          if (grp.flat) return;
           // The depth lives on the ROW (the header-sync walks rows) and on the
           // CELL (the depth styling hangs off it). The path is the tree address
           // the collapse state and the indent rail key off.
@@ -3251,7 +3266,7 @@
         + '<div class="vis-grid">';
       var _visGroups = _computeGroups(items, _groupBy, groupFilter);
       _walkGroups(_visGroups, 1,
-        function (grp, depth, path) { html += _groupHdrHtml(grp, depth, path); },
+        function (grp, depth, path) { if (!grp.flat) html += _groupHdrHtml(grp, depth, path); },
         function (grp, item) { html += _visCardHtml(item, allItems.indexOf(item)); });
       html += _gcNoResultsHtml('gc-visual-empty')
         + '</div></div>'
@@ -3281,10 +3296,13 @@
           // The tint travels to the SECTION too, not just the label: the
           // carousel header paints its marker from --gc-group-tint, so the
           // card view's leaf bands match the grid/table headers.
+          // Group by ▸ None keeps the single track but paints no band above it
+          // (there is no group to name and no "+" to file into).
           html += '<div class="vis-carousel-section" data-gc-car-depth="' + depth + '" data-gc-car-path="' + _esc(path) + '"' + tint + '>'
-            + '<div class="vis-section">' + grp.iconHtml + ' ' + _esc(lbl)
-            + '<span class="vis-section-count">' + grp.items.length + '</span>'
-            + _groupAddHtml(grp, _groupAddOpts(grp, depth)) + '</div>'
+            + (grp.flat ? ''
+              : '<div class="vis-section">' + grp.iconHtml + ' ' + _esc(lbl)
+              + '<span class="vis-section-count">' + grp.items.length + '</span>'
+              + _groupAddHtml(grp, _groupAddOpts(grp, depth)) + '</div>')
             + '<div class="carousel-wrap">'
             + '<button type="button" class="carousel-arrow carousel-arrow--prev" data-car-track="' + idx + '" aria-label="' + _t('panel.gearCloset.prevItems', 'Previous') + ' ' + _esc(lbl) + ' ' + _t('panel.gearCloset.items', 'items') + '">‹</button>'
             + '<div class="carousel-track" id="gc-car-track-' + idx + '">' + cvHtml + '</div>'
@@ -4738,11 +4756,12 @@
     // ── Group by (Category / Subcategory / Activity) ────────────
     // Re-renders with the new grouping. mount() reuses the cached gear
     // (slotEl._gearFetched is already set), so no refetch happens.
-    var groupBtns = slotEl.querySelectorAll('.gc-group-cat, .gc-group-subcat, .gc-group-act');
+    var groupBtns = slotEl.querySelectorAll('.gc-group-cat, .gc-group-subcat, .gc-group-act, .gc-group-none');
     for (var gi = 0; gi < groupBtns.length; gi++) {
       groupBtns[gi].addEventListener('click', function () {
         var key = this.classList.contains('gc-group-cat') ? 'category'
-          : this.classList.contains('gc-group-subcat') ? 'subcategory' : 'activity';
+          : this.classList.contains('gc-group-subcat') ? 'subcategory'
+            : this.classList.contains('gc-group-none') ? 'none' : 'activity';
         if (_groupBy === key) return;
         _groupBy = key;
         _writePref('td_gc_group', key);

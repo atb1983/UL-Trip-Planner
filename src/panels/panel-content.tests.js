@@ -6678,6 +6678,44 @@ async function runTests() {
       'a descending sort flips each group in place (got ' + groupsDesc.map((g) => g.join(',')).join('|') + ')');
   });
 
+  // ─── GearClosetPanel: Group by ▸ None ──────────────────────────────────
+  // User request 2026-11-26: "add a None group by". None is one continuous
+  // list (no bands in any view), and the saved column sort still orders every
+  // row — the flat A–Z reading grouping used to take away.
+  await tester.group('GearClosetPanel: Group by None renders one ungrouped list', (t) => {
+    const noneStore = { td_gc_view: 'table', td_gc_group: 'none', td_gc_sort: '{"field":"name","dir":"asc"}' };
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      localStorage: {
+        getItem: (k) => (k in noneStore ? noneStore[k] : null),
+        setItem: (k, v) => { noneStore[k] = String(v); },
+        removeItem: (k) => { delete noneStore[k]; },
+      },
+      cachedGearItems: [
+        { id: '1', name: 'Zebra Tent', weight: 1200, category: 'Shelter ⛺', subcategory: ['Shelter ⛺>Tent'] },
+        { id: '2', name: 'Apple Stove', weight: 200, category: 'Cook & Hydration 🍳', subcategory: ['Cook & Hydration 🍳>Stove'] },
+      ],
+    });
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcWin.GearClosetPanel.mount(slotEl);
+    const tableHtml = () => {
+      const html = slotEl.innerHTML || '';
+      const s = html.indexOf('id="gc-view-table"');
+      const e = html.indexOf('</table>', s);
+      return (s === -1 || e === -1) ? '' : html.slice(s, e);
+    };
+    t.assert(slotEl.querySelector('.gc-group-none').getAttribute('aria-checked') === 'true',
+      'the None choice is checked on the first paint');
+    t.assert(tableHtml().indexOf('gc-group-row') === -1,
+      'the table paints no group band');
+    const names = (tableHtml().match(/data-name="([^"]*)"/g) || [])
+      .map((m) => /data-name="([^"]*)"/.exec(m)[1]);
+    t.assert(names.join(',') === 'Apple Stove,Zebra Tent',
+      'the saved column sort still orders the whole ungrouped list (got ' + names.join(',') + ')');
+    t.assert((slotEl.innerHTML.match(/gc-group-hdr/g) || []).length === 0,
+      'the grid and card views paint no group header either');
+  });
+
   // ─── GearClosetPanel table Best-for-Temperature column ─────────
   // A read-only "Temp" column renders the item's best-for-temperature badges
   // (from the canonical TEMP_LABELS vocabulary) and is sortable coldest →
