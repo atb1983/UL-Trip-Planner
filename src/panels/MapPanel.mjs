@@ -574,7 +574,8 @@ import {
   // locale walk over the label span cannot swallow it.
   function _activityPillLabel() {
     var meta = _activityMeta(_effectiveActivity()) || ROUTE_ACTIVITIES[0];
-    return meta.label || 'Hiking';
+    var val = meta ? meta.value : 'hiking';
+    return _t('panel.map.activity.' + val, meta ? meta.label : 'Hiking');
   }
   function _activityPillIco() {
     return _mpActivityIconSvg(_effectiveActivity());
@@ -597,7 +598,8 @@ import {
       else if (a.value === 'cycling') storageId = 'cycle';
       if (typeof window !== 'undefined' && typeof window.tdActivityAvailable === 'function' && !window.tdActivityAvailable(storageId)) continue;
       var active = a.value === current;
-      html += '<div class="mp-transport-item' + (active ? ' active' : '') + '" data-map-activity="' + a.value + '" role="menuitemradio" tabindex="0" aria-checked="' + (active ? 'true' : 'false') + '"><span class="mp-item-ico" aria-hidden="true">' + _mpActivityIconSvg(a.value) + '</span> ' + _escM(a.label) + '</div>';
+      var label = _t('panel.map.activity.' + a.value, a.label);
+      html += '<div class="mp-transport-item' + (active ? ' active' : '') + '" data-map-activity="' + a.value + '" role="menuitemradio" tabindex="0" aria-checked="' + (active ? 'true' : 'false') + '"><span class="mp-item-ico" aria-hidden="true">' + _mpActivityIconSvg(a.value) + '</span> <span data-i18n="panel.map.activity.' + a.value + '">' + _escM(label) + '</span></div>';
     }
     var showCustom = typeof window !== 'undefined' && typeof window.tdActivityAvailable === 'function' && window.tdActivityAvailable('custom');
     if (showCustom) {
