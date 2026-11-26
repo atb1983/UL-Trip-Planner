@@ -352,6 +352,34 @@ check('a manual route states the POIs beside its line and opens them on the map'
   assert.strictEqual(wps[1].name, 'Fuente', 'then the place it counted');
 });
 
+// THE CHAIN IS THE ROUTE when no handle exists (user report 2026-11-26: "it is
+// not detecting the POIs near by the waypoints"): a manual trip publishes no
+// `route`, so the facts row must measure the points the road draws.
+check('a manual chain with no route handle still counts the POIs beside it', () => {
+  const sb = makeLocationSandbox(null);
+  sb.RouteUiHelpers = {
+    POINT_TYPES: [],
+    orderedTripPoints: () => [
+      { lat: 40.0, lon: -3.0, name: 'Base' },
+      { lat: 40.03, lon: -3.03, name: 'End' },
+    ],
+    pointTypeIcon: (p) => (p && p.pointType ? '\uD83D\uDCA7' : null),
+    routePoisNearby: (wps) => ((wps && wps.length >= 2)
+      ? [{ poi: { id: 'p1', name: 'Fuente', lat: 40.015, lon: -3.015 } }]
+      : []),
+  };
+  const opened = [];
+  sb.tdOpenRouteInMap = (canvasEl, r) => { opened.push(r); };
+  sb.tdRefreshRouteFacts(sb.__canvas.canvas, { origin: 'Base', destination: 'End' });
+  const chip = sb.__canvas.pois;
+  assert.strictEqual(chip.hidden, false, 'the chain itself is measured');
+  assert.ok(String(chip.textContent).indexOf('1') !== -1,
+    'and the place beside it is counted (got ' + chip.textContent + ')');
+  chip.trigger('click');
+  const wps = (opened[0] && opened[0].waypoints) || [];
+  assert.strictEqual(wps.length, 2, 'the map opens on base + POI (got ' + wps.length + ')');
+});
+
 check('no POIs beside the line leaves the fact hidden and inert', () => {
   const sb = makeLocationSandbox({
     id: 'manual',

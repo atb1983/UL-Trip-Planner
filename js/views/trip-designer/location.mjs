@@ -1217,7 +1217,7 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   var box = canvasEl.querySelector('#td-route-facts');
   if (!box) return;
   var st = state || ((typeof tdGetState === 'function') ? tdGetState() : null);
-  var route = routeOverride || canvasEl._tdRoute || (st && st.route) || null;
+  var route = routeOverride || canvasEl._tdRoute || canvasEl._tdManualRoute || (st && st.route) || null;
   function _txt(key, fallback) {
     return (typeof tdResolveBadgeText === 'function') ? tdResolveBadgeText(key, fallback) : fallback;
   }
@@ -1247,6 +1247,18 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   // report and the Nearby Trails card already read.
   var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
   var wps = (route && route.waypoints && route.waypoints.length) ? route.waypoints : [];
+  // A MANUAL CHAIN PUBLISHES NO ROUTE HANDLE: its points live in the state the
+  // road draws (origin → extra stops → destination), which is why this row read
+  // an empty waypoint list for exactly the trips that draw their own chain
+  // (user report 2026-11-26: "it is not detecting the POIs near by the
+  // waypoints"). `orderedTripPoints` is the ONE resolver the map preview and
+  // the route card use for that chain, so the facts row measures the same line.
+  if (wps.length < 2 && RU && st && typeof RU.orderedTripPoints === 'function') {
+    try {
+      var chainPts = RU.orderedTripPoints(st) || [];
+      if (chainPts.length >= 2) wps = chainPts;
+    } catch (_) { /* keep the record's own list */ }
+  }
   var counts = {};
   var order = [];
   var mapPts = [];
@@ -1271,7 +1283,11 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   }
   if (RU && typeof RU.routePoisNearby === 'function' && wps.length) {
     try {
-      var hits = RU.routePoisNearby(wps) || [];
+      // A COUNT gets the nearby radius, not the on-the-line one: this chip
+      // summarises what the map shows around the route (see
+      // RouteUiHelpers.POI_NEARBY_COUNT_KM).
+      var countKm = (typeof RU.POI_NEARBY_COUNT_KM === 'number') ? RU.POI_NEARBY_COUNT_KM : 2;
+      var hits = RU.routePoisNearby(wps, countKm) || [];
       for (var hi = 0; hi < hits.length; hi++) {
         var poi = hits[hi] && hits[hi].poi;
         if (!poi) continue;

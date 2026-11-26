@@ -262,7 +262,11 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
   // read; a place already tagged on the chain is not counted twice.
   if (_rowRU && typeof _rowRU.routePoisNearby === 'function' && wps.length >= 2) {
     try {
-      var _nearHits = _rowRU.routePoisNearby(wps) || [];
+      // A COUNT gets the nearby radius (RouteUiHelpers.POI_NEARBY_COUNT_KM),
+      // not the 300 m on-the-line answer: the row summarises what the map shows
+      // around the route.
+      var _countKm = (typeof _rowRU.POI_NEARBY_COUNT_KM === 'number') ? _rowRU.POI_NEARBY_COUNT_KM : 2;
+      var _nearHits = _rowRU.routePoisNearby(wps, _countKm) || [];
       for (var _hi = 0; _hi < _nearHits.length; _hi++) {
         var _hp = _nearHits[_hi] && _nearHits[_hi].poi;
         if (!_hp || typeof _hp.lat !== 'number' || typeof _hp.lon !== 'number') continue;
