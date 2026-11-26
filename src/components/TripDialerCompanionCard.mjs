@@ -1152,6 +1152,24 @@ function _renderOnTrailCard(params, phase) {
       + (food && food.hint ? '<span class="br-ot-cell-hint">' + _tdccEsc(food.hint) + '</span>' : '')
       + '</div>';
   }
+  // Nearby saved POIs (user request): one more on-trail cell, counted from the
+  // same routePoisNearby rule as the map/route surfaces so it never disagrees.
+  var poiCount = 0;
+  try {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var wps = Array.isArray(draft && draft.waypoints) ? draft.waypoints : [];
+    var linePts = (RH && typeof RH.routeLineLatLngs === 'function') ? RH.routeLineLatLngs(draft, wps.map(function (w) { return [Number(w.lat), Number(w.lon)]; })) : wps;
+    if (RH && typeof RH.routePoisNearby === 'function' && Array.isArray(linePts) && linePts.length >= 2) {
+      poiCount = (RH.routePoisNearby(linePts) || []).length;
+    }
+  } catch (_) { poiCount = 0; }
+  cells += '<div class="br-ot-cell br-ot-cell--pois">'
+    + '<span class="br-ot-cell-lbl"><span class="br-tp-ico" aria-hidden="true">📍</span> '
+    + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPois', 'Nearby POIs')) + '</span>'
+    + '<strong class="br-ot-cell-val">' + _tdccEsc(String(poiCount)) + '</strong>'
+    + '<span class="br-ot-cell-hint">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPoisHint', 'saved places near route')) + '</span>'
+    + '</div>';
+
   // No pre-trip checks line here (user request: hidden while the trip is
   // active). This card renders only for the active phase, so the whole
   // "N pre-trip checks still open — …" / "Pre-trip checks confirmed" family
