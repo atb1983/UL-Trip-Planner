@@ -470,12 +470,66 @@
     } catch (_) { return false; }
   }
 
+  /**
+   * The series an event's reminder belongs to.
+   *
+   * A recurring plan is ONE promise to the walker, so it gets ONE queued
+   * reminder — the next occurrence (user request 2026-11-26: "a recurrent trip
+   * should only create the next's reminder, do not create all"). The old sync
+   * looped every expanded occurrence, so an every-other-day plan filled the
+   * feed with nine identical "⏰ Training" rows through mid-December. The
+   * recurrence expander stamps `baseId`/`seriesId` and `id = baseId@occ@key`,
+   * so the series is the part before `@occ@`.
+   */
+  function _remindSeriesKey(ev) {
+    var raw = String((ev && (ev.baseId || ev.seriesId || ev.id)) || '').trim();
+    return String(raw.split('@occ@')[0] || '').trim();
+  }
+
+  /** Drop queued reminders for a series that the latest sync did not choose, so
+   *  a previously queued later occurrence cannot survive beside the next one. */
+  function _pruneSeriesReminders(seriesKey, keepId) {
+    try {
+      var nc = (typeof window !== 'undefined' && window.NotificationCenter) || null;
+      if (!nc || !seriesKey || typeof nc.getScheduledEvents !== 'function'
+        || typeof nc.cancelScheduledEvent !== 'function') return;
+      var prefix = 'cal-remind:' + String(seriesKey);
+      var queued = nc.getScheduledEvents() || [];
+      for (var i = 0; i < queued.length; i++) {
+        var id = String((queued[i] && queued[i].id) || '');
+        if (!id || id === keepId) continue;
+        if (id === prefix || id.indexOf(prefix + '@occ@') === 0) nc.cancelScheduledEvent(id);
+      }
+    } catch (_) { /* reminder pruning is best-effort */ }
+  }
+
   function _syncCalendarReminders(events, opts) {
     if (!Array.isArray(events) || !events.length) return;
+    var now = Date.now();
+    var chosen = {};
+    var series = [];
     for (var i = 0; i < events.length; i++) {
       var ev = events[i];
       if (!ev || !ev.planned || !ev.remind) continue;
-      _scheduleCalendarReminder(ev, opts);
+      var key = _remindSeriesKey(ev);
+      if (!key) { _scheduleCalendarReminder(ev, opts); continue; }
+      if (series.indexOf(key) === -1) series.push(key);
+      // The NEXT reminder only: an occurrence whose reminder already fired is
+      // history, and choosing it would suppress the one still ahead.
+      var at = _remindAtMs(ev);
+      if (at == null || at <= now) continue;
+      var cur = chosen[key];
+      if (!cur || at < cur.at) chosen[key] = { ev: ev, at: at };
+    }
+    for (var s = 0; s < series.length; s++) {
+      var pick = chosen[series[s]];
+      if (pick) {
+        _scheduleCalendarReminder(pick.ev, opts);
+        _pruneSeriesReminders(series[s], _remindScheduleId(pick.ev));
+      } else {
+        // No reminder is ahead for this series: nothing should stay queued.
+        _pruneSeriesReminders(series[s], '');
+      }
     }
   }
 
