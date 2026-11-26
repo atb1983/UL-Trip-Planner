@@ -173,10 +173,12 @@ check('a planned distance is one-way, so Round trip states twice it', function (
 // when I loaded the route it says less").
 function makeDistanceCanvas() {
   const mk = () => ({
-    textContent: '', hidden: true, title: '', attrs: {},
+    textContent: '', hidden: true, title: '', attrs: {}, _listeners: {},
     setAttribute(k, v) { this.attrs[k] = v; },
     removeAttribute(k) { delete this.attrs[k]; },
     getAttribute(k) { return this.attrs[k] || null; },
+    addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
+    trigger(type, ev) { (this._listeners[type] || []).forEach((fn) => fn(ev || { target: this })); },
   });
   const strip = mk();
   const conn = mk();
@@ -185,6 +187,7 @@ function makeDistanceCanvas() {
   const est = mk();
   const facts = mk();
   const ascent = mk();
+  const pois = mk();
   const timeVal = mk();
   const timeLbl = mk();
   const time = mk();
@@ -199,11 +202,12 @@ function makeDistanceCanvas() {
       if (sel === '#td-route-dist-est') return est;
       if (sel === '#td-route-facts') return facts;
       if (sel === '#td-route-fact-ascent') return ascent;
+      if (sel === '#td-route-fact-pois') return pois;
       if (sel === '#td-route-time') return time;
       return null;
     },
   };
-  return { canvas, strip, conn, total, legs, est, facts, ascent, time };
+  return { canvas, strip, conn, total, legs, est, facts, ascent, pois, time };
 }
 
 function makeLocationSandbox(route) {
@@ -305,6 +309,62 @@ check('a round trip doubles the climb on the route facts', () => {
   assert.strictEqual(String(sb.__canvas.ascent.textContent), '\u26F0\uFE0F 374 m',
     'the same profile climbed twice');
   assert.strictEqual(sb.__canvas.ascent.attrs.title, '374 m ascent');
+});
+
+// ── Nearby POIs on a MANUAL route (user report 2026-11-26: "if I create a
+// manual route … it is not able to include the POI near by if detected"). The
+// typed-waypoint count alone left the chip hidden, because a manual chain tags
+// nothing; the shared 300 m rule finds the saved places beside the LINE. The
+// chip is also the DOOR to the full map on those points.
+check('a manual route states the POIs beside its line and opens them on the map', () => {
+  const route = {
+    id: 'manual',
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Base', type: 'origin' },
+      { lat: 40.1, lon: -3.1, name: 'Miguelturra', type: 'dest' },
+    ],
+  };
+  const sb = makeLocationSandbox(route);
+  sb.RouteUiHelpers = {
+    POINT_TYPES: [],
+    // The real helper answers an icon only for a TAGGED point — an untagged
+    // start/end is not a POI.
+    pointTypeIcon: (p) => (p && p.pointType ? '\uD83D\uDCA7' : null),
+    routePoisNearby: () => [
+      { poi: { id: 'p1', name: 'Fuente', pointType: 'water', lat: 40.05, lon: -3.05 }, routeKm: 0.12 },
+    ],
+  };
+  const opened = [];
+  sb.tdOpenRouteInMap = (canvasEl, r) => { opened.push(r); };
+  sb.tdRefreshRouteFacts(sb.__canvas.canvas, {}, route);
+  const chip = sb.__canvas.pois;
+  assert.strictEqual(chip.hidden, false, 'the POI fact is shown for a manual route');
+  assert.ok(String(chip.textContent).indexOf('1') !== -1,
+    'and counts the place beside the line (got ' + chip.textContent + ')');
+  assert.strictEqual(chip.getAttribute('role'), 'button', 'the chip is a control');
+  assert.ok(/fuera|points of interest/i.test(String(chip.getAttribute('aria-label'))),
+    'named for the screen reader (got ' + chip.getAttribute('aria-label') + ')');
+  chip.trigger('click');
+  assert.strictEqual(opened.length, 1, 'tapping it opens the full map');
+  const wps = (opened[0] && opened[0].waypoints) || [];
+  assert.strictEqual(wps.length, 2, 'with the base and the POI (got ' + wps.length + ')');
+  assert.strictEqual(wps[0].lat, 40.0, 'base first, so the view can frame the pair');
+  assert.strictEqual(wps[1].name, 'Fuente', 'then the place it counted');
+});
+
+check('no POIs beside the line leaves the fact hidden and inert', () => {
+  const sb = makeLocationSandbox({
+    id: 'manual',
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Base', type: 'origin' },
+      { lat: 40.1, lon: -3.1, name: 'End', type: 'dest' },
+    ],
+  });
+  sb.RouteUiHelpers = { POINT_TYPES: [], pointTypeIcon: () => null, routePoisNearby: () => [] };
+  sb.tdRefreshRouteFacts(sb.__canvas.canvas, {}, sb.__canvas.canvas._tdRoute);
+  const chip = sb.__canvas.pois;
+  assert.strictEqual(chip.hidden, true, 'nothing to count → no chip');
+  assert.strictEqual(chip.getAttribute('role'), null, 'and no button semantics');
 });
 
 console.log((failed ? '\n' : '\n') + passed + ' passed, ' + failed + ' failed');
