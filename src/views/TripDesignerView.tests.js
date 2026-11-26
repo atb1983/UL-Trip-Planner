@@ -16953,11 +16953,16 @@ async function runTests() {
       && !/ROUTE_DETAILS_CANVAS_TEMPLATE/.test(mjsSrc)
       && !/td-canvas-route-card/.test(mjsSrc),
       'canvas-side mounts summary + env + map cards only (route picker is a drawer; no separate route card)');
-    t.assert(/id="td-route-change"/.test(mjsSrc)
-      && /id="td-route-save"/.test(mjsSrc)
-      && mjsSrc.indexOf('id="td-route-change"') < mjsSrc.indexOf('id="td-route-save"')
-      && /class="td-route-clear" id="td-route-clear"/.test(mjsSrc),
-      'applied route: change control sits before save, and clear is a separate control (no nested interactive controls)');
+    // ONE primary + one quiet menu (user request 2026-11-26): Save stands alone,
+    // and change/remove ride the ⋯ menu as menuitems — never nested inside
+    // another button, which is what this assertion has always guarded.
+    t.assert(/id="td-route-save"/.test(mjsSrc)
+      && /id="td-route-more"/.test(mjsSrc)
+      && /id="td-route-more-menu"[^>]*role="menu"/.test(mjsSrc)
+      && mjsSrc.indexOf('id="td-route-save"') < mjsSrc.indexOf('id="td-route-change"')
+      && /class="td-route-clear" id="td-route-clear"/.test(mjsSrc)
+      && /id="td-route-clear"[^>]*role="menuitem"/.test(mjsSrc),
+      'applied route: Save is the primary, and the secondary jobs ride the \u22ef menu');
 
     // ── Static: [hidden] CSS guards (display:flex must not defeat hidden)
     t.assert(/\.td-route-trigger\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
@@ -17361,11 +17366,16 @@ async function runTests() {
     t.assert(stopsHint === null,
       'apply: the retired stops sentence is not on the surface at all');
     t.assert(applied && applied.hidden === false, 'apply: applied chip shows');
+    // The card no longer repeats the line's facts on a meta line of its own
+    // (user request 2026-11-26): the distance is the capsule's and the duration
+    // is the facts row's clock chip, each stated once.
+    const factsTime = sb.canvas.querySelector('#td-route-time-val');
+    const capsuleDist = sb.canvas.querySelector('#td-route-dist-total');
     t.assert(applied && applied.querySelector('#td-route-name')
       && applied.querySelector('#td-route-name').textContent === 'Sierra Grand Loop'
-      && sb.canvas.querySelector('#td-route-meta').textContent.indexOf('55.2 km') !== -1
+      && capsuleDist && capsuleDist.textContent.indexOf('55.2 km') !== -1
       // F2: route.duration is seconds (5400 → 1h 30m) — never days.
-      && sb.canvas.querySelector('#td-route-meta').textContent.indexOf('1h 30m') !== -1
+      && factsTime && factsTime.textContent.indexOf('1h 30m') !== -1
       && applied.querySelector('#td-route-detail-act').textContent === '🥾 Hike'
       && applied.querySelector('#td-route-detail-waypoints').textContent.indexOf('4 waypoints') === 0
       // Ascent goes through the SHARED RouteUiHelpers.fmtRouteElev (the module

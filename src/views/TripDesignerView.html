@@ -10365,10 +10365,9 @@
     outline-offset: 2px;
   }
 
-  /* It is a SIBLING of the route thumbnail now (user request 2026-11-19: "move
-     to the right of id=td-route-view-map"), not a member of the actions strip, so
-     it carries its own row alignment instead of inheriting the strip's. */
-  .td-route-applied > .td-route-fact--dirs {
+  /* Directions is an ACTION now (user request 2026-11-26), not a facts chip: it
+     states where the steps are and opens them, so it sits with Calculate. */
+  .td-route-applied > .td-route-action--dirs {
     align-self: center;
     margin: 0;
   }
@@ -11481,6 +11480,101 @@
     width: 1em;
     height: 1em;
   }
+  .td-route-preview-text {
+    color: var(--td-text-secondary, #cbd5e1);
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  /* THE QUIET MENU (user request 2026-11-26): the secondary route jobs — change,
+     download, remove — live behind one ⋯ control instead of competing with Save
+     at the same visual weight. The panel is FIXED, because the action row is an
+     overflow-x scroller and anything absolute inside it would be clipped at the
+     card's edge; the opener positions it on each open. */
+  .td-route-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary, #cbd5e1);
+    font: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .td-route-more:hover { background: rgba(255, 255, 255, 0.08); }
+  .td-route-more:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-route-more[aria-expanded="true"] {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--text-primary, #f8fafc);
+  }
+
+  .td-route-more-menu {
+    position: fixed;
+    z-index: 100080;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 190px;
+    max-width: min(280px, calc(100vw - 24px));
+    padding: 6px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    background-color: #0f172a;
+    background-image: linear-gradient(var(--surface, transparent), var(--surface, transparent));
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  }
+  .td-route-more-menu[hidden] { display: none; }
+
+  .td-route-more-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    margin: 0;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--text-primary, #f8fafc);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+  }
+  .td-route-more-item:hover { background: rgba(255, 255, 255, 0.06); }
+  .td-route-more-item:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: -2px;
+  }
+  .td-route-more-item[hidden] { display: none; }
+  /* Remove is a menu item, not a peer of Save: stated in the critical tone and
+     pushed to the bottom, away from the actions above it. */
+  .td-route-more-menu .td-route-clear {
+    margin-top: 4px;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 8px;
+    color: var(--critical, #f87171);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .td-route-more-menu .td-route-clear:hover {
+    background: color-mix(in srgb, var(--critical, #f87171) 14%, transparent);
+  }
+  .td-route-more-menu .td-route-clear[hidden] { display: none; }
   /* ONE height for every control in the applied card (user report 2026-11-19:
      Save stood taller than Calculate). Save and Download sat under this 44px
      rule while Calculate — inside the sibling .td-route-actions wrapper — kept

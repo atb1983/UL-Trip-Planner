@@ -1699,10 +1699,10 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     if (metaText && (durEstimated || (effectiveRoute && effectiveRoute.manual))) {
       if (metaText.indexOf('\u2248 ') !== 0) metaText = '\u2248 ' + metaText;
     }
-    // The identity now lives in ROW ONE beside the facts (user request
-    // 2026-11-19), outside the card, so it is resolved from the canvas rather
-    // than from the card subtree.
-    set(canvasEl, '#td-route-meta', metaText);
+    // The duration is stated ONCE, on the facts row's clock chip: the card's
+    // own meta line repeated it in a second wording (user request 2026-11-26:
+    // "the same facts stated three times"), and `#td-route-meta` no longer
+    // exists in the markup.
     // Keep the facts-row travel time consistent with the applied route's known
     // duration so the same trip doesn't show conflicting times.
     var factsTime = durTxt || '';
@@ -2324,6 +2324,52 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
         tdOpenMapDrillIn();
       }
     });
+  }
+  // THE QUIET MENU (user request 2026-11-26: "Remove sat beside Save at the same
+  // weight"). One control opens the secondary jobs, which keep their own IDs so
+  // the handlers below stay the only ones that act on them.
+  var moreBtn = canvasEl.querySelector('#td-route-more');
+  var moreMenu = canvasEl.querySelector('#td-route-more-menu');
+  if (moreBtn && moreMenu && !moreBtn._tdWired) {
+    moreBtn._tdWired = true;
+    var _tdMoreSetOpen = function (open) {
+      if (open && typeof moreBtn.getBoundingClientRect === 'function') {
+        // Fixed panel, placed under its opener: the action row scrolls, so an
+        // absolutely positioned menu inside it would be clipped at the edge.
+        try {
+          var r = moreBtn.getBoundingClientRect();
+          var vw = (typeof window !== 'undefined' && window.innerWidth) || 0;
+          moreMenu.style.position = 'fixed';
+          moreMenu.style.top = Math.round(r.bottom + 6) + 'px';
+          moreMenu.style.right = Math.max(8, Math.round(vw - r.right)) + 'px';
+          moreMenu.style.left = 'auto';
+        } catch (_) { /* keep the CSS position */ }
+      }
+      moreMenu.hidden = !open;
+      if (typeof moreBtn.setAttribute === 'function') {
+        moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+    };
+    moreBtn.addEventListener('click', function (e) {
+      if (typeof e.stopPropagation === 'function') e.stopPropagation();
+      _tdMoreSetOpen(moreMenu.hidden !== false);
+    });
+    // An item action CLOSES the menu: the sheet it opens (picker, confirm) must
+    // not sit on top of an open menu, and a menu that lingered read as stuck.
+    moreMenu.addEventListener('click', function () { _tdMoreSetOpen(false); });
+    canvasEl.addEventListener('click', function (e) {
+      if (moreMenu.hidden) return;
+      var t = e && e.target;
+      if (t && ((moreBtn.contains && moreBtn.contains(t)) || (moreMenu.contains && moreMenu.contains(t)))) return;
+      _tdMoreSetOpen(false);
+    });
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('keydown', function (e) {
+        if (!e || e.key !== 'Escape' || moreMenu.hidden) return;
+        _tdMoreSetOpen(false);
+        if (typeof moreBtn.focus === 'function') { try { moreBtn.focus(); } catch (_) { /* no focus */ } }
+      });
+    }
   }
   // Explicit "Change route" control (clear, focusable affordance).
   var changeBtn = canvasEl.querySelector('#td-route-change');
