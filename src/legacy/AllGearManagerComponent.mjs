@@ -465,7 +465,7 @@ export var Component_AllGearManager = {
             <span>📦 Item Name <span class="sort-indicator">⇅</span></span>
             <button id="trigger-filter-name" class="header-filter-trigger" data-agm-action="filter-toggle" data-agm-filter="name" title="Filter Name">🔍</button>
             <div id="popover-filter-name" class="header-filter-popover hidden" data-agm-action="stop-prop">
-              <input type="text" id="header-filter-name" placeholder="Filter name..." class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
+              <input type="text" id="header-filter-name" placeholder="Filter name..." data-i18n-placeholder="gear.filter.name" class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
             </div>
           </div>
         </th>
@@ -474,7 +474,7 @@ export var Component_AllGearManager = {
             <span>🏷️ Brand <span class="sort-indicator">⇅</span></span>
             <button id="trigger-filter-brand" class="header-filter-trigger" data-agm-action="filter-toggle" data-agm-filter="brand" title="Filter Brand">🔍</button>
             <div id="popover-filter-brand" class="header-filter-popover hidden" data-agm-action="stop-prop">
-              <input type="text" id="header-filter-brand" placeholder="Filter brand..." class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
+              <input type="text" id="header-filter-brand" placeholder="Filter brand..." data-i18n-placeholder="gear.filter.brand" class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
             </div>
           </div>
         </th>
@@ -483,7 +483,7 @@ export var Component_AllGearManager = {
             <span>📂 Category <span class="sort-indicator">⇅</span><span class="agm-tier-legend" data-legend="Tier legend:&#10;🔵 wear   (clothing layers)&#10;🟣 shelter (tent, pad, bag)&#10;🟠 tech    (electronics)&#10;🟡 food    (cooking, food)&#10;🟢 hydration (filters, bottles)&#10;🔴 safety  (first aid, tools)" aria-label="Tier color legend">?</span></span>
             <button id="trigger-filter-category" class="header-filter-trigger" data-agm-action="filter-toggle" data-agm-filter="category" title="Filter Category">🔍</button>
             <div id="popover-filter-category" class="header-filter-popover hidden" data-agm-action="stop-prop">
-              <input type="text" id="header-filter-category" placeholder="Filter category..." class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
+              <input type="text" id="header-filter-category" placeholder="Filter category..." data-i18n-placeholder="gear.filter.category" class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
             </div>
           </div>
         </th>
@@ -493,9 +493,9 @@ export var Component_AllGearManager = {
             <button id="trigger-filter-weight" class="header-filter-trigger" data-agm-action="filter-toggle" data-agm-filter="weight" title="Filter Weight">🔍</button>
             <div id="popover-filter-weight" class="header-filter-popover hidden" data-agm-action="stop-prop">
               <div class="range-filter-row">
-                <input type="number" id="header-filter-weight-min" placeholder="Min" class="header-filter-input-small" onkeyup="window.globalFilterGearTable(undefined, this)" onchange="window.globalFilterGearTable(undefined, this)">
+                <input type="number" id="header-filter-weight-min" placeholder="Min" data-i18n-placeholder="common.min" class="header-filter-input-small" onkeyup="window.globalFilterGearTable(undefined, this)" onchange="window.globalFilterGearTable(undefined, this)">
                 <span>-</span>
-                <input type="number" id="header-filter-weight-max" placeholder="Max" class="header-filter-input-small" onkeyup="window.globalFilterGearTable(undefined, this)" onchange="window.globalFilterGearTable(undefined, this)">
+                <input type="number" id="header-filter-weight-max" placeholder="Max" data-i18n-placeholder="common.max" class="header-filter-input-small" onkeyup="window.globalFilterGearTable(undefined, this)" onchange="window.globalFilterGearTable(undefined, this)">
               </div>
             </div>
           </div>
@@ -505,7 +505,7 @@ export var Component_AllGearManager = {
             <span>📝 Description</span>
             <button id="trigger-filter-desc" class="header-filter-trigger" data-agm-action="filter-toggle" data-agm-filter="desc" title="Filter Description">🔍</button>
             <div id="popover-filter-desc" class="header-filter-popover hidden" data-agm-action="stop-prop">
-              <input type="text" id="header-filter-desc" placeholder="Filter desc..." class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
+              <input type="text" id="header-filter-desc" placeholder="Filter desc..." data-i18n-placeholder="gear.filter.desc" class="header-filter-input" onkeyup="window.globalFilterGearTable(undefined, this)">
             </div>
           </div>
         </th>
@@ -612,7 +612,7 @@ export var Component_AllGearManager = {
             </div>
             <div class="edit-mode">
               <div class="cell-edit-wrapper">
-                <input type="text" class="agm-inline-input agm-input-name" placeholder="Item Name" value="${escapeHtmlAttr(item.name)}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
+                <input type="text" class="agm-inline-input agm-input-name" placeholder="Item Name" data-i18n-placeholder="gear.filter.itemName" value="${escapeHtmlAttr(item.name)}" onkeydown="if(event.key==='Enter') window.globalSaveCellEdit(this, event); else if(event.key==='Escape') window.globalCancelCellEdit(this, event);">
                 <div class="cell-actions">
                   <span class="cell-action-btn" data-agm-action="cell-save" title="Save">✔️</span>
                   <span class="cell-action-btn" data-agm-action="cell-cancel" title="Cancel">❌</span>
@@ -924,7 +924,7 @@ export var Component_AllGearManager = {
             <div class="agm-toolbar-row agm-top-row">
               <div class="agm-search-wrap">
                 <span class="agm-search-icon">🔍</span>
-                <input type="text" id="agm-gear-search" placeholder="Search gear name, desc..."
+                <input type="text" id="agm-gear-search" placeholder="Search gear name, desc..." data-i18n-placeholder="gear.filter.search"
                        class="agm-search-input"
                        onkeyup="window.globalFilterGearTable(this.value)">
               </div>
