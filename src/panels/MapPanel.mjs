@@ -2131,7 +2131,7 @@ import {
       // Export button moved into this menu, which left the items reading as
       // one flat list.
       + '<div class="mp-popover-separator" role="separator"></div>'
-      + '<div class="mp-popover-label">Open in</div>'
+      + '<div class="mp-popover-label" data-i18n="panel.map.openIn">Open in</div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('external','') + '</span><span data-i18n="panel.map.googleMaps">Google Maps</span></div>'
       + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('external','') + '</span><span data-i18n="panel.map.openstreetmap">OpenStreetMap</span></div>'
       + '</div></div>')
