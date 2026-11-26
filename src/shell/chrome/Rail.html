@@ -1290,6 +1290,10 @@
     background: linear-gradient(90deg, transparent, rgba(85, 224, 177, .42), rgba(56, 189, 248, .16), transparent) !important;
     box-shadow: 0 1px rgba(255, 255, 255, .035);
   }
+  /* Hide a trailing separator when it ends up as the last item. */
+  #shell-rail .rail-tablist > li.rail-separator:last-child {
+    display: none !important;
+  }
 
   /* Pinned-top section (Dashboard + its separator) — always visible at
      the top of the rail. flex: 0 0 auto so it never grows or shrinks.
