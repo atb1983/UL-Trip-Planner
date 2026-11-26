@@ -1304,7 +1304,15 @@
   vertical-align: middle;
   transition: opacity 0.12s ease;
 }
-.gc-table th[data-sort]:hover::after { opacity: 0.5; }
+/* A sortable column that is NOT active still advertises itself: a faint caret
+   at rest says "this header sorts", so A–Z and its Z–A reverse are both
+   discoverable without first guessing that the header is clickable (user
+   request 2026-11-26: support sort by a-z and z-a). */
+.gc-table th[data-sort]:not(.sorted)::after {
+  opacity: 0.35;
+  border-top: 4px solid currentColor;
+}
+.gc-table th[data-sort]:not(.sorted):hover::after { opacity: 0.6; }
 .gc-table th.sorted[aria-sort="ascending"]::after {
   opacity: 1;
   border-bottom: 4px solid var(--accent, #06b6d4);
