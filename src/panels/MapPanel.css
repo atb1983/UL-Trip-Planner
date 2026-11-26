@@ -1105,8 +1105,8 @@
 
 /* ── Search bar in sidebar ──────────────────────────────────────── */
 .mp-search-wrap {
-  display: flex; align-items: center; gap: 6px; height: 44px;
-  padding: 0 10px; border-radius: var(--radius-sm, 8px);
+  display: flex; align-items: center; gap: 8px; height: 42px;
+  padding: 0 4px 0 12px; border-radius: var(--radius-sm, 8px);
   background: rgba(0,0,0,0.3); border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -1117,11 +1117,12 @@
   box-shadow: 0 0 0 3px rgba(6,182,212,0.10), 0 0 18px rgba(6,182,212,0.08);
 }
 .mp-search-wrap .search-ico {
-  font-size: 14px; opacity: 0.4; flex-shrink: 0;
+  font-size: 14px; color: var(--text-tertiary, #64748b); flex-shrink: 0;
   display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px;
-  transition: opacity 0.15s;
+  width: 16px; height: 16px;
+  transition: color 0.15s ease;
 }
+.mp-search-wrap:focus-within .search-ico { color: var(--accent, #06b6d4); }
 /* Loading spinner — replaces the 🔍 icon during geocoding */
 .mp-search-wrap .search-ico.loading {
   width: 16px; height: 16px; opacity: 1; color: transparent;
@@ -1132,30 +1133,33 @@
 }
 @keyframes mpSearchSpin { to { transform: rotate(360deg); } }
 .mp-search-wrap input {
-  flex: 1; background: transparent; border: none; outline: none;
+  flex: 1; min-width: 0; background: transparent; border: none; outline: none;
   font-size: 13px; color: var(--text-primary, #f8fafc);
-  font-family: inherit; font-weight: 600; padding: 0;
+  font-family: inherit; font-weight: 500; padding: 0;
+  line-height: 1.2;
 }
 .mp-search-wrap input::placeholder { color: var(--text-tertiary, #64748b); font-weight: 500; }
 /* ── GO / Enter button ─────────────────────────────────────────── */
 .mp-search-go {
-  width: 36px; height: 36px; padding: 0; border-radius: 8px; flex-shrink: 0;
-  border: 1px solid rgba(255,255,255,0.12);
-  background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4);
-  font-size: 13px; font-weight: 800; cursor: pointer;
+  width: 34px; height: 34px; padding: 0; border-radius: 8px; flex-shrink: 0;
+  border: 1px solid rgba(6,182,212,0.28);
+  background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4);
+  cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
-  transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1); font-family: 'Sora', sans-serif;
-  text-transform: uppercase; letter-spacing: 0.5px;
-  transform: translateY(0);
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
 }
+.mp-search-go .ul-ico-svg { width: 15px; height: 15px; }
 .mp-search-go:hover {
-  background: rgba(6,182,212,0.22); border-color: rgba(6,182,212,0.45);
-  box-shadow: 0 4px 16px rgba(6,182,212,0.22);
-  transform: translateY(-1px);
+  background: rgba(6,182,212,0.20); border-color: rgba(6,182,212,0.45);
+  color: #67e8f9;
 }
 .mp-search-go:active {
-  transform: translateY(0) scale(0.95);
-  transition: all 0.06s ease;
+  transform: scale(0.96);
+  transition-duration: 0.06s;
+}
+.mp-search-go:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
 }
 
 /* Preview stats inside the bottom Details section — live estimate from the
