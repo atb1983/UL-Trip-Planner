@@ -800,7 +800,7 @@
           + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="' + _escAttr(emPhonePlaceholder) + '" autocomplete="off" inputmode="tel" pattern="[0-9+()\\s.\\-]*"></div>'
           + '<div class="prof-edit-field"><p class="prof-edit-hint">' + _t('panel.profile.emergencyHint2', 'Leave empty to clear. Shown on the active trip card.') + '</p></div>'
           + '<div class="prof-edit-field prof-edit-error" id="prof-em-error" role="alert" aria-live="polite"></div>'
-          + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-em-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
+          + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-em-save"><span class="prof-btn-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCheck || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>') + '</span> ' + _t('panel.common.save', 'Save') + '</button>'
           + '</div>'
           + '</div>';
         window.globalRightInspector.openSubPanel('profile-emergency', {
@@ -1016,7 +1016,7 @@
         + '<div class="prof-edit-field"><label for="prof-em-phone">' + _t('panel.profile.emergencyPhone', 'Phone number') + '</label><input type="tel" id="prof-em-phone" value="' + _esc(p.emergencyPhone) + '" class="prof-edit-input" placeholder="' + _escAttr(emPhonePlaceholder) + '" autocomplete="off" inputmode="tel" pattern="[0-9+()\\s.\\-]*"></div>'
         + '<div class="prof-edit-field"><p class="prof-edit-hint">' + _t('panel.profile.emergencyHint2', 'Leave empty to clear. Shown on the active trip card.') + '</p></div>'
         + '<div class="prof-edit-field prof-edit-error" id="prof-em-error" role="alert" aria-live="polite"></div>'
-        + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-em-save">💾 ' + _t('panel.common.save', 'Save') + '</button>'
+        + '<button type="button" class="prof-form-btn prof-form-btn--primary prof-save-btn" id="prof-em-save"><span class="prof-btn-icon" aria-hidden="true">' + ((window.UL_ICONS || {}).svgCheck || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>') + '</span> ' + _t('panel.common.save', 'Save') + '</button>'
         + '</div>'
         + '</div>';
       window.globalRightInspector.openSubPanel('profile-emergency', {
