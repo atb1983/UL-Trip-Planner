@@ -608,11 +608,8 @@
 .br-ot-cell--action { cursor: pointer; }
 .br-ot-cell--action:hover { background: rgba(0, 0, 0, 0.4); border-color: var(--br-accent, #818cf8); }
 .br-ot-cell--action:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }
-/* Food & electrolytes (user request 2026-11-21): a statement, not a control, so
-   it takes the row's full width under Pace and Water and wears the same teal
-   family as the water cell it belongs with — no new colour for a plan fact. */
+/* Food & electrolytes: teal family matches the water cell it belongs with. */
 .br-ot-cell--food {
-  grid-column: 1 / -1;
   border-color: rgba(45, 212, 191, 0.24);
   background: rgba(45, 212, 191, 0.08);
 }
