@@ -964,7 +964,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
       </button>
     </div>
       </div>
-      <div class="td-env-band-cap" title="More detail">
+      <div class="td-env-band-cap" title="More detail" data-i18n-title="designer.env.moreDetail">
         <span class="td-env-band-lbl" data-i18n="designer.env.band.forecast">Locations</span>
       </div>
       <div class="td-env-band-body">
@@ -1154,7 +1154,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
              hidden badge left the ⛶ parked mid-row. -->
         <div class="td-risks-h-right">
           <span class="td-risks-count-badge" id="td-env-risks-count" hidden></span>
-          <button type="button" class="wam-expand" data-wam-expand="Insights" aria-label="Open full view" title="Open full insights" data-i18n-aria-label="designer.env.openFullView"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
+          <button type="button" class="wam-expand" data-wam-expand="Insights" aria-label="Open full view" title="Open full insights" data-i18n-aria-label="designer.env.openFullView" data-i18n-title="designer.env.openInsights"><span aria-hidden="true" class="wam-expand-ico">⛶</span></button>
           <span class="td-sec-chevron" aria-hidden="true">▾</span>
         </div>
       </div>
