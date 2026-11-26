@@ -407,7 +407,7 @@ function injectGearPackEditModalStyles(doc) {
        so the group reads as one control rather than a ragged list.
        `min-width:0` is load-bearing: without it a flex item refuses to shrink below
        its content, so the row still overflows instead of fitting. */
-    '.gp-em-foot .gw-pp-actions{display:flex;flex-wrap:nowrap;align-items:stretch;gap:8px;width:auto;flex:0 0 auto;} ' +
+    '.gp-em-foot .gw-pp-actions{display:flex;flex-wrap:nowrap;align-items:stretch;justify-content:flex-end;gap:8px;width:auto;flex:0 0 auto;} ' +
     '.gp-em-foot .gw-pp-actions .gw-pack-btn{flex:0 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:4px 8px;} ' +
     /* The LABEL is its own box so it can ellipsis. On a flex button the bare text
        node becomes an anonymous flex item and `text-overflow` never applies to it,
