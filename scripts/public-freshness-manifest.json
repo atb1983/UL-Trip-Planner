@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "76e5a0cc171211ae",
+      "dest": "69ddf6fc124ddc3e",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -117,8 +117,8 @@
         "src/panels/FontSizePanel.mjs": "a26dace2957a8b17",
         "src/panels/GearClosetPanel.css": "70b2cc019f19adce",
         "src/panels/GearClosetPanel.mjs": "bf544bd6a72ceee0",
-        "src/panels/GearOptimizerPanel.css": "3fe70cb3ffdc1456",
-        "src/panels/GearOptimizerPanel.mjs": "e663b6573d487d6c",
+        "src/panels/GearOptimizerPanel.css": "12d6681722054769",
+        "src/panels/GearOptimizerPanel.mjs": "9250b2a32c5fe240",
         "src/panels/HistoryPanel.css": "77fd70ad11d67e3a",
         "src/panels/HistoryPanel.mjs": "1121a2a55028b9d3",
         "src/panels/HydrationAndNutritionTrackerPanel.css": "e011967207476e9a",
@@ -236,7 +236,7 @@
         "src/utils/UiKit.html": "5c176ca3e51ea471",
         "src/utils/UiRenderers.html": "7a4c1333619e7082",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "11da5e6301c42ff7",
+        "src/utils/ver.html": "e79786a435dd0df8",
         "src/views/ActiveTripView.html": "aba5df516be457da",
         "src/views/ActiveTripView.mjs": "0e8f710b311672c9",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -259,7 +259,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "05e381f3424841d3",
+      "dest": "11f34ba6e0b210a0",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -329,7 +329,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "968e4db4e117abf9",
+      "dest": "aded57457698e857",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "6e852df271749c76"
