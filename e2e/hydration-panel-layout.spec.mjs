@@ -134,7 +134,13 @@ async function openPanel(page) {
     return wrapper ? String(wrapper.className) : '';
   });
   if (wrapperClass.indexOf('fullscreen') === -1) {
-    await page.locator('[data-sheet-fullscreen]').click();
+    // The sheet head leads with ← and no longer offers the ⛶ toggle (user
+    // request 2026-11-26), so a test cannot press it. Widening the sheet is
+    // still what the planner's own doorways do; set the same class they set.
+    await page.evaluate(() => {
+      const wrapper = document.querySelector('.rail-sheet-wrapper');
+      if (wrapper) wrapper.classList.add('fullscreen');
+    });
     await page.waitForTimeout(400);
   }
 }
@@ -168,7 +174,13 @@ async function openPanelOnTrip(page) {
     return wrapper ? String(wrapper.className) : '';
   });
   if (wrapperClass.indexOf('fullscreen') === -1) {
-    await page.locator('[data-sheet-fullscreen]').click();
+    // The sheet head leads with ← and no longer offers the ⛶ toggle (user
+    // request 2026-11-26), so a test cannot press it. Widening the sheet is
+    // still what the planner's own doorways do; set the same class they set.
+    await page.evaluate(() => {
+      const wrapper = document.querySelector('.rail-sheet-wrapper');
+      if (wrapper) wrapper.classList.add('fullscreen');
+    });
     await page.waitForTimeout(400);
   }
 }

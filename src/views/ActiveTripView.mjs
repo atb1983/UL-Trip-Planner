@@ -18973,12 +18973,11 @@ function globalActiveTripOnModeChange(mode) {
   try { atWireOverviewToggles(canvas); } catch (_) {}
   // Set inspector content so it's ready when user clicks to open, but
   // don't auto-open — user opens panels from sidebar or roadmap buttons.
-  // hideFullscreen (user request — TODO): the AT right panel IS the full
-  // widget set, so the sheet-head ⛶ Full screen toggle is redundant; the
-  // InspectorSlot hides it for this content (restored on next mountPanel).
+  // The sheet head no longer carries a ⛶ toggle (it leads with ← instead), so
+  // the old `hideFullscreen` opt-in has nothing left to hide.
   if (window.globalRightInspector) {
     try {
-      window.globalRightInspector.setContent(AT_INSPECTOR_TEMPLATE, { hideFullscreen: true });
+      window.globalRightInspector.setContent(AT_INSPECTOR_TEMPLATE);
     } catch (e) {}
   }
   // Mount Full widgets (journal + inspector panels)

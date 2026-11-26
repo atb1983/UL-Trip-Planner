@@ -102,18 +102,6 @@ export class InspectorSlot {
         );
       }
     }
-    // Opt-in (user request — Active Trip right panel): hide the sheet-head
-    // ⛶ Full screen toggle when the content IS the full widget set (it
-    // already fills the sheet, so fullscreen is redundant — same rationale
-    // as the map panel's mountPanel exception). mountPanel's own per-panel
-    // rules (map / back-button) re-apply on the next panel mount, so a
-    // later dashboard open restores the toggle automatically.
-    if (opts.hideFullscreen) {
-      try {
-        const fullToggle = c.querySelector('[data-sheet-fullscreen]');
-        if (fullToggle) fullToggle.hidden = true;
-      } catch (_) { /* best-effort — chrome may be absent in tests */ }
-    }
     return true;
   }
 
@@ -447,18 +435,19 @@ export class InspectorSlot {
         <div class="rail-sheet-backdrop" data-sheet-close="true" aria-hidden="true"></div>
         <div class="rail-sheet-panel" role="document">
           <div class="rail-sheet-head">
+            <!-- ONE leading control, at the far left (user request 2026-11-26:
+                 "convert this to a ← (back arrow) and move it all the way to
+                 the left of rail-sheet-head (it should show first)"). It
+                 replaces the ⛶ Full screen toggle: a back arrow is the
+                 affordance a sheet has everywhere else, and on an already
+                 expanded sheet it IS the exit (see _sheetBack). -->
+            <button class="rail-sheet-back" data-sheet-back="true" aria-label="${_sheetT('shell.sheet.back', 'Back')}" title="${_sheetT('shell.sheet.back', 'Back')}">←</button>
             <div class="h">
               <span class="sheet-title-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M9 5h6"></path><path d="M9 3h6a2 2 0 0 1 2 2v1H7V5a2 2 0 0 1 2-2z"></path><rect x="6" y="6" width="12" height="15" rx="2"></rect><path d="M9 11h6"></path><path d="M9 15h6"></path></svg></span>
               <span class="sheet-title-text"></span>
               <span class="sub sheet-title-sub"></span>
             </div>
             <div class="actions">
-              <button class="rail-sheet-back" data-sheet-back="true" aria-label="${_sheetT('shell.sheet.back', 'Back')}" hidden>←</button>
-              <button class="rail-sheet-full" data-sheet-fullscreen="true" aria-label="${_sheetT('shell.sheet.fullscreen', 'Toggle full screen')}">
-                <span class="fs-ico">⛶</span>
-                <span class="fs-enter-label" data-i18n="shell.sheet.fullEnter">${_sheetT('shell.sheet.fullEnter', 'Full screen')}</span>
-                <span class="fs-exit-label" data-i18n="shell.sheet.fullExit">${_sheetT('shell.sheet.fullExit', 'Exit')}</span>
-              </button>
               <button class="rail-sheet-close" data-sheet-close="true" aria-label="${_sheetT('shell.sheet.close', 'Close')}">✕</button>
             </div>
           </div>
@@ -486,25 +475,36 @@ export class InspectorSlot {
       btn.addEventListener('click', () => this.close());
     });
 
-    // Bind back button → navigation-stack goBack. Slides the sheet out to
-    // the right first (sheet-back-nav), swaps the panel, then slides back in
-    // — a real "back" nav animation instead of an instant content swap.
-    // goBack() itself stays synchronous so tests/direct callers are unchanged.
+    // Bind the leading ← → _sheetBack (drill-in back, expanded-sheet exit,
+    // or close — one control, one arrow, the same meaning everywhere).
     const backBtn = c.querySelector('[data-sheet-back]');
-    if (backBtn) backBtn.addEventListener('click', () => this.backWithAnimation());
-
-    // Bind fullscreen toggle button
-    const wrapper = c.querySelector('.rail-sheet-wrapper');
-    const fullBtn = c.querySelector('[data-sheet-fullscreen]');
-    if (fullBtn && wrapper) {
-      fullBtn.addEventListener('click', () => this._toggleFullscreen(wrapper));
-    }
+    if (backBtn) backBtn.addEventListener('click', () => this._sheetBack());
 
     return c.querySelector('.rail-sheet-body');
   }
 
   /**
-   * One ⛶ press: flip the sheet and, on the way OUT, return the surface it
+   * The sheet's ONE leading control, which replaced the ⛶ toggle (user request
+   * 2026-11-26: "convert this to a ← (back arrow) and move it all the way to
+   * the left"). The arrow means what a back arrow means everywhere: leave the
+   * thing you are in — a drill-in goes back, an expanded sheet returns to the
+   * drawer it came from, and anything else closes. Keeping the expanded-sheet
+   * branch is what makes removing ⛶ cost no way out: `_toggleFullscreen` still
+   * runs, now from the arrow.
+   */
+  _sheetBack() {
+    const c = this.container;
+    const wrapper = c && c.querySelector('.rail-sheet-wrapper');
+    if (this._navStack.length > 0) { this.backWithAnimation(); return; }
+    if (wrapper && wrapper.classList && wrapper.classList.contains('fullscreen')) {
+      this._toggleFullscreen(wrapper);
+      return;
+    }
+    this.close();
+  }
+
+  /**
+   * Exit an expanded sheet (the old ⛶ press), returning the surface it
    * expanded from.
    *
    * A panel registration may name its condensed card (`collapseTo`), and
@@ -777,35 +777,6 @@ export class InspectorSlot {
         }
       }
 
-      // The fullscreen toggle (⛶ Full screen / Exit) is redundant — and
-      // therefore hidden — when the panel is one of:
-      //   • a Full widget variant (ForecastFull / ScoreFull / … mounted via
-      //     globalOpenWidgetFullPanel): the panel IS the full widget view
-      //     already, so ⛶ would re-open the same full surface — user request
-      //   • the Trail Invaders easter-egg game (it mounts fullscreen already)
-      //   • the Location Details card (`place-details`, user request): it is a
-      //     read-only card that already fits the drawer; there is no wider
-      //     version of it to expand into
-      //   • the Set Location picker (user request): it is a compact form and
-      //     the ONE thing in it worth enlarging — the inline map preview —
-      //     already owns its own ⛶, which expands that same shared map into
-      //     the canonical fullscreen read-only overlay
-      //     (SetLocationPicker → mapLeaflet.expandMapPreview). So the sheet
-      //     toggle only spread the form across a wider sheet.
-      //   • a drill-in nav stack (back button visible; Back + Close is the
-      //     navigation)
-      // The MAP panel deliberately KEEPS the toggle (user request): that sheet
-      // expansion is how the map's full canvas is reached, and the canvas is
-      // the whole panel — the map column (map + its Details panel below it)
-      // AND the sidebar column to its right. Expanding the bare map instead
-      // left the details and the sidebar behind in the sheet.
-      // Every other panel keeps the toggle. The back rule below only ADDS
-      // hiding — it must never re-show the toggle the Full/game rules hid.
-      const fullToggle = c.querySelector('[data-sheet-fullscreen]');
-      if (fullToggle) {
-        fullToggle.hidden = (panelId === 'space-invaders') || /Full$/.test(panelId)
-          || panelId === 'set-location' || panelId === 'place-details';
-      }
       if (textEl) {
         var _sheetTitleKey = 'shell.sheet.title.' + panelId;
         var _sheetTitleFallback = TITLES[panelId]
@@ -817,14 +788,6 @@ export class InspectorSlot {
       }
       if (subEl) subEl.textContent = props && props.designingContext ? 'Designing' : '';
 
-      // Hide fullscreen toggle when the back button is visible (user is in
-      // a drill-in nav stack; fullscreen is redundant with Back + Close).
-      // Only adds hiding — a Full-widget / game mount stays hidden even when
-      // the back button is absent.
-      const backBtn = c.querySelector('[data-sheet-back]');
-      if (fullToggle && backBtn && !backBtn.hidden) {
-        fullToggle.hidden = true;
-      }
     }
 
     // ── Panel-owned footer strip ──
@@ -1097,30 +1060,24 @@ export class InspectorSlot {
     return top.panelId === 'map' || top.panelId === 'saved-routes';
   }
 
-  /** Show/hide the sheet-chrome back button based on stack depth. */
+  /**
+   * The leading ← is ALWAYS the sheet's first control (user request
+   * 2026-11-26): it names its drill-in destination when there is one
+   * ("← Routes"), and is a bare arrow otherwise, where it exits an expanded
+   * sheet or closes the drawer (see `_sheetBack`).
+   */
   _syncBackButton(c) {
     if (!c) return;
     const btn = c.querySelector('[data-sheet-back]');
     if (!btn) return;
-    if (this._navStack.length > 0 && this._isMapRoutesFlow()) {
-      btn.hidden = false;
-      const label = this.getBackLabel();
-      if (label) { btn.title = label; btn.setAttribute('aria-label', label); }
-      // Visible destination text (user request): the back button names where
-      // it goes back to (e.g. "← Routes" on the Map), not a bare arrow.
-      const dest = this._backDestination();
-      if (dest) btn.textContent = dest;
-      // Back + Close is the navigation in a drill-in, so the ⛶ toggle gives
-      // way (user request). Applied HERE as well as in mountPanel because
-      // mountPanel's own rule runs BEFORE this sync, while the back button
-      // still holds the previous mount's hidden state — so a Routes → Builder
-      // drill-in would otherwise leave the toggle showing next to Back.
-      // Additive only: hiding the back button never re-shows the toggle.
-      const ft = c.querySelector('[data-sheet-fullscreen]');
-      if (ft) ft.hidden = true;
-    } else {
-      btn.hidden = true;
-    }
+    const hasBack = this._navStack.length > 0;
+    const dest = hasBack ? this._backDestination() : '';
+    const label = hasBack ? this.getBackLabel() : '';
+    btn.hidden = false;
+    btn.textContent = dest || '←';
+    const aria = label || _sheetT('shell.sheet.back', 'Back');
+    btn.title = aria;
+    btn.setAttribute('aria-label', aria);
   }
 
   /**
