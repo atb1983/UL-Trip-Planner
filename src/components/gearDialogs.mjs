@@ -115,7 +115,7 @@ export function globalDeleteGearItemFromRule(key, layerKey, itemName, event) {
       return `<span class="tuneable-gear-item" style="display:inline-block;">` +
         `${icon} ${name}` +
         `<span class="gear-action-icons">` +
-        `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${cleanNameText}', event)" role="button" tabindex="0" aria-label="Remove item" title="Remove item">&times;</span>` +
+        `<span class="gear-delete-btn" onclick="window.globalDeleteGearItemFromRule('${key}', '${layerKey}', '${cleanNameText}', event)" role="button" tabindex="0" aria-label="Remove item" title="Remove item" data-i18n-aria-label="common.removeItem" data-i18n-title="common.removeItem">&times;</span>` +
         `</span>` +
         `</span>`;
     }).join('<br>');

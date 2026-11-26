@@ -3945,13 +3945,13 @@ window.globalOpenAccountPasswordModal = function() {
   _accountOpenWithBody(
     'smc-account-password',
     '🔒',
-    'CHANGE PASSWORD',
+    (window.globalT ? window.globalT('panel.profile.changePassword', 'Change Password') : 'Change Password').toUpperCase(),
     `<div style="padding: 4px 2px;">
-      <h3 style="margin:0 0 18px 0;font-size:15px;font-weight:800;color:#fff;">🔒 Change Password</h3>
+      <h3 style="margin:0 0 18px 0;font-size:15px;font-weight:800;color:#fff;" data-i18n="panel.profile.changePassword">🔒 Change Password</h3>
       <div style="display:flex;flex-direction:column;gap:10px;">
-        <input type="password" id="dialog-old-password" placeholder="Current Password" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;" onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
-        <input type="password" id="dialog-new-password" placeholder="New Password (min 6 chars)" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;" onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
-        <button id="dialog-save-pw-btn" onclick="window.globalHandleProfileChangePassword()" style="width:100%;background:linear-gradient(135deg,#2ecc71,#27ae60);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;margin-top:4px;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">Update Password</button>
+        <input type="password" id="dialog-old-password" placeholder="Current Password" data-i18n-placeholder="panel.profile.currentPw" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;" onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
+        <input type="password" id="dialog-new-password" placeholder="New Password (min 6 chars)" data-i18n-placeholder="panel.profile.newPwMinPh" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;transition:border 0.2s;" onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'">
+        <button id="dialog-save-pw-btn" onclick="window.globalHandleProfileChangePassword()" style="width:100%;background:linear-gradient(135deg,#2ecc71,#27ae60);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;margin-top:4px;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'" data-i18n="panel.profile.updatePassword">Update Password</button>
         <div id="dialog-pw-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
       </div>
     </div>`
@@ -3962,19 +3962,19 @@ window.globalOpenAccountFeedbackModal = function() {
   _accountOpenWithBody(
     'smc-account-feedback',
     '💬',
-    'FEEDBACK & BUG REPORTS',
+    (window.globalT ? window.globalT('panel.profile.feedback', 'Feedback') : 'Feedback').toUpperCase(),
     `<div style="padding: 4px 2px;">
-      <h3 style="margin:0 0 8px 0;font-size:15px;font-weight:800;color:#fff;">💬 Feedback</h3>
-      <p style="margin:0 0 16px 0;font-size:12px;color:#7fb3d3;line-height:1.5;">Share your thoughts, report a bug, or suggest a new feature. We read every message!</p>
+      <h3 style="margin:0 0 8px 0;font-size:15px;font-weight:800;color:#fff;" data-i18n="panel.profile.feedbackType.feedback">💬 Feedback</h3>
+      <p style="margin:0 0 16px 0;font-size:12px;color:#7fb3d3;line-height:1.5;" data-i18n="panel.profile.feedbackDesc">Share your thoughts, report a bug, or suggest a new feature. We read every message!</p>
       <div style="display:flex;flex-direction:column;gap:10px;">
         <select id="dialog-feedback-type" style="background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:8px 12px;border-radius:8px;color:#fff;font-size:12px;font-weight:600;flex-shrink:0;cursor:pointer;outline:none;">
-          <option value="feedback">💬 Feedback</option>
-          <option value="bug">🐛 Bug Report</option>
-          <option value="feature">✨ Feature Request</option>
+          <option value="feedback" data-i18n="panel.profile.feedbackType.feedback">💬 Feedback</option>
+          <option value="bug" data-i18n="panel.profile.feedbackType.bug">🐛 Bug Report</option>
+          <option value="feature" data-i18n="panel.profile.feedbackType.feature">✨ Feature Request</option>
         </select>
-        <textarea id="dialog-feedback-text" placeholder="Describe your feedback, bug, or feature idea..." required style="width:100%;min-height:100px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;resize:vertical;outline:none;font-family:inherit;transition:border 0.2s;line-height:1.5;" onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'"></textarea>
-        <button id="dialog-feedback-btn" onclick="window.globalHandleSendFeedback()" style="width:100%;background:linear-gradient(135deg,#3498db,#2980b9);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'">Send Message</button>
-        <div style="font-size:10px;color:#94a3b8;text-align:center;line-height:1.4;">Build, OS and screen details are attached automatically to help reproduce the issue.</div>
+        <textarea id="dialog-feedback-text" placeholder="Describe your feedback, bug, or feature idea..." data-i18n-placeholder="panel.profile.feedbackPlaceholder" required style="width:100%;min-height:100px;background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.12);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;resize:vertical;outline:none;font-family:inherit;transition:border 0.2s;line-height:1.5;" onfocus="this.style.borderColor='rgba(52,152,219,0.5)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'"></textarea>
+        <button id="dialog-feedback-btn" onclick="window.globalHandleSendFeedback()" style="width:100%;background:linear-gradient(135deg,#3498db,#2980b9);color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;" onmouseover="this.style.filter='brightness(1.1)'" onmouseout="this.style.filter='brightness(1)'" data-i18n="panel.profile.sendMessage">Send Message</button>
+        <div style="font-size:10px;color:#94a3b8;text-align:center;line-height:1.4;" data-i18n="panel.profile.feedbackBuildInfo">Build, OS and screen details are attached automatically to help reproduce the issue.</div>
         <div id="dialog-feedback-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
       </div>
     </div>`
@@ -3985,13 +3985,13 @@ window.globalOpenAccountDeleteModal = function() {
   _accountOpenWithBody(
     'smc-account-delete',
     '🗑️',
-    'DELETE ACCOUNT',
+    (window.globalT ? window.globalT('panel.profile.deleteAccount', 'Delete Account') : 'Delete Account').toUpperCase(),
     `<div style="padding: 4px 2px;">
-      <h3 style="margin:0 0 8px 0;font-size:15px;font-weight:800;color:#ff7675;">🗑️ Delete Account</h3>
-      <div style="background:rgba(231,76,60,0.08);border:1px solid rgba(231,76,60,0.2);border-radius:8px;padding:12px;margin-bottom:16px;font-size:12px;color:#ff7675;line-height:1.5;">⚠️ This action is <strong>permanent</strong> and cannot be undone. All your data, trips, gear and settings will be deleted immediately.</div>
+      <h3 style="margin:0 0 8px 0;font-size:15px;font-weight:800;color:#ff7675;" data-i18n="panel.profile.deleteAccount">🗑️ Delete Account</h3>
+      <div style="background:rgba(231,76,60,0.08);border:1px solid rgba(231,76,60,0.2);border-radius:8px;padding:12px;margin-bottom:16px;font-size:12px;color:#ff7675;line-height:1.5;" data-i18n="panel.profile.deleteWarning">⚠️ This action is permanent and cannot be undone. All your data, trips, gear and settings will be deleted immediately.</div>
       <div style="display:flex;flex-direction:column;gap:10px;">
-        <input type="password" id="dialog-delete-password" placeholder="Enter your password to confirm" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(231,76,60,0.2);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;" onfocus="this.style.borderColor='rgba(231,76,60,0.5)'" onblur="this.style.borderColor='rgba(231,76,60,0.2)'">
-        <button id="dialog-delete-btn" onclick="window.globalHandleDeleteAccount()" style="width:100%;background:#e74c3c;color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'">Permanently Delete My Account</button>
+        <input type="password" id="dialog-delete-password" placeholder="Enter your password to confirm" data-i18n-placeholder="panel.profile.deletePwPh" style="width:100%;background:rgba(0,0,0,0.3);border:1px solid rgba(231,76,60,0.2);padding:11px 14px;border-radius:8px;color:#fff;font-size:13px;box-sizing:border-box;outline:none;" onfocus="this.style.borderColor='rgba(231,76,60,0.5)'" onblur="this.style.borderColor='rgba(231,76,60,0.2)'">
+        <button id="dialog-delete-btn" onclick="window.globalHandleDeleteAccount()" style="width:100%;background:#e74c3c;color:#fff;font-weight:700;border:none;padding:11px;border-radius:8px;cursor:pointer;font-size:13px;transition:filter 0.2s;" onmouseover="this.style.filter='brightness(0.88)'" onmouseout="this.style.filter='brightness(1)'" data-i18n="panel.profile.deleteConfirmBtn">Permanently Delete My Account</button>
         <div id="dialog-delete-message" style="font-size:11px;text-align:center;min-height:16px;"></div>
       </div>
     </div>`
