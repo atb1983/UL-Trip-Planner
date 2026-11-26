@@ -2852,6 +2852,24 @@ import {
     return true;
   }
 
+  /** Is this event target a text field the reader is typing in?
+   *
+   *  A route-stop row is a `role="button"` whose keydown handler preventDefaults
+   *  Enter/Space to activate it. The INLINE RENAME INPUT lives inside that row,
+   *  so without this guard a space could never be typed into a stop name — and
+   *  the row's activation ran on every space, re-highlighting the route section
+   *  and moving the map under the reader (user report 2026-11-26: "I cannot type
+   *  an empty space, and the map moves every time I type"). Any control that
+   *  accepts text is the reader's keyboard, never the row's. */
+  function _isTextFieldTarget(target) {
+    if (!target) return false;
+    var tag = String(target.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+    if (target.isContentEditable === true) return true;
+    return !!(typeof target.closest === 'function'
+      && target.closest('input, textarea, select, [contenteditable="true"]'));
+  }
+
   /** Inline rename for a route stop's row. The stop row's ✏️ button and a
    *  double-click on its name both land here, so the button really does make
    *  the name editable instead of only highlighting the row. The commit writes
@@ -2889,6 +2907,10 @@ import {
       _renderWaypointList();
     }
     input.addEventListener('keydown', function (ev) {
+      // The row is a button: its keydown activation would eat every SPACE
+      // (preventDefault) and re-highlight the route, moving the map while the
+      // reader types. Keys typed here belong to the field only.
+      if (ev.stopPropagation) ev.stopPropagation();
       if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
       if (ev.key === 'Escape') { ev.preventDefault(); cancel(); }
     });
@@ -2932,6 +2954,10 @@ import {
       _renderWaypointList();
     }
     input.addEventListener('keydown', function (ev) {
+      // The row is a button: its keydown activation would eat every SPACE
+      // (preventDefault) and re-highlight the route, moving the map while the
+      // reader types. Keys typed here belong to the field only.
+      if (ev.stopPropagation) ev.stopPropagation();
       if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
       if (ev.key === 'Escape') { ev.preventDefault(); cancel(); }
     });
@@ -3588,6 +3614,9 @@ import {
           _highlightStopSection(this.getAttribute('data-wp-idx'));
         });
         row.addEventListener('keydown', function (e) {
+          // Keys typed into the row's inline rename field are the reader's text,
+          // not the row's activation.
+          if (_isTextFieldTarget(e && e.target)) return;
           if (!e || (e.key !== 'Enter' && e.key !== ' ')) return;
           if (e.target && e.target.closest && e.target.closest('.mp-stop-actions, .mp-stop-bar--handle')) return;
           e.preventDefault();

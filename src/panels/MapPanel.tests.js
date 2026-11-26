@@ -4736,6 +4736,28 @@ async function runTests() {
   }
   t.equal(renameWin.MapPanel.getWaypoints()[1].name, 'Water cache',
     'Enter commits the renamed stop into the route');
+
+  // Typing in the field is TYPING, not row activation (user report 2026-11-26:
+  // "I cannot type an empty space, and the map moves every time I type"). The
+  // row is a role=button whose keydown handler preventDefaults SPACE and
+  // re-highlights the route section (which moves the map); the inline input is
+  // INSIDE that row, so it must keep its own keys.
+  var stoppedKeys = 0;
+  var defaultedKeys = 0;
+  stopEditBtn.fire('click', stubEvent);
+  var typingInput = (renameWin.__createdEls || []).slice(-1)[0];
+  if (typingInput) {
+    typingInput.fire('keydown', {
+      key: ' ',
+      stopPropagation: function () { stoppedKeys++; },
+      preventDefault: function () { defaultedKeys++; },
+    });
+    t.equal(stoppedKeys, 1, 'the rename field keeps its keystrokes off the row (no activation while typing)');
+    t.equal(defaultedKeys, 0, '...so a SPACE is typed as a space instead of being swallowed');
+  }
+  t.assert(/function _isTextFieldTarget\(target\)[\s\S]{0,700}?closest\('input, textarea, select, \[contenteditable="true"\]'\)/.test(mpBootSrc)
+    && /row\.addEventListener\('keydown', function \(e\) \{[\s\S]{0,220}?_isTextFieldTarget\(e && e\.target\)/.test(mpBootSrc),
+    'the stop row itself also refuses keys typed in a text field (both halves of the fix)');
   renameWin.MapPanel.unmount();
 
   // …and the two triggers are one path: the ✏️ button inline-renames through the
