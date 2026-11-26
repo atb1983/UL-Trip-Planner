@@ -17192,6 +17192,32 @@ async function runTests() {
     const evilRoute = Object.assign({}, savedRoute, { id: 'sr-evil', name: '<img src=x onerror=alert(1)>' });
     t.assert(sandbox.tdBuildRouteRow(evilRoute).indexOf('<img src=x') === -1,
       'route row escapes the route name (XSS guard at the HTML boundary)');
+    // A MANUAL route tags nothing, yet POIs are DETECTED beside its line (user
+    // request 2026-11-26: "mention here how many POIS are detected in the
+    // route"). The row counts the shared 300 m rule, so its meta states them.
+    const plainRoute = {
+      id: 'sr-plain', name: 'Base \u2192 End', activity: 'walk', distance: 3.4, duration: 2460,
+      waypoints: [
+        { lat: 40.0, lon: -3.0, name: 'Base', type: 'origin' },
+        { lat: 40.03, lon: -3.03, name: 'End', type: 'dest' }
+      ]
+    };
+    const rowWin = sandbox.window || sandbox;
+    const priorNearby = rowWin.RouteUiHelpers && rowWin.RouteUiHelpers.routePoisNearby;
+    if (rowWin.RouteUiHelpers) {
+      rowWin.RouteUiHelpers.routePoisNearby = function () {
+        return [
+          { poi: { id: 'p1', name: 'Fuente', pointType: 'water', lat: 40.015, lon: -3.015 } },
+          // The same place tagged on the chain is not counted twice.
+          { poi: { id: 'p2', name: 'Base', pointType: 'water', lat: 40.0, lon: -3.0 } }
+        ];
+      };
+    }
+    const plainRow = sandbox.tdBuildRouteRow(plainRoute);
+    t.assert(/1 POIs?/.test(plainRow),
+      'the row states the POIs detected near the route, counted once (got '
+        + (plainRow.match(/[\d.,]+ POIs?/) || ['none'])[0] + ')');
+    if (rowWin.RouteUiHelpers) rowWin.RouteUiHelpers.routePoisNearby = priorNearby;
     t.assert(/tdSetField\(canvasEl, 'destination', ''\)/.test(mjsSrc)
       && /state\.destination = ''/.test(mjsSrc),
       'apply: routes with < 2 waypoints clear the destination (no stale end point)');

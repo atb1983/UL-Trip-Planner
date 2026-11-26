@@ -254,6 +254,29 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
   for (var _wi = 0; _wi < wps.length; _wi++) {
     if (wps[_wi] && wps[_wi].pointType) poiN++;
   }
+  // …PLUS THE PLACES DETECTED BESIDE THE LINE (user request 2026-11-26:
+  // "mention here how many POIS are detected in the route"). The typed loop
+  // answers only what someone TAGGED on the chain, so a manual start→finish
+  // route always read zero beside a map full of pins. `routePoisNearby` is the
+  // same shared 300 m rule the route facts chip, the map pill and the report
+  // read; a place already tagged on the chain is not counted twice.
+  if (_rowRU && typeof _rowRU.routePoisNearby === 'function' && wps.length >= 2) {
+    try {
+      var _nearHits = _rowRU.routePoisNearby(wps) || [];
+      for (var _hi = 0; _hi < _nearHits.length; _hi++) {
+        var _hp = _nearHits[_hi] && _nearHits[_hi].poi;
+        if (!_hp || typeof _hp.lat !== 'number' || typeof _hp.lon !== 'number') continue;
+        var _dup = false;
+        for (var _ti = 0; _ti < wps.length; _ti++) {
+          var _tw = wps[_ti] || {};
+          if (typeof _tw.lat !== 'number' || typeof _tw.lon !== 'number') continue;
+          // ~55 m: the same place tagged on the chain and kept in the library.
+          if (Math.abs(_tw.lat - _hp.lat) < 0.0005 && Math.abs(_tw.lon - _hp.lon) < 0.0005) { _dup = true; break; }
+        }
+        if (!_dup) poiN++;
+      }
+    } catch (_) { /* no saved places — the tagged count stands */ }
+  }
   var offKey = (route && route.mapCachedAt) ? 'designer.route.cached' : 'designer.route.notCached';
   var offLabel = tdResolveBadgeText(offKey, (route && route.mapCachedAt) ? 'Cached' : 'Not offline');
   return '<div class="td-route-row" role="option" data-route-id="' + escId + '" tabindex="0" aria-selected="false">' +
@@ -292,7 +315,9 @@ globalThis.tdBuildRouteRow = function tdBuildRouteRow(route) {
         : tdI18nFmt('designer.route.waypointsMany', '{n} waypoints', { n: wps.length })) + '</span>' +
       (poiN > 0
         ? '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
-          '<span class="td-route-row-stat td-route-row-stat--poi">' + tdI18nFmt('designer.route.poisCount', '{n} POIs', { n: poiN }) + '</span>'
+          '<span class="td-route-row-stat td-route-row-stat--poi">' + (poiN === 1
+            ? tdI18nFmt('designer.route.poisCountOne', '{n} POI', { n: 1 })
+            : tdI18nFmt('designer.route.poisCount', '{n} POIs', { n: poiN })) + '</span>'
         : '') +
       (stepsN > 0
         ? '<span class="td-route-row-sep" aria-hidden="true">·</span>' +
