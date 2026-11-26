@@ -1238,17 +1238,50 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   var elevEl = canvasEl.querySelector('#td-route-fact-ascent');
   _set(elevEl, hasAscent ? ('\u26F0\uFE0F ' + Math.round(ascent) + ' m') : '',
     hasAscent ? _txt('designer.where.facts.ascent', '{m} m ascent').replace('{m}', String(Math.round(ascent))) : '');
-  // POIs — only a route that CARRIES typed waypoints can state them, and the
-  // type vocabulary is the shared catalog (Map panel tags read the same).
+  // POIs — the counts are TAGGED stops on the chain plus the saved places the
+  // shared 300 m rule finds beside the line. The typed loop alone answered only
+  // the first half: a MANUAL start→finish route carries no typed waypoint, so
+  // the chip stayed hidden even with places all around it (user report
+  // 2026-11-26: "if I create a manual route … it is not able to include the POI
+  // near by if detected"). `routePoisNearby` is the one rule the map pill, the
+  // report and the Nearby Trails card already read.
   var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
   var wps = (route && route.waypoints && route.waypoints.length) ? route.waypoints : [];
   var counts = {};
   var order = [];
-  for (var wi = 0; wi < wps.length; wi++) {
-    var ico = (RU && typeof RU.pointTypeIcon === 'function') ? RU.pointTypeIcon(wps[wi] || {}) : null;
-    if (!ico) continue;
+  var mapPts = [];
+  var basePt = null;
+  for (var bi = 0; bi < wps.length; bi++) {
+    var bw = wps[bi] || {};
+    if (!basePt && typeof bw.lat === 'number' && typeof bw.lon === 'number') basePt = bw;
+  }
+  function _countIco(ico) {
+    if (!ico) return;
     if (!counts[ico]) { counts[ico] = 0; order.push(ico); }
     counts[ico]++;
+  }
+  for (var wi = 0; wi < wps.length; wi++) {
+    var wpIco = (RU && typeof RU.pointTypeIcon === 'function') ? RU.pointTypeIcon(wps[wi] || {}) : null;
+    if (!wpIco) continue;
+    _countIco(wpIco);
+    var wpt = wps[wi] || {};
+    if (typeof wpt.lat === 'number' && typeof wpt.lon === 'number') {
+      mapPts.push({ lat: wpt.lat, lon: wpt.lon, name: String(wpt.name || ''), pointType: wpt.pointType || '', type: 'waypt' });
+    }
+  }
+  if (RU && typeof RU.routePoisNearby === 'function' && wps.length) {
+    try {
+      var hits = RU.routePoisNearby(wps) || [];
+      for (var hi = 0; hi < hits.length; hi++) {
+        var poi = hits[hi] && hits[hi].poi;
+        if (!poi) continue;
+        var poiIco = (typeof RU.pointTypeIcon === 'function' ? RU.pointTypeIcon(poi) : null) || '\uD83D\uDCCD';
+        _countIco(poiIco);
+        if (typeof poi.lat === 'number' && typeof poi.lon === 'number') {
+          mapPts.push({ lat: poi.lat, lon: poi.lon, name: String(poi.name || ''), pointType: poi.pointType || '', type: 'waypt' });
+        }
+      }
+    } catch (_) { /* no saved places — the tagged counts stand */ }
   }
   var poiText = '';
   for (var oi = 0; oi < order.length; oi++) poiText += order[oi] + counts[order[oi]] + ' ';
@@ -1256,6 +1289,49 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   var poiEl = canvasEl.querySelector('#td-route-fact-pois');
   _set(poiEl, poiText ? (poiText + ' ' + _txt('designer.where.facts.pois', 'POIs')) : '',
     _txt('designer.where.facts.pois', 'Points of interest'));
+  // TAPPING THE FACTS OPENS THE FULL MAP ON THEM (user request 2026-11-26): the
+  // base plus every point the chip just counted, so the drill-in frames exactly
+  // what was named. It is the designer's own fullscreen map (tdOpenRouteInMap),
+  // not a second surface.
+  if (poiEl && typeof poiEl.setAttribute === 'function') {
+    if (basePt) {
+      mapPts.unshift({
+        lat: basePt.lat, lon: basePt.lon, type: 'origin',
+        name: String(basePt.name || '') || _txt('designer.where.facts.base', 'Home base')
+      });
+    }
+    var canOpen = !!(poiText && mapPts.length >= 2 && typeof globalThis.tdOpenRouteInMap === 'function');
+    poiEl._tdPoiMap = canOpen ? { waypoints: mapPts } : null;
+    if (canOpen) {
+      var nPoi = 0;
+      for (var ci = 0; ci < order.length; ci++) nPoi += counts[order[ci]];
+      poiEl.setAttribute('role', 'button');
+      poiEl.setAttribute('tabindex', '0');
+      poiEl.setAttribute('aria-label',
+        _txt('designer.where.facts.poisOpenMap', 'Show the {n} nearby points of interest on the map')
+          .replace('{n}', String(nPoi)));
+    } else {
+      if (typeof poiEl.removeAttribute === 'function') {
+        poiEl.removeAttribute('role');
+        poiEl.removeAttribute('tabindex');
+        poiEl.removeAttribute('aria-label');
+      }
+    }
+    if (!poiEl._tdPoiWired && typeof poiEl.addEventListener === 'function') {
+      poiEl._tdPoiWired = true;
+      var openPois = function () {
+        var target = poiEl._tdPoiMap;
+        if (!target || typeof globalThis.tdOpenRouteInMap !== 'function') return;
+        try { globalThis.tdOpenRouteInMap(canvasEl, target); } catch (_) { /* stays here */ }
+      };
+      poiEl.addEventListener('click', openPois);
+      poiEl.addEventListener('keydown', function (ev) {
+        if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+        if (typeof ev.preventDefault === 'function') ev.preventDefault();
+        openPois();
+      });
+    }
+  }
   // Offline state and the stop count are NOT restated here (user request
   // 2026-11-18: "combine all the elements, remove duplications"). The offline
   // control in the applied row states the cache on its own label, and the

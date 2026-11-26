@@ -11311,6 +11311,18 @@
     background: none;
     padding: 0;
   }
+  /* The POI fact is a DOOR (user request 2026-11-26): it opens the full map on
+     the base and the points it just counted, so it carries pointer + keyboard
+     affordances and the 44px touch box its neighbours keep. */
+  #td-route-fact-pois[role="button"] {
+    cursor: pointer;
+    min-height: 44px;
+  }
+  #td-route-fact-pois[role="button"]:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
   /* SEGMENTS, not pills inside a pill (user request 2026-11-19): the capsule is
      the ONLY frame. Each option loses its own border and fill, and the chosen
      one becomes the filled half of one switch with two positions. 44px tall so
