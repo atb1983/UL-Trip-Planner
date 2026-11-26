@@ -1331,6 +1331,7 @@ import {
     _syncPoiSearchVisibility();
     _syncPoiHiddenNote(root);
     _renderPoiTypeFilters();
+    _renderPoiNearControl();
     // The chip is about the MAP, not just the list: hiding the POIs section
     // must drop the POI markers too, else the rows disappear while their pins
     // keep cluttering the route (the mockup's stated purpose). Both groups are
@@ -1411,32 +1412,21 @@ import {
     for (var s = 0; s < staleKeys.length; s++) {
       if (!present[staleKeys[s]]) delete _hiddenPoiTypes[staleKeys[s]];
     }
-    // The nearby pill lives on the same row but answers a different question,
-    // so the row shows whenever EITHER has something to offer — a route with one
-    // saved place and one type still deserves the pill.
-    var nearAvailable = _poisVisible && _canFilterNearRoute();
-    if (!nearAvailable && (facets.length < 2 || !_poisVisible)) {
+    if (facets.length < 2 || !_poisVisible) {
       row.innerHTML = '';
       row.hidden = true;
       return;
     }
     row.hidden = false;
-    var nearChip = '';
-    if (nearAvailable) {
-      var nearOn = !!_nearRouteOnly;
-      nearChip = '<button type="button" class="mp-poi-filter mp-poi-filter--near' + (nearOn ? ' active' : ' off') + '"'
-        + ' data-poi-near-filter="1" aria-pressed="' + (nearOn ? 'true' : 'false') + '"'
-        + ' title="' + _escM(_t('panel.map.filterNearRouteTitle', 'Only places within {m} m of the route').replace('{m}', String(Math.round(_poiNearRadiusKm() * 1000)))) + '">'
-        + '<span class="mp-poi-filter-ico" aria-hidden="true">' + _mpPoiTypeIconSvg('route') + '</span> '
-        + _escM(_t('panel.map.filterNearRoute', 'Near route'))
-        + ' <span class="mp-poi-filter-n">' + _poisNearRouteCount() + '</span></button>';
-    }
     var anyHidden = Object.keys(_hiddenPoiTypes).length > 0;
-    var h = nearChip
-      + '<button type="button" class="mp-poi-filter mp-poi-filter--all' + (anyHidden ? ' off' : ' active') + '"'
+    // "All TYPES" — this row chooses which TYPES are drawn, never which places
+    // are listed (user report 2026-11-26: "we have the ALL filter, but it doesn't
+    // show ALL the available POIS"). The place count is the proximity scope's
+    // job, on its own row above (see _renderPoiNearControl).
+    var h = '<button type="button" class="mp-poi-filter mp-poi-filter--all' + (anyHidden ? ' off' : ' active') + '"'
       + ' data-poi-type-filter="*" aria-pressed="' + (anyHidden ? 'false' : 'true') + '"'
       + ' title="' + _escM(_t('panel.map.filterShowAll', 'Show every type')) + '">'
-      + _escM(_t('panel.map.filterAll', 'All')) + '</button>';
+      + _escM(_t('panel.map.filterAllTypes', 'All types')) + '</button>';
     for (var i = 0; i < facets.length; i++) {
       var facet = facets[i];
       var off = !!_hiddenPoiTypes[facet.key];
@@ -1450,15 +1440,75 @@ import {
     row.innerHTML = h;
   }
 
+  /** The proximity SCOPE, on its own row above the type chips.
+   *
+   * The two controls answer different questions — WHICH places (near the route,
+   * or all of them) and WHICH TYPES are drawn — and sharing one row made "All"
+   * read as "all the places" while the near scope was hiding them (user report
+   * 2026-11-26). The pill is worded as a scope ("Only near the route"), and while
+   * it hides places it says HOW MANY and offers the way back in one press.
+   *
+   * Visible only while the map has a route LINE and its markers are on: with no
+   * line there is nothing to be near, so the scope would be a control that
+   * cannot answer. */
+  function _renderPoiNearControl() {
+    var row = _slotEl ? _slotEl.querySelector('#mp-poi-near') : null;
+    if (!row) return;
+    if (!_poisVisible || !_canFilterNearRoute()) {
+      row.innerHTML = '';
+      row.hidden = true;
+      return;
+    }
+    row.hidden = false;
+    var nearCount = _poisNearRouteCount();
+    var total = _panelState.pois.length;
+    var hidden = Math.max(0, total - nearCount);
+    var on = !!_nearRouteOnly;
+    var metres = String(Math.round(_poiNearRadiusKm() * 1000));
+    var h = '<button type="button" class="mp-poi-filter mp-poi-filter--near' + (on ? ' active' : ' off') + '"'
+      + ' data-poi-near-filter="1" aria-pressed="' + (on ? 'true' : 'false') + '"'
+      + ' title="' + _escM(_t('panel.map.filterNearRouteTitle', 'Only places within {m} m of the route').replace('{m}', metres)) + '">'
+      + '<span class="mp-poi-filter-ico" aria-hidden="true">' + _mpPoiTypeIconSvg('route') + '</span> '
+      + _escM(_t('panel.map.filterNearRouteOnly', 'Only near the route'))
+      + ' <span class="mp-poi-filter-n">' + nearCount + '</span></button>';
+    if (on && hidden > 0) {
+      var note = hidden === 1
+        ? _t('panel.map.poiNearHiddenOne', '1 place is not shown because it is not near the route.')
+        : _t('panel.map.poiNearHidden', '{n} places are not shown because they are not near the route.').replace('{n}', String(hidden));
+      h += '<div class="mp-poi-near-note" role="status">' + _escM(note)
+        + ' <button type="button" class="mp-poi-near-show-all" data-poi-near-show-all="1">'
+        + _escM(_t('panel.map.poiNearShowAll', 'Show all')) + '</button></div>';
+    }
+    row.innerHTML = h;
+  }
+
   /** A chip press: flip that bucket, or clear every filter with the All chip. */
   function _onPoiFilterClick(e, row) {
     // The nearby pill narrows BOTH the rows and the pins (it is a "show me only
     // what is near the route" question, not a marker styling choice like the
     // type chips, which only hide pins), so it repaints the sidebar as well.
+    var showAllBtn = e && e.target && typeof e.target.closest === 'function'
+      ? e.target.closest('[data-poi-near-show-all]') : null;
     var nearBtn = e && e.target && typeof e.target.closest === 'function'
       ? e.target.closest('[data-poi-near-filter]') : null;
     if (nearBtn && typeof nearBtn.getAttribute === 'function'
       && nearBtn.getAttribute('data-poi-near-filter') === null) nearBtn = null;
+    if (showAllBtn && typeof showAllBtn.getAttribute === 'function'
+      && showAllBtn.getAttribute('data-poi-near-show-all') === null) showAllBtn = null;
+    if (showAllBtn && _nearRouteOnly) {
+      // "Show all" is the note's own way out: it only ever turns the scope OFF
+      // (a control that toggled would close the note it belongs to).
+      _nearRouteOnly = false;
+      _persistNearRouteOnly(false);
+      _renderWaypointList();
+      _renderPoiMarkers();
+      _renderWaypointMarkers();
+      var pillAfter = _slotEl ? _slotEl.querySelector('[data-poi-near-filter]') : null;
+      if (pillAfter && typeof pillAfter.focus === 'function') {
+        try { pillAfter.focus({ preventScroll: true }); } catch (_) {}
+      }
+      return;
+    }
     if (nearBtn) {
       _nearRouteOnly = !_nearRouteOnly;
       _persistNearRouteOnly(_nearRouteOnly);
@@ -2277,6 +2327,7 @@ import {
       // keep reporting the WHOLE inventory while a name query is active (see
       // _renderPoiTypeFilters): a chip is a type control, and pruning it with
       // the search would silently drop the user's type filter on the next edit.
+      + '<div class="mp-poi-near" id="mp-poi-near" hidden></div>'
       + '<div class="mp-poi-filters" id="mp-poi-filters" role="group" aria-label="' + _escM(_t('panel.map.filterTypes', 'Filter markers by type')) + '" hidden></div>'
       + '<div class="mp-poi-list" id="mp-poi-list"></div>'
       // The switch is a REMEMBERED device preference (user request), so a mount
@@ -3537,6 +3588,7 @@ import {
     // produce them (this runs on mount, on every store change and after any
     // add / remove / retype).
     _renderPoiTypeFilters();
+    _renderPoiNearControl();
     // The reorder hint follows the handles: at least one INTERMEDIATE stop.
     var reorderHintEl = _slotEl ? _slotEl.querySelector('#mp-route-stops-hint') : null;
     if (reorderHintEl) reorderHintEl.hidden = routingWps.length < 3;
@@ -6427,6 +6479,11 @@ import {
     var poiFilterRow = slotEl.querySelector('#mp-poi-filters');
     if (poiFilterRow) {
       poiFilterRow.addEventListener('click', function (e) { _onPoiFilterClick(e, poiFilterRow); });
+    }
+    // The proximity scope is its own row, with its own delegated listener.
+    var poiNearRow = slotEl.querySelector('#mp-poi-near');
+    if (poiNearRow) {
+      poiNearRow.addEventListener('click', function (e) { _onPoiFilterClick(e, poiNearRow); });
     }
 
     // POI NAME search — one delegated-free pair of listeners: the input is a

@@ -2821,10 +2821,10 @@ async function runTests() {
   // surface carries the number: the ORS response, the stored record and the
   // exports all persist it. The strip mirrors the saved-route one cell for
   // cell — same order, same icons, same colour language.
-  t.assert(/\{ key: 'descent', id: 'descent', icon: '⛷️', i18n: 'panel\.map\.descent', label: 'Descent', tone: 'pink' \}/.test(rdSrc)
+  t.assert(/\{ key: 'descent', id: 'descent', icon: _rdStatIcon\('descent'\), i18n: 'panel\.map\.descent', label: 'Descent', tone: 'pink' \}/.test(rdSrc)
     && /class="mp-stat-val' \+ tone \+ '" id="' \+ ids\[cell\.id\]/.test(rdSrc),
-    'the descent cell mirrors the saved-route strip (⛷️ icon, panel.map.descent, pink value)');
-  t.assert(/\{ key: 'ascent', id: 'ascent', icon: '⛰️', i18n: 'panel\.map\.ascent', label: 'Ascent', tone: 'green' \}/.test(rdSrc)
+    'the descent cell mirrors the saved-route strip (stroke icon, panel.map.descent, pink value)');
+  t.assert(/\{ key: 'ascent', id: 'ascent', icon: _rdStatIcon\('ascent'\), i18n: 'panel\.map\.ascent', label: 'Ascent', tone: 'green' \}/.test(rdSrc)
     && /\.mp-stat-val\.green \{ color: var\(--success/.test(mapPanelCss)
     && /\.mp-stat-val\.pink \{ color: var\(--rose/.test(mapPanelCss),
     'the ascent/descent pair carries the up/down colours (the green class had no rule of its own)');
@@ -2872,9 +2872,10 @@ async function runTests() {
   // yet) they must show the route's REAL stored stats — not a straight-line
   // estimate (which previously inflated ascent to ~2,073 m and rounded the
   // distance to whole km) — so both surfaces agree.
-  t.assert(/icon: '📏'/.test(rdSrc) && /icon: '⏱️'/.test(rdSrc) && /icon: '⛰️'/.test(rdSrc)
-    && /class="mp-stat-ico" aria-hidden="true">' \+ cell\.icon/.test(rdSrc),
-    'the route stats expose the SavedRoutes-style 📏 / ⏱️ / ⛰️ icons (one icon table, shared)');
+  t.assert(/icon: _rdStatIcon\('distance'\)/.test(rdSrc) && /icon: _rdStatIcon\('duration'\)/.test(rdSrc) && /icon: _rdStatIcon\('ascent'\)/.test(rdSrc)
+    && /class="mp-stat-ico" aria-hidden="true">' \+ cell\.icon/.test(rdSrc)
+    && /_rdStatIcon/.test(rdSrc),
+    'the route stats expose stroke SVG icons (one icon table, shared)');
   // The lookup itself is shared now (`_routeRecordById`, called with the edit
   // target by `_savedRouteRecord` and with the attached route by the offline-map
   // flow) — the contract is the same: the id is matched as a string against the
@@ -5917,7 +5918,9 @@ async function runTests() {
     ],
     {}   // mount WITH the versioned storage stub, so persistence is observable
   );
-  var nearRow = nearSetup.slot._els['#mp-poi-filters'];
+  // The scope has its OWN row above the type chips (user report 2026-11-26:
+  // "we have the ALL filter, but it doesn't show ALL the available POIS").
+  var nearRow = nearSetup.slot._els['#mp-poi-near'];
   t.assert(/data-poi-near-filter="1"[^>]*aria-pressed="false"/.test(String(nearRow.innerHTML)),
     'a route with a line offers the Near route pill, off by default');
   t.assert(/data-poi-near-filter="1"[\s\S]{0,500}?<span class="mp-poi-filter-n">1<\/span>/.test(String(nearRow.innerHTML)),
@@ -5947,11 +5950,32 @@ async function runTests() {
     '...and the pill reports itself pressed');
   t.assert(nearSetup.storage.sets.some(function (s) { return s[0] === 'td_map_poi_near_route' && s[1] === true; }),
     '...and the choice is written to the versioned store (it is remembered)');
+  // The scope says how many places it is hiding, and offers the way back.
+  var nearControls = String(nearRow.innerHTML);
+  t.assert(/1 place is not shown because it is not near the route/.test(nearControls),
+    'the scope states how many places it hides');
+  var showAllChip = {
+    _focused: false,
+    getAttribute: function (k) { return k === 'data-poi-near-show-all' ? '1' : null; },
+    closest: function () { return this; },
+    focus: function () { this._focused = true; },
+  };
+  nearRow.fire('click', { target: showAllChip, preventDefault: function () {}, stopPropagation: function () {} });
+  t.assert(String(nearSetup.slot._els['#mp-poi-list'].innerHTML).indexOf('Far spring') !== -1,
+    'the note\u2019s Show all brings every saved place back');
+  t.assert(!/1 place is not shown/.test(String(nearRow.innerHTML)),
+    '...and the note goes away with the scope');
+  // ...and the pill itself toggles both ways.
+  nearRow.fire('click', { target: nearChip, preventDefault: function () {}, stopPropagation: function () {} });
+  t.assert(String(nearSetup.slot._els['#mp-poi-list'].innerHTML).indexOf('Far spring') === -1,
+    'pressing the pill again hides the far place');
   nearRow.fire('click', { target: nearChip, preventDefault: function () {}, stopPropagation: function () {} });
   t.assert(String(nearSetup.slot._els['#mp-poi-list'].innerHTML).indexOf('Far spring') !== -1,
-    'pressing it again brings every saved place back');
-  t.assert(!/data-poi-near-filter/.test(String(offSetup.slot._els['#mp-poi-filters'].innerHTML)),
+    '...and once more brings every saved place back');
+  t.assert(!/data-poi-near-filter/.test(String(offSetup.slot._els['#mp-poi-near'].innerHTML)),
     'a route without a line is offered no pill (nothing to be near)');
+  t.assert(!/data-poi-near-filter/.test(String(offSetup.slot._els['#mp-poi-filters'].innerHTML)),
+    '...and the type row carries none either (the two axes never share a row)');
   var restoredSetup = makeFilterWindow(
     [{ id: 'n-3', name: 'Near start', lat: 41.1005, lon: -4.1, pointType: 'water' },
      { id: 'n-4', name: 'Elsewhere', lat: 40.1, lon: -3.1, pointType: 'water' }],

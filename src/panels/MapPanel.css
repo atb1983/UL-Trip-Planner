@@ -997,6 +997,31 @@
 /* One chip per type the user actually has pins of, plus an All reset. The row
    is built fresh by _renderPoiTypeFilters, so it only holds layout + the two
    chip states (armed = the type is drawn, off = its pins are hidden). */
+/* The proximity scope, on its own row above the type chips: the two answer
+   different questions (which PLACES vs which TYPES), so they never share a row
+   where "All" could be read as "all the places". */
+.mp-poi-near {
+  display: flex; flex-direction: column; gap: 6px;
+  margin: 6px 0 0;
+}
+.mp-poi-near[hidden] { display: none; }
+.mp-poi-near-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  font-size: 10.5px; line-height: 1.45;
+  color: var(--text-tertiary, #64748b);
+}
+.mp-poi-near-show-all {
+  min-height: 32px; padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(255,255,255,0.04);
+  color: var(--violet, #a78bfa);
+  font: 700 10px/1 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  text-transform: uppercase; letter-spacing: 0.4px;
+  cursor: pointer;
+}
+.mp-poi-near-show-all:hover { background: rgba(255,255,255,0.08); }
+.mp-poi-near-show-all:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 .mp-poi-filters {
   display: flex; flex-wrap: nowrap; align-items: center; gap: 4px;
   margin: 6px 0 2px;
@@ -1171,6 +1196,9 @@
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
   margin: 0;
 }
+.mp-preview-stats.is-estimated {
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+}
 /* Phones: the map's left column is ~170-225px there, which leaves a four-cell
    row only 30-44px per cell — measured in Chromium against this stylesheet, the
    values ("+1.234 m") need ~40px and their neighbours' icons got clipped behind
@@ -1178,7 +1206,16 @@
    and the strip grows DOWNWARD on the one surface where that is free. */
 @media (max-width: 560px) {
   .mp-preview-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mp-preview-stats.is-estimated { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
 }
+.mp-preview-stats .sr-stats-warn {
+  align-self: center; justify-self: center;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px;
+  color: var(--warning, #f59e0b);
+  cursor: help;
+}
+.mp-preview-stats .sr-stats-warn[hidden] { display: none !important; }
 .mp-stat-est {
   font-size: 7px; font-weight: 600; color: var(--text-tertiary, #64748b);
   letter-spacing: 0; flex: 0 0 auto;
@@ -1208,7 +1245,8 @@
   display: flex; align-items: center; justify-content: center; gap: 4px;
   white-space: nowrap; min-width: 0;
 }
-.mp-stat-ico { font-size: 11px; opacity: 0.75; flex: 0 0 auto; }
+.mp-stat-ico { font-size: 13px; opacity: 0.85; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; color: var(--text-tertiary, #64748b); }
+.mp-stat-ico .ul-ico-svg { display: block; width: 1em; height: 1em; }
 /* The word ellipsizes; the icon and the (est.) marker never do. */
 .mp-stat-label-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The label ellipsizes, the VALUE does not: a stat readout must never hide
@@ -2527,6 +2565,7 @@
   /* The type chips are the POIs tab's only per-type control, so they clear the
      touch target too (they wrap onto as many rows as they need). */
   .mp-poi-filter { min-height: 44px; padding: 0 12px; }
+  .mp-poi-near-show-all { min-height: 44px; padding: 0 12px; }
   /* The POI search box grows to the touch target with them, and its clear
      button gets the full 44×44 box (28px is a pointer-only target). */
   /* `height: auto` + `min-height` (not a fixed 44px row): the input owns the
