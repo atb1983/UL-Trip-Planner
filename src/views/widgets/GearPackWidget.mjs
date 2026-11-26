@@ -8211,7 +8211,7 @@ function mountGearPackWidget(slotEl, props) {
       // cleanly on re-mount; edits persist via the weight-override map.
       '<div class="gp-weight-overlay" hidden data-gp-weight-overlay>' +
         '<div class="gp-weight-popover" role="dialog" aria-modal="true" aria-label="' + _esc(_tGp('widget.gearpack.editItemWeight', 'Edit item weight')) + '">' +
-          '<div class="gwp-head"><span class="gwp-title">&#9878;&#65039; Item Weight</span>' +
+          '<div class="gwp-head"><span class="gwp-title">&#9878;&#65039; ' + _esc(_tGp('widget.gearpack.itemWeight', 'Item Weight')) + '</span>' +
             '<button type="button" class="gwp-close" data-gp-weight-cancel aria-label="' + _esc(_tGp('common.close', 'Close')) + '">&#10005;</button></div>' +
           _weightPickerBodyHtml(slotEl) +
         '</div>' +
@@ -8229,7 +8229,7 @@ function mountGearPackWidget(slotEl, props) {
       // modal, same as the swap/summary dialogs).
       '<div class="gp-drift-overlay" hidden data-gp-drift-overlay>' +
         '<div class="gp-drift-modal" role="dialog" aria-modal="true" aria-label="' + _esc(_tGp('widget.gearpack.reviewPackCloset', 'Review pack vs. closet')) + '">' +
-          '<div class="gp-drift-head"><h3>&#128270; Pack vs. Closet</h3>' +
+          '<div class="gp-drift-head"><h3>&#128270; ' + _esc(_tGp('widget.gearpack.packVsCloset', 'Pack vs. Closet')) + '</h3>' +
             '<button type="button" class="gp-sd-close" data-gp-drift-close aria-label="' + _esc(_tGp('common.close', 'Close')) + '">&#10005;</button></div>' +
           '<div class="gp-drift-body" data-gp-drift-body></div>' +
         '</div>' +
@@ -9942,13 +9942,13 @@ function mountGearPackWidget(slotEl, props) {
         // "For this trip", not "Trip fit" (user request): the label states the
         // QUESTION the filter answers — what belongs on THIS trip — in the words
         // a person uses, rather than naming the filter mechanism.
-        relEl.innerHTML = '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> For this trip';
-        relEl.title = 'Only gear that fits this trip’s activity and temperature — click to show all gear';
-        relEl.setAttribute('aria-label', 'For this trip — only gear that fits this trip’s activity and temperature. Click to show all gear');
+        relEl.innerHTML = '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> ' + _esc(_tGp('widget.gearpack.forThisTrip', 'For this trip'));
+        relEl.title = _tGp('widget.gearpack.forThisTripHint', 'Only gear that fits this trip’s activity and temperature') + ' — ' + _tGp('common.clickToShowAll', 'click to show all gear');
+        relEl.setAttribute('aria-label', _tGp('widget.gearpack.forThisTripAria', 'For this trip — only gear that fits this trip’s activity and temperature') + '. ' + _tGp('common.clickToShowAll', 'Click to show all gear'));
       } else {
-        relEl.innerHTML = '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> All gear';
-        relEl.title = 'Showing every closet item — click to fit this trip’s activity and temperature';
-        relEl.setAttribute('aria-label', 'Trip fit filter off — showing every closet item. Click to fit this trip’s activity and temperature');
+        relEl.innerHTML = '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> ' + _esc(_tGp('widget.gearpack.allGear', 'All gear'));
+        relEl.title = _tGp('widget.gearpack.forThisTripOffHint', 'Showing every closet item — click to fit this trip’s activity and temperature');
+        relEl.setAttribute('aria-label', _tGp('widget.gearpack.forThisTripOffAria', 'Trip fit filter off — showing every closet item. Click to fit this trip’s activity and temperature'));
       }
     }
     _renderQaRel();
@@ -10139,13 +10139,13 @@ function mountGearPackWidget(slotEl, props) {
         // knowingly acknowledges the not-in-closet state). It is deliberately
         // the only control offered here — which is why the message below names
         // only it.
-        qaResults.innerHTML = '<div class="gp-qa-empty">No matching items in your gear closet' +
+        qaResults.innerHTML = '<div class="gp-qa-empty">' + _esc(_tGp('widget.gearpack.noMatchingClosetBase', 'No matching items in your gear closet')) +
           // Only ONE action exists here — the quick-add button below — so the copy
           // names that one and nothing else. It used to promise "or add it to
           // the closet first", but no such control is offered in this empty
           // state (user report), and to say "pack" after the quick-add stopped
           // packing was a second lie in the same sentence.
-          (rawTerm ? ' \u2014 you can still add \u201C' + _esc(rawTerm) + '\u201D to your checklist below.' : (_qaPill ? ' in ' + _esc(_catLabel(_qaPill.cat)) + ' \u2014 nothing to add from the closet yet.' : ' \u2014 try a different search.')) + '</div>' +
+          (rawTerm ? ' ' + _esc(_tGp('widget.gearpack.noMatchingClosetAdd', '— you can still add “{term}” to your checklist below.').replace('{term}', rawTerm)) : (_qaPill ? ' ' + _esc(_tGp('widget.gearpack.noMatchingClosetCat', 'in {cat} — nothing to add from the closet yet.').replace('{cat}', _catLabel(_qaPill.cat))) : ' ' + _esc(_tGp('widget.gearpack.noMatchingClosetTry', '— try a different search.')))) + '</div>' +
           _qaGhostAddHtml(rawTerm);
         return;
       }
