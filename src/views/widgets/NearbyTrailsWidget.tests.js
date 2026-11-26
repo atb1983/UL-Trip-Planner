@@ -927,6 +927,33 @@ const tester = new SimpleTester();
       'a tagged stop is listed once the point types are available');
   });
 
+  // A PLACE A FEW HUNDRED METRES OFF THE LINE IS STILL VISIBLE ON THE MAP, so the
+  // card falls back to the nearest saved places inside a STATED radius instead of
+  // reporting an empty route (user report 2026-11-26). The shared 300 m rule is
+  // not widened — the fallback names its own radius.
+  await tester.group('20. Off-line saved places fall back to a stated radius', (t) => {
+    const { sandbox } = runSandbox({});
+    let wideAsked = 0;
+    sandbox.RouteUiHelpers.routePoisNearby = function (wps, maxKm) {
+      if (maxKm == null) return [];
+      wideAsked++;
+      return [{ poi: { id: 'p2', name: 'Hill spring', pointType: 'water', lat: 40.02, lon: -3.02 }, routeKm: 2.4 }];
+    };
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.1, lon: -3.1, name: 'Village', type: 'waypt' }
+    ] });
+    const html = slot.innerHTML;
+    t.assert(wideAsked > 0, 'the card asks for a wider radius when nothing is on the line');
+    t.assert(html.indexOf('Hill spring') !== -1, 'and lists the saved place it finds');
+    t.assert(html.indexOf('up to 15 km away') !== -1, 'stating the radius it used');
+    t.assert(html.indexOf('2.4 km from the route') !== -1,
+      'and how far the place sits from the route, not an along-route badge');
+    t.assert(html.indexOf('No points of interest') === -1,
+      'never claims the route has none while listing a place');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();

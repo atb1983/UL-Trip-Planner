@@ -9903,6 +9903,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.nearbyTrails.savedNearby': '{n} saved places nearby',
     'widget.nearbyTrails.savedPoi': 'Saved',
     'widget.nearbyTrails.onRoute': 'near route',
+    // Fallback for a route with nothing ON the line (300 m rule): the nearest
+    // saved places are still listed, up to a stated radius, and labelled as such.
+    'widget.nearbyTrails.wideNearbyNote': 'Nothing on the route line — nearest saved places, up to {n} km away',
     // Route fuelling summary (pre-trip): the four tiles read the plan the trip
     // carries, so the card states what is packed instead of prompting an intake.
     'widget.nearbyTrails.waterStopsCount': '{n} water stops',
@@ -12597,6 +12600,7 @@ const TD_ATTR_BRIDGE_DICT = {
       'widget.nearbyTrails.savedNearby': '{n} lugares guardados cerca',
       'widget.nearbyTrails.savedPoi': 'Guardado',
       'widget.nearbyTrails.onRoute': 'cerca de la ruta',
+      'widget.nearbyTrails.wideNearbyNote': 'Nada sobre la ruta — los lugares guardados más cercanos, hasta {n} km',
       'widget.nearbyTrails.waterStopsCount': '{n} fuentes de agua',
       'widget.nearbyTrails.electrolyteTabs': '{n} pastillas',
       'widget.nearbyTrails.fuelWater': 'Agua',
