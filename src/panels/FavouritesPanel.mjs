@@ -1553,7 +1553,7 @@
       '<div class="panel-field">' +
         '<label class="panel-field-label" for="fav-add-image">' + _esc(_ft('panel.fav.photoUrl', 'Photo URL')) + '</label>' +
         '<div class="fav-image-row">' +
-          '<input class="panel-field-input" id="fav-add-image" type="text" placeholder="https://images.unsplash.com/photo-…" autocomplete="off">' +
+          '<input class="panel-field-input" id="fav-add-image" type="text" placeholder="' + _esc(_ft('panel.fav.imagePlaceholder', 'https://images.unsplash.com/photo-...')) + '" autocomplete="off">' +
           '<div class="fav-image-thumb" id="fav-add-image-thumb" aria-hidden="true"></div>' +
         '</div>' +
       '</div>' +

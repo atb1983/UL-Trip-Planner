@@ -756,14 +756,14 @@
               <div class="log-textarea-group" style="margin-bottom: 0;">
                 <label>Adventure Title <span style="color:#ff7675;">*</span></label>
                 <input type="text" id="journal-title" class="log-textarea ${draft.isPreFilled ? 'sparkle-prefill' : ''}" style="padding: 12px; min-height: auto;"
-                       placeholder="A memorable title for your adventure..." value="${draft.title || ''}" // No change here
+                       placeholder="${(window.globalT&&window.globalT('journal.form.titlePlaceholder','A memorable title for your adventure...'))||'A memorable title for your adventure...'}" value="${draft.title || ''}"
                        oninput="this.classList.remove('sparkle-prefill'); globalUpdateCharCounter('journal-title', 50); globalDebouncedSaveJournalDraft();">
                 <span id="journal-title-counter" class="char-counter">0/50</span> <!-- No change here -->
               </div>
               <div class="log-textarea-group" style="margin-top: 25px; margin-bottom: 0;">
                 <label>Short Description</label>
                 <textarea id="journal-desc" class="log-textarea" rows="2" // No change here
-                       placeholder="Quick summary of the day's vibe..." // No change here
+                       placeholder="${(window.globalT&&window.globalT('journal.form.descPlaceholder','Quick summary of the day\'s vibe...'))||'Quick summary of the day\'s vibe...'}"
                        oninput="globalUpdateCharCounter('journal-desc', 140); globalDebouncedSaveJournalDraft();">${draft.desc || ''}</textarea>
                 <span id="journal-desc-counter" class="char-counter">0/140</span> <!-- No change here -->
               </div>
@@ -779,7 +779,7 @@
               <div class="log-textarea-group" style="margin-bottom: 15px;">
                 <label>Add Tags (e.g., #newplace, #bikepacking)</label>
                 <input type="text" id="tag-input" class="log-textarea" style="padding: 12px; min-height: auto;"
-                       placeholder="Type a tag and press Enter" onkeydown="globalHandleTagInput(event)">
+                       placeholder="${(window.globalT&&window.globalT('journal.form.tagPlaceholder','Type a tag and press Enter'))||'Type a tag and press Enter'}" onkeydown="globalHandleTagInput(event)">
               </div> <!-- No change here -->
               <div id="tags-display" class="tags-display-container">
                 <!-- Tags will be rendered here -->
@@ -815,7 +815,7 @@
               <div class="log-textarea-group" style="margin-top: 15px; margin-bottom: 0;">
                 <label>📍 Location Specific Notes</label>
                 <textarea id="location-notes" class="log-textarea" rows="2" // No change here
-                       placeholder="Any specific notes about the location, access, or conditions?" // No change here
+                       placeholder="${(window.globalT&&window.globalT('journal.form.locationNotesPlaceholder','Any specific notes about the location, access, or conditions?'))||'Any specific notes about the location, access, or conditions?'}"
                        oninput="globalUpdateCharCounter('location-notes', 200); globalDebouncedSaveJournalDraft();">${draft.locationNotes || ''}</textarea>
                 <span id="location-notes-counter" class="char-counter">0/200</span>
               </div>
@@ -831,7 +831,7 @@
               <div class="log-textarea-group" style="margin-bottom: 0;">
                 <label>📸 Feature Photo URL</label>
                 <input type="text" id="trip-photo-url" class="log-textarea ${draft.isPreFilled ? 'sparkle-prefill' : ''}" style="padding: 12px; min-height: auto;"
-                       placeholder="Paste an image URL (Unsplash, Imgur, etc.)" value="${draft.photoUrl || ''}" // No change here
+                       placeholder="${(window.globalT&&window.globalT('journal.form.photoUrlPlaceholder','Paste an image URL (Unsplash, Imgur, etc.)'))||'Paste an image URL (Unsplash, Imgur, etc.)'}" value="${draft.photoUrl || ''}"
                        oninput="this.classList.remove('sparkle-prefill'); globalDebouncedSaveJournalDraft(); globalUpdateJournalPhotoPreview();">
                 <img id="journal-photo-preview" src="${draft.photoUrl || ''}" // No change here
                      class="journal-editor-photo-preview ${draft.photoUrl ? '' : 'hidden'}"
