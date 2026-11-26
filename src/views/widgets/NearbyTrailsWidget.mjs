@@ -105,6 +105,13 @@ var WR_CSS = ''
 // picker and this widget never disagree. Carry/intake logic is scoped to
 // water + food; the rest render as plain POI lists.
 var POI_CATEGORIES = [];
+// The strict "nearby" answer is the shared 300 m rule (RouteUiHelpers
+// .POI_NEARBY_MAX_KM). When it returns nothing, this card lists the nearest
+// SAVED places up to this radius and SAYS so, instead of reporting an empty
+// route beside a map full of pins (user report 2026-11-26: "I'm not able to see
+// POIS even if I do have POIS around that area"). The shared rule itself is not
+// widened: the map pill, the Saved Routes row and the report keep its number.
+var POI_WIDE_NEARBY_KM = 15;
 var CATEGORY_POINT_TYPES = {};
 var POINT_TYPE_LABELS = {};
 var HERO_LABELS = {
@@ -1164,13 +1171,17 @@ function _renderCta(kind, props) {
  * named stop), which is also what the Saved Routes detail row counts — one
  * source of truth for "nearby".
  */
-function _savedPoiEntries(props) {
+function _savedPoiEntries(props, maxKm) {
   var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
   if (!helpers || typeof helpers.routePoisNearby !== 'function') return [];
   var wps = _readTripWaypoints(props);
   if (!wps.length) return [];
   var hits = [];
-  try { hits = helpers.routePoisNearby(wps) || []; } catch (_) { hits = []; }
+  try {
+    hits = (maxKm != null)
+      ? (helpers.routePoisNearby(wps, maxKm) || [])
+      : (helpers.routePoisNearby(wps) || []);
+  } catch (_) { hits = []; }
   var out = [];
   for (var i = 0; i < hits.length; i++) {
     var poi = hits[i] && hits[i].poi;
@@ -1196,6 +1207,11 @@ function _savedPoiEntries(props) {
         name: String(poi.name || ''),
         lat: poi.lat, lon: poi.lon,
         km: null,
+        // Distance to the route LINE, not along it: a saved place found by the
+        // wide fallback is beside the line somewhere, and the row states that
+        // gap so it never reads like an along-route stop.
+        routeKm: (hits[i] && typeof hits[i].routeKm === 'number') ? hits[i].routeKm : null,
+        wide: maxKm != null,
         type: catMeta.label,
         status: 'saved',
         flow: '',
@@ -1240,6 +1256,14 @@ function _renderNearbyPois(props) {
   // tagged stops (a saved place has no along-route distance of its own).
   var saved = _savedPoiEntries(props);
   for (var s = 0; s < saved.length; s++) all.push(saved[s]);
+  // NOTHING ON THE LINE: the map can still hold saved places a few hundred
+  // metres off it, so fall back to the nearest ones inside a STATED radius
+  // rather than answering "no points of interest" beside visible pins.
+  var wideOnly = false;
+  if (!all.length) {
+    var wide = _savedPoiEntries(props, POI_WIDE_NEARBY_KM);
+    if (wide.length) { all = wide; wideOnly = true; }
+  }
   all.sort(function (a, b) {
     var ak = (a.src && typeof a.src.km === 'number') ? a.src.km : 1e9;
     var bk = (b.src && typeof b.src.km === 'number') ? b.src.km : 1e9;
@@ -1269,7 +1293,9 @@ function _renderNearbyPois(props) {
     var relClass = isSaved ? 'saved' : _poiStatusClass(src.status);
     var rel = isSaved ? _t('widget.nearbyTrails.savedPoi', 'Saved') : _poiStatusLabel(src.status);
     var kmBadge = isSaved
-      ? '<span class="wr-saved-chip">' + _esc(_t('widget.nearbyTrails.onRoute', 'near route')) + '</span>'
+      ? (src.wide && src.routeKm != null
+        ? '<span class="wr-dist-badge">' + _esc(_t('panel.map.poiRouteDistance', '{d} from the route').replace('{d}', _fmtKm(src.routeKm))) + '</span>'
+        : '<span class="wr-saved-chip">' + _esc(_t('widget.nearbyTrails.onRoute', 'near route')) + '</span>')
       : (src.km != null ? '<span class="wr-dist-badge">+' + _fmtKm(src.km) + '</span>' : '');
     return '<div class="wr-source-card wr-source-card--poi ' + _esc(src.status) + '" data-wr-poi-id="' + _esc(src.id) + '">'
       + '<div class="wr-src-left">'
@@ -1279,8 +1305,11 @@ function _renderNearbyPois(props) {
       + '<div class="wr-src-right">' + kmBadge + '<span class="wr-reliability-tag ' + relClass + '">' + rel + '</span></div>'
       + '</div>';
   }).join('');
+  var savedNote = wideOnly
+    ? '<div class="wr-pois-saved" role="note">' + _esc(_t('widget.nearbyTrails.wideNearbyNote', 'Nothing on the route line — nearest saved places, up to {n} km away').replace('{n}', String(POI_WIDE_NEARBY_KM))) + '</div>'
+    : _savedPlacesNearLine(props);
   return '<div class="wr-pois"><div class="wr-pois-head"><span class="wr-pois-title">' + _esc(_t('widget.nearbyTrails.nearbyPois', 'Nearby POIs')) + '</span><span class="wr-pois-count">' + all.length + '</span></div>'
-    + _savedPlacesNearLine(props)
+    + savedNote
     + '<div class="wr-poi-list">' + rows + '</div></div>';
 }
 
