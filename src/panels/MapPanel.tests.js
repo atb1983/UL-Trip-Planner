@@ -5264,8 +5264,15 @@ async function runTests() {
     && labelWrites.indexOf("_setMapCtxDeleteLabel(_t('panel.map.removeWaypoint'") >= 0
     && labelWrites.indexOf("_setMapCtxDeleteLabel(_t('panel.map.removePoi'") >= 0,
     'each of the two menu openers labels the item for ITS target (stop vs saved POI)');
-  t.assert(/function _setMapCtxDeleteLabel\(text\) \{[\s\S]{0,400}nodeType === 3/.test(mpBootSrc),
-    'the label writer replaces the item\u2019s TEXT node');
+  // The writer resolves the label SPAN first and carries its data-i18n key with
+  // it (a locale reapply must not undo the label), then falls back to the last
+  // text node. Asserting the old single-argument shape was asserting a duplicate
+  // label, so this pins the current contract.
+  t.assert(/function _setMapCtxDeleteLabel\(text, i18nKey\) \{[\s\S]{0,900}?querySelector\('\[data-i18n\]'\)/.test(mpBootSrc)
+    && /if \(i18nKey\) label\.setAttribute\('data-i18n', i18nKey\);\s*\n\s*else label\.removeAttribute\('data-i18n'\);\s*\n\s*label\.textContent = text;/.test(mpBootSrc),
+    'the label writer replaces the label SPAN (and keeps its i18n key in sync)');
+  t.assert(/function _setMapCtxDeleteLabel\(text, i18nKey\) \{[\s\S]{0,1600}nodeType === 3/.test(mpBootSrc),
+    '...and still falls back to the item\u2019s TEXT node when there is no span');
   t.assert(!/_setMapCtxDeleteLabel\([\s\S]{0,200}innerHTML/.test(mpBootSrc),
     '...and never rebuilds the item\u2019s markup (its U+FE0F bin span stays intact)');
   t.assert(/'panel\.map\.removePoi': 'Remove POI',/.test(i18nDict)
@@ -6497,6 +6504,7 @@ async function runTests() {
     var storage = { values: storedValues || {}, sets: [] };
     var removed = [];
     var homePins = [];
+    var tooltipCalls = [];
     var built = 0;
     var added = 0;
     var instance = {
@@ -6544,7 +6552,7 @@ async function runTests() {
         openMap: function () {},
         readHomeLocation: function () { return { lat: 40, lon: -3, name: 'Home' }; },
         mapPreviewHtml: function () { return ''; },
-        waypointTooltipHtml: function () { return ''; },
+        waypointTooltipHtml: function (values) { tooltipCalls.push(values); return ''; },
         applyMarkerColors: function () {},
         clearRouteOverlays: function () { return 0; },
         switchBaseLayer: function () {},
@@ -6604,6 +6612,7 @@ async function runTests() {
       built: function () { return built; },
       added: function () { return added; },
       pins: function () { return homePins; },
+      tooltips: function () { return tooltipCalls; },
     };
   }
 
@@ -6632,6 +6641,17 @@ async function runTests() {
     '...as _mpHomeMarker, the member the route-reset teardown removes (overlay-ownership)');
   t.assert(/Home base/.test(homePins[0]._opts.label || ''),
     '...named for hover/AT with the panel\u2019s own "Home base" copy');
+
+  // ── The pin cards state the distance from that home base (user request) ──
+  // Without it the reader had the place's coordinates but no idea how far it
+  // is from where they live — the question the card exists to answer.
+  var pinTips = stepVisible.tooltips();
+  var endTip = pinTips.filter(function (v) { return v && v.name === 'End'; })[0];
+  t.assert(pinTips.length > 0 && pinTips.every(function (v) { return typeof v.fromHomeKm === 'number' && isFinite(v.fromHomeKm); }),
+    'every pin card carries a numeric distance from the home base');
+  // (40, -3) → (40.1, -3.1) is ~14 km on the globe.
+  t.assert(endTip && endTip.fromHomeKm > 13 && endTip.fromHomeKm < 15,
+    '...measured from the saved home base (got ' + (endTip ? endTip.fromHomeKm : 'none') + ' km to the far waypoint)');
 
   var stepVisibleToggle = stepVisible.slot._els['#mp-step-toggle'];
   var removedBeforeStepToggle = stepVisible.removed.length;

@@ -1515,6 +1515,20 @@ function run() {
       t.assert(ml2.waypointTooltipHtml({ name: 'X', type: 'Waypoint', lat: 'nope', lon: null })
           .indexOf('>--, --<') !== -1,
         'missing coordinates degrade to --/-- instead of NaN');
+      // The distance row (user request: "in the popover we need to include how
+      // far we are from the current user location"). It sits above Coordinates
+      // and is omitted entirely when the caller has no home to measure from.
+      const homeLabel = ml2.waypointTooltipHtml({ name: 'Spring', type: 'Water', lat: 40.3, lon: -3.3, fromHomeKm: 12.4 });
+      t.assert(/mp-wp-tip-label">From home base<\/span>\s*<span class="mp-wp-tip-val">12\.4 km</.test(homeLabel),
+        'the card states how far the point is from the home base (got ' + homeLabel + ')');
+      t.assert(homeLabel.indexOf('From home base') < homeLabel.indexOf('Coordinates'),
+        '...above the coordinates, where the "where am I" answer belongs');
+      t.assert(ml2.waypointTooltipHtml({ name: 'Spring', type: 'Water', lat: 40.3, lon: -3.3 })
+          .indexOf('From home base') === -1,
+        'no home known → no row (never a made-up 0 km)');
+      t.assert(ml2.waypointTooltipHtml({ name: 'Here', type: 'Waypoint', lat: 40.3, lon: -3.3, fromHomeKm: 0 })
+          .indexOf('>0 m<') !== -1,
+        'a point AT the base reads 0 m, not a blank');
       t.assert(typeof iconCalls[0] === 'string' && iconCalls[0].indexOf('💧') !== -1
           && iconCalls[0].indexOf('mp-wp-map-marker-icon') !== -1,
         'icon variant renders the type emoji with the icon marker class');
