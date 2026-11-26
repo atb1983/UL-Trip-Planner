@@ -3427,7 +3427,6 @@ import {
           + _poiTypeIconHtml('data-poi-id="' + gId + '"', gInfo ? gInfo.icon : '📍', gPoi.name || _t('panel.map.poiLabel', 'POI'))
           + '<div class="mp-poi-name" data-poi-id="' + gId + '" title="' + _escM(_t('panel.map.renameHint', 'Double-click to rename')) + '">' + _escM(gPoi.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
           + '<span class="mp-poi-label">' + _escM(gInfo ? gInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
-          + '<button type="button" class="mp-poi-forecast" title="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" aria-label="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" data-weather-lat="' + gPoi.lat + '" data-weather-lon="' + gPoi.lon + '">' + ICO_WEATHER + '</button>'
           + '<div class="mp-poi-actions">'
           + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-poi-rename-btn" title="' + _escM(_t('common.edit', 'Edit')) + '" aria-label="' + _escM(_t('common.edit', 'Edit')) + '" data-poi-id="' + gId + '">' + ICO_EDIT + '</button>'
           + '<button type="button" class="panel-icon-btn-sm mp-icon-btn danger mp-poi-delete-btn" title="' + _escM(_t('common.delete', 'Delete')) + '" aria-label="' + _escM(_t('common.delete', 'Delete')) + '" data-poi-id="' + gId + '">' + ICO_TRASH + '</button>'
@@ -3444,7 +3443,6 @@ import {
           + _poiTypeIconHtml('data-wp-idx="' + pIdx + '"', ptInfo ? ptInfo.icon : '📍', pWp.name || 'Waypoint')
           + '<div class="mp-poi-name" data-wp-idx="' + pIdx + '">' + _escM(pWp.name || 'Waypoint') + '</div>'
           + '<span class="mp-poi-label">' + _escM(ptInfo ? ptInfo.label : 'poi') + '</span>'
-          + '<button type="button" class="mp-poi-forecast" title="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" aria-label="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" data-weather-lat="' + pWp.lat + '" data-weather-lon="' + pWp.lon + '">' + ICO_WEATHER + '</button>'
           + '<div class="mp-poi-actions">'
           + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-edit-btn" title="' + _escM(_t('common.edit', 'Edit')) + '" aria-label="' + _escM(_t('common.edit', 'Edit')) + '" data-wp-idx="' + pIdx + '">' + ICO_EDIT + '</button>'
           + '<button type="button" class="panel-icon-btn-sm mp-icon-btn danger mp-delete-btn" title="' + _escM(_t('common.delete', 'Delete')) + '" aria-label="' + _escM(_t('common.delete', 'Delete')) + '" data-wp-idx="' + pIdx + '">' + ICO_TRASH + '</button>'
@@ -3529,7 +3527,6 @@ import {
     for (var pi = 0; pi < poiItems.length; pi++) {
       poiItems[pi].addEventListener('click', function (e) {
         if (e.target && e.target.closest && e.target.closest('.mp-poi-actions')) return;
-        if (e.target && e.target.closest && e.target.closest('.mp-poi-forecast')) return;
         // The icon opens the type picker — it must not also fly the map.
         if (e.target && e.target.closest && e.target.closest('.mp-poi-icon-btn')) return;
         var lat = parseFloat(this.getAttribute('data-wp-lat'));
@@ -3561,15 +3558,6 @@ import {
     var weatherBtns = routeStopsEl ? routeStopsEl.querySelectorAll('.mp-weather-btn') : [];
     for (var wb = 0; wb < weatherBtns.length; wb++) {
       weatherBtns[wb].addEventListener('click', function (e) {
-        e.stopPropagation();
-        var lat = parseFloat(this.getAttribute('data-weather-lat'));
-        var lon = parseFloat(this.getAttribute('data-weather-lon'));
-        _openWeather(lat, lon);
-      });
-    }
-    var poiWeatherBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi-forecast') : [];
-    for (var pwb = 0; pwb < poiWeatherBtns.length; pwb++) {
-      poiWeatherBtns[pwb].addEventListener('click', function (e) {
         e.stopPropagation();
         var lat = parseFloat(this.getAttribute('data-weather-lat'));
         var lon = parseFloat(this.getAttribute('data-weather-lon'));
@@ -3636,7 +3624,7 @@ import {
     var globalPoiRows = poiListEl ? poiListEl.querySelectorAll('.mp-poi.is-global[data-poi-id]') : [];
     for (var gpr = 0; gpr < globalPoiRows.length; gpr++) {
       globalPoiRows[gpr].addEventListener('click', function (e) {
-        if (e.target && e.target.closest && (e.target.closest('.mp-poi-actions') || e.target.closest('.mp-poi-forecast') || e.target.closest('.mp-poi-icon-btn'))) return;
+        if (e.target && e.target.closest && (e.target.closest('.mp-poi-actions') || e.target.closest('.mp-poi-icon-btn'))) return;
         var id = this.getAttribute('data-poi-id');
         var lat = parseFloat(this.getAttribute('data-poi-lat'));
         var lon = parseFloat(this.getAttribute('data-poi-lon'));

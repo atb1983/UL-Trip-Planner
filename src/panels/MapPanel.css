@@ -820,15 +820,6 @@
   text-transform: uppercase; letter-spacing: 0.4px;
   color: var(--text-tertiary, #64748b); opacity: 0.7;
 }
-.mp-poi-forecast {
-  display: inline-flex; align-items: center; justify-content: center;
-  padding: 3px 6px; border-radius: 4px;
-  background: rgba(6,182,212,0.08);
-  border: 1px solid rgba(6,182,212,0.18);
-  color: var(--accent, #06b6d4);
-  cursor: pointer; transition: all 0.12s;
-}
-.mp-poi-forecast:hover { background: rgba(6,182,212,0.18); }
 .mp-poi-actions {
   display: flex; gap: 2px; flex-shrink: 0;
 }
@@ -1437,52 +1428,82 @@
 /* ── Waypoint point-type picker (user request) ────────────────── */
 .mp-wp-type-picker {
   flex-basis: 100%; width: 100%;
-  display: flex; flex-direction: column; gap: 6px;
-  padding: 6px 0 4px;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 8px; margin-top: 2px;
+  background: linear-gradient(180deg, rgba(15,23,42,0.72), rgba(15,23,42,0.42));
+  border: 1px solid rgba(148,163,184,0.14);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
 }
 .mp-wp-type-picker-label {
-  font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px;
-  color: var(--text-tertiary, #94a3b8);
+  font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px;
+  color: #94a3b8; padding: 0 2px;
 }
 .mp-wp-type-grid {
-  display: flex; flex-wrap: wrap; gap: 6px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
 }
 .mp-wp-type-opt {
-  display: inline-flex; align-items: center; gap: 5px;
+  --wpt-tint: 148,163,184;
+  --wpt-fg: #e2e8f0;
+  display: inline-flex; align-items: center; gap: 7px;
   font: inherit; cursor: pointer;
-  padding: 5px 9px; border-radius: 8px; min-height: 34px;
+  padding: 6px 8px; border-radius: 9px; min-height: 36px;
   margin: 0; /* neutralize the legacy unscoped `button { margin-top: 25px }`
                 leak — the picker lives in the body-appended popover, where
                 `.mp-sidebar button { margin: 0 }` no longer matches
                 (AGENTS.md §5.2, same fix as .mp-wp-ctx-item). */
-  border: 1px solid rgba(255,255,255,0.1); background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(148,163,184,0.12); background: rgba(255,255,255,0.03);
   color: var(--text-secondary, #cbd5e1); font-size: 11px; font-weight: 700;
-  transition: all 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  text-align: left; min-width: 0;
 }
-.mp-wp-type-opt:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.4); }
-.mp-wp-type-opt:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px; }
+.mp-wp-type-opt:hover {
+  background: rgba(var(--wpt-tint), 0.1);
+  border-color: rgba(var(--wpt-tint), 0.28);
+  color: var(--wpt-fg);
+}
+.mp-wp-type-opt:focus-visible { outline: 2px solid rgba(var(--wpt-tint), 0.55); outline-offset: 1px; }
 .mp-wp-type-opt.active {
-  background: rgba(6,182,212,0.18); border-color: var(--accent, #06b6d4); color: #fff;
+  background: rgba(var(--wpt-tint), 0.16);
+  border-color: rgba(var(--wpt-tint), 0.42);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(var(--wpt-tint), 0.12);
 }
-.mp-wp-type-opt-ico { font-size: 14px; line-height: 1; }
+.mp-wp-type-opt-ico {
+  width: 24px; height: 24px; border-radius: 7px; flex: 0 0 24px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; line-height: 1;
+  background: rgba(var(--wpt-tint), 0.12);
+  box-shadow: inset 0 0 0 1px rgba(var(--wpt-tint), 0.16);
+}
+.mp-wp-type-opt-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-wp-type-opt[data-point-type-key=""] { --wpt-tint: 148,163,184; --wpt-fg: #e2e8f0; }
+.mp-wp-type-opt[data-point-type-key="landmark"] { --wpt-tint: 251,191,36; --wpt-fg: #fde68a; }
+.mp-wp-type-opt[data-point-type-key="water"] { --wpt-tint: 56,189,248; --wpt-fg: #bae6fd; }
+.mp-wp-type-opt[data-point-type-key="shelter"] { --wpt-tint: 168,85,247; --wpt-fg: #ddd6fe; }
+.mp-wp-type-opt[data-point-type-key="food"] { --wpt-tint: 251,146,60; --wpt-fg: #fed7aa; }
+.mp-wp-type-opt[data-point-type-key="summit"] { --wpt-tint: 244,114,182; --wpt-fg: #fbcfe8; }
+.mp-wp-type-opt[data-point-type-key="trailhead"] { --wpt-tint: 74,222,128; --wpt-fg: #bbf7d0; }
+.mp-wp-type-opt[data-point-type-key="hazard"] { --wpt-tint: 248,113,113; --wpt-fg: #fecaca; }
 .mp-wp-type-custom-row {
   display: flex; align-items: center; gap: 6px;
 }
 .mp-wp-type-custom-input {
   flex: 1; min-width: 0; box-sizing: border-box;
-  background: rgba(0,0,0,0.4); color: var(--text-primary, #f8fafc);
-  border: 1px solid rgba(56,189,248,0.35); border-radius: var(--radius-sm, 6px);
-  font: inherit; font-size: 11px; padding: 5px 8px; min-height: 34px;
+  background: rgba(2,6,23,0.35); color: var(--text-primary, #f8fafc);
+  border: 1px solid rgba(148,163,184,0.18); border-radius: 8px;
+  font: inherit; font-size: 11px; padding: 6px 10px; min-height: 36px;
 }
-.mp-wp-type-custom-input:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px; }
+.mp-wp-type-custom-input::placeholder { color: #64748b; }
+.mp-wp-type-custom-input:focus-visible { outline: 2px solid rgba(56,189,248,0.5); outline-offset: 1px; border-color: rgba(56,189,248,0.35); }
 .mp-wp-type-clear {
-  flex-shrink: 0; width: 32px; height: 34px; border-radius: 6px;
+  flex-shrink: 0; width: 36px; height: 36px; border-radius: 8px;
   margin: 0; /* neutralize the legacy unscoped `button { margin-top: 25px }`
                 leak (AGENTS.md §5.2, same fix as .mp-wp-type-opt). */
-  border: 1px solid rgba(239,68,68,0.35); background: transparent;
-  color: var(--critical, #ef4444); cursor: pointer; font-size: 13px;
+  border: 1px solid rgba(248,113,113,0.28); background: rgba(248,113,113,0.06);
+  color: #fca5a5; cursor: pointer; font-size: 13px;
 }
-.mp-wp-type-clear:hover { background: rgba(239,68,68,0.12); }
+.mp-wp-type-clear:hover { background: rgba(248,113,113,0.14); color: #fecaca; }
 
 /* Type-picker sublevel inside the waypoint context popover ("Set type").
    The popover swaps its content to the picker + a back item instead of
@@ -1491,16 +1512,16 @@
   display: flex; flex-direction: column;
 }
 .mp-wp-type-submenu .mp-wp-type-picker {
-  flex-basis: auto; width: 238px; max-width: calc(100vw - 32px);
-  box-sizing: border-box; padding: 8px 10px 10px;
+  flex-basis: auto; width: 272px; max-width: calc(100vw - 32px);
+  box-sizing: border-box; padding: 10px;
 }
 .mp-wp-type-submenu .mp-wp-type-picker-label { padding: 0 2px 2px; }
 
 /* The SAME picker hosted by the row icon's popover: that surface has no submenu
    wrapper, so it declares the picker's box itself (one shared width). */
 .mp-poi-type-popover .mp-wp-type-picker {
-  width: 238px; max-width: calc(100vw - 32px);
-  box-sizing: border-box; padding: 8px 10px 10px;
+  width: 272px; max-width: calc(100vw - 32px);
+  box-sizing: border-box; padding: 10px;
 }
 .mp-poi-type-popover .mp-wp-type-picker-label { padding: 0 2px 2px; }
 .mp-wp-type-back { color: var(--text-secondary, #cbd5e1); }

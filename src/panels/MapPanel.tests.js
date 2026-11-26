@@ -6938,9 +6938,8 @@ async function runTests() {
   t.equal(weatherUrl(0, 0), '', 'the (0,0) placeholder is not a place (same rule the step flyTo guard uses)');
   t.assert(/function _openWeather\(lat, lon\) \{[\s\S]{0,200}?var url = _weatherUrl\(lat, lon\);/.test(mpBootSrc),
     'every weather button opens through that one builder');
-  t.assert(/mp-weather-btn[\s\S]{0,420}?data-weather-lat="' \+ rWp\.lat/.test(mpTypeSrc)
-    && /mp-poi-forecast[\s\S]{0,420}?data-weather-lon="' \+ gPoi\.lon/.test(mpTypeSrc),
-    'the stop and POI rows carry the coordinates of THAT row into the button');
+  t.assert(/mp-weather-btn[\s\S]{0,420}?data-weather-lat="' \+ rWp\.lat/.test(mpTypeSrc),
+    'the stop row carries the coordinates of THAT row into the weather button');
   t.assert(/body\.querySelectorAll\('\.mp-step-forecast'\)[\s\S]{0,300}?_openWeather\(parseFloat\(this\.getAttribute\('data-step-forecast-lat'\)\)[\s\S]{0,120}?data-step-forecast-lon/.test(mpBootSrc),
     '...and a step row forecasts the step\'s own point');
 
