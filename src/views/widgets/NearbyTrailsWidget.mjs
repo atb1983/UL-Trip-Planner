@@ -581,18 +581,21 @@ function _renderHeader(nextSrc) {
     : '';
   if (typeof window !== 'undefined' && window.BaseWidget &&
       typeof window.BaseWidget.header === 'function') {
-    return window.BaseWidget.header('📍', 'Nearby Trails POIs', meta, {
+    // 🧭, not 📍 (user request 2026-11-26: "use a distinct emoji"): the pin is
+    // the app's generic place marker and reads as any map surface, while this
+    // card is about FINDING what is around the route.
+    return window.BaseWidget.header('🧭', 'Nearby Trails POIs', meta, {
       titleId: 'nearby-trails-title',
       i18nKey: 'widget.title.nearbyTrails'
     });
   }
-  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">📍</span><span class="w-title" id="nearby-trails-title">Nearby Trails POIs</span>' + meta + '</div>';
+  return '<div class="w-h"><span class="w-emoji" aria-hidden="true">🧭</span><span class="w-title" id="nearby-trails-title">Nearby Trails POIs</span>' + meta + '</div>';
 }
 
 function _renderMiniPreview(nextSrc) {
   if (!nextSrc) {
     return '<div class="wr-mini-preview" aria-hidden="true">'
-      + '<div class="wr-mini-capsule"><span>📍</span> <strong>No POI sources yet</strong></div>'
+      + '<div class="wr-mini-capsule"><span>🧭</span> <strong>No POI sources yet</strong></div>'
       + '</div>';
   }
   var kmTxt = nextSrc.km != null ? ' (' + _fmtKm(nextSrc.km) + ' km)' : '';
