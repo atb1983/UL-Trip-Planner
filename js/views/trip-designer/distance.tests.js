@@ -352,9 +352,12 @@ check('a manual route states the POIs beside its line and opens them on the map'
   assert.ok(optsSeen[0] && optsSeen[0].readOnly === true,
     'as the READ-ONLY viewer, never an editor (got ' + JSON.stringify(optsSeen[0]) + ')');
   const wps = (opened[0] && opened[0].waypoints) || [];
-  assert.strictEqual(wps.length, 2, 'with the base and the POI (got ' + wps.length + ')');
-  assert.strictEqual(wps[0].lat, 40.0, 'base first, so the view can frame the pair');
-  assert.strictEqual(wps[1].name, 'Fuente', 'then the place it counted');
+  assert.strictEqual(wps.length, 1, 'the user location is the only STOP it seeds (got ' + wps.length + ')');
+  assert.strictEqual(wps[0].lat, 40.0, 'the base, so the frame has the user in it');
+  const focus = (opened[0] && opened[0].focusPois) || [];
+  assert.strictEqual(focus.length, 1, 'and the counted place is framed, not seeded (got ' + focus.length + ')');
+  assert.strictEqual(focus[0].name, 'Fuente', 'with the place it counted');
+  assert.strictEqual(focus[0].lat, 40.05, 'at its own coordinates');
 });
 
 // THE CHAIN IS THE ROUTE when no handle exists (user report 2026-11-26: "it is
@@ -381,8 +384,12 @@ check('a manual chain with no route handle still counts the POIs beside it', () 
   assert.ok(String(chip.textContent).indexOf('1') !== -1,
     'and the place beside it is counted (got ' + chip.textContent + ')');
   chip.trigger('click');
+  const focus = (opened[0] && opened[0].focusPois) || [];
+  assert.strictEqual(focus.length, 1, 'the map frames the counted place (got ' + focus.length + ')');
   const wps = (opened[0] && opened[0].waypoints) || [];
-  assert.strictEqual(wps.length, 2, 'the map opens on base + POI (got ' + wps.length + ')');
+  assert.strictEqual(wps.length, 1, 'the user location stays the only stop (got ' + wps.length + ')');
+  assert.strictEqual(wps[0].lat, 40.0, 'taken from the chain it measured');
+  assert.strictEqual(focus[0].lat, 40.015, 'framed at the place\'s own coordinates');
 });
 
 check('no POIs beside the line leaves the fact hidden and inert', () => {

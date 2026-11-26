@@ -420,6 +420,12 @@ import {
   var _newRouteMode = false;       // true when mounted as a fresh "New Route" drill-in from SavedRoutes
   var _readOnlyMode = false;       // true for simple viewer mounts (e.g. Favourite locations)
   var _viewerRouteId = null;       // saved-route id a VIEWER mount was handed (props.routeId) — the More menu's Plan-a-trip handoff, never an edit target
+  // Coordinates the caller POINTS AT (props.focusPois): framed with the
+  // mount's waypoints so the open view covers them, but never seeded as
+  // waypoints — each one is already a row in this panel's own POI list, and
+  // seeding it painted and listed the same place twice (user report
+  // 2026-11-26: "we are duplicating the POI when tapping here").
+  var _focusPois = [];
   var _editRouteId = null;         // saved-route id being edited (designer/SavedRoutes drill-in) — save overrides it
   var _editRouteName = '';         // saved route name preserved across an edit save (single source of truth)
   var _routeTitle = '';            // editable route title (sidebar header) — overrides the derived name on save
@@ -4733,6 +4739,7 @@ import {
     // Reset per mount: only the viewer branch below may claim a route id, and a
     // later editable mount must never inherit a previous viewer's route.
     _viewerRouteId = null;
+    _focusPois = [];
     if (wasReadOnlyMode && !_readOnlyMode && !_newRouteMode
         && !(props && Array.isArray(props.waypoints))) {
       // A normal map mount after the Favourite viewer starts clean instead of
@@ -4774,6 +4781,16 @@ import {
       // target above (a viewer must never save over it): the More menu's
       // "Plan a trip" offers the same designer handoff Saved Routes runs.
       _viewerRouteId = (props && props.routeId) ? String(props.routeId) : null;
+      if (props && Array.isArray(props.focusPois)) {
+        for (var fpI = 0; fpI < props.focusPois.length; fpI++) {
+          var fpSrc = props.focusPois[fpI];
+          var fpLa = parseFloat(fpSrc && fpSrc.lat);
+          var fpLo = parseFloat(fpSrc && fpSrc.lon);
+          if (isFinite(fpLa) && isFinite(fpLo)) {
+            _focusPois.push({ lat: fpLa, lon: fpLo, name: String((fpSrc && fpSrc.name) || '') });
+          }
+        }
+      }
       if (props && Array.isArray(props.waypoints)) {
         for (var ri = 0; ri < props.waypoints.length; ri++) {
           var readOnlyWp = props.waypoints[ri];
@@ -5440,7 +5457,7 @@ import {
             _pushElevationData(_routeFeature);
             _renderRouteDetails();
             _updateFooterState();
-          } else if (_panelState.waypoints.length) {
+          } else if (_panelState.waypoints.length || _focusPois.length) {
             // No routed geometry (waypoint-only route, or a read-only viewer
             // with no routeFeature): draw a straight line through the
             // waypoints so the full map shows the route the preview showed
@@ -5459,7 +5476,30 @@ import {
               if (!m) return;
               try { if (typeof m.invalidateSize === 'function') m.invalidateSize(); } catch (_) {}
               try {
-                if (_panelState.waypoints.length === 1) {
+                if (_focusPois.length) {
+                  // The frame is the mount's waypoints PLUS the places the
+                  // caller pointed at, so a viewer opened on the user's
+                  // location still shows the POIs around it (user request
+                  // 2026-11-26: "zoom to fit in all the near by POIS and the
+                  // user location").
+                  var pts = [];
+                  for (var wf = 0; wf < _panelState.waypoints.length; wf++) {
+                    var wfp = _panelState.waypoints[wf] || {};
+                    var wfLa = parseFloat(wfp.lat), wfLo = parseFloat(wfp.lon);
+                    if (isFinite(wfLa) && isFinite(wfLo)) pts.push([wfLa, wfLo]);
+                  }
+                  for (var ff = 0; ff < _focusPois.length; ff++) pts.push([_focusPois[ff].lat, _focusPois[ff].lon]);
+                  var minLa = pts[0][0], maxLa = pts[0][0], minLo = pts[0][1], maxLo = pts[0][1];
+                  for (var pf = 1; pf < pts.length; pf++) {
+                    if (pts[pf][0] < minLa) minLa = pts[pf][0];
+                    if (pts[pf][0] > maxLa) maxLa = pts[pf][0];
+                    if (pts[pf][1] < minLo) minLo = pts[pf][1];
+                    if (pts[pf][1] > maxLo) maxLo = pts[pf][1];
+                  }
+                  // maxZoom keeps two places metres apart from framing one
+                  // street: fit, but never closer than a neighbourhood.
+                  m.fitBounds([[minLa, minLo], [maxLa, maxLo]], { padding: [30, 30], maxZoom: 15 });
+                } else if (_panelState.waypoints.length === 1) {
                   var sw = _panelState.waypoints[0];
                   m.setView([sw.lat, sw.lon], 13);
                 } else if (m._mpWpGroup && typeof m._mpWpGroup.getBounds === 'function') {

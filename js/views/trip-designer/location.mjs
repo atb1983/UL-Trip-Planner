@@ -1261,11 +1261,32 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   }
   var counts = {};
   var order = [];
-  var mapPts = [];
+  // What the tap FRAMES — never what it seeds. Every one of these places is
+  // already a row in the map panel (a saved POI from the library, or a tagged
+  // waypoint of the trip), so sending them as waypoints listed each of them
+  // twice: once as the user's place, once as a stop this viewer had just
+  // invented (user report 2026-11-26: "we are duplicating the POI when tapping
+  // here"). The chip hands over coordinates to FIT TO; the panel keeps its own
+  // list.
+  var focusPois = [];
+  var focusSeen = {};
+  // Only the SAVED places are sent to the map: they are the rows the panel
+  // lists, so framing them cannot name a place the list does not show. A
+  // tagged waypoint is already on the trip's own chain, and the count says so.
   var basePt = null;
   for (var bi = 0; bi < wps.length; bi++) {
     var bw = wps[bi] || {};
     if (!basePt && typeof bw.lat === 'number' && typeof bw.lon === 'number') basePt = bw;
+  }
+  // One focus point per PLACE: the same spring can arrive once as a tagged
+  // waypoint and once as a saved POI, and two identical coordinates are one
+  // frame. ~5 m, the dedupe the saved-route row uses.
+  function _addFocus(p) {
+    if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') return;
+    var key = Math.round(p.lat * 10000) + ',' + Math.round(p.lon * 10000);
+    if (focusSeen[key]) return;
+    focusSeen[key] = true;
+    focusPois.push({ lat: p.lat, lon: p.lon, name: String(p.name || ''), pointType: p.pointType || '' });
   }
   function _countIco(ico) {
     if (!ico) return;
@@ -1276,10 +1297,6 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
     var wpIco = (RU && typeof RU.pointTypeIcon === 'function') ? RU.pointTypeIcon(wps[wi] || {}) : null;
     if (!wpIco) continue;
     _countIco(wpIco);
-    var wpt = wps[wi] || {};
-    if (typeof wpt.lat === 'number' && typeof wpt.lon === 'number') {
-      mapPts.push({ lat: wpt.lat, lon: wpt.lon, name: String(wpt.name || ''), pointType: wpt.pointType || '', type: 'waypt' });
-    }
   }
   if (RU && typeof RU.routePoisNearby === 'function' && wps.length) {
     try {
@@ -1289,9 +1306,7 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
         if (!poi) continue;
         var poiIco = (typeof RU.pointTypeIcon === 'function' ? RU.pointTypeIcon(poi) : null) || '\uD83D\uDCCD';
         _countIco(poiIco);
-        if (typeof poi.lat === 'number' && typeof poi.lon === 'number') {
-          mapPts.push({ lat: poi.lat, lon: poi.lon, name: String(poi.name || ''), pointType: poi.pointType || '', type: 'waypt' });
-        }
+        _addFocus(poi);
       }
     } catch (_) { /* no saved places — the tagged counts stand */ }
   }
@@ -1309,19 +1324,22 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
     : _txt('designer.where.facts.poisNearby', 'POIs near by');
   _set(poiEl, poiText ? (poiText + ' ' + poiWord) : '',
     _txt('designer.where.facts.poisNearbyTitle', 'Points of interest near by'));
-  // TAPPING THE FACTS OPENS THE FULL MAP ON THEM (user request 2026-11-26): the
-  // base plus every point the chip just counted, so the drill-in frames exactly
-  // what was named. It is the designer's own fullscreen map (tdOpenRouteInMap),
-  // not a second surface.
+  // TAPPING THE FACTS OPENS THE FULL MAP ON THEM (user request 2026-11-26): a
+  // READ-ONLY viewer framed on the user's location plus the places the chip
+  // just counted, so the drill-in frames exactly what was named. It is the
+  // designer's own fullscreen map (tdOpenRouteInMap), not a second surface —
+  // and the places ride `focusPois`, never `waypoints`, so the panel frames
+  // them without inventing a stop for each (see focusPois above).
   if (poiEl && typeof poiEl.setAttribute === 'function') {
+    var viewerWps = [];
     if (basePt) {
-      mapPts.unshift({
+      viewerWps.push({
         lat: basePt.lat, lon: basePt.lon, type: 'origin',
         name: String(basePt.name || '') || _txt('designer.where.facts.base', 'Home base')
       });
     }
-    var canOpen = !!(poiText && mapPts.length >= 2 && typeof globalThis.tdOpenRouteInMap === 'function');
-    poiEl._tdPoiMap = canOpen ? { waypoints: mapPts } : null;
+    var canOpen = !!(poiText && focusPois.length && typeof globalThis.tdOpenRouteInMap === 'function');
+    poiEl._tdPoiMap = canOpen ? { waypoints: viewerWps, focusPois: focusPois } : null;
     if (canOpen) {
       poiEl.setAttribute('role', 'button');
       poiEl.setAttribute('tabindex', '0');
