@@ -189,7 +189,10 @@ export const EXPECTED = Object.freeze({
     // RE-ANCHORED 2026-11 (1,350,000 → 1,550,000) same rule: ordinary i18n
     // key-coverage additions pushed the catalog past the backstop (~1,352k)
     // while growthBudget stayed well under limit. Re-set ~15% over current size.
-    charcountMax: 1_550_000,
+    // RE-ANCHORED 2026-11 (1,550,000 → 1,600,000): ongoing EN/ES localization
+    // pushed the catalog past the coarse backstop (~1,551k) with growthBudget
+    // well under limit. Re-set ~3% over current size.
+    charcountMax: 1_600_000,
     // How many characters ONE change may add before it looks like a runaway
     // rather than a feature. Measured: a normal localized feature lands
     // between 150 and 900 characters (the largest in recent history was the

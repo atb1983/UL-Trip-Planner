@@ -229,21 +229,21 @@
     }
     const bodyHtml = `    
       <div class="error-box" style="max-width:100%; width:100%; background:transparent; border:0; border-radius:0; padding:0; color:#eee; box-shadow:none;">
-        <p style="margin:0 0 12px; font-size:13px; line-height:1.6; color:var(--text-secondary,#94a3b8);">
+        <p style="margin:0 0 12px; font-size:13px; line-height:1.6; color:var(--text-secondary,#94a3b8);" data-i18n="reportBug.desc">
           Describe what happened. We read every report and will follow up by email.
         </p>
-        <textarea id="report-bug-text" placeholder="What happened? Steps to reproduce? What did you expect?"
+        <textarea id="report-bug-text" placeholder="What happened? Steps to reproduce? What did you expect?" data-i18n-placeholder="reportBug.placeholder"
           style="width:100%; min-height:160px; background:rgba(0,0,0,0.35); border:1px solid rgba(255,255,255,0.12); border-radius:8px; color:#fff; font-family:inherit; font-size:13px; padding:12px; resize:vertical; box-sizing:border-box; outline:none;"
           onfocus="this.style.borderColor='var(--accent,#06b6d4)'" onblur="this.style.borderColor='rgba(255,255,255,0.12)'"></textarea>
         <div style="display:flex; gap:10px; margin-top:16px;">
           <button type="button" class="ul-cta ul-cta--ghost" style="flex:1;" onclick="globalCloseSharedModal('smc-report-bug')" data-i18n="common.cancel">Cancel</button>
-          <button type="button" id="report-bug-submit-btn" class="ul-cta ul-cta--primary" style="flex:1;" onclick="globalSubmitBugReport()">Submit report</button>
+          <button type="button" id="report-bug-submit-btn" class="ul-cta ul-cta--primary" style="flex:1;" onclick="globalSubmitBugReport()" data-i18n="reportBug.submit">Submit report</button>
         </div>
       </div>`;
     globalShowSharedModal({
       id: 'smc-report-bug',
       icon: '🐛',
-      title: 'REPORT A BUG',
+      title: (window.globalT ? window.globalT('reportBug.title', 'REPORT A BUG') : 'REPORT A BUG'),
       bodyHtml: bodyHtml,
       fullscreen: false
     });
