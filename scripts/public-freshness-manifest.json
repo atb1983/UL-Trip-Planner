@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "c4b084fc2dd4ef1b",
+      "dest": "c397389c636d725f",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -153,7 +153,7 @@
         "src/panels/StatsPanel.css": "cbaa1c17a5039ce7",
         "src/panels/StatsPanel.mjs": "9661b331d31f54f0",
         "src/panels/TravelHelperPanel.css": "ca06984004e1d5e0",
-        "src/panels/TravelHelperPanel.mjs": "71f1c00bb17c7ed3",
+        "src/panels/TravelHelperPanel.mjs": "d543a56e58e0d60b",
         "src/panels/UnitsPanel.css": "fdfbc0b359e1ce52",
         "src/panels/UnitsPanel.mjs": "99922221393d9bf8",
         "src/panels/WeatherConfigPanel.css": "3ccb518201719514",
@@ -236,7 +236,7 @@
         "src/utils/UiKit.html": "5c176ca3e51ea471",
         "src/utils/UiRenderers.html": "7a4c1333619e7082",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "b58aad6adada02fb",
+        "src/utils/ver.html": "e3755e7c9ab4d08a",
         "src/views/ActiveTripView.html": "4137daad9d0f8538",
         "src/views/ActiveTripView.mjs": "34ddda85fcf5b5c6",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -259,7 +259,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "41b6e0bf627fe31d",
+      "dest": "ccac3ea5a4a9b5bc",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -329,7 +329,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "ea2469ba34ae6249",
+      "dest": "c0fff42de9502fb9",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "6e852df271749c76"
