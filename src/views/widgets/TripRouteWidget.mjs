@@ -1330,6 +1330,8 @@
       }
     }
     var doneStops = Number(state.done) || 0;
+    // Before the trip window starts there is no live progress to show.
+    if (win && Date.now() < win.startMs && doneStops === 0 && !state.complete) return '';
     var barPct = (doneStops > 0 || clockPct == null) ? pct : clockPct;
     var pace = 'on';
     if (clockPct != null && doneStops > 0 && !state.complete) {
