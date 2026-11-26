@@ -954,15 +954,16 @@
   background: rgba(255,255,255,0.05);
 }
 #gc-cat-chips .gc-chip::after {
-  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px;
+  content: ''; position: absolute; left: 0; top: 5px; bottom: 5px; width: 2px;
+  border-radius: 2px;
   background: var(--cat-c, var(--accent, #06b6d4));
   box-shadow: none;
-  opacity: 0.22; pointer-events: none;
+  opacity: 0.55; pointer-events: none;
 }
 #gc-cat-chips .gc-chip.active::after {
   background: var(--cat-c, var(--text-accent, #38bdf8));
   box-shadow: none;
-  opacity: 0.6;
+  opacity: 0.95;
 }
 #gc-cat-chips .gc-chip.active {
   border-color: color-mix(in srgb, var(--cat-c, var(--text-accent, #38bdf8)) 50%, transparent);

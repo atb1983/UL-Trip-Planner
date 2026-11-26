@@ -46,6 +46,12 @@
     return String(cat || '').trim();
   }
 
+  function _catColor(cat) {
+    var tx = _tax();
+    if (tx && typeof tx.color === 'function') return tx.color(cat);
+    return '#38bdf8';
+  }
+
   function _esc(str) {
     if (typeof str !== 'string') return String(str || '');
     return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -214,7 +220,8 @@
       for (var j = 0; j < topCats.length; j++) {
         var c = topCats[j];
         var ico = getCatIcon(c);
-        body += '<span class="gc-chip">' + ico + ' ' + _esc(_catLabel(c)) + ' <span class="gc-chip-count">' + stats.categories[c] + '</span></span>';
+        var catC = _catColor(c);
+        body += '<span class="gc-chip" style="--cat-c:' + _esc(catC) + ';border-left:2px solid ' + _esc(catC) + ';padding-left:6px;">' + ico + ' ' + _esc(_catLabel(c)) + ' <span class="gc-chip-count">' + stats.categories[c] + '</span></span>';
       }
       var extraCount = stats.catKeys.length - topCats.length;
       if (extraCount > 0) {

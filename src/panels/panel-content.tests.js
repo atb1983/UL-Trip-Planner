@@ -21785,9 +21785,9 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     t.assert(/#gc-cat-chips \.gc-chip \{[^}]*--cat-c/.test(gcCss)
       && /#gc-cat-chips \.gc-chip:hover \{[^}]*--cat-c/.test(gcCss),
       'category rail chips tint their resting + hover border from --cat-c');
-    t.assert(/#gc-cat-chips \.gc-chip::after \{[\s\S]{0,240}height:\s*3px/.test(gcCss)
+    t.assert(/#gc-cat-chips \.gc-chip::after \{[\s\S]{0,240}width:\s*2px/.test(gcCss)
       && /#gc-cat-chips \.gc-chip\.active::after \{[\s\S]{0,240}--cat-c/.test(gcCss),
-      'category rail chips carry the matching 3px bottom accent bar');
+      'category rail chips carry a canonical left accent line');
     t.assert(/data-cat="all" style="--cat-c:#38bdf8"/.test(readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8')),
       'All Items stamps --cat-c (taxonomy cyan); named chips use _catColor(GearTaxonomy)');
     t.assert(/#gc-cat-chips \.gc-chip \{[\s\S]{0,80}overflow:\s*hidden/.test(gcCss),
