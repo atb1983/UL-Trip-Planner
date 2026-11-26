@@ -6599,6 +6599,19 @@ async function runTests() {
       'rows carry data-brand/weight/temp attrs to sort by any field');
     t.assert(renderedTable.indexOf('data-link="') !== -1,
       'rows carry data-link too, so the Link header sorts by whether a product link exists');
+    // Both directions are STATED on the header, not left to a 4px caret (user
+    // request 2026-11-26: "we need to support sort by a-z and z-a").
+    const thByField = (field) => Array.prototype.slice.call(slotEl.querySelectorAll('th'))
+      .filter((th) => th.getAttribute('data-sort') === field)[0];
+    const nameTh = thByField('name');
+    t.assert(nameTh && nameTh.getAttribute('data-sort-col') === 'Item / Model',
+      'a sortable header carries its column name so the sort wording can name it');
+    t.assert(nameTh && /A–Z/.test(nameTh.getAttribute('title') || ''),
+      'an unsorted header says the next click sorts A–Z (got ' + (nameTh && nameTh.getAttribute('title')) + ')');
+    const tempTh = thByField('temp');
+    t.assert(tempTh && /Best for temperature/.test(tempTh.getAttribute('title') || ''),
+      'the Temp tooltip keeps its column explanation next to the sort action (got '
+      + (tempTh && tempTh.getAttribute('title')) + ')');
     // Brand and Link used to sort but not PERSIST: the hydration whitelist named
     // only the original four fields. Every sortable header is remembered now.
     t.assert(src.indexOf("s.field === 'brand' || s.field === 'link'") !== -1,
@@ -6666,6 +6679,14 @@ async function runTests() {
     t.assert(groupsAsc.length === 2
       && groupsAsc.map((g) => g.join(',')).join('|') === 'Mango Pot,Zulu Pot|Apple Tent,Zebra Tent',
       'each group keeps its own rows, sorted A–Z inside it (got ' + groupsAsc.map((g) => g.join(',')).join('|') + ')');
+    // The header names the click that REVERSES the current direction, so the
+    // Z–A half is reachable by intent rather than by experiment.
+    const activeNameTh = () => Array.prototype.slice.call(slotEl.querySelectorAll('th'))
+      .filter((th) => th.getAttribute('data-sort') === 'name')[0];
+    t.assert(/Z–A/.test((activeNameTh() || {}).getAttribute
+      ? (activeNameTh().getAttribute('title') || '') : ''),
+      'an ascending column advertises the Z–A click that reverses it (got '
+      + (activeNameTh() && activeNameTh().getAttribute('title')) + ')');
     // The mock DOM does not parse table rows into nodes, so the click path
     // cannot be dispatched here; it is pinned as a source contract directly
     // above (doSort flips asc → desc). What IS behavioural is the reverse
@@ -22381,7 +22402,10 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     // Link was the one header with no sort (it now sorts by presence — user
     // request 2026-11-26: "allow me to sort by any header"), so the read is the
     // sortable form, not a bare title.
-    const linkTh = thHtml.match(/<th data-sort="link"[^>]*title="Product link"[^>]*>([\s\S]*?)<\/th>/);
+    // The header's tooltip now names the next sort click and keeps "Product
+    // link" as its trailing explanation, so the read is a substring, not an
+    // exact title (user request 2026-11-26: sort by a-z and z-a).
+    const linkTh = thHtml.match(/<th data-sort="link"[^>]*title="[^"]*Product link"[^>]*>([\s\S]*?)<\/th>/);
     t.assert(!!linkTh && /aria-hidden="true"/.test(linkTh[1]) && linkTh[1].indexOf('>Link<') !== -1
       && typeof UL_ICONS.svgLink === 'string',
       'the Link header carries its mark and is sortable like the rest');

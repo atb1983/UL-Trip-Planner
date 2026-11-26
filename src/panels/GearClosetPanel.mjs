@@ -2490,9 +2490,20 @@
   //   opts = { sort, icon, title, key, label }
   function _thCol(opts) {
     var attrs = '';
-    if (opts.sort) attrs += ' data-sort="' + _esc(opts.sort) + '" aria-sort="none"';
-    if (opts.title) attrs += ' title="' + _esc(opts.title) + '"';
     var text = _t(opts.key, opts.label);
+    if (opts.sort) {
+      // A sortable header is a CONTROL, not just a label: its tooltip and
+      // accessible name say what the next click does (user request
+      // 2026-11-26: "we need to support sort by a-z and z-a"). A new column
+      // starts A–Z and re-clicking it flips to Z–A; `applySort` rewrites both
+      // strings so they always name the direction the NEXT click produces.
+      var action = _t('panel.gearCloset.sortAtoZ', 'Sort {column} A–Z').replace('{column}', text);
+      attrs += ' data-sort="' + _esc(opts.sort) + '" aria-sort="none" data-sort-col="' + _esc(text) + '"';
+      // Temp and Link explain what their column means; that explanation stays
+      // part of the tooltip rather than being overwritten by the sort action.
+      if (opts.title) attrs += ' data-sort-base="' + _esc(opts.title) + '"';
+      attrs += ' title="' + _esc(opts.title ? (action + ' · ' + opts.title) : action) + '"';
+    } else if (opts.title) attrs += ' title="' + _esc(opts.title) + '"';
     var glyph = (window.UL_ICONS && window.UL_ICONS[opts.icon]) || '';
     if (!glyph) return '<th' + attrs + '>' + text + '</th>';
     return '<th' + attrs + '><span class="gc-th-lbl">'
@@ -4712,6 +4723,18 @@
         var isActive = sortKey === key;
         ths[hi].setAttribute('aria-sort', isActive ? (desc ? 'descending' : 'ascending') : 'none');
         if (ths[hi].classList) ths[hi].classList.toggle('sorted', isActive);
+        // Name the NEXT click, not the current state: an inactive column starts
+        // A–Z, the active one offers the opposite of where it now sits. Without
+        // this the reverse direction existed only as a second click nobody was
+        // told about (user request 2026-11-26: sort by a-z and z-a).
+        var nextDesc = !(isActive && desc);
+        var action = _t(nextDesc ? 'panel.gearCloset.sortAtoZ' : 'panel.gearCloset.sortZtoA',
+          nextDesc ? 'Sort {column} A–Z' : 'Sort {column} Z–A');
+        var colText = ths[hi].getAttribute ? (ths[hi].getAttribute('data-sort-col') || '') : '';
+        action = action.replace('{column}', colText);
+        var baseTitle = ths[hi].getAttribute ? (ths[hi].getAttribute('data-sort-base') || '') : '';
+        ths[hi].setAttribute('title', baseTitle ? (action + ' · ' + baseTitle) : action);
+        ths[hi].setAttribute('aria-label', action);
       }
       if (gridEl && !_sortGrouped(gridEl, 'gc-card', key, desc)) _flatSort(gridEl, 'gc-card', key, desc);
       // EVERY rendered table, not just the first match: the condensed and full
