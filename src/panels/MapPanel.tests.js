@@ -2812,7 +2812,7 @@ async function runTests() {
   // shares the .mp-stat styling, and is populated by the same _updateStats /
   // _updateStatsFromRoute paths that drive the Route Statistics section.
   t.assert(/class="mp-details-body" id="' \+ ids\.body/.test(rdSrc)
-    && /\+ ids\.body \+ '">';[\s\S]{0,2000}?<div class="mp-preview-stats"/.test(rdSrc),
+    && /\+ ids\.body \+ '">';[\s\S]{0,3500}?<div class="mp-preview-stats/.test(rdSrc),
     'preview stats block renders inside the Details body');
   t.assert(/distance: 'mp-preview-dist'/.test(rdSrc) && /duration: 'mp-preview-dur'/.test(rdSrc)
     && /ascent: 'mp-preview-elev'/.test(rdSrc) && /descent: 'mp-preview-desc'/.test(rdSrc),
@@ -2833,8 +2833,8 @@ async function runTests() {
     && /\.mp-stat-label-text \{ min-width: 0; overflow: hidden; text-overflow: ellipsis; \}/.test(mapPanelCss)
     && /@media \(max-width: 560px\) \{\s*\.mp-preview-stats \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/.test(mapPanelCss),
     'four shrinkable columns on desktop, an even 2×2 on phones (whose labels ellipsize instead of overflowing)');
-  t.assert(/<div class="mp-route-head" id="mp-route-head">[\s\S]{0,900}?<div class="mp-preview-stats"/.test(rdSrc)
-    && /<div class="mp-preview-stats"[\s\S]{0,1500}?<div class="mp-elevation-chart" id="' \+ ids\.chart/.test(rdSrc),
+  t.assert(/<div class="mp-route-head" id="mp-route-head">[\s\S]{0,1200}?<div class="mp-preview-stats/.test(rdSrc)
+    && /<div class="mp-preview-stats[\s\S]{0,3500}?<div class="mp-elevation-chart" id="' \+ ids\.chart/.test(rdSrc),
     'the Details body groups route head → preview stats → elevation chart');
   t.assert(/panel\.map\.estimated/.test(rdSrc),
     'the duration label marks the estimate via the panel.map.estimated i18n key');

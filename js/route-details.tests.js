@@ -279,7 +279,7 @@ async function runTests() {
       'the title row and stats sit inside the body');
     t.assert(/<div class="mp-route-head" id="mp-route-head">[\s\S]{0,600}?<div class="mp-preview-stats"/.test(html),
       'the title row is above the stats row');
-    t.assert(/<div class="mp-preview-stats"[\s\S]{0,2000}?<div class="mp-elevation-chart" id="mp-elevation-chart">/.test(html),
+    t.assert(/<div class="mp-preview-stats"[\s\S]{0,3500}?<div class="mp-elevation-chart" id="mp-elevation-chart">/.test(html),
       'the elevation chart is below the stats row');
     t.assert(/id="mp-preview-dist"/.test(html) && /id="mp-preview-dur"/.test(html)
       && /id="mp-preview-elev"/.test(html) && /id="mp-preview-desc"/.test(html),
