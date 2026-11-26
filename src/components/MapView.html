@@ -189,42 +189,56 @@
   /* ── Map right-click context popover ─────────────────────────── */
   .map-ctx-popover {
     position: absolute; z-index: 6000;
-    background: rgba(15,20,35,0.97);
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: var(--radius-sm, 8px);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.6);
-    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-    min-width: 160px; overflow: hidden;
+    background: linear-gradient(180deg, rgba(18, 24, 40, 0.98), rgba(12, 16, 28, 0.98));
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    box-shadow: 0 14px 36px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.03) inset;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    min-width: 196px; overflow: hidden; padding: 4px;
   }
-  .map-ctx-popover:not(.hidden) {
-    animation: mpCtxPopIn 0.16s cubic-bezier(0.4, 0, 0.2, 1);
-  }
-  @keyframes mpCtxPopIn {
-    from { opacity: 0; transform: scale(0.92); }
-    to   { opacity: 1; transform: scale(1); }
-  }
+  .map-ctx-popover:not(.hidden) { animation: mpCtxPopIn 0.16s cubic-bezier(0.4, 0, 0.2, 1); }
+  @keyframes mpCtxPopIn { from { opacity: 0; transform: translateY(-2px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
   .map-ctx-popover.hidden { display: none; }
   .map-ctx-item {
-    display: flex; align-items: center; gap: 8px;
-    padding: 9px 14px; font-size: 11px; font-weight: 700;
-    color: #e2e8f0; cursor: pointer;
-    border: none; background: transparent; width: 100%;
-    margin: 0;
-    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1); font-family: inherit;
-    white-space: nowrap;
+    --ctx-tint: 148, 163, 184;
+    --ctx-tint-fg: #e2e8f0;
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 10px; font-size: 11px; font-weight: 700;
+    color: #cbd5e1; cursor: pointer;
+    border: 0; background: transparent; width: 100%;
+    margin: 0; border-radius: 8px;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease; font-family: inherit;
+    white-space: nowrap; text-align: left;
   }
-  .map-ctx-item:hover { background: rgba(6,182,212,0.12); color: #06b6d4; padding-left: 18px; }
-  .map-ctx-item:active { background: rgba(6,182,212,0.2); transition: all 0.06s ease; }
-  .map-ctx-item:first-child { border-radius: 8px 8px 0 0; }
-  .map-ctx-item:last-child { border-radius: 0 0 8px 8px; }
-  .map-ctx-separator {
-    height: 1px; margin: 4px 10px;
-    background: rgba(255,255,255,0.08);
+  .map-ctx-item > span[aria-hidden="true"] {
+    width: 24px; height: 24px; border-radius: 7px; flex: 0 0 24px;
+    display: inline-flex; align-items: center; justify-content: center;
+    color: rgb(var(--ctx-tint));
+    background: rgba(var(--ctx-tint), 0.12);
+    box-shadow: inset 0 0 0 1px rgba(var(--ctx-tint), 0.18);
   }
+  .map-ctx-item:hover {
+    background: rgba(var(--ctx-tint), 0.12);
+    color: var(--ctx-tint-fg);
+  }
+  .map-ctx-item:hover > span[aria-hidden="true"] { background: rgba(var(--ctx-tint), 0.18); }
+  .map-ctx-item:active { transform: translateY(0.5px); }
+  .map-ctx-item:focus-visible { outline: 2px solid rgba(var(--ctx-tint), 0.55); outline-offset: 1px; }
+  .map-ctx-item[data-ctx-action="edit-waypoint-type"],
+  .map-ctx-item[data-ctx-action="clear-waypoint-type"] { --ctx-tint: 251, 191, 36; --ctx-tint-fg: #fde68a; }
+  .map-ctx-item[data-ctx-action="copy-coords"] { --ctx-tint: 34, 211, 238; --ctx-tint-fg: #a5f3fc; }
+  .map-ctx-item[data-ctx-action="add-waypoint"] { --ctx-tint: 74, 222, 128; --ctx-tint-fg: #bbf7d0; }
+  .map-ctx-item[data-ctx-action="add-poi"] { --ctx-tint: 45, 212, 191; --ctx-tint-fg: #99f6e4; }
+  .map-ctx-item[data-ctx-action="google-maps"],
+  .map-ctx-item[data-ctx-action="openstreetmap"] { --ctx-tint: 96, 165, 250; --ctx-tint-fg: #bfdbfe; }
+  .map-ctx-item[data-ctx-action="delete-waypoint"] { --ctx-tint: 248, 113, 113; --ctx-tint-fg: #fecaca; }
+  .map-ctx-item[data-ctx-action="delete-waypoint"]:hover { background: rgba(248,113,113,0.14); }
+  .map-ctx-separator { height: 1px; margin: 4px 6px; background: rgba(148,163,184,0.14); }
   .map-ctx-coords {
-    padding: 6px 14px; font-size: 9px; font-weight: 600;
-    color: #64748b; border-bottom: 1px solid rgba(255,255,255,0.06);
+    padding: 8px 10px; margin: 2px 2px 4px; font-size: 10px; font-weight: 700;
+    color: #94a3b8; border-bottom: 1px solid rgba(148,163,184,0.12);
     font-family: 'Sora', monospace; letter-spacing: 0.3px;
+    background: rgba(148,163,184,0.06); border-radius: 8px;
   }
 
   /* ── Inline map: hide old MapView chrome in previews only ──
@@ -302,7 +316,7 @@
             <div class="map-compass-bearing" id="map-compass-bearing">0°</div>
           </div>
           <!-- Right-click context popover (shown on map contextmenu) -->
-          <div class="map-ctx-popover hidden" id="map-ctx-popover" role="menu" aria-label="Map actions">
+          <div class="map-ctx-popover hidden" id="map-ctx-popover" role="menu" aria-label="Map actions" data-i18n-aria-label="map.ctx.actionsAria">
             <div class="map-ctx-coords" id="map-ctx-coords">40.0000, -3.0000</div>
             <!-- Edit type (user request): first menu item, above Copy
                  Coordinates. Only shown when the popover targets an EXISTING
@@ -314,13 +328,13 @@
             <button type="button" class="map-ctx-item" data-ctx-action="edit-waypoint-type" role="menuitem" style="display:none;">
               <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0l-7-7A2 2 0 0 1 3 12V5a2 2 0 0 1 2-2h7a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.6z"></path>'
-      + '<circle cx="7.5" cy="7.5" r="1.2"></circle></svg></span> Edit type
+      + '<circle cx="7.5" cy="7.5" r="1.2"></circle></svg></span> <span data-i18n="map.ctx.editType">Edit type</span>
             </button>
             <button type="button" class="map-ctx-item" data-ctx-action="copy-coords" role="menuitem">
-              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"></rect><rect x="4" y="4" width="11" height="11" rx="2"></rect></svg></span> Copy Coordinates
+              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"></rect><rect x="4" y="4" width="11" height="11" rx="2"></rect></svg></span> <span data-i18n="map.ctx.copyCoords">Copy Coordinates</span>
             </button>
             <button type="button" class="map-ctx-item" data-ctx-action="add-waypoint" role="menuitem">
-              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span> Add as Waypoint
+              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg></span> <span data-i18n="map.ctx.addWaypoint">Add as Waypoint</span>
             </button>
             <!-- Add as POI: saves the clicked point to the global place library.
                  The icon is the SAME inline SVG as the panel's other camp/pitch
@@ -328,22 +342,22 @@
                  fragment is static markup): a font glyph here asked the platform
                  for a text-default pictograph no ordinary font carries. -->
             <button type="button" class="map-ctx-item" data-ctx-action="add-poi" role="menuitem">
-              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4.5 2.5 20h19L12 4.5z"></path><path d="M12 12.5 8.5 20h7L12 12.5z"></path></svg></span> Add as POI
+              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 4.5 2.5 20h19L12 4.5z"></path><path d="M12 12.5 8.5 20h7L12 12.5z"></path></svg></span> <span data-i18n="map.ctx.addPoi">Add as POI</span>
             </button>
             <div class="map-ctx-separator" role="separator"></div>
             <button type="button" class="map-ctx-item" data-ctx-action="google-maps" role="menuitem">
-              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg></span> See on Google Maps
+              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg></span> <span data-i18n="map.ctx.googleMaps">See on Google Maps</span>
             </button>
             <button type="button" class="map-ctx-item" data-ctx-action="openstreetmap" role="menuitem">
-              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg></span> See on OpenStreetMap
+              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path></svg></span> <span data-i18n="map.ctx.openStreetMap">See on OpenStreetMap</span>
             </button>
             <button type="button" class="map-ctx-item" data-ctx-action="delete-waypoint" role="menuitem" style="display:none;">
-              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16"></path><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg></span> Delete Waypoint
+              <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16"></path><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"></path><path d="M10 11v6"></path><path d="M14 11v6"></path></svg></span> <span data-i18n="map.ctx.deleteWaypoint">Delete Waypoint</span>
             </button>
             <button type="button" class="map-ctx-item" data-ctx-action="clear-waypoint-type" role="menuitem" style="display:none;">
               <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0l-7-7A2 2 0 0 1 3 12V5a2 2 0 0 1 2-2h7a2 2 0 0 1 1.4.6l7.2 7.2a2 2 0 0 1 0 2.6z"></path>'
-      + '<circle cx="7.5" cy="7.5" r="1.2"></circle></svg></span> Clear waypoint type
+      + '<circle cx="7.5" cy="7.5" r="1.2"></circle></svg></span> <span data-i18n="map.ctx.clearWaypointType">Clear waypoint type</span>
             </button>
           </div>
         </div>
