@@ -631,7 +631,7 @@
       + '<div class="sl-map-preview-coords" id="' + id('map-coords') + '">&mdash;</div>'
       + (mapEnabled ? _mapPreviewHostHtml() : '')
       + (mapEnabled
-        ? '<button type="button" class="sl-map-expand-btn" id="' + id('map-expand') + '" aria-label="Expand map preview" title="Expand map">' + _slIco('svgExpand') + '</button>'
+        ? '<button type="button" class="sl-map-expand-btn" id="' + id('map-expand') + '" aria-label="Expand map preview" title="Expand map" data-i18n-aria-label="setlocation.expandMapPreview" data-i18n-title="setlocation.expandMap">' + _slIco('svgExpand') + '</button>'
         : '')
       + '</div>';
 
