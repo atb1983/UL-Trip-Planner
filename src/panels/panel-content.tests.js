@@ -2564,6 +2564,15 @@ async function runTests() {
       && /_closeMapModal\(modalEl\);/.test(mapViewSrc)
       && /window\.mapLeaflet\.inlineMapModal\(modalEl, home\)/.test(mapViewSrc),
       'fullscreen close returns the modal to its inline home so the preview never goes blank');
+    // …and returns to the AREA the preview was showing, not the area the reader
+    // left the full map at (user report 2026-11-26: expand the location preview,
+    // pan, go back — the preview showed the moved area instead of the point).
+    t.assert(/mEl\._tdInlineReturnView = \(mEl\._tdInlineHome && mapInstance[\s\S]{0,220}?getCenter\(\)\.lat, lon: mapInstance\.getCenter\(\)\.lng, zoom: mapInstance\.getZoom\(\)/.test(mapViewSrc),
+      'expanding from the inline preview records the view it was showing (the selected point)');
+    t.assert(/var returnView = modalEl\._tdInlineReturnView;/.test(mapViewSrc)
+      && /setView\(\[returnView\.lat, returnView\.lon\], returnView\.zoom, \{ animate: false \}\)/.test(mapViewSrc)
+      && /modalEl\._tdInlineReturnView = null;/.test(mapViewSrc),
+      'closing back into the preview restores that view (and forgets it, so a later open is not re-centred by a stale one)');
     t.assert(/function inlineMapModal\(mapModal, container\)/.test(leafletSrc)
       && /inlineMapModal: inlineMapModal/.test(leafletSrc)
       && /function inlineMapModal[\s\S]*?mapModal\.classList\.remove\('hidden'\);/.test(leafletSrc),
