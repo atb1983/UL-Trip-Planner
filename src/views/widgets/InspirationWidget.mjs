@@ -625,7 +625,7 @@
     var trimmed = n.trim();
     if (/^\s*-?\d+\.?\d*\s*,\s*-?\d+\.?\d*\s*$/.test(trimmed) ||
         trimmed === 'Current Base' || trimmed === 'Base') {
-      return 'Your location';
+      return _t('panel.map.locationPin', 'Your location');
     }
     var hc = _homeCoords();
     if (hc && place.lat != null && place.lon != null) {
@@ -633,7 +633,7 @@
       var pLon = Number(place.lon);
       if (isFinite(pLat) && isFinite(pLon) &&
           Math.abs(pLat - hc.lat) < 0.005 && Math.abs(pLon - hc.lon) < 0.005) {
-        return 'Your location';
+        return _t('panel.map.locationPin', 'Your location');
       }
     }
     var short = n.split(',')[0].trim();
