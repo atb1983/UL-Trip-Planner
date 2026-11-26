@@ -7706,6 +7706,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.savedRoutes.finishPoint': 'Finish',
     'panel.savedRoutes.stops': 'stops',
     'panel.savedRoutes.intensityLabel': 'Intensity',
+    // How many saved places sit near the selected route. The radius is filled
+    // from RouteUiHelpers.POI_NEARBY_MAX_KM, so the copy and the count cannot
+    // drift apart.
+    'panel.savedRoutes.poisNearbyLabel': 'POIs nearby',
+    'panel.savedRoutes.poisNearbyNone': 'None within {m} m',
+    'panel.savedRoutes.poisNearbyOne': '1 within {m} m',
+    'panel.savedRoutes.poisNearbyCount': '{n} within {m} m',
     'panel.savedRoutes.edit': 'Edit Route',
     'panel.savedRoutes.rename': 'Rename route',
     'panel.savedRoutes.renamed': 'Route renamed',
@@ -9686,6 +9693,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.nearbyTrails.adviceLogAria': 'Log {what} as taken',
     'widget.nearbyTrails.adviceLogged': '✅ {what} logged',
     'widget.nearbyTrails.nearbyPois': 'Nearby POIs',
+    // Saved places near the route (RouteUiHelpers.routePoisNearby) — distinct
+    // from the tagged stops listed under the heading.
+    'widget.nearbyTrails.savedNearbyOne': '1 saved place nearby',
+    'widget.nearbyTrails.savedNearby': '{n} saved places nearby',
     'widget.nearbyTrails.waterSource': 'Water source',
     'widget.nearbyTrails.foodSource': 'Food source',
     'widget.nearbyTrails.emptyLive': 'No points of interest on this route yet.',
@@ -12345,6 +12356,8 @@ const TD_ATTR_BRIDGE_DICT = {
       'widget.nearbyTrails.adviceLogAria': 'Registrar {what} como tomado',
       'widget.nearbyTrails.adviceLogged': '✅ {what} registrado',
       'widget.nearbyTrails.nearbyPois': 'POIs cercanos',
+      'widget.nearbyTrails.savedNearbyOne': '1 lugar guardado cerca',
+      'widget.nearbyTrails.savedNearby': '{n} lugares guardados cerca',
       'widget.nearbyTrails.waterSource': 'Fuente de agua',
       'widget.nearbyTrails.foodSource': 'Fuente de comida',
       'widget.nearbyTrails.emptyLive': 'Todavía no hay puntos de interés en esta ruta.',
@@ -19463,6 +19476,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.savedRoutes.finishPoint': 'Llegada',
     'panel.savedRoutes.stops': 'paradas',
     'panel.savedRoutes.intensityLabel': 'Intensidad',
+    'panel.savedRoutes.poisNearbyLabel': 'Puntos de interés cerca',
+    'panel.savedRoutes.poisNearbyNone': 'Ninguno a menos de {m} m',
+    'panel.savedRoutes.poisNearbyOne': '1 a menos de {m} m',
+    'panel.savedRoutes.poisNearbyCount': '{n} a menos de {m} m',
     'panel.savedRoutes.edit': 'Editar Ruta',
     'panel.savedRoutes.rename': 'Renombrar ruta',
     'panel.savedRoutes.renamed': 'Ruta renombrada',

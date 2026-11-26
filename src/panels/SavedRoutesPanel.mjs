@@ -1282,6 +1282,11 @@
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">' + (TRANSPORT_EMOJI[transport] || '🚶') + '</span> ' + _t('panel.savedRoutes.transport', 'Transport') + '</span><span>' + (TRANSPORT_LABELS[transport] || transport) + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true"><svg class="ul-ico-svg sr-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M16 3v4"></path><path d="M8 3v4"></path><path d="M3 10h18"></path></svg></span> ' + _t('panel.savedRoutes.created', 'Created') + '</span><span>' + createdAt + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">' + _srSvg('pin','📍') + '</span> ' + _t('panel.savedRoutes.waypoints', 'Waypoints') + '</span><span>' + wps.length + ' ' + _t('panel.savedRoutes.stops', 'stops') + '</span></div>' +
+      // How many saved places sit near this route (user request 2026-11-26).
+      // The count is the shared `routePoisNearby` answer over the SAME store the
+      // preview draws, so the map pins and this figure cannot disagree; the row
+      // states the radius rather than hiding it, and "None" is a real answer.
+      '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">' + _srSvg('pin','📍') + '</span> ' + _t('panel.savedRoutes.poisNearbyLabel', 'POIs nearby') + '</span><span>' + _esc(_poisNearby(wps).text) + '</span></div>' +
       '<div class="sr-detail-row"><span class="label"><span class="ico" aria-hidden="true">⚡</span> ' + _t('panel.savedRoutes.intensityLabel', 'Intensity') + '</span>' + _buildIntensity(diff, route.activity) + '</div>' +
       '</div>' +
       '</div>' +
@@ -2224,11 +2229,10 @@
   }
 
   // Draw numbered waypoint markers + connecting polyline, fit bounds.
-  /** Saved POIs to draw under the preview, resolved through their owner and
-   *  filtered by the shared helper (valid coordinates, no duplicates of the
-   *  route's own stops). Empty when the seams are absent — a preview without
-   *  POIs is a smaller loss than a preview that throws. */
-  function _previewPois(wps) {
+  /** The user's saved places, resolved through their ONE owner. Empty when the
+   *  seams are absent (classic harness, signed-out shell) — a preview or a row
+   *  without POIs is a smaller loss than a panel that throws. */
+  function _savedPois() {
     var store = null;
     try {
       // The import is stripped by the classic vm harness, so the binding can be
@@ -2236,11 +2240,38 @@
       if (typeof getPoiStore === 'function') store = getPoiStore();
     } catch (_) { store = null; }
     if (!store || typeof store.snapshot !== 'function') return [];
-    var all = [];
-    try { all = store.snapshot().pois || []; } catch (_) { return []; }
+    try { return store.snapshot().pois || []; } catch (_) { return []; }
+  }
+
+  /** Saved POIs to draw under the preview, filtered by the shared helper (valid
+   *  coordinates, no duplicates of the route's own stops). */
+  function _previewPois(wps) {
     var helpers = window.RouteUiHelpers;
     if (!helpers || typeof helpers.previewPois !== 'function') return [];
-    return helpers.previewPois(all, wps);
+    return helpers.previewPois(_savedPois(), wps);
+  }
+
+  /** The "POIs nearby" truth: how many saved places sit within the SHARED
+   *  radius of any of this route's stops, and how that radius is phrased. Both
+   *  the distance and the counting come from `RouteUiHelpers`, so the Nearby
+   *  Trails card and this row can never disagree about what "nearby" means. */
+  function _poisNearby(wps) {
+    var helpers = window.RouteUiHelpers;
+    var maxKm = (helpers && typeof helpers.POI_NEARBY_MAX_KM === 'number')
+      ? helpers.POI_NEARBY_MAX_KM : 0.3;
+    var metres = String(Math.round(maxKm * 1000));
+    var hits = (helpers && typeof helpers.routePoisNearby === 'function')
+      ? helpers.routePoisNearby(wps, _savedPois()) : [];
+    var text;
+    if (!hits.length) {
+      text = _t('panel.savedRoutes.poisNearbyNone', 'None within {m} m').replace('{m}', metres);
+    } else if (hits.length === 1) {
+      text = _t('panel.savedRoutes.poisNearbyOne', '1 within {m} m').replace('{m}', metres);
+    } else {
+      text = _t('panel.savedRoutes.poisNearbyCount', '{n} within {m} m')
+        .replace('{n}', String(hits.length)).replace('{m}', metres);
+    }
+    return { count: hits.length, text: text };
   }
 
   /** A saved POI's pin: the stroke marker glyph in the panel's violet, so a

@@ -72,7 +72,7 @@ function loadHelpers(overrides) {
   // lexical scope (NOT a sandbox property), so ALSO append a capture line
   // that assigns the whole export surface to window.__routeUi for the test.
   const script = src.replace(/^export /gm, '') +
-    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, staleInlineRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, ACTIVITY_LABEL_KEYS, activityLabel, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeClosedLoopLatLngs, routeClosedLoopPoints, routeRoundTripWaypoints, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml, tripPlaceLabel, tripEndsLabel, isCoordinateLabel, coordinatePair, previewPois };';
+    '\n__routeUi = { esc, t, toast, fmtDuration, fmtDate, relativeTime, haversineKm, fmtRouteDist, fmtRouteElev, ascentFromCoords, descentFromCoords, computeRouteStats, routeElevationProfile, hasRouteLineGeometry, routeStatsSource, routeStatsAreEstimated, ROUTE_STATS_SOURCES, projectRouteSvg, resolveActiveRoute, findSavedRoute, staleRouteAssociation, staleInlineRoute, readActiveRouteWaypoints, readSavedRoutes, orderedTripPoints, buildTripRoute, estimateRouteDurationSec, routeDurationDisplay, pointType, pointTypeIcon, activeRouteKey, ACTIVITY_EMOJI, ACTIVITY_LABELS, ACTIVITY_LABEL_KEYS, activityLabel, TRANSPORT_EMOJI, TRANSPORT_LABELS, ACTIVITY_TRANSPORT, ACTIVITY_BASE_KPH, transportForActivity, baseKphForActivity, ROUTE_ROLE, isRoutingWaypoint, routingStopIndices, routeEndpoints, assignRouteRoles, routeLinePoints, routeLineLatLngs, routeClosedLoopLatLngs, routeClosedLoopPoints, routeRoundTripWaypoints, routeStopPositions, routeCoveredEndIndex, routeSteps, routeStepDistanceLabel, routeStepsHtml, tripPlaceLabel, tripEndsLabel, isCoordinateLabel, coordinatePair, previewPois, POI_NEARBY_MAX_KM, poisWithinKm, routePoisNearby };';
   // The bare `__routeUi =` write stays in the vm context (NOT a window.*
   // write — the repo-wide window-namespace gate blocks those even in test
   // files, F5 enforcement). Read it back from the context.
@@ -1596,6 +1596,37 @@ async function runTests() {
       'a POI within 5 decimals of a stop counts as the same point (no double pin)');
     t.assert(typeof (loaded.win.RouteUiHelpers || {}).previewPois === 'function',
       'and the transitional window.RouteUiHelpers bridge exposes it too');
+  });
+
+  await tester.group('nearby saved places \u2014 one radius, one count', (t) => {
+    const { exports: h } = loadHelpers();
+    t.assert(h.POI_NEARBY_MAX_KM === 0.3, 'the radius is published once (300 m)');
+    const near = { id: 'spring', lat: 40.0005, lon: -3.0, name: 'Spring' };  // ~55 m away
+    const far = { id: 'peak', lat: 40.05, lon: -3.0, name: 'Peak' };         // ~5.5 km away
+    const hits = h.poisWithinKm([far, near], 40.0, -3.0);
+    t.assert(hits.length === 1 && hits[0].poi.id === 'spring' && hits[0].km > 0 && hits[0].km <= 0.3,
+      'only a place inside the shared radius is nearby');
+    const wider = h.poisWithinKm([far, near], 40.0, -3.0, 10);
+    t.assert(wider.length === 2 && wider[0].poi.id === 'spring',
+      'a wider radius includes it, and the nearest comes first');
+    t.assert(h.poisWithinKm([{ id: 'x', lat: 'nope', lon: 0 }], 40, -3).length === 0
+      && h.poisWithinKm(null, 40, -3).length === 0
+      && h.poisWithinKm([near], NaN, -3).length === 0,
+      'bad input yields no hits instead of throwing');
+    const routed = h.routePoisNearby([{ lat: 40.0, lon: -3.0 }, { lat: 40.0004, lon: -3.0 }], [near, far]);
+    t.assert(routed.length === 1 && routed[0].poi.id === 'spring',
+      'a place near TWO stops of the route is counted once');
+    // No list given: read the owner's cache, so a surface without a store
+    // handle (the Nearby Trails card) still gets the same answer.
+    const store = {
+      getItem: function (k) {
+        return k.indexOf('td_poi_places') !== -1 ? JSON.stringify({ pois: [near] }) : null;
+      }
+    };
+    const fromCache = loadHelpers({ localStorage: store }).exports
+      .routePoisNearby([{ lat: 40.0, lon: -3.0 }]);
+    t.assert(fromCache.length === 1 && fromCache[0].poi.id === 'spring',
+      'with no list it reads the saved-place cache through the same rule');
   });
 
   await tester.group('file parses cleanly', (t) => {

@@ -521,6 +521,34 @@ const tester = new SimpleTester();
     t.assert(slotL.innerHTML.includes('wr-pois'), 'live shows nearby POIs section');
   });
 
+  // The saved places near the route (user request 2026-11-26): one count, from
+  // the SAME helper the Saved Routes detail row shows. The list under the
+  // heading stays the route-TAGGED stops — this line is the saved library.
+  await tester.group('9b. Saved places near the route use the shared count', (t) => {
+    const { sandbox } = runSandbox();
+    let seen = null;
+    sandbox.RouteUiHelpers.routePoisNearby = function (wps) {
+      seen = wps;
+      return [{ poi: { id: 'p1' }, name: 'Cedar Spring', km: 0.12 }];
+    };
+    const wps = [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.036, lon: -3.036, name: 'Cedar Spring', type: 'waypt', pointType: 'water' }
+    ];
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: wps });
+    t.assert(Array.isArray(seen) && seen.length === 2,
+      'the card asks the shared helper for THIS route\u2019s stops');
+    t.assert(slot.innerHTML.indexOf('1 saved place nearby') !== -1,
+      'and prints the singular count it answered');
+    const { sandbox: sb2 } = runSandbox();
+    sb2.RouteUiHelpers.routePoisNearby = function () { return []; };
+    const slot2 = createMockElement('div');
+    sb2.mountNearbyTrailsWidget(slot2, { waypoints: wps });
+    t.assert(slot2.innerHTML.indexOf('saved place') === -1,
+      'nothing near means no line \u2014 not a \"0 saved places\" claim');
+  });
+
   await tester.group('10. New trip renders clean POI state', (t) => {
     const TRIP_A = {
       origin: 'Yosemite', destination: 'Half Dome', startDate: '2026-09-20T08:00', durationDays: 2,
