@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-11-26T06:05:10.619Z
+  Generated: 2026-11-26T21:27:21.128Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -6780,17 +6780,6 @@ button, input, select, textarea, label, form { margin: 0; }
   line-height: 1.5;
   color: #fde68a;
 }
-.atf-sos-tel {
-  color: #fef08a;
-  font-weight: 800;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-.atf-sos-tel:focus-visible {
-  outline: 2px solid #fbbf24;
-  outline-offset: 2px;
-  border-radius: 2px;
-}
 
 .atf-sos-coords {
   margin-top: 2px;
@@ -6947,10 +6936,24 @@ button, input, select, textarea, label, form { margin: 0; }
   font-weight: 800;
   color: var(--text-secondary, #94a3b8);
   list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .atf-sos-details > summary::-webkit-details-marker { display: none; }
-.atf-sos-details > summary::before { content: '▸ '; color: #94a3b8; }
-.atf-sos-details[open] > summary::before { content: '▾ '; }
+.atf-sos-details > summary::marker { content: ''; }
+.atf-sos-details > summary::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+.atf-sos-details[open] > summary::before { transform: rotate(0deg); }
 .atf-sos-details-body { padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
 </style>
 
