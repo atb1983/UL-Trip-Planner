@@ -6635,6 +6635,32 @@ async function runTests() {
     // Header state (aria-sort + .sorted) is driven from applySort.
     t.assert(src.indexOf('setAttribute(\'aria-sort\'') !== -1 && src.indexOf('toggle(\'sorted\', isActive)') !== -1,
       'applySort marks the active header with aria-sort + .sorted');
+
+    // A TAP toggles the direction, and SAYS which one it is: the first click
+    // sorts A–Z (aria-sort="ascending", the tooltip naming the Z–A click that
+    // reverses it), the second flips to Z–A. Dispatched on the rendered
+    // header, so this is behavioural rather than a source grep: `applySort`
+    // normalized its direction as `!!desc`, and `!!'asc'` is true — so every
+    // pass painted the header descending and a tap never produced A–Z (user
+    // report 2026-11-26: tapping a header did not toggle A–Z / Z–A).
+    const sortedNameTh = () => Array.prototype.slice.call(slotEl.querySelectorAll('th'))
+      .filter((th) => th.getAttribute('data-sort') === 'name')[0];
+    sortedNameTh().dispatchEvent({ type: 'click' });
+    t.assert(sortedNameTh() && sortedNameTh().getAttribute('aria-sort') === 'ascending',
+      'first tap on a header sorts A–Z (aria-sort="ascending", got '
+      + (sortedNameTh() && sortedNameTh().getAttribute('aria-sort')) + ')');
+    t.assert(/Z–A/.test((sortedNameTh() || {}).getAttribute
+      ? (sortedNameTh().getAttribute('title') || '') : ''),
+      'after A–Z the header names the Z–A click that reverses it (got '
+      + (sortedNameTh() && sortedNameTh().getAttribute('title')) + ')');
+    sortedNameTh().dispatchEvent({ type: 'click' });
+    t.assert(sortedNameTh() && sortedNameTh().getAttribute('aria-sort') === 'descending',
+      'a second tap flips to Z–A (aria-sort="descending", got '
+      + (sortedNameTh() && sortedNameTh().getAttribute('aria-sort')) + ')');
+    t.assert(/A–Z/.test((sortedNameTh() || {}).getAttribute
+      ? (sortedNameTh().getAttribute('title') || '') : ''),
+      'and the header then names the A–Z click (got '
+      + (sortedNameTh() && sortedNameTh().getAttribute('title')) + ')');
   });
 
   // ─── GearClosetPanel: a column sort orders rows INSIDE their groups ─────
@@ -6687,10 +6713,17 @@ async function runTests() {
       ? (activeNameTh().getAttribute('title') || '') : ''),
       'an ascending column advertises the Z–A click that reverses it (got '
       + (activeNameTh() && activeNameTh().getAttribute('title')) + ')');
-    // The mock DOM does not parse table rows into nodes, so the click path
-    // cannot be dispatched here; it is pinned as a source contract directly
-    // above (doSort flips asc → desc). What IS behavioural is the reverse
-    // direction: the same header, saved as descending, renders Z–A per group.
+    // The click path is dispatched in the group above (first tap A–Z, second
+    // Z–A). Here the ROWS are the subject: a tap on the active header flips
+    // every group's order in place, and a saved descending sort renders Z–A
+    // per group.
+    Array.prototype.slice.call(slotEl.querySelectorAll('th'))
+      .filter((th) => th.getAttribute('data-sort') === 'name')[0]
+      .dispatchEvent({ type: 'click' });
+    const groupsClicked = rowsByGroup();
+    t.assert(groupsClicked.map((g) => g.join(',')).join('|') === 'Zulu Pot,Mango Pot|Zebra Tent,Apple Tent',
+      'a tap on the active header flips every group to Z–A (got '
+      + groupsClicked.map((g) => g.join(',')).join('|') + ')');
     sortStore.td_gc_sort = '{"field":"name","dir":"desc"}';
     gcWin.GearClosetPanel.mount(slotEl);
     const groupsDesc = rowsByGroup();

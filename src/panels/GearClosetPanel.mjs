@@ -4710,7 +4710,17 @@
       els.forEach(function (c) { container.appendChild(c); });
     }
     function applySort(key, desc) {
-      desc = !!desc;
+      // `desc` arrives as a DIRECTION ('asc' | 'desc') from both callers —
+      // `doSort` passes `dir` and the sticky re-apply passes
+      // `_activeTableSort.dir`. `!!desc` read the string 'asc' as TRUE, so every
+      // pass painted the header as descending: the first tap on Item / Model
+      // set aria-sort="descending", turned the caret the wrong way, promised
+      // "Sort … Z–A" and DOM-sorted the rows in reverse, while the model sort
+      // that the repaint renders was ascending. Nothing ever showed A–Z, and a
+      // second tap looked like no change (user report 2026-11-26: tapping a
+      // header does not toggle A–Z / Z–A). Normalize the direction, never the
+      // mere presence of a value.
+      desc = (typeof desc === 'string') ? (desc === 'desc') : !!desc;
       // Reflect the active sort on the column headers. Plain tag scan + a
       // data-sort read, not `th[data-sort]`: the same lookup has to work in
       // the test sandbox, whose selector engine handles tags and classes but
@@ -4727,9 +4737,15 @@
         // A–Z, the active one offers the opposite of where it now sits. Without
         // this the reverse direction existed only as a second click nobody was
         // told about (user request 2026-11-26: sort by a-z and z-a).
-        var nextDesc = !(isActive && desc);
-        var action = _t(nextDesc ? 'panel.gearCloset.sortAtoZ' : 'panel.gearCloset.sortZtoA',
-          nextDesc ? 'Sort {column} A–Z' : 'Sort {column} Z–A');
+        // `isActive && !desc`, not `!(isActive && desc)`: the latter was only
+        // "right" while `desc` was the truthy string 'asc' for BOTH directions,
+        // so an ascending column promised the A–Z click it had just performed
+        // (user report 2026-11-26: the header never named Z–A).
+        var nextDesc = isActive && !desc;
+        // The key follows the NEXT direction, like the wording does: a column
+        // that will go descending on the next click must read Z–A, not A–Z.
+        var action = _t(nextDesc ? 'panel.gearCloset.sortZtoA' : 'panel.gearCloset.sortAtoZ',
+          nextDesc ? 'Sort {column} Z–A' : 'Sort {column} A–Z');
         var colText = ths[hi].getAttribute ? (ths[hi].getAttribute('data-sort-col') || '') : '';
         action = action.replace('{column}', colText);
         var baseTitle = ths[hi].getAttribute ? (ths[hi].getAttribute('data-sort-base') || '') : '';
