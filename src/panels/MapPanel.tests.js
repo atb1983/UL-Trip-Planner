@@ -2082,6 +2082,35 @@ async function runTests() {
   t.assert(/insertBefore\(headerEl, _slotEl\.firstChild\)/.test(mpSrc),
     'the relocated header is moved back into the panel slot on unmount');
 
+  // User report (2026-11-26): "if I go to the map view and go back, the
+  // navigation bar shows like this" — the sheet head kept BOTH its own
+  // ← / title / ✕ and the map's relocated toolbar header, because collapsing
+  // back to the card restored only the title block. Behavioral: a condensed
+  // render must remove the header left in the shared head.
+  (function () {
+    var dropWin = loadMapPanel({
+      addEventListener: function () {}, removeEventListener: function () {},
+      globalShowToast: function () {},
+    });
+    var removedHeaders = 0;
+    var staleHeader = { parentNode: { removeChild: function (n) { if (n === staleHeader) removedHeaders++; } } };
+    var head = { querySelector: function (sel) { return sel === '.mp-header' ? staleHeader : null; } };
+    var dropSlot = createTabSlotEl();
+    dropSlot.closest = function (sel) {
+      if (sel === '.rail-sheet-panel') {
+        return { querySelector: function (s) { return s === '.rail-sheet-head' ? head : null; } };
+      }
+      if (sel === '.rail-sheet-wrapper') return { classList: { contains: function () { return false; } } };
+      return null;
+    };
+    dropWin.MapPanel.mount(dropSlot, {});
+    t.equal(removedHeaders, 1,
+      'collapsing back to the card removes the header it left in the sheet head (one header row, not two)');
+    t.assert(/function _dropRelocatedHeader\(\)[\s\S]{0,900}?_headerHostEl = null;/.test(mpSrc),
+      '...and re-points the toolbar bindings at the slot (the head no longer hosts them)');
+    dropWin.MapPanel.unmount();
+  })();
+
   // The Details-and-Elevation strip moved to the SHARED component
   // (js/route-details.mjs) so a second surface can mount the identical thing:
   // the strip's markup/formatting assertions follow it to its home, while the
