@@ -1239,7 +1239,7 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   _set(elevEl, hasAscent ? ('\u26F0\uFE0F ' + Math.round(ascent) + ' m') : '',
     hasAscent ? _txt('designer.where.facts.ascent', '{m} m ascent').replace('{m}', String(Math.round(ascent))) : '');
   // POIs — the counts are TAGGED stops on the chain plus the saved places the
-  // shared 300 m rule finds beside the line. The typed loop alone answered only
+  // shared 2 km rule finds beside the line. The typed loop alone answered only
   // the first half: a MANUAL start→finish route carries no typed waypoint, so
   // the chip stayed hidden even with places all around it (user report
   // 2026-11-26: "if I create a manual route … it is not able to include the POI
@@ -1283,11 +1283,7 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   }
   if (RU && typeof RU.routePoisNearby === 'function' && wps.length) {
     try {
-      // A COUNT gets the nearby radius, not the on-the-line one: this chip
-      // summarises what the map shows around the route (see
-      // RouteUiHelpers.POI_NEARBY_COUNT_KM).
-      var countKm = (typeof RU.POI_NEARBY_COUNT_KM === 'number') ? RU.POI_NEARBY_COUNT_KM : 2;
-      var hits = RU.routePoisNearby(wps, countKm) || [];
+      var hits = RU.routePoisNearby(wps) || [];
       for (var hi = 0; hi < hits.length; hi++) {
         var poi = hits[hi] && hits[hi].poi;
         if (!poi) continue;

@@ -111,7 +111,7 @@ var WR_CSS = ''
 // picker and this widget never disagree. Carry/intake logic is scoped to
 // water + food; the rest render as plain POI lists.
 var POI_CATEGORIES = [];
-// The strict "nearby" answer is the shared 300 m rule (RouteUiHelpers
+// The strict "nearby" answer is the shared 2 km rule (RouteUiHelpers
 // .POI_NEARBY_MAX_KM). When it returns nothing, this card lists the nearest
 // SAVED places up to this radius and SAYS so, instead of reporting an empty
 // route beside a map full of pins (user report 2026-11-26: "I'm not able to see
@@ -1181,7 +1181,7 @@ function _renderCta(kind, props) {
  */
 /**
  * The user's saved places that sit near this route, as list entries in the same
- * shape as tagged stops. The rule is the shared one (`routePoisNearby`: 300 m to
+ * shape as tagged stops. The rule is the shared one (`routePoisNearby`: 2 km to
  * the route LINE, so a place beside a long leg counts, not only one beside a
  * named stop), which is also what the Saved Routes detail row counts — one
  * source of truth for "nearby".

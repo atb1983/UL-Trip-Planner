@@ -2258,7 +2258,7 @@
   function _poisNearby(wps) {
     var helpers = window.RouteUiHelpers;
     var maxKm = (helpers && typeof helpers.POI_NEARBY_MAX_KM === 'number')
-      ? helpers.POI_NEARBY_MAX_KM : 0.3;
+      ? helpers.POI_NEARBY_MAX_KM : 2;
     var metres = String(Math.round(maxKm * 1000));
     var hits = (helpers && typeof helpers.routePoisNearby === 'function')
       ? helpers.routePoisNearby(wps, _savedPois()) : [];

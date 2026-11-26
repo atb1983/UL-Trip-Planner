@@ -2046,17 +2046,15 @@ export function isCoordinateLabel(label) {
  *  the stop-row label, the Saved Routes detail row and the Nearby Trails card
  *  all quote this number, so a place can never be nearby in one surface and
  *  far away in another. */
-export var POI_NEARBY_MAX_KM = 0.3;
-
 /**
- * The radius a COUNT of POIs uses (the route facts chip, the saved-route row):
- * a place up to this far off the line is "nearby" — a spring 1.2 km beside the
- * leg is worth knowing about, and a chip that answered "0 POIs" beside a map
- * full of pins read as broken (user report 2026-11-26: "it is not detecting the
- * POIs near by the waypoints"). This does NOT change the 300 m "on the route"
- * answer the map pill, the Saved Routes row and the report give.
+ * "Near the route" is 2 km (user request 2026-11-26: "it should be 2km"). It
+ * was 300 m, which hid the spring beside a long leg: the map's POI tab answered
+ * "no places within 300 m" with pins visible on the same screen, and a manual
+ * route's facts chip read zero. Every surface that asks this question — the
+ * map's Near-route filter and its empty copy, the Saved Routes row, the report,
+ * the Nearby Trails card — reads THIS number, so they cannot disagree.
  */
-export var POI_NEARBY_COUNT_KM = 2;
+export var POI_NEARBY_MAX_KM = 2;
 
 /**
  * Every POI within `maxKm` of one coordinate, nearest first. `{ poi, name,
@@ -2810,7 +2808,6 @@ if (typeof window !== 'undefined') {
     hasRouteLineGeometry: hasRouteLineGeometry,
     routeStatsSource: routeStatsSource,
     routeStatsAreEstimated: routeStatsAreEstimated,
-    POI_NEARBY_COUNT_KM: POI_NEARBY_COUNT_KM,
     routeLinePoints: routeLinePoints,
     routeLineLatLngs: routeLineLatLngs,
     routeClosedLoopLatLngs: routeClosedLoopLatLngs,

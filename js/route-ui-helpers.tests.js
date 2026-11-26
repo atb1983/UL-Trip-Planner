@@ -1600,11 +1600,11 @@ async function runTests() {
 
   await tester.group('nearby saved places \u2014 one radius, one count', (t) => {
     const { exports: h } = loadHelpers();
-    t.assert(h.POI_NEARBY_MAX_KM === 0.3, 'the radius is published once (300 m)');
+    t.assert(h.POI_NEARBY_MAX_KM === 2, 'the radius is published once (2 km)');
     const near = { id: 'spring', lat: 40.0005, lon: -3.0, name: 'Spring' };  // ~55 m away
     const far = { id: 'peak', lat: 40.05, lon: -3.0, name: 'Peak' };         // ~5.5 km away
     const hits = h.poisWithinKm([far, near], 40.0, -3.0);
-    t.assert(hits.length === 1 && hits[0].poi.id === 'spring' && hits[0].km > 0 && hits[0].km <= 0.3,
+    t.assert(hits.length === 1 && hits[0].poi.id === 'spring' && hits[0].km > 0 && hits[0].km <= 2,
       'only a place inside the shared radius is nearby');
     const wider = h.poisWithinKm([far, near], 40.0, -3.0, 10);
     t.assert(wider.length === 2 && wider[0].poi.id === 'spring',
