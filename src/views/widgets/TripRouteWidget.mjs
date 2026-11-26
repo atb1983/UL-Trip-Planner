@@ -1601,8 +1601,7 @@
     // handed to the pills, the mini preview and the map markers so all three
     // name the same waypoint.
     var state = _checkinState(data);
-    var meta = data.routeName ? _esc(name.length > 22 ? name.substring(0, 21) + '…' : name) : '';
-    var h = window.BaseWidget.header('🗺️', _t('widget.title.tripRoute', 'Trip Route'), meta, {
+    var h = window.BaseWidget.header('🗺️', _t('widget.title.tripRoute', 'Trip Route'), '', {
       titleId: 'trip-route-widget-title',
       i18nKey: 'widget.title.tripRoute'
     });
