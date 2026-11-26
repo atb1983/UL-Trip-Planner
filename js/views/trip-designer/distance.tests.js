@@ -335,17 +335,22 @@ check('a manual route states the POIs beside its line and opens them on the map'
     ],
   };
   const opened = [];
-  sb.tdOpenRouteInMap = (canvasEl, r) => { opened.push(r); };
+  const optsSeen = [];
+  sb.tdOpenRouteInMap = (canvasEl, r, opts) => { opened.push(r); optsSeen.push(opts); };
   sb.tdRefreshRouteFacts(sb.__canvas.canvas, {}, route);
   const chip = sb.__canvas.pois;
   assert.strictEqual(chip.hidden, false, 'the POI fact is shown for a manual route');
   assert.ok(String(chip.textContent).indexOf('1') !== -1,
     'and counts the place beside the line (got ' + chip.textContent + ')');
+  assert.ok(/near by/i.test(String(chip.textContent)),
+    'and says WHERE they are, not just that they exist (got ' + chip.textContent + ')');
   assert.strictEqual(chip.getAttribute('role'), 'button', 'the chip is a control');
-  assert.ok(/fuera|points of interest/i.test(String(chip.getAttribute('aria-label'))),
+  assert.ok(/fuera|near|point of interest/i.test(String(chip.getAttribute('aria-label'))),
     'named for the screen reader (got ' + chip.getAttribute('aria-label') + ')');
   chip.trigger('click');
   assert.strictEqual(opened.length, 1, 'tapping it opens the full map');
+  assert.ok(optsSeen[0] && optsSeen[0].readOnly === true,
+    'as the READ-ONLY viewer, never an editor (got ' + JSON.stringify(optsSeen[0]) + ')');
   const wps = (opened[0] && opened[0].waypoints) || [];
   assert.strictEqual(wps.length, 2, 'with the base and the POI (got ' + wps.length + ')');
   assert.strictEqual(wps[0].lat, 40.0, 'base first, so the view can frame the pair');
