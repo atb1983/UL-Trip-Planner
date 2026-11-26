@@ -156,11 +156,23 @@ function _lunarForecastPanelBuildBodyHtml(props) {
 
   function heroPhaseCard(showCalendar, planMoonTs, idSuffix) {
     showCalendar = typeof showCalendar !== 'undefined' ? showCalendar : false;
+    // Condensed hero shows TODAY's moon only, with no day nav. Full hero keeps
+    // the selected-day nav so users can browse days.
+    var condensed = !showCalendar;
     // Both the condensed and full heroes render a day nav (‹ today ›). They
     // must use DIFFERENT ids — the shared #lunar-day-next id made the mount
     // wiring bind the click handler to the first (hidden condensed) button,
     // leaving the visible full-view button dead (user report 2026-08).
     idSuffix = idSuffix || '';
+    var heroDay = condensed ? 0 : selectedDay;
+    var heroFrac = condensed ? frac : selectedFrac;
+    var heroIllum = condensed ? illum : selectedIllum;
+    var heroPhase = condensed ? phase : selectedPhase;
+    var heroGlyph = condensed ? glyph : selectedGlyph;
+    var heroRs = condensed
+      ? (typeof L.lunarRiseSetForDate === 'function' ? L.lunarRiseSetForDate(now, riseSetOpts) : L.lunarRiseSet(frac, riseSetOpts))
+      : selectedRs;
+    var heroDateLabel = condensed ? _lunarT('lunar.today', 'Today') : selectedDateLabel;
     var planTripBtn = showCalendar && planMoonTs
       ? '<button type="button" class="lunar-plan-btn lunar-plan-trip" data-newmoon="' + planMoonTs + '" aria-label="' + _esc(_lunarT('lunar.planTripAria', 'Plan a trip during this dark-sky window')) + '"><span class="lunar-btn-ico" aria-hidden="true">' + _lunarSvg('compass','🧭') + '</span> ' + _esc(_lunarT('lunar.planTrip', 'Plan Trip')) + '</button>'
       : '';
@@ -203,24 +215,23 @@ function _lunarForecastPanelBuildBodyHtml(props) {
     for (var dsI = pageOffset; dsI < pageOffset + lunarDays; dsI++) {
       if (L.lunarIllum(L.lunarFrac(new Date(now + dsI * 86400000).getTime())) <= 20) darkSkyCount++;
     }
+    var dayNav = condensed ? '' : (' <span class="lunar-nav-inline">'
+      + '<button class="lunar-nav-btn" id="lunar-day-prev' + idSuffix + '" type="button" aria-label="' + _esc(_lunarT('lunar.prevDayAria', 'Previous lunar day')) + '"' + (heroDay <= 0 ? ' disabled' : '') + '>‹</button>'
+      + '<span class="lunar-hero-day-label">' + heroDateLabel + '</span>'
+      + '<button class="lunar-nav-btn" id="lunar-day-next' + idSuffix + '" type="button" aria-label="' + _esc(_lunarT('lunar.nextDayAria', 'Next lunar day')) + '">›</button>'
+      + '</span>');
     // Gallery-style hero (mirrors WidgetsPanel .wg-hero): a top row with
     // glyph + phase text + home CTA + ⋯ menu, then the stats row and the
     // actions row span the FULL hero width — so the text column never gets
     // squeezed by the right-side furniture at inspector widths.
     return '<div class="lunar-hero panel-hero-tinted panel-hero-tint--indigo">'
       + '<div class="lunar-hero-top">'
-      + '<div class="lunar-hero-glyph" aria-hidden="true">' + selectedGlyph + '</div>'
+      + '<div class="lunar-hero-glyph" aria-hidden="true">' + heroGlyph + '</div>'
       + '<div class="pp-flex-1">'
-      + '<div class="lunar-hero-phase">' + _esc(selectedPhase)
-      + ' <span class="lunar-nav-inline">'
-      + '<button class="lunar-nav-btn" id="lunar-day-prev' + idSuffix + '" type="button" aria-label="' + _esc(_lunarT('lunar.prevDayAria', 'Previous lunar day')) + '"' + (selectedDay <= 0 ? ' disabled' : '') + '>‹</button>'
-      + '<span class="lunar-hero-day-label">' + selectedDateLabel + '</span>'
-      + '<button class="lunar-nav-btn" id="lunar-day-next' + idSuffix + '" type="button" aria-label="' + _esc(_lunarT('lunar.nextDayAria', 'Next lunar day')) + '">›</button>'
-      + '</span>'
-      + '</div>'
-      + '<div class="lunar-hero-illum">' + selectedIllum + '% ' + _lunarT('lunar.illuminated', 'Illuminated') + '</div>'
+      + '<div class="lunar-hero-phase">' + _esc(heroPhase) + dayNav + '</div>'
+      + '<div class="lunar-hero-illum">' + heroIllum + '% ' + _lunarT('lunar.illuminated', 'Illuminated') + '</div>'
       + '<div class="lunar-hero-meta">'
-      + '<span class="lunar-hero-hint">' + _esc(_lunarT('lunar.hint.' + (selectedIllum >= 60 ? 'bright' : selectedIllum <= 20 ? 'dark' : 'partial'), L.lunarHint(selectedIllum))) + '</span>'
+      + '<span class="lunar-hero-hint">' + _esc(_lunarT('lunar.hint.' + (heroIllum >= 60 ? 'bright' : heroIllum <= 20 ? 'dark' : 'partial'), L.lunarHint(heroIllum))) + '</span>'
       + '</div>'
       + '</div>'
       + homeCTA
@@ -651,9 +662,9 @@ function lunarForecastPanelMount(slotEl, props) {
     });
   }
 
-  // Wire selected-day navigation in the hero. Both the condensed and full
-  // heroes render a nav (each with its own suffixed ids, see heroPhaseCard)
-  // — bind ALL of them so the visible button always works.
+  // Wire selected-day navigation in the hero. The full hero renders a nav
+  // (suffixed ids, see heroPhaseCard); condensed shows today only with no nav.
+  // Bind any present nav buttons so the visible control always works.
   function _stepLunarDay(delta) {
     var nextDay = Math.max(0, Math.min(60, _getLunarSelectedDay() + delta));
     _setLunarSelectedDay(nextDay);
