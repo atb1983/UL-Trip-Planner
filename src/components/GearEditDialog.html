@@ -3330,7 +3330,7 @@
               <!-- required + aria-required + aria-describedby: the field's own
                    mark is decoration, so AT has to hear the requirement and
                    the error from the control itself. -->
-              <input type="text" class="std-input" id="edit-gear-name" aria-label="${_uiText('gear.edit.itemName', 'Item name')}" aria-required="true" aria-describedby="edit-gear-name-error" aria-invalid="false" placeholder="Item Name (e.g. Therm-a-Rest NeoAir XLite NXT)" value="${currentName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}" required>
+              <input type="text" class="std-input" id="edit-gear-name" aria-label="${_uiText('gear.edit.itemName', 'Item name')}" aria-required="true" aria-describedby="edit-gear-name-error" aria-invalid="false" placeholder="${_uiText('gear.edit.itemNamePlaceholder', 'Item Name (e.g. Therm-a-Rest NeoAir XLite NXT)')}" value="${currentName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}" required>
 
               <button type="button" class="magic-wand-btn" id="magic-wand-trigger" title="Auto-detect specs from name">
                 <span class="magic-wand-txt"><img class="magic-wand-img" src="assets/svg/robot.svg" alt="" aria-hidden="true" draggable="false"> Auto-Fill</span>
@@ -3625,7 +3625,7 @@
             <!-- Notes -->
             <div class="field-group">
               ${_fieldLabel('svgNote', _uiText('gear.edit.notes', 'Notes'))}
-              <textarea class="std-input emc-notes-input" id="edit-gear-desc" aria-label="${_uiText('gear.edit.notes', 'Notes')}" rows="2" placeholder="R-value 4.5, includes pump sack and repair kit" style="font-size: 12px;">${currentDesc.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</textarea>
+              <textarea class="std-input emc-notes-input" id="edit-gear-desc" aria-label="${_uiText('gear.edit.notes', 'Notes')}" rows="2" placeholder="${_uiText('gear.edit.notesPlaceholder', 'R-value 4.5, includes pump sack and repair kit')}" style="font-size: 12px;">${currentDesc.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')}</textarea>
             </div>
 
           </div>
