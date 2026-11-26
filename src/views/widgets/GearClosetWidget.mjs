@@ -42,8 +42,9 @@
 
   function _catLabel(cat) {
     var tx = _tax();
-    if (tx) return tx.label(cat);
-    return String(cat || '').trim();
+    var raw = tx ? tx.label(cat) : String(cat || '').trim();
+    var key = 'gear.category.' + String(raw || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    return _t(key, raw);
   }
 
   function _catColor(cat) {

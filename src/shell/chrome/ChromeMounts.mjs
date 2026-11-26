@@ -2616,13 +2616,16 @@ function _renderTopbarUserPill(userPillEl, identity) {
       // topbar's icons are SVG now, and the emoji was the last glyph in the
       // row ignoring the pill's type, weight and colour.
       var levelIcon = '<svg class="topbar-user-level-ico" viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v4a5 5 0 0 1-10 0z"></path><path d="M17 5h3v2a3 3 0 0 1-3 3"></path><path d="M7 5H4v2a3 3 0 0 0 3 3"></path></svg>';
+      var levelKey = 'panel.stats.level.' + String(level || '').toLowerCase();
+      var levelLabel = (window.globalT && window.globalT(levelKey, level)) || level;
       try {
         existingLevelPill.innerHTML = levelIcon + '<span class="topbar-user-level-text"></span>';
         var levelTxt = existingLevelPill.querySelector('.topbar-user-level-text');
-        if (levelTxt) levelTxt.textContent = level;
-        else existingLevelPill.textContent = level;
-      } catch (_) { existingLevelPill.textContent = level; }
-      existingLevelPill.setAttribute('title', 'Achievement Level: ' + level);
+        if (levelTxt) levelTxt.textContent = levelLabel;
+        else existingLevelPill.textContent = levelLabel;
+      } catch (_) { existingLevelPill.textContent = levelLabel; }
+      var levelTitle = (window.globalT && window.globalT('shell.user.achievementLevel', 'Achievement Level: {level}')) || ('Achievement Level: ' + levelLabel);
+      existingLevelPill.setAttribute('title', levelTitle.replace('{level}', levelLabel));
     } else if (existingLevelPill) {
       existingLevelPill.remove();
     }
