@@ -860,22 +860,19 @@ async function runTests() {
     const { InspectorSlot } = sb;
     const i = new InspectorSlot('shell-inspector');
 
-    // Default: toggle stays visible.
-    i.setContent('<button data-sheet-fullscreen="true">⛶</button>');
-    const t0 = i.container.querySelector('[data-sheet-fullscreen]');
-    t.assert(t0 && t0.hidden !== true,
-      'fullscreen toggle stays visible by default');
-
-    // hideFullscreen: true → toggle hidden (Active Trip right panel).
+    // The ⛶ toggle is retired (user request 2026-11-26: it became the leading
+    // ← arrow), so the retired `hideFullscreen` opt-in is gone with it — a
+    // caller that still passes it must not resurrect anything.
     i.setContent('<button data-sheet-fullscreen="true">⛶</button>', { hideFullscreen: true });
-    t.assert(i.container._fullscreenToggle && i.container._fullscreenToggle.hidden === true,
-      'hideFullscreen: true hides the sheet-head fullscreen toggle');
-
-    // A later panel mount re-applies per-panel rules — the toggle is restored
-    // for ordinary panels, so the AT hide never leaks to the dashboard.
     const insSrc = fs.readFileSync(path.join(SHELL_DIR, 'InspectorSlot.mjs'), 'utf8');
-    t.assert(/fullToggle\.hidden = \(panelId === 'space-invaders'\)/.test(insSrc),
-      'mountPanel still re-applies per-panel fullscreen rules (restores toggle outside AT)');
+    t.assert(insSrc.indexOf('hideFullscreen') === -1,
+      'the retired hideFullscreen opt-in is gone from InspectorSlot.setContent');
+    t.assert(insSrc.indexOf('data-sheet-fullscreen') === -1,
+      'the sheet chrome renders no fullscreen toggle any more');
+    t.assert(/<div class="rail-sheet-head">[\s\S]{0,700}?<button class="rail-sheet-back" data-sheet-back="true"/.test(insSrc),
+      'the head opens with the ← back button (first control, far left)');
+    t.assert(/_sheetBack\(\) \{[\s\S]*?_navStack\.length > 0[\s\S]*?classList\.contains\('fullscreen'\)[\s\S]*?this\.close\(\);/.test(insSrc),
+      '← backs out of a drill-in, leaves an expanded sheet, otherwise closes');
   });
 
   // ─── 6c. InspectorSlot: leaving fullscreen returns the condensed card ─
@@ -6316,7 +6313,10 @@ async function runTests() {
 
     i.mountPanel('saved-routes');
     t.assert(backBtn() !== null, 'sheet chrome includes a back button');
-    t.assert(backBtn().hidden === true, 'back hidden on top-level mount (empty stack)');
+    // The arrow is the sheet's leading control (user request 2026-11-26): it is
+    // always visible, a bare ← when there is no destination to name.
+    t.assert(backBtn().hidden === false && backBtn().textContent === '←',
+      'back arrow always visible on a top-level mount (bare ←)');
 
     // SavedRoutes → Map drill-in (Edit / New Route) — back visible
     i.mountPanel('map', { newRoute: true }, { push: true });
@@ -6336,22 +6336,24 @@ async function runTests() {
     t.assert(i.goBack({ routeId: 'sr-1' }) === true, 'goBack restores previous panel');
     t.assert(i.activePanelId === 'map', 'goBack restored map panel');
 
-    // Generic drill-in (preferences pushed onto map) — back stays hidden
+    // Generic drill-in (preferences pushed onto map) — same arrow, back works
     i.mountPanel('preferences', null, { push: true });
     t.assert(i.canGoBack() === true, 'generic drill-in still pushes the stack');
-    t.assert(backBtn().hidden === true, 'back HIDDEN for generic drill-in despite stack');
+    t.assert(backBtn().hidden === false && /^←/.test(backBtn().textContent),
+      'the arrow stays visible for a generic drill-in (arrow, plus a name if it has one)');
 
     // ── Full-widget panels hide the ⛶ fullscreen toggle (user request) ──
-    // globalOpenWidgetFullPanel mounts the widget's Full variant (e.g.
-    // ForecastFull) as a panel — that panel IS the full widget view, so the
-    // ⛶ Full screen / Exit toggle must not appear (same rationale as the
-    // map panel). A later plain-panel mount must restore the toggle.
+    // ── The head leads with ←, and no panel offers ⛶ any more ──
+    // User request 2026-11-26: the full-screen button became a back arrow at the
+    // far left of `.rail-sheet-head`, before the title. There is no toggle to
+    // show or hide per panel, and the arrow is never absent.
     const fullToggleBtn = function () { return inspEl.querySelector('[data-sheet-fullscreen]'); };
     i.registerPanel('ForecastFull', stubPanel);
     i.mountPanel('ForecastFull');
-    t.assert(fullToggleBtn() !== null, 'sheet chrome includes a fullscreen toggle');
-    t.assert(fullToggleBtn().hidden === true,
-      'Full widget panel (ForecastFull) hides the ⛶ fullscreen toggle');
+    t.assert(fullToggleBtn() === null,
+      'the sheet head renders no ⛶ fullscreen toggle (it is the leading ← now)');
+    t.assert(backBtn() !== null && backBtn().hidden === false,
+      'and the ← is present on a Full widget panel too');
 
     // Sheet title is a real label, not the prettified raw registry id
     // (user report: "Forecast Full is not translated").
@@ -6376,50 +6378,24 @@ async function runTests() {
     const notesTitle = inspEl.querySelector('.sheet-title-text');
     t.assert(notesTitle !== null && notesTitle.textContent === 'My Notes',
       'NotesFull sheet title reads "My Notes" (was the prettified "Notes Full")');
-    // Back rule must NOT re-show it: mount with back absent (top-level) —
-    // the Full-widget hide stays.
+    // Every panel keeps the same chrome: ← present, no ⛶ to hide.
     i.mountPanel('saved-routes');
-    t.assert(fullToggleBtn().hidden === false,
-      'non-Full panel (saved-routes) restores the fullscreen toggle');
-    i.mountPanel('ForecastFull');
-    t.assert(fullToggleBtn().hidden === true,
-      're-mount of a Full widget panel hides the toggle again');
-
-    // ── The Set Location picker hides it too (user request) ──
-    // It is a compact form, and the one thing in it worth enlarging — the
-    // inline map preview — already owns its own ⛶ that expands that same
-    // shared map into the canonical fullscreen read-only overlay
-    // (SetLocationPicker → mapLeaflet.expandMapPreview), so the sheet toggle
-    // only spread the form across a wider sheet.
+    t.assert(backBtn().hidden === false && fullToggleBtn() === null,
+      'an ordinary panel keeps the ← and has no ⛶');
     i.registerPanel('set-location', stubPanel);
     i.mountPanel('set-location');
-    t.assert(fullToggleBtn().hidden === true,
-      'the Set Location picker hides the ⛶ fullscreen toggle');
-    // The Location Details card (`place-details`) is a read-only card that
-    // already fits the drawer — there is no wider version of it (user report:
-    // the ⛶ still showed there).
+    t.assert(backBtn().hidden === false && fullToggleBtn() === null,
+      'the Set Location picker gets the same head (← only)');
     i.registerPanel('place-details', stubPanel);
     i.mountPanel('place-details');
-    t.assert(fullToggleBtn().hidden === true,
-      'the Location Details card hides the ⛶ fullscreen toggle');
-    i.mountPanel('saved-routes');
-    t.assert(fullToggleBtn().hidden === false,
-      '...and the next ordinary panel restores the toggle');
+    t.assert(backBtn().hidden === false && fullToggleBtn() === null,
+      'the Location Details card gets the same head (← only)');
 
-    // The MAP panel KEEPS the ⛶ toggle (user request): expanding the sheet IS
-    // the map's full canvas — the map column (map + its Details panel) plus
-    // the sidebar column. Only a drill-in (back button visible) hides it.
-    i.mountPanel('map');
-    t.assert(fullToggleBtn().hidden === false,
-      'the map panel keeps the ⛶ fullscreen toggle (it expands the whole panel)');
-    // …but a Routes → Builder drill-in still hides it: there the back button
-    // IS the navigation, so a second ⛶ would compete with it.
+    // A Routes → Builder drill-in names its destination on the same arrow.
     i.mountPanel('saved-routes');
     i.mountPanel('map', { newRoute: true }, { push: true });
-    t.assert(backBtn() && backBtn().hidden === false,
-      'precondition: the Routes → Builder drill-in shows the back button');
-    t.assert(fullToggleBtn().hidden === true,
-      'a map drill-in still hides the toggle (Back + Close is the navigation)');
+    t.assert(backBtn() && backBtn().hidden === false && backBtn().textContent === '← Routes',
+      'the drill-in arrow names where it goes back to');
   });
 
   // ─── 26b. Sheet-head polish: Routes naming + map chrome ─────────────
@@ -6432,20 +6408,11 @@ async function runTests() {
     // expanding the sheet is how the map's full canvas is reached, and that
     // canvas is the whole panel — the map column (map + Details below it) and
     // the sidebar to its right. Expanding the bare map left both behind.
-    t.assert(!/\(panelId === 'map'\)/.test(insSrc),
-      'the map panel is no longer excluded from the fullscreen toggle');
-    // User request: Full widget variants (ForecastFull / ScoreFull / …,
-    // mounted via globalOpenWidgetFullPanel) hide the ⛶ toggle — the panel IS
-    // the full widget view, so fullscreen is redundant. The back-visible rule
-    // only ADDS hiding; it must never re-show a toggle these rules hid (was:
-    // `fullToggle.hidden = !backBtn.hidden` which re-showed the toggle
-    // whenever the back button was hidden).
-    // The Trail Invaders easter-egg game opens fullscreen directly (its
-    // cannon tap mounts with { fullscreen: true }), so it hides the toggle.
-    t.assert(/fullToggle\.hidden = \(panelId === 'space-invaders'\) \|\| \/Full\$\/\.test\(panelId\)[\s\S]{0,120}panelId === 'set-location'[\s\S]{0,40}panelId === 'place-details'/.test(insSrc),
-      'fullscreen toggle hidden for Full widget variants, the arcade game, Set Location and Location Details');
-    t.assert(/if \(fullToggle && backBtn && !backBtn\.hidden\) \{\s*fullToggle\.hidden = true;/.test(insSrc),
-      'back-visible rule only adds hiding (never re-shows the Full/game hide)');
+    // The per-panel ⛶ rules are retired with the toggle (user request
+    // 2026-11-26: the head leads with ←). If a toggle ever comes back it needs
+    // its own rule back, so its absence is asserted rather than assumed.
+    t.assert(insSrc.indexOf('fullToggle') === -1,
+      'no per-panel fullscreen-toggle rules remain in mountPanel');
     // Back button click slides the sheet out before restoring (animation),
     // while goBack() itself stays synchronous for direct callers/tests.
     t.assert(/backWithAnimation\(\)/.test(insSrc) &&
@@ -6456,22 +6423,14 @@ async function runTests() {
     const shellHtml = fs.readFileSync(path.join(SHELL_DIR, 'chrome', 'Shell.html'), 'utf8');
     t.assert(/sheet-back-nav \{[\s\S]*?translateX\(100%\)/.test(shellHtml),
       'CSS slides the sheet out right for the back-nav state');
-    // The toggle carries an explicit display:inline-flex, which overrides
-    // the UA [hidden] rule — the CSS must force display:none so the JS
-    // hidden attribute actually hides it (same pattern as
-    // .rail-sheet-back[hidden]).
-    t.assert(/\.rail-sheet-full\[hidden\] \{[\s\S]*?display: none;/.test(shellHtml),
-      'CSS hides .rail-sheet-full when [hidden] is set (display:inline-flex would otherwise win)');
-    // A VIEW-ONLY map renders its own marker class on the panel body, and the
-    // ⛶ toggle has nothing to expand there — it is the one ⛶ that survives the
-    // JS rules (a read-only drill-in from the condensed card does not push a
-    // Back button), so the state has to be read off the PANEL, not the stack
-    // (user request). An editable map still gets the toggle: it is how its
-    // full canvas is reached.
-    t.assert(/\.rail-sheet-wrapper:has\(\.mp-readonly-mode\) \.rail-sheet-full \{[\s\S]*?display: none;/.test(shellHtml),
-      'CSS hides the ⛶ toggle while a VIEW-ONLY map panel is mounted (keyed on the panel state)');
-    t.assert(!/\.rail-sheet-wrapper:has\(\.mp-readonly-mode\)[\s\S]{0,80}?\.rail-sheet-(back|close)/.test(shellHtml),
-      '...and only that one control (Back / Close stay — they are the viewer\u2019s navigation)');
+    // Nothing is left of the retired control: no markup, no hiding rules.
+    t.assert(shellHtml.indexOf('rail-sheet-full') === -1,
+      'the retired ⛶ toggle leaves no CSS behind (no dead hiding rule)');
+    // The head is a single gapped row: ← first, then the title (flex:1), then
+    // the sheet's own actions on the right.
+    t.assert(/\.rail-sheet-head \{[\s\S]{0,160}?gap: 10px/.test(shellHtml)
+      && /\.rail-sheet-head \.h \{[\s\S]{0,600}?flex: 1 1 auto;/.test(shellHtml),
+      'the head lays out ← | title | actions in one row (title takes the slack)');
   });
 
   // ─── 26c. The panel leave guard runs BEFORE the sheet navigates ─────
@@ -7079,7 +7038,7 @@ async function runTests() {
     // 44px touch targets for the inspector sheet chrome (audit Phase C).
     t.assert(/rail-sheet-close\s*\{[\s\S]*min-width: 44px/.test(shellHtml)
       && /rail-sheet-back\s*\{[\s\S]*min-width: 44px/.test(shellHtml)
-      && /rail-sheet-full\s*\{[\s\S]*min-height: 44px/.test(shellHtml)
+      && /\.rail-sheet-back\s*\{[\s\S]*min-height: 44px/.test(shellHtml)
       && /insp-subpanel-close\s*\{[\s\S]*min-width: 44px/.test(shellHtml),
       'inspector sheet close/back/fullscreen/sub-panel buttons meet the 44px target floor');
 
@@ -7087,7 +7046,7 @@ async function runTests() {
     // margin-top:10px }` + `button { margin-top:25px }` leaks (_forms.css)
     // stretch these buttons full-width and shove the actions row downward.
     // The shared rule must neutralize them (AGENTS.md §5.4 convention).
-    t.assert(/\.rail-sheet-close,\s*\.rail-sheet-full,\s*\.rail-sheet-back\s*\{[\s\S]*?width:\s*auto;[\s\S]*?margin:\s*0;[\s\S]*?flex:\s*0\s+0\s+auto;/.test(shellHtml),
+    t.assert(/\.rail-sheet-close,\s*\.rail-sheet-back\s*\{[\s\S]*?width:\s*auto;[\s\S]*?margin:\s*0;[\s\S]*?flex:\s*0\s+0\s+auto;/.test(shellHtml),
       'rail-sheet head buttons neutralize the legacy button{width:100%;margin-top:25px} leak (single centered row)');
 
     // ── FM-1: five tabs + a More sheet on the phone bar ──────────────

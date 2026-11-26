@@ -390,7 +390,7 @@
   .rail-sheet-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 10px;
     padding: 10px 16px;
     border-bottom: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
     /* Positioned + a z-index so popovers that open from head-injected
@@ -405,6 +405,11 @@
     display: flex;
     align-items: center;
     gap: 10px;
+    /* The head leads with the ← back arrow (user request 2026-11-26), then the
+       title, then the sheet's own actions. flex:1 keeps the title beside the
+       arrow instead of centring it between the two ends. */
+    flex: 1 1 auto;
+    min-width: 0;
     font-family: 'Sora', 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
     font-weight: 800;
     font-size: 16px;
@@ -423,7 +428,6 @@
   }
 
   .rail-sheet-close,
-  .rail-sheet-full,
   .rail-sheet-back {
     background: rgba(255, 255, 255, 0.06);
     border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.08));
@@ -480,47 +484,9 @@
     display: none;
   }
 
-  /* The ⛶ Full screen toggle is hidden for map panels + Full widget
-     variants (InspectorSlot.mountPanel sets .hidden). The button carries
-     an explicit display:inline-flex above, which would override the UA
-     [hidden] rule — this rule makes the hidden attribute actually hide
-     it (same pattern as .rail-sheet-back[hidden]). */
-  .rail-sheet-full[hidden] {
-    display: none;
-  }
-
-  /* A READ-ONLY map IS the expanded canvas: ⛶ has nothing to expand, and a
-     viewer whose only chrome is Back/Close does not need a second, unrelated
-     control next to them (user request: "hide this too"). Keyed on the panel's
-     own marker class — the state the panel renders — so the EDITABLE map keeps
-     the toggle exactly as before (that expansion is how its full canvas is
-     reached). Same additive pattern as the [hidden] rule above. */
-  .rail-sheet-wrapper:has(.mp-readonly-mode) .rail-sheet-full {
-    display: none;
-  }
-
-  .rail-sheet-full {
-    gap: 6px;
-    padding: 0 12px;
-    min-height: 44px;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.5px;
-    text-transform: uppercase;
-  }
-
-  .rail-sheet-close:hover,
-  .rail-sheet-full:hover {
+  .rail-sheet-close:hover {
     color: var(--text-primary, #f8fafc);
     border-color: rgba(255, 255, 255, 0.18);
-  }
-
-  .rail-sheet-full .fs-ico {
-    font-size: 12px;
-  }
-
-  .rail-sheet-full .fs-exit-label {
-    display: none;
   }
 
   .rail-sheet-body {
@@ -608,18 +574,6 @@
 
   .rail-sheet-wrapper.fullscreen .rail-sheet-body {
     padding: 0;
-  }
-
-  .rail-sheet-wrapper.fullscreen .rail-sheet-full .fs-ico {
-    transform: rotate(180deg);
-  }
-
-  .rail-sheet-wrapper.fullscreen .rail-sheet-full .fs-enter-label {
-    display: none;
-  }
-
-  .rail-sheet-wrapper.fullscreen .rail-sheet-full .fs-exit-label {
-    display: inline;
   }
 
   /* Sheet content visibility: condensed visible by default;

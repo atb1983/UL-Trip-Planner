@@ -7538,8 +7538,8 @@ function _packOpenHtml() {
   // narrow sheet and shares its row with the confirm CTA. The door is a way OUT
   // of the panel, so it belongs beside the sheet's own controls (⛶ / ✕) and
   // stays put on every tab (user request: move it into `.rail-sheet-head`, to
-  // the LEFT of the full-screen control — the head then reads
-  // "door | ⛶ Full screen | ✕", so the sheet's own pair stays last).
+  // the LEFT of the sheet's own ✕ — the head reads "← | title | door | ✕", so
+  // the planner's door sits with the sheet's controls, not in the title).
   //
   // The head belongs to InspectorSlot, so this mounts INTO it rather than
   // restructuring the chrome: one holder span, removed on unmount because the
@@ -7564,11 +7564,10 @@ function _packOpenHtml() {
     holder.className = 'hnp-head-door';
     holder.setAttribute('data-hnp-head-door', '1');
     holder.innerHTML = html;
-    // Anchored to ⛶ itself, not to a sibling offset: "left of the full-screen
-    // control" is the placement the user asked for, and inserting BEFORE the
-    // element survives the sheet adding or hiding anything to its right. The ✕
-    // is the fallback anchor so a head without ⛶ (read-only or a fixture) still
-    // keeps the door beside the sheet's controls rather than inside the title.
+    // Anchored to the sheet's ✕: inserting BEFORE it survives the sheet adding
+    // or hiding anything else in `.actions`, and keeps the door beside the
+    // sheet's own control rather than inside the title. (The old ⛶ anchor is
+    // gone with the toggle — the head leads with ← now.)
     var closeBtn = actions.querySelector ? actions.querySelector('[data-sheet-close]') : null;
     var full = actions.querySelector ? actions.querySelector('[data-sheet-fullscreen]') : null;
     if (full && full.parentNode === actions) actions.insertBefore(holder, full);
