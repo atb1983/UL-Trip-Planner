@@ -1910,10 +1910,31 @@ tester.group('only the Meal plan card folds, and its choice persists', (t) => {
   const baseRail = (railCss.match(/^\.hnp-card-rail\{[^}]*\}/m) || [''])[0];
   t.assert(/background:var\(--surface-2/.test(foldedRail),
     'the folded rail is an opaque bar, not a transparent strip');
-  t.assert(!/border:1px|border-left:/.test(foldedRail) && !/border-left:/.test(baseRail),
-    'neither the folded bar nor the open rail carries the thin hairline');
+  t.assert(!/border:1px|border-left:/.test(foldedRail),
+    'the folded spine stays the filled bar, without a hairline');
   t.assert(/justify-content:center/.test(foldedRail),
     'the chevron is vertically centred in the bar');
+  // The OPEN rail is the panel family's disclosure chrome (user request: make
+  // it look like the Saved Routes sidebar grip): a bordered translucent chip
+  // that reveals the shared accent on hover, not a dim transparent strip.
+  t.assert(/border:1px solid rgba\(255,255,255,\.10\)/.test(baseRail)
+    && /background:rgba\(0,0,0,\.35\)/.test(baseRail)
+    && /border-radius:6px/.test(baseRail)
+    && !/opacity:\.72/.test(baseRail),
+    'the open rail is the sidebar grip: bordered translucent chip, 6px corners, no dimming');
+  const railHover = (railCss.match(/^\.hnp-card-rail:hover\{[^}]*\}/m) || [''])[0];
+  t.assert(/color:var\(--accent/.test(railHover)
+    && /border-color:rgba\(6,182,212,\.35\)/.test(railHover)
+    && /background:rgba\(6,182,212,\.10\)/.test(railHover),
+    'hover reveals the shared accent, exactly like the sidebar grip');
+  t.assert(/^\.hnp-card-rail:focus-visible\{[^}]*outline-offset:2px/m.test(railCss),
+    'and the focus ring sits outside the chip, like the grip');
+  // The chevron speaks the grip language: towards the fold while open, out
+  // while folded.
+  const railIco = (railCss.match(/^\.hnp-card-rail-ico\{[^}]*\}/m) || [''])[0];
+  const foldedIco = (railCss.match(/\.hnp-card--plan\.is-collapsed \.hnp-card-rail-ico\{[^}]*\}/) || [''])[0];
+  t.assert(/transform:rotate\(180deg\)/.test(railIco) && /transform:none/.test(foldedIco),
+    'the chevron points into the fold when open and out when folded');
 
   // A stored closed choice reopens folded — the state is a preference, not a
   // session-only view choice.
