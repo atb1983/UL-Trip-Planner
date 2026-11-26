@@ -839,7 +839,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     }
     var openLabel = _t('widget.hydration.onTrailOpenAria', 'Log what you eat and drink today');
     return '<button type="button" class="htw-consumption-row htw-consumption-row--log" data-ht-on-trail="1"'
-      + ' title="' + _esc(openLabel) + '" aria-label="' + _esc(label + ' — ' + openLabel) + '">'
+      + ' title="' + _esc(openLabel) + '" aria-label="' + _esc(label) + ' — ' + _esc(openLabel) + '">'
       + '<span class="htw-consume-ico" aria-hidden="true">' + _ico('svgChart') + '</span>'
       + '<span class="htw-consume-count" data-bind="htw-consumption-count">' + _esc(label) + '</span>'
       + '<span class="htw-consume-chev" aria-hidden="true">›</span>'

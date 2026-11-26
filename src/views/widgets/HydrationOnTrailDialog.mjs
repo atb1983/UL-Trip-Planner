@@ -495,12 +495,15 @@
     var label = _t('widget.hydration.onTrailTrip', 'Whole trip · {n} days')
       .replace('{n}', String(totals.days));
     var pct = totals.total > 0 ? Math.round((totals.logged / totals.total) * 100) : 0;
+    // Escaped once at the attribute boundary, so the composed sentence never
+    // reaches the renderer as unescaped text.
+    var tripAriaRaw = _t('widget.hydration.onTrailTripAria', 'Whole trip: {what}')
+      .replace('{what}', (label + ' — ' + value));
     return '<div class="htot-trip" data-htot-trip="1">'
       + '<span class="htot-trip-lbl">' + _esc(label) + '</span>'
       + '<span class="htot-trip-val">' + _esc(value) + '</span>'
       + '<div class="htot-track" role="img" aria-label="'
-        + _esc(_t('widget.hydration.onTrailTripAria', 'Whole trip: {what}')
-          .replace('{what}', (label + ' — ' + value))) + '">'
+        + _esc(tripAriaRaw) + '">'
         + '<span class="htot-fill htot-fill--trip" style="--htot-pct:' + pct + '%"></span>'
       + '</div>'
     + '</div>';
@@ -681,6 +684,9 @@
           && ((totalL > 0 && !complete) || (countable && !complete));
         var aria = _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')
           .replace('{name}', it.name);
+        // The tick is chrome, not markup: compose the accessible name as text
+        // and escape it once at the attribute.
+        var ariaFull = (complete ? '✓ ' : '') + aria;
         var progressTxt = (isWater && totalL > 0 && drunkL > 0)
           ? '<span class="htot-prog" data-htot-prog="' + _esc(it.name) + '">'
               + _esc(_fmt(drunkL) + ' / ' + _fmt(totalL) + ' L') + '</span>'
@@ -691,7 +697,7 @@
         h += '<div class="htot-row">'
           + '<button type="button" class="htot-log" data-htot-log="' + _esc(it.name) + '"'
             + ' aria-pressed="' + (complete ? 'true' : 'false') + '"'
-            + ' aria-label="' + _esc((complete ? '✓ ' : '') + aria) + '">'
+            + ' aria-label="' + _esc(ariaFull) + '">'
             + '<span class="htot-tick" aria-hidden="true">' + (complete ? '✓' : '') + '</span>'
             + '<span class="htot-row-ico" aria-hidden="true">' + _esc(_rowIcon(it)) + '</span>'
             + '<span class="htot-name">' + _esc(it.name) + '</span>'

@@ -2578,6 +2578,9 @@ export function routeStopRows(opts) {
     // in the accessible name, so the visible word does not have to.
     var rowCheckInText = t('widget.tripRoute.checkIn', 'Check in');
     var checkInAria = rowCheckInText + ' \u00b7 ' + wpLabel;
+    // The unlocked/locked wording is composed as plain text and escaped once at
+    // the attribute, so no branch of this concatenation reaches it raw.
+    var checkInAriaFull = checkInAria + (allPrevDone ? '' : ' \u2014 ' + lockHint);
     rows += '<div class="' + cls + '" role="listitem">'
       + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
       + '<div class="trf-wp-body">'
@@ -2596,7 +2599,7 @@ export function routeStopRows(opts) {
       + (doneMark ? '' : '<button type="button" class="trf-wp-checkin'
           + (allPrevDone ? '' : ' trf-wp-checkin--locked') + '" data-trf-wp-idx="' + i
           + '"' + (allPrevDone ? '' : ' disabled aria-disabled="true" title="' + escFn(lockHint) + '"')
-          + ' aria-label="' + escFn(checkInAria + (allPrevDone ? '' : ' \u2014 ' + lockHint)) + '">'
+          + ' aria-label="' + escFn(checkInAriaFull) + '">'
           + escFn(rowCheckInText) + '</button>')
     + '</div>';
     if (!doneMark) allPrevDone = false;
