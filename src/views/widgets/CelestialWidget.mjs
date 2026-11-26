@@ -36,7 +36,7 @@ import { CelestialCatalogue } from '/js/services/CelestialCatalogue.mjs';
       // when the widget is collapsed via the ⋯ menu. Hidden by default.
       '<div class="widget-mini-preview celestial-mini">' +
         '<span class="mp-ico" aria-hidden="true">\uD83C\uDF12</span>' +
-        '<span class="mp-k">Lunar</span><span class="mp-v" data-bind="ov-mp-celestial-lunar">--</span>' +
+        '<span class="mp-k">' + (((typeof window !== 'undefined' && window.globalT && window.globalT('widget.celestial.miniLunar', 'Lunar')) || 'Lunar')) + '</span><span class="mp-v" data-bind="ov-mp-celestial-lunar">--</span>' +
         '<span class="mp-sep" aria-hidden="true">·</span>' +
         '<span class="mp-ico" aria-hidden="true">\u2600\uFE0F</span>' +
         '<span class="mp-v" data-bind="ov-mp-celestial-sun">--</span>' +
@@ -44,7 +44,7 @@ import { CelestialCatalogue } from '/js/services/CelestialCatalogue.mjs';
         '<span class="mp-ico" aria-hidden="true">\uD83D\uDD2D</span>' +
         '<span class="mp-v" data-bind="ov-mp-celestial-star">--</span>' +
       '</div>' +
-      '<button type="button" class="ov-open-link" id="ov-celestial-expand">Open celestial detail <span class="arw" aria-hidden="true">\u2192</span></button>',
+      '<button type="button" class="ov-open-link" id="ov-celestial-expand">' + (((typeof window !== 'undefined' && window.globalT && window.globalT('widget.celestial.openDetail', 'Open celestial detail')) || 'Open celestial detail')) + ' <span class="arw" aria-hidden="true">\u2192</span></button>',
       'celestial-widget',
       { labelledBy: 'celestial-title' }
     );

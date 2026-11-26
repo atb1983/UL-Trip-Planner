@@ -92,7 +92,8 @@ function renderViewerCard(status, opts) {
   opts = opts || {};
   var label = status && status.label ? String(status.label) : 'Live location';
   var expiry = (status && status.expiresAt) ? formatExpiry(status.expiresAt, opts.now) : '';
-  var updated = (status && status.lastUpdateAt) ? formatUpdatedAt(status.lastUpdateAt, opts.now) : 'no location yet';
+  var _t = function (k, fb) { return (typeof window !== 'undefined' && window.globalT ? window.globalT(k, fb) : fb) || fb; };
+  var updated = (status && status.lastUpdateAt) ? formatUpdatedAt(status.lastUpdateAt, opts.now) : _t('safety.beacon.noLocationYet', 'no location yet');
   var loc = status && status.lastLocation ? status.lastLocation : null;
   var coordsHtml;
   if (loc && typeof loc.lat === 'number' && typeof loc.lon === 'number') {
@@ -102,12 +103,12 @@ function renderViewerCard(status, opts) {
     coordsHtml = '<div class="sb-coords">'
       + '<span class="sb-coord">' + latTxt + ', ' + lonTxt + '</span>'
       + (typeof loc.accuracy === 'number' ? '<span class="sb-acc">±' + Math.round(loc.accuracy) + ' m</span>' : '')
-      + '<a class="sb-maps" href="' + _esc(mapsUrl) + '" target="_blank" rel="noopener noreferrer">Open in maps ↗</a>'
+      + '<a class="sb-maps" href="' + _esc(mapsUrl) + '" target="_blank" rel="noopener noreferrer">' + _esc(_t('safety.beacon.openInMaps', 'Open in maps ↗')) + '</a>'
       + '</div>';
   } else {
-    coordsHtml = '<div class="sb-coords sb-pending">Waiting for the first location update…</div>';
+    coordsHtml = '<div class="sb-coords sb-pending">' + _esc(_t('safety.beacon.waiting', 'Waiting for the first location update…')) + '</div>';
   }
-  return '<div class="sb-viewer" role="dialog" aria-label="Live location">'
+  return '<div class="sb-viewer" role="dialog" aria-label="' + _esc(_t('safety.beacon.liveLocation', 'Live location')) + '">'
     + '<div class="sb-hdr">📡 <span class="sb-label">' + _esc(label) + '</span></div>'
     + coordsHtml
     + '<div class="sb-meta">' + _esc(updated) + ' · ' + _esc(expiry) + '</div>'

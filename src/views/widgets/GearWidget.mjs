@@ -42,7 +42,7 @@
         '<div class="ov-catbar"><span class="cat-name">🧥 Clothing</span><div class="cat-track"><div class="cat-fill" id="ov-cat-clothing-fill" style="width:0%;"></div></div><span class="cat-count" id="ov-cat-clothing-count" data-bind="ov-cat-clothing-count">--</span></div>' +
       '</div>' +
       '<button type="button" id="ov-finish-packing" class="ov-finish-btn" data-bind="ov-finish-packing">✓ Mark remaining as packed</button>' +
-      '<button type="button" class="ov-open-link" id="ov-gear-expand">Open gear list <span class="arw" aria-hidden="true">→</span></button>',
+      '<button type="button" class="ov-open-link" id="ov-gear-expand">' + ((window.globalT && window.globalT('widget.gear.openList', 'Open gear list')) || 'Open gear list') + ' <span class="arw" aria-hidden="true">→</span></button>',
       'gear-widget',
       { labelledBy: 'gear-title' }
     );
