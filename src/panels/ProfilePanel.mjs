@@ -840,9 +840,10 @@
               // state must never strand on the button: restore it if any
               // close/re-render step throws, so the CTA always returns to
               // a usable state (user-reported stuck "Saving…" bug).
+              var _emSaveIcon = (window.UL_ICONS || {}).svgCheck || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>';
               try {
                 saveBtn.disabled = true;
-                saveBtn.innerHTML = '<span class="prof-btn-icon" aria-hidden="true">' + _saveIcon + '</span> ' + _esc(_t('panel.profile.saving', 'Saving…'));
+                saveBtn.innerHTML = '<span class="prof-btn-icon" aria-hidden="true">' + _emSaveIcon + '</span> ' + _esc(_t('panel.profile.saving', 'Saving…'));
                 _saveProfile({ emergencyName: newName.trim(), emergencyPhone: newPhone.trim() });
                 _closeSubPanel();
                 // Re-mount WITHOUT the section:'emergency' flag so the
@@ -851,12 +852,12 @@
                 var remountProps = (props && props.section === 'emergency')
                   ? Object.assign({}, props, { section: undefined }) : props;
                 mount(slotEl, remountProps);
+                if (typeof window.globalShowToast === 'function') {
+                  window.globalShowToast('🚨 ' + _t('panel.profile.emergencySaved', 'Emergency contact saved'), 'success');
+                }
               } catch (_) {
                 saveBtn.disabled = false;
-                saveBtn.textContent = '💾 ' + _t('panel.common.save', 'Save');
-              }
-              if (typeof window.globalShowToast === 'function') {
-                window.globalShowToast('🚨 ' + _t('panel.profile.emergencySaved', 'Emergency contact saved'), 'success');
+                saveBtn.innerHTML = '<span class="prof-btn-icon" aria-hidden="true">' + _emSaveIcon + '</span> ' + _esc(_t('panel.common.save', 'Save'));
               }
             });
           }
@@ -1037,9 +1038,10 @@
               if (errEl) { errEl.textContent = '⚠️ ' + _t('panel.profile.emergencyRequired', 'Enter a contact name or phone'); errEl.style.display = 'block'; }
               return;
             }
+            var _emSaveIcon = (window.UL_ICONS || {}).svgCheck || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>';
             try {
               saveBtn.disabled = true;
-              saveBtn.textContent = '💾 ' + _t('panel.profile.saving', 'Saving…');
+              saveBtn.innerHTML = '<span class="prof-btn-icon" aria-hidden="true">' + _emSaveIcon + '</span> ' + _esc(_t('panel.profile.saving', 'Saving…'));
               _saveProfile({ emergencyName: newName.trim(), emergencyPhone: newPhone.trim() });
               try {
                 if (window.globalRightInspector && typeof window.globalRightInspector.closeSubPanel === 'function') {
@@ -1063,12 +1065,12 @@
                 }
                 onSaved();
               }
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast('🚨 ' + _t('panel.profile.emergencySaved', 'Emergency contact saved'), 'success');
+              }
             } catch (_) {
               saveBtn.disabled = false;
-              saveBtn.textContent = '💾 ' + _t('panel.common.save', 'Save');
-            }
-            if (typeof window.globalShowToast === 'function') {
-              window.globalShowToast('🚨 ' + _t('panel.profile.emergencySaved', 'Emergency contact saved'), 'success');
+              saveBtn.innerHTML = '<span class="prof-btn-icon" aria-hidden="true">' + _emSaveIcon + '</span> ' + _esc(_t('panel.common.save', 'Save'));
             }
           });
         }
