@@ -2232,10 +2232,10 @@ import {
       // the canonical font, colour, border or radius. Clear route uses the
       // canonical destructive modifier instead of the inline red gradient it
       // used to carry.
-      // Calculate is a TOOL, not the commit action, and it must not read as a
-      // variant of the Save/Update CTA it sits above (user request): it owns a
-      // row of its own, an OUTLINED treatment instead of the commit's filled
-      // pill, and a caption stating that calculating saves nothing. The panel
+      // "Get directions" is a TOOL, not the commit action, and it must not read
+      // as a variant of the Save/Update CTA it sits above (user request): it
+      // owns a row of its own, an OUTLINED treatment instead of the commit's
+      // filled pill, and a caption stating that calculating saves nothing. The panel
       // class keeps the state hook (mp-cta-primary:disabled); the look is the
       // new modifier's, so the CTA class stays rule-free.
       // Calculate + the Create/Save pin are the route's EDITING ends, so a
@@ -2245,7 +2245,7 @@ import {
       // that wants to act on the route uses the More menu's Plan a trip item.
       + (_readOnlyMode ? '' :
         '<div class="mp-calc-wrap" id="mp-calc-route-wrap"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>'
-      + '<button type="button" class="ul-cta ul-cta--primary mp-cta-primary mp-calc-route-cta" id="mp-calc-route-footer-btn"' + (_hasCalculatedRoute() ? ' hidden' : '') + '><span class="mp-cta-ico" aria-hidden="true">' + _mpSvg('compass','') + '</span><span data-i18n="panel.map.calcRoute">Calculate Route</span></button>'
+      + '<button type="button" class="ul-cta ul-cta--primary mp-cta-primary mp-calc-route-cta" id="mp-calc-route-footer-btn"' + (_hasCalculatedRoute() ? ' hidden' : '') + '><span class="mp-cta-ico" aria-hidden="true">' + _mpSvg('compass','') + '</span><span data-i18n="panel.map.calcRoute">Get directions</span></button>'
       + '<p class="mp-calc-hint" id="mp-calc-route-hint" data-i18n="panel.map.calcRouteHint">Builds the route line &amp; steps from your stops. Saving is a separate step.</p>'
       + '</div>'
       // Clear route moved onto the details page (see .mp-route-page above).
@@ -6615,7 +6615,7 @@ import {
     if (res && res.layer) _fallbackRouteLine = res.layer;
   }
 
-  // Transport selection dialog — shown when the user clicks "Calculate Route".
+  // Transport selection dialog — shown when the user clicks "Get directions".
   // Creates an inline overlay with transport options. Selecting one runs the
   // route calculation immediately.
   function _showTransportDialog(slotEl) {

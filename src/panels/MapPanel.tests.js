@@ -7238,8 +7238,11 @@ async function runTests() {
     'the record lookup and the stop comparison live in ONE named seam each');
 
   // ── (c) The details link sits at the BOTTOM of the column ────────────
+  // The window only has to span the footer's own markup; it is generous because
+  // the section carries its design comments inline and a longer note must not
+  // read as a reordering.
   var footSeg = mpBootSrc.slice(mpBootSrc.indexOf('<div class="mp-sidebar-footer"'),
-    mpBootSrc.indexOf('<div class="mp-sidebar-footer"') + 3600);
+    mpBootSrc.indexOf('<div class="mp-sidebar-footer"') + 5000);
   t.assert(footSeg.indexOf('id="mp-route-details-link"') !== -1
     && footSeg.indexOf('id="mp-route-details-link"') < footSeg.indexOf('mp-calc-route-wrap')
     && footSeg.indexOf('id="mp-route-details-link"') < footSeg.indexOf('mp-actions-pin'),
