@@ -10717,6 +10717,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.calendar.today': 'Today',
     'widget.calendar.resumeTrip': 'Resume trip',
     'widget.calendar.startTrip': 'Start trip',
+    // "Start trip" opens the designer, so the confirmation says where the trip
+    // went and what is left to do (user request 2026-11-26).
+    'widget.calendar.startTripToast': 'Trip opened in the designer \u2014 review it, then create the trip.',
     'widget.calendar.weekAria': 'This week',
     'widget.calendar.nothingToday': 'Nothing planned today',
     'widget.calendar.dayOf': 'Day {n} of {t}',
@@ -11973,6 +11976,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.calendar.today': 'Hoy',
     'widget.calendar.resumeTrip': 'Reanudar viaje',
     'widget.calendar.startTrip': 'Iniciar viaje',
+    'widget.calendar.startTripToast': 'Viaje abierto en el diseñador: revísalo y crea el viaje.',
     'widget.calendar.weekAria': 'Esta semana',
     'widget.calendar.nothingToday': 'Nada planificado hoy',
     'widget.calendar.dayOf': 'Día {n} de {t}',
