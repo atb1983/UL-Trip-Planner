@@ -1692,7 +1692,7 @@
       + _statusChip('all', c.all) + _statusChip('past', c.past) + _statusChip('current', c.current + c.today) + _statusChip('future', c.future)
       + '</div>'
       + (_isDevUser() ? ('<div class="cp-chip-group" role="group" aria-label="' + _esc(_t('panel.calendar.filterBySource', 'Filter by source')) + '">'
-      + '<button type="button" class="cp-chip cp-chip--garmin' + (_sourceFilter === 'garmin' ? ' is-on' : '') + '" data-cp-source="garmin" title="Show Garmin Connect activities">' + _esc(_t('panel.calendar.garmin', 'Garmin')) + '<span class="cp-chip-n">' + (c.garmin || 0) + '</span></button>'
+      + '<button type="button" class="cp-chip cp-chip--garmin' + (_sourceFilter === 'garmin' ? ' is-on' : '') + '" data-cp-source="garmin" title="Show Garmin Connect activities" data-i18n-title="panel.calendar.showGarmin">' + _esc(_t('panel.calendar.garmin', 'Garmin')) + '<span class="cp-chip-n">' + (c.garmin || 0) + '</span></button>'
       + '</div>') : '')
       + '</div>'
       + '<div class="cp-hero-tools">'

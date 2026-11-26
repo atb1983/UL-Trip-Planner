@@ -550,7 +550,7 @@ function _tintBuildHtml(activeSubTab) {
       // current color is visible on the toggle's mini swatch + the Custom
       // Canvas pill preview, so the extra monospace text is noise.
       + '<span class="tint-bg-picker-actions">'
-      + '<button type="button" class="tint-bg-custom-toggle" id="tint-custom-bg-toggle" aria-expanded="false" aria-haspopup="dialog" title="Pick a custom background color">'
+      + '<button type="button" class="tint-bg-custom-toggle" id="tint-custom-bg-toggle" aria-expanded="false" aria-haspopup="dialog" title="Pick a custom background color" data-i18n-title="preferences.colorTint.pickCustomBg">'
       + '<span class="tint-bg-custom-swatch" style="background: ' + currentCustomBg + ';"></span>'
       + _ctSvg('palette','🎨') + ' ' + _t('preferences.colorTint.bgPicker.custom', 'Custom')
       + '</button>'
@@ -570,7 +570,7 @@ function _tintBuildHtml(activeSubTab) {
       + '<input type="color" class="tint-bg-color-input" id="tint-custom-bg-input" value="' + currentCustomBg + '" aria-label="' + _t('panel.colorTint.pickBg', 'Pick background color') + '" />'
       + '</div>'
       + '<input type="text" class="tint-bg-hex-input" id="tint-custom-bg-hex" value="' + currentCustomBg + '" placeholder="#0b0f19" maxlength="7" spellcheck="false" aria-label="' + _t('panel.colorTint.hexAria', 'Hex color code') + '" />'
-      + '<button type="button" class="tint-bg-reset-btn" id="tint-custom-bg-reset" title="Reset to default background">' + _t('preferences.colorTint.reset', 'Reset') + '</button>'
+      + '<button type="button" class="tint-bg-reset-btn" id="tint-custom-bg-reset" title="Reset to default background" data-i18n-title="preferences.colorTint.resetDefaultBg">' + _t('preferences.colorTint.reset', 'Reset') + '</button>'
       + '</div>'
       + '</div>'
       + '</div>';

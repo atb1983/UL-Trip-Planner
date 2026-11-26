@@ -16,7 +16,7 @@
          The map is Pro-gated via window.globalIsProUser inside the modal,
          so a free user will see a toast instead of the map. -->
     <div class="insight-map-action-row" style="display: flex; gap: 8px; margin: 0 0 12px 0;">
-      <button type="button" class="insight-map-btn" title="Show your base and the destination on a map" aria-label="Show on map"
+      <button type="button" class="insight-map-btn" title="Show your base and the destination on a map" aria-label="Show on map" data-i18n-title="insight.showOnMapTitle" data-i18n-aria-label="insight.showOnMap"
         onclick="(function(){
           const r = (typeof window !== 'undefined') ? window.lastApiResult : null;
           let base = null;

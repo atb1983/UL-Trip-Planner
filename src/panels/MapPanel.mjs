@@ -3397,7 +3397,7 @@ import {
           + barHtml
           + '<div class="mp-stop-icon">' + stopIcon + '</div>'
           + '<div class="mp-stop-body">'
-          + '<div class="mp-stop-name" data-wp-idx="' + rIdx + '" title="Double-click to rename">' + _escM(stopName) + '</div>'
+          + '<div class="mp-stop-name" data-wp-idx="' + rIdx + '" title="Double-click to rename" data-i18n-title="panel.map.doubleClickRename">' + _escM(stopName) + '</div>'
           + segDist
           + '</div>'
           + '<div class="mp-stop-actions">'
