@@ -198,10 +198,12 @@ function _rdStatsEstimated(stats) {
 
 function _rdStatsWarnHtml(opts, estimated) {
   var msg = _rdT2(opts, 'panel.savedRoutes.statsEstimatedWhy', 'This route has no calculated route: the distance is straight-line between the points, and duration and elevation are estimates.');
-  var escMsg = _rdEsc2(opts, msg);
+  // Escaped AT the attribute boundary, in both places. The value is text, and
+  // the boundary audit reads the call where it is written — a pre-escaped local
+  // is indistinguishable from an unescaped one at the concatenation site.
   return '<span class="sr-stats-warn" role="img"'
-    + ' title="' + escMsg + '"'
-    + ' aria-label="' + escMsg + '"'
+    + ' title="' + _rdEsc2(opts, msg) + '"'
+    + ' aria-label="' + _rdEsc2(opts, msg) + '"'
     + (estimated ? '' : ' hidden')
     + '><svg class="ul-ico-svg sr-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
     + '<path d="M12 4 3.5 19h17L12 4z"></path><path d="M12 9v4"></path><path d="M12 16.5h.01"></path></svg></span>';

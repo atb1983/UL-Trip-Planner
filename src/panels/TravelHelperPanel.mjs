@@ -709,11 +709,20 @@
       '</div>';
       contentHtml = emojiHtml + '<div class="tvh-body">' + headHtml + detailsHtml + '</div>';
     }
+    // ONE label for both attributes: the button's own action text, computed
+    // once. The accessible name adds the card's title, and both are escaped AT
+    // the attribute (a record's title is user copy, never markup).
+    var chevronLabel = _isTvhCardExpanded(rec.id || '')
+      ? _t('travelHelper.card.collapse', 'Collapse details')
+      : _t('travelHelper.card.expand', 'Expand details');
+    // The accessible name is composed FIRST and escaped ONCE at the attribute:
+    // the card title is user copy and must not carry markup into the label.
+    var chevronAria = chevronLabel + ' — ' + String(title || '');
     var chevronHtml = (!compact && !triage)
       ? '<button type="button" class="tvh-card-chevron" data-tvh-card-toggle="' + recId + '"' +
           ' aria-expanded="' + (_isTvhCardExpanded(rec.id || '') ? 'true' : 'false') + '"' +
-          ' aria-label="' + _esc((_isTvhCardExpanded(rec.id || '') ? _t('travelHelper.card.collapse', 'Collapse details') : _t('travelHelper.card.expand', 'Expand details')) + ' — ' + title) + '"' +
-          ' title="' + _esc(_isTvhCardExpanded(rec.id || '') ? _t('travelHelper.card.collapse', 'Collapse details') : _t('travelHelper.card.expand', 'Expand details')) + '">' +
+          ' aria-label="' + _esc(chevronAria) + '"' +
+          ' title="' + _esc(chevronLabel) + '">' +
           '<span class="tvh-card-toggle-ico" aria-hidden="true">' + (_isTvhCardExpanded(rec.id || '') ? '▾' : '▸') + '</span>' +
         '</button>'
       : '';
