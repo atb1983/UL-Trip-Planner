@@ -562,6 +562,65 @@ async function runStatusTests(t) {
 
 // ── month-grid multi-day coverage tests ─────────────────────────────────────
 
+/**
+ * A recurring plan is ONE promise to the walker, so it gets ONE queued reminder
+ * (user request 2026-11-26: "a recurrent trip should only create the next's
+ * reminder, do not create all"). The bug was visible, not theoretical: an
+ * every-other-day plan put nine identical "⏰ Training" rows in the feed through
+ * mid-December, one per expanded occurrence.
+ */
+async function runRecurringReminderTests(t) {
+  const queued = new Map();
+  const cancelled = [];
+  const { win } = buildSandbox();
+  win.NotificationCenter = {
+    scheduleEvent(ev) { queued.set(ev.id, ev); return true; },
+    getScheduledEvents() { return Array.from(queued.values()); },
+    cancelScheduledEvent(id) { cancelled.push(String(id)); queued.delete(String(id)); },
+  };
+  win.PlannedTrips = {
+    list: () => ([{
+      id: 'pt-rec', name: 'Training', startDate: '2026-12-30', durationDays: 1,
+      type: 'training', activity: 'running', status: 'planned',
+      remind: 'morningOf', recurrence: { freq: 'everyOtherDay' },
+    }]),
+  };
+  // A later occurrence queued by an earlier sync must not survive beside the
+  // next one — pruning is what makes "one reminder" true over time, not only on
+  // a fresh profile.
+  queued.set('cal-remind:pt-rec@occ@2099-01-01', {
+    id: 'cal-remind:pt-rec@occ@2099-01-01', title: '⏰ Training', atMs: Date.now() + 86400000,
+  });
+
+  const slot = buildSlot();
+  win.CalendarPanel.mount(slot);
+
+  const seriesIds = Array.from(queued.keys()).filter((id) => id.indexOf('cal-remind:pt-rec') === 0);
+  t.assert(seriesIds.length === 1,
+    'the recurring series queues exactly one reminder (got ' + seriesIds.length + ')');
+  t.assert(cancelled.indexOf('cal-remind:pt-rec@occ@2099-01-01') !== -1,
+    'a reminder queued for a later occurrence is cancelled');
+  const nextEv = queued.get(seriesIds[0]);
+  t.assert(!!nextEv && nextEv.atMs > Date.now(), 'the queued reminder is ahead of now');
+  t.assert(!!nextEv && String(nextEv.body || '').indexOf('Morning of') !== -1,
+    'and it keeps the stored preference (morning of)');
+
+  // A non-recurring planned trip keeps its own reminder: the collapse must not
+  // swallow one-off trips.
+  const oneOff = buildSandbox();
+  const oneQueued = new Map();
+  oneOff.win.NotificationCenter = {
+    scheduleEvent(ev) { oneQueued.set(ev.id, ev); return true; },
+    getScheduledEvents() { return Array.from(oneQueued.values()); },
+    cancelScheduledEvent(id) { oneQueued.delete(String(id)); },
+  };
+  oneOff.win.PlannedTrips = {
+    list: () => ([{ id: 'pt-one', name: 'Summit day', startDate: '2026-12-30', durationDays: 1, type: 'trip', status: 'planned', remind: 'dayBefore' }]),
+  };
+  oneOff.win.CalendarPanel.mount(buildSlot());
+  t.assert(oneQueued.has('cal-remind:pt-one'), 'a one-off trip still queues its own reminder');
+}
+
 async function runMonthGridTests(t) {
   // The GEM/v3 grid is the trip calendar contrast (the Great Eastern Mining
   // layout at the top of the main view is just the MINE). The calendar grid
@@ -2333,6 +2392,7 @@ async function run() {
   // is what this group used to pin, and a stale name is how a later reader
   // starts looking for a slider that no longer exists.
   await tester.group('CalendarPanel.css: the numbers are an exact field and ONE picker', runNumericFieldTests);
+  await tester.group('CalendarPanel: a recurring plan queues ONE reminder, the next one', runRecurringReminderTests);
 
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
