@@ -9907,6 +9907,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.nearbyTrails.adviceLogAria': 'Log {what} as taken',
     'widget.nearbyTrails.adviceLogged': '✅ {what} logged',
     'widget.nearbyTrails.nearbyPois': 'Nearby POIs',
+    'widget.nearbyTrails.filterAll': 'All',
+    'widget.nearbyTrails.poiTotalTitle': '{n} nearby places in total',
+    'widget.nearbyTrails.filterAria': 'Filter points of interest by type',
+    'widget.nearbyTrails.showAllOnMap': 'Show all on the map',
     // Saved places near the route (RouteUiHelpers.routePoisNearby) — distinct
     // from the tagged stops listed under the heading.
     'widget.nearbyTrails.savedNearbyOne': '1 saved place nearby',
@@ -12612,6 +12616,10 @@ const TD_ATTR_BRIDGE_DICT = {
       'widget.nearbyTrails.adviceLogAria': 'Registrar {what} como tomado',
       'widget.nearbyTrails.adviceLogged': '✅ {what} registrado',
       'widget.nearbyTrails.nearbyPois': 'POIs cercanos',
+      'widget.nearbyTrails.filterAll': 'Todos',
+      'widget.nearbyTrails.poiTotalTitle': '{n} lugares cercanos en total',
+      'widget.nearbyTrails.filterAria': 'Filtrar puntos de interés por tipo',
+      'widget.nearbyTrails.showAllOnMap': 'Ver todos en el mapa',
       'widget.nearbyTrails.savedNearbyOne': '1 lugar guardado cerca',
       'widget.nearbyTrails.savedNearby': '{n} lugares guardados cerca',
       'widget.nearbyTrails.savedPoi': 'Guardado',
