@@ -536,7 +536,10 @@
       if (idMap[places[i].id]) places[i].saved = true;
     }
     _savePlaces(places);
-    if (typeof globalShowToast === 'function') globalShowToast('⭐ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' saved.', 'success');
+    if (typeof globalShowToast === 'function') {
+      var _bk = ids.length === 1 ? 'panel.discovery.toast.bulkSaved' : 'panel.discovery.toast.bulkSavedPlural';
+      globalShowToast(_dtf(_bk, '⭐ {count} location' + (ids.length === 1 ? '' : 's') + ' saved.', { count: ids.length }), 'success');
+    }
   }
 
   function _bulkToggleUnsave(ids) {
@@ -547,7 +550,10 @@
       if (idMap[places[i].id]) places[i].saved = false;
     }
     _savePlaces(places);
-    if (typeof globalShowToast === 'function') globalShowToast('⭐ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' unsaved.', 'info');
+    if (typeof globalShowToast === 'function') {
+      var _bk = ids.length === 1 ? 'panel.discovery.toast.bulkUnsaved' : 'panel.discovery.toast.bulkUnsavedPlural';
+      globalShowToast(_dtf(_bk, '⭐ {count} location' + (ids.length === 1 ? '' : 's') + ' unsaved.', { count: ids.length }), 'info');
+    }
   }
 
   /** Remove discovery places by id (bulk delete). Returns the remaining list. */
@@ -566,7 +572,10 @@
     _dismissPlaces(removed);
     places = places.filter(function (p) { return !idMap[p.id]; });
     _savePlaces(places);
-    if (typeof globalShowToast === 'function') globalShowToast('🗑️ ' + ids.length + ' location' + (ids.length > 1 ? 's' : '') + ' deleted.', 'info');
+    if (typeof globalShowToast === 'function') {
+      var _bk = ids.length === 1 ? 'panel.discovery.toast.bulkDeleted' : 'panel.discovery.toast.bulkDeletedPlural';
+      globalShowToast(_dtf(_bk, '🗑️ {count} location' + (ids.length === 1 ? '' : 's') + ' deleted.', { count: ids.length }), 'info');
+    }
     return places;
   }
 
@@ -2572,7 +2581,8 @@
                 if (added === 0) {
                   globalShowToast(_dt('panel.discovery.noNewSpots', 'ℹ️ No new spots — every nearby result was already in your feed.'), 'info');
                 } else {
-                  globalShowToast('📍 ' + added + ' new spot' + (added !== 1 ? 's' : '') + ' added near ' + (home.name || 'home'), 'success');
+                  var _ak = added === 1 ? 'panel.discovery.toast.newSpotsAdded' : 'panel.discovery.toast.newSpotsAddedPlural';
+                  globalShowToast(_dtf(_ak, '📍 {count} new spot' + (added !== 1 ? 's' : '') + ' added near {name}', { count: added, name: (home.name || _dt('setlocation.home', 'Home')) }), 'success');
                 }
               }
               if (slotEl && slotEl.isConnected) mount(slotEl, props);

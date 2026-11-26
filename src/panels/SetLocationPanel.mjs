@@ -151,7 +151,7 @@
             window.globalLocationStore.setHomeLocation({ lat: value.lat, lon: value.lon }, value.name);
           }
           if (typeof globalShowToast === 'function') {
-            globalShowToast('✓ ' + (value.name || 'Saved'), 'success');
+            globalShowToast('✓ ' + (value.name || _t('setlocation.savedToast', 'Location saved')), 'success');
           }
           if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function') {
             window.dispatchEvent(new Event('homeLocationChanged'));
