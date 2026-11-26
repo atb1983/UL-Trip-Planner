@@ -755,7 +755,8 @@ function _tripPreStart() {
   try {
     if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
       var st = String(window.atDeriveTripState() || '');
-      if (st === 'active' || st === 'complete' || st === 'completed') return false;
+      if (st === 'complete' || st === 'completed') return false;
+      if (st === 'active') return !_tripStarted();
     }
   } catch (_) {}
   return !_tripStarted();
