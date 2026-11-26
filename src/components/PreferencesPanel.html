@@ -1717,8 +1717,8 @@
     let footerHtml = '';
     if (isProLocked) footerHtml = `<div class="pref-tile-footer" data-i18n="preferences.plugins.proLocked">Upgrade to Pro to enable</div>`;
     else if (isDependencyBlocked) footerHtml = dependencyHtml;
-     else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-demo-badge" data-plugin-key-footer="${p.id}" title="Running in Demo Mode"><span aria-hidden="true">${_prefIcon('globe', '🌀')}</span> <span data-i18n="preferences.plugins.demoMode.running">Demo</span></div>`;
-     else if (isKeyMissing) footerHtml = `<div class="pref-demo-badge" data-plugin-key-footer="${p.id}" title="Key missing — falls back to Demo Mode"><span aria-hidden="true">${_prefIcon('globe', '🌀')}</span> <span data-i18n="preferences.plugins.demoMode.keyMissing">Demo</span></div>`;
+     else if (isKeyMissing && isChecked) footerHtml = `<div class="pref-demo-badge" data-plugin-key-footer="${p.id}" title="Running in Demo Mode" data-i18n-title="preferences.plugins.demoMode.runningTitle"><span aria-hidden="true">${_prefIcon('globe', '🌀')}</span> <span data-i18n="preferences.plugins.demoMode.running">Demo</span></div>`;
+     else if (isKeyMissing) footerHtml = `<div class="pref-demo-badge" data-plugin-key-footer="${p.id}" title="Key missing — falls back to Demo Mode" data-i18n-title="preferences.plugins.demoMode.keyMissingTitle"><span aria-hidden="true">${_prefIcon('globe', '🌀')}</span> <span data-i18n="preferences.plugins.demoMode.keyMissing">Demo</span></div>`;
     // Visual states (Phase 13.7):
     //   - Pro-locked:    opacity 0.55 (cold gray) — basic user, no escape.
     //   - Key-missing:   yellow tint + dashed border — fixable signal,
@@ -2008,7 +2008,7 @@
       var cardState = _apiKeyCardState(info);
       var cardCls = 'pref-api-overview-card' + (cardState.enabled ? '' : ' is-disabled') + (cardState.pro ? ' is-pro' : '');
       var proBadge = cardState.pro
-        ? '<span class="pref-api-overview-pro" title="Pro feature — upgrade to enable">👑 Pro</span>'
+        ? '<span class="pref-api-overview-pro" title="Pro feature — upgrade to enable" data-i18n-title="preferences.api.proFeature">👑 Pro</span>'
         : '';
       // Missing-key state: use a clear '!' warning glyph instead of
       // an ambiguous bullet — the badge reads as "attention needed"
@@ -2062,9 +2062,9 @@
           +   '<div class="pref-api-garmin-sync-hint">' + hintLine + '</div>'
           + '</div>'
           + '<div class="pref-api-garmin-sync-actions">'
-          +   '<button type="button" class="pref-btn pref-btn-secondary pref-btn-sm" data-garmin-sync-now>Sync now</button>'
-          +   '<button type="button" class="pref-btn pref-btn-secondary pref-btn-sm" data-garmin-sync-backfill title="Fetch older Garmin activities in pages (may take longer)">Backfill older</button>'
-          +   '<button type="button" class="pref-btn pref-btn-ghost pref-btn-sm" data-garmin-sync-summary title="Show last sync summary">Summary</button>'
+          +   '<button type="button" class="pref-btn pref-btn-secondary pref-btn-sm" data-garmin-sync-now data-i18n="preferences.garmin.syncNow">Sync now</button>'
+          +   '<button type="button" class="pref-btn pref-btn-secondary pref-btn-sm" data-garmin-sync-backfill title="Fetch older Garmin activities in pages (may take longer)" data-i18n-title="preferences.garmin.backfillOlderTitle" data-i18n="preferences.garmin.backfillOlder">Backfill older</button>'
+          +   '<button type="button" class="pref-btn pref-btn-ghost pref-btn-sm" data-garmin-sync-summary title="Show last sync summary" data-i18n-title="preferences.garmin.summaryTitle" data-i18n="preferences.garmin.summary">Summary</button>'
           + '</div>'
           + '</div>';
       }

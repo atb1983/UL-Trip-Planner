@@ -940,7 +940,7 @@
           '<div class="panel-featured-name">' + _esc(p.name) + '</div>' +
           '<div class="panel-featured-cat">' + _esc(p.category || 'Other') + '</div>' +
         '</div>' +
-        (p.wikipedia ? '<a href="' + _esc(p.wikipedia) + '" target="_blank" rel="noopener" class="fav-v2-featured-wiki" aria-label="' + _esc(_ft('panel.fav.wikipediaFor', 'Wikipedia: {name}').replace(/\{name\}/g, p.name || '')) + '" title="Wikipedia" onclick="event.stopPropagation()">📖</a>' : '') +
+        (p.wikipedia ? '<a href="' + _esc(p.wikipedia) + '" target="_blank" rel="noopener" class="fav-v2-featured-wiki" aria-label="' + _esc(_ft('panel.fav.wikipediaFor', 'Wikipedia: {name}').replace(/\{name\}/g, p.name || '')) + '" title="Wikipedia" data-i18n-title="panel.favourites.detailWikipedia" onclick="event.stopPropagation()">📖</a>' : '') +
         '<div class="panel-featured-dist">' + (p.dist != null ? p.dist + ' km' : '') + '</div>' +
       '</div>';
     }
