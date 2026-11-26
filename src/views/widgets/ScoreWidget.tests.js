@@ -559,8 +559,8 @@ async function runTests() {
     const demoNode = slot._nodesByFp['#ov-score-demo'];
     t.assert(demoNode && demoNode.hidden === false,
       'header demo badge is revealed when the weather key is missing');
-    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf("Demo data") !== -1,
-      'demo badge reads Demo data (canonical .plugin-demo-badge label)');
+    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf("DEMO") !== -1,
+      'demo badge reads DEMO (canonical .plugin-demo-badge label)');
     t.assert(demoNode && typeof demoNode._listeners.click === 'function',
       'demo badge is clickable');
     t.assert(demoNode && typeof demoNode._listeners.keydown === 'function',
@@ -590,9 +590,8 @@ async function runTests() {
   });
 
   // A missing/stale forecast is a DATA gap, not demo data (user report: a
-  // stale trip window was badged "Demo data — add API key" while the card's
-  // own copy said "No forecast in this trip window"). The badge belongs to the
-  // demo provider only.
+  // stale trip window was badged DEMO while the card's own copy said
+  // "No forecast in this trip window"). The badge belongs to the demo provider only.
   await tester.group('no live data is not demo data — the badge stays hidden', (t) => {
     const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test","intensity":"mod"}' } });
     sb.sandbox.window.atComputeWeatherScore = function () { return 90; };
@@ -603,8 +602,8 @@ async function runTests() {
     const demoNode = slot._nodesByFp['#ov-score-demo'];
     t.assert(demoNode && demoNode.hidden === true,
       'the demo badge stays hidden without a demo signal — no data is not demo data');
-    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf("Demo data") === -1,
-      'and no Demo data label is painted');
+    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf("DEMO") === -1,
+      'and no DEMO label is painted');
     t.assert((slot._textByFingerprint['data-bind="ov-scorecard-advice"'] || '').indexOf('preview') === -1,
       'advice no longer calls the score a preview (grade copy only)');
   });
@@ -648,8 +647,8 @@ async function runTests() {
     const badge = slot._nodesByFp['#ov-score-demo'];
     t.assert(badge && badge.hidden === false,
       'the demo badge is REVEALED — scoring demo data must not hide the only signal that explains it');
-    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf("Demo data") !== -1,
-      'the revealed badge reads Demo data');
+    t.assert((slot._textByFingerprint['#ov-score-demo'] || '').indexOf("DEMO") !== -1,
+      'the revealed badge reads DEMO');
     t.assert(slot._textByFingerprint['data-bind="ov-score-ded-total'] === '--'
       || slot._textByFingerprint['data-bind="ov-score-ded-total"'] === '--',
       'no deduction total is invented from demo data');

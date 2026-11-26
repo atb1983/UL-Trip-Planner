@@ -283,7 +283,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
       return;
     }
     demoBadge.hidden = false;
-    demoBadge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _t('widget.score.demo.badge', 'Demo data');
+    demoBadge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' + _t('widget.score.demo.badge', 'DEMO');
     if (demoBadge.style) demoBadge.style.cursor = 'pointer';
     if (demoBadge.setAttribute) {
       demoBadge.setAttribute('role', 'button');
