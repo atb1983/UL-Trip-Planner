@@ -1507,9 +1507,9 @@
       + (_menuOpen
         ? '<div class="cp-menu" role="menu">'
           + (_isDevUser() ? '<button type="button" role="menuitem" data-cp-sync-garmin>' + _ico('svgActivity') + _esc(_t('panel.calendar.syncGarmin', 'Sync Garmin')) + '</button>' : '')
-          + '<button type="button" role="menuitem" data-cp-export>' + _ico('calendar') + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
-          + '<button type="button" role="menuitem" data-cp-print>' + _ico('svgPrint') + _esc(_t('panel.calendar.printView', 'Print calendar')) + '</button>'
-          + '<button type="button" role="menuitem" data-cp-toggle>' + _ico('map') + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Week/Agenda)')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-export"><span class="ul-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="M7 10l5 5 5-5"></path><path d="M12 15V3"></path></svg></span>' + _esc(_t('panel.calendar.exportUpcoming', 'Export upcoming trips as .ics')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-print">' + _ico('svgPrint') + _esc(_t('panel.calendar.printView', 'Print calendar')) + '</button>'
+          + '<button type="button" role="menuitem" data-cp-toggle"><span class="ul-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg></span>' + _esc(_t('panel.calendar.toggleView', 'Toggle view (Month/Week/Agenda)')) + '</button>'
           + '</div>'
         : '')
       + '</div>';
