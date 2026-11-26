@@ -751,7 +751,105 @@ function _nextPlanRecommendation(props, wantWater) {
   return null;
 }
 
+function _tripPreStart() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') {
+      var st = String(window.atDeriveTripState() || '');
+      if (st === 'active' || st === 'complete' || st === 'completed') return false;
+    }
+  } catch (_) {}
+  return !_tripStarted();
+}
+
+function _preStartIntakeSummary() {
+  var out = { waterStops: 0, foodStops: 0, waterL: 0, meals: 0, resupplyNeeded: false, resupplyWhen: '', resupplyText: '' };
+  try {
+    var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+    if (hsc) {
+      var res = null;
+      if (typeof hsc.tripPlanResult === 'function') res = hsc.tripPlanResult() || {};
+      else if (typeof hsc.calculate === 'function' && typeof hsc.readTripDraftScenario === 'function') res = hsc.calculate(hsc.readTripDraftScenario()) || {};
+      if (res) {
+        out.waterL = Math.round((Number(res.totalWater) || 0) * 10) / 10;
+        var meals = 0;
+        if (Array.isArray(res.people)) {
+          for (var pi = 0; pi < res.people.length; pi++) {
+            var pr = res.people[pi];
+            if (pr && Array.isArray(pr.meals)) meals += pr.meals.length;
+          }
+        }
+        out.meals = meals;
+        var rs = res.resupply;
+        if (rs && rs.totalResupplyPoints > 0 && Array.isArray(rs.legsNeedingResupply)) {
+          var legs = rs.legsNeedingResupply;
+          var leg = null;
+          for (var li = 0; li < legs.length; li++) { if (legs[li] && legs[li].nextStopLabel) { leg = legs[li]; break; } }
+          if (leg) {
+            out.resupplyNeeded = true;
+            out.resupplyText = String(leg.nextStopLabel);
+            var items = [];
+            if (leg.waterShortfallL > 0) items.push(_t('widget.hydration.resupplyLegWater', '{n}L water').replace('{n}', Number(leg.waterShortfallL).toFixed(1)));
+            if (leg.foodShortfallKg > 0) items.push(_t('widget.hydration.resupplyLegFood', '{n}kg food').replace('{n}', Number(leg.foodShortfallKg).toFixed(2)));
+            out.resupplyShortfall = items.join(' · ');
+          }
+        }
+      }
+    }
+  } catch (_) {}
+  try {
+    if (typeof window !== 'undefined' && typeof window.atTimelineNextIntake === 'function') {
+      var rows = window.atTimelineNextIntake(0, 500) || [];
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        var k = String((r && r.kind) || '');
+        if (k === 'water') out.waterStops++;
+        else if (k === 'food') out.foodStops++;
+        if (k === 'resupply' && !out.resupplyWhen) out.resupplyWhen = _adviceWhen(r);
+      }
+    }
+  } catch (_) {}
+  return out;
+}
+
+function _renderPreStartCta(kind, props) {
+  var s = _preStartIntakeSummary();
+  if (kind === 'resupply') {
+    if (!s.resupplyNeeded) return '';
+    var when = s.resupplyWhen ? (s.resupplyWhen + (s.resupplyText ? ' · ' + s.resupplyText : '')) : (s.resupplyText || _t('widget.nearbyTrails.resupplyNeeded', 'Resupply needed'));
+    var sub = s.resupplyShortfall ? (s.resupplyShortfall + (when ? ' · ' + when : '')) : when;
+    return '<div class="wr-cta wr-cta--resupply" data-wr-cta="resupply" role="status">'
+      + '<span class="wr-cta-icon" aria-hidden="true">📦</span>'
+      + '<span class="wr-cta-body">'
+      + '<span class="wr-cta-kicker">' + _esc(_t('widget.nearbyTrails.cta.resupplyPlan', 'Resupply')) + '</span>'
+      + '<span class="wr-cta-title">' + _esc(s.resupplyText || _t('widget.nearbyTrails.resupplyNeeded', 'Resupply needed')) + '</span>'
+      + '<span class="wr-cta-sub">' + _esc(sub) + '</span>'
+      + '</span></div>';
+  }
+  var wantWater = kind === 'water';
+  if (wantWater) {
+    var wTitle = s.waterL > 0 ? (s.waterL.toFixed(1).replace(/\.0$/, '') + ' L') : _t('widget.nearbyTrails.waterPlan', 'Water plan');
+    var wSub = s.waterStops > 0 ? _t('widget.nearbyTrails.drinkStopsCount', '{n} drink stops').replace('{n}', String(s.waterStops)) : _t('widget.nearbyTrails.plannedForTrip', 'Planned for this trip');
+    return '<div class="wr-cta wr-cta--' + kind + '" role="status">'
+      + '<span class="wr-cta-icon" aria-hidden="true">💧</span>'
+      + '<span class="wr-cta-body">'
+      + '<span class="wr-cta-kicker">' + _esc(_t('widget.nearbyTrails.tripSummary', 'Trip summary')) + '</span>'
+      + '<span class="wr-cta-title">' + _esc(wTitle) + '</span>'
+      + '<span class="wr-cta-sub">' + _esc(wSub) + '</span>'
+      + '</span></div>';
+  }
+  var fTitle = s.meals > 0 ? _t('widget.nearbyTrails.mealsCount', '{n} meals').replace('{n}', String(s.meals)) : _t('widget.nearbyTrails.foodPlan', 'Food plan');
+  var fSub = s.foodStops > 0 ? _t('widget.nearbyTrails.foodStopsCount', '{n} food stops').replace('{n}', String(s.foodStops)) : _t('widget.nearbyTrails.plannedForTrip', 'Planned for this trip');
+  return '<div class="wr-cta wr-cta--' + kind + '" role="status">'
+    + '<span class="wr-cta-icon" aria-hidden="true">🍽️</span>'
+    + '<span class="wr-cta-body">'
+    + '<span class="wr-cta-kicker">' + _esc(_t('widget.nearbyTrails.tripSummary', 'Trip summary')) + '</span>'
+    + '<span class="wr-cta-title">' + _esc(fTitle) + '</span>'
+    + '<span class="wr-cta-sub">' + _esc(fSub) + '</span>'
+    + '</span></div>';
+}
+
 function _renderCta(kind, props) {
+  if (_tripPreStart()) return _renderPreStartCta(kind, props);
   if (kind === 'resupply') {
     var rs = _resupplyData();
     if (!rs) return '';
