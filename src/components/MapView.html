@@ -585,6 +585,14 @@
         // after a fullscreen "Pick on map" + close (blank preview).
         var prevParent = mEl.parentNode;
         mEl._tdInlineHome = (prevParent && prevParent.id === 'map-inline-container') ? prevParent : null;
+        // Remember the view the PREVIEW was showing: the full map can be panned
+        // and zoomed, and returning to the inline preview must show the
+        // selected point's own area again rather than wherever the reader
+        // wandered (user report 2026-11-26). A preview is not draggable, so its
+        // view at expand time IS the selected place.
+        mEl._tdInlineReturnView = (mEl._tdInlineHome && mapInstance && typeof mapInstance.getCenter === 'function')
+          ? { lat: mapInstance.getCenter().lat, lon: mapInstance.getCenter().lng, zoom: mapInstance.getZoom() }
+          : null;
         document.body.appendChild(mEl);
       }
       if (window.mapLeaflet && typeof window.mapLeaflet.resetModalToFullscreen === 'function') {
@@ -731,14 +739,23 @@
         modalEl.classList.remove('hidden');
       }
       if (mapInstance) {
+        // Restore the preview's own view (the selected point's area) — the
+        // reader is back on the small map, not looking at wherever they left
+        // the full one. Set after the re-parent so it wins over the resize
+        // that re-measures the shrunken container.
+        var returnView = modalEl._tdInlineReturnView;
         setTimeout(function () {
           try { mapInstance.invalidateSize(); } catch (_) {}
+          if (returnView) {
+            try { mapInstance.setView([returnView.lat, returnView.lon], returnView.zoom, { animate: false }); } catch (_) {}
+          }
         }, 60);
       }
     } else {
       modalEl.classList.add('hidden');
     }
     modalEl._tdInlineHome = null;
+    modalEl._tdInlineReturnView = null;
   }
 
   var confirmBtn = document.getElementById('map-view-confirm');
