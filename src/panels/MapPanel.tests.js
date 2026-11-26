@@ -952,8 +952,10 @@ async function runTests() {
     && /window\.GpsTrail\.exportTrackGpx\(\{ name: _currentRouteForExport\(\)\.name \}\)/.test(mpSrc),
     'the item dispatches to the GpsTrail engine\'s trail export (no panel-local GPX code)');
   var trailI18n = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
-  t.assert(/'panel\.map\.gpsTrailExport': '📍 Export trail'/.test(trailI18n)
-    && /'panel\.map\.gpsTrailExport': '📍 Exportar rastro'/.test(trailI18n),
+  // No glyph in the VALUE: the item draws its stroke icon in its own slot and
+  // the key targets the label span (see _applyI18n).
+  t.assert(/'panel\.map\.gpsTrailExport': 'Export trail'/.test(trailI18n)
+    && /'panel\.map\.gpsTrailExport': 'Exportar rastro'/.test(trailI18n),
     'gpsTrailExport i18n key in EN + ES');
   t.assert(trailSlot._innerHTML.indexOf('id="mp-overlay-popover"') === -1
     && trailSlot._innerHTML.indexOf('mp-overlay-pill') === -1,
@@ -1613,8 +1615,9 @@ async function runTests() {
     routeId: 'r-track', routeName: trackRecord.name, activity: 'running',
     transportMode: 'walk', routeFeature: trackFeature, waypoints: trackWps,
   });
-  t.assert(String(trackSlot.innerHTML).indexOf('mp-activity-pill-label">🏃 Running') !== -1,
-    'the imported route keeps its activity (Running, not the ⛰️ Hiking transport default)');
+  t.assert(String(trackSlot.innerHTML).indexOf('mp-activity-pill-label">Running') !== -1
+    && String(trackSlot.innerHTML).indexOf('mp-pill-ico') !== -1,
+    'the imported route keeps its activity (Running, not the Hiking transport default), with the run glyph beside the label');
   t.assert(/^14[.,]4 km$/.test(String(trackSlot._els['#mp-preview-dist'].textContent)),
     'the distance cell shows the record\'s measured 14.4 km instead of the -- placeholder');
   t.assert(/^~3h 12m$/.test(String(trackSlot._els['#mp-preview-dur'].textContent)),
@@ -1747,8 +1750,9 @@ async function runTests() {
   console.log('\n8b. Save/Update CTA + secondary action');
   var mpSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
   // Edit mode renames the CTA to "Update Route" (data-i18n + visible text).
-  t.assert(/panel\.map\.updateRoute/.test(mpSrc) && /'💾 Update Route'/.test(mpSrc),
-    'edit mode uses panel.map.updateRoute key + "Update Route" label');
+  t.assert(/panel\.map\.updateRoute/.test(mpSrc) && /'Update Route'/.test(mpSrc)
+    && /data-i18n="' \+ \(_editRouteId \? 'panel\.map\.updateRoute'/.test(mpSrc),
+    'edit mode uses panel.map.updateRoute on the LABEL span, next to a stroke icon');
   // Save mode keeps "Save Route" with the tall variant.
   t.assert(/mp-btn-primary--tall/.test(mpSrc),
     'Save/Update CTA gets the tall variant');
@@ -1930,8 +1934,8 @@ async function runTests() {
   // gap and the .mp-sidebar-content gap both carry the increased values.
   t.assert(/\.mp-sidebar\s*\{[^}]*gap:\s*20px/.test(mapPanelCss),
     'sidebar container uses a 20px gap');
-  t.assert(/\.mp-sidebar-content\s*\{[^}]*gap:\s*22px/.test(mapPanelCss),
-    'sidebar inner components spaced with a 22px gap');
+  t.assert(/\.mp-sidebar-content\s*\{[^}]*gap:\s*14px/.test(mapPanelCss),
+    'sidebar inner components spaced with a 14px gap (tightened: borders already separate them)');
   // The Create-trip actions are pinned to the sidebar bottom via margin-top:auto
   // (user request) — the auto top margin absorbs leftover column space so the
   // pin hugs the bottom even when the scrollable content above is short.
@@ -2578,9 +2582,9 @@ async function runTests() {
     && /window\.KmlParser\.parse/.test(routeImporterSrc)
     && /window\.GpxParser\.parse/.test(routeImporterSrc),
     'shared RouteImporter dispatches .kml/.kmz to KmlParser, other formats to GpxParser');
-  t.assert(/'panel\.map\.importRoute': '📥 Import'/.test(i18nDict)
-    && /'panel\.map\.importRoute': '📥 Importar'/.test(i18nDict),
-    'unified import-route i18n label in EN + ES');
+  t.assert(/'panel\.map\.importRoute': 'Import'/.test(i18nDict)
+    && /'panel\.map\.importRoute': 'Importar'/.test(i18nDict),
+    'unified import-route i18n label in EN + ES (no glyph: the item draws a stroke icon)');
   // Import REPLACES the whole route, so when waypoints exist the panel first
   // shows a 3-way confirm (user request): Save current & import, Discard
   // current & import, or Cancel — via the shared dialog's extra button.
@@ -2916,8 +2920,10 @@ async function runTests() {
   // popover item and the route-details button open the SAME guided exporter
   // the Saved Routes menu uses, summarizing the CURRENT (possibly unsaved)
   // draft and offering GPX · KML · KMZ · PDF · JPG.
-  t.assert(/data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel\.map\.exportGpx"/.test(mpBootSrc),
-    'the ⋯ popover exposes an export-route action');
+  // Source-level: the item's icon slot is built by _mpSvg (never a character in
+  // the dictionary value) and the key targets a LABEL span beside it.
+  t.assert(/data-action="export-route" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' \+ _mpSvg\('download',''\) \+ '<\/span><span data-i18n="panel\.map\.exportGpx">/.test(mpBootSrc),
+    'the ⋯ popover exposes an export-route action (stroke icon + i18n label span)');
   t.assert(/case 'export-route':\s*_exportRoute\(\);/.test(mpBootSrc),
     'the popover action dispatches to _exportRoute');
   t.assert(/window\.RouteExporter\.start\(_currentRouteForExport\(\), \{/.test(mpBootSrc),
@@ -3463,10 +3469,15 @@ async function runTests() {
   t.assert(!/\u{1F5D1}(?!\uFE0F)/u.test(mpBootSrc),
     'every 🗑 in the panel carries its U+FE0F selector (a bare U+1F5D1 asks for a text glyph and draws a box)');
   t.assert(/'panel\.map\.itemRemoved': '🗑️ \{name\} removed'/.test(i18nDict)
-    && /'panel\.map\.itemRemoved': '🗑️ \{name\} eliminado'/.test(i18nDict)
-    && /'panel\.map\.clearRoute': '🗑️ Clear route'/.test(i18nDict)
-    && /'panel\.map\.clearRoute': '🗑️ Borrar ruta'/.test(i18nDict),
-    'the removal toast and Clear-route CTAs draw the bin in EN + ES, selector included');
+    && /'panel\.map\.itemRemoved': '🗑️ \{name\} eliminado'/.test(i18nDict),
+    'the removal TOASTS still draw the bin (their dictionary value is the rendered text), selector included');
+  // The Clear-route CTA is the opposite case (user request 2026-11-26): its
+  // value carries NO glyph, because the bin is a stroke SVG in its own slot
+  // and a `data-i18n` on the button used to rewrite that slot away.
+  t.assert(/'panel\.map\.clearRoute': 'Clear route'/.test(i18nDict)
+    && /'panel\.map\.clearRoute': 'Borrar ruta'/.test(i18nDict)
+    && /id="mp-clear-route-btn"><span class="mp-cta-ico" aria-hidden="true">' \+ _mpSvg\('trash',''\) \+ '<\/span><span data-i18n="panel\.map\.clearRoute">/.test(mpBootSrc),
+    'the Clear-route CTA keeps its stroke bin and puts the key on the label span');
 
   // ── 18. Sidebar sizing and fonts (user report: broken CSS / off-canon) ──
   console.log('\n18. Sidebar sizing, canonical buttons and font tokens');
@@ -4104,7 +4115,10 @@ async function runTests() {
   t.assert(!!stopAddBtn && !!poiAddBtn, 'both list buttons are wired on the sidebar');
   t.assert(!stopAddBtn._classes.active && !poiAddBtn._classes.active,
     'neither list button is armed before a map tap');
-  t.equal(poiAddBtn.textContent, '＋ Add POI', '...the Add POI button sits in its idle label');
+  // The idle label is MARKUP now (stroke ＋ slot + i18n label span), and the
+  // stub's textContent is flat — so the button's own innerHTML is the assertion.
+  t.assert(/<span class="mp-add-btn-ico" aria-hidden="true"><svg[\s\S]*?<\/span><span data-i18n="panel\.map\.addPoi">Add POI<\/span>/.test(String(poiAddBtn.innerHTML)),
+    '...the Add POI button sits in its idle label (stroke ＋ beside the copy)');
   // Nothing selected = nothing to add, so neither button is clickable at all
   // (user request). The "click the map first" hint moves onto the idle title
   // instead of being the answer to a click that could not do anything.
@@ -4174,7 +4188,8 @@ async function runTests() {
     '...and the Stops list does not carry it');
   t.assert(!poiAddBtn._classes.active && !stopAddBtn._classes.active,
     'the armed state clears from BOTH buttons once the draft is committed');
-  t.equal(poiAddBtn.textContent, '＋ Add POI', '...and the POI button returns to its idle label');
+  t.assert(/<span data-i18n="panel\.map\.addPoi">Add POI<\/span>/.test(String(poiAddBtn.innerHTML)),
+    '...and the POI button returns to its idle label');
   t.equal(poiAddBtn.disabled, true,
     '...and both buttons go back to being unclickable (nothing is selected any more)');
   t.equal(stopAddBtn.disabled, true, '...the Add route stop button included');
@@ -5678,11 +5693,11 @@ async function runTests() {
   // is the catalog entry's dictionary text (asserted at source level below),
   // and this harness resolves _t through window.globalT, which is not mounted —
   // so the label reads as its raw key and is matched as such.
-  t.assert(/data-poi-type-filter="water"[^>]*aria-pressed="true"[^>]*>\s*<span aria-hidden="true">💧<\/span> [^<]*<span class="mp-poi-filter-n">3<\/span>/.test(filterHtml),
-    '...one chip per type PRESENT, with its own count (the route-tagged water stop counts too)');
-  t.assert(/data-poi-type-filter="shelter"[^>]*>\s*<span aria-hidden="true">🛖<\/span> [^<]*<span class="mp-poi-filter-n">1<\/span>/.test(filterHtml)
-    && /data-poi-type-filter=""[^>]*>\s*<span aria-hidden="true">📍<\/span> Untyped <span class="mp-poi-filter-n">1<\/span>/.test(filterHtml),
-    '...including the untyped bucket, drawn with the pin icon the marker uses');
+  t.assert(/data-poi-type-filter="water"[^>]*aria-pressed="true"[^>]*>\s*<span class="mp-poi-filter-ico" aria-hidden="true"><svg[\s\S]*?<\/span> [^<]*<span class="mp-poi-filter-n">3<\/span>/.test(filterHtml),
+    '...one chip per type PRESENT, with its own stroke icon + count (the route-tagged water stop counts too)');
+  t.assert(/data-poi-type-filter="shelter"[^>]*>\s*<span class="mp-poi-filter-ico" aria-hidden="true"><svg[\s\S]*?<\/span> [^<]*<span class="mp-poi-filter-n">1<\/span>/.test(filterHtml)
+    && /data-poi-type-filter=""[^>]*>\s*<span class="mp-poi-filter-ico" aria-hidden="true"><svg[\s\S]*?M12 21s6-5\.3[\s\S]*?<\/span> Untyped <span class="mp-poi-filter-n">1<\/span>/.test(filterHtml),
+    '...including the untyped bucket, drawn with the pin path the marker uses');
   t.assert(!/data-poi-type-filter="location"/.test(filterHtml)
     && !/data-poi-type-filter="summit"/.test(filterHtml),
     '...and NONE for a catalog type the user owns no markers of (dynamic, not the catalog)');
@@ -6579,7 +6594,7 @@ async function runTests() {
     'the Route Details head carries the toggle, ON by default (nothing stored)');
   t.assert(/id="mp-step-toggle"[^>]*title="Hide the numbered steps on the map"/.test(stepVisibleHtml),
     '...whose tooltip names the action the press performs');
-  t.assert(/id="mp-step-toggle"[\s\S]{0,260}?data-i18n="panel\.map\.stepsOnMap">Steps on map<\/span><\/button>/.test(stepVisibleHtml)
+  t.assert(/id="mp-step-toggle"[\s\S]{0,900}?data-i18n="panel\.map\.stepsOnMap">Steps on map<\/span><\/button>/.test(stepVisibleHtml)
     && stepVisibleHtml.indexOf('id="mp-route-page-title"') !== -1
     && stepVisibleHtml.indexOf('id="mp-route-page-title"') < stepVisibleHtml.indexOf('id="mp-step-toggle"'),
     '...labelled "Steps on map", in the page head after the title');
@@ -7979,22 +7994,25 @@ async function runTests() {
   var popHtml = tilesHtml.slice(popStart, tilesHtml.indexOf('id="mp-more-wrap"', popStart));
   t.equal((popHtml.match(/data-tile-id="/g) || []).length, CONFIG_TILES.length,
     'the picker renders exactly the configured tiles (no hardcoded id list)');
-  t.assert(popHtml.indexOf('data-tile-id="relief"') !== -1
-    && popHtml.indexOf('Relief') !== -1 && popHtml.indexOf('\uD83D\uDFFB') !== -1,
-    'a tile that exists only in the config appears, with its configured label + icon');
+  // The configured EMOJI is still the tile's identity, but the row and the pill
+  // draw the stroke icon for that tile id instead (user request): a colour glyph
+  // beside four stroke rows read as a different control.
+  t.assert(/data-tile-id="relief"[\s\S]*?<svg[\s\S]*?Relief/.test(popHtml),
+    'a tile that exists only in the config appears, with its configured label + a stroke icon');
   t.assert(popHtml.indexOf('data-tile-id="osm" role="menuitemradio" aria-checked="true"') !== -1,
     'the first configured tile is the active choice when none is persisted');
   // The pill presents the ACTIVE tile through the same configured entry.
-  t.assert(tilesHtml.indexOf('id="mp-tile-label"> Street<') !== -1,
-    'the pill labels the basemap from the config entry, not a local label map');
+  t.assert(tilesHtml.indexOf('id="mp-tile-label">Street<') !== -1
+    && /class="mp-pill-ico" aria-hidden="true"><svg/.test(tilesHtml),
+    'the pill labels the basemap from the config entry, not a local label map, with a stroke icon');
   tilesWin.MapPanel.unmount();
 
   // A persisted choice that IS configured shows that tile's own label + icon...
   var persistedWin = tileWin('relief');
   var persistedSlot = mountTilesFor(persistedWin);
-  t.assert(persistedSlot._innerHTML.indexOf('id="mp-tile-label"> Relief<') !== -1
+  t.assert(persistedSlot._innerHTML.indexOf('id="mp-tile-label">Relief<') !== -1
     && persistedSlot._innerHTML.indexOf('data-tile-id="relief" role="menuitemradio" aria-checked="true"') !== -1,
-    'a persisted configured tile is the active choice (label + icon from the config)');
+    'a persisted configured tile is the active choice (label from the config, stroke icon in the pill)');
   persistedWin.MapPanel.unmount();
 
   // ...and one that has been REMOVED from the config adopts the first configured
@@ -8003,7 +8021,7 @@ async function runTests() {
   // basemap nothing is drawing.
   var goneTileWin = tileWin('goneTile');
   var goneTileSlot = mountTilesFor(goneTileWin);
-  t.assert(goneTileSlot._innerHTML.indexOf('id="mp-tile-label"> Street<') !== -1
+  t.assert(goneTileSlot._innerHTML.indexOf('id="mp-tile-label">Street<') !== -1
     && goneTileSlot._innerHTML.indexOf('data-tile-id="goneTile"') === -1
     && goneTileSlot._innerHTML.indexOf('data-tile-id="osm" role="menuitemradio" aria-checked="true"') !== -1,
     'a persisted tile that is no longer configured adopts the first configured tile');

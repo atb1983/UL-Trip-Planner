@@ -92,6 +92,19 @@ import {
     return '<span aria-hidden="true" class="mp-ui-ico' + (extraClass ? ' ' + extraClass : '') + '">' + _mpSvg(name, fallback || '') + '</span>';
   }
 
+  /** Idle / armed insides of an "Add …" button. The glyph is MARKUP and the
+   *  copy is the i18n target, so a locale walk rewrites the words and leaves the
+   *  stroke icon standing — a `data-i18n` on the button itself would replace the
+   *  whole thing with text, which is how the fullwidth ＋ survived here. */
+  function _addBtnIdleHtml(i18nKey, fallback) {
+    return '<span class="mp-add-btn-ico" aria-hidden="true">' + _mpSvg('plus', '') + '</span>'
+      + '<span data-i18n="' + i18nKey + '">' + _escM(fallback) + '</span>';
+  }
+  function _addBtnArmedHtml(label, coords) {
+    return '<span class="mp-add-btn-ico" aria-hidden="true">' + _mpSvg('pin', '') + '</span>'
+      + '<span>' + _escM(label) + ' (' + coords + ')</span>';
+  }
+
   function _mpTileIconSvg(tileId) {
     var id = String(tileId || '').toLowerCase();
     if (id === 'satellite') return _mpSvg('satellite', '');
@@ -357,21 +370,21 @@ import {
     var opts = _tileOptions();
     var active = _tileOption(_panelState.activeTileId);
     if (!opts.length || !active) return '';
-    var ico = active.icon || '';
     var h = '<div class="pp-relative" id="mp-tile-wrap">'
       + '<button type="button" class="mp-pill active" id="mp-tile-pill" aria-haspopup="true" aria-expanded="false">'
-      // The icon span is ALWAYS present (empty when the tile has no icon) so
-      // _selectTile can swap it in place without rebuilding the button.
-      + '<span aria-hidden="true">' + ico + '</span>'
-      + '<span id="mp-tile-label">' + (ico ? ' ' : '') + _escM(active.label) + '</span> ▾'
+      // The icon span is ALWAYS present so _selectTile can swap it in place
+      // without rebuilding the button. The glyph is the STROKE icon the popover
+      // and the layer list share — a configured emoji here rendered as a
+      // colour glyph beside those stroke icons (user request).
+      + '<span class="mp-pill-ico" aria-hidden="true">' + _mpTileIconSvg(active.id) + '</span>'
+      + '<span id="mp-tile-label">' + _escM(active.label) + '</span> ▾'
       + '</button>'
       + '<div class="mp-popover" id="mp-tile-popover" role="menu" hidden>';
     for (var i = 0; i < opts.length; i++) {
       var o = opts[i];
-      var oIco = o.icon || '';
       var isActive = _panelState.activeTileId === o.id;
       h += '<div class="mp-popover-item' + (isActive ? ' active' : '') + '" data-tile-id="' + _escM(o.id) + '" role="menuitemradio" aria-checked="' + (isActive ? 'true' : 'false') + '" tabindex="0">'
-        + '<span aria-hidden="true">' + oIco + '</span>' + (oIco ? ' ' : '') + _escM(o.label) + '</div>';
+        + '<span class="mp-item-ico" aria-hidden="true">' + _mpTileIconSvg(o.id) + '</span>' + _escM(o.label) + '</div>';
     }
     return h + '</div></div>';
   }
@@ -556,10 +569,15 @@ import {
     return true;
   }
 
-  // The activity pill shows the current activity (icon + label).
+  // The activity pill shows the current activity: a stroke icon (the same one
+  // the popover draws) plus the plain label. The icon is markup, not text, so a
+  // locale walk over the label span cannot swallow it.
   function _activityPillLabel() {
     var meta = _activityMeta(_effectiveActivity()) || ROUTE_ACTIVITIES[0];
-    return (meta.icon || '⛰️') + ' ' + (meta.label || 'Hiking');
+    return meta.label || 'Hiking';
+  }
+  function _activityPillIco() {
+    return _mpActivityIconSvg(_effectiveActivity());
   }
 
   // Radiogroup items for the activity popover — gated by the canonical
@@ -579,7 +597,7 @@ import {
       else if (a.value === 'cycling') storageId = 'cycle';
       if (typeof window !== 'undefined' && typeof window.tdActivityAvailable === 'function' && !window.tdActivityAvailable(storageId)) continue;
       var active = a.value === current;
-      html += '<div class="mp-transport-item' + (active ? ' active' : '') + '" data-map-activity="' + a.value + '" role="menuitemradio" tabindex="0" aria-checked="' + (active ? 'true' : 'false') + '"><span aria-hidden="true">' + a.icon + '</span> ' + _escM(a.label) + '</div>';
+      html += '<div class="mp-transport-item' + (active ? ' active' : '') + '" data-map-activity="' + a.value + '" role="menuitemradio" tabindex="0" aria-checked="' + (active ? 'true' : 'false') + '"><span class="mp-item-ico" aria-hidden="true">' + _mpActivityIconSvg(a.value) + '</span> ' + _escM(a.label) + '</div>';
     }
     var showCustom = typeof window !== 'undefined' && typeof window.tdActivityAvailable === 'function' && window.tdActivityAvailable('custom');
     if (showCustom) {
@@ -601,7 +619,7 @@ import {
       } catch (_) {}
       if (customName) {
         var cactive = current === 'custom';
-        html += '<div class="mp-transport-item' + (cactive ? ' active' : '') + '" data-map-activity="custom" role="menuitemradio" tabindex="0" aria-checked="' + (cactive ? 'true' : 'false') + '" data-custom-name="' + _escM(customName) + '"><span aria-hidden="true">✏️</span> ' + _escM(customName) + '</div>';
+        html += '<div class="mp-transport-item' + (cactive ? ' active' : '') + '" data-map-activity="custom" role="menuitemradio" tabindex="0" aria-checked="' + (cactive ? 'true' : 'false') + '" data-custom-name="' + _escM(customName) + '"><span class="mp-item-ico" aria-hidden="true">' + _mpActivityIconSvg('custom') + '</span> ' + _escM(customName) + '</div>';
       }
     }
     return html;
@@ -1292,7 +1310,7 @@ import {
       h += '<button type="button" class="mp-poi-filter' + (off ? ' off' : ' active') + '"'
         + ' data-poi-type-filter="' + _escM(facet.key) + '" aria-pressed="' + (off ? 'false' : 'true') + '"'
         + ' title="' + _escM(chipLabel + ' — ' + _t(off ? 'panel.map.filterHidden' : 'panel.map.filterShown', off ? 'Hidden on the map' : 'Shown on the map')) + '">'
-        + '<span aria-hidden="true">' + facet.icon + '</span> ' + _escM(facet.label)
+        + '<span class="mp-poi-filter-ico" aria-hidden="true">' + _mpPoiTypeIconSvg(facet.key || facet.label) + '</span> ' + _escM(facet.label)
         + ' <span class="mp-poi-filter-n">' + facet.count + '</span></button>';
     }
     row.innerHTML = h;
@@ -1849,9 +1867,11 @@ import {
         '<div class="pp-relative" id="mp-activity-wrap">'
       + (_readOnlyMode
         ? '<span class="mp-pill mp-pill--static" id="mp-activity-pill" title="' + _escM(_t('panel.map.activityLabel', 'Activity')) + '">'
-          + '<span id="mp-activity-pill-label">' + _activityPillLabel() + '</span></span>'
+          + '<span class="mp-pill-ico" aria-hidden="true">' + _activityPillIco() + '</span>'
+          + '<span id="mp-activity-pill-label">' + _escM(_activityPillLabel()) + '</span></span>'
         : '<button type="button" class="mp-pill" id="mp-activity-pill" aria-haspopup="true" aria-expanded="false" title="' + _escM(_t('panel.map.activityLabel', 'Activity')) + '" aria-label="' + _escM(_t('panel.map.activityLabel', 'Activity')) + '">'
-          + '<span id="mp-activity-pill-label">' + _activityPillLabel() + '</span> ▾'
+          + '<span class="mp-pill-ico" aria-hidden="true">' + _activityPillIco() + '</span>'
+          + '<span id="mp-activity-pill-label">' + _escM(_activityPillLabel()) + '</span> ▾'
           + '</button>'
           + '<div class="mp-transport-popover" id="mp-activity-popover" role="menu" hidden>'
           + '<div class="mp-transport-popover-label" data-i18n="panel.map.activityLabel">Activity</div>'
@@ -1875,8 +1895,8 @@ import {
       // unwanted: the importer's confirm handler assigns _panelState.waypoints
       // outright, so a viewer that could reach it would overwrite the trip
       // route it was handed.
-      + (_readOnlyMode ? '' : '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" data-i18n="panel.map.importRoute" hidden><span aria-hidden="true">' + _mpSvg('upload','📥') + '</span> Import route</div>')
-      + '<div class="mp-popover-item" data-action="export-route" role="menuitem" tabindex="0" data-i18n="panel.map.exportGpx"><span aria-hidden="true">' + _mpSvg('download','📤') + '</span> Export route</div>'
+      + (_readOnlyMode ? '' : '<div class="mp-popover-item" data-action="import-route" role="menuitem" tabindex="0" hidden><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('upload','') + '</span><span data-i18n="panel.map.importRoute">Import route</span></div>')
+      + '<div class="mp-popover-item" data-action="export-route" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('download','') + '</span><span data-i18n="panel.map.exportGpx">Export route</span></div>'
       // Offline map: same warm/check/clear path as Saved Routes, scoped to the
       // route being edited here. Label flips to "💾 Cached (click to delete)"
       // when the waypoint bbox is already in the REAL SW tile cache (refreshed
@@ -1890,9 +1910,9 @@ import {
       // open-elsewhere links, which read.
       + ((isDevUser && !_readOnlyMode)
         ? '<div class="mp-popover-separator" role="separator"></div><div class="mp-popover-label">Developer</div>'
-          + '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0" data-i18n="panel.map.gpsTrail"><span aria-hidden="true">' + _mpSvg('trail','📍') + '</span> GPS trail<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
-          + '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailClear"><span aria-hidden="true">' + _mpSvg('broom','🧹') + '</span> Clear trail</div>'
-          + '<div class="mp-popover-item" data-action="export-trail" id="mp-more-trail-export" role="menuitem" tabindex="0" data-i18n="panel.map.gpsTrailExport"><span aria-hidden="true">' + _mpSvg('trail','📍') + '</span> Export trail</div>'
+          + '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('trail','') + '</span><span data-i18n="panel.map.gpsTrail">GPS trail</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
+          + '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('broom','') + '</span><span data-i18n="panel.map.gpsTrailClear">Clear trail</span></div>'
+          + '<div class="mp-popover-item" data-action="export-trail" id="mp-more-trail-export" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('trail','') + '</span><span data-i18n="panel.map.gpsTrailExport">Export trail</span></div>'
         : '')
       // A viewer has no pinned Create/Save CTA (see .mp-actions-pin). Map view
       // is view-only, so it does not offer a plan-trip handoff either.
@@ -1902,8 +1922,8 @@ import {
       // one flat list.
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-label">Open in</div>'
-      + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0" data-i18n="panel.map.googleMaps"><span aria-hidden="true">' + _mpSvg('external','🌍') + '</span> Google Maps</div>'
-      + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0" data-i18n="panel.map.openstreetmap"><span aria-hidden="true">' + _mpSvg('external','🌍') + '</span> OpenStreetMap</div>'
+      + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('external','') + '</span><span data-i18n="panel.map.googleMaps">Google Maps</span></div>'
+      + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('external','') + '</span><span data-i18n="panel.map.openstreetmap">OpenStreetMap</span></div>'
       + '</div></div>')
 
       + '</div>' // .mp-header-toolbar
@@ -2048,7 +2068,7 @@ import {
       // LISTS the route's stops, it just cannot grow them.
       + (_readOnlyMode ? '' :
         '<div class="mp-add-wrap" id="mp-add-route-stop-wrap">'
-      + '<button type="button" class="mp-add-btn" id="mp-add-route-stop-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it')) + '" data-i18n="panel.map.addRouteStop">＋ Add route stop</button>'
+      + '<button type="button" class="mp-add-btn" id="mp-add-route-stop-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it')) + '">' + _addBtnIdleHtml('panel.map.addRouteStop', 'Add route stop') + '</button>'
       // The reason it cannot be clicked, IN SIGHT (user request): a hover title
       // and a toast both require the user to already suspect something. Empty on
       // purpose — _syncAddIdleWrap writes the copy, so the visible line, the
@@ -2123,7 +2143,7 @@ import {
       + '<span class="sr-only" id="mp-poi-hidden-status" role="status" aria-live="polite"></span>'
       + (_readOnlyMode ? '' :
         '<div class="mp-add-wrap" id="mp-add-poi-wrap">'
-      + '<button type="button" class="mp-add-btn poi-add" id="mp-add-poi-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it')) + '" data-i18n="panel.map.addPoi">＋ Add POI</button>'
+      + '<button type="button" class="mp-add-btn poi-add" id="mp-add-poi-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it')) + '">' + _addBtnIdleHtml('panel.map.addPoi', 'Add POI') + '</button>'
       + '<span class="mp-add-hint" id="mp-add-poi-hint" hidden></span>'
       + '</div>')
       + '</div>'
@@ -2156,7 +2176,7 @@ import {
       + ' title="' + _escM(_stepMarkersVisible
         ? _t('panel.map.hideStepsOnMap', 'Hide the numbered steps on the map')
         : _t('panel.map.showStepsOnMap', 'Show the numbered steps on the map')) + '">'
-      + '<span class="mp-step-toggle-ico" aria-hidden="true">①②③</span>'
+      + '<span class="mp-step-toggle-ico" aria-hidden="true">' + _mpSvg('steps','') + '</span>'
       + ' <span data-i18n="panel.map.stepsOnMap">Steps on map</span></button>'
       + '</div>'
       + '<div class="mp-route-page-body" id="mp-route-details-body"></div>'
@@ -2173,11 +2193,11 @@ import {
       + '<button type="button" class="ul-cta mp-export-details-btn" id="mp-export-details-btn">'
       + '<span aria-hidden="true">' + _mpSvg('download','⬇️') + '</span> <span data-i18n="panel.map.exportDetails">Export route details</span></button>'
       + (_readOnlyMode ? '' :
-        // The bin rides the dictionary value (`panel.map.clearRoute`), where it
-        // carries its U+FE0F selector: without it the platform is asked for a
-        // TEXT glyph of U+1F5D1 and draws a boxed hex code instead (see
-        // `npm run audit:emoji-presentation`).
-        '<button type="button" class="ul-cta ul-cta--danger" id="mp-clear-route-btn" data-i18n="panel.map.clearRoute"><span aria-hidden="true">' + _mpSvg('trash','🗑️') + '</span> Clear route</button>')
+        // The bin is the stroke icon, NOT a character in the dictionary value:
+        // a `data-i18n` on the button rewrote its whole content, icon included,
+        // which is why this CTA painted an emoji next to SVG neighbours. The
+        // key now targets the label span only.
+        '<button type="button" class="ul-cta ul-cta--danger" id="mp-clear-route-btn"><span class="mp-cta-ico" aria-hidden="true">' + _mpSvg('trash','') + '</span><span data-i18n="panel.map.clearRoute">Clear route</span></button>')
       + '</div>'
       + '</div>' // .mp-route-page
 
@@ -2225,13 +2245,18 @@ import {
       // that wants to act on the route uses the More menu's Plan a trip item.
       + (_readOnlyMode ? '' :
         '<div class="mp-calc-wrap" id="mp-calc-route-wrap"' + (_hasCalculatedRoute() ? ' hidden' : '') + '>'
-      + '<button type="button" class="ul-cta ul-cta--primary mp-cta-primary mp-calc-route-cta" id="mp-calc-route-footer-btn" data-i18n="panel.map.calcRoute"' + (_hasCalculatedRoute() ? ' hidden' : '') + '><span aria-hidden="true">' + _mpSvg('compass','🧭') + '</span> Calculate Route</button>'
+      + '<button type="button" class="ul-cta ul-cta--primary mp-cta-primary mp-calc-route-cta" id="mp-calc-route-footer-btn"' + (_hasCalculatedRoute() ? ' hidden' : '') + '><span class="mp-cta-ico" aria-hidden="true">' + _mpSvg('compass','') + '</span><span data-i18n="panel.map.calcRoute">Calculate Route</span></button>'
       + '<p class="mp-calc-hint" id="mp-calc-route-hint" data-i18n="panel.map.calcRouteHint">Builds the route line &amp; steps from your stops. Saving is a separate step.</p>'
       + '</div>'
       // Clear route moved onto the details page (see .mp-route-page above).
       + '<div class="mp-actions-pin" id="mp-actions-pin">'
-      + '<button type="button" class="ul-cta ul-cta--primary mp-btn-primary' + ((_newRouteMode || _editRouteId) ? ' mp-btn-primary--tall' : '') + '" id="mp-create-trip-btn" data-i18n="' + (_editRouteId ? 'panel.map.updateRoute' : (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip')) + '">' + (_editRouteId ? '💾 Update Route' : (_newRouteMode ? '💾 Save Route' : '🚀 Create Trip from Route')) + '</button>'
-      + (_editRouteId ? '<button type="button" class="ul-cta ul-cta--success" id="mp-save-plan-btn" data-i18n="panel.map.updatePlanTrip"><span aria-hidden="true">' + _mpSvg('download','💾') + '</span> Update & plan trip</button>' : '')
+      + '<button type="button" class="ul-cta ul-cta--primary mp-btn-primary' + ((_newRouteMode || _editRouteId) ? ' mp-btn-primary--tall' : '') + '" id="mp-create-trip-btn">'
+      + '<span class="mp-cta-ico" aria-hidden="true">' + _mpSvg(_editRouteId || _newRouteMode ? 'save' : 'rocket', '') + '</span>'
+      // The key is on the label span, so the icon survives every render and the
+      // locale walk cannot replace the button's whole content with text.
+      + '<span data-i18n="' + (_editRouteId ? 'panel.map.updateRoute' : (_newRouteMode ? 'panel.map.saveRoute' : 'panel.map.createTrip')) + '">'
+      + _escM(_editRouteId ? 'Update Route' : (_newRouteMode ? 'Save Route' : 'Create Trip from Route')) + '</span></button>'
+      + (_editRouteId ? '<button type="button" class="ul-cta ul-cta--success" id="mp-save-plan-btn"><span class="mp-cta-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.updatePlanTrip">Update &amp; plan trip</span></button>' : '')
       + '</div>')
       + '</div>'
 
@@ -2544,12 +2569,12 @@ import {
   /** The row's icon rendered as a button. `keyAttr` is the SAME key the row
    *  itself carries — store id for a saved POI, waypoint index for a tagged
    *  one — so the click handler never has to guess which row it came from. */
-  function _poiTypeIconHtml(keyAttr, icon, name) {
+  function _poiTypeIconHtml(keyAttr, info, name) {
     var hint = _t('panel.map.changeTypeFor', 'Change type: {name}').replace('{name}', name);
     return '<button type="button" class="mp-poi-icon mp-poi-icon-btn" ' + keyAttr
       + ' aria-haspopup="true" aria-expanded="false"'
       + ' title="' + _escM(hint) + '" aria-label="' + _escM(hint) + '">'
-      + icon + '</button>';
+      + _mpPoiTypeIconSvg(info) + '</button>';
   }
 
   function _onPoiTypeDocClick(e) {
@@ -3197,7 +3222,7 @@ import {
         var rInfo = _pointTypeInfo(rWp);
         h += '<div class="mp-poi" title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
-          + '<div class="mp-poi-icon">' + (rInfo ? rInfo.icon : '📍') + '</div>'
+          + '<div class="mp-poi-icon">' + _mpPoiTypeIconSvg(rWp) + '</div>'
           + '<div class="mp-poi-name">' + _escM(rWp.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
           + '<span class="mp-poi-label">' + _escM(rInfo ? rInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
           + '</div>';
@@ -3424,7 +3449,7 @@ import {
         var gInfo = _pointTypeInfo(gPoi);
         poiH += '<div class="mp-poi is-global" data-poi-id="' + gId + '" data-poi-lat="' + gPoi.lat + '" data-poi-lon="' + gPoi.lon + '" role="button" tabindex="0" title="' + gPoi.lat.toFixed(5) + ', ' + gPoi.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
-          + _poiTypeIconHtml('data-poi-id="' + gId + '"', gInfo ? gInfo.icon : '📍', gPoi.name || _t('panel.map.poiLabel', 'POI'))
+          + _poiTypeIconHtml('data-poi-id="' + gId + '"', gInfo, gPoi.name || _t('panel.map.poiLabel', 'POI'))
           + '<div class="mp-poi-name" data-poi-id="' + gId + '" title="' + _escM(_t('panel.map.renameHint', 'Double-click to rename')) + '">' + _escM(gPoi.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
           + '<span class="mp-poi-label">' + _escM(gInfo ? gInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
           + '<div class="mp-poi-actions">'
@@ -3440,7 +3465,7 @@ import {
         var ptInfo = _pointTypeInfo(pWp);
         poiH += '<div class="mp-poi" data-wp-idx="' + pIdx + '" data-wp-lat="' + pWp.lat + '" data-wp-lon="' + pWp.lon + '" role="button" tabindex="0" title="' + pWp.lat.toFixed(5) + ', ' + pWp.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
-          + _poiTypeIconHtml('data-wp-idx="' + pIdx + '"', ptInfo ? ptInfo.icon : '📍', pWp.name || 'Waypoint')
+          + _poiTypeIconHtml('data-wp-idx="' + pIdx + '"', ptInfo, pWp.name || 'Waypoint')
           + '<div class="mp-poi-name" data-wp-idx="' + pIdx + '">' + _escM(pWp.name || 'Waypoint') + '</div>'
           + '<span class="mp-poi-label">' + _escM(ptInfo ? ptInfo.label : 'poi') + '</span>'
           + '<div class="mp-poi-actions">'
@@ -5376,12 +5401,12 @@ import {
       // Label + icon come from the SAME configured entry the popover rendered,
       // so a config-only tile reads correctly without a per-id lookup here.
       var opt = _tileOption(tid);
-      var optIco = (opt && opt.icon) || '';
       var label = headRoot.querySelector('#mp-tile-label');
-      if (label) label.textContent = (optIco ? ' ' : '') + ((opt && opt.label) || tid);
-      // Also update the icon inside the pill button
-      var pillIcon = headRoot.querySelector('#mp-tile-pill span[aria-hidden]');
-      if (pillIcon) pillIcon.textContent = optIco;
+      if (label) label.textContent = (opt && opt.label) || tid;
+      // Also update the icon inside the pill button — the same stroke icon the
+      // popover row draws, never the configured emoji.
+      var pillIcon = headRoot.querySelector('#mp-tile-pill .mp-pill-ico');
+      if (pillIcon) pillIcon.innerHTML = _mpTileIconSvg(tid);
       var allItems = headRoot.querySelectorAll('#mp-tile-popover .mp-popover-item');
       for (var a = 0; a < allItems.length; a++) {
         var isActive = allItems[a].getAttribute('data-tile-id') === tid;
@@ -6276,6 +6301,8 @@ import {
           _routeActivity = val;
           var lbl = headRoot.querySelector('#mp-activity-pill-label');
           if (lbl) lbl.textContent = _activityPillLabel();
+          var pillIco = headRoot.querySelector('#mp-activity-pill .mp-pill-ico');
+          if (pillIco) pillIco.innerHTML = _activityPillIco();
           // The route profile follows the chosen activity when Calculate runs
           // (_currentTransport derives it), so nothing else is refreshed here.
         });
@@ -8360,10 +8387,10 @@ import {
       if (armed) {
         routeBtn.classList.add('active');
         var shortCoords = _pendingWaypoint.lat.toFixed(3) + ', ' + _pendingWaypoint.lon.toFixed(3);
-        routeBtn.innerHTML = '<span aria-hidden="true">📍</span> ' + _t('panel.map.addSelected', 'Add Selected') + ' (' + shortCoords + ')';
+        routeBtn.innerHTML = _addBtnArmedHtml(_t('panel.map.addSelected', 'Add Selected'), shortCoords);
       } else {
         routeBtn.classList.remove('active');
-        routeBtn.textContent = _t('panel.map.addRouteStop', '＋ Add route stop');
+        routeBtn.innerHTML = _addBtnIdleHtml('panel.map.addRouteStop', 'Add route stop');
       }
       // The wrapper explains the same state the button is in — including the cap
       // case, where the button is disabled although a point IS selected.
@@ -8383,10 +8410,10 @@ import {
       if (armed) {
         poiBtn.classList.add('active');
         var poiCoords = _pendingWaypoint.lat.toFixed(3) + ', ' + _pendingWaypoint.lon.toFixed(3);
-        poiBtn.innerHTML = '<span aria-hidden="true">📍</span> ' + _t('panel.map.addSelectedPoi', 'Add POI') + ' (' + poiCoords + ')';
+        poiBtn.innerHTML = _addBtnArmedHtml(_t('panel.map.addSelectedPoi', 'Add POI'), poiCoords);
       } else {
         poiBtn.classList.remove('active');
-        poiBtn.textContent = _t('panel.map.addPoi', '＋ Add POI');
+        poiBtn.innerHTML = _addBtnIdleHtml('panel.map.addPoi', 'Add POI');
       }
       _syncAddIdleWrap(poiWrap, poiBtn, poiHintEl, _addIdleHint('poi'));
     }
