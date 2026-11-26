@@ -2983,6 +2983,36 @@ import {
   /** Draw the global library as its own marker group. Separate from
    *  `_mpWpGroup` on purpose: the route's markers are rebuilt whenever the route
    *  changes, and these pins must survive that (the route does not own them). */
+  // ── Home base pin ────────────────────────────────────────────────────────
+  // This surface opens with `skipSingleMarker` (it draws its own route), and
+  // nothing drew the home base again — so the route map showed the trip and the
+  // POI library but not WHERE they are relative to where the reader lives. The
+  // dashboard's map preview has always drawn it (the pulsing teardrop); the same
+  // canonical LOCATION pin belongs here (user request), never a route waypoint
+  // chip, and it carries the panel's own "Home base" name for hover + AT.
+  //
+  // Lives on the shared map as `_mpHomeMarker` — registered in
+  // overlay-ownership.mjs under the 'route' policy, so the teardown that drops
+  // waypoints/POIs on the next open drops this too and it can never be inherited.
+  function _renderHomeMarker(home) {
+    if (typeof window === 'undefined' || !window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
+    var L = window.L;
+    var mi = window.mapLeaflet.mapInstance;
+    if (mi._mpHomeMarker) { try { mi.removeLayer(mi._mpHomeMarker); } catch (_) {} mi._mpHomeMarker = null; }
+    var lat = home ? Number(home.lat) : NaN;
+    var lon = home ? Number(home.lon) : NaN;
+    if (!isFinite(lat) || !isFinite(lon)) return;
+    if (typeof window.mapLeaflet.makeLocationMarker !== 'function') return;
+    var label = _t('panel.map.homeBase', 'Home base');
+    var name = home && home.name ? _friendlyName(home.name) : '';
+    var marker = window.mapLeaflet.makeLocationMarker(L, lat, lon, {
+      label: name ? label + ' · ' + name : label
+    });
+    if (!marker) return;
+    marker.addTo(mi);
+    mi._mpHomeMarker = marker;
+  }
+
   function _renderPoiMarkers() {
     if (typeof window === 'undefined' || !window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
     var L = window.L;
@@ -5086,6 +5116,9 @@ import {
           // cleared with everything else. They are the user's, not the route's,
           // so they are re-drawn here rather than left off the map.
           _renderPoiMarkers();
+          // …and the home base, so the route reads against where the reader
+          // lives (same frame as the dashboard's map preview).
+          _renderHomeMarker(home);
           // Restore the saved route polyline + stats + elevation when present.
           if (_routeFeature && _routeFeature.geometry) {
             _drawRoutePolyline(_routeFeature);
@@ -5156,6 +5189,9 @@ import {
   // ── Rebuild only non-map parts (for location changes, avoids destroying Leaflet) ──
   function _rebuildNonMap(home) {
     if (!_slotEl) return;
+    // The saved location can change while this panel is open (Set Location in
+    // another panel/sheet): move the pin with it, not just the hero card.
+    _renderHomeMarker(home);
     if (_panelState.view === 'full') {
       _setHeaderSub(home.name);
       _renderWaypointList();

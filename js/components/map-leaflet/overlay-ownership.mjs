@@ -71,6 +71,11 @@ export var SHARED_MAP_LAYER_OWNERSHIP = [
   // them from outliving the panel that drew them — never a reason to drop them
   // when the route itself is discarded.
   { key: '_mpPoiGroup', owner: 'MapPanel', kind: 'layer', reset: 'route' },
+  // The home base pin. Route content, not a preference: it belongs to the panel
+  // that drew it, so the open/redraw teardown drops it and it can never be
+  // inherited by another surface. The reader's saved location is what it marks;
+  // it is NOT the user's "locate me" dot and not a route waypoint.
+  { key: '_mpHomeMarker', owner: 'MapPanel', kind: 'layer', reset: 'route' },
   // One-time "dismiss wiring already bound" flags — must PERSIST, or every
   // refresh stacks another document listener.
   { key: '_mpStepTipDismissWired', owner: 'MapPanel', kind: 'flag', reset: 'n/a' },
