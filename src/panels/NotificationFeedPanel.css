@@ -113,6 +113,16 @@
   padding: 2px;
   margin: 0 -2px;
 }
+/* Inside the rail sheet the cap is a second scrollbar: `.rail-sheet-body`
+   already scrolls, so a 460px window showed ~5 of 22 notifications and made
+   the user scroll a box within a scroll (user report 2026-11-26: "expand the
+   height as we have enough space"). The list grows to fill the sheet and the
+   sheet owns the ONE scrollbar. A mount outside the sheet (modal, card) keeps
+   the bounded window so it still cannot grow past its host. */
+.rail-sheet-body .notif-feed-list {
+  max-height: none;
+  overflow-y: visible;
+}
 .notif-feed-item {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) 28px;
