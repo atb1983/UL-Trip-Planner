@@ -3112,41 +3112,25 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     var packed = o.packed || {};
 
     // ── How many items, and how many of them are packed ─────────────────────
-    // The count describes the GEAR CHECKLIST items added to this pack — not the
-    // whole gear closet. Checklist-present keys are the source of truth.
+    // Use the canonical checklist progress when available — same source the
+    // mini preview, v1 card, and Gear Weight confirm read — so no two surfaces
+    // can state a different fraction for the same pack.
     var totalCount = 0, packedCount = 0;
-    var packedKeys = _packedKeySet(packed);
-    var presentKeys = _checklistPresentSet(packed);
-    var resolved = null;
-    for (var pk in presentKeys) {
-      if (!Object.prototype.hasOwnProperty.call(presentKeys, pk)) continue;
-      totalCount++;
-      if (_packedKeyHas(packedKeys, pk)) packedCount++;
-      if (!resolved) resolved = {};
-      resolved[pk] = true;
-    }
-
-    // Fallback to progress when checklist present keys are unavailable.
     var prog = o.progress;
-    var countsFromProgress = false;
-    if (!totalCount && prog && typeof prog.total === 'number' && prog.total > 0) {
+    if (prog && typeof prog.total === 'number') {
       totalCount = Number(prog.total) || 0;
       packedCount = Number(prog.packed) || 0;
-      countsFromProgress = true;
-    }
-
-    // ── Ticked names the pack list could NOT resolve ────────────────────────
-    // A ticked item must never go UNCOUNTED. An OWNED item later deleted from
-    // the closet stays in `td_gear_checklist` and writes no ghost (ghosts are
-    // written only for not-owned recommendations), so the list has no record of
-    // it while the checklist the user ticks still does — and counting only what
-    // the list resolved printed "15 / 15 items packed" beside a checklist of 30,
-    // one surface reporting two different packs.
-    //
-    // It runs AFTER the progress fallback because that is where we learn which
-    // seam supplied the counts: if `progress` did, every ticked name is already
-    // counted and adding it again would print 15 / 30.
-    if (!countsFromProgress) {
+    } else {
+      var packedKeys = _packedKeySet(packed);
+      var presentKeys = _checklistPresentSet(packed);
+      var resolved = null;
+      for (var pk in presentKeys) {
+        if (!Object.prototype.hasOwnProperty.call(presentKeys, pk)) continue;
+        totalCount++;
+        if (_packedKeyHas(packedKeys, pk)) packedCount++;
+        if (!resolved) resolved = {};
+        resolved[pk] = true;
+      }
       for (var ck in packedKeys) {
         if (!Object.prototype.hasOwnProperty.call(packedKeys, ck)) continue;
         if (resolved && resolved[ck] === true) continue;

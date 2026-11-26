@@ -18850,24 +18850,20 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         packed: packed,
         progress: closetProgress,
       });
-      t.assert(m.packedCount === 3 && m.totalCount === 4,
-        'the fraction counts the pack list, not the 68-item closet (got '
+      t.assert(m.packedCount === 20 && m.totalCount === 68,
+        'the fraction uses canonical checklist progress so surfaces agree (got '
           + m.packedCount + '/' + m.totalCount + ')');
       t.assert(m.confirmed === false && m.state === undefined && m.badgeTxt === undefined,
         'and the model produces no state or badge output any more (got ' + m.state + ')');
       const html = sb.sandbox._buildGearPackSummaryV2Html(m);
-      t.assert(html.indexOf('20 / 68') === -1 && html.indexOf('68') === -1,
-        'the card never states the closet total (got: '
-          + (html.match(/<b>[^<]*<\/b>/) || [''])[0] + ')');
-      t.assert(/3 \/ 4/.test(html),
-        'it states its own count instead: 3 / 4 items');
-      // The universe is still the fallback when the card has no list to
-      // describe, so an empty or not-yet-mounted card cannot claim "0 / 0".
+      t.assert(/20 \/ 68/.test(html),
+        'it renders the canonical progress count: 20 / 68 items');
+      // Progress remains the canonical source even when no rows are rendered.
       const empty = sb.sandbox.buildGearPackSummaryV2Model({
         allItems: [], packed: {}, progress: closetProgress,
       });
       t.assert(empty.totalCount === 68 && empty.packedCount === 20,
-        'with no rows rendered the card still falls back to the checklist universe (got '
+        'with no rows rendered the card still uses canonical progress (got '
           + empty.packedCount + '/' + empty.totalCount + ')');
     }());
   });
@@ -19344,15 +19340,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
           + m.packedCount + '/' + m.totalCount + ')');
     }());
 
-    // ── Why it runs AFTER the progress fallback (a structural pin) ──
-    // Reordering the sweep above the fallback would print 15 / 30, which is a
-    // number no assertion above can produce, so it is pinned on the ORDER.
-    const iFallback = renderSrc.indexOf('countsFromProgress = true');
-    const iSweep = renderSrc.indexOf('if (!countsFromProgress) {')
-    t.assert(iFallback !== -1 && iSweep !== -1 && iFallback < iSweep,
-      'the sweep runs AFTER the progress fallback — reordering it double-counts to 15 / 30');
-    t.assert(/if \(!countsFromProgress\) \{[\s\S]{0,400}?packedCount\+\+;/.test(renderSrc),
-      'and it only touches the counts when the LIST, not the fallback, supplied them');
+    // ── Canonical progress is the source of truth (structural pin) ──
+    // v2 must use gearPackChecklistProgress when provided so mini/v2/v1 surfaces
+    // cannot disagree on the same pack.
+    t.assert(/o\.progress/.test(renderSrc) && /prog\.total/.test(renderSrc),
+      'v2 model reads canonical progress.total when available');
+    t.assert(/totalCount = Number\(prog\.total\) \|\| 0;\s*packedCount = Number\(prog\.packed\) \|\| 0;/.test(renderSrc),
+      'v2 model uses canonical progress counts before list-based fallback');
   });
 
   await tester.group('Gear Pack v2: the day-trip state is answered by the count', (t) => {
