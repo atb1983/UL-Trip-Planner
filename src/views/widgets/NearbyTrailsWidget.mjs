@@ -89,13 +89,21 @@ var WR_CSS = ''
   + '.wr-fuel-sub{font-size:9.5px;color:var(--text-tertiary,#64748b);}'
   + '.wr-fuel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;}'
   + '.wr-fuel-tile{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));}'
-  + '.wr-fuel-ico{font-size:14px;line-height:1;}'
+  + '.wr-fuel-top{display:flex;align-items:center;gap:6px;min-width:0;}'
+  + '.wr-fuel-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:14px;height:14px;color:var(--text-secondary,#94a3b8);}'
+  + '.wr-fuel-ico svg{width:14px;height:14px;}'
   + '.wr-fuel-val{font-family:var(--font-display,Sora,sans-serif);font-size:16px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1.15;overflow-wrap:anywhere;}'
   + '.wr-fuel-lbl{font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.25;}'
   + '.wr-fuel-tile--water .wr-fuel-val{color:#67e8f9;}'
   + '.wr-fuel-tile--salt .wr-fuel-val{color:#c4b5fd;}'
   + '.wr-fuel-tile--food .wr-fuel-val{color:#fcd34d;}'
   + '.wr-fuel-tile--resupply .wr-fuel-val{color:#7dd3fc;}'
+  // The glyph carries the same hue as its figure, so the row reads by colour
+  // without the emoji's own palette.
+  + '.wr-fuel-tile--water .wr-fuel-ico{color:#67e8f9;}'
+  + '.wr-fuel-tile--salt .wr-fuel-ico{color:#c4b5fd;}'
+  + '.wr-fuel-tile--food .wr-fuel-ico{color:#fcd34d;}'
+  + '.wr-fuel-tile--resupply .wr-fuel-ico{color:#7dd3fc;}'
   + '.wr-source-card.saved{border-left:3px solid #a78bfa;}'
   + '.wr-saved-chip{font-size:8.5px;font-weight:750;text-transform:uppercase;padding:1px 5px;border-radius:3px;color:#a78bfa;background:rgba(167,139,250,0.15);}'
   + '.wr-pois-saved{font-size:9.5px;color:#a78bfa;font-weight:750;}'
@@ -1004,10 +1012,28 @@ function _foodStopsOnRoute(props, saved) {
   return _stopsOnRouteCat('food', props, saved);
 }
 
-function _fuelTile(cls, icon, value, label) {
+// The fuelling tiles draw STROKE icons, not emoji (user request 2026-11-26:
+// "use stroke svgs"): an emoji renders in the platform's own colour and width,
+// so the four tiles never lined up, and 💧 beside the app's line art read as a
+// different product. Same geometry rules as UL_ICONS (24-box, 2px stroke,
+// currentColor), inlined here so a widget mount never depends on the icon
+// bundle having loaded first.
+var _WR_FUEL_ICO = {
+  water: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3.5s6 6.4 6 10.3A6 6 0 0 1 6 13.8C6 9.9 12 3.5 12 3.5z"></path></svg>',
+  salt: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="8" y="3" width="8" height="18" rx="4" transform="rotate(-35 12 12)"></rect><path d="M9.4 9.4l5.2 5.2"></path></svg>',
+  food: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 3v6a2 2 0 0 0 4 0V3"></path><path d="M9 11v10"></path><path d="M17 3c-1.4 2-2 4-2 6s.6 3 2 3v9"></path></svg>',
+  resupply: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3z"></path><path d="M4 7.5 12 12l8-4.5"></path><path d="M12 12v9"></path></svg>'
+};
+// TWO LINES per tile (user request 2026-11-26): glyph + figure on the first,
+// the caption on the second. One line put three different weights on a single
+// baseline and the figure lost the eye to the text around it.
+function _fuelTile(cls, value, label) {
+  var glyph = _WR_FUEL_ICO[cls] || '';
   return '<div class="wr-fuel-tile wr-fuel-tile--' + cls + '">'
-    + '<span class="wr-fuel-ico" aria-hidden="true">' + icon + '</span>'
+    + '<span class="wr-fuel-top">'
+    + '<span class="wr-fuel-ico" aria-hidden="true">' + glyph + '</span>'
     + '<span class="wr-fuel-val">' + _esc(value) + '</span>'
+    + '</span>'
     + '<span class="wr-fuel-lbl">' + _esc(label) + '</span>'
     + '</div>';
 }
@@ -1059,13 +1085,19 @@ function _renderFuelSummary(props) {
   // Food: the MEAL BREAKS the timeline plans (the same rows the briefing lists),
   // then the plan's per-person meals, then the food places on the route.
   var foodBreaks = s.foodBreaks > 0;
-  var mealVal = foodBreaks
-    ? String(s.foodBreaks)
-    : (s.meals > 0
-      ? _t('widget.nearbyTrails.mealsCount', '{n} meals').replace('{n}', String(s.meals))
-      : (foodStops > 0 ? String(foodStops) : dash));
+  // The food tile reads like the water one (user request 2026-11-26: "show the
+  // kgs first and in the label show the number of breaks"): the WEIGHT is the
+  // headline figure and the breaks are the caption, instead of a number that
+  // meant breaks beside a caption that meant kilos.
+  // The count is the same fact the tile used to carry as its figure: the
+  // timeline's meal rows first, then the plan's per-person meals, then the food
+  // places on the route — so the caption never disagrees with the plan.
+  var foodCount = foodBreaks ? s.foodBreaks : (s.meals > 0 ? s.meals : foodStops);
+  var mealVal = s.foodKg > 0
+    ? (s.foodKg + ' kg')
+    : (foodCount > 0 ? String(foodCount) : dash);
   var mealLabel = _t(foodBreaks ? 'widget.nearbyTrails.fuelMealBreaks' : 'widget.nearbyTrails.fuelMeals', 'Meal breaks')
-    + (s.foodKg > 0 ? ' · ' + s.foodKg + ' kg' : '');
+    + (foodCount > 0 ? ' · ' + String(foodCount) : '');
   var resupplyVal = s.resupplyNeeded
     ? (s.resupplyText || _t('widget.nearbyTrails.resupplyNeeded', 'Resupply needed'))
     : (s.hasPlan ? _t('widget.nearbyTrails.fuelNone', 'Not needed') : dash);
@@ -1075,13 +1107,13 @@ function _renderFuelSummary(props) {
     + '<div class="wr-fuel-head"><span class="wr-fuel-title">' + _esc(title) + '</span>'
     + '<span class="wr-fuel-sub">' + _esc(_t('widget.nearbyTrails.fuelBeforeLeave', 'Before you leave')) + '</span></div>'
     + '<div class="wr-fuel-grid">'
-    + _fuelTile('water', '💧', waterVal, waterLabel)
-    + _fuelTile('salt', '🧂', saltVal, _t('widget.nearbyTrails.fuelElectrolytes', 'Electrolytes')
+    + _fuelTile('water', waterVal, waterLabel)
+    + _fuelTile('salt', saltVal, _t('widget.nearbyTrails.fuelElectrolytes', 'Electrolytes')
       + (s.electrolyteBreaks > 0
         ? ' · ' + _t('widget.nearbyTrails.electrolyteBreaks', '{n} doses').replace('{n}', String(s.electrolyteBreaks))
         : ''))
-    + _fuelTile('food', '🍽️', mealVal, mealLabel)
-    + _fuelTile('resupply', '📦', resupplyVal, resupplyLabel)
+    + _fuelTile('food', mealVal, mealLabel)
+    + _fuelTile('resupply', resupplyVal, resupplyLabel)
     + '</div></div>';
 }
 
@@ -1324,14 +1356,16 @@ function _openPoiOnMap(base, poi) {
       name: base.name || _t('widget.nearbyTrails.baseHome', 'Home base')
     });
   }
-  wps.push({ lat: poi.lat, lon: poi.lon, name: String(poi.name || ''), type: 'waypt' });
   try {
     if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
       // `lat`/`lon`/`name` travel beside the pair because that is how the map's
       // read-only drill-in names the place it was opened on (DiscoveryPanel does
-      // the same); the waypoints are what it fits.
+      // the same). The PLACE itself rides `focusPois`, never `waypoints`: it is
+      // already a row in the panel's own POI list, and seeding it as a stop
+      // listed and painted the same place twice (user report 2026-11-26).
       if (window.globalShowPanel('map', {
         readOnly: true, waypoints: wps,
+        focusPois: [{ lat: poi.lat, lon: poi.lon, name: String(poi.name || ''), pointType: poi.pointType || '' }],
         lat: poi.lat, lon: poi.lon, name: String(poi.name || '')
       })) return true;
     }
