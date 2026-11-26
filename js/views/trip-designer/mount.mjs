@@ -1126,6 +1126,23 @@ if (typeof window !== 'undefined') {
       var canvasRoot = (typeof document !== 'undefined') ? (document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null) : null;
       tdRefreshEnvironmentPreview(canvasRoot, state, card);
       tdWireEnvRefresh(card);
+      // Re-apply i18n to the mounted card and its sibling sun/lunar cards so
+      // static data-i18n labels follow the active locale on resume/remount.
+      // Preserve dynamic data-bind+data-i18n nodes whose text was set by the
+      // render pipeline (e.g. empty-state title/desc variants).
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
+          var _i18nKeep = [];
+          var _i18nBound = slotEl.querySelectorAll('[data-i18n][data-bind]');
+          for (var _ib = 0; _ib < _i18nBound.length; _ib++) {
+            _i18nKeep.push({ el: _i18nBound[_ib], text: _i18nBound[_ib].textContent });
+          }
+          window.globalReapplyI18n(slotEl);
+          for (var _ir = 0; _ir < _i18nKeep.length; _ir++) {
+            if (_i18nKeep[_ir].el) _i18nKeep[_ir].el.textContent = _i18nKeep[_ir].text;
+          }
+        }
+      } catch (_) { /* best-effort */ }
       // ONE HEIGHT FOR THE SLOT (user report 2026-11): switching locations
       // rebuilt the card at whatever height that location's readings needed, so
       // the panel under the reader's cursor shrank and grew on every change.
@@ -1173,6 +1190,19 @@ if (typeof window !== 'undefined') {
       if (!state || !state.origin) return null;
       var canvasRoot = (typeof document !== 'undefined') ? (document.getElementById('shell-canvas') || document.getElementById('td-canvas') || null) : null;
       tdRefreshEnvironmentPreview(canvasRoot, state, card);
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalReapplyI18n === 'function') {
+          var _i18nKeepR = [];
+          var _i18nBoundR = slotEl.querySelectorAll('[data-i18n][data-bind]');
+          for (var _ibR = 0; _ibR < _i18nBoundR.length; _ibR++) {
+            _i18nKeepR.push({ el: _i18nBoundR[_ibR], text: _i18nBoundR[_ibR].textContent });
+          }
+          window.globalReapplyI18n(slotEl);
+          for (var _irR = 0; _irR < _i18nKeepR.length; _irR++) {
+            if (_i18nKeepR[_irR].el) _i18nKeepR[_irR].el.textContent = _i18nKeepR[_irR].text;
+          }
+        }
+      } catch (_) { /* best-effort */ }
       lockEnvCardHeight(slotEl, card);
       return card;
     },

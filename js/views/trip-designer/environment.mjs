@@ -207,10 +207,16 @@ globalThis.tdEnvLocOptions = function tdEnvLocOptions(state) {
     // when the place has a name of its own ('Home — Madrid'). A generic
     // label IS the role — "Home — My Location" said one thing twice, and the
     // "My Location" half is the one that carries information.
+    var _genericOrigin = tdEnvLocLabelIsGeneric(originLabel);
+    var _originDisplay = originLabel;
+    if (_genericOrigin) {
+      var _isHome = (typeof tdIsHomeLabel === 'function') ? !!tdIsHomeLabel(String(originLabel || '').toLowerCase()) : false;
+      _originDisplay = _isHome ? tdI18nText('location.homeBase', 'Home base') : tdI18nText('designer.env.loc.home', 'Home');
+    }
     out.push({ key: 'origin',
       icon: 'home',
-      label: tdEnvLocLabelIsGeneric(originLabel)
-        ? originLabel
+      label: _genericOrigin
+        ? _originDisplay
         : tdI18nText('designer.env.loc.home', 'Home') + ' — ' + originLabel });
   }
   if (state.destination) {
