@@ -1299,8 +1299,16 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   for (var oi = 0; oi < order.length; oi++) poiText += order[oi] + counts[order[oi]] + ' ';
   poiText = poiText.trim();
   var poiEl = canvasEl.querySelector('#td-route-fact-pois');
-  _set(poiEl, poiText ? (poiText + ' ' + _txt('designer.where.facts.pois', 'POIs')) : '',
-    _txt('designer.where.facts.pois', 'Points of interest'));
+  var nPoiTotal = 0;
+  for (var pi = 0; pi < order.length; pi++) nPoiTotal += counts[order[pi]];
+  // The chip says WHAT it counted and WHERE (user request 2026-11-26: "it
+  // should say POIS near by") — "1 Puntos de interés" read as a broken plural
+  // and left out the "near by" the radius now answers.
+  var poiWord = (nPoiTotal === 1)
+    ? _txt('designer.where.facts.poisNearbyOne', 'POI near by')
+    : _txt('designer.where.facts.poisNearby', 'POIs near by');
+  _set(poiEl, poiText ? (poiText + ' ' + poiWord) : '',
+    _txt('designer.where.facts.poisNearbyTitle', 'Points of interest near by'));
   // TAPPING THE FACTS OPENS THE FULL MAP ON THEM (user request 2026-11-26): the
   // base plus every point the chip just counted, so the drill-in frames exactly
   // what was named. It is the designer's own fullscreen map (tdOpenRouteInMap),
@@ -1315,13 +1323,12 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
     var canOpen = !!(poiText && mapPts.length >= 2 && typeof globalThis.tdOpenRouteInMap === 'function');
     poiEl._tdPoiMap = canOpen ? { waypoints: mapPts } : null;
     if (canOpen) {
-      var nPoi = 0;
-      for (var ci = 0; ci < order.length; ci++) nPoi += counts[order[ci]];
       poiEl.setAttribute('role', 'button');
       poiEl.setAttribute('tabindex', '0');
-      poiEl.setAttribute('aria-label',
-        _txt('designer.where.facts.poisOpenMap', 'Show the {n} nearby points of interest on the map')
-          .replace('{n}', String(nPoi)));
+      poiEl.setAttribute('aria-label', (nPoiTotal === 1)
+        ? _txt('designer.where.facts.poisOpenMapOne', 'Show the nearby point of interest on the map')
+        : _txt('designer.where.facts.poisOpenMap', 'Show the {n} nearby points of interest on the map')
+          .replace('{n}', String(nPoiTotal)));
     } else {
       if (typeof poiEl.removeAttribute === 'function') {
         poiEl.removeAttribute('role');
@@ -1334,7 +1341,9 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
       var openPois = function () {
         var target = poiEl._tdPoiMap;
         if (!target || typeof globalThis.tdOpenRouteInMap !== 'function') return;
-        try { globalThis.tdOpenRouteInMap(canvasEl, target); } catch (_) { /* stays here */ }
+        // A LOOK, not an edit: the drill-in is the app's read-only map viewer
+        // (user request 2026-11-26), so nothing here can move a waypoint.
+        try { globalThis.tdOpenRouteInMap(canvasEl, target, { readOnly: true }); } catch (_) { /* stays here */ }
       };
       poiEl.addEventListener('click', openPois);
       poiEl.addEventListener('keydown', function (ev) {

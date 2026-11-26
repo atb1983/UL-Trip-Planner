@@ -1972,10 +1972,12 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
   }
 };
 
-globalThis.tdOpenRouteInMap = function tdOpenRouteInMap(canvasEl, route) {
+globalThis.tdOpenRouteInMap = function tdOpenRouteInMap(canvasEl, route, opts) {
   // The card's View on map serves BOTH sources now: an applied route, or the
   // manual chain's own record when the section is a manual trip (user request
   // 2026-11-19). Resolved here, at CALL time, so both call sites stay dumb.
+  // `opts.readOnly` opens the panel as the app's viewer instead of an editor —
+  // the route facts chip previews places, it does not edit the route.
   var r = route || (canvasEl && (canvasEl._tdRoute || canvasEl._tdManualRoute)) || null;
   if (!r || typeof window === 'undefined') return;
   // EVERY located point, not just the two ends (user report 2026-11-19: the
@@ -2004,7 +2006,8 @@ globalThis.tdOpenRouteInMap = function tdOpenRouteInMap(canvasEl, route) {
         activity: r.activity || '',
         waypoints: wps,
         transportMode: r.transportMode || 'walk',
-        routeFeature: r.routeFeature || null
+        routeFeature: r.routeFeature || null,
+        readOnly: !!(opts && opts.readOnly)
       }, { push: true, fullscreen: true });
     } catch (_) {}
   }
