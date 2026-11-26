@@ -11658,7 +11658,12 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-item:last-child { margin-bottom:4px; } ' +
       '.gp-item:hover { background:rgba(6,182,212,0.06); border-color:rgba(6,182,212,0.18); } ' +
       '.gp-item:active { background:rgba(6,182,212,0.08); } ' +
-      '.gp-layer-strip { width:3px; height:22px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; background:var(--gp-layer-color, currentColor); } ' +
+      // The 3px vertical strip paints the SAME canonical subcategory tint as
+      // the row caption (user request 2026-11-26: "tint the vertical lines
+      // too"), so strip, caption and detail badge read one colour. Rows with
+      // no stored subcategory set --gp-sub-color to their layer colour, so
+      // they keep the role tint rather than going plain.
+      '.gp-layer-strip { width:3px; height:22px; border-radius:99px; flex-shrink:0; opacity:0.75; align-self:center; background:var(--gp-sub-color, var(--gp-layer-color, currentColor)); } ' +
       '.gp-thumb { width:28px; height:28px; border-radius:7px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); overflow:hidden; box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); } ' +
       '.gp-thumb img { display:block; width:100%; height:100%; object-fit:cover; border-radius:7px; } ' +
       // The edge here is the control's ONLY affordance when it is unchecked
@@ -11692,9 +11697,10 @@ function mountGearPackWidget(slotEl, props) {
       // so it takes the canonical subcategory shade (`GearTaxonomy.subColor` —
       // the same one the closet group band, the edit-dialog sub pills and this
       // row's own detail badge paint) via `--gp-sub-color` set inline on the
-      // row. The row also carries `--gp-layer-color` for the layer STRIP, which
-      // keeps its role colour (user request 2026-11-25: "the row's layer strip
-      // keeps its role colour; only the taxonomy badge moves").
+      // row — and so does the vertical STRIP beside it (see `.gp-layer-strip`).
+      // The row also carries `--gp-layer-color`, which the derived / plan-added
+      // row BORDERS still read: those follow the LAYER role, not the
+      // subcategory.
       // A row with no stored subcategory captions itself with a LAYER label
       // instead, so its renderer sets `--gp-sub-color` to the layer colour and
       // it still reads tinted rather than plain.
