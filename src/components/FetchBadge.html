@@ -421,17 +421,17 @@
       }).join('');
 
       root.innerHTML =
-        '<div class="dfb-pill" id="dfb-pill" role="button" tabindex="0" title="Click to expand fetch inspector">' +
+        '<div class="dfb-pill" id="dfb-pill" role="button" tabindex="0" title="Click to expand fetch inspector" data-i18n-title="fetchBadge.expandTitle">' +
           '<span class="dfb-icon"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21v-6"></path><circle cx="12" cy="11" r="2"></circle><path d="M8 7a6 6 0 0 1 8 0"></path><path d="M5 4a11 11 0 0 1 14 0"></path><path d="M9 21h6"></path></svg></span>' +
           '<span class="dfb-dot" style="background:' + dotColor + '"></span>' +
           '<span class="dfb-count">' + recentCount + '</span>' +
         '</div>' +
         '<div class="dfb-panel dfb-hidden" id="dfb-panel">' +
           '<div class="dfb-header">' +
-            '<span class="dfb-title">🛰️ Fetch Inspector</span>' +
+            '<span class="dfb-title" data-i18n="fetchBadge.title">🛰️ Fetch Inspector</span>' +
             '<div class="dfb-actions">' +
-              '<button class="dfb-clear" type="button" title="Clear history">clear</button>' +
-              '<button class="dfb-collapse" type="button" title="Collapse">▾</button>' +
+              '<button class="dfb-clear" type="button" title="Clear history" data-i18n-title="common.clearHistory" data-i18n="common.clear">Clear</button>' +
+              '<button class="dfb-collapse" type="button" title="Collapse" data-i18n-title="common.collapse">▾</button>' +
             '</div>' +
           '</div>' +
           '<div class="dfb-legend">' +
