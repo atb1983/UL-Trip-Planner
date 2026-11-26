@@ -2807,13 +2807,13 @@
             // Switching to Pro must NOT auto-enable every extension — pin
             // never-toggled Pro plugins to 'false' so they stay exactly as
             // they were (the default-on rule only applies to plugins the
-            // user explicitly enabled).
+            // user explicitly enabled). Exception: map defaults on for Pro.
             if (newTier === 'pro') {
               try {
                 var _catPro = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
                 _catPro.forEach(function (p) {
                   if (p.tier === 'pro' && localStorage.getItem('plugin_' + p.id) === null) {
-                    localStorage.setItem('plugin_' + p.id, 'false');
+                    localStorage.setItem('plugin_' + p.id, p.id === 'map' ? 'true' : 'false');
                   }
                 });
               } catch (_) { /* catalog may not be available yet */ }
@@ -8561,13 +8561,13 @@
           // Switching to Pro must NOT auto-enable every extension — pin
           // never-toggled Pro plugins to 'false' so they stay exactly as
           // they were (the default-on rule only applies to plugins the
-          // user explicitly enabled).
+          // user explicitly enabled). Exception: map defaults on for Pro.
           if (newTier === 'pro') {
             try {
               var _catPro = (typeof window.globalGetPluginCatalog === 'function') ? window.globalGetPluginCatalog() : [];
               _catPro.forEach(function (p) {
                 if (p.tier === 'pro' && localStorage.getItem('plugin_' + p.id) === null) {
-                  localStorage.setItem('plugin_' + p.id, 'false');
+                  localStorage.setItem('plugin_' + p.id, p.id === 'map' ? 'true' : 'false');
                 }
               });
             } catch (_) { /* catalog may not be available yet */ }
