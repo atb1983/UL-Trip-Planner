@@ -148,6 +148,23 @@ check(marker.opts.icon.opts.className.indexOf('mapview-loc-pin--pulse') !== -1,
 check(surface.makeLocationMarker(Lm, 40.4, -3.7, { pulse: false }).opts.icon.opts.className.indexOf('--pulse') === -1,
   'pulse:false drops the animation class (static hosts / reduced motion)');
 
+// ── The SELECTED-place variant (user request) ─────────────────────────────────
+// A preview/search/picker shows a point the reader CHOSE; the pulsing cyan
+// teardrop is the saved home base's signature, so a selection must not wear it.
+const selIcon = surface.locationPinIcon(Lm, { variant: 'selected' });
+check(selIcon.opts.className.indexOf('mapview-loc-pin--selected') !== -1,
+  'variant:selected marks the pin as a selected place (its own class)')
+check(selIcon.opts.className.indexOf('--pulse') === -1,
+  '...and drops the home base pulse (a selection is not where you live)');
+check(surface.locationPinIcon(Lm, { variant: 'selected', pulse: true }).opts.className.indexOf('--pulse') === -1,
+  '...and even an explicit pulse:true does not re-add it (a selection never claims "you live here")');
+check(surface.locationPinIcon(Lm, { variant: 'home' }).opts.className.indexOf('--pulse') !== -1
+  && surface.locationPinIcon(Lm, {}).opts.className.indexOf('--pulse') !== -1,
+  'the home look stays the default (cyan, pulsing)');
+check(surface.makeLocationMarker(Lm, 40.4, -3.7, { label: 'Selected', variant: 'selected' })
+  .opts.icon.opts.className.indexOf('mapview-loc-pin--selected') !== -1,
+  'makeLocationMarker passes the variant through to the icon');
+
 // The pin holds no text, so its accessible name has to live on the element —
 // without this a screen reader gets a nameless glyph.
 check(typeof marker.handlers.add === 'function', 'the labelled pin wires its element labelling on add');

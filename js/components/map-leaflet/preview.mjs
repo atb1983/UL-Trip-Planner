@@ -205,13 +205,26 @@ export var LOCATION_PIN_CLASS = 'mapview-loc-pin';
 
 /**
  * The location pin's divIcon.
- * opts: { pulse?: boolean (default true) }
+ * opts: {
+ *   pulse?: boolean (default true for the home look)
+ *   variant?: 'selected' — the point a preview/search CHOSE, as opposed to the
+ *     reader's saved HOME BASE. Same teardrop (both are places, not route
+ *     markers), different hue and a still ring: the cyan pulsing pin is the
+ *     home base's signature, and reusing it for a selected point made the two
+ *     indistinguishable (user request 2026-11-26: "we are showing a selected
+ *     point but reusing the user's home base icon — make it distinct and a
+ *     different colour").
+ * }
  */
 export function locationPinIcon(L, opts) {
   opts = opts || {};
   if (!L || typeof L.divIcon !== 'function') return null;
+  var selected = opts.variant === 'selected';
+  // The selected pin never pulses: the halo pulse says "this is where you
+  // live", which is precisely the statement a selected point must not make.
+  var pulse = opts.pulse !== false && !selected;
   return L.divIcon({
-    className: LOCATION_PIN_CLASS + (opts.pulse === false ? '' : ' mapview-loc-pin--pulse'),
+    className: LOCATION_PIN_CLASS + (selected ? ' mapview-loc-pin--selected' : '') + (pulse ? ' mapview-loc-pin--pulse' : ''),
     html: '<span class="mapview-loc-pin-body" aria-hidden="true"></span>'
       + '<span class="mapview-loc-pin-halo" aria-hidden="true"></span>',
     iconSize: [22, 27],
@@ -224,6 +237,7 @@ export function locationPinIcon(L, opts) {
  * Build (not add) the canonical location marker.
  *
  * opts: {
+ *   variant?: 'selected' — see `locationPinIcon` (the default is the home look)
  *   label?: string      accessible name + hover tooltip ("Your location",
  *                       or the place name when the caller knows one)
  *   permanent?: boolean keep the label always visible (default false — the
