@@ -906,7 +906,7 @@ function _injectActiveTripStyles() {
     '.atf-ql-jtxt { min-width:0; }' +
     '.atf-ql-jtitle { font-size:11px; font-weight:700; color:var(--text-primary, #f8fafc); }' +
     '.atf-ql-jsub { font-size:10px; color:var(--text-secondary, #94a3b8); margin-top:2px; }' +
-    '.atf-ql-cta { font-family:inherit; width:100%; padding:9px; border-radius:8px; box-sizing:border-box; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; }' +
+    '.atf-ql-cta { font-family:inherit; width:100%; padding:9px; border-radius:8px; box-sizing:border-box; background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); color:#22d3ee; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; text-transform:uppercase; letter-spacing:0.3px; }' +
     '.atf-ql-cta:hover { background:rgba(6,182,212,0.2); }' +
     '.atf-ql-cta:focus-visible { outline:2px solid var(--accent, #06b6d4); outline-offset:2px; }' +
     '.atf-ql-moments { display:flex; flex-direction:column; gap:6px; max-height:180px; overflow-y:auto; }' +
@@ -5127,7 +5127,8 @@ function mountActiveTripFull(slotEl, props) {
                 '</div>' +
               '</div>' +
               '<button type="button" id="atf-ql-open-journal" class="atf-ql-cta">' +
-                '📓 Open Full Journal →</button>' +
+                '<span aria-hidden="true">' + ((window.UL_ICONS || {}).svgBook || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>') + '</span> ' +
+                _esc(_t('widget.activeTrip.journal.openFull', 'Open Full Journal')) + ' →</button>' +
             '</div>' +
 
           '</div>' : '') +
