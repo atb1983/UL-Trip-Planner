@@ -820,7 +820,6 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       if (values.menu) {
         html += '<div class="mp-wp-tip-foot">'
           + '<button type="button" class="mp-wp-tip-menu" data-mp-wp-tip-action="menu">'
-          + '<span aria-hidden="true">⋯</span> '
           + esc(t('panel.map.wpTooltipMenu', 'More options'))
           + '</button>'
           + '</div>';
