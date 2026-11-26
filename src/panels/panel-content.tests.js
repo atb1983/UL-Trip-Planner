@@ -6624,12 +6624,13 @@ async function runTests() {
       'applySort marks the active header with aria-sort + .sorted');
   });
 
-  // ─── GearClosetPanel: a column sort orders the WHOLE table (A–Z / Z–A) ──
-  // The reported gap: with the default Subcategory grouping, clicking Item /
-  // Model only reordered rows inside each group, so the table never read A–Z
-  // (user request 2026-11-25: "it should allow me to sort by A-Z and Z-A").
-  // An explicit header sort renders the table flat and flips on re-click.
-  await tester.group('GearClosetPanel: a column sort orders the whole table A–Z and Z–A', (t) => {
+  // ─── GearClosetPanel: a column sort orders rows INSIDE their groups ─────
+  // User report 2026-11-26: "group by is not working, I don't see the group
+  // headers when I select the category group by". A saved column sort used to
+  // render the table FLAT, which removed every group header while the Group by
+  // control still showed the chosen mode. The table now always renders its
+  // groups, and the column sort orders the rows within each one.
+  await tester.group('GearClosetPanel: a column sort orders rows inside each group', (t) => {
     const sortStore = { td_gc_view: 'table', td_gc_sort: '{"field":"name","dir":"asc"}' };
     const gcWin = loadPanel('GearClosetPanel.mjs', {
       localStorage: {
@@ -6638,9 +6639,10 @@ async function runTests() {
         removeItem: (k) => { delete sortStore[k]; },
       },
       cachedGearItems: [
-        { id: '1', name: 'Zebra Tent', weight: 1200, category: 'Shelter ⛺', subcategory: ['Shelter ⛺>Tent'] },
-        { id: '2', name: 'Apple Stove', weight: 200, category: 'Cook & Hydration 🍳', subcategory: ['Cook & Hydration 🍳>Stove'] },
+        { id: '1', name: 'Zulu Pot', weight: 350, category: 'Cook & Hydration 🍳', subcategory: ['Cook & Hydration 🍳>Cookware'] },
+        { id: '2', name: 'Zebra Tent', weight: 1200, category: 'Shelter ⛺', subcategory: ['Shelter ⛺>Tent'] },
         { id: '3', name: 'Mango Pot', weight: 300, category: 'Cook & Hydration 🍳', subcategory: ['Cook & Hydration 🍳>Cookware'] },
+        { id: '4', name: 'Apple Tent', weight: 1100, category: 'Shelter ⛺', subcategory: ['Shelter ⛺>Tent'] },
       ],
     });
     const slotEl = gcWin.document.createElement('div');
@@ -6652,22 +6654,28 @@ async function runTests() {
       const e = html.indexOf('</table>', s);
       return (s === -1 || e === -1) ? '' : html.slice(s, e);
     };
-    const names = () => (tableHtml().match(/class="gc-table-row"[\s\S]*?data-name="([^"]*)"/g) || [])
-      .map((m) => /data-name="([^"]*)"/.exec(m)[1]);
-    t.assert(names().join(',') === 'Apple Stove,Mango Pot,Zebra Tent',
-      'a saved ascending sort renders the whole table A–Z across groups (got ' + names().join(',') + ')');
-    t.assert(tableHtml().indexOf('class="gc-group-row"') === -1,
-      'and the table drops the group rows it was sorting inside of');
+    // One entry per group segment: the row names between a header and the next
+    // header. This reads the rendered order, not the model, so it proves the
+    // headers and their rows ship together.
+    const rowsByGroup = () => tableHtml().split('class="gc-group-row"').slice(1)
+      .map((seg) => (seg.match(/data-name="([^"]*)"/g) || [])
+        .map((m) => /data-name="([^"]*)"/.exec(m)[1]));
+    const groupsAsc = rowsByGroup();
+    t.assert(tableHtml().indexOf('class="gc-group-row"') !== -1,
+      'group headers still render while a column sort is active');
+    t.assert(groupsAsc.length === 2
+      && groupsAsc.map((g) => g.join(',')).join('|') === 'Mango Pot,Zulu Pot|Apple Tent,Zebra Tent',
+      'each group keeps its own rows, sorted A–Z inside it (got ' + groupsAsc.map((g) => g.join(',')).join('|') + ')');
     // The mock DOM does not parse table rows into nodes, so the click path
     // cannot be dispatched here; it is pinned as a source contract directly
     // above (doSort flips asc → desc). What IS behavioural is the reverse
-    // direction: the same header, saved as descending, renders Z–A.
+    // direction: the same header, saved as descending, renders Z–A per group.
     sortStore.td_gc_sort = '{"field":"name","dir":"desc"}';
     gcWin.GearClosetPanel.mount(slotEl);
-    t.assert(names().join(',') === 'Zebra Tent,Mango Pot,Apple Stove',
-      'a saved descending sort renders the whole table Z–A (got ' + names().join(',') + ')');
-    t.assert(tableHtml().indexOf('class="gc-group-row"') === -1,
-      'and the descending table is flat too');
+    const groupsDesc = rowsByGroup();
+    t.assert(tableHtml().indexOf('class="gc-group-row"') !== -1
+      && groupsDesc.map((g) => g.join(',')).join('|') === 'Zulu Pot,Mango Pot|Zebra Tent,Apple Tent',
+      'a descending sort flips each group in place (got ' + groupsDesc.map((g) => g.join(',')).join('|') + ')');
   });
 
   // ─── GearClosetPanel table Best-for-Temperature column ─────────

@@ -3202,22 +3202,15 @@
         + '<th></th>'
         + '</tr></thead><tbody>';
       var _tableGroups = _computeGroups(items, _groupBy, groupFilter);
-      // A chosen COLUMN sort orders the WHOLE table (user request 2026-11-25:
-      // "it should allow me to sort by A-Z and Z-A"). While grouped, clicking
-      // Item / Model only reordered the rows inside each group, so the table
-      // read "Apple, Zebra, Mango" down the page and never A–Z. An explicit
-      // header sort therefore renders the table FLAT — grouping still governs
-      // the grid, the card view and the group-by control — and clicking the
-      // same header again flips A→Z / Z→A.
-      if (_activeTableSort && _activeTableSort.field) {
-        var _flatRows = items.slice().sort(function (a, b) {
-          return (_activeTableSort.dir === 'desc' ? -1 : 1) * _gcSortCmp(a, b, _activeTableSort.field);
-        });
-        for (var _fr = 0; _fr < _flatRows.length; _fr++) {
-          html += _gcTableRowHtml(_flatRows[_fr], allItems.indexOf(_flatRows[_fr]), '', false);
-        }
-      } else {
-        _walkGroups(_tableGroups, 1,
+      // GROUPING ALWAYS WINS in the table (user report 2026-11-26: "group by is
+      // not working, I don't see the group headers when I select the category
+      // group by"). A saved COLUMN sort used to render the table FLAT, so every
+      // group header vanished while the Group by control still showed a choice
+      // — the panel looked broken until the sort was cleared. The column sort
+      // now orders the rows INSIDE each group (`_computeGroups` →
+      // `_sortGroupItems`): the header bands stay, and the visible order is
+      // still the one the user picked (A→Z, or Z→A on a re-click).
+      _walkGroups(_tableGroups, 1,
         function (grp, depth, path) {
           // The depth lives on the ROW (the header-sync walks rows) and on the
           // CELL (the depth styling hangs off it). The path is the tree address
@@ -3245,7 +3238,6 @@
         // Activity groups in the nested walk carry subgroups rather than their
         // own items array; guard before reading a length off it.
         function (grp, item) { html += _gcTableRowHtml(item, allItems.indexOf(item), grp.label, !!(grp.items && grp.items.length <= 4)); });
-      }
       html += '</tbody></table>' + _gcNoResultsHtml('gc-table-empty') + '</div>';
 
       // Card view (formerly Visual view; photo-first browse — default view).
