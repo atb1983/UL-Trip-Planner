@@ -2234,6 +2234,7 @@ function _openCelestialEventDetail(eventObj, opts) {
 
   if (_celCalendarReady()) {
     footerActions += '<button type="button" id="cel-detail-add-cal" data-cel-detail-add-cal="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendar', '📅') + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.addCalendar', 'Add to Google Calendar') : 'Add to Google Calendar', 'Add to Google Calendar')) + '</span></button>';
+    footerActions += '<button type="button" id="cel-detail-add-to-calendar" data-cel-detail-add-to-calendar="1" data-event-name="' + _escCele(eventObj.name) + '" data-event-type="' + _escCele(eventObj.type) + '" data-event-date="' + (eventObj.date ? eventObj.date.getTime() : '') + '" class="cel-detail-cta"><span class="cel-detail-cta-icon" aria-hidden="true">' + _celSvg('svgCalendarPlus', _celSvg('svgCalendar', '📅')) + '</span><span>' + _escCele(_celPlainLabel((S && typeof S.t === 'function') ? S.t('panel.celestial.addToCalendar', 'Add to calendar') : 'Add to calendar', 'Add to calendar')) + '</span></button>';
   }
 
   if (celNextMs > Date.now() && _celNotificationsReady()) {
@@ -2297,6 +2298,43 @@ function _openCelestialEventDetail(eventObj, opts) {
     if (addCalBtn) {
       addCalBtn.addEventListener('click', function () {
         if (window._openCelestialGoogleCalendar) window._openCelestialGoogleCalendar(addCalBtn);
+      });
+    }
+    var addToCalBtn = detailScope.querySelector('[data-cel-detail-add-to-calendar]');
+    if (addToCalBtn) {
+      addToCalBtn.addEventListener('click', function () {
+        var PT = (typeof window !== 'undefined' && window.PlannedTrips) ? window.PlannedTrips : null;
+        if (!PT || typeof PT.save !== 'function') return;
+        var name = addToCalBtn.getAttribute('data-event-name') || 'Celestial Event';
+        var dateTs = addToCalBtn.getAttribute('data-event-date');
+        var evDate = dateTs ? new Date(parseInt(dateTs, 10)) : null;
+        if (!evDate || !isFinite(evDate.getTime())) return;
+        var y = evDate.getFullYear();
+        var m = String(evDate.getMonth() + 1).padStart(2, '0');
+        var d = String(evDate.getDate()).padStart(2, '0');
+        var iso = y + '-' + m + '-' + d;
+        try {
+          var existing = (typeof PT.list === 'function') ? PT.list() : [];
+          for (var ei = 0; ei < existing.length; ei++) {
+            var ex = existing[ei];
+            if (ex && ex.startDate === iso && String(ex.name || '') === String(name)) {
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast(_celT(window._sharedPanel, 'panel.celestial.addedToCalendar', 'Added to calendar'), 'info');
+              }
+              return;
+            }
+          }
+        } catch (_) { /* best-effort dedupe */ }
+        var saved = PT.save({
+          name: name,
+          startDate: iso,
+          endDate: iso,
+          type: 'trip',
+          description: _celT(window._sharedPanel, 'panel.celestial.addedToCalendarDesc', 'Celestial event from Trip Dialed')
+        });
+        if (saved && typeof window.globalShowToast === 'function') {
+          window.globalShowToast(_celT(window._sharedPanel, 'panel.celestial.addedToCalendar', 'Added to calendar'), 'success');
+        }
       });
     }
     var remindBtn = detailScope.querySelector('[data-cel-detail-add-reminder]');
