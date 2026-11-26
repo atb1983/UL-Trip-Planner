@@ -5484,6 +5484,22 @@ async function runTests() {
           { key: 'water', icon: '💧', labelKey: 'panel.map.pointTypeWater' },
           { key: 'shelter', icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
         ],
+        POI_NEARBY_MAX_KM: 0.3,
+        // The real proximity rule lives in js/route-ui-helpers.mjs and is tested
+        // there (line distance, one radius). This stub answers the same shape so
+        // the panel's OWN filtering path is exercised against the seam it calls.
+        routePoisNearby: function (waypoints, pois, maxKm) {
+          var radius = (typeof maxKm === 'number') ? maxKm : 0.3;
+          var out = [];
+          (Array.isArray(pois) ? pois : []).forEach(function (poi) {
+            for (var i = 0; i < (waypoints || []).length; i++) {
+              var dLat = (Number(poi.lat) - waypoints[i].lat) * 111;
+              var dLon = (Number(poi.lon) - waypoints[i].lon) * 111 * Math.cos(waypoints[i].lat * Math.PI / 180);
+              if (Math.sqrt(dLat * dLat + dLon * dLon) <= radius) { out.push({ poi: poi }); return; }
+            }
+          });
+          return out;
+        },
       },
     });
     var slot = createTabSlotEl();
@@ -5675,6 +5691,22 @@ async function runTests() {
           { key: 'water', icon: '💧', labelKey: 'panel.map.pointTypeWater' },
           { key: 'shelter', icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
         ],
+        POI_NEARBY_MAX_KM: 0.3,
+        // The real proximity rule lives in js/route-ui-helpers.mjs and is tested
+        // there (line distance, one radius). This stub answers the same shape so
+        // the panel's OWN filtering path is exercised against the seam it calls.
+        routePoisNearby: function (waypoints, pois, maxKm) {
+          var radius = (typeof maxKm === 'number') ? maxKm : 0.3;
+          var out = [];
+          (Array.isArray(pois) ? pois : []).forEach(function (poi) {
+            for (var i = 0; i < (waypoints || []).length; i++) {
+              var dLat = (Number(poi.lat) - waypoints[i].lat) * 111;
+              var dLon = (Number(poi.lon) - waypoints[i].lon) * 111 * Math.cos(waypoints[i].lat * Math.PI / 180);
+              if (Math.sqrt(dLat * dLat + dLon * dLon) <= radius) { out.push({ poi: poi }); return; }
+            }
+          });
+          return out;
+        },
       },
       L: {
         layerGroup: function () {
@@ -5861,9 +5893,66 @@ async function runTests() {
   t.equal(offSetup.slot._els['#mp-poi-filters'].hidden, true,
     '...which steps aside when the Map markers switch turns every pin off');
 
+  // ── "Near route" pill (user request 2026-11-26) ──────────────────────────
+  // A persisted pill that narrows the saved-place library to the places the
+  // SHARED proximity rule counts, so this tab and the Saved Routes detail row
+  // cannot disagree about what is near. It is offered only when the route has a
+  // line to be near (two points), filters ROWS and pins (unlike the type chips,
+  // which only hide pins), and remembers the choice.
+  var nearSetup = makeFilterWindow(
+    [
+      { id: 'n-1', name: 'Spring by start', lat: 41.1005, lon: -4.1, pointType: 'water' },
+      { id: 'n-2', name: 'Far spring', lat: 40.1, lon: -3.1, pointType: 'water' },
+    ],
+    [
+      { lat: 41.1, lon: -4.1, name: 'Start', type: 'origin' },
+      { lat: 41.3, lon: -4.3, name: 'Tank', type: 'waypt' },
+      { lat: 41.5, lon: -4.5, name: 'End', type: 'dest' },
+    ],
+    {}   // mount WITH the versioned storage stub, so persistence is observable
+  );
+  var nearRow = nearSetup.slot._els['#mp-poi-filters'];
+  t.assert(/data-poi-near-filter="1"[^>]*aria-pressed="false"/.test(String(nearRow.innerHTML)),
+    'a route with a line offers the Near route pill, off by default');
+  t.assert(/data-poi-near-filter="1"[\s\S]{0,500}?<span class="mp-poi-filter-n">1<\/span>/.test(String(nearRow.innerHTML)),
+    '...counting the places the shared proximity rule counts');
+  var nearChip = {
+    _focused: false,
+    getAttribute: function (k) { return k === 'data-poi-near-filter' ? '1' : null; },
+    closest: function () { return this; },
+    focus: function () { this._focused = true; },
+  };
+  nearRow.fire('click', { target: nearChip, preventDefault: function () {}, stopPropagation: function () {} });
+  var nearListHtml = String(nearSetup.slot._els['#mp-poi-list'].innerHTML);
+  t.assert(nearListHtml.indexOf('Spring by start') !== -1,
+    'the pill keeps the place that is on the route');
+  t.assert(nearListHtml.indexOf('Far spring') === -1,
+    '...and removes the one that is not (rows follow the pill, not only pins)');
+  t.assert(/data-poi-near-filter="1"[^>]*aria-pressed="true"/.test(String(nearRow.innerHTML)),
+    '...and the pill reports itself pressed');
+  t.assert(nearSetup.storage.sets.some(function (s) { return s[0] === 'td_map_poi_near_route' && s[1] === true; }),
+    '...and the choice is written to the versioned store (it is remembered)');
+  nearRow.fire('click', { target: nearChip, preventDefault: function () {}, stopPropagation: function () {} });
+  t.assert(String(nearSetup.slot._els['#mp-poi-list'].innerHTML).indexOf('Far spring') !== -1,
+    'pressing it again brings every saved place back');
+  t.assert(!/data-poi-near-filter/.test(String(offSetup.slot._els['#mp-poi-filters'].innerHTML)),
+    'a route without a line is offered no pill (nothing to be near)');
+  var restoredSetup = makeFilterWindow(
+    [{ id: 'n-3', name: 'Near start', lat: 41.1005, lon: -4.1, pointType: 'water' },
+     { id: 'n-4', name: 'Elsewhere', lat: 40.1, lon: -3.1, pointType: 'water' }],
+    [{ lat: 41.1, lon: -4.1, name: 'Start', type: 'origin' },
+     { lat: 41.5, lon: -4.5, name: 'End', type: 'dest' }],
+    { 'td_map_poi_near_route': true }
+  );
+  var restoredHtml = String(restoredSetup.slot._els['#mp-poi-list'].innerHTML);
+  t.assert(restoredHtml.indexOf('Near start') !== -1 && restoredHtml.indexOf('Elsewhere') === -1,
+    'a remembered pill is applied on mount (the preference survives the session)');
+  t.assert(/helpers\.routePoisNearby\(points, \[poi\]\)/.test(mpBootSrc),
+    'the pill asks the SAME shared proximity rule the Saved Routes row and Nearby Trails card use');
+
   // Source + style contracts: the chips are data-derived, the gate lives in
   // both marker renderers, and the phone row clears the touch target.
-  t.assert(/function _poiTypeFacets\(\)[\s\S]{0,900}?for \(i = 0; i < _panelState\.pois\.length; i\+\+\) count\(_panelState\.pois\[i\]\)/.test(mpBootSrc),
+  t.assert(/function _poiTypeFacets\(\)[\s\S]{0,1100}?for \(i = 0; i < _panelState\.pois\.length; i\+\+\) \{[\s\S]{0,120}?count\(_panelState\.pois\[i\]\)/.test(mpBootSrc),
     'the facets are derived from the markers (library POIs + route-tagged ones)');
   t.assert(/facets\.push\(\{ key: key, icon: catalog\[i\]\.icon, label: _t\(catalog\[i\]\.labelKey, key\), count: counts\[key\] \}\)/.test(mpBootSrc),
     '...and a chip is labelled from the type\u2019s dictionary entry, never the raw key');

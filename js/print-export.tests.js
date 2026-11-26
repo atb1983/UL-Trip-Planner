@@ -37,6 +37,10 @@ function loadPrintExport(overrides) {
   if (overrides.open) win.open = overrides.open;
   if (overrides.alert) win.alert = overrides.alert;
   if (overrides.globalT) win.globalT = overrides.globalT;
+  /* The shared proximity seam (`js/route-ui-helpers.mjs`). A test of the
+     "points of interest" section stands it up with a stub that answers the same
+     shape, so the report's own inclusion path is exercised. */
+  if (overrides.routeHelpers) win.RouteUiHelpers = overrides.routeHelpers;
   /* The map's own bridge (`window.GearLoadMap`, attached by the widget module).
      `loadMap: true` resolves a payload through it, so a test of that path needs
      to stand the bridge up the way the widget does. */
@@ -100,6 +104,40 @@ const archivedLog = {
     weather: { location: 'Sierra', current: { condition: 'Sunny', temp: 22, wind: 5 } },
   },
 };
+
+// ── Points of interest near the route (shared proximity rule) ─────
+const routeSeam = {
+  POINT_TYPES: [{ key: 'water', icon: '💧', labelKey: 'panel.map.pointTypeWater' }],
+  routePoisNearby: function (waypoints) {
+    const list = [
+      { id: 'n1', name: 'Spring by start', lat: 41.1005, lon: -4.1, pointType: 'water' },
+      { id: 'n2', name: 'Far spring', lat: 40.1, lon: -3.1, pointType: 'water' },
+    ];
+    const out = [];
+    list.forEach((poi) => {
+      for (let i = 0; i < (waypoints || []).length; i++) {
+        const dLat = (poi.lat - waypoints[i].lat) * 111;
+        const dLon = (poi.lon - waypoints[i].lon) * 111 * Math.cos(waypoints[i].lat * Math.PI / 180);
+        if (Math.sqrt(dLat * dLat + dLon * dLon) <= 0.3) { out.push({ poi }); return; }
+      }
+    });
+    return out;
+  },
+};
+const PE_Route = loadPrintExport({ units: UnitsMetric, routeHelpers: routeSeam });
+const poiMission = Object.assign({}, liveMission, {
+  waypoints: [{ lat: 41.1, lon: -4.1, name: 'Start' }, { lat: 41.5, lon: -4.5, name: 'End' }],
+});
+
+group('buildReportHtml: points of interest come from the SHARED proximity rule', (t) => {
+  const html = PE_Route.buildReportHtml(poiMission);
+  assert(t, /Points of interest/.test(html), 'the report carries a Points of interest section');
+  assert(t, html.indexOf('Spring by start') > -1, '...listing the place the shared rule counts as near');
+  assert(t, html.indexOf('Far spring') === -1, '...and NOT a place it counts as far (no more)');
+  assert(t, /1 near the route/.test(html), '...with the rule\u2019s own count beside the heading');
+  assert(t, PE.buildReportHtml(poiMission).indexOf('Points of interest') === -1,
+    'without the shared seam the section is omitted rather than guessed');
+});
 
 // ── Live mission result ───────────────────────────────────────────
 group('buildReportHtml: live mission result', (t) => {

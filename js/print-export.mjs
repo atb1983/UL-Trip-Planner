@@ -594,6 +594,67 @@
     return '<div class="waypoints">' + rows + '</div>';
   }
 
+  /** The route's coordinates in the ONE shape the proximity rule reads. A
+   *  report source may spell them lat/lon or lat/latitude, so both are accepted
+   *  here rather than inside the rule. */
+  function _routePointsForPois(waypoints) {
+    var out = [];
+    if (!Array.isArray(waypoints)) return out;
+    for (var i = 0; i < waypoints.length; i++) {
+      var wp = waypoints[i] || {};
+      var lat = Number(wp.lat != null ? wp.lat : wp.latitude);
+      var lon = Number(wp.lon != null ? wp.lon : wp.longitude);
+      if (isFinite(lat) && isFinite(lon)) out.push({ lat: lat, lon: lon });
+    }
+    return out;
+  }
+
+  /**
+   * The saved places near THIS route — asked of the SAME `routePoisNearby` rule
+   * the map's "Near route" pill, the Saved Routes detail row and the Nearby
+   * Trails card use (300 m to the route LINE, one place counted once). The
+   * exported report must list exactly those places: no more (a place the app
+   * never calls nearby) and no fewer (user request 2026-11-26). Silent when the
+   * shared seam is absent — a second distance implementation is a second answer.
+   */
+  function _nearbyRoutePois(points) {
+    try {
+      var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (!helpers || typeof helpers.routePoisNearby !== 'function') return [];
+      if (!Array.isArray(points) || points.length < 2) return [];
+      var hits = helpers.routePoisNearby(points) || [];
+      var out = [];
+      for (var i = 0; i < hits.length; i++) {
+        if (hits[i] && hits[i].poi) out.push(hits[i].poi);
+      }
+      return out;
+    } catch (_) { return []; }
+  }
+
+  /** The type's translated label (catalog entry first, the raw key otherwise). */
+  function _poiTypeLabel(poi) {
+    if (!poi) return '';
+    if (poi.customPointType && String(poi.customPointType).trim()) return String(poi.customPointType).trim();
+    var key = String(poi.pointType || '');
+    if (!key) return '';
+    var types = (typeof window !== 'undefined' && window.RouteUiHelpers && window.RouteUiHelpers.POINT_TYPES) || [];
+    for (var i = 0; i < types.length; i++) {
+      if (types[i] && types[i].key === key) return _gt(types[i].labelKey, key);
+    }
+    return key;
+  }
+
+  function _renderNearbyPois(points) {
+    var pois = _nearbyRoutePois(points);
+    if (!pois.length) return '';
+    var rows = pois.map(function (poi) {
+      var type = _poiTypeLabel(poi);
+      return '<div class="wp-row"><span class="wp-name">' + _esc(String(poi.name || 'POI')) + '</span>'
+        + (type ? '<span class="wp-coord">' + _esc(type) + '</span>' : '') + '</div>';
+    }).join('');
+    return '<div class="waypoints">' + rows + '</div>';
+  }
+
   function _buildStyles() {
     return [
       '@page { margin: 12mm 14mm; }',
@@ -799,11 +860,17 @@
     var advisoryHtml = _renderAdvisories(m.advisories);
     var timelineHtml = _renderTimeline(m);
     var waypointsHtml = _renderWaypoints(m.waypoints);
+    // The saved places the shared proximity rule counts for this route. Rendered
+    // from the SAME rule the map's Near route pill filters by, so the report
+    // cannot include a place the app calls far away, nor omit one it calls near.
+    var nearbyPois = _nearbyRoutePois(_routePointsForPois(m.waypoints));
+    var nearbyPoisHtml = nearbyPois.length ? _renderNearbyPois(_routePointsForPois(m.waypoints)) : '';
     var sections = mapHtml;
     if (scoreHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📊</span><h2>Trip Score</h2></div>' + scoreHtml + '</div>';
     if (timelineHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🕒</span><h2>Timeline</h2></div>' + timelineHtml + '</div>';
     if (advisoryHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🚩</span><h2>Advisories</h2></div>' + advisoryHtml + '</div>';
     if (waypointsHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📍</span><h2>Route</h2></div>' + waypointsHtml + '</div>';
+    if (nearbyPoisHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📌</span><h2>Points of interest</h2><span class="sec-count">' + nearbyPois.length + ' near the route</span></div>' + nearbyPoisHtml + '</div>';
     if (weatherHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span><h2>Conditions</h2></div>' + weatherHtml + '</div>';
     if (narrativeHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📝</span><h2>Journal</h2></div>' + narrativeHtml + '</div>';
     if (gearHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🎒</span><h2>Gear Checklist</h2><span class="sec-count">' + m.gear.length + ' items</span></div>' + gearHtml + '</div>';
