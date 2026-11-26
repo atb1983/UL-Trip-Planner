@@ -8472,8 +8472,8 @@ function atTimelineDayHazards(draft) {
           at: peak.rain.at,
           sev: peak.rain.v >= T.rainSevere ? 'high' : 'med',
           text: peak.rain.mm >= 1
-            ? _atT('at.timeline.hazRainMm', 'Heavy rain up to {n}% ({mm} mm)', { n: Math.round(peak.rain.v), mm: Math.round(peak.rain.mm * 10) / 10 })
-            : _atT('at.timeline.hazRain', 'Heavy rain up to {n}%', { n: Math.round(peak.rain.v) })
+            ? _atT('at.timeline.hazRainMm', 'Rain chance up to {n}% ({mm} mm)', { n: Math.round(peak.rain.v), mm: Math.round(peak.rain.mm * 10) / 10 })
+            : _atT('at.timeline.hazRain', 'Rain chance up to {n}%', { n: Math.round(peak.rain.v) })
         });
       }
       if (peak.wind && peak.wind.v >= T.windHigh) {

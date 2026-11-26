@@ -621,8 +621,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'weatherTimeline.filter.sun': 'Sun',
     'weatherTimeline.hazard.single': "{n} hazard detected — tap to toggle",
     'weatherTimeline.hazard.many': "{n} hazards detected — tap to toggle",
-    'weatherTimeline.haz.rainHeavy': 'Heavy rain up to <b>{n}%</b> around {t}',
-    'weatherTimeline.haz.rainHeavyMm': 'Heavy rain up to <b>{n}%</b> (<b>{mm} mm</b>) around {t}',
+    'weatherTimeline.haz.rainHeavy': 'Rain chance up to <b>{n}%</b> around {t}',
+    'weatherTimeline.haz.rainHeavyMm': 'Rain chance up to <b>{n}%</b> (<b>{mm} mm</b>) around {t}',
     'weatherTimeline.haz.windGusts': 'High gusts to <b>{n} km/h</b> around {t}',
     'weatherTimeline.haz.freezeLow': 'Freezing low of <b>{temp}</b> near {t}',
     'weatherTimeline.haz.heatwave': 'Heatwave up to <b>{n}°C</b> around {t}',
@@ -4710,8 +4710,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // row per day). The row's own time cell carries the clock, so the copy
     // does not repeat it, and it is plain text (the timeline's strings carry
     // <b> markup, which a log row would escape).
-    'at.timeline.hazRain': 'Heavy rain up to {n}%',
-    'at.timeline.hazRainMm': 'Heavy rain up to {n}% ({mm} mm)',
+    // Probability-only hazards: the threshold is a CHANCE (60%), so the copy
+    // says "rain chance", never "heavy rain" — the millimetres appear only
+    // when the data states an amount.
+    'at.timeline.hazRain': 'Rain chance up to {n}%',
+    'at.timeline.hazRainMm': 'Rain chance up to {n}% ({mm} mm)',
     'at.timeline.hazWind': 'High gusts to {n} km/h',
     'at.timeline.hazFreeze': 'Freezing low of {n}°C',
     'at.timeline.hazHot': 'Hot day — up to {n}°C',
@@ -13164,8 +13167,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'weatherTimeline.filter.sun': 'Sol',
     'weatherTimeline.hazard.single': "{n} peligro detectado — toca para alternar",
     'weatherTimeline.hazard.many': "{n} peligros detectados — toca para alternar",
-    'weatherTimeline.haz.rainHeavy': 'Lluvia intensa de hasta <b>{n}%</b> alrededor de las {t}',
-    'weatherTimeline.haz.rainHeavyMm': 'Lluvia intensa de hasta <b>{n}%</b> (<b>{mm} mm</b>) alrededor de las {t}',
+    'weatherTimeline.haz.rainHeavy': 'Probabilidad de lluvia de hasta <b>{n}%</b> alrededor de las {t}',
+    'weatherTimeline.haz.rainHeavyMm': 'Probabilidad de lluvia de hasta <b>{n}%</b> (<b>{mm} mm</b>) alrededor de las {t}',
     'weatherTimeline.haz.windGusts': 'Rachas fuertes de hasta <b>{n} km/h</b> alrededor de las {t}',
     'weatherTimeline.haz.freezeLow': 'Mínima bajo cero de <b>{temp}</b> cerca de las {t}',
     'weatherTimeline.haz.heatwave': 'Ola de calor de hasta <b>{n}°C</b> alrededor de las {t}',
@@ -17074,8 +17077,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hazard.coldSub': 'La temperatura de {n}°C está en o por debajo del umbral de frío de {t}°C.',
     'at.hazard.rainLikelyTitle': 'Lluvia probable — lleva la capa impermeable',
     'at.hazard.rainLikelySub': 'La probabilidad de lluvia del {n}% supera el umbral del {t}%.',
-    'at.timeline.hazRain': 'Lluvia intensa de hasta {n}%',
-    'at.timeline.hazRainMm': 'Lluvia intensa de hasta {n}% ({mm} mm)',
+    'at.timeline.hazRain': 'Probabilidad de lluvia de hasta {n}%',
+    'at.timeline.hazRainMm': 'Probabilidad de lluvia de hasta {n}% ({mm} mm)',
     'at.timeline.hazWind': 'Rachas fuertes de hasta {n} km/h',
     'at.timeline.hazFreeze': 'Mínima de {n}°C bajo cero',
     'at.timeline.hazHot': 'Día caluroso — hasta {n}°C',

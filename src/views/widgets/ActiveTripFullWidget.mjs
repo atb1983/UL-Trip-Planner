@@ -2421,7 +2421,7 @@ function _atfLiveHazardsHtml(draft, wData) {
     }
     if (isFinite(rainPk.val) && rainPk.val >= thr.rainHeavy) {
       rowAt(rainPk.val >= thr.rainSevere ? 'red' : 'yellow', '🌧️',
-        'Heavy rain — up to ' + Math.round(rainPk.val) + '%' + withTime(rainPk),
+        'Rain chance — up to ' + Math.round(rainPk.val) + '%' + withTime(rainPk),
         rainPk.val >= thr.rainSevere ? 'HIGH' : 'MED');
     }
     if (isFinite(coldPk.val) && coldPk.val <= thr.freeze) {

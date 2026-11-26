@@ -580,8 +580,8 @@ function buildEvents(d) {
     var _rainMm = Math.round(rainPeakMm * 10) / 10;
     var _rainT = hh(rainPeak);
     hazards.push({ ico: '🌧️', text: (rainPeakMm >= 1)
-      ? _tf('weatherTimeline.haz.rainHeavyMm', 'Heavy rain up to <b>{n}%</b> (<b>{mm} mm</b>) around {t}', { n: rainPeakVal, mm: _rainMm, t: _rainT })
-      : _tf('weatherTimeline.haz.rainHeavy', 'Heavy rain up to <b>{n}%</b> around {t}', { n: rainPeakVal, t: _rainT })
+      ? _tf('weatherTimeline.haz.rainHeavyMm', 'Rain chance up to <b>{n}%</b> (<b>{mm} mm</b>) around {t}', { n: rainPeakVal, mm: _rainMm, t: _rainT })
+      : _tf('weatherTimeline.haz.rainHeavy', 'Rain chance up to <b>{n}%</b> around {t}', { n: rainPeakVal, t: _rainT })
     });
   }
   if (windPeakVal >= WT_HAZ.windHigh) hazards.push({ ico: '💨', text: _tf('weatherTimeline.haz.windGusts', 'High gusts to <b>{n} km/h</b> around {t}', { n: windPeakVal, t: hh(windPeak) }) });
