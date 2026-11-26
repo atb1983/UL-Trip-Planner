@@ -5492,11 +5492,14 @@ async function runTests() {
           var radius = (typeof maxKm === 'number') ? maxKm : 0.3;
           var out = [];
           (Array.isArray(pois) ? pois : []).forEach(function (poi) {
+            var best = Infinity;
             for (var i = 0; i < (waypoints || []).length; i++) {
               var dLat = (Number(poi.lat) - waypoints[i].lat) * 111;
               var dLon = (Number(poi.lon) - waypoints[i].lon) * 111 * Math.cos(waypoints[i].lat * Math.PI / 180);
-              if (Math.sqrt(dLat * dLat + dLon * dLon) <= radius) { out.push({ poi: poi }); return; }
+              var d = Math.sqrt(dLat * dLat + dLon * dLon);
+              if (d < best) best = d;
             }
+            if (best <= radius) out.push({ poi: poi, routeKm: best });
           });
           return out;
         },
@@ -5699,11 +5702,14 @@ async function runTests() {
           var radius = (typeof maxKm === 'number') ? maxKm : 0.3;
           var out = [];
           (Array.isArray(pois) ? pois : []).forEach(function (poi) {
+            var best = Infinity;
             for (var i = 0; i < (waypoints || []).length; i++) {
               var dLat = (Number(poi.lat) - waypoints[i].lat) * 111;
               var dLon = (Number(poi.lon) - waypoints[i].lon) * 111 * Math.cos(waypoints[i].lat * Math.PI / 180);
-              if (Math.sqrt(dLat * dLat + dLon * dLon) <= radius) { out.push({ poi: poi }); return; }
+              var d = Math.sqrt(dLat * dLat + dLon * dLon);
+              if (d < best) best = d;
             }
+            if (best <= radius) out.push({ poi: poi, routeKm: best });
           });
           return out;
         },
@@ -5916,6 +5922,15 @@ async function runTests() {
     'a route with a line offers the Near route pill, off by default');
   t.assert(/data-poi-near-filter="1"[\s\S]{0,500}?<span class="mp-poi-filter-n">1<\/span>/.test(String(nearRow.innerHTML)),
     '...counting the places the shared proximity rule counts');
+  // The row states how far the place is from the route, from the rule's own
+  // `routeKm` (user request 2026-11-26) — and only for a place it counts.
+  var nearRowsHtml = String(nearSetup.slot._els['#mp-poi-list'].innerHTML);
+  var nearLabel = (/<div class="mp-poi-name"[^>]*>Spring by start<\/div>\s*<span class="mp-poi-label">([^<]*)<\/span>/.exec(nearRowsHtml) || [])[1] || '';
+  t.assert(/\d+ m from the route/.test(nearLabel),
+    'a near place states its distance to the route in the row (got: ' + nearLabel + ')');
+  t.assert((nearRowsHtml.match(/from the route/g) || []).length === 1
+    && nearRowsHtml.indexOf('Far spring') !== -1,
+    '...and only the place the rule counts states one (the far row, still listed, states none)');
   var nearChip = {
     _focused: false,
     getAttribute: function (k) { return k === 'data-poi-near-filter' ? '1' : null; },

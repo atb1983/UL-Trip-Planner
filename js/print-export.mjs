@@ -625,7 +625,7 @@
       var hits = helpers.routePoisNearby(points) || [];
       var out = [];
       for (var i = 0; i < hits.length; i++) {
-        if (hits[i] && hits[i].poi) out.push(hits[i].poi);
+        if (hits[i] && hits[i].poi) out.push({ poi: hits[i].poi, routeKm: hits[i].routeKm });
       }
       return out;
     } catch (_) { return []; }
@@ -644,13 +644,27 @@
     return key;
   }
 
+  /** "80 m" / "1.2 km" — the same wording the map's POI rows use, so the printed
+   *  distance and the on-screen one read alike. */
+  function _fmtRouteGap(km) {
+    // `Number(null)` is 0 — no measurement must print no distance.
+    if (km == null || km === '') return '';
+    var n = Number(km);
+    if (!isFinite(n) || n < 0) return '';
+    if (n < 1) return Math.round(n * 1000) + ' m';
+    return (Math.round(n * 10) / 10) + ' km';
+  }
+
   function _renderNearbyPois(points) {
-    var pois = _nearbyRoutePois(points);
-    if (!pois.length) return '';
-    var rows = pois.map(function (poi) {
+    var hits = _nearbyRoutePois(points);
+    if (!hits.length) return '';
+    var rows = hits.map(function (hit) {
+      var poi = hit.poi;
       var type = _poiTypeLabel(poi);
+      var gap = _fmtRouteGap(hit.routeKm);
+      var meta = [type, gap ? gap + ' from the route' : ''].filter(Boolean).join(' \u00b7 ');
       return '<div class="wp-row"><span class="wp-name">' + _esc(String(poi.name || 'POI')) + '</span>'
-        + (type ? '<span class="wp-coord">' + _esc(type) + '</span>' : '') + '</div>';
+        + (meta ? '<span class="wp-coord">' + _esc(meta) + '</span>' : '') + '</div>';
     }).join('');
     return '<div class="waypoints">' + rows + '</div>';
   }

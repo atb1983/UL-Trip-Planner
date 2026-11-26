@@ -1616,6 +1616,15 @@ async function runTests() {
     const routed = h.routePoisNearby([{ lat: 40.0, lon: -3.0 }, { lat: 40.0004, lon: -3.0 }], [near, far]);
     t.assert(routed.length === 1 && routed[0].poi.id === 'spring',
       'a place near TWO stops of the route is counted once');
+    t.assert(typeof routed[0].routeKm === 'number' && routed[0].routeKm > 0
+      && routed[0].routeKm <= h.POI_NEARBY_MAX_KM,
+      'the answer states the distance TO the route, not only that it is inside the radius');
+    // Beside the middle of a leg counts, and the distance is to that leg (the
+    // rule would have reported ~5 km if it measured only to the stops).
+    const legMid = { id: 'mid', lat: 40.0002, lon: -3.0, name: 'Mid-leg spring' };
+    const legHit = h.routePoisNearby([{ lat: 40.0, lon: -3.0 }, { lat: 40.01, lon: -3.0 }], [legMid]);
+    t.assert(legHit.length === 1 && legHit[0].routeKm < 0.1,
+      'a place beside a leg reports its distance to the LINE');
     // No list given: read the owner's cache, so a surface without a store
     // handle (the Nearby Trails card) still gets the same answer.
     const store = {

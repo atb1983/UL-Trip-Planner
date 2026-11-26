@@ -2165,14 +2165,25 @@ export function routePoisNearby(waypoints, pois, maxKm) {
     var plon = Number(poi.lon);
     if (!isFinite(plat) || !isFinite(plon)) continue;
     // Measured to the route LINE: a place beside a long leg counts, not only
-    // one beside a named stop.
-    if (_kmToRouteLine(wps, plat, plon) > radius) continue;
+    // one beside a named stop. The same measurement is reported as `routeKm`,
+    // so a surface can SAY how far the place is from the route instead of only
+    // whether it is inside the radius (user request 2026-11-26).
+    var toLineKm = _kmToRouteLine(wps, plat, plon);
+    if (toLineKm > radius) continue;
     var key = (poi.id != null)
       ? 'id:' + String(poi.id)
       : 'at:' + plat.toFixed(5) + ',' + plon.toFixed(5);
     if (seen[key]) continue;
     seen[key] = true;
-    out.push({ poi: poi, name: String(poi.name || '').trim(), km: null });
+    // `km` stays null on purpose: in the widget's source rows it means distance
+    // ALONG the route, which a saved place does not have. `routeKm` is the
+    // distance TO the route line and is the only number this rule states.
+    out.push({
+      poi: poi,
+      name: String(poi.name || '').trim(),
+      km: null,
+      routeKm: toLineKm
+    });
   }
   return out;
 }
