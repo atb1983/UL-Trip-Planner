@@ -1202,7 +1202,9 @@ function _tierWord(which) {
   // Canonical SUBCATEGORY tint (user request 2026-11-25): a subcategory badge
   // borrows its category's hue and takes its own shade of it
   // (GearTaxonomy.subColor), the same shade the gear closet's group bands use.
-  // The row's layer STRIP keeps its role colour; only the taxonomy badge moves.
+  // The row caption AND its vertical strip paint that shade; `--gp-layer-color`
+  // stays on the row for the derived / plan-added row borders, which follow the
+  // LAYER role.
   function _subTint(catKey, sub, fallback) {
     var tx = (typeof window !== 'undefined') ? window.GearTaxonomy : null;
     try {
@@ -2326,10 +2328,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // Reading the colour from the SAME LAYERS entry removes the second
           // copy, so it cannot go stale.
           //
-          // It sits on the ROW, not on the strip: the strip and the caption are
-          // SIBLINGS, and a custom property inherits DOWN a subtree only, so a
-          // property set on the strip is out of scope for the caption beside
-          // it. On the row both reach it.
+          // They sit on the ROW, not on the strip: the strip and the caption
+          // are SIBLINGS, and a custom property inherits DOWN a subtree only,
+          // so a property set on the strip is out of scope for the caption
+          // beside it. On the row both reach it. The caption AND the vertical
+          // strip paint `--gp-sub-color`; the derived / plan-added row borders
+          // read `--gp-layer-color`.
           '<span class="gp-layer-strip" data-gp-layer="' + m._layer.cls + '"></span>' +
           // The item's OWN visual, not the category's — the same `_itemVisual`
           // the quick-add results and the pack rows resolve through. It read
@@ -2612,9 +2616,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         var gHasRealTags = (Array.isArray(g.tags) && g.tags.length > 0)
           || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
         var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + ' style="--gp-layer-color:' + lyr.color + ';--gp-sub-color:' + gCaptionClr + '">' +
-          // The layer colour travels as a custom property (see the missing-item
-          // row above) so the strip and its caption read ONE LAYERS entry
-          // rather than a hand-written per-layer rule that can drift from it.
+          // Both colours travel as custom properties (see the missing-item row
+          // above): the strip and the caption paint `--gp-sub-color`, the
+          // derived / plan-added row borders read `--gp-layer-color` — no
+          // hand-written per-layer rule that can drift from LAYERS.
           '<span class="gp-layer-strip" data-gp-layer="' + lyr.cls + '"></span>' +
           // ONE owner for "what does this item look like": `_itemVisual`
           // resolves photo → emoji/icon → category glyph, and accepts every

@@ -12343,24 +12343,21 @@ async function runTests() {
     t.assert(rowOf('adidas t shirt blue').indexOf('Accessory · Detail') === -1,
       'layer heuristic label no longer shown for an item with a subcategory');
     // The row caption is a SUBCATEGORY name, so it takes the canonical
-    // subcategory shade from the taxonomy (--gp-sub-color); the strip beside
-    // it stays the layer's role colour (--gp-layer-color). Those two used to be
-    // one property, which is why a Clothing sub caption read in the active
-    // layer's orange while its own detail badge read the canonical blue
-    // (user report 2026-11-26: "are we using the canonical subcategory tint
-    // colors?"). This also used to be thirteen hand-written
-    // `.gp-layer-strip.gp-ls-<layer>` rules that restated LAYERS' colours, and
-    // that family had drifted: twenty of LAYERS' thirty-two classes had no rule
-    // (their captions stayed untinted beside a coloured strip) and two rules
-    // named classes LAYERS no longer has. So the assertion is on the CONTRACT —
-    // both colours ride the row inline, and ONE rule consumes the caption's —
-    // rather than on one layer's hex.
+    // subcategory shade from the taxonomy (--gp-sub-color) — and so does the
+    // vertical strip beside it (user request 2026-11-26: "tint the vertical
+    // lines too"). `--gp-layer-color` stays on the row for the derived /
+    // plan-added row borders, which follow the LAYER role. This also used to be
+    // thirteen hand-written `.gp-layer-strip.gp-ls-<layer>` rules that restated
+    // LAYERS' colours, and that family had drifted: twenty of LAYERS'
+    // thirty-two classes had no rule and two rules named classes LAYERS no
+    // longer has. So the assertion is on the CONTRACT — the colours ride the
+    // row inline, and ONE rule each consumes them — rather than on one hex.
     const activeRow = rowOf('adidas t shirt blue');
     t.assert(activeRow.indexOf('gp-sub">') !== -1
       && activeRow.indexOf('--gp-sub-color:') !== -1
       && activeRow.indexOf('--gp-layer-color:#fdba74') !== -1
       && activeRow.indexOf('data-gp-layer="active"') !== -1,
-      'row sub caption carries a sub-tint colour property while the layer strip keeps its role colour');
+      'row carries the sub-tint for its caption and strip, plus the layer role colour for its borders');
     // Comments are stripped before the "no hand-written rule remains" half:
     // the source necessarily NAMES the family it retired, so a raw text search
     // would match the explanation that records why it is gone — and an
@@ -12370,6 +12367,8 @@ async function runTests() {
     t.assert(mjsNoComments.indexOf('.gp-item .gp-info .gp-sub { color:var(--gp-sub-color') !== -1
       && mjsNoComments.indexOf('gp-ls-') === -1,
       'ONE rule tints every subcategory caption, and no hand-written per-layer rule remains to drift');
+    t.assert(mjsNoComments.indexOf('background:var(--gp-sub-color, var(--gp-layer-color, currentColor));') !== -1,
+      'the row vertical strip paints that same canonical subcategory tint (not the layer role colour)');
     // …and the value in it comes from the TAXONOMY, not from the layer table:
     // stub GearTaxonomy.subColor with an unmistakable shade and the row's
     // --gp-sub-color must be that shade while --gp-layer-color still reports
@@ -12395,7 +12394,7 @@ async function runTests() {
     t.assert(tintRow.indexOf('--gp-sub-color:#8ce8fb') !== -1,
       'caption tint is the canonical GearTaxonomy.subColor shade for the row subcategory');
     t.assert(tintRow.indexOf('--gp-layer-color:#fdba74') !== -1,
-      'the layer strip beside it keeps its LAYERS role colour');
+      'the row still carries the LAYERS role colour its borders read');
     t.assert(rowOf('Sun Hoody').indexOf('Active Layer · Sun Protection') !== -1 && rowOf('Sun Hoody').indexOf('Clothing · Active Layer') === -1,
       'multiple subcategory tokens join with · (no category prefix)');
     // The layer's caption is the ENGINE's label (GearKit.layerLabel('static'))
