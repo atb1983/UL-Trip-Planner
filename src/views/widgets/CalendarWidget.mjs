@@ -412,22 +412,21 @@ function buildWidgetHtml(props) {
     // retired footer CTA it is one of the card's two routes into the panel.
     body = _weekStripHtml(up, todayMs);
     if (current) {
-      body += '<button type="button" class="wc-today" data-wc-action="open">'
+      // Today info + resume are one combined card. The info opens the panel;
+      // resume goes back to the running trip. Two buttons, one card — no nested
+      // interactive controls.
+      body += '<div class="wc-today wc-today--active">'
+        + '<button type="button" class="wc-today-open" data-wc-action="open">'
         + '<span class="wc-today-top">'
         + '<span class="wc-today-k">' + _esc(_t('widget.calendar.today', 'Today')) + '</span>'
         + '<span class="wc-today-dates">' + _esc(_fmtDate(current.startMs) + ' \u2013 ' + _fmtDate(current.endMs)) + '</span>'
         + '</span>'
         + '<span class="wc-today-name">' + _actGlyph(current.activity) + _esc(current.name) + '</span>'
         + '<span class="wc-today-when">' + _esc(_progress(current, todayMs) + ' \u00b7 ' + _endsIn(current, todayMs)) + '</span>'
-        + '</button>';
-      // A trip is RUNNING right now (user request 2026-11: "if there is an
-      // active trip we can resume it from here"). The today block opens the
-      // panel; this is the other thing a live trip affords — going back to it.
-      // It is a sibling button, never a nested one, so both stay valid targets.
-      body += '<div class="wc-actions">'
-        + '<button type="button" class="wc-resume" data-wc-action="resume" data-i18n="widget.calendar.resumeTrip">'
-        + '<span class="wc-resume-ico" aria-hidden="true">▶</span>'
-        + _esc(_t('widget.calendar.resumeTrip', 'Resume trip'))
+        + '</button>'
+        + '<button type="button" class="wc-resume" data-wc-action="resume">'
+        + '<svg class="wc-resume-ico" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>'
+        + '<span data-i18n="widget.calendar.resumeTrip">' + _esc(_t('widget.calendar.resumeTrip', 'Resume trip')) + '</span>'
         + '</button>'
         + '</div>';
     } else {
