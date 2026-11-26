@@ -30,7 +30,7 @@
 'use strict';
 
 var NTF_CSS = ''
-  + '.ntf{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;gap:14px;}'
+  + '.ntf{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--text-primary,#f8fafc);display:flex;flex-direction:column;gap:14px;padding:12px 14px 0;}'
   + '.ntf-data-status{display:none;}'
   + '.ntf-pois{display:flex;flex-direction:column;gap:8px;}'
   + '.ntf-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;}'
