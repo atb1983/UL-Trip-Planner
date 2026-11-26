@@ -742,6 +742,44 @@ const tester = new SimpleTester();
       'and pours its 340 ml into the day log (got ' + (keys.length ? map[keys[0]].waterL : 'none') + ')');
   });
 
+  // The FOOD tile read "—" beside a live next-meal CTA (user report 2026-11-26):
+  // the plan states no per-person meal list, and the tile only ever looked at
+  // that list. The route's own food places and the timeline's next food advice
+  // are stops too, so the tile must agree with the CTA that one is coming.
+  await tester.group('14. Food tile states the stops instead of a dash', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ totalWater: 0.2, electrolytes: 1, foodKg: 0.06, people: [] }),
+    };
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (30 * 60 * 1000),
+    });
+    sandbox.window.atTimelineNextIntake = function () {
+      return [{
+        at: Date.now() + (57 * 60 * 1000), mins: 57, kind: 'food', amountMl: 0,
+        label: 'Eat Trail mix', key: 'advice-food-1-0',
+      }];
+    };
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.036, lon: -3.036, name: 'Village store', type: 'waypt', pointType: 'food' },
+    ] });
+    const html = slot.innerHTML;
+    // Anchor on the MARKUP (the bare class names also occur in the stylesheet).
+    const start = html.indexOf('class="wr-fuel-tile wr-fuel-tile--food"');
+    const end = html.indexOf('class="wr-fuel-tile wr-fuel-tile--resupply"', start);
+    const tile = start === -1 ? '' : html.slice(start, end === -1 ? undefined : end);
+    t.assert(html.indexOf('wr-fuel-grid') !== -1,
+      'the fuel summary grid renders (grid=' + html.indexOf('wr-fuel-grid') + ' len=' + html.length + ')');
+    t.assert(tile.indexOf('\u2014') === -1, 'the food tile states a count, not a dash, beside the next-meal CTA');
+    t.assert(/<span class="wr-fuel-val">1<\/span>/.test(tile),
+      '...counting the food stop the route carries (tile: ' + tile + ')');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();
