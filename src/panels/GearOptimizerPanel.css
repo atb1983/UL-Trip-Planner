@@ -1353,6 +1353,12 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 /* The cockpit body is a disclosure panel, not a second drawer: `hidden` is the
    state the button's `aria-expanded` describes. */
 .gop-sim-body[hidden] { display: none !important; }
+.gop-sim-hint {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--text-tertiary, #64748b);
+}
 .sim-cockpit-title-wrap {
   display: flex; align-items: center; gap: 8px;
 }

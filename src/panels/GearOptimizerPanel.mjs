@@ -5501,7 +5501,15 @@
       for (var i = 0; i < cat.items.length; i++) totalClosetWt += _wtNum(cat.items[i]);
     }
 
-    var weatherIcons = { clear: '☀️', rain: '🌧️', downpour: '🌧️', wind: '💨', gale: '💨', snow: '❄️', storm: '⛈️' };
+    var weatherIcons = {
+      clear: '<svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2.5M12 19.5V22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M2 12h2.5M19.5 12H22M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"></path></svg>',
+      rain: '<svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 18a4 4 0 0 1 0-8 5 5 0 0 1 9.7-1.2A3.5 3.5 0 0 1 17.5 15H17"></path><path d="M8 20l1-2M12 21l1-3M16 20l1-2"></path></svg>',
+      downpour: '<svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 17a4 4 0 0 1 0-8 5 5 0 0 1 9.7-1.2A3.5 3.5 0 0 1 17.5 14H17"></path><path d="M8 21l1.5-4M12 22l1.5-5M16 21l1.5-4"></path></svg>',
+      wind: '<svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 14h11a2 2 0 1 0-2-2"></path><path d="M3 10h13a2 2 0 1 0-2-2"></path><path d="M5 18h8a2 2 0 1 1-2 2"></path></svg>',
+      gale: '<svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 14h12a2.5 2.5 0 1 0-2.5-2.5"></path><path d="M2 10h14a2.5 2.5 0 1 0-2.5-2.5"></path><path d="M4 18h9a2.5 2.5 0 1 1-2.5 2.5"></path></svg>',
+      snow: '<svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 2v20M4.9 4.9l14.2 14.2M19.1 4.9 4.9 19.1M2 12h20"></path></svg>',
+      storm: '<svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 16a4 4 0 0 1 0-8 5 5 0 0 1 9.7-1.2A3.5 3.5 0 0 1 17.5 13H17"></path><path d="M13 13l-2 4h4l-2 4"></path></svg>'
+    };
     var weatherLabels = {
       clear: _t('panel.gearOptimizer.wxClear', 'Clear Sky'),
       rain: _t('panel.gearOptimizer.wxRain', 'Rain / Deluge'),
@@ -5710,13 +5718,14 @@
       peekHtml +
       '<div class="gop-sim-body" id="gop-sim-body"' + (simCollapsed ? ' hidden' : '') + '>' +
       (simOn ? '' : '<div class="sim-off-note" role="status">' + _t('panel.gearOptimizer.simOffNotice', 'The Active Trip Simulator is off — these filters only apply while it is on.') + '</div>') +
+      '<p class="gop-sim-hint">' + _esc(_t('panel.gearOptimizer.simHint', 'Adjust the scenario and your readiness, pack weight, and recommendations update live.')) + '</p>' +
       '<div class="sim-pills-row">' +
         '<div class="sim-pill-wrap">' +
           // The slider is the COLD bound the whole simulation is graded
           // against, so the pill says so (user request: "we should say what
           // the min temperature (coldest)"). `panel.gearOptimizer.temp` stays
           // in the dictionary for the compact summary's own use.
-          '<button type="button" class="sim-param-pill" id="pill-temp"' + simDisabled + '><span class="pill-ico">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.coldest', 'Coldest:') + '</span><span class="pill-val" id="pill-temp-val">' + _simTemp + '°C (' + tempDesc + ')</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-temp"' + simDisabled + '><span class="pill-ico">' + ((window.UL_ICONS || {}).svgThermometer || '') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.coldest', 'Coldest:') + '</span><span class="pill-val" id="pill-temp-val">' + _simTemp + '°C (' + tempDesc + ')</span><span class="pill-caret" aria-hidden="true"><svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg></span></button>' +
           '<div class="sim-popover-picker" id="picker-temp">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.setForecastTemp', 'Set the coldest forecast temperature') + '</span><span class="sim-temp-display" id="picker-temp-display">' + _simTemp + '°C (' + tempDesc + ')</span></div>' +
             '<div class="sim-slider-wrap"><input type="range" class="sim-slider" id="sim-temp-slider" min="-10" max="30" value="' + _simTemp + '" step="1"' + simDisabled + '/></div>' +
@@ -5743,17 +5752,17 @@
           '</div>' +
         '</div>' +
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-weather"' + simDisabled + '><span class="pill-ico" id="pill-weather-ico">' + (weatherIcons[_simWeather] || '☀️') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.weather', 'Weather:') + '</span><span class="pill-val" id="pill-weather-val">' + (weatherLabels[_simWeather] || 'Clear') + '</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-weather"' + simDisabled + '><span class="pill-ico" id="pill-weather-ico">' + (weatherIcons[_simWeather] || '☀️') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.weather', 'Weather:') + '</span><span class="pill-val" id="pill-weather-val">' + (weatherLabels[_simWeather] || 'Clear') + '</span><span class="pill-caret" aria-hidden="true"><svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg></span></button>' +
           '<div class="sim-popover-picker" id="picker-weather">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.forecastWeather', 'Forecast Weather') + '</span></div>' +
             '<div class="sim-picker-options">' +
-              _simOptHtml('data-weather-opt="clear" data-weather-ico="☀️" data-weather-label="Clear Sky"', '☀️', _t('panel.gearOptimizer.wxOptClear', 'Clear & Dry'), _t('panel.gearOptimizer.wxDescClear', 'Standard base + sun protection'), _simWeather === 'clear') +
-              _simOptHtml('data-weather-opt="rain" data-weather-ico="🌧️" data-weather-label="Rain / Deluge"', '🌧️', _t('panel.gearOptimizer.wxOptRain', 'Active Rain / Wet'), _t('panel.gearOptimizer.wxDescRain', 'Requires a waterproof shell & pack liner'), _simWeather === 'rain') +
-              _simOptHtml('data-weather-opt="downpour" data-weather-ico="🌧️" data-weather-label="Heavy Rain"', '🌧️', _t('panel.gearOptimizer.wxOptDownpour', 'Heavy Rain / Downpour'), _t('panel.gearOptimizer.wxDescDownpour', 'Driving rain (65%) — the severe shell is advised'), _simWeather === 'downpour') +
-              _simOptHtml('data-weather-opt="wind" data-weather-ico="💨" data-weather-label="High Wind"', '💨', _t('panel.gearOptimizer.wxOptWind', 'High Wind (>35 km/h)'), _t('panel.gearOptimizer.wxDescWind', 'Requires a breathable windshell & buff'), _simWeather === 'wind') +
-              _simOptHtml('data-weather-opt="gale" data-weather-ico="💨" data-weather-label="Gale"', '💨', _t('panel.gearOptimizer.wxOptGale', 'Gale / Strong Wind'), _t('panel.gearOptimizer.wxDescGale', 'Sustained gale (45 km/h) — the severe shell is advised'), _simWeather === 'gale') +
-              _simOptHtml('data-weather-opt="snow" data-weather-ico="❄️" data-weather-label="Freezing Snow"', '❄️', _t('panel.gearOptimizer.wxOptSnow', 'Snow & Frost'), _t('panel.gearOptimizer.wxDescSnow', 'Requires a high-loft puffy & gloves'), _simWeather === 'snow') +
-              _simOptHtml('data-weather-opt="storm" data-weather-ico="⛈️" data-weather-label="Storm"', '⛈️', _t('panel.gearOptimizer.wxOptStorm', 'Storm (rain + gale)'), _t('panel.gearOptimizer.wxDescStorm', 'Driving rain and gale at once — full protection'), _simWeather === 'storm') +
+              _simOptHtml('data-weather-opt="clear" data-weather-ico="☀️" data-weather-label="Clear Sky"', weatherIcons.clear, _t('panel.gearOptimizer.wxOptClear', 'Clear & Dry'), _t('panel.gearOptimizer.wxDescClear', 'Standard base + sun protection'), _simWeather === 'clear') +
+              _simOptHtml('data-weather-opt="rain" data-weather-ico="🌧️" data-weather-label="Rain / Deluge"', weatherIcons.rain, _t('panel.gearOptimizer.wxOptRain', 'Active Rain / Wet'), _t('panel.gearOptimizer.wxDescRain', 'Requires a waterproof shell & pack liner'), _simWeather === 'rain') +
+              _simOptHtml('data-weather-opt="downpour" data-weather-ico="🌧️" data-weather-label="Heavy Rain"', weatherIcons.downpour, _t('panel.gearOptimizer.wxOptDownpour', 'Heavy Rain / Downpour'), _t('panel.gearOptimizer.wxDescDownpour', 'Driving rain (65%) — the severe shell is advised'), _simWeather === 'downpour') +
+              _simOptHtml('data-weather-opt="wind" data-weather-ico="💨" data-weather-label="High Wind"', weatherIcons.wind, _t('panel.gearOptimizer.wxOptWind', 'High Wind (>35 km/h)'), _t('panel.gearOptimizer.wxDescWind', 'Requires a breathable windshell & buff'), _simWeather === 'wind') +
+              _simOptHtml('data-weather-opt="gale" data-weather-ico="💨" data-weather-label="Gale"', weatherIcons.gale, _t('panel.gearOptimizer.wxOptGale', 'Gale / Strong Wind'), _t('panel.gearOptimizer.wxDescGale', 'Sustained gale (45 km/h) — the severe shell is advised'), _simWeather === 'gale') +
+              _simOptHtml('data-weather-opt="snow" data-weather-ico="❄️" data-weather-label="Freezing Snow"', weatherIcons.snow, _t('panel.gearOptimizer.wxOptSnow', 'Snow & Frost'), _t('panel.gearOptimizer.wxDescSnow', 'Requires a high-loft puffy & gloves'), _simWeather === 'snow') +
+              _simOptHtml('data-weather-opt="storm" data-weather-ico="⛈️" data-weather-label="Storm"', weatherIcons.storm, _t('panel.gearOptimizer.wxOptStorm', 'Storm (rain + gale)'), _t('panel.gearOptimizer.wxDescStorm', 'Driving rain and gale at once — full protection'), _simWeather === 'storm') +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -5765,7 +5774,7 @@
         // in an existing browser cannot add a layer with no control to clear
         // it.
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-style"' + simDisabled + '><span class="pill-ico" id="pill-style-ico">' + pillStyleIco + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.tripStyle', 'Trip Style:') + '</span><span class="pill-val" id="pill-style-val">' + _esc(pillStyleVal) + '</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-style"' + simDisabled + '><span class="pill-ico" id="pill-style-ico">' + pillStyleIco + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.tripStyle', 'Trip Style:') + '</span><span class="pill-val" id="pill-style-val">' + _esc(pillStyleVal) + '</span><span class="pill-caret" aria-hidden="true"><svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg></span></button>' +
           '<div class="sim-popover-picker" id="picker-style">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.selectTripStyle', 'Select Trip Style') + '</span></div>' +
             '<div class="sim-picker-options">' +
@@ -5794,7 +5803,7 @@
         // weight totals and the gap scan share, so those three cannot disagree
         // about whether the dog is coming.
         '<div class="sim-pill-wrap">' +
-          '<button type="button" class="sim-param-pill" id="pill-companion"' + simDisabled + '><span class="pill-ico" id="pill-companion-ico">' + (_companionComing ? '🐕' : '👤') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.companion', 'Companion:') + '</span><span class="pill-val" id="pill-companion-val">' + _esc(_companionComing ? _t('panel.gearOptimizer.companionComing', 'Coming') : _t('panel.gearOptimizer.companionSolo', 'Not coming')) + '</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-companion"' + simDisabled + '><span class="pill-ico" id="pill-companion-ico">' + (_companionComing ? '<svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8.5" cy="8.5" r="2"></circle><circle cx="15.5" cy="8.5" r="2"></circle><path d="M12 20c-3 0-5.5-2-5.5-4.5 0-1.8 1.4-3 2.8-3.6 1-.5 1.9-1 2.7-1s1.7.5 2.7 1c1.4.6 2.8 1.8 2.8 3.6 0 2.5-2.5 4.5-5.5 4.5z"></path></svg>' : '<svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="7" r="3"></circle><path d="M4.5 19a7.5 7.5 0 0 1 15 0"></path></svg>') + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.companion', 'Companion:') + '</span><span class="pill-val" id="pill-companion-val">' + _esc(_companionComing ? _t('panel.gearOptimizer.companionComing', 'Coming') : _t('panel.gearOptimizer.companionSolo', 'Not coming')) + '</span><span class="pill-caret" aria-hidden="true"><svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg></span></button>' +
           '<div class="sim-popover-picker" id="picker-companion">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.selectCompanion', 'Is a companion coming?') + '</span></div>' +
             '<div class="sim-picker-options">' +
@@ -5804,7 +5813,7 @@
           '</div>' +
         '</div>' +
         '<div class="sim-pill-wrap"' + (_activitiesPluginEnabled() ? '' : ' hidden') + '>' +
-          '<button type="button" class="sim-param-pill" id="pill-act"' + simDisabled + '><span class="pill-ico" id="pill-act-ico">' + actIcon + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.activity', 'Activity:') + '</span><span class="pill-val" id="pill-act-val">' + _esc(actLabel) + '</span><span class="pill-caret">▼</span></button>' +
+          '<button type="button" class="sim-param-pill" id="pill-act"' + simDisabled + '><span class="pill-ico" id="pill-act-ico">' + actIcon + '</span><span class="pill-lbl">' + _t('panel.gearOptimizer.activity', 'Activity:') + '</span><span class="pill-val" id="pill-act-val">' + _esc(actLabel) + '</span><span class="pill-caret" aria-hidden="true"><svg class="ul-ico-svg gop-ui-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg></span></button>' +
           '<div class="sim-popover-picker" id="picker-act">' +
             '<div class="sim-pop-head"><span>' + _t('panel.gearOptimizer.selectActivity', 'Select Activity') + '</span></div>' +
             '<div class="sim-picker-options">' +
