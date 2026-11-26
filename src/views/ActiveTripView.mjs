@@ -2746,7 +2746,7 @@ var AT_CANVAS_TEMPLATE =
       // Briefing side panel — TODO-item polish: hardcoded hex top border
       // + inline copy styles moved to token classes (.at-side-briefing*).
       '<div class="at-side-panel at-side-briefing">' +
-        '<div class="at-side-head">' +
+        '<div class="at-side-head" hidden>' +
           '<div class="at-side-title"><span class="emoji">📋</span> Briefing</div>' +
         '</div>' +
         // Two views of the same trip (user request 2026-11): what to do next,
@@ -14227,7 +14227,7 @@ function atOpenLockedStepModal(step) {
             : '') +
         '</div>' +
         '<div class="at-side-panel at-side-briefing at-locked-briefing-side">' +
-          '<div class="at-side-head">' +
+          '<div class="at-side-head" hidden>' +
             '<div class="at-side-title"><span class="emoji">📋</span> Briefing</div>' +
           '</div>' +
           '<div class="at-locked-briefing-copy" data-at-locked-briefing-copy></div>' +
