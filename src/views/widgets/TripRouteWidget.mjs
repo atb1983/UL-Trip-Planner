@@ -1330,8 +1330,12 @@
       }
     }
     var doneStops = Number(state.done) || 0;
-    // Before the trip window starts there is no live progress to show.
-    if (win && Date.now() < win.startMs && doneStops === 0 && !state.complete) return '';
+    var startedByClock = !!(win && Date.now() >= win.startMs);
+    var tripSt = '';
+    try { tripSt = (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') ? String(window.atDeriveTripState() || '') : ''; } catch (_) {}
+    // Hide progress until the trip has started.
+    if (!state.complete && doneStops === 0 && win && !startedByClock) return '';
+    if (!state.complete && doneStops === 0 && tripSt && tripSt !== 'active' && tripSt !== '') return '';
     var barPct = (doneStops > 0 || clockPct == null) ? pct : clockPct;
     var pace = 'on';
     if (clockPct != null && doneStops > 0 && !state.complete) {
