@@ -2690,9 +2690,15 @@ async function runTests() {
   // waypoints keeps the home-centered view. Previously the fit only ran for
   // routes loaded from props / read-only favourites, so a fresh draw with
   // waypoints re-opened on home.
-  t.assert(/else if \(_panelState\.waypoints\.length\) \{[\s\S]*?_fitToWaypoints\(\);[\s\S]*?setTimeout\(_fitToWaypoints, 500\);/.test(mpBootSrc)
+  t.assert(/else if \(_panelState\.waypoints\.length \|\| _focusPois\.length\) \{[\s\S]*?_fitToWaypoints\(\);[\s\S]*?setTimeout\(_fitToWaypoints, 500\);/.test(mpBootSrc)
     && /var _fitToWaypoints = function \(\) \{[\s\S]*?if \(_panelState\.waypoints\.length === 1\) \{[\s\S]*?setView\(\[sw\.lat, sw\.lon\], 13\)[\s\S]*?fitBounds\(m\._mpWpGroup\.getBounds\(\)/.test(mpBootSrc),
     'onReady fits any existing waypoints on open (single → zoom 13, multiple → fitBounds; re-fit at 500ms for the settling sheet); home only when empty');
+  // A viewer handed places to POINT AT frames waypoints + those places, without
+  // seeding them as stops (the duplicate-POI report of 2026-11-26): the focus
+  // branch runs FIRST, so an opened POI chip is never framed by the single
+  // waypoint's zoom 13 alone.
+  t.assert(/if \(_focusPois\.length\) \{[\s\S]*?fitBounds\(\[\[minLa, minLo\], \[maxLa, maxLo\]\], \{ padding: \[30, 30\], maxZoom: 15 \}\)[\s\S]*?\} else if \(_panelState\.waypoints\.length === 1\)/.test(mpBootSrc),
+    'focus places frame the open view together with the waypoints, before the single-waypoint fallback');
 
   // Inactive "+ Add Waypoint" button guides the user (user request): when no
   // waypoint is selected the button is greyed out, and clicking it must NOT

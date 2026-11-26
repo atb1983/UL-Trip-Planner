@@ -2007,6 +2007,10 @@ globalThis.tdOpenRouteInMap = function tdOpenRouteInMap(canvasEl, route, opts) {
         waypoints: wps,
         transportMode: r.transportMode || 'walk',
         routeFeature: r.routeFeature || null,
+        // Places the caller points at but does not own: the panel frames them
+        // with the waypoints and lists them from its own POI source, so they
+        // are never seeded as stops (duplicate POIs, user report 2026-11-26).
+        focusPois: Array.isArray(r.focusPois) ? r.focusPois : undefined,
         readOnly: !!(opts && opts.readOnly)
       }, { push: true, fullscreen: true });
     } catch (_) {}
