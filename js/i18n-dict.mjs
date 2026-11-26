@@ -9909,6 +9909,12 @@ const TD_ATTR_BRIDGE_DICT = {
     // Fallback for a route with nothing ON the line (300 m rule): the nearest
     // saved places are still listed, up to a stated radius, and labelled as such.
     'widget.nearbyTrails.wideNearbyNote': 'Nothing on the route line — nearest saved places, up to {n} km away',
+    // A POI row's headline distance is measured from the trip's home base, and the
+    // row opens the map on that pair (user request 2026-11-26).
+    'widget.nearbyTrails.poiFromBase': '{d} from base',
+    'widget.nearbyTrails.poiOpenMapAria': 'Show {name} on the map',
+    'widget.nearbyTrails.baseHome': 'Home base',
+    'widget.nearbyTrails.electrolyteBreaks': '{n} doses',
     // Route fuelling summary (pre-trip): the four tiles read the plan the trip
     // carries, so the card states what is packed instead of prompting an intake.
     'widget.nearbyTrails.waterStopsCount': '{n} water stops',
@@ -12604,6 +12610,10 @@ const TD_ATTR_BRIDGE_DICT = {
       'widget.nearbyTrails.savedPoi': 'Guardado',
       'widget.nearbyTrails.onRoute': 'cerca de la ruta',
       'widget.nearbyTrails.wideNearbyNote': 'Nada sobre la ruta — los lugares guardados más cercanos, hasta {n} km',
+      'widget.nearbyTrails.poiFromBase': '{d} de la base',
+      'widget.nearbyTrails.poiOpenMapAria': 'Mostrar {name} en el mapa',
+      'widget.nearbyTrails.baseHome': 'Base de inicio',
+      'widget.nearbyTrails.electrolyteBreaks': '{n} tomas',
       'widget.nearbyTrails.waterStopsCount': '{n} fuentes de agua',
       'widget.nearbyTrails.electrolyteTabs': '{n} pastillas',
       'widget.nearbyTrails.fuelWater': 'Agua',
