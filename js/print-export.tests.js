@@ -118,7 +118,10 @@ const routeSeam = {
       for (let i = 0; i < (waypoints || []).length; i++) {
         const dLat = (poi.lat - waypoints[i].lat) * 111;
         const dLon = (poi.lon - waypoints[i].lon) * 111 * Math.cos(waypoints[i].lat * Math.PI / 180);
-        if (Math.sqrt(dLat * dLat + dLon * dLon) <= 0.3) { out.push({ poi }); return; }
+        if (Math.sqrt(dLat * dLat + dLon * dLon) <= 0.3) {
+          out.push({ poi, routeKm: Math.sqrt(dLat * dLat + dLon * dLon) });
+          return;
+        }
       }
     });
     return out;
@@ -135,6 +138,9 @@ group('buildReportHtml: points of interest come from the SHARED proximity rule',
   assert(t, html.indexOf('Spring by start') > -1, '...listing the place the shared rule counts as near');
   assert(t, html.indexOf('Far spring') === -1, '...and NOT a place it counts as far (no more)');
   assert(t, /1 near the route/.test(html), '...with the rule\u2019s own count beside the heading');
+  const row = (/Spring by start[\s\S]{0,240}/.exec(html) || [''])[0];
+  assert(t, /\d+ m from the route/.test(row),
+    '...stating how far that place is from the route (the rule\u2019s own routeKm; got ' + row + ')');
   assert(t, PE.buildReportHtml(poiMission).indexOf('Points of interest') === -1,
     'without the shared seam the section is omitted rather than guessed');
 });
