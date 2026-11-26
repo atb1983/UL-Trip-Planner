@@ -548,7 +548,7 @@
     // widget surfaces (Gear Pack, Forecast, Timeline, Alpine, AT hero) all
     // read "Demo data" with a ⚠️ icon; the dashboard cards / pref tiles /
     // MapPanel now match instead of showing "DEMO" with a 🎭.
-    const DEMO_BADGE_LABEL = 'Demo data';
+    const DEMO_BADGE_LABEL = 'DEMO';
 
     /**
      * Compute availability for a plugin id.
@@ -627,7 +627,7 @@
       badge.setAttribute('data-gp-action', 'demo-api-keys');
       badge.setAttribute('role', 'button');
       badge.setAttribute('tabindex', '0');
-      badge.setAttribute('aria-label', 'Demo data — add API key');
+      badge.setAttribute('aria-label', 'DEMO — add API key');
       badge.setAttribute('data-demo-provider', status.keyName || 'openweather');
       badge.title = opts.tooltip || ('API key required for live data — showing demo data instead. Click to manage API keys. (' + (status.keyName || 'plugin') + ')');
       badge.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">' + (opts.icon || '&#9888;&#65039;') + '</span> ' + (opts.label || DEMO_BADGE_LABEL);
@@ -640,7 +640,7 @@
             d.open({
               providerKey: status.keyName || 'openweather',
               titleKey: 'widget.demoData.dialog.title',
-              titleFallback: 'Demo data',
+              titleFallback: 'DEMO',
               bodyKey: 'widget.demoData.dialog.body',
               bodyFallback: 'This is a preview, not live data, because an API key isn\u2019t connected yet. Add your free key to unlock live data.',
               actionKey: 'widget.demoData.dialog.action.apiKey',
@@ -807,7 +807,7 @@
       + "  var w = (window.parent && (window.parent.DemoDataDialog || window.parent.globalOpenPreferencesModal)) ? window.parent : window;"
       + "  var pk=(this&&this.getAttribute)?(this.getAttribute('data-demo-provider')||'openweather'):'openweather';"
       + "  if(w.DemoDataDialog&&typeof w.DemoDataDialog.open==='function'){"
-      + "    w.DemoDataDialog.open({providerKey:pk,titleKey:'widget.demoData.dialog.title',titleFallback:'Demo data',bodyKey:'widget.demoData.dialog.body',bodyFallback:'This is a preview, not live data, because an API key isn\\u2019t connected yet. Add your free key to unlock live data.',actionKey:'widget.demoData.dialog.action.apiKey',actionFallback:'Add API key'});"
+      + "    w.DemoDataDialog.open({providerKey:pk,titleKey:'widget.demoData.dialog.title',titleFallback:'DEMO',bodyKey:'widget.demoData.dialog.body',bodyFallback:'This is a preview, not live data, because an API key isn\\u2019t connected yet. Add your free key to unlock live data.',actionKey:'widget.demoData.dialog.action.apiKey',actionFallback:'Add API key'});"
       + "  }else{"
       // Phase 51 PR-N13: the fallback STAYS on `globalCloseWebAppModal()`
       // rather than migrating to `globalCloseTopmostModal()`. The shared-modal

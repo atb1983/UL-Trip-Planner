@@ -8778,7 +8778,7 @@ function _scanTripTemps(dayArr, draft) {
   function _weatherDemoBadge() {
     var isDemo = false;
     var badgeClass = 'plugin-demo-badge';
-    var badgeLabel = 'Demo data';
+    var badgeLabel = 'DEMO';
     var badgeIcon = '&#9888;&#65039;'; // ⚠️
     var badgeKey = '';
     var weatherEnabled = _isPluginEnabled('weather');
@@ -8817,10 +8817,10 @@ function _scanTripTemps(dayArr, draft) {
     // operable: role=button + tabindex, Enter/Space handled by the widget.
     var title = !weatherEnabled
       ? 'Weather plugin is disabled — running in manual packing mode. Click to manage plugins.'
-      : 'Weather API key required for live data — showing demo data. Click to manage API keys' + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
+      : 'Weather API key required for live data — showing DEMO. Click to manage API keys' + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
 
     return '<span class="' + badgeClass + '" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
-      ' aria-label="' + ((window.globalT&&window.globalT('widget.gearpack.demoDataAddKey')!=='widget.gearpack.demoDataAddKey')?window.globalT('widget.gearpack.demoDataAddKey'):'Demo data — add API key') + '" title="' + title + '">' +
+      ' aria-label="' + ((window.globalT&&window.globalT('widget.gearpack.demoDataAddKey')!=='widget.gearpack.demoDataAddKey')?window.globalT('widget.gearpack.demoDataAddKey'):'DEMO — add API key') + '" title="' + title + '">' +
       '<span class="plugin-demo-badge-icon" aria-hidden="true">' + badgeIcon + '</span> ' + badgeLabel +
       '</span>';
   }

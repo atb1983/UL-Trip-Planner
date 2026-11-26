@@ -180,7 +180,7 @@ function _renderDemoBadgeIfWeatherDemo() {
   const keydownAttr = badgeClickHandler
     ? ` onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${badgeClickHandler}}"`
     : '';
-  return `<span class="plugin-demo-badge" data-gp-action="demo-api-keys" data-demo-provider="openweather" role="button" tabindex="0" aria-label="Demo data — add API key" title="API key required for live data — showing demo data instead. Click to manage API keys."${onclickAttr}${keydownAttr}><span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> Demo data</span>`;
+  return `<span class="plugin-demo-badge" data-gp-action="demo-api-keys" data-demo-provider="openweather" role="button" tabindex="0" aria-label="DEMO — add API key" title="API key required for live data — showing DEMO instead. Click to manage API keys."${onclickAttr}${keydownAttr}><span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> DEMO</span>`;
 }
 window._renderDemoBadgeIfWeatherDemo = _renderDemoBadgeIfWeatherDemo;
 
