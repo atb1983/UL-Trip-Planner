@@ -843,13 +843,14 @@ function _fmtLitres(l) {
   return String(Math.round(Number(l) * 10) / 10) + ' L';
 }
 
-/** Water sources ON the route: tagged water waypoints plus saved water places
- *  near the line, each name counted once (a saved spring that is also a waypoint
- *  is one stop). */
-function _waterStopsOnRoute(props, saved) {
+/** Stops of ONE category ON the route: tagged waypoints plus saved places near
+ *  the line, each name counted once (a saved spring that is also a waypoint is
+ *  one stop). Used for water and for food — the two tiles answer the same kind
+ *  of question, so they must not be counted by two different rules. */
+function _stopsOnRouteCat(catId, props, saved) {
   var seen = {};
   var n = 0;
-  var tagged = _buildCategorySources('water', props || {});
+  var tagged = _buildCategorySources(catId, props || {});
   for (var i = 0; i < tagged.length; i++) {
     var nm = String(tagged[i] && tagged[i].name || '').trim().toLowerCase();
     if (seen[nm]) continue;
@@ -858,13 +859,24 @@ function _waterStopsOnRoute(props, saved) {
   }
   for (var j = 0; j < (saved || []).length; j++) {
     var e = saved[j];
-    if (!e || !e.cat || e.cat.id !== 'water') continue;
+    if (!e || !e.cat || e.cat.id !== catId) continue;
     var sn = String(e.src && e.src.name || '').trim().toLowerCase();
     if (seen[sn]) continue;
     seen[sn] = true;
     n++;
   }
   return n;
+}
+
+function _waterStopsOnRoute(props, saved) {
+  return _stopsOnRouteCat('water', props, saved);
+}
+
+/** Food stops ON the route — the same count as water, and the fallback the food
+ *  tile needs when the plan reports no meal breaks (user report 2026-11-26: the
+ *  tile read "—" beside a live "next meal" CTA). */
+function _foodStopsOnRoute(props, saved) {
+  return _stopsOnRouteCat('food', props, saved);
 }
 
 function _fuelTile(cls, icon, value, label) {
@@ -891,9 +903,15 @@ function _renderFuelSummary(props) {
   var s = _preStartIntakeSummary();
   var saved = _savedPoiEntries(props);
   var waterStops = _waterStopsOnRoute(props, saved);
+  // Food stops: the plan's timeline rows (`s.foodStops`) prove there is at least
+  // one — the seam reports the NEXT advice of each kind, not a total — and the
+  // route's tagged/saved food places are the rest, so the tile states the larger
+  // of the two. A tile that says "—" while the card beside it offers the next
+  // meal is contradicting itself (user report 2026-11-26).
+  var foodStops = Math.max(s.foodStops || 0, _foodStopsOnRoute(props, saved));
   var dash = '—';
   var title = _t('widget.nearbyTrails.tripSummary', 'Trip summary');
-  if (!s.hasPlan && !waterStops) {
+  if (!s.hasPlan && !waterStops && !foodStops) {
     return '<div class="wr-fuel" role="group" aria-label="' + _esc(title) + '">'
       + '<div class="wr-fuel-head"><span class="wr-fuel-title">' + _esc(title) + '</span></div>'
       + '<div class="wr-empty-cat" role="status">' + _esc(_t('widget.nearbyTrails.fuelNoPlan', 'No water or food plan yet')) + '</div></div>';
@@ -906,9 +924,12 @@ function _renderFuelSummary(props) {
   var saltVal = s.electrolytes > 0
     ? _t('widget.nearbyTrails.electrolyteTabs', '{n} tabs').replace('{n}', String(s.electrolytes))
     : dash;
+  // Meal breaks when the plan states them; otherwise the number of food stops it
+  // plans (or the route offers). A bare count beside the "Food stops" label, so
+  // singular/plural never needs a second string.
   var mealVal = s.meals > 0
     ? _t('widget.nearbyTrails.mealsCount', '{n} meals').replace('{n}', String(s.meals))
-    : dash;
+    : (foodStops > 0 ? String(foodStops) : dash);
   var mealLabel = _t('widget.nearbyTrails.fuelMeals', 'Meal breaks')
     + (s.foodKg > 0 ? ' · ' + s.foodKg + ' kg' : '');
   var resupplyVal = s.resupplyNeeded
