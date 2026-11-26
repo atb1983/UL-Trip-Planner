@@ -732,6 +732,18 @@ async function startServer() {
       bootLog('BOOT', 'Server listening on port ' + port + ' — health probes available');
       bootLog('BOOT', `Server is running at http://localhost:${port}`);
     });
+    // Idle keep-alive sockets must outlive the browser's reuse window. Node
+    // closes an idle keep-alive connection after 5s by default, and a dashboard
+    // boot fires a burst of RPC POSTs: the browser can pick a pooled socket in
+    // the same instant this server closes it, so the request dies on a closed
+    // connection (Firefox: "NetworkError when attempting to fetch resource";
+    // Chrome: net::ERR_EMPTY_RESPONSE) and a POST — unlike a GET — is never
+    // retried. The client then serves its cache and logs a transport failure
+    // for a request the server never saw. 65s is above a 60s intermediary idle
+    // timeout, so the CLIENT always discards an idle socket first; Node requires
+    // headersTimeout to stay above keepAliveTimeout.
+    httpServer.keepAliveTimeout = 65000;
+    httpServer.headersTimeout = 66000;
 
     const { db: connectedDb, dbName: connectedDbName } = await connectDatabase(
       runtimeConfig.mongoUri,
