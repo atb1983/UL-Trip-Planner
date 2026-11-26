@@ -6716,6 +6716,24 @@ async function runTests() {
       'the grid and card views paint no group header either');
   });
 
+  // ─── GearClosetPanel: a Group by change animates the rows ──────────────
+  // User request 2026-11-26: animate the switch between None and the grouped
+  // modes. The motion must be one-shot (a Group by choice, never a filter or
+  // edit repaint) and off for prefers-reduced-motion readers.
+  await tester.group('GearClosetPanel: a Group by change animates the rows', (t) => {
+    const gcSrc = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const gcCss = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    t.assert(/_gcRegroupAnimPending = true;/.test(gcSrc)
+      && /_gcRegroupAnimPending = false;/.test(gcSrc)
+      && /classList\.add\('gc-regroup-anim'\)/.test(gcSrc),
+      'the Group by handler flags the next paint and mount applies the animation class to the slot');
+    t.assert(/@keyframes gcRegroupIn/.test(gcCss) && /\.gc-regroup-anim \.gc-table-row/.test(gcCss)
+      && /\.gc-regroup-anim \.gc-group-row/.test(gcCss),
+      'the CSS animates the table rows and the group bands');
+    t.assert(/prefers-reduced-motion: reduce[\s\S]{0,400}\.gc-regroup-anim \.gc-table-row[\s\S]{0,200}animation: none;/.test(gcCss),
+      'and reduced-motion readers get no animation');
+  });
+
   // ─── GearClosetPanel table Best-for-Temperature column ─────────
   // A read-only "Temp" column renders the item's best-for-temperature badges
   // (from the canonical TEMP_LABELS vocabulary) and is sortable coldest →

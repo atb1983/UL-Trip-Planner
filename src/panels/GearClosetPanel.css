@@ -3556,6 +3556,31 @@
 .gc-group-hdr:active{background:rgba(255,255,255,0.09)}
 
 /* ═══════════════════════════════════════════════════════════════════
+   GROUP BY CHANGE — rows settle into their new sections
+   ═══════════════════════════════════════════════════════════════════ */
+/* Grouping is a re-layout, and a hard cut reads as a flash: the bands and the
+   rows/cards below them rise a few pixels as they repaint. The class is set on
+   the slot for ONE paint after a Group by choice (see mount), so filters,
+   edits and data refreshes never replay it. */
+@keyframes gcRegroupIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+.gc-regroup-anim .gc-group-row,
+.gc-regroup-anim .gc-group-hdr,
+.gc-regroup-anim .gc-table-row,
+.gc-regroup-anim .gc-card,
+.gc-regroup-anim .vis-card,
+.gc-regroup-anim .vis-section,
+.gc-regroup-anim .vis-carousel-subhead { animation: gcRegroupIn 240ms ease-out both; }
+@media (prefers-reduced-motion: reduce) {
+  .gc-regroup-anim .gc-group-row,
+  .gc-regroup-anim .gc-group-hdr,
+  .gc-regroup-anim .gc-table-row,
+  .gc-regroup-anim .gc-card,
+  .gc-regroup-anim .vis-card,
+  .gc-regroup-anim .vis-section,
+  .gc-regroup-anim .vis-carousel-subhead { animation: none; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
    IMPORT IN FLIGHT — the CTAs say why they are unavailable
    ═══════════════════════════════════════════════════════════════════ */
 .ov-popover .ov-action[disabled],
