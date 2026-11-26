@@ -12342,28 +12342,60 @@ async function runTests() {
       'row sub shows the subcategory WITHOUT the category prefix (emoji-suffixed token parsed)');
     t.assert(rowOf('adidas t shirt blue').indexOf('Accessory · Detail') === -1,
       'layer heuristic label no longer shown for an item with a subcategory');
-    // The row caption takes the layer's canonical tint from the strip's OWN
-    // colour custom property. This used to be one of thirteen hand-written
+    // The row caption is a SUBCATEGORY name, so it takes the canonical
+    // subcategory shade from the taxonomy (--gp-sub-color); the strip beside
+    // it stays the layer's role colour (--gp-layer-color). Those two used to be
+    // one property, which is why a Clothing sub caption read in the active
+    // layer's orange while its own detail badge read the canonical blue
+    // (user report 2026-11-26: "are we using the canonical subcategory tint
+    // colors?"). This also used to be thirteen hand-written
     // `.gp-layer-strip.gp-ls-<layer>` rules that restated LAYERS' colours, and
     // that family had drifted: twenty of LAYERS' thirty-two classes had no rule
     // (their captions stayed untinted beside a coloured strip) and two rules
     // named classes LAYERS no longer has. So the assertion is on the CONTRACT —
-    // the colour rides the strip inline, and ONE rule consumes it — rather than
-    // on one layer's hex, which is what let the rest go stale unnoticed.
+    // both colours ride the row inline, and ONE rule consumes the caption's —
+    // rather than on one layer's hex.
     const activeRow = rowOf('adidas t shirt blue');
     t.assert(activeRow.indexOf('gp-sub">') !== -1
+      && activeRow.indexOf('--gp-sub-color:') !== -1
       && activeRow.indexOf('--gp-layer-color:#fdba74') !== -1
       && activeRow.indexOf('data-gp-layer="active"') !== -1,
-      'row sub caption carries the canonical subcategory tint via the row\'s own colour property');
+      'row sub caption carries a sub-tint colour property while the layer strip keeps its role colour');
     // Comments are stripped before the "no hand-written rule remains" half:
     // the source necessarily NAMES the family it retired, so a raw text search
     // would match the explanation that records why it is gone — and an
     // assertion a fix's own documentation can break is an assertion that will
     // be "fixed" by deleting the comment.
     const mjsNoComments = mjsSrc.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    t.assert(mjsNoComments.indexOf('.gp-item .gp-info .gp-sub { color:var(--gp-layer-color') !== -1
+    t.assert(mjsNoComments.indexOf('.gp-item .gp-info .gp-sub { color:var(--gp-sub-color') !== -1
       && mjsNoComments.indexOf('gp-ls-') === -1,
-      'ONE rule tints every layer caption, and no hand-written per-layer rule remains to drift');
+      'ONE rule tints every subcategory caption, and no hand-written per-layer rule remains to drift');
+    // …and the value in it comes from the TAXONOMY, not from the layer table:
+    // stub GearTaxonomy.subColor with an unmistakable shade and the row's
+    // --gp-sub-color must be that shade while --gp-layer-color still reports
+    // the active layer's orange. Without this the assertion above would pass on
+    // a renderer that quietly kept painting the caption with the layer colour.
+    const sbTint = buildSandbox({
+      gear: [{ name: 'adidas t shirt blue', category: 'Clothing 🧥', weight: 150, subcategory: 'Clothing 🧥>Active Layer' }],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+      },
+    });
+    // Copy, don't replace: the sandbox already loads the real taxonomy, and the
+    // renderer calls more of it than this one function (resolveCategory).
+    sbTint.sandbox.window.GearTaxonomy = Object.assign(
+      {}, sbTint.sandbox.window.GearTaxonomy || {}, { subColor: () => '#8ce8fb' });
+    vm.runInContext(stripEsm(mjsSrc), sbTint.sandbox);
+    const tintSlot = buildMockSlot();
+    sbTint.sandbox.window.mountGearPackWidget(tintSlot);
+    const tintHtml = tintSlot._innerHTML;
+    const tintStart = tintHtml.indexOf('data-gp-item="adidas t shirt blue"');
+    const tintRow = tintStart === -1 ? '' : tintHtml.slice(tintStart, tintStart + 900);
+    t.assert(tintRow.indexOf('--gp-sub-color:#8ce8fb') !== -1,
+      'caption tint is the canonical GearTaxonomy.subColor shade for the row subcategory');
+    t.assert(tintRow.indexOf('--gp-layer-color:#fdba74') !== -1,
+      'the layer strip beside it keeps its LAYERS role colour');
     t.assert(rowOf('Sun Hoody').indexOf('Active Layer · Sun Protection') !== -1 && rowOf('Sun Hoody').indexOf('Clothing · Active Layer') === -1,
       'multiple subcategory tokens join with · (no category prefix)');
     // The layer's caption is the ENGINE's label (GearKit.layerLabel('static'))

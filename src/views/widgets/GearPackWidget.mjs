@@ -11688,21 +11688,26 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-item.gp-checked .gp-thumb { filter:grayscale(0.85); opacity:0.6; } ' +
       '.gp-item.gp-checked::after { content:\'\'; position:absolute; left:36px; right:40px; top:50%; height:1.5px; background:rgba(148,163,184,0.5); border-radius:99px; pointer-events:none; } ' +
       '.gp-sub { font-size:8px; font-weight:700; letter-spacing:0.35px; text-transform:uppercase; color:var(--text-tertiary); } ' +
-      // ONE rule tints the row caption from the row's own layer colour,
-      // replacing thirteen hand-written `.gp-ls-<layer>` rules. Those had
-      // drifted from GearPackCore's LAYERS (31 classes, counted): only 11 of
-      // them had a rule, so twenty — a tent stake, a cook item, a first-aid
-      // kit, a backpack — got a COLOURED strip beside an UNTINTED caption; a
-      // twelfth (`gloves`) had one carrying shell's colour; and two of the
-      // thirteen named classes LAYERS no longer has (`cook`, `companion`).
-      // The custom property is set inline on the ROW from the same LAYERS
-      // entry, so the caption cannot disagree with the strip and the family
-      // cannot go stale. It must be the row, not the strip: the two are
-      // SIBLINGS and a custom property inherits DOWN a subtree only.
+      // ONE rule tints the row caption, and the caption is a SUBCATEGORY name,
+      // so it takes the canonical subcategory shade (`GearTaxonomy.subColor` —
+      // the same one the closet group band, the edit-dialog sub pills and this
+      // row's own detail badge paint) via `--gp-sub-color` set inline on the
+      // row. The row also carries `--gp-layer-color` for the layer STRIP, which
+      // keeps its role colour (user request 2026-11-25: "the row's layer strip
+      // keeps its role colour; only the taxonomy badge moves").
+      // A row with no stored subcategory captions itself with a LAYER label
+      // instead, so its renderer sets `--gp-sub-color` to the layer colour and
+      // it still reads tinted rather than plain.
+      // Both properties ride the ROW, not the strip: strip and caption are
+      // SIBLINGS and a custom property inherits DOWN a subtree only. This also
+      // replaces thirteen hand-written `.gp-ls-<layer>` rules that had drifted
+      // from GearPackCore's LAYERS (31 classes, counted): only 11 had a rule,
+      // so twenty got a COLOURED strip beside an UNTINTED caption, a twelfth
+      // carried shell's colour, and two named classes LAYERS no longer has.
       // Specificity matches the rules it replaces (0,3,0) and still sits after
       // `.gp-item.gp-checked .gp-sub`, so a packed row keeps today's caption
       // colour.
-      '.gp-item .gp-info .gp-sub { color:var(--gp-layer-color, var(--text-tertiary)); } ' +
+      '.gp-item .gp-info .gp-sub { color:var(--gp-sub-color, var(--gp-layer-color, var(--text-tertiary))); } ' +
       // User request: "🍵 Consumed" must stay on ONE row — the fixed 58px
       // width wrapped the longest label (Consumed) onto two lines. The pill
       // keeps a 58px MIN width (so Carry/Worn rows still align with the

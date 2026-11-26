@@ -2291,6 +2291,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // · Insulation', which names no subcategory and would answer the flat
         // category colour for every sub.
         var mSubClr = _subTint(mCatKey, mSub, m._layer && m._layer.color);
+        // The caption under the item name is the SAME subcategory the detail
+        // badge states, so it wears the same canonical shade (user request
+        // 2026-11-26: "are we using the canonical subcategory tint colors?").
+        // Without a stored subcategory the caption is a LAYER label, so the
+        // layer colour is the honest tint for it.
+        var mCaptionClr = String(mSub || '').trim() ? mSubClr : ((m._layer && m._layer.color) || '');
         // The row CLASS keeps its identity contract: an unowned
         // recommendation is ALWAYS `.gp-item-missing` (purple tint + the
         // pulse + the closest() target the Add-to-Closet flow resolves),
@@ -2309,7 +2315,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // NOT-IN-CLOSET, so it was the layer the user reported as "never worn"
         // — its own pill said Worn while the row said nothing at all.
         // `mIsWorn` is no longer dead: it is the class, the one answer.
-        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-rec' : ' gp-item-missing') + (mIsWorn ? ' is-worn' : '') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-key="' + _esc(mPackKey) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '" style="--gp-layer-color:' + m._layer.color + '">' +
+        var mRowHtml = '<div class="gp-item' + (match ? ' gp-item-rec' : ' gp-item-missing') + (mIsWorn ? ' is-worn' : '') + '" data-gp-missing="' + _esc(m._name) + '" data-gp-key="' + _esc(mPackKey) + '" data-gp-missing-cat="' + _esc(_catOfItem(match || m)) + '" title="' + _esc(mTitle) + '" style="--gp-layer-color:' + m._layer.color + ';--gp-sub-color:' + mCaptionClr + '">' +
           // The layer colour travels as a CUSTOM PROPERTY, not as a per-layer
           // CSS class. It used to be both: the strip carried an inline
           // `background` AND a `gp-ls-<cls>` class, and thirteen hand-written
@@ -2590,17 +2596,22 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
 
         // Popover category chrome (user: item details lacked badges/icons/
         // color grading): category icon + label in the canonical category
-        // color, subcategory caption in the layer color (the row's strip
-        // palette). Real item tags stay in the tags row; the subcategory is
+        // color, and the subcategory in the canonical subcategory shade
+        // (GearTaxonomy.subColor) — the row caption paints the same shade via
+        // --gp-sub-color. Real item tags stay in the tags row; the subcategory is
         // NO LONGER the no-tags fallback chip (it would repeat the meta line).
         var gCatKey = _catOfItem(g);
         var gCatLbl = _catLabel(gCatKey);
         var gCatIco = _catIcon(gCatKey);
         var gCatClr = _catColor(gCatKey);
         var gSubClr = _subTint(gCatKey, gSub, lyr && lyr.color);
+        // Same contract as the recommendation row above: the caption is a
+        // subcategory name, so it wears the canonical subcategory shade; a row
+        // captioned by a LAYER label keeps that layer's colour instead.
+        var gCaptionClr = String(gSub || '').trim() ? gSubClr : ((lyr && lyr.color) || '');
         var gHasRealTags = (Array.isArray(g.tags) && g.tags.length > 0)
           || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
-        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + ' style="--gp-layer-color:' + lyr.color + '">' +
+        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + ' style="--gp-layer-color:' + lyr.color + ';--gp-sub-color:' + gCaptionClr + '">' +
           // The layer colour travels as a custom property (see the missing-item
           // row above) so the strip and its caption read ONE LAYERS entry
           // rather than a hand-written per-layer rule that can drift from it.
