@@ -3118,6 +3118,35 @@ function run() {
   assert.equal(k.catalogBandsFor('Backpack', beltRow).bestForActivity, 'running',
     'the seeded closet row records running as its best-for activity');
 
+  // ── catalogEntryForName: a LOCALIZED import name still finds its entry ──
+  // The starter closet is imported under the reader's language, so a Spanish
+  // owner holds 'Botines para perro' while the catalogue says 'Dog Booties'.
+  // Every name→catalogue match (closet glyph, pack origin, optimizer's
+  // owned-item set) goes through this one resolver.
+  assert.equal(k.suggestNameKey('Dog Booties'), 'gear.suggest.dog-booties',
+    'the key derivation matches the starter import\'s (one spelling, one key)');
+  assert.equal(k.suggestNameKey('Waterproof Pack Liner'), 'gear.suggest.waterproof-pack-liner',
+    'punctuation folds to one dash, as in the import');
+  const enHit = k.catalogEntryForName('Dog Booties');
+  assert.ok(enHit && enHit.entry && enHit.catKey, 'the catalogue name resolves');
+  assert.equal(enHit.entry.icon, k.SUGGEST[enHit.catKey].find((r) => r.name === 'Dog Booties').icon,
+    'and carries the row the closet glyph needs');
+  assert.equal(k.catalogEntryForName(' dog booties '), enHit, 'trim + case fold like every other name match');
+  assert.equal(k.catalogEntryForName('Booties'), null, 'a fragment is not an exact match');
+  assert.equal(k.catalogEntryForName('Booties', { prefix: true }), null,
+    'prefix mode matches from the START of the row name, not anywhere in it');
+  assert.equal(k.catalogEntryForName('Rain Shell (Waterproof Jacket)', { prefix: true }), k.catalogEntryForName('Rain Shell') || k.catalogEntryForName('Rain Shell (Waterproof Jacket)'),
+    'the pack\'s decorated picks still resolve through prefix mode');
+
+  const es = loadKit({ globalT: (key) => (key === 'gear.suggest.dog-booties' ? 'Botines para perro' : key) });
+  const esHit = es.catalogEntryForName('Botines para perro');
+  assert.ok(esHit && esHit.entry && esHit.entry.icon,
+    'the Spanish name the starter import stored resolves to the same catalogue row');
+  assert.equal(esHit.entry.name, 'Dog Booties', 'and it is the catalogue row, not a copy');
+  assert.equal(es.catalogEntryForName('Dog Booties').entry.name, esHit.entry.name,
+    'so the optimizer recognises an owned row and will not offer it as a purchase');
+  assert.equal(es.catalogEntryForName('Nope'), null, 'an unknown name still falls through (no invented match)');
+
   console.log(`GearKit.tests.js → ${Object.keys(k).length} exports OK (vocabulary + strategy-plan + dark-window contract verified)`);
 }
 

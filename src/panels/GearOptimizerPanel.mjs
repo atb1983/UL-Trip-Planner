@@ -1267,6 +1267,10 @@
   function _ownedNames(catKey) {
     if (!_ownedNameIndex) {
       _ownedNameIndex = {};
+      // Catalogue aliases are collected while the buckets are built and applied
+      // afterwards: an alias lands in the CATALOGUE's category bucket, which
+      // may not exist yet at the moment the owned row is walked.
+      var aliases = [];
       for (var c = 0; c < TAXONOMY.ORDER.length; c++) {
         var key = TAXONOMY.ORDER[c];
         var bucket = CATS[key] && CATS[key].items;
@@ -1275,8 +1279,24 @@
         for (var i = 0; i < bucket.length; i++) {
           var nk = _nameKey(bucket[i].name);
           if (nk) set[nk] = true;
+          // A row imported under the reader's language ('Botines para perro')
+          // IS the catalogue row 'Dog Booties'. Without its catalogue key the
+          // suggestion that names that product looks UNOWNED, so a Spanish
+          // starter closet was handed every one of its own items back as a
+          // purchase recommendation marked NOT IN CLOSET.
+          if (GK && typeof GK.catalogEntryForName === 'function') {
+            var hit = GK.catalogEntryForName(bucket[i].name, { prefix: true });
+            if (hit && hit.catKey && hit.entry) {
+              var aliasKey = _nameKey(hit.entry.name);
+              if (aliasKey) aliases.push([hit.catKey, aliasKey]);
+            }
+          }
         }
         _ownedNameIndex[key] = set;
+      }
+      for (var a = 0; a < aliases.length; a++) {
+        var target = _ownedNameIndex[aliases[a][0]];
+        if (target) target[aliases[a][1]] = true;
       }
     }
     return _ownedNameIndex[catKey] || _EMPTY_NAME_SET;
