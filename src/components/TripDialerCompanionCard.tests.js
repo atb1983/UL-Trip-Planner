@@ -1419,10 +1419,10 @@ test('TripDialerCompanionCard: mid-day is neither window — the card adds nothi
   assert.doesNotMatch(html, /br-ot-sun/,
     'the sunset countdown is withheld while the light is still hours away (user request 2026-11-21)');
 
-  // Inside the last six hours it appears — early enough to plan the evening.
+  // Even 4h 10m out is too early — the countdown appears only in the last hour.
   const evening = sunWindowHtml(SUN_DAY, '2026-09-18T16:30:00', { weatherData: caseWeather({}) });
-  assert.match(evening.html, /Sunset 20:40 · 4h 10m left/,
-    'and returns once the evening is close');
+  assert.doesNotMatch(evening.html, /br-ot-sun/,
+    'and stays hidden until the last hour before sunset');
 });
 
 test('TripDialerCompanionCard: the Trip Route row waits for the last hour and names golden hour', () => {
@@ -1441,14 +1441,13 @@ test('TripDialerCompanionCard: the Trip Route row waits for the last hour and na
     'inside the last hour the deadline names the golden hour it sits on');
   assert.match(lastHour, /br-ot-sun/, 'and the row itself is the same daylight row');
 
-  // The shared on-trail card keeps its six-hour heads-up: the tighter window
-  // and the golden-hour note belong to the surfaces that ask for them.
+  // The shared on-trail card now uses the same last-hour default.
   const card = withWindow(onTrailWindow(SUN_DAY), () => renderTrailSunWarningHtml({
     draft: { ...READY_DRAFT, startDate: '2026-09-18T08:00' },
     now: '2026-09-18T16:30:00',
     env: { onTrail: true, weatherData: caseWeather({}) },
   }));
-  assert.match(card, /Sunset 20:40 · 4h 10m left/, 'the six-hour heads-up is unchanged');
+  assert.doesNotMatch(card, /br-ot-sun/, 'more than 1h before sunset stays hidden by default');
   assert.doesNotMatch(card, /golden hour/, 'and it does not add the golden-hour note');
 });
 
@@ -1469,7 +1468,7 @@ test('TripDialerCompanionCard: a trip still in the future shows no daylight coun
   // Later TODAY still shares the light that is left, so the row stays.
   const today = withWindow(onTrailWindow(SUN_DAY), () => renderCompanionCardHtml({
     draft: { ...READY_DRAFT, startDate: '2026-09-18T19:30', durationHours: 2 },
-    gear: PACKED_GEAR, phase: 'active', now: '2026-09-18T18:00:00',
+    gear: PACKED_GEAR, phase: 'active', now: '2026-09-18T19:50:00',
     env: { ...FULL_ENV, onTrail: true, weatherData: caseWeather({}) },
   }));
   assert.match(today, /Sunset 20:40/, 'a trip later today keeps its evening reading');
