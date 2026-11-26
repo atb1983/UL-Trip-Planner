@@ -181,8 +181,8 @@
         '<div style="display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--border-mockup,rgba(255,255,255,0.08));margin-bottom:12px;">' +
           '<span style="font-size:40px;line-height:1;flex-shrink:0;">⛅</span>' +
           '<div style="flex:1;min-width:0;">' +
-            '<div style="font-size:13px;font-weight:600;color:var(--text-primary,#f8fafc);">' + (draft ? _esc(draft.origin || 'Trip location') : 'Your location') + '</div>' +
-            '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">Fetching live conditions…</div>' +
+            '<div style="font-size:13px;font-weight:600;color:var(--text-primary,#f8fafc);">' + (draft ? _esc(draft.origin || ((window.globalT&&window.globalT('dashboard.widget.weather.tripLocation','Trip location'))||'Trip location')) : ((window.globalT&&window.globalT('dashboard.widget.weather.yourLocation','Your location'))||'Your location')) + '</div>' +
+            '<div style="font-size:11px;color:var(--text-secondary,#94a3b8);margin-top:2px;">' + ((window.globalT&&window.globalT('dashboard.widget.weather.fetchingConditions','Fetching live conditions…'))||'Fetching live conditions…') + '</div>' +
           '</div>' +
         '</div>';
     }
