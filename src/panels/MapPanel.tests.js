@@ -6496,6 +6496,7 @@ async function runTests() {
   function makeStepToggleWindow(storedValues, routeFeature, waypoints) {
     var storage = { values: storedValues || {}, sets: [] };
     var removed = [];
+    var homePins = [];
     var built = 0;
     var added = 0;
     var instance = {
@@ -6550,6 +6551,13 @@ async function runTests() {
         makeWaypointMarker: function () {
           return { on: function () {}, off: function () {}, getTooltip: function () { return null; } };
         },
+        // The canonical LOCATION pin the home base is drawn with (see
+        // js/components/map-leaflet/preview.mjs). Recorded, not rendered.
+        makeLocationMarker: function (L, lat, lon, opts) {
+          var m = { addTo: function () { return m; }, _lat: lat, _lon: lon, _opts: opts || {} };
+          homePins.push(m);
+          return m;
+        },
         createRoutePolyline: function () {
           return {
             addTo: function () { return this; }, on: function () { return this; },
@@ -6595,6 +6603,7 @@ async function runTests() {
       win: tw, slot: slot, storage: storage, removed: removed,
       built: function () { return built; },
       added: function () { return added; },
+      pins: function () { return homePins; },
     };
   }
 
@@ -6611,6 +6620,18 @@ async function runTests() {
   await flushMap();
   t.equal(stepVisible.built(), 1, 'the route draw builds the numbered step markers');
   t.equal(stepVisible.added(), 1, '...and puts them on the map by default');
+
+  // ── The saved home base is on THIS map too (user request) ─────────────
+  // The panel boots with `skipSingleMarker` because it draws its own route, so
+  // nothing drew the home base: the route map showed the route and the POIs but
+  // not where the reader lives, while the dashboard preview always showed it.
+  var homePins = stepVisible.pins();
+  t.assert(homePins.length === 1 && homePins[0]._lat === 40 && homePins[0]._lon === -3,
+    'the map draws the saved home base at its own coordinates');
+  t.equal(stepVisible.win.mapLeaflet.mapInstance._mpHomeMarker, homePins[0],
+    '...as _mpHomeMarker, the member the route-reset teardown removes (overlay-ownership)');
+  t.assert(/Home base/.test(homePins[0]._opts.label || ''),
+    '...named for hover/AT with the panel\u2019s own "Home base" copy');
 
   var stepVisibleToggle = stepVisible.slot._els['#mp-step-toggle'];
   var removedBeforeStepToggle = stepVisible.removed.length;
