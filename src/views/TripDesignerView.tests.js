@@ -897,6 +897,14 @@ function buildSandbox(opts) {
     // null/[] (the real functions treat missing elements as no-ops).
     querySelector() { return null; },
     querySelectorAll() { return []; },
+    // tdEnvRenderLocationSelector (deferred environment preview) writes a
+    // chip's icon markup with insertAdjacentHTML and appends its label as a
+    // text node. Without these two the mock throws from a TIMER, which takes
+    // the whole suite down mid-run (pre-existing sandbox hazard), hiding every
+    // assertion after it — including the route-row ones.
+    createTextNode(text) {
+      return { nodeType: 3, textContent: String(text) };
+    },
     // createElement stub — tdRenderSuggestedPresets (deferred mount init)
     // builds suggested-trip chips via document.createElement('button'|'span').
     createElement(tag) {
@@ -912,6 +920,9 @@ function buildSandbox(opts) {
         setAttribute(name, value) { this._attrs[name] = String(value); },
         getAttribute(name) { return this._attrs[name] || null; },
         appendChild(node) { this._children.push(node); return node; },
+        insertAdjacentHTML(position, html) {
+          if (position === 'beforeend') this._html = (this._html || '') + String(html);
+        },
         addEventListener(type, fn) {
           if (!this._clickHandlers[type]) this._clickHandlers[type] = [];
           this._clickHandlers[type].push(fn);
