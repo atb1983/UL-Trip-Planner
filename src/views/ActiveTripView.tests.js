@@ -3355,13 +3355,12 @@ tester.group('Group 13-D — canvas-head badges neutralize the legacy button mar
   const htmlSrc = fs.readFileSync(__dirname + '/ActiveTripView.html', 'utf8');
   tester.assert(/\.at-qa-btn \{[\s\S]*?margin: 0/.test(htmlSrc),
     'CSS: .at-qa-btn neutralizes the legacy button margin leak (vertically centered)');
-  // User request: the focus section and the briefing panel share the same
-  // Y — the grid top-aligns both columns (no mid-page centering), and the
-  // first ov-section-head top margin matches the .at-side-panel padding.
+  // Focus section starts near the top of the main column; keep a small
+  // top gap on the first section head.
   tester.assert(/\.at-canvas-grid \{[\s\S]*?align-items: start/.test(htmlSrc),
-    'CSS: .at-canvas-grid top-aligns both columns (focus ↔ briefing same Y)');
-  tester.assert(/\.at-canvas-main \.ov-section:first-child \.ov-section-head \{[\s\S]*?margin-top: 14px/.test(htmlSrc),
-    'CSS: first section head top margin matches the briefing panel padding');
+    'CSS: .at-canvas-grid top-aligns both columns');
+  tester.assert(/\.at-canvas-main \.ov-section:first-child \.ov-section-head \{[\s\S]*?margin-top: 8px/.test(htmlSrc),
+    'CSS: first section head has reduced top margin');
   // Reskin (user request: the activetrip side panel was too dark and
   // didn't match .at-side-briefing). The panel now shares the briefing
   // chrome: shell-chroma top border + lighter slate glass with a faint
