@@ -712,8 +712,8 @@ const tester = new SimpleTester();
     const { sandbox } = runSandbox({
       HydrationScenarioCalculator: hsc,
       mission_deployed_at: Date.now() - (30 * 60 * 1000),
+      atTimelineNextIntake: function () { return rows; },
     });
-    sandbox.window.atTimelineNextIntake = function () { return rows; };
     sandbox.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
       origin: 'Boulder', destination: 'Flatiron', startDate: '2026-11-18T13:48', durationDays: 1, activity: 'hike',
     }));
@@ -756,13 +756,13 @@ const tester = new SimpleTester();
     const { sandbox } = runSandbox({
       HydrationScenarioCalculator: hsc,
       mission_deployed_at: Date.now() - (30 * 60 * 1000),
+      atTimelineNextIntake: function () {
+        return [{
+          at: Date.now() + (57 * 60 * 1000), mins: 57, kind: 'food', amountMl: 0,
+          label: 'Eat Trail mix', key: 'advice-food-1-0',
+        }];
+      },
     });
-    sandbox.window.atTimelineNextIntake = function () {
-      return [{
-        at: Date.now() + (57 * 60 * 1000), mins: 57, kind: 'food', amountMl: 0,
-        label: 'Eat Trail mix', key: 'advice-food-1-0',
-      }];
-    };
     const slot = createMockElement('div');
     sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
       { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
@@ -791,17 +791,19 @@ const tester = new SimpleTester();
       normalizeScenario: (sc) => sc,
       calculate: () => ({ totalWater: 0.2, electrolytes: 1, foodKg: 0.06, people: [] }),
     };
+    // Stubs ride the sandbox's own globals table, not a `window.X =` write
+    // (window-namespace gate).
     const { sandbox } = runSandbox({
       HydrationScenarioCalculator: hsc,
       mission_deployed_at: Date.now() - (30 * 60 * 1000),
+      atDeriveTripState: function () { return 'pre-deploy'; },
+      atTimelineNextIntake: function () {
+        return [
+          { at: Date.now() + (57 * 60 * 1000), mins: 57, kind: 'water', amountMl: 80, label: 'Drink 80 ml', key: 'advice-water-1-80' },
+          { at: Date.now() + (57 * 60 * 1000), mins: 57, kind: 'food', amountMl: 0, label: 'Eat', key: 'advice-food-1-0' },
+        ];
+      },
     });
-    sandbox.window.atDeriveTripState = function () { return 'pre-deploy'; };
-    sandbox.window.atTimelineNextIntake = function () {
-      return [
-        { at: Date.now() + (57 * 60 * 1000), mins: 57, kind: 'water', amountMl: 80, label: 'Drink 80 ml', key: 'advice-water-1-80' },
-        { at: Date.now() + (57 * 60 * 1000), mins: 57, kind: 'food', amountMl: 0, label: 'Eat', key: 'advice-food-1-0' },
-      ];
-    };
     const slot = createMockElement('div');
     sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
       { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
@@ -844,6 +846,41 @@ const tester = new SimpleTester();
       '...and lists the places on a route the draft only references by id');
     t.assert(html.indexOf('Rock tank') !== -1,
       '...including every placed point, read despite the saved route spelling lon as lng');
+  });
+
+  // The summary must state the SAME break counts the briefing timeline lists
+  // (user request 2026-11-26: "mention how many breaks … it always needs to be
+  // in synched with the timeline"): two drink rows and two meal rows there mean
+  // two here.
+  await tester.group('17. Break counts come from the timeline', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ totalWater: 0.2, electrolytes: 1, foodKg: 0.06, people: [] }),
+    };
+    let asked = 0;
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      atTimelineIntakeCounts: function () {
+        asked++;
+        return { water: 2, food: 2, electrolyte: 1, total: 5 };
+      },
+    });
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.036, lon: -3.036, name: 'Cedar Spring', type: 'waypt', pointType: 'water' },
+    ] });
+    const html = slot.innerHTML;
+    t.assert(asked > 0, 'the card asks the timeline for its intake rows');
+    const waterStart = html.indexOf('class="wr-fuel-tile wr-fuel-tile--water"');
+    const waterTile = html.slice(waterStart, html.indexOf('wr-fuel-tile--salt', waterStart));
+    t.assert(/2 drink breaks/.test(waterTile), 'the water tile states the 2 drink breaks (got ' + waterTile + ')');
+    const foodStart = html.indexOf('class="wr-fuel-tile wr-fuel-tile--food"');
+    const foodTile = html.slice(foodStart, html.indexOf('wr-fuel-tile--resupply', foodStart));
+    t.assert(/<span class="wr-fuel-val">2<\/span>/.test(foodTile), 'the food tile states the 2 meal breaks');
+    t.assert(/Meal breaks/.test(foodTile), '...labelled as meal breaks');
   });
 
   const success = tester.report();

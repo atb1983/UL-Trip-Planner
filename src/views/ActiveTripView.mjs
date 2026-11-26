@@ -10353,6 +10353,34 @@ function atTimelineNextIntake(nowMs, limit) {
 }
 window.atTimelineNextIntake = atTimelineNextIntake;
 
+// ── How many intake breaks the timeline PLANS, per kind ─────────────────
+// The dashboard's trip summary stated a water carry and a food weight but never
+// said how many times the plan expects a break (user report 2026-11-26: "mention
+// how many breaks … it always needs to be in synched with the timeline").
+// `atTimelineNextIntake` deliberately collapses to the NEXT row of each kind, so
+// it can never answer a count; this seam counts the SAME rows the briefing
+// timeline lists, which is the definition of "in sync" — one builder, one list.
+// Logged/taken rows are still breaks the plan contains, so the count is of the
+// PLAN, not of what is left (a summary of the trip, not of the remainder).
+function atTimelineIntakeCounts() {
+  try {
+    var draft = atReadRawTripDraft() || {};
+    var cs = atLoadConfirmState() || {};
+    var rows = atBuildTripTimelineRows(draft, cs, Date.now(), null) || [];
+    var out = { water: 0, food: 0, electrolyte: 0, total: 0 };
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (!row || row.kind !== 'intakeAdvice') continue;
+      var k = String((row.vars && row.vars.kind) || 'intake');
+      if (out[k] == null) out[k] = 0;
+      out[k]++;
+      out.total++;
+    }
+    return out;
+  } catch (_) { return null; }
+}
+window.atTimelineIntakeCounts = atTimelineIntakeCounts;
+
 // Follow a mark back to its row: the Timeline tab, then the row the mark was
 // derived from. The surface may not be mounted yet (a dashboard bar can be the
 // caller), so this retries briefly rather than dropping the tap, and the row
