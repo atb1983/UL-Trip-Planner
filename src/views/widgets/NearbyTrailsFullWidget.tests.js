@@ -138,6 +138,13 @@ const tester = new SimpleTester();
       && all.indexOf('data-ntf-filter="shelter"') !== -1
       && all.indexOf('data-ntf-filter="food"') !== -1, 'one pill per present type');
     t.assert(all.indexOf('data-ntf-filter="camp"') === -1, 'and none for a type no place has');
+    // Per-pill counts (user request): every pill states how many places it
+    // holds before it is pressed, counted from the full list.
+    const pillCounts = (all.match(/ntf-pill-count">(\d+)</g) || []);
+    t.assert(pillCounts.length === 4, 'every pill carries a count badge (got ' + pillCounts.length + ')');
+    t.assert(pillCounts[0] === 'ntf-pill-count">3<', 'the All pill states the total');
+    t.assert(pillCounts.slice(1).every((s) => s === 'ntf-pill-count">1<'),
+      'each type pill states its own count (got ' + pillCounts.join(',') + ')');
     const only = sandbox.nearbyTrailsFullHtml({}, 'water');
     t.assert(listCalls[listCalls.length - 1] === 'water', 'the chosen type reaches the shared list seam');
     t.assert(only.indexOf('Cedar Spring') !== -1 && only.indexOf('Ridge Hut') === -1,
