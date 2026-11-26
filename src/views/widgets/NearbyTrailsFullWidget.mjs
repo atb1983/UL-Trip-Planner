@@ -171,6 +171,18 @@ function nearbyTrailsFullOpenMap(props, type) {
   var data = _ntfData(props);
   var visible = _ntfFilter(data.pois, String(type || ''));
   if (!visible.length) return false;
+  // SAME view as the rail's Map tab (user request): that tab opens the trip's
+  // route on the read-only full MapPanel through `globalOpenActiveTripMap`,
+  // which owns the route seeding and the view-only decision. Use it whenever a
+  // deployed route exists; the POI-framed mount below is the fallback for a
+  // boot with no active trip (preview/export harness).
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalOpenActiveTripMap === 'function') {
+      var r = (typeof window.globalGetActiveTripRoute === 'function') ? window.globalGetActiveTripRoute() : null;
+      var hasRoute = !!(r && ((Array.isArray(r.waypoints) && r.waypoints.length) || r.routeId));
+      if (hasRoute) { window.globalOpenActiveTripMap(); return true; }
+    }
+  } catch (_) { /* fall through to the framed mount */ }
   var base = data.base;
   var wps = [];
   if (base && typeof base.lat === 'number' && typeof base.lon === 'number') {

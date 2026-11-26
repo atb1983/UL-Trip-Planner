@@ -154,6 +154,16 @@ const tester = new SimpleTester();
   });
 
   await tester.group('5. The map door is READ-ONLY and frames base + places', (t) => {
+    // Preferred path: the rail Map tab's own seam, when a deployed route
+    // exists (user request: "show the same as when we tap" the Map rail tab).
+    const rail = runSandbox();
+    let railCalls = 0;
+    rail.sandbox.globalGetActiveTripRoute = () => ({ routeId: 'r1', waypoints: [{ lat: 1, lon: 2 }] });
+    rail.sandbox.globalOpenActiveTripMap = () => { railCalls += 1; };
+    t.assert(rail.sandbox.nearbyTrailsFullOpenMap({}, '') === true, 'the rail seam reports success');
+    t.assert(railCalls === 1, 'the trip route opens through the SAME seam as the Map rail tab');
+    t.assert(rail.panelCalls.length === 0, 'and no second, POI-framed map is mounted beside it');
+
     const { sandbox, panelCalls } = runSandbox();
     t.assert(sandbox.nearbyTrailsFullOpenMap({}, '') === true, 'opening the map reports success');
     const call = panelCalls[0] || {};
