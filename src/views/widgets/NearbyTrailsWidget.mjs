@@ -1366,18 +1366,29 @@ function _openPoiOnMap(base, poi) {
       name: base.name || _t('widget.nearbyTrails.baseHome', 'Home base')
     });
   }
+  // `lat`/`lon`/`name` travel beside the pair because that is how the map's
+  // read-only drill-in names the place it was opened on (DiscoveryPanel does
+  // the same). The PLACE itself rides `focusPois`, never `waypoints`: it is
+  // already a row in the panel's own POI list, and seeding it as a stop
+  // listed and painted the same place twice (user report 2026-11-26).
+  var mapProps = {
+    readOnly: true, waypoints: wps,
+    focusPois: [{ lat: poi.lat, lon: poi.lon, name: String(poi.name || ''), pointType: poi.pointType || '' }],
+    lat: poi.lat, lon: poi.lon, name: String(poi.name || '')
+  };
+  // FULL modal map, not the condensed right-panel card (user request): a POI
+  // row is a "show me where this is" action, and the framed place needs the
+  // room. The registry-backed inspector is the seam that can mount fullscreen;
+  // the condensed `globalShowPanel` stays as the fallback for early boot.
+  try {
+    if (typeof window !== 'undefined' && window.globalRightInspector
+        && typeof window.globalRightInspector.mountPanel === 'function') {
+      if (window.globalRightInspector.mountPanel('map', mapProps, { push: true, fullscreen: true }) !== false) return true;
+    }
+  } catch (_) { /* fall through to the condensed panel */ }
   try {
     if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-      // `lat`/`lon`/`name` travel beside the pair because that is how the map's
-      // read-only drill-in names the place it was opened on (DiscoveryPanel does
-      // the same). The PLACE itself rides `focusPois`, never `waypoints`: it is
-      // already a row in the panel's own POI list, and seeding it as a stop
-      // listed and painted the same place twice (user report 2026-11-26).
-      if (window.globalShowPanel('map', {
-        readOnly: true, waypoints: wps,
-        focusPois: [{ lat: poi.lat, lon: poi.lon, name: String(poi.name || ''), pointType: poi.pointType || '' }],
-        lat: poi.lat, lon: poi.lon, name: String(poi.name || '')
-      })) return true;
+      if (window.globalShowPanel('map', mapProps)) return true;
     }
   } catch (_) { /* fall through to the picker map */ }
   try {

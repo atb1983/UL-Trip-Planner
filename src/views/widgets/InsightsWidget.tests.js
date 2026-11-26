@@ -1043,6 +1043,35 @@ async function runTests() {
       'pitch plugin off ⇒ no poor-pitch advisory (got ' + (adv && adv.map(function (a) { return a.title; }).join(' | ')) + ')');
   });
 
+  await tester.group('rain row carries a date/time badge even when no hour BEATS the current %', (t) => {
+    // User report: the hazards-review dialog showed the cold row with its
+    // 🕐 date/time chip and the rain row without one. The current reading was
+    // also the window's worst, so no hour ever "exceeded" it and the peak
+    // moment stayed null. An hour that MATCHES the reading is the same
+    // condition with a clock — adopt it (the cold row's own rule).
+    const AT_MS = new Date(2026, 10, 26, 22, 9, 0).getTime();
+    const sb = buildSandbox({ storage: { 'td_shell_designer_draft': '{"origin":"Test"}' } });
+    sb.sandbox.window.WeatherHazards = {
+      resolveSlotWhen: function () { return AT_MS; },
+      dateKeyOfDate: function () { return '2026-11-26'; },
+      relationForTime: function () { return 'in'; },
+      tripWindowFromDraft: function () { return null; },
+      hazardTimeLabel: function (h) { return (h && h.whenMs === AT_MS) ? 'Thu Nov 26 22:09' : ''; }
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const adv = sb.sandbox.window.InsightsWidgetAdvisories.derive({ origin: 'Test' }, {
+      current: { wind: 5, temp: 12, rain: 75, feel: 12, uvi: 1 },
+      days: [{
+        dt: new Date(2026, 10, 26).getTime() / 1000,
+        hourly: [{ time: '22:09', slot: { temp: 12, rain: 75, wind: 5 } }]
+      }]
+    });
+    const rainRow = adv.find ? adv.find(function (a) { return a.title && a.title.indexOf('High rain probability 75%') !== -1; }) : null;
+    t.assert(!!rainRow, 'rain advisory derived');
+    t.assert(!!rainRow && rainRow.whenMs === AT_MS,
+      'the row knows WHEN the rain peaks (got ' + (rainRow && rainRow.whenMs) + ')');
+  });
+
   await tester.group('out-of-window hazards: ONE card per kind, titled with its TIME', (t) => {
     // User report: nine stacked cards reading "🌧️ Later today: Heavy rain up to
     // 86%" / "77%" / "61%" … — no time anywhere, and one card per hourly slot.

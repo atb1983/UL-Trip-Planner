@@ -538,6 +538,11 @@ import {
             if (typeof d.peak.rain === 'number' && d.peak.rain > rain) {
               rain = parseInt(d.peak.rain, 10);
               rainPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(d.peak, dKey) : null;
+            } else if (rainPeakMs == null && rain > 0 && typeof d.peak.rain === 'number' && Math.round(d.peak.rain) === rain) {
+              // An EQUAL reading carries the clock the current block cannot
+              // (same rule as the cold row): adopt it rather than leave
+              // "High rain probability 75%" without its moment.
+              rainPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(d.peak, dKey) : null;
             }
             if (typeof d.peak.precipMm === 'number' && d.peak.precipMm > precipMm) precipMm = d.peak.precipMm;
             if (typeof d.peak.snowMm === 'number' && d.peak.snowMm > snowMm) snowMm = d.peak.snowMm;
@@ -554,6 +559,8 @@ import {
           }
           if (typeof d.start.rain === 'number' && d.start.rain > rain) {
             rain = parseInt(d.start.rain, 10);
+            rainPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(d.start, dKey) : null;
+          } else if (rainPeakMs == null && rain > 0 && typeof d.start.rain === 'number' && Math.round(d.start.rain) === rain) {
             rainPeakMs = (_whI && typeof _whI.resolveSlotWhen === 'function') ? _whI.resolveSlotWhen(d.start, dKey) : null;
           }
           if (typeof d.start.uvi === 'number' && (uvi === null || d.start.uvi > uvi)) uvi = parseFloat(d.start.uvi);
@@ -599,6 +606,12 @@ import {
             if (typeof hs.rain === 'number' && hs.rain > rain) {
               rain = parseInt(hs.rain, 10);
               rainPeakMs = (typeof hMs === 'number' && isFinite(hMs)) ? hMs : rainPeakMs;
+            } else if (rainPeakMs == null && rain > 0 && typeof hs.rain === 'number'
+                && Math.round(hs.rain) === rain && typeof hMs === 'number' && isFinite(hMs)) {
+              // An hour that MATCHES the current reading is the same condition
+              // with a clock the current block lacks — adopt it so the rain
+              // advisory can state its date/time instead of dropping the chip.
+              rainPeakMs = hMs;
             }
             if (typeof hs.precipMm === 'number' && hs.precipMm > precipMm) precipMm = hs.precipMm;
             if (typeof hs.snowMm === 'number' && hs.snowMm > snowMm) snowMm = hs.snowMm;
