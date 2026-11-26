@@ -31,20 +31,20 @@ function globalGetLocationInputHtml(config = {}) {
     ? window.parent.globalIsMapPluginEnabled()
     : (typeof window.globalIsMapPluginEnabled === 'function' ? window.globalIsMapPluginEnabled() : true);
   const mapBtnHtml = isMapPluginEnabled
-    ? `<button type="button" id="${prefix}-map-btn" class="location-input-icon-style" aria-label="Pick location on map" style="font-size: 18px; color: var(--accent); cursor: pointer; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: transparent; opacity: 0.45;" title="View on map (validate the location first)">🌍</button>`
+    ? `<button type="button" id="${prefix}-map-btn" class="location-input-icon-style" aria-label="${(window.globalT&&window.globalT('locationInput.pickOnMap','Pick location on map'))||'Pick location on map'}" style="font-size: 18px; color: var(--accent); cursor: pointer; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: transparent; opacity: 0.45;" title="${(window.globalT&&window.globalT('locationInput.viewOnMapValidate','View on map (validate the location first)'))||'View on map (validate the location first)'}">🌍</button>`
     : '';
 
   return `
     <div id="${prefix}-input-wrapper" style="flex: 1; width: 100%; display: flex; gap: 10px; align-items: center; background: rgba(0, 0, 0, 0.4); padding: 4px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1); height: ${height}; position: relative; transition: all 0.3s ease;">
-      <span id="${prefix}-input-status" class="location-input-status" data-status="search" role="status" aria-live="polite" aria-label="Search for a location">
+      <span id="${prefix}-input-status" class="location-input-status" data-status="search" role="status" aria-live="polite" aria-label="${(window.globalT&&window.globalT('locationInput.searchAria','Search for a location'))||'Search for a location'}">
         <span id="${prefix}-input-type-icon" class="location-input-icon-style" aria-hidden="true">🔍</span>
-        <span id="${prefix}-input-status-label" class="location-input-status-label">Search</span>
+        <span id="${prefix}-input-status-label" class="location-input-status-label">${(window.globalT&&window.globalT('locationInput.searchLabel','Search'))||'Search'}</span>
       </span>
       <input type="text" id="${prefix}-in" placeholder="${placeholder}" class="location-input" autocomplete="off" value="${val}"
              style="flex: 1; background: transparent !important; border: none !important; color: var(--text-primary); font-size: 15px; outline: none; padding: 0; height: 100%;">
-      <button type="button" id="${prefix}-clear-btn" class="location-input-icon-style" aria-label="Clear location" style="color: var(--text-tertiary); display: ${val ? 'inline-flex' : 'none'}; align-items: center; justify-content: center; cursor: pointer; line-height: 1; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: transparent;">&times;</button>
+      <button type="button" id="${prefix}-clear-btn" class="location-input-icon-style" aria-label="${(window.globalT&&window.globalT('locationInput.clear','Clear location'))||'Clear location'}" style="color: var(--text-tertiary); display: ${val ? 'inline-flex' : 'none'}; align-items: center; justify-content: center; cursor: pointer; line-height: 1; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: transparent;">&times;</button>
       <div aria-hidden="true" style="width: 1px; height: 20px; background: rgba(255,255,255,0.1); margin: 0 5px;"></div>
-      <button type="button" id="${prefix}-gps-btn" class="location-input-icon-style" aria-label="Use my current location" style="font-size: 20px; color: var(--accent); cursor: pointer; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: transparent;" title="Use GPS Location">𖦏</button>
+      <button type="button" id="${prefix}-gps-btn" class="location-input-icon-style" aria-label="${(window.globalT&&window.globalT('locationInput.useMyLocation','Use my current location'))||'Use my current location'}" style="font-size: 20px; color: var(--accent); cursor: pointer; width: 44px; height: 44px; padding: 0; margin: 0; border: 0; background: transparent;" title="${(window.globalT&&window.globalT('locationInput.useGps','Use GPS Location'))||'Use GPS Location'}">𖦏</button>
       ${mapBtnHtml}
       <button type="button" id="${prefix}-validate-btn" style="width: auto; padding: 0 10px; height: 32px; font-size: 9px; margin: 0; background: var(--surface); border: 1px solid var(--border); color: var(--text-primary); border-radius: 6px; font-weight: 800; line-height: 32px; cursor: pointer;">${btnLabel}</button>
     </div>
