@@ -711,6 +711,27 @@ import {
     } catch (_) { /* quota / private mode — the toggle itself still worked */ }
   }
   var _poisVisible = _readPoisVisible();
+  // "Near this route" filter (user request 2026-11-26): a PERSISTED device
+  // preference, unlike the per-type chips below — the ask was that the pill is
+  // remembered. It narrows the saved-place library to the places the shared
+  // `RouteUiHelpers.routePoisNearby` rule (300 m to the route LINE) counts, so
+  // this tab, the Saved Routes detail row and the Nearby Trails card answer the
+  // same question with one radius and one rule.
+  var POI_NEAR_ROUTE_KEY = 'td_map_poi_near_route';
+  function _readNearRouteOnly() {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (!st || typeof st.get !== 'function') return false;
+      return st.get(POI_NEAR_ROUTE_KEY, false) === true;
+    } catch (_) { return false; }
+  }
+  function _persistNearRouteOnly(on) {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (st && typeof st.set === 'function') st.set(POI_NEAR_ROUTE_KEY, !!on);
+    } catch (_) { /* quota / private mode — the pill itself still worked */ }
+  }
+  var _nearRouteOnly = _readNearRouteOnly();
   // Per-TYPE marker filter (user request). Session-scoped on purpose, like
   // `_poisVisible` above: the pre-v2 map persisted a hidden-type list per route
   // (`mp_hiddenPointTypes`) and it was removed deliberately — a map filter is a
@@ -1077,6 +1098,66 @@ import {
     return !!_hiddenPoiTypes[_poiTypeFilterKey(poi)];
   }
 
+  /** The route's own coordinates — the line the nearby rule measures against.
+   *  Only points with usable numbers count: a half-typed waypoint must not turn
+   *  a distance into NaN and silently drop every place. */
+  function _routeLinePoints() {
+    var wps = (_panelState && _panelState.waypoints) || [];
+    var out = [];
+    for (var i = 0; i < wps.length; i++) {
+      var lat = Number(wps[i] && wps[i].lat);
+      var lon = Number(wps[i] && wps[i].lon);
+      if (isFinite(lat) && isFinite(lon)) out.push({ lat: lat, lon: lon });
+    }
+    return out;
+  }
+
+  /** Is there a route LINE to be near? Two points, so the rule measures the legs
+   *  between them and not just a single stop. */
+  function _canFilterNearRoute() {
+    return _routeLinePoints().length >= 2;
+  }
+
+  /** The shared nearby radius, in km (300 m unless the helper is absent). */
+  function _poiNearRadiusKm() {
+    var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    return (helpers && typeof helpers.POI_NEARBY_MAX_KM === 'number')
+      ? helpers.POI_NEARBY_MAX_KM : 0.3;
+  }
+
+  /** Does the SHARED rule count this place as near the route? Asks
+   *  `routePoisNearby` with a one-place list rather than re-deriving a distance
+   *  here: a second implementation is a second answer, and the whole point of
+   *  the pill is that this tab and the trip summary agree. */
+  function _isPoiNearRoute(poi) {
+    if (!poi) return false;
+    var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (!helpers || typeof helpers.routePoisNearby !== 'function') return false;
+    var points = _routeLinePoints();
+    if (points.length < 2) return false;
+    try { return helpers.routePoisNearby(points, [poi]).length > 0; } catch (_) { return false; }
+  }
+
+  /** True when this place survives the "near route" pill. A remembered pill in a
+   *  state with no route line (cleared route, a single stop) filters NOTHING: a
+   *  stored preference must never blank the tab, and the pill is not offered in
+   *  that state at all. */
+  function _poiPassesNearRoute(poi) {
+    if (!_nearRouteOnly) return true;
+    if (!_canFilterNearRoute()) return true;
+    return _isPoiNearRoute(poi);
+  }
+
+  /** How many saved places the nearby rule counts for this route. */
+  function _poisNearRouteCount() {
+    var total = 0;
+    var pois = (_panelState && _panelState.pois) || [];
+    for (var i = 0; i < pois.length; i++) {
+      if (_isPoiNearRoute(pois[i])) total++;
+    }
+    return total;
+  }
+
   /** Fold a string for name matching: case-insensitive AND accent-insensitive,
    *  so "penon" finds "Peñón" and "SIERRA" finds "Sierra Nevada". NFD splits a
    *  composed letter into base + combining mark and the range strip removes the
@@ -1241,7 +1322,12 @@ import {
       if (counts[key] === undefined) { counts[key] = 0; keys.push(key); }
       counts[key]++;    }
     var i;
-    for (i = 0; i < _panelState.pois.length; i++) count(_panelState.pois[i]);
+    // Chips count what the pill currently SHOWS: a type whose places are all far
+    // from the route must not advertise a count the list cannot produce.
+    for (i = 0; i < _panelState.pois.length; i++) {
+      if (!_poiPassesNearRoute(_panelState.pois[i])) continue;
+      count(_panelState.pois[i]);
+    }
     var wps = _panelState.waypoints;
     for (i = 0; i < wps.length; i++) {
       // A ROUTING stop is part of the route, not a POI pin: its marker is the
@@ -1294,14 +1380,29 @@ import {
     for (var s = 0; s < staleKeys.length; s++) {
       if (!present[staleKeys[s]]) delete _hiddenPoiTypes[staleKeys[s]];
     }
-    if (facets.length < 2 || !_poisVisible) {
+    // The nearby pill lives on the same row but answers a different question,
+    // so the row shows whenever EITHER has something to offer — a route with one
+    // saved place and one type still deserves the pill.
+    var nearAvailable = _poisVisible && _canFilterNearRoute();
+    if (!nearAvailable && (facets.length < 2 || !_poisVisible)) {
       row.innerHTML = '';
       row.hidden = true;
       return;
     }
     row.hidden = false;
+    var nearChip = '';
+    if (nearAvailable) {
+      var nearOn = !!_nearRouteOnly;
+      nearChip = '<button type="button" class="mp-poi-filter mp-poi-filter--near' + (nearOn ? ' active' : ' off') + '"'
+        + ' data-poi-near-filter="1" aria-pressed="' + (nearOn ? 'true' : 'false') + '"'
+        + ' title="' + _escM(_t('panel.map.filterNearRouteTitle', 'Only places within {m} m of the route').replace('{m}', String(Math.round(_poiNearRadiusKm() * 1000)))) + '">'
+        + '<span class="mp-poi-filter-ico" aria-hidden="true">' + _mpPoiTypeIconSvg('route') + '</span> '
+        + _escM(_t('panel.map.filterNearRoute', 'Near route'))
+        + ' <span class="mp-poi-filter-n">' + _poisNearRouteCount() + '</span></button>';
+    }
     var anyHidden = Object.keys(_hiddenPoiTypes).length > 0;
-    var h = '<button type="button" class="mp-poi-filter mp-poi-filter--all' + (anyHidden ? ' off' : ' active') + '"'
+    var h = nearChip
+      + '<button type="button" class="mp-poi-filter mp-poi-filter--all' + (anyHidden ? ' off' : ' active') + '"'
       + ' data-poi-type-filter="*" aria-pressed="' + (anyHidden ? 'false' : 'true') + '"'
       + ' title="' + _escM(_t('panel.map.filterShowAll', 'Show every type')) + '">'
       + _escM(_t('panel.map.filterAll', 'All')) + '</button>';
@@ -1320,6 +1421,27 @@ import {
 
   /** A chip press: flip that bucket, or clear every filter with the All chip. */
   function _onPoiFilterClick(e, row) {
+    // The nearby pill narrows BOTH the rows and the pins (it is a "show me only
+    // what is near the route" question, not a marker styling choice like the
+    // type chips, which only hide pins), so it repaints the sidebar as well.
+    var nearBtn = e && e.target && typeof e.target.closest === 'function'
+      ? e.target.closest('[data-poi-near-filter]') : null;
+    if (nearBtn && typeof nearBtn.getAttribute === 'function'
+      && nearBtn.getAttribute('data-poi-near-filter') === null) nearBtn = null;
+    if (nearBtn) {
+      _nearRouteOnly = !_nearRouteOnly;
+      _persistNearRouteOnly(_nearRouteOnly);
+      _renderWaypointList();
+      _renderPoiMarkers();
+      _renderWaypointMarkers();
+      // The row was rebuilt around the click, so focus returns to the same pill
+      // or a keyboard user is dropped at the top of the document.
+      var rebuilt = _slotEl ? _slotEl.querySelector('[data-poi-near-filter]') : null;
+      if (rebuilt && typeof rebuilt.focus === 'function') {
+        try { rebuilt.focus({ preventScroll: true }); } catch (_) {}
+      }
+      return;
+    }
     var btn = e && e.target && typeof e.target.closest === 'function'
       ? e.target.closest('[data-poi-type-filter]') : null;
     if (!btn) return;
@@ -3063,6 +3185,7 @@ import {
       // AND map pins"): a pin with no row beside it cannot be found, and a
       // search that leaves the map unchanged is not a search.
       if (!_poiNameMatches(poi.name)) continue;
+      if (!_poiPassesNearRoute(poi)) continue;
       drawn = true;
       var info = _pointTypeInfo(poi);
       var tip = window.mapLeaflet.waypointTooltipHtml({
@@ -3360,7 +3483,9 @@ import {
     var shownPoiWps = [];
     var sg, spw;
     for (sg = 0; sg < _panelState.pois.length; sg++) {
-      if (_poiNameMatches(_panelState.pois[sg].name || _t('panel.map.poiLabel', 'POI'))) shownGlobal.push(_panelState.pois[sg]);
+      if (!_poiNameMatches(_panelState.pois[sg].name || _t('panel.map.poiLabel', 'POI'))) continue;
+      if (!_poiPassesNearRoute(_panelState.pois[sg])) continue;
+      shownGlobal.push(_panelState.pois[sg]);
     }
     for (spw = 0; spw < poiWps.length; spw++) {
       if (_poiNameMatches(poiWps[spw].wp.name || 'Waypoint')) shownPoiWps.push(poiWps[spw]);
@@ -3373,7 +3498,7 @@ import {
     // the rows beneath it while a query is active; the un-narrowed total moves
     // to the live region instead ("2 of 7 POIs shown").
     if (poiCountEl) {
-      poiCountEl.textContent = String(searching
+      poiCountEl.textContent = String((searching || (_nearRouteOnly && _canFilterNearRoute()))
         ? (shownGlobal.length + shownPoiWps.length)
         : (_panelState.pois.length + poiWps.length));
     }
@@ -3497,6 +3622,13 @@ import {
       poiH = '<div class="mp-empty"><div class="mp-empty-ico">' + ((window.UL_ICONS || {}).svgCamp || '') + '</div>'
         + '<div class="mp-empty-title" data-i18n="panel.map.noPois">No points of interest yet</div>'
         + '<div class="mp-empty-desc" data-i18n="panel.map.noPoisDesc">Tag waypoints as POIs using the ⋮ menu.</div>'
+        + '</div>';
+    } else if (_nearRouteOnly && _canFilterNearRoute() && !shownGlobal.length && !shownPoiWps.length) {
+      // The nearby pill hid everything: name the pill and the way out, instead of
+      // the search copy (which would blame a query nobody typed).
+      poiH = '<div class="mp-empty mp-search-empty"><div class="mp-empty-ico">' + ICO_SEARCH + '</div>'
+        + '<div class="mp-empty-title">' + _escM(_t('panel.map.poiNearEmpty', 'No places within {m} m of this route').replace('{m}', String(Math.round(_poiNearRadiusKm() * 1000)))) + '</div>'
+        + '<div class="mp-empty-desc">' + _escM(_t('panel.map.poiNearEmptyDesc', 'Turn off Near route to see every point of interest.')) + '</div>'
         + '</div>';
     } else if (!shownGlobal.length && !shownPoiWps.length) {
       // Non-empty tab, nothing matching the query: say WHICH query, and point at
