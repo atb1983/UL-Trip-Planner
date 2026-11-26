@@ -517,7 +517,7 @@ function _trailReturnProjection(draft, params, progress) {
 // all morning (user request 2026-11-21: "don't show … if it is too far in the
 // future"). The row appears inside the last six hours of light — early enough
 // to plan the evening, late enough that it is about THIS day's evening.
-var SUN_ROW_MAX_LEFT_MINS = 6 * 60;
+var SUN_ROW_MAX_LEFT_MINS = 60;
 
 function _tripStartsAfterToday(draft, nowMs) {
   try {
@@ -911,9 +911,8 @@ function _tdccHasHeadlamp() {
 
 function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs, opts) {
   opts = opts || {};
-  // A host may want a TIGHTER window than the card's six-hour heads-up (the
-  // Trip Route inspector asks for the last hour only). Default is the card's
-  // own constant, so every existing caller keeps its behaviour.
+  // Default: show the sunset countdown only in the last hour. A host may
+  // override with opts.maxSunsetLeftMins.
   var maxLeft = (typeof opts.maxSunsetLeftMins === 'number' && isFinite(opts.maxSunsetLeftMins))
     ? opts.maxSunsetLeftMins : SUN_ROW_MAX_LEFT_MINS;
   var _sunRowsRelevant = !_tripStartsAfterToday(draft, nowMs);
