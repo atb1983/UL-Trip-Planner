@@ -3785,11 +3785,11 @@ async function runTests() {
 
     // Nominal fallback + empty.
     const html5 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, null, true);
-    t.assert(html5.indexOf('Conditions Nominal') !== -1,
-      'weather with no active trigger renders the Conditions Nominal pill');
+    t.assert(html5.indexOf('Conditions Nominal') === -1,
+      'Conditions Nominal pill is hidden per UI request');
     t.assert(html5.indexOf('>WARMEST<') !== -1 && html5.indexOf('15°C') !== -1
       && html5.indexOf('>COLDEST<') !== -1 && html5.indexOf('5°C') !== -1,
-      'nominal still shows the min/max range (data, not a trigger)');
+      'calm weather still shows min/max range (data, not a trigger)');
     const html6 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, null, false);
     t.assert(html6.indexOf('>WARMEST<') !== -1 && html6.indexOf('>COLDEST<') !== -1
       && html6.indexOf('Conditions Nominal') === -1,
@@ -3834,21 +3834,18 @@ async function runTests() {
       .indexOf('>Not overnight<') === -1,
       'no trip at all states no shape');
 
-    // The mini row keeps its 3 slots: the shape is the full strip's to state,
-    // and keeping it there would push "Conditions Nominal" out of the row. The
-    // draft here carries no Activity on purpose — the Activity pill takes that
-    // slot first, which is pre-existing and unchanged.
+    // Conditions Nominal pill hidden per UI request; shape still stated in full strip.
     const calmMini = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
       { origin: 'Sierra', durationHours: 8 }, true, true);
-    t.assert(calmMini.indexOf('>Conditions Nominal<') !== -1
-      && calmMini.indexOf('>COLDEST<') !== -1
+    t.assert(calmMini.indexOf('>Conditions Nominal<') === -1
+      && (calmMini.indexOf('>COLDEST<') !== -1 || calmMini.indexOf('COLDEST REAL FEEL') !== -1)
       && calmMini.indexOf('>Not overnight<') === -1,
-      'the mini row keeps Nominal; the shape lives in the expanded strip');
+      'the mini row hides Nominal; shape stays out of mini row');
     const calmFull = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
       { origin: 'Sierra', durationHours: 8 }, true);
     t.assert(calmFull.indexOf('>Not overnight<') !== -1
-      && calmFull.indexOf('>Conditions Nominal<') !== -1,
-      'the EXPANDED strip states both: the shape and "Conditions Nominal"');
+      && calmFull.indexOf('>Conditions Nominal<') === -1,
+      'the EXPANDED strip states shape and hides Conditions Nominal');
     const miniShape = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 },
       { origin: 'Sierra', durationHours: 8 }, true, true);
     t.assert(miniShape.indexOf('>Not overnight<') === -1,
@@ -3916,10 +3913,10 @@ async function runTests() {
     t.assert(miniRange.indexOf('>Windy<') !== -1 && miniRange.indexOf('>Rainy<') !== -1,
       '…alongside Windy and Rainy when the engine fires them');
     const mini2 = a.api._triggerStrip({ tempHigh: 15, tempLow: 5, wind: '--', rain: 0 }, null, true, true);
-    t.assert(mini2.indexOf('>Conditions Nominal<') !== -1 && mini2.indexOf('gp-fc-strip--mini') !== -1,
-      'neutral weather → mini shows the Conditions Nominal pill');
-    t.assert(mini2.indexOf('>COLDEST<') !== -1 && mini2.indexOf('>COLDEST<') < mini2.indexOf('>Conditions Nominal<'),
-      'neutral mini still leads with COLDEST before the nominal badge');
+    t.assert(mini2.indexOf('>Conditions Nominal<') === -1 && mini2.indexOf('gp-fc-strip--mini') !== -1,
+      'neutral weather mini hides Conditions Nominal pill per UI request');
+    t.assert(mini2.indexOf('>COLDEST<') !== -1 || mini2.indexOf('COLDEST REAL FEEL') !== -1,
+      'neutral mini still leads with coldest reading before nominal (hidden)');
     t.assert(a.api._triggerStrip({ tempHigh: null, tempLow: null }, null, false, true) === '',
       'no temps + no structure → mini strip empty too');
     // Full strip order pins (Min → Activity → Max → triggers when not

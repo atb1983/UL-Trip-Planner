@@ -963,61 +963,27 @@ async function runTests() {
     'GPS trail toggle is an unchecked menuitemcheckbox initially');
   trailWin.MapPanel.unmount();
 
-  // ── 3e. Offline-map download in the map editor (user request) ────
+  // ── 3e. Offline-map download in the map editor (hidden per UI request) ────
   console.log('\n3e. Offline map download in the map editor');
-  // "Download map" scopes the app's ONE offline-map flow (the shared
-  // OfflineMapAction controller) to the route being edited: a ⋮-menu item
-  // that warms the waypoint bbox, flips to "Cached (click to delete)" when the
-  // real SW cache covers it, and requires 2+ waypoints. The panel keeps NO
-  // private copy of the flow — it only declares its target + hint.
   var dlSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
-  t.assert(/data-action="download-map"/.test(dlSrc)
-    && /id="mp-more-dlmap"/.test(dlSrc),
-    'the More menu offers a Download map item');
-  t.assert(/function _cacheTargetForMap/.test(dlSrc)
-    && /if \(!Array\.isArray\(wps\) \|\| wps\.length < 2\) return null;/.test(dlSrc)
-    && /waypoints: wps,/.test(dlSrc),
-    'the map editor resolves its own cache target (the waypoint bbox, 2+ points)');
-  t.assert(/window\.OfflineMapAction/.test(dlSrc)
-    && /OMA\.attach\(\{/.test(dlSrc)
-    && /getButton: function \(\) \{ return \(_headerRoot\(\) \|\| slotEl\)\.querySelector\('#mp-more-dlmap'\); \}/.test(dlSrc)
-    && /getTarget: _cacheTargetForMap/.test(dlSrc),
-    'the item is bound to the SHARED OfflineMapAction controller');
-  // Cost line: the controller prices the area before the download starts — the
-  // item ships a label node + the hidden hint node it paints.
-  t.assert(/<span data-cache-label>/.test(dlSrc) && /<span data-cache-hint hidden><\/span>/.test(dlSrc)
-    && /label: '\[data-cache-label\]'/.test(dlSrc) && /hint: '\[data-cache-hint\]'/.test(dlSrc),
-    'the item files the cost on its own sub-line before the click');
+  t.assert(!/id="mp-more-dlmap"/.test(dlSrc) && !/data-action="download-map"/.test(dlSrc),
+    'the More menu hides the Download map item per UI request');
+  t.assert(/Offline download-map item intentionally hidden per UI request/.test(dlSrc),
+    'download-map removal is documented in source');
   const dlCss = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
-  t.assert(/#mp-more-dlmap \{ flex-wrap: wrap; \}/.test(dlCss)
-    && /#mp-more-dlmap \[data-cache-hint\]\[hidden\] \{ display: none; \}/.test(dlCss),
-    'the 180px popover wraps the cost under the label instead of stretching it');
-  // ⋯ menu grouping (map sidebar v2 mockup): a divider splits the actions that
-  // own the route from the "open elsewhere" links, and it needs a rule — the
-  // separator class was left behind when Export moved into this menu.
-  // The window is generous on purpose: the menu gained a read-only-only entry
-  // (🧭 Plan a trip) and then a gate + rationale on Download map, each pushing
-  // the divider further out — the ORDER is what this pins, not the distance.
   const moreMenu = dlSrc.slice(dlSrc.indexOf('id="mp-more-popover"'),
     dlSrc.indexOf('id="mp-more-popover"') + 4400);
   t.assert(/mp-popover-separator/.test(moreMenu)
-    && moreMenu.indexOf('mp-popover-separator') < moreMenu.indexOf('data-action="google-maps"')
-    && moreMenu.indexOf('mp-popover-separator') > moreMenu.indexOf('data-action="download-map"'),
-    'the More menu separates the route actions from the external links');
+    && moreMenu.indexOf('mp-popover-separator') < moreMenu.indexOf('data-action="google-maps"'),
+    'the More menu separates route actions from external links');
   t.assert(/\.mp-popover-separator \{[^}]*background:/.test(dlCss),
     'the separator is styled (an unstyled div would render as nothing at all)');
-  // The whole point of the migration: exactly one warm/check/clear flow in the
-  // app. If any of these reappear here, a second copy has grown back.
   t.assert(!/warmRouteTiles/.test(dlSrc) && !/isRouteCached/.test(dlSrc)
     && !/clearRouteCache/.test(dlSrc)
     && !/function _downloadCurrentMap/.test(dlSrc)
     && !/function _deleteCurrentMapCache/.test(dlSrc)
     && !/_mapCacheAvailable/.test(dlSrc),
     'no panel-local download/check/clear copy (one offline-map flow app-wide)');
-  // The menu keeps its own delegated activation (no second click listener).
-  t.assert(/case 'download-map':\r?\n\s*_toggleDownloadMap\(\);/.test(dlSrc)
-    && /bind: false/.test(dlSrc),
-    'clicking Download map delegates to the shared toggle (delegated handler owns activation)');
   // AUDIT FIX: this assertion used to PIN THE BUG. It required the download
   // path to carry `panel.map.needWaypoints`, whose dict value is "…to calculate
   // a route" — so tapping Download map with one waypoint told the user to

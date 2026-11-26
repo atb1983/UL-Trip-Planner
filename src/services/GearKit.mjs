@@ -396,7 +396,7 @@ function triggerBadges(r, opts) {
   // whether the shape is known has not earned the claim.
   else if (opts.shapeKnown) add('&#9728;&#65039;', 'gear.trigger.notOvernight', 'Not overnight', '', '#fbbf24');
   if (opts.quickTrip) cond('&#9889;', 'gear.trigger.quickTrip', 'Quick Trip', '&le; 6 h', '#67e8f9');
-  if (opts.hasWeather && !condCount) add('&#127780;&#65039;', 'gear.trigger.nominal', 'Conditions Nominal', t('gear.trigger.noWeatherTriggers', 'No weather triggers'), '');
+  // "Conditions Nominal / No weather triggers" pill intentionally hidden per UI request.
   return out;
 }
 

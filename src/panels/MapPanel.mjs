@@ -1883,18 +1883,7 @@ import {
       // async every render). The shared OfflineMapAction controller paints the
       // label AND the area's cost ([data-cache-hint]) — the popover is only
       // 180px wide, so the price rides its own sub-line (see MapPanel.css).
-      // EDITOR ONLY (user request): warming an area is a WRITE — it stores
-      // tiles and records their window on the route's record
-      // (`_persistMapCacheHint`) — so a reader's map does not offer it. The
-      // saved route a viewer is reading already has its own Download / "💾
-      // Cached" control on the Saved Routes detail, which owns the record (and
-      // the F10 tile hint) for the flows that mean to change it.
-      // OFFLINE SUPPORT GATE: hide when offline support is disabled.
-      + ((_readOnlyMode || (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed())) ? '' :
-        '<div class="mp-popover-separator" role="separator"></div><div class="mp-popover-label">Offline</div><div class="mp-popover-item" data-action="download-map" id="mp-more-dlmap" role="menuitem" tabindex="0">'
-      + '<span data-cache-label><span aria-hidden="true">' + _mpSvg('download','⬇️') + '</span> ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
-      + '<span data-cache-hint hidden></span>'
-      + '</div>')
+      // Offline download-map item intentionally hidden per UI request.
       // The GPS breadcrumb recorder is an EDITING/tooling surface, so it stays
       // out of a viewer's menu — as does everything above it that writes
       // (Import, Download map); what a viewer keeps is Export and the

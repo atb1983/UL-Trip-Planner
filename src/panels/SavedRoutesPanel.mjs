@@ -570,6 +570,8 @@
     if (typeof window === 'undefined' || !window.OfflineMapAction
       || typeof window.OfflineMapAction.attach !== 'function') return null;
     if (_detailCacheAction) return _detailCacheAction;
+    // Hidden by UI request; skip binding when the CTA is absent.
+    if (!slotEl.querySelector('#sr-cache-btn')) return null;
     _detailCacheAction = window.OfflineMapAction.attach({
       getButton: function () { return slotEl.querySelector('#sr-cache-btn'); },
       label: '[data-cache-label]',
@@ -1233,21 +1235,8 @@
       '<span class="route-id">#' + _esc((route.id || '000').substring(0, 7)) + '</span>' +
       '</div>' +
       '<div class="sr-detail-actions">' +
-      // Offline-map CTA sits FIRST (user request) — the route's map area is
-      // the most-used action on a saved route, and it keeps the two
-      // destructive/secondary buttons together on the right. The label +
-      // warming spinner are the SHARED OfflineMapAction controller's paint
-      // targets (see _cacheActionForDetail): it owns the wording, so the
-      // button only ships the hooks.
-      // OFFLINE SUPPORT GATE: hide when offline support is disabled.
-      ((typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) ? '' :
-      '<button type="button" class="ul-cta ul-cta--ghost" id="sr-cache-btn" data-route-id="' + _esc(route.id) + '" aria-label="' + _t('panel.savedRoutes.downloadMap', 'Download map') + '" title="' + _t('panel.savedRoutes.cacheTitle', 'Download this route\'s map area for offline use') + '">'
-      + '<span data-cache-label><span aria-hidden="true">' + _srSvg('download','⬇️') + '</span> ' + _t('panel.savedRoutes.downloadMap', 'Download map') + '</span>'
-      + '<span class="sr-cache-progress" data-cache-progress aria-hidden="true" hidden></span>'
-      // The area's cost (shared controller paints [data-cache-hint]) — a
-      // sub-line, so the CTA doesn't widen the actions row (see the panel CSS).
-      + '<span data-cache-hint hidden></span>'
-      + '</button>') +
+      // Download-map CTA intentionally hidden per UI request. Keep markup out
+      // of the detail actions row; controller binding is guarded.
       '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '"><span aria-hidden="true">' + _srSvg('edit','✏️') + '</span> ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
       '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '"><span aria-hidden="true">' + _srSvg('compass','🧭') + '</span> ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
       '<button type="button" class="sr-overflow-trigger sr-overflow-trigger--detail" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +

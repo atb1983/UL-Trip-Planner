@@ -402,7 +402,7 @@ globalThis.WHERE_TEMPLATE = `
 
             <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">✕</button>
             <span class="td-route-applied-sep" aria-hidden="true"></span>
-            <button type="button" class="td-route-change-btn" id="td-route-change" aria-label="Change Route" data-i18n-aria-label="designer.where.routeSwap" title="Change Route" data-i18n-title="designer.where.routeSwap">
+            <button type="button" class="td-route-change-btn" id="td-route-change" aria-label="Change Route" data-i18n-aria-label="designer.where.routeSwap" title="Change Route" data-i18n-title="designer.where.routeSwap" hidden>
               <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || '↺'}</span>
               <span data-i18n="designer.where.routeSwap">Change Route</span>
             </button>
