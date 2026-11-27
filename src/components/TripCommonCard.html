@@ -112,11 +112,11 @@ function globalGenerateMissionCardHtml(r, options = {}) {
               class="mission-card-title ${(s.isLocked || s.isFinished || isCompact) ? '' : 'has-tooltip'}"
               style="cursor: ${(s.isLocked || s.isFinished || isCompact) ? 'default' : 'pointer'};">
             ${titleText}${mockBadge}
-            ${(s.isLocked || s.isFinished || isCompact) ? '' : '<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">Click to edit mission title</div>'}
+            ${(s.isLocked || s.isFinished || isCompact) ? '' : '<span class="edit-pencil">✏️</span><div class="custom-tooltip" style="width: 150px;">' + ((window.globalT && window.globalT('widget.tripCommon.clickEditMissionTitle') !== 'widget.tripCommon.clickEditMissionTitle') ? window.globalT('widget.tripCommon.clickEditMissionTitle') : 'Click to edit mission title') + '</div>'}
           </h3>
           ${_renderCardLocation(r, isDashboard, s.isLocked, s.isFinished, isCompact)}
           ${isCompact ? '' : `<div id="${isDashboard ? 'active-mission-details' : ''}" class="mission-card-details">${_renderCardMeta(r, s.isMock, s.isLocked, s.isFinished)}</div>`}
-          ${isCompact ? '' : `<a id="${isDashboard ? 'active-mission-activity-link' : 'journal-header-activity-link'}" href="${r.activityLink || '#'}" target="_blank" class="mission-card-activity-link has-tooltip ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? '' : 'hidden'}" onclick="${s.isFinished ? 'event.preventDefault();' : 'globalToggleCustomTooltip(event, this)'}" style="${s.isFinished ? 'pointer-events: none; opacity: 0.6;' : ''}"><div class="custom-tooltip" style="width: 150px;">Link to external activity tracker (e.g., Strava).</div>🔗 ACTIVITY</a>`}
+          ${isCompact ? '' : `<a id="${isDashboard ? 'active-mission-activity-link' : 'journal-header-activity-link'}" href="${r.activityLink || '#'}" target="_blank" class="mission-card-activity-link has-tooltip ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? '' : 'hidden'}" onclick="${s.isFinished ? 'event.preventDefault();' : 'globalToggleCustomTooltip(event, this)'}" style="${s.isFinished ? 'pointer-events: none; opacity: 0.6;' : ''}"><div class="custom-tooltip" style="width: 150px;">${(window.globalT && window.globalT('widget.tripCommon.activityLinkTip') !== 'widget.tripCommon.activityLinkTip') ? window.globalT('widget.tripCommon.activityLinkTip') : 'Link to external activity tracker (e.g., Strava).'}</div>🔗 ${(window.globalT && window.globalT('widget.tripCommon.activityLabel') !== 'widget.tripCommon.activityLabel') ? window.globalT('widget.tripCommon.activityLabel') : 'ACTIVITY'}</a>`}
           ${_renderCardSpecs(r, s.isLocked, s.isFinished, isDashboard, isCompact)}
         </div>
       </div>
@@ -134,12 +134,13 @@ window.globalGenerateMissionCardHtml = globalGenerateMissionCardHtml;
 /**
  * Internal Helper: Wraps a value in an editable span with a pencil icon
  */
-function _renderEditable(value, handler, id = "", tooltip = "Tap to edit", isLocked = false, isFinished = false) {
+function _renderEditable(value, handler, id = "", tooltip = null, isLocked = false, isFinished = false) {
   if (isLocked || isFinished) return value;
+  var tipText = tooltip || ((window.globalT && window.globalT('common.tapToEdit') !== 'common.tapToEdit') ? window.globalT('common.tapToEdit') : 'Tap to edit');
   return `
     <span id="${id}" onclick="${handler}" class="editable-field has-tooltip" style="cursor: pointer; ${isFinished ? 'pointer-events: none; opacity: 0.8;' : ''}">
       ${value}<span class="edit-pencil">✏️</span>
-      <div class="custom-tooltip" style="width: 120px;">${tooltip}</div>
+      <div class="custom-tooltip" style="width: 120px;">${tipText}</div>
     </span>`;
 }
 
@@ -180,7 +181,9 @@ function _renderDemoBadgeIfWeatherDemo() {
   const keydownAttr = badgeClickHandler
     ? ` onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${badgeClickHandler}}"`
     : '';
-  return `<span class="plugin-demo-badge" data-gp-action="demo-api-keys" data-demo-provider="openweather" role="button" tabindex="0" aria-label="DEMO — add API key" title="API key required for live data — showing DEMO instead. Click to manage API keys."${onclickAttr}${keydownAttr}><span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> DEMO</span>`;
+  var _demoAria = (window.globalT && window.globalT('widget.gearpack.demoDataAddKey') !== 'widget.gearpack.demoDataAddKey') ? window.globalT('widget.gearpack.demoDataAddKey') : 'DEMO — add API key';
+  var _demoTitle = (window.globalT && window.globalT('widget.gearpack.demoDataAddKeyTitle') !== 'widget.gearpack.demoDataAddKeyTitle') ? window.globalT('widget.gearpack.demoDataAddKeyTitle') : 'Weather API key required for live data — showing DEMO. Click to manage API keys';
+  return `<span class="plugin-demo-badge" data-gp-action="demo-api-keys" data-demo-provider="openweather" role="button" tabindex="0" aria-label="${_demoAria}" title="${_demoTitle}."${onclickAttr}${keydownAttr}><span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> DEMO</span>`;
 }
 window._renderDemoBadgeIfWeatherDemo = _renderDemoBadgeIfWeatherDemo;
 
@@ -336,14 +339,14 @@ function _renderCardStatsBar(r, isDashboard, isLocked = false, isFinished = fals
   return `
     <div class="mission-card-stats-bar">
       <div class="has-tooltip mission-card-stat-item" onclick="globalToggleCustomTooltip(event, this)">
-        <small class="mission-card-stat-label">WEIGHT</small>
+        <small class="mission-card-stat-label">${(window.globalT && window.globalT('widget.tripCommon.statWeight') !== 'widget.tripCommon.statWeight') ? window.globalT('widget.tripCommon.statWeight') : 'WEIGHT'}</small>
         <b id="${isDashboard ? 'active-mission-weight' : ''}" class="mission-card-stat-value" ${(isLocked || isFinished) ? '' : 'onclick="globalOpenLoadoutQuickEditor(event)"'} style="cursor: ${(isLocked || isFinished) ? 'default' : 'pointer'};">⚖️ ${weight}kg</b>
-        <div class="custom-tooltip" style="width: 180px;">Total verified pack weight. Tap to tune.</div>
+        <div class="custom-tooltip" style="width: 180px;">${(window.globalT && window.globalT('widget.tripCommon.weightTip') !== 'widget.tripCommon.weightTip') ? window.globalT('widget.tripCommon.weightTip') : 'Total verified pack weight. Tap to tune.'}</div>
       </div>
       <div class="mission-card-stat-item has-tooltip" onclick="globalToggleCustomTooltip(event, this)">
-        <small class="mission-card-stat-label">ACTIVITY</small>
+        <small class="mission-card-stat-label">${(window.globalT && window.globalT('widget.tripCommon.statActivity') !== 'widget.tripCommon.statActivity') ? window.globalT('widget.tripCommon.statActivity') : 'ACTIVITY'}</small>
         <b id="${isDashboard ? 'active-mission-intensity' : ''}" class="mission-card-stat-value" ${(isLocked || isFinished) ? '' : 'onclick="globalOpenActivityQuickEditor(event)"'} style="cursor: ${(isLocked || isFinished) ? 'default' : 'pointer'};">${s.intensityIndicator} ${s.activity}</b>
-        <div class="custom-tooltip" style="width: 180px;">Intensity level based on activity type.</div>
+        <div class="custom-tooltip" style="width: 180px;">${(window.globalT && window.globalT('widget.tripCommon.intensityTip') !== 'widget.tripCommon.intensityTip') ? window.globalT('widget.tripCommon.intensityTip') : 'Intensity level based on activity type.'}</div>
       </div>
       <div style="position: relative;">
         ${hazardBadge}

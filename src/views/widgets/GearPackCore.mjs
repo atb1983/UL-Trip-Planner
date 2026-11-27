@@ -8816,8 +8816,8 @@ function _scanTripTemps(dayArr, draft) {
     // "gear pack demo badge doesn't show the demo dialog"). Keyboard
     // operable: role=button + tabindex, Enter/Space handled by the widget.
     var title = !weatherEnabled
-      ? 'Weather plugin is disabled — running in manual packing mode. Click to manage plugins.'
-      : 'Weather API key required for live data — showing DEMO. Click to manage API keys' + (badgeKey ? ' (' + badgeKey + ')' : '') + '.';
+      ? ((window.globalT && window.globalT('widget.gearpack.demoDataDisabledTitle') !== 'widget.gearpack.demoDataDisabledTitle') ? window.globalT('widget.gearpack.demoDataDisabledTitle') : 'Weather plugin is disabled — running in manual packing mode. Click to manage plugins.')
+      : (((window.globalT && window.globalT('widget.gearpack.demoDataAddKeyTitle') !== 'widget.gearpack.demoDataAddKeyTitle') ? window.globalT('widget.gearpack.demoDataAddKeyTitle') : 'Weather API key required for live data — showing DEMO. Click to manage API keys') + (badgeKey ? ' (' + badgeKey + ')' : '') + '.');
 
     return '<span class="' + badgeClass + '" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
       ' aria-label="' + ((window.globalT&&window.globalT('widget.gearpack.demoDataAddKey')!=='widget.gearpack.demoDataAddKey')?window.globalT('widget.gearpack.demoDataAddKey'):'DEMO — add API key') + '" title="' + title + '">' +
