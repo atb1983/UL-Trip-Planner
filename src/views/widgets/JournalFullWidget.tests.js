@@ -905,6 +905,11 @@ async function runTests() {
     sbOff.window.mountJournalFull(tlSlot2, { mode: 'summary', readOnly: true, trip, tab: 'timeline' });
     t.assert(tlOpts.length === 1 && tlOpts[0].expandEarlier === true && tlOpts[0].hideChecks === true,
       'the summary timeline asks for expanded history (got ' + JSON.stringify(tlOpts[0] || null) + ')');
+    // …and it asks for a READ-ONLY log (user report 2026-11-27: "if we are
+    // showing this in the summary, this should be read only"): a finished
+    // trip's record must not offer log / check-in presses.
+    t.assert(tlOpts[0].readOnly === true,
+      'the summary timeline is rendered read-only (got ' + JSON.stringify(tlOpts[0] || null) + ')');
     // NOTE: assert on the pill BUTTON markup (data-jfs-day), not the
     // jfs-day-pills class — that class name also appears inside the
     // injected print stylesheet (JF_PRINT_CSS), which made the old

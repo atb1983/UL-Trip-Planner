@@ -11525,6 +11525,13 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     // timeline shown in the summary we need to show everything, without the
     // earlier entries collapsed"). The live trip keeps the fold.
     var noFoldEarlier = !!(optsIn && (optsIn.expandEarlier === true || optsIn.summary === true));
+    // A READ-ONLY LOG (user report 2026-11-27: "if we are showing this in the
+    // summary, this should be read only"). Trip Summary → Timeline is a record
+    // of a finished trip, so the log keeps its rows, times and filters but
+    // offers no way to write to that trip: no intake row is a log press, no row
+    // carries a context CTA (Log / Undo / Check in / Log camp / Log break) and
+    // the live "You are here" pace control — a dialog that writes — is absent.
+    var readOnlyLog = !!(optsIn && optsIn.readOnly === true);
     // Whether THIS trip has actually started decides if a passed start time is
     // late or merely history — answered once from the rows, so a started trip
     // never carries a warning beside its own "Trip started" entry.
@@ -11603,7 +11610,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     // where that day changes rather than left to be inferred from timestamps.
     var tlDayKey = '';
     var nowHtml = '';
-    if (nowShowMs) {
+    if (nowShowMs && !readOnlyLog) {
       var nowStamp = atTimelineWhen(nowShowMs);
       if (nowStamp) {
         var nowBehind = nowPaceCls.indexOf('is-behind') !== -1;
@@ -11932,7 +11939,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // that has been logged renders as a static line, so a finger aiming at the
       // log cannot un-log a drink by accident; the undo lives in the hover pill
       // (see the CTA slot below), which is also the only place it is announced.
-      var rowHtml = adviceLogKey
+      var rowHtml = (adviceLogKey && !readOnlyLog)
         ? (adviceDone
           ? '<div class="' + rowCls + ' is-done" data-at-tl-at="' + Number(row.at) + '"'
             + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '">'
@@ -11944,7 +11951,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             + ' aria-pressed="false"'
             + ' aria-label="' + escapeHtml(label + ' \u2014 ' + _atT('at.timeline.logIntake', 'Log as taken')) + '">'
             + innerHtml + '</button>')
-        : (rowDoor
+        : ((rowDoor && !readOnlyLog)
           ? '<button type="button" class="' + rowCls + ' at-tl-row-action at-tl-row-door"'
             + ' data-at-tl-at="' + Number(row.at) + '"'
             + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
@@ -12002,7 +12009,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var ctaHint = '';
       var ctaAria = '';
       var ctaWide = false;
-      if (adviceLogKey && adviceDone) {
+      if (adviceLogKey && adviceDone && !readOnlyLog) {
         // THE UNDO PILL A DONE ROW CARRIES (user request 2026-11-23: "instead, we
         // could have a small CTA that shows when hovering that says undo"). It
         // is the SAME slot every other row's context action uses, so it inherits
@@ -12059,6 +12066,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // (The planned-start row's "Check in" pill is gone with the start door: a
       // running trip has already recorded its start, so that row is a record —
       // see the `startPoint` note above.)
+      // The read-only surface drops the whole pill slot: every branch above is a
+      // WRITE onto the trip, and a record offers none of them.
+      if (readOnlyLog) ctaAttr = '';
       var rowWithDoor = ctaAttr
         ? '<div class="at-tl-row-host'
           // A wider word needs its room back, or the row's sentence runs under

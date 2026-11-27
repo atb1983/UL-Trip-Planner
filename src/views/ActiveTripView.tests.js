@@ -15499,6 +15499,34 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
         + String(startedAdviceHost.innerHTML).slice(0, 400) + ')');
     tester.assert(rsHost.innerHTML.indexOf('data-at-tl-ontrail-group="supply"') !== -1,
       'and a resupply row offers the door for the supply block');
+    // A READ-ONLY LOG (user report 2026-11-27: "if we are showing this in the
+    // summary, this should be read only"). The same started trip, rendered the
+    // way Trip Summary → Timeline asks for it: the record prints, the writes do
+    // not.
+    var readOnlyHost = { innerHTML: '' };
+    w.atRenderBriefingTimeline(
+      { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? readOnlyHost : null; } },
+      adviceDraft,
+      { startedAt: Date.parse('2026-11-16T08:05:00') },
+      { hideChecks: true, expandEarlier: true, readOnly: true });
+    var roHtml = String(readOnlyHost.innerHTML);
+    tester.assert(roHtml.indexOf('at-tl-advice-ico') !== -1 && /class="at-tl-row[ "]/.test(roHtml),
+      'the summary log still prints its rows and advice lines');
+    tester.assert(roHtml.indexOf('at-tl-row-action') === -1,
+      'but no row is a press (got ' + roHtml.slice(0, 300) + ')');
+    tester.assert(roHtml.indexOf('data-at-tl-intake=') === -1
+      && roHtml.indexOf('data-at-tl-checkin=') === -1
+      && roHtml.indexOf('data-at-tl-ontrail') === -1
+      && roHtml.indexOf('data-at-tl-break=') === -1,
+      'and no row carries a log / check-in / on-trail / break door');
+    tester.assert(roHtml.indexOf('at-tl-row-cta') === -1,
+      'the context CTA pill is gone with them');
+    tester.assert(roHtml.indexOf('data-at-tl-now=') === -1,
+      'and the live "You are here" pace control does not render on a record');
+    tester.assert(startedAdviceHost.innerHTML.indexOf('data-at-tl-now=') !== -1,
+      'while the live trip still shows it (precondition)');
+    tester.assert(roHtml.indexOf('at-tl-filters') !== -1,
+      'the category filters stay: they change what the record shows, not the trip');
     // THE CTA SAYS WHAT THE PRESS DOES (user request 2026-11-22: "this should say
     // Log"), and EVERY row in the hydration & nutrition category offers it — the
     // logged drinks and meals beside the advice, not only the advice itself.
