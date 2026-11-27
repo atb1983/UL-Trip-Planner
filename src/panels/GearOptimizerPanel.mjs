@@ -3528,6 +3528,21 @@
   // The title is plain text (never markup — AGENTS.md §3.6: a text attribute is
   // TEXT) and states both the tiers with their triggers and whether the
   // category's picks move with the activity.
+  function _catLabel(key) {
+    var map = {
+      'Backpack': 'gear.category.backpack',
+      'Clothing': 'gear.category.clothing',
+      'Companion': 'gear.category.companion',
+      'Sleep': 'gear.category.sleep',
+      'Shelter': 'gear.category.shelter',
+      'Cook & Hydration': 'gear.category.cook_hydration',
+      'Essentials': 'gear.category.essentials',
+      'Other': 'gear.category.other'
+    };
+    var k = map[key];
+    return k ? _t(k, key) : key;
+  }
+
   function _catRailAxisHtml(catKey) {
     var profile = _catProfile(catKey);
     if (!profile) return '';
@@ -3555,7 +3570,7 @@
     if (_viewMode === 'compact') {
       html += '<button type="button" class="gop-cat-tab' + (_compactAll ? ' active' : '') + '" data-gop-cat="all" style="--cat-c:var(--gop-purple)">' +
         '<span class="gop-ico">✨</span>' +
-        '<div class="gop-cat-body"><span class="gop-nm">ALL</span>' +
+        '<div class="gop-cat-body"><span class="gop-nm">' + _esc(_t('panel.gearOptimizer.all', 'ALL')) + '</span>' +
           '<div class="gop-cat-meta"><span class="gop-cnt">' + _t('panel.gearOptimizer.allCategories', 'all categories') + '</span></div>' +
         '</div></button>';
     }
@@ -3591,7 +3606,7 @@
       html += '<button type="button" class="gop-cat-tab' + (key === _activeCat ? ' active' : '') + '" data-gop-cat="' + _esc(key) + '" style="--cat-c:' + cat.color + '">' +
         '<span class="gop-ico">' + cat.icon + '</span>' +
         '<div class="gop-cat-body">' +
-            '<span class="gop-nm">' + _esc(key) + '</span>' +
+            '<span class="gop-nm">' + _esc(_catLabel(key)) + '</span>' +
           '<div class="gop-cat-meta">' +
             '<span class="gop-cnt">' + viewItems.length + ' ' + _t('panel.gearOptimizer.items', 'items') + '</span>' +
             _catRailAxisHtml(key) +
@@ -7398,7 +7413,9 @@
     for (var a = 0; !actAxisTrivial && a < _actsForChips.length; a++) {
       var ar = _actsForChips[a];
       var arStyle = ar.color ? ' style="--act-c:' + _escAttr(ar.color) + '"' : '';
-      actsChips += '<button type="button" class="gc-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '"' + arStyle + '>' + ar.icon + ' ' + _esc(ar.label) + ' <span class="gc-chip-cnt">' + (actCounts.buckets[ar.key] || 0) + '</span></button>';
+      var _actLabelKey = { walk: 'route.activity.walking', hiking: 'route.activity.hiking', cycling: 'route.activity.cycling', running: 'route.activity.running' }[ar.key];
+      var _actLabel = _actLabelKey ? _t(_actLabelKey, ar.label) : ar.label;
+      actsChips += '<button type="button" class="gc-chip' + (_activeAct === ar.key ? ' active' : '') + '" data-gop-act="' + _escAttr(ar.key) + '"' + arStyle + '>' + ar.icon + ' ' + _esc(_actLabel) + ' <span class="gc-chip-cnt">' + (actCounts.buckets[ar.key] || 0) + '</span></button>';
     }
 
     // The three modes are ONE control: a real segmented switch in the hero.
