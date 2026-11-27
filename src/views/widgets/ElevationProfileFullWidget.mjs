@@ -351,7 +351,7 @@
       } else if (hasChart) {
         chartEl.innerHTML = _buildSparkline(elevPts, 300, 64);
       } else {
-        chartEl.innerHTML = '<div class="at-insp-elev-chart-fallback">No elevation data</div>';
+        chartEl.innerHTML = '<div class="at-insp-elev-chart-fallback">' + _t('widget.elevation.noData', 'No elevation data') + '</div>';
       }
     }
   }
