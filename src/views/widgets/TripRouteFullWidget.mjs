@@ -356,7 +356,7 @@
           '<div class="trf-remain" data-bind="trf-remain" role="status"></div>' +
           '<div class="trf-pace" data-bind="trf-pace"></div>' +
         '</div>' +
-        '<div class="trf-wps" role="list" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '" data-bind="trf-wps"></div>' +
+        '<div class="trf-wps" role="list" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Stops')) + '" data-bind="trf-wps"></div>' +
         // Calculated route's steps, DEFAULT COLLAPSED (user request). The body
         // is the shared step renderer (RouteUiHelpers.routeStepsHtml) under
         // this panel's classes, so it reads exactly like the Saved Routes
@@ -1128,7 +1128,7 @@
       }
       return opened;
     }
-    var subBase = wps.length + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints');
+    var subBase = wps.length + ' ' + _t('widget.tripRoute.waypoints', 'Stops');
 
     /**
      * Every id a check-in record for stop i can carry: the store's canonical

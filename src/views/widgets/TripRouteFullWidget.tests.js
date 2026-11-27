@@ -331,7 +331,7 @@ async function runTests() {
     t.assert(slot.querySelector('[data-bind="trf-route"]').textContent === 'Cascade Ridge Loop',
       'route name from the route data');
     const sub = slot.querySelector('[data-bind="trf-sub"]').textContent;
-    t.assert(sub.indexOf('3 Waypoints') !== -1, 'subline counts the waypoints (got ' + JSON.stringify(sub) + ')');
+    t.assert(sub.indexOf('3 Stops') !== -1, 'subline counts the stops (got ' + JSON.stringify(sub) + ')');
 
     // The numbers must be the SHIPPING formatters' output, not a local guess.
     const stats = RouteUiHelpers.computeRouteStats(ROUTE);
