@@ -316,11 +316,11 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
     // So when there is nothing to total, the chip states nothing and the empty
     // state carries the sentence. A count is only worth printing when it counts
     // something.
-    var totalText = items.length > 0 ? (items.length + (items.length === 1 ? ' item' : ' items')) : '';
+    var totalText = items.length > 0 ? (items.length + ' ' + (items.length === 1 ? _tGc('widget.gearCategory.item', 'item') : _tGc('widget.gearCategory.items', 'items'))) : '';
     // A closet with nothing in the checklist is not "no gear" — it names what
     // is missing (same copy as the Weight card's empty progress row).
     var emptyText = catNames.length === 0
-      ? (candidateCount > 0 ? 'No items in your checklist yet' : 'No gear data')
+      ? (candidateCount > 0 ? _tGc('widget.gearCategory.emptyChecklist', 'No items in your checklist yet') : _tGc('widget.gearCategory.noData', 'No gear data'))
       : '';
     var sig = _gcSignature(totalText, segs, rows, emptyText);
 
