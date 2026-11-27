@@ -1212,7 +1212,7 @@
       '<div class="panel-field">' +
         '<label class="panel-field-label" for="disc-field-image">' + _discT('panel.discovery.fieldImage', 'Image URL') + '</label>' +
         '<div class="disc-image-row">' +
-          '<input class="panel-field-input disc-image-input" id="disc-field-image" type="text" placeholder="https://images.unsplash.com/photo-..." value="' + _esc(place.image || '') + '" autocomplete="off">' +
+          '<input class="panel-field-input disc-image-input" id="disc-field-image" type="text" placeholder="' + _esc(_discT('panel.discovery.fieldImagePh', 'https://images.unsplash.com/photo-...')) + '" value="' + _esc(place.image || '') + '" autocomplete="off">' +
           '<div class="disc-image-thumb' + (hasImage ? ' has-img' : '') + '" id="disc-image-thumb" aria-hidden="true"' + (hasImage ? ' style="background-image:url(\'' + _escUrl(place.image) + '\')"' : '') + '></div>' +
         '</div>' +
       '</div>' +
