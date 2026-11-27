@@ -1681,6 +1681,117 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
           + (_hasWindDeg ? ' · ' + Math.round(wxAll.windDeg) + '°' : ''));
       }
     }
+    // Wind detail modal data + click wiring (user request: "super visual" wind modal).
+    var _windDetailTile = windTileEl ? (windTileEl.closest ? windTileEl.closest('[data-td-wind-detail]') : null) : null;
+    if (_windDetailTile) {
+      var _windHourly = [];
+      try {
+        var _wxRawDetail = _aggRaw || wx || wxDemo || null;
+        var _whForWind = (typeof window !== 'undefined' && window.WeatherHazards) ? window.WeatherHazards : null;
+        var _collectWindHourly = function (dayObj, dayKey, win) {
+          if (!dayObj || !Array.isArray(dayObj.hourly)) return;
+          var slots = dayObj.hourly;
+          if (win && _whForWind && typeof _whForWind.filterHourlySlotsInWindow === 'function') {
+            var filtered = _whForWind.filterHourlySlotsInWindow(slots, win, dayKey);
+            if (filtered && filtered.length) slots = filtered;
+          }
+          for (var hi = 0; hi < slots.length && _windHourly.length < 48; hi++) {
+            var hs = slots[hi];
+            var hslot = (hs && hs.slot && typeof hs.slot === 'object') ? hs.slot : hs;
+            if (!hslot || typeof hslot !== 'object') continue;
+            var hw = (typeof hslot.wind === 'number' && isFinite(hslot.wind)) ? hslot.wind : null;
+            if (hw == null) continue;
+            var hdeg = (typeof hslot.windDeg === 'number' && isFinite(hslot.windDeg)) ? hslot.windDeg : null;
+            var hg = (typeof hslot.gust === 'number' && isFinite(hslot.gust)) ? hslot.gust : null;
+            var whenMs = null;
+            if (_whForWind && typeof _whForWind.resolveSlotWhen === 'function') {
+              try { whenMs = _whForWind.resolveSlotWhen(hs, dayKey); } catch (_) { whenMs = null; }
+            }
+            if (whenMs == null && typeof hslot.dt === 'number') whenMs = hslot.dt * 1000;
+            if (whenMs == null && typeof hslot.time === 'number') whenMs = hslot.time;
+            var label = '';
+            if (whenMs != null) {
+              var wd = new Date(whenMs);
+              if (!isNaN(wd.getTime())) {
+                try { label = wd.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); }
+                catch (_) { label = String(wd.getHours()).padStart(2, '0') + ':00'; }
+              }
+            }
+            if (!label && hslot.time != null) label = String(hslot.time);
+            _windHourly.push({ label: label, wind: hw, gust: hg, windDeg: hdeg, whenMs: whenMs });
+          }
+        };
+        if (_wxRawDetail && state && state.startDate && typeof tdEnvPayloadDayFor === 'function') {
+          var _sd = new Date(state.startDate);
+          if (!isNaN(_sd.getTime())) {
+            if (_isNowScope) {
+              var _nowKey = (typeof tdEnvDateKey === 'function') ? tdEnvDateKey(new Date()) : null;
+              var _nowDay = _nowKey ? tdEnvPayloadDayFor(_wxRawDetail, _nowKey, 0) : null;
+              if (_nowDay) _collectWindHourly(_nowDay, _nowKey, null);
+            } else if (_scopeDayIdx >= 0) {
+              var _dDay = new Date(_sd.getFullYear(), _sd.getMonth(), _sd.getDate() + _scopeDayIdx);
+              var _dKey = (typeof tdEnvDateKey === 'function') ? tdEnvDateKey(_dDay) : null;
+              var _dayObj = tdEnvPayloadDayFor(_wxRawDetail, _dKey, _scopeDayIdx);
+              if (_dayObj) _collectWindHourly(_dayObj, _dKey, null);
+            } else {
+              var _daysCount = (typeof tdEnvCalendarDayCount === 'function') ? tdEnvCalendarDayCount(state) : Math.max(1, Math.ceil(typeof state.durationDays === 'number' ? state.durationDays : 1));
+              var _win = null;
+              if (typeof globalThis.tdTripEndDate === 'function') {
+                var _ws = new Date(state.startDate);
+                var _we = globalThis.tdTripEndDate(state);
+                if (_we && !isNaN(_we.getTime()) && !isNaN(_ws.getTime())) {
+                  _win = { startMs: _ws.getTime(), endMs: _we.getTime(), startKey: tdEnvDateKey ? tdEnvDateKey(_ws) : null, endKey: tdEnvDateKey ? tdEnvDateKey(_we) : null, subDay: (_we.getTime() - _ws.getTime()) < 86400000 };
+                }
+              }
+              for (var di = 0; di < _daysCount && di < 14 && _windHourly.length < 48; di++) {
+                var _diDate = new Date(_sd.getFullYear(), _sd.getMonth(), _sd.getDate() + di);
+                var _diKey = (typeof tdEnvDateKey === 'function') ? tdEnvDateKey(_diDate) : null;
+                var _diDay = tdEnvPayloadDayFor(_wxRawDetail, _diKey, di);
+                if (_diDay) _collectWindHourly(_diDay, _diKey, _win && _win.subDay ? _win : null);
+              }
+            }
+          }
+        }
+        _windHourly.sort(function (a, b) { return (a.whenMs || 0) - (b.whenMs || 0); });
+      } catch (_) { _windHourly = []; }
+
+      var _scopeLabel = '';
+      try {
+        if (_isNowScope) _scopeLabel = (typeof tdI18nText === 'function') ? tdI18nText('designer.env.day.now', 'Now') : 'Now';
+        else if (_scopeDayIdx >= 0) _scopeLabel = (typeof tdI18nText === 'function') ? tdI18nText('designer.env.day', 'Day') + ' ' + (_scopeDayIdx + 1) : 'Day ' + (_scopeDayIdx + 1);
+        else _scopeLabel = (typeof tdI18nText === 'function') ? tdI18nText('designer.env.day.all', 'Trip') : 'Trip';
+      } catch (_) {}
+
+      _windDetailTile.__tdWindDetail = {
+        hasData: !!(wxAll && wxAll.temp !== null),
+        speed: (typeof dispWind === 'number' && isFinite(dispWind)) ? dispWind : (wxAll && typeof wxAll.wind === 'number' ? wxAll.wind : null),
+        gust: (typeof _gustVal === 'number' && isFinite(_gustVal)) ? _gustVal : null,
+        windDeg: (_hasWindDeg && wxAll) ? wxAll.windDeg : null,
+        scopeLabel: _scopeLabel,
+        hourly: _windHourly
+      };
+      if (typeof _windDetailTile.setAttribute === 'function') {
+        _windDetailTile.setAttribute('aria-label', (typeof tdI18nText === 'function') ? tdI18nText('designer.env.windDetailsAria', 'Open wind details') : 'Open wind details');
+      }
+      if (!_windDetailTile._tdWindWired) {
+        _windDetailTile._tdWindWired = true;
+        _windDetailTile.addEventListener('click', function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          if (typeof globalThis.tdOpenWindDetailModal === 'function') {
+            globalThis.tdOpenWindDetailModal(_windDetailTile.__tdWindDetail);
+          }
+        });
+        _windDetailTile.addEventListener('keydown', function (ev) {
+          if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          if (ev.preventDefault) ev.preventDefault();
+          if (ev.stopPropagation) ev.stopPropagation();
+          if (typeof globalThis.tdOpenWindDetailModal === 'function') {
+            globalThis.tdOpenWindDetailModal(_windDetailTile.__tdWindDetail);
+          }
+        });
+      }
+    }
     // Rain tile: chance is the VALUE line and the amount sits on its own line
     // beneath it (user request: "in the rain section we should include the
     // mm") — "60–80%" and "8 mm / 3h" answer different questions, so neither
@@ -1743,6 +1854,31 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
     var _windTileNoData = q('[data-bind="env-wind"]');
     if (_windTileNoData && typeof _windTileNoData.removeAttribute === 'function') {
       _windTileNoData.removeAttribute('title');
+    }
+    var _windDetailTileNoData = _windTileNoData ? (_windTileNoData.closest ? _windTileNoData.closest('[data-td-wind-detail]') : null) : (q ? q('[data-td-wind-detail]') : null);
+    if (_windDetailTileNoData) {
+      _windDetailTileNoData.__tdWindDetail = { hasData: false, speed: null, gust: null, windDeg: null, scopeLabel: '', hourly: [] };
+      if (typeof _windDetailTileNoData.setAttribute === 'function') {
+        _windDetailTileNoData.setAttribute('aria-label', (typeof tdI18nText === 'function') ? tdI18nText('designer.env.windDetailsAria', 'Open wind details') : 'Open wind details');
+      }
+      if (!_windDetailTileNoData._tdWindWired) {
+        _windDetailTileNoData._tdWindWired = true;
+        _windDetailTileNoData.addEventListener('click', function (ev) {
+          if (ev && ev.preventDefault) ev.preventDefault();
+          if (ev && ev.stopPropagation) ev.stopPropagation();
+          if (typeof globalThis.tdOpenWindDetailModal === 'function') {
+            globalThis.tdOpenWindDetailModal(_windDetailTileNoData.__tdWindDetail);
+          }
+        });
+        _windDetailTileNoData.addEventListener('keydown', function (ev) {
+          if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          if (ev.preventDefault) ev.preventDefault();
+          if (ev.stopPropagation) ev.stopPropagation();
+          if (typeof globalThis.tdOpenWindDetailModal === 'function') {
+            globalThis.tdOpenWindDetailModal(_windDetailTileNoData.__tdWindDetail);
+          }
+        });
+      }
     }
     var _feelElNoData = q('[data-bind="env-feel"]');
     if (_feelElNoData) {
@@ -2680,6 +2816,114 @@ function _tdMountLunarFullWidget(bodyEl, props) {
   } catch (_) { /* best-effort */ }
   return false;
 }
+
+globalThis.tdOpenWindDetailModal = function tdOpenWindDetailModal(detail) {
+  if (!detail || typeof detail !== 'object') return false;
+  var t = function (key, fallback) {
+    if (typeof tdI18nText === 'function') return tdI18nText(key, fallback);
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') return window.globalT(key) || fallback || key;
+    return fallback || key;
+  };
+  var esc = function (s) {
+    if (typeof tdEscapeHtml === 'function') return tdEscapeHtml(s);
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  var fmt = function (key, fallback, vars) {
+    if (typeof tdI18nFmt === 'function') return tdI18nFmt(key, fallback, vars);
+    var out = String(fallback || key);
+    if (vars && typeof vars === 'object') {
+      Object.keys(vars).forEach(function (k) { out = out.split('{' + k + '}').join(String(vars[k])); });
+    }
+    return out;
+  };
+  var dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+  var dirName = function (deg) {
+    if (deg == null || !isFinite(Number(deg))) return '';
+    var idx = Math.round((((Number(deg) % 360) + 360) % 360) / 22.5) % 16;
+    return dirs[idx];
+  };
+  var hasData = !!detail.hasData;
+  var speed = (typeof detail.speed === 'number' && isFinite(detail.speed)) ? Math.round(detail.speed) : null;
+  var gust = (typeof detail.gust === 'number' && isFinite(detail.gust)) ? Math.round(detail.gust) : null;
+  var deg = (typeof detail.windDeg === 'number' && isFinite(detail.windDeg)) ? Math.round(((detail.windDeg % 360) + 360) % 360) : null;
+  var dir = deg != null ? dirName(deg) : '';
+  var scopeLabel = detail.scopeLabel ? String(detail.scopeLabel) : '';
+
+  var title = t('designer.env.windDetails', 'Wind details');
+  var speedLabel = t('designer.env.windSpeed', 'Wind speed');
+  var gustLabel = t('designer.env.windGustLabel', 'Gusts');
+  var dirLabel = t('designer.env.windDirection', 'Direction');
+  var hourlyLabel = t('designer.env.windHourly', 'Hourly wind');
+  var noHourly = t('designer.env.windNoHourly', 'Hourly wind data is not available for this view.');
+  var noData = t('designer.env.windNoData', 'Wind data is not available yet.');
+
+  var body = '<div class="td-wind-modal-body">';
+  if (!hasData) {
+    body += '<div style="padding:18px;border-radius:14px;background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.12);color:var(--text-secondary,#94a3b8);font:600 13px/1.5 Inter,sans-serif;">' + esc(noData) + '</div>';
+  } else {
+    var arrowDeg = deg != null ? deg : 0;
+    var degTxt = deg != null ? (deg + '°') : '—';
+    var dirTxt = dir ? (dir + ' · ' + degTxt) : degTxt;
+    var speedTxt = speed != null ? (speed + ' <small>km/h</small>') : '—';
+    var gustTxt = gust != null ? (gust + ' <small>km/h</small>') : '—';
+    body += '<div class="td-wind-hero">';
+    body += '<div class="td-wind-compass" aria-hidden="true">';
+    body += '<span class="td-wind-compass-dir n">N</span><span class="td-wind-compass-dir e">E</span><span class="td-wind-compass-dir s">S</span><span class="td-wind-compass-dir w">W</span>';
+    body += '<span class="td-wind-compass-arrow" style="transform:rotate(' + arrowDeg + 'deg);' + (deg == null ? 'opacity:.25;' : '') + '"></span>';
+    body += '<span class="td-wind-compass-center"></span>';
+    body += '<span class="td-wind-compass-deg">' + esc(dirTxt) + '</span>';
+    body += '</div>';
+    body += '<div class="td-wind-stats">';
+    body += '<div class="td-wind-stat"><div class="td-wind-stat-lbl">' + esc(speedLabel) + '</div><div class="td-wind-stat-val">' + speedTxt + '</div></div>';
+    body += '<div class="td-wind-stat"><div class="td-wind-stat-lbl">' + esc(gustLabel) + '</div><div class="td-wind-stat-val">' + gustTxt + '</div></div>';
+    body += '<div class="td-wind-stat" style="grid-column:1/-1;"><div class="td-wind-stat-lbl">' + esc(dirLabel) + '</div><div class="td-wind-stat-val" style="font-size:16px;">' + esc(dir ? (dir + ' (' + degTxt + ')') : degTxt) + (scopeLabel ? ' <small>' + esc(scopeLabel) + '</small>' : '') + '</div></div>';
+    body += '</div>';
+    body += '</div>';
+
+    var hourly = Array.isArray(detail.hourly) ? detail.hourly : [];
+    body += '<div class="td-wind-hourly">';
+    body += '<div class="td-wind-hourly-title">' + esc(hourlyLabel) + '</div>';
+    if (!hourly.length) {
+      body += '<div style="padding:12px 14px;border-radius:12px;background:rgba(255,255,255,0.02);border:1px solid rgba(148,163,184,0.1);color:var(--text-tertiary,#64748b);font:600 12px/1.4 Inter,sans-serif;">' + esc(noHourly) + '</div>';
+    } else {
+      var maxW = 0;
+      for (var i = 0; i < hourly.length; i++) {
+        var hw = Number(hourly[i].wind);
+        var hg = Number(hourly[i].gust);
+        if (isFinite(hw) && hw > maxW) maxW = hw;
+        if (isFinite(hg) && hg > maxW) maxW = hg;
+      }
+      if (maxW <= 0) maxW = 1;
+      body += '<div class="td-wind-hourly-list">';
+      for (var j = 0; j < hourly.length; j++) {
+        var h = hourly[j] || {};
+        var hw2 = (typeof h.wind === 'number' && isFinite(h.wind)) ? Math.round(h.wind) : null;
+        var hg2 = (typeof h.gust === 'number' && isFinite(h.gust)) ? Math.round(h.gust) : null;
+        var hd = (typeof h.windDeg === 'number' && isFinite(h.windDeg)) ? Math.round(((h.windDeg % 360) + 360) % 360) : null;
+        var hdir = hd != null ? dirName(hd) : '';
+        var barW = hw2 != null ? Math.max(4, Math.round((hw2 / maxW) * 100)) : 0;
+        var label = h.label ? String(h.label) : '';
+        body += '<div class="td-wind-hour-row">';
+        body += '<span class="td-wind-hour-time">' + esc(label) + '</span>';
+        body += '<span class="td-wind-hour-bar"><i style="width:' + barW + '%"></i></span>';
+        body += '<span class="td-wind-hour-speed">' + (hw2 != null ? esc(hw2 + ' km/h') : '—') + (hg2 != null ? ' <span style="color:var(--text-tertiary,#64748b);font-size:11px;">G' + esc(String(hg2)) + '</span>' : '') + '</span>';
+        body += '<span class="td-wind-hour-dir">' + esc(hdir || (hd != null ? hd + '°' : '')) + '</span>';
+        body += '</div>';
+      }
+      body += '</div>';
+    }
+    body += '</div>';
+  }
+  body += '</div>';
+
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
+      window.globalShowSharedModal({ id: 'td-wind-detail-modal', title: title, bodyHtml: body });
+      return true;
+    }
+  } catch (_) {}
+  return false;
+};
 
 globalThis.tdCloseLunarFullModal = function tdCloseLunarFullModal() {
   if (!_tdLunarModalEl) return false;
