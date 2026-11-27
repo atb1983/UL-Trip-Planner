@@ -382,9 +382,9 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
         '<h3>' + _esc(_jfT('widget.tripSummary.title', 'Trip Summary')) + '</h3>' +
       '</div>' +
       (_onCanvas ? '' : '<div class="drawer-actions">' +
-        ((!isHistorical || _archiveEditable) ? '<button type="button" class="drawer-btn" data-jfs-action="edit" title="Edit Trip Log"><span aria-hidden="true">' + _tsI('svgPencil', '✏️') + '</span> Edit</button>' : '') +
-        '<button type="button" class="drawer-btn" data-jfs-action="copy" title="Copy Summary"><span aria-hidden="true">' + _tsI('svgCopy', '📋') + '</span> Copy</button>' +
-        '<button type="button" class="drawer-btn" data-jfs-action="close" title="Close Panel"><span aria-hidden="true">' + _tsI('svgX', '✕') + '</span> Close</button>' +
+        ((!isHistorical || _archiveEditable) ? '<button type="button" class="drawer-btn" data-jfs-action="edit" title="' + _esc(_jfT('widget.tripSummary.editTripLog', 'Edit Trip Log')) + '"><span aria-hidden="true">' + _tsI('svgPencil', '✏️') + '</span> ' + _esc(_jfT('common.edit', 'Edit')) + '</button>' : '') +
+        '<button type="button" class="drawer-btn" data-jfs-action="copy" title="' + _esc(_jfT('widget.tripSummary.copySummary', 'Copy Summary')) + '"><span aria-hidden="true">' + _tsI('svgCopy', '📋') + '</span> ' + _esc(_jfT('common.copy', 'Copy')) + '</button>' +
+        '<button type="button" class="drawer-btn" data-jfs-action="close" title="' + _esc(_jfT('widget.tripSummary.closePanel', 'Close Panel')) + '"><span aria-hidden="true">' + _tsI('svgX', '✕') + '</span> ' + _esc(_jfT('common.close', 'Close')) + '</button>' +
       '</div>') +
     '</div>' +
 
