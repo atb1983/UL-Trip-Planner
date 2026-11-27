@@ -1747,7 +1747,7 @@ async function runTests() {
     sb.sandbox.window.i18nDict['designer.env.rangeAria'] = { en: 'Trip range: {start} to {end}', es: 'Rango del viaje: {start} a {end}' };
     sb.sandbox.window.i18nDict['designer.env.departAria'] = { en: 'Apply recommended start time — {day}', es: 'Aplicar hora de inicio recomendada — {day}' };
     sb.sandbox.window.i18nDict['designer.env.arriveAria'] = { en: 'Apply recommended return time — {day}', es: 'Aplicar hora de regreso recomendada — {day}' };
-    sb.sandbox.window.i18nDict['designer.what.activity.hike'] = { en: 'Hike', es: 'Caminata' };
+    sb.sandbox.window.i18nDict['designer.what.activity.hike'] = { en: 'Hike', es: 'Senderismo' };
     sb.sandbox.window.i18nDict['designer.what.activity.walk'] = { en: 'Walk', es: 'Caminar' };
     sb.sandbox.window.i18nDict['designer.what.activity.run'] = { en: 'Run', es: 'Correr' };
     sb.sandbox.window.i18nDict['designer.what.activity.cycle'] = { en: 'Cycle', es: 'Ciclismo' };
@@ -1773,7 +1773,7 @@ async function runTests() {
 
     // Route activity meta localizes through the bridge dict.
     const hikeMeta = sb.sandbox.tdRouteActivityMeta('hiking');
-    t.assert(hikeMeta.label === 'Caminata', 'route activity label ES (got ' + hikeMeta.label + ')');
+    t.assert(hikeMeta.label === 'Senderismo', 'route activity label ES (got ' + hikeMeta.label + ')');
 
     // Preset popover rows localize at the display boundary (data stays
     // English, rendered text is Spanish).
