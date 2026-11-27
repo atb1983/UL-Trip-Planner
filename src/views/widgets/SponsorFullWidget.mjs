@@ -246,10 +246,10 @@ function _renderSlide(slotEl, idx) {
 
       '<div class="sp-full-actions">' +
         '<a class="sp-full-cta" href="' + _esc(_safeUrl(s.url)) + '" target="_blank" rel="noopener noreferrer nofollow">' +
-          'Shop at ' + _esc(s.brand.split(' ')[0]) + ' (' + _esc(s.price) + ') ↗' +
+          _esc(((window.globalT && window.globalT('widget.sponsor.shopAt') !== 'widget.sponsor.shopAt') ? window.globalT('widget.sponsor.shopAt') : 'Shop at {brand} ({price}) ↗').replace('{brand}', s.brand.split(' ')[0]).replace('{price}', s.price)) +
         '</a>' +
-        '<button class="sp-full-btn-icon" type="button" onclick="window.__addSponsorToCloset && window.__addSponsorToCloset(\'' + _esc(s.id) + '\')" title="Add to Closet">' +
-          '➕ Add to Closet' +
+        '<button class="sp-full-btn-icon" type="button" onclick="window.__addSponsorToCloset && window.__addSponsorToCloset(\'' + _esc(s.id) + '\')" title="' + _esc((window.globalT && window.globalT('widget.sponsor.addToCloset') !== 'widget.sponsor.addToCloset') ? window.globalT('widget.sponsor.addToCloset') : 'Add to Closet') + '">' +
+          '➕ ' + _esc((window.globalT && window.globalT('widget.sponsor.addToCloset') !== 'widget.sponsor.addToCloset') ? window.globalT('widget.sponsor.addToCloset') : 'Add to Closet') +
         '</button>' +
       '</div>' +
     '</div>';

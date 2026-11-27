@@ -5389,8 +5389,8 @@ function mountTripDialerWidget(slotEl, props) {
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextStart',
         'Update your start date to continue.');
       whatsNextActionHtml = '<div class="tp-wn-actions">'
-        + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-designer" title="Open Trip Designer">🗓️ Edit Date</button>'
-        + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-wn-start" title="Set trip start to now">⚡ Set to Now</button>'
+        + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-designer" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.actEditDateTitle', 'Open Trip Designer')) + '">🗓️ ' + _esc(_t(locale, 'dashboard.widget.tripDialer.actEditDate', 'Edit Date')) + '</button>'
+        + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-wn-start" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.actSetToNowTitle', 'Set trip start to now')) + '">⚡ ' + _esc(_t(locale, 'dashboard.widget.tripDialer.actSetToNow', 'Set to Now')) + '</button>'
         + '</div>';
     } else if (needsAttention > 0 && isPluginEnabled('gearManager')) {
       // The pack count comes from the gear checklist, so with the GEAR PLUGIN
