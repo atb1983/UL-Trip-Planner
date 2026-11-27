@@ -405,24 +405,12 @@ globalThis.WHERE_TEMPLATE = `
               </span>
             </button>
 
-            <!-- THE SECONDARY JOBS live behind one quiet control (user request
-                 2026-11-26): Remove sat beside Save at the same visual weight,
-                 and Download had a row of its own. Their IDs are unchanged, so
-                 every existing writer still finds them where it left them. -->
-            <button type="button" class="td-route-more" id="td-route-more" aria-haspopup="menu" aria-expanded="false" aria-label="More route actions" data-i18n-aria-label="designer.where.moreActions">
-              <span aria-hidden="true">⋯</span>
+            <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">
+              <span aria-hidden="true">✕</span>
+              <span data-i18n="designer.where.routeClear">Clear route</span>
             </button>
-            <div class="td-route-more-menu" id="td-route-more-menu" role="menu" aria-label="More route actions" data-i18n-aria-label="designer.where.moreActions" hidden>
-              <button type="button" class="td-route-change-btn td-route-more-item" id="td-route-change" role="menuitem" aria-label="Change Route" data-i18n-aria-label="designer.where.routeSwap" title="Change Route" data-i18n-title="designer.where.routeSwap" hidden>
-                <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgRefresh || '↺'}</span>
-                <span data-i18n="designer.where.routeSwap">Change Route</span>
-              </button>
-              <button type="button" class="td-route-action td-route-action--dl td-route-more-item" id="td-route-download" role="menuitem" hidden data-i18n="designer.where.cacheDownload">Download map</button>
-              <button type="button" class="td-route-clear" id="td-route-clear" role="menuitem" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">
-                <span aria-hidden="true">✕</span>
-                <span data-i18n="designer.where.routeClear">Clear route</span>
-              </button>
-            </div>
+            <button type="button" id="td-route-change" hidden aria-hidden="true" tabindex="-1"></button>
+            <button type="button" id="td-route-download" hidden aria-hidden="true" tabindex="-1"></button>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and
              end point.", #td-stops-hint, removed on user request). The rule it
