@@ -27,6 +27,20 @@
 
 var NOTIFICATIONS_CONFIG_PANEL_ID = 'notifications-config';
 var _QUIET_HOURS_KEY = 'td_notifications_quiet_hours';
+var _NOTIF_GROUPS_COLLAPSED_KEY = 'td_notif_cfg_collapsed_groups';
+
+function _notifReadCollapsedGroups() {
+  try {
+    var raw = localStorage.getItem(_NOTIF_GROUPS_COLLAPSED_KEY);
+    var parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+  } catch (_) {}
+  return {};
+}
+
+function _notifWriteCollapsedGroups(map) {
+  try { localStorage.setItem(_NOTIF_GROUPS_COLLAPSED_KEY, JSON.stringify(map || {})); } catch (_) {}
+}
 
 // PR-TF.19: resolve an i18n key through the dict with a hardcoded fallback
 // (matches the panel's existing hardcoded-EN convention while new strings
@@ -122,16 +136,16 @@ var _escAttr = function _escAttr(s) {
 
 // ── Fallback type map if the catalog hasn't loaded yet ────────────────
 var _FALLBACK_NOTIF_MAP = {
-  'severeWeather':  { type: 'severeWeather',  label: 'Severe weather alerts',       icon: '⛈️', desc: 'High wind, heavy rain, or storm warnings during your trip.', tier: 'basic', defaultOn: true },
-  'tempExtreme':    { type: 'tempExtreme',    label: 'Temperature extremes',        icon: '🌡️', desc: 'Feels-like temps below freezing or above heat thresholds.', tier: 'basic', defaultOn: true },
-  'freezeWatch':    { type: 'freezeWatch',    label: 'Freeze warnings',             icon: '🥶',  desc: 'Overnight low below freezing during your trip.', tier: 'pro', defaultOn: true },
-  'precipitation':  { type: 'precipitation',  label: 'Rain/snow likelihood',        icon: '🌧️', desc: 'Precipitation probability > 70% during active mission hours.', tier: 'basic', defaultOn: true },
-  'lightningRisk':  { type: 'lightningRisk',  label: 'Lightning risk',              icon: '⚡', desc: 'Thunderstorm probability > 40% near exposed terrain.', tier: 'pro', defaultOn: false },
-  'tripDay':        { type: 'tripDay',        label: 'Trip-day reminders',          icon: '📅', desc: '24h reminder before any archived trip date.', tier: 'pro', defaultOn: true },
-  'eventReminder':  { type: 'eventReminder',  label: 'Event reminders',             icon: '⏰', desc: 'One-off reminders for scheduled events in your timeline.', tier: 'pro', defaultOn: true },
-  'missionComplete':{ type: 'missionComplete',label: 'Mission complete',            icon: '🏁', desc: 'When a trip is marked complete.', tier: 'pro', defaultOn: true },
-  'departure':      { type: 'departure',      label: 'Departure reminder',          icon: '🚀', desc: 'When your trip is deployed and leaving soon.', tier: 'pro', defaultOn: true },
-  'meteorShower':   { type: 'meteorShower',   label: 'Meteor shower peaks',         icon: '🌠', desc: 'Peak meteor shower activity during your trip window.', tier: 'pro', defaultOn: false },
+  'severeWeather':  { type: 'severeWeather',  label: 'Severe weather alerts',  labelKey: 'notif.cfg.type.severeWeather.label',  desc: 'High wind, heavy rain, or storm warnings during your trip.', descKey: 'notif.cfg.type.severeWeather.desc', tier: 'basic', defaultOn: true },
+  'tempExtreme':    { type: 'tempExtreme',    label: 'Temperature extremes',   labelKey: 'notif.cfg.type.tempExtreme.label',    desc: 'Feels-like temps below freezing or above heat thresholds.', descKey: 'notif.cfg.type.tempExtreme.desc', tier: 'basic', defaultOn: true },
+  'freezeWatch':    { type: 'freezeWatch',    label: 'Freeze warnings',        labelKey: 'notif.cfg.type.freezeWatch.label',    desc: 'Overnight low below freezing during your trip.', descKey: 'notif.cfg.type.freezeWatch.desc', tier: 'pro', defaultOn: true },
+  'precipitation':  { type: 'precipitation',  label: 'Rain/snow likelihood',   labelKey: 'notif.cfg.type.precipitation.label',  desc: 'Precipitation probability > 70% during active mission hours.', descKey: 'notif.cfg.type.precipitation.desc', tier: 'basic', defaultOn: true },
+  'lightningRisk':  { type: 'lightningRisk',  label: 'Lightning risk',         labelKey: 'notif.cfg.type.lightningRisk.label',  desc: 'Thunderstorm probability > 40% near exposed terrain.', descKey: 'notif.cfg.type.lightningRisk.desc', tier: 'pro', defaultOn: false },
+  'tripDay':        { type: 'tripDay',        label: 'Trip-day reminders',     labelKey: 'notif.cfg.type.tripDay.label',        desc: '24h reminder before any archived trip date.', descKey: 'notif.cfg.type.tripDay.desc', tier: 'pro', defaultOn: true },
+  'eventReminder':  { type: 'eventReminder',  label: 'Event reminders',        labelKey: 'notif.cfg.type.eventReminder.label',  desc: 'One-off reminders for scheduled events in your timeline.', descKey: 'notif.cfg.type.eventReminder.desc', tier: 'pro', defaultOn: true },
+  'missionComplete':{ type: 'missionComplete',label: 'Mission complete',       labelKey: 'notif.cfg.type.missionComplete.label',desc: 'When a trip is marked complete.', descKey: 'notif.cfg.type.missionComplete.desc', tier: 'pro', defaultOn: true },
+  'departure':      { type: 'departure',      label: 'Departure reminder',     labelKey: 'notif.cfg.type.departure.label',      desc: 'When your trip is deployed and leaving soon.', descKey: 'notif.cfg.type.departure.desc', tier: 'pro', defaultOn: true },
+  'meteorShower':   { type: 'meteorShower',   label: 'Meteor shower peaks',    labelKey: 'notif.cfg.type.meteorShower.label',   desc: 'Peak meteor shower activity during your trip window.', descKey: 'notif.cfg.type.meteorShower.desc', tier: 'pro', defaultOn: false },
 };
 
 // ── Grouped plugin order for rendering ───────────────────────────────
@@ -341,6 +355,7 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
 
   // Build HTML for each category group.
   var sectionsHtml = '';
+  var collapsedMap = _notifReadCollapsedGroups();
   grouped.ordered.forEach(function (cid) {
     var types = grouped.groups[cid];
     if (!types || types.length === 0) return;
@@ -362,15 +377,17 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     var groupActionLabel = groupAllOn
       ? _t('notif.group.turnOff', 'Turn all off')
       : _t('notif.group.turnOn', 'Turn all on');
+    var collapsed = !!collapsedMap[cid];
 
     var sectionHtml = ''
-      + '<div class="notif-cfg-group" data-notif-group="' + cid + '">'
-      + '<div class="notif-cfg-plugin-header">'
+      + '<div class="notif-cfg-group" data-notif-group="' + cid + '"' + (collapsed ? ' data-collapsed="true"' : '') + '>'
+      + '<button type="button" class="notif-cfg-plugin-header" data-notif-group-toggle="' + _escAttr(cid) + '" aria-expanded="' + (collapsed ? 'false' : 'true') + '" aria-label="' + _escAttr(catLabel) + '">'
       +   '<span class="notif-cfg-plugin-icon is-tint-' + _escAttr(cat.tint || 'accent') + '" aria-hidden="true">' + catIcon + '</span>'
       +   '<span class="notif-cfg-plugin-name">' + _escAttr(catLabel) + '</span>'
       +   '<span class="notif-cfg-group-count">' + groupOn + '/' + groupTotal + '</span>'
-      + '</div>'
-      + (groupTotal > 0 ? '<div class="notif-cfg-group-actions">'
+      +   '<span class="notif-cfg-group-chevron" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="m6 9 6 6 6-6"></path></svg></span>'
+      + '</button>'
+      + (groupTotal > 0 ? '<div class="notif-cfg-group-actions"' + (collapsed ? ' hidden' : '') + '>'
       +   '<button type="button" class="ul-cta ul-cta--secondary ul-cta--sm notif-cfg-group-action notif-cfg-group-action--toggle" data-notif-group-action="' + cid + '" data-notif-group-value="toggle" aria-label="' + _escAttr(groupActionLabel) + '">'
       +     _notifIcon(groupAllOn ? 'svgX' : 'svgCheck') + '<span class="notif-cfg-group-action-lbl">' + _escAttr(groupActionLabel) + '</span></button>'
       + '</div>' : '');
@@ -378,14 +395,14 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     types.forEach(function (def) {
       var prefKey = 'notif_' + def.type;
       var on = prefs[prefKey] !== undefined ? prefs[prefKey] !== false : def.defaultOn !== false;
-      var typeLabel = def.labelKey ? _t(def.labelKey, def.label || '') : (def.label || '');
-      var typeDesc = def.descKey ? _t(def.descKey, def.desc || '') : (def.desc || '');
+      var typeLabel = _t(def.labelKey || ('notif.cfg.type.' + def.type + '.label'), def.label || def.type || '');
+      var typeDesc = _t(def.descKey || ('notif.cfg.type.' + def.type + '.desc'), def.desc || '');
       // data-search = lowercased label + desc haystack (same convention as
       // GearCloset's cards) so the filter matches name OR description.
       var searchHay = String(typeLabel + ' ' + typeDesc).toLowerCase().replace(/"/g, '&quot;');
       var typeIcon = _notifCfgTypeIcon(def.type, 18);
       sectionHtml += ''
-        + '<div class="notif-cfg-row" data-notif-row="' + prefKey + '" data-search="' + searchHay + '">'
+        + '<div class="notif-cfg-row" data-notif-row="' + prefKey + '" data-search="' + searchHay + '"' + (collapsed ? ' hidden' : '') + '>'
         +   '<span class="notif-cfg-row-icon is-tint-' + _escAttr(typeIcon.tint) + '" aria-hidden="true">' + typeIcon.html + '</span>'
         +   '<div class="notif-cfg-body">'
         +     '<div class="notif-cfg-title">' + _escAttr(typeLabel) + '</div>'
@@ -649,6 +666,30 @@ function notificationsConfigPanelMount(slotEl) {
       }
     });
   });
+  // Collapse/expand groups, persisted.
+  slotEl.querySelectorAll('[data-notif-group-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var cid = btn.getAttribute('data-notif-group-toggle');
+      if (!cid) return;
+      var group = slotEl.querySelector('.notif-cfg-group[data-notif-group="' + cid + '"]');
+      if (!group) return;
+      var collapsed = group.getAttribute('data-collapsed') === 'true';
+      var next = !collapsed;
+      group.setAttribute('data-collapsed', next ? 'true' : 'false');
+      btn.setAttribute('aria-expanded', next ? 'false' : 'true');
+      var actions = group.querySelector('.notif-cfg-group-actions');
+      if (actions) actions.hidden = next;
+      group.querySelectorAll('.notif-cfg-row[data-notif-row]').forEach(function (row) {
+        row.hidden = next;
+      });
+      var map = _notifReadCollapsedGroups();
+      if (next) map[cid] = true; else delete map[cid];
+      _notifWriteCollapsedGroups(map);
+      // If a search is active, re-apply it so matches remain visible.
+      if (searchInput && String(searchInput.value || '').trim()) applySearchFilter();
+    });
+  });
+
   // User request: search/filter over the notification type list. Filters
   // the per-type rows live; groups with no matches collapse; the empty
   // state shows only when the filter excludes everything.
@@ -659,20 +700,25 @@ function notificationsConfigPanelMount(slotEl) {
     if (!searchInput) return;
     var q = (searchInput.value || '').trim().toLowerCase();
     var anyVisible = false;
-    slotEl.querySelectorAll('.notif-cfg-row[data-notif-row]').forEach(function (row) {
-      // Haystack = the stamped data-search (label + desc) — same contract as
-      // GearCloset cards; textContent/aria-label are fallbacks.
-      var hay = String(row.getAttribute('data-search') || row.textContent || '').toLowerCase();
-      var show = q === '' || hay.indexOf(q) !== -1;
-      row.hidden = !show;
-      if (show) anyVisible = true;
-    });
+    var collapsedMap = _notifReadCollapsedGroups();
     slotEl.querySelectorAll('.notif-cfg-group').forEach(function (group) {
-      var visible = false;
+      var cid = group.getAttribute('data-notif-group') || '';
+      var groupCollapsed = !q && !!collapsedMap[cid];
+      var groupVisible = false;
       group.querySelectorAll('.notif-cfg-row[data-notif-row]').forEach(function (row) {
-        if (!row.hidden) visible = true;
+        var hay = String(row.getAttribute('data-search') || row.textContent || '').toLowerCase();
+        var matches = q === '' || hay.indexOf(q) !== -1;
+        var show = matches && !groupCollapsed;
+        row.hidden = !show;
+        if (matches) groupVisible = true;
+        if (show) anyVisible = true;
       });
-      group.hidden = !visible;
+      group.hidden = q ? !groupVisible : false;
+      var actions = group.querySelector('.notif-cfg-group-actions');
+      if (actions) actions.hidden = q ? !groupVisible : groupCollapsed;
+      var toggle = group.querySelector('[data-notif-group-toggle]');
+      if (toggle) toggle.setAttribute('aria-expanded', groupCollapsed ? 'false' : 'true');
+      group.setAttribute('data-collapsed', groupCollapsed ? 'true' : 'false');
     });
     if (searchEmpty) searchEmpty.hidden = q === '' || anyVisible;
     if (searchClear) searchClear.hidden = q === '';
