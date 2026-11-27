@@ -1042,6 +1042,47 @@ const tester = new SimpleTester();
       'in read-only mode (the card is a preview, not an edit)');
   });
 
+  // THE SAME DESTINATION AS THE ROUTE PANEL'S PLACE ROWS (user request
+  // 2026-11-27): with a deployed route, a place opens the canonical read-only
+  // route map pointed at that place — not a base+place map, which was a second
+  // map for the same press.
+  await tester.group('21b. With a route, a place row opens the canonical route map', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (s) => s,
+      calculate: () => ({ totalWater: 1.2, electrolytes: 1, foodKg: 0.1, people: [] })
+    };
+    const mapCalls = [];
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      globalShowPanel: function (id, panelProps) { mapCalls.push({ id: id, props: panelProps }); return true; },
+      atTimelineIntakeCounts: function () { return { water: 2, food: 1, electrolyte: 3, total: 6 }; }
+    });
+    const routeCalls = [];
+    sandbox.globalGetActiveTripRoute = function () {
+      return { waypoints: [{ lat: 40.0, lon: -3.0, name: 'Trailhead' }, { lat: 40.1, lon: -3.1, name: 'End' }] };
+    };
+    sandbox.globalOpenActiveTripMap = function (opts) { routeCalls.push(opts || {}); };
+    sandbox.RouteUiHelpers.routePoisNearby = function () {
+      return [{ poi: { id: 'p1', name: 'Cedar Spring', pointType: 'water', lat: 40.05, lon: -3.05 }, routeKm: 0.1 }];
+    };
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.1, lon: -3.1, name: 'End', type: 'dest' }
+    ] });
+    const rows = slot.querySelectorAll('[data-wr-poi-lat]');
+    if (rows.length) slot.trigger('click', { target: rows[0], stopPropagation: function () {} });
+    t.assert(routeCalls.length === 1,
+      'the row opens the active trip route map (got ' + routeCalls.length + ' calls)');
+    const focus = (routeCalls[0] && routeCalls[0].focusPois) || [];
+    t.assert(focus.length === 1 && focus[0].lat === 40.05,
+      'framed on the place that was pressed');
+    t.assert(mapCalls.length === 0,
+      'and not the base+place map it used to mount');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();

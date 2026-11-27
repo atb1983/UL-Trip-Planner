@@ -1788,6 +1788,24 @@ function _openPoiRow(rowEl, props) {
   var lon = Number(rowEl.getAttribute('data-wr-poi-lon'));
   if (!isFinite(lat) || !isFinite(lon)) return;
   var poi = { lat: lat, lon: lon, name: rowEl.getAttribute('data-wr-poi-name') || '' };
+  // THE SAME DESTINATION AS THE ROUTE PANEL'S PLACE ROWS (user request
+  // 2026-11-27): where a deployed route exists, a place opens the CANONICAL
+  // read-only route map with that place pointed at — route line, its own POIs,
+  // and this row's place framed. It used to open a base+place map instead, so
+  // the same press meant two different maps depending on where the row lived.
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalOpenActiveTripMap === 'function') {
+      var r = (typeof window.globalGetActiveTripRoute === 'function') ? window.globalGetActiveTripRoute() : null;
+      var hasRoute = !!(r && ((Array.isArray(r.waypoints) && r.waypoints.length) || r.routeId));
+      if (hasRoute) {
+        window.globalOpenActiveTripMap({
+          focusPois: [{ lat: lat, lon: lon, name: poi.name }],
+          lat: lat, lon: lon, name: poi.name
+        });
+        return;
+      }
+    }
+  } catch (_) { /* fall through to the base+place map */ }
   if (_openPoiOnMap(_basePoint(props), poi)) return;
   try {
     if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
