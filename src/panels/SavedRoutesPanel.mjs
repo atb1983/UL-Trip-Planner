@@ -196,6 +196,18 @@
       download: '<path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path>',
       compass: '<circle cx="12" cy="12" r="9"></circle><path d="m15 9-2 6-6 2 2-6 6-2z"></path>',
       map: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z"></path><path d="M9 4v13"></path><path d="M15 6.5v13"></path>',
+      // POI types, in the sheet's own 2px stroke language (user request
+      // 2026-11-27: "we need stroke svgs and tint colors here too"). The
+      // catalog in js/route-ui-helpers.mjs still carries an emoji per type for
+      // the surfaces that print a glyph into text (GPX desc, PDF row); these
+      // are what a READER sees in this list.
+      landmark: '<path d="M3 21h18"></path><path d="M5 21V10h14v11"></path><path d="m4 10 8-6 8 6"></path><path d="M10 21v-5h4v5"></path>',
+      water: '<path d="M12 3.5c3.2 3.6 5 6.4 5 8.9a5 5 0 0 1-10 0c0-2.5 1.8-5.3 5-8.9z"></path>',
+      shelter: '<path d="m3.5 11 8.5-7 8.5 7"></path><path d="M6 10.5V20h12v-9.5"></path><path d="M10 20v-5h4v5"></path>',
+      food: '<path d="M6.5 3v6.5a2.5 2.5 0 0 0 5 0V3"></path><path d="M9 3v18"></path><path d="M17 3c1.6 1.4 2.5 3.6 2.5 6.5H17"></path><path d="M17 3v18"></path>',
+      summit: '<path d="M2.5 19.5h19"></path><path d="m9 19.5 4.5-10 5 10"></path><path d="m5 19.5 3-7 2 4.5"></path>',
+      trailhead: '<path d="M4 16.5h9a3 3 0 0 1 3 3v.5H4v-3.5z"></path><path d="M7 16.5V9a3 3 0 0 1 3-3h1l2 3-2 2 2 2v3.5"></path><path d="M13 19.5h4"></path>',
+      hazard: '<path d="M12 4.5 21 19.5H3L12 4.5z"></path><path d="M12 10v4"></path><path d="M12 17h.01"></path>',
       trash: '<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path>',
       clock: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',
       pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
@@ -1854,6 +1866,124 @@
     }
   }
 
+  /* ── The place's ⋯ popover ────────────────────────────────────────────────
+     One floating menu for every row, created once and appended to <body> so
+     the rail's scroll container can never clip it — the same pattern as the
+     activity picker beside it. The three CTAs live here (show on the map,
+     rename, delete) instead of three buttons fighting the name for width. */
+  var _poiMenuEl = null;
+  var _poiMenuTrigger = null;
+  function _ensurePoiMenu() {
+    if (_poiMenuEl || typeof document === 'undefined') return;
+    var m = document.createElement('div');
+    m.className = 'sr-actions-overflow-menu sr-floating sr-poi-menu';
+    m.id = 'sr-poi-menu';
+    m.setAttribute('role', 'menu');
+    m.style.display = 'none';
+    m.addEventListener('click', function (e) {
+      var btn = e.target && e.target.closest ? e.target.closest('[data-sr-poi-action]') : null;
+      if (!btn) return;
+      e.stopPropagation();
+      e.preventDefault();
+      var action = btn.getAttribute('data-sr-poi-action');
+      var id = btn.getAttribute('data-sr-poi-menu-id') || '';
+      _closePoiMenu();
+      _runPoiAction(action, id);
+    });
+    document.body.appendChild(m);
+    _poiMenuEl = m;
+    document.addEventListener('click', _closePoiMenuIfOutside);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') _closePoiMenu(); });
+  }
+  function _closePoiMenuIfOutside(e) {
+    if (_poiMenuEl && _poiMenuEl.style.display !== 'none' && !_poiMenuEl.contains(e.target)) _closePoiMenu();
+  }
+  function _closePoiMenu() {
+    if (_poiMenuEl) {
+      _poiMenuEl.classList.remove('open');
+      _poiMenuEl.style.display = 'none';
+    }
+    if (_poiMenuTrigger && typeof _poiMenuTrigger.setAttribute === 'function') {
+      _poiMenuTrigger.setAttribute('aria-expanded', 'false');
+    }
+    _poiMenuTrigger = null;
+  }
+  /** One door of the place's menu, rendered with its own stroke glyph + tint. */
+  function _poiMenuItemHtml(action, icon, tint, labelKey, fallback, ariaKey, ariaFallback, shown, idEsc, danger) {
+    var title = _t(labelKey, fallback);
+    var aria = _t(ariaKey, ariaFallback).replace('{name}', shown);
+    return '<button type="button" class="sr-poi-menu-item is-tint-' + tint + (danger ? ' is-danger' : '') + '"'
+      + ' data-sr-poi-action="' + action + '" data-sr-poi-menu-id="' + idEsc + '" role="menuitem"'
+      + ' title="' + _esc(title) + '" aria-label="' + _esc(aria) + '">'
+      + '<span class="sr-poi-menu-ico" aria-hidden="true">' + _srSvg(icon, '') + '</span>'
+      + '<span class="sr-poi-menu-txt">' + _esc(title) + '</span></button>';
+  }
+  function _openPoiMenu(triggerEl, id) {
+    var poi = _poiById(id);
+    if (!poi || !triggerEl) return false;
+    _ensurePoiMenu();
+    if (!_poiMenuEl) return false;
+    // Toggle: the trigger's own press stops propagation, so the document's
+    // outside-click closer never sees it (the activity picker's guard).
+    if (_poiMenuTrigger === triggerEl && _poiMenuEl.style.display !== 'none') {
+      _closePoiMenu();
+      return true;
+    }
+    var shown = String(poi.name || '').trim() || _t('panel.savedRoutes.poiUntitled', 'Saved place');
+    var idEsc = _esc(String(poi.id));
+    _poiMenuTrigger = triggerEl;
+    _poiMenuEl.innerHTML = ''
+      + _poiMenuItemHtml('show', 'pin', 'accent',
+        'panel.savedRoutes.poiShow', 'Show on the map',
+        'panel.savedRoutes.poiShowAria', 'Show {name} on the map', shown, idEsc, false)
+      + _poiMenuItemHtml('rename', 'edit', 'warning',
+        'panel.savedRoutes.poiRename', 'Rename',
+        'panel.savedRoutes.poiRenameAria', 'Rename {name}', shown, idEsc, false)
+      + '<div class="sr-poi-menu-divider" role="separator"></div>'
+      + _poiMenuItemHtml('delete', 'trash', 'critical',
+        'panel.savedRoutes.poiDelete', 'Delete',
+        'panel.savedRoutes.poiDeleteAria', 'Delete {name}', shown, idEsc, true);
+    _poiMenuEl.style.display = 'flex';
+    _poiMenuEl.style.flexDirection = 'column';
+    var r = triggerEl.getBoundingClientRect();
+    var mw = _poiMenuEl.offsetWidth;
+    var mh = _poiMenuEl.offsetHeight;
+    // Right-aligned to the trigger, like the route row's menu.
+    var left = r.right - mw;
+    var top = r.bottom + 6;
+    if (top + mh > window.innerHeight - 8) top = Math.max(8, r.top - mh - 6);
+    if (left + mw > window.innerWidth - 8) left = window.innerWidth - mw - 8;
+    if (left < 8) left = 8;
+    _poiMenuEl.style.position = 'fixed';
+    _poiMenuEl.style.top = top + 'px';
+    _poiMenuEl.style.left = left + 'px';
+    _poiMenuEl.classList.add('open');
+    triggerEl.setAttribute('aria-expanded', 'true');
+    return true;
+  }
+  /** Run one door of the place's menu. Same handlers the three buttons used,
+   *  so the menu adds a container, not a second behaviour. */
+  function _runPoiAction(action, id) {
+    if (!action || !id) return;
+    var slotEl = _slotEl;
+    if (action === 'show') {
+      var poi = _poiById(id);
+      if (poi && !_showPoiOnMap(poi)) {
+        _toast(_t('panel.savedRoutes.poiMapUnavailable', 'The map cannot open here'), 'info');
+      }
+      return;
+    }
+    if (!slotEl) return;
+    if (action === 'rename') {
+      _poiRenameId = id;
+      _refreshPoiPane(slotEl);
+      var input = slotEl.querySelector('.sr-poi-name-input');
+      if (input && typeof input.focus === 'function') { try { input.focus(); } catch (_) {} }
+      return;
+    }
+    if (action === 'delete') _deletePoi(slotEl, id);
+  }
+
   function _bindPoiPane(slotEl) {
     var pane = slotEl.querySelector('#sr-pane-pois');
     if (!pane || typeof pane.addEventListener !== 'function') return;
@@ -1861,6 +1991,14 @@
       var target = e && e.target;
       var closest = (target && typeof target.closest === 'function') ? target.closest.bind(target) : null;
       if (!closest) return;
+      var menuBtn = closest('[data-sr-poi-menu]');
+      if (menuBtn && menuBtn.getAttribute) {
+        // Stops the press reaching the document's outside-click closer, which
+        // would otherwise shut the menu in the same tick it opened.
+        if (e.stopPropagation) e.stopPropagation();
+        _openPoiMenu(menuBtn, menuBtn.getAttribute('data-sr-poi-menu'));
+        return;
+      }
       var showBtn = closest('[data-sr-poi-show]');
       if (showBtn && showBtn.getAttribute) {
         var shown = _poiById(showBtn.getAttribute('data-sr-poi-show'));
@@ -2514,11 +2652,74 @@
     return _t(built.labelKey, built.key);
   }
 
-  function _poiTabIcon(poi) {
+  /** A place's icon + tint: the type's own glyph when it has a built-in type,
+   *  and the neutral pin otherwise. A custom type is still a place the user
+   *  named, so it keeps the pin (its label already says what it is). */
+  var _POI_TYPE_VISUALS = {
+    landmark: { svg: 'landmark', tint: 'accent' },
+    water: { svg: 'water', tint: 'info' },
+    shelter: { svg: 'shelter', tint: 'success' },
+    food: { svg: 'food', tint: 'warning' },
+    summit: { svg: 'summit', tint: 'purple' },
+    trailhead: { svg: 'trailhead', tint: 'success' },
+    hazard: { svg: 'hazard', tint: 'critical' }
+  };
+  function _poiTypeVisual(poi) {
     var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     var built = null;
     try { built = (helpers && typeof helpers.pointType === 'function') ? helpers.pointType(poi.pointType) : null; } catch (_) { built = null; }
-    return (built && built.icon) ? built.icon : '📍';
+    var key = (built && built.key) ? built.key : '';
+    return _POI_TYPE_VISUALS[key] || { svg: 'pin', tint: '' };
+  }
+
+  /** How far a place is from the walker's base — the one reference the app
+   *  already knows about them (user request 2026-11-27: "it should say how far
+   *  it is from the user base"). '' when there is no base or no coordinate:
+   *  a distance from nowhere is not a distance. */
+  function _readHomeBase() {
+    // Canonical store first (writes user_location_coords / _name).
+    try {
+      var store = (typeof window !== 'undefined') ? window.globalLocationStore : null;
+      if (store && typeof store.getHomeLocationFlat === 'function') {
+        var loc = store.getHomeLocationFlat();
+        if (loc && loc.lat != null && loc.lon != null) {
+          return { lat: Number(loc.lat), lon: Number(loc.lon) };
+        }
+      }
+    } catch (_) {}
+    // Legacy fallback, same pair FavouritesPanel reads.
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem('td_home_location') : null;
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.lat != null && parsed.lon != null) {
+          return { lat: Number(parsed.lat), lon: Number(parsed.lon) };
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+  function _poiDistanceFromBase(poi) {
+    var lat = Number(poi && poi.lat);
+    var lon = Number(poi && poi.lon);
+    if (!isFinite(lat) || !isFinite(lon)) return '';
+    var home = _readHomeBase();
+    if (!home || !isFinite(home.lat) || !isFinite(home.lon)) return '';
+    var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var km = null;
+    try {
+      if (helpers && typeof helpers.haversineKm === 'function') {
+        km = helpers.haversineKm(home.lat, home.lon, lat, lon);
+      }
+    } catch (_) { km = null; }
+    if (km == null || !isFinite(km)) return '';
+    var distText = '';
+    try {
+      if (helpers && typeof helpers.fmtRouteDist === 'function') distText = helpers.fmtRouteDist(km);
+    } catch (_) { distText = ''; }
+    if (!distText) distText = (Math.round(km * 10) / 10) + ' km';
+    return _t('panel.savedRoutes.poiFromBase', '{d} from your base').replace('{d}', distText);
   }
 
   /** The type picker: the built-in catalog, with the place's own custom label
@@ -2561,25 +2762,23 @@
     var metaHtml = typeTxt
       ? '<span class="sr-poi-type-label">' + _esc(typeTxt) + '</span>'
       : '<span class="sr-poi-type-label is-none">' + _esc(_t('panel.savedRoutes.poiTypeNone', 'No type')) + '</span>';
+    // The one reference the app has about the walker: how far this place is
+    // from their base. Absent (not "0 km") when either end is unknown.
+    var distTxt = _poiDistanceFromBase(poi);
+    var distHtml = distTxt ? '<span class="sr-poi-dist">' + _esc(distTxt) + '</span>' : '';
+    var vis = _poiTypeVisual(poi);
     return '<div class="sr-poi' + (editing ? ' is-editing' : '') + '" data-sr-poi-id="' + idEsc + '">'
-      + '<span class="sr-poi-ico" aria-hidden="true">' + _esc(_poiTabIcon(poi)) + '</span>'
+      + '<span class="sr-poi-ico' + (vis.tint ? ' is-tint-' + vis.tint : '') + '" aria-hidden="true">' + _srSvg(vis.svg, '📍') + '</span>'
       + '<div class="sr-poi-body">' + nameHtml
-        + '<div class="sr-poi-meta">' + metaHtml + '</div>'
+        + '<div class="sr-poi-meta">' + metaHtml + distHtml + '</div>'
       + '</div>'
-      + '<div class="sr-poi-actions">'
-        + '<button type="button" class="sr-poi-btn" data-sr-poi-show="' + idEsc + '"'
-          + ' title="' + _esc(_t('panel.savedRoutes.poiShow', 'Show on the map')) + '"'
-          + ' aria-label="' + _esc(_t('panel.savedRoutes.poiShowAria', 'Show {name} on the map').replace('{name}', shown)) + '">'
-          + '<span aria-hidden="true">' + _srSvg('pin', '📍') + '</span></button>'
-        + '<button type="button" class="sr-poi-btn" data-sr-poi-rename="' + idEsc + '"'
-          + ' title="' + _esc(_t('panel.savedRoutes.poiRename', 'Rename')) + '"'
-          + ' aria-label="' + _esc(_t('panel.savedRoutes.poiRenameAria', 'Rename {name}').replace('{name}', shown)) + '">'
-          + '<span aria-hidden="true">' + _srSvg('edit', '✏️') + '</span></button>'
-        + '<button type="button" class="sr-poi-btn danger" data-sr-poi-delete="' + idEsc + '"'
-          + ' title="' + _esc(_t('panel.savedRoutes.poiDelete', 'Delete')) + '"'
-          + ' aria-label="' + _esc(_t('panel.savedRoutes.poiDeleteAria', 'Delete {name}').replace('{name}', shown)) + '">'
-          + '<span aria-hidden="true">' + _srSvg('trash', '🗑️') + '</span></button>'
-      + '</div>'
+      // One ⋯ per place, the same grammar as a route row (user request
+      // 2026-11-27: "the ctas could be all put in a popover"). Three always-
+      // visible buttons in a rail-width row left the name almost no room.
+      + '<button type="button" class="sr-poi-overflow" data-sr-poi-menu="' + idEsc + '"'
+        + ' aria-haspopup="true" aria-expanded="false"'
+        + ' title="' + _esc(_t('panel.savedRoutes.poiActions', 'Actions for this place')) + '"'
+        + ' aria-label="' + _esc(_t('panel.savedRoutes.poiActionsAria', 'Actions for {name}').replace('{name}', shown)) + '">⋯</button>'
       + '<div class="sr-poi-type-row">' + _poiTabTypeSelect(poi) + '</div>'
       + '</div>';
   }
@@ -3329,6 +3528,8 @@
   }
 
   function unmount() {
+    // A place's ⋯ menu outlives its row otherwise (it lives on <body>).
+    _closePoiMenu();
     // Drop the shared cache action bound to the torn-down detail CTA; a
     // reopened panel rebinds to its own button.
     _detailCacheAction = null;

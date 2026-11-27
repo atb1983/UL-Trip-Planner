@@ -2272,8 +2272,13 @@ async function runTests() {
     sb.window.RouteUiHelpers = {
       esc: (s) => String(s == null ? '' : s), t: (k, fb) => fb, toast() {},
       pointType: (k) => (k === 'water' ? { key: 'water', icon: '\uD83D\uDCA7', labelKey: 'panel.map.pointTypeWater' } : null),
-      POINT_TYPES: [{ key: 'water', icon: '\uD83D\uDCA7', labelKey: 'panel.map.pointTypeWater' }]
+      POINT_TYPES: [{ key: 'water', icon: '\uD83D\uDCA7', labelKey: 'panel.map.pointTypeWater' }],
+      // Fixed readings: the row's distance is arithmetic, not a second model.
+      haversineKm: () => 3.4,
+      fmtRouteDist: (km) => km.toFixed(1) + ' km'
     };
+    // The walker's base, read from the canonical store.
+    sb.window.globalLocationStore = { getHomeLocationFlat: () => ({ lat: 40, lon: -3, name: 'Base' }) };
     sb.window.SavedRoutesPanel.mount(slot, {});
     const html = String(slot.innerHTML);
 
@@ -2296,12 +2301,39 @@ async function runTests() {
       'a place states its TYPE in the catalog\u2019s words');
     t.assert(/<option value="water" selected>Water<\/option>/.test(html),
       'the type picker carries the current type');
-    t.assert((html.match(/data-sr-poi-show="/g) || []).length === 2
-      && (html.match(/data-sr-poi-rename="/g) || []).length === 2
-      && (html.match(/data-sr-poi-delete="/g) || []).length === 2,
-      'each place carries its three doors: show, rename, delete');
-    t.assert(/aria-label="Show Spring on the map"/.test(html),
-      'each door names the place it acts on');
+    // The doors moved into one ⋯ popover per place (user request 2026-11-27:
+    // "the ctas could be all put in a popover").
+    t.assert((html.match(/data-sr-poi-menu="/g) || []).length === 2,
+      'each place carries ONE ⋯ trigger');
+    t.assert(!/data-sr-poi-show="|data-sr-poi-rename="|data-sr-poi-delete="/.test(html),
+      'and no longer three always-visible buttons (the name gets the width)');
+    t.assert(/class="sr-poi-overflow" data-sr-poi-menu="/.test(html)
+      && /aria-haspopup="true" aria-expanded="false"/.test(html),
+      'the trigger declares the popover it opens');
+    t.assert(/aria-label="Actions for Spring"/.test(html),
+      'and names the place it acts on');
+    t.assert(/_openPoiMenu\(triggerEl, id\)[\s\S]{0,2400}?_poiMenuItemHtml\('show'[\s\S]{0,600}?_poiMenuItemHtml\('rename'[\s\S]{0,600}?_poiMenuItemHtml\('delete'/.test(mjsSrc)
+      && /function _runPoiAction\(/.test(mjsSrc)
+      && /if \(action === 'show'\)/.test(mjsSrc)
+      && /action === 'delete'\) _deletePoi\(slotEl, id\)/.test(mjsSrc),
+      'the popover holds show / rename / delete and runs the same handlers');
+    t.assert(/aria-label="' \+ _esc\(aria\)/.test(mjsSrc)
+      && /'panel.savedRoutes.poiShowAria', 'Show \{name\} on the map'/.test(mjsSrc),
+      'each door is announced with the place\u2019s name');
+    // Stroke icons + tints (user request 2026-11-27).
+    t.assert(/class="sr-poi-ico is-tint-info" aria-hidden="true"><svg/.test(html),
+      'a typed place draws a STROKE glyph in its type tint (got '
+        + (html.match(/class="sr-poi-ico[^"]*"/) || ['none'])[0] + ')');
+    t.assert(!/\uD83D\uDCA7/.test(html), 'and not the catalog\u2019s emoji');
+    t.assert(/\.sr-poi-ico\.is-tint-info \{/.test(readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8'))
+      && /\.sr-poi-menu-item\.is-tint-accent \.sr-poi-menu-ico/.test(readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8')),
+      'the tint vocabulary has rules for the row icon and the menu glyphs');
+    // How far it is from the walker's base (user request 2026-11-27).
+    t.assert(/class="sr-poi-dist">3\.4 km from your base/.test(html),
+      'a place states its distance from the base (got '
+        + (html.match(/class="sr-poi-dist">[^<]*/) || ['none'])[0] + ')');
+    t.assert(/getHomeLocationFlat/.test(mjsSrc) && /haversineKm\(home\.lat, home\.lon, lat, lon\)/.test(mjsSrc),
+      'the distance is the base\u2019s own coordinates through the shared haversine');
     t.assert((html.match(/data-sr-poi-type="/g) || []).length === 2,
       'and one type picker per place');
 
