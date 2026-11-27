@@ -75,9 +75,6 @@ var FULL_CSS = ''
   + '.tp-full-box.highlight{border-color:var(--border-subtle,rgba(255,255,255,0.10));background:rgba(255,255,255,0.03)}'
   + '.tp-full-box-head{font-family:Sora,sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;justify-content:space-between;gap:8px}'
   + '.tp-full-box-head .tp-mono{font-family:JetBrains Mono,monospace;font-size:10px;color:var(--text-tertiary,#64748b);letter-spacing:0;display:inline-flex;align-items:center;gap:5px;font-weight:700}'
-  + '.tp-live-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981);flex-shrink:0}'
-  + '.tp-live-live{color:var(--text-secondary,#94a3b8)}'
-  + '.tp-live-muted{color:var(--text-tertiary,#64748b);font-weight:700}'
   + '.tp-full-telemetry-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}'
   + '.tp-full-tele-card{background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-sm,8px);padding:8px 10px;min-height:44px;display:flex;flex-direction:column;gap:2px;cursor:pointer;transition:border-color 0.15s ease,background 0.15s ease;text-align:left;font-family:inherit;color:inherit;margin:0}'
   + '.tp-full-tele-card:hover{background:rgba(255,255,255,0.04);border-color:var(--border-medium,rgba(255,255,255,0.14))}'
@@ -2112,7 +2109,7 @@ function mountTripDialerDashboard(slotEl, props) {
   if (!tabs || !body) return;
 
   var dashboardHtml = '<div class="tp-full-box highlight" data-dashboard-view="logic">'
-    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.teleHead', '📡 App Telemetry & Foundation') + '</span><span class="tp-mono"><span class="tp-live-dot" aria-hidden="true"></span><span class="tp-live-live">' + _t(locale, 'dashboard.widget.tripDialerFull.teleLiveLive', 'LIVE') + '</span> <span class="tp-live-muted">' + _t(locale, 'dashboard.widget.tripDialerFull.teleLiveMuted', 'LOCAL CACHE') + '</span></span></div>'
+    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.teleHead', '📡 App Telemetry & Foundation') + '</span></div>'
     + _telemetryGridHtml(locale, { withHome: true })
     + '</div>'
     + _dashboardAdvisorHtml(locale, draft);
