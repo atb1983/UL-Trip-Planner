@@ -133,7 +133,6 @@ globalThis.WHERE_TEMPLATE = `
       <span class="title" id="td-where-title" data-i18n="designer.where.title">Where</span>
       <span class="sec-sub-label" data-i18n="designer.where.subtitle">— Start & End point</span>
       <span class="td-sec-peek" data-peek="where"></span>
-      <span class="badge" data-badge="where">✓ Set</span>
       <button type="button" class="td-sec-load-route" id="td-route-open" aria-haspopup="true" aria-expanded="false" data-i18n="designer.where.loadRouteShort" data-i18n-aria-label="designer.where.loadRouteAria" aria-label="Load a saved route into this trip">Load route</button>
       <span class="td-sec-chevron" aria-hidden="true">▾</span>
     </div>
