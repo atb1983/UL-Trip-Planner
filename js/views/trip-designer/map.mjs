@@ -2356,10 +2356,18 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
         try {
           var r = moreBtn.getBoundingClientRect();
           var vw = (typeof window !== 'undefined' && window.innerWidth) || 0;
+          var vh = (typeof window !== 'undefined' && window.innerHeight) || 0;
+          var menuW = 220;
+          var left = Math.round(r.right - menuW);
+          if (left < 8) left = 8;
+          if (vw && left + menuW > vw - 8) left = Math.max(8, vw - menuW - 8);
+          var top = Math.round(r.bottom + 6);
+          if (vh && top + 160 > vh - 8) top = Math.max(8, Math.round(r.top - 160 - 6));
           moreMenu.style.position = 'fixed';
-          moreMenu.style.top = Math.round(r.bottom + 6) + 'px';
-          moreMenu.style.right = Math.max(8, Math.round(vw - r.right)) + 'px';
-          moreMenu.style.left = 'auto';
+          moreMenu.style.top = top + 'px';
+          moreMenu.style.left = left + 'px';
+          moreMenu.style.right = 'auto';
+          moreMenu.style.zIndex = '100200';
         } catch (_) { /* keep the CSS position */ }
       }
       moreMenu.hidden = !open;
