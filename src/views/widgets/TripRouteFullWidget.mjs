@@ -687,12 +687,16 @@
   function _modeLabel(mode) {
     if (!mode) return '';
     var emoji = { walk: '🚶', cycle: '🚴', car: '🚗', bus: '🚌' }[mode] || '';
-    var label = { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' }[mode] || '';
+    var fallback = { walk: 'Foot-hiking', cycle: 'Bike', car: 'Car', bus: 'Bus' }[mode] || '';
+    var label = fallback;
     var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     if (RH && RH.TRANSPORT_EMOJI && RH.TRANSPORT_LABELS) {
       emoji = RH.TRANSPORT_EMOJI[mode] || emoji;
       label = RH.TRANSPORT_LABELS[mode] || label;
     }
+    var key = 'widget.tripRoute.transport.' + mode;
+    var localized = _t(key, fallback);
+    if (localized && localized !== key) label = localized;
     if (!label) return '';
     return (emoji ? emoji + ' ' : '') + label;
   }

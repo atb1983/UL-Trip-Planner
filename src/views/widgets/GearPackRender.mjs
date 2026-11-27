@@ -272,7 +272,7 @@ function _packedRowBadges(g) {
     } catch (_) { /* a bare harness with no i18n module keeps the fallback */ }
   }
   var notInCloset = '<span class="gp-badge gp-badge-missing" title="' + _esc(ghostReason) +
-    '"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>';
+    '"><span class="gop-b-miss-ico" aria-hidden="true"></span> ' + _esc(_tR('widget.gearPack.advice.notInClosetBadge', 'NOT IN CLOSET')) + '</span>';
   // Ghost-packed rows keep the tier their recommendation row carried (persisted
   // with the ghost, so packing a suggested row never strips its badge) PLUS the
   // purple identity — packing must NOT flip a not-owned item to RECOMMENDED
@@ -776,7 +776,7 @@ function _tierWord(which) {
       var list = model.byCat[ck];
       html += '<div class="summary-cat-section">' +
         '<div class="summary-cat-head"><span>' + _summaryCatIcon(ck) + ' ' + _esc(_summaryCatLabel(ck)) + '</span>' +
-        '<span style="font-size:10px; color:var(--text-secondary,#94a3b8); font-family:var(--font-mono, monospace);">' + list.length + ' item' + (list.length > 1 ? 's' : '') + '</span></div>' +
+        '<span style="font-size:10px; color:var(--text-secondary,#94a3b8); font-family:var(--font-mono, monospace);">' + list.length + ' ' + _esc(_tR(list.length === 1 ? 'panel.gearOptimizer.item' : 'panel.gearOptimizer.items', list.length === 1 ? 'item' : 'items')) + '</span></div>' +
         '<div class="summary-cat-items">';
       for (var r = 0; r < list.length; r++) {
         var row = list[r];
@@ -1631,11 +1631,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     _gpGhostDetails = _ghostItems(items, packed);
     if (!_gpGhostDetails.length) return '';
     var n = _gpGhostDetails.length;
+    var warnKey = n === 1 ? 'widget.gearpack.ghost.warnOne' : 'widget.gearpack.ghost.warnMany';
+    var warnFallback = n === 1 ? '1 packed item not in your gear closet yet.' : '{n} packed items not in your gear closet yet.';
+    var warnText = _gprT(warnKey, warnFallback).replace('{n}', String(n));
     return '<div class="gw-ghost-warn" data-gp-ghost-warn="1">' +
       '<span class="gw-ghost-ico" aria-hidden="true">&#9888;&#65039;</span>' +
-      '<span class="gw-ghost-txt" role="status"><strong>' + n + ' packed item' + (n > 1 ? 's' : '')
-      + ' not in your gear closet yet.</strong></span>' +
-      '<button type="button" class="gw-ghost-view" data-gp-ghost-view>View all</button>' +
+      '<span class="gw-ghost-txt" role="status"><strong>' + _esc(warnText) + '</strong></span>' +
+      '<button type="button" class="gw-ghost-view" data-gp-ghost-view>' + _esc(_gprT('widget.gearpack.ghost.viewAll', 'View all')) + '</button>' +
     '</div>';
   }
 
@@ -2259,7 +2261,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // survives when the severity word does not.
         var badgeHtml = _recBadge(m._reason) +
           (!match
-            ? '<span class="gp-badge gp-badge-missing" title="' + _esc(m._reason) + '"><span class="gop-b-miss-ico" aria-hidden="true"></span> NOT IN CLOSET</span>'
+            ? '<span class="gp-badge gp-badge-missing" title="' + _esc(m._reason) + '"><span class="gop-b-miss-ico" aria-hidden="true"></span> ' + _esc(_tR('widget.gearPack.advice.notInClosetBadge', 'NOT IN CLOSET')) + '</span>'
             : '');
         // Speed path (user request): NOT-IN-CLOSET recommendations can be
         // packed DIRECTLY without creating the item first — the row packs the
