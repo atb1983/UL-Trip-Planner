@@ -256,6 +256,7 @@ var AT_ROUTE_INFEASIBLE_PENALTY = 18;   // severe floor
 var SAFETY_DEEP_NIGHT_PENALTY = 15; // 22:00–06:00 start
 var SAFETY_DUSK_DAWN_PENALTY  = 8;  // 20:00–22:00 / 06:00–07:00 start
 var SAFETY_OVERNIGHT_PENALTY  = 5;  // multi-day exposure
+var SAFETY_DARK_MARGIN_MIN    = 30; // usable light after sunset (civil twilight)
 var SAFETY_NO_HEADLAMP_PENALTY = 10; // darkness + no packed lighting (gearManager-owned)
 var SAFETY_PENALTY_CAP        = 30;
 
@@ -329,9 +330,41 @@ function atGearMustHaveGap() {
   } catch (_) { return null; }
 }
 
+// Sunset minute-of-day for the safety check, in the order that keeps every
+// surface on ONE sun: the trip's own departure-day value where the score draft
+// carries one (`tdEnvScoreDraft` → sunsetMin, the same field the route
+// derivation clamps day one with), else the forecast row's own sunset.
+function _atSafetySunsetMin(draft, wData) {
+  try {
+    var own = Number(draft && draft.sunsetMin);
+    if (isFinite(own) && own > 0) return own;
+  } catch (_) { /* fall through to the payload */ }
+  try {
+    var days = (wData && Array.isArray(wData.days)) ? wData.days : [];
+    for (var i = 0; i < days.length; i++) {
+      var s = _atSunsetMin(days[i]);
+      if (s != null) return s;
+    }
+    var c = _atSunsetMin(wData && wData.current);
+    if (c != null) return c;
+    var raw = Number(draft && draft.sunsetRaw);
+    if (isFinite(raw) && raw > 1e9) return _atMinutesOfDay(new Date(raw * 1000));
+  } catch (_) { /* sunset unknown — the clock tiers below still apply */ }
+  // No departure-day field and no payload sun: the designer's own sun seam
+  // answers for the trip's date, so a caller that only holds the trip draft
+  // (the hero ring) charges the same darkness the panel does.
+  try {
+    if (typeof window !== 'undefined' && typeof window.tdComputeSunTimes === 'function' && draft && draft.startDate) {
+      var sun = window.tdComputeSunTimes(new Date(draft.startDate));
+      if (sun && isFinite(sun.sunset)) return Number(sun.sunset);
+    }
+  } catch (_) { /* no sun seam loaded */ }
+  return null;
+}
+
 // Single source of truth for the Safety (night) deduction — shared by
 // atComputeTripScore, atHydrateScoreCard and the full panel.
-function atComputeSafetyPenalty(draft) {
+function atComputeSafetyPenalty(draft, wData) {
   try {
     draft = draft || {};
     var startHour = null;
@@ -362,19 +395,42 @@ function atComputeSafetyPenalty(draft) {
     // daylight, and a start-hour-only check can never see that. Sub-day trips
     // only: a multi-day trip is charged the overnight penalty below instead of
     // being charged twice for the same darkness.
+    //
+    // …and it is THE SUN that decides where the dark begins, not a fixed clock
+    // (user report 2026-11-27: a 17:11–19:35 late-November walk read "daytime
+    // start, no night risk — 100/100" while its return was 1 h 40 m after
+    // sunset). A 20:00 boundary can only see late-evening trips; sunset moves
+    // with the season, and 30 minutes of usable light after it (civil twilight)
+    // is where the darkness starts to cost. The clock tiers stay as the
+    // fallback for a trip whose sunset is unknown.
     var days = Number(draft.durationDays);
     var _durHours = (isFinite(days) && days > 0) ? days * 24 : 0;
     if (val === 0 && _durHours > 0 && _durHours < 24) {
-      var _endMin = (hh * 60) + Math.round(_durHours * 60);
-      var _endH = Math.floor((_endMin % 1440) / 60);
-      var _endMm = _endMin % 60;
+      var _startAbs = hh * 60;
+      var _endAbs = _startAbs + Math.round(_durHours * 60);
+      // The planned RETURN wins where the draft states one: it is the window the
+      // range pill prints and the plan committed to.
+      var _chosenEnd = Number(draft.endMin);
+      if (isFinite(_chosenEnd) && _chosenEnd > _startAbs) _endAbs = Math.round(_chosenEnd);
+      var _endH = Math.floor((_endAbs % 1440) / 60);
+      var _endMm = _endAbs % 60;
       var _endLbl = _endH + ':' + (_endMm < 10 ? '0' : '') + _endMm;
-      if (_endMin >= 1440 || _endH >= 22 || _endH < 6) {
+      var _sunset = _atSafetySunsetMin(draft, wData);
+      var _afterDark = (isFinite(_sunset) && _sunset > 0)
+        ? Math.round(_endAbs - (_sunset + SAFETY_DARK_MARGIN_MIN)) : null;
+      var _sunLbl = '';
+      if (_afterDark != null && _afterDark >= 0) {
+        var _sunH = Math.floor(_sunset / 60);
+        var _sunM = Math.round(_sunset % 60);
+        _sunLbl = ' \u2014 ' + atRouteDurLabel(_afterDark)
+          + ' after sunset (' + _sunH + ':' + (_sunM < 10 ? '0' : '') + _sunM + ')';
+      }
+      if (_endAbs >= 1440 || _endH >= 22 || _endH < 6 || (_afterDark != null && _afterDark >= 60)) {
         val += SAFETY_DEEP_NIGHT_PENALTY;
-        why = 'Trip runs into deep night (ends ' + _endLbl + ') — visibility −' + SAFETY_DEEP_NIGHT_PENALTY;
-      } else if (_endH >= 20) {
+        why = 'Ends ' + _endLbl + _sunLbl + ' — visibility −' + SAFETY_DEEP_NIGHT_PENALTY;
+      } else if (_endH >= 20 || (_afterDark != null && _afterDark > 0)) {
         val += SAFETY_DUSK_DAWN_PENALTY;
-        why = 'Trip runs into dusk (ends ' + _endLbl + ') — visibility −' + SAFETY_DUSK_DAWN_PENALTY;
+        why = 'Ends ' + _endLbl + _sunLbl + ' — visibility −' + SAFETY_DUSK_DAWN_PENALTY;
       }
     }
     if (isFinite(days) && days >= 2) {
@@ -4953,7 +5009,7 @@ function atComputeTripScore(draft, wxOverride) {
   // late-night / dusk starts and overnight exposure deduct from readiness.
   // A missing start time makes darkness unscorable — no deduction, and the
   // UI marks the Safety row n/a instead of pretending 100/100.
-  var safetyInfo = atComputeSafetyPenalty(draft);
+  var safetyInfo = atComputeSafetyPenalty(draft, wData);
   var nightActive = !!(safetyInfo && safetyInfo.canScore && safetyInfo.val > 0);
   if (nightActive) {
     deductions.push({
@@ -17702,7 +17758,7 @@ function atHydrateScoreCard(canvas, draft) {
     totalDed += _scRoutePen;
   }
   // ── Night/timing safety deduction (mirrors atTripScore) ──
-  var _scSafety = atComputeSafetyPenalty(draft);
+  var _scSafety = atComputeSafetyPenalty(draft, wData);
   var _scNight = !!(_scSafety && _scSafety.canScore && _scSafety.val > 0);
   if (_scNight) {
     deductions.push({ icon: '🌙', label: 'Night safety', val: _scSafety.val, pct: Math.min(100, _scSafety.val * 5) });

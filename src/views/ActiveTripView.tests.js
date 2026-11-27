@@ -4869,9 +4869,42 @@ tester.group('Group 17-F — the advisory band, the trip END and a must-have gea
   const dusk = sb.window.atComputeSafetyPenalty({ startDate: '2026-11-05T17:00', durationDays: 0.16 });
   tester.assert(dusk.canScore && dusk.val === 8,
     'a 17:00 hike that runs to 20:50 is charged the dusk amount (got ' + JSON.stringify(dusk) + ')');
-  tester.assert(/ends 20:50/.test(dusk.why), 'and the reason names the trip END: ' + dusk.why);
+  tester.assert(/Ends 20:50/.test(dusk.why), 'and the reason names the trip END: ' + dusk.why);
   const deep = sb.window.atComputeSafetyPenalty({ startDate: '2026-11-05T18:00', durationDays: 0.3 });
   tester.assert(deep.val === 15, 'a trip that runs past midnight is charged deep night (got ' + deep.val + ')');
+
+  // 2b) THE SUN, not the clock (user report 2026-11-27: a 17:11–19:35
+  //     late-November walk read "daytime start, no night risk — 100/100"
+  //     while its return was 1 h 40 m after sunset). Sunset 17:53 → a 19:35
+  //     return is an hour past the last usable light and scores the deep tier.
+  const afterSunset = sb.window.atComputeSafetyPenalty({
+    startDate: '2026-11-27T17:11', durationDays: 2.4 / 24, sunsetMin: 1073, endMin: 1175
+  });
+  tester.assert(afterSunset.canScore && afterSunset.val === 15,
+    'a return 1 h 42 m after sunset is charged the deep tier (got ' + JSON.stringify(afterSunset) + ')');
+  tester.assert(/after sunset \(17:53\)/.test(afterSunset.why),
+    'and the reason says how long after sunset: ' + afterSunset.why);
+  // The grace window is real: a return inside civil twilight is still daylight
+  // (18:10 with the same 17:53 sunset), so the row does not fire on dusk.
+  const twilight = sb.window.atComputeSafetyPenalty({
+    startDate: '2026-11-27T17:11', durationDays: 59 / 60 / 24, sunsetMin: 1073, endMin: 1090
+  });
+  tester.assert(twilight.canScore && twilight.val === 0,
+    'a return inside the 30-minute twilight grace stays at 0 (got ' + JSON.stringify(twilight) + ')');
+  // …and a return that is in the dark BEFORE the fixed 20:00 clock tier is
+  // what the sunset rule adds: 19:35 is under the old boundary, over the sun.
+  tester.assert(dusk.val === 8 && afterSunset.val === 15,
+    'the sunset tier and the clock tier are the same scale (dusk 8, deep 15)');
+  // A caller that only holds the trip draft (the hero ring's raw draft) has no
+  // sunsetMin; the designer's sun seam answers for the trip date, so the ring
+  // charges the same darkness the panel does instead of disagreeing with it.
+  const sunWin = makeDefaultSandboxWindow();
+  sunWin.tdComputeSunTimes = function () { return { sunrise: 480, sunset: 1073 }; };
+  const fromSun = runOrchestratorInSandbox(sunWin).window.atComputeSafetyPenalty({
+    startDate: '2026-11-27T17:11', durationDays: 2.4 / 24
+  });
+  tester.assert(fromSun.canScore && fromSun.val === 15,
+    'the sun seam supplies the sunset when the draft carries none (got ' + JSON.stringify(fromSun) + ')');
   const day = sb.window.atComputeSafetyPenalty({ startDate: '2026-11-05T07:00', durationDays: 0.1 });
   tester.assert(day.canScore && day.val === 0, 'a 07:00–09:24 trip is still daytime (got ' + JSON.stringify(day) + ')');
   tester.assertEq(sb.window.atComputeSafetyPenalty({ startDate: '2026-11-05' }).canScore, false,
