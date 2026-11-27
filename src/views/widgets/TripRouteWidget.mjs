@@ -1708,7 +1708,7 @@
 
   // ONE definition of a waypoint marker's icon, used for the initial draw and
   // for the live re-mark after a check-in (a second copy would drift).
-  function _markerIconOpts(i, total, done, current, stacked) {
+  function _markerIconOpts(i, total, done, current, stacked, ordinal) {
     var type = _wpType(i, total);
     var cls = 'tr-marker'
       + (type === 'start' ? ' tr-marker--start' : (type === 'dest' ? ' tr-marker--dest' : ''))
@@ -1717,7 +1717,12 @@
       className: cls,
       // A checked-in waypoint shows the ✓ the check-in widget's list uses;
       // otherwise its ordinal.
-      html: '<span>' + (done ? '\u2713' : (i + 1)) + '</span>',
+      // THE STOP'S OWN NUMBER, not its position among the DRAWABLE stops. A
+      // waypoint with no coordinates is still stop 2 in the list and in the
+      // full panel, so dropping it must not renumber the destination to 2
+      // (user report 2026-11-27: "here it shows waypoint 1 and 2, but there it
+      // shows 1 and 3"). `ordinal` carries the waypoint's index in the trip.
+      html: '<span>' + (done ? '\u2713' : (ordinal || (i + 1))) + '</span>',
       // Two stops can share a coordinate — a loop's return is its start — so
       // the second marker is nudged up-left instead of drawn exactly on top of
       // the first. The anchor moves with it, keeping the tip near the point.
@@ -1778,9 +1783,18 @@
     var host = slotEl.querySelector('.tr-map-host');
     if (!host) return;
     var stats = _computeStats(data);
-    var wps = (data.waypoints || []).filter(function (w) {
-      return w && typeof w.lat === 'number' && typeof w.lon === 'number';
-    });
+    // Each drawable waypoint keeps the number it has in the TRIP's own list,
+    // even when a sibling has no coordinates and cannot be drawn — the card and
+    // the full panel number the same stop the same way.
+    var wps = [];
+    for (var wi = 0; wi < (data.waypoints || []).length; wi++) {
+      var ww = data.waypoints[wi];
+      if (!ww || typeof ww.lat !== 'number' || typeof ww.lon !== 'number') continue;
+      var copy = {};
+      for (var k in ww) { if (Object.prototype.hasOwnProperty.call(ww, k)) copy[k] = ww[k]; }
+      copy._ord = wi + 1;
+      wps.push(copy);
+    }
     // The LINE is the calculated route's geometry when there is one; the stop
     // latlngs are only the fallback (and the marker anchors).
     var latlngs = wps.map(function (w) { return [w.lat, w.lon]; });
@@ -1849,7 +1863,7 @@
         var mDone = !!(checkState && checkState.passed[mid]);
         var mCurrent = !!(checkState && checkState.currentId != null && checkState.currentId === mid);
         var m = window.L.marker(latlngs[i], {
-          icon: window.L.divIcon(_markerIconOpts(i, wps.length, mDone, mCurrent, markerOffsets[i])),
+          icon: window.L.divIcon(_markerIconOpts(i, wps.length, mDone, mCurrent, markerOffsets[i], wps[i] && wps[i]._ord)),
           riseOnHover: true
         }).addTo(map);
         m.bindPopup(_popupHtml(wps[i], i, wps.length, stats, checkState, resupplyTags), { closeButton: false });
@@ -1900,7 +1914,8 @@
           host._trMarkers[mi].setIcon(window.L.divIcon(_markerIconOpts(mi, wps.length,
             !!(restate && restate.passed[rid]),
             !!(restate && restate.currentId != null && restate.currentId === rid),
-            (host._trMarkerOffsets && host._trMarkerOffsets[mi]) || 0)));
+            (host._trMarkerOffsets && host._trMarkerOffsets[mi]) || 0,
+            wps[mi] && wps[mi]._ord)));
           host._trMarkers[mi].bindPopup(_popupHtml(wps[mi], mi, wps.length, stats, restate, _resupplyTags(data)), { closeButton: false });
         }
         host._trBounds = window.L.latLngBounds(lineLatLngs.length >= 2 ? lineLatLngs : latlngs);
@@ -2327,7 +2342,8 @@
           host._trMarkers[m].setIcon(window.L.divIcon(_markerIconOpts(m, wps.length,
             !!(state && state.passed[mid]),
             !!(state && state.currentId != null && state.currentId === mid),
-            (host._trMarkerOffsets && host._trMarkerOffsets[m]) || 0)));
+            (host._trMarkerOffsets && host._trMarkerOffsets[m]) || 0,
+            wps[m] && wps[m]._ord)));
           // Re-bind the popup too: it names the position ("You are here" /
           // "Checked in · 10:42"), so leaving the render-time text would let
           // the marker contradict the pills and the row after a check-in.
