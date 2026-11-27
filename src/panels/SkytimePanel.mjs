@@ -57,6 +57,21 @@
   var _buildElevationChart = _rfn('_buildElevationChart');
   var _buildPhaseBar = _rfn('_buildPhaseBar');
 
+  function _phaseLabel(name) {
+    var k = String(name || '').toLowerCase();
+    var map = {
+      'new moon': S.t('panel.sky.phase.newMoon', 'New Moon'),
+      'waxing crescent': S.t('panel.sky.phase.waxingCrescent', 'Waxing Crescent'),
+      'first quarter': S.t('panel.sky.phase.firstQuarter', 'First Quarter'),
+      'waxing gibbous': S.t('panel.sky.phase.waxingGibbous', 'Waxing Gibbous'),
+      'full moon': S.t('panel.sky.phase.fullMoon', 'Full Moon'),
+      'waning gibbous': S.t('panel.sky.phase.waningGibbous', 'Waning Gibbous'),
+      'last quarter': S.t('panel.sky.phase.lastQuarter', 'Last Quarter'),
+      'waning crescent': S.t('panel.sky.phase.waningCrescent', 'Waning Crescent')
+    };
+    return map[k] || name || '—';
+  }
+
 
   function _skyUiSvg(name, fallback) {
     var paths = {
@@ -758,7 +773,6 @@
 
     // ── Condensed view ──
     var html = '<div class="sheet-condensed sky-condensed-simple">'
-      + '<div class="panel-data-status sky-data-status" role="status" aria-live="polite">' + _esc(S.t('panel.sky.offlineReady', 'Sky data available offline from this device')) + '</div>'
       // Hero banner header (widget-gallery .wg-hero pattern) — gradient
       // surface, glowing emoji tile, Sora title.
       + '<div class="sky-condensed-hero panel-hero-tinted panel-hero-tint--amber">'
@@ -779,7 +793,7 @@
       + '<div class="panel-mini-stats" aria-label="' + _esc(S.t('panel.sky.timesAria', 'Sky times')) + '">'
       + '<div class="panel-mini-stat"><div class="v v--warning">' + _esc(sky.sunrise) + '</div><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('sunrise','🌅') + '</span> ' + _esc(S.t('panel.sky.sunrise', 'Sunrise')) + '</div></div>'
       + '<div class="panel-mini-stat"><div class="v v--warning">' + _esc(sky.sunset) + '</div><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + _skyUiSvg('sunset','🌇') + '</span> ' + _esc(S.t('panel.sky.sunset', 'Sunset')) + '</div></div>'
-      + '<div class="panel-mini-stat"><div class="v">' + _esc(sky.moonPhase || '—') + '</div><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + (sky.moonPhase ? _phaseToEmoji(sky.moonPhase) : _skyUiSvg('moon','🌙')) + '</span> ' + _esc(S.t('panel.sky.moon', 'Moon')) + (sky.moonIllum ? ' · ' + sky.moonIllum + '% ' + _esc(S.t('panel.sky.illuminated', 'illuminated')) : '') + '</div></div>'
+      + '<div class="panel-mini-stat"><div class="v">' + _esc(_phaseLabel(sky.moonPhase) || '—') + '</div><div class="l"><span class="sky-stat-l-ico" aria-hidden="true">' + (sky.moonPhase ? _phaseToEmoji(sky.moonPhase) : _skyUiSvg('moon','🌙')) + '</span> ' + _esc(S.t('panel.sky.moon', 'Moon')) + (sky.moonIllum ? ' · ' + sky.moonIllum + '% ' + _esc(S.t('panel.sky.illuminated', 'illuminated')) : '') + '</div></div>'
       + '</div>'
       + '<div class="sky-condensed-phase">'
       + '<div class="sky-section-label">' + S.t('panel.sky.daylight', 'Daylight') + '</div>'

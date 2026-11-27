@@ -288,25 +288,35 @@ var TripTimeAdvisor = (function () {
     // Human label centering the most useful next boundary for trail safety.
     var label, cssClass;
     if (phase === 'day') {
-      label = 'Civil twilight in ' + _plural(minsToDusk) + ' — wrap up the trail before full dark';
+      label = _tt('tripTime.countdown.day', 'Civil twilight in {time} — wrap up the trail before full dark').replace('{time}', _fmtDuration(minsToDusk));
       cssClass = 'sky-tw-countdown--day';
     } else if (phase === 'dusk') {
-      label = 'It\'s civil twilight — ' + _plural(minsToDusk) + ' of usable light left';
+      label = _tt('tripTime.countdown.dusk', "It's civil twilight — {time} of usable light left").replace('{time}', _fmtDuration(minsToDusk));
       cssClass = 'sky-tw-countdown--dusk';
     } else if (phase === 'dawn') {
-      label = 'Civil dawn — first light in ' + _plural(minsToDawn) + '';
+      label = _tt('tripTime.countdown.dawn', 'Civil dawn — first light in {time}').replace('{time}', _fmtDuration(minsToDawn));
       cssClass = 'sky-tw-countdown--dawn';
     } else {
-      label = 'Full dark now — next light in ' + _plural(minsToDawn) + '';
+      label = _tt('tripTime.countdown.night', 'Full dark now — next light in {time}').replace('{time}', _fmtDuration(minsToDawn));
       cssClass = 'sky-tw-countdown--night';
     }
 
     return { phase: phase, minsToDusk: minsToDusk, minsToDawn: minsToDawn, label: label, cssClass: cssClass };
   }
 
-  function _plural(n) {
+  function _tt(key, fallback) {
+    try { if (typeof window !== 'undefined' && window.globalT) { var v = window.globalT(key, fallback); if (v && v !== key) return v; } } catch (_) {}
+    return fallback;
+  }
+
+  function _fmtDuration(n) {
     n = typeof n === 'number' ? Math.max(0, Math.round(n)) : 0;
-    return n + (n === 1 ? ' min' : ' mins');
+    var h = Math.floor(n / 60);
+    var m = n % 60;
+    var hUnit = _tt('tripTime.duration.h', 'h');
+    var mUnit = _tt('tripTime.duration.min', 'min');
+    if (h > 0) return h + ' ' + hUnit + ' ' + m + ' ' + mUnit;
+    return m + ' ' + mUnit;
   }
 
   // ── The trip's effort grade and its departure buffer ──────────────────
