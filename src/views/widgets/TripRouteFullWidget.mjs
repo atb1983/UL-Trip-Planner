@@ -820,7 +820,7 @@
         } catch (_) { kmTxt = ''; }
       }
       rows += '<button type="button" class="trf-pois-row" data-trf-poi="' + i + '"'
-        + ' aria-label="' + _esc(nm + ' · ' + openLbl) + '"'
+        + ' aria-label="' + _esc(nm) + ' · ' + _esc(openLbl) + '"'
         + (kmTxt ? ' title="' + _esc(kmTxt) + '"' : '') + '>'
         + '<span class="trf-pois-ico" aria-hidden="true">\uD83D\uDCCD</span>'
         + '<span class="trf-pois-name">' + _esc(nm) + '</span>'

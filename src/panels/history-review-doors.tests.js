@@ -93,6 +93,29 @@ test('every listed trip gets exactly one door — the record does not add a seco
     'the pack / hydration record does not multiply the doors');
 });
 
+// ── The card's sub line: its own markup, and a place, not a position ───────
+// User report 2026-11-27: the card printed "&lt;span class=\"hist-inline-ico\"…"
+// as TEXT above "38.9838, -3.9307". `sub` is markup (the pin is inline SVG) and
+// its other consumers already render it as such; the card escaped it. And a
+// coordinate pair is a position, not a place name, so it no longer earns the
+// pin line at all.
+test('the card sub line renders its icon and never a coordinate dump', () => {
+  const placed = { _id: 't-place', date: '2026-09-02', name: 'Ridge Camp', locationName: 'Sierra de Gredos', activity: 'hike', crew: ['<b>Ana</b>'] };
+  const placedHtml = render([placed]);
+  assert.match(placedHtml, /class="hist-card-sub"><span class="hist-inline-ico"/,
+    'the pin renders as an icon inside the sub line');
+  assert.doesNotMatch(placedHtml, /&lt;span/,
+    'and the tag itself is not printed as text');
+  assert.match(placedHtml, /Sierra de Gredos/, 'the place is named');
+  assert.match(placedHtml, /&lt;b&gt;Ana/, 'crew names are escaped at the build boundary');
+
+  const coordsTrip = { _id: 't-coords', date: '2026-11-27', name: '38.9838, -3.9307', locationName: '38.9838, -3.9307', activity: 'walk' };
+  const coordsHtml = render([coordsTrip]);
+  assert.doesNotMatch(coordsHtml, /38\.9838, -3\.9307/, 'no raw 4-decimal coordinate pair on the card');
+  assert.doesNotMatch(coordsHtml, /hist-card-sub/, 'a position is not used as the place line');
+  assert.match(coordsHtml, /38\.98, -3\.93/, 'the title still names the trip by its rounded position');
+});
+
 test('a trip with no record is still listed and still reachable', () => {
   const html = render([WITH_RECORD, WITHOUT_RECORD]);
   assert.match(html, /Old Trip/, 'the older trip is still listed');

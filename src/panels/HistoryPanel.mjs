@@ -286,8 +286,12 @@ function _historyPanelTripFields(t, idx) {
     : (typeof t.hours === 'number' ? t.hours
       : (typeof t.durationDays === 'number' ? t.durationDays * 24
         : (t.missionParams && typeof t.missionParams.durationDays === 'number' ? t.missionParams.durationDays * 24 : null)));
+  // The sub line is the trip's PLACE, and a coordinate pair is not a place: a
+  // trip archived with nothing but a position printed "📍 38.9838, -3.9307"
+  // under its card (user report 2026-11-27). No name means no pin line — the
+  // title still carries the (rounded, activity-prefixed) position.
   var loc = t.locationName || t.location || t.region || '';
-  if (!loc) loc = _hpCoordLabel(t.title || t.name || t.origin || (t.missionParams && t.missionParams.origin) || '');
+  if (loc && _hpCoordLabel(loc)) loc = '';
   var crew = t.crew || t.companions || t.partners || '';
   if (typeof crew === 'number') {
     crew = crew === 1
@@ -296,7 +300,10 @@ function _historyPanelTripFields(t, idx) {
   } else if (Array.isArray(crew)) crew = crew.join(', ');
   var subBits = [];
   if (loc) subBits.push('<span class="hist-inline-ico" aria-hidden="true">' + _histSvg('pin','📍') + '</span> ' + _escH(loc));
-  if (crew) subBits.push((S && S.t ? S.t('panel.history.crewWith', 'with {crew}').replace('{crew}', crew) : ('with ' + crew)));
+  // Escaped HERE, because `sub` is markup by design (the pin/distance icons are
+  // inline SVG) and its consumers render it as such — an unescaped name or crew
+  // member would therefore be live HTML on the card.
+  if (crew) subBits.push(_escH(S && S.t ? S.t('panel.history.crewWith', 'with {crew}').replace('{crew}', crew) : ('with ' + crew)));
   var statBits = [];
   if (km !== null) statBits.push('<span class="hist-inline-ico" aria-hidden="true">' + _histSvg('distance','📏') + '</span> ' + _historyPanelFmtNum(km) + ' ' + (S && S.t ? S.t('panel.history.unitKm', 'km') : 'km'));
   if (elev !== null) statBits.push('<span class="hist-inline-ico" aria-hidden="true">' + _histSvg('mountain','⛰️') + '</span> ' + _historyPanelFmtNum(elev) + ' ' + (S && S.t ? S.t('panel.history.unitM', 'm') : 'm'));
@@ -709,7 +716,10 @@ function _historyPanelBuildBodyHtml(props, trips) {
        +   '<div class="hist-card-activity-badge" aria-hidden="true">' + _escH(rf.emoji) + '</div>'
        +   '<div class="hist-card-body">'
        +     '<h4 class="hist-card-title">' + _escH(rf.name) + '</h4>'
-       +     (rf.sub ? '<div class="hist-card-sub">' + _escH(rf.sub) + '</div>' : '')
+       // `sub` already carries its icons as markup (and escapes every value it
+       // interpolates), so escaping it here printed the tags as text:
+       // "<span class=\"hist-inline-ico\" aria-hidden=\"true\">…".
+       +     (rf.sub ? '<div class="hist-card-sub">' + rf.sub + '</div>' : '')
        +   '</div>'
        +   '<div class="hist-card-tiles">' + tiles + '</div>'
        +   '<div class="hist-card-footer">'
