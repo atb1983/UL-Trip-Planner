@@ -2854,9 +2854,14 @@ function globalMountDashboardView(canvasEl, props) {
     h1.className = time.className;
     // Use the locale-resolved greeting text from i18nDict.
     try {
-      const greeting = window.i18nDict && window.i18nDict[time.i18nKey]
+      var greeting = window.i18nDict && window.i18nDict[time.i18nKey]
         && (window.i18nDict[time.i18nKey][locale] || window.i18nDict[time.i18nKey].en);
-      if (greeting) h1.textContent = greeting;
+      if (greeting) {
+        var _lvl = (stats && stats.level) ? String(stats.level) : 'Scout';
+        var _lvlKey = 'panel.stats.level.' + _lvl.toLowerCase();
+        var _lvlLabel = (window.globalT && window.globalT(_lvlKey) !== _lvlKey) ? window.globalT(_lvlKey) : _lvl;
+        h1.textContent = greeting.replace('{level}', _lvlLabel);
+      }
     } catch (_) { /* fallback — leave the rendered text as-is */ }
   }
   const emojiEl = heroRoot.querySelector('[data-bind="hero-emoji"]');
