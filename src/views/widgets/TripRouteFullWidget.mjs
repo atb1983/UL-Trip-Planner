@@ -141,6 +141,23 @@
     // this panel too). 44px floor on the hit box, 28px visual pill.
     + '.trf-wp-checkin{flex:0 0 auto;min-height:44px;padding:0 10px;position:relative;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(16,185,129,0.42);border-radius:8px;background:rgba(16,185,129,0.12);color:var(--success,#10b981);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
     + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.2)}'
+    // The nearby-place row under a stop (user request 2026-11-27): what the
+    // place IS, its name, how far it sits, and the two doors it needs. Sits
+    // inside the stop's own body, so it reads as that stop's detail, not as a
+    // second stop.
+    + '.trf-wp-poi{display:flex;align-items:center;gap:6px;margin-top:6px;padding:5px 7px;border-radius:8px;background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.24)}'
+    + '.trf-wp-poi-ico{flex:0 0 auto;display:inline-flex;color:var(--accent,#06b6d4)}'
+    + '.trf-wp-poi-txt{flex:1 1 auto;min-width:0;font-size:10.5px;line-height:1.3;color:var(--text-secondary,#cbd5e1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.trf-wp-poi-type{font-weight:700;color:var(--text-primary,#f8fafc)}'
+    + '.trf-wp-poi-km{color:var(--text-tertiary,#94a3b8);font-variant-numeric:tabular-nums}'
+    + '.trf-wp-poi-sep{margin:0 3px;color:var(--text-tertiary,#94a3b8)}'
+    // 32px faces over 44px hit areas: the rows are compact, the targets are not.
+    + '.trf-wp-poi-btn{flex:0 0 auto;position:relative;min-height:32px;padding:0 9px;border-radius:7px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.05);color:var(--text-secondary,#cbd5e1);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
+    + '.trf-wp-poi-btn::after{content:\'\';position:absolute;inset:-6px}'
+    + '.trf-wp-poi-btn:hover{background:rgba(255,255,255,0.12);color:#fff}'
+    + '.trf-wp-poi-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.trf-wp-poi-btn--map{border-color:rgba(6,182,212,0.5);color:var(--accent,#06b6d4)}'
+    + '.trf-wp-poi-btn--locked,.trf-wp-poi-btn[disabled]{opacity:.5;cursor:default}'
     // Nearby places the route passes (user request 2026-11-27: "include the POI
     // detected"). A pin alone is not enough — a place that sits exactly on a
     // stop is deliberately NOT re-pinned, so without this list it would only
@@ -1249,6 +1266,101 @@
       }
       return opened;
     }
+    /**
+     * The same read-only map, framed on ONE saved place (user request
+     * 2026-11-27): the full view shows the route, that place, and — when the
+     * device has a fix — the walker's own position, which the map panel draws
+     * itself. `focusPois` is the panel's framing contract: the place is framed
+     * with the route, never seeded as a waypoint, so opening its map cannot
+     * turn it into a stop.
+     */
+    function openFullMapAt(poi) {
+      if (!poi || !isFinite(Number(poi.lat)) || !isFinite(Number(poi.lon))) return openFullMap();
+      var ri = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+      if (data && ri && typeof ri.mountPanel === 'function') {
+        try {
+          ri.mountPanel('map', {
+            routeId: data.routeId, routeName: data.routeName || '',
+            waypoints: Array.isArray(data.waypoints) ? data.waypoints : [],
+            transportMode: data.transportMode || 'walk',
+            routeFeature: data.routeFeature || null, readOnly: true,
+            focusPois: [{ lat: Number(poi.lat), lon: Number(poi.lon), name: poi.name || '' }]
+          }, { push: true, fullscreen: true });
+          return true;
+        } catch (_) { /* fall through to the plain map */ }
+      }
+      return openFullMap();
+    }
+
+    /** The place's TYPE as a person reads it: the user's own label when they
+     *  typed one, the built-in catalog's translated name otherwise, nothing for
+     *  the neutral location pin (which is not a POI). */
+    function _poiTypeText(poi) {
+      if (!poi) return '';
+      var custom = poi.customPointType && String(poi.customPointType).trim();
+      if (custom) return custom;
+      var RHT = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      var built = null;
+      try { built = (RHT && typeof RHT.pointType === 'function') ? RHT.pointType(poi.pointType) : null; } catch (_) { built = null; }
+      if (!built || built.key === 'location') return '';
+      return _t(built.labelKey, 'Point of interest');
+    }
+
+    /**
+     * The extra row under a stop: the saved place nearest it, stated as type ·
+     * name · distance, with the read-only map centred on the place and the same
+     * check-in the stop's own button runs (user request 2026-11-27). The
+     * question "which places are near this stop" is the shared rule
+     * (`poisNearStop`), so this row and the "N POIs nearby" line above it can
+     * never count different places.
+     */
+    function _poiRowHtml(wp, i, info) {
+      var RHP = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      var hits = [];
+      try {
+        if (RHP && typeof RHP.poisNearStop === 'function') {
+          hits = RHP.poisNearStop(wp, null, null, window, window.localStorage) || [];
+        }
+      } catch (_) { hits = []; }
+      if (!hits.length) return '';
+      var hit = hits[0] || {};
+      var poi = hit.poi || {};
+      var nm = String(hit.name || poi.name || '').trim();
+      var typeTxt = _poiTypeText(poi);
+      var fallback = _t('widget.tripRouteFull.poiRowFallback', 'Point of interest');
+      var label = nm || typeTxt || fallback;
+      var bits = [];
+      if (typeTxt) bits.push('<span class="trf-wp-poi-type">' + _esc(typeTxt) + '</span>');
+      if (nm && nm !== typeTxt) bits.push('<span class="trf-wp-poi-name">' + _esc(nm) + '</span>');
+      var kmTxt = '';
+      try {
+        if (typeof hit.km === 'number' && RHP && typeof RHP.fmtRouteGap === 'function') kmTxt = RHP.fmtRouteGap(hit.km);
+      } catch (_) { kmTxt = ''; }
+      if (kmTxt) bits.push('<span class="trf-wp-poi-km">' + _esc(kmTxt) + '</span>');
+      // The press reads the place from this cache, never from a data attribute:
+      // coordinates in markup would be a second, unchecked copy of a value the
+      // library already owns.
+      if (!slotEl._trfPoiByRow) slotEl._trfPoiByRow = {};
+      slotEl._trfPoiByRow[String(i)] = { lat: Number(poi.lat), lon: Number(poi.lon), name: label };
+      var mapAria = _t('widget.tripRouteFull.poiRowMapAria', 'Show {name} on the map').replace('{name}', label);
+      var checkAria = _t('widget.tripRouteFull.poiRowCheckInAria', 'Check in at this stop · {name}').replace('{name}', label);
+      var locked = !!(info && info.locked);
+      var out = '<div class="trf-wp-poi">'
+        + '<span class="trf-wp-poi-ico" aria-hidden="true">'
+        + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle></svg>'
+        + '</span>'
+        + '<span class="trf-wp-poi-txt">' + bits.join('<span class="trf-wp-poi-sep" aria-hidden="true">\u00b7</span>') + '</span>'
+        + '<button type="button" class="trf-wp-poi-btn trf-wp-poi-btn--map" data-trf-poi-map="' + i + '"'
+        + ' aria-label="' + _esc(mapAria) + '" title="' + _esc(mapAria) + '">'
+        + _esc(_t('widget.tripRouteFull.poiRowMap', 'Map')) + '</button>';
+      if (!(info && info.done)) {
+        out += '<button type="button" class="trf-wp-poi-btn trf-wp-poi-checkin' + (locked ? ' trf-wp-poi-btn--locked' : '') + '"'
+          + ' data-trf-wp-idx="' + i + '"' + (locked ? ' disabled aria-disabled="true"' : '')
+          + ' aria-label="' + _esc(checkAria) + '">'
+          + _esc(_t('widget.tripRouteFull.poiRowCheckIn', 'Check in')) + '</button>';
+      }
+      return out + '</div>';
+    }
     var subBase = wps.length + ' ' + _t('widget.tripRoute.waypoints', 'Stops');
 
     /**
@@ -1303,7 +1415,8 @@
             fmtElev: _fmtElev,
             fmtDuration: _fmtDuration,
             wpId: function (wp, i) { return _wpId(WC, wp, i); },
-            hasCoords: function (wp) { return !!_wpCoords(wp); }
+            hasCoords: function (wp) { return !!_wpCoords(wp); },
+            poiRow: _poiRowHtml
           });
         }
       } catch (_) { rowsOut = null; }
@@ -1857,6 +1970,22 @@
           if (t.closest('.td-leaflet-stop-icon')) return;
         }
         openFullMap();
+      });
+    }
+
+    // The nearby-place row's map door (user request 2026-11-27). Registered
+    // before the check-in listener and it names its own attribute, so a press
+    // on "Map" never also records a check-in.
+    if (wpsEl && typeof wpsEl.addEventListener === 'function') {
+      wpsEl.addEventListener('click', function (e) {
+        var target = e && e.target;
+        var mapBtn = (target && typeof target.closest === 'function')
+          ? target.closest('[data-trf-poi-map]') : null;
+        if (!mapBtn || typeof mapBtn.getAttribute !== 'function') return;
+        var poiRowIdx = parseInt(mapBtn.getAttribute('data-trf-poi-map'), 10);
+        if (isNaN(poiRowIdx)) return;
+        var poi = (slotEl._trfPoiByRow || {})[String(poiRowIdx)];
+        if (poi) openFullMapAt(poi);
       });
     }
 
