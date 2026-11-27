@@ -83,7 +83,9 @@
         var badgeTotal = pair ? pair.total : gearList.length;
         setBind(slotEl, 'at-insp-gear-badge', badgeTotal > 0 ? badgePacked + '/' + badgeTotal : '--/--');
       } else {
-        gearListEl.innerHTML = '<div class="at-insp-gear-empty">No gear data loaded</div>';
+        var _gearEmpty = (typeof window !== 'undefined' && window.globalT && window.globalT('widget.gear.noDataLoaded', 'No gear data loaded')) || 'No gear data loaded';
+        if (_gearEmpty === 'widget.gear.noDataLoaded') _gearEmpty = 'No gear data loaded';
+        gearListEl.innerHTML = '<div class="at-insp-gear-empty">' + _gearEmpty + '</div>';
         setBind(slotEl, 'at-insp-gear-badge', '--/--');
       }
     }
