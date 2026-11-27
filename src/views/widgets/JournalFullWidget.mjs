@@ -1681,6 +1681,163 @@ function _jfRouteMapSvg(pts) {
     + '<polyline points="' + poly + '" fill="none" stroke="var(--accent,#06b6d4)" stroke-width="2" stroke-linecap="round"/>' + dotHtml + '</svg>';
 }
 
+// mm:ss for a per-kilometre pace, or '' when there is no pace to print.
+function _jfPaceText(secPerKm) {
+  var s = Math.round(Number(secPerKm));
+  if (!isFinite(s) || s <= 0) return '';
+  var m = Math.floor(s / 60);
+  var r = s % 60;
+  return m + ':' + (r < 10 ? '0' + r : String(r));
+}
+
+// A total time as a watch clock: "27:12", or "1:04:31" past the hour.
+function _jfClockText(sec) {
+  var s = Math.round(Number(sec));
+  if (!isFinite(s) || s <= 0) return '';
+  var h = Math.floor(s / 3600);
+  var m = Math.floor((s % 3600) / 60);
+  var r = s % 60;
+  var mm = (m < 10 ? '0' + m : String(m));
+  var ss = (r < 10 ? '0' + r : String(r));
+  return h > 0 ? (h + ':' + mm + ':' + ss) : (m + ':' + ss);
+}
+
+/** The trip's clock, in the order the archive can prove it: the moving time the
+ *  journal logged, the route's own ETA (marked `route`, never presented as
+ *  measured), and finally the start→finish window. Null when none of the three
+ *  exists — a figure nobody measured is left out, not zeroed. */
+function _jfRouteClock(trip, mp, resolved) {
+  mp = mp || {};
+  var windowSec = null;
+  var a = _jfFirstNum(trip && trip.startTs, mp.startTs);
+  var b = _jfFirstNum(trip && trip.endTs, trip && trip.completedAt, mp.endTs);
+  if (a != null && b != null && b > a) {
+    var gap = b - a;
+    if (gap > 1e11) gap = gap / 1000; // epoch milliseconds
+    // under a minute is a bad archive, not a one-minute trip
+    if (gap >= 60) windowSec = gap;
+  }
+  var journalSec = 0;
+  var days = (trip && trip.days && typeof trip.days === 'object' && !Array.isArray(trip.days)) ? trip.days : null;
+  if (days) {
+    for (var k in days) {
+      if (!Object.prototype.hasOwnProperty.call(days, k)) continue;
+      var mv = days[k] && days[k].movingTime;
+      var hrs = Number(mv);
+      // movingTime is logged in HOURS
+      if (mv != null && mv !== '' && isFinite(hrs) && hrs > 0) journalSec += hrs * 3600;
+    }
+  }
+  if (journalSec > 0) return { sec: journalSec, source: 'journal', windowSec: windowSec };
+  var routeSec = (resolved && typeof resolved.duration === 'number' && resolved.duration > 0)
+    ? resolved.duration : null;
+  if (routeSec) return { sec: routeSec, source: 'route', windowSec: windowSec };
+  if (windowSec) return { sec: windowSec, source: 'elapsed', windowSec: windowSec };
+  return null;
+}
+
+/** The route cut into kilometres, each row carrying the climb and the drop the
+ *  profile measured inside it. No pace column: nothing in the app timed a
+ *  kilometre, and distributing the total time evenly would be a chart of the
+ *  average, drawn as if it were a measurement.
+ *  The final partial kilometre is labelled by its width ("0.45"), the way a
+ *  watch lists its last split. */
+function _jfRouteSplits(r, km) {
+  var prof = (r && r.elev && Array.isArray(r.elev.points)) ? r.elev.points : null;
+  if (!prof || prof.length < 2) return null;
+  var total = Number(r.elev.distance) || Number(prof[prof.length - 1].dist) || 0;
+  if (!(total > 0)) return null;
+  var totalKm = (km != null && km > 0) ? Number(km) : total;
+  if (!(totalKm > 0)) return null;
+  var scale = totalKm / total;
+  var rows = [];
+  var bucket = 0;
+  var cur = { km: 1, gain: 0, loss: 0 };
+  var prev = prof[0];
+  for (var i = 1; i < prof.length; i++) {
+    var p = prof[i];
+    var pos = (Number(p.dist) || 0) * scale;
+    var idx = Math.max(0, Math.floor(pos));
+    if (idx > bucket) {
+      rows.push(cur);
+      for (var g = bucket + 1; g < idx; g++) rows.push({ km: g + 1, gain: 0, loss: 0 });
+      bucket = idx;
+      cur = { km: idx + 1, gain: 0, loss: 0 };
+    }
+    var d = (Number(p.elev) || 0) - (Number(prev.elev) || 0);
+    if (d > 0) cur.gain += d; else cur.loss -= d;
+    prev = p;
+  }
+  rows.push(cur);
+  if (!rows.length) return null;
+  var lastWidth = totalKm - Math.floor(totalKm);
+  if (lastWidth > 0.005) rows[rows.length - 1].km = Math.round(lastWidth * 100) / 100;
+  return { rows: rows, totalKm: totalKm };
+}
+
+/** The headline numbers of the Route tab, in the order a watch reads them:
+ *  distance, time, pace, climb, elapsed. */
+function _jfRouteStatStrip(trip, mp, r, km) {
+  var chips = '';
+  var chip = function (label, value, unit) {
+    if (value == null || value === '') return '';
+    return '<span class="jfd-rs"><span class="jfd-rs-val">' + _esc(String(value)) + '</span>'
+      + (unit ? '<span class="jfd-rs-unit">' + _esc(unit) + '</span>' : '')
+      + '<span class="jfd-rs-lbl">' + _esc(label) + '</span></span>';
+  };
+  if (km != null && Number(km) > 0) {
+    chips += chip(_jfT('widget.journal.route.distance', 'Distance'), (Math.round(Number(km) * 100) / 100), 'km');
+  }
+  var clock = _jfRouteClock(trip, mp, r && r.resolved);
+  if (clock) {
+    var timeLbl = _jfT('widget.journal.route.time', 'Time');
+    if (clock.source === 'route') timeLbl = timeLbl + ' (' + _jfT('widget.journal.route.estShort', 'est.') + ')';
+    else if (clock.source === 'elapsed') timeLbl = _jfT('widget.journal.route.elapsed', 'Elapsed');
+    chips += chip(timeLbl, _jfClockText(clock.sec), '');
+    if (km != null && Number(km) > 0) {
+      var pace = _jfPaceText(clock.sec / Number(km));
+      if (pace) chips += chip(_jfT('widget.journal.route.pace', 'Pace'), pace, '/km');
+    }
+  }
+  var ascent = (r && r.elev && r.elev.ascent != null) ? Number(r.elev.ascent)
+    : _jfFirstNum(trip && trip.elevationGain, mp && mp.elevationGain, trip && trip.elevation);
+  if (ascent != null && isFinite(ascent) && ascent > 0) {
+    chips += chip(_jfT('widget.journal.route.elevation', 'Elevation'), '+' + Math.round(ascent), 'm');
+  }
+  if (clock && clock.windowSec && clock.source !== 'elapsed') {
+    chips += chip(_jfT('widget.journal.route.elapsed', 'Elapsed'), _jfClockText(clock.windowSec), '');
+  }
+  return chips ? '<div class="jfd-route-stats">' + chips + '</div>' : '';
+}
+
+/** The split table: one row per kilometre, climb and drop only (see
+ *  `_jfRouteSplits` for why no pace column). */
+function _jfRouteSplitsHtml(r, km) {
+  var split = _jfRouteSplits(r, km);
+  if (!split) return '';
+  var html = '<div class="jfd-splits"><div class="jfd-splits-head">'
+    + _esc(_jfT('widget.journal.route.splits', 'Splits')) + '</div>'
+    + '<table class="jfd-splits-table"><thead><tr>'
+    + '<th scope="col">' + _esc(_jfT('widget.journal.route.km', 'km')) + '</th>'
+    + '<th scope="col">' + _esc(_jfT('widget.journal.route.elevShort', 'Elev')) + '</th>'
+    + '</tr></thead><tbody>';
+  for (var i = 0; i < split.rows.length; i++) {
+    var row = split.rows[i];
+    var gain = Math.round(row.gain);
+    var loss = Math.round(row.loss);
+    var cell;
+    if (gain >= 1 && loss >= 1) cell = '+' + gain + ' / -' + loss + ' m';
+    else if (gain >= 1) cell = '+' + gain + ' m';
+    else if (loss >= 1) cell = '-' + loss + ' m';
+    else cell = '0 m';
+    html += '<tr><td>' + _esc(String(row.km)) + '</td><td>' + _esc(cell) + '</td></tr>';
+  }
+  return html + '</tbody></table><p class="jfd-splits-note">'
+    + _esc(_jfT('widget.journal.route.splitsNote',
+      'Climb and drop inside each kilometre, from the route profile. Per-kilometre pace needs a recorded track.'))
+    + '</p></div>';
+}
+
 // The Route tab (user request: "we need another tab for the route"). It owns
 // the whole route read — the same map preview the Briefing carries, plus the
 // measured distance and the full stop list — so the briefing stays a briefing.
@@ -1724,7 +1881,11 @@ function _jfBuildRouteTab(trip, mp) {
   if (!r.wpList.length && !r.mapSvg && !_routeRows) {
     return head + '<div class="jfd-row"><span class="jfd-lbl">' + _esc(_jfT('widget.journal.route.noRecorded', 'No route recorded')) + '</span><span class="jfd-val">—</span></div></div>';
   }
-  var body = _routeRows + (r.mapSvg || '');
+  // The headline numbers lead the card (user request 2026-11-27: "a map of the
+  // route, a graph of the elevation and similar info" — distance, time, pace,
+  // climb and elapsed beside the track), then the map, the profile and the
+  // per-kilometre splits.
+  var body = _jfRouteStatStrip(trip, mp, r, km) + _routeRows + (r.mapSvg || '');
   if (r.elev) {
     body += _jfRouteElevSvg(r.elev);
     var _jfMetres = function (n) {
@@ -1746,9 +1907,19 @@ function _jfBuildRouteTab(trip, mp) {
     }
     body += _elevRows;
   }
-  if (km != null) {
+  body += _jfRouteSplitsHtml(r, km);
+  // A stored 0 km is not a measurement — the archive writes the field whether or
+  // not the trip was ever measured, and "Distancia 0 km" reads as a broken tab.
+  if (km != null && Number(km) > 0) {
     body += '<div class="jfd-row"><span class="jfd-lbl">' + _jfI('svgRuler', '📏') + ' ' + _esc(_jfT('widget.journal.route.distance', 'Distance')) + '</span><span class="jfd-val">'
       + _esc(String(Math.round(km * 10) / 10)) + ' km</span></div>';
+  }
+  // A trip archived without geometry has no map and no profile: say so once,
+  // instead of leaving a tab that looks half-loaded.
+  if (!r.mapSvg && !r.elev) {
+    body += '<div class="jfd-row"><span class="jfd-lbl">'
+      + _esc(_jfT('widget.journal.route.noGeometry', 'This trip carries no route geometry, so there is no map, elevation profile or split table.'))
+      + '</span></div>';
   }
   if (r.wpList.length) {
     body += '<div class="jfd-wp-list">';
