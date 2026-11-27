@@ -2383,6 +2383,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // card's progress row + confirm button (widget.gearWeight.emptyChecklist /
     // confirmBare) all read the checklist-progress seam.
     'widget.gearpack.badgeEmpty': 'No items yet',
+    'widget.gearpack.packedLabel': 'Packed',
+    'widget.gearpack.mobileBar.up': 'Up',
     // The COLLAPSED Gear Pack card's one reading (GearPackRender
     // .gpMiniReading, shared by the interactive card and the read-only
     // summary): the count, or what is still outstanding. A checklist with
@@ -15334,6 +15336,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.manualEmpty': 'Tu mochila está vacía \u2014 añade equipo desde tu armario.',
     'widget.gearpack.manualEmptyAction': 'Buscar en tu armario',
     'widget.gearpack.badgeEmpty': 'Aún no hay nada',
+    'widget.gearpack.packedLabel': 'Empacado',
+    'widget.gearpack.mobileBar.up': 'Arriba',
     'widget.gearpack.miniNonePacked': 'Aún no has preparado nada',
     'widget.gearpack.miniUnconfirmed': 'Equipo sin confirmar',
     'widget.gearpack.fcShowMore': 'Mostrar {n} condiciones más',
