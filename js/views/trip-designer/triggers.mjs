@@ -190,9 +190,9 @@ globalThis.tdBuildTripTriggers = function tdBuildTripTriggers(state, risks, canv
   if (!started) return out;
 
   if (state.activity) {
-    var label = (typeof tdActivityChipLabel === 'function')
-      ? tdActivityChipLabel(state.activity)
-      : state.activity;
+    var label = (typeof tdActivityLabelI18n === 'function')
+      ? tdActivityLabelI18n(state.activity)
+      : ((typeof tdActivityChipLabel === 'function') ? tdActivityChipLabel(state.activity) : state.activity);
     out.push({
       icon: tdActivityGlyph(state.activity),
       label: tdI18nFmt('designer.triggers.activity', '{activity} activity', { activity: label }),
