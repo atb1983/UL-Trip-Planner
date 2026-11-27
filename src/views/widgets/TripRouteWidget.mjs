@@ -63,10 +63,14 @@
     + '.tr-poi-marker{display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(167,139,250,0.95);border:1px solid rgba(255,255,255,0.65);box-shadow:0 1px 5px rgba(0,0,0,0.45);color:#1e1b4b}'
     + '.tr-poi-tip{font:800 10px/1.3 Inter,system-ui,sans-serif;padding:3px 6px}'
     // Numbered marker icons (Leaflet divIcon).
-    + '.tr-marker{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50% 50% 50% 4px;background:linear-gradient(140deg,#10b981,#0d9488);border:2px solid rgba(255,255,255,0.85);box-shadow:0 2px 8px rgba(0,0,0,0.45);color:#fff;font:800 10px/1 Sora,sans-serif;transform:rotate(-45deg)}'
-    + '.tr-marker>span{transform:rotate(45deg)}'
-    + '.tr-marker.tr-marker--start{background:linear-gradient(140deg,#22d3ee,#0e7490)}'
-    + '.tr-marker.tr-marker--dest{background:linear-gradient(140deg,#f43f5e,#be123c)}'
+    // ONE SHAPE FOR A ROUTE POINT (user request 2026-11-27: "unify the map
+    // preview route's symbols"): the panel and the Map panel already draw a
+    // circle with a coloured ring and the stop's number, so the premium
+    // preview stops drawing a teardrop for a start/destination — same circle,
+    // same typography, and the ring's colour is what distinguishes an end.
+    + '.tr-marker{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--surface-2,#0f1624);border:2px solid var(--accent,#06b6d4);box-shadow:0 2px 8px rgba(0,0,0,0.45);color:var(--text-primary,#f8fafc);font:800 10px/1 Sora,sans-serif}'
+    + '.tr-marker.tr-marker--start{border-color:#22d3ee}'
+    + '.tr-marker.tr-marker--dest{border-color:#f43f5e}'
     // "You are here" marker — the check-in pointer (the first waypoint with no
     // check-in). Cyan, the colour every other surface gives the current
     // waypoint (the Waypoint Check-In widget's current row, the AT hero band).

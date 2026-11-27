@@ -114,7 +114,13 @@
     + '.trf-body--embedded .trf-map .leaflet-control-container{display:none !important}'
     + '.trf-body--embedded .trf-map-host{pointer-events:none}'
     + '.trf-body--embedded .trf-map-wrap{cursor:pointer}'
-    + '.trf-map .td-leaflet-start-icon,.trf-map .td-leaflet-dest-icon{font-size:20px;line-height:24px;text-align:center}'
+    // Route ends are the SAME numbered teardrop chips the sidebar preview uses
+    // (user request 2026-11-27): one marker language across both map surfaces,
+    // stated here because a panel may mount without the Trip Route widget whose
+    // stylesheet would otherwise own these rules.
+    + '.trf-map .tr-marker{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--surface-2,#0f1624);border:2px solid var(--accent,#06b6d4);box-shadow:0 2px 8px rgba(0,0,0,0.45);color:var(--text-primary,#f8fafc);font:800 10px/1 Sora,sans-serif}'
+    + '.trf-map .tr-marker.tr-marker--start{border-color:#22d3ee}'
+    + '.trf-map .tr-marker.tr-marker--dest{border-color:#f43f5e}'
     + '.trf-map .tr-poi-marker{display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(167,139,250,0.95);border:1px solid rgba(255,255,255,0.65);box-shadow:0 1px 5px rgba(0,0,0,0.45);color:#1e1b4b}'
     + '.trf-map .tr-poi-tip{font:800 10px/1.3 Inter,system-ui,sans-serif;padding:3px 6px}'
     + '.trf-map-empty{display:none;align-items:center;justify-content:center;height:105px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);color:var(--text-tertiary,#64748b);font-size:10px}'
@@ -985,8 +991,14 @@
     } catch (_) {}
     try {
       if (host && host.classList && typeof host.classList.remove === 'function') host.classList.remove('map-readonly');
+      // The same numbered chips the sidebar preview draws (user request
+      // 2026-11-27: "unify the map preview route's symbols"), numbered by the
+      // route's own stop count so the panel's last chip never says "2" on a
+      // five-stop trip.
+      var stopCount = (stops && stops.length) ? stops.length : 0;
       drawn = ml.renderMiniRouteMap({
         host: host, points: points, stops: enrichedStops, fitPadding: [16, 16], weight: 4,
+        startLabel: 1, endLabel: stopCount ? (stopCount + 1) : 2,
         interactive: true,
         // Forwarded VERBATIM: the rule's answer is already a line index (-1 for
         // "no split"), and the shared drawing seam decides whether a given index

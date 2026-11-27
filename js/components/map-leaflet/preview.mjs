@@ -191,7 +191,8 @@ export function bootMapPreview(opts) {
 // not read as a route view (user request). What is already spoken for:
 //   • route waypoints  → numbered / point-type emoji CHIPS (mp-wp-map-marker)
 //   • route destination→ an 18px ORANGE dot (mapview-dest-marker)
-//   • route start      → the 📍 emoji glyph (td-leaflet-start-icon)
+//   • route start      → a numbered route chip (tr-marker --start; it was the
+//     📍 emoji until the marker unification of 2026-11-27)
 //   • a pending pick   → a cyan dot
 // So the location pin is none of those: a teardrop silhouette (CSS only, no
 // glyph and NO text, so nothing inside it can read as a waypoint number) with
@@ -839,11 +840,29 @@ export function renderMiniRouteMap(opts) {
         weight: weight,
         coveredEndIndex: opts.coveredEndIndex
       }));
+      // ONE MARKER LANGUAGE (user request 2026-11-27: "unify the map preview
+      // route's symbols"): the sidebar preview draws numbered teardrop chips
+      // (`.tr-marker`, owned by TripRouteWidget) while this shared preview drew
+      // 📍/🏁 emoji — two alphabets for the same two points on two surfaces that
+      // sit side by side. The numbered chip is the route's own vocabulary (stops
+      // are 1…n everywhere else), so the shared preview adopts it. Callers that
+      // know the real ordinal pass startLabel/endLabel; the default still names
+      // the two ends of a plain start→end line.
+      var startLabel = (opts.startLabel != null) ? String(opts.startLabel) : '1';
+      var endLabel = (opts.endLabel != null) ? String(opts.endLabel) : '2';
       var startM = window.L.marker(latlngs[0], {
-        icon: window.L.divIcon({ className: 'td-leaflet-start-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] })
+        icon: window.L.divIcon({
+          className: 'tr-marker tr-marker--start',
+          html: '<span>' + startLabel + '</span>',
+          iconSize: [22, 22], iconAnchor: [11, 22]
+        })
       }).addTo(map);
       var endM = window.L.marker(latlngs[latlngs.length - 1], {
-        icon: window.L.divIcon({ className: 'td-leaflet-dest-icon', html: '🏁', iconSize: [24, 24], iconAnchor: [12, 24] })
+        icon: window.L.divIcon({
+          className: 'tr-marker tr-marker--dest',
+          html: '<span>' + endLabel + '</span>',
+          iconSize: [22, 22], iconAnchor: [11, 22]
+        })
       }).addTo(map);
       host._tdLeafletMap = map;
       host._tdLeafletPolyline = track.line || track.covered;
