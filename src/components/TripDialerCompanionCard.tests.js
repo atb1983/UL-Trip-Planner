@@ -1219,6 +1219,54 @@ test('TripDialerCompanionCard: the Water cell opens the log the hydration card o
     'when the dialog cannot open, the panel is the fallback');
 });
 
+test('TripDialerCompanionCard: detected nearby POIs are a cell that opens the Nearby POIs full view', () => {
+  // User request 2026-11-27: the on-trail grid should carry the places the
+  // route actually passes, and tapping them should open the Nearby POIs
+  // widget — the surface that lists, filters and frames them on the map.
+  const draft = {
+    ...READY_DRAFT,
+    waypoints: [
+      { name: 'Trailhead', lat: 40.1, lon: -3.2 },
+      { name: 'Refugio', lat: 40.3, lon: -3.4 },
+    ],
+  };
+  const w = onTrailWindow({
+    RouteUiHelpers: {
+      routeLineLatLngs: (d, coords) => coords,
+      routePoisNearby: () => [
+        { name: 'Fuente del Roble', km: null, routeKm: 0.4 },
+        { name: 'Mirador Alto', km: null, routeKm: 1.1 },
+      ],
+    },
+  });
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...draft, startDate: new Date(Date.now() - 2 * 3600000).toISOString() },
+    gear: PACKED_GEAR, phase: 'active', env: { ...FULL_ENV, onTrail: true },
+  }));
+  assert.match(html, /class="br-ot-cell br-ot-cell--action br-ot-cell--pois" data-br-trail-action="trail-pois"/,
+    'the detected places are a control, not a label');
+  assert.match(html, /<strong class="br-ot-cell-val" title="Fuente del Roble \+1">2<\/strong>/,
+    'the cell counts them and names the nearest');
+  assert.match(html, /aria-label="Nearby POIs · Open Nearby POIs"/,
+    'its accessible name states where it goes');
+
+  withWindow(w, () => {
+    assert.equal(TripDialerCompanionCard.runTrailAction(TripDialerCompanionCard.trailActions.pois), true);
+  });
+  assert.deepEqual(w.__rec.opened, ['NearbyTrails'],
+    'the tap opens the Nearby POIs full widget through the registry seam');
+
+  // Nothing detected → no cell: an empty door is not a fact.
+  const none = onTrailWindow({
+    RouteUiHelpers: { routeLineLatLngs: (d, coords) => coords, routePoisNearby: () => [] },
+  });
+  const noCell = withWindow(none, () => renderCompanionCardHtml({
+    draft: { ...draft, startDate: new Date(Date.now() - 2 * 3600000).toISOString() },
+    gear: PACKED_GEAR, phase: 'active', env: { ...FULL_ENV, onTrail: true },
+  }));
+  assert.doesNotMatch(noCell, /br-ot-cell--pois/, 'no detected place → no POIs cell');
+});
+
 test('TripDialerCompanionCard: on-trail rows are omitted rather than invented', () => {
   // No route, no solar seam, no hydration bridge: the card says what it knows
   // and drops the rest. A placeholder would be a measurement never taken.

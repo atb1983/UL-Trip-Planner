@@ -176,7 +176,7 @@ export function computeCompanionReadiness(draft, gear, env) {
 // over the top of the editor it promised. `runBlockerAction` is asked by both.
 // The on-trail controls, for the same reason BLOCKER_ACTIONS exists: see the
 // TRAIL_ACTIONS block below for what each one opens.
-var TRAIL_ACTIONS = { weather: 'trail-weather', water: 'trail-water', sos: 'trail-sos' };
+var TRAIL_ACTIONS = { weather: 'trail-weather', water: 'trail-water', sos: 'trail-sos', pois: 'trail-pois' };
 
 var BLOCKER_ACTIONS = {
   // Start date has passed → the ONE canonical past-start repair. It asks with
@@ -296,7 +296,24 @@ function _openWidgetPanel(widgetName, panelId, mountFn, unmountFn) {
   return false;
 }
 
+// The nearby-places cell opens the SAME full view the Nearby Trails card's ⛶
+// opens: the registry's `NearbyTrailsFull` variant, reached through the one
+// shell seam (`globalOpenWidgetFullPanel`). The panel fallback is the id the
+// command palette already advertises. Returns false when neither exists, so
+// the host can fall back to the card's own activation instead of a dead press.
+function _openNearbyPoisPanel() {
+  if (typeof window === 'undefined') return false;
+  if (typeof window.globalOpenWidgetFullPanel === 'function') {
+    try { if (window.globalOpenWidgetFullPanel('NearbyTrails')) return true; } catch (_) { /* fall through */ }
+  }
+  if (typeof window.globalShowPanel === 'function') {
+    try { if (window.globalShowPanel('nearby-trails')) return true; } catch (_) { /* no panel */ }
+  }
+  return false;
+}
+
 function runTrailAction(action) {
+  if (action === TRAIL_ACTIONS.pois) return _openNearbyPoisPanel();
   if (action === 'trail-weather') return _openWidgetPanel('Forecast', 'ForecastFull', 'mountForecastFull', 'unmountForecastFull');
   // The water row opens the Hydration & Nutrition PANEL: it is the surface that
   // carries the estimate AND the plan, and the full widget's dashboard body is
@@ -1154,21 +1171,34 @@ function _renderOnTrailCard(params, phase) {
   }
   // Nearby saved POIs (user request): one more on-trail cell, counted from the
   // same routePoisNearby rule as the map/route surfaces so it never disagrees.
-  var poiCount = 0;
+  // The cell is a DOOR (user request 2026-11-27): tapping it opens the Nearby
+  // POIs full view, which is the surface that actually lists them, frames them
+  // on the map and filters them. It renders only when the rule DETECTS a place
+  // — a "0 nearby" cell would be a button that opens an empty panel.
+  var poiNearby = [];
   try {
     var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     var wps = Array.isArray(draft && draft.waypoints) ? draft.waypoints : [];
     var linePts = (RH && typeof RH.routeLineLatLngs === 'function') ? RH.routeLineLatLngs(draft, wps.map(function (w) { return [Number(w.lat), Number(w.lon)]; })) : wps;
     if (RH && typeof RH.routePoisNearby === 'function' && Array.isArray(linePts) && linePts.length >= 2) {
-      poiCount = (RH.routePoisNearby(linePts) || []).length;
+      poiNearby = RH.routePoisNearby(linePts) || [];
     }
-  } catch (_) { poiCount = 0; }
-  cells += '<div class="br-ot-cell br-ot-cell--pois">'
-    + '<span class="br-ot-cell-lbl"><span class="br-tp-ico" aria-hidden="true">📍</span> '
-    + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPois', 'Nearby POIs')) + '</span>'
-    + '<strong class="br-ot-cell-val">' + _tdccEsc(String(poiCount)) + '</strong>'
-    + '<span class="br-ot-cell-hint">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPoisHint', 'saved places near route')) + '</span>'
-    + '</div>';
+  } catch (_) { poiNearby = []; }
+  if (poiNearby.length) {
+    var poiLabel = _tdccT('dashboard.widget.tripDialerCompanion.cellPois', 'Nearby POIs', {});
+    var poiNearest = String((poiNearby[0] && poiNearby[0].name) || '').trim();
+    // The hint names the nearest place (the cell has room for one) and counts
+    // the rest with a bare "+N" — no words, so it needs no second translation.
+    var poiHint = poiNearest
+      ? poiNearest + (poiNearby.length > 1 ? ' +' + (poiNearby.length - 1) : '')
+      : _tdccT('dashboard.widget.tripDialerCompanion.cellPoisHint', 'saved places near route', {});
+    cells += '<button type="button" class="br-ot-cell br-ot-cell--action br-ot-cell--pois" data-br-trail-action="' + TRAIL_ACTIONS.pois + '"'
+      + ' aria-label="' + _tdccEsc(poiLabel + ' · ' + _tdccT('dashboard.widget.tripDialerCompanion.trailOpen', 'Open {label}', { label: poiLabel })) + '">'
+      + '<span class="br-ot-cell-lbl"><span class="br-tp-ico" aria-hidden="true">\uD83D\uDCCD</span> ' + _tdccEsc(poiLabel) + '</span>'
+      + '<strong class="br-ot-cell-val" title="' + _tdccEsc(poiHint) + '">' + _tdccEsc(String(poiNearby.length)) + '</strong>'
+      + '<span class="br-ot-cell-hint">' + _tdccEsc(poiHint) + '</span>'
+      + '</button>';
+  }
 
   // No pre-trip checks line here (user request: hidden while the trip is
   // active). This card renders only for the active phase, so the whole
