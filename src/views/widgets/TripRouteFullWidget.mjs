@@ -94,6 +94,12 @@
     + '.trf-map-expand:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.trf-map-expand[hidden]{display:none}'
     + '.trf-map .mp-cond-map.trf-map-host{height:105px;min-height:105px}'
+    // IN THE PANEL the map is the surface, so it gets twice the room (user
+    // request 2026-11-27: "if showing in the trip route full widget we need to
+    // double the height. only in that full widget"). The embedded tab keeps
+    // 105px: there the map is one band above the stop list, not the page.
+    + '.trf-body:not(.trf-body--embedded) .trf-map .mp-cond-map.trf-map-host{height:210px;min-height:210px}'
+    + '.trf-body:not(.trf-body--embedded) .trf-map-empty{height:210px}'
     + '.trf-map-empty[hidden]{display:none}'
     + '.trf-map .map-actions-ctrl{margin-top:4px !important}'
     + '.trf-map .leaflet-control-attribution{display:none !important}'

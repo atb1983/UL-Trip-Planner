@@ -1446,6 +1446,12 @@ async function runTests() {
         + ((mjsSrc.match(/\.trf-map \.mp-cond-map\.trf-map-host\{[^}]*\}/) || ['none'])[0]) + ')');
     t.assert(/\.trf-map-empty\{[^}]*height:105px/.test(mjsSrc),
       'and the offline box matches it, so the strip does not jump when it swaps in');
+    // …and only the PANEL doubles it (user request 2026-11-27): in the full
+    // widget the map IS the surface, while the embedded route tab keeps its
+    // half-height band above the stop list.
+    t.assert(/\.trf-body:not\(\.trf-body--embedded\) \.trf-map \.mp-cond-map\.trf-map-host\{height:210px;min-height:210px\}/.test(mjsSrc)
+      && /\.trf-body:not\(\.trf-body--embedded\) \.trf-map-empty\{height:210px\}/.test(mjsSrc),
+      'the full panel gives the map twice the room (and its offline box matches), the embedded tab does not');
     t.assert(/function _fitRouteMap\(host, points\)[\s\S]*?invalidateSize\(\)[\s\S]*?fitBounds\(lls, \{ padding: \[16, 16\] \}\)/.test(mjsSrc),
       'it re-measures the box, then fits the route\u2019s vertices with a padding made for 105px');
     t.assert(/inst\.fitBounds\(lls, \{ padding: \[16, 16\] \}\)/.test(mjsSrc),
