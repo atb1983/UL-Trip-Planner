@@ -12,7 +12,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "b8900e89bc8838be",
+      "dest": "07f619a65e15f44c",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -129,11 +129,11 @@
         "src/panels/LanguagePanel.mjs": "ab56081aa0e723c0",
         "src/panels/LunarForecastPanel.css": "8b6d4da2707e6826",
         "src/panels/LunarForecastPanel.mjs": "1f93b03f5afa742c",
-        "src/panels/MapPanel.css": "304edb46d6fb1ac1",
+        "src/panels/MapPanel.css": "bcf3b81636a65376",
         "src/panels/NetworkConfigPanel.css": "f60d4232f51ffedf",
         "src/panels/NetworkConfigPanel.mjs": "5fadaa0ca33badb9",
-        "src/panels/NotificationFeedPanel.css": "78057999ae357d41",
-        "src/panels/NotificationFeedPanel.mjs": "fdd66f38a98798e3",
+        "src/panels/NotificationFeedPanel.css": "5b235481413dc739",
+        "src/panels/NotificationFeedPanel.mjs": "460f7506c84fc28e",
         "src/panels/NotificationsConfigPanel.css": "e57e5ac08cbb5e69",
         "src/panels/NotificationsConfigPanel.mjs": "c22f9ae9fb8ed5bd",
         "src/panels/PitchGuidePanel.css": "3df33a8641ee9837",
@@ -236,7 +236,7 @@
         "src/utils/UiKit.html": "5c176ca3e51ea471",
         "src/utils/UiRenderers.html": "7a4c1333619e7082",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "7b3400bbf51d8237",
+        "src/utils/ver.html": "e397bf600677c5a3",
         "src/views/ActiveTripView.html": "7e67230121ff0db8",
         "src/views/ActiveTripView.mjs": "6a24a3e93e301699",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -259,7 +259,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "68deefdf3054aa3d",
+      "dest": "50377f85275a2037",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -329,7 +329,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "940829b4c8c4eaa4",
+      "dest": "b22f8b37fa8e4140",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "6e852df271749c76"

@@ -526,6 +526,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // Every key here has an `es` twin in the Spanish block below.
     'notif.feed.title': 'Notification feed',
     'notif.feed.markAllRead': 'Mark all read',
+    'notif.feed.markAllDone': 'All notifications marked as read',
     'notif.feed.settings': 'Notification settings',
     'notif.feed.clearAll': 'Clear all',
     'notif.feed.upcoming': 'Upcoming reminders',
@@ -13421,6 +13422,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'notif.feed.source.inApp': 'Solo en la app',
     'notif.feed.title': 'Feed de notificaciones',
     'notif.feed.markAllRead': 'Marcar todo leído',
+    'notif.feed.markAllDone': 'Todas las notificaciones marcadas como leídas',
     'notif.feed.settings': 'Ajustes de notificaciones',
     'notif.feed.clearAll': 'Borrar todo',
     'notif.feed.upcoming': 'Recordatorios próximos',
