@@ -923,7 +923,15 @@
   }
 
   function _actDisplay(id) {
-    return GK ? GK.actDisplay(id) : String(id == null ? '' : id);
+    var raw = GK ? GK.actDisplay(id) : String(id == null ? '' : id);
+    var key = _normActivityId(id);
+    var map = {
+      walk: 'route.activity.walking',
+      hiking: 'route.activity.hiking',
+      cycling: 'route.activity.cycling',
+      running: 'route.activity.running'
+    };
+    return map[key] ? _t(map[key], raw) : raw;
   }
 
   // ONE label for ONE `_activeAct`, and this is the ONLY place it is computed.
@@ -3017,7 +3025,11 @@
   // Which axis is the wildcard? "any temp" vs "any act" have very different
   // coverage implications, so the pill names the axis instead of a bare "any".
   function _anyLabel(item) {
-    return GK ? GK.anyLabel(item) : 'any';
+    var raw = GK ? GK.anyLabel(item) : 'any';
+    if (raw === 'any temp') return _t('panel.gearOptimizer.tierAny', 'any temp');
+    if (raw === 'any activity') return _t('panel.gearOptimizer.anyActivity', 'any activity');
+    if (raw === 'any') return _t('panel.gearOptimizer.anyWildcard', 'any');
+    return raw;
   }
 
   function _actLabels(item) {
@@ -3812,18 +3824,18 @@
       html += '<tr class="gop-temp-group gop-tg-any"><td colspan="' + nCols + '">' +
         '<span class="gop-tg-left">' +
           '<span class="gop-tg-ico">✨</span>' +
-          '<span class="gop-tg-name" style="color:var(--gop-purple)">Any temperature</span>' +
+          '<span class="gop-tg-name" style="color:var(--gop-purple)">' + _esc(_t('panel.gearOptimizer.anyTemperature', 'Any temperature')) + '</span>' +
         '</span></td></tr>';
       for (var a = 0; a < acts.length; a++) {
         if (_activeAct !== 'all' && acts[a].key !== _activeAct) continue;
         var ar = acts[a];
         html += '<tr class="gop-rule-row gop-tg-any-row">' +
           '<td><div class="gop-cell-combo">' +
-            '<span class="gop-row-state gop-row-state--any" title="any-temperature item — counts as covered at every temperature">✳</span>' +
-            (showAct ? '' : '<span class="gop-combo-temp" style="color:var(--gop-purple)">✨ Any</span>') +
+            '<span class="gop-row-state gop-row-state--any" title="' + _escAttr(_t('panel.gearOptimizer.anyTempRowTitle', 'Any-temperature item — counts as covered at every temperature')) + '">✳</span>' +
+            (showAct ? '' : '<span class="gop-combo-temp" style="color:var(--gop-purple)">✨ ' + _esc(_t('panel.gearOptimizer.anyShort', 'Any')) + '</span>') +
           '</div></td>' +
           (showAct ? '<td><div class="gop-cell-combo gop-cell-combo--act">' +
-            '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(ar.label) + '</span></span>' +
+            '<span class="gop-combo-act"><span class="gop-act-badge gop-ab-' + ar.cls + '">' + ar.icon + ' ' + _esc(_actDisplay(ar.key)) + '</span></span>' +
           '</div></td>' : '');
         for (var c1 = 0; c1 < cat.cols.length; c1++) {
           html += '<td>' + _cellHtml(_activeCat, viewItems, cat.cols[c1], _anyRowTempKey(), ar.key, true) + '</td>';
@@ -4739,8 +4751,9 @@
       var c = sorted[b];
       var cat = CATS[c.key];
       var cScore = c.total ? Math.round(((c.covered + c.partial * 0.5) / c.total) * 100) : 0;
-      bars += '<div class="gop-cond-bar" data-gop-bar-cat="' + _esc(c.key) + '" style="--cat-c:' + cat.color + '" title="' + _esc(c.key) + ' — ' + cScore + '% ' + _t('panel.gearOptimizer.coverage', 'coverage') + (c.gap ? ' — ' + c.gap + ' ' + _t('panel.gearOptimizer.gap', 'gap') + (c.gap === 1 ? '' : 's') : '') + '">' +
-        '<span class="gop-cond-bar-label">' + cat.icon + ' ' + _esc(c.key) + '</span>' +
+      var _barCatLabel = _catLabel(c.key);
+      bars += '<div class="gop-cond-bar" data-gop-bar-cat="' + _esc(c.key) + '" style="--cat-c:' + cat.color + '" title="' + _escAttr(_barCatLabel + ' — ' + cScore + '% ' + _t('panel.gearOptimizer.coverage', 'coverage') + (c.gap ? ' — ' + c.gap + ' ' + _t('panel.gearOptimizer.gap', 'gap') + (c.gap === 1 ? '' : 's') : '')) + '">' +
+        '<span class="gop-cond-bar-label">' + cat.icon + ' ' + _esc(_barCatLabel) + '</span>' +
         '<span class="gop-cond-bar-track"><span class="gop-cond-bar-fill" style="width:' + Math.max(cScore, 2) + '%"></span></span>' +
         '<span class="gop-cond-bar-val">' + cScore + '%' + (c.gap ? '<span class="gop-cond-bar-gap"> ⚠' + c.gap + '</span>' : '') + '</span>' +
       '</div>';
