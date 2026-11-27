@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Route bar — hoy vs propuesta</title>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --bg-card: hsl(210, 12%, 15%);
+    --surface: rgba(255, 255, 255, 0.05);
+    --border: rgba(59, 130, 246, 0.25);
+    --border-mockup: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.12);
+    --accent: #06b6d4;
+    --accent-green: #10b981;
+    --accent-purple: #a78bfa;
+    --warning: #f59e0b;
+    --critical: #ef4444;
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-tertiary: #64748b;
+    --radius-sm: 8px;
+    --radius: 12px;
+    --radius-lg: 16px;
+    --focus: #22d3ee;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text-primary); }
+  body {
+    font: 13px/1.45 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    padding: 32px 20px 64px;
+  }
+  .page { max-width: 1080px; margin: 0 auto; display: flex; flex-direction: column; gap: 40px; }
+  h1 { font-size: 20px; font-weight: 800; letter-spacing: -0.01em; margin: 0 0 4px; }
+  h1 .sub { color: var(--text-tertiary); font-weight: 500; }
+  h2 {
+    font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--text-tertiary); margin: 0 0 10px;
+  }
+  .lede { color: var(--text-secondary); max-width: 62ch; margin: 0; }
+  .cols { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .col { flex: 1 1 380px; min-width: 320px; max-width: 520px; }
+  .rail {
+    background: linear-gradient(180deg, #0f1624, #0c111c);
+    border: 1px solid var(--border-mockup);
+    border-radius: var(--radius-lg);
+    padding: 14px;
+  }
+  .note { color: var(--text-tertiary); font-size: 11px; margin: 10px 2px 0; }
+  .note strong { color: var(--text-secondary); }
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 9px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
+    padding: 3px 8px; border-radius: 99px; margin-bottom: 8px;
+  }
+  .tag--now { color: #fca5a5; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.25); }
+  .tag--new { color: #6ee7b7; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.28); }
+  .u-ico { width: 1em; height: 1em; display: inline-block; vertical-align: -0.12em; }
+  button, summary { font-family: inherit; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+
+  /* ───────────────────────────── TODAY ───────────────────────────── */
+  /* Faithful reproduction of .td-route-bar: a bordered bar, a bordered card
+     inside it, and every chip/CTA carrying its own border. */
+  .today {
+    border: 1px solid var(--border-mockup);
+    border-radius: var(--radius);
+    background: rgba(255, 255, 255, 0.02);
+    padding: 10px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .today-row1 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .today-shape {
+    display: inline-flex; border: 1px solid var(--border-strong);
+    border-radius: 99px; overflow: hidden; background: rgba(255, 255, 255, 0.03);
+  }
+  .today-shape button {
+    border: 0; background: transparent; color: var(--text-secondary);
+    font-size: 10px; font-weight: 700; padding: 7px 10px; cursor: pointer;
+    text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .today-shape button + button { border-left: 1px solid var(--border-strong); }
+  .today-shape button[aria-checked="true"] { background: rgba(6, 182, 212, 0.14); color: var(--accent); }
+  .today-dist {
+    border: 1px solid var(--border-strong); border-radius: 99px;
+    padding: 6px 10px; font-size: 11px; font-weight: 700; color: var(--text-primary);
+  }
+  .today-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid var(--border-strong); border-radius: 99px;
+    padding: 6px 10px; font-size: 10px; font-weight: 700; color: var(--text-secondary);
+    background: rgba(255, 255, 255, 0.03); text-transform: uppercase; letter-spacing: 0.03em;
+    cursor: pointer;
+  }
+  .today-card {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: rgba(59, 130, 246, 0.04);
+    padding: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  }
+  .today-status {
+    display: inline-flex; align-items: center; gap: 6px;
+    border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 99px;
+    padding: 5px 9px; font-size: 9px; font-weight: 800; letter-spacing: 0.04em;
+    text-transform: uppercase; color: var(--warning); background: rgba(245, 158, 11, 0.08);
+  }
+  .today-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.04); color: var(--text-primary);
+    font-size: 10px; font-weight: 700; padding: 8px 10px; cursor: pointer;
+    text-transform: uppercase; letter-spacing: 0.03em;
+  }
+  .today-btn--accent { border-color: rgba(6, 182, 212, 0.45); color: var(--accent); background: rgba(6, 182, 212, 0.1); }
+  .today-x { border-color: rgba(239, 68, 68, 0.32); color: #fca5a5; padding: 8px 10px; }
+
+  /* ──────────────────────────── PROPOSAL ─────────────────────────── */
+  /* ONE region, ONE border. Facts are text. ONE filled primary per state.
+     Everything else lives behind ⋯ (all functions keep a home). */
+  .bar {
+    position: relative;
+    border: 1px solid var(--border-mockup);
+    border-radius: var(--radius);
+    background: rgba(255, 255, 255, 0.025);
+    padding: 8px 10px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  }
+  .bar:focus-within { border-color: rgba(6, 182, 212, 0.35); }
+  /* segmented shape: text, not a capsule inside a capsule */
+  .shape { display: inline-flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+  .shape button {
+    border: 0; background: transparent; color: var(--text-tertiary);
+    font-size: 10px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+    padding: 8px 8px; border-radius: 7px; cursor: pointer; min-height: 34px;
+  }
+  .shape button:hover { color: var(--text-secondary); background: rgba(255, 255, 255, 0.05); }
+  .shape button[aria-checked="true"] { color: var(--accent); background: rgba(6, 182, 212, 0.13); }
+  .facts {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px;
+    color: var(--text-secondary); font-size: 11px; font-weight: 600;
+    flex: 1 1 210px; min-width: 0;
+  }
+  .facts .sep { color: var(--text-tertiary); opacity: 0.6; }
+  .facts b { color: var(--text-primary); font-weight: 700; }
+  .facts .ok { color: var(--accent-green); font-weight: 700; }
+  /* a fact that is tappable reads as a LINK, not as a chip */
+  .linkish {
+    border: 0; background: none; padding: 0; cursor: pointer;
+    color: var(--accent); font: inherit; font-weight: 700;
+    border-bottom: 1px dashed rgba(6, 182, 212, 0.4);
+  }
+  .linkish:hover { border-bottom-style: solid; }
+  .end { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+  .primary {
+    border: 1px solid transparent; border-radius: 9px;
+    background: var(--accent); color: #04141a;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.02em;
+    padding: 9px 14px; min-height: 36px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 7px;
+  }
+  .primary:hover { background: #22d3ee; }
+  .primary--quiet {
+    background: rgba(6, 182, 212, 0.12); color: var(--accent);
+    border-color: rgba(6, 182, 212, 0.4);
+  }
+  .more { position: relative; flex: 0 0 auto; }
+  .more > summary {
+    list-style: none; cursor: pointer;
+    width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border-mockup); border-radius: 9px;
+    color: var(--text-secondary); background: rgba(255, 255, 255, 0.04);
+    font-size: 16px; line-height: 1; user-select: none;
+  }
+  .more > summary::-webkit-details-marker { display: none; }
+  .more > summary:hover { color: var(--text-primary); background: rgba(255, 255, 255, 0.08); }
+  .more[open] > summary { color: var(--accent); border-color: rgba(6, 182, 212, 0.4); }
+  .menu {
+    position: absolute; right: 0; top: calc(100% + 6px); z-index: 5;
+    min-width: 196px; padding: 5px;
+    background: #101827; border: 1px solid var(--border-strong);
+    border-radius: 10px; box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+    display: flex; flex-direction: column; gap: 1px;
+  }
+  .menu button {
+    display: flex; align-items: center; gap: 9px;
+    width: 100%; text-align: left; border: 0; background: none;
+    color: var(--text-secondary); font-size: 12px; font-weight: 600;
+    padding: 9px 10px; border-radius: 7px; cursor: pointer;
+  }
+  .menu button:hover { background: rgba(255, 255, 255, 0.06); color: var(--text-primary); }
+  .menu .mi-ico { width: 16px; text-align: center; opacity: 0.9; }
+  .menu .sep { height: 1px; background: var(--border-mockup); margin: 5px 2px; }
+  .menu .danger { color: #fca5a5; }
+  .menu .danger:hover { background: rgba(239, 68, 68, 0.12); color: #fecaca; }
+  .menu .meta { margin-left: auto; font-size: 10px; color: var(--text-tertiary); font-weight: 700; }
+
+  /* ── states ── */
+  .states { display: flex; flex-direction: column; gap: 14px; }
+  .state { display: flex; flex-direction: column; gap: 6px; }
+  .state-lbl { font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-tertiary); }
+
+  /* ── legend table ── */
+  .compare { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .compare th, .compare td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border-mockup); }
+  .compare th { color: var(--text-tertiary); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; }
+  .compare td { color: var(--text-secondary); }
+  .compare td b { color: var(--text-primary); }
+  .compare .win { color: #6ee7b7; font-weight: 700; }
+  .foot { color: var(--text-tertiary); font-size: 11px; max-width: 70ch; }
+  .foot code { color: var(--text-secondary); background: rgba(255, 255, 255, 0.05); padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <h1>Barra de ruta · Dónde <span class="sub">— hoy contra propuesta</span></h1>
+    <p class="lede">Misma función, menos cromo: un solo contenedor, los datos como texto, un único botón principal según el estado y el resto detrás de ⋯. Ninguna acción desaparece.</p>
+  </header>
+
+  <section>
+    <h2>Hoy</h2>
+    <div class="rail">
+      <div class="today">
+        <div class="today-row1">
+          <div class="today-shape" role="radiogroup" aria-label="Tipo de ruta">
+            <button type="button" role="radio" aria-checked="true">→ Solo ida</button>
+            <button type="button" role="radio" aria-checked="false">↺ Ida y vuelta</button>
+          </div>
+          <span class="today-dist">4 km en total</span>
+          <button type="button" class="today-chip">💧 1 cerca</button>
+          <button type="button" class="today-chip">≈ 1h 4m</button>
+        </div>
+        <div class="today-card">
+          <span class="today-status">▭ Indicaciones</span>
+          <button type="button" class="today-btn today-btn--accent">◎ Calcular indicaciones</button>
+          <button type="button" class="today-btn">🔖 Guardar en mis rutas</button>
+          <button type="button" class="today-btn">⤢ Ver en el mapa</button>
+          <button type="button" class="today-btn today-x" aria-label="Quitar ruta">✕</button>
+        </div>
+      </div>
+    </div>
+    <p class="note"><strong>2 contenedores anidados, 11 bordes, 6 controles visibles.</strong> “Indicaciones” se nombra tres veces (chip de estado, Calcular, y el botón oculto), y el ✕ destructivo pesa lo mismo que el primario.</p>
+  </section>
+
+  <section>
+    <h2>Propuesta</h2>
+    <div class="rail">
+      <div class="bar">
+        <div class="shape" role="radiogroup" aria-label="Tipo de ruta">
+          <button type="button" role="radio" aria-checked="true">→ Solo ida</button>
+          <button type="button" role="radio" aria-checked="false">↺ Ida y vuelta</button>
+        </div>
+        <div class="facts">
+          <span><b>4 km</b> en total</span>
+          <span class="sep">·</span>
+          <span>≈ 1h 4m</span>
+          <span class="sep">·</span>
+          <span>↗ 120 m</span>
+          <span class="sep">·</span>
+          <button type="button" class="linkish">💧 1 cerca</button>
+        </div>
+        <div class="end">
+          <button type="button" class="primary">Calcular</button>
+          <details class="more">
+            <summary aria-label="Más acciones de la ruta" title="Más acciones">⋯</summary>
+            <div class="menu" role="menu" aria-label="Acciones de la ruta">
+              <button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">▭</span> Indicaciones</button>
+              <button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">🔖</span> Guardar en mis rutas</button>
+              <button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">⤢</span> Ver en el mapa</button>
+              <button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">⬇</span> Descargar GPX</button>
+              <div class="sep" role="separator"></div>
+              <button type="button" role="menuitem" class="danger"><span class="mi-ico" aria-hidden="true">✕</span> Quitar ruta</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+    <p class="note"><strong>1 contenedor, 2 destinos visibles.</strong> El estado se dice con la elección del botón principal; ⋯ abre todo lo demás (pulsa para verlo). En un rail estrecho los datos bajan a una segunda línea sin añadir caja.</p>
+  </section>
+
+  <section>
+    <h2>Los tres estados del botón principal</h2>
+    <div class="rail states">
+      <div class="state">
+        <span class="state-lbl">Sin ruta</span>
+        <div class="bar">
+          <div class="shape" role="radiogroup" aria-label="Tipo de ruta">
+            <button type="button" role="radio" aria-checked="true">→ Solo ida</button>
+            <button type="button" role="radio" aria-checked="false">↺ Ida y vuelta</button>
+          </div>
+          <div class="facts"><span style="color:var(--text-tertiary)">Sin ruta todavía</span></div>
+          <div class="end"><button type="button" class="primary">Calcular</button><details class="more"><summary aria-label="Más acciones">⋯</summary><div class="menu" role="menu"><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">▭</span> Indicaciones</button><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">🔖</span> Guardar en mis rutas</button><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">⤢</span> Ver en el mapa</button><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">⬇</span> Descargar GPX</button><div class="sep" role="separator"></div><button type="button" role="menuitem" class="danger"><span class="mi-ico" aria-hidden="true">✕</span> Quitar ruta</button></div></details></div>
+        </div>
+      </div>
+      <div class="state">
+        <span class="state-lbl">Ruta calculada, sin guardar</span>
+        <div class="bar">
+          <div class="shape" role="radiogroup" aria-label="Tipo de ruta">
+            <button type="button" role="radio" aria-checked="true">→ Solo ida</button>
+            <button type="button" role="radio" aria-checked="false">↺ Ida y vuelta</button>
+          </div>
+          <div class="facts">
+            <span><b>4 km</b> en total</span><span class="sep">·</span><span>≈ 1h 4m</span><span class="sep">·</span><span class="ok">✓ Direcciones</span>
+          </div>
+          <div class="end"><button type="button" class="primary">Guardar</button><details class="more"><summary aria-label="Más acciones">⋯</summary><div class="menu" role="menu"><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">▭</span> Indicaciones</button><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">🔖</span> Guardar en mis rutas</button><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">⤢</span> Ver en el mapa</button><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">⬇</span> Descargar GPX</button><div class="sep" role="separator"></div><button type="button" role="menuitem" class="danger"><span class="mi-ico" aria-hidden="true">✕</span> Quitar ruta</button></div></details></div>
+        </div>
+      </div>
+      <div class="state">
+        <span class="state-lbl">Guardada en mis rutas</span>
+        <div class="bar">
+          <div class="shape" role="radiogroup" aria-label="Tipo de ruta">
+            <button type="button" role="radio" aria-checked="true">→ Solo ida</button>
+            <button type="button" role="radio" aria-checked="false">↺ Ida y vuelta</button>
+          </div>
+          <div class="facts">
+            <span><b>Ridge Loop</b></span><span class="sep">·</span><span>4 km</span><span class="sep">·</span><span class="ok">✓ Guardada</span>
+          </div>
+          <div class="end"><button type="button" class="primary primary--quiet">Ver en el mapa</button><details class="more"><summary aria-label="Más acciones">⋯</summary><div class="menu" role="menu"><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">▭</span> Indicaciones</button><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">🔖</span> Guardar en mis rutas</button><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">⤢</span> Ver en el mapa</button><button type="button" role="menuitem"><span class="mi-ico" aria-hidden="true">⬇</span> Descargar GPX</button><div class="sep" role="separator"></div><button type="button" role="menuitem" class="danger"><span class="mi-ico" aria-hidden="true">✕</span> Quitar ruta</button></div></details></div>
+        </div>
+      </div>
+    </div>
+    <p class="note">Un solo relleno de acento por región: nunca dos primarios compitiendo, y nunca un destructivo entre ellos.</p>
+  </section>
+
+  <section>
+    <h2>Qué cambia, sin perder nada</h2>
+    <table class="compare">
+      <thead><tr><th>Elemento</th><th>Hoy</th><th>Propuesta</th></tr></thead>
+      <tbody>
+        <tr><td>Contenedores con borde</td><td>2 (barra + tarjeta)</td><td class="win">1 (la barra)</td></tr>
+        <tr><td>Chips con borde</td><td>4 (forma, distancia, POI, tiempo)</td><td class="win">0 — texto plano, el POI es un enlace</td></tr>
+        <tr><td>CTAs visibles</td><td>4 + ✕ destructivo</td><td class="win">1 primario + ⋯</td></tr>
+        <tr><td>“Indicaciones”</td><td>3 sitios</td><td class="win">1 (dentro de ⋯; el estado dice ✓)</td></tr>
+        <tr><td>Quitar ruta</td><td>Mismo peso que el resto</td><td class="win">Al final de ⋯, en rojo</td></tr>
+        <tr><td>Forma de ruta</td><td>Cápsula dentro de cápsula</td><td class="win">Segmentos de texto</td></tr>
+        <tr><td>Función</td><td colspan="2">Idéntica: forma, distancia, tiempo, desnivel, POIs, calcular, indicaciones, guardar, ver en el mapa, descargar, quitar.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <p class="foot">
+    Mockup estático (<code>proposal/route-bar-mockup.html</code>), no conectado a la app ni al build. Los ids reales
+    (<code>#td-route-calc</code>, <code>#td-route-save</code>, <code>#td-route-dirs</code>, <code>#td-route-view-map</code>,
+    <code>#td-route-clear</code>) se conservan en la propuesta; sólo cambia quién los contiene.
+  </p>
+
+</div>
+</body>
+</html>
