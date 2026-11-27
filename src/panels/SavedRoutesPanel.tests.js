@@ -387,8 +387,15 @@ async function runTests() {
       && /removeItem\(RETIRED_DETAIL_KEY\)/.test(mjsSrc)
       && !/setItem\(RETIRED_DETAIL_KEY/.test(mjsSrc),
       'the retired collapse preference is removed, never written');
-    t.assert(/id="sr-edit-btn"/.test(mjsSrc) && /id="sr-plan-btn"/.test(mjsSrc),
-      'Edit + Plan Trip remain visible top-level actions');
+    t.assert(/id="sr-view-btn"/.test(mjsSrc) && /id="sr-plan-btn"/.test(mjsSrc),
+      'View + Plan Trip remain visible top-level actions');
+    // Opening a saved route looks at it: the primary CTA mounts the READ-ONLY
+    // map and the editor is the ⋯ menu's own "Edit Route" (user report
+    // 2026-11-27: "this should open the map but in read only mode").
+    t.assert(/function _viewRoute\(id\)/.test(mjsSrc)
+      && /a\.view\(id\)/.test(mjsSrc)
+      && !/#sr-edit-btn/.test(mjsSrc),
+      'the route primary action views read-only; no editable primary mount');
     t.assert(/ul-cta ul-cta--ghost/.test(mjsSrc),
       'overflow menu items use canonical ghost CTAs');
     // Intensity pill replaces difficulty dots.
@@ -641,15 +648,15 @@ async function runTests() {
     // default-white beside its coloured siblings.
     t.assert(/\.sr-stat-val\.pink \{ color: var\(--rose, #f472b6\)/.test(cssSrc),
       'the descent value has its own colour rule');
-    // Action order: Download-map CTA hidden per UI request; Edit + Plan Trip +
+    // Action order: Download-map CTA hidden per UI request; View + Plan Trip +
     // the ⋯ overflow remain.
     const actionsIdx = mjsSrc.indexOf('class="sr-detail-actions"');
-    const editIdx = mjsSrc.indexOf('id="sr-edit-btn"', actionsIdx);
+    const editIdx = mjsSrc.indexOf('id="sr-view-btn"', actionsIdx);
     const planIdx = mjsSrc.indexOf('id="sr-plan-btn"', actionsIdx);
     t.assert(actionsIdx !== -1 && editIdx !== -1 && planIdx !== -1,
-      'the detail actions row renders Edit, Plan Trip, and ⋯ CTAs');
+      'the detail actions row renders View, Plan Trip, and ⋯ CTAs');
     t.assert(editIdx < planIdx,
-      'Edit Route sits LEFT of Plan Trip (then the ⋯ menu)');
+      'View Route sits LEFT of Plan Trip (then the ⋯ menu)');
   });
 
   await tester.group('route detail: the stats row says when its numbers are estimates', (t) => {

@@ -195,6 +195,7 @@
       close: '<path d="M18 6 6 18"></path><path d="M6 6l12 12"></path>',
       download: '<path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path>',
       compass: '<circle cx="12" cy="12" r="9"></circle><path d="m15 9-2 6-6 2 2-6 6-2z"></path>',
+      map: '<path d="M9 4 3 6.5v13L9 17l6 2.5 6-2.5v-13L15 6.5 9 4z"></path><path d="M9 4v13"></path><path d="M15 6.5v13"></path>',
       trash: '<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path>',
       clock: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',
       pin: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle>',
@@ -418,6 +419,10 @@
   function _findRoute(id) { var a = _getRouteActions(); return a ? a.find(id) : null; }
   function _renameRoute(id, name) { var a = _getRouteActions(); return a ? a.rename(id, name) : false; }
   function _editRoute(id) { var a = _getRouteActions(); if (a) a.edit(id); }
+  // The route's primary CTA LOOKS at the route; editing is the ⋯ menu's own
+  // "Edit Route" entry, so a viewer mount can never arm the waypoint tools
+  // (user report 2026-11-27).
+  function _viewRoute(id) { var a = _getRouteActions(); if (a && a.view) a.view(id); else _editRoute(id); }
   function _duplicateRoute(id) { var a = _getRouteActions(); if (a) a.duplicate(id); }
   function _exportGpx(id) { var a = _getRouteActions(); if (a) a.exportGpx(id); }
   function _exportRoutePdf(id) { var a = _getRouteActions(); if (a) a.exportPdf(id); }
@@ -1249,7 +1254,9 @@
       '<div class="sr-detail-actions">' +
       // Download-map CTA intentionally hidden per UI request. Keep markup out
       // of the detail actions row; controller binding is guarded.
-      '<button type="button" class="ul-cta ul-cta--primary" id="sr-edit-btn" data-route-id="' + _esc(route.id) + '"><span aria-hidden="true">' + _srSvg('edit','✏️') + '</span> ' + _t('panel.savedRoutes.edit', 'Edit Route') + '</button>' +
+      // Read-only by default (user report 2026-11-27): opening a saved route
+      // shows it. The editor is the ⋯ menu's explicit "Edit Route".
+      '<button type="button" class="ul-cta ul-cta--primary" id="sr-view-btn" data-route-id="' + _esc(route.id) + '"><span aria-hidden="true">' + _srSvg('map','🗺️') + '</span> ' + _t('panel.savedRoutes.view', 'View Route') + '</button>' +
       '<button type="button" class="ul-cta ul-cta--success" id="sr-plan-btn" data-route-id="' + _esc(route.id) + '"><span aria-hidden="true">' + _srSvg('compass','🧭') + '</span> ' + _t('panel.savedRoutes.planTrip', 'Plan Trip') + '</button>' +
       '<button type="button" class="sr-overflow-trigger sr-overflow-trigger--detail" aria-label="' + _t('panel.savedRoutes.routeActions', 'Route actions') + '" aria-haspopup="true" aria-expanded="false" data-route-id="' + _esc(route.id) + '">⋯</button>' +
       '</div>' +
@@ -2143,11 +2150,11 @@
       });
     }
 
-    // ── Edit button (top-level primary action) ──
-    var editBtn = slotEl.querySelector('#sr-edit-btn');
-    if (editBtn) {
-      editBtn.addEventListener('click', function () {
-        _editRoute(this.getAttribute('data-route-id'));
+    // ── View button (top-level primary action): read-only map ──
+    var viewBtn = slotEl.querySelector('#sr-view-btn');
+    if (viewBtn) {
+      viewBtn.addEventListener('click', function () {
+        _viewRoute(this.getAttribute('data-route-id'));
       });
     }
 
