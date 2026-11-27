@@ -1,0 +1,207 @@
+/**
+ * NotificationFeedPanel.tests.js — the feed's read state, on screen and in
+ * storage, without a re-mount.
+ *
+ * User report 2026-11-27: "Marcar todo leído" did not seem to work well.
+ * It wrote storage and then waited 250ms for a re-mount of the slot captured
+ * at wire time; when that slot was no longer the one on screen, every visible
+ * row, the "1 sin leer" badge and the button itself stayed exactly as they
+ * were. The panel now paints the result in the same tick, from storage, so the
+ * two paths (one item, all items) cannot disagree.
+ *
+ * The panel is a classic script (no imports, attaches to `window`), so it is
+ * loaded the way the app loads it: read the source, run it in a vm whose
+ * `window` is the sandbox.
+ *
+ * Run: node src/panels/NotificationFeedPanel.tests.js
+ */
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+let passed = 0;
+const failures = [];
+function ok(cond, label) {
+  if (cond) { passed += 1; return true; }
+  failures.push(label);
+  console.log('  \u2717 ' + label);
+  return false;
+}
+
+const SRC = fs.readFileSync(path.join(__dirname, 'NotificationFeedPanel.mjs'), 'utf8');
+const FEED_KEY = 'td_notification_feed';
+
+function makeStorage(entries) {
+  const map = Object.create(null);
+  map[FEED_KEY] = JSON.stringify(entries);
+  return {
+    map,
+    getItem(k) { return Object.prototype.hasOwnProperty.call(map, k) ? map[k] : null; },
+    setItem(k, v) { map[k] = String(v); },
+    removeItem(k) { delete map[k]; },
+    read() {
+      try { return JSON.parse(map[FEED_KEY] || '[]'); } catch (_) { return []; }
+    }
+  };
+}
+
+/** A node stub with just the surface this panel touches. */
+function makeNode(attrs) {
+  return {
+    attrs: Object.assign({}, attrs || {}),
+    textContent: '',
+    hidden: false,
+    style: {},
+    parentNode: null,
+    _on: {},
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    addEventListener(type, fn) { this._on[type] = fn; },
+    focus() { this.focused = true; },
+    removeChild(child) {
+      if (this._child === child) { this._child = null; this._removed = child; }
+    },
+    hasChild(child) { return this._child === child; }
+  };
+}
+
+/**
+ * The panel's slot, pre-populated as if _buildBodyHtml had rendered it.
+ * `map` keys are the selectors _wireEvents / _applyReadStateToSlot ask for.
+ */
+function makeSlot(map) {
+  return {
+    innerHTML: '',
+    _map: map,
+    querySelectorAll(sel) { const v = this._map[sel]; return Array.isArray(v) ? v : []; },
+    querySelector(sel) { const v = this._map[sel]; return Array.isArray(v) ? (v[0] || null) : (v || null); }
+  };
+}
+
+function load(storage) {
+  const sandbox = {
+    console,
+    Date,
+    JSON,
+    Number,
+    String,
+    Object,
+    Array,
+    Math,
+    setTimeout,
+    clearTimeout
+  };
+  sandbox.window = { localStorage: storage };
+  sandbox.globalThis = sandbox;
+  sandbox.document = { activeElement: null };
+  vm.createContext(sandbox);
+  vm.runInContext(SRC, sandbox, { filename: 'NotificationFeedPanel.mjs' });
+  return sandbox;
+}
+
+const ENTRIES = [
+  { id: 'n-unread', type: 'departure', title: 'Departure Time', body: 'Underway', timestamp: Date.now(), read: false, dismissed: false },
+  { id: 'n-read', type: 'departure', title: 'Departure Time', body: 'Underway', timestamp: Date.now() - 1000, read: true, dismissed: false }
+];
+
+function freshFeedDom(counts) {
+  const header = makeNode({});
+  const badge = makeNode({});
+  badge.parentNode = header;
+  header._child = badge;
+  const markAll = makeNode({});
+  const live = makeNode({});
+  const feed = makeNode({});
+  const items = [];
+  for (let i = 0; i < counts.length; i++) {
+    const it = makeNode({ 'data-notif-id': counts[i].id, 'data-notif-read': counts[i].read ? 'true' : 'false' });
+    items.push(it);
+  }
+  const slot = makeSlot({
+    '.notif-feed-item': items,
+    '.notif-feed-item-dismiss': [],
+    '.notif-feed-upcoming-cancel': [],
+    '.notif-feed-upcoming-toggle[aria-expanded]': null,
+    '.notif-feed-settings': null,
+    '.notif-feed-mark-all': markAll,
+    '.notif-feed-count': badge,
+    '.notif-feed-status': live,
+    '.notif-feed': feed
+  });
+  return { slot, header, badge, markAll, live, feed, items };
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+(async function run() {
+  // ── mark all: storage, badge, button, announcement ───────────────────────
+  {
+    const storage = makeStorage(ENTRIES);
+    const sb = load(storage);
+    const dom = freshFeedDom([
+      { id: 'n-unread', read: false },
+      { id: 'n-read', read: true }
+    ]);
+    sb.window.NotificationFeedPanel.mount(dom.slot);
+
+    ok(sb._unreadCount() === 1, 'the feed starts with one unread entry');
+    ok(dom.markAll._on.click, 'the mark-all control is wired');
+
+    dom.markAll._on.click();
+    const after = storage.read();
+    ok(after.every((e) => e.read === true), 'mark all read marks every entry read in storage');
+    ok(dom.items[0].getAttribute('data-notif-read') === 'true',
+      'and the row on screen loses its unread state in the same tick');
+    ok(!dom.header.hasChild(dom.badge), 'the unread badge is gone from the header');
+    ok(dom.markAll.hidden === true && dom.markAll.style.display === 'none',
+      'the action steps aside when nothing is left to mark');
+    await wait(40);
+    ok(dom.live.textContent === 'All notifications marked as read',
+      'and the result is announced to screen readers (got "' + dom.live.textContent + '")');
+  }
+
+  // ── one item: only that row, badge counts what is LEFT ───────────────────
+  {
+    const twoUnread = [
+      { id: 'a', type: 'departure', title: 'A', body: '', timestamp: Date.now(), read: false, dismissed: false },
+      { id: 'b', type: 'departure', title: 'B', body: '', timestamp: Date.now() - 1, read: false, dismissed: false }
+    ];
+    const storage = makeStorage(twoUnread);
+    const sb = load(storage);
+    const dom = freshFeedDom([{ id: 'a', read: false }, { id: 'b', read: false }]);
+    sb.window.NotificationFeedPanel.mount(dom.slot);
+
+    dom.items[0]._on.click({ target: { closest() { return null; } } });
+    ok(dom.items[0].getAttribute('data-notif-read') === 'true', 'pressing a row marks that row read');
+    ok(dom.items[1].getAttribute('data-notif-read') === 'false',
+      'and never dims an unread neighbour');
+    ok(dom.badge.textContent === '1 unread',
+      'the badge states what is still unread (got "' + dom.badge.textContent + '")');
+    ok(!dom.markAll.hidden, 'the bulk action stays available while something is unread');
+  }
+
+  // ── the live region exists even before a bulk action ─────────────────────
+  {
+    const storage = makeStorage([{ id: 'x', type: 'departure', title: 'X', body: '', timestamp: Date.now(), read: false, dismissed: false }]);
+    const sb = load(storage);
+    const html = sb._buildBodyHtml();
+    ok(/class="notif-feed-status"[^>]*role="status"[^>]*aria-live="polite"/.test(html),
+      'the panel renders its status region with the action that needs it');
+    ok(/notif-feed-mark-all/.test(html), 'and offers mark-all while an entry is unread');
+
+    sb.window.NotificationFeed.markAllRead();
+    const htmlAfter = sb._buildBodyHtml();
+    ok(!/notif-feed-mark-all/.test(htmlAfter),
+      'with everything read the control is not rendered at all');
+    ok(!/notif-feed-count/.test(htmlAfter), 'nor is the unread badge');
+  }
+
+  console.log('\nnotification-feed: ' + passed + '/' + (passed + failures.length));
+  if (failures.length) {
+    console.log('FAILURES:\n - ' + failures.join('\n - '));
+    process.exit(1);
+  }
+  console.log('notification-feed: all assertions passed');
+})();

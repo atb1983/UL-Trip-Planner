@@ -496,10 +496,13 @@ function _buildBodyHtml() {
   }
 
   return ''
-    + '<div class="notif-feed">'
+    + '<div class="notif-feed" tabindex="-1">'
     +   headerHtml
     +   upcomingHtml
     +   '<div class="notif-feed-list">' + bodyHtml + '</div>'
+    // Bulk actions change other rows, so the result is announced from here
+    // rather than by moving focus into the list.
+    +   '<div class="notif-feed-status" role="status" aria-live="polite"></div>'
     + '</div>';
 }
 
@@ -597,6 +600,80 @@ function _nfCleanTitle(s) {
   return str.replace(/^(?:[\uFE0F\u200D\s]|\p{Extended_Pictographic})+/u, '').trim() || str;
 }
 
+// ── Read-state painting ───────────────────────────────────────────────────
+
+/**
+ * Announce a bulk result without moving focus.
+ *
+ * A live region only speaks a CHANGE, so the text is cleared first: pressing
+ * "mark all read" twice has to say something both times.
+ */
+function _nfAnnounce(slotEl, text) {
+  if (!slotEl || !text || typeof slotEl.querySelector !== 'function') return;
+  var live = slotEl.querySelector('.notif-feed-status');
+  if (!live) return;
+  live.textContent = '';
+  setTimeout(function () { live.textContent = text; }, 20);
+}
+
+/**
+ * Paint the feed's read state onto the DOM that is already on screen.
+ *
+ * "Mark all read" used to write storage and then wait 250ms for a re-mount of
+ * the slot it captured when it was wired. If the sheet had re-rendered its body
+ * in the meantime, that re-mount landed on a detached node and the press left
+ * every visible row (and the "1 sin leer" badge) untouched — the CTA looked
+ * broken (user report 2026-11-27). This updates the rows, the badge and the
+ * button in the same tick, so the panel cannot disagree with storage; a later
+ * refresh of the sheet reads the same, already-read storage.
+ */
+function _applyReadStateToSlot(slotEl) {
+  if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+  var unread = _unreadCount();
+
+  // Each row is painted from STORAGE, never blanket-marked: one item's press
+  // must not dim its unread neighbours.
+  var feed = _readFeed();
+  var readById = {};
+  for (var f = 0; f < feed.length; f++) {
+    if (feed[f] && feed[f].id) readById[feed[f].id] = !!feed[f].read;
+  }
+  var items = slotEl.querySelectorAll('.notif-feed-item');
+  for (var i = 0; i < items.length; i++) {
+    var itemId = (items[i].getAttribute) ? items[i].getAttribute('data-notif-id') : null;
+    if (!itemId) continue;
+    if (readById[itemId] && items[i].getAttribute('data-notif-read') === 'false') {
+      items[i].setAttribute('data-notif-read', 'true');
+    }
+  }
+
+  // The badge counts what is STILL unread (a single item's press can leave
+  // others), and disappears with the last one.
+  var badge = slotEl.querySelector('.notif-feed-count');
+  if (badge) {
+    if (unread > 0) {
+      badge.textContent = _nfT('notif.feed.unreadBadge', unread + ' unread', { n: unread });
+    } else if (badge.parentNode) {
+      badge.parentNode.removeChild(badge);
+    }
+  }
+
+  // Nothing left to mark → the action has nothing to do, so it steps away.
+  var markBtn = slotEl.querySelector('.notif-feed-mark-all');
+  if (markBtn && unread === 0) {
+    var hadFocus = false;
+    try { hadFocus = (typeof document !== 'undefined' && document.activeElement === markBtn); } catch (_) {}
+    markBtn.hidden = true;
+    markBtn.style.display = 'none';
+    if (hadFocus) {
+      // Hiding the focused control would drop focus to the document; hand it
+      // to the feed itself (tabindex="-1", so it is reachable but not tabbed).
+      var feed = slotEl.querySelector('.notif-feed');
+      if (feed && typeof feed.focus === 'function') { try { feed.focus(); } catch (_) {} }
+    }
+  }
+}
+
 // ── Event wiring ─────────────────────────────────────────────────────────
 
 function _wireEvents(slotEl) {
@@ -650,12 +727,18 @@ function _wireEvents(slotEl) {
 
 
 
-  // Mark all as read
+  // Mark all as read. The change is painted IN PLACE — this control used to
+  // wait for a delayed re-mount, which is where it went wrong (see
+  // _applyReadStateToSlot).
   var markAllBtn = slotEl.querySelector('.notif-feed-mark-all');
   if (markAllBtn) {
     markAllBtn.addEventListener('click', function () {
+      var marked = _unreadCount();
       _markAllRead();
-      _notificationFeedPanelRefreshDelayed(slotEl);
+      _applyReadStateToSlot(slotEl);
+      if (marked > 0) {
+        _nfAnnounce(slotEl, _nfT('notif.feed.markAllDone', 'All notifications marked as read'));
+      }
     });
   }
 
@@ -679,21 +762,9 @@ function _wireEvents(slotEl) {
       var id = item.getAttribute('data-notif-id');
       if (id) {
         _markRead(id);
-        item.setAttribute('data-notif-read', 'true');
-        var unreadCount = _unreadCount();
-        // Keep the header badge honest immediately, without a re-mount.
-        var badge = slotEl.querySelector('.notif-feed-count');
-        if (badge) {
-          if (unreadCount > 0) {
-            badge.textContent = _nfT('notif.feed.unreadBadge', unreadCount + ' unread', { n: unreadCount });
-          } else {
-            badge.remove();
-          }
-        }
-        var markBtn = slotEl.querySelector('.notif-feed-mark-all');
-        if (markBtn && unreadCount === 0) {
-          markBtn.style.display = 'none';
-        }
+        // ONE painter for the rows, the badge and the mark-all control — the
+        // same one the bulk action uses, so the two paths cannot drift.
+        _applyReadStateToSlot(slotEl);
       }
     });
   });
