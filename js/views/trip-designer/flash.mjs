@@ -204,8 +204,8 @@ globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, stat
   if (whatEl) {
     if (state.activity) {
       var actLabel = state.activity === 'custom'
-        ? ((state.customActivityName || '').trim() || 'Custom')
-        : tdActivityChipLabel(state.activity);
+        ? ((state.customActivityName || '').trim() || ((typeof tdActivityLabelI18n === 'function') ? tdActivityLabelI18n('custom') : 'Custom'))
+        : ((typeof tdActivityLabelI18n === 'function') ? tdActivityLabelI18n(state.activity) : tdActivityChipLabel(state.activity));
       var intKey = tdIntensityFor(state);
       var intLabel = (typeof tdIntensityLabel === 'function') ? tdIntensityLabel(intKey) : (intKey || '');
       var intIcon = (typeof tdIntensityIconSvg === 'function') ? tdIntensityIconSvg(intKey) : '';
