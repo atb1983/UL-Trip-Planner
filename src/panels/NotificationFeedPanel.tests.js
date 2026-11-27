@@ -149,16 +149,22 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     ok(sb._unreadCount() === 1, 'the feed starts with one unread entry');
     ok(dom.markAll._on.click, 'the mark-all control is wired');
 
+    sb.document.activeElement = dom.markAll;
     dom.markAll._on.click();
     const after = storage.read();
     ok(after.every((e) => e.read === true), 'mark all read marks every entry read in storage');
-    ok(dom.items[0].getAttribute('data-notif-read') === 'true',
-      'and the row on screen loses its unread state in the same tick');
-    ok(!dom.header.hasChild(dom.badge), 'the unread badge is gone from the header');
-    ok(dom.markAll.disabled === true,
-      'the action stays in the header, inert, when nothing is left to mark');
-    ok(!dom.markAll.hidden && dom.markAll.style.display !== 'none',
-      'and is never hidden — the bulk control must not vanish (user request 2026-11-27)');
+    // User request 2026-11-27: "when we click Mark all read we need to delete
+    // (dismiss) the item" — the press is the user declaring themselves done
+    // with the list, so the rows leave the feed instead of staying dimmed.
+    ok(after.every((e) => e.dismissed === true), 'and dismisses them, so the list is emptied');
+    ok(sb._undismissedEntries().length === 0, 'nothing undismissed is left in the feed');
+    const fresh = sb._buildBodyHtml();
+    ok(fresh.indexOf('class="notif-feed-item"') === -1, 'the re-mounted panel draws no entry rows');
+    ok(!/notif-feed-count/.test(fresh), 'and no unread badge');
+    ok(!/notif-feed-mark-all/.test(fresh),
+      'with the list empty the bulk control is not rendered (there is nothing to mark)');
+    ok(dom.feed.focused === true,
+      'focus moves to the feed itself, because the pressed control left with the list');
     await wait(40);
     ok(dom.live.textContent === 'All notifications marked as read',
       'and the result is announced to screen readers (got "' + dom.live.textContent + '")');
