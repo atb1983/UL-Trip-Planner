@@ -287,6 +287,31 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   // The strip holds the Calculate action; Save/Download live in the applied
   // route detail when a route is shown. It stays while it has either job.
   if (box) box.hidden = !(decision.canCalculate || showSteps);
+  // ONE FILLED ACTION (user request 2026-11-27: "too many borders and CTAs", see
+  // proposal/route-bar-mockup.html). Every action is quiet until it is the bar's
+  // NEXT STEP, so the row names one thing to do instead of five equal buttons.
+  // The pick follows the decision made above — routing first, then the library
+  // write, then the steps door — and never invents an action: a SAVED record is
+  // a statement (disabled), so it is never the filled one. Nothing is hidden,
+  // moved or renamed; the class only decides which button wears the accent.
+  (function _tdMarkPrimaryRouteAction() {
+    var dirsBtn = (typeof canvasEl.querySelector === 'function')
+      ? canvasEl.querySelector('#td-route-dirs') : null;
+    var candidates = [calcBtn, saveBtn, dirsBtn];
+    var primary = null;
+    for (var pi = 0; pi < candidates.length; pi++) {
+      var cand = candidates[pi];
+      if (!cand || cand.hidden) continue;
+      if (cand === saveBtn && saveMode === 'saved') continue;
+      primary = cand;
+      break;
+    }
+    for (var pj = 0; pj < candidates.length; pj++) {
+      var el = candidates[pj];
+      if (!el || !el.classList || typeof el.classList.toggle !== 'function') continue;
+      el.classList.toggle('is-primary', el === primary);
+    }
+  })();
   if (typeof globalThis.tdSyncRouteMoreButton === 'function') {
     try { globalThis.tdSyncRouteMoreButton(canvasEl); } catch (_) { /* best-effort */ }
   }

@@ -9745,11 +9745,14 @@
     align-items: center;
     gap: 6px;
     min-height: 32px;
-    padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(255,255,255,0.12);
-    background: rgba(255,255,255,0.03);
-    color: var(--td-text-secondary, #94a3b8);
+    padding: 4px 9px;
+    /* Text segments, not pills inside a capsule (user request 2026-11-27, see
+       proposal/route-bar-mockup.html): the active half is the tint, the
+       control itself draws no outline. */
+    border-radius: 8px;
+    border: 0;
+    background: none;
+    color: var(--td-text-tertiary, #64748b);
     font: inherit;
     font-size: 11px;
     font-weight: 700;
@@ -9757,11 +9760,11 @@
     margin: 0;
     width: auto;
   }
-  .td-route-shape-opt:hover { border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent); color: #fff; }
+  .td-route-shape-opt:hover { background: rgba(255,255,255,0.06); color: var(--td-text-primary, #f8fafc); }
   .td-route-shape-opt.is-active {
-    color: #fff;
-    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 55%, transparent);
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
+    color: var(--td-accent, #06b6d4);
+    border-color: transparent;
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
   }
   .td-route-shape-opt:focus-visible { outline: 2px solid var(--td-accent, #06b6d4); outline-offset: 2px; }
   .td-route-shape-hint { font-size: 10.5px; font-weight: 600; color: var(--td-accent, #06b6d4); }
@@ -9861,8 +9864,8 @@
     align-items: center;
     gap: 4px;
     flex-basis: auto;
-    padding-left: 8px;
-    border-left: 1px solid rgba(255, 255, 255, 0.10);
+    padding-left: 0;
+    border-left: 0;
     font-size: 9.5px;
     font-weight: 800;
     letter-spacing: 0.01em;
@@ -10172,8 +10175,10 @@
     min-width: 0;
     /* Row 1 ends where the CTAs begin: a hairline separates the facts of the
        line from the things you can do with it. */
-    padding: 0 2px 8px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 0 2px 6px;
+    /* No hairline: the bar is the only outline in this region (quiet pass,
+       user request 2026-11-27). */
+    border-bottom: 0;
   }
   /* An EMPTY foot disappears (user request 2026-11-19: "hide this if empty"):
      with neither the shape control nor a distance to state, the capsule would
@@ -10200,11 +10205,22 @@
        the card, and a 100% capsule could never do that. */
     width: auto;
     max-width: 100%;
-    padding: 3px 4px;
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.02);
+    /* No capsule of its own (user request 2026-11-27): the bar is the one
+       bordered region, so the shape choice sits on it like text does. */
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
     min-width: 0;
+  }
+  /* The total follows the shape choice as a qualifier, separated by a middle
+     dot rather than another divider line. */
+  .td-route-shapebar .td-route-conn::before {
+    content: '\00B7';
+    color: var(--td-text-tertiary, #64748b);
+    font-size: 12px;
+    line-height: 1;
+    margin-right: 2px;
   }
   .td-route-foot .td-route-shape { margin: 0; flex: 0 0 auto; }
   .td-route-foot .td-route-conn {
@@ -10218,8 +10234,8 @@
      in the space left over rather than in the row. */
   .td-route-shapebar .td-route-conn {
     margin: 0;
-    padding-left: 10px;
-    border-left: 1px solid rgba(255, 255, 255, 0.10);
+    padding-left: 6px;
+    border-left: 0;
     /* The distance and the time are one flex line (they are inline elements by
        default, which let them wrap at the first narrow break). */
     display: flex;
@@ -10231,7 +10247,9 @@
   .td-route-shapebar .td-route-dist {
     justify-content: center;
     gap: 6px;
-    font-size: 10px;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--td-text-secondary, #94a3b8);
   }
   /* ONE ROUTE SURFACE (user request 2026-11-18): the road, its facts and the
      route lifecycle share a card, so WHERE reads as one story instead of a
@@ -10246,8 +10264,11 @@
 
   .td-route-panel .td-route-bar {
     margin-bottom: 0;
-    padding-top: 8px;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    padding-top: 4px;
+    /* The panel is this region's ONE outline (quiet pass, user request
+       2026-11-27): a second hairline between the two halves re-drew the split
+       the two-row layout exists to remove. */
+    border-top: 0;
   }
 
   /* The route's facts: ascent, stops, tagged POIs, offline state, Directions.
@@ -10267,11 +10288,15 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    min-height: 28px;
-    padding: 3px 9px;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.03);
+    /* Facts are TEXT (user request 2026-11-27): a chip border on every
+       measurement was the loudest thing in a bar whose job is to state four
+       numbers.
+       POI count stays a real target (see --dirs). */
+    min-height: 24px;
+    padding: 0 2px;
+    border-radius: 0;
+    border: 0;
+    background: none;
     color: var(--text-secondary);
     font: inherit;
     font-size: 10.5px;
@@ -10290,16 +10315,23 @@
   }
 
   .td-route-fact--dirs {
-    /* A real touch target: the chip is an ACTION, not a caption. */
+    /* A real touch target: it is an ACTION, not a caption — but it reads as a
+       link, not as another pill (dashed underline says "pressable"). */
     min-height: 44px;
     min-width: 44px;
     cursor: pointer;
     color: var(--accent, #06b6d4);
-    border-color: color-mix(in srgb, var(--accent, #06b6d4) 40%, transparent);
+    border-color: transparent;
+    background: none;
+    text-decoration: underline;
+    text-decoration-style: dashed;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
   }
 
   .td-route-fact--dirs:hover {
-    background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent);
+    text-decoration-style: solid;
+    color: color-mix(in srgb, var(--accent, #06b6d4) 80%, #fff);
   }
 
   .td-route-fact--dirs:focus-visible {
@@ -10926,24 +10958,51 @@
     letter-spacing: 0.2px;
     cursor: pointer;
     white-space: nowrap;
-    color: #a5f3fc;
-    /* Token color-mix washes (never hardcoded brand rgba) so the button
-       re-tints with the selected theme, like the rest of the designer. */
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 16%, transparent);
-    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
-    transition: filter 0.15s ease, transform 0.15s ease;
+    /* QUIET by default (user request 2026-11-27, see
+       proposal/route-bar-mockup.html): a row of equally tinted, bordered CTAs
+       read as five competing primaries. An action is text until it is the ONE
+       filled control the state calls for (`.is-primary`, set by
+       tdRefreshRouteActions from the same decision that decides visibility). */
+    color: var(--td-text-secondary, #94a3b8);
+    background: none;
+    border: 1px solid transparent;
+    transition: background 0.15s ease, color 0.15s ease;
   }
   /* An explicit display would otherwise beat the UA [hidden] rule. */
   .td-route-action[hidden] { display: none; }
-  .td-route-action:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .td-route-action:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
+    filter: none;
+    transform: none;
+  }
   .td-route-action:focus-visible { outline: 2px solid var(--td-accent, #06b6d4); outline-offset: 2px; }
   /* Mid-flight: routing is a network round-trip, so the pressed button says so
      rather than looking inert while a second tap would race the first. */
   .td-route-action[aria-busy="true"] { opacity: 0.6; cursor: progress; }
+  /* THE ONE FILLED ACTION of the bar. Exactly one visible action carries this
+     class; every other action stays a quiet text button. Dark ink on the accent
+     so the label keeps its contrast in either theme. */
+  .td-route-action.is-primary {
+    color: #04141a;
+    background: var(--td-accent, #06b6d4);
+    border-color: var(--td-accent, #06b6d4);
+  }
+  .td-route-action.is-primary:hover {
+    background: color-mix(in srgb, var(--td-accent, #06b6d4) 82%, #fff);
+    color: #04141a;
+  }
   .td-route-action--save {
-    color: #6ee7b7;
-    background: color-mix(in srgb, var(--td-success, #10b981) 16%, transparent);
-    border-color: color-mix(in srgb, var(--td-success, #10b981) 45%, transparent);
+    /* Save is quiet until it is the bar's next step; then it is the primary, in
+       the SAME accent every other primary uses (one fill per region). */
+    color: var(--td-text-secondary, #94a3b8);
+    background: none;
+    border-color: transparent;
+  }
+  .td-route-action--save.is-primary {
+    color: #04141a;
+    background: var(--td-accent, #06b6d4);
+    border-color: var(--td-accent, #06b6d4);
   }
   /* SAVED: the CTA becomes a statement (user request 2026-11-19: "the cta should
      be grey if saved succesfully it becomes non tappable and with a saved checked
@@ -10973,8 +11032,8 @@
      than a fixed brand colour. */
   .td-route-action--dl {
     color: var(--text-secondary, #cbd5e1);
-    background: color-mix(in srgb, var(--text-secondary, #cbd5e1) 12%, transparent);
-    border-color: color-mix(in srgb, var(--text-secondary, #cbd5e1) 38%, transparent);
+    background: none;
+    border-color: transparent;
   }
   @media (prefers-reduced-motion: reduce) { .td-route-action { transition: none; } }
   @media (max-width: 720px), (pointer: coarse) {
@@ -11145,9 +11204,12 @@
     margin: 0 0 0 auto;
     font-size: 11px;
     color: var(--td-text-tertiary, #64748b);
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 6px;
+    /* A destructive action does not wear the same chrome as the things that
+       build the route (user request 2026-11-27): it stays a quiet glyph that
+       turns red under the pointer. */
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 8px;
     cursor: pointer;
     transition: all 0.15s ease;
     flex-shrink: 0;
@@ -12040,6 +12102,14 @@
   .td-route-status-item.is-saved {
     color: var(--td-success, #10b981);
     background: color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
+  }
+  /* QUIET PASS (user request 2026-11-27): a status is one word + its colour, not
+     a fifth row of tinted pills. The tints above stay for surfaces that still
+     draw a badge (the map card); this bar shows plain text. */
+  .td-route-bar .td-route-status-item {
+    padding: 0;
+    background: none;
+    border-radius: 0;
   }
   /* Directions we do NOT have: the badge stays on the row and greys out, so
      "nothing shown" no longer has to mean "nothing known" (user request
