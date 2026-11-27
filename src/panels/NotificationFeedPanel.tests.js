@@ -264,6 +264,75 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     ok(/cancelled/i.test(live.textContent), 'and says so in the live region');
   }
 
+  // ── identical recurrences collapse into one counted row ──
+  // User request 2026-11-27: "group identical recurring reminders into one row
+  // with a count instead of ten near-duplicate lines".
+  {
+    const storage = makeStorage([]);
+    const sb = load(storage);
+    const now = Date.now();
+    const events = [];
+    for (let i = 0; i < 10; i++) {
+      events.push({ id: 'rec-' + i, type: 'eventReminder', title: 'Morning hydration', body: 'Drink 500 ml', atMs: now + (i + 1) * 3600000 });
+    }
+    // A later, different reminder so the collapsed row is the recurring series
+    // (rows are ordered by their NEXT occurrence).
+    events.push({ id: 'one-off', type: 'departure', title: 'Departure', body: '', atMs: now + 24 * 3600000 });
+    const cancelled = [];
+    sb.window.NotificationCenter = {
+      getScheduledEvents() { return events.slice(); },
+      cancelScheduledEvent(id) { cancelled.push(id); }
+    };
+
+    const rowsOf = (html) => (html.match(/class="notif-feed-upcoming-item"/g) || []).length;
+    const collapsed = sb._buildBodyHtml();
+    ok(rowsOf(collapsed) === 1,
+      'ten identical recurrences draw as ONE row (got ' + rowsOf(collapsed) + ' rows)');
+    ok((collapsed.match(/notif-feed-upcoming-title">Morning hydration</g) || []).length === 1,
+      'and the repeated title is printed on one line');
+    ok(/notif-feed-upcoming-repeat[^>]*>\u00d710</.test(collapsed),
+      'the row carries the count it stands for');
+    ok(/notif-feed-upcoming-count">\(11\)</.test(collapsed),
+      'the head still counts reminders, not rows');
+    ok(/data-cancel-events="/.test(collapsed) && !/data-cancel-event="/.test(collapsed),
+      'the grouped row carries its whole id list, not one occurrence');
+
+    // Expanding reveals the other DISTINCT reminder only — not ten more copies.
+    sb._nfUpcomingExpanded = true;
+    const expanded = sb._buildBodyHtml();
+    ok(rowsOf(expanded) === 2,
+      'expanding shows the other distinct reminder (got ' + rowsOf(expanded) + ' rows)');
+    sb._nfUpcomingExpanded = false;
+
+    // The id helper every cancel press goes through.
+    const groupedBtn = makeNode({ 'data-cancel-events': JSON.stringify(['rec-0', 'rec-1']) });
+    ok(sb._cancelIdsForRow(groupedBtn).length === 2,
+      'a grouped row resolves every occurrence it stands for');
+    const singleBtn = makeNode({ 'data-cancel-event': 'one-off' });
+    ok(sb._cancelIdsForRow(singleBtn).join() === 'one-off',
+      'a single row still resolves its one id');
+
+    // One press on the grouped row cancels the whole series.
+    const cancelBtn = makeNode({ 'data-cancel-events': JSON.stringify(events.slice(0, 10).map((e) => e.id)) });
+    const wiring = load(makeStorage([]));
+    wiring.window.NotificationCenter = sb.window.NotificationCenter;
+    wiring.window.NotificationFeedPanel.mount(makeSlot({
+      '.notif-feed-item': [],
+      '.notif-feed-item-dismiss': [],
+      '.notif-feed-upcoming-cancel': [cancelBtn],
+      '.notif-feed-upcoming-toggle[aria-expanded]': null,
+      '.notif-feed-settings': null,
+      '.notif-feed-mark-all': null,
+      '.notif-feed-count': null,
+      '.notif-feed-status': makeNode({}),
+      '.notif-feed': null
+    }));
+    ok(cancelBtn._on.click, 'the grouped row Cancel is wired');
+    cancelBtn._on.click();
+    ok(cancelled.length === 10,
+      'one press clears the whole series (got ' + cancelled.length + ' of 10)');
+  }
+
   console.log('\nnotification-feed: ' + passed + '/' + (passed + failures.length));
   if (failures.length) {
     console.log('FAILURES:\n - ' + failures.join('\n - '));

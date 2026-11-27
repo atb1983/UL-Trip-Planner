@@ -17,7 +17,8 @@
  * Besides the chronological feed, the panel shows an Upcoming Reminders
  * section at the top: every queued one-off reminder (from
  * NotificationCenter.getScheduledEvents()) with its fire time and a
- * per-reminder cancel control.
+ * per-reminder cancel control. Identical recurrences share ONE row carrying
+ * their count instead of ten near-duplicate lines (user request 2026-11-27).
  *
  * The NotificationCenter calls window.NotificationFeed.log() to append entries.
  * This panel reads, filters, and displays them.
@@ -265,6 +266,55 @@ function _allUpcomingReminders() {
   return _upcomingReminders(Infinity);
 }
 
+/** Same alert, same words → same row; time is NOT part of the key, which is
+ *  the whole point of grouping a recurrence. */
+function _reminderGroupKey(ev) {
+  function norm(v) { return String(v == null ? '' : v).trim().replace(/\s+/g, ' ').toLowerCase(); }
+  return norm(ev.type || 'eventReminder') + '\u0000' + norm(ev.title) + '\u0000' + norm(ev.body);
+}
+
+/** Collapse identical queued reminders into ONE row each (user request
+ *  2026-11-27), soonest-first by next occurrence, carrying every schedule id
+ *  so a row's Cancel clears the whole series. */
+function _groupUpcomingReminders(events) {
+  var rows = [];
+  var byKey = {};
+  for (var i = 0; i < (events || []).length; i++) {
+    var ev = events[i];
+    if (!ev || !ev.id) continue;
+    var key = _reminderGroupKey(ev);
+    var row = byKey[key];
+    if (!row) {
+      row = { type: ev.type || 'eventReminder', title: ev.title || '', body: ev.body || '',
+        ids: [], firstAtMs: ev.atMs };
+      byKey[key] = row;
+      rows.push(row);
+    }
+    row.ids.push(ev.id);
+    if (ev.atMs < row.firstAtMs) row.firstAtMs = ev.atMs;
+  }
+  rows.sort(function (a, b) { return a.firstAtMs - b.firstAtMs; });
+  return rows;
+}
+
+/** Schedule ids a row's Cancel removes: one id, or every grouped occurrence. */
+function _cancelIdsForRow(btn) {
+  if (!btn || typeof btn.getAttribute !== 'function') return [];
+  var grouped = btn.getAttribute('data-cancel-events');
+  if (grouped) {
+    try {
+      var parsed = JSON.parse(grouped);
+      if (Array.isArray(parsed)) {
+        var ids = [];
+        for (var i = 0; i < parsed.length; i++) if (parsed[i]) ids.push(String(parsed[i]));
+        if (ids.length) return ids;
+      }
+    } catch (_) { /* malformed → fall back to the single id */ }
+  }
+  var one = btn.getAttribute('data-cancel-event');
+  return one ? [String(one)] : [];
+}
+
 /** Human fire-time label: Today 14:30 / Tomorrow 09:00 / Fri 18:00 / 12 Sep. */
 function _fireTimeLabel(atMs) {
   try {
@@ -391,7 +441,10 @@ function _nfLocalizeUpcomingDetail(detail) {
 
 function _buildBodyHtml() {
   var undismissed = _undismissedEntries();
-  var upcoming = _upcomingReminders();
+  // Read EVERY queued reminder before grouping — a cap applied first would let
+  // one recurrence eat the list and hide the other rows behind "Show more".
+  var allUpcoming = _upcomingReminders(Infinity);
+  var upcomingRows = _groupUpcomingReminders(allUpcoming);
   var total = undismissed.length;
   var unread = _unreadCount();
 
@@ -432,40 +485,50 @@ function _buildBodyHtml() {
     +   '</div>'
     + '</div>';
 
-  // Upcoming Reminders: queued one-off reminders with fire times + cancel.
+  // Upcoming Reminders: identical recurrences draw as ONE row carrying their
+  // count (see _groupUpcomingReminders); its Cancel clears the whole series.
   var upcomingHtml = '';
-  if (upcoming.length > 0) {
+  if (upcomingRows.length > 0) {
     var showAllUpcoming = !!_nfUpcomingExpanded;
-    var upcomingVisible = showAllUpcoming ? upcoming : upcoming.slice(0, 1);
+    var upcomingVisible = showAllUpcoming ? upcomingRows : upcomingRows.slice(0, 1);
     var uItems = [];
     for (var u = 0; u < upcomingVisible.length; u++) {
-      var ev = upcomingVisible[u];
-      var cancelLabel = _nfT('notif.feed.cancelReminder', 'Cancel reminder');
-      var detail = _nfLocalizeUpcomingDetail(String(ev.body || '').trim());
-      var upTitle = _nfCleanTitle(ev.title || _nfT('notif.feed.reminderFallback', 'Reminder'));
+      var row = upcomingVisible[u];
+      var rowCount = row.ids.length;
+      var cancelLabel = rowCount > 1 ? _nfT('notif.feed.cancelGroupAria', 'Cancel {n} reminders', { n: rowCount }) : _nfT('notif.feed.cancelReminder', 'Cancel reminder');
+      var detail = _nfLocalizeUpcomingDetail(String(row.body || '').trim());
+      var upTitle = _nfCleanTitle(row.title || _nfT('notif.feed.reminderFallback', 'Reminder'));
+      var countLabel = _nfT('notif.feed.repeatCountAria', 'Repeats {n} times', { n: rowCount });
+      var countChip = rowCount > 1
+        ? '<span class="notif-feed-upcoming-repeat" title="' + _nfEscHtml(countLabel) + '" aria-label="' + _nfEscHtml(countLabel) + '">' + _nfEscHtml(_nfT('notif.feed.repeatCount', '\u00d7{n}', { n: rowCount })) + '</span>'
+        : '';
+      // One attribute per row — a group carries its JSON id list, a lone
+      // reminder its own id; _cancelIdsForRow reads both.
+      var cancelAttr = rowCount > 1 ? ' data-cancel-events="' + _nfEscHtml(JSON.stringify(row.ids)) + '"' : ' data-cancel-event="' + _nfEscHtml(row.ids[0]) + '"';
       uItems.push(''
         + '<div class="notif-feed-upcoming-item">'
-        +   _nfUpcomingIconHtml(ev.type || 'eventReminder')
+        +   _nfUpcomingIconHtml(row.type)
         +   '<div class="notif-feed-upcoming-body">'
         +     '<div class="notif-feed-upcoming-title">' + _nfEscHtml(upTitle) + '</div>'
-        +     '<div class="notif-feed-upcoming-time">' + _fireTimeLabel(ev.atMs) + '</div>'
+        +     '<div class="notif-feed-upcoming-time">' + _fireTimeLabel(row.firstAtMs) + countChip + '</div>'
         +     (detail ? '<div class="notif-feed-upcoming-detail">' + _nfEscHtml(detail) + '</div>' : '')
         +   '</div>'
-        +   '<button type="button" class="notif-feed-upcoming-cancel" data-cancel-event="' + _nfEscHtml(ev.id) + '" title="' + _nfEscHtml(cancelLabel) + '" aria-label="' + _nfEscHtml(cancelLabel) + ': ' + _nfEscHtml(upTitle) + '">' + _nfEscHtml(_nfT('notif.feed.cancel', 'Cancel')) + '</button>'
+        +   '<button type="button" class="notif-feed-upcoming-cancel"' + cancelAttr + ' title="' + _nfEscHtml(cancelLabel) + '" aria-label="' + _nfEscHtml(cancelLabel) + ': ' + _nfEscHtml(upTitle) + '">' + _nfEscHtml(_nfT('notif.feed.cancel', 'Cancel')) + '</button>'
         + '</div>'
       );
     }
-    var upcomingCount = upcoming.length;
-    var canToggleUpcoming = upcomingCount > 1;
+    // Head counts REMINDERS (what "Cancel all" acts on); the toggle counts ROWS.
+    var upcomingCount = allUpcoming.length;
+    var canToggleUpcoming = upcomingRows.length > 1;
     var toggleLabel = showAllUpcoming
       ? _nfT('notif.feed.upcomingShowLess', 'Show less')
-      : _nfT('notif.feed.upcomingShowMore', 'Show {n} more', { n: Math.max(0, upcomingCount - 1) });
+      : _nfT('notif.feed.upcomingShowMore', 'Show {n} more', { n: Math.max(0, upcomingRows.length - 1) });
     // One bulk escape hatch beside the list (user request 2026-11-27: "allow
-    // me to cancel all"): ten recurring reminders meant ten clicks. It sits
+    // me to cancel all"): ten queued reminders meant ten clicks. It sits
     // OUTSIDE the toggle because the toggle is itself a button — nesting one
     // control in another is invalid markup and swallows the inner press. The
     // button cancels every queued reminder, including the ones the collapsed
-    // list has not drawn yet.
+    // list has not drawn yet (and every occurrence a grouped row stands for).
     var cancelAllHtml = upcomingCount > 1
       ? '<button type="button" class="notif-feed-upcoming-cancel-all" data-cancel-all-upcoming'
         + ' title="' + _nfEscHtml(_nfT('notif.feed.cancelAllAria', 'Cancel all upcoming reminders')) + '"'
@@ -496,7 +559,7 @@ function _buildBodyHtml() {
   // nothing at all (no feed entries AND no queued reminders).
   var bodyHtml = '';
   if (undismissed.length === 0) {
-    if (upcoming.length === 0) {
+    if (allUpcoming.length === 0) {
       bodyHtml = ''
         + '<div class="notif-feed-empty">'
         +   '<span class="notif-feed-empty-icon" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg></span>'
@@ -777,12 +840,12 @@ function _wireEvents(slotEl) {
     });
   }
 
-  // Cancel an upcoming reminder (Upcoming Reminders section).
+  // A grouped row stands for a whole recurrence: its press clears every occurrence.
   slotEl.querySelectorAll('.notif-feed-upcoming-cancel').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      var eventId = btn.getAttribute('data-cancel-event');
-      if (!eventId) return;
-      _cancelReminderSchedule(eventId);
+      var ids = _cancelIdsForRow(btn);
+      if (!ids.length) return;
+      for (var ci = 0; ci < ids.length; ci++) _cancelReminderSchedule(ids[ci]);
       _notificationFeedPanelRefreshDelayed(slotEl);
     });
   });
