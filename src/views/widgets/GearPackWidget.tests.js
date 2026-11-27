@@ -1466,13 +1466,12 @@ async function runTests() {
     t.assert(noSpec.indexOf('Base Pack Weight') !== -1 && noSpec.indexOf('used ·') === -1,
       'and its caption states the Base Pack Weight, not an invented capacity or utilization');
 
-    // 1c. One heavy pack and nothing else: the Base Pack Weight advice already
-    //     names the load, so the neutral "pack your gear" chip must not repeat
-    //     it — one message, not two saying the same thing.
+    // 1c. One heavy pack and nothing else: over-target advice is shown once,
+    //     not repeated with the neutral "pack your gear" chip.
     const bpOnly = sb.sandbox._buildBackpackAdvisory(
       [{ name: 'Big Pack', weight: 5000, capacityL: 30, category: 'Shelter' }],
       { 'Big Pack': true });
-    t.assert(bpOnly.indexOf('Heaviest carry:') !== -1
+    t.assert(bpOnly.indexOf('Over the 4.5 kg target') !== -1
       && bpOnly.indexOf('pack your gear and this will flag') === -1,
       'one empty-state message, not two lines saying the same thing');
 
@@ -1504,7 +1503,7 @@ async function runTests() {
       { name: 'Exos 45 L', weight: 300, comfortWeightG: 1000, category: 'Backpack' },
       { name: 'Tent', weight: 1200, category: 'Shelter' },
     ], { 'Exos 45 L': true, Tent: true }, { compact: true });
-    t.assert(compactHeavy.indexOf('Heaviest carry') !== -1
+    t.assert(compactHeavy.indexOf('Over the 1.0 kg target') !== -1
       && compactHeavy.indexOf('gp-bp-cap') === -1
       && compactHeavy.indexOf('data-gp-bp-advisory') === -1,
       'compact: keeps the verdict, drops the caption/card chrome');
@@ -1528,8 +1527,8 @@ async function runTests() {
     ], { 'Big Pack': true, Quilt: true, Tent: true });
     t.assert(heavy.indexOf('Over comfort load') !== -1,
       'the capacity verdict still renders (this card did not lose its own subject)');
-    t.assert(heavy.indexOf('Heaviest carry:') !== -1 && heavy.indexOf('Quilt') !== -1,
-      'and it now also carries the heaviest-carry swap advice the popover had');
+    t.assert(heavy.indexOf('Over the 3.0 kg target') !== -1,
+      'and it carries the over-target base-pack-weight advice');
     t.assert(heavy.indexOf('30 L') !== -1 && heavy.indexOf('used ·') !== -1,
       'the caption still states the pack and its utilization');
     t.assert((heavy.match(/class="gc-card gp-bp-advisory"/g) || []).length === 1,
@@ -19488,30 +19487,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(through.totalWt === blind.totalWt,
       'and no weight is lost or invented — this was a bucketing defect, never a total');
 
-    // The advisory beside the list: the heaviest-carry filter must not nominate
-    // the parka, because the summary above already counted it as worn.
-    //
-    // The fixture is DELIBERATELY built to reach that branch, which took two
-    // tries. The filter only speaks when carried weight EXCEEDS the 4.5 kg base
-    // target, so a light list never names anything and the assertion passes
-    // vacuously — the first version of this test was exactly that, and it went
-    // green against the un-fixed code. Two conditions are therefore load-
-    // bearing, and both are asserted below before the filter is asked:
-    //   (a) carry is over the target, so the chip renders at all; and
-    //   (b) the WORN parka is the heaviest row in the list, which is the only
-    //       way a filter that forgot to skip worn items can be caught — if the
-    //       heaviest item is a carry item, correct and broken agree.
-    // The weights are synthetic on purpose (a 950 g tent is not ultralight);
-    // they are here to put a worn item on top of a loaded pack.
+    // The advisory beside the list: when over target, show the generic
+    // over-target warning (no per-item "heaviest carry" naming).
     const carryRows = [
       ['Tent', 950], ['Water Bottle', 900], ['UL Cook Pot + Pan', 880],
       ['Tarp', 700], ['Solar Panel', 600], ['Groundsheet', 300],
       ['Stove', 120], ['Water Filter', 90], ['First Aid Kit', 90], ['Titanium Stakes', 60],
     ];
-    // The worn rows must be garments that are STILL worn under the current
-    // default: a Static garment is carry now, so a fixture built on one could
-    // not tell a filter that skips worn rows from one that does not — the
-    // heaviest row has to be genuinely worn for the check to mean anything.
     const wornRows = [['Merino Base Layer', 1000], ['Ankle Liner Socks', 40]];
     const advRows = [
       ...carryRows.map(([name, weight]) => ({ name, weight, category: 'X' })),
@@ -19524,22 +19506,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     advRows.forEach((r) => { advPacked[r.name] = true; });
     const advSum = GLC.computePackWeightSummary(advRows, advPacked, { resolveCountsAs: sb.sandbox._rowCountsAs });
     t.assert(advSum.carryWt > 4500,
-      'precondition (a): carried weight exceeds the 4.5 kg base target, so the '
-        + 'heaviest-carry advice can render (got ' + advSum.carryWt + ' g)');
-    t.assert(advRows.reduce((m, r) => (r.weight > m.weight ? r : m)).name === 'Merino Base Layer',
-      'precondition (b): the heaviest row in the list is a WORN garment');
+      'precondition: carried weight exceeds the 4.5 kg base target (got ' + advSum.carryWt + ' g)');
 
     const advisory = sb.sandbox._buildBackpackAdvisory(advRows, advPacked);
-    t.assert(advisory.indexOf('Heaviest carry:') !== -1,
-      'the heaviest-carry advice actually rendered (the fixture reached it)');
-    // ONE assertion here, where the old fixture needed two: both garments used
-    // to be interchangeable worn rows, so the same check ran twice. The
-    // "declares nothing and is worn" case is the socks row, and the summary
-    // assertions above already prove it buckets as worn.
-    t.assert(advisory.indexOf('Merino Base Layer') === -1,
-      '…and it never names a WORN garment as the thing to swap out');
-    t.assert(advisory.indexOf('>Tent<') !== -1 || advisory.indexOf('Tent') !== -1,
-      '…and still names the heaviest thing genuinely IN the sack');
+    t.assert(advisory.indexOf('Over the 4.5 kg target') !== -1,
+      'over-target advisory renders the generic warning chip');
+    t.assert(advisory.indexOf('Heaviest carry:') === -1,
+      'and does not name a specific heaviest-carry item');
   });
 
   await tester.group('an ABSENT strategy key means `recommended` (show recommendations by default)', (t) => {
