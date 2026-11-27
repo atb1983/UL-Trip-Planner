@@ -1308,6 +1308,36 @@ function _jfBuildCareTab(trip, mp) {
   return html + '</div>';
 }
 
+/**
+ * Keep the selected Trip Details tab inside the visible band of the scrollable
+ * tab bar (user request 2026-11-27: "make this scrollable").
+ *
+ * Re-mounts run on every tab press, and the row now scrolls horizontally, so a
+ * tab opened from code or restored from session (Gear care, Journal) could sit
+ * off-screen with no cue that the selection moved. scrollLeft is adjusted
+ * directly — never scrollIntoView() — because that would also scroll the panel
+ * (and the page) vertically, jumping the reader away from the tab they pressed.
+ */
+function _jfRevealActiveTab(root) {
+  try {
+    if (!root || typeof root.querySelector !== 'function') return;
+    var bar = root.querySelector('.jfd-tabs');
+    if (!bar || typeof bar.querySelector !== 'function') return;
+    var btn = bar.querySelector('.jfd-tab.active');
+    if (!btn || typeof bar.getBoundingClientRect !== 'function'
+        || typeof btn.getBoundingClientRect !== 'function') return;
+    var barBox = bar.getBoundingClientRect();
+    var btnBox = btn.getBoundingClientRect();
+    if (!barBox || !btnBox) return;
+    var pad = 6;
+    if (btnBox.left < barBox.left + pad) {
+      bar.scrollLeft = Math.max(0, bar.scrollLeft - (barBox.left + pad - btnBox.left));
+    } else if (btnBox.right > barBox.right - pad) {
+      bar.scrollLeft = bar.scrollLeft + (btnBox.right - (barBox.right - pad));
+    }
+  } catch (_) { /* an unmeasurable bar simply stays where it is */ }
+}
+
 function _jfTabBarHtml(activeTab, includeJournal, includeGear, includeHnp, includeCare) {
   var tabs = [
     { id: 'briefing', icon: _jfI('svgBook', '📋'), label: _jfT('widget.journal.tab.briefing', 'Briefing') }
@@ -3656,6 +3686,7 @@ function _tripSummaryDeps() {
     t: _jfT,
     tt: _jfTT,
     tabBarHtml: _jfTabBarHtml,
+    revealActiveTab: _jfRevealActiveTab,
     tripStart: _jfTripStart,
     weatherForDay: _jfWeatherForDay,
     zeroBasedDayKeys: _jfZeroBasedDayKeys,

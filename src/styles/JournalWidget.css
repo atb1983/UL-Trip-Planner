@@ -3073,10 +3073,31 @@ input[type="range"].slider-ctl::-moz-range-thumb,
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 10px;
   margin: 2px 0 10px;
+  /* ONE ROW THAT SCROLLS (user request 2026-11-27: "make this scrollable").
+     Seven tabs — Briefing / Timeline / Route / Hydration / Gear / Journal /
+     Gear care — do not fit a phone or the inspector column, and the old
+     equal-width cells squeezed their labels instead of admitting it. The bar
+     keeps a single row and scrolls horizontally; the selected tab is scrolled
+     into the visible band by _jfRevealActiveTab on every mount. */
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  scroll-snap-type: x proximity;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.jfd-tabs::-webkit-scrollbar { height: 4px; }
+.jfd-tabs::-webkit-scrollbar-track { background: transparent; }
+.jfd-tabs::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.4);
+  border-radius: 999px;
 }
 
 .jfd-tab {
-  flex: 1;
+  /* Content width, never a squeezed equal share: the row scrolls instead. */
+  flex: 0 0 auto;
+  scroll-snap-align: start;
   padding: 7px 6px;
   border-radius: 8px;
   background: transparent;
