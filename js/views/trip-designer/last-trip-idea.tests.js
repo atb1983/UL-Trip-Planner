@@ -89,6 +89,27 @@ function load(store) {
   ok(!('email' in rec) && !('notes' in rec),
     'with nothing beyond what the chip already shows');
 
+  // WHERE the trip went, not just what it was called (user report 2026-11-27):
+  // a name alone has to be re-resolved on the next press, and a destination
+  // named after a whole area geocoded 0.3 km from the start.
+  sb.tdRememberLastTripConditions({
+    activity: 'walk', durationDays: 1, distance: 10, crew: 'solo',
+    origin: 'Base', originLat: 38.98, originLon: -3.93,
+    dest: 'Ciudad real, Montañas y miguelturra', destLat: 38.99, destLon: -3.94,
+    routeId: 'route-42', tripName: 'Ciudad real, Montañas y miguelturra'
+  });
+  const placed = sb.tdLastTripConditions();
+  ok(placed.originLat === 38.98 && placed.originLon === -3.93
+    && placed.destLat === 38.99 && placed.destLon === -3.94,
+    'the record keeps the points the trip used, so the chip restores them (got '
+    + JSON.stringify([placed.originLat, placed.originLon, placed.destLat, placed.destLon]) + ')');
+  ok(placed.routeId === 'route-42',
+    'and the route it was planned with, so the press reloads that route');
+  sb.tdRememberLastTripConditions({ activity: 'walk', destLat: 'north', destLon: null });
+  const unplaceable = sb.tdLastTripConditions();
+  ok(unplaceable.destLat === null && unplaceable.destLon === null,
+    'a value that is not a coordinate is not stored as one');
+
   // Garbage never becomes a chip.
   ok(sb.tdRememberLastTripConditions({ durationDays: 2 }) === false,
     'a record with no activity is refused — a chip needs something to plan');

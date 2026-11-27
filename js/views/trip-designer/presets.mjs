@@ -1114,6 +1114,13 @@ function _tdBindIdeasRefit() {
 var TD_LAST_TRIP_KEY = 'td_last_trip_conditions';
 var TD_LAST_TRIP_HIDDEN_KEY = 'td_last_trip_idea_hidden';
 
+// A coordinate is stored only when it IS one: a chip must never carry a string
+// that later reads as "already placed".
+function _tdNumOrNull(v) {
+  var n = (typeof v === 'number') ? v : parseFloat(v);
+  return (typeof n === 'number' && isFinite(n)) ? n : null;
+}
+
 function _tdLastTripStore() {
   try { return (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null; }
   catch (_) { return null; }
@@ -1141,6 +1148,18 @@ globalThis.tdRememberLastTripConditions = function tdRememberLastTripConditions(
       crew: c.crew ? String(c.crew) : 'solo',
       dest: c.dest ? String(c.dest) : '',
       origin: c.origin ? String(c.origin) : '',
+      // WHERE the trip actually was, not just what it was called (user report
+      // 2026-11-27: tapping the last-trip chip landed a destination 0.3 km from
+      // the start). A name alone has to be RE-RESOLVED on the next chip press —
+      // through a saved-route match or a forward geocode — and a trip whose
+      // destination name is its own route/trip name resolves to whatever that
+      // text geocodes to, not to the place the trip went. The coordinates and
+      // the applied route's id are what make the chip deterministic.
+      originLat: _tdNumOrNull(c.originLat),
+      originLon: _tdNumOrNull(c.originLon),
+      destLat: _tdNumOrNull(c.destLat),
+      destLon: _tdNumOrNull(c.destLon),
+      routeId: c.routeId ? String(c.routeId) : '',
       packWeight: Number(c.packWeight) || 0,
       roundTrip: (typeof c.roundTrip === 'boolean') ? c.roundTrip : undefined,
       tripName: c.tripName ? String(c.tripName) : '',
@@ -1190,7 +1209,14 @@ function _tdLastTripChip(rec) {
     dest: rec.dest || '',
     packWeight: Number(rec.packWeight) || 0,
     roundTrip: rec.roundTrip,
-    tripName: rec.tripName || ''
+    tripName: rec.tripName || '',
+    // The trip's own WHERE: carried so the press restores the points the last
+    // trip used instead of resolving a name that may describe a whole area.
+    originLat: _tdNumOrNull(rec.originLat),
+    originLon: _tdNumOrNull(rec.originLon),
+    destLat: _tdNumOrNull(rec.destLat),
+    destLon: _tdNumOrNull(rec.destLon),
+    routeId: rec.routeId ? String(rec.routeId) : ''
   };
 }
 
@@ -1629,21 +1655,10 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         // THE NEXT ROW'S FIRST IDEA (user request 2026-11-23): the conditions
         // the reader just planned with are the most likely next trip, and they
         // outlive the trip being discarded because this record is the
-        // designer's, not the trip log's.
-        try {
-          tdRememberLastTripConditions({
-            activity: state.activity,
-            intensity: state.intensity,
-            durationDays: state.durationDays,
-            distance: state.distance,
-            crew: state.crew,
-            dest: suggest.dest,
-            origin: homeOrigin,
-            packWeight: state.packWeight,
-            roundTrip: state.roundTrip,
-            tripName: suggest.tripName || suggest.name || ''
-          });
-        } catch (_) { /* a storage-less surface keeps dealing shapes */ }
+        // designer's, not the trip log's. It is written at the END of this
+        // handler, once the WHERE has been resolved (route applied, or points
+        // restored/placed): the record's job is to reproduce the trip, so it
+        // must describe the trip as it ended up, not as the chip proposed it.
 
         // Set destination pill — only when the suggestion carries a REAL
         // destination (never an auto-generated waypoint label). Otherwise
@@ -1654,38 +1669,52 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
           : '';
         // If the suggestion names a saved route, load that route so the trip gets
         // the route's real geometry/waypoints/distance (not a home→endpoint line).
+        // The LAST-TRIP chip also carries the id of the route it was planned
+        // with: an id survives a rename, so the trip comes back as the route it
+        // was instead of a name lookup that can miss (user report 2026-11-27).
         var _suggestedRoute = null;
-        if (realDest) {
+        if (realDest || (suggest.lastTrip && suggest.routeId)) {
           var _readRoutes = (typeof tdReadSavedRoutesFresh === 'function')
             ? tdReadSavedRoutesFresh
             : ((typeof tdReadSavedRoutes === 'function') ? tdReadSavedRoutes : null);
           if (_readRoutes) {
             try {
-              var _lowerDest = String(realDest).trim().toLowerCase();
+              var _lowerDest = String(realDest || '').trim().toLowerCase();
               var _allRoutes = _readRoutes() || [];
-              for (var _ri = 0; _ri < _allRoutes.length; _ri++) {
+              if (suggest.lastTrip && suggest.routeId) {
+                for (var _id = 0; _id < _allRoutes.length; _id++) {
+                  var _byId = _allRoutes[_id];
+                  if (_byId && String(_byId.id || '') === String(suggest.routeId)) { _suggestedRoute = _byId; break; }
+                }
+              }
+              for (var _ri = 0; !_suggestedRoute && _ri < _allRoutes.length; _ri++) {
                 var _rr = _allRoutes[_ri];
-                if (_rr && String(_rr.name || '').trim().toLowerCase() === _lowerDest) { _suggestedRoute = _rr; break; }
+                if (_rr && _lowerDest && String(_rr.name || '').trim().toLowerCase() === _lowerDest) { _suggestedRoute = _rr; break; }
               }
             } catch (_) { _suggestedRoute = null; }
           }
         }
         var _routeApplied = false;
+        var _appliedRouteId = '';
         if (_suggestedRoute && typeof tdApplyRoute === 'function') {
           try {
             tdApplyRoute(canvasEl, _suggestedRoute);
             _routeApplied = !!(canvasEl && canvasEl._tdRoute);
+            if (_routeApplied) _appliedRouteId = String(_suggestedRoute.id || '');
           } catch (_) { _routeApplied = false; }
         }
 
         // Attempt to fill origin from user's home location (only when no route was
-        // loaded — a loaded route owns its chain).
-        if (!_routeApplied && homeOrigin && homeOrigin !== 'My Location') {
-          state.origin = homeOrigin;
+        // loaded — a loaded route owns its chain). A remembered trip answers with
+        // the START IT ACTUALLY USED: a trip that began at a trailhead must not
+        // come back beginning at home.
+        var _originName = (suggest.lastTrip === true && suggest.origin) ? suggest.origin : homeOrigin;
+        if (!_routeApplied && _originName && _originName !== 'My Location') {
+          state.origin = _originName;
           var originPill = canvasEl.querySelector('#td-pill-origin-text');
-          if (originPill) originPill.textContent = homeOrigin;
+          if (originPill) originPill.textContent = _originName;
           var originInput = canvasEl.querySelector('#td-origin');
-          if (originInput) originInput.value = homeOrigin;
+          if (originInput) originInput.value = _originName;
         }
 
         // A LOADED ROUTE TAKES THE ACTIVITY OVER, and it does so above this
@@ -1722,6 +1751,24 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
           }
         } else {
           state.destination = realDest;
+          // THE LAST TRIP'S OWN POINTS (user report 2026-11-27: the chip landed a
+          // destination 0.3 km from the start). A remembered trip puts its
+          // coordinates back, so the chip restores where it went instead of
+          // geocoding a name that may describe a whole area — the route panel
+          // then shows the same distance and shape the trip had. Names that
+          // were never placed still fall through to the placement seam below.
+          if (suggest.lastTrip === true) {
+            if (typeof suggest.destLat === 'number' && isFinite(suggest.destLat)
+                && typeof suggest.destLon === 'number' && isFinite(suggest.destLon)) {
+              state.destinationLat = suggest.destLat;
+              state.destinationLon = suggest.destLon;
+            }
+            if (typeof suggest.originLat === 'number' && isFinite(suggest.originLat)
+                && typeof suggest.originLon === 'number' && isFinite(suggest.originLon)) {
+              state.originLat = suggest.originLat;
+              state.originLon = suggest.originLon;
+            }
+          }
           var destPill = canvasEl.querySelector('#td-pill-dest-text');
           if (destPill && realDest) destPill.textContent = realDest;
           var destInput = canvasEl.querySelector('#td-dest');
@@ -1768,6 +1815,30 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
           try { tdAutoGenerateTripName(canvasEl, state); } catch (_) { /* naming is best-effort */ }
         }
         if (!state.tripName) state.tripName = suggest.tripName || '';
+
+        // Remember the trip AS IT NOW STANDS (see the note where the early call
+        // used to be): the resolved places, the route that got applied, and the
+        // generated name — so the next press reproduces this trip rather than
+        // re-deriving it from a name.
+        try {
+          tdRememberLastTripConditions({
+            activity: state.activity,
+            intensity: state.intensity,
+            durationDays: state.durationDays,
+            distance: state.distance,
+            crew: state.crew,
+            dest: state.destination || suggest.dest,
+            destLat: state.destinationLat,
+            destLon: state.destinationLon,
+            origin: state.origin || homeOrigin,
+            originLat: state.originLat,
+            originLon: state.originLon,
+            routeId: _appliedRouteId,
+            packWeight: state.packWeight,
+            roundTrip: state.roundTrip,
+            tripName: state.tripName || suggest.tripName || suggest.name || ''
+          });
+        } catch (_) { /* a storage-less surface keeps dealing shapes */ }
 
         // Set duration.
         if (typeof tdSetDuration === 'function') {
