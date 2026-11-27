@@ -3304,12 +3304,10 @@ function buildDashboardSuggestions(locale, draft, opts) {
     push({
       cls: '', icon: _tpI('svgCompass', '🧭'), id: 'tp-dash-sug-draft',
       html: _draftCardHtml(locale, draftHere),
-      // The press RESUMES the live trip (deployed), so the label names that
-      // route rather than the planning it resumes (user request: "here it should
-      // say Resume trip").
-      actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actResumeTrip', 'Resume Trip'), actionId: 'tp-dash-act-draft',
+      // Draft not yet created/deployed — continue planning in the designer.
+      actionCls: 'tp-btn-action', actionLabel: _t(locale, 'dashboard.widget.tripDialerDash.actResumeTrip', 'Continue planning'), actionId: 'tp-dash-act-draft',
       dismissId: 'tp-dash-dsm-draft', rule: 'draft_in_progress',
-      weight: 50, dashRule: true, pluginId: 'system', action: 'Resume Trip'
+      weight: 50, dashRule: true, pluginId: 'system', action: 'Continue planning'
     });
     // The draft collapse is skipped while a trip is live: the feed keeps the
     // active-trip card (weighted above the info tier) alongside it, instead of
@@ -5284,7 +5282,7 @@ function mountTripDialerWidget(slotEl, props) {
         if (/tp-dash-act-tips\b|actViewTips|View Tips/i.test(s)) return _tpI('svgSparkle', '💡');
         if (/tp-dash-act-plugins\b|actManagePlugins|Manage Plugins/i.test(s)) return _tpI('svgSettings', '⚙️');
         if (/actUpgradePro|Upgrade to Pro/i.test(s)) return _tpI('svgTrophy', '👑');
-        if (/actResumeTrip|actPlanTrip|Plan New Trip|Resume Trip/i.test(s)) return _tpI('svgCompass', '🧭');
+        if (/actResumeTrip|actPlanTrip|Plan New Trip|Resume Trip|Continue planning|Continuar planificaci/i.test(s)) return _tpI('svgCompass', '🧭');
         if (/actAddFavourite|Add Favourite/i.test(s)) return _tpI('svgStar', _tpI('svgSparkle', '🌟'));
         if (/actSaveRoute|Save a Route|actReviewRoute|Review Route/i.test(s)) return _tpI('svgMap', '🗺️');
         if (/actViewAchievements|View Achievements/i.test(s)) return _tpI('svgTrophy', '🏅');
