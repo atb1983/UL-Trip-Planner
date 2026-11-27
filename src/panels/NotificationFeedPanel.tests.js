@@ -198,6 +198,61 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     ok(!/notif-feed-count/.test(htmlAfter), 'nor is the unread badge');
   }
 
+  // ── cancel all: one action, EVERY queued reminder, after a confirm ──
+  {
+    const storage = makeStorage([]);
+    const sb = load(storage);
+    // Eleven queued reminders: the section lists ten, "cancel all" must not.
+    const events = [];
+    for (let i = 0; i < 11; i++) {
+      events.push({ id: 'ev-' + i, type: 'eventReminder', title: 'Training', atMs: Date.now() + (i + 1) * 60000 });
+    }
+    const cancelled = [];
+    sb.window.NotificationCenter = {
+      getScheduledEvents() { return events.slice(); },
+      cancelScheduledEvent(id) { cancelled.push(id); }
+    };
+    let asked = null;
+    sb.window.globalShowConfirmDialogV2 = function (opts) { asked = opts; };
+
+    const html = sb._buildBodyHtml();
+    ok(/notif-feed-upcoming-cancel-all/.test(html), 'the section offers a bulk cancel');
+    ok(/class="notif-feed-upcoming-head"/.test(html)
+      && html.indexOf('notif-feed-upcoming-head') < html.indexOf('notif-feed-upcoming-cancel-all'),
+      'the bulk cancel is a sibling of the toggle, never nested inside that button');
+    ok(/notif-feed-upcoming-cancel-all[^>]*data-cancel-all-upcoming/.test(html),
+      'and carries the hook its handler binds');
+
+    const bulkBtn = makeNode({});
+    const live = makeNode({});
+    const slot = makeSlot({
+      '.notif-feed-item': [],
+      '.notif-feed-item-dismiss': [],
+      '.notif-feed-upcoming-cancel': [],
+      '.notif-feed-upcoming-toggle[aria-expanded]': null,
+      '[data-cancel-all-upcoming]': bulkBtn,
+      '.notif-feed-settings': null,
+      '.notif-feed-mark-all': null,
+      '.notif-feed-count': null,
+      '.notif-feed-status': live,
+      '.notif-feed': null
+    });
+    sb.window.NotificationFeedPanel.mount(slot);
+    ok(bulkBtn._on.click, 'the bulk cancel is wired');
+
+    bulkBtn._on.click();
+    ok(!!asked, 'pressing it asks before removing anything');
+    ok(cancelled.length === 0, 'and nothing is cancelled by the press alone');
+    ok(/11/.test(String(asked && asked.message)),
+      'the question states how many will go (got "' + String(asked && asked.message) + '")');
+
+    asked.onConfirm();
+    ok(cancelled.length === 11,
+      'confirming cancels every queued reminder, including the unlisted one (got ' + cancelled.length + ')');
+    await wait(40);
+    ok(/cancelled/i.test(live.textContent), 'and says so in the live region');
+  }
+
   console.log('\nnotification-feed: ' + passed + '/' + (passed + failures.length));
   if (failures.length) {
     console.log('FAILURES:\n - ' + failures.join('\n - '));
