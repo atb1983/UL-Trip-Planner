@@ -507,12 +507,13 @@ globalThis.tdTimeCompareConfirmHtml = function tdTimeCompareConfirmHtml(o) {
 
 globalThis.tdShowTimeChangeConfirm = function tdShowTimeChangeConfirm(o) {
   var run = function () { if (o && typeof o.onConfirm === 'function') o.onConfirm(); };
+  var _tdT = function (k, fb) { try { var v = (typeof window !== 'undefined' && window.globalT) ? window.globalT(k, fb) : fb; return (v && v !== k) ? v : fb; } catch (_) { return fb; } };
   if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
     window.globalShowConfirmDialogV2({
-      title: (o && o.title) || 'Confirm?',
+      title: (o && o.title) || _tdT('common.confirmTitle', 'Confirm?'),
       messageHtml: tdTimeCompareConfirmHtml(o),
-      confirmLabel: (o && o.confirmLabel) || 'Confirm',
-      cancelLabel: (o && o.cancelLabel) || 'Cancel',
+      confirmLabel: (o && o.confirmLabel) || _tdT('common.confirm', 'Confirm'),
+      cancelLabel: (o && o.cancelLabel) || _tdT('common.cancel', 'Cancel'),
       type: 'info',
       onConfirm: run
     });

@@ -6490,6 +6490,7 @@ function mountTripDialerWidget(slotEl, props) {
           }
         }
       } catch (_) {}
+      if (!curStart) curStart = _t(locale, 'dashboard.widget.tripDialer.confirmNotSet', 'Not set');
       window.tdShowTimeChangeConfirm({
         title: _t(locale, 'dashboard.widget.tripDialer.confirmSetNowTitle', 'Start trip now?'),
         rows: [
