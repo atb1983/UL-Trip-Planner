@@ -114,10 +114,11 @@ globalThis.tdRefreshPrepSteps = function tdRefreshPrepSteps(canvasEl, state) {
   tp.setStage(band, stage);
 };
 
+// Mark the section the user should fill next. The callout strip that used to
+// spell this out ("Next — fill the highlighted sections") is gone: it was
+// already pinned hidden, and the pulsing target ring is the whole message.
 globalThis.tdRefreshNextStep = function tdRefreshNextStep(canvasEl, state) {
   if (!canvasEl) return;
-  var callout = canvasEl.querySelector('#td-next-step');
-  var textEl = canvasEl.querySelector('#td-next-step-text');
   var missingSecs = [];
   var missing = tdAttentionEnabled ? tdMissingRequiredFields(state) : [];
   for (var i = 0; i < missing.length; i++) {
@@ -138,10 +139,6 @@ globalThis.tdRefreshNextStep = function tdRefreshNextStep(canvasEl, state) {
     if (!sEl || !sEl.classList) continue;
     sEl.classList.toggle('td-next-target', sEl === firstTarget);
   }
-  if (!callout || !textEl) return;
-  // Next-step CTA hidden by design; keep section target highlighting above.
-  if (callout.getAttribute('hidden') === null) callout.setAttribute('hidden', '');
-  if (textEl.textContent) textEl.textContent = '';
 };
 
 globalThis.tdRefreshSectionPeeks = function tdRefreshSectionPeeks(canvasEl, state) {

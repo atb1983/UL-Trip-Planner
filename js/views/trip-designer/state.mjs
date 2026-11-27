@@ -107,20 +107,6 @@ globalThis.PRESETS_BANNER_TEMPLATE = `
     <span class="td-presets-sep" aria-hidden="true" id="td-suggested-sep"></span>
     <div class="td-suggested" id="td-suggested-presets"></div>
   </div>
-      <!-- Next-step callout — appears once a starting point is picked and
-           required sections are still missing, so the handoff from "picked
-           a preset" to "fill the highlighted sections" is explicit. Hidden
-           on a fresh roadmap / Reset; tdRefreshNextStep populates it. -->
-      <div class="td-next-step" id="td-next-step" role="status" hidden>
-        <span class="td-next-step-ico" aria-hidden="true">⬇</span>
-        <span class="td-next-step-text" id="td-next-step-text" data-bind="next-step-text"></span>
-        <!-- A ⬇ at the right edge, not the ▾ the section headers and the
-             banner toggle use for "expand me": this strip is a status line
-             (role="status") that points at the sections BELOW it, and it is
-             deliberately excluded from the collapsed banner's click-anywhere
-             re-expand, so it must not advertise a control it does not have. -->
-        <span class="td-next-step-arrow" aria-hidden="true">⬇</span>
-      </div>
     </section>
     `;
 globalThis.TD_PRESETS_FLASH_MS = 3600;
