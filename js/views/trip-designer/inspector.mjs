@@ -3065,6 +3065,7 @@ globalThis.tdOpenWindDetailModal = function tdOpenWindDetailModal(detail) {
   var title = t('designer.env.windDetails', 'Wind details');
   var speedLabel = t('designer.env.windSpeed', 'Wind speed');
   var gustLabel = t('designer.env.windGustLabel', 'Gusts');
+  var gustShort = t('designer.env.windGustShort', 'G');
   var dirLabel = t('designer.env.windDirection', 'Direction');
   var hourlyLabel = t('designer.env.windHourly', 'Hourly wind');
   var noHourly = t('designer.env.windNoHourly', 'Hourly wind data is not available for this view.');
@@ -3119,7 +3120,7 @@ globalThis.tdOpenWindDetailModal = function tdOpenWindDetailModal(detail) {
         body += '<div class="td-wind-hour-row">';
         body += '<span class="td-wind-hour-time">' + esc(label) + '</span>';
         body += '<span class="td-wind-hour-bar"><i style="width:' + barW + '%"></i></span>';
-        body += '<span class="td-wind-hour-speed">' + (hw2 != null ? esc(hw2 + ' km/h') : '—') + (hg2 != null ? ' <span style="color:var(--text-tertiary,#64748b);font-size:11px;">G' + esc(String(hg2)) + '</span>' : '') + '</span>';
+        body += '<span class="td-wind-hour-speed">' + (hw2 != null ? esc(hw2 + ' km/h') : '—') + (hg2 != null ? ' <span style="color:var(--text-tertiary,#64748b);font-size:11px;">' + esc(gustShort) + esc(String(hg2)) + '</span>' : '') + '</span>';
         body += '<span class="td-wind-hour-dir">' + esc(hdir || (hd != null ? hd + '°' : '')) + '</span>';
         body += '</div>';
       }
