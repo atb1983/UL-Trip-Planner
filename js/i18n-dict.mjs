@@ -5076,6 +5076,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.achievements': 'Achievements',
     'shell.sheet.title.discovery': 'Discovery',
     'shell.sheet.title.gear-optimizer': 'Gear Optimizer',
+    'shell.sheet.title.inspiration-config': 'Inspiration Config',
     'shell.sheet.title.favourites': 'Favourites',
     // The home-base sheet head resolves `shell.sheet.title.<panelId>`; without
     // this the ES sheet read the English 'Set location' (prettified id).
@@ -17555,6 +17556,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.achievements': 'Logros',
     'shell.sheet.title.discovery': 'Descubrimientos',
     'shell.sheet.title.gear-optimizer': 'Optimizador de equipo',
+    'shell.sheet.title.inspiration-config': 'Configuración de inspiración',
     'shell.sheet.title.favourites': 'Favoritos',
     'shell.sheet.title.set-location': 'Establecer ubicación',
     'shell.sheet.title.celestial': 'Celestial',
