@@ -87,6 +87,20 @@ export function fmtRouteDist(km) {
   return km.toFixed(1) + ' km';
 }
 
+/**
+ * The gap between two things that sit still — a place beside a stop, a stop
+ * beside the route. Under a kilometre it is metres, because "0.0 km" is what a
+ * coarse road-distance formatter says about 25 m and it says nothing.
+ * `null`/"" print nothing: no measurement must never read as zero metres.
+ */
+export function fmtRouteGap(km) {
+  if (km == null || km === '') return '';
+  var n = Number(km);
+  if (!isFinite(n) || n < 0) return '';
+  if (n < 1) return Math.round(n * 1000) + ' m';
+  return (Math.round(n * 10) / 10) + ' km';
+}
+
 /** Elevation via the canonical Units module (metric fallback). */
 export function fmtRouteElev(metres) {
   if (typeof window !== 'undefined' && window.Units && typeof window.Units.formatElevation === 'function') {
@@ -2083,6 +2097,25 @@ export function poisWithinKm(pois, lat, lon, maxKm) {
 }
 
 /**
+ * The saved places within reach of ONE stop, nearest first.
+ *
+ * The same radius and the same distance the stop row's own "N POIs nearby"
+ * line already counts with — a row that names a place and a surface that draws
+ * it cannot disagree about what "nearby" means. The library is read from its
+ * one cache unless the caller hands over a snapshot, and a stop without usable
+ * coordinates has no nearby places (never the whole library).
+ */
+export function poisNearStop(wp, pois, maxKm, env, store) {
+  var lat = Number(wp && wp.lat);
+  var lon = Number(wp && (typeof wp.lon === 'number' ? wp.lon : wp.lng));
+  if (!isFinite(lat) || !isFinite(lon)) return [];
+  var list = Array.isArray(pois)
+    ? pois
+    : _savedPoiCache(env || ((typeof window !== 'undefined') ? window : null), store || null);
+  return poisWithinKm(list, lat, lon, maxKm);
+}
+
+/**
  * The saved POI list, read from PoiStore's own persisted cache. READ-ONLY and
  * the only place in this module that knows the key: a caller that already has
  * the store passes its snapshot instead.
@@ -2760,12 +2793,23 @@ export function routeStopRows(opts) {
     // The unlocked/locked wording is composed as plain text and escaped once at
     // the attribute, so no branch of this concatenation reaches it raw.
     var checkInAriaFull = checkInAria + (allPrevDone ? '' : ' \u2014 ' + lockHint);
+    // The caller's own extra row for this stop (its nearby POI, with the doors
+    // that place needs). Returned as MARKUP on purpose — it is built by the
+    // surface that owns those controls and escapes its own values — and absent
+    // when there is nothing to say.
+    var poiHtml = '';
+    if (typeof opts.poiRow === 'function') {
+      try {
+        poiHtml = String(opts.poiRow(wps[i], i, { done: !!doneMark, locked: !allPrevDone }) || '');
+      } catch (_) { poiHtml = ''; }
+    }
     rows += '<div class="' + cls + '" role="listitem">'
       + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
       + '<div class="trf-wp-body">'
         + '<div class="trf-wp-name">' + escFn(wpLabel) + '</div>'
         + (geoLine ? '<div class="trf-wp-meta trf-wp-meta--geo">' + geoLine + '</div>' : '')
         + (timeLine ? '<div class="trf-wp-meta trf-wp-meta--time">' + timeLine + '</div>' : '')
+        + poiHtml
       + '</div>'
       + (stateTxt ? '<span class="trf-wp-state">' + escFn(stateTxt) + '</span>' : '')
       + (doneMark && lastDoneIdx === i
@@ -2799,6 +2843,7 @@ if (typeof window !== 'undefined') {
     relativeTime: relativeTime,
     haversineKm: haversineKm,
     fmtRouteDist: fmtRouteDist,
+    fmtRouteGap: fmtRouteGap,
     fmtRouteElev: fmtRouteElev,
     ascentFromCoords: ascentFromCoords,
     descentFromCoords: descentFromCoords,
@@ -2840,6 +2885,7 @@ if (typeof window !== 'undefined') {
     coordinatePair: coordinatePair,
     POI_NEARBY_MAX_KM: POI_NEARBY_MAX_KM,
     poisWithinKm: poisWithinKm,
+    poisNearStop: poisNearStop,
     routePoisNearby: routePoisNearby,
     previewPois: previewPois,
     activeRouteKey: activeRouteKey,

@@ -599,6 +599,69 @@ async function runTests() {
       'an empty library prints no claim at all');
   });
 
+  // User request 2026-11-27: "if POI nearby is available. add an extra row
+  // here. we need to inform the user of the type of POI, name if available.
+  // distance and a button that shows the map full modal in read only … we could
+  // have a check in cta as well".
+  await tester.group('5e. A stop with a place nearby carries its own POI row', (t) => {
+    const store = {
+      _d: { td_poi_places: JSON.stringify({ pois: [
+        { id: 'w1', name: 'Spring', pointType: 'water', lat: ROUTE.waypoints[0].lat + 0.0002, lon: ROUTE.waypoints[0].lon + 0.0002 }
+      ] }) },
+      getItem(k) { return this._d[k] || null; },
+      setItem(k, v) { this._d[k] = String(v); },
+      removeItem(k) { delete this._d[k]; }
+    };
+    const mounts = [];
+    const win = runSandbox({
+      localStorage: store,
+      globalT: (k) => (k === 'panel.map.pointTypeWater' ? 'Water' : null),
+      inspector: {
+        mountPanel(id, props, opts) { mounts.push({ id, props, opts }); }
+      }
+    });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    const rows = slot.querySelector('[data-bind="trf-wps"]').innerHTML;
+    t.assert(rows.indexOf('trf-wp-poi') !== -1,
+      'the stop with a place beside it grows an extra row (got ' + rows.slice(0, 700) + ')');
+    t.assert(rows.indexOf('trf-wp-poi-type">Water') !== -1, 'the row states the TYPE of the place');
+    t.assert(rows.indexOf('trf-wp-poi-name">Spring') !== -1, 'and its name');
+    t.assert(/trf-wp-poi-km">\d+ m/.test(rows), 'and how far it sits from the stop');
+    t.assert(/class="trf-wp-poi-btn trf-wp-poi-btn--map" data-trf-poi-map="0"/.test(rows),
+      'the map door is there');
+    t.assert(/trf-wp-poi-checkin" data-trf-wp-idx="0"/.test(rows),
+      'and the check-in CTA, on the same stop record the row above writes');
+    t.assert((rows.match(/class="trf-wp-poi"/g) || []).length === 1,
+      'only the stop that actually has a place beside it grows one');
+
+    // The map door opens the READ-ONLY map framed on that place, through the
+    // panel's own `focusPois` contract (framed, never seeded as a waypoint).
+    const mapBtn = {
+      getAttribute: (k) => (k === 'data-trf-poi-map' ? '0' : null)
+    };
+    slot.querySelector('[data-bind="trf-wps"]').fire('click', {
+      target: { closest: (sel) => (sel === '[data-trf-poi-map]' ? mapBtn : null) }
+    });
+    t.assert(mounts.length === 1 && mounts[0].id === 'map', 'the press mounts the map panel');
+    t.assert(mounts[0] && mounts[0].props && mounts[0].props.readOnly === true,
+      'in read-only mode');
+    t.assert(mounts[0] && mounts[0].opts && mounts[0].opts.fullscreen === true,
+      'fullscreen');
+    t.assert(mounts[0] && Array.isArray(mounts[0].props.focusPois)
+      && Math.abs(mounts[0].props.focusPois[0].lat - (ROUTE.waypoints[0].lat + 0.0002)) < 1e-9,
+      'framed on the place (got ' + JSON.stringify(mounts[0] && mounts[0].props.focusPois) + ')');
+    t.assert(mounts[0] && Array.isArray(mounts[0].props.waypoints) && mounts[0].props.waypoints.length === 3,
+      'with the route it belongs to, so place and route read together');
+
+    // An empty library: no row, no claim.
+    const bare = runSandbox({});
+    const bareSlot = makeNode();
+    bare.mountTripRouteFull(bareSlot, { routeData: ROUTE });
+    t.assert(bareSlot.querySelector('[data-bind="trf-wps"]').innerHTML.indexOf('trf-wp-poi') === -1,
+      'no place nearby → no extra row at all');
+  });
+
   // User request 2026-11-27: "include the POI detected" — the places the route
   // passes belong in this panel as their own list, each row a door to the
   // Nearby POIs view. A map pin is not enough: a place that sits ON a stop is
