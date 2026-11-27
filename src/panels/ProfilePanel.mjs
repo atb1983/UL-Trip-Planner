@@ -486,7 +486,7 @@
           + '<div class="prof-edit-field"><label for="prof-edit-name">' + _t('panel.profile.name', 'Name') + '</label><input type="text" id="prof-edit-name" value="' + _esc(p.displayName) + '" class="prof-edit-input" autocomplete="name" aria-required="true" required></div>'
           + '<div class="prof-edit-field"><label for="prof-edit-email">' + _t('panel.profile.email', 'Email') + '</label><input type="email" id="prof-edit-email" value="' + _esc(p.email) + '" class="prof-edit-input" autocomplete="email"></div>'
           + '<div class="prof-edit-field"><label for="prof-edit-avatar">' + _t('panel.profile.avatarUrl', 'Avatar URL') + '</label>'
-          + '<input type="url" id="prof-edit-avatar" value="' + _esc(p.avatarUrl) + '" class="prof-edit-input" autocomplete="url" placeholder="https://...">'
+          + '<input type="url" id="prof-edit-avatar" value="' + _esc(p.avatarUrl) + '" class="prof-edit-input" autocomplete="url" placeholder="' + _escAttr(_t('panel.profile.avatarUrlPlaceholder', 'https://...')) + '">'
           + '</div>'
           + '<div class="prof-edit-field"><label for="prof-edit-bio">' + _t('panel.profile.bio', 'Bio') + '</label><textarea id="prof-edit-bio" class="prof-edit-input prof-edit-textarea" rows="3">' + _esc(p.bio) + '</textarea></div>'
           // The picker's own inputs are already named; a <label> without `for`
