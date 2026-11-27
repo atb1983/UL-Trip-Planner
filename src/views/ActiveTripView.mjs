@@ -7659,11 +7659,19 @@ function atSyncCanvasHeadLock(canvas) {
 // persisted visibility map so the weather-derived score slot honors an
 // explicit user pin (Customize) exactly like the arrange pass does.
 function atSlotPluginHidden(slotId, vis) {
-  // Trip Dialer is DASHBOARD-ONLY (user request 2026-11-22: "never show this if
-  // active trip mode (only on the dashboard)"). The plugin toggle no longer
-  // matters here: its panel refuses the deployed surface and the Active Trip
-  // renders no dialer card, so there is no door onto a surface it cannot open.
-  if (slotId === 'slot-trip-dialer-at') return true;
+  // Trip Dialer is a PRE-TRIP card (user request 2026-11-27: "trip dialer is not
+  // longer shown but I do have it enabled … active trip (before trip is on
+  // trail)"). The 2026-11-22 rule blanked the slot for the whole Active Trip,
+  // which read "active trip mode" as the view rather than the running trip: the
+  // dialer is the pre-flight readiness card, so it belongs on the pre-deploy
+  // steps and stands down once `atDeriveTripState` says the trip is on trail
+  // (the live steps have their own cards). The owning `tripDialer` toggle still
+  // gates it — the gallery switch writes this AT surface too, so an explicit
+  // off must hide it here rather than only on the dashboard.
+  if (slotId === 'slot-trip-dialer-at') {
+    if (!atIsPluginEnabled('tripDialer')) return true;
+    return atDeriveTripState() === 'active';
+  }
   if (slotId === 'slot-hydration-at') return !atIsPluginEnabled('weather');
   // Pitch Guide is its own Pro plugin (2026-08 restore): the pitch toggle
   // gates the slot in every arrange/layout/filter path (catalogue + registry
