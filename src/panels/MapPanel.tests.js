@@ -1938,8 +1938,8 @@ async function runTests() {
     'sidebar inner components spaced with a 14px gap (tightened: borders already separate them)');
   t.assert(/\.mp-poi-body\s*\{[^}]*flex-direction:\s*column/.test(mapPanelCss)
     && /\.mp-poi-name\s*\{[^}]*text-overflow:\s*ellipsis/.test(mapPanelCss)
-    && /\.mp-poi-label\s*\{[^}]*text-overflow:\s*ellipsis/.test(mapPanelCss),
-    'the POI row is a two-line column, and EACH line ellipsises on its own');
+    && /\.mp-poi-label[^{]*\{[^}]*text-overflow:\s*ellipsis/.test(mapPanelCss),
+    'the POI row is a multi-line column, and EACH line ellipsises on its own');
   // The Create-trip actions are pinned to the sidebar bottom via margin-top:auto
   // (user request) — the auto top margin absorbs leftover column space so the
   // pin hugs the bottom even when the scrollable content above is short.
@@ -4236,12 +4236,11 @@ async function runTests() {
   t.equal(String(drafted[1].name), 'End', '...and the destination is still the last waypoint');
   t.assert(draftSlot._els['#mp-poi-list'].innerHTML.indexOf('data-poi-lat="40.0234"') !== -1,
     '...the saved POI is listed in the POIs tab');
-  // A POI row reads on TWO lines (user request 2026-11-26): the name above its
-  // type label, both inside .mp-poi-body, with the icon/forecast/actions beside
-  // them — one line made the name ellipsis early to keep the label's slot.
-  t.assert(/<div class="mp-poi-body"><div class="mp-poi-name"[^>]*>[^<]*<\/div><span class="mp-poi-label">[^<]*<\/span><\/div>/.test(
+  // A POI row reads on two or three lines (name, type, optional distance),
+  // each inside .mp-poi-body, with the icon/forecast/actions beside them.
+  t.assert(/<div class="mp-poi-body"><div class="mp-poi-name"[^>]*>[^<]*<\/div><span class="mp-poi-label">[^<]*<\/span>(<span class="mp-poi-dist">[^<]*<\/span>)?<\/div>/.test(
     String(draftSlot._els['#mp-poi-list'].innerHTML)),
-    '...each row stacks the name over its type label in .mp-poi-body');
+    '...each row stacks name, type, and optional distance in .mp-poi-body');
   t.assert(draftSlot._els['#mp-route-stops'].innerHTML.indexOf('POI 1') === -1,
     '...and the Stops list does not carry it');
   t.assert(!poiAddBtn._classes.active && !stopAddBtn._classes.active,
@@ -5946,9 +5945,9 @@ async function runTests() {
   // The row states how far the place is from the route, from the rule's own
   // `routeKm` (user request 2026-11-26) — and only for a place it counts.
   var nearRowsHtml = String(nearSetup.slot._els['#mp-poi-list'].innerHTML);
-  var nearLabel = (/<div class="mp-poi-name"[^>]*>Spring by start<\/div>\s*<span class="mp-poi-label">([^<]*)<\/span>/.exec(nearRowsHtml) || [])[1] || '';
-  t.assert(/\d+ m from the route/.test(nearLabel),
-    'a near place states its distance to the route in the row (got: ' + nearLabel + ')');
+  var nearDist = (/<div class="mp-poi-name"[^>]*>Spring by start<\/div>\s*<span class="mp-poi-label">[^<]*<\/span>\s*<span class="mp-poi-dist">([^<]*)<\/span>/.exec(nearRowsHtml) || [])[1] || '';
+  t.assert(/\d+ m from the route/.test(nearDist),
+    'a near place states its distance to the route on its own line (got: ' + nearDist + ')');
   t.assert((nearRowsHtml.match(/from the route/g) || []).length === 1
     && nearRowsHtml.indexOf('Far spring') !== -1,
     '...and only the place the rule counts states one (the far row, still listed, states none)');
