@@ -267,6 +267,20 @@ async function runTests() {
     t.assert(/window\.mountJournalFull\s*=/.test(mjsSrc), 'mount attached');
     t.assert(/window\.unmountJournalFull\s*=/.test(mjsSrc), 'unmount attached');
     t.assert(/WidgetRegistry\.register\('JournalFull'/.test(mjsSrc), 'WidgetRegistry.register called');
+    // A SCROLLABLE TAB BAR (user request 2026-11-27: "make this scrollable"):
+    // seven tabs (Briefing / Timeline / Route / Hydration / Gear / Journal /
+    // Gear care) cannot share one row at phone or inspector width, so the row
+    // scrolls and the tab the mount opened on is brought back into the visible
+    // band — otherwise a restarted session selects a tab nobody can see.
+    t.assert(/function _jfRevealActiveTab\(root\)/.test(mjsSrc)
+      && /revealActiveTab: _jfRevealActiveTab/.test(mjsSrc)
+      && /_tsRevealActiveTab\(slotEl\)/.test(summaryWidgetSrc),
+      'the summary tab bar reveals its selected tab through the journal module');
+    const journalCss = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', 'styles', 'JournalWidget.css'), 'utf8');
+    t.assert(/\.jfd-tabs \{[^}]*overflow-x: auto/.test(journalCss),
+      '.jfd-tabs scrolls horizontally instead of squeezing its labels');
+    t.assert(/\.jfd-tab \{[^}]*flex: 0 0 auto/.test(journalCss),
+      'and its tabs keep their content width rather than an equal share');
     // The shared confirm dialog (globalShowConfirmDialogV2) remains the
     // canonical destructive-confirm fallback for the historical Delete Trip
     // action (the companion no longer offers Finish Trip — user request — so

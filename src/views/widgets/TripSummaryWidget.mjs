@@ -37,7 +37,7 @@
 // ── Injected journal services ──────────────────────────────────────────────
 // Same names the renderer used inside JournalFullWidget, assigned once at
 // registration so the moved body reads exactly as it did there.
-var JF_CARE_CSS, JF_PRINT_CSS, _calculateDelta, _esc, _formatNumber, _jfBriefDayTabsHtml, _jfBuildBriefingTab, _jfBuildCareTab, _jfBuildGearTab, _jfBuildHNPTab, _jfBuildRouteTab, _jfCareOpen, _jfCoordLabel, _jfDayLabel, _jfDeleteHistoricalTrip, _jfExportTripPackPdf, _jfFormatDateTime, _jfHeroTripName, _jfHistTab, _jfHydrationPayload, _jfMomentMeta, _jfPlanSimilarTrip, _jfPluginEnabled, _jfResolveScore, _jfSafeUrl, _jfT, _jfTT, _jfTabBarHtml, _jfTripStart, _jfWeatherForDay, _jfZeroBasedDayKeys, _jfwTripKm, _saveState, _tsCareSetDone, _tsCareClearDone;
+var JF_CARE_CSS, JF_PRINT_CSS, _calculateDelta, _esc, _formatNumber, _jfBriefDayTabsHtml, _jfBuildBriefingTab, _jfBuildCareTab, _jfBuildGearTab, _jfBuildHNPTab, _jfBuildRouteTab, _jfCareOpen, _jfCoordLabel, _jfDayLabel, _jfDeleteHistoricalTrip, _jfExportTripPackPdf, _jfFormatDateTime, _jfHeroTripName, _jfHistTab, _jfHydrationPayload, _jfMomentMeta, _jfPlanSimilarTrip, _jfPluginEnabled, _jfResolveScore, _jfSafeUrl, _jfT, _jfTT, _jfTabBarHtml, _jfTripStart, _jfWeatherForDay, _jfZeroBasedDayKeys, _jfwTripKm, _saveState, _tsCareSetDone, _tsCareClearDone, _tsRevealActiveTab;
 var _tsDeps = null;
 
 function setTripSummaryDeps(deps) {
@@ -74,6 +74,7 @@ function setTripSummaryDeps(deps) {
   _jfT = deps.t;
   _jfTT = deps.tt;
   _jfTabBarHtml = deps.tabBarHtml;
+  _tsRevealActiveTab = deps.revealActiveTab;
   _jfTripStart = deps.tripStart;
   _jfWeatherForDay = deps.weatherForDay;
   _jfZeroBasedDayKeys = deps.zeroBasedDayKeys;
@@ -697,6 +698,12 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
   '</div>';
 
   slotEl.innerHTML = html;
+
+  // The Trip Details tab bar is a single scrolling row (user request
+  // 2026-11-27): bring the tab this mount opened on into view, so a restored or
+  // code-opened tab (Gear care after a tick, Journal) is never selected
+  // off-screen. The journal module owns the measurement.
+  if (typeof _tsRevealActiveTab === 'function') _tsRevealActiveTab(slotEl);
 
   // Trip Details → Timeline: mount the ONE central log into the tab host. It
   // is the same renderer (and therefore the same labels, filters and rows)
