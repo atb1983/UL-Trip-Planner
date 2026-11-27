@@ -7481,6 +7481,20 @@ function _scanTripTemps(dayArr, draft) {
     // text, and this must never invent a filing.
     var tagSub = _declaredSubFromTags(item, cat);
     if (tagSub && (cls === 'other' || !canon || !_ghostSubOwnedBy(cat, canon))) return tagSub;
+    // THE ACCESSORY ROLE HAS THREE FILING TARGETS and the item's own NAME is
+    // what chooses between them — the same rule `_rowSub` sections by. Without
+    // this, a beanie stood under the Head header and a neck gaiter under Neck
+    // while both captioned "Accessory · Detail": the role DESCRIPTION was
+    // printed where a subcategory belongs, so the caption contradicted the
+    // section above it (user report 2026-11-27: "the subcategory here it is
+    // clothing->neck why does it only show accessories"). A name the split
+    // cannot answer (eyewear) falls back to the category's own general
+    // accessory sub, never to the role label.
+    if ((cls === 'accessory' || cls === 'acc') && cat) {
+      var accSub = _accessorySubForName(item);
+      if (accSub && _ghostSubOwnedBy(cat, accSub)) return accSub;
+      if (canon && _ghostSubOwnedBy(cat, canon)) return canon;
+    }
     // A GENERIC LAYER IS NOT A CATEGORY (user report 2026-11-22: an Essentials
     // navigation bag captioned "Accessory · Detail" — a wing of Clothing, on a
     // row whose group header and popover both say Essentials). `accessory` is
