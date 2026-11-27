@@ -346,6 +346,30 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
       }
     }
     if (box) box.hidden = !primary;
+    // NO GHOST ROW (user report 2026-11-27): the applied row used to keep its
+    // flex line whenever ANY child existed — but every child can be hidden in a
+    // state that offers nothing (no route, no lifecycle action, menu empty). An
+    // empty container still pays the row's gap and reads as a blank strip under
+    // the facts, so it is hidden with them. A visible child keeps it alive.
+    var applied = (typeof canvasEl.querySelector === 'function')
+      ? canvasEl.querySelector('#td-route-applied') : null;
+    if (applied) {
+      var statusList = applied.querySelector('.td-route-detail-status');
+      var statusShown = false;
+      if (statusList && typeof statusList.querySelectorAll === 'function') {
+        var badges = statusList.querySelectorAll('.td-route-status-item');
+        for (var bi = 0; bi < badges.length; bi++) {
+          if (!badges[bi].hidden) { statusShown = true; break; }
+        }
+      }
+      var hasContent = !!primary || statusShown
+        || !!(moreBtn && !moreBtn.hidden)
+        || !!(viewBtn && !viewBtn.hidden)
+        || !!(clearBtn && !clearBtn.hidden);
+      if (!hasContent && typeof applied.setAttribute === 'function') {
+        applied.hidden = true;
+      }
+    }
   })();
   if (typeof globalThis.tdInitRouteMoreMenu === 'function') {
     try { globalThis.tdInitRouteMoreMenu(canvasEl); } catch (_) { /* best-effort */ }
