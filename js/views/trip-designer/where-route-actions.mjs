@@ -287,6 +287,12 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   // The strip holds the Calculate action; Save/Download live in the applied
   // route detail when a route is shown. It stays while it has either job.
   if (box) box.hidden = !(decision.canCalculate || showSteps);
+  if (typeof globalThis.tdSyncRouteMoreButton === 'function') {
+    try { globalThis.tdSyncRouteMoreButton(canvasEl); } catch (_) { /* best-effort */ }
+  }
+  if (typeof globalThis.tdSyncRouteBarVisibility === 'function') {
+    try { globalThis.tdSyncRouteBarVisibility(canvasEl); } catch (_) { /* best-effort */ }
+  }
   // Route calculation/apply state can change whether the connector distance
   // is "estimated (straight line)".
   if (typeof globalThis.tdRefreshRouteDistance === 'function' && st) {
@@ -304,6 +310,25 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
 // the chain restores it. The apply/clear hard cases stay owned by tdApplyRoute
 // (trigger hidden) and tdClearRoute (trigger restored); this only styles the
 // in-between state, so it can never fight them for the `hidden` flag.
+globalThis.tdSyncRouteBarVisibility = function tdSyncRouteBarVisibility(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var bar = canvasEl.querySelector('#td-route-bar');
+  if (!bar) return;
+  // Hide the whole bar when there is nothing visible/actionable inside it.
+  var nodes = bar.querySelectorAll('button, [role="button"], [role="radiogroup"], .td-route-fact, .td-route-time, .td-route-dist, .td-route-detail-status, .td-route-preview');
+  var hasVisible = false;
+  for (var i = 0; i < nodes.length; i++) {
+    var n = nodes[i];
+    if (n.hidden) continue;
+    var hiddenByAncestor = false;
+    for (var p = n.parentElement; p && p !== bar; p = p.parentElement) {
+      if (p.hidden) { hiddenByAncestor = true; break; }
+    }
+    if (!hiddenByAncestor) { hasVisible = true; break; }
+  }
+  bar.hidden = !hasVisible;
+};
+
 globalThis.tdRefreshRouteBarMode = function tdRefreshRouteBarMode(canvasEl, state) {
   if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
   var bar = canvasEl.querySelector('#td-route-bar');
@@ -317,6 +342,9 @@ globalThis.tdRefreshRouteBarMode = function tdRefreshRouteBarMode(canvasEl, stat
   var quiet = manual && !(applied && applied.hidden === false);
   if (bar.classList && typeof bar.classList.toggle === 'function') {
     bar.classList.toggle('td-route-bar--manual', quiet);
+  }
+  if (typeof globalThis.tdSyncRouteBarVisibility === 'function') {
+    try { globalThis.tdSyncRouteBarVisibility(canvasEl); } catch (_) { /* best-effort */ }
   }
   if (typeof globalThis.tdSyncRouteBarClickable === 'function') {
     try { globalThis.tdSyncRouteBarClickable(canvasEl); } catch (_) { /* hover is additive */ }

@@ -2325,6 +2325,23 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
       }
     });
   }
+  globalThis.tdSyncRouteMoreButton = globalThis.tdSyncRouteMoreButton || function tdSyncRouteMoreButton(rootEl) {
+    if (!rootEl || typeof rootEl.querySelector !== 'function') return;
+    var btn = rootEl.querySelector('#td-route-more');
+    var menu = rootEl.querySelector('#td-route-more-menu');
+    if (!btn) return;
+    var items = menu ? menu.querySelectorAll('button, [role="menuitem"]') : [];
+    var hasVisible = false;
+    for (var i = 0; i < items.length; i++) {
+      if (!items[i].hidden) { hasVisible = true; break; }
+    }
+    btn.hidden = !hasVisible;
+    if (!hasVisible && menu) {
+      menu.hidden = true;
+      if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'false');
+    }
+  };
+
   // THE QUIET MENU (user request 2026-11-26: "Remove sat beside Save at the same
   // weight"). One control opens the secondary jobs, which keep their own IDs so
   // the handlers below stay the only ones that act on them.
@@ -2352,6 +2369,8 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
     };
     moreBtn.addEventListener('click', function (e) {
       if (typeof e.stopPropagation === 'function') e.stopPropagation();
+      if (typeof globalThis.tdSyncRouteMoreButton === 'function') globalThis.tdSyncRouteMoreButton(canvasEl);
+      if (moreBtn.hidden) return;
       _tdMoreSetOpen(moreMenu.hidden !== false);
     });
     // An item action CLOSES the menu: the sheet it opens (picker, confirm) must
@@ -2370,6 +2389,7 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
         if (typeof moreBtn.focus === 'function') { try { moreBtn.focus(); } catch (_) { /* no focus */ } }
       });
     }
+    if (typeof globalThis.tdSyncRouteMoreButton === 'function') globalThis.tdSyncRouteMoreButton(canvasEl);
   }
   // Explicit "Change route" control (clear, focusable affordance).
   var changeBtn = canvasEl.querySelector('#td-route-change');
