@@ -12042,6 +12042,13 @@ function mountGearPackWidget(slotEl, props) {
       // this open paints the pack's own progress line for one frame and the
       // list's fraction from then on.
       _gpEditFooterCounts = null;
+      // …and the published copy goes with it, so no surface keeps quoting the
+      // previous dialog's rows.
+      try {
+        if (typeof window !== 'undefined' && window.gearPackChecklistProgress) {
+          window.gearPackChecklistProgress.listProgress = null;
+        }
+      } catch (_) {}
       var title = _tGp('widget.gearpack.modal.title', 'Gear Checklist');
       return {
         title: title,
@@ -12227,6 +12234,20 @@ function mountGearPackWidget(slotEl, props) {
         // The strip's Edit caption reads the footnote's own count (see
         // `_gpEditFooterCounts`): one dialog, one fraction.
         _gpEditFooterCounts = packListCounts(foot, footCtx);
+        // ONE SOURCE OF TRUTH, published (user request 2026-11-27: "the gear
+        // checklist is the source of truth, I do not want any more ghost
+        // items"): the count the user can SEE and tick is the count other
+        // surfaces must state. Riding on the existing progress bridge, so no
+        // new window name.
+        if (typeof window !== 'undefined' && window.gearPackChecklistProgress
+            && _gpEditFooterCounts && typeof _gpEditFooterCounts.total === 'number') {
+          try {
+            window.gearPackChecklistProgress.listProgress = {
+              packed: Number(_gpEditFooterCounts.packed) || 0,
+              total: Number(_gpEditFooterCounts.total) || 0
+            };
+          } catch (_) {}
+        }
       }
     },
     // The header action cluster's ONE dispatch (the host binds it once,

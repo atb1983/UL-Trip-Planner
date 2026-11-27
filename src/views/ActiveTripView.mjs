@@ -6920,6 +6920,16 @@ function atGearChecklistProgress() {
   try {
     if (typeof window !== 'undefined' && typeof window.gearPackChecklistProgress === 'function') {
       var seam = window.gearPackChecklistProgress();
+      // THE LIST WINS (user request 2026-11-27: "the gear checklist is the
+      // source of truth, I do not want any more ghost items"). The pack
+      // publishes the count of the rows it actually draws — the rows pack-all
+      // can tick — and this chip states THAT, so a stray checklist key or a
+      // hidden category can no longer make the hero read "24/25" over a 24-row
+      // list. The universe count stays the fallback for the pre-render window.
+      var lp = seam && seam.listProgress;
+      if (lp && typeof lp.total === 'number' && lp.total > 0) {
+        return { packed: Math.max(0, Number(lp.packed) || 0), total: Math.max(0, Number(lp.total) || 0) };
+      }
       if (seam && typeof seam.total === 'number') {
         return { packed: Math.max(0, Number(seam.packed) || 0), total: Math.max(0, Number(seam.total) || 0) };
       }
