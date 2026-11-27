@@ -19306,14 +19306,14 @@ function atRefreshHeroTitle(canvas, draft) {
         var _today = new Date(_now); _today.setHours(0, 0, 0, 0);
         var _startDay0 = new Date(_startDate); _startDay0.setHours(0, 0, 0, 0);
         var _dayDiff = Math.round((_startDay0.getTime() - _today.getTime()) / 86400000);
-        var _dayLabel = 'TODAY';
-        if (_dayDiff === 1) _dayLabel = 'TOMORROW';
+        var _dayLabel = _atT('dashboard.hero.today', 'TODAY');
+        if (_dayDiff === 1) _dayLabel = _atT('activeTrip.hero.tomorrow', 'TOMORROW');
         else if (_dayDiff > 1) {
           try {
             _dayLabel = _startDate.toLocaleDateString(undefined, { weekday: 'short' }).toUpperCase();
-          } catch (_) { _dayLabel = 'UPCOMING'; }
+          } catch (_) { _dayLabel = _atT('activeTrip.hero.upcoming', 'UPCOMING'); }
         } else if (_dayDiff < 0) {
-          _dayLabel = 'TODAY';
+          _dayLabel = _atT('dashboard.hero.today', 'TODAY');
         }
         var _secsLeft = Math.max(0, Math.floor((_startMs - _nowMs) / 1000));
         var _countLabel = '';
@@ -19330,7 +19330,7 @@ function atRefreshHeroTitle(canvas, draft) {
         // Start time passed but still pre-deploy: show TODAY label without countdown.
         // The trip length rides in parentheses, matching the Dashboard hero's
         // "TODAY · NAME (2h)" (user request 2026-11-18).
-        var _todayLabel = 'TODAY';
+        var _todayLabel = _atT('dashboard.hero.today', 'TODAY');
         _displayTitle = _todayLabel + ' · ' + String(heroTitle || '').toUpperCase() + _durSuffix;
       }
     }
