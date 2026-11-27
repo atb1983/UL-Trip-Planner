@@ -11855,7 +11855,11 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         var startAtMs = Number(row.at);
         if (isFinite(startAtMs) && startAtMs > 0) {
           var minsToStart = Math.round((startAtMs - Date.now()) / 60000);
-          if (minsToStart > 0) {
+          // A STARTED TRIP IS NOT WAITING FOR ITS PLAN (user report 2026-11-27:
+          // the trip was under way, yet the row said "Empieza en 7m"). The
+          // `started` row is the departure; counting down to the planned instant
+          // beside it would be a second, wrong answer to "when did this begin".
+          if (!tripHasStarted && minsToStart > 0) {
             label += ' · ' + _atT('at.timeline.startsIn', 'Starts in {when}',
               { when: atFormatOverdueLabel(minsToStart) });
           } else if (!tripHasStarted) {
@@ -11870,7 +11874,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // (outline, no fill). A passed planned start keeps its own amber late
       // state instead, and checks keep their done/not-needed states.
       var rowDone = (row.kind === 'created' || row.kind === 'started' || rowCheckedAt > 0);
-      var rowPending = !rowDone && !rowLate && row.at > nowMs;
+      // A planned start on a STARTED trip is a record of the plan, not a pending
+      // event: the walk is already on the clock (the `started` row above).
+      var rowSuperseded = tripHasStarted && row.kind === 'plannedStart';
+      var rowPending = !rowDone && !rowLate && !rowSuperseded && row.at > nowMs;
       var rowPast = !rowDone && !rowLate && !rowPending && row.at < nowMs;
       // The start row is the highlighted next action only when the checklist
       // is finished — otherwise the first outstanding check owns the mark.
@@ -11883,7 +11890,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         && String((row.vars && row.vars.kind) || '') === 'resupply';
       var rowCls = 'at-tl-row' + (rowLate ? ' is-late' : (rowDone ? ' is-done' : (rowPending ? ' is-pending' : '')))
         + (isResupplyAdvice ? ' at-tl-row-resupply' : '')
-        + (rowPast ? ' is-past' : '') + (rowNext ? ' is-next' : '');
+        + ((rowPast || rowSuperseded) ? ' is-past' : '') + (rowNext ? ' is-next' : '');
       var catIco = AT_TIMELINE_CAT_ICON[row.cat || 'plan'] || '';
       // AN INTAKE RECOMMENDATION IS A TAP TARGET (user request 2026-11: "make
       // those clickable so we can log it when tapping (or undo if tapping
@@ -11937,7 +11944,12 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // trip's own start record IS the check-in at its start, so once
       // `tripHasStarted` the row is a record: no door, no press, no undo (the
       // way back out of a start is Stop trip, which lives in the hero).
-      if ((row.kind === 'destination' || row.kind === 'return')
+      // THE FIRST STOP IS THE NEXT THING TO LOG once the walk has begun (user
+      // request 2026-11-27: a started trip whose log still counted down to the
+      // planned start "needs checking in the first waypoint"). The door lands on
+      // the check-in surface — the same seam the destination row uses — so the
+      // log never writes a check-in itself.
+      if ((row.kind === 'destination' || row.kind === 'return' || row.kind === 'plannedStart')
           && tripHasStarted && !rowCheckedAt) {
         rowDoor = ' data-at-tl-checkin="' + escapeHtml(String((row.vars && row.vars.name) || '')) + '"';
         rowDoorHint = _atT('at.timeline.checkInHint', 'Check in here');

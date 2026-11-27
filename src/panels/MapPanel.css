@@ -793,6 +793,12 @@
   border-color: var(--violet, #a78bfa);
   background: rgba(167,139,250,0.08);
 }
+/* A place row is a door in BOTH modes (the viewer's rows now fly the map), so
+   the keyboard needs to see where it is. */
+.mp-poi:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: -2px;
+}
 .mp-poi-bar {
   width: 4px; flex-shrink: 0;
   background: rgba(167,139,250,0.25);

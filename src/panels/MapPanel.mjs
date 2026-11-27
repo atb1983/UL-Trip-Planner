@@ -3267,7 +3267,9 @@ import {
     // the same place never looks like two different things. Not gated on
     // `_poisVisible`: that chip lives in the sidebar a viewer does not show, so
     // a stored "hidden" would blank the one place the view was opened for.
-    var pointed = _readOnlyMode ? _focusPois : [];
+    // The markers switch governs a viewer too (user report 2026-11-27: the
+    // toggle "doesn't seem to work when read only" — rows hid, pins stayed).
+    var pointed = (_readOnlyMode && _poisVisible) ? _focusPois : [];
     var stored = _poisVisible ? pois : [];
     if (!stored.length && !pointed.length) return;
     var drawn = false;
@@ -3574,7 +3576,13 @@ import {
       for (var r = 0; r < rows.length; r++) {
         var rWp = rows[r];
         var rInfo = _pointTypeInfo(rWp);
-        h += '<div class="mp-poi" title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + '">'
+        // A row in a VIEWER is a door to its pin (user request 2026-11-27: "tapping
+        // this should center the map into that selected POI"): the coordinates
+        // were only ever in `title`, so nothing said the row could be pressed.
+        // Same role/tab keys as the editor's rows, so keyboard reaches it too.
+        h += '<div class="mp-poi" role="button" tabindex="0"'
+          + ' data-poi-lat="' + rWp.lat + '" data-poi-lon="' + rWp.lon + '"'
+          + ' title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
           + '<div class="mp-poi-icon">' + _mpPoiTypeIconSvg(rWp) + '</div>'
           + '<div class="mp-poi-body">'
@@ -3588,6 +3596,38 @@ import {
     else poiListEl.classList.add('mp-list-empty');
     poiListEl.innerHTML = h;
     _applyI18n(poiListEl);
+    _wireReadOnlyPoiRows(poiListEl);
+  }
+
+  /** A viewer's place row centers the map on its pin.
+   *  The editor has flown the map from a POI row for a long time; the viewer's
+   *  rows carried their coordinates only in `title`, so pressing one did
+   *  nothing at all (user report 2026-11-27). The press is a READING action, so
+   *  it writes nothing — it only moves the camera — and it is idempotent: rows
+   *  are rebuilt each render, so each listener goes with its row. */
+  function _wireReadOnlyPoiRows(listEl) {
+    if (!listEl || typeof listEl.querySelectorAll !== 'function') return;
+    var rows = listEl.querySelectorAll('.mp-poi[data-poi-lat]');
+    for (var i = 0; i < rows.length; i++) {
+      (function (row) {
+        function centerOnPoi(ev) {
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          var lat = parseFloat(row.getAttribute('data-poi-lat'));
+          var lon = parseFloat(row.getAttribute('data-poi-lon'));
+          if (isNaN(lat) || isNaN(lon)) return;
+          var mi = (typeof window !== 'undefined' && window.mapLeaflet)
+            ? window.mapLeaflet.mapInstance : null;
+          if (!mi || typeof mi.flyTo !== 'function') return;
+          var zoom = (typeof mi.getZoom === 'function' && isFinite(mi.getZoom())) ? mi.getZoom() : 13;
+          mi.flyTo([lat, lon], Math.max(zoom, 15), { duration: 0.6 });
+        }
+        row.addEventListener('click', centerOnPoi);
+        row.addEventListener('keydown', function (ev) {
+          if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          centerOnPoi(ev);
+        });
+      })(rows[i]);
+    }
   }
 
   function _renderWaypointList() {

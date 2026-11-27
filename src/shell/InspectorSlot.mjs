@@ -601,6 +601,13 @@ export class InspectorSlot {
       this._navStack.push({
         panelId: this._activePanelId,
         props: this._activeProps,
+        // The name the user JUST read in this sheet's header. The ← button names
+        // the surface it returns to, and building that name from the raw id
+        // produced "← TripRouteFull" (user report 2026-11-27) — a panel the
+        // header itself calls "Trip Route". One vocabulary, taken from the
+        // header rather than re-invented here.
+        title: (function (el) { return el ? String(el.textContent || '').trim() : ''; })(
+          c.querySelector('.sheet-title-text')),
         fullscreen: !!(stackWrapper && stackWrapper.classList.contains('fullscreen'))
       });
     } else if (!this._navBacking) {
@@ -1031,8 +1038,21 @@ export class InspectorSlot {
     const raw = top.panelId;
     if (raw === 'saved-routes') return 'Back to Routes';
     if (raw === 'map') return 'Back to Builder';
-    const name = raw.replace(/-/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
-    return 'Back to ' + name;
+    return 'Back to ' + this._backName(top);
+  }
+
+  /** The returning surface's name, as its own header named it. Falls back to a
+   *  prettified id for a stack entry recorded before this field existed, and
+   *  splits camelCase + drops a trailing "Full" so even that reads as words. */
+  _backName(top) {
+    const titled = top && top.title ? String(top.title) : '';
+    if (titled) return titled;
+    return String((top && top.panelId) || '')
+      .replace(/[-_]+/g, ' ')
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .replace(/\s*full$/i, '')
+      .replace(/\b\w/g, function (ch) { return ch.toUpperCase(); })
+      .trim();
   }
 
   /** Visible back-button text — "← Routes" / "← Builder" (i18n'd). The full
@@ -1042,8 +1062,7 @@ export class InspectorSlot {
     if (!top) return '';
     if (top.panelId === 'saved-routes') return _sheetT('shell.sheet.backToRoutes', '← Routes');
     if (top.panelId === 'map') return _sheetT('shell.sheet.backToBuilder', '← Builder');
-    const name = top.panelId.replace(/-/g, ' ').replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
-    return '← ' + name;
+    return '← ' + this._backName(top);
   }
 
   /**

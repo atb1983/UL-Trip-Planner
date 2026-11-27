@@ -2482,7 +2482,7 @@ export function routeProgressEstimate(opts) {
 // `window.RouteUiHelpers` seam classic consumers already read (AGENTS §8).
 
 var ROUTE_STOP_META_ICO = {
-  dist: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17 17 4l3 3L7 20l-3-3z"></path><path d="M8 16l1.5 1.5"></path><path d="M11 13l1.5 1.5"></path><path d="M14 10l1.5 1.5"></path></svg>',
+  dist: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 9v6"></path><path d="M19 9v6"></path><path d="M8 12h8"></path></svg>',
   elev: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19l6-10 4 6 2-3 6 7H3z"></path><path d="M7 13l2 1"></path></svg>',
   time: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M12 7.5V12l3 2"></path></svg>'
 };
