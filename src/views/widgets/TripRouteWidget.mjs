@@ -898,7 +898,7 @@
       }
       if (stats.count) {
         cells.push('<div class="tr-stat"><div class="tr-stat-val">' + stats.count
-          + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Waypoints')) + '</div></div>');
+          + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Stops')) + '</div></div>');
       }
       if (modeHtml) cells.push(modeHtml);
     }
@@ -1592,7 +1592,7 @@
     if (stats && typeof stats.dist === 'number' && isFinite(stats.dist) && stats.dist > 0) {
       parts.push(_fmtDist(stats.dist));
     }
-    if (stats && stats.count) parts.push(stats.count + ' ' + _t('widget.tripRoute.waypoints', 'Waypoints'));
+    if (stats && stats.count) parts.push(stats.count + ' ' + _t('widget.tripRoute.waypoints', 'Stops'));
     if (state && state.done) parts.push(state.done + '/' + state.total);
     return parts.join(' · ');
   }
