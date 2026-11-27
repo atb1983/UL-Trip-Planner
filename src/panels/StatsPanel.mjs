@@ -220,7 +220,15 @@ function _spDist(km) {
       boot: '<path d="M4 16h9a3 3 0 0 1 3 3v1H4v-4z"></path><path d="M7 16V9a3 3 0 0 1 3-3h1l2 3-2 2 2 2v3"></path><path d="M13 19h4"></path>',
       grid: '<rect x="4" y="4" width="7" height="7" rx="1"></rect><rect x="13" y="4" width="7" height="7" rx="1"></rect><rect x="4" y="13" width="7" height="7" rx="1"></rect><rect x="13" y="13" width="7" height="7" rx="1"></rect>',
       list: '<path d="M8 6h12"></path><path d="M8 12h12"></path><path d="M8 18h12"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle>',
-      log: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13A2.5 2.5 0 0 1 6.5 3z"></path><path d="M8 7h8"></path><path d="M8 11h6"></path>'
+      log: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 3H20v18H6.5A2.5 2.5 0 0 1 4 18.5v-13A2.5 2.5 0 0 1 6.5 3z"></path><path d="M8 7h8"></path><path d="M8 11h6"></path>',
+      // The record cards' own vocabulary (user request 2026-11-27: "you can
+      // use stroke svgs"): the same 2px round-stroke language as every other
+      // icon in the sheet, instead of emoji that each rendered at the mercy of
+      // the platform's font.
+      calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"></rect><path d="M3.5 10h17"></path><path d="M8 3v4"></path><path d="M16 3v4"></path>',
+      star: '<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.2 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.2 5.9-.8z"></path>',
+      mountain: '<path d="M2 19h20"></path><path d="M9.5 18.5 14 9l4.5 9.5"></path><path d="M4.5 18.5 8 12l1.6 2.7"></path>',
+      bolt: '<path d="M13 2 4.5 13.5H11L10 22l8.5-11.5H12z"></path>'
     };
     var p = paths[name];
     if (!p) return fallback || '';
@@ -941,15 +949,19 @@ function _spDist(km) {
   function _buildLongestHtml(longestTrips) {
     var longest = (longestTrips && longestTrips.length) ? longestTrips : [];
     if (longest.length === 0) return '';
-    var medals = ['\u{1F947}', '\u{1F948}', '\u{1F949}'];
     var html = '';
     for (var i = 0; i < longest.length; i++) {
       var lt = longest[i];
       var metaBits = [];
       if (lt.loc) metaBits.push(_esc(lt.loc));
       if (lt.dateLabel) metaBits.push(_esc(lt.dateLabel));
+      // A stroke medal with the rank inside it: one glyph for every rank, so
+      // the list keeps its order at a glance without four emoji and a font
+      // question (user request: "you can use stroke svgs").
       html += '<div class="stats-longest-row">'
-        + '<span class="stats-longest-rank" aria-hidden="true">' + (medals[i] || ('#' + (i + 1))) + '</span>'
+        + '<span class="stats-longest-rank" aria-hidden="true">'
+        +   _statsSvg('medal', '') + '<b class="stats-longest-rank-n">' + (i + 1) + '</b>'
+        + '</span>'
         + '<div class="stats-longest-body">'
         +   '<div class="stats-longest-name">' + _esc(lt.name || _t('panel.stats.untitled', 'Untitled')) + '</div>'
         +   (metaBits.length ? '<div class="stats-longest-meta">' + metaBits.join(' · ') + '</div>' : '')
@@ -975,21 +987,21 @@ function _spDist(km) {
         + (name ? '<div class="stats-record-name">' + _esc(name) + '</div>' : '')
         + '</div>');
     }
-    card('\u{1F4CF}', records.longest ? _spDist(records.longest.value) : '',
+    card(_statsSvg('ruler', ''), records.longest ? _spDist(records.longest.value) : '',
       _t('panel.stats.recLongest', 'Longest trip'), records.longest && records.longest.name);
-    card('\u26F0\uFE0F', records.climb ? Math.round(records.climb.value) + ' m' : '',
+    card(_statsSvg('mountain', ''), records.climb ? Math.round(records.climb.value) + ' m' : '',
       _t('panel.stats.recClimb', 'Biggest climb'), records.climb && records.climb.name);
-    card('\u{1F392}', records.pack ? records.pack.value.toFixed(1) + ' kg' : '',
+    card(_statsSvg('backpack', ''), records.pack ? records.pack.value.toFixed(1) + ' kg' : '',
       _t('panel.stats.recPack', 'Heaviest pack'), records.pack && records.pack.name);
     // A 2-hour outing is "2 h", not "0.1 días" (user report 2026-11-27).
-    card('\u{1F5D3}\uFE0F', records.days ? _spLengthLabel(records.days.value) : '',
+    card(_statsSvg('calendar', ''), records.days ? _spLengthLabel(records.days.value) : '',
       _t('panel.stats.recDays', 'Longest trip length'), records.days && records.days.name);
-    card('\u26A1', records.pace ? _spClock(records.pace.value) + ' /km' : '',
+    card(_statsSvg('bolt', ''), records.pace ? _spClock(records.pace.value) + ' /km' : '',
       _t('panel.stats.recPace', 'Fastest pace'), records.pace && records.pace.name);
-    card('\u2B50', records.year ? String(records.year.year) : '',
+    card(_statsSvg('star', ''), records.year ? String(records.year.year) : '',
       _t('panel.stats.recYear', 'Biggest year'),
       records.year ? _spTripsLabel(records.year.trips) + ' · ' + _spDist(records.year.value) : '');
-    card('\u{1F4C5}', stats && stats.bestMonthKm > 0 ? _esc(stats.bestMonth) : '',
+    card(_statsSvg('calendar', ''), stats && stats.bestMonthKm > 0 ? _esc(stats.bestMonth) : '',
       _t('panel.stats.bestMonth', 'Best month'), stats && stats.bestMonthKm > 0 ? stats.bestMonthKm + ' km' : '');
     if (!cards.length) return '';
     return '<div class="stats-records-head">' + _t('panel.stats.recordsTitle', 'Personal records') + '</div>'
@@ -1172,7 +1184,7 @@ function _spDist(km) {
       +     '<div class="stats-hero-pills">'
       +       '<button type="button" class="stats-hero-stat stats-hs-cyan" data-stat="trips">' + _statsSvg('globe','🌍') + ' <strong data-count-up="' + stats.tripsCount + '">' + stats.tripsCount + '</strong> ' + _t('panel.stats.pillTrips', 'Trips') + '</button>'
       +       '<button type="button" class="stats-hero-stat stats-hs-green" data-stat="distance">' + _statsSvg('ruler','📏') + ' <strong data-count-up="' + stats.totalDistance + '">' + stats.totalDistance + '</strong> ' + _t('panel.stats.pillKm', 'Km') + '</button>'
-      +       '<button type="button" class="stats-hero-stat stats-hs-amber" data-stat="elevation">' + ((window.UL_ICONS || {}).svgMountain || '') + ' <strong data-count-up="' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000) : stats.totalElevation) + '">' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation) + '</strong> ' + _t('panel.stats.pillElev', 'Elev') + '</button>'
+      +       '<button type="button" class="stats-hero-stat stats-hs-amber" data-stat="elevation">' + _statsSvg('mountain', ((window.UL_ICONS || {}).svgMountain || '')) + ' <strong data-count-up="' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000) : stats.totalElevation) + '">' + (stats.totalElevation > 1000 ? (stats.totalElevation / 1000).toFixed(1) + 'k' : stats.totalElevation) + '</strong> ' + _t('panel.stats.pillElev', 'Elev') + '</button>'
       +       '<button type="button" class="stats-hero-stat stats-hs-purple" data-stat="weight">' + _statsSvg('backpack','🎒') + ' <strong data-count-up="' + stats.avgBaseWeight.toFixed(1) + '">' + stats.avgBaseWeight.toFixed(1) + '</strong> ' + _t('panel.stats.pillBase', 'Base') + '</button>'
       +     '</div>'
       +     (prog.nextLevel
