@@ -11523,11 +11523,21 @@
     outline-offset: 2px;
   }
   .td-route-more-btn[hidden] { display: none; }
+  /* The bar LIFTS while its menu is open (user report 2026-11-27: the popover
+     rendered behind the rows below it). The menu's own z-index is meaningless
+     if the bar sits in a lower stacking context than the row after it, so the
+     region raises itself for as long as the disclosure is open. */
+  .td-route-bar:has(.td-route-more-menu:not([hidden])) {
+    z-index: 40;
+  }
+  .td-route-bar {
+    overflow: visible;
+  }
   .td-route-more-menu {
     position: absolute;
     right: 0;
     top: calc(100% + 6px);
-    z-index: 60;
+    z-index: 90;
     min-width: 214px;
     padding: 5px;
     display: flex;
@@ -11660,20 +11670,23 @@
     color: var(--text-primary, #f8fafc);
   }
 
-  .td-route-more-menu {
-    position: fixed;
-    z-index: 100080;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 190px;
-    max-width: min(280px, calc(100vw - 24px));
-    padding: 6px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px;
-    background-color: #0f172a;
-    background-image: linear-gradient(var(--surface, transparent), var(--surface, transparent));
-    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
+  /* NO SECOND BORDER: the menu is the one bordered box; the real buttons it
+     holds keep their ids and handlers but lose the chip chrome they wear in the
+     bar, so a row is a row and not a bordered pill inside a bordered card. */
+  .td-route-more-menu > button,
+  .td-route-more-menu .td-route-applied-actions > button {
+    border: 0;
+    box-shadow: none;
+    background: none;
+    height: auto;
+    min-height: 44px;
+  }
+  .td-route-more-menu .td-route-applied-actions {
+    display: contents;
+  }
+  .td-route-more-menu > button.is-primary {
+    background: var(--td-accent, #06b6d4);
+    color: #04141a;
   }
   .td-route-more-menu[hidden] { display: none; }
 
