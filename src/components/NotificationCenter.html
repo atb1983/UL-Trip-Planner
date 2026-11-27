@@ -1126,10 +1126,23 @@
   NotificationCenter.departure = function (trip) {
     if (!trip || (!trip.name && !trip.location)) return false;
     const id = (trip.id || 'depart') + '|' + Date.now();
-    const t = trip.name ? `Trip: ${trip.name}` : 'Your trip';
-    const locSuffix = trip.location ? ` at ${trip.location}` : '';
-    return _send('departure', id, '🚀 Departure Time', t + locSuffix + ' is underway. Safe travels!',
-      { url: TRIP_PANEL_URL });
+    const t = trip.name ? String(trip.name) : '';
+    const loc = trip.location ? String(trip.location) : '';
+    var title = 'Departure Time';
+    var body = t
+      ? (loc ? 'Trip: {trip} at {loc} is underway. Safe travels!' : 'Trip: {trip} is underway. Safe travels!')
+      : (loc ? 'Your trip at {loc} is underway. Safe travels!' : 'Your trip is underway. Safe travels!');
+    try {
+      if (typeof window.globalT === 'function') {
+        var tk = t ? (loc ? 'notif.departure.bodyTripLoc' : 'notif.departure.bodyTrip') : (loc ? 'notif.departure.bodyLoc' : 'notif.departure.body');
+        var gt = window.globalT('notif.departure.title');
+        if (gt && gt !== 'notif.departure.title') title = gt;
+        var gb = window.globalT(tk);
+        if (gb && gb !== tk) body = gb;
+      }
+    } catch (_) {}
+    body = String(body).split('{trip}').join(t).split('{loc}').join(loc);
+    return _send('departure', id, title, body, { url: TRIP_PANEL_URL });
   };
 
   /**
