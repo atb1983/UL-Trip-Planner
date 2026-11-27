@@ -440,6 +440,45 @@ async function runTests() {
       'a stale "collapsed" preference from an older build is ignored');
   });
 
+  await tester.group('4e. Without a map the region collapses and the CTA with it', (t) => {
+    // User report 2026-11-27: "if mapview is not available i.e. no route or no
+    // map plugin … I see the full screen cta offside". The CTA is absolutely
+    // positioned inside the map box, so an undrawn map left it floating over
+    // nothing.
+    const bare = runSandbox({ mapLeaflet: null });
+    const slot = makeNode();
+    bare.mountTripRouteFull(slot, { routeData: ROUTE });
+    t.assert(slot.querySelector('[data-bind="trf-map-expand"]').hidden === true,
+      'no map module → no full-screen CTA floating over the empty box');
+    t.assert(slot.querySelector('[data-bind="trf-map-wrap"]').hidden !== true,
+      'the region itself stays: its own line explains why there is no map');
+
+    // A module that exists but draws nothing (offline) keeps the explanation,
+    // and still has no larger view to offer.
+    const offlineLeaflet = Object.assign({}, realMapPreviewHtml().mapLeaflet, {
+      renderMiniRouteMap() { return false; },
+      destroyMiniRouteMap() {}
+    });
+    const win = runSandbox({ mapLeaflet: offlineLeaflet });
+    const slot2 = makeNode();
+    win.mountTripRouteFull(slot2, { routeData: ROUTE });
+    t.assert(slot2.querySelector('[data-bind="trf-map-wrap"]').hidden !== true,
+      'a route keeps its map region when the module is present (the offline note lives there)');
+    t.assert(slot2.querySelector('[data-bind="trf-map-expand"]').hidden === true,
+      'but nothing was drawn, so the CTA is gone');
+
+    // A drawn route keeps the region — the CTA itself follows the canvas seam.
+    const drawingLeaflet = Object.assign({}, realMapPreviewHtml().mapLeaflet, {
+      renderMiniRouteMap() { return true; },
+      destroyMiniRouteMap() {}
+    });
+    const win2 = runSandbox({ mapLeaflet: drawingLeaflet });
+    const slot3 = makeNode();
+    win2.mountTripRouteFull(slot3, { routeData: ROUTE });
+    t.assert(slot3.querySelector('[data-bind="trf-map-wrap"]').hidden !== true,
+      'a drawn map leaves the region open');
+  });
+
   await tester.group('5. Waypoint rows carry their cumulative km', (t) => {
     const win = runSandbox();
     const slot = makeNode();
