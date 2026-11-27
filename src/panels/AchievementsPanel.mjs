@@ -506,6 +506,8 @@ function _apTripKm(rec, fallback) {
     html += '<div class="stats-badge-grid">';
     for (var bi = 0; bi < badges.length; bi++) {
       var bd = badges[bi];
+      var bName = _t('achievement.' + bd.id + '.name', bd.name || bd.id);
+      var bDesc = _t('achievement.' + bd.id + '.desc', bd.desc || '');
       var cardCls = bd.earned ? 'stats-badge-card earned' : 'stats-badge-card locked';
       var statusCls = bd.earned ? 'stats-badge-status earned' : 'stats-badge-status locked';
       var statusText = bd.earned ? (_achSvg('check','✓') + ' ' + _t('panel.stats.unlocked', 'Unlocked')) : _t('panel.stats.locked', 'Locked');
@@ -514,19 +516,19 @@ function _apTripKm(rec, fallback) {
       // the name says it: it heard "Century Club — Locked" over a card reading
       // 25 / 100 km (audit).
       var cardProg = bd.earned ? null : _badgeProgress(bd, stats);
-      var cardAria = (bd.name || bd.id) + ' \u2014 ' + (bd.earned ? _t('panel.stats.unlocked', 'Unlocked') : _t('panel.stats.locked', 'Locked'))
+      var cardAria = bName + ' \u2014 ' + (bd.earned ? _t('panel.stats.unlocked', 'Unlocked') : _t('panel.stats.locked', 'Locked'))
         + (cardProg ? ', ' + cardProg.cur + ' / ' + cardProg.target + ' ' + cardProg.unit : '');
       // A locked badge keeps its own emblem; the footer status already says
       // "Locked". Printing the same \u{1F512} on every locked card told the
       // user nothing about which badge they were looking at.
-      html += '<div class="' + cardCls + '" style="animation-delay:' + ((bi * 25) % 300) + 'ms" data-badge-idx="' + bi + '" data-cat="' + (bd.cat || 'milestone') + '" data-earned="' + (bd.earned ? 'true' : 'false') + '" data-badge-name="' + _esc(bd.name || bd.id) + '" data-badge-desc="' + _esc(bd.desc || '') + '" role="button" tabindex="0" aria-label="' + _esc(cardAria) + '">'
+      html += '<div class="' + cardCls + '" style="animation-delay:' + ((bi * 25) % 300) + 'ms" data-badge-idx="' + bi + '" data-cat="' + (bd.cat || 'milestone') + '" data-earned="' + (bd.earned ? 'true' : 'false') + '" data-badge-name="' + _esc(bName) + '" data-badge-desc="' + _esc(bDesc) + '" role="button" tabindex="0" aria-label="' + _esc(cardAria) + '">'
         + '<div class="stats-badge-stage">'
         +   '<span class="stats-badge-cat-tag">' + _esc(catInfo.label) + '</span>'
         +   '<span class="stats-badge-emoji" aria-hidden="true">' + (bd.emoji || '\u{1F512}') + '</span>'
         + '</div>'
         + '<div class="stats-badge-body">'
-        +   '<div class="stats-badge-name">' + _esc(bd.name || bd.id) + '</div>'
-        +   '<div class="stats-badge-desc">' + _esc(bd.desc || '') + '</div>'
+        +   '<div class="stats-badge-name">' + _esc(bName) + '</div>'
+        +   '<div class="stats-badge-desc">' + _esc(bDesc) + '</div>'
         +   (cardProg ? _badgeProgressHtml(cardProg) : '')
         + '</div>'
         + '<div class="stats-badge-footer">'
