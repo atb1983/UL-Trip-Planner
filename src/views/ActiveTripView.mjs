@@ -27653,7 +27653,7 @@ function _atTripRouteWaypoints(waypoints, resolvedStops) {
 
 // Mount the trip's route on the canonical map as a VIEWER (read-only). One
 // place owns the props so the opener below stays a sequencing decision.
-function _mountActiveTripRouteViewer(data, resolvedStops) {
+function _mountActiveTripRouteViewer(data, resolvedStops, extraProps) {
   if (typeof window === 'undefined' || !data) return;
   if (!window.globalRightInspector
       || typeof window.globalRightInspector.mountPanel !== 'function') {
@@ -27674,6 +27674,20 @@ function _mountActiveTripRouteViewer(data, resolvedStops) {
     routeFeature: data.routeFeature
   };
   if (data.routeId) { props.routeId = data.routeId; props.routeName = data.routeName; }
+  // Callers that want the route AND a set of places on it (the Nearby Trails
+  // panel: "Ver todos en el mapa") pass them through, so the canonical viewer
+  // is still the ONE map — it just opens with the panel's POI pins already
+  // framed alongside the line (user request 2026-11-27).
+  if (extraProps && typeof extraProps === 'object') {
+    if (Array.isArray(extraProps.focusPois) && extraProps.focusPois.length) {
+      props.focusPois = extraProps.focusPois;
+    }
+    if (extraProps.lat != null && extraProps.lon != null) {
+      props.lat = extraProps.lat;
+      props.lon = extraProps.lon;
+      if (extraProps.name) props.name = String(extraProps.name);
+    }
+  }
   try {
     window.globalRightInspector.mountPanel('map', props, { push: true, fullscreen: true });
   } catch (_) { /* best-effort */ }
@@ -27709,18 +27723,19 @@ function globalOpenTripDesignerEdit() {
   } catch (_) { /* best-effort */ }
 }
 
-function globalOpenActiveTripMap() {
+function globalOpenActiveTripMap(opts) {
   if (typeof window === 'undefined') return;
   var data = globalGetActiveTripRoute();
+  var extra = (opts && typeof opts === 'object') ? opts : null;
   var pending = Array.isArray(data.pendingNames) ? data.pendingNames : [];
-  if (!pending.length) { _mountActiveTripRouteViewer(data, []); return; }
+  if (!pending.length) { _mountActiveTripRouteViewer(data, [], extra); return; }
 
   var resolved = [];
   var opened = false;
   var openOnce = function () {
     if (opened) return;
     opened = true;
-    _mountActiveTripRouteViewer(data, resolved);
+    _mountActiveTripRouteViewer(data, resolved, extra);
   };
   var timer = null;
   if (typeof setTimeout === 'function') timer = setTimeout(openOnce, AT_MAP_RESOLVE_WAIT_MS);
