@@ -2003,6 +2003,9 @@
       }
       return out;
     };
+    var _esc = function (s) {
+      return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    };
     return `
       <div class="pref-section pref-section--apikeys" id="sec-apikeys" data-section="apikeys">
         <div class="pref-section-header">
@@ -2027,7 +2030,7 @@
       var cardState = _apiKeyCardState(info);
       var cardCls = 'pref-api-overview-card' + (cardState.enabled ? '' : ' is-disabled') + (cardState.pro ? ' is-pro' : '');
       var proBadge = cardState.pro
-        ? '<span class="pref-api-overview-pro" title="' + _escHtml(_akT('preferences.api.proFeature', 'Pro feature — upgrade to enable')) + '" data-i18n-title="preferences.api.proFeature">👑 Pro</span>'
+        ? '<span class="pref-api-overview-pro" title="' + _esc(_akT('preferences.api.proFeature', 'Pro feature — upgrade to enable')) + '" data-i18n-title="preferences.api.proFeature">👑 Pro</span>'
         : '';
       // Missing-key state: use a clear '!' warning glyph instead of
       // an ambiguous bullet — the badge reads as "attention needed"
@@ -2044,9 +2047,9 @@
       var cardHtml = '<article class="' + cardCls + '" data-api-overview-card="' + info.keyName + '" data-api-overview-configure="' + info.keyName + '"' + (cardState.enabled ? ' role="button" tabindex="0"' : ' aria-disabled="true"') + '>'
         + '<div class="pref-api-overview-identity">'
         + '<span class="pref-api-overview-icon" aria-hidden="true">' + info.icon + '</span>'
-        + '<span class="pref-api-overview-copy"><strong>' + info.displayName + proBadge + '</strong><small>' + _escHtml(usedByLabel) + '</small></span>'
+        + '<span class="pref-api-overview-copy"><strong>' + info.displayName + proBadge + '</strong><small>' + _esc(usedByLabel) + '</small></span>'
         + '</div>'
-        + '<span class="pref-api-overview-status ' + statusCls + '" data-api-overview-status="' + info.keyName + '" title="' + _escHtml(statusTitle) + '" aria-label="' + _escHtml(statusTitle) + '" aria-hidden="true">' + statusText + '</span>'
+        + '<span class="pref-api-overview-status ' + statusCls + '" data-api-overview-status="' + info.keyName + '" title="' + _esc(statusTitle) + '" aria-label="' + _esc(statusTitle) + '" aria-hidden="true">' + statusText + '</span>'
         + '<span class="pref-chevron" aria-hidden="true"></span>'
         + '</article>';
 
