@@ -9674,6 +9674,14 @@ const TD_ATTR_BRIDGE_DICT = {
     // Peak gust on the wind tile's second line (the steady wind keeps the
     // value line). Same scope as the value above it.
     'designer.env.gusts': 'Gusts {n} km/h',
+    'designer.env.windDetails': 'Wind details',
+    'designer.env.windDetailsAria': 'Open wind details',
+    'designer.env.windSpeed': 'Wind speed',
+    'designer.env.windGustLabel': 'Gusts',
+    'designer.env.windDirection': 'Direction',
+    'designer.env.windHourly': 'Hourly wind',
+    'designer.env.windNoHourly': 'Hourly wind data is not available for this view.',
+    'designer.env.windNoData': 'Wind data is not available yet.',
     // Conditions Preview card (shared bridge — briefing + designer surfaces):
     // keys used by the dynamic render path must live in the canonical dict so
     // tdI18nText resolves outside the designer view too (EN only — the ES
@@ -9684,6 +9692,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.clouds': 'Clouds',
     'designer.env.darkness': 'Darkness left',
     'designer.env.date.aria': 'Select preview day',
+    'designer.env.day': 'Day',
     'designer.env.day.tomorrow': 'tomorrow',
     // Capitalized day words for tdFormatDateSmart (form.mjs) — the leading day
     // of every "Today 06:54"-shaped value (When pill, recommended chip, the
@@ -21907,6 +21916,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.title': 'Condiciones del viaje',
     'designer.env.wind': 'Viento',
     'designer.env.gusts': 'Ráfagas {n} km/h',
+    'designer.env.windDetails': 'Detalles del viento',
+    'designer.env.windDetailsAria': 'Abrir detalles del viento',
+    'designer.env.windSpeed': 'Velocidad del viento',
+    'designer.env.windGustLabel': 'Ráfagas',
+    'designer.env.windDirection': 'Dirección',
+    'designer.env.windHourly': 'Viento por hora',
+    'designer.env.windNoHourly': 'No hay datos de viento por hora para esta vista.',
+    'designer.env.windNoData': 'Todavía no hay datos de viento disponibles.',
     // Conditions Preview card (shared bridge — briefing + designer surfaces).
     'designer.env.afterSunset': 'después de la puesta de sol',
     'designer.env.appliedReturn': 'Regreso fijado a las {time}',
@@ -21914,6 +21931,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.clouds': 'Nubes',
     'designer.env.darkness': 'Oscuridad restante',
     'designer.env.date.aria': 'Seleccionar día de vista previa',
+    'designer.env.day': 'Día',
     'designer.env.day.tomorrow': 'mañana',
     'designer.date.today': 'Hoy',
     'designer.date.tomorrow': 'Mañana',

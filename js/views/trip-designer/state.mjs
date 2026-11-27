@@ -1094,7 +1094,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
              banner's two columns. Boxed tiles inside the hero read as nested
              chrome; a rule between two flat stats does not. -->
         <span class="td-env-wx-metrics">
-            <span class="td-env-wx-tile">
+            <span class="td-env-wx-tile td-env-wx-tile--interactive" data-td-wind-detail="1" role="button" tabindex="0" aria-label="${(window.globalT && window.globalT('designer.env.windDetailsAria', 'Open wind details')) || 'Open wind details'}">
               <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgWind || ''}</span>
               <span class="td-env-wx-tile-body">
                 <span class="td-env-wx-tile-lbl" data-i18n="designer.env.wind">Wind</span>
