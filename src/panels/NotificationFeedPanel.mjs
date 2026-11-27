@@ -327,6 +327,45 @@ function notificationFeedPanelRefresh(slotEl) {
   notificationFeedPanelMount(slotEl);
 }
 
+function _nfLocalizeUpcomingDetail(detail) {
+  var raw = String(detail || '').trim();
+  if (!raw) return '';
+  var parts = raw.split(/\s*·\s*/);
+  var typeKeys = {
+    trip: ['panel.calendar.typeTrip', 'Trip'],
+    business: ['panel.calendar.typeBusiness', 'Business'],
+    race: ['panel.calendar.typeRace', 'Race'],
+    training: ['panel.calendar.typeTraining', 'Training']
+  };
+  var remindKeys = {
+    'day before': ['panel.calendar.remindDayBefore', 'Day before'],
+    'morning of': ['panel.calendar.remindMorningOf', 'Morning of'],
+    'morning of day': ['panel.calendar.remindMorningOf', 'Morning of']
+  };
+  for (var i = 0; i < parts.length; i++) {
+    var p = String(parts[i] || '').trim();
+    if (!p) continue;
+    var low = p.toLowerCase();
+    if (remindKeys[low]) {
+      parts[i] = _nfT(remindKeys[low][0], remindKeys[low][1]);
+      continue;
+    }
+    if (typeKeys[low]) {
+      parts[i] = _nfT(typeKeys[low][0], typeKeys[low][1]);
+      continue;
+    }
+    try {
+      var GK = (typeof window !== 'undefined' && window.GearKit) || null;
+      var meta = GK && typeof GK.actMeta === 'function' ? GK.actMeta(low) : null;
+      if (meta && meta.label) {
+        parts[i] = String(meta.label);
+        continue;
+      }
+    } catch (_) {}
+  }
+  return parts.join(' · ');
+}
+
 // ── Build HTML ────────────────────────────────────────────────────────────
 
 function _buildBodyHtml() {
@@ -366,7 +405,7 @@ function _buildBodyHtml() {
     for (var u = 0; u < upcomingVisible.length; u++) {
       var ev = upcomingVisible[u];
       var cancelLabel = _nfT('notif.feed.cancelReminder', 'Cancel reminder');
-      var detail = String(ev.body || '').trim();
+      var detail = _nfLocalizeUpcomingDetail(String(ev.body || '').trim());
       var upTitle = _nfCleanTitle(ev.title || _nfT('notif.feed.reminderFallback', 'Reminder'));
       uItems.push(''
         + '<div class="notif-feed-upcoming-item">'
