@@ -205,28 +205,28 @@ function _networkConfigBuildBodyHtml() {
   var allowOfflineSupport = mode.allowOfflineSupport !== false;
 
   var statusChart = isOffline
-    ? '<span class="net-cfg-status net-cfg-err">' + _netSvg('plane','✈️') + ' Flight mode active — network requests blocked.</span>'
+    ? '<span class="net-cfg-status net-cfg-err">' + _netSvg('plane','') + ' ' + _netCfgEsc(_netCfgText('network.config.status.flight', 'Flight mode active — network requests blocked.')) + '</span>'
     : (!allowOfflineSupport
-      ? '<span class="net-cfg-status net-cfg-warn">' + _netSvg('phone','📱') + ' Offline support disabled — app requires internet connection.</span>'
+      ? '<span class="net-cfg-status net-cfg-warn">' + _netSvg('phone','') + ' ' + _netCfgEsc(_netCfgText('network.config.status.offlineDisabled', 'Offline support disabled — app requires internet connection.')) + '</span>'
       : (!exposesConn
-        ? '<span class="net-cfg-status net-cfg-warn" title="This browser doesn\'t reveal whether you\'re on WiFi or mobile data (Safari, Firefox private mode, some WebViews). The WiFi-only switch is a best-effort hint here — it may not always be enforced, so data can still load on cellular.">' + _netSvg('info','ℹ️') + ' Can\'t detect your connection type here — WiFi-only is a best-effort hint.</span>'
+        ? '<span class="net-cfg-status net-cfg-warn" title="' + _netCfgEsc(_netCfgText('network.config.status.unknownTypeTitle', 'This browser doesn\'t reveal whether you\'re on WiFi or mobile data. The WiFi-only switch is a best-effort hint here.')) + '">' + _netSvg('info','') + ' ' + _netCfgEsc(_netCfgText('network.config.status.unknownType', 'Can\'t detect your connection type here — WiFi-only is a best-effort hint.')) + '</span>'
         : (!allowMobile && isCellular)
-          ? '<span class="net-cfg-status net-cfg-err">' + _netSvg('warn','⚠️') + ' On cellular — fetches blocked.</span>'
+          ? '<span class="net-cfg-status net-cfg-err">' + _netSvg('warn','') + ' ' + _netCfgEsc(_netCfgText('network.config.status.cellularBlocked', 'On cellular — fetches blocked.')) + '</span>'
           : (!allowMobile)
-            ? '<span class="net-cfg-status net-cfg-warn">' + _netSvg('block','🛑') + ' WiFi-only mode active.</span>'
-            : '<span class="net-cfg-status net-cfg-ok">' + _netSvg('check','✅') + ' All networks allowed.</span>'));
+            ? '<span class="net-cfg-status net-cfg-warn">' + _netSvg('block','') + ' ' + _netCfgEsc(_netCfgText('network.config.status.wifiOnly', 'WiFi-only mode active.')) + '</span>'
+            : '<span class="net-cfg-status net-cfg-ok">' + _netSvg('check','') + ' ' + _netCfgEsc(_netCfgText('network.config.status.allAllowed', 'All networks allowed.')) + '</span>'));
 
   return ''
     + '<div class="net-cfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
     +   '<div class="net-cfg-head">'
-    +     '<span class="net-cfg-head-icon" aria-hidden="true">' + _netSvg('antenna','📡') + '</span>'
+    +     '<span class="net-cfg-head-icon" aria-hidden="true">' + _netSvg('antenna','') + '</span>'
     +     '<div class="net-cfg-head-copy">'
-    +       '<div class="net-cfg-head-kicker">Data &amp; Bandwidth</div>'
-    +       '<div class="net-cfg-head-title">Network Control</div>'
+    +       '<div class="net-cfg-head-kicker">' + _netCfgEsc(_netCfgText('network.config.kicker', 'Data & Bandwidth')) + '</div>'
+    +       '<div class="net-cfg-head-title">' + _netCfgEsc(_netCfgText('network.config.title', 'Network Control')) + '</div>'
     +     '</div>'
     +   '</div>'
-    +   '<div class="net-cfg-intro">Gate data fetches to WiFi only, enable data compression, and review bandwidth. Changes apply immediately across the app.</div>'
+    +   '<div class="net-cfg-intro">' + _netCfgEsc(_netCfgText('network.config.intro', 'Gate data fetches to WiFi only, enable data compression, and review bandwidth. Changes apply immediately across the app.')) + '</div>'
     +   '<div class="net-cfg-status-row">' + statusChart + '</div>'
     +   '<div class="net-cfg-sync" data-net-sync-activity>'
     +     '<div class="net-cfg-breakdown-title" data-net-sync-heading role="heading" aria-level="3" tabindex="-1">' + _netCfgEsc(_netCfgText('shell.network.syncActivity', 'Sync activity')) + '</div>'
@@ -262,17 +262,17 @@ function _networkConfigBuildBodyHtml() {
     +     '</div>'
     +   '</div>'
     +   '<div class="net-cfg-breakdown">'
-    +     '<div class="net-cfg-breakdown-title">Session Usage by Category</div>'
+    +     '<div class="net-cfg-breakdown-title">' + _netCfgEsc(_netCfgText('network.config.usageTitle', 'Session Usage by Category')) + '</div>'
     +     '<div class="net-cfg-breakdown-grid">'
-    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('map','🗺️') + ' Maps</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.map) + '</span></div>'
-    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('cloud','⛅') + ' Weather</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.weather) + '</span></div>'
-    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('plug','🔌') + ' API / Sync</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.api) + '</span></div>'
-    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('image','🖼️') + ' Media</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.media) + '</span></div>'
+    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('map','') + ' ' + _netCfgEsc(_netCfgText('network.config.cat.maps', 'Maps')) + '</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.map) + '</span></div>'
+    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('cloud','') + ' ' + _netCfgEsc(_netCfgText('network.config.cat.weather', 'Weather')) + '</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.weather) + '</span></div>'
+    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('plug','') + ' ' + _netCfgEsc(_netCfgText('network.config.cat.apiSync', 'API / Sync')) + '</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.api) + '</span></div>'
+    +       '<div class="net-cfg-breakdown-item"><span class="net-cfg-cat-label">' + _netSvg('image','') + ' ' + _netCfgEsc(_netCfgText('network.config.cat.media', 'Media')) + '</span><span class="net-cfg-cat-val">' + _formatBytes(byCategory.media) + '</span></div>'
     +     '</div>'
     +   '</div>'
     +   '<div class="net-cfg-actions">'
-    +     '<button type="button" class="net-cfg-action" data-net-action="tracker">' + _netSvg('chart','📊') + ' Open Live Tracker</button>'
-    +     '<button type="button" class="net-cfg-action" data-net-action="reset">' + _netSvg('reset','↺') + ' Reset session</button>'
+    +     '<button type="button" class="net-cfg-action" data-net-action="tracker">' + _netSvg('chart','') + ' ' + _netCfgEsc(_netCfgText('network.config.openTracker', 'Open Live Tracker')) + '</button>'
+    +     '<button type="button" class="net-cfg-action" data-net-action="reset">' + _netSvg('reset','') + ' ' + _netCfgEsc(_netCfgText('network.config.resetSession', 'Reset session')) + '</button>'
     +   '</div>'
     + '</div>';
 }
@@ -304,12 +304,7 @@ function networkConfigPanelMount(slotEl, props) {
           try { window.showOfflineBlockedModal(); } catch (_) {}
         } else if (typeof window.globalShowToast === 'function') {
           try {
-            var toastMsg = 'Offline features disabled — the app will require a connection.';
-            if (typeof window.globalT === 'function') {
-              var translated = window.globalT('network.offlineSupport.toastDisabled');
-              if (translated && translated !== 'network.offlineSupport.toastDisabled') toastMsg = translated;
-            }
-            window.globalShowToast(toastMsg, 'info');
+            window.globalShowToast(_netCfgText('network.offlineSupport.toastDisabled', 'Offline features disabled — the app will require a connection.'), 'info');
           } catch (_) {}
         }
       }
@@ -356,10 +351,10 @@ function _networkConfigFlashSave(scope) {
   if (badge._cfgSaveTimer) { clearTimeout(badge._cfgSaveTimer); badge._cfgSaveTimer = null; }
   badge.hidden = false;
   badge.setAttribute('data-state', 'saving');
-  badge.innerHTML = _netSvg('clock','⏳') + ' Saving…';
+  badge.innerHTML = _netSvg('clock','') + ' ' + _netCfgEsc(_netCfgText('network.config.saving', 'Saving…'));
   badge._cfgSaveTimer = setTimeout(function () {
     badge.setAttribute('data-state', 'saved');
-    badge.innerHTML = _netSvg('check','✓') + ' Saved';
+    badge.innerHTML = _netSvg('check','') + ' ' + _netCfgEsc(_netCfgText('network.config.saved', 'Saved'));
     badge._cfgSaveTimer = setTimeout(function () { badge.hidden = true; }, 1400);
   }, 250);
 }
