@@ -243,6 +243,13 @@
 
 /* The library's file doors (import / export). 28px face over a 44px hit area,
    the same grammar as the place row's ⋯ so the head stays quiet. */
+/* The places' sort row sits under the head, on the same 12px gutter as the
+   head and the list it orders (the routes row lives in the sidebar column,
+   which carries its own padding). */
+.sr-pois-pane .sr-sort-row {
+  padding: 2px 12px 6px;
+}
+
 .sr-pois-head-actions {
   display: inline-flex;
   align-items: center;
