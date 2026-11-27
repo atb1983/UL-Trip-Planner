@@ -155,8 +155,10 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
     ok(dom.items[0].getAttribute('data-notif-read') === 'true',
       'and the row on screen loses its unread state in the same tick');
     ok(!dom.header.hasChild(dom.badge), 'the unread badge is gone from the header');
-    ok(dom.markAll.hidden === true && dom.markAll.style.display === 'none',
-      'the action steps aside when nothing is left to mark');
+    ok(dom.markAll.disabled === true,
+      'the action stays in the header, inert, when nothing is left to mark');
+    ok(!dom.markAll.hidden && dom.markAll.style.display !== 'none',
+      'and is never hidden — the bulk control must not vanish (user request 2026-11-27)');
     await wait(40);
     ok(dom.live.textContent === 'All notifications marked as read',
       'and the result is announced to screen readers (got "' + dom.live.textContent + '")');
@@ -193,9 +195,18 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
     sb.window.NotificationFeed.markAllRead();
     const htmlAfter = sb._buildBodyHtml();
-    ok(!/notif-feed-mark-all/.test(htmlAfter),
-      'with everything read the control is not rendered at all');
-    ok(!/notif-feed-count/.test(htmlAfter), 'nor is the unread badge');
+    ok(/notif-feed-mark-all/.test(htmlAfter),
+      'with everything read the control is still rendered (user request 2026-11-27)');
+    ok(/class="notif-feed-btn notif-feed-mark-all" disabled aria-disabled="true"/.test(htmlAfter),
+      'but inert, so it cannot promise an action with nothing to act on');
+    ok(/notif-feed-btn-lbl">All read</.test(htmlAfter),
+      'and it says what the list is, not what used to be possible');
+    ok(!/notif-feed-count/.test(htmlAfter), 'the unread badge is gone');
+
+    // An empty feed has nothing to mark: no button, no badge.
+    const emptySb = load(makeStorage([]));
+    ok(!/notif-feed-mark-all/.test(emptySb._buildBodyHtml()),
+      'an empty feed does not render the bulk action at all');
   }
 
   // ── cancel all: one action, EVERY queued reminder, after a confirm ──

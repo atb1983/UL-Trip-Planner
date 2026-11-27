@@ -398,10 +398,25 @@ function _buildBodyHtml() {
   // Header: title + unread badge, then the two actions people reach for.
   // Clear-all lives in the footer only — three clear affordances (header,
   // footer, dismiss-all) read as a bug, not a choice.
+  //
+  // Mark-all is rendered for as long as the list has entries (user request
+  // 2026-11-27: "allow me to mark all as read"). It used to disappear with the
+  // last unread item, so the panel's only bulk control vanished exactly when
+  // nobody was looking — and could only be found again by luck after the next
+  // notification arrived. With nothing unread it stays in place, inert and
+  // labelled for the state it is in.
   var headerActions = '';
-  if (unread > 0) {
-    headerActions += '<button type="button" class="notif-feed-btn notif-feed-mark-all" title="' + _nfEscHtml(_nfT('notif.feed.markAllRead', 'Mark all read')) + '" aria-label="' + _nfEscHtml(_nfT('notif.feed.markAllRead', 'Mark all read')) + '">'
-      + _nfSvg('check') + '<span class="notif-feed-btn-lbl">' + _nfEscHtml(_nfT('notif.feed.markAllRead', 'Mark all read')) + '</span></button>';
+  if (total > 0) {
+    var markAllLabel = unread > 0
+      ? _nfT('notif.feed.markAllRead', 'Mark all read')
+      : _nfT('notif.feed.allRead', 'All read');
+    var markAllTitle = unread > 0
+      ? markAllLabel
+      : _nfT('notif.feed.allReadTitle', 'No unread notifications');
+    headerActions += '<button type="button" class="notif-feed-btn notif-feed-mark-all"'
+      + (unread > 0 ? '' : ' disabled aria-disabled="true"')
+      + ' title="' + _nfEscHtml(markAllTitle) + '" aria-label="' + _nfEscHtml(markAllTitle) + '">'
+      + _nfSvg('check') + '<span class="notif-feed-btn-lbl">' + _nfEscHtml(markAllLabel) + '</span></button>';
   }
   headerActions += '<button type="button" class="notif-feed-btn notif-feed-settings" title="' + _nfEscHtml(_nfT('notif.feed.settings', 'Notification settings')) + '" aria-label="' + _nfEscHtml(_nfT('notif.feed.settings', 'Notification settings')) + '">' + _nfSvg('gear') + '</button>';
 
@@ -695,16 +710,26 @@ function _applyReadStateToSlot(slotEl) {
     }
   }
 
-  // Nothing left to mark → the action has nothing to do, so it steps away.
+  // Nothing left to mark → the control stays VISIBLE and goes inert, labelled
+  // for the state it is in (see _buildBodyHtml): a bulk action that vanishes is
+  // findable only by accident. Only a disabled, focused button would drop
+  // focus to the document, so that one case hands focus to the feed itself
+  // (tabindex="-1": reachable, not tabbed).
   var markBtn = slotEl.querySelector('.notif-feed-mark-all');
   if (markBtn && unread === 0) {
     var hadFocus = false;
     try { hadFocus = (typeof document !== 'undefined' && document.activeElement === markBtn); } catch (_) {}
-    markBtn.hidden = true;
-    markBtn.style.display = 'none';
+    markBtn.disabled = true;
+    if (typeof markBtn.setAttribute === 'function') markBtn.setAttribute('aria-disabled', 'true');
+    var doneLabel = _nfT('notif.feed.allRead', 'All read');
+    var doneTitle = _nfT('notif.feed.allReadTitle', 'No unread notifications');
+    if (typeof markBtn.setAttribute === 'function') {
+      markBtn.setAttribute('title', doneTitle);
+      markBtn.setAttribute('aria-label', doneTitle);
+    }
+    var lbl = (typeof markBtn.querySelector === 'function') ? markBtn.querySelector('.notif-feed-btn-lbl') : null;
+    if (lbl) lbl.textContent = doneLabel;
     if (hadFocus) {
-      // Hiding the focused control would drop focus to the document; hand it
-      // to the feed itself (tabindex="-1", so it is reachable but not tabbed).
       var feed = slotEl.querySelector('.notif-feed');
       if (feed && typeof feed.focus === 'function') { try { feed.focus(); } catch (_) {} }
     }

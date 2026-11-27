@@ -90,6 +90,19 @@
   outline: 2px solid rgba(6, 182, 212, 0.55);
   outline-offset: 2px;
 }
+/* Mark-all stays in the header with nothing left to mark: present, but plainly
+   inert rather than hidden (see _buildBodyHtml). */
+.notif-feed-btn:disabled,
+.notif-feed-btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+.notif-feed-btn:disabled:hover,
+.notif-feed-btn[aria-disabled='true']:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-secondary, #94a3b8);
+}
 .notif-feed-btn svg {
   flex-shrink: 0;
 }
