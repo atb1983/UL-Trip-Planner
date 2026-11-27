@@ -1315,6 +1315,64 @@ async function runTests() {
       'and the loaded stops are listed');
   });
 
+  await tester.group('trip details: the Route tab reads like a watch — stats, map, profile, splits', (t) => {
+    // User request 2026-11-27: "we need a map of the route, and a graph of the
+    // elevation and similar info" — the tab carried a line, a profile and a
+    // distance, but nothing that answered "how far, how long, how fast, how much
+    // climbing", and no per-kilometre read at all.
+    const savedRoute = {
+      id: 'r-split',
+      name: 'Split Loop',
+      distance: 6.45,
+      waypoints: [
+        { name: 'Trailhead', lat: 34.13, lon: -118.29 },
+        { name: 'Finish', lat: 34.16, lon: -118.31 },
+      ],
+      routeFeature: {
+        type: 'Feature',
+        geometry: {
+          type: 'LineString',
+          // [lon, lat, elev] — climbs, drops and climbs again, so every split
+          // row has both a gain and a drop to report.
+          coordinates: [
+            [-118.29, 34.13, 100], [-118.295, 34.135, 160], [-118.30, 34.14, 100],
+            [-118.305, 34.145, 170], [-118.31, 34.15, 110], [-118.305, 34.155, 180],
+            [-118.31, 34.16, 120],
+          ],
+        },
+      },
+    };
+    const sb = buildSandbox({ localStorage: { td_saved_routes: JSON.stringify([savedRoute]) } });
+    vm.runInContext(stripEsm(summaryWidgetSrc), sb);
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    vm.runInContext(stripEsm(fs.readFileSync(path.join(__dirname, '../../../js/route-ui-helpers.mjs'), 'utf8')), sb);
+    const trip = {
+      name: 'Split Ridge',
+      // 27:12 of recorded moving time, the way the journal logs it (hours).
+      days: { D1: { movingTime: 0.45333 } },
+      missionParams: {
+        origin: 'Start', originLat: 34.13, originLon: -118.29,
+        routeId: 'r-split', durationDays: 1,
+      },
+    };
+    const slot = buildMockSlot();
+    sb.window.mountJournalFull(slot, { mode: 'summary', readOnly: true, trip, tab: 'route' });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('jfd-route-stats') !== -1, 'the stat strip is rendered');
+    t.assert(html.indexOf('6.45') !== -1, 'the distance the route measured is stated');
+    t.assert(html.indexOf('27:12') !== -1,
+      'the moving time the journal logged is a clock, not hours (got ' + ((html.match(/jfd-rs[\s\S]{0,160}/) || [''])[0].slice(0, 160)) + ')');
+    t.assert(html.indexOf('4:13') !== -1, 'the pace follows from that pair (27:12 over 6.45 km)');
+    t.assert(html.indexOf('Elevation') !== -1, 'the climb has a chip');
+    t.assert(html.indexOf('jfd-elev') !== -1, 'the elevation graph is still drawn');
+    t.assert(html.indexOf('jfd-splits') !== -1, 'the split table is rendered');
+    t.assert(html.indexOf('>0.45<') !== -1, 'the last partial kilometre is labelled by its width');
+    t.assert(html.indexOf('<th scope="col">Pace') === -1,
+      'no pace column: nothing timed a kilometre, so the table does not pretend to know');
+    t.assert(html.indexOf('Per-kilometre pace needs a recorded track') !== -1,
+      'and the note says why the pace column is missing');
+  });
+
   await tester.group('trip details: per-day Briefing tabs narrow forecast + Day Detail facts', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(summaryWidgetSrc), sb);
