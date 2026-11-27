@@ -5403,7 +5403,7 @@ function mountTripDialerWidget(slotEl, props) {
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextGear',
         'Pack {n} remaining gear item(s).', { n: needsAttention });
       whatsNextActionHtml = '<div class="tp-wn-actions">'
-        + '<button type="button" class="tp-btn-action" id="tp-act-wn-pack" title="Pack all items">⚡ Pack All</button>'
+        + '<button type="button" class="tp-btn-action" id="tp-act-wn-pack" title="' + _t(locale, 'dashboard.widget.tripDialer.packAllTitle', 'Pack all items') + '">⚡ ' + _t(locale, 'dashboard.widget.tripDialer.packAll', 'Pack All') + '</button>'
         + '</div>';
     } else {
       whatsNextIcon = '🌤️';
