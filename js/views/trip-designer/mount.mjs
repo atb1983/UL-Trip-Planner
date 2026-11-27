@@ -671,15 +671,14 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     tdWirePresetPopovers(canvasEl);
     // Whole-component toggle (collapsed only): when the banner is collapsed,
     // tapping ANYWHERE on the card — padding and gaps included — re-expands
-    // it. Exclusions: the header row (owns its own clicks), the Next-step
-    // callout (status text pointing at the sections, not a toggle) and ANY
-    // button — a preset-chip click already collapses the banner synchronously
-    // in the pick flow, and the bubbled event must not re-expand it.
+    // it. Exclusions: the header row (owns its own clicks) and ANY button — a
+    // preset-chip click already collapses the banner synchronously in the pick
+    // flow, and the bubbled event must not re-expand it.
     var presetBanner = canvasEl.querySelector('#td-presets-banner');
     if (presetBanner) {
       presetBanner.addEventListener('click', function (e) {
         if (!presetBanner.classList.contains('collapsed')) return;
-        if (e.target && e.target.closest && e.target.closest('button, #td-presets-toggle, #td-next-step')) return;
+        if (e.target && e.target.closest && e.target.closest('button, #td-presets-toggle')) return;
         tdTogglePresetsBanner(canvasEl);
       });
     }

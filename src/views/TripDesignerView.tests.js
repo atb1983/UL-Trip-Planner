@@ -6943,34 +6943,31 @@ async function runTests() {
   });
 
   // Group 23d2 — Preset-first A1→A2 handoff: after a preset pick with
-  // missing required sections, the Next-step callout appears ("Next — fill
-  // the highlighted sections") and the FIRST missing section gets the
-  // pulsing .td-next-target ring + NEXT tag. Filling everything hides the
-  // callout and clears the target. A fresh/Reset roadmap shows neither.
-  await tester.group('preset-first handoff: Next-step callout + first-missing-section target ring', (t) => {
+  // missing required sections, the FIRST missing section gets the pulsing
+  // .td-next-target ring. Filling everything clears it. The "Next — fill the
+  // highlighted sections" strip and the header's NEXT tag are RETIRED (user
+  // request 2026-11-27: "remove the NEXT cta"): the ring alone marks the
+  // target, so nothing is left that announces a control it does not have.
+  await tester.group('preset-first handoff: first-missing-section target ring (no NEXT strip)', (t) => {
     const i18n = minimalI18nDict();
     const sb = buildSandbox({ overrides: { i18nDict: i18n } });
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const st = sb.sandbox.window.__tripDesignerState;
 
-    // (a) Static: callout markup + i18n key + CSS present.
-    t.assert(/#td-next-step/.test(mjsSrc) && /td-next-step-text/.test(mjsSrc)
-      && /role="status"/.test(mjsSrc),
-      'template has the Next-step callout with its text bind + status role');
-    t.assert(/'designer\.nextstep\.label'/.test(htmlSrc),
-      'i18nDict has designer.nextstep.label (EN/ES via Group 2 key check)');
-    t.assert(/\.td-next-step \{/.test(htmlSrc)
-      && /tdNextTargetPulse/.test(htmlSrc)
-      && /content: 'NEXT ↓'/.test(htmlSrc)
+    // (a) Static: the strip is gone from the template, the CSS and the dict;
+    // the ring that replaces it is still styled.
+    t.assert(!/td-next-step/.test(mjsSrc),
+      'the template no longer ships the Next-step strip');
+    t.assert(!/td-next-step/.test(htmlSrc) && !/designer\.nextstep\.label/.test(htmlSrc),
+      'its CSS rules and copy are retired with it');
+    t.assert(!/content: 'NEXT ↓'/.test(htmlSrc),
+      'and no section header wears a NEXT tag (the ring is the whole marker)');
+    t.assert(/tdNextTargetPulse/.test(htmlSrc)
       && /\.td-form-section\.td-section-flash \{[\s\S]*?animation: tdSectionFlash/.test(htmlSrc),
-      'css styles the callout + pulsing next-target ring + NEXT tag (scroll flash outranks the pulse)');
+      'css keeps the pulsing next-target ring (scroll flash outranks the pulse)');
 
-    // (b) Fresh roadmap (no starting point): no callout, no target.
-    const callout = sb.canvas.querySelector('#td-next-step');
-    const textEl = sb.canvas.querySelector('#td-next-step-text');
-    t.assert(callout && callout.getAttribute('hidden') !== null,
-      'fresh roadmap: Next-step callout hidden');
+    // (b) Fresh roadmap (no starting point): no target.
     const where0 = sb.canvas.querySelector('#td-sec-where');
     t.assert(where0 && !where0.classList.contains('td-next-target'),
       'fresh roadmap: no section carries the next-target ring');
@@ -6988,21 +6985,15 @@ async function runTests() {
     sb.sandbox.tdRefreshNextStep(sb.canvas, st);
 
     const where = sb.canvas.querySelector('#td-sec-where');
-    t.assert(callout && callout.getAttribute('hidden') !== null,
-      'missing required section → Next-step CTA stays hidden');
-    t.assert(textEl && textEl.textContent === '',
-      'hidden Next-step CTA has no text (got: ' + (textEl && textEl.textContent) + ')');
     t.assert(where && where.classList.contains('td-next-target'),
       'first missing section (Where) carries the pulsing next-target ring');
     const what = sb.canvas.querySelector('#td-sec-what');
     t.assert(what && !what.classList.contains('td-next-target'),
       'filled sections do NOT carry the next-target ring');
 
-    // (d) Fill origin → callout hides + target clears on refresh.
+    // (d) Fill origin → the target clears on refresh.
     st.origin = 'Lone Pine, CA';
     sb.sandbox.tdRefreshCompletion(sb.canvas, st);
-    t.assert(callout && callout.getAttribute('hidden') !== null,
-      'all required filled → Next-step callout hides again');
     t.assert(where && !where.classList.contains('td-next-target'),
       'all required filled → next-target ring clears');
   });
@@ -7274,15 +7265,14 @@ async function runTests() {
     t.assert(toggleBtn.getAttribute('aria-expanded') === 'true', 'aria-expanded is true when re-expanded');
 
     // Whole-component toggle (user request): when collapsed, ANY tap on the
-    // banner card re-expands it — the header row still owns its own clicks,
-    // and the Next-step callout is status text pointing at the sections.
+    // banner card re-expands it — the header row still owns its own clicks.
     // Static: the banner-level listener guards on .collapsed + excludes the
-    // header, callout and ALL buttons (a preset-chip click collapses the
-    // banner synchronously in the pick flow — the bubbled event must never
-    // re-expand it); CSS shows the pointer affordance on the card.
+    // header and ALL buttons (a preset-chip click collapses the banner
+    // synchronously in the pick flow — the bubbled event must never re-expand
+    // it); CSS shows the pointer affordance on the card.
     t.assert(/presetBanner\.addEventListener\('click', function \(e\) \{[^}]*?presetBanner\.classList\.contains\('collapsed'\)/.test(mjsSrc)
-      && /closest\('button, #td-presets-toggle, #td-next-step'\).*return;/.test(mjsSrc),
-      'collapsed banner is a whole-card tap target (header + next-step + buttons excluded)');
+      && /closest\('button, #td-presets-toggle'\).*return;/.test(mjsSrc),
+      'collapsed banner is a whole-card tap target (header + buttons excluded)');
     t.assert(/\.presets-banner\.collapsed \{\s*cursor: pointer;/.test(htmlSrc),
       'collapsed banner shows the pointer affordance (whole card is a toggle)');
     // Runtime: collapse via the header, then a card tap (mock passes {} —
@@ -22306,18 +22296,12 @@ async function runTests() {
       && /'designer\.when\.rec\.durationAria': 'Mejor regreso'/.test(recDictSrc),
       'its accessible name matches the visible words (label in name)');
 
-    // ── (4) The Next-step strip's trailing arrow no longer borrows the
-    //        EXPANDER's chevron. In this banner `▾` is the section-header /
-    //        banner-toggle affordance (`.td-sec-chevron`), and the strip is a
-    //        role="status" line deliberately excluded from the collapsed
-    //        banner's click-anywhere re-expand — so a chevron on it advertised
-    //        a control that does not exist.
-    t.assert(/<span class="td-next-step-arrow" aria-hidden="true">⬇<\/span>/.test(mjsSrc),
-      'the strip points down with a ⬇, like its leading cue');
-    t.assert(!/<span class="td-next-step-arrow"[^>]*>▾<\/span>/.test(mjsSrc),
-      'it no longer wears the expander chevron');
-    t.assert(/closest\('button, #td-presets-toggle, #td-next-step'\)/.test(mountSrc),
-      'and it is still excluded from the banner re-expand (a status line, not a toggle)');
+    // ── (4) The Next-step strip is retired (user request 2026-11-27), so the
+    //        banner's click-anywhere guard names only the header and buttons.
+    t.assert(!/td-next-step/.test(mjsSrc) && !/td-next-step/.test(htmlSrc),
+      'no Next-step strip is left in the template or its styles');
+    t.assert(/closest\('button, #td-presets-toggle'\)/.test(mountSrc),
+      'the banner re-expand excludes the header and buttons, and nothing else');
   });
 
   // ─── The activity group's keyboard contract. Five role="radio" buttons in a
