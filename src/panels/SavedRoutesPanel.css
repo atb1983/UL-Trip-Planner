@@ -288,9 +288,26 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
   font-size: 13px;
   line-height: 1;
+  color: var(--text-tertiary, #94a3b8);
 }
+.sr-poi-ico .sr-svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+/* Type tints, the same vocabulary the notification feed and the map's POI
+   chips use (user request 2026-11-27: "stroke svgs and tint colors here too"). */
+.sr-poi-ico.is-tint-accent { color: var(--accent, #06b6d4); background: rgba(6, 182, 212, 0.14); }
+.sr-poi-ico.is-tint-info { color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
+.sr-poi-ico.is-tint-success { color: var(--success, #10b981); background: rgba(16, 185, 129, 0.14); }
+.sr-poi-ico.is-tint-warning { color: var(--warning, #f59e0b); background: rgba(245, 158, 11, 0.14); }
+.sr-poi-ico.is-tint-purple { color: #a78bfa; background: rgba(167, 139, 250, 0.14); }
+.sr-poi-ico.is-tint-critical { color: var(--critical, #ef4444); background: rgba(239, 68, 68, 0.14); }
 
 .sr-poi-body {
   grid-area: body;
@@ -319,22 +336,40 @@
 }
 
 .sr-poi-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
   font-size: 10px;
   color: var(--text-tertiary, #94a3b8);
+}
+/* How far the place is from the walker's base — a second fact, in its own
+   span, so the type label and the distance can each ellipsize. */
+.sr-poi-dist {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+}
+.sr-poi-dist::before {
+  content: '';
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.6;
 }
 
 .sr-poi-type-label.is-none {
   opacity: 0.7;
 }
 
-.sr-poi-actions {
+/* One ⋯ per place: the row's doors live in a popover now, so the name keeps
+   the width three buttons used to take (user request 2026-11-27). */
+.sr-poi-overflow {
   grid-area: actions;
-  display: inline-flex;
-  gap: 2px;
-}
-
-.sr-poi-btn {
-  /* 28px faces over a 44px hit area — the row is compact, the target is not. */
+  /* 28px face over a 44px hit area — the row is compact, the target is not. */
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -346,34 +381,91 @@
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-secondary, #cbd5e1);
-  font-size: 12px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1;
   cursor: pointer;
 }
-
-.sr-poi-btn::after {
+.sr-poi-overflow::after {
   content: '';
   position: absolute;
   inset: -8px;
 }
-
-.sr-poi-btn:hover {
+.sr-poi-overflow:hover {
   background: rgba(255, 255, 255, 0.1);
   color: var(--text-primary, #f8fafc);
 }
-
-.sr-poi-btn:focus-visible {
+.sr-poi-overflow[aria-expanded='true'] {
+  border-color: rgba(6, 182, 212, 0.5);
+  color: var(--accent, #06b6d4);
+}
+.sr-poi-overflow:focus-visible {
   outline: 2px solid var(--accent, #06b6d4);
   outline-offset: 2px;
 }
 
-.sr-poi-btn.danger:hover {
-  border-color: rgba(239, 68, 68, 0.5);
-  color: var(--critical, #ef4444);
+/* The floating menu itself (appended to <body>, never clipped by the pane). */
+.sr-poi-menu {
+  min-width: 178px;
+  padding: 6px;
+  gap: 2px;
 }
-
-.sr-poi-btn .ul-ico-svg {
+.sr-poi-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary, #f8fafc);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+.sr-poi-menu-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.sr-poi-menu-ico .sr-svg {
   width: 13px;
   height: 13px;
+  display: block;
+}
+.sr-poi-menu-item.is-tint-accent .sr-poi-menu-ico { color: var(--accent, #06b6d4); background: rgba(6, 182, 212, 0.14); }
+.sr-poi-menu-item.is-tint-warning .sr-poi-menu-ico { color: var(--warning, #f59e0b); background: rgba(245, 158, 11, 0.14); }
+.sr-poi-menu-item.is-tint-critical .sr-poi-menu-ico { color: var(--critical, #ef4444); background: rgba(239, 68, 68, 0.14); }
+.sr-poi-menu-item:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.sr-poi-menu-item.is-danger {
+  color: #fca5a5;
+}
+.sr-poi-menu-item.is-danger:hover {
+  background: rgba(239, 68, 68, 0.12);
+}
+.sr-poi-menu-item:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: -2px;
+}
+.sr-poi-menu-divider {
+  height: 1px;
+  margin: 4px 2px;
+  background: rgba(255, 255, 255, 0.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sr-poi-menu-item { transition: none; }
 }
 
 .sr-poi-type-row {
