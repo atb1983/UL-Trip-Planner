@@ -3054,7 +3054,7 @@
         + '<span class="gc-analytics-toggle-chev" aria-hidden="true">▾</span>'
         + '</button>'
         + '<div class="gc-analytics' + (_gcAnalyticsCollapsed ? ' gc-analytics--collapsed' : '') + '" id="gc-analytics-body">'
-        + '<div class="gc-analytics-donut-card">'
+        + '<div class="gc-analytics-donut-card" style="--donut-tint:' + _esc(_catColor(catByWeight[0] || 'Other')) + ';">'
         + '<div class="gc-analytics-donut-ring" style="--ring-bg:' + categoryRingBg + ';">'
         + '<div class="gc-analytics-donut-center"><div class="gc-analytics-donut-val">' + totalKg + '</div><div class="gc-analytics-donut-label">kg</div></div>'
         + '</div>'
@@ -3062,8 +3062,23 @@
         // Library facts only — no base/worn split or load verdict, because a
         // trip carries a subset of this closet rather than the whole library.
         + '<div class="gc-analytics-donut-pills">'
-        + '<span class="gc-badge gc-badge--cat"><span class="gc-badge-ico" aria-hidden="true">' + _gcSvg('svgBox', _GC_SVG_BACKPACK) + '</span> ' + catList.length + ' ' + _t('panel.gearCloset.categories', 'categories') + '</span>'
-        + '<span class="gc-badge gc-badge--cat"><span class="gc-badge-ico" aria-hidden="true">' + _gcSvg('svgScale', _GC_SVG_WEIGHT) + '</span> ' + _fmtWeight(avgItemWeight) + ' ' + _t('panel.gearCloset.avgItem', 'avg item') + '</span>'
+        + '<span class="gc-badge gc-badge--cat gc-badge--tint" style="--badge-c:var(--donut-tint)"><span class="gc-badge-ico" aria-hidden="true">' + _gcSvg('svgGrid', _GC_SVG_GRID) + '</span> ' + catList.length + ' ' + _t('panel.gearCloset.categories', 'categories') + '</span>'
+        + '<span class="gc-badge gc-badge--cat gc-badge--tint" style="--badge-c:#a78bfa"><span class="gc-badge-ico" aria-hidden="true">' + _gcSvg('svgScale', _GC_SVG_WEIGHT) + '</span> ' + _fmtWeight(avgItemWeight) + ' ' + _t('panel.gearCloset.avgItem', 'avg item') + '</span>'
+        + '</div>'
+        + '<div class="gc-analytics-donut-legend" aria-label="' + _esc(_t('panel.gearCloset.topCategories', '📊 Top Categories').replace(/^📊\s*/, '')) + '">'
+        + (function () {
+            var legend = '';
+            var maxLegend = Math.min(catByWeight.length, 5);
+            for (var li = 0; li < maxLegend; li++) {
+              var lc = catByWeight[li];
+              var lColor = _catColor(lc);
+              legend += '<span class="gc-analytics-donut-legend-item" style="--legend-c:' + _esc(lColor) + '" title="' + _esc(_catLabel(lc)) + '">'
+                + '<span class="gc-analytics-donut-legend-ico" aria-hidden="true">' + _catIcon(lc) + '</span>'
+                + '<span class="gc-analytics-donut-legend-lbl">' + _esc(_catLabel(lc)) + '</span>'
+                + '</span>';
+            }
+            return legend;
+          })()
         + '</div>'
         + '</div>'
         + '</div>'
