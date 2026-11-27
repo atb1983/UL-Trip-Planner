@@ -378,10 +378,7 @@ function _apTripKm(rec, fallback) {
     // hero's own numbers (Earned, the same 6%, categories) in 60px of height,
     // so it is gone; the full view keeps those readings where they can be
     // read together. ──
-    var html = '<div class="sheet-condensed stats-container">'
-      + '<div class="panel-data-status achievements-data-status" role="status" aria-live="polite">'
-      + _esc(_t('panel.stats.achievementsLocal', 'Progress available offline from this device'))
-      + '</div>';
+    var html = '<div class="sheet-condensed stats-container">';
 
     html += '<div class="stats-condensed-hero panel-hero-tinted panel-hero-tint--yellow">'
       + '<div class="stats-condensed-top">'
