@@ -17463,6 +17463,23 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(pastStartedHost.innerHTML.indexOf('Start time passed') === -1
     && !/at-tl-row is-late/.test(pastStartedHost.innerHTML),
     'a trip that DID start needs no late warning beside its own start row');
+  // A STARTED TRIP IS NOT COUNTING DOWN (user report 2026-11-27: the walk had
+  // begun at 20:11, yet the log read "Inicio previsto · … · Empieza en 7m" for
+  // a plan at 20:20). The `started` row is the departure; the planned row stays
+  // as the record of where it began, and becomes the door to the first stop's
+  // check-in — the next thing there is to log.
+  var earlyStartedHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? earlyStartedHost : null; } },
+    FUTURE_START, CS);
+  tester.assert(earlyStartedHost.innerHTML.indexOf('Starts in') === -1,
+    'a trip already under way states no countdown to its planned start (got '
+      + earlyStartedHost.innerHTML.slice(0, 500) + ')');
+  tester.assert(!/at-tl-row is-pending[^>]*data-at-tl-kind="plannedStart"/.test(earlyStartedHost.innerHTML),
+    'and its planned-start row is not painted as a pending event');
+  tester.assert(/data-at-tl-kind="plannedStart"[^>]*data-at-tl-checkin=/.test(earlyStartedHost.innerHTML),
+    'the started trip turns that row into the first-stop check-in door (got '
+      + String(earlyStartedHost.innerHTML).slice(0, 600) + ')');
 
   // Round trip: no destination in the plan -> the seam's return leg is the end
   // of the route, stated with its ETA rather than silently dropped.

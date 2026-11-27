@@ -6018,7 +6018,9 @@ async function runTests() {
   // A read-only viewer attaches no POI store, so the places its CALLER pointed
   // at (`focusPois`) are the pins it draws — the route preview's POIs must not
   // vanish when the same map opens fullscreen (user report 2026-11-27).
-  t.assert(/var pointed = _readOnlyMode \? _focusPois : \[\];/.test(mpBootSrc)
+  // ...and the markers switch governs them too (user report 2026-11-27: the
+  // read-only toggle hid the rows while these pins stayed on the map).
+  t.assert(/var pointed = \(_readOnlyMode && _poisVisible\) \? _focusPois : \[\];/.test(mpBootSrc)
     && /for \(var fp = 0; fp < pointed\.length; fp\+\+\) \{[\s\S]{0,600}?if \(seen\[pKey\]\) continue;/.test(mpBootSrc)
     && /focusPois[\s\S]{0,300}?pointType: \(fpSrc && fpSrc\.pointType\)/.test(mpBootSrc),
     'a read-only viewer pins the caller\u2019s places (typed, one pin per coordinate)');
@@ -7921,11 +7923,19 @@ async function runTests() {
   t.assert(viewerPoisHtml.indexOf('Rio mirador') !== -1
     && viewerPoisHtml.indexOf('Casa rural') !== -1,
     'the viewer\u2019s POIs tab LISTS the places on its map (it used to sit empty)');
-  t.assert(viewerPoisHtml.indexOf('role="button"') === -1
-    && viewerPoisHtml.indexOf('mp-poi-rename-btn') === -1
+  // A viewer row is a DOOR to its pin (user request 2026-11-27: "tapping this
+  // should center the map into that selected POI"), so it carries the same
+  // role/tab keys plus the coordinate pair the press needs — and still none of
+  // the editor's controls: no rename/delete, no POI-library ids.
+  t.assert(viewerPoisHtml.indexOf('role="button"') !== -1
+    && viewerPoisHtml.indexOf('tabindex="0"') !== -1
+    && viewerPoisHtml.indexOf('data-poi-lat=') !== -1
+    && viewerPoisHtml.indexOf('data-poi-lon=') !== -1,
+    '...as read-only DOORS: role + tabindex + the coordinates the press flies to');
+  t.assert(viewerPoisHtml.indexOf('mp-poi-rename-btn') === -1
     && viewerPoisHtml.indexOf('mp-poi-delete-btn') === -1
     && viewerPoisHtml.indexOf('data-poi-id') === -1,
-    '...as read-only rows: no role, no \u270e/\ud83d\uddd1 actions, no POI-library ids');
+    '...and still no \u270e/\ud83d\uddd1 actions and no POI-library ids');
   t.equal(!!viewerPois && viewerPois.classList.contains('mp-list-empty'), false,
     '...so the list is no longer marked empty');
   t.assert(viewerHtml.indexOf('id="mp-poi-search"') === -1,

@@ -113,15 +113,18 @@
     + '.trf-map .tr-poi-tip{font:800 10px/1.3 Inter,system-ui,sans-serif;padding:3px 6px}'
     + '.trf-map-empty{display:none;align-items:center;justify-content:center;height:105px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);color:var(--text-tertiary,#64748b);font-size:10px}'
     // Waypoint rows — the card's pills, given the room to be a real list.
-    + '.trf-wps{display:flex;flex-direction:column;gap:5px}'
-    + '.trf-wp{display:flex;align-items:center;gap:9px;padding:7px 9px;border:1px solid rgba(255,255,255,0.07);border-radius:9px;background:rgba(255,255,255,0.025)}'
-    + '.trf-wp--current{border-color:rgba(6,182,212,0.42);background:rgba(6,182,212,0.09)}'
-    + '.trf-wp--done{border-color:rgba(16,185,129,0.3);background:rgba(16,185,129,0.07)}'
-    + '.trf-wp-idx{flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:9px;font-weight:850;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.1)}'
-    + '.trf-wp--done .trf-wp-idx{color:#d1fae5;background:rgba(16,185,129,0.22);border-color:rgba(16,185,129,0.45)}'
-    + '.trf-wp--current .trf-wp-idx{color:#cffafe;background:rgba(6,182,212,0.24);border-color:rgba(6,182,212,0.5)}'
+    + '.trf-wps{display:flex;flex-direction:column;gap:6px}'
+    // A stop is a ROW of text on the panel, not a card inside the card (user
+    // report 2026-11-27: the list read as boxes stacked in a box). No outline:
+    // the current stop is stated by its tint and a 2px accent rule on the left.
+    + '.trf-wp{display:flex;align-items:center;gap:10px;padding:8px 10px;border:0;border-radius:10px;background:rgba(255,255,255,0.025)}'
+    + '.trf-wp--current{background:rgba(6,182,212,0.08);box-shadow:inset 2px 0 0 rgba(6,182,212,0.75)}'
+    + '.trf-wp--done{background:rgba(16,185,129,0.07)}'
+    + '.trf-wp-idx{flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:9px;font-weight:850;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.07);border:0}'
+    + '.trf-wp--done .trf-wp-idx{color:#d1fae5;background:rgba(16,185,129,0.22)}'
+    + '.trf-wp--current .trf-wp-idx{color:#cffafe;background:rgba(6,182,212,0.24)}'
     + '.trf-wp-body{flex:1;min-width:0}'
-    + '.trf-wp-name{font-size:11.5px;font-weight:750;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.trf-wp-name{font-size:12px;font-weight:750;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.trf-wp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0;font-size:9px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:1px;line-height:1.3}'
     // The third line (time + schedule) gets a hair more air than the second, so
     // the three read as name / ground / time rather than one wrapped sentence.
@@ -133,35 +136,49 @@
     + '.trf-meta-ico{display:inline-flex;align-items:center;flex:0 0 auto;color:var(--text-tertiary,#64748b)}'
     + '.trf-meta-ico .ul-ico-svg{display:block;width:10px;height:10px;stroke:currentColor}'
     + '.trf-meta-sep{display:inline-flex;align-items:center;color:var(--text-tertiary,#64748b)}'
-    + '.trf-wp-state{flex:0 0 auto;font-size:9px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase}'
+    // Sentence case, no tracking (user report 2026-11-27): shouted uppercase
+    // beside the button made the row look like two competing controls.
+    + '.trf-wp-state{flex:0 0 auto;font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}'
     + '.trf-wp--done .trf-wp-state{color:var(--success,#10b981)}'
     + '.trf-wp--current .trf-wp-state{color:var(--accent,#06b6d4)}'
     // Check-in — the same write the Active Trip route tab performs, offered on
     // every stop that has not been checked in yet (user request: check in from
     // this panel too). 44px floor on the hit box, 28px visual pill.
-    + '.trf-wp-checkin{flex:0 0 auto;min-height:44px;padding:0 10px;position:relative;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(16,185,129,0.42);border-radius:8px;background:rgba(16,185,129,0.12);color:var(--success,#10b981);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
-    + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.2)}'
+    // 44px hit area, filled face (user report 2026-11-27): the log action is the
+    // row's one filled control, so it no longer needs a border plus uppercase to
+    // be found — and sentence case keeps it from shouting at "Estás aquí".
+    + '.trf-wp-checkin{flex:0 0 auto;min-height:44px;padding:0 14px;position:relative;display:inline-flex;align-items:center;gap:4px;border:0;border-radius:8px;background:rgba(16,185,129,0.18);color:#a7f3d0;font-family:inherit;font-size:10.5px;font-weight:800;letter-spacing:0.1px;text-transform:none;cursor:pointer}'
+    + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.28);color:#d1fae5}'
     // The nearby-place row under a stop (user request 2026-11-27): what the
     // place IS, its name, how far it sits, and the two doors it needs. Sits
     // inside the stop's own body, so it reads as that stop's detail, not as a
     // second stop.
-    + '.trf-wp-poi{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;padding:5px 7px;border-radius:8px;background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.24)}'
-    + '.trf-wp-poi-ico{flex:0 0 auto;display:inline-flex;color:var(--accent,#06b6d4)}'
+    // ONE line of detail under the stop (user report 2026-11-27: the nearby-place
+    // row wrapped to three lines and its box + tinted fill made a second card
+    // inside the stop). It is a caption: pin, sentence, one quiet door.
+    + '.trf-wp-poi{display:flex;align-items:center;gap:6px;margin-top:5px;padding:0;border:0;background:none;min-width:0}'
+    + '.trf-wp-poi-ico{flex:0 0 auto;display:inline-flex;align-items:center;color:var(--text-tertiary,#94a3b8);font-size:11px}'
     // The line WRAPS instead of ellipsing: the count, the type, the name and
     // the distance are one sentence, and a truncation that hides the distance
     // hides the reason the row exists. It may not push the Map button off the
     // card either, so the text column shrinks and wraps above it.
-    + '.trf-wp-poi-txt{flex:1 1 130px;min-width:0;font-size:10.5px;line-height:1.35;color:var(--text-secondary,#cbd5e1);overflow-wrap:anywhere}'
-    + '.trf-wp-poi-count{color:var(--text-secondary,#cbd5e1)}'
-    + '.trf-wp-poi-type{font-weight:700;color:var(--text-primary,#f8fafc)}'
+    // TWO lines at most (not one): the sentence may wrap in a rail, but a card
+    // that grew to three lines for one caption is what made the row bulge — and
+    // an ellipsis on line one would hide the distance that explains it.
+    + '.trf-wp-poi-txt{flex:1 1 auto;min-width:0;font-size:10px;line-height:1.3;color:var(--text-tertiary,#94a3b8);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}'
+    + '.trf-wp-poi-count{color:var(--text-tertiary,#94a3b8)}'
+    + '.trf-wp-poi-type{font-weight:700;color:var(--text-secondary,#cbd5e1)}'
     + '.trf-wp-poi-km{color:var(--text-tertiary,#94a3b8);font-variant-numeric:tabular-nums}'
     + '.trf-wp-poi-sep{margin:0 3px;color:var(--text-tertiary,#94a3b8)}'
     // 32px faces over 44px hit areas: the rows are compact, the targets are not.
-    + '.trf-wp-poi-btn{flex:0 0 auto;position:relative;min-height:32px;padding:0 9px;border-radius:7px;border:1px solid rgba(255,255,255,0.18);background:rgba(255,255,255,0.05);color:var(--text-secondary,#cbd5e1);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
+    // A text door, not a chip: accent label with a dashed underline (the same
+    // "pressable" language the route bar uses). The 32px face keeps its 44px hit
+    // area through the ::after inset.
+    + '.trf-wp-poi-btn{flex:0 0 auto;position:relative;min-height:32px;padding:0 6px;border-radius:6px;border:0;background:none;color:var(--accent,#06b6d4);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0;text-transform:none;text-decoration:underline;text-decoration-style:dashed;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer}'
     + '.trf-wp-poi-btn::after{content:\'\';position:absolute;inset:-6px}'
-    + '.trf-wp-poi-btn:hover{background:rgba(255,255,255,0.12);color:#fff}'
+    + '.trf-wp-poi-btn:hover{background:rgba(255,255,255,0.06);text-decoration-style:solid}'
     + '.trf-wp-poi-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.trf-wp-poi-btn--map{border-color:rgba(6,182,212,0.5);color:var(--accent,#06b6d4)}'
+    + '.trf-wp-poi-btn--map{color:var(--accent,#06b6d4)}'
     // Nearby places the route passes (user request 2026-11-27: "include the POI
     // detected"). A pin alone is not enough — a place that sits exactly on a
     // stop is deliberately NOT re-pinned, so without this list it would only
@@ -188,8 +205,8 @@
     // Undo a check-in (user request 2026-11-21): only the stop the walk LAST
     // reached offers it, so the chain the pace log is built from never gets a
     // hole. Quiet chrome — it is a correction, not a next step.
-    + '.trf-wp-undo{flex:0 0 auto;min-height:44px;padding:0 10px;position:relative;display:inline-flex;align-items:center;border:1px solid rgba(148,163,184,0.35);border-radius:8px;background:rgba(148,163,184,0.1);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
-    + '.trf-wp-undo:hover{background:rgba(148,163,184,0.2);color:#e2e8f0}'
+    + '.trf-wp-undo{flex:0 0 auto;min-height:44px;padding:0 12px;position:relative;display:inline-flex;align-items:center;border:0;border-radius:8px;background:rgba(148,163,184,0.12);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:0;text-transform:none;cursor:pointer}'
+    + '.trf-wp-undo:hover{background:rgba(148,163,184,0.22);color:#e2e8f0}'
     + '.trf-wp-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     // The MAP KEY (user request 2026-11-21: "show what it is next"). The walked
     // track is solid green, the ground ahead is dashed slate, and the next stop
@@ -319,7 +336,7 @@
   // a clock. Inline (like the footer exits) because this panel does not read the
   // UL_ICONS bridge. aria-hidden — each number already says what it is.
   var META_ICO = {
-    dist: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 17 17 4l3 3L7 20l-3-3z"></path><path d="M8 16l1.5 1.5"></path><path d="M11 13l1.5 1.5"></path><path d="M14 10l1.5 1.5"></path></svg>',
+    dist: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 9v6"></path><path d="M19 9v6"></path><path d="M8 12h8"></path></svg>',
     elev: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 19l6-10 4 6 2-3 6 7H3z"></path><path d="M7 13l2 1"></path></svg>',
     gain: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 19V5"></path><path d="m6 11 6-6 6 6"></path></svg>',
     loss: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="m6 13 6 6 6-6"></path></svg>',
