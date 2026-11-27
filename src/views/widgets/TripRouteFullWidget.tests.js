@@ -599,11 +599,11 @@ async function runTests() {
       'an empty library prints no claim at all');
   });
 
-  // User request 2026-11-27: "if POI nearby is available. add an extra row
-  // here. we need to inform the user of the type of POI, name if available.
-  // distance and a button that shows the map full modal in read only … we could
-  // have a check in cta as well".
-  await tester.group('5e. A stop with a place nearby carries its own POI row', (t) => {
+  // User request 2026-11-27 (later the same day): the per-stop POI caption was
+  // a SECOND statement of what the nearby-places list already says, so it is
+  // gone — the list itself moved into the stop that still asks for a check-in,
+  // where "what is near me" belongs.
+  await tester.group('5e. The nearby places ride the current stop, not a caption per stop', (t) => {
     const store = {
       _d: { td_poi_places: JSON.stringify({ pois: [
         { id: 'w1', name: 'Spring', pointType: 'water', lat: ROUTE.waypoints[0].lat + 0.0002, lon: ROUTE.waypoints[0].lon + 0.0002 }
@@ -623,54 +623,36 @@ async function runTests() {
     const slot = makeNode();
     win.mountTripRouteFull(slot, { routeData: ROUTE });
     const rows = slot.querySelector('[data-bind="trf-wps"]').innerHTML;
-    t.assert(rows.indexOf('trf-wp-poi') !== -1,
-      'the stop with a place beside it grows an extra row (got ' + rows.slice(0, 700) + ')');
-    // ONE statement of the fact (user request 2026-11-27: combine this row
-    // with the "1 POI nearby: …" meta line): the count leads the row, and the
-    // shared renderer no longer prints its own copy above it.
-    t.assert(/trf-wp-poi-count">1 POI nearby/.test(rows),
-      'the row opens with the count it used to be told twice');
-    t.assert((rows.match(/POI nearby/g) || []).length === 1,
-      'the count is stated ONCE per stop (got ' + (rows.match(/POI nearby/g) || []).length + ')');
-    t.assert(rows.indexOf('trf-wp-poi-type">Water') !== -1, 'the row states the TYPE of the place');
-    t.assert(rows.indexOf('trf-wp-poi-name">Spring') !== -1, 'and its name');
-    t.assert(/trf-wp-poi-km">\d+ m/.test(rows), 'and how far it sits from the stop');
-    t.assert(/class="trf-wp-poi-btn trf-wp-poi-btn--map" data-trf-poi-map="0"/.test(rows),
-      'the map door is there');
-    // One action only: the check-in is the stop's own CTA above, and a second
-    // button with the same press pushed both off the card at phone widths.
-    t.assert((rows.match(/class="trf-wp-poi-btn /g) || []).length === 1,
-      'and it is the row\u2019s only button');
-    t.assert(rows.indexOf('trf-wp-poi-checkin') === -1,
-      'the duplicate check-in is gone (its press lives on the stop CTA)');
-    t.assert((rows.match(/class="trf-wp-poi"/g) || []).length === 1,
-      'only the stop that actually has a place beside it grows one');
+    t.assert(rows.indexOf('trf-wp-poi') === -1,
+      'the per-stop POI caption is gone (got ' + rows.slice(0, 700) + ')');
+    t.assert(rows.indexOf('trf-pois trf-pois--in-row') !== -1,
+      'the nearby-places box is drawn inside a stop row');
+    // The row it rides is the one the walk is standing at: the box appears
+    // before that row states "You are here" / offers its check-in.
+    const firstCtaAt = rows.indexOf('trf-wp-checkin');
+    t.assert(firstCtaAt !== -1 && rows.slice(0, firstCtaAt).indexOf('trf-pois--in-row') !== -1,
+      'and it rides the row that still asks for a check-in');
+    t.assert((rows.match(/trf-pois--in-row/g) || []).length === 1,
+      'exactly one row hosts it (got ' + (rows.match(/trf-pois--in-row/g) || []).length + ')');
+    // Indented under the stop it belongs to: the class carries the inset rule.
+    t.assert(/\.trf-pois--in-row\{[^}]*padding[^}]*border-left/.test(mjsSrc),
+      'the list is indented under the stop (left rule + inset)');
+    t.assert(/\.trf-wp-poi\{/.test(mjsSrc) === false,
+      'and the retired caption has no stylesheet of its own any more');
 
-    // The map door opens the READ-ONLY map framed on that place, through the
-    // panel's own `focusPois` contract (framed, never seeded as a waypoint).
-    const mapBtn = {
-      getAttribute: (k) => (k === 'data-trf-poi-map' ? '0' : null)
-    };
-    slot.querySelector('[data-bind="trf-wps"]').fire('click', {
-      target: { closest: (sel) => (sel === '[data-trf-poi-map]' ? mapBtn : null) }
+    // The rows open the Nearby POIs view through ONE listener on the PANEL: the
+    // stop list is re-painted on every check-in, so a listener bound to the box
+    // would die with the row that hosted it.
+    const opened = [];
+    win.globalOpenWidgetFullPanel = (id) => { opened.push(id); return true; };
+    slot.fire('click', {
+      target: { closest: (sel) => (sel === '[data-trf-poi]' ? { getAttribute: () => '0' } : null) }
     });
-    t.assert(mounts.length === 1 && mounts[0].id === 'map', 'the press mounts the map panel');
-    t.assert(mounts[0] && mounts[0].props && mounts[0].props.readOnly === true,
-      'in read-only mode');
-    t.assert(mounts[0] && mounts[0].opts && mounts[0].opts.fullscreen === true,
-      'fullscreen');
-    t.assert(mounts[0] && Array.isArray(mounts[0].props.focusPois)
-      && Math.abs(mounts[0].props.focusPois[0].lat - (ROUTE.waypoints[0].lat + 0.0002)) < 1e-9,
-      'framed on the place (got ' + JSON.stringify(mounts[0] && mounts[0].props.focusPois) + ')');
-    t.assert(mounts[0] && Array.isArray(mounts[0].props.waypoints) && mounts[0].props.waypoints.length === 3,
-      'with the route it belongs to, so place and route read together');
-
-    // An empty library: no row, no claim.
-    const bare = runSandbox({});
-    const bareSlot = makeNode();
-    bare.mountTripRouteFull(bareSlot, { routeData: ROUTE });
-    t.assert(bareSlot.querySelector('[data-bind="trf-wps"]').innerHTML.indexOf('trf-wp-poi') === -1,
-      'no place nearby → no extra row at all');
+    t.assert(opened[0] === 'NearbyTrails',
+      'a nearby row opens the Nearby POIs panel (got ' + JSON.stringify(opened) + ')');
+    t.assert(mjsSrc.indexOf("target.closest('[data-trf-poi]')") !== -1
+      && /slotEl\.addEventListener\('click'[\s\S]{0,260}\? target\.closest\('\[data-trf-poi\]'\)/.test(mjsSrc),
+      'and the listener is delegated on the panel, so a re-paint never drops it');
   });
 
   // User request 2026-11-27: "include the POI detected" — the places the route
@@ -691,15 +673,20 @@ async function runTests() {
     const win = runSandbox({ localStorage: store, openFullPanel: (name) => { opened.push(name); return true; } });
     const slot = makeNode();
     win.mountTripRouteFull(slot, { routeData: ROUTE });
-    const box = slot.querySelector('[data-bind="trf-pois"]');
+    // The box is inside the stop rows now, so it is read through the rows host
+    // (the same route the panel itself takes).
+    const rowsHost = slot.querySelector('[data-bind="trf-wps"]');
+    const box = rowsHost.querySelector('[data-bind="trf-pois"]');
     t.assert(box && box.hidden === false, 'the section is shown when the rule detects a place');
-    const list = slot.querySelector('[data-bind="trf-pois-list"]').innerHTML;
+    const list = rowsHost.querySelector('[data-bind="trf-pois-list"]').innerHTML;
     t.assert(list.indexOf('Spring') !== -1, 'the detected place is listed by name');
     t.assert(list.indexOf('data-trf-poi="0"') !== -1, 'each row is a control carrying its action hook');
     t.assert(list.indexOf('from the route') !== -1, 'and states how far the place sits from the route');
     t.assert(list.indexOf('Far hut') === -1, 'a place outside the radius is never claimed');
 
-    box.fire('click', {
+    // Delegated on the PANEL (the rows are re-painted), so the press is fired
+    // there — the box is not the listener's home any more.
+    slot.fire('click', {
       target: { closest: (sel) => (sel === '[data-trf-poi]' ? {} : null) },
       stopPropagation() {}
     });
@@ -710,7 +697,9 @@ async function runTests() {
     const bare = runSandbox({});
     const bareSlot = makeNode();
     bare.mountTripRouteFull(bareSlot, { routeData: ROUTE });
-    t.assert(bareSlot.querySelector('[data-bind="trf-pois"]').hidden === true,
+    const bareBox = bareSlot.querySelector('[data-bind="trf-wps"]')
+      .querySelector('[data-bind="trf-pois"]');
+    t.assert(bareBox && bareBox.hidden === true,
       'no detected place → the section stays hidden');
   });
 

@@ -2645,6 +2645,19 @@ export function routeStopRows(opts) {
     if (now && now.passed && now.passed[wpIdFn(wps[ldi], ldi)]) lastDoneIdx = ldi;
   }
 
+  // WHICH row hosts the caller's extra block (its nearby places): the current
+  // stop when there is one, otherwise the first stop still without a check-in —
+  // "where the walker still has to check in" (user request 2026-11-27).
+  var hostIdx = -1;
+  for (var hi = 0; hi < wps.length; hi++) {
+    if (now && now.currentId != null && now.currentId === wpIdFn(wps[hi], hi)) { hostIdx = hi; break; }
+  }
+  if (hostIdx === -1) {
+    for (var hj = 0; hj < wps.length; hj++) {
+      if (!(now && now.passed && (now.passed[wpIdFn(wps[hj], hj)] || now.passed['wp-' + hj]))) { hostIdx = hj; break; }
+    }
+  }
+
   for (var i = 0; i < wps.length; i++) {
     var pid = wpIdFn(wps[i], i);
     var doneMark = !!(now && now.passed && now.passed[pid]);
@@ -2806,6 +2819,16 @@ export function routeStopRows(opts) {
         poiHtml = String(opts.poiRow(wps[i], i, { done: !!doneMark, locked: !allPrevDone }) || '');
       } catch (_) { poiHtml = ''; }
     }
+    // The surface's ONE block for the stop the walk is standing at — the nearby
+    // places list rides the row that still asks for a check-in, not the panel's
+    // footer (user request 2026-11-27). Same markup contract as `poiRow`: the
+    // caller builds and escapes it; absent when it has nothing to add.
+    var currentExtraHtml = '';
+    if (i === hostIdx && typeof opts.currentRowExtra === 'function') {
+      try {
+        currentExtraHtml = String(opts.currentRowExtra(wps[i], i, { done: !!doneMark, locked: !allPrevDone }) || '');
+      } catch (_) { currentExtraHtml = ''; }
+    }
     rows += '<div class="' + cls + '" role="listitem">'
       + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
       + '<div class="trf-wp-body">'
@@ -2813,6 +2836,7 @@ export function routeStopRows(opts) {
         + (geoLine ? '<div class="trf-wp-meta trf-wp-meta--geo">' + geoLine + '</div>' : '')
         + (timeLine ? '<div class="trf-wp-meta trf-wp-meta--time">' + timeLine + '</div>' : '')
         + poiHtml
+        + currentExtraHtml
       + '</div>'
       + (stateTxt ? '<span class="trf-wp-state">' + escFn(stateTxt) + '</span>' : '')
       + (doneMark && lastDoneIdx === i

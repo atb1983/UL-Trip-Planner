@@ -165,37 +165,17 @@
     // place IS, its name, how far it sits, and the two doors it needs. Sits
     // inside the stop's own body, so it reads as that stop's detail, not as a
     // second stop.
-    // ONE line of detail under the stop (user report 2026-11-27: the nearby-place
-    // row wrapped to three lines and its box + tinted fill made a second card
-    // inside the stop). It is a caption: pin, sentence, one quiet door.
-    + '.trf-wp-poi{display:flex;align-items:center;gap:6px;margin-top:5px;padding:0;border:0;background:none;min-width:0}'
-    + '.trf-wp-poi-ico{flex:0 0 auto;display:inline-flex;align-items:center;color:var(--text-tertiary,#94a3b8);font-size:11px}'
-    // The line WRAPS instead of ellipsing: the count, the type, the name and
-    // the distance are one sentence, and a truncation that hides the distance
-    // hides the reason the row exists. It may not push the Map button off the
-    // card either, so the text column shrinks and wraps above it.
-    // TWO lines at most (not one): the sentence may wrap in a rail, but a card
-    // that grew to three lines for one caption is what made the row bulge — and
-    // an ellipsis on line one would hide the distance that explains it.
-    + '.trf-wp-poi-txt{flex:1 1 auto;min-width:0;font-size:10px;line-height:1.3;color:var(--text-tertiary,#94a3b8);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}'
-    + '.trf-wp-poi-count{color:var(--text-tertiary,#94a3b8)}'
-    + '.trf-wp-poi-type{font-weight:700;color:var(--text-secondary,#cbd5e1)}'
-    + '.trf-wp-poi-km{color:var(--text-tertiary,#94a3b8);font-variant-numeric:tabular-nums}'
-    + '.trf-wp-poi-sep{margin:0 3px;color:var(--text-tertiary,#94a3b8)}'
-    // 32px faces over 44px hit areas: the rows are compact, the targets are not.
-    // A text door, not a chip: accent label with a dashed underline (the same
-    // "pressable" language the route bar uses). The 32px face keeps its 44px hit
-    // area through the ::after inset.
-    + '.trf-wp-poi-btn{flex:0 0 auto;position:relative;min-height:32px;padding:0 6px;border-radius:6px;border:0;background:none;color:var(--accent,#06b6d4);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0;text-transform:none;text-decoration:underline;text-decoration-style:dashed;text-decoration-thickness:1px;text-underline-offset:3px;cursor:pointer}'
-    + '.trf-wp-poi-btn::after{content:\'\';position:absolute;inset:-6px}'
-    + '.trf-wp-poi-btn:hover{background:rgba(255,255,255,0.06);text-decoration-style:solid}'
-    + '.trf-wp-poi-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.trf-wp-poi-btn--map{color:var(--accent,#06b6d4)}'
-    // Nearby places the route passes (user request 2026-11-27: "include the POI
-    // detected"). A pin alone is not enough — a place that sits exactly on a
-    // stop is deliberately NOT re-pinned, so without this list it would only
+    // Nearby places the route passes, drawn INSIDE the current stop's body
+    // (user request 2026-11-27: the per-row POI caption was a third statement of
+    // the same fact; one list now rides the row that still asks for a check-in).
+    // A pin alone is not enough — a place that sits exactly on a stop is
+    // deliberately NOT re-pinned on the map, so without this list it would only
     // exist inside that stop's meta line.
-    + '.trf-pois{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,0.08)}'
+    + '.trf-pois{margin-top:8px}'
+    // INDENTED under the stop it belongs to: a left rule and an inset carry the
+    // nesting, so the list reads as part of row 1 rather than a section that
+    // happens to follow it.
+    + '.trf-pois--in-row{margin-left:2px;padding:6px 0 0 10px;border-top:1px dashed rgba(255,255,255,0.08);border-left:2px solid rgba(167,139,250,0.32)}'
     // The section is toggled by the [hidden] attribute, and a bare rule must not
     // outrank it (same trap the demo badge fixed globally).
     + '.trf-pois[hidden]{display:none!important}'
@@ -423,16 +403,11 @@
           '<div class="trf-remain" data-bind="trf-remain" role="status"></div>' +
           '<div class="trf-pace" data-bind="trf-pace"></div>' +
         '</div>' +
+        // The nearby-places list is NOT a footer block any more: it is painted
+        // inside the current stop's row (`currentRowExtra` in
+        // RouteUiHelpers.routeStopRows), so the list and the stop that asks for
+        // a check-in are one reading unit (user request 2026-11-27).
         '<div class="trf-wps" role="list" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Stops')) + '" data-bind="trf-wps"></div>' +
-        // The saved places the route passes, as their OWN list (user request
-        // 2026-11-27): each row is a door to the Nearby POIs view. Filled only
-        // when the shared rule detects a place, so the section never opens onto
-        // an empty promise.
-        '<div class="trf-pois" data-bind="trf-pois" hidden>' +
-          '<div class="trf-pois-head">' + _esc(_t('widget.tripRouteFull.poisTitle', 'Nearby places')) + '</div>' +
-          '<div class="trf-pois-list" role="group" data-bind="trf-pois-list"'
-            + ' aria-label="' + _esc(_t('widget.tripRouteFull.poisTitle', 'Nearby places')) + '"></div>' +
-        '</div>' +
         // Calculated route's steps, DEFAULT COLLAPSED (user request). The body
         // is the shared step renderer (RouteUiHelpers.routeStepsHtml) under
         // this panel's classes, so it reads exactly like the Saved Routes
@@ -856,8 +831,16 @@
    *  place on a map and filter it. Hidden when nothing is detected. */
   function _renderNearbyPois(slotEl, points) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
-    var box = slotEl.querySelector('[data-bind="trf-pois"]');
-    var list = slotEl.querySelector('[data-bind="trf-pois-list"]');
+    // What this panel last measured, so a re-painted stop list can refill the
+    // box it just re-created without recomputing the route line.
+    slotEl._trfNearbyPts = points;
+    // The box lives INSIDE the stop rows now, so it is looked up through the
+    // rows host that painted it (the panel may not hold it directly).
+    var rowsHost = (typeof slotEl.querySelector === 'function')
+      ? slotEl.querySelector('[data-bind="trf-wps"]') : null;
+    var root = rowsHost || slotEl;
+    var box = root.querySelector('[data-bind="trf-pois"]');
+    var list = root.querySelector('[data-bind="trf-pois-list"]');
     if (!box || !list) return;
     var pois = _trfNearbyPois(points);
     if (!pois.length) {
@@ -1357,20 +1340,6 @@
       return openFullMap();
     }
 
-    /** The place's TYPE as a person reads it: the user's own label when they
-     *  typed one, the built-in catalog's translated name otherwise, nothing for
-     *  the neutral location pin (which is not a POI). */
-    function _poiTypeText(poi) {
-      if (!poi) return '';
-      var custom = poi.customPointType && String(poi.customPointType).trim();
-      if (custom) return custom;
-      var RHT = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-      var built = null;
-      try { built = (RHT && typeof RHT.pointType === 'function') ? RHT.pointType(poi.pointType) : null; } catch (_) { built = null; }
-      if (!built || built.key === 'location') return '';
-      return _t(built.labelKey, 'Point of interest');
-    }
-
     /**
      * The extra row under a stop: the places beside it, stated ONCE — the same
      * count the meta line used to print on its own, then the nearest place as
@@ -1386,48 +1355,19 @@
      * "Which places are near this stop" is the shared rule (`poisNearStop`), so
      * this row and the panel's place list can never count different places.
      */
-    function _poiRowHtml(wp, i) {
-      var RHP = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-      var hits = [];
-      try {
-        if (RHP && typeof RHP.poisNearStop === 'function') {
-          hits = RHP.poisNearStop(wp, null, null, window, window.localStorage) || [];
-        }
-      } catch (_) { hits = []; }
-      if (!hits.length) return '';
-      var hit = hits[0] || {};
-      var poi = hit.poi || {};
-      var nm = String(hit.name || poi.name || '').trim();
-      var typeTxt = _poiTypeText(poi);
-      var fallback = _t('widget.tripRouteFull.poiRowFallback', 'Point of interest');
-      var label = nm || typeTxt || fallback;
-      // The count leads the sentence: it is what the retired meta line said.
-      var countLbl = (hits.length === 1)
-        ? _t('widget.tripRoute.poiNearbyOne', '1 POI nearby')
-        : _t('widget.tripRoute.poiNearby', '{n} POIs nearby').replace('{n}', String(hits.length));
-      var bits = [];
-      bits.push('<span class="trf-wp-poi-count">' + _esc(countLbl) + '</span>');
-      if (typeTxt) bits.push('<span class="trf-wp-poi-type">' + _esc(typeTxt) + '</span>');
-      if (nm && nm !== typeTxt) bits.push('<span class="trf-wp-poi-name">' + _esc(nm) + '</span>');
-      var kmTxt = '';
-      try {
-        if (typeof hit.km === 'number' && RHP && typeof RHP.fmtRouteGap === 'function') kmTxt = RHP.fmtRouteGap(hit.km);
-      } catch (_) { kmTxt = ''; }
-      if (kmTxt) bits.push('<span class="trf-wp-poi-km">' + _esc(kmTxt) + '</span>');
-      // The press reads the place from this cache, never from a data attribute:
-      // coordinates in markup would be a second, unchecked copy of a value the
-      // library already owns.
-      if (!slotEl._trfPoiByRow) slotEl._trfPoiByRow = {};
-      slotEl._trfPoiByRow[String(i)] = { lat: Number(poi.lat), lon: Number(poi.lon), name: label };
-      var mapAria = _t('widget.tripRouteFull.poiRowMapAria', 'Show {name} on the map').replace('{name}', label);
-      return '<div class="trf-wp-poi">'
-        + '<span class="trf-wp-poi-ico" aria-hidden="true">'
-        + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle></svg>'
-        + '</span>'
-        + '<span class="trf-wp-poi-txt">' + bits.join('<span class="trf-wp-poi-sep" aria-hidden="true">\u00b7</span>') + '</span>'
-        + '<button type="button" class="trf-wp-poi-btn trf-wp-poi-btn--map" data-trf-poi-map="' + i + '"'
-        + ' aria-label="' + _esc(mapAria) + '" title="' + _esc(mapAria) + '">'
-        + _esc(_t('widget.tripRouteFull.poiRowMap', 'Map')) + '</button>'
+    // The nearby-places list used to sit in the panel's footer as a second
+    // block, and every stop also carried its own one-line POI blurb with a
+    // "Map" button — the same fact stated twice, in two shapes (user request
+    // 2026-11-27: "remove [the row blurb] and move [the list] under the row
+    // where the user still needs to check in"). ONE block now rides the current
+    // stop's own body: it is the stop the walker is standing at, so that is
+    // where "what is near me" belongs. `_renderNearbyPois` still fills it (the
+    // data-bind is the contract), whoever painted the row.
+    function _nearbyPoisBoxHtml() {
+      return '<div class="trf-pois trf-pois--in-row" data-bind="trf-pois" hidden>'
+        + '<div class="trf-pois-head">' + _esc(_t('widget.tripRouteFull.poisTitle', 'Nearby places')) + '</div>'
+        + '<div class="trf-pois-list" role="group" data-bind="trf-pois-list"'
+        + ' aria-label="' + _esc(_t('widget.tripRouteFull.poisTitle', 'Nearby places')) + '"></div>'
         + '</div>';
     }
     var subBase = wps.length + ' ' + _t('widget.tripRoute.waypoints', 'Stops');
@@ -1485,11 +1425,18 @@
             fmtDuration: _fmtDuration,
             wpId: function (wp, i) { return _wpId(WC, wp, i); },
             hasCoords: function (wp) { return !!_wpCoords(wp); },
-            poiRow: _poiRowHtml
+            currentRowExtra: _nearbyPoisBoxHtml
           });
         }
       } catch (_) { rowsOut = null; }
       if (wpsEl) wpsEl.innerHTML = rowsOut ? rowsOut.html : '';
+      // The nearby-places box rides the CURRENT stop's row, so re-painting the
+      // rows re-creates it empty. Refill it from the line measured for this
+      // panel (a check-in re-renders the list, and the list must not vanish
+      // with the row that hosted it).
+      if (slotEl._trfNearbyPts) {
+        try { _renderNearbyPois(slotEl, slotEl._trfNearbyPts); } catch (_) { /* best-effort */ }
+      }
       var _lastDoneIdx = rowsOut ? rowsOut.lastDoneIdx : -1;
       if (subEl) {
         var parts = [subBase];
@@ -2042,22 +1989,6 @@
       });
     }
 
-    // The nearby-place row's map door (user request 2026-11-27). Registered
-    // before the check-in listener and it names its own attribute, so a press
-    // on "Map" never also records a check-in.
-    if (wpsEl && typeof wpsEl.addEventListener === 'function') {
-      wpsEl.addEventListener('click', function (e) {
-        var target = e && e.target;
-        var mapBtn = (target && typeof target.closest === 'function')
-          ? target.closest('[data-trf-poi-map]') : null;
-        if (!mapBtn || typeof mapBtn.getAttribute !== 'function') return;
-        var poiRowIdx = parseInt(mapBtn.getAttribute('data-trf-poi-map'), 10);
-        if (isNaN(poiRowIdx)) return;
-        var poi = (slotEl._trfPoiByRow || {})[String(poiRowIdx)];
-        if (poi) openFullMapAt(poi);
-      });
-    }
-
     // One delegated listener for every row (the rows are re-rendered, so a
     // per-button binding would be dropped on the first check-in).
     if (wpsEl && typeof wpsEl.addEventListener === 'function') {
@@ -2080,12 +2011,13 @@
         if (!isNaN(uidx)) undoCheckIn(uidx);
       });
     }
-    // The nearby-places rows: ONE delegated listener (the list is re-filled on
-    // every render), and the row's own press never reaches the map's one-tap
-    // handler it sits beside.
-    var poisEl = slotEl.querySelector('[data-bind="trf-pois"]');
-    if (poisEl && typeof poisEl.addEventListener === 'function') {
-      poisEl.addEventListener('click', function (e) {
+    // The nearby-places rows: ONE delegated listener on the PANEL, not on the
+    // list box — the box now lives inside the current stop's row, and the stop
+    // list is re-painted on every check-in (a listener bound to the old node
+    // would die with it and the rows would stop opening anything). The press
+    // never reaches the map's one-tap handler beside it.
+    if (typeof slotEl.addEventListener === 'function') {
+      slotEl.addEventListener('click', function (e) {
         var target = e && e.target;
         var row = (target && typeof target.closest === 'function')
           ? target.closest('[data-trf-poi]') : null;
