@@ -8774,7 +8774,7 @@ function _scanTripTemps(dayArr, draft) {
 
   // ── Demo / API-key badge (canonical demo strategy) ──────────────────
   // When the weather plugin is disabled or has no validated API key,
-  // surface the Demo data badge.
+  // surface the canonical ⚠️ DEMO badge.
   function _weatherDemoBadge() {
     var isDemo = false;
     var badgeClass = 'plugin-demo-badge';

@@ -7217,18 +7217,18 @@ async function runTests() {
   });
 
   // ── Unified demo badge (2026-08): one design + one behaviour everywhere ──
-  // Widget surfaces already used ⚠️ "Demo data" + role=button + the shared
-  // DemoDataDialog. The dashboard cards / pref tiles (PluginKeyAvailability
-  // applyDemoRender) and the MapPanel badge were the stragglers with 🎭
-  // "DEMO" + inline onclick. These contracts lock the unified shape.
+  // One label ("DEMO") + ⚠️ icon + role=button + the shared DemoDataDialog on
+  // every demo surface. The dashboard cards / pref tiles
+  // (PluginKeyAvailability applyDemoRender) and the MapPanel badge were the
+  // stragglers with 🎭 + inline onclick. These contracts lock the unified shape.
   await tester.group('unified demo badge: PluginKeyAvailability applyDemoRender matches the widget canon', (t) => {
     const gSrc = fs.readFileSync(path.join(__dirname, '..', 'utils', 'GlobalCore.html'), 'utf8');
     const cardSrc = fs.readFileSync(path.join(__dirname, '..', 'components', 'TripCommonCard.html'), 'utf8');
     const presenterSrc = fs.readFileSync(path.join(__dirname, '..', 'presenters', 'PluginsPresenter.js'), 'utf8');
 
-    // Label + icon unified (was DEMO_BADGE_LABEL = 'DEMO' + 🎭).
-    t.assert(/DEMO_BADGE_LABEL = 'Demo data'/.test(gSrc),
-      'PKA default label is Demo data (not DEMO)');
+    // Label + icon unified: ⚠️ + DEMO on every surface.
+    t.assert(/DEMO_BADGE_LABEL = 'DEMO'/.test(gSrc),
+      'PKA default label is DEMO');
     t.assert(/opts\.icon \|\| '&#9888;&#65039;'/.test(gSrc),
       'PKA badge icon defaults to ⚠️ (the widget canon), not 🎭');
 
@@ -7256,8 +7256,8 @@ async function runTests() {
 
     // TripCommonCard mission-card badge: canonical class + label + keyboard.
     t.assert(/class="plugin-demo-badge" data-gp-action="demo-api-keys"/.test(cardSrc)
-      && /Demo data/.test(cardSrc),
-      'mission-card badge uses the canonical plugin-demo-badge with Demo data');
+      && /> DEMO<\/span>/.test(cardSrc),
+      'mission-card badge uses the canonical plugin-demo-badge with DEMO');
     t.assert(!/\.mission-card-demo-badge\s*\{/.test(cardSrc),
       'old solid-yellow .mission-card-demo-badge CSS chip is gone');
     t.assert(/onkeydown="if\(event\.key==='Enter'\|\|event\.key===' '\)/.test(cardSrc),

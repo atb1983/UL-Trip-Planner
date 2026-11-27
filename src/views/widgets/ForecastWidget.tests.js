@@ -82,7 +82,17 @@ function makeNode(slot, selector) {
     style: {},
     set textContent(value) { this._text = String(value); },
     get textContent() { return this._text; },
-    set innerHTML(value) { this._innerHTML = String(value); },
+    // Real-DOM shape: assigning innerHTML changes the rendered TEXT too, so
+    // an assertion on textContent still measures what the user reads (the
+    // demo badge paints an icon span + its label through innerHTML).
+    set innerHTML(value) {
+      this._innerHTML = String(value);
+      this._text = String(value)
+        .replace(/&#(\d+);/g, (_m, code) => String.fromCodePoint(parseInt(code, 10)))
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    },
     get innerHTML() { return this._innerHTML || ''; },
     setAttribute(name, value) { this._attributes[name] = String(value); },
     getAttribute(name) {
@@ -281,11 +291,11 @@ function minimalI18n() {
     'widget.title.forecast': { en: 'Forecast', es: 'Pronóstico' },
     'widget.title.forecastFull': { en: 'Forecast Detail', es: 'Detalle del Pronóstico' },
     'widget.forecastFull.refresh': { en: 'Refresh forecast', es: 'Actualizar pronóstico' },
-    'widget.forecastFull.demoBadge': { en: 'Demo data', es: 'Datos de demo' },
-    'widget.forecastFull.demoAria': { en: 'Demo data — add API key', es: 'Datos de demo — añadir clave API' },
+    'widget.forecastFull.demoBadge': { en: 'DEMO', es: 'DEMO' },
+    'widget.forecastFull.demoAria': { en: 'DEMO — add API key', es: 'DEMO — añadir clave API' },
     'widget.forecastFull.demoTitle': { en: 'Weather API key required for live data — showing demo data. Click to manage API keys', es: 'Se requiere la clave API del clima para datos en directo — mostrando datos de demo. Haz clic para gestionar las claves API' },
     'widget.forecast.status.live': { en: 'Live data', es: 'Datos en directo' },
-    'widget.forecast.demo.badge': { en: 'Demo data', es: 'Datos de demo' },
+    'widget.forecast.demo.badge': { en: 'DEMO', es: 'DEMO' },
     'widget.forecast.demo.apiKey': { en: 'Add an OpenWeather API key to unlock live forecasts.', es: 'Añade una clave de OpenWeather para desbloquear los pronósticos en directo.' },
     'widget.forecast.demo.action.location': { en: 'Set location', es: 'Definir ubicación' },
     'widget.forecast.demo.action.apiKey': { en: 'Add API key', es: 'Añadir clave API' },
@@ -424,10 +434,12 @@ async function runTests() {
     t.assert(slot.getAttribute('data-forecast-demo') === 'location', 'marks the missing-location demo state');
     t.assert(slot._innerHTML.indexOf('fc-demo-notice') === -1, 'no inline demo notice (badge owns the demo flow)');
     const badge = slot.querySelector('[data-bind="fc-meta"]');
-    t.assert(badge.textContent === 'Demo data', 'shows the demo badge');
+    t.assert(badge.textContent.indexOf('DEMO') !== -1, 'shows the demo badge');
+    t.assert(badge.className === 'plugin-demo-badge' && badge.innerHTML.indexOf('plugin-demo-badge-icon') !== -1,
+      'the demo badge is the canonical ⚠️ .plugin-demo-badge capsule (not a w-meta text chip)');
     t.assert(badge.getAttribute('role') === 'button', 'location badge is the demo entry point (role=button)');
     t.assert(badge.getAttribute('tabindex') === '0', 'location badge is keyboard-reachable');
-    t.assert(badge.getAttribute('aria-label') === 'Demo data — set location',
+    t.assert(badge.getAttribute('aria-label') === 'DEMO — set location',
       'location badge has the set-location aria label (got "' + badge.getAttribute('aria-label') + '")');
     t.assert(slot.querySelector('[data-bind="fc-high-0"]').textContent === '22°', 'renders deterministic demo values');
     // Badge tap → the shared demo dialog explaining the missing home base,
@@ -472,7 +484,7 @@ async function runTests() {
     context.sandbox.window.mountForecastWidget(slot);
     t.assert(slot.getAttribute('data-forecast-demo') === 'api-key', 'marks the missing-key demo state');
     const badge = slot.querySelector('[data-bind="fc-meta"]');
-    t.assert(badge.textContent === 'Demo data', 'badge reads Demo data when the weather key is missing');
+    t.assert(badge.textContent.indexOf('DEMO') !== -1, 'badge reads DEMO when the weather key is missing');
     t.assert(badge.getAttribute('role') === 'button', 'badge is the demo entry point (role=button)');
     t.assert(badge.getAttribute('tabindex') === '0', 'badge is keyboard-reachable');
     slot.dispatchClick(badge);
@@ -1536,7 +1548,7 @@ async function runTests() {
     ctxDemo.sandbox.window.mountForecastFull(slotD, {});
     t.assert(!ctxDemo.calls.some((c) => c.type === 'rpc'),
       'no key: mount renders the demo forecast without fetching');
-    t.assert(slotD.innerHTML.indexOf('Demo data') !== -1,
+    t.assert(slotD.innerHTML.indexOf('DEMO') !== -1,
       'no key: demo badge rendered');
     t.assert(slotD.innerHTML.indexOf('plugin-demo-badge') !== -1 &&
       slotD.innerHTML.indexOf('data-gp-action="demo-api-keys"') !== -1,
@@ -1613,8 +1625,8 @@ async function runTests() {
           const metaNoSeam = slotNoSeam.querySelector('[data-bind="fc-meta"]');
           t.assert(slotNoSeam.getAttribute('data-forecast-demo') === 'unavailable',
             'no key seam: failed fetch keeps the labeled demo fallback');
-          t.assert(metaNoSeam && metaNoSeam.textContent === 'Demo data',
-            'no key seam: demo badge reads Demo data (got "' + (metaNoSeam && metaNoSeam.textContent) + '")');
+          t.assert(metaNoSeam && metaNoSeam.textContent.indexOf('DEMO') !== -1,
+            'no key seam: demo badge reads DEMO (got "' + (metaNoSeam && metaNoSeam.textContent) + '")');
 
           // (d) Full widget: key present + RPC empty → explicit error card.
           const fullSrc = fs.readFileSync(path.join(__dirname, 'ForecastFullWidget.mjs'), 'utf8');
@@ -1634,7 +1646,7 @@ async function runTests() {
               'full widget: empty live fetch renders the error card with Retry');
             t.assert(slotFull.innerHTML.indexOf('No sample data is shown') !== -1,
               'full widget: error card states no sample data is shown');
-            t.assert(slotFull.innerHTML.indexOf('Demo data') === -1 &&
+            t.assert(slotFull.innerHTML.indexOf('DEMO') === -1 &&
               slotFull.innerHTML.indexOf('plugin-demo-badge') === -1,
               'full widget: keyed failure NEVER shows the demo badge');
           });
@@ -2022,7 +2034,7 @@ async function runTests() {
     vm.runInContext(stripEsm(source), context.sandbox);
     const slot = buildMockSlot();
     context.sandbox.window.mountForecastWidget(slot);
-    t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent === 'Datos de demo', 'Spanish demo label is rendered');
+    t.assert(slot.querySelector('[data-bind="fc-meta"]').textContent.indexOf('DEMO') !== -1, 'Spanish demo label is rendered');
     t.assert(slot._innerHTML.indexOf('fc-demo-notice') === -1, 'Spanish demo state has no inline notice');
   });
 

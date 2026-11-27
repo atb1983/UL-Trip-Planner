@@ -415,7 +415,7 @@ const tester = new SimpleTester();
     sandbox.mountWeatherTimelineFull(slot);
 
     t.assert(slot.innerHTML.includes('plugin-demo-badge'), 'Renders the canonical .plugin-demo-badge demo badge when weather key is missing');
-    t.assert(slot.innerHTML.includes('Demo data'), 'Badge carries the canonical Demo data label');
+    t.assert(slot.innerHTML.includes('> DEMO</span>'), 'Badge carries the canonical DEMO label');
     t.assert(!slot.innerHTML.includes('wt-haz-chip show'), 'No hazard chip in demo mode');
     t.assert(!slot.innerHTML.includes('<div class="wtf-hazard-note'), 'No hazard banner in demo mode');
     t.assert(!slot.innerHTML.includes('class="fcf-haz-card'), 'No canonical hazard cards in demo mode');
