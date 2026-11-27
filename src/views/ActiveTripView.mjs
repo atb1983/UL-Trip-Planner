@@ -8985,10 +8985,24 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         var brec = breaks[bi];
         if (!brec) continue;
         var bstart = Number(brec.startedAt);
+        // A BREAK ENDS TOO (user report 2026-11-27: "we are not registering when
+        // the pause finished"). Reading only `startedAt` meant the log said
+        // "Break started" forever, even after resuming — the duration the store
+        // already holds was never turned into a row. `endedAt` is accepted as
+        // milliseconds or as a stamp, like every other record here.
+        var bend = 0;
+        if (brec.endedAt != null) {
+          var bendNum = typeof brec.endedAt === 'number' ? brec.endedAt : Number(brec.endedAt);
+          if (!isFinite(bendNum) || bendNum <= 0) {
+            var bendParsed = Date.parse(brec.endedAt);
+            bendNum = (isFinite(bendParsed) && bendParsed > 0) ? bendParsed : 0;
+          }
+          bend = isFinite(bendNum) && bendNum > bstart ? bendNum : 0;
+        }
         if (liveSince && bstart < liveSince) continue;
-        var bmins = (typeof brec.endedAt === 'number' && isFinite(brec.endedAt))
-          ? Math.max(0, Math.round((brec.endedAt - bstart) / 60000)) : 0;
-        add(bstart, 'break', { mins: bmins });
+        var bmins = bend ? Math.max(0, Math.round((bend - bstart) / 60000)) : 0;
+        add(bstart, 'break', { mins: bmins, end: false });
+        if (bend) add(bend, 'break', { mins: bmins, end: true });
       }
     }
   } catch (_) { /* a broken store never blocks the plan rows */ }
@@ -11538,8 +11552,12 @@ function atTimelineRowLabel(row) {
     else label = _atT('at.timeline.checkin', 'Checked in');
   } else if (row.kind === 'break') {
     var bmins = Number(row.vars && row.vars.mins) || 0;
-    label = bmins > 0 ? _atT('at.timeline.breakMins', 'Break · {n} min', { n: bmins })
-      : _atT('at.timeline.breakStarted', 'Break started');
+    var bEnded = !!(row.vars && row.vars.end);
+    label = bEnded
+      ? (bmins > 0 ? _atT('at.timeline.breakEndedMins', 'Break ended · {n} min', { n: bmins })
+        : _atT('at.timeline.breakEndedN', 'Break ended'))
+      : (bmins > 0 ? _atT('at.timeline.breakMins', 'Break · {n} min', { n: bmins })
+        : _atT('at.timeline.breakStarted', 'Break started'));
   } else if (row.kind === 'note') {
     label = _atT('at.timeline.note', 'Note · {text}', { text: String((row.vars && row.vars.text) || '') });
   } else if (row.kind === 'journal') {
