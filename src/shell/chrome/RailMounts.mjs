@@ -1236,7 +1236,7 @@ function globalMountRail(container) {
           <span class="${_badgeClass(tab.id)}" data-badge-for="${tab.id}" style="display:none">0</span>
         </span>
         ${tab.id === 'overview'
-          ? '<span class="rail-home-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.overview">' + labelHtml + '</span><span class="rail-home-meta" data-i18n="sidebar.overview.meta">' + _railT('sidebar.overview.meta', 'Your expedition overview') + '</span></span><span class="rail-home-chevron" aria-hidden="true">›</span>'
+          ? '<span class="rail-home-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.overview">' + labelHtml + '</span><span class="rail-home-meta" data-i18n="sidebar.overview.meta">' + _railT('sidebar.overview.meta', 'Your expedition overview') + '</span></span>'
           : '<span class="rail-tab-copy"><span class="rail-tab-label" data-i18n="sidebar.tab.' + escapeRailText(tab.id) + '">' + labelHtml + '</span>'
             + (subtextHtml ? '<span class="rail-tab-subtext"' + (railSubtextI18nKey(tab) ? ' data-i18n="' + escapeRailText(railSubtextI18nKey(tab)) + '"' : '') + '>' + subtextHtml + '</span>' : '')
             + '</span>'}
