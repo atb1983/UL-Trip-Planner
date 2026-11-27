@@ -3527,6 +3527,27 @@ import {
       if (wpKey) seenPoi[wpKey] = true;
       rows.push(wp);
     }
+    // THE LIBRARY, WHEN THIS MOUNT STILL HOLDS ONE. A viewer normally attaches
+    // no store (see mount), but a mount that BECAME a viewer — the condensed
+    // card's CTA or the sheet's expand flipping `_readOnlyMode` after an
+    // editable mount attached the library — keeps `_panelState.pois`, and
+    // `_renderPoiMarkers` keeps DRAWING those pins. This list read only the
+    // waypoints and the caller's places, so the map showed a water cache beside
+    // a sidebar that said it had no points at all (user report 2026-11-27).
+    // The filters are the pins' own, so the two surfaces cannot disagree: the
+    // markers switch, a hidden type and the name search remove BOTH.
+    var storedPois = _poisVisible ? (_panelState.pois || []) : [];
+    for (var sp = 0; sp < storedPois.length; sp++) {
+      var spPoi = storedPois[sp];
+      if (!spPoi || typeof spPoi.lat !== 'number' || typeof spPoi.lon !== 'number') continue;
+      if (_isPoiTypeHidden(spPoi)) continue;
+      if (!_poiNameMatches(spPoi.name)) continue;
+      if (!_poiPassesNearRoute(spPoi)) continue;
+      var spKey = spPoi.lat.toFixed(5) + ',' + spPoi.lon.toFixed(5);
+      if (seenPoi[spKey]) continue;
+      seenPoi[spKey] = true;
+      rows.push(spPoi);
+    }
     // Focused POIs (caller-pointed places) are drawn on the map in read-only
     // mode but live outside _panelState.waypoints; include them in the list so
     // the sidebar reflects what the map shows.
