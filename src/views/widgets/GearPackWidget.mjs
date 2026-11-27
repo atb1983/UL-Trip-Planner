@@ -2310,10 +2310,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       bar.innerHTML = '<span class="gp-mss-left">' +
         '<span class="gp-mss-bpw">&#127754; ' + bpw + ' BPW</span>' +
         '<span class="gp-mss-packed">' + (totalItems > 0
-          ? packedCount + '/' + totalItems + ' Packed'
-          : 'No items in your checklist yet') + '</span>' +
+          ? packedCount + '/' + totalItems + ' ' + _tGp('widget.gearpack.packedLabel', 'Packed')
+          : _tGp('widget.gearWeight.emptyChecklist', 'No items in your checklist yet')) + '</span>' +
         '</span>' +
-        '<button type="button" class="gp-mss-btn" data-gp-mss-top>Up &#8593;</button>';
+        '<button type="button" class="gp-mss-btn" data-gp-mss-top>' + _tGp('widget.gearpack.mobileBar.up', 'Up') + ' &#8593;</button>';
       var btn = bar.querySelector('[data-gp-mss-top]');
       if (btn) btn.addEventListener('click', function () {
         var slot = _mobileBarSlot;
