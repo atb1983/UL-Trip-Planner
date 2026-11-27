@@ -10750,6 +10750,29 @@
     background: rgba(255, 255, 255, 0.015);
     --td-route-row-h: 36px;
   }
+  /* A WIDE canvas keeps the whole component on ONE line (user report
+     2026-11-27: the two-row version "doesn't look like your mockup"): the shape
+     and the line's facts on the left, the route's lifecycle actions on the
+     right. Narrow viewports keep the two-row grid, which is the only shape that
+     fits a rail — nothing is moved, only the row's direction changes. */
+  @media (min-width: 1100px) {
+    .td-route-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px 16px;
+    }
+    .td-route-bar > .td-route-foot {
+      flex: 1 1 auto;
+      border-bottom: 0;
+      padding-bottom: 2px;
+    }
+    .td-route-bar > .td-route-applied {
+      width: auto;
+      flex: 0 1 auto;
+      justify-content: flex-end;
+    }
+  }
 
   .td-route-trigger {
     /* Neutralize the legacy unscoped `button { margin-top: 25px; width: 100% }`
@@ -11340,9 +11363,12 @@
   }
   .td-route-shapebar .td-route-shape-opt {
     min-height: 44px;
-    padding: 0 14px;
+    padding: 0 12px;
     border: 0;
-    border-radius: 999px;
+    /* Straight corners, no capsule and no inset ring (quiet pass, user request
+       2026-11-27): the active half is a tinted SEGMENT, so the shape choice
+       reads as one control instead of two bordered pills. */
+    border-radius: 8px;
     background: transparent;
     box-shadow: none;
     color: var(--text-secondary, #cbd5e1);
@@ -11355,9 +11381,9 @@
   }
   .td-route-shapebar .td-route-shape-opt.is-active,
   .td-route-shapebar .td-route-shape-opt[aria-checked="true"] {
-    background: color-mix(in srgb, var(--accent, #38bdf8) 18%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent, #38bdf8) 45%, transparent);
-    color: var(--text-primary, #e2e8f0);
+    background: color-mix(in srgb, var(--accent, #38bdf8) 14%, transparent);
+    box-shadow: none;
+    color: var(--accent, #38bdf8);
   }
   .td-route-shapebar .td-route-shape-opt:focus-visible {
     outline: 2px solid var(--accent, #38bdf8);
@@ -11412,8 +11438,11 @@
     min-width: 0;
     min-height: 44px;
     padding: 4px 10px 4px 4px;
-    border: 1px solid color-mix(in srgb, var(--td-accent, #06b6d4) 28%, transparent);
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 8%, transparent);
+    /* Quiet action (user request 2026-11-27): the thumbnail already says what
+       the press does, so the button draws no outline of its own — it washes
+       under the pointer like the other text actions. */
+    border: 1px solid transparent;
+    background: none;
     color: inherit;
     font: inherit;
     cursor: pointer;
@@ -11421,10 +11450,10 @@
     transition: background-color 120ms ease, border-color 120ms ease, filter 120ms ease, transform 120ms ease;
   }
   .td-route-preview:hover {
-    background: color-mix(in srgb, var(--td-accent, #06b6d4) 14%, transparent);
-    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, transparent);
-    filter: brightness(1.05);
-    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.06);
+    border-color: transparent;
+    filter: none;
+    transform: none;
   }
   .td-route-preview:active {
     filter: brightness(1.02);
