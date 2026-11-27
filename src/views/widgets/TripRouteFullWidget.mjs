@@ -129,13 +129,18 @@
     // A stop is a ROW of text on the panel, not a card inside the card (user
     // report 2026-11-27: the list read as boxes stacked in a box). No outline:
     // the current stop is stated by its tint and a 2px accent rule on the left.
-    + '.trf-wp{display:flex;align-items:center;gap:10px;padding:8px 10px;border:0;border-radius:10px;background:rgba(255,255,255,0.025)}'
+    // TWO LINES, NOT A CROWDED ONE (user request 2026-11-27: move the state and
+    // the check-in CTA BELOW the row's content). The stop's text — including the
+    // places block — is the row; its state and its one action are the row's
+    // FOOTER, so a long name or a places list can never squeeze the button or
+    // push the state off the edge.
+    + '.trf-wp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"idx body body" "idx state checkin";align-items:center;column-gap:10px;row-gap:0;padding:8px 10px;border:0;border-radius:10px;background:rgba(255,255,255,0.025)}'
     + '.trf-wp--current{background:rgba(6,182,212,0.08);box-shadow:inset 2px 0 0 rgba(6,182,212,0.75)}'
     + '.trf-wp--done{background:rgba(16,185,129,0.07)}'
     + '.trf-wp-idx{flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:9px;font-weight:850;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.07);border:0}'
     + '.trf-wp--done .trf-wp-idx{color:#d1fae5;background:rgba(16,185,129,0.22)}'
     + '.trf-wp--current .trf-wp-idx{color:#cffafe;background:rgba(6,182,212,0.24)}'
-    + '.trf-wp-body{flex:1;min-width:0}'
+    + '.trf-wp-body{grid-area:body;min-width:0;display:flex;flex-direction:column;gap:2px}'
     + '.trf-wp-name{font-size:12px;font-weight:750;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.trf-wp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0;font-size:9px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:1px;line-height:1.3}'
     // The third line (time + schedule) gets a hair more air than the second, so
@@ -150,7 +155,8 @@
     + '.trf-meta-sep{display:inline-flex;align-items:center;color:var(--text-tertiary,#64748b)}'
     // Sentence case, no tracking (user report 2026-11-27): shouted uppercase
     // beside the button made the row look like two competing controls.
-    + '.trf-wp-state{flex:0 0 auto;font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}'
+    + '.trf-wp-idx{grid-area:idx;align-self:start;margin-top:1px}'
+    + '.trf-wp-state{grid-area:state;justify-self:start;align-self:center;padding-top:5px;font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}'
     + '.trf-wp--done .trf-wp-state{color:var(--success,#10b981)}'
     + '.trf-wp--current .trf-wp-state{color:var(--accent,#06b6d4)}'
     // Check-in — the same write the Active Trip route tab performs, offered on
@@ -159,7 +165,7 @@
     // 44px hit area, filled face (user report 2026-11-27): the log action is the
     // row's one filled control, so it no longer needs a border plus uppercase to
     // be found — and sentence case keeps it from shouting at "Estás aquí".
-    + '.trf-wp-checkin{flex:0 0 auto;min-height:44px;padding:0 14px;position:relative;display:inline-flex;align-items:center;gap:4px;border:0;border-radius:8px;background:rgba(16,185,129,0.18);color:#a7f3d0;font-family:inherit;font-size:10.5px;font-weight:800;letter-spacing:0.1px;text-transform:none;cursor:pointer}'
+    + '.trf-wp-checkin{grid-area:checkin;justify-self:end;align-self:center;margin-top:5px;min-height:44px;padding:0 14px;position:relative;display:inline-flex;align-items:center;gap:4px;border:0;border-radius:8px;background:rgba(16,185,129,0.18);color:#a7f3d0;font-family:inherit;font-size:10.5px;font-weight:800;letter-spacing:0.1px;text-transform:none;cursor:pointer}'
     + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.28);color:#d1fae5}'
     // The nearby-place row under a stop (user request 2026-11-27): what the
     // place IS, its name, how far it sits, and the two doors it needs. Sits
