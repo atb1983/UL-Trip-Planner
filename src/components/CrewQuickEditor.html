@@ -213,12 +213,12 @@ window._renderCrewModalContent = function() {
             </div>
             <!-- PR-R4.2: Inline URL input replacing native prompt() -->
             <input type="text" id="crew-img-url-input" hidden
-                   placeholder="https://..."
+                   placeholder="${(window.globalT&&window.globalT('crew.imageUrlPlaceholder','https://...'))||'https://...'}"
                    value="${activeMember.imgUrl || ''}"
                    onkeydown="if(event.key==='Enter') window._promptForMemberImageUrl()"
                    onblur="window._promptForMemberImageUrl()"
                    style="flex:1; min-width:0; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:6px 8px; color:#fff; font-size:11px; outline:none;"
-                   aria-label="Image URL">
+                   aria-label="${(window.globalT&&window.globalT('crew.imageUrlAria','Image URL'))||'Image URL'}">
             <div class="panel-close-btn" onclick="window._setActiveMember(-1)" title="${(window.globalT&&window.globalT('crewQuick.unselectMember','Unselect Member'))||'Unselect Member'}">×</div>
           </div>
         </div>
