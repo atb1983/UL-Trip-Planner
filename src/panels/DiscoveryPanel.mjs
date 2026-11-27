@@ -251,7 +251,11 @@
       search: '<circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4 4"></path>',
       close: '<path d="M6 6l12 12"></path><path d="M18 6 6 18"></path>',
       refresh: '<path d="M20 11a8 8 0 1 0 2.2 5.5"></path><path d="M20 4v7h-7"></path>',
-      trash: '<path d="M4 7h16"></path><path d="M9 7V5h6v2"></path><path d="M8 7l1 12h6l1-12"></path><path d="M10 11v5"></path><path d="M14 11v5"></path>'
+      trash: '<path d="M4 7h16"></path><path d="M9 7V5h6v2"></path><path d="M8 7l1 12h6l1-12"></path><path d="M10 11v5"></path><path d="M14 11v5"></path>',
+      grid: '<rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="8" rx="1.5"></rect><rect x="3" y="13" width="8" height="8" rx="1.5"></rect><rect x="13" y="13" width="8" height="8" rx="1.5"></rect>',
+      list: '<path d="M8 6h13"></path><path d="M8 12h13"></path><path d="M8 18h13"></path><circle cx="4" cy="6" r="1"></circle><circle cx="4" cy="12" r="1"></circle><circle cx="4" cy="18" r="1"></circle>',
+      sortAz: '<path d="M4 7h8"></path><path d="M4 12h6"></path><path d="M4 17h4"></path><path d="M17 6v12"></path><path d="m14 15 3 3 3-3"></path>',
+      folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6z"></path>'
     };
     var p = paths[name];
     if (!p) return fallback || '';
@@ -967,14 +971,14 @@
     var overflowHtml = (total > 0 ? '<div class="panel-overflow-wrap" id="disc-overflow-wrap"><button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="disc-overflow-btn" type="button" title="' + _discT('panel.discovery.overflowTitle', 'View, sort & filter options') + '" aria-haspopup="true" aria-expanded="false"><span aria-hidden="true">⋯</span></button>' +
             '<div class="panel-overflow-popover" id="disc-overflow-popover" role="menu" aria-label="' + _discT('panel.discovery.overflowTitle', 'View, sort & filter options') + '" hidden>' +
               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _discT('panel.discovery.view', 'View') + '</div>' +
-                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-grid" role="menuitemradio" aria-checked="true">▦ ' + _discT('panel.discovery.grid', 'Grid') + '</button><button class="panel-overflow-chk" id="disc-ov-table" role="menuitemradio" aria-checked="false">☰ ' + _discT('panel.discovery.table', 'Table') + '</button></div>' +
+                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-grid" role="menuitemradio" aria-checked="true"><span class="disc-ov-ico" style="color:#60a5fa" aria-hidden="true">' + _discSvg('grid','▦') + '</span> ' + _discT('panel.discovery.grid', 'Grid') + '</button><button class="panel-overflow-chk" id="disc-ov-table" role="menuitemradio" aria-checked="false"><span class="disc-ov-ico" style="color:#a78bfa" aria-hidden="true">' + _discSvg('list','☰') + '</span> ' + _discT('panel.discovery.table', 'Table') + '</button></div>' +
               '</div>' +
               '<div class="panel-overflow-section"><div class="panel-overflow-section-label">' + _discT('panel.discovery.sortBy', 'Sort by') + '</div>' +
-                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-sort-az" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'az' ? 'true' : 'false') + '">🔤 A–Z</button><button class="panel-overflow-chk" id="disc-ov-sort-cat" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'cat' ? 'true' : 'false') + '">📂 ' + _discT('panel.discovery.category', 'Category') + '</button><button class="panel-overflow-chk" id="disc-ov-sort-nearby" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'nearby' ? 'true' : 'false') + '">📍 ' + _discT('panel.discovery.nearby', 'Nearby') + '</button></div>' +
+                '<div class="panel-overflow-row"><button class="panel-overflow-chk" id="disc-ov-sort-az" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'az' ? 'true' : 'false') + '"><span class="disc-ov-ico" style="color:#34d399" aria-hidden="true">' + _discSvg('sortAz','A–Z') + '</span> A–Z</button><button class="panel-overflow-chk" id="disc-ov-sort-cat" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'cat' ? 'true' : 'false') + '"><span class="disc-ov-ico" style="color:#fbbf24" aria-hidden="true">' + _discSvg('folder','📂') + '</span> ' + _discT('panel.discovery.category', 'Category') + '</button><button class="panel-overflow-chk" id="disc-ov-sort-nearby" role="menuitemradio" aria-checked="' + (_readDiscSortOrder() === 'nearby' ? 'true' : 'false') + '"><span class="disc-ov-ico" style="color:#f97316" aria-hidden="true">' + _discSvg('pin','📍') + '</span> ' + _discT('panel.discovery.nearby', 'Nearby') + '</button></div>' +
               '</div>' +
               '<div class="panel-overflow-divider"></div>' +
-              '<button class="panel-overflow-row panel-overflow-action" id="disc-ov-refresh" role="menuitem"><span aria-hidden="true">' + _discSvg('refresh','🔄') + '</span> ' + _discT('panel.discovery.refresh', 'Refresh') + '</button>' +
-              '<button class="panel-overflow-row panel-overflow-action panel-overflow-action--danger" id="disc-ov-clear" role="menuitem"><span aria-hidden="true">' + _discSvg('trash','🗑️') + '</span> ' + _discT('panel.discovery.bulkClear', 'Clear all') + '</button>' +
+              '<button class="panel-overflow-row panel-overflow-action" id="disc-ov-refresh" role="menuitem"><span class="disc-ov-ico" style="color:#60a5fa" aria-hidden="true">' + _discSvg('refresh','🔄') + '</span> ' + _discT('panel.discovery.refresh', 'Refresh') + '</button>' +
+              '<button class="panel-overflow-row panel-overflow-action panel-overflow-action--danger" id="disc-ov-clear" role="menuitem"><span class="disc-ov-ico" style="color:#f87171" aria-hidden="true">' + _discSvg('trash','🗑️') + '</span> ' + _discT('panel.discovery.bulkClear', 'Clear all') + '</button>' +
             '</div></div>' : '');
     var heroActions =
       '<div class="disc-header-actions disc-hero-bar-actions">' +

@@ -171,6 +171,11 @@
 #disc-overflow-popover .panel-overflow-chk:focus-visible{
   outline:2px solid #fdba74;outline-offset:1px;
 }
+#disc-overflow-popover .disc-ov-ico{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0}
+#disc-overflow-popover .disc-ov-ico .disc-svg,
+#disc-overflow-popover .disc-ov-ico svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#disc-overflow-popover .panel-overflow-chk.active .disc-ov-ico,
+#disc-overflow-popover .panel-overflow-chk[aria-checked="true"] .disc-ov-ico{color:#ffedd5 !important}
 #disc-overflow-popover .panel-overflow-divider{
   margin:8px 2px 4px;background:rgba(255,255,255,0.09);
 }
