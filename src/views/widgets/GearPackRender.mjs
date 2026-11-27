@@ -1483,6 +1483,9 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
   //     as a broken control rather than as the truthful answer.
   function _modeDeltaChip(delta, tripStarted) {
     if (!delta) return '';
+    var _gm = '';
+    try { _gm = String(_gearMode() || '').toLowerCase().trim(); } catch (_) { _gm = ''; }
+    if (_gm === 'manual') return '';
     if (delta.identical) {
       return '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#129718;</span>' +
         '<span><b>' + _esc(_tR('widget.gearPack.delta.sameTitle', 'Ultralight changes nothing here')) + '</b> — ' +
@@ -1526,8 +1529,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
 
   // In Recommended mode, surface the same comparison as an opportunity:
   // "you can save X switching to Ultralight" plus a CTA to switch.
+  // Hidden in manual mode — strategy comparison is irrelevant when the user
+  // manages their own checklist.
   function _modeDeltaSwitchChip(delta, tripStarted) {
     if (!delta) return '';
+    var _gm = '';
+    try { _gm = String(_gearMode() || '').toLowerCase().trim(); } catch (_) { _gm = ''; }
+    if (_gm === 'manual') return '';
     if (delta.identical) {
       return '<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#129718;</span>' +
         '<span><b>' + _esc(_tR('widget.gearPack.delta.sameTitle', 'Ultralight changes nothing here')) + '</b> — ' +
