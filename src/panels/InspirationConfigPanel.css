@@ -5,7 +5,17 @@
    surface, and the rows previously sat flush against the left/right edges. */
 .insp-cfg { padding: 12px; color: var(--text-primary, #f8fafc); }
 .insp-cfg-intro { font-size: 11px; color: #94a3b8; line-height: 1.5; margin-bottom: 12px; }
-.insp-cfg-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: linear-gradient(135deg, rgba(255,255,255,0.03) 0%, rgba(255,255,255,0.01) 100%); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; margin-bottom: 8px; }
+.insp-cfg-row {
+  --cfg-c: var(--accent, #10b981);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cfg-c) 8%, rgba(255,255,255,0.03)) 0%, rgba(255,255,255,0.01) 100%);
+  border: 1px solid color-mix(in srgb, var(--cfg-c) 18%, rgba(255,255,255,0.08));
+  border-radius: 12px;
+  margin-bottom: 8px;
+}
 .insp-cfg-body { flex: 1; min-width: 0; }
 
 /* ── Self-contained switch visuals ───────────────────────────────────
@@ -86,9 +96,21 @@
   outline: 2px solid rgba(6, 182, 212, 0.55);
   outline-offset: 2px;
 }
-.insp-cfg-title { font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
-.insp-cfg-ico { margin-right: 6px; }
-.insp-cfg-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin-top: 2px; }
+.insp-cfg-title { display: flex; align-items: center; gap: 8px; font-family: 'Sora', sans-serif; font-size: 13px; font-weight: 800; color: var(--text-primary, #f8fafc); }
+.insp-cfg-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  color: var(--cfg-c, var(--accent, #10b981));
+  background: color-mix(in srgb, var(--cfg-c, var(--accent, #10b981)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--cfg-c, var(--accent, #10b981)) 22%, transparent);
+}
+.insp-cfg-ico .ul-ico-svg { width: 15px; height: 15px; }
+.insp-cfg-desc { font-size: 10.5px; color: var(--text-secondary, #94a3b8); line-height: 1.45; margin-top: 4px; padding-left: 36px; }
 .insp-cfg-hint { font-size: 10px; color: var(--text-tertiary, #64748b); line-height: 1.4; margin-top: 4px; font-style: italic; }
 .insp-cfg-row--unavailable { opacity: 0.5; }
 .insp-cfg-row--unavailable .insp-cfg-switch { cursor: not-allowed; }
