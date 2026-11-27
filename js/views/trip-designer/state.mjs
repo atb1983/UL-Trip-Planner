@@ -394,6 +394,21 @@ globalThis.WHERE_TEMPLATE = `
               <span aria-hidden="true">✕</span>
             </button>
             <button type="button" id="td-route-change" hidden aria-hidden="true" tabindex="-1"></button>
+            <!-- ⋯ — EVERY ROUTE ACTION KEEPS A HOME (user request 2026-11-27:
+                 "make the ui ux like the mockup", proposal/route-bar-mockup.html).
+                 The row shows ONE next step; the rest of the route's lifecycle —
+                 and the destructive ✕ — live here. tdRefreshRouteActions
+                 re-parents the real buttons (same ids, same handlers) between
+                 #td-route-actions and this menu, so nothing is duplicated or
+                 rewritten and the visibility flags keep their owner. -->
+            <div class="td-route-more" id="td-route-more">
+              <button type="button" class="td-route-more-btn" id="td-route-more-btn"
+                aria-haspopup="true" aria-controls="td-route-more-menu" aria-expanded="false"
+                aria-label="More route actions" title="More route actions"
+                data-i18n-aria-label="designer.where.moreActions" data-i18n-title="designer.where.moreActions">⋯</button>
+              <div class="td-route-more-menu" id="td-route-more-menu" role="menu"
+                aria-label="Route actions" data-i18n-aria-label="designer.where.routeMenu" hidden></div>
+            </div>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and
              end point.", #td-stops-hint, removed on user request). The rule it
