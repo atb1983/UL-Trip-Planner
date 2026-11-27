@@ -424,6 +424,53 @@ await check('the thumbnail opens the map for a manual chain, with every point', 
   assert.equal(calls[0].opts.fullscreen, true, 'it opens as the fullscreen preview');
 });
 
+await check('the map modal carries the saved places near the route (user request 2026-11-27)', () => {
+  // "tapping here it should also show the POIs": a read-only mount draws only
+  // the places its caller points at, so the opener has to point at them. The
+  // list comes from the SAME `routePoisNearby` rule the facts chip counts with,
+  // plus whatever the record already carried — never a second radius.
+  const openStart = mapSrc.indexOf('globalThis.tdOpenRouteInMap = function');
+  const openSrc = mapSrc.slice(openStart, mapSrc.indexOf('\n};', openStart) + 3);
+  const calls = [];
+  let seenWps = null;
+  const ctx = {
+    globalThis: {},
+    window: {
+      globalRightInspector: { mountPanel: (id, props, opts) => calls.push({ id, props, opts }) },
+      RouteUiHelpers: {
+        routePoisNearby: (wps) => {
+          seenWps = wps;
+          // The helper owns the radius rule (and its own tests); this fake
+          // answers with what it would return INSIDE the radius.
+          return [{ poi: { id: 'p1', name: 'Fuente', lat: 40.42, lon: -3.7, pointType: 'water' }, routeKm: 0.3 }];
+        },
+      },
+    },
+    Object, Array, String, Number, Math, isFinite,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(openSrc, ctx);
+  const route = {
+    name: 'Ciudad Real → Madrid',
+    focusPois: [{ lat: 40.5, lon: -4, name: 'Own place' }],
+    waypoints: [
+      { lat: 38.98, lon: -3.93, name: 'Ciudad Real' },
+      { lat: 40.41, lon: -3.7, name: 'Madrid' },
+    ],
+  };
+  ctx.globalThis.tdOpenRouteInMap({}, route, { readOnly: true });
+  assert.equal(calls.length, 1, 'the opener still mounts the map panel');
+  const focus = calls[0].props.focusPois;
+  assert.ok(Array.isArray(focus), 'focusPois is handed over (the read-only pin contract)');
+  assert.equal(focus.length, 2,
+    'the route’s own place plus the saved one near the line (got ' + JSON.stringify(focus) + ')');
+  assert.ok(focus.some((p) => p.name === 'Fuente' && p.pointType === 'water'),
+    'the saved place keeps its name and type, so its pin reads as what it is');
+  assert.ok(focus.some((p) => p.name === 'Own place'), 'a place the record already carried is kept');
+  assert.equal(seenWps.length, 2, 'asked with the same waypoints the map will draw');
+  assert.equal(calls[0].props.readOnly, true, 'still the read-only viewer');
+});
+
 process.stdout.write(`\n${passed} passed, ${failures.length} failed\n`);
 failures.forEach((f) => process.stdout.write('  - ' + f + '\n'));
 process.exit(failures.length ? 1 : 0);

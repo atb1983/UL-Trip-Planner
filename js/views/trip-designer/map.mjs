@@ -1996,6 +1996,34 @@ globalThis.tdOpenRouteInMap = function tdOpenRouteInMap(canvasEl, route, opts) {
       }
     } catch (_) { /* keep the record's own list */ }
   }
+  // THE USER'S OWN PLACES RIDE ALONG (user request 2026-11-27: tapping View on
+  // map "should also show the POIs in the full map view"). A READ-ONLY mount
+  // draws only the places its caller points at (MapPanel's `focusPois`
+  // contract) — it does not paint the library, so the viewer showed the line and
+  // the stops and none of the saved places the facts chip beside the button had
+  // just counted. The count and the pins come from ONE rule: `routePoisNearby`,
+  // the shared "near this line" measurement (a place beside a long leg counts,
+  // not only one beside a named stop), plus anything the caller's own record
+  // carries. The panel de-duplicates by coordinate, so an overlap is one pin.
+  var focusPois = Array.isArray(r.focusPois) ? r.focusPois.slice() : [];
+  try {
+    var _RUpois = window.RouteUiHelpers;
+    if (_RUpois && typeof _RUpois.routePoisNearby === 'function' && wps.length) {
+      var _hits = _RUpois.routePoisNearby(wps) || [];
+      for (var _hi = 0; _hi < _hits.length; _hi++) {
+        var _poi = _hits[_hi] && _hits[_hi].poi;
+        if (!_poi) continue;
+        if (typeof _poi.lat !== 'number' || typeof _poi.lon !== 'number') continue;
+        focusPois.push({
+          lat: _poi.lat,
+          lon: _poi.lon,
+          name: String(_poi.name || ''),
+          pointType: _poi.pointType || '',
+          customPointType: _poi.customPointType || ''
+        });
+      }
+    }
+  } catch (_) { /* no saved library — the record's own places stand */ }
   if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
     try {
       window.globalRightInspector.mountPanel('map', {
@@ -2010,7 +2038,7 @@ globalThis.tdOpenRouteInMap = function tdOpenRouteInMap(canvasEl, route, opts) {
         // Places the caller points at but does not own: the panel frames them
         // with the waypoints and lists them from its own POI source, so they
         // are never seeded as stops (duplicate POIs, user report 2026-11-26).
-        focusPois: Array.isArray(r.focusPois) ? r.focusPois : undefined,
+        focusPois: focusPois.length ? focusPois : undefined,
         readOnly: !!(opts && opts.readOnly)
       }, { push: true, fullscreen: true });
     } catch (_) {}
