@@ -116,21 +116,24 @@ async function runTests() {
   const tester = new SimpleTester();
 
   await tester.group('SavedRoutesPanel.mjs: static source check', (t) => {
-    // Exactly THREE imports, all shared seams taken by name rather than as
+    // Exactly FOUR imports, all shared seams taken by name rather than as
     // second copies or window bridges (AGENTS §4.6): the Details-and-Elevation
     // strip the Map panel mounts (js/route-details.mjs), the ONE "open the
     // designer with this route" journey (js/route-actions.mjs) that the row
-    // menu's 🧭 Use in a Trip runs too, and the saved-place store
-    // (src/services/PoiStore.mjs) whose POIs the preview map now draws. Any
-    // OTHER import is still a regression.
+    // menu's 🧭 Use in a Trip runs too, the saved-place store
+    // (src/services/PoiStore.mjs) whose POIs the preview map now draws, and the
+    // PURE place-file parser/serialiser (src/services/PoiFile.mjs) its import
+    // and export doors run. Any OTHER import is still a regression.
     const imports = mjsSrc.match(/^\s*import\s+.*$/gm) || [];
-    t.assert(imports.length === 3, 'exactly three import statements (got ' + imports.length + ')');
+    t.assert(imports.length === 4, 'exactly four import statements (got ' + imports.length + ')');
     t.assert(String(imports[0] || '').trim() === "import { mountRouteDetails as _rdMount, statsFromRoute as _rdStatsFromRoute } from '/js/route-details.mjs';",
       'the first is the shared route-details strip seam (the Map panel\'s own component)');
     t.assert(String(imports[1] || '').trim() === "import { planTripWithRoute as _planTripWithRoute } from '/js/route-actions.mjs';",
       'the second is the shared plan-trip journey (the row menu\'s Use in a Trip seam)');
     t.assert(String(imports[2] || '').trim() === "import { getPoiStore } from '/js/services/PoiStore.mjs';",
       'the third is the saved-place store the preview reads its POIs from (never its cache key)');
+    t.assert(String(imports[3] || '').trim() === "import { parsePoiText, toGeoJson, poiKey, POI_FILE_MAX_BYTES } from '/js/services/PoiFile.mjs';",
+      'the fourth is the pure place-file seam the import/export doors share');
     t.assert(/window\.SavedRoutesPanel\s*=/.test(mjsSrc), 'window contract exported');
     t.assert(/saveRoute:\s*saveRoute/.test(mjsSrc), 'saveRoute exposed on API');
     t.assert(/PluginEventBus\.emit\('saved-routes', 'data:updated'/.test(mjsSrc), 'emits data:updated after save');
@@ -2336,6 +2339,49 @@ async function runTests() {
       'the distance is the base\u2019s own coordinates through the shared haversine');
     t.assert((html.match(/data-sr-poi-type="/g) || []).length === 2,
       'and one type picker per place');
+
+    // ── Import / export the library (user request 2026-11-27) ──────────────
+    // Two file doors on the pane's own head, beside the count. The parsing and
+    // serialising are a PURE module (unit-tested in src/services/PoiFile.tests.mjs);
+    // this panel owns the picker, the store writes and the words.
+    t.assert(/class="sr-pois-head-actions">[\s\S]{0,900}?id="sr-poi-import"[\s\S]{0,900}?id="sr-poi-export"[\s\S]{0,900}?class="sr-pois-count">2</.test(html),
+      'the places head carries import + export, then the count');
+    t.assert(/id="sr-poi-import"[^>]*aria-label="Import saved places from a file"/.test(html),
+      'the import door is named for a screen reader');
+    t.assert(/id="sr-poi-export"[^>]*aria-label="Export saved places to a file"/.test(html),
+      'and so is the export door');
+    t.assert(/id="sr-poi-import"[^>]*title="Import places — GeoJSON or GPX waypoints"/.test(html),
+      'each carries the formats it takes/writes in its tooltip');
+    t.assert(/<button type="button" class="sr-pois-act" id="sr-poi-import"[^>]*>\s*<svg/.test(html)
+      && /<button type="button" class="sr-pois-act" id="sr-poi-export"[^>]*>\s*<svg/.test(html),
+      'both doors are stroke-icon buttons (no emoji glyph)');
+    t.assert(/closest\('#sr-poi-import'\)\) \{ _importPois\(\)/.test(mjsSrc)
+      && /closest\('#sr-poi-export'\)\) \{ _exportPois\(\)/.test(mjsSrc),
+      'the pane\u2019s delegated handler runs the two doors');
+    t.assert(/store\.add\(row\)/.test(mjsSrc),
+      'an imported place is written through PoiStore\'s own add (queued, upsert-safe)');
+    t.assert(/parsePoiText\(text, \{ typeKeys: _poiFileTypeKeys\(\) \}\)/.test(mjsSrc),
+      'the file is parsed by the shared module, with THIS build\u2019s type catalog');
+    t.assert(/toGeoJson\(pois\)/.test(mjsSrc) && /trip-dialed-places-/.test(mjsSrc),
+      'an export is the shared GeoJSON serialiser, in a dated file');
+    t.assert(/poiKey\(row\)/.test(mjsSrc) && /already saved/.test(mjsSrc),
+      'a re-import skips what the library already has, and says so');
+    t.assert(/POI_FILE_MAX_BYTES/.test(mjsSrc),
+      'an oversized file is refused before it is read');
+    t.assert(/accept = '\.geojson,\.json,\.gpx/.test(mjsSrc),
+      'the picker takes GeoJSON and GPX');
+    t.assert(!/\bwindow\.confirm\(|\balert\(/.test(mjsSrc),
+      'no native dialogs on either path');
+    const cssSrcPoiFile = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8');
+    t.assert(/\.sr-pois-act \{[\s\S]{0,200}?width: 28px;[\s\S]{0,200}?height: 28px;/.test(cssSrcPoiFile)
+      && /\.sr-pois-act::after \{[\s\S]{0,80}?inset: -8px;/.test(cssSrcPoiFile),
+      'the doors are 28px faces over a 44px hit area');
+    const i18nPoiFile = readSrc(path.join(PANEL_DIR, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/'panel\.savedRoutes\.poiImport': 'Import places'/.test(i18nPoiFile)
+      && /'panel\.savedRoutes\.poiImport': 'Importar lugares'/.test(i18nPoiFile)
+      && /'panel\.savedRoutes\.poiExportDone': '\{n\} lugares exportados'/.test(i18nPoiFile)
+      && /'panel\.savedRoutes\.poiImportNone': 'No se encontraron lugares en ese archivo'/.test(i18nPoiFile),
+      'every new string has EN + ES entries');
 
     // The writes go through PoiStore's own API — never its cache key.
     t.assert(!/td_poi_places/.test(mjsSrc),
