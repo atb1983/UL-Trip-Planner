@@ -263,6 +263,7 @@ export function createRouteActions(host) {
     // values are strings and the menu may outlive the panel that opened it.
     routeId = routeId == null ? '' : String(routeId);
     switch (action) {
+      case 'view': _viewRoute(routeId); break;
       case 'edit': _editRoute(routeId); break;
       case 'export': _exportRoute(routeId); break;
       case 'duplicate': _duplicateRoute(routeId); break;
@@ -273,7 +274,13 @@ export function createRouteActions(host) {
   }
 
   // ── Individual actions ───────────────────────────────────────────────────
-  function _editRoute(id) {
+  /**
+   * Open a saved route on the Map panel. LOOKING at a saved route and EDITING
+   * it are two intents, and only the editor may arm the waypoint tools:
+   * `readOnly: true` is the panel's viewer mode (no drafting, no stop
+   * editing), so simply opening a finished record cannot change it.
+   */
+  function _mountSavedRoute(id, readOnly) {
     var route = _findRoute(id);
     if (!route) {
       _toast(_t('panel.savedRoutes.routeUnavailable', 'This route is no longer available'), 'warn');
@@ -281,11 +288,14 @@ export function createRouteActions(host) {
     }
     if (typeof window === 'undefined' || !window.globalRightInspector
       || typeof window.globalRightInspector.mountPanel !== 'function') {
-      _toast(_t('panel.savedRoutes.mapUnavailable', 'The map editor is not available'), 'warn');
+      _toast(readOnly
+        ? _t('panel.savedRoutes.mapViewUnavailable', 'The map view is not available')
+        : _t('panel.savedRoutes.mapUnavailable', 'The map editor is not available'), 'warn');
       return false;
     }
     var waypoints = Array.isArray(route.waypoints) ? route.waypoints : [];
-    if (waypoints.length < 2) {
+    // The editor needs a line to edit; a viewer shows whatever the record has.
+    if (!readOnly && waypoints.length < 2) {
       _toast(_t('panel.savedRoutes.noWaypoints', 'No waypoints to edit'), 'warn');
       return false;
     }
@@ -298,15 +308,27 @@ export function createRouteActions(host) {
       activity: route.activity || '',
       waypoints: waypoints,
       transportMode: route.transportMode || 'walk',
-      routeFeature: route.routeFeature || null
+      routeFeature: route.routeFeature || null,
+      readOnly: readOnly === true
     }, { push: true, fullscreen: true });
     if (opened === false) {
-      _toast(_t('panel.savedRoutes.mapUnavailable', 'The map editor is not available'), 'warn');
+      _toast(readOnly
+        ? _t('panel.savedRoutes.mapViewUnavailable', 'The map view is not available')
+        : _t('panel.savedRoutes.mapUnavailable', 'The map editor is not available'), 'warn');
       return false;
     }
-    _toast(_t('panel.savedRoutes.openingMap', 'Opening route in Map Panel…'), 'info');
+    _toast(readOnly
+      ? _t('panel.savedRoutes.openingRouteMap', 'Opening the route map…')
+      : _t('panel.savedRoutes.openingMap', 'Opening route in Map Panel…'), 'info');
     return true;
   }
+
+  /** View a saved route: the read-only map, never the editor (user report
+   *  2026-11-27: "this should open the map but in read only mode"). */
+  function _viewRoute(id) { return _mountSavedRoute(id, true); }
+
+  /** Edit a saved route: the editor, reached only from a control that says so. */
+  function _editRoute(id) { return _mountSavedRoute(id, false); }
 
   // Rename a saved route (inline title edit). Persists through the shared
   // storage adapter and surfaces the new name everywhere (sidebar badge counter
@@ -1044,6 +1066,7 @@ export function createRouteActions(host) {
     buildMenuHtml: _buildActionsMenuInner,
     runAction: _runRouteAction,
     find: _findRoute,
+    view: _viewRoute,
     edit: _editRoute,
     rename: _renameRoute,
     setActivity: _setActivity,
