@@ -1410,8 +1410,8 @@ function _mountJournalSummaryWidget(slotEl, props, dict, state, activeDayKey, da
   }
   daysRowHtml += '</div>';
 
-  var highlightText = dayData.notes || (moments.length > 0 ? moments[moments.length - 1].text : 'Field log summary active. Tap to inspect details in the side panel.');
-  var highlightTime = (moments.length > 0 && moments[moments.length - 1].time) ? moments[moments.length - 1].time : 'Logged';
+  var highlightText = dayData.notes || (moments.length > 0 ? moments[moments.length - 1].text : ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.fieldLogFallback', 'Field log summary active. Tap to inspect details in the side panel.')) || 'Field log summary active. Tap to inspect details in the side panel.'));
+  var highlightTime = (moments.length > 0 && moments[moments.length - 1].time) ? moments[moments.length - 1].time : ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.loggedTime', 'Logged')) || 'Logged');
 
   var html = '<div class="journal-summary-card" id="jsc-card-root" role="region" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.trailJournalSummaryAria', 'Trail Journal Summary')) || 'Trail Journal Summary')) + '">' +
     '<!-- Photo Banner Header -->' +
