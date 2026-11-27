@@ -2771,22 +2771,11 @@ export function routeStopRows(opts) {
         extraParts.push(t('widget.tripRoute.nextLeg', 'Next leg') + ': ' + nextParts.join(' \u00b7 '));
       }
     }
-    // Nearby places are a FACT, not a figure to estimate: named when the
-    // library holds one within walking distance, silent otherwise. A caller
-    // that renders those places itself (`opts.poiRow`) states the fact in its
-    // own row — this line and that row together printed the same count twice
-    // (user request 2026-11-27: "perhaps combine it with …").
-    var poisNear = (typeof opts.poiRow === 'function') ? [] : nearbyPois(wps[i]);
-    if (poisNear.length) {
-      var poiNames = [];
-      for (var pni = 0; pni < poisNear.length && poiNames.length < 3; pni++) {
-        if (poisNear[pni].name) poiNames.push(poisNear[pni].name);
-      }
-      var poiLbl = (poisNear.length === 1
-        ? t('widget.tripRoute.poiNearbyOne', '1 POI nearby')
-        : t('widget.tripRoute.poiNearby', '{n} POIs nearby').replace('{n}', String(poisNear.length)));
-      extraParts.push(poiNames.length ? (poiLbl + ': ' + poiNames.join(', ')) : poiLbl);
-    }
+    // Nearby places are stated ONCE, by the list that can be tapped (the row's
+    // own places block). They used to also appear here as "1 POI nearby: X", so
+    // the same fact was printed twice in one row and the untappable copy read
+    // as a second, different thing (user request 2026-11-27: remove it).
+    // `nearbyPois` stays the one scan the places block uses.
     var geoLine = routeStopMetaLine(geoParts, escFn);
     var timeLine = routeStopMetaLine(metaParts.concat(extraParts), escFn);
     if (!geoLine && !timeLine) geoLine = hasCoords(wps[i]) ? '' : escFn(t('widget.tripRouteFull.noCoords', 'No coordinates'));
