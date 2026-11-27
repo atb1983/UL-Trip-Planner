@@ -22128,7 +22128,7 @@ function atSaveCalculatedRoute(canvas, route) {
    button can never open a stale route; `fallback`/`inlineRoute` are this
    mount's resolved values, used before the card has been refreshed. Returns
    true when a map was opened. */
-function atOpenCanvasMapReadOnly(canvas, fallback, inlineRoute) {
+function atOpenCanvasMapReadOnly(canvas, fallback, inlineRoute, opts) {
   if (!canvas || typeof canvas.querySelector !== 'function') return false;
   var card = canvas.querySelector('#td-canvas-map-card');
   var current = (card && card._tdRoute) || fallback || inlineRoute || null;
@@ -22154,6 +22154,12 @@ function atOpenCanvasMapReadOnly(canvas, fallback, inlineRoute) {
     }
   }
   if (!props) return false;
+  // Places the CALLER points at (never stops): the opened view draws their
+  // pins, so a surface that lists saved places can hand them to the full map it
+  // opens (user report 2026-11-27: the route preview's POIs were missing there).
+  if (opts && Array.isArray(opts.focusPois) && opts.focusPois.length) {
+    props.focusPois = opts.focusPois;
+  }
   try {
     if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
       window.globalRightInspector.mountPanel('map', props, { push: true, fullscreen: true });

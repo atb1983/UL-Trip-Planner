@@ -751,6 +751,10 @@
           lat: plat,
           lon: plon,
           name: String(poi.name || hit.name || '').trim(),
+          // The type travels with the place so the full map can draw the pin
+          // this panel already knows it is (water, camp, …), not a blank dot.
+          pointType: String(poi.pointType || ''),
+          customPointType: String(poi.customPointType || ''),
           km: (typeof hit.routeKm === 'number' && isFinite(hit.routeKm)) ? hit.routeKm : null
         });
       }
@@ -1249,11 +1253,28 @@
      */
     function openFullMap() {
       var opened = false;
+      // The places this panel LISTS travel with the drill-in: the preview drew
+      // them (user report 2026-11-27: the route's POIs were missing from the
+      // full map), so the larger view must draw the same ones. They ride
+      // `focusPois` — the panel's documented "coordinates the caller points
+      // at" contract — never the waypoints, so opening the map cannot turn a
+      // saved place into a stop.
+      var mapPois = [];
+      try { mapPois = _trfNearbyPois(linePts); } catch (_) { mapPois = []; }
+      var focusPois = [];
+      for (var mpI = 0; mpI < mapPois.length; mpI++) {
+        focusPois.push({
+          lat: mapPois[mpI].lat, lon: mapPois[mpI].lon, name: mapPois[mpI].name,
+          pointType: mapPois[mpI].pointType || '',
+          customPointType: mapPois[mpI].customPointType || ''
+        });
+      }
       try {
         if (typeof window !== 'undefined' && typeof window.atOpenCanvasMapReadOnly === 'function') {
           var canvasEl = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
             ? document.querySelector('#at-canvas') : null;
-          opened = !!window.atOpenCanvasMapReadOnly(canvasEl || slotEl, null, data);
+          opened = !!window.atOpenCanvasMapReadOnly(canvasEl || slotEl, null, data,
+            focusPois.length ? { focusPois: focusPois } : undefined);
         }
       } catch (_) { opened = false; }
       if (!opened && typeof window !== 'undefined' && window.globalRightInspector
@@ -1263,7 +1284,8 @@
             routeId: data.routeId, routeName: data.routeName || '',
             waypoints: Array.isArray(data.waypoints) ? data.waypoints : [],
             transportMode: data.transportMode || 'walk',
-            routeFeature: data.routeFeature || null, readOnly: true
+            routeFeature: data.routeFeature || null, readOnly: true,
+            focusPois: focusPois
           }, { push: true, fullscreen: true });
           opened = true;
         } catch (_) { opened = false; }
