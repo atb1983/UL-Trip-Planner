@@ -5620,14 +5620,14 @@ function atUpdateDeprecatedBanner(canvas) {
           atSetBind(canvas, 'at-dep-warn-cta',
             _atT('at.deprecated.windowCta', 'Update dates →'));
         } else {
-          atSetBind(canvas, 'at-dep-warn-title', 'Trip start time passed');
-          atSetBind(canvas, 'at-dep-warn-sub', 'Weather and gear logic need an updated start time.');
-          atSetBind(canvas, 'at-dep-warn-cta', 'Update Trip →');
+          atSetBind(canvas, 'at-dep-warn-title', _atT('at.deprecated.startTitle', 'Trip start time passed'));
+          atSetBind(canvas, 'at-dep-warn-sub', _atT('at.deprecated.startSub', 'Weather and gear logic need an updated start time.'));
+          atSetBind(canvas, 'at-dep-warn-cta', _atT('at.deprecated.startCta', 'Update Trip →'));
         }
       } else {
-        atSetBind(canvas, 'at-dep-warn-title', 'Trip planned end passed');
-        atSetBind(canvas, 'at-dep-warn-sub', 'Forecast and insights are from the original trip window.');
-        atSetBind(canvas, 'at-dep-warn-cta', 'Finish Trip →');
+        atSetBind(canvas, 'at-dep-warn-title', _atT('at.deprecated.endTitle', 'Trip planned end passed'));
+        atSetBind(canvas, 'at-dep-warn-sub', _atT('at.deprecated.endSub', 'Forecast and insights are from the original trip window.'));
+        atSetBind(canvas, 'at-dep-warn-cta', _atT('at.deprecated.endCta', 'Finish Trip →'));
       }
     } else {
       _atOverdueSoundPlayed = false;
