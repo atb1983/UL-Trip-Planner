@@ -215,9 +215,10 @@
     } catch (err) {
       console.error('[LunarPhase] RPC failed:', err);
       const container = document.getElementById('lunar-phase-inline-container');
-      if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>Failed to load lunar forecast.</p></div>';
+      var _lunarFail = ((window.globalT&&window.globalT('toast.lunar.loadFailed','Failed to load lunar forecast.'))||'Failed to load lunar forecast.');
+      if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>' + _lunarFail + '</p></div>';
       if (typeof globalShowToast === 'function') {
-        globalShowToast(((window.globalT&&window.globalT('toast.lunar.loadFailed','Failed to load lunar forecast.'))||'Failed to load lunar forecast.'), 'error');
+        globalShowToast(_lunarFail, 'error');
       }
     }
   }
@@ -242,9 +243,10 @@
     } catch (err) {
       console.error('[LunarForecast] RPC failed:', err);
       const container = document.getElementById('lunar-phase-inline-container');
-      if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>Failed to load lunar forecast.</p></div>';
+      var _lunarFail = ((window.globalT&&window.globalT('toast.lunar.loadFailed','Failed to load lunar forecast.'))||'Failed to load lunar forecast.');
+      if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>' + _lunarFail + '</p></div>';
       if (typeof globalShowToast === 'function') {
-        globalShowToast(((window.globalT&&window.globalT('toast.lunar.loadFailed','Failed to load lunar forecast.'))||'Failed to load lunar forecast.'), 'error');
+        globalShowToast(_lunarFail, 'error');
       }
     }
   }
@@ -337,7 +339,7 @@
     try {
       var bodyHtml = (typeof window.globalBuildCurrentLocationPanelHtml === 'function')
         ? window.globalBuildCurrentLocationPanelHtml()
-        : '<div style="padding:40px;text-align:center;color:#a0a0ab;">Loading…</div>';
+        : '<div style="padding:40px;text-align:center;color:#a0a0ab;">' + ((window.globalT&&window.globalT('common.loading','Loading…'))||'Loading…') + '</div>';
       var container = document.getElementById('current-location-inline-container');
       if (container) {
         _injectHtmlWithScripts(container, bodyHtml);
@@ -1759,7 +1761,7 @@
         _updateCount();
       }).catch(function (err) {
         console.error('[clp-fav] getFavoritePlaces failed:', err);
-        _showError('Failed to load favourites');
+        _showError(((window.globalT&&window.globalT('toast.fav.loadFailed','Failed to load favourite locations.'))||'Failed to load favourites'));
       });
     }
 
@@ -2113,9 +2115,10 @@
     } catch (err) {
       console.error('[Favourites] RPC failed:', err);
       const container = document.getElementById('saved-routes-inline-container');
-      if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>Failed to load favourite locations.</p></div>';
+      var _favFail = ((window.globalT&&window.globalT('toast.fav.loadFailed','Failed to load favourite locations.'))||'Failed to load favourite locations.');
+      if (container) container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;"><p>' + _favFail + '</p></div>';
       if (typeof globalShowToast === 'function') {
-        globalShowToast(((window.globalT&&window.globalT('toast.fav.loadFailed','Failed to load favourite locations.'))||'Failed to load favourite locations.'), 'error');
+        globalShowToast(_favFail, 'error');
       }
     }
   }
@@ -4310,7 +4313,7 @@ window.globalOpenAccountDialog = function(type) {
         // Raw /api/auth/check response — pre-printed for debugging.
         '<div>' +
           '<div style="font-size: 10px; font-weight: 700; color: #64b5f6; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px;">📋 Raw /api/auth/check Response</div>' +
-          '<pre id="dev-tools-check-response" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; font-size: 10px; color: #2ecc71; max-height: 180px; overflow: auto; font-family: monospace; white-space: pre-wrap; margin: 0;">Loading…</pre>' +
+          '<pre id="dev-tools-check-response" style="background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.06); border-radius: 8px; padding: 10px; font-size: 10px; color: #2ecc71; max-height: 180px; overflow: auto; font-family: monospace; white-space: pre-wrap; margin: 0;">' + ((window.globalT&&window.globalT('common.loading','Loading…'))||'Loading…') + '</pre>' +
         '</div>' +
       '</div>';
     globalShowSharedModal({
