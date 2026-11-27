@@ -907,7 +907,23 @@
             + (dur.estimated ? ' ' + _esc(_t('widget.tripRoute.estSuffix', 'est.')) : '') + '</div></div>');
       }
       if (stats.count) {
-        cells.push('<div class="tr-stat"><div class="tr-stat-val">' + stats.count
+        // ON TRAIL, "how many are left" is the question (user request
+        // 2026-11-27: "indicate how many were already done, so 2/2 if the trip
+        // is on trail; otherwise just the total"). The numerator is the SAME
+        // projection the pills and the check-in CTA read, so the count cannot
+        // disagree with them; before departure there is nothing done to state
+        // and the cell keeps the plain total.
+        var doneN = 0;
+        try {
+          var cst = _checkinState(data);
+          if (cst && cst.passed) {
+            for (var pk in cst.passed) {
+              if (Object.prototype.hasOwnProperty.call(cst.passed, pk) && cst.passed[pk]) doneN++;
+            }
+          }
+        } catch (_) { doneN = 0; }
+        var stopsVal = (onTrail && doneN > 0) ? (doneN + '/' + stats.count) : String(stats.count);
+        cells.push('<div class="tr-stat"><div class="tr-stat-val">' + _esc(stopsVal)
           + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Stops')) + '</div></div>');
       }
       if (modeHtml) cells.push(modeHtml);

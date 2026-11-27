@@ -8951,8 +8951,21 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         if (!krec) continue;
         var kid = String(krec.wpId || '');
         var isReturn = !!(WC && WC.RETURN_WP_ID && kid === String(WC.RETURN_WP_ID));
-        add(krec.timestamp, 'checkin', { name: wpNames[kid] || '', ret: isReturn });
-        var kAt = Date.parse(krec.timestamp);
+        add(krec.timestamp, 'checkin', { name: wpNames[kid] || '', ret: isReturn, wpId: kid });
+        // THE STAMP IS A NUMBER IN THIS STORE (user report 2026-11-27: "I
+        // checked in some elements; they should be struck out and let me undo"
+        // — a checked-in destination row stayed pending). `Date.parse(msNumber)`
+        // is NaN, so every name-keyed hit below silently missed and the plan row
+        // never learned it had been reached — while the record row itself
+        // rendered fine because it used the value directly.
+        var kAt = (typeof krec.timestamp === 'number')
+          ? krec.timestamp
+          : (function () {
+              var parsed = Date.parse(krec.timestamp);
+              if (isFinite(parsed) && parsed > 0) return parsed;
+              var asNum = Number(krec.timestamp);
+              return (isFinite(asNum) && asNum > 0) ? asNum : NaN;
+            })();
         if (isFinite(kAt) && kAt > 0) {
           var kName = String(wpNames[kid] || '').trim().toLowerCase();
           if (kName && (!checkedPlaces[kName] || kAt < checkedPlaces[kName].at)) {
