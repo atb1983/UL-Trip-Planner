@@ -1265,12 +1265,18 @@
     // calculation wrote), and plotting only the stops turned every routed trip
     // back into a straight line between them (user report).
     var linePts = routeLinePoints(route, routePts);
+    var stopPts = routeStopPositions(route, routePts);
     return ml.renderMiniRouteMap({
       host: host,
       points: linePts.length >= 2 ? linePts : routePts,
       // The stops BETWEEN the ends, pinned on the geometry the route passes
-      // through (user request). The ends keep their 📍/🏁 glyphs.
-      stops: routeStopPositions(route, routePts),
+      // through (user request). The ends keep their numbered chips.
+      stops: stopPts,
+      // The end chip states the DESTINATION'S ORDINAL, not "the second thing
+      // drawn" (user report 2026-11-27: this preview read 1·2 while the full
+      // panel read 1·3 for the same route). Same formula the panel uses, so one
+      // route cannot carry two different numbers on two surfaces.
+      endLabel: stopPts.length + 1,
       fitPadding: [24, 24]
     });
   }
