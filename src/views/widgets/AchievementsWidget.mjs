@@ -150,6 +150,7 @@
     percent = Math.max(0, Math.min(100, percent));
     var nearest = findNearestUnlock(badges, stats);
     var tier = stats.level || 'Trailblazer';
+    var tierLabel = _t('panel.stats.level.' + String(tier).toLowerCase(), tier);
     var nextHtml = '';
 
     if (nearest && earnedCount < totalCount) {
@@ -173,7 +174,7 @@
     });
     var miniHtml = '<div class="widget-mini-preview aw-mini"><span aria-hidden="true">🏆</span><span>' + earnedCount + ' / ' + totalCount + '</span><strong>' + percent + '%</strong></div>';
     var bodyHtml = '<div class="aw-compact">' +
-      '<div class="aw-hero"><div class="aw-ring" style="--aw-progress:' + percent + '%" role="progressbar" aria-valuenow="' + percent + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('stats.panel.progress.earnedAria', '{percent}% achievements earned').replace('{percent}', percent)) + '"><div class="aw-ring-content"><span class="aw-ring-percent">' + percent + '%</span><span class="aw-ring-fraction">' + earnedCount + ' / ' + totalCount + '</span></div></div><div class="aw-hero-copy"><div class="aw-kicker">' + _esc(_t('stats.panel.overall.progress', 'Trail progress')) + '</div><div class="aw-tier">' + _esc(tier) + '</div><div class="aw-sub">' + earnedCount + ' ' + _esc(_t('stats.panel.badges.earned', 'achievements earned')) + '</div></div></div>' +
+      '<div class="aw-hero"><div class="aw-ring" style="--aw-progress:' + percent + '%" role="progressbar" aria-valuenow="' + percent + '" aria-valuemin="0" aria-valuemax="100" aria-label="' + _esc(_t('stats.panel.progress.earnedAria', '{percent}% achievements earned').replace('{percent}', percent)) + '"><div class="aw-ring-content"><span class="aw-ring-percent">' + percent + '%</span><span class="aw-ring-fraction">' + earnedCount + ' / ' + totalCount + '</span></div></div><div class="aw-hero-copy"><div class="aw-kicker">' + _esc(_t('stats.panel.overall.progress', 'Trail progress')) + '</div><div class="aw-tier">' + _esc(tierLabel) + '</div><div class="aw-sub">' + earnedCount + ' ' + _esc(_t('stats.panel.badges.earned', 'achievements earned')) + '</div></div></div>' +
       nextHtml +
       '</div>';
     return '<style>' + ACHIEVEMENTS_CSS + '</style>' + window.BaseWidget.container(headerHtml + miniHtml + bodyHtml, 'achievements-widget', { labelledBy: 'achievements-widget-title' });
