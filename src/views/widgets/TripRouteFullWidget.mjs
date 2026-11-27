@@ -113,6 +113,13 @@
     + '.trf-body--embedded .trf-hero{margin-bottom:6px}'
     + '.trf-body--embedded .trf-map .leaflet-control-container{display:none !important}'
     + '.trf-body--embedded .trf-map-host{pointer-events:none}'
+    // THE FULL PANEL'S MAP IS DRAGGABLE (user request 2026-11-27). The shared
+    // preview box (`.mp-cond-map`) disables pointer events because a condensed
+    // THUMBNAIL must not steal the pan; this host is rendered with
+    // `interactive: true` and is the panel's whole map, so it takes the
+    // pointer back. The embedded (mockup) variant above stays inert.
+    + '.trf-map .mp-cond-map.trf-map-host{pointer-events:auto;cursor:grab;user-select:none}'
+    + '.trf-map .mp-cond-map.trf-map-host:active{cursor:grabbing}'
     + '.trf-body--embedded .trf-map-wrap{cursor:pointer}'
     // Route ends are the SAME numbered teardrop chips the sidebar preview uses
     // (user request 2026-11-27): one marker language across both map surfaces,
