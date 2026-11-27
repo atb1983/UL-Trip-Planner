@@ -20041,6 +20041,18 @@ async function runTests() {
     t.assert(/id="td-sec-where"[\s\S]*?id="td-route-open"[\s\S]*?id="td-route-bar"[\s\S]*?id="td-route-applied"[\s\S]*?id="td-route-calc"[\s\S]*?id="td-route-clear"/.test(mjsSrc)
       && /id="td-route-applied"[\s\S]*?id="td-route-download"[\s\S]*?id="td-route-save"/.test(mjsSrc),
       'Load route CTA is in the section header and Calculate lives in the applied row beside Save and Download');
+    // QUIET PASS (user request 2026-11-27: "too many borders and CTAs", see
+    // proposal/route-bar-mockup.html): ONE outline in the region, ONE filled
+    // action, and the facts/states as text. These lock the rules that replaced
+    // the per-chip borders, so a regression that re-pills them fails here.
+    t.assert(/\.td-route-shapebar \{[\s\S]{0,900}?border: 0;/.test(htmlSrc)
+      && !/\.td-route-shapebar \{[^}]*border: 1px solid/.test(htmlSrc),
+      'the shape + total row draws no capsule of its own');
+    t.assert(/\.td-route-fact \{[\s\S]{0,500}?background: none;/.test(htmlSrc)
+      && !/\.td-route-fact \{[^}]*border: 1px solid/.test(htmlSrc),
+      'facts are text, not bordered chips');
+    t.assert(/\.td-route-action\.is-primary \{[\s\S]{0,200}?background: var\(--td-accent/.test(htmlSrc),
+      'exactly one filled primary is styled (dark ink on the accent)');
     // The ✕ closes the CARD, so it comes after the mini-map preview that shares
     // the card's single flex line (user request 2026-11-19: "should be last (in
     // terms of order)"). Inside the row it rendered before the map.
@@ -20123,6 +20135,15 @@ async function runTests() {
     sandbox.tdRefreshCanvasMapPreview(sb.canvas, st);
     t.assert(calcBtn.hidden === false && saveBtn.hidden === true && box.hidden === false,
       'two located points with no route → Calculate only');
+    // QUIET PASS (user request 2026-11-27, see proposal/route-bar-mockup.html):
+    // the bar names ONE next step. Exactly one visible action carries
+    // `.is-primary`, and it is the one the state chose — Calculate here.
+    t.assert(calcBtn.classList.contains('is-primary'),
+      'the visible Calculate is the bar\u2019s one filled action');
+    t.assert(!saveBtn.classList.contains('is-primary'),
+      'and the hidden Save is not dressed as a primary');
+    t.equal(sb.canvas.querySelectorAll('.td-route-action.is-primary').length, 1,
+      'exactly one filled action exists in the bar');
     t.assert(sb.canvas.querySelector('[data-bind="canvas-map-calc"]').hidden === true
       && sb.canvas.querySelector('[data-bind="canvas-map-save"]').hidden === true,
       'the map card renders NEITHER action in this host — exactly one Calculate and one Save on screen');
