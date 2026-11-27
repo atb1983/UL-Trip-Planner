@@ -65,9 +65,16 @@ const mjsSrc = fs.readFileSync(path.join(WIDGET_DIR, 'TripRouteFullWidget.mjs'),
 // The shared route stat seam (js/route-ui-helpers.mjs) — the panel delegates
 // its numbers to it, so the sandbox provides the REAL module rather than a
 // re-typed stub.
+// The helper module is loaded ONCE, like the page loads it once. Its "window" is
+// this object, so a test that seeds `td_poi_places` in the sandbox store must
+// hand the SAME store to the helper — otherwise `routePoisNearby` (which reads
+// the cache off its own window) would see nothing while the stop rows, which
+// are handed the store by the widget, see the place. One page, one storage.
+const ROUTE_HELPER_ENV = { localStorage: null };
+
 function loadRouteUiHelpers() {
   const src = fs.readFileSync(path.join(WIDGET_DIR, '..', '..', '..', 'js', 'route-ui-helpers.mjs'), 'utf8');
-  const win = {};
+  const win = ROUTE_HELPER_ENV;
   const sb = { window: win, console, document: {} };
   vm.createContext(sb);
   vm.runInContext(stripEsm(src), sb, { filename: 'route-ui-helpers.mjs' });
@@ -130,7 +137,12 @@ function makeNode() {
     parentNode: { removeChild() {} },
     classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
     setAttribute() {}, removeAttribute() {}, getAttribute() { return null; },
-    addEventListener() {}, removeEventListener() {},
+    // Listeners are RECORDED so a delegated handler (the nearby-places rows)
+    // can be pressed the way the real DOM presses it.
+    _listeners: {},
+    addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); },
+    removeEventListener(type, fn) { this._listeners[type] = (this._listeners[type] || []).filter((f) => f !== fn); },
+    fire(type, ev) { (this._listeners[type] || []).slice().forEach((fn) => fn(ev)); },
     focus() {},
     get innerHTML() { return this._innerHTML; },
     set innerHTML(v) { this._innerHTML = String(v); this._nodes = {}; },
@@ -169,6 +181,9 @@ function runSandbox(opts) {
     atOpenCanvasMapReadOnly: opts.atOpenCanvasMapReadOnly || null
   };
   if (opts.openFullPanel) win.globalOpenWidgetFullPanel = opts.openFullPanel;
+  // The shared helper reads the POI cache off ITS window; point it at this
+  // sandbox's storage so both halves of the panel see one library.
+  ROUTE_HELPER_ENV.localStorage = win.localStorage;
   const sb = { window: win, console, setTimeout, clearTimeout, document: opts.document || {} };
   sb.globalThis = sb;
   vm.createContext(sb);
@@ -543,6 +558,47 @@ async function runTests() {
     bare.mountTripRouteFull(bareSlot, { routeData: ROUTE });
     t.assert(bareSlot.querySelector('[data-bind="trf-wps"]').innerHTML.indexOf('POI nearby') === -1,
       'an empty library prints no claim at all');
+  });
+
+  // User request 2026-11-27: "include the POI detected" — the places the route
+  // passes belong in this panel as their own list, each row a door to the
+  // Nearby POIs view. A map pin is not enough: a place that sits ON a stop is
+  // deliberately not re-pinned, so the list is what guarantees it is shown.
+  await tester.group('5e. The detected places are listed, each a door to Nearby POIs', (t) => {
+    const store = {
+      _d: { td_poi_places: JSON.stringify({ pois: [
+        { id: 'p1', name: 'Spring', lat: ROUTE.waypoints[0].lat + 0.0002, lon: ROUTE.waypoints[0].lon + 0.0002 },
+        { id: 'p2', name: 'Far hut', lat: 40.5, lon: -3.5 }
+      ] }) },
+      getItem(k) { return this._d[k] || null; },
+      setItem(k, v) { this._d[k] = String(v); },
+      removeItem(k) { delete this._d[k]; }
+    };
+    const opened = [];
+    const win = runSandbox({ localStorage: store, openFullPanel: (name) => { opened.push(name); return true; } });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    const box = slot.querySelector('[data-bind="trf-pois"]');
+    t.assert(box && box.hidden === false, 'the section is shown when the rule detects a place');
+    const list = slot.querySelector('[data-bind="trf-pois-list"]').innerHTML;
+    t.assert(list.indexOf('Spring') !== -1, 'the detected place is listed by name');
+    t.assert(list.indexOf('data-trf-poi="0"') !== -1, 'each row is a control carrying its action hook');
+    t.assert(list.indexOf('from the route') !== -1, 'and states how far the place sits from the route');
+    t.assert(list.indexOf('Far hut') === -1, 'a place outside the radius is never claimed');
+
+    box.fire('click', {
+      target: { closest: (sel) => (sel === '[data-trf-poi]' ? {} : null) },
+      stopPropagation() {}
+    });
+    t.assert(opened[0] === 'NearbyTrails',
+      'pressing a row opens the Nearby POIs view (got ' + JSON.stringify(opened) + ')');
+
+    // Nothing detected → the section stays hidden (an empty door is not a fact).
+    const bare = runSandbox({});
+    const bareSlot = makeNode();
+    bare.mountTripRouteFull(bareSlot, { routeData: ROUTE });
+    t.assert(bareSlot.querySelector('[data-bind="trf-pois"]').hidden === true,
+      'no detected place → the section stays hidden');
   });
 
   await tester.group('6. The map is the canonical private-host contract', (t) => {
