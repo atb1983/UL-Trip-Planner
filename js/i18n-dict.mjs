@@ -5069,6 +5069,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.backToBuilder': '← Builder',
     'shell.sheet.close': 'Close',
     'shell.sheet.title.widgets': 'Widgets',
+    'shell.sheet.title.achievements': 'Achievements',
     'shell.sheet.title.discovery': 'Discovery',
     'shell.sheet.title.favourites': 'Favourites',
     // The home-base sheet head resolves `shell.sheet.title.<panelId>`; without
@@ -17532,6 +17533,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.close': 'Cerrar',
     'shell.sheet.title.TrailTipsFull': 'Consejos de ruta',
     'shell.sheet.title.widgets': 'Widgets',
+    'shell.sheet.title.achievements': 'Logros',
     'shell.sheet.title.discovery': 'Descubrimientos',
     'shell.sheet.title.favourites': 'Favoritos',
     'shell.sheet.title.set-location': 'Establecer ubicación',
