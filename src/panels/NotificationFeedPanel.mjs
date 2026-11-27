@@ -582,7 +582,8 @@ function _buildBodyHtml() {
       var dismissLabel = e.eventId
         ? _nfT('notif.feed.cancelReminder', 'Cancel reminder')
         : _nfT('notif.feed.dismiss', 'Dismiss');
-      var itemTitle = _nfCleanTitle(e.title || _TYPE_LABELS[e.type] || _nfT('notif.feed.notificationFallback', 'Notification'));
+      var typeLabel = _nfT('notif.cfg.type.' + (e.type || '') + '.label', _TYPE_LABELS[e.type] || _nfT('notif.feed.notificationFallback', 'Notification'));
+      var itemTitle = _nfCleanTitle(e.title || typeLabel);
       var typeIcon = _nfTypeIcon(e.type);
       var sourceLabel = e.source === 'browser'
         ? _nfT('notif.feed.source.onDevice', 'On this device')
