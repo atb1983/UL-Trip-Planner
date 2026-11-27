@@ -8951,7 +8951,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         if (!krec) continue;
         var kid = String(krec.wpId || '');
         var isReturn = !!(WC && WC.RETURN_WP_ID && kid === String(WC.RETURN_WP_ID));
-        add(krec.timestamp, 'checkin', { name: wpNames[kid] || '', ret: isReturn, wpId: kid });
+        add(krec.timestamp, 'checkin', { name: wpNames[kid] || '', ret: isReturn, wpId: kid, wkey: routeKey });
         // THE STAMP IS A NUMBER IN THIS STORE (user report 2026-11-27: "I
         // checked in some elements; they should be struck out and let me undo"
         // — a checked-in destination row stayed pending). `Date.parse(msNumber)`
@@ -10774,6 +10774,45 @@ function atTimelineHostClick(ev) {
       }
       return;
     }
+    var undoChk = target.closest('[data-at-tl-undo-checkin]');
+    if (undoChk) {
+      // The inverse of the mark, through the check-in store's own removal, so
+      // the pointer, the pace sample and every surface reading them move back
+      // together — never a second write path.
+      try { if (ev.preventDefault) ev.preventDefault(); } catch (_) {}
+      try { if (ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
+      var undoWp = (undoChk.getAttribute && undoChk.getAttribute('data-at-tl-undo-checkin')) || '';
+      var undoRoute = (undoChk.getAttribute && undoChk.getAttribute('data-at-tl-undo-route')) || '';
+      var undoWhat = (undoChk.getAttribute && undoChk.getAttribute('data-at-tl-undo-what')) || '';
+      var WCundo = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      var removed = false;
+      try {
+        if (undoWp && WCundo && typeof WCundo.loadCheckins === 'function'
+            && typeof WCundo.removeCheckin === 'function'
+            && typeof WCundo.saveCheckins === 'function' && window.localStorage) {
+          var undoList = WCundo.loadCheckins(window.localStorage, undoRoute || undefined) || [];
+          var undoNext = WCundo.removeCheckin(undoList, { wpId: undoWp, routeKey: undoRoute || undefined });
+          if (Array.isArray(undoNext) && undoNext.length !== undoList.length) {
+            // Save the WHOLE store, not one route's slice: loadCheckins filters,
+            // and writing the filtered list back would drop the other routes.
+            WCundo.saveCheckins(undoNext, window.localStorage);
+            removed = true;
+          }
+        }
+      } catch (_) { removed = false; }
+      try {
+        if (typeof window.globalShowToast === 'function') {
+          window.globalShowToast(removed
+            ? _atT('at.timeline.checkinUndone', 'Check-in undone')
+            : _atT('at.timeline.checkinUndoFailed', 'Could not undo that check-in'),
+            removed ? 'success' : 'error');
+        }
+      } catch (_) { /* a toast is never worth a failed press */ }
+      var undoHost = (host && host.closest) ? host.closest('.at-side-panel') : null;
+      var undoHostOpts = (host && host.id) ? { host: host, hostId: host.id } : { host: host };
+      try { atRenderBriefingTimeline(undoHost, null, null, undoHostOpts); } catch (_) { /* the log stays as drawn */ }
+      return;
+    }
     var undoCta = target.closest('[data-at-tl-undo-intake]');
     if (undoCta) {
       // THE UNDO PILL (user request 2026-11-23). A logged row is a record now,
@@ -12041,6 +12080,19 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
               + escapeHtml(adviceText)
             : escapeHtml(label))
           + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">\u2713</span>' : '')
+          // UNDO A CHECK-IN FROM ITS OWN RECORD (user request 2026-11-27: "allow
+          // me to undo the action"). The `Registrado en · X` row IS the record,
+          // so the inverse lives there — not on the plan row it completed, which
+          // is a div a second write would have to explain. Always visible and
+          // 44px tall: an undo you have to find is an undo that gets missed.
+          + ((row.kind === 'checkin' && row.vars && row.vars.wpId && !readOnlyLog)
+            ? ' <button type="button" class="at-tl-undo"'
+              + ' data-at-tl-undo-checkin="' + escapeHtml(String(row.vars.wpId)) + '"'
+              + ' data-at-tl-undo-route="' + escapeHtml(String(row.vars.wkey || '')) + '"'
+              + ' data-at-tl-undo-what="' + escapeHtml(label) + '"'
+              + ' aria-label="' + escapeHtml(_atT('at.timeline.undoCheckin', 'Undo check-in')) + '">'
+              + escapeHtml(_atT('at.timeline.undo', 'Undo')) + '</button>'
+            : '')
           + lockedHint + '</span>';
       // DONE IS A RECORD, NOT A CONTROL (user request 2026-11-23: "don't allow
       // me to tap on an already done row (i.e checkin or log water). instead, we
