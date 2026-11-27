@@ -1302,8 +1302,8 @@
       // Loading skeleton — shown while data is being fetched
       return '<div class="fav-v2-root">' +
         '<div class="fav-v2-loading">' +
-          '<div class="fav-v2-loading-spinner">⏳</div>' +
-          '<div class="fav-v2-loading-text">Loading your favourites…</div>' +
+          '<div class="fav-v2-loading-spinner" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9" opacity=".25"></circle><path d="M21 12a9 9 0 0 0-9-9"></path></svg></div>' +
+          '<div class="fav-v2-loading-text">' + _t('panel.favourites.loading', 'Loading your favourites…') + '</div>' +
         '</div>' +
       '</div>';
     }

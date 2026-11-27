@@ -1143,8 +1143,8 @@
     if (!places) {
       return '<div class="disc-root">' +
         '<div class="disc-loading">' +
-          '<div class="disc-loading-spinner">⏳</div>' +
-          '<div class="disc-loading-text">Loading discoveries…</div>' +
+          '<div class="disc-loading-spinner" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9" opacity=".25"></circle><path d="M21 12a9 9 0 0 0-9-9"></path></svg></div>' +
+          '<div class="disc-loading-text">' + _discT('panel.discovery.loading', 'Loading discoveries…') + '</div>' +
         '</div>' +
       '</div>';
     }
