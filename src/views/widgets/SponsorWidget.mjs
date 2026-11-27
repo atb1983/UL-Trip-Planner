@@ -278,9 +278,10 @@ function _applySlideContent(cardEl, s) {
   if (cta) {
     cta.href = _safeUrl(s.url);
     cta.setAttribute('aria-label', _sponsorAriaLabel(s));
+    var _shopLabel = ((window.globalT && window.globalT('widget.sponsor.shopPrice') !== 'widget.sponsor.shopPrice') ? window.globalT('widget.sponsor.shopPrice') : 'Shop {price} ↗').replace('{price}', (s.price || ''));
     var ctaSpan = cta.querySelector('span');
-    if (ctaSpan) ctaSpan.textContent = 'Shop ' + (s.price || '') + ' ↗';
-    else cta.textContent = 'Shop ' + (s.price || '') + ' ↗';
+    if (ctaSpan) ctaSpan.textContent = _shopLabel;
+    else cta.textContent = _shopLabel;
   }
   var glow = cardEl.querySelector('.sp-compact-ambient-glow');
   if (glow) glow.style.background = s.accent || '#06b6d4';

@@ -1921,12 +1921,12 @@
 
           _validated = true;
           if (locPreview) locPreview.classList.add('fav-v2-loc-preview-validated');
-          if (locBadge) locBadge.textContent = 'Validated';
+          if (locBadge) locBadge.textContent = _ft('common.validated', 'Validated');
           if (step2) step2.classList.add('revealed');
           if (typeof globalShowToast === 'function') globalShowToast(_ft('toast.fav.validated','✓ Location validated.'), 'success');
           if (validateBtn) {
             validateBtn.disabled = true;
-            validateBtn.innerHTML = '\u2713 Validated';
+            validateBtn.innerHTML = '\u2713 ' + _ft('common.validated', 'Validated');
           }
         }
 
