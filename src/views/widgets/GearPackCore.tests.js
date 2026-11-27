@@ -106,6 +106,10 @@ function buildCore(opts) {
   // loaded before this ESM module runs). Injected so a test can prove the
   // pack really asks it rather than carrying its own copy of the rule.
   if (opts.tripSummaryChips) win.TripSummaryChips = opts.tripSummaryChips;
+  // The shared "now" forecast the dark window is measured on (the same seam
+  // GearKit.readTripDarkWindow reads). Absent by default: no sun times, no dark
+  // window, so a case that says nothing keeps the plain day plan.
+  if (opts.darkWeather) win.__tdLastWeatherData = opts.darkWeather;
   const fakeCanvas = opts.canvas || null;
   const sb = {
     console: console,
@@ -2558,6 +2562,46 @@ async function runTests() {
         + ghosts['Full Technical Shell'].cat + ')');
     t.assert(ghosts['Sunscreen'].wt > 0,
       'and the placeholder still carries a real weight (got ' + ghosts['Sunscreen'].wt + ')');
+  });
+
+  // A DAY TRIP THAT RUNS INTO THE DARK recommends the headlamp (user request:
+  // "if the trip starts or finished (or overnight) trip we need to include a
+  // headlamp as a recommendation"). The trip is still a day by LENGTH — no
+  // Sleep, no Shelter — and the lamp is the one row its clock adds, through the
+  // engine's own shape policy rather than a second rule in the pack.
+  await tester.group('a day trip that starts or ends in the dark recommends a headlamp', (t) => {
+    const weather = { sunrise: '06:00', sunset: '20:00' };
+    const dark = buildCore({ darkWeather: weather }).api;
+    const preDawn = dark._tripShapeFacts({ startDate: '2026-08-01T04:30', durationHours: 8, activity: 'hiking' });
+    t.assert(preDawn.shape === 'day-dark',
+      'a 04:30 start is the day-dark shape (got ' + preDawn.shape + ')');
+    t.assert(preDawn.overnight === false && preDawn.quick === false,
+      'and it is still a day trip by length');
+    t.assert(dark._tripShapeFacts({ startDate: '2026-08-01T10:00', durationHours: 11 }).shape === 'day-dark',
+      'so is a trip that finishes after last light');
+    t.assert(dark._tripShapeFacts({ startDate: '2026-08-01T09:00', durationHours: 6 }).shape === 'day',
+      'an ordinary daylight trip stays a plain day (the rule adds an exception, not a lamp for everyone)');
+    t.assert(dark._tripShapeFacts({ startDate: '2026-08-01', durationHours: 8 }).shape === 'day',
+      'a date-only start has no clock, so it is not called dark');
+    t.assert(buildCore({}).api._tripShapeFacts({ startDate: '2026-08-01T04:30', durationHours: 8 }).shape === 'day',
+      'no forecast sun times means no dark window either');
+
+    const wx = { tempHigh: 20, tempLow: 12, rain: 0, precip: '0%' };
+    const draft = { startDate: '2026-08-01T04:30', durationHours: 8, activity: 'hiking' };
+    const rows = dark._detectMissingMandatory([], wx, draft) || [];
+    const lamp = rows.filter(function (r) { return r && r._layer && r._layer.cls === 'light'; })[0];
+    t.assert(!!lamp, 'the pack scan carries a headlamp row for the dark trip');
+    t.assert(!!lamp && lamp._badge === 'recommended',
+      '…as a recommendation (got ' + JSON.stringify(lamp && lamp._badge) + ')');
+    t.assert(!!lamp && /04:30/.test(String(lamp._reason || '')),
+      '…whose reason names the dark clock (got ' + JSON.stringify(lamp && lamp._reason) + ')');
+    t.assert(!rows.some(function (r) { return r && r.category === 'Sleep'; }),
+      '…and the dark end adds no Sleep category');
+
+    const daylightRows = dark._detectMissingMandatory([], wx,
+      { startDate: '2026-08-01T09:00', durationHours: 6, activity: 'hiking' }) || [];
+    t.assert(!daylightRows.some(function (r) { return r && r._layer && r._layer.cls === 'light'; }),
+      'a daylight day trip still gets no headlamp row');
   });
 
   await tester.group('_detectMissingMandatory: band-scaled, kit categories included', (t) => {

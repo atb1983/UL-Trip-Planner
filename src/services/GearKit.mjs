@@ -1764,7 +1764,9 @@ var STRATEGY_SHAPE_POLICY = {
     'Shelter': { exclude: true },
     // The headlamp, for the same reason the stove goes: a day trip comes home
     // before dark, so it has no night to light (user: "this is added (as a
-    // recommendation) only if its an overnight trip"). It used to be an
+    // recommendation) only if its an overnight trip"). The `day-dark` shape
+    // below is the exception that premise cannot see — a day trip whose clock
+    // starts before first light or finishes after last light keeps the lamp. It used to be an
     // Essentials base role at EVERY shape — i.e. a day fastpack was told it
     // must carry one. Expressed as a TRIM rather than as an overnight
     // `addLayers` row on purpose: a shape ADD is skipped in Ultralight, so the
@@ -1797,6 +1799,15 @@ var STRATEGY_SHAPE_POLICY = {
     // dropped the pad from an Ultralight night out as well.
     'Companion': { excludeLayers: ['dog-sleep'] }
   },
+  // A DAY TRIP WITH A DARK END. The LENGTH is still a day — no sleep, no
+  // shelter, no kitchen — so it INHERITS the day row set and overrides the one
+  // thing the clock changes: the headlamp trim (user request: "if the trip
+  // starts or finished (or overnight) trip we need to include a headlamp as a
+  // recommendation"). A shape rather than a flag on the plan because every
+  // consumer — the ladder, the catalog, the pack's row tiers, the mode
+  // comparison — already reads the shape, so the fact travels with the value
+  // instead of through a second argument each caller could forget.
+  'day-dark': { $inherits: 'day', 'Essentials': { excludeLayers: [] } },
   overnight: {
     'Clothing': { addLayers: ['static'] },
     'Sleep': { addLayers: ['top', 'bottom', 'acc'] },
@@ -1877,10 +1888,10 @@ function consumableLoad(opts) {
   };
 }
 
-// Normalized trip shape. Every spelling a caller may carry maps onto the three
-// answers the model has: a day out, a night away, or a multi-day trek. Unknown
-// / absent = 'day' (today's behaviour), so a caller that does not know the
-// shape yet changes nothing.
+// Normalized trip shape. Every spelling a caller may carry maps onto the four
+// answers the model has: a day out, a day out that runs into the dark, a night
+// away, or a multi-day trek. Unknown / absent = 'day' (today's behaviour), so a
+// caller that does not know the shape yet changes nothing.
 //
 // 'multi' is its OWN answer, not a spelling of 'overnight'. It used to fold
 // into 'overnight', which made the simulator's Multi-Day Trip style a filter
@@ -1896,6 +1907,11 @@ function normTripShape(raw) {
   if (raw == null || raw === '') return 'day';
   var s = String(raw).toLowerCase().trim();
   if (s === 'multi' || s === 'multiday' || s === 'multi-day') return 'multi';
+  // A DAY TRIP WITH A DARK END: the length answer of `day`, plus the one item
+  // a day trip's shape trims but its clock asks for (the headlamp). Its own
+  // answer rather than a flag beside the shape, so every caller that already
+  // threads the shape carries the fact without a second argument.
+  if (s === 'day-dark' || s === 'daydark') return 'day-dark';
   if (s === 'overnight' || s === 'night' || s === 'camping' || s === 'bivvy' || s === 'bivy') return 'overnight';
   var nights = Number(raw.nights != null ? raw.nights : raw);
   if (isFinite(nights) && nights > 0) return 'overnight';
@@ -1928,6 +1944,14 @@ function baseTripShape(shape) {
 }
 
 function strategyShapePolicy(shape, catKey) {
+  // A shape may INHERIT a row set and still OVERRIDE one category — that is
+  // how `day-dark` keeps every day rule except the headlamp trim. The exact
+  // shape's own category entry wins; everything undeclared falls through to
+  // the base shape it inherits, so the override cannot silently drop a row
+  // the base declares.
+  var key = normTripShape(shape);
+  var own = STRATEGY_SHAPE_POLICY[key];
+  if (own && own[catKey]) return own[catKey];
   var byShape = STRATEGY_SHAPE_POLICY[baseTripShape(shape)];
   return (byShape && byShape[catKey]) || null;
 }
@@ -2380,6 +2404,11 @@ function requiredLayersForMode(catKey, tempKey, weather, mode, shape, activity, 
 // Returns a fresh array.
 function suggestMatchesShape(item, shape) {
   if (!item || !item.shapes || !item.shapes.length) return true;
+  // A row may name the EXACT shape or the one it inherits. The exact match is
+  // what lets `day-dark` ask for the headlamp a plain day trip trims, while
+  // every overnight row stays reachable through the inherited base shape.
+  var exact = normTripShape(shape);
+  if (item.shapes.indexOf(exact) !== -1) return true;
   return item.shapes.indexOf(baseTripShape(shape)) !== -1;
 }
 
@@ -3728,8 +3757,14 @@ var SUGGEST = {
     // Night-out only, because a day trip's plan does not ask for one, so the
     // catalog must not answer with one (the ladder and the catalog read one
     // shape policy — see LAYER_SETS). This row is the pack's old neighbour and
-    // kept its gate when the pack moved to its own category.
-    { name: 'Headlamp',         icon: '🔦', layer: 'light', wt: '60 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
+    // kept its gate when the pack moved to its own category. `day-dark` is the
+    // day trip whose clock runs into the dark, so it asks for the lamp the
+    // plain day shape trims (user request). Flagged `recommended`: a lamp is the
+    // definitive answer for the role when the trip asks for the role at all, so
+    // the pack paints it as a recommendation rather than as an also-ran that
+    // happens to fit (the tier is read off this flag — no catalog entry means
+    // the ladder's own word, which for a shape-kept role is the weaker one).
+    { name: 'Headlamp',         icon: '🔦', layer: 'light', wt: '60 g', temp: ['any'], act: ['any'], shapes: ['overnight', 'day-dark'], recommended: true },
     { name: 'Repair Kit / Tape', icon: '🩹', layer: 'repair', wt: '45 g', temp: ['any'], act: ['any'] },
     // The sunscreen row wore the 🕶️ emoji, which is the EYE-protection icon:
     // one row claiming to be the other item. Each role carries its own icon, and

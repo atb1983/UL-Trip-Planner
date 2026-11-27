@@ -2256,7 +2256,45 @@ function _ghostRow(name, entry) {
       else if (!isNaN(kMins) && kMins > 0) known = true;
       else if (!isNaN(kNum) && kNum > 0) known = true;
     }
-    return { shape: quick ? 'day' : (overnight ? 'overnight' : 'day'), overnight: overnight, quick: quick, known: known };
+    var shape = quick ? 'day' : (overnight ? 'overnight' : 'day');
+    // A DAY TRIP THAT RUNS INTO THE DARK keeps its day plan and adds the one
+    // item the clock asks for. The shape table trims the headlamp from every
+    // day plan on the premise that a day trip is home before dark; a trip that
+    // leaves at 04:30 or finishes after sunset is the exception that premise
+    // cannot see (user request: "if the trip starts or finished (or overnight)
+    // trip we need to include a headlamp as a recommendation"). Asked through
+    // GearKit's ONE dark-window rule — the same one the day's advice card and
+    // the optimizer's note read — from this trip's own draft and the shared
+    // "now" forecast. A clock or sun time we cannot read stays the plain day
+    // plan, because a missing reading is not a negative reading.
+    if (shape === 'day') {
+      var dark = _tripDarkWindow(sources[0] || null);
+      if (dark && dark.dark === true) shape = 'day-dark';
+    }
+    return { shape: shape, overnight: overnight, quick: quick, known: known };
+  }
+
+  // The forecast payload the dark window is measured on: the shared "now"
+  // weather seam the app publishes (the SAME object `readTripDarkWindow`
+  // reads). The pack's own `_getWeather` context carries the temperatures and
+  // not the day's sun times, so asking it would answer "unknown" for every
+  // trip and no lamp would ever be recommended.
+  function _darkWeatherPayload() {
+    try {
+      return (typeof window !== 'undefined' && window.__tdLastWeatherData)
+        ? window.__tdLastWeatherData : null;
+    } catch (_) { return null; }
+  }
+
+  // Does THIS pack's trip start or finish in the dark? ONE rule, in GearKit
+  // (`tripDarkWindow`), fed the draft being planned rather than the stored one.
+  // Anything unreadable — no clock, no duration, no sun times — answers null.
+  function _tripDarkWindow(draft) {
+    try {
+      var gk = _gk();
+      if (!gk || typeof gk.tripDarkWindow !== 'function') return null;
+      return gk.tripDarkWindow(draft || null, _darkWeatherPayload());
+    } catch (_) { return null; }
   }
 
   function _isOvernightTrip(draft) {
@@ -8130,6 +8168,34 @@ function _scanTripTemps(dayArr, draft) {
       return _tWith('widget.gearpack.recReason.packNight',
         'Overnight {tier} · Carry your kit — suggest {cap} for this trip',
         { tier: severity, cap: capHint });
+    }
+    // THE HEADLAMP A DARK TRIP IS OFFERED says WHY: the clock, not the band.
+    // Read from the same dark window the trip's shape was decided by, so the
+    // row and the plan cannot disagree about which ends are dark. A lamp that
+    // is in the plan for the night-out reason (no clock to quote) keeps the
+    // category's own wording below.
+    if (layerKey === 'light') {
+      var dark = _tripDarkWindow(draft);
+      if (dark && dark.dark === true) {
+        var gkClock = _gk();
+        var hhmm = (gkClock && typeof gkClock.minutesToHhmm === 'function')
+          ? gkClock.minutesToHhmm
+          : function () { return ''; };
+        var when = [];
+        if (dark.startsDark && dark.startMin != null) {
+          when.push(_tWith('widget.gearpack.recReason.darkStarts',
+            'starts {time}', { time: hhmm(dark.startMin) }));
+        }
+        if (dark.endsDark && dark.endMin != null) {
+          when.push(_tWith('widget.gearpack.recReason.darkEnds',
+            'finishes {time}', { time: hhmm(dark.endMin) }));
+        }
+        if (when.length) {
+          return _tWith('widget.gearpack.recReason.headlampDark',
+            'Safety {tier} · {when} — a headlamp for the dark',
+            { tier: severity, when: when.join(' · ') });
+        }
+      }
     }
     var entry = map[catKey] || ['Kit', (pick.name || 'item') + ' for this trip'];
     return entry[0] + ' ' + severity + ' · ' + entry[1];

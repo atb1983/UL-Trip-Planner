@@ -511,6 +511,13 @@
       // night out too.
       "Companion": { excludeLayers: ["dog-sleep"] },
     },
+    // A DAY TRIP WHOSE CLOCK RUNS INTO THE DARK. The length is still a day — no
+    // Sleep, no Shelter, no kitchen — so the shape inherits that row set and
+    // overrides the one thing the clock changes: the headlamp trim. A separate
+    // SHAPE rather than a flag on the plan, because every consumer already
+    // reads the shape (user request: "if the trip starts or finished (or
+    // overnight) trip we need to include a headlamp as a recommendation").
+    "day-dark": { $inherits: "day", "Essentials": { excludeLayers: [] } },
     overnight: {
       "Clothing": { addLayers: ["static"] },
       "Sleep": { addLayers: ["top", "bottom", "acc"] },
