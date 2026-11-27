@@ -17685,8 +17685,13 @@ async function runTests() {
       const title = h.slice(titleAt, h.indexOf('</h2>', titleAt));
       t.assert(title.indexOf('Recommended') !== -1 && title.indexOf('Recommended') < title.indexOf('Ultralight'),
         'the modal title names Recommended first (got ' + JSON.stringify(title.slice(title.indexOf('>') + 1, -5)) + ')');
-      t.assert(/: 'Recommended vs Ultralight'/.test(i18nDictSource) && /: 'Recommended frente a Ultralight'/.test(i18nDictSource),
+      t.assert(/: 'Recommended vs Ultralight'/.test(i18nDictSource) && /: 'Recomendado frente a Ultraligero'/.test(i18nDictSource),
         'both locales name Recommended first (EN + ES)');
+      // …and the Spanish title names the strategies in SPANISH. It shipped as
+      // "Recommended frente a Ultralight" — English mode names inside a Spanish
+      // dialog, beside a Spanish chip that says "Ultraligero" (user report).
+      t.assert(!/: 'Recommended frente a Ultralight'/.test(i18nDictSource),
+        'the ES title does not keep the English strategy names');
       // And the CELLS follow the headers. Pinned in SOURCE rather than at
       // runtime: swapping the two columns while leaving the two cells alone
       // still looks plausible in a screenshot while every row states its

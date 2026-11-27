@@ -1337,6 +1337,18 @@ async function runTests() {
       'and offers a CTA to switch to Ultralight');
     t.assert(rec.indexOf('data-gp-compare') !== -1,
       'and still offers a compare door for the item-by-item view');
+
+    // THE DOOR IS PRICED AT THE SAME BAND AS THE CHIP (user report 2026-11-27:
+    // the chip said "save 489 g" and the dialog it opened said "Mismo peso /
+    // Ninguna capa cambió"). The pack plans at the trip's COLD low —
+    // `strategyPlan` grades `tempLow`, which is where this chip's delta comes
+    // from — so the shared dialog must be seeded with that end. The midpoint
+    // answered a WARMER band, where both strategies collapse onto the same
+    // picks, and the two statements contradicted each other one tap apart.
+    t.assert(/var scenario = \{ simTemp: Math\.round\(lo \* 10\) \/ 10 \}/.test(mjsSrc),
+      'the compare dialog is seeded with the trip’s cold end — the band the chip priced');
+    t.assert(!/simTemp: Math\.round\(mid \* 10\)/.test(mjsSrc),
+      'never the midpoint: that is the band where the two plans silently agree');
     t.assert(rec.indexOf('data-gp-bp-advisory="1"') !== -1,
       'and the advisory itself is unaffected — the delta is additive');
 

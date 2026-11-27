@@ -6182,7 +6182,9 @@
             .replace('{ultra}', _formatSimWeight(ultra.totalWt))
             .replace('{rec}', _formatSimWeight(recommended.totalWt))
             .replace('{band}', model.bandLabel)
-            .replace('{act}', model.act)) + '</div>' +
+            // The activity is a UI word, not an id: `hiking` inside a Spanish
+            // sentence read as an English token in the middle of the summary.
+            .replace('{act}', _actDisplay(model.act))) + '</div>' +
           manualPackHtml +
           riskBlock +
           tableBlock +
