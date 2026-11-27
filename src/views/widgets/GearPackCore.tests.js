@@ -2745,6 +2745,19 @@ async function runTests() {
       'eyewear states the declared Accessories sub, never the role label');
     t.assert(win._roleCaption({ name: 'Navigation Bag', category: 'Essentials' }, { cls: 'accessory', label: 'Accessory · Detail' }, '') === 'Essentials',
       'a non-Clothing category still states its own name, never a Clothing sub');
+    // A CATEGORY NAME IS DISPLAY, NOT THE STORAGE KEY (user report 2026-11-27:
+    // "translate" — a Spanish pack still read Clothing / All Categories while
+    // every other word had been translated).
+    const loc = buildCore();
+    loc.api.window.globalT = (k) => (k === 'gear.category.clothing' ? 'Ropa' : '');
+    t.assert(loc.api._catLabel('Clothing') === 'Ropa',
+      'the Clothing group header reads the localized catalog (got ' + loc.api._catLabel('Clothing') + ')');
+    loc.api.window.globalT = () => '';
+    t.assert(loc.api._catLabel('Clothing') === 'Clothing',
+      'an unmapped key still states the canonical label, never the raw key');
+    const renderSrc = fs.readFileSync(path.join(__dirname, 'GearPackRender.mjs'), 'utf8');
+    t.assert(/_tR\('widget\.gearpack\.allCategories', 'All Categories'\)/.test(renderSrc),
+      'the filter bar\'s own "All Categories" pill goes through the dictionary too');
   });
 
   await tester.group('_detectMissingMandatory: a cold band asks for the NECK half as well as the head', (t) => {
