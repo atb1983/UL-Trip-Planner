@@ -2085,10 +2085,12 @@ async function runTests() {
       && dataHtml.indexOf('Nights out') !== -1
       && dataHtml.indexOf('>4</b>') !== -1,
       'data path: hero stat pills render; nights out surface in the highlights strip');
-    t.assert(dataHtml.indexOf('stats-overflow-btn') !== -1
-      && dataHtml.indexOf('stats-overflow-popover') !== -1
-      && dataHtml.indexOf('panel-overflow-action') !== -1,
-      'data path: hero carries the canonical ⋯ overflow menu');
+    // The hero's ⋯ menu is gone (user request 2026-11-27): its only entry was
+    // Refresh, so it was a control that existed to hide another control.
+    t.assert(dataHtml.indexOf('stats-overflow-btn') === -1
+      && dataHtml.indexOf('stats-overflow-popover') === -1
+      && dataHtml.indexOf('stats-overflow-wrap') === -1,
+      'data path: the hero carries no ⋯ overflow menu');
     t.assert(dataHtml.indexOf('88 km') !== -1 && dataHtml.indexOf('Alta Via') !== -1,
       'data path: longest trip surfaces in the highlights + longest list');
     t.assert(dataHtml.indexOf('stats-year-row') !== -1

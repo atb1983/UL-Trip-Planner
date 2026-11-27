@@ -1181,14 +1181,12 @@ function _spDist(km) {
       :       '<div class="stats-hero-next stats-hero-next-max">' + _statsSvg('trophy','🏆') + ' ' + _t('panel.stats.maxLevel', 'Max level reached') + '</div>')
       +   '</div>'
       + '</div>'
-      + '<div class="panel-overflow-wrap" id="stats-overflow-wrap">'
-      +   '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="stats-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _t('panel.stats.moreOptions', 'More options') + '">⋯</button>'
-      +   '<div class="panel-overflow-popover" id="stats-overflow-popover" hidden>'
-      +     '<div class="panel-overflow-section">'
-      +       '<button class="panel-overflow-action" id="stats-refresh-btn" type="button">' + _statsSvg('refresh','🔄') + ' ' + _t('panel.stats.refresh', 'Refresh') + '</button>'
-      +     '</div>'
-      +   '</div>'
-      + '</div>'
+      // The hero's ⋯ overflow menu is GONE (user request 2026-11-27: "remove
+      // <the stats-overflow-btn>"): its only entry was Refresh, so the button
+      // offered a menu with one item — a control that existed to hide another
+      // control. The panel still re-aggregates through its `refresh()` contract
+      // on mount; `UserStatsRepository.refresh()` is no longer called from a
+      // click, which is the one behaviour that left with the menu.
       + '</div>';
 
     // ── Tabs: Overview · Records · Log ──────────────────────────────
@@ -1379,12 +1377,6 @@ function _spDist(km) {
 
   function mount(slotEl, props) {
     if (!slotEl) return;
-    // Drop the previous mount's document-level popover listeners before
-    // re-rendering (remount/replace produces a fresh popover + button).
-    if (typeof slotEl.__statsPopoverCleanup === 'function') {
-      slotEl.__statsPopoverCleanup();
-      slotEl.__statsPopoverCleanup = null;
-    }
     // Drop the previous mount's chart-tooltip listeners (they attach to
     // slotEl itself, so they'd stack on every remount — audit 2.2).
     if (typeof slotEl.__statsChartCleanup === 'function') {
@@ -1409,71 +1401,6 @@ function _spDist(km) {
       cta.addEventListener('click', function () {
         var wrapper = slotEl.closest ? slotEl.closest('.rail-sheet-wrapper') : null;
         if (wrapper) wrapper.classList.add('fullscreen');
-      });
-    }
-
-    // ── Overflow (⋯) menu wiring — mirrors the canonical panel pattern ──
-    var ovWrap = slotEl.querySelector('#stats-overflow-wrap');
-    if (ovWrap) {
-      var ovBtn = slotEl.querySelector('#stats-overflow-btn');
-      var ovPopover = slotEl.querySelector('#stats-overflow-popover');
-      if (ovBtn && ovPopover) {
-        function _toggleStatsPopover(forceOpen) {
-          var open = (typeof forceOpen === 'boolean') ? forceOpen : ovPopover.hidden;
-          ovPopover.hidden = !open;
-          if (ovBtn) ovBtn.setAttribute('aria-expanded', String(!ovPopover.hidden));
-        }
-        ovBtn.addEventListener('click', function (e) {
-          e.stopPropagation();
-          _toggleStatsPopover();
-        });
-        function closeStatsPopover(e) {
-          if (ovPopover.hidden) return;
-          if (!ovWrap.contains(e.target)) _toggleStatsPopover(false);
-        }
-        function statsEscClose(e) {
-          if (e.key === 'Escape' && !ovPopover.hidden) _toggleStatsPopover(false);
-        }
-        document.addEventListener('click', closeStatsPopover);
-        document.addEventListener('keydown', statsEscClose);
-        slotEl.__statsPopoverCleanup = function () {
-          document.removeEventListener('click', closeStatsPopover);
-          document.removeEventListener('keydown', statsEscClose);
-        };
-      }
-    }
-
-    // Refresh action (lives inside the ⋯ menu now) — actually re-aggregates
-    // via UserStatsRepository.refresh() (async) before remounting, so the
-    // toast isn't a lie (audit 3.5). Falls back to a straight remount when
-    // the async path is unavailable.
-    var refreshBtn = slotEl.querySelector('#stats-refresh-btn');
-    if (refreshBtn) {
-      refreshBtn.addEventListener('click', function () {
-        var popover = slotEl.querySelector('#stats-overflow-popover');
-        if (popover) popover.hidden = true;
-        var ovBtnEl = slotEl.querySelector('#stats-overflow-btn');
-        if (ovBtnEl) ovBtnEl.setAttribute('aria-expanded', 'false');
-        var originalHtml = refreshBtn.innerHTML;
-        refreshBtn.disabled = true;
-        refreshBtn.innerHTML = _statsSvg('refresh','⏳') + ' ' + _t('panel.stats.refreshing', 'Refreshing…');
-        function finishRefresh() {
-          mount(slotEl, props);
-          if (typeof window.globalShowToast === 'function') {
-            window.globalShowToast(_t('panel.stats.refreshed', 'Stats refreshed'), 'info');
-          }
-        }
-        if (window.UserStatsRepository && typeof window.UserStatsRepository.refresh === 'function') {
-          var p = null;
-          try { p = window.UserStatsRepository.refresh(); } catch (_) { p = null; }
-          if (p && typeof p.then === 'function') {
-            p.then(finishRefresh, function () { finishRefresh(); });
-          } else {
-            finishRefresh();
-          }
-        } else {
-          finishRefresh();
-        }
       });
     }
 
@@ -1658,10 +1585,6 @@ function _spDist(km) {
   }
 
   function unmount(slotEl) {
-    if (slotEl && typeof slotEl.__statsPopoverCleanup === 'function') {
-      slotEl.__statsPopoverCleanup();
-      slotEl.__statsPopoverCleanup = null;
-    }
     if (slotEl && typeof slotEl.__statsChartCleanup === 'function') {
       slotEl.__statsChartCleanup();
       slotEl.__statsChartCleanup = null;
