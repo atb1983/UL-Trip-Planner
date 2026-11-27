@@ -39,19 +39,20 @@
   letter-spacing: .6px; color: var(--text-secondary, #94a3b8); margin: 2px 0 8px;
 }
 .stats-records-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 10px; margin-bottom: 14px;
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px; margin-bottom: 10px;
 }
 .stats-record-card {
   display: flex; flex-direction: column; gap: 2px; min-width: 0;
-  padding: 12px; border-radius: 12px;
+  padding: 10px; border-radius: 10px;
   background: rgba(255, 255, 255, 0.03);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
-.stats-record-ico { font-size: 15px; line-height: 1; }
+.stats-record-ico { font-size: 15px; line-height: 1; color: var(--text-tertiary, #94a3b8); }
+.stats-record-ico .stats-svg { width: 15px; height: 15px; display: block; }
 .stats-record-value {
-  font-family: 'Sora', sans-serif; font-size: 18px; font-weight: 850;
-  color: var(--text-primary, #f8fafc); margin-top: 4px;
+  font-family: 'Sora', sans-serif; font-size: 17px; font-weight: 850;
+  color: var(--text-primary, #f8fafc); margin-top: 2px;
 }
 .stats-record-label {
   font-size: 10px; font-weight: 700; text-transform: uppercase;
@@ -119,7 +120,7 @@
 
 /* A chart with no reading is a one-line note, not an empty plot. */
 .sp-chart-empty {
-  padding: 14px 8px; margin-top: 6px; text-align: center;
+  padding: 10px 8px; margin-top: 6px; text-align: center;
   font-size: 11px; color: var(--text-tertiary, #64748b);
   border: 1px dashed rgba(255, 255, 255, 0.08); border-radius: 10px;
 }
@@ -487,7 +488,7 @@
 .stats-cm-val-cyan { color: var(--accent, #06b6d4); }
 .stats-cm-val-green { color: var(--success, #10b981); }
 .stats-cm-val-amber { color: var(--warning, #f59e0b); }
-.stats-chart-section { margin-top: 18px; }
+.stats-chart-section { margin-top: 12px; }
 
 /* ── Hidden views ───────────────────────────────────────────────── */
 .stats-view-hidden { display: none; }
@@ -646,14 +647,14 @@
      carry 4 or 5 items — the Nights-out chip is conditional); items only
      wrap once a column drops below the ~150px comfortable minimum. */
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-  margin-bottom: 18px;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 .stats-summary-item{
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 8px 10px;
   border-radius: var(--radius, 12px);
   background: linear-gradient(150deg, rgba(255,255,255,0.06), rgba(255,255,255,0.025));
   border: 1px solid rgba(255,255,255,0.12);
@@ -666,11 +667,13 @@
   box-shadow: 0 10px 22px rgba(6,182,212,0.12), inset 0 1px 0 rgba(255,255,255,0.07);
 }
 .stats-ss-ico{
-  width: 32px; height: 32px; flex-shrink: 0;
+  width: 28px; height: 28px; flex-shrink: 0;
   display: grid; place-items: center;
-  font-size: 15px;
-  border-radius: 9px;
+  font-size: 14px;
+  border-radius: 8px;
 }
+.stats-ss-ico .stats-svg,
+.stats-ss-ico .ul-ico-svg{ width: 14px; height: 14px; }
 .stats-ss-cyan .stats-ss-ico{ background: rgba(6,182,212,0.16); border: 1px solid rgba(6,182,212,0.30); }
 .stats-ss-green .stats-ss-ico{ background: rgba(16,185,129,0.16); border: 1px solid rgba(16,185,129,0.30); }
 .stats-ss-amber .stats-ss-ico{ background: rgba(245,158,11,0.16); border: 1px solid rgba(245,158,11,0.30); }
@@ -696,16 +699,19 @@
 .stats-hero-v2{
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 16px 18px;
-  margin-bottom: 12px;
+  gap: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
   flex-wrap: nowrap;
 }
 .stats-hero-ring-wrap { flex-shrink: 0; }
 .stats-hero-ring{
   position: relative;
-  width: 76px;
-  height: 76px;
+  /* 64, not 76: the ring is a badge beside the title, and every pixel it
+     takes is a pixel the hero's three text rows have to earn (user request
+     2026-11-27: "reduce wasted gaps … especially heights"). */
+  width: 64px;
+  height: 64px;
   flex-shrink: 0;
 }
 .stats-hero-ring svg{ position: absolute; inset: 0; }
@@ -741,7 +747,7 @@
 .stats-hero-v2 .stats-title{
   margin: 0;
   font-family: 'Sora', sans-serif;
-  font-size: 18px;
+  font-size: 16.5px;
   font-weight: 850;
   line-height: 1.2;
   letter-spacing: -0.2px;
@@ -829,13 +835,13 @@
   to{ opacity: 1; transform: translateY(0) scale(1); }
 }
 .stats-hero-next{
-  margin-top: 8px;
+  margin-top: 6px;
   font-size: 10.5px;
   font-weight: 700;
   color: var(--text-secondary, #94a3b8);
   max-width: none;
-  padding: 10px 12px;
-  border-radius: 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
   border: 1px solid rgba(255,255,255,0.08);
   background: rgba(255,255,255,0.04);
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
@@ -844,8 +850,8 @@
 .stats-hero-next-max{ color: var(--warning, #f59e0b); }
 .stats-hero-track{
   display: block;
-  margin-top: 6px;
-  height: 5px;
+  margin-top: 4px;
+  height: 4px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.06);
   overflow: hidden;
@@ -861,34 +867,21 @@
 /* ── Hero zone + ⋯ overflow (canonical panel grammar) ────────────── */
 .stats-hero-zone {
   position: relative;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
-/* The hero's own bottom margin stacked on the zone's: 26px of air between
+/* The hero's own bottom margin stacked on the zone's: 20px of air between
    the hero and the toolbar, for two cards that belong together. */
 .stats-hero-zone .stats-hero-v2 { margin-bottom: 0; }
-.stats-hero-zone .panel-overflow-wrap {
-  position: absolute;
-  top: 50%;
-  right: 14px;
-  transform: translateY(-50%);
-  z-index: 20;
-}
-.stats-hero-zone .panel-overflow-btn {
-  height: 36px;
-  min-width: 36px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-/* Keep the pills/progress clear of the absolute ⋯ button */
-.stats-hero-v2 { padding-right: 60px; }
+/* The ⋯ menu that used to sit in this corner is gone (user request
+   2026-11-27), so the hero no longer reserves 60px of its right edge for a
+   button nobody can press — that padding was pure gap on every width. */
 
 /* ── Hero stat pills (in-hero, replaces the old mini-tiles row) ──── */
 .stats-hero-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 10px;
+  gap: 6px;
+  margin-top: 8px;
 }
 .stats-hero-pills .stats-hero-stat {
   /* Fit the label, not the row: the legacy unscoped `button { width:100% }`
@@ -904,16 +897,16 @@
      otherwise stack every pill on its own row (AGENTS.md §3). */
   width: auto;
   margin: 0 !important;
-  padding: 6px 12px;
+  padding: 5px 10px;
   font: inherit;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--text-secondary, #94a3b8);
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 34px;
+  min-height: 30px;
   white-space: nowrap;
   transition: background .15s ease, transform .15s ease, border-color .15s ease;
 }
@@ -1104,6 +1097,7 @@ tr.stats-trip--hl td{ background: rgba(6,182,212,0.08); }
 }
 .stats-longest-row:last-child{ border-bottom: none; }
 .stats-longest-rank{
+  position: relative;
   width: 24px;
   height: 24px;
   flex-shrink: 0;
@@ -1113,6 +1107,17 @@ tr.stats-trip--hl td{ background: rgba(6,182,212,0.08); }
   border-radius: 6px;
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--text-tertiary, #94a3b8);
+}
+.stats-longest-rank .stats-svg{ width: 18px; height: 18px; opacity: .5; }
+.stats-longest-rank-n{
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-weight: 850;
+  color: var(--text-primary, #f8fafc);
 }
 .stats-longest-body{ flex: 1; min-width: 0; }
 .stats-longest-name{
