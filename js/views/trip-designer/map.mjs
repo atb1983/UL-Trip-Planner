@@ -2349,10 +2349,17 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
   var moreMenu = canvasEl.querySelector('#td-route-more-menu');
   if (moreBtn && moreMenu && !moreBtn._tdWired) {
     moreBtn._tdWired = true;
+    var _tdMoreHome = { parent: moreMenu.parentNode, next: moreMenu.nextSibling };
     var _tdMoreSetOpen = function (open) {
       if (open && typeof moreBtn.getBoundingClientRect === 'function') {
-        // Fixed panel, placed under its opener: the action row scrolls, so an
-        // absolutely positioned menu inside it would be clipped at the edge.
+        // Portal to body to escape transformed/overflow ancestors, then
+        // position fixed under the opener.
+        try {
+          if (moreMenu.parentNode !== document.body) {
+            _tdMoreHome = { parent: moreMenu.parentNode, next: moreMenu.nextSibling };
+            document.body.appendChild(moreMenu);
+          }
+        } catch (_) { /* keep in place */ }
         try {
           var r = moreBtn.getBoundingClientRect();
           var vw = (typeof window !== 'undefined' && window.innerWidth) || 0;
@@ -2371,6 +2378,13 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
         } catch (_) { /* keep the CSS position */ }
       }
       moreMenu.hidden = !open;
+      if (!open) {
+        try {
+          if (_tdMoreHome && _tdMoreHome.parent && moreMenu.parentNode === document.body) {
+            _tdMoreHome.parent.insertBefore(moreMenu, _tdMoreHome.next || null);
+          }
+        } catch (_) { /* keep in body */ }
+      }
       if (typeof moreBtn.setAttribute === 'function') {
         moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
       }
