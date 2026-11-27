@@ -449,7 +449,7 @@ var HERO_TEMPLATE = `
             <span class="trip-chip ha-stat" data-stat="elevation" hidden data-i18n-title="dashboard.tooltip.statElevation"><span class="trip-chip-ico" aria-hidden="true" style="color:#a3e635">${(window.UL_ICONS || {}).svgMountain || ''}</span><span class="trip-chip-txt" data-bind="at-hero-elevation"></span></span>
             <span class="trip-chip ha-stat" data-stat="bpw" hidden data-i18n-title="dashboard.tooltip.statBpw"><span class="trip-chip-ico" aria-hidden="true" style="color:#f59e0b">'<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6V5a3 3 0 0 1 6 0v1"></path><path d="M6 8a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"></path><path d="M9 12h6"></path><path d="M9 16h4"></path></svg>'</span><span class="trip-chip-txt" data-bind="at-hero-bpw"></span></span>
             <span class="trip-chip ha-stat" data-stat="hydration" hidden data-i18n-title="dashboard.tooltip.statHydration"><span class="trip-chip-ico" aria-hidden="true" style="color:#34d399">(window.UL_ICONS || {}).svgMeal || ''</span><span class="trip-chip-txt" data-bind="at-hero-hydration"></span></span>
-            <span class="trip-chip ha-stat sos-chip" data-stat="sos" hidden data-i18n-title="dashboard.tooltip.statSos"><span class="trip-chip-ico" aria-hidden="true" style="color:#f87171">${(window.UL_ICONS || {}).svgAlert || (window.UL_ICONS || {}).svgSignal || ''}</span><span class="trip-chip-txt" data-bind="at-hero-sos"></span></span>
+
           </div>
 
           <!-- Dashboard stat chips (km logged · home · last trip · completed

@@ -408,7 +408,6 @@ globalThis.WHERE_TEMPLATE = `
               <span aria-hidden="true">✕</span>
             </button>
             <button type="button" id="td-route-change" hidden aria-hidden="true" tabindex="-1"></button>
-            <button type="button" id="td-route-download" hidden aria-hidden="true" tabindex="-1"></button>
         </div>
         <!-- The stops micro-hint used to sit here ("Stops go between start and
              end point.", #td-stops-hint, removed on user request). The rule it
