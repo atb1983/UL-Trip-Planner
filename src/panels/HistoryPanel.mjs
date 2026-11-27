@@ -566,7 +566,7 @@ function _historyPanelBuildBodyHtml(props, trips) {
       + '<div class="hist-full-empty-icon" aria-hidden="true">' + _histSvg('compass','🧭') + '</div>'
       + '<div class="hist-full-empty-title">' + S.t('panel.history.noAdventures', 'No adventures logged yet') + '</div>'
       + '<div class="hist-full-empty-desc">' + S.t('panel.history.fullEmptyDesc', 'Complete a trip and it will appear here. Your adventure history builds automatically as you plan and finish outings.') + '</div>'
-      + '<button type="button" class="hist-full-empty-cta" id="hist-plan-first" data-i18n="panel.history.planFirst"><span aria-hidden="true">' + _histSvg('rocket','🚀') + '</span> Plan your first trip</button>'
+      + '<button type="button" class="hist-full-empty-cta" id="hist-plan-first"><span aria-hidden="true">' + _histSvg('rocket','🚀') + '</span> <span data-i18n="panel.history.planFirst">Plan your first trip</span></button>'
       + '</div>'
       + '</div>';
   } else {
