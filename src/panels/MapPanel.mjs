@@ -3740,13 +3740,13 @@ import {
         poiH += '<div class="mp-poi is-global" data-poi-id="' + gId + '" data-poi-lat="' + gPoi.lat + '" data-poi-lon="' + gPoi.lon + '" role="button" tabindex="0" title="' + gPoi.lat.toFixed(5) + ', ' + gPoi.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
           + _poiTypeIconHtml('data-poi-id="' + gId + '"', gInfo, gPoi.name || _t('panel.map.poiLabel', 'POI'))
-          // TWO lines (user request 2026-11-26): the name owns the first row and
-          // the type label the second, so a long name and its type no longer
-          // fight the forecast/action buttons for the sidebar's ~300px.
+          // THREE lines when route distance is known (user request 2026-11-27):
+          // name, type, and distance each get their own row so the label doesn't
+          // crowd the sidebar's ~300px.
           + '<div class="mp-poi-body">'
           + '<div class="mp-poi-name" data-poi-id="' + gId + '" title="' + _escM(_t('panel.map.renameHint', 'Double-click to rename')) + '">' + _escM(gPoi.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
-          + '<span class="mp-poi-label">' + _escM(gInfo ? gInfo.label : _t('panel.map.poiLabel', 'POI'))
-          + (gGap ? ' \u00b7 ' + _escM(gGap) : '') + '</span>'
+          + '<span class="mp-poi-label">' + _escM(gInfo ? gInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
+          + (gGap ? '<span class="mp-poi-dist">' + _escM(gGap) + '</span>' : '')
           + '</div>'
           + '<div class="mp-poi-actions">'
           + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-poi-rename-btn" title="' + _escM(_t('common.edit', 'Edit')) + '" aria-label="' + _escM(_t('common.edit', 'Edit')) + '" data-poi-id="' + gId + '">' + ICO_EDIT + '</button>'
