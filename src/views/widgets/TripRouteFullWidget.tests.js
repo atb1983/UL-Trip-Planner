@@ -588,8 +588,12 @@ async function runTests() {
     const slot = makeNode();
     win.mountTripRouteFull(slot, { routeData: ROUTE });
     const rows = slot.querySelector('[data-bind="trf-wps"]').innerHTML;
-    t.assert(/1 POI nearby[\s\S]{0,160}?Spring/.test(rows),
-      'the stop within 300 m names the POI (got ' + rows.slice(0, 600) + ')');
+    // The places block is the ONE statement of that fact (user request
+    // 2026-11-27): the meta line no longer repeats "1 POI nearby", so the count
+    // is stated by the list the user can tap and nowhere else.
+    t.assert(rows.indexOf('POI nearby') === -1,
+      'the meta line does not restate the nearby count (got ' + rows.slice(0, 600) + ')');
+
     t.assert(rows.indexOf('Far hut') === -1,
       'a POI elsewhere in the library is not claimed as nearby');
     const bare = runSandbox({});
