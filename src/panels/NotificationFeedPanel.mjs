@@ -234,10 +234,18 @@ function _undismissedEntries() {
  * Queued one-off reminders from NotificationCenter, soonest-first, future
  * only. Returns [] when the center is unavailable or nothing is queued.
  */
-function _upcomingReminders() {
+/** Queued one-off reminders, soonest first.
+ *
+ *  The section lists at most ten, but "cancel all" must not inherit that cap:
+ *  a bulk action that left the eleventh reminder armed would be a promise the
+ *  panel cannot keep, so callers that are about to CANCEL pass `Infinity`
+ *  (`_allUpcomingReminders`) and the list passes nothing.
+ */
+function _upcomingReminders(limit) {
   try {
     var nc = window.NotificationCenter;
     if (!nc || typeof nc.getScheduledEvents !== 'function') return [];
+    var max = (typeof limit === 'number' && limit > 0) ? limit : 10;
     var events = nc.getScheduledEvents() || [];
     var now = Date.now();
     var upcoming = [];
@@ -246,10 +254,15 @@ function _upcomingReminders() {
       if (!ev || !ev.id || typeof ev.atMs !== 'number' || !isFinite(ev.atMs)) continue;
       if (ev.atMs <= now) continue; // scheduler owns due events
       upcoming.push(ev);
-      if (upcoming.length >= 10) break;
+      if (upcoming.length >= max) break;
     }
     return upcoming;
   } catch (_) { return []; }
+}
+
+/** Every reminder still queued, uncapped — the set "Cancel all" acts on. */
+function _allUpcomingReminders() {
+  return _upcomingReminders(Infinity);
 }
 
 /** Human fire-time label: Today 14:30 / Tomorrow 09:00 / Fri 18:00 / 12 Sep. */
@@ -293,6 +306,14 @@ function _relTime(ts) {
 }
 
 /** Cancel a reminder + drop feed entries that confirm it (panel action). */
+/** Cancel every queued reminder. Returns how many were cancelled, so the
+ *  caller can say it out loud instead of leaving the section blank. */
+function _cancelAllReminderSchedules() {
+  var events = _allUpcomingReminders();
+  for (var i = 0; i < events.length; i++) _cancelReminderSchedule(events[i].id);
+  return events.length;
+}
+
 function _cancelReminderSchedule(eventId) {
   if (!eventId) return;
   try {
@@ -424,9 +445,23 @@ function _buildBodyHtml() {
     var toggleLabel = showAllUpcoming
       ? _nfT('notif.feed.upcomingShowLess', 'Show less')
       : _nfT('notif.feed.upcomingShowMore', 'Show {n} more', { n: Math.max(0, upcomingCount - 1) });
+    // One bulk escape hatch beside the list (user request 2026-11-27: "allow
+    // me to cancel all"): ten recurring reminders meant ten clicks. It sits
+    // OUTSIDE the toggle because the toggle is itself a button — nesting one
+    // control in another is invalid markup and swallows the inner press. The
+    // button cancels every queued reminder, including the ones the collapsed
+    // list has not drawn yet.
+    var cancelAllHtml = upcomingCount > 1
+      ? '<button type="button" class="notif-feed-upcoming-cancel-all" data-cancel-all-upcoming'
+        + ' title="' + _nfEscHtml(_nfT('notif.feed.cancelAllAria', 'Cancel all upcoming reminders')) + '"'
+        + ' aria-label="' + _nfEscHtml(_nfT('notif.feed.cancelAllAria', 'Cancel all upcoming reminders')) + '">'
+        + _nfEscHtml(_nfT('notif.feed.cancelAll', 'Cancel all'))
+        + '</button>'
+      : '';
     upcomingHtml = ''
       + '<div class="notif-feed-upcoming">'
-      +   (canToggleUpcoming
+      +   '<div class="notif-feed-upcoming-head">'
+      +     (canToggleUpcoming
         ? '<button type="button" class="notif-feed-upcoming-toggle" aria-expanded="' + (showAllUpcoming ? 'true' : 'false') + '">'
           + '<span class="notif-feed-upcoming-label">' + _nfEscHtml(_nfT('notif.feed.upcoming', 'Upcoming reminders')) + ' <span class="notif-feed-upcoming-count">(' + upcomingCount + ')</span></span>'
           + '<span class="notif-feed-upcoming-toggle-meta">' + _nfEscHtml(toggleLabel) + ' <span class="notif-feed-upcoming-chevron" aria-hidden="true">' + (showAllUpcoming ? '▾' : '▸') + '</span></span>'
@@ -434,6 +469,8 @@ function _buildBodyHtml() {
         : '<div class="notif-feed-upcoming-toggle notif-feed-upcoming-toggle--static">'
           + '<span class="notif-feed-upcoming-label">' + _nfEscHtml(_nfT('notif.feed.upcoming', 'Upcoming reminders')) + '</span>'
           + '</div>')
+      +     cancelAllHtml
+      +   '</div>'
       +   '<div class="notif-feed-upcoming-list"' + (showAllUpcoming ? '' : ' data-collapsed="true"') + '>'
       +     uItems.join('')
       +   '</div>'
@@ -724,6 +761,40 @@ function _wireEvents(slotEl) {
       _notificationFeedPanelRefreshDelayed(slotEl);
     });
   });
+
+  // Cancel ALL upcoming reminders. Destructive and plural, so it asks first —
+  // and it says how many it is about to remove, because the collapsed list
+  // shows one row and hides the rest.
+  var cancelAllBtn = slotEl.querySelector('[data-cancel-all-upcoming]');
+  if (cancelAllBtn) {
+    cancelAllBtn.addEventListener('click', function () {
+      var count = _allUpcomingReminders().length;
+      if (count < 1) return;
+      var run = function () {
+        var removed = _cancelAllReminderSchedules();
+        _nfUpcomingExpanded = false;
+        _nfAnnounce(slotEl, _nfT('notif.feed.cancelAllDone', 'Upcoming reminders cancelled', { n: removed }));
+        _notificationFeedPanelRefreshDelayed(slotEl);
+      };
+      var confirm = (typeof window !== 'undefined') ? window.globalShowConfirmDialogV2 : null;
+      if (typeof confirm === 'function') {
+        try {
+          confirm({
+            title: _nfT('notif.feed.cancelAllTitle', 'Cancel all reminders?'),
+            message: count === 1
+              ? _nfT('notif.feed.cancelAllBodyOne', 'This reminder will be removed. This cannot be undone.')
+              : _nfT('notif.feed.cancelAllBody', 'All {n} upcoming reminders will be removed. This cannot be undone.', { n: count }),
+            confirmLabel: _nfT('notif.feed.cancelAllConfirm', 'Cancel all'),
+            cancelLabel: _nfT('notif.feed.cancelAllKeep', 'Keep'),
+            type: 'warning',
+            onConfirm: run
+          });
+          return;
+        } catch (_) { /* fall through to the direct cancel */ }
+      }
+      run();
+    });
+  }
 
 
 
