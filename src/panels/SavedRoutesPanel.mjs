@@ -41,6 +41,11 @@
   // persisted cache key belongs to that store (AGENTS §4.3), never to a reader.
   import { getPoiStore } from '/js/services/PoiStore.mjs';
 
+  // The FILE half of that library: pure parse / serialise, no DOM and no store
+  // (src/services/PoiFile.mjs). Imported the same way the store is, and probed
+  // with `typeof` at the call site because the classic harness strips imports.
+  import { parsePoiText, toGeoJson, poiKey, POI_FILE_MAX_BYTES } from '/js/services/PoiFile.mjs';
+
   /* ═══════════════════════════════════════════════════════════════
      HELPERS
      ═══════════════════════════════════════════════════════════════ */
@@ -1850,6 +1855,193 @@
     });
   }
 
+  /* ── Import / export the library (user request 2026-11-27) ───────────────
+     File in, file out. Everything a file claims is parsed and bounded by the
+     PURE module (src/services/PoiFile.mjs, unit-tested without a browser);
+     this side owns only the picker, the store writes and the words. Every
+     write is `store.add` — the same call a place dropped on the map makes, so
+     an import is local-first, queued and upsert-safe like any other edit. */
+  var _poiFileTypeKeys = function () {
+    var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var types = (helpers && Array.isArray(helpers.POINT_TYPES)) ? helpers.POINT_TYPES : [];
+    var keys = [];
+    for (var i = 0; i < types.length; i++) {
+      if (types[i] && types[i].key && types[i].key !== 'location') keys.push(types[i].key);
+    }
+    return keys;
+  };
+
+  function _poiFileText(count) {
+    return String(_t('panel.savedRoutes.poiExportDone', '{n} places exported'))
+      .replace('{n}', String(count));
+  }
+
+  function _exportPois() {
+    if (typeof toGeoJson !== 'function') {
+      _toast(_t('panel.savedRoutes.poiFileUnavailable', 'File actions are unavailable here'), 'warn');
+      return false;
+    }
+    var pois = _savedPois();
+    var text = null;
+    try { text = toGeoJson(pois); } catch (_) { text = null; }
+    if (!text) {
+      _toast('\uD83D\uDCE4 ' + _t('panel.savedRoutes.poiExportEmpty', 'No saved places to export yet'), 'warn');
+      return false;
+    }
+    try {
+      var doc = (typeof document !== 'undefined') ? document : null;
+      var blob = new Blob([text], { type: 'application/geo+json' });
+      var url = window.URL.createObjectURL(blob);
+      var anchor = doc.createElement('a');
+      anchor.href = url;
+      anchor.download = 'trip-dialed-places-' + _fmtDate(Date.now()) + '.geojson';
+      if (doc.body && typeof doc.body.appendChild === 'function') doc.body.appendChild(anchor);
+      if (typeof anchor.click === 'function') anchor.click();
+      // The blob is the browser's now; the node and the URL are ours to drop.
+      var cleanup = function () {
+        try { window.URL.revokeObjectURL(url); } catch (_) {}
+        try { if (doc.body && typeof doc.body.removeChild === 'function') doc.body.removeChild(anchor); } catch (_) {}
+      };
+      if (typeof setTimeout === 'function') setTimeout(cleanup, 1500); else cleanup();
+    } catch (_) {
+      _toast('\u26A0\uFE0F ' + _t('panel.savedRoutes.poiExportFail', 'Could not build the file'), 'error');
+      return false;
+    }
+    _toast('\uD83D\uDCE4 ' + _poiFileText(pois.length), 'success');
+    return true;
+  }
+
+  /** Add the parsed rows, skipping places the library already has. Re-reading
+   *  the same file therefore adds nothing, and the toast says so instead of
+   *  pretending a second import happened. */
+  function _applyPoiImport(slotEl, parsed) {
+    var store = _poiStoreHandle();
+    if (!store || typeof store.add !== 'function') {
+      _toast(_t('panel.savedRoutes.poiSaveFailed', 'Could not save that place'), 'error');
+      return false;
+    }
+    if (typeof poiKey !== 'function') return false;
+    var rows = (parsed && parsed.pois) || [];
+    if (!rows.length) {
+      _toast('\u26A0\uFE0F ' + _t('panel.savedRoutes.poiImportNone', 'No places found in that file'), 'warn');
+      return false;
+    }
+    var seen = {};
+    var have = _savedPois();
+    for (var i = 0; i < have.length; i++) {
+      var k = poiKey(have[i]);
+      if (k) seen[k] = true;
+    }
+    var added = 0;
+    var dup = 0;
+    var failed = 0;
+    var writes = [];
+    for (var j = 0; j < rows.length; j++) {
+      var row = rows[j];
+      var key = poiKey(row);
+      if (key && seen[key]) { dup++; continue; }
+      try {
+        writes.push(Promise.resolve(store.add(row)));
+        if (key) seen[key] = true;
+        added++;
+      } catch (_) {
+        // The store throws only on input it refuses (the per-user ceiling),
+        // and it names that in the reason — count it, keep the rest.
+        failed++;
+      }
+    }
+    var finish = function () {
+      var bits = [];
+      if (added) bits.push(String(_t('panel.savedRoutes.poiImportDone', '{n} places imported')).replace('{n}', String(added)));
+      if (dup) bits.push(String(_t('panel.savedRoutes.poiImportDup', '{n} already saved')).replace('{n}', String(dup)));
+      if (failed) bits.push(String(_t('panel.savedRoutes.poiImportFailed', '{n} could not be saved')).replace('{n}', String(failed)));
+      if (parsed && parsed.invalid) bits.push(String(_t('panel.savedRoutes.poiImportInvalid', '{n} rows skipped')).replace('{n}', String(parsed.invalid)));
+      if (parsed && parsed.truncated) bits.push(_t('panel.savedRoutes.poiImportLimit', 'place limit reached'));
+      if (!bits.length) bits.push(_t('panel.savedRoutes.poiImportNone', 'No places found in that file'));
+      _toast('\uD83D\uDCE5 ' + bits.join(' \u00b7 '), added ? 'success' : 'warn');
+      if (slotEl) _refreshPoiPane(slotEl);
+    };
+    if (!writes.length) { finish(); return added > 0; }
+    Promise.all(writes).then(finish, finish);
+    return added > 0;
+  }
+
+  /** Read a picked file as text: `File.text()` where it exists, else the
+   *  FileReader the desktop shell has. Never throws into the click handler. */
+  function _readPoiFile(file, onText, onFail) {
+    try {
+      if (file && typeof file.text === 'function') {
+        file.text().then(function (txt) { onText(String(txt == null ? '' : txt)); }, onFail);
+        return;
+      }
+    } catch (_) { /* fall through to FileReader */ }
+    try {
+      var Reader = (typeof window !== 'undefined' && window.FileReader) ? window.FileReader : null;
+      if (!Reader) { onFail(); return; }
+      var reader = new Reader();
+      reader.onload = function () { onText(String(reader.result == null ? '' : reader.result)); };
+      reader.onerror = function () { onFail(); };
+      reader.readAsText(file);
+    } catch (_) { onFail(); }
+  }
+
+  /** One picker node for the whole session. Recreated per press it would leak a
+   *  hidden input into <body> on every cancel (no `change` fires then). */
+  var _poiImportInput = null;
+
+  function _handlePoiFile(file) {
+    if (!file) return;
+    if (typeof file.size === 'number' && file.size > POI_FILE_MAX_BYTES) {
+      _toast('\u26A0\uFE0F ' + _t('panel.savedRoutes.poiImportTooBig', 'That file is too large to import'), 'warn');
+      return;
+    }
+    _readPoiFile(file, function (text) {
+      var parsed = null;
+      try { parsed = parsePoiText(text, { typeKeys: _poiFileTypeKeys() }); } catch (_) { parsed = null; }
+      if (!parsed || parsed.format === 'unknown') {
+        _toast('\u26A0\uFE0F ' + _t('panel.savedRoutes.poiImportNone', 'No places found in that file'), 'warn');
+        return;
+      }
+      _applyPoiImport(_slotEl, parsed);
+    }, function () {
+      _toast('\u26A0\uFE0F ' + _t('panel.savedRoutes.poiImportReadFail', 'Could not read that file'), 'error');
+    });
+  }
+
+  function _ensurePoiImportInput(doc) {
+    if (_poiImportInput) return _poiImportInput;
+    var input = doc.createElement('input');
+    input.type = 'file';
+    input.accept = '.geojson,.json,.gpx,application/geo+json,application/json,application/gpx+xml';
+    if (input.style) input.style.display = 'none';
+    if (typeof input.addEventListener === 'function') {
+      input.addEventListener('change', function () {
+        var file = input.files && input.files[0];
+        // Reset so choosing the SAME file again still fires `change`.
+        try { input.value = ''; } catch (_) {}
+        _handlePoiFile(file);
+      });
+    }
+    if (doc.body && typeof doc.body.appendChild === 'function') doc.body.appendChild(input);
+    _poiImportInput = input;
+    return input;
+  }
+
+  function _importPois() {
+    if (typeof parsePoiText !== 'function') {
+      _toast(_t('panel.savedRoutes.poiFileUnavailable', 'File actions are unavailable here'), 'warn');
+      return false;
+    }
+    var doc = (typeof document !== 'undefined') ? document : null;
+    if (!doc || typeof doc.createElement !== 'function') {
+      _toast(_t('panel.savedRoutes.poiFileUnavailable', 'File actions are unavailable here'), 'warn');
+      return false;
+    }
+    var input = _ensurePoiImportInput(doc);
+    if (typeof input.click === 'function') input.click();
+    return true;
+  }
+
   function _bindSidebarTabs(slotEl) {
     var tabs = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-sr-tab]') : [];
     for (var i = 0; i < tabs.length; i++) {
@@ -1991,6 +2183,9 @@
       var target = e && e.target;
       var closest = (target && typeof target.closest === 'function') ? target.closest.bind(target) : null;
       if (!closest) return;
+      // The library's two file doors (user request 2026-11-27).
+      if (closest('#sr-poi-import')) { _importPois(); return; }
+      if (closest('#sr-poi-export')) { _exportPois(); return; }
       var menuBtn = closest('[data-sr-poi-menu]');
       if (menuBtn && menuBtn.getAttribute) {
         // Stops the press reaching the document's outside-click closer, which
@@ -2799,11 +2994,26 @@
   function _buildPoisPane() {
     var pois = _savedPois();
     var rows = _buildPoiListRows(pois);
+    // The library's two FILE doors (user request 2026-11-27): they act on the
+    // list, so they ride its own head beside the count — not the route options
+    // popover, whose actions are about routes.
+    var importLbl = _t('panel.savedRoutes.poiImport', 'Import places');
+    var exportLbl = _t('panel.savedRoutes.poiExport', 'Export places');
     return '<div class="sr-pois-pane" id="sr-pane-pois" data-sr-pane="pois"'
       + (_sidebarTab === 'pois' ? '' : ' hidden') + '>'
       + '<div class="sr-pois-head">'
         + '<span>' + _esc(_t('panel.savedRoutes.poisTitle', 'Your places')) + '</span>'
-        + '<span class="sr-pois-count">' + pois.length + '</span>'
+        + '<span class="sr-pois-head-actions">'
+          + '<button type="button" class="sr-pois-act" id="sr-poi-import"'
+            + ' title="' + _esc(importLbl + ' — ' + _t('panel.savedRoutes.poiImportFormats', 'GeoJSON or GPX waypoints')) + '"'
+            + ' aria-label="' + _esc(_t('panel.savedRoutes.poiImportAria', 'Import saved places from a file')) + '">'
+            + _srSvg('upload', '\uD83D\uDCE5') + '</button>'
+          + '<button type="button" class="sr-pois-act" id="sr-poi-export"'
+            + ' title="' + _esc(exportLbl + ' — ' + _t('panel.savedRoutes.poiExportFormats', 'GeoJSON file')) + '"'
+            + ' aria-label="' + _esc(_t('panel.savedRoutes.poiExportAria', 'Export saved places to a file')) + '">'
+            + _srSvg('download', '\uD83D\uDCE4') + '</button>'
+          + '<span class="sr-pois-count">' + pois.length + '</span>'
+        + '</span>'
       + '</div>'
       + '<div class="sr-poi-list" id="sr-poi-list">'
         + (rows || '<div class="sr-pois-empty">'

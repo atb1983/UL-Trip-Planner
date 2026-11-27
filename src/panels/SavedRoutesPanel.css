@@ -241,6 +241,48 @@
   color: var(--text-tertiary, #94a3b8);
 }
 
+/* The library's file doors (import / export). 28px face over a 44px hit area,
+   the same grammar as the place row's ⋯ so the head stays quiet. */
+.sr-pois-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sr-pois-act {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary, #cbd5e1);
+  font-family: inherit;
+  cursor: pointer;
+}
+.sr-pois-act::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+.sr-pois-act:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary, #f8fafc);
+}
+.sr-pois-act:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+.sr-pois-act .sr-svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
 .sr-pois-count {
   font-variant-numeric: tabular-nums;
 }
