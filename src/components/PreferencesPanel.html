@@ -1781,7 +1781,10 @@
     }
     var safeName = _esc(_pluginName(p) || p.id || 'Extension');
     var safeDesc = _esc(_pluginDesc(p));
-    var safeCat = _esc(p.category || 'Other');
+    var catSlug = String(p.category || 'Other').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    var catKey = 'sidebar.cat.' + catSlug;
+    var catLabel = (window.globalT && window.globalT(catKey) !== catKey) ? window.globalT(catKey) : (p.category || 'Other');
+    var safeCat = _esc(catLabel);
     var lockTitle = st.isProLocked ? _t('preferences.plugins.proOnlyLock', 'Pro only — upgrade to enable')
       : (isDependencyBlocked ? _t('preferences.plugins.requiresMap', 'Requires Map — enable the Map extension first') : '');
     // Key status cell: verified / missing / locked / none (stroke SVG chrome).
@@ -1886,9 +1889,12 @@
           </h4>
           ${categoryGroups.map(function (group) {
         var categoryId = group.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        var catSlug = categoryId;
+        var catKey = 'sidebar.cat.' + catSlug;
+        var catLabel = (window.globalT && window.globalT(catKey) !== catKey) ? window.globalT(catKey) : group.category;
         var categoryClass = group.category === 'Map' ? ' pref-plugin-category--map' : '';
         return '<section class="pref-plugin-category' + categoryClass + '" data-plugin-category="' + categoryId + '">'
-          + '<h5 class="pref-plugin-category-title"><span aria-hidden="true">' + (group.category === 'Map' ? '🌍' : '•') + '</span>' + group.category + '<span class="pref-plugin-category-count">' + group.entries.length + '</span></h5>'
+          + '<h5 class="pref-plugin-category-title"><span aria-hidden="true">' + (group.category === 'Map' ? '🌍' : '•') + '</span>' + catLabel + '<span class="pref-plugin-category-count">' + group.entries.length + '</span></h5>'
           + '<div class="pref-card-grid">'
           + group.entries.map(function (entry) { return renderPluginCard(entry.p, entry.tier, userApiKeys); }).join('')
           + '</div></section>';
@@ -1899,14 +1905,16 @@
               <div class="pref-plugin-table-id" role="columnheader" data-i18n="preferences.table.extension">Extension</div>
               <div class="pref-plugin-table-cat" role="columnheader" data-i18n="preferences.table.category">Category</div>
               <div class="pref-plugin-table-tier" role="columnheader" data-i18n="preferences.table.tier">Tier</div>
-              <div class="pref-plugin-table-keywrap" role="columnheader">Key</div>
-              <div class="pref-plugin-table-switch" role="columnheader">On</div>
+              <div class="pref-plugin-table-keywrap" role="columnheader" data-i18n="preferences.table.key">Key</div>
+              <div class="pref-plugin-table-switch" role="columnheader" data-i18n="preferences.table.on">On</div>
             </div>
             ${categoryGroups.map(function (group) {
         var catId = group.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        var catKey = 'sidebar.cat.' + catId;
+        var catLabel = (window.globalT && window.globalT(catKey) !== catKey) ? window.globalT(catKey) : group.category;
         var catCls = group.category === 'Map' ? ' pref-plugin-table-grouphead--map' : '';
         return '<div class="pref-plugin-table-grouphead' + catCls + '" role="row" data-plugin-category="' + catId + '">'
-          + '<div class="pref-plugin-table-grouphead-title" role="columnheader">' + group.category
+          + '<div class="pref-plugin-table-grouphead-title" role="columnheader">' + catLabel
           + '<span class="pref-plugin-table-grouphead-count">' + group.entries.length + '</span></div>'
           + '</div>'
           + group.entries.map(function (entry) { return renderPluginTableRow(entry, userApiKeys); }).join('');
@@ -1984,6 +1992,17 @@
 
   function renderApiKeysPanel(userApiKeys) {
     const status = userApiKeys || {};
+    var _akT = function (key, fallback) {
+      try { var v = window.globalT && window.globalT(key); if (v && v !== key) return v; } catch (_) {}
+      return fallback || key;
+    };
+    var _akTF = function (key, fallback, vars) {
+      var out = _akT(key, fallback);
+      if (vars && typeof out === 'string') {
+        for (var k in vars) { if (Object.prototype.hasOwnProperty.call(vars, k)) out = out.split('{' + k + '}').join(String(vars[k])); }
+      }
+      return out;
+    };
     return `
       <div class="pref-section pref-section--apikeys" id="sec-apikeys" data-section="apikeys">
         <div class="pref-section-header">
@@ -2008,25 +2027,26 @@
       var cardState = _apiKeyCardState(info);
       var cardCls = 'pref-api-overview-card' + (cardState.enabled ? '' : ' is-disabled') + (cardState.pro ? ' is-pro' : '');
       var proBadge = cardState.pro
-        ? '<span class="pref-api-overview-pro" title="Pro feature — upgrade to enable" data-i18n-title="preferences.api.proFeature">👑 Pro</span>'
+        ? '<span class="pref-api-overview-pro" title="' + _escHtml(_akT('preferences.api.proFeature', 'Pro feature — upgrade to enable')) + '" data-i18n-title="preferences.api.proFeature">👑 Pro</span>'
         : '';
       // Missing-key state: use a clear '!' warning glyph instead of
       // an ambiguous bullet — the badge reads as "attention needed"
       // and the title/aria-label carry the full message.
       var statusText = configured ? _prefIcon('check', '✓') : _prefIcon('alert', '!');
-      var statusTitle = configured ? 'API key configured' : 'API key missing';
+      var statusTitle = configured ? _akT('panel.apiKeys.configured', 'API key configured') : _akT('panel.apiKeys.missing', 'API key missing');
       var statusCls = configured ? 'is-configured' : 'is-missing';
       if (!cardState.enabled) {
         statusText = _prefIcon('lock', '🔒');
-        statusTitle = 'Extension disabled — enable the plugin to configure this key';
+        statusTitle = _akT('panel.apiKeys.extensionDisabled', 'Extension disabled — enable the plugin to configure this key');
         statusCls = 'is-locked';
       }
+      var usedByLabel = _akT('panel.apiKeys.usedBy.' + info.keyName, info.usedBy || 'App services');
       var cardHtml = '<article class="' + cardCls + '" data-api-overview-card="' + info.keyName + '" data-api-overview-configure="' + info.keyName + '"' + (cardState.enabled ? ' role="button" tabindex="0"' : ' aria-disabled="true"') + '>'
         + '<div class="pref-api-overview-identity">'
         + '<span class="pref-api-overview-icon" aria-hidden="true">' + info.icon + '</span>'
-        + '<span class="pref-api-overview-copy"><strong>' + info.displayName + proBadge + '</strong><small>' + (info.usedBy || 'App services') + '</small></span>'
+        + '<span class="pref-api-overview-copy"><strong>' + info.displayName + proBadge + '</strong><small>' + _escHtml(usedByLabel) + '</small></span>'
         + '</div>'
-        + '<span class="pref-api-overview-status ' + statusCls + '" data-api-overview-status="' + info.keyName + '" title="' + statusTitle + '" aria-label="' + statusTitle + '" aria-hidden="true">' + statusText + '</span>'
+        + '<span class="pref-api-overview-status ' + statusCls + '" data-api-overview-status="' + info.keyName + '" title="' + _escHtml(statusTitle) + '" aria-label="' + _escHtml(statusTitle) + '" aria-hidden="true">' + statusText + '</span>'
         + '<span class="pref-chevron" aria-hidden="true"></span>'
         + '</article>';
 

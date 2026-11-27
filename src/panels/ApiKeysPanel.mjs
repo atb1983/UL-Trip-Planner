@@ -43,6 +43,42 @@ function _apiKeysT(key, fallback) {
   return fallback || key;
 }
 
+function _apiKeysTF(key, fallback, vars) {
+  var out = _apiKeysT(key, fallback);
+  if (vars && typeof out === 'string') {
+    for (var k in vars) {
+      if (Object.prototype.hasOwnProperty.call(vars, k)) {
+        out = out.split('{' + k + '}').join(String(vars[k]));
+      }
+    }
+  }
+  return out;
+}
+
+var _API_KEYS_WHY_BANNER_KEY = 'td_apikeys_why_banner_dismissed';
+
+function _apiKeysWhyBannerDismissed() {
+  try { return window.localStorage.getItem(_API_KEYS_WHY_BANNER_KEY) === '1'; }
+  catch (_) { return false; }
+}
+
+function _apiKeysDismissWhyBanner(slotEl) {
+  try { window.localStorage.setItem(_API_KEYS_WHY_BANNER_KEY, '1'); } catch (_) {}
+  if (!slotEl || !slotEl.querySelector) return;
+  var banner = slotEl.querySelector('[data-api-why-banner]');
+  if (banner) banner.remove();
+}
+
+function _apiKeysCategoryLabel(cat) {
+  var map = {
+    'Weather & Sky': ['panel.apiKeys.category.weatherSky', 'Weather & Sky'],
+    'Maps & Location': ['panel.apiKeys.category.mapsLocation', 'Maps & Location'],
+    'Integrations': ['panel.apiKeys.category.integrations', 'Integrations']
+  };
+  var entry = map[cat];
+  return entry ? _apiKeysT(entry[0], entry[1]) : String(cat || 'Other');
+}
+
 function _apiKeysEscape(value) {
   return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
     return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char];
@@ -92,18 +128,23 @@ function _apiKeysBuildHtml(props) {
       var currentValue = _apiKeysCurrentValue(info.keyName);
       var status = statusMap[info.keyName] || { configured: false, masked: '' };
       var hasKey = !!status.configured;
-      var maskedTail = hasKey ? (status.masked || '••••••••') : 'Paste your API key…';
+      var pasteLabel = _apiKeysT('panel.apiKeys.pasteKey', 'Paste your API key…');
+      var maskedTail = hasKey ? (status.masked || '••••••••') : pasteLabel;
       var message = bridge && typeof bridge.validationMessage === 'function'
         ? bridge.validationMessage(info, currentValue, hasKey)
         : { tone: 'neutral', text: '' };
       var isFocused = focusKey === info.keyName;
       var cardCls = 'api-cfg-card' + (hasKey ? ' is-configured' : ' is-missing') + (isFocused ? ' is-focused' : '');
+      var usedByLabel = _apiKeysT('panel.apiKeys.usedBy.' + info.keyName, info.usedBy || 'App services');
+      var formatLabel = _apiKeysT('panel.apiKeys.format.' + info.keyName, (info.validation && info.validation.formatLabel) || '');
+      var formatText = _apiKeysTF('panel.apiKeys.expectedFormat', 'Expected format: {format}', { format: formatLabel });
+      var getKeyLabel = _apiKeysT('panel.apiKeys.getKey', 'Get key');
       return ''
         + '<article class="' + cardCls + '" data-api-config-card="' + _apiKeysEscape(info.keyName) + '">'
         +   '<div class="api-cfg-card-head">'
         +     '<div class="api-cfg-identity">'
         +       '<span class="api-cfg-icon" aria-hidden="true">' + info.icon + '</span>'
-        +       '<div class="api-cfg-copy"><strong>' + _apiKeysEscape(info.displayName) + '</strong><span>' + _apiKeysEscape(info.usedBy || 'App services') + '</span></div>'
+        +       '<div class="api-cfg-copy"><strong>' + _apiKeysEscape(info.displayName) + '</strong><span>' + _apiKeysEscape(usedByLabel) + '</span></div>'
         +     '</div>'
         +     (hasKey ? '' : '<span class="api-cfg-status-badge is-missing" data-api-config-status="' + _apiKeysEscape(info.keyName) + '" title="' + _apiKeysEscape(_apiKeysT('panel.apiKeys.noKeySaved', 'No key saved')) + '" aria-label="' + _apiKeysEscape(_apiKeysT('panel.apiKeys.missing', 'API key missing')) + '">' + _apiKeysEscape(_apiKeysT('panel.apiKeys.missingBadge', 'Missing')) + '</span>')
         +   '</div>'
@@ -113,34 +154,55 @@ function _apiKeysBuildHtml(props) {
         +       '<button type="button" class="api-cfg-visibility" data-api-config-visibility="' + _apiKeysEscape(info.keyName) + '" aria-label="' + _apiKeysEscape(_apiKeysT('panel.apiKeys.toggleVisibility', 'Toggle API key visibility')) + '" title="' + _apiKeysEscape(_apiKeysT('panel.apiKeys.toggleVisibility', 'Toggle API key visibility')) + '">' + ((window.UL_ICONS || {}).svgEye || '') + '</button>'
         +     '</div>'
         +     '<div class="api-cfg-validation ' + message.tone + '" data-api-config-validation="' + _apiKeysEscape(info.keyName) + '" aria-live="polite">' + message.text + '</div>'
-        +     '<div class="api-cfg-hint">Expected format: ' + _apiKeysEscape(info.validation.formatLabel) + '</div>'
+        +     '<div class="api-cfg-hint">' + _apiKeysEscape(formatText) + '</div>'
         +     (status.demo ? _apiKeysDemoWarning() : '')
-        +   '</div>'        + '<div class="api-cfg-actions">'
-        + '<button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="' + _apiKeysEscape(info.keyName) + '"' + (hasKey ? ' disabled aria-disabled="true"' : '') + '>' + _apiKeysSvg('check','✓') + ' ' + _apiKeysEscape(hasKey ? _apiKeysT('panel.apiKeys.verified', 'Verified') : _apiKeysT('panel.apiKeys.verifyKey', 'Verify key')) + '</button>'
-        + '<a class="api-cfg-btn api-cfg-btn-link" href="' + _apiKeysEscape(info.signUpUrl) + '" target="_blank" rel="noopener noreferrer">' + _apiKeysSvg('plus','＋') + ' Get key</a>'
-        + '</div>'
+        +   '</div>'
+        +   '<div class="api-cfg-actions">'
+        +     '<button type="button" class="api-cfg-btn api-cfg-btn-verify" data-api-config-verify="' + _apiKeysEscape(info.keyName) + '"' + (hasKey ? ' disabled aria-disabled="true"' : '') + '>' + _apiKeysSvg('check','✓') + ' ' + _apiKeysEscape(hasKey ? _apiKeysT('panel.apiKeys.verified', 'Verified') : _apiKeysT('panel.apiKeys.verifyKey', 'Verify key')) + '</button>'
+        +     '<a class="api-cfg-btn api-cfg-btn-link" href="' + _apiKeysEscape(info.signUpUrl) + '" target="_blank" rel="noopener noreferrer">' + _apiKeysSvg('plus','＋') + ' ' + _apiKeysEscape(getKeyLabel) + '</a>'
+        +   '</div>'
         +   '<div class="api-cfg-feedback neutral" data-api-config-feedback="' + _apiKeysEscape(info.keyName) + '" aria-live="polite"></div>'
         + '</article>';
     }).join('');
 
     return ''
       + '<div class="api-cfg-group">'
-      +   '<div class="api-cfg-group-label"><span>' + _apiKeysEscape(cat) + '</span></div>'
+      +   '<div class="api-cfg-group-label"><span>' + _apiKeysEscape(_apiKeysCategoryLabel(cat)) + '</span></div>'
       +   catCards
       + '</div>';
   }).join('');
 
+  var summaryText = _apiKeysTF('panel.apiKeys.summaryConfigured', '{configured} of {total} providers configured', {
+    configured: configuredCount,
+    total: infos.length
+  });
+  var whyBanner = '';
+  if (!_apiKeysWhyBannerDismissed()) {
+    whyBanner = ''
+      + '<div class="api-cfg-why-banner" data-api-why-banner role="note">'
+      +   '<span class="api-cfg-why-icon" aria-hidden="true">' + _apiKeysSvg('shield', '🔐') + '</span>'
+      +   '<div class="api-cfg-why-copy">'
+      +     '<strong class="api-cfg-why-title">' + _apiKeysEscape(_apiKeysT('panel.apiKeys.whyBanner.title', 'Why API keys are needed')) + '</strong>'
+      +     '<p class="api-cfg-why-body">' + _apiKeysEscape(_apiKeysT('panel.apiKeys.whyBanner.body', 'Some features use external weather, sky, and routing services. Adding your own free keys lets Trip Dialed fetch live data for you while keeping usage under your account.')) + '</p>'
+      +   '</div>'
+      +   '<button type="button" class="api-cfg-why-dismiss" data-api-why-dismiss aria-label="' + _apiKeysEscape(_apiKeysT('panel.apiKeys.whyBanner.dismiss', 'Dismiss API key info')) + '" title="' + _apiKeysEscape(_apiKeysT('panel.apiKeys.whyBanner.dismiss', 'Dismiss API key info')) + '">'
+      +     '<svg class="api-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg>'
+      +   '</button>'
+      + '</div>';
+  }
+
   return ''
     + '<div class="api-cfg-panel">'
+    +   whyBanner
     +   '<div class="api-cfg-summary-bar" role="status" aria-live="polite" data-api-config-summary>'
     +     '<span class="api-cfg-summary-icon" aria-hidden="true">' + _apiKeysSvg('shield','🔐') + '</span>'
-    +     '<span class="api-cfg-summary-text">' + configuredCount + ' of ' + infos.length + ' providers configured</span>'
-    +     '<span class="api-cfg-summary-count">Encrypted</span>'
+    +     '<span class="api-cfg-summary-text">' + _apiKeysEscape(summaryText) + '</span>'
+    +     '<span class="api-cfg-summary-count">' + _apiKeysEscape(_apiKeysT('panel.apiKeys.encrypted', 'Encrypted')) + '</span>'
     +   '</div>'
     +   cardsHtml
     +   '<div class="api-cfg-security-notice">'
     +     '<span class="api-cfg-security-icon" aria-hidden="true">' + _apiKeysSvg('lock','🔒') + '</span>'
-    +     '<span>Keys are encrypted with AES-256-GCM and never exposed in plaintext. Only masked status is shown when a key is saved.</span>'
+    +     '<span>' + _apiKeysEscape(_apiKeysT('panel.apiKeys.securityNotice', 'Keys are encrypted with AES-256-GCM and never exposed in plaintext. Only masked status is shown when a key is saved.')) + '</span>'
     +   '</div>'
     + '</div>';
 }
@@ -199,7 +261,7 @@ function _apiKeysUpdateSummary(slotEl) {
     return !!(statusMap[info.keyName] && statusMap[info.keyName].configured);
   }).length;
   var summaryText = slotEl.querySelector('.api-cfg-summary-text');
-  if (summaryText) summaryText.textContent = configured + ' of ' + infos.length + ' providers configured';
+  if (summaryText) summaryText.textContent = _apiKeysTF('panel.apiKeys.summaryConfigured', '{configured} of {total} providers configured', { configured: configured, total: infos.length });
 }
 
 function _apiKeysSetVerifyState(slotEl, keyName, verified) {
@@ -248,7 +310,7 @@ function _apiKeysRunVerify(slotEl, bridge, keyName, value, opts) {
   opts = opts || {};
   var feedback = slotEl.querySelector('[data-api-config-feedback="' + keyName + '"]');
   if (!opts.silent && feedback) {
-    feedback.innerHTML = _apiKeysSvg('spinner','⏳') + ' Testing…';
+    feedback.innerHTML = _apiKeysSvg('spinner','⏳') + ' ' + _apiKeysEscape(_apiKeysT('panel.apiKeys.testing', 'Testing…'));
     feedback.className = 'api-cfg-feedback warn';
   }
   return Promise.resolve(bridge.test(keyName, value)).then(function (result) {
@@ -297,11 +359,18 @@ function _apiKeysMount(slotEl, props) {
   if (!slotEl) return;
   var bridge = _apiKeysBridge();
   if (!bridge) {
-    slotEl.innerHTML = '<div class="api-cfg-empty">API configuration is still loading. Reopen this panel in a moment.</div>';
+    slotEl.innerHTML = '<div class="api-cfg-empty">' + _apiKeysEscape(_apiKeysT('panel.apiKeys.loading', 'API configuration is still loading. Reopen this panel in a moment.')) + '</div>';
     return;
   }
   slotEl.innerHTML = _apiKeysBuildHtml(props || {});
   _apiKeysUpdateSummary(slotEl);
+
+  var whyDismiss = slotEl.querySelector('[data-api-why-dismiss]');
+  if (whyDismiss) {
+    whyDismiss.addEventListener('click', function () {
+      _apiKeysDismissWhyBanner(slotEl);
+    });
+  }
 
   // Opening from a plugin key cell (e.g. ⚠️) passes focusKey. The matching
   // card already carries .is-focused — bring it into view so the user lands

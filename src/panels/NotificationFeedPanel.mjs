@@ -268,8 +268,8 @@ function _fireTimeLabel(atMs) {
     var startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
     var startOfFireDay = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
     var dayDiff = Math.round((startOfFireDay - startOfToday) / 86400000);
-    if (dayDiff === 0) return 'Today · ' + hhmm;
-    if (dayDiff === 1) return 'Tomorrow · ' + hhmm;
+    if (dayDiff === 0) return _nfT('notif.feed.time.today', 'Today') + ' · ' + hhmm;
+    if (dayDiff === 1) return _nfT('notif.feed.time.tomorrow', 'Tomorrow') + ' · ' + hhmm;
     if (dayDiff > 1 && dayDiff < 7) {
       return d.toLocaleDateString([], { weekday: 'short' }) + ' · ' + hhmm;
     }
@@ -281,15 +281,15 @@ function _fireTimeLabel(atMs) {
 function _relTime(ts) {
   if (!ts) return '';
   var diff = Date.now() - ts;
-  if (diff < 0) return 'just now';
+  if (diff < 0) return _nfT('notif.feed.time.justNow', 'just now');
   var sec = Math.floor(diff / 1000);
-  if (sec < 60) return sec + 's ago';
+  if (sec < 60) return _nfT('notif.feed.time.secAgo', '{n}s ago', { n: sec });
   var min = Math.floor(sec / 60);
-  if (min < 60) return min + 'm ago';
+  if (min < 60) return _nfT('notif.feed.time.minAgo', '{n}m ago', { n: min });
   var hrs = Math.floor(min / 60);
-  if (hrs < 24) return hrs + 'h ago';
+  if (hrs < 24) return _nfT('notif.feed.time.hourAgo', '{n}h ago', { n: hrs });
   var days = Math.floor(hrs / 24);
-  return days + 'd ago';
+  return _nfT('notif.feed.time.dayAgo', '{n}d ago', { n: days });
 }
 
 /** Cancel a reminder + drop feed entries that confirm it (panel action). */
@@ -367,15 +367,16 @@ function _buildBodyHtml() {
       var ev = upcomingVisible[u];
       var cancelLabel = _nfT('notif.feed.cancelReminder', 'Cancel reminder');
       var detail = String(ev.body || '').trim();
+      var upTitle = _nfCleanTitle(ev.title || _nfT('notif.feed.reminderFallback', 'Reminder'));
       uItems.push(''
         + '<div class="notif-feed-upcoming-item">'
-        +   '<span class="notif-feed-upcoming-ico" aria-hidden="true">' + (ev.icon || '⏰') + '</span>'
+        +   _nfUpcomingIconHtml(ev.type || 'eventReminder')
         +   '<div class="notif-feed-upcoming-body">'
-        +     '<div class="notif-feed-upcoming-title">' + _nfEscHtml(ev.title || 'Reminder') + '</div>'
+        +     '<div class="notif-feed-upcoming-title">' + _nfEscHtml(upTitle) + '</div>'
         +     '<div class="notif-feed-upcoming-time">' + _fireTimeLabel(ev.atMs) + '</div>'
         +     (detail ? '<div class="notif-feed-upcoming-detail">' + _nfEscHtml(detail) + '</div>' : '')
         +   '</div>'
-        +   '<button type="button" class="notif-feed-upcoming-cancel" data-cancel-event="' + _nfEscHtml(ev.id) + '" title="' + _nfEscHtml(cancelLabel) + '" aria-label="' + _nfEscHtml(cancelLabel) + ': ' + _nfEscHtml(ev.title || '') + '">' + _nfEscHtml(_nfT('notif.feed.cancel', 'Cancel')) + '</button>'
+        +   '<button type="button" class="notif-feed-upcoming-cancel" data-cancel-event="' + _nfEscHtml(ev.id) + '" title="' + _nfEscHtml(cancelLabel) + '" aria-label="' + _nfEscHtml(cancelLabel) + ': ' + _nfEscHtml(upTitle) + '">' + _nfEscHtml(_nfT('notif.feed.cancel', 'Cancel')) + '</button>'
         + '</div>'
       );
     }
@@ -427,22 +428,24 @@ function _buildBodyHtml() {
       var dismissLabel = e.eventId
         ? _nfT('notif.feed.cancelReminder', 'Cancel reminder')
         : _nfT('notif.feed.dismiss', 'Dismiss');
+      var itemTitle = _nfCleanTitle(e.title || _TYPE_LABELS[e.type] || _nfT('notif.feed.notificationFallback', 'Notification'));
+      var typeIcon = _nfTypeIcon(e.type);
+      var sourceLabel = e.source === 'browser'
+        ? _nfT('notif.feed.source.onDevice', 'On this device')
+        : _nfT('notif.feed.source.inApp', 'In-app only');
+      var reminderLabel = _nfT('notif.feed.reminderChip', 'Reminder');
       items.push(''
         + '<div class="notif-feed-item" data-notif-id="' + _nfEscHtml(e.id) + '" data-notif-read="' + (e.read ? 'true' : 'false') + '"' + eventIdAttr + '>'
-        +   '<span class="notif-feed-item-icon" aria-hidden="true">' + (e.icon || _TYPE_ICONS[e.type] || '🔔') + '</span>'
+        +   '<span class="notif-feed-item-icon is-tint-' + typeIcon.tint + '" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + typeIcon.svg + '</svg></span>'
         +   '<div class="notif-feed-item-body">'
         +     '<div class="notif-feed-item-top">'
         +       '<span class="notif-feed-item-dot" aria-hidden="true"></span>'
-        +       '<div class="notif-feed-item-title">' + _nfEscHtml(e.title || _TYPE_LABELS[e.type] || 'Notification') + '</div>'
+        +       '<div class="notif-feed-item-title">' + _nfEscHtml(itemTitle) + '</div>'
         +     '</div>'
         +     (bodyText ? '<div class="notif-feed-item-text">' + _nfEscHtml(bodyText) + '</div>' : '')
         +     '<div class="notif-feed-item-meta">'
-        // The source chip names the TRANSPORT, not "the browser". Every
-      // 'browser' entry is page-initiated — `registration.showNotification`
-      // called by the open tab — so it needs a live tab, and calling it
-      // "Browser" reads as Web Push, which this app does not do.
-      +       '<span class="notif-feed-item-type">' + (e.source === 'browser' ? _nfSourceChip('notif.feed.source.onDevice', '🔔 On this device') : _nfSourceChip('notif.feed.source.inApp', '📱 In-app only')) + '</span>'
-        +       (e.eventId ? '<span class="notif-feed-item-type notif-feed-item-reminder">⏰ ' + _nfEscHtml(_nfT('notif.feed.reminderChip', 'Reminder')) + '</span>' : '')
+        +       '<span class="notif-feed-item-type">' + _nfEscHtml(sourceLabel) + '</span>'
+        +       (e.eventId ? '<span class="notif-feed-item-type notif-feed-item-reminder">' + _nfEscHtml(reminderLabel) + '</span>' : '')
         +       '<span class="notif-feed-item-time">' + _relTime(e.timestamp) + '</span>'
         +     '</div>'
         +   '</div>'
@@ -497,9 +500,45 @@ function _nfSvg(name) {
   var paths = {
     check: '<path d="m5 12 4 4L19 6"/>',
     x: '<path d="m6 6 12 12"/><path d="m18 6-12 12"/>',
-    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03z"/>'
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.56-1.03 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34H9a1.7 1.7 0 0 0 1.03-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87V9a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.56 1.03z"/>',
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path>'
   };
-  return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || '') + '</svg>';
+  return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || paths.bell) + '</svg>';
+}
+
+function _nfTypeIcon(type) {
+  var map = {
+    severeWeather: { svg: '<path d="M13 2 4.5 13H11l-1 9 9.5-11H13z"></path>', tint: 'critical' },
+    tempExtreme: { svg: '<path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0z"></path><path d="M10 9h4"></path>', tint: 'warning' },
+    freezeWatch: { svg: '<path d="M12 2v20M4.93 4.93l14.14 14.14M2 12h20M4.93 19.07 19.07 4.93"></path>', tint: 'info' },
+    precipitation: { svg: '<path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"></path><path d="M8 19v2M12 17v4M16 19v2"></path>', tint: 'info' },
+    lightningRisk: { svg: '<path d="M13 2 4.5 13H11l-1 9 9.5-11H13z"></path>', tint: 'warning' },
+    departure: { svg: '<path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path>', tint: 'accent' },
+    return: { svg: '<path d="M3 11l9-8 9 8v9a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z"></path>', tint: 'accent' },
+    tripDay: { svg: '<rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path>', tint: 'accent' },
+    eventReminder: { svg: '<circle cx="12" cy="13" r="7"></circle><path d="M12 10v3l2 2"></path><path d="M5 3 2 6M22 6l-3-3"></path>', tint: 'warning' },
+    missionComplete: { svg: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><path d="M4 22v-7"></path>', tint: 'success' },
+    achievementUnlock: { svg: '<circle cx="12" cy="8" r="5"></circle><path d="M8.21 13.89 7 23l5-3 5 3-1.21-9.11"></path>', tint: 'warning' },
+    meteorShower: { svg: '<path d="M12 2l2.4 4.8L20 8l-4 3.9.9 5.6-4.9-2.6-4.9 2.6.9-5.6-4-3.9 5.6-1.2z"></path>', tint: 'info' },
+    eclipseEvent: { svg: '<circle cx="12" cy="12" r="5"></circle><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"></path>', tint: 'warning' },
+    planetAlignment: { svg: '<circle cx="12" cy="12" r="8"></circle><ellipse cx="12" cy="12" rx="8" ry="3"></ellipse>', tint: 'info' },
+    tripReady: { svg: '<path d="M20 6 9 17l-5-5"></path>', tint: 'success' }
+  };
+  return map[type] || { svg: map.eventReminder.svg, tint: 'accent' };
+}
+
+function _nfTypeIconHtml(type) {
+  var info = _nfTypeIcon(type);
+  return '<span class="notif-feed-item-icon is-tint-' + info.tint + '" aria-hidden="true">'
+    + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + info.svg + '</svg>'
+    + '</span>';
+}
+
+function _nfUpcomingIconHtml(type) {
+  var info = _nfTypeIcon(type || 'eventReminder');
+  return '<span class="notif-feed-upcoming-ico is-tint-' + info.tint + '" aria-hidden="true">'
+    + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + info.svg + '</svg>'
+    + '</span>';
 }
 
 // Source-chip copy through the dict when the bridge is present, so it is
@@ -518,6 +557,13 @@ function _nfSourceChip(key, fallback) {
 function _nfEscHtml(s) {
   if (typeof s !== 'string') return '';
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function _nfCleanTitle(s) {
+  var str = String(s || '').trim();
+  // Remove a leading emoji/pictograph prefix so the type SVG icon is the
+  // single visual marker (user request: remove duplicated emojis).
+  return str.replace(/^(?:[\uFE0F\u200D\s]|\p{Extended_Pictographic})+/u, '').trim() || str;
 }
 
 // ── Event wiring ─────────────────────────────────────────────────────────
