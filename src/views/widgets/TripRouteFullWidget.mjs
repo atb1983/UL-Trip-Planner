@@ -141,6 +141,23 @@
     // this panel too). 44px floor on the hit box, 28px visual pill.
     + '.trf-wp-checkin{flex:0 0 auto;min-height:44px;padding:0 10px;position:relative;display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(16,185,129,0.42);border-radius:8px;background:rgba(16,185,129,0.12);color:var(--success,#10b981);font-family:inherit;font-size:9.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;cursor:pointer}'
     + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.2)}'
+    // Nearby places the route passes (user request 2026-11-27: "include the POI
+    // detected"). A pin alone is not enough — a place that sits exactly on a
+    // stop is deliberately NOT re-pinned, so without this list it would only
+    // exist inside that stop's meta line.
+    + '.trf-pois{margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,0.08)}'
+    // The section is toggled by the [hidden] attribute, and a bare rule must not
+    // outrank it (same trap the demo badge fixed globally).
+    + '.trf-pois[hidden]{display:none!important}'
+    + '.trf-pois-head{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:4px}'
+    + '.trf-pois-list{display:flex;flex-direction:column;gap:4px}'
+    + '.trf-pois-row{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 9px;border:1px solid rgba(167,139,250,0.28);border-radius:9px;background:rgba(167,139,250,0.08);color:var(--text-primary,#f8fafc);font-family:inherit;font-size:11px;font-weight:700;text-align:left;cursor:pointer}'
+    + '.trf-pois-row:hover{background:rgba(167,139,250,0.16)}'
+    + '.trf-pois-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
+    + '.trf-pois-ico{flex:0 0 auto;display:inline-flex;color:#c4b5fd;font-size:11px}'
+    + '.trf-pois-name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.trf-pois-km{flex:0 0 auto;font-size:9.5px;font-weight:700;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums}'
+    + '.trf-pois-go{flex:0 0 auto;color:#c4b5fd}'
     + '.trf-wp-checkin:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     // A stop behind an un-checked predecessor cannot be logged yet (user request
     // 2026-11-21): the control stays visible and named, so the row still says
@@ -357,6 +374,15 @@
           '<div class="trf-pace" data-bind="trf-pace"></div>' +
         '</div>' +
         '<div class="trf-wps" role="list" aria-label="' + _esc(_t('widget.tripRoute.waypoints', 'Stops')) + '" data-bind="trf-wps"></div>' +
+        // The saved places the route passes, as their OWN list (user request
+        // 2026-11-27): each row is a door to the Nearby POIs view. Filled only
+        // when the shared rule detects a place, so the section never opens onto
+        // an empty promise.
+        '<div class="trf-pois" data-bind="trf-pois" hidden>' +
+          '<div class="trf-pois-head">' + _esc(_t('widget.tripRouteFull.poisTitle', 'Nearby places')) + '</div>' +
+          '<div class="trf-pois-list" role="group" data-bind="trf-pois-list"'
+            + ' aria-label="' + _esc(_t('widget.tripRouteFull.poisTitle', 'Nearby places')) + '"></div>' +
+        '</div>' +
         // Calculated route's steps, DEFAULT COLLAPSED (user request). The body
         // is the shared step renderer (RouteUiHelpers.routeStepsHtml) under
         // this panel's classes, so it reads exactly like the Saved Routes
@@ -683,33 +709,54 @@
       + '<circle cx="12" cy="11" r="2"></circle></svg></span>';
   }
 
-  function _trfNearbyPoiPins(points, wps) {
+  /** Every saved place the route passes — the ONE answer the pins and the list
+   *  read (`routePoisNearby`: POI_NEARBY_MAX_KM measured to the route LINE).
+   *  `km` is the distance TO THE ROUTE the rule already computed. */
+  function _trfNearbyPois(points) {
     try {
       var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
       if (!RH || typeof RH.routePoisNearby !== 'function') return [];
       if (!Array.isArray(points) || points.length < 2) return [];
       var hits = RH.routePoisNearby(points) || [];
-      var taken = {};
-      for (var i = 0; i < (wps || []).length; i++) {
-        var w = wps[i] || {};
-        if (typeof w.lat === 'number' && typeof w.lon === 'number') {
-          taken[w.lat.toFixed(5) + ',' + w.lon.toFixed(5)] = true;
-        }
-      }
       var out = [];
-      for (var j = 0; j < hits.length; j++) {
-        var poi = hits[j] && hits[j].poi;
+      for (var i = 0; i < hits.length; i++) {
+        var hit = hits[i] || {};
+        var poi = hit.poi;
         if (!poi) continue;
         var plat = Number(poi.lat);
         var plon = Number(poi.lon);
         if (!isFinite(plat) || !isFinite(plon)) continue;
-        var key = plat.toFixed(5) + ',' + plon.toFixed(5);
-        if (taken[key]) continue;
-        taken[key] = true;
-        out.push({ lat: plat, lon: plon, name: String(poi.name || '').trim() });
+        out.push({
+          lat: plat,
+          lon: plon,
+          name: String(poi.name || hit.name || '').trim(),
+          km: (typeof hit.routeKm === 'number' && isFinite(hit.routeKm)) ? hit.routeKm : null
+        });
       }
       return out;
     } catch (_) { return []; }
+  }
+
+  /** The pins: every detected place EXCEPT the ones a numbered stop already
+   *  marks — a second marker under a stop chip is noise, not information. */
+  function _trfPoiPins(points, wps) {
+    var all = _trfNearbyPois(points);
+    if (!all.length) return [];
+    var taken = {};
+    for (var i = 0; i < (wps || []).length; i++) {
+      var w = wps[i] || {};
+      if (typeof w.lat === 'number' && typeof w.lon === 'number') {
+        taken[w.lat.toFixed(5) + ',' + w.lon.toFixed(5)] = true;
+      }
+    }
+    var out = [];
+    for (var j = 0; j < all.length; j++) {
+      var key = all[j].lat.toFixed(5) + ',' + all[j].lon.toFixed(5);
+      if (taken[key]) continue;
+      taken[key] = true;
+      out.push(all[j]);
+    }
+    return out;
   }
 
   function _trfDrawRoutePois(host, points, wps) {
@@ -722,7 +769,7 @@
       host._trfPoiGroup = null;
     }
     if (!L || typeof L.layerGroup !== 'function') return;
-    var pins = _trfNearbyPoiPins(points, wps);
+    var pins = _trfPoiPins(points, wps);
     if (!pins.length) return;
     var group = L.layerGroup();
     for (var i = 0; i < pins.length; i++) {
@@ -743,6 +790,59 @@
     }
     group.addTo(map);
     host._trfPoiGroup = group;
+  }
+
+  /** The LIST of detected places (user request 2026-11-27: "include the POI
+   *  detected"). One row per place, stating how far it sits from the route, and
+   *  each row is a door to the Nearby POIs view — the surface that can show the
+   *  place on a map and filter it. Hidden when nothing is detected. */
+  function _renderNearbyPois(slotEl, points) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var box = slotEl.querySelector('[data-bind="trf-pois"]');
+    var list = slotEl.querySelector('[data-bind="trf-pois-list"]');
+    if (!box || !list) return;
+    var pois = _trfNearbyPois(points);
+    if (!pois.length) {
+      list.innerHTML = '';
+      box.hidden = true;
+      return;
+    }
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var openLbl = _t('widget.tripRouteFull.poisOpen', 'Open the nearby places');
+    var rows = '';
+    for (var i = 0; i < pois.length; i++) {
+      var nm = pois[i].name || _t('widget.tripRouteFull.poiUnnamed', 'Saved place');
+      var kmTxt = '';
+      if (pois[i].km != null && RH && typeof RH.fmtRouteDist === 'function') {
+        try {
+          var dist = RH.fmtRouteDist(pois[i].km);
+          if (dist) kmTxt = _t('widget.tripRouteFull.poiFromRoute', '{km} from the route').replace('{km}', dist);
+        } catch (_) { kmTxt = ''; }
+      }
+      rows += '<button type="button" class="trf-pois-row" data-trf-poi="' + i + '"'
+        + ' aria-label="' + _esc(nm + ' · ' + openLbl) + '"'
+        + (kmTxt ? ' title="' + _esc(kmTxt) + '"' : '') + '>'
+        + '<span class="trf-pois-ico" aria-hidden="true">\uD83D\uDCCD</span>'
+        + '<span class="trf-pois-name">' + _esc(nm) + '</span>'
+        + (kmTxt ? '<span class="trf-pois-km">' + _esc(kmTxt) + '</span>' : '')
+        + '<span class="trf-pois-go" aria-hidden="true">\u2192</span>'
+        + '</button>';
+    }
+    list.innerHTML = rows;
+    box.hidden = false;
+  }
+
+  /** The Nearby POIs view — the same door the on-trail POI cell uses (one
+   *  destination for one question), with the panel id as the fallback. */
+  function _openNearbyPoisPanel() {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.globalOpenWidgetFullPanel === 'function') {
+      try { if (window.globalOpenWidgetFullPanel('NearbyTrails')) return true; } catch (_) { /* fall through */ }
+    }
+    if (typeof window.globalShowPanel === 'function') {
+      try { if (window.globalShowPanel('nearby-trails')) return true; } catch (_) { /* no panel */ }
+    }
+    return false;
   }
 
   // ZOOM TO FIT, FRAMED BY THIS PANEL (user request 2026-11-23: "half the
@@ -1756,6 +1856,20 @@
         if (!isNaN(uidx)) undoCheckIn(uidx);
       });
     }
+    // The nearby-places rows: ONE delegated listener (the list is re-filled on
+    // every render), and the row's own press never reaches the map's one-tap
+    // handler it sits beside.
+    var poisEl = slotEl.querySelector('[data-bind="trf-pois"]');
+    if (poisEl && typeof poisEl.addEventListener === 'function') {
+      poisEl.addEventListener('click', function (e) {
+        var target = e && e.target;
+        var row = (target && typeof target.closest === 'function')
+          ? target.closest('[data-trf-poi]') : null;
+        if (!row) return;
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        _openNearbyPoisPanel();
+      });
+    }
 
     // Live-trip exits (user request 2026-11-21): Take a break and Stop trip on
     // the route pane itself. The break reads and writes the ONE break store
@@ -2018,6 +2132,10 @@
       drawPts = drawPts.slice(0, 1);
     }
     _drawMap(slotEl, drawPts, stopPositions, data, stats, coveredEndIdx);
+    // The detected places, listed beside the map that pins them. Measured on
+    // the ROUTE LINE (`linePts`), not on the draw points: an out-and-back with
+    // one repeated vertex is short of a line to measure against.
+    _renderNearbyPois(slotEl, (linePts && linePts.length >= 2) ? linePts : drawPts);
 
     /**
      * Re-draw the track after a check-in or undo. `renderMiniRouteMap` updates
