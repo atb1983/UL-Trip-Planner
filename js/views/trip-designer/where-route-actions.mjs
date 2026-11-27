@@ -362,13 +362,42 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
           if (!badges[bi].hidden) { statusShown = true; break; }
         }
       }
-      var hasContent = !!primary || statusShown
-        || !!(moreBtn && !moreBtn.hidden)
-        || !!(viewBtn && !viewBtn.hidden)
-        || !!(clearBtn && !clearBtn.hidden);
-      if (!hasContent && typeof applied.setAttribute === 'function') {
+      // A hidden flag is written BOTH ways. One-way hiding was a trap: the
+      // actions are re-flagged later in the same frame (Save becomes available,
+      // the map door comes back), and a row hidden by an earlier, staler pass
+      // stayed hidden — the bar then showed the primary, ✕ and ⋯ as "missing"
+      // even though the state had them (user report 2026-11-27 against
+      // proposal/route-bar-mockup.html).
+      // "A route is shown" means a NEXT STEP or a state badge — never a stray
+      // ✕ or a hidden secondary. `tdSyncRouteBarVisibility` reads this flag to
+      // decide the manual-vs-loaded chain, so widening it would claim a route
+      // that is not there.
+      var hasContent = !!primary || statusShown || !!(moreBtn && !moreBtn.hidden);
+      if (!hasContent) {
         applied.hidden = true;
+        applied._tdHiddenByPlacement = true;
+      } else if (applied._tdHiddenByPlacement) {
+        // Only OUR hide is undone here: the applied row's visibility otherwise
+        // belongs to tdSyncRouteBarVisibility, and a route-less chain must keep
+        // reading as manual.
+        applied._tdHiddenByPlacement = false;
+        applied.hidden = false;
       }
+    }
+    // The flags this pass read can still be written later in the same frame by
+    // the card that owns them. One deferred re-placement makes the layout settle
+    // on the FINAL state instead of whichever pass ran first (guarded, one shot).
+    if (typeof setTimeout === 'function' && !canvasEl._tdRoutePlaceAgain
+        && !canvasEl._tdRoutePlaceSkip) {
+      canvasEl._tdRoutePlaceAgain = true;
+      setTimeout(function () {
+        canvasEl._tdRoutePlaceAgain = false;
+        // The deferred run must not schedule another one, or the panel would
+        // re-render itself on every tick.
+        canvasEl._tdRoutePlaceSkip = true;
+        try { globalThis.tdRefreshRouteActions(canvasEl); } catch (_) { /* best-effort */ }
+        canvasEl._tdRoutePlaceSkip = false;
+      }, 0);
     }
   })();
   if (typeof globalThis.tdInitRouteMoreMenu === 'function') {
