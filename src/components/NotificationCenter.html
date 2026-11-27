@@ -839,14 +839,16 @@
   NotificationCenter.weatherAdvisory = function (alert, locationName) {
     if (!alert || !alert.title) return false;
     const id = (alert.title || '') + '|' + (alert.text || '');
-    const body = ((alert.text || '') + ' (' + (locationName || 'your destination') + ')').trim();
+    const loc = locationName || _ntText('notif.severeWeather.yourDestination', 'your destination');
+    const body = ((alert.text || '') + ' (' + loc + ')').trim();
     // Send through the CATALOG 'severeWeather' type, not a legacy 'weather'
     // bridge: the catalog entry is basic-tier (non-pro users get severe
     // alerts), gated on the weather plugin, controlled by the real
     // notif_severeWeather toggle in the Notifications config panel, and
     // deduped for 12h. The legacy migration maps the old weatherAdvisory
     // pref onto notif_severeWeather — this keeps that mapping live.
-    return _send('severeWeather', id, '⛈️ Severe Weather: ' + alert.title, body);
+    var swTitle = _ntText('notif.severeWeather.title', 'Severe Weather: {title}');
+    return _send('severeWeather', id, swTitle.replace('{title}', String(alert.title || '')), body);
   };
 
   /**
@@ -919,12 +921,17 @@
     const id = type + '|' + event.name + '|' + locName + '|' + isoDate;
     let dateLabel = '';
     try {
-      dateLabel = new Date(eventDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+      dateLabel = new Date(eventDate).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
     } catch (e) { dateLabel = ''; }
-    const dateSuffix = dateLabel ? ' on ' + dateLabel : '';
-    const body = 'Lines up with ' + locName + dateSuffix +
-                 ' within ±7 days of your planned trip window.';
-    return _send(type, id, _CELESTIAL_TITLE[type] + ': ' + event.name, body);
+    var cTitleKey = 'notif.celestial.' + type + '.title';
+    var cTitleFallback = (_CELESTIAL_TITLE[type] || 'Celestial event') + ': {name}';
+    var cTitle = _ntText(cTitleKey, cTitleFallback).replace('{name}', String(event.name || ''));
+    var cBodyKey = dateLabel ? 'notif.celestial.bodyDate' : 'notif.celestial.body';
+    var cBodyFallback = dateLabel
+      ? 'Lines up with {loc} on {date} within ±7 days of your planned trip window.'
+      : 'Lines up with {loc} within ±7 days of your planned trip window.';
+    var body = _ntText(cBodyKey, cBodyFallback).replace('{loc}', String(locName || '')).replace('{date}', String(dateLabel || ''));
+    return _send(type, id, cTitle, body);
   };
 
   /**
@@ -1053,38 +1060,45 @@
     }
     if (!considered) return 0;
 
-    const dateSuffix = function (dateKey) { return dateKey ? ' on ' + dateKey : ''; };
     let sent = 0;
     const day = 86400000;
+    var onDate = function (dateKey) {
+      return dateKey ? _ntText('notif.weather.onDate', ' on {date}').replace('{date}', String(dateKey)) : '';
+    };
     if (nightMinTemp != null && nightMinTemp <= FREEZE_C) {
       const id = 'freezeWatch|' + loc + '|' + nightMinDate;
       if (_send('freezeWatch', id,
-        '🥶 Freeze Watch: ' + loc,
-        'Overnight low of ' + nightMinTemp + '°C during your trip' + dateSuffix(nightMinDate) + '.')) sent++;
+        _ntText('notif.freezeWatch.title', 'Freeze Watch: {loc}').replace('{loc}', String(loc || '')),
+        _ntText('notif.freezeWatch.body', 'Overnight low of {temp}°C during your trip{date}.')
+          .replace('{temp}', String(nightMinTemp)).replace('{date}', onDate(nightMinDate)))) sent++;
     }
     if (feelMin != null && feelMin <= FREEZE_C) {
       const id = 'tempExtreme|cold|' + loc + '|' + feelMinDate;
       if (_send('tempExtreme', id,
-        '🌡️ Temperature extreme: ' + loc,
-        'Feels-like temperature of ' + feelMin + '°C — below freezing' + dateSuffix(feelMinDate) + '.')) sent++;
+        _ntText('notif.tempExtreme.title', 'Temperature extreme: {loc}').replace('{loc}', String(loc || '')),
+        _ntText('notif.tempExtreme.coldBody', 'Feels-like temperature of {temp}°C — below freezing{date}.')
+          .replace('{temp}', String(feelMin)).replace('{date}', onDate(feelMinDate)))) sent++;
     }
     if (heatMax != null && heatMax >= HEAT_C) {
       const id = 'tempExtreme|heat|' + loc + '|' + heatMaxDate;
       if (_send('tempExtreme', id,
-        '🌡️ Temperature extreme: ' + loc,
-        'High temperature of ' + heatMax + '°C during your trip' + dateSuffix(heatMaxDate) + '.')) sent++;
+        _ntText('notif.tempExtreme.title', 'Temperature extreme: {loc}').replace('{loc}', String(loc || '')),
+        _ntText('notif.tempExtreme.heatBody', 'High temperature of {temp}°C during your trip{date}.')
+          .replace('{temp}', String(heatMax)).replace('{date}', onDate(heatMaxDate)))) sent++;
     }
     if (precipMax >= PRECIP_PCT) {
       const id = 'precipitation|' + loc + '|' + precipDate;
       if (_send('precipitation', id,
-        '🌧️ Rain/snow likely: ' + loc,
-        precipMax + '% precipitation chance during your trip' + dateSuffix(precipDate) + '.')) sent++;
+        _ntText('notif.precipitation.title', 'Rain/snow likely: {loc}').replace('{loc}', String(loc || '')),
+        _ntText('notif.precipitation.body', '{pct}% precipitation chance during your trip{date}.')
+          .replace('{pct}', String(precipMax)).replace('{date}', onDate(precipDate)))) sent++;
     }
     if (lightningDate) {
       const id = 'lightningRisk|' + loc + '|' + lightningDate;
       if (_send('lightningRisk', id,
-        '⚡ Lightning risk: ' + loc,
-        'Thunderstorm conditions during your trip' + dateSuffix(lightningDate) + '.')) sent++;
+        _ntText('notif.lightningRisk.title', 'Lightning risk: {loc}').replace('{loc}', String(loc || '')),
+        _ntText('notif.lightningRisk.body', 'Thunderstorm conditions during your trip{date}.')
+          .replace('{date}', onDate(lightningDate)))) sent++;
     }
     return sent;
   };
@@ -1169,10 +1183,11 @@
     if (!sourceName) return false;
     const id = 'water-' + String(sourceName);
     const kmTxt = (typeof kmAhead === 'number' && isFinite(kmAhead) && kmAhead > 0)
-      ? ' ~' + kmAhead.toFixed(1) + ' km ahead'
+      ? ' ~' + kmAhead.toFixed(1) + ' km'
       : '';
-    return _send('waterApproach', id, '💧 Water supply ahead: ' + sourceName,
-      'Next water source' + kmTxt + ' — estimated from your trip clock.');
+    var title = _ntText('notif.waterApproach.title', 'Water supply ahead: {name}').replace('{name}', String(sourceName));
+    var body = _ntText('notif.waterApproach.body', 'Next water source{km} ahead — estimated from your trip clock.').replace('{km}', kmTxt);
+    return _send('waterApproach', id, title, body);
   };
 
   /**
@@ -1193,10 +1208,14 @@
    */
   NotificationCenter.hydrationShort = function (confirmedSources, tripDays) {
     if ((typeof confirmedSources === 'number' ? confirmedSources : 0) > 0) return false;
-    const daysSuffix = (typeof tripDays === 'number' && tripDays > 1) ? ' for your ' + tripDays + '-day trip' : '';
+    const daysSuffix = (typeof tripDays === 'number' && tripDays > 1)
+      ? _ntText('notif.hydrationShort.daysSuffix', ' for your {days}-day trip').replace('{days}', String(tripDays))
+      : '';
     const id = 'hydration-short|' + Date.now();
-    return _send('hydrationShort', id, '💧 Water shortage risk',
-      'No confirmed water sources on your route' + daysSuffix + '. Plan carries carefully or add sources in the Water Radar.');
+    return _send('hydrationShort', id,
+      _ntText('notif.hydrationShort.title', 'Water shortage risk'),
+      _ntText('notif.hydrationShort.body', 'No confirmed water sources on your route{days}. Plan carries carefully or add sources in the Water Radar.')
+        .replace('{days}', daysSuffix));
   };
 
   /**
@@ -1332,19 +1351,23 @@
     // 24h window: [tripStart - 24h, tripStart]
     if (now < tripStartMs - REMINDER_WINDOW_MS) return false;
     if (now > tripStartMs) return false;
-    const tripLabel = trip.name ? `Trip: ${trip.name}` : 'Your trip';
-    const locSuffix = trip.location ? ` (${trip.location})` : '';
+    const tName = trip.name ? String(trip.name) : '';
+    const tLoc = trip.location ? String(trip.location) : '';
     const humanDate = (() => {
       try {
-        return new Date(tripStartMs).toLocaleDateString('en-GB', {
+        return new Date(tripStartMs).toLocaleDateString(undefined, {
           weekday: 'short', day: 'numeric', month: 'short'
         });
       } catch (e) { return ''; }
     })();
-    const dateSuffix = humanDate ? ` on ${humanDate}` : ' tomorrow';
-    return _send('tripDay', trip.id,
-      '📅 Trip Tomorrow!',
-      `${tripLabel}${locSuffix} starts${dateSuffix}. Don't forget to pack!`);
+    const dateTxt = humanDate ? humanDate : _ntText('notif.tripDay.tomorrow', 'tomorrow');
+    var tdTitle = _ntText('notif.tripDay.title', 'Trip Tomorrow!');
+    var tdKey = tName ? (tLoc ? 'notif.tripDay.bodyTripLoc' : 'notif.tripDay.bodyTrip') : (tLoc ? 'notif.tripDay.bodyLoc' : 'notif.tripDay.body');
+    var tdFallback = tName
+      ? (tLoc ? 'Trip: {trip} ({loc}) starts {date}. Don\'t forget to pack!' : 'Trip: {trip} starts {date}. Don\'t forget to pack!')
+      : (tLoc ? 'Your trip ({loc}) starts {date}. Don\'t forget to pack!' : 'Your trip starts {date}. Don\'t forget to pack!');
+    var tdBody = _ntText(tdKey, tdFallback).replace('{trip}', tName).replace('{loc}', tLoc).replace('{date}', dateTxt);
+    return _send('tripDay', trip.id, tdTitle, tdBody);
   };
 
   /**
