@@ -3516,12 +3516,28 @@ import {
     var wps = _panelState.waypoints || [];
     var hasRoute = _readOnlyHasRoute();
     var rows = [];
+    var seenPoi = {};
     for (var i = 0; i < wps.length; i++) {
       var wp = wps[i];
       // With a route, only the tagged places are POIs (the rest are its stops).
       // Without one, every point is a place — there is nothing to be a stop ON.
       if (hasRoute && _isRoutingWaypoint(wp)) continue;
+      var wpKey = (typeof wp.lat === 'number' && typeof wp.lon === 'number')
+        ? wp.lat.toFixed(5) + ',' + wp.lon.toFixed(5) : '';
+      if (wpKey) seenPoi[wpKey] = true;
       rows.push(wp);
+    }
+    // Focused POIs (caller-pointed places) are drawn on the map in read-only
+    // mode but live outside _panelState.waypoints; include them in the list so
+    // the sidebar reflects what the map shows.
+    var pointed = Array.isArray(_focusPois) ? _focusPois : [];
+    for (var fp = 0; fp < pointed.length; fp++) {
+      var pp = pointed[fp];
+      if (!pp || typeof pp.lat !== 'number' || typeof pp.lon !== 'number') continue;
+      var pKey = pp.lat.toFixed(5) + ',' + pp.lon.toFixed(5);
+      if (seenPoi[pKey]) continue;
+      seenPoi[pKey] = true;
+      rows.push(pp);
     }
     if (countEl) countEl.textContent = String(rows.length);
     var h = '';
