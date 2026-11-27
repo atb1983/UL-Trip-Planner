@@ -18100,7 +18100,7 @@ tester.group('globalOpenActiveTripMap opens the full MapPanel read-only with the
   tester.assert(mountCalls3 === null,
     'the viewer does NOT open before the name-only stop resolves');
   tester.assert(sb3Src.indexOf('Promise.all(pending.map(function (n) { return _resolveTripStopName(n); }))') !== -1
-    && sb3Src.indexOf('_mountActiveTripRouteViewer(data, resolved)') !== -1
+    && sb3Src.indexOf('_mountActiveTripRouteViewer(data, resolved, extra)') !== -1
     && sb3Src.indexOf('setTimeout(openOnce, AT_MAP_RESOLVE_WAIT_MS)') !== -1,
     '...it opens on whichever settles first: the geocodes, or the bounded wait (never a dead button)');
   // The merge that hands those coordinates to the panel — same route ORDER the

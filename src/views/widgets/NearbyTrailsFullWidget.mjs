@@ -171,26 +171,32 @@ function nearbyTrailsFullOpenMap(props, type) {
   var data = _ntfData(props);
   var visible = _ntfFilter(data.pois, String(type || ''));
   if (!visible.length) return false;
+  var focus = [];
+  for (var fi = 0; fi < visible.length; fi++) {
+    focus.push({ lat: visible[fi].lat, lon: visible[fi].lon, name: visible[fi].name, pointType: visible[fi].catId });
+  }
   // SAME view as the rail's Map tab (user request): that tab opens the trip's
   // route on the read-only full MapPanel through `globalOpenActiveTripMap`,
   // which owns the route seeding and the view-only decision. Use it whenever a
-  // deployed route exists; the POI-framed mount below is the fallback for a
-  // boot with no active trip (preview/export harness).
+  // deployed route exists, and hand it the panel's places — this button is
+  // "Ver todos EN EL MAPA", so the canonical map must open with the route AND
+  // the POIs that were just listed, not a route-only view (user request
+  // 2026-11-27). The POI-framed mount below stays the fallback for a boot with
+  // no active trip (preview/export harness).
   try {
     if (typeof window !== 'undefined' && typeof window.globalOpenActiveTripMap === 'function') {
       var r = (typeof window.globalGetActiveTripRoute === 'function') ? window.globalGetActiveTripRoute() : null;
       var hasRoute = !!(r && ((Array.isArray(r.waypoints) && r.waypoints.length) || r.routeId));
-      if (hasRoute) { window.globalOpenActiveTripMap(); return true; }
+      if (hasRoute) {
+        window.globalOpenActiveTripMap({ focusPois: focus });
+        return true;
+      }
     }
   } catch (_) { /* fall through to the framed mount */ }
   var base = data.base;
   var wps = [];
   if (base && typeof base.lat === 'number' && typeof base.lon === 'number') {
     wps.push({ lat: base.lat, lon: base.lon, type: 'origin', name: String(base.name || '') });
-  }
-  var focus = [];
-  for (var i = 0; i < visible.length; i++) {
-    focus.push({ lat: visible[i].lat, lon: visible[i].lon, name: visible[i].name, pointType: visible[i].catId });
   }
   return _ntfOpenMap({
     readOnly: true,
