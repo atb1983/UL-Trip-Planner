@@ -74,21 +74,25 @@ export function countsAsPill(countsAs) {
      and BOTH detail popovers print this string, so no surface can describe the
      weight effect differently from another. */
   if (type === 'worn') {
+    var _wornWord = resolveText('widget.gearpack.countsAs.worn', 'Worn');
     return {
-      cls: ' is-worn', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4 4 7l3 3 1-1v10h8V9l1 1 3-3-4-3-2 2h-4z"></path></svg></span> Worn', word: 'Worn',
+      cls: ' is-worn', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4 4 7l3 3 1-1v10h8V9l1 1 3-3-4-3-2 2h-4z"></path></svg></span> ' + _wornWord, word: _wornWord,
       tip: resolveText('widget.gearpack.countsAsTip.worn',
         'Counts As: Worn — counts in Worn & Carried, not Packable Base. Click to change.'),
     };
   }
   if (type === 'consumable') {
+    var _consWord = resolveText('widget.gearpack.countsAs.consumable', 'Consumable');
     return {
-      cls: ' gp-worn-toggle--cons', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><path d="M12 2v4"></path><path d="M7 7h10l-1 13H8L7 7z"></path><path d="M9 11h6"></path></svg></span> Consumable', word: 'Consumable',
+      cls: ' gp-worn-toggle--cons', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><path d="M12 2v4"></path><path d="M7 7h10l-1 13H8L7 7z"></path><path d="M9 11h6"></path></svg></span> ' + _consWord, word: _consWord,
       tip: resolveText('widget.gearpack.countsAsTip.consumable',
         'Counts As: Consumable — counts in Consumables, not Packable Base. Click to change.'),
     };
   }
+  var _carryWord = resolveText('widget.gearpack.countsAs.carry', 'Carry');
+  var _carryWordLong = resolveText('widget.gearpack.countsAs.carriedInPack', 'Carried in pack');
   return {
-    cls: ' gp-worn-toggle--carry', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5a3 3 0 0 1 6 0"></path><rect x="5" y="6" width="14" height="14" rx="3"></rect><path d="M9 13h6"></path></svg></span> Carry', word: 'Carried in pack',
+    cls: ' gp-worn-toggle--carry', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5a3 3 0 0 1 6 0"></path><rect x="5" y="6" width="14" height="14" rx="3"></rect><path d="M9 13h6"></path></svg></span> ' + _carryWord, word: _carryWordLong,
     tip: resolveText('widget.gearpack.countsAsTip.carry',
       'Counts As: Carried in pack — counts in Packable Base, the weight on your back. Click to change.'),
   };
@@ -2244,13 +2248,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // The pill's own vocabulary (countsAsPill) — a worn-by-clothing row is
         // 'worn' even when the persisted Counts-As says 'carry'.
         var mPill = countsAsPill(mRowCountsAs);
+        var mTypeLabel = mRowCountsAs === 'worn'
+          ? resolveText('widget.gearpack.closetMiss.wornOnBody', 'Worn on body')
+          : mRowCountsAs === 'consumable'
+            ? resolveText('widget.gearpack.closetMiss.eatenOnTrip', 'Eaten on the trip')
+            : resolveText('widget.gearpack.closetMiss.carriedInPack', 'Carried in pack');
         var mTitle = match
-          ? 'In your gear closet — not packed. Click Pack to add it.'
-          : 'Not found in your gear closet. Click to add. (' + (
-              mRowCountsAs === 'worn' ? 'Worn on body'
-                : mRowCountsAs === 'consumable' ? 'Eaten on the trip'
-                  : 'Carried in pack')
-            + (mWt ? ' · ~' + _fmtWt(mWt) + ' typical' : '') + ')';
+          ? resolveText('widget.gearpack.closetMiss.inClosetNotPacked', 'In your gear closet — not packed. Click Pack to add it.')
+          : resolveText('widget.gearpack.closetMiss.notFound', 'Not found in your gear closet. Click to add.') + ' (' + mTypeLabel
+            + (mWt ? ' · ~' + _fmtWt(mWt) + ' ' + resolveText('widget.gearpack.closetMiss.typical', 'typical') : '') + ')';
         // Three-tier badges (user spec): red ⚠ REQUIRED for mandatory items,
         // yellow ✦ RECOMMENDED for auto-recommended, purple NOT IN CLOSET
         // for items the user doesn't own. The row carries the matching tint

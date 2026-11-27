@@ -3671,7 +3671,7 @@ import {
           : '<button type="button" class="mp-stop-bar mp-stop-bar--handle" data-stop-handle="' + rIdx + '"'
             + ' aria-label="' + _escM(_t('panel.map.reorderStop', 'Reorder {name} — drag, or press ↑ / ↓').replace('{name}', rWp.name || ('Waypoint ' + (rIdx + 1)))) + '"'
             + ' title="' + _escM(_t('panel.map.reorderStopHint', 'Drag to reorder, or press ↑ / ↓')) + '"></button>';
-        routeH += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '" data-wp-lat="' + rWp.lat + '" data-wp-lon="' + rWp.lon + '" role="button" tabindex="0" title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + ' — Click to center · Double-click name to edit">'
+        routeH += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '" data-wp-lat="' + rWp.lat + '" data-wp-lon="' + rWp.lon + '" role="button" tabindex="0" title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + ' — ' + _escM(_t('panel.map.stopCenterRenameHint', 'Click to center · Double-click name to edit')) + '">'
           + barHtml
           + '<div class="mp-stop-icon">' + stopIcon + '</div>'
           + '<div class="mp-stop-body">'
