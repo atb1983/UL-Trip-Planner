@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -811,7 +811,7 @@ function _tierWord(which) {
         html += '<div class="summary-item-row"><div class="sum-item-left">' +
           '<span class="summary-item-visual" aria-hidden="true">' + _summaryItemVisual(row.item, row.cat, row.name) + '</span>' +
           '<div><span class="summary-item-name">' + _esc(row.name) + '</span> ' + rowQtyHtml +
-          (subCap ? '<span class="summary-item-meta">(' + _esc(subCap) + ')</span>' : '') + (rowBadges.html ? ' ' + rowBadges.html : '') + '</div></div>' +
+          (subCap ? '<span class="summary-item-meta">(' + _esc(_subDisplayLabel(subCap)) + ')</span>' : '') + (rowBadges.html ? ' ' + rowBadges.html : '') + '</div></div>' +
           '<div style="display:flex; align-items:center; gap:8px;">' +
           '<span class="sum-role-badge role-' + row.role + '">' + _esc(_roleLabel(row.role)) + '</span>' +
           /* THE ROW'S OWN VERDICT, beside its class. A dead-weight TOTAL with no
@@ -1258,7 +1258,7 @@ function _tierWord(which) {
         metaHtml:
           '<div class="gid-tax">' +
             '<span class="gid-badge gid-badge-cat" style="color:' + _esc(mCatClr) + ';background:' + _hexA(mCatClr, 0.12) + ';border-color:' + _hexA(mCatClr, 0.35) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
-            (mSub ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(mSubClr) + ';background:' + _hexA(mSubClr, 0.10) + ';border-color:' + _hexA(mSubClr, 0.30) + ';">' + _giIco('box') + ' ' + _esc(mSub) + '</span>' : '') +
+            (mSub ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(mSubClr) + ';background:' + _hexA(mSubClr, 0.10) + ';border-color:' + _hexA(mSubClr, 0.30) + ';">' + _giIco('box') + ' ' + _esc(_subDisplayLabel(mSub)) + '</span>' : '') +
           '</div>' +
           // Counts-As pill — worn / carry / consumable — the same vocabulary the
           // pack row's toggle cycles through, asked from the same resolver so the
@@ -2355,7 +2355,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // "why this is showing the risky here badge only when I pack it?").
           // Owned matches only — an unowned suggestion is the engine's own pick.
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + (match ? _rowFitBadgeHtml(match, wxCtx, draft) : '') + '</span>' +
-            '<span class="gp-sub">' + _esc(mSubTxt) + '</span>' +
+            '<span class="gp-sub">' + _esc(_subDisplayLabel(mSubTxt)) + '</span>' +
           '</div>' +
           '<span class="gp-worn-toggle' + mPill.cls + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="' + _esc(mPill.tip) + '">' + mPill.label + '</span>' +
            '<span class="gp-weight" data-gp-wt-name="' + _esc(mPackKey) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
@@ -2382,7 +2382,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               metaHtml:
                 '<div class="gid-tax">' +
                   '<span class="gid-badge gid-badge-cat" style="color:' + _esc(mCatClr) + ';background:' + _hexA(mCatClr, 0.12) + ';border-color:' + _hexA(mCatClr, 0.35) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
-                  (mSubTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(mSubClr) + ';background:' + _hexA(mSubClr, 0.10) + ';border-color:' + _hexA(mSubClr, 0.30) + ';">' + _giIco('box') + ' ' + _esc(mSubTxt) + '</span>' : '') +
+                  (mSubTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(mSubClr) + ';background:' + _hexA(mSubClr, 0.10) + ';border-color:' + _hexA(mSubClr, 0.30) + ';">' + _giIco('box') + ' ' + _esc(_subDisplayLabel(mSubTxt)) + '</span>' : '') +
                   // Counts-As pill (user request: the item detail was missing the
                   // WORN / CARRY / CONSUMABLE label). It answers the SAME fact the
                   // row's own toggle answers — `mRowCountsAs` above, already
@@ -2638,7 +2638,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           '</div>' +
           '<div class="gp-info">' +
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + '</span>' +
-            '<span class="gp-sub">' + _esc(subTxt) + '</span>' +
+            '<span class="gp-sub">' + _esc(_subDisplayLabel(subTxt)) + '</span>' +
           '</div>' +
           wornBtnHtml +
           // A plan-derived row's WEIGHT is the amount baked into its NAME ("Water
@@ -2668,7 +2668,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               metaHtml:
                 '<div class="gid-tax">' +
                   '<span class="gid-badge gid-badge-cat" style="color:' + _esc(gCatClr) + ';background:' + _hexA(gCatClr, 0.12) + ';border-color:' + _hexA(gCatClr, 0.35) + ';">' + gCatIco + ' ' + _esc(gCatLbl) + '</span>' +
-                  (subTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(gSubClr) + ';background:' + _hexA(gSubClr, 0.10) + ';border-color:' + _hexA(gSubClr, 0.30) + ';">' + _giIco('box') + ' ' + _esc(subTxt) + '</span>' : '') +
+                  (subTxt ? '<span class="gid-badge gid-badge-sub" style="color:' + _esc(gSubClr) + ';background:' + _hexA(gSubClr, 0.10) + ';border-color:' + _hexA(gSubClr, 0.30) + ';">' + _giIco('box') + ' ' + _esc(_subDisplayLabel(subTxt)) + '</span>' : '') +
                   // Counts-As pill (user request: the item detail was missing the
                   // WORN / CARRY / CONSUMABLE label). `countsAsType` is the SAME
                   // resolver the row's own pill uses two blocks up, so the popover
@@ -2813,7 +2813,9 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
             // Only empty subcategories need an add chip. Populated ones are
             // already visible above, so listing them again makes the row
             // look like a duplicate category index.
-            addChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="' + _esc(_gprT('widget.gearpack.addGearTo','Add gear to {name}').replace('{name}', sLabel)) + '" aria-label="' + _esc(_gprT('widget.gearpack.addGearTo','Add gear to {name}').replace('{name}', sLabel)) + '">&#10010; ' + _esc(sLabel) + '</button>';
+            // The ATTRIBUTE stays the canonical token (it names what will be
+            // added); only what the reader sees is translated.
+            addChips += '<button type="button" class="gp-sub-chip" data-gp-add-sub="' + _esc(sLabel) + '" title="' + _esc(_gprT('widget.gearpack.addGearTo','Add gear to {name}').replace('{name}', _subDisplayLabel(sLabel))) + '" aria-label="' + _esc(_gprT('widget.gearpack.addGearTo','Add gear to {name}').replace('{name}', _subDisplayLabel(sLabel))) + '">&#10010; ' + _esc(_subDisplayLabel(sLabel)) + '</button>';
           }
         }
         // The row is ALSO a jump-to-quick-add target (user: tapping the

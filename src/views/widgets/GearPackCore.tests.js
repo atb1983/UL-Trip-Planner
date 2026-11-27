@@ -2758,6 +2758,30 @@ async function runTests() {
     const renderSrc = fs.readFileSync(path.join(__dirname, 'GearPackRender.mjs'), 'utf8');
     t.assert(/_tR\('widget\.gearpack\.allCategories', 'All Categories'\)/.test(renderSrc),
       'the filter bar\'s own "All Categories" pill goes through the dictionary too');
+    // SUBCATEGORY CAPTIONS ARE DISPLAY TOO (user report 2026-11-27: "translate
+    // the shown subcategories" — a Spanish pack read 'Accessories'). The token
+    // stays canonical in storage and in every comparison; the label is the
+    // gear closet's own `panel.gearCloset.sub.*` catalog.
+    const subs = buildCore();
+    subs.api.window.globalT = (k) => {
+      if (k === 'panel.gearCloset.sub.accessories') return 'Accesorios';
+      if (k === 'panel.gearCloset.sub.activeLayer') return 'Capa activa';
+      if (k === 'panel.gearCloset.sub.sunProtection') return 'Protección solar';
+      return '';
+    };
+    t.assert(subs.api._subDisplayLabel('Accessories') === 'Accesorios',
+      'the shown subcategory resolves through the catalog (got ' + subs.api._subDisplayLabel('Accessories') + ')');
+    t.assert(subs.api._subDisplayLabel('Active Layer \u00B7 Sun Protection') === 'Capa activa \u00B7 Protección solar',
+      'a composite caption is translated token by token');
+    subs.api.window.globalT = () => '';
+    t.assert(subs.api._subDisplayLabel('Accessories') === 'Accessories',
+      'an unmapped sub keeps its token, never a key');
+    t.assert(subs.api._subCaption({ subcategory: 'Clothing \uD83E\uDDE5>Accessories' }) === 'Accessories',
+      'and the STORED caption stays canonical for the readers that compare on it');
+    t.assert(/class="gp-sub">' \+ _esc\(_subDisplayLabel\(mSubTxt\)\)/.test(renderSrc)
+      && /class="gp-sub">' \+ _esc\(_subDisplayLabel\(subTxt\)\)/.test(renderSrc)
+      && /_esc\(_subDisplayLabel\(subCap\)\)/.test(renderSrc),
+      'every pack row caption goes through that seam (checklist, suggestion, summary)');
   });
 
   await tester.group('_detectMissingMandatory: a cold band asks for the NECK half as well as the head', (t) => {
