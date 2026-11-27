@@ -145,9 +145,14 @@
     // place IS, its name, how far it sits, and the two doors it needs. Sits
     // inside the stop's own body, so it reads as that stop's detail, not as a
     // second stop.
-    + '.trf-wp-poi{display:flex;align-items:center;gap:6px;margin-top:6px;padding:5px 7px;border-radius:8px;background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.24)}'
+    + '.trf-wp-poi{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:6px;padding:5px 7px;border-radius:8px;background:rgba(6,182,212,0.08);border:1px solid rgba(6,182,212,0.24)}'
     + '.trf-wp-poi-ico{flex:0 0 auto;display:inline-flex;color:var(--accent,#06b6d4)}'
-    + '.trf-wp-poi-txt{flex:1 1 auto;min-width:0;font-size:10.5px;line-height:1.3;color:var(--text-secondary,#cbd5e1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    // The line WRAPS instead of ellipsing: the count, the type, the name and
+    // the distance are one sentence, and a truncation that hides the distance
+    // hides the reason the row exists. It may not push the Map button off the
+    // card either, so the text column shrinks and wraps above it.
+    + '.trf-wp-poi-txt{flex:1 1 130px;min-width:0;font-size:10.5px;line-height:1.35;color:var(--text-secondary,#cbd5e1);overflow-wrap:anywhere}'
+    + '.trf-wp-poi-count{color:var(--text-secondary,#cbd5e1)}'
     + '.trf-wp-poi-type{font-weight:700;color:var(--text-primary,#f8fafc)}'
     + '.trf-wp-poi-km{color:var(--text-tertiary,#94a3b8);font-variant-numeric:tabular-nums}'
     + '.trf-wp-poi-sep{margin:0 3px;color:var(--text-tertiary,#94a3b8)}'
@@ -157,7 +162,6 @@
     + '.trf-wp-poi-btn:hover{background:rgba(255,255,255,0.12);color:#fff}'
     + '.trf-wp-poi-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.trf-wp-poi-btn--map{border-color:rgba(6,182,212,0.5);color:var(--accent,#06b6d4)}'
-    + '.trf-wp-poi-btn--locked,.trf-wp-poi-btn[disabled]{opacity:.5;cursor:default}'
     // Nearby places the route passes (user request 2026-11-27: "include the POI
     // detected"). A pin alone is not enough — a place that sits exactly on a
     // stop is deliberately NOT re-pinned, so without this list it would only
@@ -1333,14 +1337,21 @@
     }
 
     /**
-     * The extra row under a stop: the saved place nearest it, stated as type ·
-     * name · distance, with the read-only map centred on the place and the same
-     * check-in the stop's own button runs (user request 2026-11-27). The
-     * question "which places are near this stop" is the shared rule
-     * (`poisNearStop`), so this row and the "N POIs nearby" line above it can
-     * never count different places.
+     * The extra row under a stop: the places beside it, stated ONCE — the same
+     * count the meta line used to print on its own, then the nearest place as
+     * type · name · distance, and one door to the read-only map framed on it
+     * (user request 2026-11-27: "perhaps combine it with '1 POI nearby: …'").
+     * The shared row renderer drops its own POI line when this row is supplied,
+     * because two halves of one stop must not state the count differently.
+     *
+     * ONE button: the check-in this row used to repeat is the stop's own CTA a
+     * few lines above — a second button with the same press said nothing new
+     * and, at a phone width, pushed both of them off the card.
+     *
+     * "Which places are near this stop" is the shared rule (`poisNearStop`), so
+     * this row and the panel's place list can never count different places.
      */
-    function _poiRowHtml(wp, i, info) {
+    function _poiRowHtml(wp, i) {
       var RHP = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
       var hits = [];
       try {
@@ -1355,7 +1366,12 @@
       var typeTxt = _poiTypeText(poi);
       var fallback = _t('widget.tripRouteFull.poiRowFallback', 'Point of interest');
       var label = nm || typeTxt || fallback;
+      // The count leads the sentence: it is what the retired meta line said.
+      var countLbl = (hits.length === 1)
+        ? _t('widget.tripRoute.poiNearbyOne', '1 POI nearby')
+        : _t('widget.tripRoute.poiNearby', '{n} POIs nearby').replace('{n}', String(hits.length));
       var bits = [];
+      bits.push('<span class="trf-wp-poi-count">' + _esc(countLbl) + '</span>');
       if (typeTxt) bits.push('<span class="trf-wp-poi-type">' + _esc(typeTxt) + '</span>');
       if (nm && nm !== typeTxt) bits.push('<span class="trf-wp-poi-name">' + _esc(nm) + '</span>');
       var kmTxt = '';
@@ -1369,23 +1385,15 @@
       if (!slotEl._trfPoiByRow) slotEl._trfPoiByRow = {};
       slotEl._trfPoiByRow[String(i)] = { lat: Number(poi.lat), lon: Number(poi.lon), name: label };
       var mapAria = _t('widget.tripRouteFull.poiRowMapAria', 'Show {name} on the map').replace('{name}', label);
-      var checkAria = _t('widget.tripRouteFull.poiRowCheckInAria', 'Check in at this stop · {name}').replace('{name}', label);
-      var locked = !!(info && info.locked);
-      var out = '<div class="trf-wp-poi">'
+      return '<div class="trf-wp-poi">'
         + '<span class="trf-wp-poi-ico" aria-hidden="true">'
         + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path><circle cx="12" cy="11" r="2"></circle></svg>'
         + '</span>'
         + '<span class="trf-wp-poi-txt">' + bits.join('<span class="trf-wp-poi-sep" aria-hidden="true">\u00b7</span>') + '</span>'
         + '<button type="button" class="trf-wp-poi-btn trf-wp-poi-btn--map" data-trf-poi-map="' + i + '"'
         + ' aria-label="' + _esc(mapAria) + '" title="' + _esc(mapAria) + '">'
-        + _esc(_t('widget.tripRouteFull.poiRowMap', 'Map')) + '</button>';
-      if (!(info && info.done)) {
-        out += '<button type="button" class="trf-wp-poi-btn trf-wp-poi-checkin' + (locked ? ' trf-wp-poi-btn--locked' : '') + '"'
-          + ' data-trf-wp-idx="' + i + '"' + (locked ? ' disabled aria-disabled="true"' : '')
-          + ' aria-label="' + _esc(checkAria) + '">'
-          + _esc(_t('widget.tripRouteFull.poiRowCheckIn', 'Check in')) + '</button>';
-      }
-      return out + '</div>';
+        + _esc(_t('widget.tripRouteFull.poiRowMap', 'Map')) + '</button>'
+        + '</div>';
     }
     var subBase = wps.length + ' ' + _t('widget.tripRoute.waypoints', 'Stops');
 

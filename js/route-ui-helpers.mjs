@@ -2759,8 +2759,11 @@ export function routeStopRows(opts) {
       }
     }
     // Nearby places are a FACT, not a figure to estimate: named when the
-    // library holds one within walking distance, silent otherwise.
-    var poisNear = nearbyPois(wps[i]);
+    // library holds one within walking distance, silent otherwise. A caller
+    // that renders those places itself (`opts.poiRow`) states the fact in its
+    // own row — this line and that row together printed the same count twice
+    // (user request 2026-11-27: "perhaps combine it with …").
+    var poisNear = (typeof opts.poiRow === 'function') ? [] : nearbyPois(wps[i]);
     if (poisNear.length) {
       var poiNames = [];
       for (var pni = 0; pni < poisNear.length && poiNames.length < 3; pni++) {

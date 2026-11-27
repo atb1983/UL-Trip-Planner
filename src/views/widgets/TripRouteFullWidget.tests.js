@@ -588,7 +588,7 @@ async function runTests() {
     const slot = makeNode();
     win.mountTripRouteFull(slot, { routeData: ROUTE });
     const rows = slot.querySelector('[data-bind="trf-wps"]').innerHTML;
-    t.assert(rows.indexOf('1 POI nearby: Spring') !== -1,
+    t.assert(/1 POI nearby[\s\S]{0,160}?Spring/.test(rows),
       'the stop within 300 m names the POI (got ' + rows.slice(0, 600) + ')');
     t.assert(rows.indexOf('Far hut') === -1,
       'a POI elsewhere in the library is not claimed as nearby');
@@ -625,13 +625,24 @@ async function runTests() {
     const rows = slot.querySelector('[data-bind="trf-wps"]').innerHTML;
     t.assert(rows.indexOf('trf-wp-poi') !== -1,
       'the stop with a place beside it grows an extra row (got ' + rows.slice(0, 700) + ')');
+    // ONE statement of the fact (user request 2026-11-27: combine this row
+    // with the "1 POI nearby: …" meta line): the count leads the row, and the
+    // shared renderer no longer prints its own copy above it.
+    t.assert(/trf-wp-poi-count">1 POI nearby/.test(rows),
+      'the row opens with the count it used to be told twice');
+    t.assert((rows.match(/POI nearby/g) || []).length === 1,
+      'the count is stated ONCE per stop (got ' + (rows.match(/POI nearby/g) || []).length + ')');
     t.assert(rows.indexOf('trf-wp-poi-type">Water') !== -1, 'the row states the TYPE of the place');
     t.assert(rows.indexOf('trf-wp-poi-name">Spring') !== -1, 'and its name');
     t.assert(/trf-wp-poi-km">\d+ m/.test(rows), 'and how far it sits from the stop');
     t.assert(/class="trf-wp-poi-btn trf-wp-poi-btn--map" data-trf-poi-map="0"/.test(rows),
       'the map door is there');
-    t.assert(/trf-wp-poi-checkin" data-trf-wp-idx="0"/.test(rows),
-      'and the check-in CTA, on the same stop record the row above writes');
+    // One action only: the check-in is the stop's own CTA above, and a second
+    // button with the same press pushed both off the card at phone widths.
+    t.assert((rows.match(/class="trf-wp-poi-btn /g) || []).length === 1,
+      'and it is the row\u2019s only button');
+    t.assert(rows.indexOf('trf-wp-poi-checkin') === -1,
+      'the duplicate check-in is gone (its press lives on the stop CTA)');
     t.assert((rows.match(/class="trf-wp-poi"/g) || []).length === 1,
       'only the stop that actually has a place beside it grows one');
 
