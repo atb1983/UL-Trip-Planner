@@ -95,6 +95,7 @@ var _notifCfgSvg = function _notifCfgSvg(name, size) {
     trip: '<path d="M3 12h18"></path><path d="M12 3l9 9-9 9-9-9 9-9z"></path>',
     weather: '<path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"></path>',
     celestial: '<path d="M12 2l2.4 4.8L20 8l-4 3.9.9 5.6-4.9-2.6-4.9 2.6.9-5.6-4-3.9 5.6-1.2z"></path>',
+    achievements: '<path d="M8 21h8"></path><path d="M12 17v4"></path><path d="M7 4h10v4a5 5 0 0 1-10 0z"></path><path d="M17 5h3v2a3 3 0 0 1-3 3"></path><path d="M7 5H4v2a3 3 0 0 0 3 3"></path>',
     progress: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><path d="M4 22v-7"></path>'
   };
   return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || paths.bell) + '</svg>';
@@ -235,18 +236,19 @@ function _isPluginEnabled(pid) {
 // stay together. Only wired/supported notification types are shown when a
 // wired-types registry is available.
 var _NOTIF_CATEGORY_META = {
-  trip:      { id: 'trip',      labelKey: 'notif.cfg.category.trip',      label: 'Trip & reminders',      iconName: 'trip',      tint: 'accent',  order: 1 },
-  weather:   { id: 'weather',   labelKey: 'notif.cfg.category.weather',   label: 'Weather & conditions',  iconName: 'weather',   tint: 'info',    order: 2 },
-  celestial: { id: 'celestial', labelKey: 'notif.cfg.category.celestial', label: 'Sky & celestial',       iconName: 'celestial', tint: 'info',    order: 3 },
-  progress:  { id: 'progress',  labelKey: 'notif.cfg.category.progress',  label: 'Progress & milestones', iconName: 'progress',  tint: 'success', order: 4 },
-  other:     { id: 'other',     labelKey: 'notif.cfg.category.other',     label: 'Other alerts',          iconName: 'bell',      tint: 'accent',  order: 5 }
+  trip:         { id: 'trip',         labelKey: 'notif.cfg.category.trip',         label: 'Trip & reminders',      iconName: 'trip',         tint: 'accent',  order: 1 },
+  weather:      { id: 'weather',      labelKey: 'notif.cfg.category.weather',      label: 'Weather & conditions',  iconName: 'weather',      tint: 'info',    order: 2 },
+  celestial:    { id: 'celestial',    labelKey: 'notif.cfg.category.celestial',    label: 'Sky & celestial',       iconName: 'celestial',    tint: 'info',    order: 3 },
+  achievements: { id: 'achievements', labelKey: 'notif.cfg.category.achievements', label: 'Achievements',          iconName: 'achievements', tint: 'warning', order: 4 },
+  progress:     { id: 'progress',     labelKey: 'notif.cfg.category.progress',     label: 'Progress & milestones', iconName: 'progress',     tint: 'success', order: 5 },
+  other:        { id: 'other',        labelKey: 'notif.cfg.category.other',        label: 'Other alerts',          iconName: 'bell',         tint: 'accent',  order: 6 }
 };
 
 var _NOTIF_TYPE_CATEGORY = {
   departure: 'trip',
   tripDay: 'trip',
   eventReminder: 'trip',
-  missionComplete: 'progress',
+  missionComplete: 'achievements',
   severeWeather: 'weather',
   tempExtreme: 'weather',
   freezeWatch: 'weather',
@@ -256,7 +258,7 @@ var _NOTIF_TYPE_CATEGORY = {
   eclipseEvent: 'celestial',
   planetAlignment: 'celestial',
   waterApproach: 'trip',
-  achievementUnlock: 'progress'
+  achievementUnlock: 'achievements'
 };
 
 function _notifCategoryFor(def) {

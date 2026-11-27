@@ -165,9 +165,7 @@
     // Safety insights advice moved to in-panel only; notification producers
     // are not wired for tacticAdvice/crewMismatch. Trip-ready was retired
     // (2026-11): it duplicated the deploy/departure moment.
-    notifications: [
-      { type: 'missionComplete', label: 'Mission complete',        icon: '🏁', desc: 'When a trip is marked complete.',      tier: 'pro', defaultOn: true, dedupMs: 604800000 },
-    ],
+    notifications: [],
   },
 
   {
@@ -1075,8 +1073,10 @@
       ],
       badge: [],
     },
-    // Achievement notifications — badge unlocks only (achievementUnlock).
-    notifications: [],
+    // Achievement notifications — badge unlocks and trip completion.
+    notifications: [
+      { type: 'missionComplete', label: 'Mission complete', icon: '🏁', desc: 'When a trip is marked complete.', tier: 'pro', defaultOn: true, dedupMs: 604800000 },
+    ],
   },
 
   {
