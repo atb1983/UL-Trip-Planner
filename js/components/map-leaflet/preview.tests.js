@@ -114,7 +114,7 @@ check(surface.renderLocationPreview({ host: staleHost, lat: 'x', lon: null }) ==
 // Style lives in MapPanel.css; the class name is the contract.
 check(surface.LOCATION_PIN_CLASS === 'mapview-loc-pin',
   'LOCATION_PIN_CLASS is the styling contract MapPanel.css keys on');
-check(['mp-wp-map-marker', 'mapview-dest-marker', 'mapview-multi-pin', 'td-leaflet-start-icon']
+check(['mp-wp-map-marker', 'mapview-dest-marker', 'mapview-multi-pin', 'tr-marker']
   .indexOf(surface.LOCATION_PIN_CLASS) === -1,
   'the location pin class is distinct from every route marker class');
 
@@ -414,9 +414,16 @@ check(surface.locationPinIcon(null) === null
   check(/\b3$/.test(named[1].getElement().attrs['aria-label']),
     'an unnamed stop falls back to its ordinal, not an empty name (' + named[1].getElement().attrs['aria-label'] + ')');
   check(named[0].tooltips.length === 1, 'the pin also carries a hover tooltip');
-  check(created.markers.filter((m) => m.icon && m.icon.opts.className === 'td-leaflet-start-icon').length === 1
-    && created.markers.filter((m) => m.icon && m.icon.opts.className === 'td-leaflet-dest-icon').length === 1,
-    'the route ends are still drawn as the 📍 start and 🏁 destination');
+    // Unified route symbols (user request 2026-11-27: "unify the map preview
+  // route's symbols"): the ends are the SAME numbered chip the sidebar preview
+  // and the Map panel draw, told apart by the start/dest modifier — not by a
+  // second marker vocabulary (📍 / 🏁).
+  const endStart = created.markers.filter((m) => m.icon && m.icon.opts.className === 'tr-marker tr-marker--start');
+  const endDest = created.markers.filter((m) => m.icon && m.icon.opts.className === 'tr-marker tr-marker--dest');
+  check(endStart.length === 1 && endDest.length === 1
+    && /<span>1<\/span>/.test(endStart[0].icon.opts.html)
+    && /<span>2<\/span>/.test(endDest[0].icon.opts.html),
+    'the route ends are numbered route chips (1 start, 2 destination), not emoji');
 
   // A stop removed between renders must not leave its chip behind.
   psurface.renderMiniRouteMap({ host, points: line, stops: [stops[0], stops[1], stops[4]] });
