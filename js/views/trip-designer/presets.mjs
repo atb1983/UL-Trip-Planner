@@ -1682,7 +1682,12 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         ? _tPop('designer.where.shape.roundTrip', 'Round trip')
         : _tPop('designer.where.shape.oneWay', 'One way'))
       : '';
-    infoLines.push(_tdPresetInfoLabel('designer.preset.info.distance', 'Distance') + ': ' + s.distance + 'km' + _shapeWord);
+    // Same reading as the chip caption (tdFormatDistanceKm): the popover must
+    // not print the float the caption just rounded (user report 2026-11-27).
+    var _kmText = (typeof tdFormatDistanceKm === 'function')
+      ? tdFormatDistanceKm(s.distance)
+      : String(s.distance);
+    infoLines.push(_tdPresetInfoLabel('designer.preset.info.distance', 'Distance') + ': ' + _kmText + 'km' + _shapeWord);
     var crewText = _tdPresetCrewText(s.crew);
     if (crewText) infoLines.push(_tdPresetInfoLabel('designer.preset.info.crew', 'Crew') + ': ' + crewText);
     if (s.packWeight) infoLines.push(_tdPresetInfoLabel('designer.preset.info.pack', 'Pack') + ': ~' + s.packWeight + 'kg');

@@ -209,7 +209,12 @@ globalThis.tdSuggestedChipDesc = function tdSuggestedChipDesc(activity, duration
     ? tdFormatSuggestedDuration(durationDays)
     : (durationDays + 'd');
   var shape = (typeof roundTrip === 'boolean') ? (roundTrip ? ' ↺' : ' →') : '';
-  return tdActivityLabelI18n(activity) + ' · ' + dur + ' · ' + distance + 'km' + shape;
+  // The caption states a reading, so it states it once: a measured leg
+  // (3.404870598488586) is written 3.4, never at full float precision.
+  var kmText = (typeof tdFormatDistanceKm === 'function')
+    ? tdFormatDistanceKm(distance)
+    : String(distance);
+  return tdActivityLabelI18n(activity) + ' · ' + dur + ' · ' + kmText + 'km' + shape;
 };
 
 globalThis.tdReadFavouriteSuggestionNames = function tdReadFavouriteSuggestionNames() {
