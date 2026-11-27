@@ -2160,6 +2160,72 @@ async function runTests() {
       'records are derived once in _readStats and rendered by one builder');
   });
 
+  // ─── Records tab: readable copy + top results (2026-11-27) ──────────
+  // The tab printed what the data held: a coordinate pair as the trip's name
+  // ("38.9838, -3.9307"), a Unix timestamp as a date ("1795789460"), a
+  // two-hour outing as "0.1 días" and "1 viajes". User request: show real
+  // personal bests a runner would recognise ("5K (21:42)") wherever the data
+  // can answer honestly.
+  await tester.group('StatsPanel Records tab: readable copy + top results', (t) => {
+    const T0 = Date.parse('2026-05-04T08:00:00Z');
+    const win = loadPanel('StatsPanel.mjs', {
+      TripLogsRepository: {
+        getAll: () => [
+          // Archived with only its COORDINATES as a name, and a Unix-SECONDS
+          // timestamp; the recorded window is 27 minutes.
+          {
+            name: '38.9838, -3.9307', location: '38.9838, -3.9307',
+            timestamp: 1795789460, startTs: T0, endTs: T0 + 27 * 60000,
+            activity: 'walk', km: 5, elevationGain: 120, durationDays: 0.1, baseWeightG: 4000
+          },
+          // A 10.2 km day whose journal recorded 1.5 h of moving time.
+          {
+            name: 'Long Ridge', date: '2026-05-04', activity: 'hike',
+            km: 10.2, elevationGain: 600, durationDays: 0.1, startTs: T0, endTs: T0 + 90 * 60000,
+            days: { D0: { movingTime: '1.5' } }
+          }
+        ]
+      }
+    });
+    const html = win.StatsPanel.getContent({});
+
+    t.assert(html.indexOf('38.9838') === -1,
+      'no coordinate pair is used as a trip name in the Records tab');
+    t.assert(html.indexOf('1795789460') === -1,
+      'no raw Unix timestamp is printed as a date');
+    t.assert(html.indexOf('stats-record-value">2 h') !== -1,
+      'a two-hour outing reads "2 h", not "0.1 días"');
+    t.assert(html.indexOf('2 trips') !== -1 && html.indexOf('1 trips') === -1,
+      'a year count pluralises ("2 trips", never "1 trips" on a single trip)');
+
+    // Top results: one row per distance the user actually covered, with the
+    // trip's whole recorded time and its own name.
+    t.assert(html.indexOf('stats-topresults') !== -1,
+      'the records tab leads with the top-results list when times exist');
+    t.assert(/5 km<\/span>[\s\S]*?stats-topresults-time">27:00/.test(html),
+      'a 5 km trip is a 5 km result with its 27:00 time');
+    t.assert(/10\.2 km<\/span>[\s\S]*?stats-topresults-time">1:30/.test(html),
+      'a 10.2 km trip states its real distance and its 1:30 time');
+    t.assert(html.indexOf('21.0975') === -1 && html.indexOf('stats-topresults-time">0') === -1,
+      'a distance the user never covered gets no invented row');
+    t.assert(html.indexOf('Long Ridge') !== -1,
+      'each result names the trip that set it');
+
+    // No recorded time anywhere → no PR list at all.
+    const winNoTime = loadPanel('StatsPanel.mjs', {
+      TripLogsRepository: {
+        getAll: () => [
+          { name: 'No clock', date: '2026-06-01', activity: 'walk', km: 5, durationDays: 1 }
+        ]
+      }
+    });
+    const noTimeHtml = winNoTime.StatsPanel.getContent({});
+    t.assert(noTimeHtml.indexOf('stats-topresults') === -1,
+      'without a recorded time the PR list is absent rather than guessed');
+    t.assert(noTimeHtml.indexOf('1 trip') !== -1 && noTimeHtml.indexOf('1 trips') === -1,
+      'a single trip reads "1 trip" everywhere, never "1 trips"');
+  });
+
   // ─── Celestial Outlook config + Favourites fullscreen-layout contracts ──
   // User requests: (1) the Celestial Outlook widget ⋯ → Settings opened a
   // celestial-outlook-config that relied on .pref-switch styles only loaded by the

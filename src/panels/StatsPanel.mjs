@@ -104,6 +104,110 @@ function _spDist(km) {
       .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // ── Record wording: counts, lengths and times a person can read ───────
+  //
+  // The Records tab used to print what the data happened to contain: a
+  // coordinate pair as a trip's name ("38.9838, -3.9307"), a Unix timestamp as
+  // a date ("1795789460"), a half-day outing as "0.1 días" and "1 viajes".
+  // These are the formatters that turn those raw values into copy (user report
+  // 2026-11-27).
+
+  /** "1 trip" / "4 trips" — never "1 trips". */
+  function _spTripsLabel(n) {
+    var count = Number(n) || 0;
+    var unit = (count === 1) ? _t('panel.stats.tripOne', 'trip') : _t('panel.stats.trips', 'trips');
+    return count + ' ' + unit;
+  }
+
+  /** A trip's length as people say it: hours under a day, days above. */
+  function _spLengthLabel(days) {
+    var d = Number(days);
+    if (!isFinite(d) || d <= 0) return '';
+    if (d < 1) return Math.max(1, Math.round(d * 24)) + ' h';
+    var whole = Math.round(d);
+    return whole + ' ' + (whole === 1 ? _t('panel.stats.dayOne', 'day') : _t('panel.stats.days', 'days'));
+  }
+
+  /** Minutes as a clock: 21:42, 5:12 (pace), 1:02:03 (a shift). */
+  function _spClock(mins) {
+    var secs = Math.round((Number(mins) || 0) * 60);
+    if (secs <= 0) return '';
+    var h = Math.floor(secs / 3600);
+    var m = Math.floor((secs % 3600) / 60);
+    var s = secs % 60;
+    var mm = (h > 0 && m < 10) ? '0' + m : String(m);
+    var ss = (s < 10 ? '0' : '') + s;
+    return h > 0 ? (h + ':' + mm + ':' + ss) : (mm + ':' + ss);
+  }
+
+  /** A coordinate pair is a position, not a name ("38.9838, -3.9307"). */
+  function _spLooksLikeCoords(s) {
+    return /^-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?$/.test(String(s == null ? '' : s).trim());
+  }
+
+  /**
+   * What to call a trip: its name, else its place, else an honest label built
+   * from the activity and the date it happened. Never a coordinate pair, never
+   * a timestamp.
+   */
+  function _spTripName(trip, idx) {
+    if (!trip) return '';
+    var name = String(trip.name || trip.title || '').trim();
+    if (name && !_spLooksLikeCoords(name)) return name;
+    var place = String(trip.loc || trip.locationName || '').trim();
+    if (place && !_spLooksLikeCoords(place)) return place;
+    var act = String(trip.activity || '').trim();
+    var actLabel = act ? (act.charAt(0).toUpperCase() + act.slice(1)) : _t('panel.stats.adventure', 'Adventure');
+    if (trip.dateLabel) return actLabel + ' · ' + trip.dateLabel;
+    return actLabel + ' #' + ((Number(idx) || 0) + 1);
+  }
+
+  /**
+   * Seconds-vs-milliseconds tolerant timestamp.
+   *
+   * A trip stored as Unix SECONDS (1795789460) read as 1970 in the year buckets
+   * and printed as a raw number in "longest trips".
+   */
+  function _spTs(raw) {
+    if (raw == null || raw === '') return null;
+    if (typeof raw === 'number') return isFinite(raw) ? (raw < 1e11 ? Math.round(raw * 1000) : raw) : null;
+    var n = Number(raw);
+    if (!isNaN(n) && n > 100000000) return n < 1e11 ? Math.round(n * 1000) : n;
+    var t = new Date(raw).getTime();
+    return isNaN(t) ? null : t;
+  }
+
+  /**
+   * How long the trip really took, in minutes — or null when nothing recorded
+   * it. Journal MOVING TIME wins (the user wrote it down, per day); otherwise
+   * the archived start → finish window. A window that never closed, or closed
+   * weeks later, is not a time, so it answers null instead of an invented
+   * number: "no record" is the truthful reading.
+   */
+  function _spTripMinutes(lg) {
+    if (!lg) return null;
+    var written = 0;
+    try {
+      var days = lg.days;
+      if (days && typeof days === 'object' && !Array.isArray(days)) {
+        var keys = Object.keys(days);
+        for (var i = 0; i < keys.length; i++) {
+          var day = days[keys[i]];
+          var hours = day ? Number(day.movingTime) : 0;
+          if (isFinite(hours) && hours > 0) written += hours * 60;
+        }
+      }
+    } catch (_) { written = 0; }
+    if (written > 0) return Math.round(written);
+    var start = _spTs(lg.startTs);
+    var end = _spTs(lg.endTs || lg.completedAt || lg.timestamp);
+    if (start && end && end > start) {
+      var mins = Math.round((end - start) / 60000);
+      if (mins > 0 && mins <= 60 * 24 * 30) return mins;
+    }
+    return null;
+  }
+
   function _statsSvg(name, fallback) {
     var paths = {
       globe: '<circle cx="12" cy="12" r="9"></circle><path d="M3 12h18"></path><path d="M12 3a14 14 0 0 1 0 18"></path><path d="M12 3a14 14 0 0 0 0 18"></path>',
@@ -481,7 +585,7 @@ function _spDist(km) {
           : (typeof lg.days === 'number' ? lg.days
           : ((lg.overnight || lg.isOvernight) ? 2 : 1));
         var weight = _spBaseWeightKg(lg);
-        var d = lg.date || lg.timestamp || lg.startTs || lg.completedAt;
+        var d = _spTs(lg.date || lg.timestamp || lg.startTs || lg.completedAt);
         calcKm += km;
         calcElev += elev;
         if (weight > 0) { totalBw += weight; bwCount++; }
@@ -489,9 +593,13 @@ function _spDist(km) {
         totalNights += Math.max(0, days - 1);
         if (km > longestTrip) longestTrip = km;
         tripsArr.push({
-          km: km, elev: elev, days: days, weight: weight, ts: d ? new Date(d).getTime() : null,
+          km: km, elev: elev, days: days, weight: weight, ts: d,
+          // Recorded time (journal) or the archived window — null when the trip
+          // carries neither, so no record is claimed on a guess.
+          mins: _spTripMinutes(lg),
+          activity: String(lg.activity || lg.type || '').trim().toLowerCase(),
           name: lg.name || lg.title || lg.locationName || '', loc: lg.location || lg.region || lg.area || lg.locationName || '',
-          dateLabel: d ? String(d).slice(0, 10) : ''
+          dateLabel: d ? _formatTripDate(d) : ''
         });
         if (d) {
           try {
@@ -529,8 +637,15 @@ function _spDist(km) {
 
     // ── Top 5 longest trips by distance ──
     var byKm = tripsArr.slice().sort(function (a, b) { return (b.km || 0) - (a.km || 0); });
-    var longestTrips = byKm.slice(0, 5).map(function (t) {
-      return { name: t.name, loc: t.loc, km: Math.round(t.km || 0), dateLabel: t.dateLabel };
+    var longestTrips = byKm.slice(0, 5).map(function (t, idx) {
+      return {
+        name: _spTripName(t, idx),
+        // A coordinate pair is where the trip was, not what to call it — and
+        // when it already names the record it is noise on the next line.
+        loc: _spLooksLikeCoords(t.loc) ? '' : String(t.loc || ''),
+        km: Math.round((t.km || 0) * 10) / 10,
+        dateLabel: t.dateLabel
+      };
     });
 
     // ── Yearly totals (newest year first) ──
@@ -539,19 +654,49 @@ function _spDist(km) {
 
     // ── Personal records (Records tab): each best, with the trip that set it.
     // Only real readings are kept — a record of 0 km is not a record.
-    var records = { longest: null, climb: null, pack: null, days: null, year: null };
+    var records = { longest: null, climb: null, pack: null, days: null, pace: null, year: null };
     for (var ri = 0; ri < tripsArr.length; ri++) {
       var rt = tripsArr[ri];
-      var rtName = rt.name || rt.loc || '';
+      var rtName = _spTripName(rt, ri);
       if (rt.km > 0 && (!records.longest || rt.km > records.longest.value)) records.longest = { value: rt.km, name: rtName };
       if (rt.elev > 0 && (!records.climb || rt.elev > records.climb.value)) records.climb = { value: rt.elev, name: rtName };
       if (rt.weight > 0 && (!records.pack || rt.weight > records.pack.value)) records.pack = { value: rt.weight, name: rtName };
+      // A length only counts when the number is a reading, not a 1-day default.
       if (rt.days > 0 && (!records.days || rt.days > records.days.value)) records.days = { value: rt.days, name: rtName };
+      // Pace needs a recorded time AND a distance worth dividing: 1 km is the
+      // floor, below that a rounding error decides the "record".
+      if (rt.mins > 0 && rt.km >= 1) {
+        var rtPace = rt.mins / rt.km;
+        if (!records.pace || rtPace < records.pace.value) records.pace = { value: rtPace, name: rtName, km: rt.km };
+      }
     }
     for (var yi = 0; yi < yearlyTotals.length; yi++) {
       if (!records.year || yearlyTotals[yi].km > records.year.value) {
         records.year = { value: yearlyTotals[yi].km, year: yearlyTotals[yi].year, trips: yearlyTotals[yi].trips };
       }
+    }
+
+    // ── Top results: the fastest trip over each standard distance ──────
+    //
+    // Like a running watch's PR list (5K, 10K…), but only where the data can
+    // answer honestly: a milestone is listed when a trip COVERED it (within
+    // 3%), and the time shown is that whole trip's recorded time — the row
+    // names the trip's real distance too. There is no per-kilometre split data,
+    // so a faster 12 km hike is never scaled down into an invented 5K time.
+    var TOP_MILESTONES = [1, 5, 10, 21.0975];
+    var topResults = [];
+    for (var mi = 0; mi < TOP_MILESTONES.length; mi++) {
+      var targetKm = TOP_MILESTONES[mi];
+      var bestAt = null;
+      for (var ti2 = 0; ti2 < tripsArr.length; ti2++) {
+        var tt = tripsArr[ti2];
+        if (!(tt.mins > 0) || !(tt.km > 0)) continue;
+        if (Math.abs(tt.km - targetKm) > targetKm * 0.03) continue;
+        if (!bestAt || tt.mins < bestAt.mins) {
+          bestAt = { mins: tt.mins, km: tt.km, name: _spTripName(tt, ti2), dateLabel: tt.dateLabel };
+        }
+      }
+      if (bestAt) topResults.push(bestAt);
     }
 
     // Derived "highlights"
@@ -580,6 +725,7 @@ function _spDist(km) {
       yearlyTotals: yearlyTotals,
       longestTrips: longestTrips,
       records: records,
+      topResults: topResults,
       weightSeries: weightSeries,
       totalDays: totalDays,
       totalNights: totalNights,
@@ -784,7 +930,7 @@ function _spDist(km) {
       html += '<div class="stats-year-row">'
         + '<span class="stats-year-lbl">' + row.year + '</span>'
         + '<span class="stats-year-bar"><i style="width:' + ybar + '%;"></i></span>'
-        + '<span class="stats-year-val">' + row.trips + ' ' + _t('panel.stats.trips', 'trips') + '</span>'
+        + '<span class="stats-year-val">' + _spTripsLabel(row.trips) + '</span>'
         + '<span class="stats-year-val stats-year-val-cyan">' + _spDist(row.km) + '</span>'
         + '<span class="stats-year-val stats-year-val-amber">' + (row.elev > 1000 ? (row.elev / 1000).toFixed(1) + 'k' : row.elev) + ' m</span>'
         + '</div>';
@@ -835,16 +981,53 @@ function _spDist(km) {
       _t('panel.stats.recClimb', 'Biggest climb'), records.climb && records.climb.name);
     card('\u{1F392}', records.pack ? records.pack.value.toFixed(1) + ' kg' : '',
       _t('panel.stats.recPack', 'Heaviest pack'), records.pack && records.pack.name);
-    card('\u{1F5D3}\uFE0F', records.days ? records.days.value + ' ' + _t('panel.stats.days', 'days') : '',
+    // A 2-hour outing is "2 h", not "0.1 días" (user report 2026-11-27).
+    card('\u{1F5D3}\uFE0F', records.days ? _spLengthLabel(records.days.value) : '',
       _t('panel.stats.recDays', 'Longest trip length'), records.days && records.days.name);
+    card('\u26A1', records.pace ? _spClock(records.pace.value) + ' /km' : '',
+      _t('panel.stats.recPace', 'Fastest pace'), records.pace && records.pace.name);
     card('\u2B50', records.year ? String(records.year.year) : '',
       _t('panel.stats.recYear', 'Biggest year'),
-      records.year ? records.year.trips + ' ' + _t('panel.stats.trips', 'trips') + ' · ' + records.year.value + ' km' : '');
+      records.year ? _spTripsLabel(records.year.trips) + ' · ' + _spDist(records.year.value) : '');
     card('\u{1F4C5}', stats && stats.bestMonthKm > 0 ? _esc(stats.bestMonth) : '',
       _t('panel.stats.bestMonth', 'Best month'), stats && stats.bestMonthKm > 0 ? stats.bestMonthKm + ' km' : '');
     if (!cards.length) return '';
     return '<div class="stats-records-head">' + _t('panel.stats.recordsTitle', 'Personal records') + '</div>'
       + '<div class="stats-records-grid">' + cards.join('') + '</div>';
+  }
+
+  /**
+   * Top results: the fastest trip covering each standard distance.
+   *
+   * The list is the honest version of a watch's PR screen: a milestone only
+   * appears when a trip actually covered it, and each row states the trip's own
+   * distance beside its whole recorded time. With no recorded time (or no trip
+   * near the distance) the section simply does not render — "if available",
+   * never invented.
+   */
+  function _buildTopResultsHtml(topResults) {
+    var list = (topResults && topResults.length) ? topResults : [];
+    if (!list.length) return '';
+    var rows = '';
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      var meta = [r.name, r.dateLabel].filter(Boolean).join(' · ');
+      rows += '<li class="stats-topresults-row">'
+        + '<span class="stats-topresults-medal" aria-hidden="true">' + _statsSvg('medal', '\u{1F3C5}') + '</span>'
+        + '<span class="stats-topresults-body">'
+        +   '<span class="stats-topresults-dist">' + _esc(_spDist(r.km)) + '</span>'
+        +   (meta ? '<span class="stats-topresults-meta">' + _esc(meta) + '</span>' : '')
+        + '</span>'
+        + '<span class="stats-topresults-time">' + _esc(_spClock(r.mins)) + '</span>'
+        + '</li>';
+    }
+    return '<div class="stats-topresults" role="group" aria-label="' + _esc(_t('panel.stats.topResults', 'Top results')) + '">'
+      + '<div class="stats-topresults-head">'
+      +   '<span class="stats-topresults-title">' + _statsSvg('trophy', '\u{1F3C6}') + ' ' + _esc(_t('panel.stats.topResults', 'Top results')) + '</span>'
+      +   '<span class="stats-topresults-hint">' + _esc(_t('panel.stats.topResultsHint', 'Fastest trip at each distance')) + '</span>'
+      + '</div>'
+      + '<ul class="stats-topresults-list">' + rows + '</ul>'
+      + '</div>';
   }
 
   function _formatTripDate(raw) {
@@ -1059,7 +1242,7 @@ function _spDist(km) {
         +   (_seriesHasData(stats.monthlyElevation) ? _renderElevationSvgBars(stats.monthlyElevation) : _chartEmptyHtml())
         + '</div>'
         + '<div class="sp-chart-card">'
-        +   '<div class="sp-chart-head"><h2 class="sp-chart-title">' + _t('panel.stats.chartTrips', 'Trips per Month') + '</h2><div class="sp-chart-total">' + stats.tripsCount + ' ' + _t('panel.stats.trips', 'trips') + '</div></div>'
+        +   '<div class="sp-chart-head"><h2 class="sp-chart-title">' + _t('panel.stats.chartTrips', 'Trips per Month') + '</h2><div class="sp-chart-total">' + _spTripsLabel(stats.tripsCount) + '</div></div>'
         +   (_seriesHasData(stats.monthlyTrips) ? _renderTripsSvgBars(stats.monthlyTrips) : _chartEmptyHtml())
         + '</div>'
         + '<div class="sp-chart-card">'
@@ -1075,6 +1258,7 @@ function _spDist(km) {
     html += '<div class="stats-tab-panel" id="stats-tab-records" role="tabpanel" aria-labelledby="stats-tab-btn-records"'
       + (statsTab === 'records' ? '' : ' hidden') + '>';
     if (stats.hasData) {
+      html += _buildTopResultsHtml(stats.topResults);
       html += _buildRecordsHtml(stats.records, stats);
       html += '<div class="stats-extras-grid">'
         + '<div class="sp-chart-card stats-yearly-card">'
