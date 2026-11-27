@@ -209,7 +209,7 @@ window._renderCrewModalContent = function() {
                  style="background-image: url('${activeMember.imgUrl || (isPartner ? window._DOG_IMAGES[parseInt(activeIdx.split('_')[1]) % window._DOG_IMAGES.length] : window._EXPLORER_IMAGES[activeIdx % window._EXPLORER_IMAGES.length])}'); cursor: pointer;">
                <div class="avatar-emoji-overlay" style="width: 30px; height: 30px; font-size: 18px; bottom: 0; right: 0;">${activeMember.icon}</div>
                <div class="image-edit-overlay">📸</div>
-               <div class="custom-tooltip">Edit Image URL</div>
+               <div class="custom-tooltip">${(window.globalT && window.globalT('crew.editImageUrl') !== 'crew.editImageUrl') ? window.globalT('crew.editImageUrl') : 'Edit Image URL'}</div>
             </div>
             <!-- PR-R4.2: Inline URL input replacing native prompt() -->
             <input type="text" id="crew-img-url-input" hidden
