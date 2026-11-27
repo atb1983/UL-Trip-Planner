@@ -251,7 +251,12 @@ from the same advisories as Trip Insights & Warnings, so it gates on the
 `insights` plugin (2026-08 user request). The Trip Dialer is also NOT
 system-owned anymore: it is its own `tripDialer` basic plugin (2026-08 user
 request), so both `slot-trip-dialer` and `slot-trip-dialer-at` gate on the
-single `tripDialer` toggle.
+single `tripDialer` toggle. The Active-Trip surface carries one extra
+condition on top of the toggle (user request 2026-11-27): the dialer is the
+pre-flight readiness card, so `atSlotPluginHidden` hides it once
+`atDeriveTripState()` reports the trip is running (`'active'`). Before the
+trail it renders like any other planning card; the finished Summary step still
+removes it through `AT_STEP_HIDDEN_SLOTS`.
 
 ---
 

@@ -4443,11 +4443,12 @@ tester.group('Astronomy slots use independent sky/lunar plugin gates', function 
   tester.assert(/'Skyline'/.test(src) && /'LunarPhase'/.test(src),
     'Active Trip profiles include Skyline and LunarPhase');
 
-  // Trip Dialer is dashboard-only (user request 2026-11-22: "never show this if
-  // active trip mode (only on the dashboard)") — the AT renders no dialer slot
-  // at all, whatever the plugin toggle says.
-  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-trip-dialer-at', {}), true,
-    'the Trip Dialer slot is hidden on the Active Trip');
+  // Trip Dialer is a PRE-TRIP card (user request 2026-11-27: "trip dialer is
+  // not longer shown but I do have it enabled … active trip (before trip is on
+  // trail)") — a trip that has not started keeps its dialer card (see the
+  // dedicated phase group below).
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-trip-dialer-at', {}), false,
+    'a pre-deploy trip shows the Trip Dialer slot');
 
   // Default-enabled plugins leave both slots available.
   tester.assertEq(sandbox.window.atSlotPluginHidden('slot-celestial-at', {}), false,
@@ -4481,6 +4482,41 @@ tester.group('Astronomy slots use independent sky/lunar plugin gates', function 
     'both re-enabled → Skyline is restored independently');
   tester.assertEq(sandbox.window.atSlotPluginHidden('slot-lunar-at', {}), false,
     'both re-enabled → LunarPhase is restored independently');
+});
+
+// ─── Trip Dialer phase gate ─────────────────────────────────────────────────
+// User request 2026-11-27: the dialer is the pre-flight readiness card, so it
+// renders on the Active Trip BEFORE the trail and stands down once the trip is
+// actually running. The owning `tripDialer` plugin toggle still hides it, and
+// the finished Summary step removes it through AT_STEP_HIDDEN_SLOTS.
+tester.group('Trip Dialer shows before the trail and stands down once the trip runs', function () {
+  const sandboxWindow = makeDefaultSandboxWindow();
+  const sandbox = runOrchestratorInSandbox(sandboxWindow);
+  function setState(tripState) {
+    sandbox.tdTripConfirmState = {
+      weatherConfirmed: false, packedComplete: false,
+      hazardsAcknowledged: false, hazardFingerprint: '', tripState: tripState
+    };
+  }
+
+  setState('pre-deploy');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-trip-dialer-at', {}), false,
+    'pre-deploy → the dialer card is shown');
+
+  setState('active');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-trip-dialer-at', {}), true,
+    'on trail → the dialer card stands down');
+
+  // Re-enabling / disabling the owning plugin decides the pre-trip card too:
+  // the gallery switch writes this AT surface, so an explicit off cannot be
+  // overridden by the phase.
+  setState('pre-deploy');
+  sandboxWindow.localStorage.setItem('plugin_tripDialer', 'false');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-trip-dialer-at', {}), true,
+    'plugin off → hidden before the trail as well');
+  sandboxWindow.localStorage.setItem('plugin_tripDialer', 'true');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-trip-dialer-at', {}), false,
+    'plugin back on → visible again');
 });
 
 tester.group('Group 16 — no live weather → atComputeWeatherScore reports no score (user request 2026-09)', function () {
