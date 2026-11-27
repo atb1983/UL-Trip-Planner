@@ -110,7 +110,7 @@
     eclipseEvent:      { type: 'eclipseEvent',      pluginId: 'celestial',        label: 'Solar/lunar eclipses',  tier: 'pro',   defaultOn: false, dedupMs: 7 * 24 * 60 * 60 * 1000 },
     meteorShower:      { type: 'meteorShower',      pluginId: 'celestial',        label: 'Meteor shower peaks',   tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
     planetAlignment:   { type: 'planetAlignment',   pluginId: 'celestial',        label: 'Planetary alignments',  tier: 'pro',   defaultOn: false, dedupMs: 24 * 60 * 60 * 1000 },
-    missionComplete:   { type: 'missionComplete',   pluginId: 'system',           label: 'Mission complete',      tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
+    missionComplete:   { type: 'missionComplete',   pluginId: 'achievements',     label: 'Mission complete',      tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
     departure:         { type: 'departure',         pluginId: 'notifications',    label: 'Departure reminder',    tier: 'pro',   defaultOn: true,  dedupMs: 24 * 60 * 60 * 1000 },
     return:            { type: 'return',            pluginId: 'notifications',    label: 'Return reminder',       tier: 'pro',   defaultOn: true,  dedupMs: 7 * 24 * 60 * 60 * 1000 },
     tripDay:           { type: 'tripDay',           pluginId: 'notifications',    label: 'Trip-day reminders',    tier: 'pro',   defaultOn: true,  dedupMs: 0 },
@@ -1089,11 +1089,28 @@
     return sent;
   };
 
-  NotificationCenter.missionComplete = function (tripName) {
-    const id = (tripName || 'mission') + '|' + Date.now();
-    const t = tripName ? `Trip: ${tripName}` : 'Your adventure';
-    _send('missionComplete', id, '🏁 Mission Accomplished!', t + ' is complete and secured.',
-      { url: TRIP_PANEL_URL });
+  NotificationCenter.missionComplete = function (tripName, opts) {
+    opts = opts || {};
+    var t = tripName ? String(tripName) : '';
+    var id = opts.id || ('mission|' + (t || 'trip'));
+    var variants = [
+      { titleKey: 'notif.missionComplete.title1', title: 'Kudos to you!', bodyKey: 'notif.missionComplete.body1', body: t ? 'You completed {trip}. What a trip!' : 'You completed your trip. What an adventure!' },
+      { titleKey: 'notif.missionComplete.title2', title: 'Way to go!', bodyKey: 'notif.missionComplete.body2', body: t ? '{trip} is in the books. Nicely done!' : 'Your trip is in the books. Nicely done!' },
+      { titleKey: 'notif.missionComplete.title3', title: 'Trip complete!', bodyKey: 'notif.missionComplete.body3', body: t ? 'You wrapped up {trip}. Great work out there!' : 'You wrapped up your trip. Great work out there!' }
+    ];
+    var pick = variants[Math.floor(Math.random() * variants.length)];
+    var title = pick.title;
+    var body = pick.body;
+    try {
+      if (typeof window.globalT === 'function') {
+        var gt = window.globalT(pick.titleKey);
+        if (gt && gt !== pick.titleKey) title = gt;
+        var gb = window.globalT(pick.bodyKey);
+        if (gb && gb !== pick.bodyKey) body = gb;
+      }
+    } catch (_) {}
+    if (t) body = String(body).split('{trip}').join(t);
+    _send('missionComplete', id, title, body, { url: opts.url || TRIP_PANEL_URL });
     return true;
   };
 

@@ -1723,7 +1723,8 @@
     // long gap, while still blocking duplicate fires inside one archival flow.
     if (window.NotificationCenter) {
       const tripName = fullMissionDataForLog ? fullMissionDataForLog.activity || '' : '';
-      window.NotificationCenter.missionComplete(tripName);
+      const mcId = 'mission|' + String((window.tdTripConfirmState && window.tdTripConfirmState.mission_completed_at) || window.localStorage.getItem('mission_completed_at') || Date.now());
+      window.NotificationCenter.missionComplete(tripName, { id: mcId });
       // The trip is now archived and the future 24h reminder is no longer
       // relevant — strip any registry entry left behind by the previous
       // deployment so the scheduler doesn't pick up a stale date.

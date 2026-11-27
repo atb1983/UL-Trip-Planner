@@ -24759,7 +24759,8 @@ function globalFinishMission() {
   // trip missing from history because the strict gate returned null and
   // the archive silently skipped). atArchiveCompletedTrip itself handles
   // missing facts (title falls back to activity/'Trip', stats are absent).
-  atArchiveCompletedTrip(atReadRawTripDraft(), window.lastApiResult || null);
+  var completedDraft = atReadRawTripDraft();
+  atArchiveCompletedTrip(completedDraft, window.lastApiResult || null);
   var deadWeightAudit = atDeadWeightSnapshot();
   // The trip's REVIEW RECORD now travels ON the archived entry (attached by
   // atComposeArchiveEntry the line above), which is what lets Trip History show
@@ -24811,6 +24812,13 @@ function globalFinishMission() {
       try { window.globalShowAchievementProgressionOverlay(); } catch (_) {}
     }
   }
+  try {
+    if (typeof window !== 'undefined' && window.NotificationCenter && typeof window.NotificationCenter.missionComplete === 'function') {
+      var _mcName = String((completedDraft && (completedDraft.activity || completedDraft.name || completedDraft.routeName || completedDraft.location)) || '').trim();
+      var _mcId = 'mission|' + String((tdTripConfirmState && tdTripConfirmState.mission_completed_at) || (window.localStorage && window.localStorage.getItem('mission_completed_at')) || Date.now());
+      window.NotificationCenter.missionComplete(_mcName, { id: _mcId });
+    }
+  } catch (_) {}
 }
 
 /**
