@@ -67,10 +67,13 @@ var FULL_CSS = ''
   + '.tp-full-badge.tp-badge-warn{background:rgba(245,158,11,0.10);border-color:rgba(245,158,11,0.25);color:var(--text-warning,#fbbf24)}'
   + '.tp-full-badges{display:flex;align-items:center;gap:6px;flex-shrink:0}'
   + '.tp-full-surface{display:none !important}'
-  + '.tp-full-tabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--border-subtle,rgba(255,255,255,0.08));padding-bottom:4px;margin-bottom:4px;overflow-x:auto}'
-  + '.tp-full-tab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text-secondary,#94a3b8);font-family:Sora,sans-serif;font-size:11.5px;font-weight:700;padding:6px 8px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;transition:color 0.15s ease,border-color 0.15s ease;border-radius:6px 6px 0 0;width:auto;margin:0;box-sizing:border-box}'
+  + '.tp-full-tabs{display:flex;align-items:center;gap:2px;border-bottom:1px solid var(--border-subtle,rgba(255,255,255,0.08));padding-bottom:0;margin-bottom:8px;overflow-x:auto}'
+  + '.tp-full-tab{background:transparent;border:none;border-bottom:2px solid transparent;color:var(--text-secondary,#94a3b8);font-family:Sora,sans-serif;font-size:11.5px;font-weight:700;padding:8px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;transition:color 0.15s ease,border-color 0.15s ease,background 0.15s ease;border-radius:8px 8px 0 0;width:auto;margin:0;box-sizing:border-box}'
   + '.tp-full-tab:hover{color:var(--text-primary,#f8fafc);background:rgba(255,255,255,0.03)}'
-  + '.tp-full-tab.active{color:var(--text-primary,#f8fafc);border-bottom-color:var(--accent,#06b6d4)}'
+  + '.tp-full-tab.active{color:var(--accent,#06b6d4);border-bottom-color:var(--accent,#06b6d4);background:rgba(6,182,212,0.06)}'
+  + '.tp-full-tab-ico{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0;opacity:.9}'
+  + '.tp-full-tab-ico svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
+  + '.tp-full-tab .tp-mono{font-size:10px;opacity:.8}'
   + '.tp-full-box{background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.08));border-radius:var(--radius-md,12px);padding:12px 14px;display:flex;flex-direction:column;gap:10px;margin-bottom:12px}'
   + '.tp-full-box.highlight{border-color:var(--border-subtle,rgba(255,255,255,0.10));background:rgba(255,255,255,0.03)}'
   + '.tp-full-box-head{font-family:Sora,sans-serif;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;justify-content:space-between;gap:8px}'
@@ -80,6 +83,8 @@ var FULL_CSS = ''
   + '.tp-full-tele-card:hover{background:rgba(255,255,255,0.04);border-color:var(--border-medium,rgba(255,255,255,0.14))}'
   + '.tp-full-tele-top{display:flex;align-items:center;justify-content:space-between;gap:4px}'
   + '.tp-full-tele-label{font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;color:var(--text-secondary,#94a3b8);display:flex;align-items:center;gap:4px}'
+  + '.tp-full-tele-ico{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;flex-shrink:0}'
+  + '.tp-full-tele-ico svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}'
   + '.tp-full-tele-dot{width:6px;height:6px;border-radius:50%;background:var(--success,#10b981)}'
   + '.tp-full-tele-dot.warn{background:var(--warning,#f59e0b)}'
   + '.tp-full-tele-val{font-family:Sora,sans-serif;font-size:13px;font-weight:700;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
@@ -1005,8 +1010,7 @@ function mountTripDialerFull(slotEl, props) {
   var _teleGrid = _telemetryGridHtml(locale, { rules: true });
   var sectionDashboardHtml = _teleGrid
     ? '<div class="tp-full-box" data-box="telemetry">'
-      + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.dashLogicHead', '📊 Foundation & Dashboard Telemetry') + '</span>'
-      + '<span class="tp-mono">LIVE</span></div>'
+      + '<div class="tp-full-box-head"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="tp-full-tab-ico" aria-hidden="true" style="color:#06b6d4"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><path d="M14 17.5h7M17.5 14v7"></path></svg></span>' + _esc(_t(locale, 'dashboard.widget.tripDialerFull.dashLogicHead', 'Foundation & Dashboard Telemetry')) + '</span></div>'
       + _teleGrid
       + '</div>'
     : '';
@@ -1179,8 +1183,12 @@ function _tdfI(name, fallback) {
   return icons[name] || fallback || '';
 }
 
-function _dashboardTab(label, tab, badge, active) {
-  return '<button type="button" class="tp-full-tab' + (active ? ' active' : '') + '" data-dashboard-tab="' + tab + '" aria-selected="' + (active ? 'true' : 'false') + '">' + label + (badge ? ' <span class="tp-mono">' + badge + '</span>' : '') + '</button>';
+function _dashboardTab(icon, label, tab, badge, active) {
+  return '<button type="button" class="tp-full-tab' + (active ? ' active' : '') + '" data-dashboard-tab="' + tab + '" aria-selected="' + (active ? 'true' : 'false') + '">'
+    + (icon ? '<span class="tp-full-tab-ico" aria-hidden="true">' + icon + '</span>' : '')
+    + '<span>' + _esc(label) + '</span>'
+    + (badge ? ' <span class="tp-mono">' + badge + '</span>' : '')
+    + '</button>';
 }
 
 // ── Proactive Dashboard Advisor feed (trip_dialer_full_widget_mockup §2) ──
@@ -1374,8 +1382,9 @@ function _telemetryCards(locale, opts) {
     // No fact means the owning plugin is off: the card goes with the plugin.
     if (!f) return;
     out.push({
+      key: key,
       act: act,
-      label: f.icon + ' ' + f.label,
+      label: f.label,
       val: _esc(f.value),
       sub: subOf(f),
       warn: !f.ok
@@ -1405,8 +1414,9 @@ function _telemetryCards(locale, opts) {
   });
   if (opts.rules && _isPluginEnabled('gearManager')) {
     out.push({
+      key: 'rules',
       act: 'rules',
-      label: _t(locale, 'dashboard.widget.tripDialerFull.teleRules', '⚙️ Rules Engine'),
+      label: _t(locale, 'dashboard.widget.tripDialerFull.teleRules', 'Rules Engine'),
       val: _t(locale, 'dashboard.widget.tripDialerFull.teleRulesActive', 'Active'),
       sub: _t(locale, 'dashboard.widget.tripDialerFull.teleRulesTriggers', 'Real-time triggers'),
       warn: false,
@@ -1419,14 +1429,25 @@ function _telemetryCards(locale, opts) {
 function _telemetryGridHtml(locale, opts) {
   var cards = _telemetryCards(locale, opts);
   if (!cards.length) return '';
+  var iconFor = function (key) {
+    var map = {
+      home:       { c: '#38bdf8', s: '<svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>' },
+      gear:       { c: '#a78bfa', s: '<svg viewBox="0 0 24 24"><path d="M9 5a3 3 0 0 1 6 0"/><rect x="4" y="6" width="16" height="14" rx="3"/><path d="M8 12h8"/></svg>' },
+      routes:     { c: '#34d399', s: '<svg viewBox="0 0 24 24"><path d="M4 6h6a4 4 0 0 1 0 8H8a4 4 0 0 0 0 8h12"/><circle cx="4" cy="6" r="1.5"/><circle cx="20" cy="22" r="1.5"/></svg>' },
+      favourites: { c: '#fbbf24', s: '<svg viewBox="0 0 24 24"><path d="M12 3.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 18.3l-5.8 3.1 1.1-6.5L2.6 10.3l6.5-.9L12 3.5z"/></svg>' },
+      rules:      { c: '#06b6d4', s: '<svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 0 .01M8 17a2 2 0 1 0 0 .01"/></svg>' }
+    };
+    return map[key] || { c: '#94a3b8', s: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>' };
+  };
   var html = '<div class="tp-full-telemetry-grid">';
   for (var i = 0; i < cards.length; i++) {
     var c = cards[i];
+    var ico = iconFor(c.key);
     html += '<button type="button" class="tp-full-tele-card" data-tp-tele-act="' + c.act + '">'
-      + '<div class="tp-full-tele-top"><span class="tp-full-tele-label">' + c.label + '</span>'
+      + '<div class="tp-full-tele-top"><span class="tp-full-tele-label"><span class="tp-full-tele-ico" style="color:' + ico.c + '" aria-hidden="true">' + ico.s + '</span>' + _esc(c.label) + '</span>'
       + '<span class="tp-full-tele-dot' + (c.warn ? ' warn' : '') + '"></span></div>'
       + '<div class="tp-full-tele-val"' + (c.succ ? ' style="color:var(--text-success,#34d399);"' : '') + '>' + c.val + '</div>'
-      + '<div class="tp-full-tele-sub">' + c.sub + '</div></button>';
+      + '<div class="tp-full-tele-sub">' + _esc(c.sub) + '</div></button>';
   }
   return html + '</div>';
 }
@@ -2109,7 +2130,7 @@ function mountTripDialerDashboard(slotEl, props) {
   if (!tabs || !body) return;
 
   var dashboardHtml = '<div class="tp-full-box highlight" data-dashboard-view="logic">'
-    + '<div class="tp-full-box-head"><span>' + _t(locale, 'dashboard.widget.tripDialerFull.teleHead', '📡 App Telemetry & Foundation') + '</span></div>'
+    + '<div class="tp-full-box-head"><span style="display:inline-flex;align-items:center;gap:6px;"><span class="tp-full-tab-ico" aria-hidden="true" style="color:#06b6d4"><svg viewBox="0 0 24 24"><path d="M4.5 16.5c-1.5 0-2.7-1.2-2.7-2.7s1.2-2.7 2.7-2.7c.4-2.3 2.4-4.1 4.8-4.1 1.5 0 2.9.7 3.8 1.8.5-.3 1.1-.4 1.7-.4 1.9 0 3.5 1.4 3.8 3.2 1.6.1 2.9 1.4 2.9 3 0 1.7-1.3 3-3 3H4.5z"/><path d="M8 20l2-2M12 20l2-2M16 20l2-2"/></svg></span>' + _esc(_t(locale, 'dashboard.widget.tripDialerFull.teleHead', 'App Telemetry & Foundation')) + '</span></div>'
     + _telemetryGridHtml(locale, { withHome: true })
     + '</div>'
     + _dashboardAdvisorHtml(locale, draft);
@@ -2152,7 +2173,10 @@ function mountTripDialerDashboard(slotEl, props) {
     var n = _activeRuleCount(list);
     return n ? _t(locale, 'dashboard.widget.tripDialerFull.rulesActive', '{n} Active', { n: n }) : _t(locale, 'dashboard.widget.tripDialerFull.rulesNoneActive', '0 Active');
   };
-  tabs.innerHTML = _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabLogic', '📊 Dashboard Logic'), 'logic', draft ? '1' : '4', true) + _dashboardTab(_t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', '🛡️ Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false);
+  var _tabIcoLogic = '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><path d="M14 17.5h7M17.5 14v7"></path></svg>';
+  var _tabIcoReady = '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 7.5-7 10-4-2.5-7-5-7-10V6l7-3z"></path><path d="M9 12l2 2 4-4"></path></svg>';
+  tabs.innerHTML = _dashboardTab(_tabIcoLogic, _t(locale, 'dashboard.widget.tripDialerFull.tabLogic', 'Dashboard Logic'), 'logic', draft ? '1' : '4', true)
+    + _dashboardTab(_tabIcoReady, _t(locale, 'dashboard.widget.tripDialerFull.tabReadiness', 'Readiness & Gaps'), 'readiness', readiness.done + '/' + readiness.applicable, false);
   // The Active Mission tab is a DEPLOYED-phase surface. This is the dashboard
   // mount, where there is no mission to show, so the tab is not offered (user
   // report 2026-11: "don't show the active mission tab if we are in dashboard
