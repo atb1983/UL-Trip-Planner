@@ -3200,7 +3200,7 @@ globalThis.tdOpenRainDetailModal = function tdOpenRainDetailModal(detail) {
         body += '<div class="td-wind-hour-row">';
         body += '<span class="td-wind-hour-time">' + esc(label) + '</span>';
         body += '<span class="td-wind-hour-bar"><i style="width:' + barW + '%;background:linear-gradient(90deg,#60a5fa,#38bdf8);"></i></span>';
-        body += '<span class="td-wind-hour-speed">' + (hr != null ? esc(hr + '%') : '—') + (mmTxt ? ' <span style="color:var(--text-tertiary,#64748b);font-size:11px;">' + esc(mmTxt) + '</span>' : '') + '</span>';
+        body += '<span class="td-wind-hour-speed">' + (hr != null ? esc(hr + '%') : '—') + '</span>';
         body += '<span class="td-wind-hour-dir">' + (mmTxt ? '<span style="color:#93c5fd;">' + esc(mmTxt) + '</span>' : '') + '</span>';
         body += '</div>';
       }
