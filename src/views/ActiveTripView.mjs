@@ -17553,6 +17553,7 @@ var AT_DED_LABEL_KEYS = {
   'Temp impact': 'temp',
   'UV exposure': 'uv',
   'Pack weight': 'pack',
+  'Missing essentials': 'essentials',
   'Route pacing': 'route',
   'Night safety': 'night',
   'No headlamp': 'headlamp',
@@ -22990,6 +22991,53 @@ function _atRingScore() {
   return null;
 }
 
+// The score deductions that are the PLAN'S OWN gaps — gear, route feasibility,
+// pack weight, darkness, headlamp, water demand — are what a low Trip Score is
+// actually made of, and the Score panel lists every one of them with its
+// weight. The review card listed only weather advisories, so a 58/100 trip
+// whose −28 Route pacing and −12 gear gap were on screen asked the reader to
+// acknowledge a bright moon and nothing else (user report 2026-11-27: "we need
+// to generate med or severe warnings!").
+//
+// ONE SOURCE: the deductions the scorer already produced, with the tier it
+// already derived where it has one (`sev` — route feasibility is high/med by
+// construction) and the Score panel's own magnitude bands where it does not
+// (the colours that panel paints). Nothing here re-derives a number; the
+// weather-derived labels stay out, because the advisories above already state
+// those conditions.
+var AT_READINESS_DED_LABELS = {
+  'Missing essentials': true,
+  'Route pacing': true,
+  'Pack weight': true,
+  'Night safety': true,
+  'No headlamp': true,
+  'Hydration demand': true
+};
+
+function atReadinessHazards(info) {
+  var out = [];
+  try {
+    var list = (info && Array.isArray(info.deductions)) ? info.deductions : [];
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i];
+      if (!d || !AT_READINESS_DED_LABELS[d.label]) continue;
+      var val = Number(d.val) || 0;
+      if (val <= 0) continue;
+      var sev = (d.sev === 'high' || d.sev === 'med')
+        ? d.sev
+        : (val >= 15 ? 'high' : (val >= 8 ? 'med' : ''));
+      if (!sev) continue;
+      out.push({
+        title: _atDedLabel(d.label) + ' \u00b7 \u2212' + val,
+        sub: d.why || '',
+        severity: sev,
+        emoji: d.icon || (sev === 'high' ? '\uD83D\uDEA9' : '\u26A0\uFE0F')
+      });
+    }
+  } catch (_) { return []; }
+  return out;
+}
+
 function atReviewHazards() {
   var cs = tdTripConfirmState || atLoadConfirmState();
   // List BOTH severity tiers — the red (high) serious hazards and the
@@ -23101,24 +23149,39 @@ function atReviewHazards() {
   // back to the no-weather intensity heuristic (mod → 83 “Well dialed”)
   // even though the hero ring / Trip Score surfaces on the same screen
   // showed the real 71/100 heatwave score — the dialog then contradicted
-  // the score the user was looking at. It must never disagree with the
-  // surface: prefer the score the hero ring / mirrored capsule already
-  // displays (#at-ov-score-num); fall back to a fresh canonical
-  // computation only when no ring value is rendered; and NEVER print a
-  // pure-heuristic verdict (no live weather AND no real deductions) — omit
-  // the block instead of claiming readiness beside the serious hazards.
+  // the score the user was looking at.
+  //
+  // ONE INPUT, ONE NUMBER (user report 2026-11-27: this card said 66/100 while
+  // the Score panel beside it said 58). The dialog read the hero ring's DOM
+  // number, and that ring is hydrated from the RAW trip draft — which carries
+  // neither the resolved route distance nor the departure-day fields — so the
+  // same scorer charged a smaller Route pacing penalty there than the panel,
+  // which normalises through `tdEnvScoreDraft` first. The canonical scorer on
+  // that resolved draft is what every visible score surface prints, so it leads
+  // here too; the ring stays as the fallback for a bundle where the resolver is
+  // not loaded. NEVER print a pure-heuristic verdict (no live weather AND no
+  // real deductions) — omit the block instead of claiming readiness beside the
+  // serious hazards.
   var scoreHtml = '';
+  var _scInfo = null;
+  var _scDraft = null;
   try {
-    var _scDraft = atReadTripDraft() || {};
-    var _scN = _atRingScore();
-    if (_scN == null) {
-      var _scInfo = atComputeTripScore(_scDraft);
-      if (_scInfo && typeof _scInfo.score === 'number') {
-        var _pureHeuristic = !_scInfo.hasLiveWeather
-          && (!Array.isArray(_scInfo.deductions) || _scInfo.deductions.length === 0);
-        if (!_pureHeuristic) _scN = _scInfo.score;
+    var _scBase = atReadTripDraft() || {};
+    _scDraft = _scBase;
+    try {
+      if (typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function') {
+        var _scNorm = window.tdEnvScoreDraft(_scBase);
+        if (_scNorm) _scDraft = _scNorm;
       }
+    } catch (_) { /* raw draft is the fallback shape */ }
+    var _scN = null;
+    _scInfo = atComputeTripScore(_scDraft);
+    if (_scInfo && typeof _scInfo.score === 'number') {
+      var _pureHeuristic = !_scInfo.hasLiveWeather
+        && (!Array.isArray(_scInfo.deductions) || _scInfo.deductions.length === 0);
+      if (!_pureHeuristic) _scN = _scInfo.score;
     }
+    if (_scN == null) _scN = _atRingScore();
     if (typeof _scN === 'number' && isFinite(_scN)) {
       var _scV = _scN >= 80 ? _atT('widget.score.verdict.great', 'Well dialed') : (_scN >= 60 ? _atT('widget.score.verdict.ok', 'Some caution needed') : _atT('widget.score.verdict.tough', 'Challenging conditions'));
       // The dialog lists hazards the user is about to acknowledge, so the
@@ -23215,6 +23278,14 @@ function atReviewHazards() {
     };
   };
   items = items.concat(highItems.map(toItem), medItems.map(toItem));
+  // The plan's own gaps follow the conditions (see `atReadinessHazards`): they
+  // are the rows that explain the score, and they carry the scorer's tier so a
+  // −28 pace gap reads SEVERE beside the MED weather rows instead of being
+  // visible only inside the Score panel.
+  try {
+    var _readyRows = atReadinessHazards(_scInfo);
+    for (var _rri = 0; _rri < _readyRows.length; _rri++) items.push(toItem(_readyRows[_rri]));
+  } catch (_) { /* best-effort — the weather hazards still stand alone */ }
   if (!items.length) {
     items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, title: title, sub: '', severity: 'high', time: '', dayKey: '', emoji: '\uD83D\uDEA9' }; });
   }
@@ -23256,6 +23327,12 @@ function atReviewHazards() {
         } catch (_) {}
         _grouped.push({ dayHeader: _dayLbl, dayKey: _dk });
         _grouped = _grouped.concat(_dayGroups[_dk]);
+      }
+      // Rows with NO day attribution (the readiness deductions, or a hazard the
+      // payload could not date) are not in any day group, so a rebuild from
+      // `_dayGroups` alone would silently drop them. They follow the days, flat.
+      for (var _ui = 0; _ui < items.length; _ui++) {
+        if (items[_ui] && !items[_ui].dayKey) _grouped.push(items[_ui]);
       }
       items = _grouped;
     }

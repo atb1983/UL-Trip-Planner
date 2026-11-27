@@ -20316,9 +20316,10 @@ tester.group('Group 40b3 — review-dialog score matches the displayed hero ring
   tester.assert(optsA && !/Trip Score[\s\S]{0,80}?83[\s\S]{0,20}?\/100/.test(optsA.messageHtml || ''),
     'dialog never prints the fabricated heuristic 83 next to the real 71');
 
-  // (b) Same anchor rule when the fresh computation WOULD produce a
-  // different live number — the dialog matches the screen (71), not the
-  // re-derivation (the hero ring is the authoritative displayed value).
+  // (b) No canonical number available (no live read, no real deductions) →
+  // the displayed ring is the fallback the card prints. The canonical is
+  // preferred whenever it HAS a number (Group 40b6), because it is computed
+  // from the same resolved draft the Score panel grades.
   const winB = makeDefaultSandboxWindow();
   const optsB = openDialog(winB, ringDoc('71'));
   tester.assert(optsB && /Trip Score[\s\S]{0,80}?71[\s\S]{0,20}?\/100/.test(optsB.messageHtml || ''),
@@ -20369,9 +20370,12 @@ tester.group('Group 40b4 — multi-day hazards group under per-day headers', fun
   const headers = opts.items.filter(function (it) { return it.dayHeader; });
   tester.assert(headers.length >= 2,
     'hazards spanning multiple days get day headers (got ' + headers.length + ' → ' + headers.map(function (h) { return h.dayHeader; }).join(', ') + ')');
+  // The attributed row is the one the header groups by; an undated copy of
+  // the same weather hazard may ride at the end of the list (it used to be
+  // dropped in the regroup — see the readiness rows' comment).
   const firstWind = opts.items.filter(function (it) { return /High winds/.test(it.title || ''); });
-  tester.assert(firstWind.length === 1 && firstWind[0].dayKey === '2026-09-10',
-    'wind hazard attributed to its peak day (got ' + (firstWind[0] && firstWind[0].dayKey) + ')');
+  tester.assert(firstWind.some(function (it) { return it.dayKey === '2026-09-10'; }),
+    'wind hazard attributed to its peak day (got ' + firstWind.map(function (it) { return it.dayKey; }).join(', ') + ')');
   const firstRain = opts.items.filter(function (it) { return /Rain likely/.test(it.title || ''); });
   tester.assert(firstRain.length === 1 && firstRain[0].dayKey === '2026-09-11',
     'rain hazard attributed to its peak day (got ' + (firstRain[0] && firstRain[0].dayKey) + ')');
@@ -20452,6 +20456,68 @@ tester.group('Group 40b5 — review dialog is amber + drops "serious" when every
     'a list containing a HIGH row uses the red danger theme (got "' + (windy && windy.type) + '")');
   tester.assert(!!windy && /Review serious hazards/i.test(windy.title || ''),
     'a list containing a HIGH row keeps the serious-hazards title (got "' + (windy && windy.title) + '")');
+});
+
+// ─── Group 40b6: the plan's own gaps ride as MED/SEVERE warnings ──────
+// User report 2026-11-27: a trip whose −28 Route pacing and −12
+// missing-gear deductions were listed in the Score panel asked the reader to
+// acknowledge a bright moon and nothing else, and the card's own number (66)
+// disagreed with that panel (58). The deductions the scorer produced are what
+// a low score is made of, so they list here with the tier it derived, and the
+// number comes from the same resolved draft the panel grades.
+tester.group('Group 40b6 — score deductions list as warnings and the number matches the panel', function () {
+  function openDialog(win, stubScore) {
+    const captured = [];
+    win.globalShowConfirmDialogV2 = function (o) { captured.push(o); };
+    // A STALE hero ring: the dialog must not anchor to it when the canonical
+    // scorer has a number for this trip.
+    const numEl = { textContent: '66' };
+    win.__document__ = {
+      getElementById: function (id) {
+        return id === 'shell-canvas'
+          ? { querySelector: function (sel) { return sel === '#at-ov-score-num' ? numEl : null; } } : null;
+      },
+      querySelector: function (sel) { return sel === '#at-ov-score-num' ? numEl : null; },
+    };
+    const sb = runOrchestratorInSandbox(win);
+    sb.window.localStorage.setItem('td_shell_designer_draft',
+      JSON.stringify({ origin: 'Sierra', activity: 'hike', startDate: '2026-11-27T17:00', intensity: 'mod', crew: 'solo', durationDays: 0.3 }));
+    if (stubScore) sb.atComputeTripScore = function () { return stubScore; };
+    sb.window.atReviewHazards();
+    return captured.length ? captured[0] : null;
+  }
+  const info = {
+    score: 58,
+    hasLiveWeather: true,
+    deductions: [
+      { icon: '🎒', label: 'Missing essentials', val: 12, why: '3 required items not in the gear closet' },
+      { icon: '🗺️', label: 'Route pacing', val: 28, why: '10 km over 1 day', sev: 'high' },
+      { icon: '⚖️', label: 'Pack weight', val: 3, why: 'minor' },
+      { icon: '💨', label: 'Wind impact', val: 20, why: 'weather-owned' }
+    ]
+  };
+  const opts = openDialog(makeDefaultSandboxWindow(), info);
+  const items = (opts && opts.items) || [];
+  const titles = items.map(function (it) { return String(it.title || it.name || ''); });
+  tester.assert(titles.some(function (t) { return /Route pacing · −28/.test(t); }),
+    'the route-pace deduction is listed as a warning (got ' + JSON.stringify(titles) + ')');
+  tester.assert(titles.some(function (t) { return /Missing essentials · −12/.test(t); }),
+    'the missing-gear deduction is listed too');
+  const routeRow = items.filter(function (it) { return /Route pacing/.test(String(it.title || '')); })[0];
+  const gearRow = items.filter(function (it) { return /Missing essentials/.test(String(it.title || '')); })[0];
+  tester.assertEq(routeRow && routeRow.severity, 'high',
+    'the scorer\u2019s own HIGH tier rides with the row');
+  tester.assertEq(gearRow && gearRow.severity, 'med', 'a 12-point gap is MED');
+  tester.assert(!titles.some(function (t) { return /Pack weight/.test(t); }),
+    'a sub-8-point deduction is not turned into a hazard');
+  tester.assert(!titles.some(function (t) { return /Wind impact/.test(t); }),
+    'weather-owned deductions stay with the advisories, not duplicated here');
+  tester.assert(!!opts && opts.type === 'danger',
+    'a HIGH deduction opens the red card, like a serious advisory (got "' + (opts && opts.type) + '")');
+  tester.assert(!!opts && /Trip Score[\s\S]{0,80}?58[\s\S]{0,20}?\/100/.test(opts.messageHtml || ''),
+    'the card prints the canonical score, not the stale ring (got ' + ((opts && opts.messageHtml) || '').slice(0, 140) + ')');
+  tester.assert(!!opts && !/Trip Score[\s\S]{0,80}?66[\s\S]{0,20}?\/100/.test(opts.messageHtml || ''),
+    'and never the ring\u2019s 66 beside it');
 });
 
 // ─── Group 39: tdTrailLaunched persists across reloads ───────────────
