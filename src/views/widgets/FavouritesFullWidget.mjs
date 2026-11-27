@@ -74,13 +74,14 @@
     props = props || {};
     slotEl.innerHTML = TEMPLATE;
     var favs = props.favourites || getFavourites();
+    var _favT = function (k, fb) { try { var v = window.globalT && window.globalT(k, fb); return (v && v !== k) ? v : fb; } catch (_) { return fb; } };
     if (!favs || !favs.length) {
-      setBind(slotEl, 'at-insp-favourites-badge', '0 saved');
+      setBind(slotEl, 'at-insp-favourites-badge', _favT('widget.favourites.savedCount', '{count} saved').replace('{count}', '0'));
       var gridEl = slotEl.querySelector('#at-insp-favourites-grid');
-      if (gridEl) gridEl.innerHTML = '<div class="at-insp-favourites-empty">No saved locations yet. Use the Discovery panel or set your home location.</div>';
+      if (gridEl) gridEl.innerHTML = '<div class="at-insp-favourites-empty">' + _esc(_favT('widget.favourites.empty', 'No saved locations yet. Use the Discovery panel or set your home location.')) + '</div>';
       return;
     }
-    setBind(slotEl, 'at-insp-favourites-badge', favs.length + ' saved');
+    setBind(slotEl, 'at-insp-favourites-badge', _favT('widget.favourites.savedCount', '{count} saved').replace('{count}', String(favs.length)));
     var gridEl = slotEl.querySelector('#at-insp-favourites-grid');
     if (gridEl) {
       var gh = '';

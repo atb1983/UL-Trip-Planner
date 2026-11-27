@@ -3435,7 +3435,8 @@ function mountJournalWidget(slotEl, props) {
         _updateMomentsCountBadge();
 
         if (dayData.moments.length === 0) {
-          momentsContainer.innerHTML = '<div id="jw-moments-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">No trail moments logged yet. Tap a 1-Tap Log chip above or add below.</div>';
+          var _momEmpty = ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.noMoments', 'No trail moments logged yet. Tap a 1-Tap Log chip above or add below.')) || 'No trail moments logged yet. Tap a 1-Tap Log chip above or add below.');
+          momentsContainer.innerHTML = '<div id="jw-moments-empty" style="padding:8px; font-size:11.5px; color:var(--text-tertiary,#64748b); font-style:italic; text-align:center;">' + _esc(_momEmpty) + '</div>';
         }
         _notifyCompanionUpdate();
       }
