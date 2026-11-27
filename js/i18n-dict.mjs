@@ -9677,6 +9677,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.sunrise': 'Sunrise',
     'designer.env.sunset': 'Sunset',
     'designer.env.title': 'Trip conditions',
+    'designer.env.conditionsDetails': 'Conditions details',
+    'designer.env.conditionsDetailsOpenAria': 'Open conditions details',
+    'designer.env.conditionsNoData': 'Conditions data is not available yet.',
+    'designer.env.conditionsAirTemp': 'Air temperature',
     'designer.env.wind': 'Wind',
     // Peak gust on the wind tile's second line (the steady wind keeps the
     // value line). Same scope as the value above it.
@@ -21928,6 +21932,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.sunrise': 'Amanecer',
     'designer.env.sunset': 'Atardecer',
     'designer.env.title': 'Condiciones del viaje',
+    'designer.env.conditionsDetails': 'Detalles de condiciones',
+    'designer.env.conditionsDetailsOpenAria': 'Abrir detalles de condiciones',
+    'designer.env.conditionsNoData': 'Todavía no hay datos de condiciones disponibles.',
+    'designer.env.conditionsAirTemp': 'Temperatura del aire',
     'designer.env.wind': 'Viento',
     'designer.env.gusts': 'Ráfagas {n} km/h',
     'designer.env.windDetails': 'Detalles del viento',
