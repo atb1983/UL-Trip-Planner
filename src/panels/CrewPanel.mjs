@@ -1728,7 +1728,9 @@
           value: _readCrewPetWeightKg(),
           min: 1, max: 100,
           hidePresets: true, hideFooter: true, hideLabel: true,
-          label: _t('panel.crew.size', 'Size')
+          label: _t('panel.crew.size', 'Size'),
+          ariaNoun: _t('panel.crew.petWeight', 'Pet weight'),
+          sliderAriaLabel: _t('panel.crew.petWeightSlider', 'Pet weight slider')
         });
       } catch (_) { _crewPetWeightApi = null; }
     }
