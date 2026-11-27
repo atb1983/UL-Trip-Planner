@@ -1796,11 +1796,11 @@
 
         _validated = true;
         if (locPreview) locPreview.classList.add('panel-loc-preview-validated');
-        if (locBadge) locBadge.textContent = 'Validated';
+        if (locBadge) locBadge.textContent = _dt('common.validated', 'Validated');
         if (step2) step2.classList.add('revealed');
         if (validateBtn) {
           validateBtn.disabled = true;
-          validateBtn.innerHTML = '✓ Validated';
+          validateBtn.innerHTML = '✓ ' + _dt('common.validated', 'Validated');
         }
         if (typeof globalShowToast === 'function') globalShowToast(_dt('panel.discovery.toast.validated', '✓ Location validated.'), 'success');
       },

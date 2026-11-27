@@ -5106,7 +5106,7 @@
       }
       if (bulkBar) bulkBar.hidden = selectedCount === 0;
       if (bulkCountEl) bulkCountEl.textContent = selectedCount;
-      if (bulkWtEl) bulkWtEl.textContent = 'Total: ' + _fmtWeight(tw);
+      if (bulkWtEl) bulkWtEl.innerHTML = _t('panel.gearCloset.bulkTotal', 'Total: {weight}').replace('{weight}', _fmtWeight(tw));
 
       // The select-all boxes state the VISIBLE rows, so a filter that narrows
       // 111 items to 6 reads "all" once those 6 are ticked (user request
@@ -5291,7 +5291,7 @@
             var pct = Math.min(100, Math.round((completed / total) * 100));
             var txt = progressEl.querySelector('.gc-progress-text');
             var bar = progressEl.querySelector('.gc-progress-bar');
-            if (txt) txt.textContent = 'Deleting ' + completed + ' / ' + total + ' items...';
+            if (txt) txt.textContent = _t('panel.gearCloset.deletingProgress', 'Deleting {completed} / {total} items...').replace('{completed}', String(completed)).replace('{total}', String(total));
             if (bar) bar.style.width = pct + '%';
           }
 
