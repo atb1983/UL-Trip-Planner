@@ -263,7 +263,7 @@ async function runTests() {
     const bd = slot._textByFingerprint['#ov-score-breakdown'] || '';
     t.assert(bd.indexOf('Wind impact') !== -1 && bd.indexOf('Rain impact') !== -1,
       'breakdown renders the canonical deduction rows');
-    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] !== 'Demo data',
+    t.assert(slot._textByFingerprint['data-bind="ov-scorecard-badge"'] !== 'DEMO',
       'live canonical score is not branded as demo data');
   });
 

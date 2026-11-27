@@ -25,6 +25,8 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
   // ─── Self-contained widget CSS ───────────────────────────────────
   var PITCH_CSS = ''
     + '.widget.pitch-widget .w-h .w-title{color:var(--accent,#06b6d4)}'
+    // Canonical demo capsule sits where the .w-meta chip sat (right edge).
+    + '.widget.pitch-widget .w-h .plugin-demo-badge{margin-left:auto}'
     + '.pw-hero{display:flex;align-items:center;gap:14px;margin:4px 0 10px}'
     + '.pw-score-ring{position:relative;width:64px;height:64px;flex-shrink:0;display:flex;align-items:center;justify-content:center}'
     + '.pw-score-ring .hr-ring{--hr-size:64px}'
@@ -976,17 +978,24 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     var badgeColor = scoreColor;
     var badgeBorder = scoreColor + '40';
     var badgeCtaAttrs = '';
+    var demoBadgeIcon = '';
     if (demoReason) {
-      badgeTxt = _t('widget.pitch.demo.label', 'Demo data');
+      // Canonical demo capsule — the SAME `.plugin-demo-badge` (⚠️ + DEMO,
+      // gold, clickable) as Gear Pack / Forecast / Timeline / Hydration — not
+      // a second gold text chip. Label: the shared "DEMO" string.
+      badgeTxt = _t('widget.pitch.demo.label', 'DEMO');
+      demoBadgeIcon = '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ';
       badgeBg = 'rgba(245,158,11,0.15)';
       badgeColor = '#fbbf24';
       badgeBorder = 'rgba(245,158,11,0.45)';
       if (demoReason === 'api-key') {
-        badgeCtaAttrs = ' role="button" tabindex="0" aria-label="' + _esc(_t('widget.pitch.demo.ctaAria', 'Demo data — add API key')) + '"';
+        badgeCtaAttrs = ' role="button" tabindex="0" aria-label="' + _esc(_t('widget.pitch.demo.ctaAria', 'DEMO — add API key')) + '"';
       }
     }
 
-    var metaHtml = '<span class="w-meta" data-bind="pw-demo-cta" style="background:' + badgeBg + ';border:1px solid ' + badgeBorder + ';color:' + badgeColor + ';font-weight:700;' + (demoReason === 'api-key' ? 'cursor:pointer;' : '') + '"' + badgeCtaAttrs + '>' + badgeTxt + '</span>';
+    var metaHtml = demoReason
+      ? '<span class="plugin-demo-badge" data-bind="pw-demo-cta"' + badgeCtaAttrs + '>' + demoBadgeIcon + _esc(badgeTxt) + '</span>'
+      : '<span class="w-meta" data-bind="pw-demo-cta" style="background:' + badgeBg + ';border:1px solid ' + badgeBorder + ';color:' + badgeColor + ';font-weight:700;">' + badgeTxt + '</span>';
     var headerMetaHtml = isCampDay ? metaHtml : '';
     var headerIcon = '<span aria-hidden="true" style="color:var(--accent,#06b6d4);display:inline-flex;">' + _pwIcon('svgCamp', '') + '</span>';
     var headerHtml = window.BaseWidget.header(headerIcon, 'Pitch Guide', null, {

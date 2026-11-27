@@ -852,7 +852,7 @@
       // signal — the verdict/sub keep showing the REAL score data (the
       // badge was replaced, not the score). No "Demo score — add an API
       // key" verdict text.
-      setBind(slotEl, 'at-insp-score-badge', 'Demo data');
+      setBind(slotEl, 'at-insp-score-badge', 'DEMO');
       var dbadge = slotEl.querySelector('[data-bind="at-insp-score-badge"]');
       if (dbadge && dbadge.style) {
         dbadge.style.background = 'rgba(245,158,11,0.15)';
@@ -862,7 +862,7 @@
         if (dbadge.setAttribute) {
           dbadge.setAttribute('role', 'button');
           dbadge.setAttribute('tabindex', '0');
-          dbadge.setAttribute('aria-label', 'Demo data \u2014 add API key');
+          dbadge.setAttribute('aria-label', 'DEMO \u2014 add API key');
         }
         if (typeof dbadge.addEventListener === 'function') {
           function openDemo(ev) {

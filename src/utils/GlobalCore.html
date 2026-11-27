@@ -544,10 +544,10 @@
     };
 
     const DEMO_BADGE_CLASS = 'plugin-demo-badge';
-    // Unified demo badge (2026-08): one label across every surface — the
-    // widget surfaces (Gear Pack, Forecast, Timeline, Alpine, AT hero) all
-    // read "Demo data" with a ⚠️ icon; the dashboard cards / pref tiles /
-    // MapPanel now match instead of showing "DEMO" with a 🎭.
+    // ONE demo badge everywhere: ⚠️ + "DEMO" (same label in EN and ES),
+    // role=button, the shared DemoDataDialog. Every surface — widgets, Active
+    // Trip hero, dashboard cards, pref tiles, MapPanel, trip designer — renders
+    // this capsule; do not reintroduce a second "Demo data" text chip.
     const DEMO_BADGE_LABEL = 'DEMO';
 
     /**
@@ -619,11 +619,10 @@
       const badge = document.createElement('span');
       badge.id = badgeId;
       badge.className = DEMO_BADGE_CLASS;
-      // Unified demo badge (2026-08): canonical widget-style markup —
-      // role=button + tabindex + keyboard, data-gp-action deep-link seam,
-      // ⚠️ "Demo data". No inline onclick: real listeners below open the
-      // shared DemoDataDialog explainer (widget parity), falling back to
-      // the Preferences modal when the dialog isn't loaded yet.
+      // Canonical demo badge markup — role=button + tabindex + keyboard,
+      // data-gp-action deep-link seam, ⚠️ "DEMO". No inline onclick: real
+      // listeners below open the shared DemoDataDialog explainer (widget
+      // parity), falling back to the Preferences modal when absent.
       badge.setAttribute('data-gp-action', 'demo-api-keys');
       badge.setAttribute('role', 'button');
       badge.setAttribute('tabindex', '0');

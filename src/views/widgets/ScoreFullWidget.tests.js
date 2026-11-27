@@ -192,8 +192,8 @@ async function runTests() {
     sb.sandbox.window.mountScoreFull(slot);
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] === '85/100',
       'badge keeps the score — no live source is not demo data');
-    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] !== 'Demo data',
-      'and never claims Demo data for a data gap');
+    t.assert(slot._textByFingerprint['data-bind="at-insp-score-badge"'] !== 'DEMO',
+      'and never claims DEMO for a data gap');
     // User request: the demo badge carries the demo signal — the verdict
     // keeps showing the REAL score data (score 85 → 'Well dialed').
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed',
@@ -201,7 +201,7 @@ async function runTests() {
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-value"'] === '85', 'score still populated');
   });
 
-  await tester.group('demo/API-key strategy: missing weather key flips badge to Demo data (parity with widget)', (t) => {
+  await tester.group('demo/API-key strategy: missing weather key flips badge to DEMO (parity with widget)', (t) => {
     const draft = { origin: 'Yosemite' };
     const sb = buildSandbox({
       atReadTripDraft: function() { return draft; },
@@ -212,7 +212,7 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountScoreFull(slot);
     const badge = slot._textByFingerprint['data-bind="at-insp-score-badge"'];
-    t.assert(badge === 'Demo data', 'badge reads Demo data when weather key missing');
+    t.assert(badge === 'DEMO', 'badge reads DEMO when weather key missing');
     // User request: the verdict/sub keep showing the real score data — the
     // badge + demo dialog are the only demo signal.
     t.assert(slot._textByFingerprint['data-bind="at-insp-score-verdict"'] === 'Well dialed',

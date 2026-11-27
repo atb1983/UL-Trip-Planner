@@ -199,8 +199,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     + '.fc-empty-body{padding:4px 0;text-align:center}'
     + '.fc-empty-text{font-size:11px;color:var(--text-secondary,#94a3b8);line-height:1.4;margin:0 0 10px}'
     + '.fc-demo-widget{border-color:color-mix(in srgb,var(--warning,#f59e0b) 18%,transparent)}'
-    + '.fc-demo-widget .w-meta.warning{background:rgba(245,158,11,0.22);border:1px solid rgba(245,158,11,0.45);color:var(--warning,#f59e0b);box-shadow:0 0 0 1px rgba(245,158,11,0.08),0 6px 14px rgba(245,158,11,0.18);cursor:pointer;}'
-    + '.fc-demo-widget .w-meta.warning:hover,.fc-demo-widget .w-meta.warning:focus-visible{background:rgba(245,158,11,0.30);border-color:rgba(245,158,11,0.62);color:#fbbf24;}'
+    // The demo capsule is the shared .plugin-demo-badge (painted globally);
+    // only its place in THIS header is widget-local — the header meta slot
+    // pushes right with margin-left:auto, which the capsule does not carry.
+    + '.fc-demo-widget .w-h .plugin-demo-badge{margin-left:auto}'
     + '.fc-mode-switcher{display:inline-flex;align-items:center;padding:2px;background:rgba(255,255,255,0.035);border:1px solid rgba(148,163,184,0.14);border-radius:999px;gap:2px;margin-right:4px;}'
     // margin:0;width:auto;box-sizing:border-box — neutralize the legacy
     // unscoped _forms.css `button { width:100%; padding:20px; margin-top:25px }`
@@ -1979,13 +1981,33 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     return 'unavailable';
   }
 
-  function _setMeta(slotEl, text, className) {
+  // Canonical demo badge (user request: ONE demo badge everywhere). The
+  // header meta slot becomes the same `.plugin-demo-badge` capsule every
+  // demo-aware widget renders — ⚠️ + DEMO, gold, role=button — instead of a
+  // second, plain `.w-meta.warning` text chip reading "Demo data". The label
+  // is the `widget.forecast.demo.badge` dictionary entry ("DEMO").
+  function _setDemoMeta(slotEl) {
     var meta = slotEl && slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-meta"]') : null;
     if (!meta) return;
-    meta.textContent = text;
-    if (meta.classList) {
-      meta.classList.remove('fc-meta-live', 'fc-meta-demo', 'fc-meta-warning', 'warning');
-      if (className) meta.classList.add(className);
+    meta.className = 'plugin-demo-badge';
+    meta.hidden = false;
+    meta.innerHTML = '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> '
+      + _esc(_t('widget.forecast.demo.badge', 'DEMO'));
+  }
+
+  // Demo → live: the slot returns to the header's plain meta chip (hidden),
+  // so a reused mount cannot inherit the demo capsule.
+  function _resetMeta(slotEl) {
+    var meta = slotEl && slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-meta"]') : null;
+    if (!meta) return;
+    meta.className = 'w-meta';
+    meta.innerHTML = '';
+    meta.hidden = true;
+    if (meta.style) meta.style.cursor = '';
+    if (meta.removeAttribute) {
+      meta.removeAttribute('role');
+      meta.removeAttribute('tabindex');
+      meta.removeAttribute('aria-label');
     }
   }
 
@@ -2144,9 +2166,9 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
 
   /** Accessible label for the demo badge, per reason. */
   function _demoBadgeAria(reason) {
-    if (reason === 'location') return _t('widget.forecast.demo.badgeAria.location', 'Demo data — set location');
-    if (reason === 'api-key') return _t('widget.forecast.demo.badgeAria.apiKey', 'Demo data — add API key');
-    return _t('widget.forecast.demo.badgeAria.unavailable', 'Demo data — live data unavailable');
+    if (reason === 'location') return _t('widget.forecast.demo.badgeAria.location', 'DEMO — set location');
+    if (reason === 'api-key') return _t('widget.forecast.demo.badgeAria.apiKey', 'DEMO — add API key');
+    return _t('widget.forecast.demo.badgeAria.unavailable', 'DEMO — live data unavailable');
   }
 
   /**
@@ -2157,7 +2179,6 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
   function _wireDemoBadge(slotEl, reason) {
     var metaEl = slotEl && slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-meta"]') : null;
     if (!metaEl || typeof metaEl.addEventListener !== 'function') return;
-    if (metaEl.style) metaEl.style.cursor = 'pointer';
     if (metaEl.setAttribute) {
       metaEl.setAttribute('role', 'button');
       metaEl.setAttribute('tabindex', '0');
@@ -2247,10 +2268,8 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     slotEl.innerHTML = buildPopulatedTemplate();
     var root = slotEl.querySelector ? slotEl.querySelector('.widget') : null;
     if (root && root.classList) root.classList.add('fc-demo-widget');
-    // Gold "Demo data" badge (shared .w-meta.warning modifier — matches the
-    // Insights/Score demo pattern; the old fc-meta-demo class was never
-    // defined, so the badge fell back to the default cyan accent).
-    _setMeta(slotEl, _t('widget.forecast.demo.badge', 'Demo data'), 'warning');
+    // Gold ⚠️ DEMO capsule — the canonical .plugin-demo-badge.
+    _setDemoMeta(slotEl);
     _renderData(slotEl, _buildDemoWeather());
     _wireModeSwitcher(slotEl);
     _applyTodayHourlyFold(slotEl);
@@ -2351,20 +2370,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
     _clearDemoInteraction(slotEl);
     var root = slotEl && slotEl.querySelector ? slotEl.querySelector('.widget') : null;
     if (root && root.classList) root.classList.remove('fc-demo-widget');
-    // Live data is the default state — no badge needed. Hide the meta
-    // element so the header only shows the title + mode switcher.
-    var meta = slotEl && slotEl.querySelector ? slotEl.querySelector('[data-bind="fc-meta"]') : null;
-    if (meta) meta.hidden = true;
-    // Reset any demo-state chrome left on the badge / notice (a demo → live
-    // transition reuses the same mounted DOM).
-    if (meta) {
-      if (meta.style) meta.style.cursor = '';
-      if (meta.removeAttribute) {
-        meta.removeAttribute('role');
-        meta.removeAttribute('tabindex');
-        meta.removeAttribute('aria-label');
-      }
-    }
+    // Live data is the default state — no badge needed. Reset any demo-state
+    // chrome left on the header badge (a demo → live transition reuses the
+    // same mounted DOM).
+    _resetMeta(slotEl);
     _renderData(slotEl, weather);
     _wireModeSwitcher(slotEl);
     _wireNowFeelExplanation(slotEl);

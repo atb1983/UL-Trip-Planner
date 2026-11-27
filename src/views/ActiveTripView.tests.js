@@ -1993,7 +1993,7 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
   const mjsSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
   tester.assert(/function atWeatherDemoBadge/.test(mjsSrc)
     && /PluginKeyAvailability/.test(mjsSrc) && /computeStatus\('weather'\)/.test(mjsSrc)
-    && /data-gp-action=\"demo-api-keys\"/.test(mjsSrc)
+    && /data-gp-action=\"demo-api-keys\"/.test(mjsSrc) && /badgeLabel', 'DEMO'/.test(mjsSrc)
     && /role=\"button\"/.test(mjsSrc) && /tabindex=\"0\"/.test(mjsSrc)
     && /DemoDataDialog\.open/.test(mjsSrc),
     'atWeatherDemoBadge detects the missing key via the canonical PKA seam + renders the canonical button badge');
@@ -2008,7 +2008,7 @@ tester.group('Group 4-D — hero wx-main shows the demo/API-key badge when the w
   const c1 = buildHeroCanvas();
   s1.window.atHydrateHeroWeather(c1.canvas, { origin: 'Sierra', intensity: 'mod' });
   const demoHtml1 = c1.bySel['#at-hero-wx-demo'] ? c1.bySel['#at-hero-wx-demo'].innerHTML : '';
-  tester.assert(demoHtml1.indexOf('plugin-demo-badge') !== -1 && demoHtml1.indexOf('Demo data') !== -1,
+  tester.assert(demoHtml1.indexOf('plugin-demo-badge') !== -1 && demoHtml1.indexOf('DEMO') !== -1,
     'key missing → wx-main shows the canonical Demo data badge (got "' + demoHtml1 + '")');
   tester.assert(demoHtml1.indexOf('data-gp-action="demo-api-keys"') !== -1 && demoHtml1.indexOf('role="button"') !== -1,
     'badge carries the canonical deep-link action + button role');

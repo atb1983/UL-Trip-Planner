@@ -351,9 +351,9 @@ async function runTests() {
     const badgeText = slot._textByFingerprint['#at-insp-insights-badge'] || '';
     t.assert(['Excellent', 'Good', 'OK', 'Careful', 'Avoid'].indexOf(badgeText) !== -1,
       'badge reads a 5-level valuation word (got "' + badgeText + '")');
-    t.assert(badgeText !== 'Live data' && badgeText !== 'Demo data',
+    t.assert(badgeText !== 'Live data' && badgeText !== 'DEMO',
       'data-quality labels are gone from the badge (got "' + badgeText + '")');
-    t.assert(slot._innerHTML.indexOf('Live data') === -1 && slot._innerHTML.indexOf('Demo data') === -1,
+    t.assert(slot._innerHTML.indexOf('Live data') === -1 && slot._innerHTML.indexOf('DEMO') === -1,
       'no data-quality badge text remains in the panel');
   });
 

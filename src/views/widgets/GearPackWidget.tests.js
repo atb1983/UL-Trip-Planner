@@ -15580,8 +15580,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const slotA = buildMockSlot();
     sbA.sandbox.window.mountGearPackWidget(slotA);
 
-    t.assert(slotA._innerHTML.indexOf('Demo data') !== -1,
-      'weather plugin disabled → Demo data badge rendered');
+    t.assert(slotA._innerHTML.indexOf('DEMO') !== -1,
+      'weather plugin disabled → DEMO badge rendered');
     t.assert(slotA._innerHTML.indexOf('Weather off') !== -1,
       'weather briefing explains weather plugin is disabled (condensed: Weather off)');
     // Condensed advisory (user request: "we already have the demo badge"):
@@ -15624,8 +15624,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const slotB = buildMockSlot();
     sbB.sandbox.window.mountGearPackWidget(slotB);
 
-    t.assert(slotB._innerHTML.indexOf('Demo data') !== -1,
-      'API key missing → Demo data badge rendered');
+    t.assert(slotB._innerHTML.indexOf('DEMO') !== -1,
+      'API key missing → DEMO badge rendered');
     t.assert(slotB._innerHTML.indexOf('No weather key') !== -1,
       'weather briefing explains API key is missing (condensed: No weather key)');
     // Condensed advisory: the demo badge (opens the shared demo dialog →

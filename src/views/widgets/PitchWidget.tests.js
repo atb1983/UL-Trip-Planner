@@ -396,10 +396,12 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    t.assert(slot._innerHTML.indexOf('Demo data') !== -1,
-      'badge reads Demo data when the weather key is missing');
+    t.assert(slot._innerHTML.indexOf('class="plugin-demo-badge"') !== -1 &&
+             slot._innerHTML.indexOf('plugin-demo-badge-icon') !== -1 &&
+             slot._innerHTML.indexOf('> DEMO</span>') !== -1,
+      'badge is the canonical ⚠️ DEMO .plugin-demo-badge capsule');
     t.assert(slot._innerHTML.indexOf('role="button"') !== -1 &&
-             slot._innerHTML.indexOf('aria-label="Demo data — add API key"') !== -1,
+             slot._innerHTML.indexOf('aria-label="DEMO — add API key"') !== -1,
       'Demo badge is a keyboard-accessible API-key CTA');
     t.assert(slot._innerHTML.indexOf('<div class="pw-score-ring">') === -1,
       'no fabricated score is rendered without live weather');
@@ -420,8 +422,8 @@ async function runTests() {
       'no-data title explains why the pitch score is unavailable');
     t.assert(slot._innerHTML.indexOf('Connect live weather data') !== -1,
       'no-data body explains the required source');
-    t.assert(slot._innerHTML.indexOf('No data') !== -1 && slot._innerHTML.indexOf('Demo data') === -1,
-      'a data gap reads No data — never Demo data (user request 2026-11-25)');
+    t.assert(slot._innerHTML.indexOf('No data') !== -1 && slot._innerHTML.indexOf('DEMO') === -1,
+      'a data gap reads No data — never the DEMO capsule (user request 2026-11-25)');
     t.assert(slot._innerHTML.indexOf('<div class="pw-score-ring">') === -1,
       'no score ring is rendered without live weather');
     t.assert(slot._innerHTML.indexOf('Lake Serene Shore') === -1,
@@ -436,8 +438,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountPitchWidget(slot);
-    t.assert(slot._innerHTML.indexOf('Demo data') === -1,
-      'live weather keeps the grade badge (not demo labels)');
+    t.assert(slot._innerHTML.indexOf('class="plugin-demo-badge"') === -1,
+      'live weather keeps the grade badge (not the demo capsule)');
     t.assert(slot._innerHTML.indexOf('Excellent') !== -1,
       'calm live conditions render the Excellent grade');
   });

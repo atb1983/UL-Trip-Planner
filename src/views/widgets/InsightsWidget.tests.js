@@ -327,7 +327,7 @@ async function runTests() {
     const badgeText = slot._textByFingerprint['#ov-insight-badge'] || '';
     t.assert(['Excellent', 'Good', 'OK', 'Careful', 'Avoid'].indexOf(badgeText) !== -1,
       'badge reads a valuation word (got "' + badgeText + '")');
-    t.assert(badgeText !== 'Live data' && badgeText !== 'Demo data',
+    t.assert(badgeText !== 'Live data' && badgeText !== 'DEMO',
       'the data-source label is gone from the badge (got "' + badgeText + '")');
     // Direct seam check: severity profile → valuation mapping.
     const val = sb.sandbox.window.InsightsWidgetAdvisories.valuation;

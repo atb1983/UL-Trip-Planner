@@ -450,9 +450,9 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
   function _demoBadgeHtml() {
     if (!_isDemoMode()) return '';
     return '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
-      ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'Demo data — add API key')) + '"' +
+      ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'DEMO — add API key')) + '"' +
       ' title="' + _esc(_t('widget.forecastFull.demoTitle', 'Weather API key required for live data — showing demo data. Click to manage API keys')) + '">' +
-      '<span class="plugin-demo-badge-icon" aria-hidden="true">' + _ico('svgAlert') + '</span> ' + _esc(_t('widget.forecast.demo.badge', 'Demo data')) + '</span>';
+      '<span class="plugin-demo-badge-icon" aria-hidden="true">' + _ico('svgAlert') + '</span> ' + _esc(_t('widget.forecast.demo.badge', 'DEMO')) + '</span>';
   }
 
   // Informational dashboard pill (user request): when the compact widget

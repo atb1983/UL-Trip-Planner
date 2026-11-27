@@ -227,7 +227,7 @@ const tester = new SimpleTester();
     sandbox.mountWeatherTimelineWidget(slot);
 
     t.assert(slot.innerHTML.includes('plugin-demo-badge'), 'Renders the canonical .plugin-demo-badge demo badge when weather key is missing');
-    t.assert(slot.innerHTML.includes('Demo data'), 'Badge carries the canonical Demo data label');
+    t.assert(slot.innerHTML.includes('> DEMO</span>'), 'Badge carries the canonical DEMO label');
     t.assert(slot.innerHTML.includes('plugin-demo-badge'), 'Badge uses the canonical .plugin-demo-badge (Forecast canon)');
     t.assert(slot.innerHTML.includes('data-gp-action="demo-api-keys"'), 'Badge uses the canonical data-gp-action="demo-api-keys" action seam');
     t.assert(!slot.innerHTML.includes('wt-demo-banner') && !slot.innerHTML.includes('DEMO MODE'), 'Legacy body demo banner removed');

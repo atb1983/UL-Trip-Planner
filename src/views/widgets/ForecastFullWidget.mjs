@@ -456,10 +456,10 @@ import { WEATHER_HAZARD_CARD_CSS, weatherHazardListHtml, wireWeatherHazardCards,
       // card): gold capsule with ⚠ icon, deep-links to the API-key config.
       // Wired in _render (click + Enter/Space → _openFullApiKeySetup).
       badgeHtml = '<span class="plugin-demo-badge" data-gp-action="demo-api-keys" role="button" tabindex="0"' +
-        ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'Demo data — add API key')) + '"' +
+        ' aria-label="' + _esc(_t('widget.forecastFull.demoAria', 'DEMO — add API key')) + '"' +
         ' title="' + _esc(_t('widget.forecastFull.demoTitle', 'Weather API key required for live data — showing demo data. Click to manage API keys')) + '">' +
         '<span class="plugin-demo-badge-icon" aria-hidden="true">&#9888;&#65039;</span> ' +
-        _esc(_t('widget.forecastFull.demoBadge', 'Demo data')) +
+        _esc(_t('widget.forecastFull.demoBadge', 'DEMO')) +
         '</span>';
     } else if (hOpts.noWeather) {
       badgeHtml = '<span class="w-meta fcf-meta-nodata">⚠ ' +
