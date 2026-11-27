@@ -1713,8 +1713,11 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
             if (whenMs != null) {
               var wd = new Date(whenMs);
               if (!isNaN(wd.getTime())) {
-                try { label = wd.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); }
-                catch (_) { label = String(wd.getHours()).padStart(2, '0') + ':00'; }
+                try { label = wd.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+                catch (_) {
+                  var _mon = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][wd.getMonth()] || '';
+                  label = _mon + ' ' + wd.getDate() + ', ' + String(wd.getHours()).padStart(2, '0') + ':00';
+                }
               }
             }
             if (!label && hslot.time != null) label = String(hslot.time);

@@ -992,8 +992,8 @@
   .td-wind-hourly { display: grid; gap: 8px; }
   .td-wind-hourly-title { font: 700 12px/1.2 'Sora','Inter',sans-serif; color: var(--text-secondary,#94a3b8); }
   .td-wind-hourly-list { display: grid; gap: 8px; max-height: 240px; overflow: auto; padding-right: 2px; }
-  .td-wind-hour-row { display: grid; grid-template-columns: 54px 1fr 72px 56px; gap: 10px; align-items: center; font: 600 12px/1.2 'Inter',sans-serif; }
-  .td-wind-hour-time { color: var(--text-secondary,#94a3b8); }
+  .td-wind-hour-row { display: grid; grid-template-columns: 112px 1fr 72px 56px; gap: 10px; align-items: center; font: 600 12px/1.2 'Inter',sans-serif; }
+  .td-wind-hour-time { color: var(--text-secondary,#94a3b8); white-space: nowrap; font-size: 11px; }
   .td-wind-hour-bar { height: 8px; border-radius: 999px; background: rgba(148,163,184,0.12); overflow: hidden; }
   .td-wind-hour-bar > i { display:block; height:100%; border-radius:999px; background: linear-gradient(90deg,#34d399,#fbbf24,#f87171); }
   .td-wind-hour-speed { text-align: right; color: var(--text-primary,#f8fafc); font-variant-numeric: tabular-nums; }
@@ -1001,7 +1001,7 @@
   @media (max-width: 560px) {
     .td-wind-hero { grid-template-columns: 1fr; justify-items: center; }
     .td-wind-stats { width: 100%; grid-template-columns: 1fr 1fr; }
-    .td-wind-hour-row { grid-template-columns: 48px 1fr 64px 48px; gap: 8px; }
+    .td-wind-hour-row { grid-template-columns: 96px 1fr 64px 44px; gap: 8px; }
   }
 
   /* Demo vs live chrome (weather plugin off / no API key) */
