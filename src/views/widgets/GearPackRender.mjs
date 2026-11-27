@@ -1442,30 +1442,9 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     }
     if (s.carryWt > targetG) {
       out.kind = 'over';
-      // Name the heaviest carried item when it is worth naming — "swap
-      // something" is only advice if the reader knows what.
-      var heaviest = null;
-      for (var h = 0; h < list.length; h++) {
-        var c = list[h];
-        if (!c) continue;
-        if (!packed || !_packedKeyHas(_packedKeySet(packed), c.name)) continue;
-        // THE SAME classifier the summary above just bucketed with. This filter
-        // used to re-derive the worn/consumable rule from `weightType`/`isWorn`
-        // alone, so it could nominate as "heaviest carry" an item the summary
-        // had counted as WORN — the advisory named a jacket you are wearing as
-        // the thing to swap out. One answer, asked once.
-        if (_rowCountsAs(c.name, c) === 'carry' && (!heaviest || c.weight > heaviest.weight)) heaviest = c;
-      }
-      if (heaviest && heaviest.weight >= 400) {
-        out.chip = '<div class="gp-bp-chip gp-bp-chip--amber"><span class="ic">&#128161;</span>' +
-          '<span><b>' + _esc(_tR('widget.gearPack.advisory.heaviest', 'Heaviest carry:')) + '</b> ' +
-          '<em>' + _esc(heaviest.name) + '</em> (' + _fmtWt(heaviest.weight) + '). ' +
-          _esc(_tR('widget.gearPack.advisory.swapHint', 'Swapping it can dial your BPW.')) + '</span></div>';
-      } else {
-        out.chip = '<div class="gp-bp-chip gp-bp-chip--warn"><span class="ic">&#9888;&#65039;</span>' +
-          '<span><b>' + _esc(_bpTargetText('widget.gearPack.advisory.overTarget', 'Over the {target} kg target:', targetKg)) + '</b> ' +
-          _esc(_tR('widget.gearPack.advisory.overTargetHint', 'move non-essential items or swap to lighter alternatives.')) + '</span></div>';
-      }
+      out.chip = '<div class="gp-bp-chip gp-bp-chip--warn"><span class="ic">&#9888;&#65039;</span>' +
+        '<span><b>' + _esc(_bpTargetText('widget.gearPack.advisory.overTarget', 'Over the {target} kg target:', targetKg)) + '</b> ' +
+        _esc(_tR('widget.gearPack.advisory.overTargetHint', 'move non-essential items or swap to lighter alternatives.')) + '</span></div>';
     }
     return out;
   }
