@@ -165,7 +165,20 @@
   border: 1px solid rgba(255, 255, 255, 0.07);
   font-size: 16px;
   line-height: 1;
+  color: var(--text-secondary, #94a3b8);
 }
+.notif-feed-item-icon .ul-ico-svg,
+.notif-feed-upcoming-ico .ul-ico-svg { display: block; }
+.notif-feed-item-icon.is-tint-accent,
+.notif-feed-upcoming-ico.is-tint-accent { color: var(--accent, #06b6d4); background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.2); }
+.notif-feed-item-icon.is-tint-success,
+.notif-feed-upcoming-ico.is-tint-success { color: var(--success, #10b981); background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.2); }
+.notif-feed-item-icon.is-tint-warning,
+.notif-feed-upcoming-ico.is-tint-warning { color: var(--warning, #f59e0b); background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.2); }
+.notif-feed-item-icon.is-tint-critical,
+.notif-feed-upcoming-ico.is-tint-critical { color: var(--critical, #ef4444); background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.2); }
+.notif-feed-item-icon.is-tint-info,
+.notif-feed-upcoming-ico.is-tint-info { color: #38bdf8; background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.2); }
 .notif-feed-item-body {
   min-width: 0;
 }
@@ -371,7 +384,10 @@
   height: 28px;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
   font-size: 14px;
+  line-height: 0;
+  color: var(--text-secondary, #94a3b8);
 }
 .notif-feed-upcoming-body {
   min-width: 0;

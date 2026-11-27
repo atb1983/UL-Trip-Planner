@@ -69,7 +69,42 @@ var _notifIcon = function _notifIcon(name) {
   return window.globalIconSpan
     ? window.globalIconSpan(name, 'notif-cfg-group-action-ico')
     : '<span class="ul-ico notif-cfg-group-action-ico" aria-hidden="true">' + (window.UL_ICONS[name] || '') + '</span>';
-}
+};
+
+var _notifCfgSvg = function _notifCfgSvg(name, size) {
+  var s = size || 18;
+  var paths = {
+    bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path>',
+    moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>',
+    search: '<circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path>',
+    lock: '<rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 1 1 8 0v3"></path>',
+    trip: '<path d="M3 12h18"></path><path d="M12 3l9 9-9 9-9-9 9-9z"></path>',
+    weather: '<path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"></path>',
+    celestial: '<path d="M12 2l2.4 4.8L20 8l-4 3.9.9 5.6-4.9-2.6-4.9 2.6.9-5.6-4-3.9 5.6-1.2z"></path>',
+    progress: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><path d="M4 22v-7"></path>'
+  };
+  return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (paths[name] || paths.bell) + '</svg>';
+};
+
+var _notifCfgTypeIcon = function _notifCfgTypeIcon(type, size) {
+  var map = {
+    severeWeather: { svg: '<path d="M13 2 4.5 13H11l-1 9 9.5-11H13z"></path>', tint: 'critical' },
+    tempExtreme: { svg: '<path d="M14 14.76V5a2 2 0 1 0-4 0v9.76a4 4 0 1 0 4 0z"></path><path d="M10 9h4"></path>', tint: 'warning' },
+    freezeWatch: { svg: '<path d="M12 2v20M4.93 4.93l14.14 14.14M2 12h20M4.93 19.07 19.07 4.93"></path>', tint: 'info' },
+    precipitation: { svg: '<path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"></path><path d="M8 19v2M12 17v4M16 19v2"></path>', tint: 'info' },
+    lightningRisk: { svg: '<path d="M13 2 4.5 13H11l-1 9 9.5-11H13z"></path>', tint: 'warning' },
+    departure: { svg: '<path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path>', tint: 'accent' },
+    tripDay: { svg: '<rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path>', tint: 'accent' },
+    eventReminder: { svg: '<circle cx="12" cy="13" r="7"></circle><path d="M12 10v3l2 2"></path><path d="M5 3 2 6M22 6l-3-3"></path>', tint: 'warning' },
+    missionComplete: { svg: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><path d="M4 22v-7"></path>', tint: 'success' },
+    meteorShower: { svg: '<path d="M12 2l2.4 4.8L20 8l-4 3.9.9 5.6-4.9-2.6-4.9 2.6.9-5.6-4-3.9 5.6-1.2z"></path>', tint: 'info' },
+    waterApproach: { svg: '<path d="M12 2C8 7 5 10.5 5 14a7 7 0 1 0 14 0c0-3.5-3-7-7-12z"></path>', tint: 'info' },
+    achievementUnlock: { svg: '<circle cx="12" cy="8" r="5"></circle><path d="M8.21 13.89 7 23l5-3 5 3-1.21-9.11"></path>', tint: 'warning' }
+  };
+  var info = map[type] || { svg: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path>', tint: 'accent' };
+  var s = size || 18;
+  return { tint: info.tint, html: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + info.svg + '</svg>' };
+};
 
 // Attribute-value escaper for the row markup below. A TEXT attribute is TEXT,
 // never markup (AGENTS.md §3.6): interpolating an HTML fragment into `title=`
@@ -186,11 +221,11 @@ function _isPluginEnabled(pid) {
 // stay together. Only wired/supported notification types are shown when a
 // wired-types registry is available.
 var _NOTIF_CATEGORY_META = {
-  trip:      { id: 'trip',      label: 'Trip & reminders',      icon: '🚀', order: 1 },
-  weather:   { id: 'weather',   label: 'Weather & conditions',  icon: '🌤️', order: 2 },
-  celestial: { id: 'celestial', label: 'Sky & celestial',       icon: '🌌', order: 3 },
-  progress:  { id: 'progress',  label: 'Progress & milestones', icon: '🏁', order: 4 },
-  other:     { id: 'other',     label: 'Other alerts',          icon: '🔔', order: 5 }
+  trip:      { id: 'trip',      labelKey: 'notif.cfg.category.trip',      label: 'Trip & reminders',      iconName: 'trip',      tint: 'accent',  order: 1 },
+  weather:   { id: 'weather',   labelKey: 'notif.cfg.category.weather',   label: 'Weather & conditions',  iconName: 'weather',   tint: 'info',    order: 2 },
+  celestial: { id: 'celestial', labelKey: 'notif.cfg.category.celestial', label: 'Sky & celestial',       iconName: 'celestial', tint: 'info',    order: 3 },
+  progress:  { id: 'progress',  labelKey: 'notif.cfg.category.progress',  label: 'Progress & milestones', iconName: 'progress',  tint: 'success', order: 4 },
+  other:     { id: 'other',     labelKey: 'notif.cfg.category.other',     label: 'Other alerts',          iconName: 'bell',      tint: 'accent',  order: 5 }
 };
 
 var _NOTIF_TYPE_CATEGORY = {
@@ -261,7 +296,7 @@ function _buildGroupedSections() {
 
   var categoryMap = {};
   ordered.forEach(function (id) {
-    categoryMap[id] = _NOTIF_CATEGORY_META[id] || { id: id, label: id, icon: '🔔' };
+    categoryMap[id] = _NOTIF_CATEGORY_META[id] || { id: id, labelKey: '', label: id, iconName: 'bell', tint: 'accent' };
   });
 
   return { groups: groups, ordered: ordered, pluginMap: categoryMap };
@@ -310,7 +345,9 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     var types = grouped.groups[cid];
     if (!types || types.length === 0) return;
 
-    var cat = grouped.pluginMap[cid] || { label: cid, icon: '🔔' };
+    var cat = grouped.pluginMap[cid] || { labelKey: '', label: cid, iconName: 'bell', tint: 'accent' };
+    var catLabel = cat.labelKey ? _t(cat.labelKey, cat.label || cid) : (cat.label || cid);
+    var catIcon = _notifCfgSvg(cat.iconName || 'bell', 16);
 
     var groupTotal = types.length;
     var groupOn = 0;
@@ -329,8 +366,8 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     var sectionHtml = ''
       + '<div class="notif-cfg-group" data-notif-group="' + cid + '">'
       + '<div class="notif-cfg-plugin-header">'
-      +   '<span class="notif-cfg-plugin-icon" aria-hidden="true">' + (cat.icon || '🔔') + '</span>'
-      +   '<span class="notif-cfg-plugin-name">' + _escAttr(cat.label || cid) + '</span>'
+      +   '<span class="notif-cfg-plugin-icon is-tint-' + _escAttr(cat.tint || 'accent') + '" aria-hidden="true">' + catIcon + '</span>'
+      +   '<span class="notif-cfg-plugin-name">' + _escAttr(catLabel) + '</span>'
       +   '<span class="notif-cfg-group-count">' + groupOn + '/' + groupTotal + '</span>'
       + '</div>'
       + (groupTotal > 0 ? '<div class="notif-cfg-group-actions">'
@@ -341,17 +378,20 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     types.forEach(function (def) {
       var prefKey = 'notif_' + def.type;
       var on = prefs[prefKey] !== undefined ? prefs[prefKey] !== false : def.defaultOn !== false;
+      var typeLabel = def.labelKey ? _t(def.labelKey, def.label || '') : (def.label || '');
+      var typeDesc = def.descKey ? _t(def.descKey, def.desc || '') : (def.desc || '');
       // data-search = lowercased label + desc haystack (same convention as
       // GearCloset's cards) so the filter matches name OR description.
-      var searchHay = String(def.label + ' ' + (def.desc || '')).toLowerCase().replace(/"/g, '&quot;');
+      var searchHay = String(typeLabel + ' ' + typeDesc).toLowerCase().replace(/"/g, '&quot;');
+      var typeIcon = _notifCfgTypeIcon(def.type, 18);
       sectionHtml += ''
         + '<div class="notif-cfg-row" data-notif-row="' + prefKey + '" data-search="' + searchHay + '">'
-        +   '<span class="notif-cfg-row-icon" aria-hidden="true">' + (def.icon || '🔔') + '</span>'
+        +   '<span class="notif-cfg-row-icon is-tint-' + _escAttr(typeIcon.tint) + '" aria-hidden="true">' + typeIcon.html + '</span>'
         +   '<div class="notif-cfg-body">'
-        +     '<div class="notif-cfg-title">' + _escAttr(def.label || '') + '</div>'
-        +     '<div class="notif-cfg-desc">' + _escAttr(def.desc || '') + '</div>'
+        +     '<div class="notif-cfg-title">' + _escAttr(typeLabel) + '</div>'
+        +     '<div class="notif-cfg-desc">' + _escAttr(typeDesc) + '</div>'
         +   '</div>'
-        +   '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="' + prefKey + '" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + _escAttr(def.label || '') + '"' + (masterOn ? '' : ' disabled') + '></button>'
+        +   '<button type="button" role="switch" class="pref-switch notif-cfg-switch" data-notif-key="' + prefKey + '" aria-checked="' + (on ? 'true' : 'false') + '" aria-label="' + _escAttr(typeLabel) + '"' + (masterOn ? '' : ' disabled') + '></button>'
         + '</div>';
     });
 
@@ -363,9 +403,9 @@ function _notificationsConfigBuildBodyHtml(note, quietHours) {
     + '<div class="notif-cfg">'
     +   '<div class="cfg-save-badge" data-cfg-save-badge hidden></div>'
     +   '<div class="notif-cfg-head notif-cfg-master-card">'
-    +     '<span class="notif-cfg-head-icon" aria-hidden="true">🔔</span>'
-    +   '<div class="notif-cfg-head-copy">'
-    +       '<div class="notif-cfg-head-title">Notifications</div>'
+    +     '<span class="notif-cfg-head-icon is-tint-accent" aria-hidden="true">' + _notifCfgSvg('bell', 20) + '</span>'
+    +     '<div class="notif-cfg-head-copy">'
+    +       '<div class="notif-cfg-head-title">' + _escAttr(_t('notif.cfg.title', 'Notifications')) + '</div>'
     +       '<div class="notif-cfg-head-desc">' + _t('notif.cfg.masterDesc', 'In-app feed and toasts work without browser permission.') + '</div>'
     +     '</div>'
     +     '<div class="notif-cfg-head-actions">'
@@ -390,10 +430,10 @@ var _notificationsConfigFlashSave = function _notificationsConfigFlashSave(scope
   if (badge._cfgSaveTimer) { clearTimeout(badge._cfgSaveTimer); badge._cfgSaveTimer = null; }
   badge.hidden = false;
   badge.setAttribute('data-state', 'saving');
-  badge.textContent = '⏳ Saving…';
+  badge.innerHTML = '<span class="cfg-save-badge-ico" aria-hidden="true">' + _notifCfgSvg('bell', 12) + '</span><span>' + _escAttr(_t('notif.cfg.saving', 'Saving…')) + '</span>';
   badge._cfgSaveTimer = setTimeout(function () {
     badge.setAttribute('data-state', 'saved');
-    badge.textContent = '✓ Saved';
+    badge.innerHTML = '<span class="cfg-save-badge-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg></span><span>' + _escAttr(_t('notif.cfg.saved', 'Saved')) + '</span>';
     badge._cfgSaveTimer = setTimeout(function () { badge.hidden = true; }, 1400);
   }, 250);
 };
@@ -403,9 +443,9 @@ var _notificationsConfigFlashSave = function _notificationsConfigFlashSave(scope
 // it only appears when the filter excludes everything.
 function _notificationsConfigSearchBox() {
   return '<div class="notif-cfg-search">'
-    + '<span class="notif-cfg-search-icon" aria-hidden="true">🔍</span>'
+    + '<span class="notif-cfg-search-icon" aria-hidden="true">' + _notifCfgSvg('search', 16) + '</span>'
     + '<input type="search" class="notif-cfg-search-input" data-notif-search placeholder="' + _t('notif.search.placeholder', 'Search notifications…') + '" aria-label="' + _t('notif.search.label', 'Search notifications') + '" autocomplete="off">'
-    + '<button type="button" class="notif-cfg-search-clear" data-notif-search-clear hidden aria-label="' + _t('notif.search.clear', 'Clear search') + '">×</button>'
+    + '<button type="button" class="notif-cfg-search-clear" data-notif-search-clear hidden aria-label="' + _t('notif.search.clear', 'Clear search') + '"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12"></path><path d="M18 6 6 18"></path></svg></button>'
     + '</div>';
 }
 
@@ -413,16 +453,16 @@ function notificationsConfigPanelMount(slotEl) {
   if (!slotEl) return;
   // Keep notification categories visible even when individual plugin sources
   // vary; this gives users a consistent safety/planning/engagement grouping.
-  var categoryStatus = '<div class="notif-category-status">Safety and planning alerts stay available offline when already scheduled.</div>';
+  var categoryStatus = '<div class="notif-category-status">' + _escAttr(_t('notif.cfg.categoryStatus', 'Safety and planning alerts stay available offline when already scheduled.')) + '</div>';
   // Plugin-level gate: if the notifications plugin is disabled, show a
   // disabled message instead of the config UI.
   var notificationsPluginEnabled = true;
   try { notificationsPluginEnabled = localStorage.getItem('plugin_notifications') !== 'false'; } catch (_) {}
   if (!notificationsPluginEnabled) {
     slotEl.innerHTML = '<div class="notif-cfg notif-cfg-locked">'
-      + '<div class="notif-cfg-locked-icon" aria-hidden="true">🔒</div>'
-      + '<div class="notif-cfg-locked-title">Notifications Disabled</div>'
-      + '<div class="notif-cfg-locked-desc">Enable the Notifications plugin in Preferences to configure alerts.</div>'
+      + '<div class="notif-cfg-locked-icon is-tint-warning" aria-hidden="true">' + _notifCfgSvg('lock', 28) + '</div>'
+      + '<div class="notif-cfg-locked-title">' + _escAttr(_t('notif.cfg.lockedTitle', 'Notifications disabled')) + '</div>'
+      + '<div class="notif-cfg-locked-desc">' + _escAttr(_t('notif.cfg.lockedDesc', 'Enable the Notifications plugin in Preferences to configure alerts.')) + '</div>'
       + '</div>';
     return;
   }
@@ -435,7 +475,7 @@ function notificationsConfigPanelMount(slotEl) {
   // trap).
   var quietHoursHtml = '<div class="notif-quiet-hours" aria-labelledby="notif-quiet-hours-title">'
     + '<div class="notif-quiet-hours-head">'
-    +   '<span class="notif-quiet-hours-icon" aria-hidden="true">🌙</span>'
+    +   '<span class="notif-quiet-hours-icon is-tint-info" aria-hidden="true">' + _notifCfgSvg('moon', 18) + '</span>'
     +   '<div class="notif-quiet-hours-copy">'
     +     '<label id="notif-quiet-hours-title">' + _t('notif.quiet.title', 'Quiet hours') + '</label>'
     +     '<p class="notif-quiet-hours-hint">' + _t('notif.quiet.hint', 'No alerts are delivered between these hours.') + '</p>'
