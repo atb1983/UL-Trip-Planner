@@ -1325,7 +1325,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       if (rowCounts && Object.prototype.hasOwnProperty.call(rowCounts, cat)) return rowCounts[cat];
       return (categorized[cat] || []).length;
     };
-    var tabsHtml = '<button type="button" class="cat-tab' + (activeFilter === 'all' ? ' active' : '') + '" data-gp-filter-cat="all">All Categories <span class="tab-count" id="countAll">' + totalCount + '</span></button>';
+    // "All Categories" is COPY, not a category key (user report 2026-11-27:
+    // on a Spanish screen it was the only English word left in the strip — the
+    // category tabs had already been translated around it).
+    var tabsHtml = '<button type="button" class="cat-tab' + (activeFilter === 'all' ? ' active' : '') + '" data-gp-filter-cat="all">'
+      + _esc(_tR('widget.gearpack.allCategories', 'All Categories'))
+      + ' <span class="tab-count" id="countAll">' + totalCount + '</span></button>';
     for (var i = 0; i < catNames.length; i++) {
       var cn = catNames[i];
       var count = countFor(cn);

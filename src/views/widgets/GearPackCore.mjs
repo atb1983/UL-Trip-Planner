@@ -7355,10 +7355,28 @@ function _scanTripTemps(dayArr, draft) {
     }
     list.push(entry);
   }
+  /** A category's display label, in the UI's language.
+   *
+   *  The canonical key ('Clothing', 'Cook & Hydration') is a STORAGE word, not
+   *  copy: printing it on a Spanish screen left the pack's group headers and
+   *  filter tabs in English while every other word was translated (user report
+   *  2026-11-27: "translate"). `gear.category.*` is the catalog GearClosetWidget
+   *  and the optimizer already read — one vocabulary, one place. The slug rule
+   *  is the same (`Cook & Hydration` → cook_hydration), and an unmapped category
+   *  keeps its canonical label rather than showing a key.
+   */
   function _catLabel(cat) {
     var tx = _tax();
-    if (tx) return tx.label(cat);
-    return String(cat || '');
+    var raw = tx ? tx.label(cat) : String(cat || '');
+    var key = 'gear.category.' + String(raw || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+    var translated = '';
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        translated = window.globalT(key) || '';
+      }
+    } catch (_) { translated = ''; }
+    if (translated && translated !== key) return translated;
+    return raw;
   }
   // Backpack IS a taxonomy category now (GearTaxonomy.BACKPACK — it was
   // `Essentials 🧭>Pack`, user request), so its emoji/teal pair comes from that
