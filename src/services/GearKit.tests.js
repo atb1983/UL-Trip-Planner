@@ -3062,6 +3062,36 @@ function run() {
       'sunWindowMinutes reads ' + JSON.stringify(Object.keys(shape)) + ' (got ' + JSON.stringify(sun) + ')');
   }
 
+  // ── A DARK DAY TRIP ASKS FOR THE LAMP THE DAY SHAPE TRIMS ────────────────
+  // User request: "if the trip starts or finished (or overnight) trip we need
+  // to include a headlamp as a recommendation". The clock is a fact the LENGTH
+  // cannot carry, so the trip that runs into the dark gets its own shape: the
+  // day plan (no Sleep, no Shelter, no kitchen) that keeps Essentials' lamp.
+  const dayShapePlan = (shape) => k.strategyPlan('recommended',
+    { tempKey: 'range12_15', activity: 'hiking', shape: shape, weather: 'clear' });
+  const plainDayPlan = dayShapePlan('day');
+  const darkDayPlan = dayShapePlan('day-dark');
+  assert.ok(!plainDayPlan.categories.Essentials.suggestions.some((s) => s.layer === 'light'),
+    'a plain day trip is offered no headlamp (today’s behaviour)');
+  assert.ok(plainDayPlan.categories.Essentials.required.req.indexOf('light') === -1,
+    'and the ladder does not require one');
+  assert.ok(darkDayPlan.categories.Essentials.suggestions.some((s) => s.layer === 'light'),
+    'a day trip that runs into the dark IS offered one');
+  assert.ok(darkDayPlan.categories.Essentials.required.req.indexOf('light') !== -1,
+    'and the ladder keeps it, so the pack and the optimizer agree');
+  assert.equal(darkDayPlan.shapeKey, 'day-dark', 'the shape is echoed back on the plan');
+  assert.equal(darkDayPlan.categories.Sleep.inShape, false,
+    'the dark end does not turn the day trip into a night out (no Sleep)');
+  assert.equal(darkDayPlan.categories.Shelter.inShape, false, '…nor a shelter');
+  assert.equal(darkDayPlan.categories['Cook & Hydration'].required.req.indexOf('stove'), -1,
+    '…nor a kitchen: the inherited day trim still applies');
+  assert.ok(dayShapePlan('overnight').categories.Essentials.suggestions.some((s) => s.layer === 'light'),
+    'an overnight trip still gets its lamp');
+  assert.equal(k.categoryInShape('Essentials', 'day-dark'), true,
+    'the shape gate keeps the Essentials category');
+  assert.equal(k.consumableLoad({ shape: 'day-dark', tempKey: 'range12_15', days: 1 }).days, 1,
+    'a dark day is still ONE day of food and water');
+
   // ── Waterproof pack kit is HIKING kit ─────────────────────────────────────
   // User request: "recommend waterproof pack liner or and waterproof pack cover
   // only for hiking, and do it for walking only if it rains" + "in ultralight
