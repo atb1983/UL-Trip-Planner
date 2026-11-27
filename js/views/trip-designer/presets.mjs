@@ -208,6 +208,23 @@ globalThis.tdRenderPresetInfoRows = function tdRenderPresetInfoRows(info) {
   return html;
 };
 
+// A popover row's label, ready to take its value after one ': '.
+//
+// The catalog carries these labels WITH their colon and space ('Viaje: '),
+// because the static chips' English `data-preset-info` lines are matched by
+// prefix ('Trip: Day Hike') and rewritten in place. The dynamic chips build
+// their rows the other way round — label, then ': ', then the value — so using
+// the catalog value verbatim produced "Viaje: : Último viaje" on every row of
+// every suggestion's popover. One helper strips whatever trailing punctuation
+// the label carries, so either shape renders one colon (user report
+// 2026-11-27).
+function _tdPresetInfoLabel(key, fallback) {
+  var v = (typeof tdI18nText === 'function') ? tdI18nText(key, fallback) : fallback;
+  var s = String(v == null ? '' : v);
+  if (!s.trim()) s = String(fallback || '');
+  return s.replace(/[\s:\u00B7]+$/, '');
+}
+
 globalThis.tdLocalizePresetInfoLine = function tdLocalizePresetInfoLine(line) {
   if (typeof line !== 'string') return line;
   var prefixMap = [
@@ -851,6 +868,103 @@ globalThis.tdApplyIdeasGate = function tdApplyIdeasGate(canvasEl) {
   }
   return state;
 };
+
+// ── The idea templates are DATA; this is where the data becomes copy ─────────
+//
+// The per-activity templates below are authored in English because they are
+// ranked, rotated and keyword-matched as data (`_kwScore` matches 'sunset',
+// 'long', 'weekend'… against the user's own trip names). Their NAMES and THEME
+// words are user-facing copy, though, so they resolve through the flat catalog.
+//
+// Both callers already asked for this seam — the idea builder and the chip
+// renderer each guarded `typeof _tdLocalizePresetTemplateText === 'function'` —
+// but the function itself was never defined, so every personalized chip dealt
+// its template's English name and theme into a Spanish row (user report
+// 2026-11-27: "Caminar · 2-3h · 5km" under the title "Easy Walk").
+var TD_PRESET_TEMPLATE_SLUGS = {
+  'quick run': 'quickRun',
+  'easy pace run': 'easyPaceRun',
+  '5k run': 'run5k',
+  'fartlek training': 'fartlekTraining',
+  '10k run': 'run10k',
+  'training run': 'trainingRun',
+  'sunrise run': 'sunriseRun',
+  'half marathon': 'halfMarathon',
+  'easy spin': 'easySpin',
+  'coffee ride': 'coffeeRide',
+  'commute ride': 'commuteRide',
+  'hill intervals': 'hillIntervals',
+  '30k ride': 'ride30k',
+  'sunrise ride': 'sunriseRide',
+  'training ride': 'trainingRide',
+  'long ride': 'longRide',
+  'easy walk': 'easyWalk',
+  'neighborhood walk': 'neighborhoodWalk',
+  'sunset walk': 'sunsetWalk',
+  'long walk': 'longWalk',
+  'nature walk': 'natureWalk',
+  'weekend walk': 'weekendWalk',
+  'day hike': 'dayHike',
+  'sunrise hike': 'sunriseHike',
+  'summit hike': 'summitHike',
+  'trail hike': 'trailHike',
+  'overnight hike': 'overnightHike',
+  'weekend trek': 'weekendTrek',
+  'custom session': 'customSession',
+  'custom outing': 'customOuting',
+  'trip idea': 'tripIdea',
+  'adventure': 'tripAdventure',
+  'explore': 'tripExplore'
+};
+
+var TD_PRESET_THEME_SLUGS = {
+  'quick session': 'quickSession',
+  'easy pace': 'easyPace',
+  '5k': 'fiveK',
+  'interval training': 'intervalTraining',
+  '10k': 'tenK',
+  'training': 'training',
+  'sunrise': 'sunrise',
+  'race prep': 'racePrep',
+  'recovery ride': 'recoveryRide',
+  'social ride': 'socialRide',
+  'commute': 'commute',
+  'intervals': 'intervals',
+  'easy': 'easy',
+  'local': 'local',
+  'sunset': 'sunset',
+  'endurance': 'endurance',
+  'nature': 'nature',
+  'weekend': 'weekend',
+  'summit': 'summit',
+  'trail': 'trail',
+  'overnight': 'overnight',
+  'day hike': 'dayHike',
+  'custom': 'custom',
+  'idea': 'idea',
+  'adventure': 'tripAdventure',
+  'explore': 'tripExplore',
+  'from your trips': 'fromYourTrips'
+};
+
+/**
+ * Translate a template's authored name / theme word.
+ * @param {string} name  English template name (`'Easy Walk'`), or '' when the
+ *                       caller only has a theme to translate.
+ * @param {string} theme English theme word (`'Sunset'`), or ''.
+ * @returns {{name: string, theme: string}} the catalog's copy in the active
+ *   locale; unknown text (a user's own trip name, a place's own theme) passes
+ *   through unchanged, so nothing invented ever reaches a chip.
+ */
+function _tdLocalizePresetTemplateText(name, theme) {
+  var tx = function (k, fb) { return (typeof tdI18nText === 'function') ? tdI18nText(k, fb) : fb; };
+  var out = { name: name || '', theme: theme || '' };
+  var nameKey = name ? TD_PRESET_TEMPLATE_SLUGS[String(name).trim().toLowerCase()] : '';
+  if (nameKey) out.name = tx('designer.preset.template.' + nameKey, name);
+  var themeKey = theme ? TD_PRESET_THEME_SLUGS[String(theme).trim().toLowerCase()] : '';
+  if (themeKey) out.theme = tx('designer.preset.theme.' + themeKey, theme);
+  return out;
+}
 
 function _tdGenerateActivityIdeas(activity, deal, inspirationIdeas, archetypes, history) {
   activity = String(activity || '').toLowerCase();
@@ -1545,21 +1659,21 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
     // the browser tooltip would duplicate it without icons or line breaks.
     var _tPop = function (k, fb) { return (typeof tdI18nText === 'function') ? tdI18nText(k, fb) : fb; };
     var infoLines = [];
-    if (s.tripName) infoLines.push(_tPop('designer.preset.info.trip', 'Trip') + ': ' + s.tripName);
-    if (s.theme) infoLines.push(_tPop('designer.preset.info.theme', 'Theme') + ': ' + s.theme);
-    if (s.dest) infoLines.push(_tPop('designer.preset.info.destination', 'Destination') + ': ' + s.dest);
-    else infoLines.push(_tPop('designer.preset.info.destination', 'Destination') + ': ' + _tPop('designer.preset.info.pickOnMap', '(pick on map)'));
+    if (s.tripName) infoLines.push(_tdPresetInfoLabel('designer.preset.info.trip', 'Trip') + ': ' + s.tripName);
+    if (s.theme) infoLines.push(_tdPresetInfoLabel('designer.preset.info.theme', 'Theme') + ': ' + s.theme);
+    if (s.dest) infoLines.push(_tdPresetInfoLabel('designer.preset.info.destination', 'Destination') + ': ' + s.dest);
+    else infoLines.push(_tdPresetInfoLabel('designer.preset.info.destination', 'Destination') + ': ' + _tPop('designer.preset.info.pickOnMap', '(pick on map)'));
     // The activity line names the activity the way the chip's own
     // description does — 'Cycle', not the stored 'cycle' — and a custom
     // activity keeps the user's name instead of collapsing to 'Custom'.
     var activityText = (s.activity === 'custom')
       ? (s.name || tdResolveBadgeText('designer.what.activity.custom', 'Custom'))
       : tdActivityLabelI18n(s.activity);
-    infoLines.push(_tPop('designer.preset.info.activity', 'Activity') + ': ' + activityText);
+    infoLines.push(_tdPresetInfoLabel('designer.preset.info.activity', 'Activity') + ': ' + activityText);
     var _durInfo = (typeof tdFormatSuggestedDuration === 'function')
       ? tdFormatSuggestedDuration(s.durationDays)
       : (s.durationDays + 'd');
-    infoLines.push(_tPop('designer.preset.info.duration', 'Duration') + ': ' + _durInfo);
+    infoLines.push(_tdPresetInfoLabel('designer.preset.info.duration', 'Duration') + ': ' + _durInfo);
     // The distance line states the SHAPE too: "100km · One way" and
     // "200km · Round trip" are different recommendations, and the number alone
     // left the reader to guess whether the way back was included.
@@ -1568,10 +1682,10 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         ? _tPop('designer.where.shape.roundTrip', 'Round trip')
         : _tPop('designer.where.shape.oneWay', 'One way'))
       : '';
-    infoLines.push(_tPop('designer.preset.info.distance', 'Distance') + ': ' + s.distance + 'km' + _shapeWord);
+    infoLines.push(_tdPresetInfoLabel('designer.preset.info.distance', 'Distance') + ': ' + s.distance + 'km' + _shapeWord);
     var crewText = _tdPresetCrewText(s.crew);
-    if (crewText) infoLines.push(_tPop('designer.preset.info.crew', 'Crew') + ': ' + crewText);
-    if (s.packWeight) infoLines.push(_tPop('designer.preset.info.pack', 'Pack') + ': ~' + s.packWeight + 'kg');
+    if (crewText) infoLines.push(_tdPresetInfoLabel('designer.preset.info.crew', 'Crew') + ': ' + crewText);
+    if (s.packWeight) infoLines.push(_tdPresetInfoLabel('designer.preset.info.pack', 'Pack') + ': ~' + s.packWeight + 'kg');
     // NOTE: join('\\n') produces LITERAL backslash-n (matches the static
     // chips' data-preset-info attributes). The popover splitter handles
     // both literal backslash-n and real newlines (tdRenderPresetInfoRows).
