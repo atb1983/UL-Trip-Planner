@@ -875,6 +875,18 @@
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var wrap = slotEl.querySelector('.trf-map');
     if (!wrap) return;
+    // The map region states what it has (user report 2026-11-27): with no line
+    // to draw, the whole region collapses, and the full-screen CTA goes with it
+    // — a button offering a bigger view of nothing, floating over an empty box,
+    // is what the panel used to show. A route that merely could not be DRAWN
+    // (offline, or a boot without the map module) keeps its box and its
+    // explanation, because that state has something to say; it still loses the
+    // CTA, because there is nothing larger to open.
+    var outer = slotEl.querySelector('[data-bind="trf-map-wrap"]');
+    var expBtn = slotEl.querySelector('[data-bind="trf-map-expand"]');
+    var hasLine = !!(points && points.length >= 2);
+    if (outer) outer.hidden = !hasLine;
+    if (expBtn) expBtn.hidden = !hasLine || expBtn._trfCanOpen === false;
     var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
     var host = wrap.querySelector('.trf-map-host');
     if (!host) {
@@ -885,7 +897,13 @@
       host = wrap.querySelector('.trf-map-host');
     }
     var empty = wrap.querySelector('[data-bind="trf-map-empty"]');
-    if (!host || !ml || typeof ml.renderMiniRouteMap !== 'function') return;
+    if (!host || !ml || typeof ml.renderMiniRouteMap !== 'function') {
+      // A route exists but nothing could be drawn into it: keep the region (its
+      // own explanation is the state) and drop the CTA — there is no larger
+      // view of an undrawn map.
+      if (expBtn) expBtn.hidden = true;
+      return;
+    }
     var drawn = false;
     // `stops` are already ON the line (RouteUiHelpers.routeStopPositions resolved
     // each one to the geometry vertex the route passes through) — the panel draws
@@ -926,6 +944,9 @@
     } catch (_) { drawn = false; }
     // A <2-point route has no line to draw — surface the reason, not a blank box.
     if (empty) empty.hidden = !!drawn;
+    // Still the map's own answer, not the mount's guess: an undrawn map is not
+    // something a full-screen view can open.
+    if (expBtn) expBtn.hidden = !drawn || expBtn._trfCanOpen === false;
     if (drawn) host.hidden = false;
     // The shared seam framed the route for a 210px preview; this strip is half
     // that, so it frames the route for the box it actually has.
@@ -1816,6 +1837,9 @@
         && (typeof window.atOpenCanvasMapReadOnly === 'function'
           || (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function'));
       mapExpandBtn.hidden = !canOpen;
+      // Remembered on the node so `_drawMap` can re-assert after it knows
+      // whether a map actually exists (this wiring runs before the draw).
+      mapExpandBtn._trfCanOpen = !!canOpen;
       if (typeof mapExpandBtn.addEventListener === 'function') {
         mapExpandBtn.addEventListener('click', function (e) {
           if (e && e.stopPropagation) e.stopPropagation();
@@ -1826,6 +1850,8 @@
     if (mapWrap && typeof mapWrap.addEventListener === 'function') {
       mapWrap.addEventListener('click', function (e) {
         var t = e && e.target;
+        // A collapsed region has nothing to open (no route to draw).
+        if (mapWrap.hidden) return;
         if (t && typeof t.closest === 'function') {
           if (t.closest('[data-bind="trf-map-expand"]')) return;
           if (t.closest('.td-leaflet-stop-icon')) return;
