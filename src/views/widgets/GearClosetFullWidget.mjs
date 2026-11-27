@@ -83,11 +83,12 @@
       }
     } catch (_) {}
     var browseEl = slotEl.querySelector('#at-insp-gear-closet-browse');
+    var _gcT = function (k, fb) { try { var v = window.globalT && window.globalT(k, fb); return (v && v !== k) ? v : fb; } catch (_) { return fb; } };
     if (!gearList || !gearList.length) {
       setBind(slotEl, 'at-insp-gear-closet-cats', '0');
       setBind(slotEl, 'at-insp-gear-closet-items', '0');
       setBind(slotEl, 'at-insp-gear-closet-weight', '0 g');
-      if (browseEl) browseEl.innerHTML = '<div class="at-insp-gear-closet-empty">Your gear closet is empty. Add items to start tracking your pack weight.</div>';
+      if (browseEl) browseEl.innerHTML = '<div class="at-insp-gear-closet-empty">' + _esc(_gcT('widget.gearCloset.empty', 'Your gear closet is empty. Add items to start tracking your pack weight.')) + '</div>';
       return;
     }
     var cats = {};
@@ -114,10 +115,10 @@
         var catWt = 0;
         for (var ii = 0; ii < items.length; ii++) { if (items[ii].weight != null) catWt += Number(items[ii].weight); }
         bh += '<details class="at-insp-gear-closet-category" open>' +
-          '<summary><span class="gcc-name">' + _esc(cn) + '</span><span class="gcc-count">' + items.length + ' items</span><span class="gcc-wt">' + catWt + ' g</span></summary>';
+          '<summary><span class="gcc-name">' + _esc(cn) + '</span><span class="gcc-count">' + _esc(_gcT('widget.gearCloset.itemsCount', '{count} items').replace('{count}', String(items.length))) + '</span><span class="gcc-wt">' + catWt + ' g</span></summary>';
         for (var ji = 0; ji < items.length; ji++) {
           var gi = items[ji];
-          bh += '<div class="at-insp-gear-closet-item"><span class="gci-name">' + _esc(gi.name || 'Item') + '</span><span class="gci-wt">' + _esc(gi.weight != null ? gi.weight + 'g' : '--') + '</span></div>';
+          bh += '<div class="at-insp-gear-closet-item"><span class="gci-name">' + _esc(gi.name || _gcT('widget.gearCloset.itemFallback', 'Item')) + '</span><span class="gci-wt">' + _esc(gi.weight != null ? gi.weight + 'g' : '--') + '</span></div>';
         }
         bh += '</details>';
       }
