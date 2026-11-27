@@ -456,19 +456,11 @@ function _buildBodyHtml() {
     bodyHtml = items.join('');
   }
 
-  var footerText = _nfT('notif.feed.footer', total + ' total · ' + unread + ' unread', { total: total, unread: unread });
-  var clearAllLabel = _nfT('notif.feed.clearAll', 'Clear all');
   return ''
     + '<div class="notif-feed">'
     +   headerHtml
     +   upcomingHtml
     +   '<div class="notif-feed-list">' + bodyHtml + '</div>'
-    +   (total > 0
-        ? '<div class="notif-feed-footer">'
-          + '<span>' + _nfEscHtml(footerText) + '</span>'
-          + '<button type="button" class="notif-feed-footer-clear notif-feed-clear-all" title="' + _nfEscHtml(clearAllLabel) + '">' + _nfEscHtml(clearAllLabel) + '</button>'
-          + '</div>'
-        : '')
     + '</div>';
 }
 
@@ -617,21 +609,7 @@ function _wireEvents(slotEl) {
     });
   });
 
-  // Dismiss / Clear all
-  slotEl.querySelectorAll('.notif-feed-clear-all').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      _clearAll();
-      _notificationFeedPanelRefreshDelayed(slotEl);
-    });
-  });
 
-  var dismissAllBtn = slotEl.querySelector('.notif-feed-dismiss-all');
-  if (dismissAllBtn && !dismissAllBtn.classList.contains('notif-feed-clear-all')) {
-    dismissAllBtn.addEventListener('click', function () {
-      _clearAll();
-      _notificationFeedPanelRefreshDelayed(slotEl);
-    });
-  }
 
   // Mark all as read
   var markAllBtn = slotEl.querySelector('.notif-feed-mark-all');
@@ -664,11 +642,6 @@ function _wireEvents(slotEl) {
         _markRead(id);
         item.setAttribute('data-notif-read', 'true');
         var unreadCount = _unreadCount();
-        var totalCount = _undismissedEntries().length;
-        var unreadSpan = slotEl.querySelector('.notif-feed-footer span');
-        if (unreadSpan) {
-          unreadSpan.textContent = _nfT('notif.feed.footer', totalCount + ' total · ' + unreadCount + ' unread', { total: totalCount, unread: unreadCount });
-        }
         // Keep the header badge honest immediately, without a re-mount.
         var badge = slotEl.querySelector('.notif-feed-count');
         if (badge) {
