@@ -2731,6 +2731,20 @@ async function runTests() {
       'the caption states the SECTION the row sits in, not the filing it carries');
     t.assert(win._roleCaption({ name: 'Sun Hoody', subcategory: ['Clothing>Active Layer', 'Clothing>Sun Protection'] }, { cls: 'active' }, 'Active Layer') === 'Active Layer \u00B7 Sun Protection',
       'a caption that already names its section keeps its extra tokens');
+    // THE ACCESSORY CAPTION FOLLOWS THE SAME RULE (user report 2026-11-27:
+    // "the subcategory here it is clothing->neck why does it only show
+    // accessories"). A beanie stood under the Head header, a neck gaiter under
+    // Neck, and both captioned the role DESCRIPTION "Accessory · Detail" — the
+    // caption contradicted the section above it and the popover's sub badge
+    // repeated it.
+    t.assert(win._roleCaption({ name: 'Warm Beanie', category: 'Clothing' }, { cls: 'accessory', label: 'Accessory · Detail' }, 'Head') === 'Head',
+      'a headwear row captions Clothing › Head, not the accessory role');
+    t.assert(win._roleCaption({ name: 'Buff / Neck Gaiter', category: 'Clothing' }, { cls: 'accessory', label: 'Accessory · Detail' }, 'Neck') === 'Neck',
+      'a neckwear row captions Clothing › Neck');
+    t.assert(win._roleCaption({ name: 'Red Sunglasses', category: 'Clothing' }, { cls: 'accessory', label: 'Accessory · Detail' }, 'Accessories') === 'Accessories',
+      'eyewear states the declared Accessories sub, never the role label');
+    t.assert(win._roleCaption({ name: 'Navigation Bag', category: 'Essentials' }, { cls: 'accessory', label: 'Accessory · Detail' }, '') === 'Essentials',
+      'a non-Clothing category still states its own name, never a Clothing sub');
   });
 
   await tester.group('_detectMissingMandatory: a cold band asks for the NECK half as well as the head', (t) => {
