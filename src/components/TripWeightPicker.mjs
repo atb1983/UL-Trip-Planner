@@ -173,7 +173,9 @@
 
   /** The hero readout's accessible name (plain text; the caller escapes it). */
   function _wtAriaTxt(r) {
-    var what = r.isVolume ? 'Capacity' : (r.isGear ? 'Item weight' : 'Pack weight');
+    var what = r.ariaNoun
+      ? r.ariaNoun
+      : (r.isVolume ? 'Capacity' : (r.isGear ? 'Item weight' : 'Pack weight'));
     return what + ' in ' + r.unit;
   }
 
@@ -198,7 +200,7 @@
     var max = opts.max !== undefined ? opts.max : (isVolume ? VOLUME_MAX_L : (isGear ? GEAR_MAX_G : DEFAULT_MAX_KG));
     var internal = typeof opts.value === 'number' ? opts.value
       : (typeof opts.initial === 'number' ? opts.initial : (isVolume ? 40 : (isGear ? 0 : 10)));
-    return { unitSystem: unitSystem, isGear: isGear, isVolume: isVolume, unit: unit, min: min, max: max, internal: internal };
+    return { unitSystem: unitSystem, isGear: isGear, isVolume: isVolume, unit: unit, min: min, max: max, internal: internal, ariaNoun: opts.ariaNoun || '', sliderAriaLabel: opts.sliderAriaLabel || '' };
   }
 
   // ── HTML ──────────────────────────────────────────────────────────────
@@ -281,11 +283,11 @@
       + '</div>';
     }
 
-    var sliderLabel = r.isVolume
+    var sliderLabel = r.sliderAriaLabel || (r.isVolume
       ? ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.capacitySlider', 'Capacity slider') : 'Capacity slider')
       : (r.isGear
         ? ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.itemWeightSlider', 'Item weight slider') : 'Item weight slider')
-        : ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.packWeightSlider', 'Pack weight slider') : 'Pack weight slider'));
+        : ((typeof window !== 'undefined' && window.globalT) ? window.globalT('weightPicker.packWeightSlider', 'Pack weight slider') : 'Pack weight slider')));
     return '<div class="twt-root" id="' + id('root') + '">'
       + (hideLabel ? '' : '<div class="twt-label">' + label + '</div>')
       + displayHtml
