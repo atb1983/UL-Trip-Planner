@@ -184,7 +184,9 @@
       if (!c || !b) return;
       var isHidden = c.style.display === 'none';
       c.style.display = isHidden ? 'grid' : 'none';
-      b.textContent = isHidden ? 'Hide ➖' : 'Show ➕';
+      var _tShow = (window.globalT && window.globalT('component.stats.show', 'Show ➕')) || 'Show ➕';
+      var _tHide = (window.globalT && window.globalT('component.stats.hide', 'Hide ➖')) || 'Hide ➖';
+      b.textContent = isHidden ? _tHide : _tShow;
       if (isHidden && this.cache) {
         this.render(this.cache);
       }
@@ -304,9 +306,10 @@
       var failRender = function () {
         var c = document.getElementById('stats-container');
         if (!c) return;
+        var _statsT = function (k, fb) { try { return (window.globalT && window.globalT(k, fb)) || fb; } catch (_) { return fb; } };
         c.innerHTML =
           '<div style="grid-column: span 2; text-align: center; color: #ff7675;' +
-            ' font-size: 12px; padding: 10px;">Failed to load stats.</div>';
+            ' font-size: 12px; padding: 10px;">' + _statsT('component.stats.failed', 'Failed to load stats.') + '</div>';
         // Clear cache so toggle() doesn't paint stale numbers on Show.
         self.cache = null;
         try { window._cachedProfileStats = null; } catch (_) { /* defensive */ }
@@ -353,16 +356,16 @@
     getSkeletonHtml: function () {
       return ''
         + '<div style="display: flex; align-items: center; gap: 8px; margin-bottom: 10px;">'
-        +   '<h4 style="margin: 0; font-size: 11px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; flex: 1;">📊 STATS OVERVIEW</h4>'
+        +   '<h4 style="margin: 0; font-size: 11px; font-weight: 700; color: #3498db; text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; flex: 1;">' + ((window.globalT && window.globalT('component.stats.overview', '📊 STATS OVERVIEW')) || '📊 STATS OVERVIEW') + '</h4>'
         +   '<button onclick="window.ComponentStats.toggle(event)" id="stats-toggle-btn"'
         +     ' style="background: rgba(52,152,219,0.1); border: 1px solid rgba(52,152,219,0.2); color: #5dade2; cursor: pointer; font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 12px; white-space: nowrap;">'
-        +     'Show ➕'
+        +     ((window.globalT && window.globalT('component.stats.show', 'Show ➕')) || 'Show ➕')
         +   '</button>'
         + '</div>'
         + '<div id="stats-container" style="display: none; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 20px;">'
         +   '<div id="stats-loading-indicator" style="grid-column: span 2; padding: 20px; color: #888; font-size: 12px; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; box-sizing: border-box;">'
         +     '<span class="spinner-ring" style="display: inline-block; width: 16px; height: 16px; border-top-color: var(--accent); flex-shrink: 0;"></span>'
-        +     '<span style="font-weight: 600; letter-spacing: 0.2px;">Loading stats…</span>'
+        +     '<span style="font-weight: 600; letter-spacing: 0.2px;">' + ((window.globalT && window.globalT('component.stats.loading', 'Loading stats…')) || 'Loading stats…') + '</span>'
         +   '</div>'
         + '</div>';
     }
