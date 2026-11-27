@@ -849,6 +849,10 @@ export function renderMiniRouteMap(opts) {
       // know the real ordinal pass startLabel/endLabel; the default still names
       // the two ends of a plain start→end line.
       var startLabel = (opts.startLabel != null) ? String(opts.startLabel) : '1';
+      // The end chip states the DESTINATION'S ORDINAL, so a caller that knows
+      // the route's own numbering passes it (the full panel does). The default
+      // stays 2: `stops` here is an arbitrary subset, and counting it invented
+      // an ordinal instead of stating one.
       var endLabel = (opts.endLabel != null) ? String(opts.endLabel) : '2';
       var startM = window.L.marker(latlngs[0], {
         icon: window.L.divIcon({
