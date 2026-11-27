@@ -7939,6 +7939,19 @@ async function runTests() {
     && emptyViewerHtml.indexOf('mp-empty') !== -1,
     'an empty viewer names what it is instead of pointing at controls it does not have');
 
+  // (3a) A mount that BECOMES a viewer keeps the POI library it attached while
+  // editable (the condensed card's CTA / the sheet's expand flips
+  // `_readOnlyMode`), and `_renderPoiMarkers` keeps drawing those pins. The list
+  // must name them: it read only the waypoints and the caller's places, so the
+  // sidebar said the map had no places while a water cache stood on it (user
+  // report 2026-11-27). The harness always reports a fullscreen wrapper, so a
+  // condensed→full transition cannot be driven here; the contract is locked at
+  // the source instead — library rows, filtered EXACTLY like the pins.
+  t.assert(/var storedPois = _poisVisible \? \(_panelState\.pois \|\| \[\]\) : \[\];/.test(mpSrc),
+    'the read-only POI list reads the library a converted mount still holds');
+  t.assert(/storedPois\[sp\][\s\S]{0,700}?_isPoiTypeHidden\(spPoi\)[\s\S]{0,200}?_poiNameMatches\(spPoi\.name\)[\s\S]{0,200}?_poiPassesNearRoute\(spPoi\)/.test(mpSrc),
+    '...through the pins\u2019 own filters (markers switch, hidden type, name search)');
+
   // (3b) The panels a viewer opens now hold TWO live controls inside it — the
   //      "Map markers" switch and the explainer's way back — and both used to be
   //      wired below the viewer return, i.e. dead exactly where the preference
