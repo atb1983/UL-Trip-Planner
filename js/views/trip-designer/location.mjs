@@ -1360,7 +1360,7 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
         if (typeof globalThis.tdOpenRouteInMap !== 'function') return;
         var st = (typeof tdGetState === 'function') ? tdGetState() : null;
         var route = canvasEl._tdRoute || (st && st.route) || canvasEl._tdManualRoute || null;
-        try { globalThis.tdOpenRouteInMap(canvasEl, route); } catch (_) { /* stays here */ }
+        try { globalThis.tdOpenRouteInMap(canvasEl, route, { readOnly: true }); } catch (_) { /* stays here */ }
       };
       poiEl.addEventListener('click', openPois);
       poiEl.addEventListener('keydown', function (ev) {
