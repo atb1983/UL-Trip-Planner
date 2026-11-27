@@ -16,6 +16,19 @@ globalThis.tdRoundDistanceKm = function tdRoundDistanceKm(km) {
   return Math.max(5, Math.round(km / 5) * 5);
 };;
 
+// A LABEL for a distance, not the distance itself. A measured route length
+// arrives as a float (3.404870598488586 km) and a chip caption has no use for
+// fifteen digits (user report 2026-11-27: "fix the format, in this case
+// 3.4km"): one decimal, and no trailing ".0" so a round number stays round.
+// Arithmetic keeps the raw value — this only decides what a reader sees.
+globalThis.tdFormatDistanceKm = function tdFormatDistanceKm(km) {
+  if (km == null || km === '') return '';
+  var n = (typeof km === 'number') ? km : Number(km);
+  if (!isFinite(n) || n < 0) return '';
+  var rounded = Math.round(n * 10) / 10;
+  return String(rounded);
+};;
+
 globalThis.tdIsJunkWaypointName = function tdIsJunkWaypointName(name) {
   return typeof name === 'string' && /waypoint\s*\d/i.test(name);
 };;

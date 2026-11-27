@@ -407,5 +407,37 @@ check('no POIs beside the line leaves the fact hidden and inert', () => {
   assert.strictEqual(chip.getAttribute('role'), null, 'and no button semantics');
 });
 
+// ── captions state a measured length ONCE, not as a float ───────────────
+// User report 2026-11-27: a suggested chip read "Caminar · 2-3h ·
+// 3.404870598488586km ↺ · Miguelturra".
+check('tdFormatDistanceKm writes one reading, and drops a trailing .0', () => {
+  const sb = { console, Math, Number, String, isFinite, JSON, Object, Array };
+  sb.globalThis = sb;
+  sb.window = sb;
+  vm.createContext(sb);
+  vm.runInContext(stripImports(fs.readFileSync(path.join(__dirname, 'geo.mjs'), 'utf8')), sb);
+  assert.strictEqual(sb.tdFormatDistanceKm(3.404870598488586), '3.4');
+  assert.strictEqual(sb.tdFormatDistanceKm(12), '12', 'a whole number stays whole');
+  assert.strictEqual(sb.tdFormatDistanceKm(0.96), '1', 'so 0.96 km does not read as 0.96');
+  assert.strictEqual(sb.tdFormatDistanceKm(0), '0');
+  assert.strictEqual(sb.tdFormatDistanceKm(''), '', 'nothing to state → nothing stated');
+  assert.strictEqual(sb.tdFormatDistanceKm(null), '');
+  assert.strictEqual(sb.tdFormatDistanceKm(NaN), '');
+});
+
+check('the suggested chip caption uses that formatter for its distance', () => {
+  const sb = { console, Math, Number, String, isFinite, JSON, Object, Array };
+  sb.globalThis = sb;
+  sb.window = sb;
+  sb.tdResolveBadgeText = (key, fallback) => fallback;
+  sb.tdActivityLabelI18n = (a) => (a === 'walk' ? 'Walk' : String(a));
+  vm.createContext(sb);
+  vm.runInContext(stripImports(fs.readFileSync(path.join(__dirname, 'geo.mjs'), 'utf8')), sb);
+  vm.runInContext(stripImports(fs.readFileSync(path.join(__dirname, 'activity.mjs'), 'utf8')), sb);
+  const desc = sb.tdSuggestedChipDesc('walk', 0.2, 3.404870598488586, true);
+  assert.strictEqual(desc, 'Walk · 2-3h · 3.4km ↺', 'the caption states 3.4km (got "' + desc + '")');
+  assert.ok(desc.indexOf('3.40487') === -1, 'and never the raw float');
+});
+
 console.log((failed ? '\n' : '\n') + passed + ' passed, ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
