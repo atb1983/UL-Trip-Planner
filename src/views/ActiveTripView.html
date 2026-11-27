@@ -9704,6 +9704,37 @@
   .at-tl-row-cta:hover {
     background: rgba(56, 189, 248, 0.18);
   }
+  /* Undo on a CHECK-IN RECORD (user request 2026-11-27). Unlike the doors above
+     it is visible at rest: an undo that only appears on hover is an undo nobody
+     finds on a phone. It sits after the record's text, keeps a 44px touch
+     target and never wraps to its own line. */
+  .at-tl-undo {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 10px;
+    margin-left: 6px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--text-secondary, #94a3b8);
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .at-tl-undo:hover {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(239, 68, 68, 0.42);
+    color: #fca5a5;
+  }
+  .at-tl-undo:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
   .at-tl-row-cta:focus-visible {
     opacity: 1;
     pointer-events: auto;
