@@ -151,6 +151,253 @@
 .sr-sidebar.collapsed .sr-sidebar-toggle::before { content: '›'; color: var(--accent, #06b6d4); }
 
 /* ── Search ────────────────────────────────────────────────────────── */
+/* ── The rail's tabs: Routes | POIs (user request 2026-11-27) ───────────────
+   Modelled on the Map panel's Stops/POIs pair — the same job (two lists of
+   places about one route), so the same reading: an icon-less pair of labels
+   with a count each, the selected one carrying the accent. */
+.sr-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 6px 10px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sr-tab {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--text-tertiary, #94a3b8);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+
+.sr-tab:hover {
+  color: var(--text-primary, #f8fafc);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sr-tab:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: -2px;
+}
+
+.sr-tab.active {
+  color: var(--accent, #06b6d4);
+  background: rgba(6, 182, 212, 0.1);
+  border-color: rgba(6, 182, 212, 0.28);
+}
+
+.sr-tab-count {
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+}
+
+.sr-tab.active .sr-tab-count {
+  background: rgba(6, 182, 212, 0.22);
+  color: var(--accent, #06b6d4);
+}
+
+/* A pane is hidden by its own attribute, so switching tabs is one class + one
+   `hidden` flag and the route list never re-renders. */
+.sr-sidebar-content [data-sr-pane][hidden] {
+  display: none !important;
+}
+
+.sr-pois-pane {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.sr-pois-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px 4px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #94a3b8);
+}
+
+.sr-pois-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.sr-poi-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sr-pois-empty {
+  padding: 14px 10px;
+  border: 1px dashed rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  color: var(--text-tertiary, #94a3b8);
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.sr-poi {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-areas:
+    "ico body actions"
+    "type type type";
+  align-items: center;
+  gap: 4px 8px;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.sr-poi.is-editing {
+  border-color: rgba(6, 182, 212, 0.4);
+}
+
+.sr-poi-ico {
+  grid-area: ico;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.sr-poi-body {
+  grid-area: body;
+  min-width: 0;
+}
+
+.sr-poi-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-primary, #f8fafc);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sr-poi-name-input {
+  width: 100%;
+  min-height: 26px;
+  padding: 0 7px;
+  border: 1px solid rgba(6, 182, 212, 0.45);
+  border-radius: 6px;
+  background: rgba(2, 6, 23, 0.6);
+  color: var(--text-primary, #f8fafc);
+  font-family: inherit;
+  font-size: 11.5px;
+}
+
+.sr-poi-meta {
+  font-size: 10px;
+  color: var(--text-tertiary, #94a3b8);
+}
+
+.sr-poi-type-label.is-none {
+  opacity: 0.7;
+}
+
+.sr-poi-actions {
+  grid-area: actions;
+  display: inline-flex;
+  gap: 2px;
+}
+
+.sr-poi-btn {
+  /* 28px faces over a 44px hit area — the row is compact, the target is not. */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sr-poi-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+.sr-poi-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary, #f8fafc);
+}
+
+.sr-poi-btn:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
+.sr-poi-btn.danger:hover {
+  border-color: rgba(239, 68, 68, 0.5);
+  color: var(--critical, #ef4444);
+}
+
+.sr-poi-btn .ul-ico-svg {
+  width: 13px;
+  height: 13px;
+}
+
+.sr-poi-type-row {
+  grid-area: type;
+  min-width: 0;
+}
+
+.sr-poi-type {
+  width: 100%;
+  min-height: 26px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  background: rgba(2, 6, 23, 0.5);
+  color: var(--text-secondary, #cbd5e1);
+  font-family: inherit;
+  font-size: 10.5px;
+}
+
+.sr-poi-type:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 1px;
+}
+
 .sr-search-bar {
   display: flex; align-items: center; gap: 6px; width: 100%;
 }
