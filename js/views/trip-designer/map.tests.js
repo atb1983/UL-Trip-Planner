@@ -390,8 +390,8 @@ await check('the thumbnail opens the map for a manual chain, with every point', 
   const wiringSrc = fs.readFileSync(path.join(__dirname, 'wiring.mjs'), 'utf8');
   assert.equal(/if \(route && typeof tdOpenRouteInMap === 'function'\)/.test(wiringSrc), false,
     'the handler no longer refuses a manual chain');
-  assert.ok(/viewMapBtn\.addEventListener\('click',[\s\S]{0,700}?canvasEl\._tdManualRoute[\s\S]{0,300}?tdOpenRouteInMap\(canvasEl, route\)/.test(wiringSrc),
-    'the manual record is handed to the one opener');
+  assert.ok(/viewMapBtn\.addEventListener\('click',[\s\S]{0,700}?canvasEl\._tdManualRoute[\s\S]{0,300}?tdOpenRouteInMap\(canvasEl, route,\s*\{\s*readOnly:\s*true\s*\}\)/.test(wiringSrc),
+    'the manual record is handed to the one opener in read-only mode');
 
   // tdOpenRouteInMap forwards the points the map modal pins.
   const openStart = mapSrc.indexOf('globalThis.tdOpenRouteInMap = function');

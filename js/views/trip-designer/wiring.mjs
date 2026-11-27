@@ -1532,7 +1532,7 @@ globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
       // which source to show, so the handler just hands over what exists.
       var route = canvasEl._tdRoute || (st && st.route) || canvasEl._tdManualRoute || null;
       if (typeof tdOpenRouteInMap === 'function') {
-        try { tdOpenRouteInMap(canvasEl, route); } catch (_) { /* stays here */ }
+        try { tdOpenRouteInMap(canvasEl, route, { readOnly: true }); } catch (_) { /* stays here */ }
       }
     });
   }
