@@ -1949,6 +1949,50 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
       }
     }
 
+    // Conditions detail modal data + click wiring.
+    var _condDetailTile = q ? q('[data-td-cond-detail]') : null;
+    if (_condDetailTile) {
+      var _condScopeLabel = _rainScopeLabel || '';
+      _condDetailTile.__tdCondDetail = {
+        hasData: !!(wxAll && wxAll.temp !== null),
+        temp: (typeof wxAll.temp === 'number' && isFinite(wxAll.temp)) ? wxAll.temp : null,
+        feel: (typeof feelNum === 'number' && isFinite(feelNum)) ? feelNum : null,
+        realFeel: (showRealFeel && typeof effectiveNum === 'number' && isFinite(effectiveNum)) ? effectiveNum : null,
+        condition: condTxt || '',
+        humidity: (typeof wxAll.humidity === 'number' && isFinite(wxAll.humidity)) ? wxAll.humidity : null,
+        clouds: (typeof wxAll.clouds === 'number' && isFinite(wxAll.clouds)) ? wxAll.clouds : null,
+        uvi: (typeof wxAll.uvi === 'number' && isFinite(wxAll.uvi)) ? wxAll.uvi : null,
+        wind: (typeof dispWind === 'number' && isFinite(dispWind)) ? dispWind : (wxAll && typeof wxAll.wind === 'number' ? wxAll.wind : null),
+        gust: (typeof _gustVal === 'number' && isFinite(_gustVal)) ? _gustVal : null,
+        rainProb: (typeof rainProb === 'number' && isFinite(rainProb)) ? rainProb : null,
+        precipMm: (typeof _rainAmt === 'number' && isFinite(_rainAmt)) ? _rainAmt : null,
+        scopeLabel: _condScopeLabel
+      };
+      if (typeof _condDetailTile.setAttribute === 'function') {
+        _condDetailTile.setAttribute('aria-label', (typeof tdI18nText === 'function') ? tdI18nText('designer.env.conditionsDetailsOpenAria', 'Open conditions details') : 'Open conditions details');
+      }
+      if (!_condDetailTile._tdCondWired) {
+        _condDetailTile._tdCondWired = true;
+        _condDetailTile.addEventListener('click', function (ev) {
+          var tEl = ev && ev.target;
+          if (tEl && tEl.closest && tEl.closest('[data-bind="env-feel"]')) return;
+          if (ev && ev.preventDefault) ev.preventDefault();
+          if (typeof globalThis.tdOpenConditionsDetailModal === 'function') {
+            globalThis.tdOpenConditionsDetailModal(_condDetailTile.__tdCondDetail);
+          }
+        });
+        _condDetailTile.addEventListener('keydown', function (ev) {
+          if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          var tEl = ev.target;
+          if (tEl && tEl.closest && tEl.closest('[data-bind="env-feel"]')) return;
+          if (ev.preventDefault) ev.preventDefault();
+          if (typeof globalThis.tdOpenConditionsDetailModal === 'function') {
+            globalThis.tdOpenConditionsDetailModal(_condDetailTile.__tdCondDetail);
+          }
+        });
+      }
+    }
+
     setGrad('env-wind', 'wind', windVal != null ? windColor(windVal) : null);
     setGrad('env-rain', 'rain', rainVal != null ? rainColor(rainVal) : null);
     if (typeof tdEnvRenderCollapsedSummary === 'function') tdEnvRenderCollapsedSummary(card);
@@ -1982,6 +2026,33 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
           if (ev.stopPropagation) ev.stopPropagation();
           if (typeof globalThis.tdOpenRainDetailModal === 'function') {
             globalThis.tdOpenRainDetailModal(_rainDetailTileNoData.__tdRainDetail);
+          }
+        });
+      }
+    }
+    var _condDetailTileNoData = q ? q('[data-td-cond-detail]') : null;
+    if (_condDetailTileNoData) {
+      _condDetailTileNoData.__tdCondDetail = { hasData: false, temp: null, feel: null, realFeel: null, condition: '', humidity: null, clouds: null, uvi: null, wind: null, gust: null, rainProb: null, precipMm: null, scopeLabel: '' };
+      if (typeof _condDetailTileNoData.setAttribute === 'function') {
+        _condDetailTileNoData.setAttribute('aria-label', (typeof tdI18nText === 'function') ? tdI18nText('designer.env.conditionsDetailsOpenAria', 'Open conditions details') : 'Open conditions details');
+      }
+      if (!_condDetailTileNoData._tdCondWired) {
+        _condDetailTileNoData._tdCondWired = true;
+        _condDetailTileNoData.addEventListener('click', function (ev) {
+          var tEl = ev && ev.target;
+          if (tEl && tEl.closest && tEl.closest('[data-bind="env-feel"]')) return;
+          if (ev && ev.preventDefault) ev.preventDefault();
+          if (typeof globalThis.tdOpenConditionsDetailModal === 'function') {
+            globalThis.tdOpenConditionsDetailModal(_condDetailTileNoData.__tdCondDetail);
+          }
+        });
+        _condDetailTileNoData.addEventListener('keydown', function (ev) {
+          if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          var tEl = ev.target;
+          if (tEl && tEl.closest && tEl.closest('[data-bind="env-feel"]')) return;
+          if (ev.preventDefault) ev.preventDefault();
+          if (typeof globalThis.tdOpenConditionsDetailModal === 'function') {
+            globalThis.tdOpenConditionsDetailModal(_condDetailTileNoData.__tdCondDetail);
           }
         });
       }
@@ -3142,6 +3213,81 @@ globalThis.tdOpenRainDetailModal = function tdOpenRainDetailModal(detail) {
   try {
     if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
       window.globalShowSharedModal({ id: 'td-rain-detail-modal', title: title, bodyHtml: body });
+      return true;
+    }
+  } catch (_) {}
+  return false;
+};
+
+globalThis.tdOpenConditionsDetailModal = function tdOpenConditionsDetailModal(detail) {
+  if (!detail || typeof detail !== 'object') return false;
+  var t = function (key, fallback) {
+    if (typeof tdI18nText === 'function') return tdI18nText(key, fallback);
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') return window.globalT(key) || fallback || key;
+    return fallback || key;
+  };
+  var esc = function (s) {
+    if (typeof tdEscapeHtml === 'function') return tdEscapeHtml(s);
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  };
+  var hasData = !!detail.hasData;
+  var title = t('designer.env.conditionsDetails', 'Conditions details');
+  var noData = t('designer.env.conditionsNoData', 'Conditions data is not available yet.');
+  var body = '<div class="td-wind-modal-body">';
+  if (!hasData) {
+    body += '<div style="padding:18px;border-radius:14px;background:rgba(255,255,255,0.03);border:1px solid rgba(148,163,184,0.12);color:var(--text-secondary,#94a3b8);font:600 13px/1.5 Inter,sans-serif;">' + esc(noData) + '</div>';
+  } else {
+    var temp = (typeof detail.temp === 'number' && isFinite(detail.temp)) ? Math.round(detail.temp) : null;
+    var feel = (typeof detail.feel === 'number' && isFinite(detail.feel)) ? Math.round(detail.feel) : null;
+    var realFeel = (typeof detail.realFeel === 'number' && isFinite(detail.realFeel)) ? Math.round(detail.realFeel) : null;
+    var cond = detail.condition ? String(detail.condition) : '';
+    var hum = (typeof detail.humidity === 'number' && isFinite(detail.humidity)) ? Math.round(detail.humidity) : null;
+    var clouds = (typeof detail.clouds === 'number' && isFinite(detail.clouds)) ? Math.round(detail.clouds) : null;
+    var uvi = (typeof detail.uvi === 'number' && isFinite(detail.uvi)) ? (Math.round(detail.uvi * 10) / 10) : null;
+    var wind = (typeof detail.wind === 'number' && isFinite(detail.wind)) ? Math.round(detail.wind) : null;
+    var gust = (typeof detail.gust === 'number' && isFinite(detail.gust)) ? Math.round(detail.gust) : null;
+    var rainProb = (typeof detail.rainProb === 'number' && isFinite(detail.rainProb)) ? Math.round(detail.rainProb) : null;
+    var precipMm = (typeof detail.precipMm === 'number' && isFinite(detail.precipMm) && detail.precipMm > 0) ? detail.precipMm : null;
+    var scopeLabel = detail.scopeLabel ? String(detail.scopeLabel) : '';
+
+    var tempTxt = temp != null ? (temp + '°C') : '—';
+    var feelLabel = t('designer.env.feel', 'feels like');
+    var realFeelLabel = t('widget.forecastFull.active', 'Real feel');
+    var airLabel = t('designer.env.conditionsAirTemp', 'Air temperature');
+    var humLabel = t('designer.env.humidity', 'Humidity');
+    var cloudsLabel = t('designer.env.clouds', 'Clouds');
+    var uvLabel = t('designer.env.uvi', 'UV index');
+    var windLabel = t('designer.env.wind', 'Wind');
+    var rainLabel = t('designer.env.rain', 'Rain');
+
+    body += '<div class="td-cond-hero">';
+    body += '<div class="td-cond-hero-main">';
+    body += '<div class="td-cond-hero-temp">' + esc(tempTxt) + '</div>';
+    if (cond) body += '<div class="td-cond-hero-cond">' + esc(cond) + '</div>';
+    if (scopeLabel) body += '<div class="td-cond-hero-scope">' + esc(scopeLabel) + '</div>';
+    body += '</div>';
+    body += '<div class="td-cond-hero-feels">';
+    if (realFeel != null) body += '<div class="td-cond-feel-chip td-cond-feel-chip--real"><span class="td-cond-feel-lbl">' + esc(realFeelLabel) + '</span><span class="td-cond-feel-val">' + esc(realFeel + '°C') + '</span></div>';
+    if (feel != null) body += '<div class="td-cond-feel-chip"><span class="td-cond-feel-lbl">' + esc(feelLabel) + '</span><span class="td-cond-feel-val">' + esc(feel + '°C') + '</span></div>';
+    body += '</div>';
+    body += '</div>';
+
+    body += '<div class="td-wind-stats">';
+    body += '<div class="td-wind-stat"><div class="td-wind-stat-lbl">' + esc(airLabel) + '</div><div class="td-wind-stat-val">' + esc(tempTxt) + '</div></div>';
+    body += '<div class="td-wind-stat"><div class="td-wind-stat-lbl">' + esc(humLabel) + '</div><div class="td-wind-stat-val">' + (hum != null ? esc(hum + '%') : '—') + '</div></div>';
+    body += '<div class="td-wind-stat"><div class="td-wind-stat-lbl">' + esc(cloudsLabel) + '</div><div class="td-wind-stat-val">' + (clouds != null ? esc(clouds + '%') : '—') + '</div></div>';
+    body += '<div class="td-wind-stat"><div class="td-wind-stat-lbl">' + esc(uvLabel) + '</div><div class="td-wind-stat-val">' + (uvi != null ? esc(String(uvi)) : '—') + '</div></div>';
+    body += '<div class="td-wind-stat"><div class="td-wind-stat-lbl">' + esc(windLabel) + '</div><div class="td-wind-stat-val">' + (wind != null ? esc(wind + ' km/h') : '—') + (gust != null ? ' <small>G' + esc(String(gust)) + '</small>' : '') + '</div></div>';
+    var rainTxt = rainProb != null ? (rainProb + '%') : '—';
+    if (precipMm != null) rainTxt += ' · ' + (precipMm >= 10 ? String(Math.round(precipMm)) : String(Math.round(precipMm * 10) / 10)) + ' mm';
+    body += '<div class="td-wind-stat"><div class="td-wind-stat-lbl">' + esc(rainLabel) + '</div><div class="td-wind-stat-val" style="font-size:16px;">' + esc(rainTxt) + '</div></div>';
+    body += '</div>';
+  }
+  body += '</div>';
+
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalShowSharedModal === 'function') {
+      window.globalShowSharedModal({ id: 'td-conditions-detail-modal', title: title, bodyHtml: body });
       return true;
     }
   } catch (_) {}

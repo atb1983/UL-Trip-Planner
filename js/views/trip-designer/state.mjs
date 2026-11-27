@@ -1086,7 +1086,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
         <!-- The condition WORD is announced with the reading (the icon above is
              decorative), never used as the band's heading. -->
         <span class="sr-only" data-bind="env-cond"></span>
-        <span class="td-env-wx-main">
+        <span class="td-env-wx-main td-env-wx-main--interactive" data-td-cond-detail="1" role="button" tabindex="0" aria-label="${(window.globalT && window.globalT('designer.env.conditionsDetailsOpenAria', 'Open conditions details')) || 'Open conditions details'}">
           <span class="td-env-wx-temp" data-bind="env-temp-now">—</span>
           <span class="td-env-wx-feel" data-bind="env-feel"></span>
         </span>
