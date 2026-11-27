@@ -886,15 +886,33 @@ function _wireEvents(slotEl) {
 
 
 
-  // Mark all as read. The change is painted IN PLACE — this control used to
-  // wait for a delayed re-mount, which is where it went wrong (see
-  // _applyReadStateToSlot).
+  // Mark all as read. The press is the user declaring themselves DONE with the
+  // list, so it also takes every entry off the feed (user request 2026-11-27:
+  // "when we click Mark all read we need to delete (dismiss) the item").
+  // Marking alone left a panel that said "All read" over a full list — the
+  // entries were still there, only dimmed, and the row's own dismiss control
+  // was the only way to clear them.
+  //
+  // The list is re-mounted rather than repainted: removing rows changes which
+  // controls exist (no entries left → no mark-all, maybe the empty state), so
+  // the panel is redrawn from the storage it just wrote. "Mark read" stays a
+  // plain read-only write on the public API (`NotificationFeed.markAllRead`),
+  // because other surfaces use it for the badge without owning the list.
   var markAllBtn = slotEl.querySelector('.notif-feed-mark-all');
   if (markAllBtn) {
     markAllBtn.addEventListener('click', function () {
       var marked = _unreadCount();
+      var hadFocus = false;
+      try { hadFocus = (typeof document !== 'undefined' && document.activeElement === markAllBtn); } catch (_) {}
       _markAllRead();
-      _applyReadStateToSlot(slotEl);
+      _dismissAll();
+      notificationFeedPanelMount(slotEl);
+      // The control that had focus is gone with the list, so focus would drop
+      // to the document; hand it to the feed itself (tabindex="-1").
+      if (hadFocus) {
+        var feedEl = (typeof slotEl.querySelector === 'function') ? slotEl.querySelector('.notif-feed') : null;
+        if (feedEl && typeof feedEl.focus === 'function') { try { feedEl.focus(); } catch (_) {} }
+      }
       if (marked > 0) {
         _nfAnnounce(slotEl, _nfT('notif.feed.markAllDone', 'All notifications marked as read'));
       }
