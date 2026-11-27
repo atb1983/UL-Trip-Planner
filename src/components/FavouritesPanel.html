@@ -44,7 +44,7 @@
         if (window.FavouritesPanel && typeof window.FavouritesPanel.mount === 'function') {
           window.FavouritesPanel.mount(container, { designingContext: false });
         } else {
-          container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;">Loading Favourites component…</div>';
+          container.innerHTML = '<div style="padding:40px;text-align:center;color:#a0a0ab;">' + ((window.globalT && window.globalT('panel.favourites.componentLoading', 'Loading Favourites component…')) || 'Loading Favourites component…') + '</div>';
         }
       } else {
         console.error('[fav-v2] #favourites-inline-container missing — body not mounted.');
