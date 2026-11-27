@@ -730,8 +730,10 @@ function mountTripSummaryCard(slotEl, props, state, activeDayKey, dayData) {
           tlCs,
           // expandEarlier: a finished trip's log is a record — the summary shows
           // every row inline instead of folding the start into "Earlier"
-          // (user request 2026-11-20).
-          { hideChecks: true, expandEarlier: true, sources: tlDays ? { journal: { days: tlDays } } : null }
+          // (user request 2026-11-20). readOnly: the same finished trip cannot
+          // be logged into from its own summary (user report 2026-11-27), so the
+          // rows print without log presses, context CTAs or the live cursor.
+          { hideChecks: true, expandEarlier: true, readOnly: true, sources: tlDays ? { journal: { days: tlDays } } : null }
         );
       }
     } catch (_) { /* the tab keeps its host; a missing bridge is an empty log */ }
