@@ -640,16 +640,19 @@ async function runTests() {
     t.assert(/\.trf-wp-poi\{/.test(mjsSrc) === false,
       'and the retired caption has no stylesheet of its own any more');
 
-    // The rows open the Nearby POIs view through ONE listener on the PANEL: the
-    // stop list is re-painted on every check-in, so a listener bound to the box
-    // would die with the row that hosted it.
-    const opened = [];
-    win.globalOpenWidgetFullPanel = (id) => { opened.push(id); return true; };
+    // The rows open the SAME read-only map the preview does, framed on the
+    // place, through ONE listener on the PANEL: the stop list is re-painted on
+    // every check-in, so a listener bound to the box would die with its row.
     slot.fire('click', {
-      target: { closest: (sel) => (sel === '[data-trf-poi]' ? { getAttribute: () => '0' } : null) }
+      target: { closest: (sel) => (sel === '[data-trf-poi]' ? { getAttribute: () => '0' } : null) },
+      stopPropagation() {}
     });
-    t.assert(opened[0] === 'NearbyTrails',
-      'a nearby row opens the Nearby POIs panel (got ' + JSON.stringify(opened) + ')');
+    t.assert(mounts.length === 1 && mounts[0].id === 'map',
+      'a nearby row opens the route map (got ' + JSON.stringify(mounts) + ')');
+    t.assert(mounts[0] && mounts[0].props && mounts[0].props.readOnly === true
+      && Array.isArray(mounts[0].props.focusPois) && mounts[0].props.focusPois.length === 1
+      && Math.abs(mounts[0].props.focusPois[0].lat - (ROUTE.waypoints[0].lat + 0.0002)) < 1e-9,
+      'read-only, framed on the place you pressed');
     t.assert(mjsSrc.indexOf("target.closest('[data-trf-poi]')") !== -1
       && /slotEl\.addEventListener\('click'[\s\S]{0,260}\? target\.closest\('\[data-trf-poi\]'\)/.test(mjsSrc),
       'and the listener is delegated on the panel, so a re-paint never drops it');
@@ -670,7 +673,7 @@ async function runTests() {
       removeItem(k) { delete this._d[k]; }
     };
     const opened = [];
-    const win = runSandbox({ localStorage: store, openFullPanel: (name) => { opened.push(name); return true; } });
+    const win = runSandbox({ localStorage: store, inspector: { mountPanel(id, props, opts) { opened.push({ id, props, opts }); } } });
     const slot = makeNode();
     win.mountTripRouteFull(slot, { routeData: ROUTE });
     // The box is inside the stop rows now, so it is read through the rows host
@@ -690,8 +693,11 @@ async function runTests() {
       target: { closest: (sel) => (sel === '[data-trf-poi]' ? {} : null) },
       stopPropagation() {}
     });
-    t.assert(opened[0] === 'NearbyTrails',
-      'pressing a row opens the Nearby POIs view (got ' + JSON.stringify(opened) + ')');
+    t.assert(opened[0] && opened[0].id === 'map' && opened[0].props && opened[0].props.readOnly === true,
+      'pressing a row opens the read-only route map (got ' + JSON.stringify(opened) + ')');
+    t.assert(opened[0] && Array.isArray(opened[0].props.focusPois)
+      && Math.abs(opened[0].props.focusPois[0].lat - (ROUTE.waypoints[0].lat + 0.0002)) < 1e-9,
+      'and frames it on the place, like the map preview does');
 
     // Nothing detected → the section stays hidden (an empty door is not a fact).
     const bare = runSandbox({});

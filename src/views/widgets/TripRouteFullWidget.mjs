@@ -849,7 +849,13 @@
       return;
     }
     var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-    var openLbl = _t('widget.tripRouteFull.poisOpen', 'Open the nearby places');
+    // A row OPENS THE MAP on its place (user request 2026-11-27): the same
+    // read-only route map the preview opens, framed on the place you pressed —
+    // not the Nearby POIs panel, which was a different destination from the one
+    // the map beside it opens. The list is cached so the press can read the
+    // place by row index (coordinates in markup would be a second copy).
+    slotEl._trfNearbyPoisList = pois;
+    var openLbl = _t('widget.tripRouteFull.poisOpenMap', 'Show {name} on the map');
     var rows = '';
     for (var i = 0; i < pois.length; i++) {
       var nm = pois[i].name || _t('widget.tripRouteFull.poiUnnamed', 'Saved place');
@@ -861,7 +867,7 @@
         } catch (_) { kmTxt = ''; }
       }
       rows += '<button type="button" class="trf-pois-row" data-trf-poi="' + i + '"'
-        + ' aria-label="' + _esc(nm) + ' · ' + _esc(openLbl) + '"'
+        + ' aria-label="' + _esc(openLbl.replace('{name}', nm)) + '"'
         + (kmTxt ? ' title="' + _esc(kmTxt) + '"' : '') + '>'
         + '<span class="trf-pois-ico" aria-hidden="true">\uD83D\uDCCD</span>'
         + '<span class="trf-pois-name">' + _esc(nm) + '</span>'
@@ -2023,7 +2029,9 @@
           ? target.closest('[data-trf-poi]') : null;
         if (!row) return;
         if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
-        _openNearbyPoisPanel();
+        var idx = parseInt(row.getAttribute && row.getAttribute('data-trf-poi'), 10);
+        var place = (slotEl._trfNearbyPoisList || [])[isNaN(idx) ? -1 : idx];
+        if (place) openFullMapAt(place); else openFullMap();
       });
     }
 
