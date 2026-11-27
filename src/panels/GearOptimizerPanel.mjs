@@ -9367,7 +9367,7 @@
           if (deltaBox2) {
             deltaBox2.removeAttribute('hidden');
             var deltaVal2 = container.querySelector('#auto-opt-delta-val');
-            if (deltaVal2) deltaVal2.textContent = 'Added ' + found.name + ' (' + found.wt + ') · +' + grams + ' g dialed';
+            if (deltaVal2) deltaVal2.textContent = _t('panel.gearOptimizer.deltaAdded', 'Added {name} ({wt}) · +{grams} g dialed').replace('{name}', found.name).replace('{wt}', found.wt).replace('{grams}', String(grams));
           }
           if (typeof window.globalShowToast === 'function') {
             window.globalShowToast(_t('panel.gearOptimizer.toastAdded', '⚡ Added "{a}" ({b}) to your Gear Closet for {c}.').replace('{a}', found.name).replace('{b}', found.wt).replace('{c}', matchedTemp.label));
