@@ -405,9 +405,8 @@ globalThis.WHERE_TEMPLATE = `
               </span>
             </button>
 
-            <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route">
+            <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route" title="Clear route" data-i18n-title="designer.where.routeClear">
               <span aria-hidden="true">✕</span>
-              <span data-i18n="designer.where.routeClear">Clear route</span>
             </button>
             <button type="button" id="td-route-change" hidden aria-hidden="true" tabindex="-1"></button>
             <button type="button" id="td-route-download" hidden aria-hidden="true" tabindex="-1"></button>
