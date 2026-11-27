@@ -9600,6 +9600,13 @@ const TD_ATTR_BRIDGE_DICT = {
     // written two ways.
     'designer.env.mm': '{mm} mm',
     'designer.env.rain.amountTitle': 'Peak {mm} per 3-hour forecast block',
+    'designer.env.rainDetails': 'Rain details',
+    'designer.env.rainDetailsAria': 'Open rain details',
+    'designer.env.rainChance': 'Chance of rain',
+    'designer.env.rainAmount': 'Precipitation',
+    'designer.env.rainHourly': 'Hourly precipitation',
+    'designer.env.rainNoHourly': 'Hourly precipitation data is not available for this view.',
+    'designer.env.rainNoData': 'Rain data is not available yet.',
     'designer.env.recArriveLabel': 'Best Return',
     // The live-trip counterpart of the pair below/above: once the user has
     // departed, the same two pills state what is still ahead.
@@ -21860,6 +21867,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.env.rain': 'Lluvia',
     'designer.env.mm': '{mm} mm',
     'designer.env.rain.amountTitle': 'Máximo de {mm} por bloque de 3 horas',
+    'designer.env.rainDetails': 'Detalles de lluvia',
+    'designer.env.rainDetailsAria': 'Abrir detalles de lluvia',
+    'designer.env.rainChance': 'Probabilidad de lluvia',
+    'designer.env.rainAmount': 'Precipitación',
+    'designer.env.rainHourly': 'Precipitación por hora',
+    'designer.env.rainNoHourly': 'No hay datos de precipitación por hora para esta vista.',
+    'designer.env.rainNoData': 'Todavía no hay datos de lluvia disponibles.',
     'designer.env.recArriveLabel': 'Mejor regreso',
     'designer.env.recCampLabel': 'Acampada recomendada',
     'designer.env.recDepartLabel': 'Mejor inicio',

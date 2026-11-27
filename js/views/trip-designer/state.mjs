@@ -1109,7 +1109,7 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
                 <span class="td-env-wx-tile-sub" data-bind="env-gust" hidden></span>
               </span>
             </span>
-            <span class="td-env-wx-tile">
+            <span class="td-env-wx-tile td-env-wx-tile--interactive" data-td-rain-detail="1" role="button" tabindex="0" aria-label="${(window.globalT && window.globalT('designer.env.rainDetailsAria', 'Open rain details')) || 'Open rain details'}">
               <span class="td-env-wx-tile-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgCloudRain || ''}</span>
               <span class="td-env-wx-tile-body">
                 <span class="td-env-wx-tile-lbl" data-i18n="designer.env.rain">Rain</span>
