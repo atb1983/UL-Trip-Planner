@@ -1338,7 +1338,7 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
         name: String(basePt.name || '') || _txt('designer.where.facts.base', 'Home base')
       });
     }
-    var canOpen = !!(poiText && focusPois.length && typeof globalThis.tdOpenRouteInMap === 'function');
+    var canOpen = !!(poiText && typeof globalThis.tdOpenRouteInMap === 'function');
     poiEl._tdPoiMap = canOpen ? { waypoints: viewerWps, focusPois: focusPois } : null;
     if (canOpen) {
       poiEl.setAttribute('role', 'button');
@@ -1357,11 +1357,10 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
     if (!poiEl._tdPoiWired && typeof poiEl.addEventListener === 'function') {
       poiEl._tdPoiWired = true;
       var openPois = function () {
-        var target = poiEl._tdPoiMap;
-        if (!target || typeof globalThis.tdOpenRouteInMap !== 'function') return;
-        // A LOOK, not an edit: the drill-in is the app's read-only map viewer
-        // (user request 2026-11-26), so nothing here can move a waypoint.
-        try { globalThis.tdOpenRouteInMap(canvasEl, target, { readOnly: true }); } catch (_) { /* stays here */ }
+        if (typeof globalThis.tdOpenRouteInMap !== 'function') return;
+        var st = (typeof tdGetState === 'function') ? tdGetState() : null;
+        var route = canvasEl._tdRoute || (st && st.route) || canvasEl._tdManualRoute || null;
+        try { globalThis.tdOpenRouteInMap(canvasEl, route); } catch (_) { /* stays here */ }
       };
       poiEl.addEventListener('click', openPois);
       poiEl.addEventListener('keydown', function (ev) {
