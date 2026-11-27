@@ -79,6 +79,7 @@ var WR_CSS = ''
   + '.wr-reliability-tag.high{color:#10b981;background:rgba(16,185,129,0.15);}'
   + '.wr-reliability-tag.medium{color:#f59e0b;background:rgba(245,158,11,0.15);}'
   + '.wr-reliability-tag.low{color:#ef4444;background:rgba(239,68,68,0.15);}'
+  + '.wr-reliability-tag.saved{display:none;}'
   + '.wr-source-card--poi{border-left:none;}'
   + '.wr-empty-cat{text-align:center;padding:10px;font-size:10px;color:var(--text-tertiary,#64748b);border:1px dashed var(--border-subtle,rgba(255,255,255,0.10));border-radius:8px;}'
   // The route's fuelling summary (water / electrolytes / meals / resupply):
@@ -710,7 +711,7 @@ function _renderPoiList(cat, sources) {
         + '  </div>'
         + '  <div class="wr-src-right">'
         + (kmBadge ? kmBadge : '')
-        + '    <span class="wr-reliability-tag ' + relClass + '">' + rel + '</span>'
+        + (relClass === 'saved' ? '' : '    <span class="wr-reliability-tag ' + relClass + '">' + rel + '</span>')
         + '  </div>'
         + '</div>';
     }).join('')
@@ -1484,7 +1485,7 @@ function _renderNearbyPois(props, opts) {
       + '<div class="wr-src-name"><span>' + cat.icon + '</span> ' + _esc(src.name) + '</div>'
       + '<div class="wr-src-meta"><span>' + _esc(cat.label) + '</span>' + routeMeta + _esc(wideMeta) + (src.flow ? ' · <span style="color:var(--accent,#06b6d4);">' + _esc(src.flow) + '</span>' : '') + '</div>'
       + '</div>'
-      + '<div class="wr-src-right">' + baseChip + '<span class="wr-reliability-tag ' + relClass + '">' + rel + '</span></div>'
+      + '<div class="wr-src-right">' + baseChip + (relClass === 'saved' ? '' : '<span class="wr-reliability-tag ' + relClass + '">' + rel + '</span>') + '</div>'
       + '</div>';
   }).join('');
   // NO SECOND SAVED-PLACES COUNT: the row and the head's own count already say
