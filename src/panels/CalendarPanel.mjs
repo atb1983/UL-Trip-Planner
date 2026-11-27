@@ -454,8 +454,17 @@
         ? _t('panel.calendar.remindDayBefore', 'Day before')
         : _t('panel.calendar.remindMorningOf', 'Morning of');
       var details = [];
-      if (ev.activity) details.push(String(ev.activity));
-      if (ev.type && String(ev.type).toLowerCase() !== String(ev.activity || '').toLowerCase()) details.push(String(ev.type));
+      if (ev.activity) {
+        var _actMeta = null;
+        try {
+          var _GK = (typeof window !== 'undefined' && window.GearKit) || null;
+          _actMeta = _GK && typeof _GK.actMeta === 'function' ? _GK.actMeta(ev.activity) : null;
+        } catch (_) { _actMeta = null; }
+        details.push(String((_actMeta && _actMeta.label) || ev.activity));
+      }
+      if (ev.type && String(ev.type).toLowerCase() !== String(ev.activity || '').toLowerCase()) {
+        details.push(String((typeof _typeLabel === 'function' ? _typeLabel(ev.type) : ev.type) || ev.type));
+      }
       if (ev.origin) details.push(String(ev.origin));
       if (ev.spanDays > 1) details.push(ev.spanDays + ' ' + _t('panel.calendar.days', 'days'));
       else if (ev.spanDays === 1) details.push('1 ' + _t('panel.calendar.day', 'day'));
