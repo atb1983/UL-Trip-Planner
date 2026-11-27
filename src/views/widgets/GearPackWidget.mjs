@@ -3811,8 +3811,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   //
   // The optimizer compares at ONE temperature band while the pack's plan reads
   // both ends of the trip window, so the single reading that stands for the
-  // range is its middle; the activity rides along for the same reason —
-  // otherwise the optimizer's own last pick decides which catalog family
+  // range is the COLD END — the one `strategyPlan` grades the plan by
+  // (`tempLow` wins over `tempHigh`) and therefore the band the chip's saving
+  // was computed at. Seeding the dialog with the midpoint instead answered a
+  // WARMER band, where both strategies often collapse onto the same picks: the
+  // chip said "save 489 g" and the dialog it opened said "Same weight / No
+  // layer changed" (user report). The activity rides along for the same reason
+  // — otherwise the optimizer's own last pick decides which catalog family
   // answers. No weather context → no override, and the dialog keeps the
   // scenario the optimizer shows, exactly as it did before.
   function _gpCompareScenario() {
@@ -3826,10 +3831,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var hi = (rawHi == null || rawHi === '') ? NaN : Number(rawHi);
       if (!isFinite(lo) && !isFinite(hi)) return null;
       if (!isFinite(lo)) lo = hi;
-      if (!isFinite(hi)) hi = lo;
-      var mid = (lo + hi) / 2;
-      if (!isFinite(mid)) return null;
-      var scenario = { simTemp: Math.round(mid * 10) / 10 };
+      var scenario = { simTemp: Math.round(lo * 10) / 10 };
       var act = '';
       try { act = String(_tripActivityKey() || ''); } catch (_) { act = ''; }
       if (act && act !== 'any') scenario.act = act;
