@@ -3259,11 +3259,24 @@ import {
     var mi = window.mapLeaflet.mapInstance;
     if (mi._mpPoiGroup) { try { mi.removeLayer(mi._mpPoiGroup); } catch (_) {} mi._mpPoiGroup = null; }
     var pois = _panelState.pois;
-    if (!pois.length || !_poisVisible) return;
+    // The places the CALLER pointed at (`props.focusPois`). A read-only viewer
+    // attaches no POI store (see mount), so these are the only pins it could
+    // draw — and a tap that opened the map "on this place" landed on a map
+    // with the route and no place at all (user report 2026-11-27: the route
+    // preview's pins vanished in the full map). Drawn like the library pins so
+    // the same place never looks like two different things. Not gated on
+    // `_poisVisible`: that chip lives in the sidebar a viewer does not show, so
+    // a stored "hidden" would blank the one place the view was opened for.
+    var pointed = _readOnlyMode ? _focusPois : [];
+    var stored = _poisVisible ? pois : [];
+    if (!stored.length && !pointed.length) return;
     var drawn = false;
+    // One pin per coordinate: an editable mount already pinned a place the
+    // caller also pointed at (they come from the same library).
+    var seen = {};
     var group = L.layerGroup();
-    for (var i = 0; i < pois.length; i++) {
-      var poi = pois[i];
+    for (var i = 0; i < stored.length; i++) {
+      var poi = stored[i];
       if (!poi || typeof poi.lat !== 'number' || typeof poi.lon !== 'number') continue;
       // The type filter removes the PIN, nothing else: the row stays in the
       // sidebar (that is where the user can retype or delete it).
@@ -3274,6 +3287,7 @@ import {
       if (!_poiNameMatches(poi.name)) continue;
       if (!_poiPassesNearRoute(poi)) continue;
       drawn = true;
+      seen[poi.lat.toFixed(5) + ',' + poi.lon.toFixed(5)] = true;
       var info = _pointTypeInfo(poi);
       var tip = window.mapLeaflet.waypointTooltipHtml({
         name: poi.name || _t('panel.map.poiLabel', 'POI'),
@@ -3315,6 +3329,34 @@ import {
         marker.on('tooltipopen', function () { _wirePoiTipMenu(this, this._mpPoiId); });
       }
       group.addLayer(marker);
+    }
+    for (var fp = 0; fp < pointed.length; fp++) {
+      var pp = pointed[fp];
+      if (!pp || typeof pp.lat !== 'number' || typeof pp.lon !== 'number') continue;
+      var pKey = pp.lat.toFixed(5) + ',' + pp.lon.toFixed(5);
+      if (seen[pKey]) continue;
+      seen[pKey] = true;
+      drawn = true;
+      var pInfo = _pointTypeInfo(pp);
+      var pLabel = pp.name || _t('panel.map.poiLabel', 'POI');
+      var pTip = (typeof window.mapLeaflet.waypointTooltipHtml === 'function')
+        ? window.mapLeaflet.waypointTooltipHtml({
+          name: pLabel,
+          type: pInfo ? pInfo.label : _t('panel.map.poiLabel', 'POI'),
+          nameIcon: pInfo ? pInfo.icon : '📍',
+          typeIcon: pInfo ? pInfo.icon : null,
+          // A viewer edits nothing, so the card carries no menu button.
+          menu: false,
+          lat: pp.lat,
+          lon: pp.lon,
+          fromHomeKm: _homeDistanceKm(pp.lat, pp.lon),
+          elev: null
+        })
+        : pLabel;
+      var pMarker = window.mapLeaflet.makeWaypointMarker(L, pp.lat, pp.lon, fp + 1,
+        'var(--mp-poi, #a78bfa)', pInfo ? pInfo.icon : '📍', pTip,
+        { permanent: false, direction: 'top', offset: [0, -10] });
+      group.addLayer(pMarker);
     }
     if (!drawn) return;   // every saved POI is filtered out — nothing to add
     if (typeof group.getLayers === 'function' && !group.getLayers().length) return;
@@ -4786,7 +4828,13 @@ import {
           var fpLa = parseFloat(fpSrc && fpSrc.lat);
           var fpLo = parseFloat(fpSrc && fpSrc.lon);
           if (isFinite(fpLa) && isFinite(fpLo)) {
-            _focusPois.push({ lat: fpLa, lon: fpLo, name: String((fpSrc && fpSrc.name) || '') });
+            // The place's TYPE rides along: the pin draws its icon, and a
+            // water cache must not look like a generic dot on the full map.
+            _focusPois.push({
+              lat: fpLa, lon: fpLo, name: String((fpSrc && fpSrc.name) || ''),
+              pointType: (fpSrc && fpSrc.pointType) || '',
+              customPointType: (fpSrc && fpSrc.customPointType) || ''
+            });
           }
         }
       }

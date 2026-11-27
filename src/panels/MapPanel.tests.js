@@ -6012,9 +6012,16 @@ async function runTests() {
     'the facets are derived from the markers (library POIs + route-tagged ones)');
   t.assert(/facets\.push\(\{ key: key, icon: catalog\[i\]\.icon, label: _t\(catalog\[i\]\.labelKey, key\), count: counts\[key\] \}\)/.test(mpBootSrc),
     '...and a chip is labelled from the type\u2019s dictionary entry, never the raw key');
-  t.assert(/_renderPoiMarkers\(\)[\s\S]{0,900}?if \(_isPoiTypeHidden\(poi\)\) continue;/.test(mpBootSrc)
+  t.assert(/_renderPoiMarkers\(\)[\s\S]{0,2000}?if \(_isPoiTypeHidden\(poi\)\) continue;/.test(mpBootSrc)
     && /if \(!_isRoutingWaypoint\(wp\) && _isPoiTypeHidden\(wp\)\) continue;/.test(mpBootSrc),
     'both marker renderers honour the filter (a routing stop never does)');
+  // A read-only viewer attaches no POI store, so the places its CALLER pointed
+  // at (`focusPois`) are the pins it draws — the route preview's POIs must not
+  // vanish when the same map opens fullscreen (user report 2026-11-27).
+  t.assert(/var pointed = _readOnlyMode \? _focusPois : \[\];/.test(mpBootSrc)
+    && /for \(var fp = 0; fp < pointed\.length; fp\+\+\) \{[\s\S]{0,600}?if \(seen\[pKey\]\) continue;/.test(mpBootSrc)
+    && /focusPois[\s\S]{0,300}?pointType: \(fpSrc && fpSrc\.pointType\)/.test(mpBootSrc),
+    'a read-only viewer pins the caller\u2019s places (typed, one pin per coordinate)');
   // The rebuild order (row first, then the pins that row describes) now lives in
   // ONE applier, `_setPoisVisible`, which the chip and the mount both call.
   t.assert(/function _renderPoiTypeFilters\(\)/.test(mpBootSrc)

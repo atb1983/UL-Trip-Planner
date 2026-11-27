@@ -703,6 +703,61 @@ async function runTests() {
       'no detected place → the section stays hidden');
   });
 
+  // User report 2026-11-27: "here it is showing the route and the POIs. but if
+  // I tap it shows the map full modal … but the POIs are not showing". The
+  // drill-in travels with the SAME places the preview drew — as `focusPois`,
+  // never as waypoints, so opening the map cannot invent a stop for each.
+  await tester.group('5e. The full map carries the places the preview drew', (t) => {
+    const store = {
+      _d: { td_poi_places: JSON.stringify({ pois: [
+        { id: 'p1', name: 'Spring', pointType: 'water', lat: ROUTE.waypoints[0].lat + 0.0002, lon: ROUTE.waypoints[0].lon + 0.0002 },
+        { id: 'p2', name: 'Far hut', lat: 40.5, lon: -3.5 }
+      ] }) },
+      getItem(k) { return this._d[k] || null; },
+      setItem(k, v) { this._d[k] = String(v); },
+      removeItem(k) { delete this._d[k]; }
+    };
+    const opened = [];
+    const win = runSandbox({
+      localStorage: store,
+      atOpenCanvasMapReadOnly: (canvas, fallback, route, opts) => {
+        opened.push({ canvas, fallback, route, opts });
+        return true;
+      }
+    });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    slot.querySelector('[data-bind="trf-map-expand"]').fire('click', { stopPropagation() {} });
+    t.assert(opened.length === 1, 'the press opens the host\u2019s read-only map');
+    const openedOpts = opened[0] && opened[0].opts;
+    const focus = (openedOpts && Array.isArray(openedOpts.focusPois)) ? openedOpts.focusPois : [];
+    t.assert(focus.length === 1,
+      'it carries the detected place (got ' + JSON.stringify(focus) + ')');
+    t.assert(focus[0] && Math.abs(focus[0].lat - (ROUTE.waypoints[0].lat + 0.0002)) < 1e-9,
+      '...at the coordinate the list names');
+    t.assert(focus[0] && focus[0].name === 'Spring', '...with its name');
+    t.assert(focus[0] && focus[0].pointType === 'water',
+      '...and its type, so the pin is not a blank dot');
+    t.assert(opened[0].route && Array.isArray(opened[0].route.waypoints)
+      && opened[0].route.waypoints.length === 3,
+      'the route still travels with it');
+
+    // Nothing detected → no `focusPois` argument at all, so the map keeps its
+    // own empty viewer (no invented places).
+    const bareOpened = [];
+    const bare = runSandbox({
+      atOpenCanvasMapReadOnly: (canvas, fallback, route, opts) => {
+        bareOpened.push({ route, opts });
+        return true;
+      }
+    });
+    const bareSlot = makeNode();
+    bare.mountTripRouteFull(bareSlot, { routeData: ROUTE });
+    bareSlot.querySelector('[data-bind="trf-map-expand"]').fire('click', { stopPropagation() {} });
+    t.assert(bareOpened.length === 1 && bareOpened[0].opts === undefined,
+      'no detected place → no focusPois is handed over');
+  });
+
   await tester.group('6. The map is the canonical private-host contract', (t) => {
     const seam = realMapPreviewHtml();
     const calls = [];
