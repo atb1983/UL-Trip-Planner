@@ -284,20 +284,28 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
     }
     calcBtn.hidden = !(decision.canCalculate || showSteps);
   }
-  // The strip holds the Calculate action; Save/Download live in the applied
-  // route detail when a route is shown. It stays while it has either job.
-  if (box) box.hidden = !(decision.canCalculate || showSteps);
-  // ONE FILLED ACTION (user request 2026-11-27: "too many borders and CTAs", see
-  // proposal/route-bar-mockup.html). Every action is quiet until it is the bar's
-  // NEXT STEP, so the row names one thing to do instead of five equal buttons.
-  // The pick follows the decision made above — routing first, then the library
-  // write, then the steps door — and never invents an action: a SAVED record is
-  // a statement (disabled), so it is never the filled one. Nothing is hidden,
-  // moved or renamed; the class only decides which button wears the accent.
-  (function _tdMarkPrimaryRouteAction() {
+  // ONE VISIBLE ACTION + ⋯ (user request 2026-11-27: "make the ui ux like the
+  // mockup", see proposal/route-bar-mockup.html). The bar names ONE next step —
+  // routing, then the library write, then the steps door, then the map — and
+  // every other action keeps its home behind ⋯. Nothing is deleted: the same
+  // buttons, the same ids, the same handlers and the same hidden flags; this
+  // only decides WHICH of them the row shows and re-parents the rest into the
+  // menu. A SAVED record is a statement (disabled), so it is never the primary.
+  (function _tdPlaceRouteActions() {
     var dirsBtn = (typeof canvasEl.querySelector === 'function')
       ? canvasEl.querySelector('#td-route-dirs') : null;
-    var candidates = [calcBtn, saveBtn, dirsBtn];
+    var viewBtn = (typeof canvasEl.querySelector === 'function')
+      ? canvasEl.querySelector('#td-route-view-map') : null;
+    var clearBtn = (typeof canvasEl.querySelector === 'function')
+      ? canvasEl.querySelector('#td-route-clear') : null;
+    var cacheWrap = (typeof canvasEl.querySelector === 'function')
+      ? canvasEl.querySelector('.td-route-applied-actions') : null;
+    var menu = (typeof canvasEl.querySelector === 'function')
+      ? canvasEl.querySelector('#td-route-more-menu') : null;
+    var moreBtn = (typeof canvasEl.querySelector === 'function')
+      ? canvasEl.querySelector('#td-route-more-btn') : null;
+    var slot = box || null;
+    var candidates = [calcBtn, saveBtn, dirsBtn, viewBtn];
     var primary = null;
     for (var pi = 0; pi < candidates.length; pi++) {
       var cand = candidates[pi];
@@ -306,12 +314,42 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
       primary = cand;
       break;
     }
+    function place(el, parent) {
+      if (!el || !parent || !parent.appendChild) return;
+      if (el.parentNode !== parent) parent.appendChild(el);
+    }
+    // The row shows the primary in the action slot; everything else — the other
+    // CTAs, the cache control and the destructive ✕ — moves into the menu.
+    if (slot) place(primary, slot);
     for (var pj = 0; pj < candidates.length; pj++) {
       var el = candidates[pj];
-      if (!el || !el.classList || typeof el.classList.toggle !== 'function') continue;
-      el.classList.toggle('is-primary', el === primary);
+      if (!el || el === primary) continue;
+      if (el.classList && typeof el.classList.remove === 'function') el.classList.remove('is-primary');
+      place(el, menu);
     }
+    place(clearBtn, menu);
+    place(cacheWrap, menu);
+    if (primary && primary.classList) primary.classList.add('is-primary');
+    if (menu && typeof menu.querySelectorAll === 'function') {
+      var items = menu.querySelectorAll('button');
+      for (var mi = 0; mi < items.length; mi++) {
+        if (typeof items[mi].setAttribute === 'function') items[mi].setAttribute('role', 'menuitem');
+      }
+      var anyVisible = false;
+      for (var mj = 0; mj < items.length; mj++) {
+        if (!items[mj].hidden) { anyVisible = true; break; }
+      }
+      if (moreBtn) moreBtn.hidden = !anyVisible;
+      if (!anyVisible && moreBtn && typeof moreBtn.setAttribute === 'function') {
+        moreBtn.setAttribute('aria-expanded', 'false');
+        menu.hidden = true;
+      }
+    }
+    if (box) box.hidden = !primary;
   })();
+  if (typeof globalThis.tdInitRouteMoreMenu === 'function') {
+    try { globalThis.tdInitRouteMoreMenu(canvasEl); } catch (_) { /* best-effort */ }
+  }
   if (typeof globalThis.tdSyncRouteMoreButton === 'function') {
     try { globalThis.tdSyncRouteMoreButton(canvasEl); } catch (_) { /* best-effort */ }
   }
@@ -540,4 +578,84 @@ globalThis.tdCalculateRoute = function tdCalculateRoute(canvasEl, btn, mode) {
       }
     } catch (_) { /* toast is best-effort */ }
   });
+};
+
+// ── The bar's ⋯ menu (user request 2026-11-27, see proposal/route-bar-mockup.html)
+//
+// ONE next step stays in the row; every other route action lives behind ⋯, so
+// the bar shows two destinations instead of five equally weighted buttons.
+// The items are the app's OWN buttons (same ids, same handlers) re-parented by
+// tdRefreshRouteActions, so this only owns the disclosure: open/close, outside
+// click, Escape, and the focus hand-off a menu owes a keyboard user. Wiring is
+// idempotent — the bar is re-rendered with the panel, and a second listener on
+// one button would toggle twice and appear dead.
+globalThis.tdInitRouteMoreMenu = function tdInitRouteMoreMenu(canvasEl) {
+  if (!canvasEl || typeof canvasEl.querySelector !== 'function') return;
+  var btn = canvasEl.querySelector('#td-route-more-btn');
+  var menu = canvasEl.querySelector('#td-route-more-menu');
+  if (!btn || !menu || btn._tdMoreWired) return;
+  btn._tdMoreWired = true;
+
+  function isOpen() {
+    return menu.hidden === false;
+  }
+
+  function closeMenu(refocus) {
+    if (!isOpen()) return;
+    menu.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    if (refocus && typeof btn.focus === 'function') btn.focus();
+  }
+
+  function openMenu() {
+    if (btn.hidden) return;
+    menu.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    // Focus the first item that is actually offered, so the disclosure is a real
+    // door for a keyboard user (and never lands on a hidden button).
+    var items = menu.querySelectorAll('button');
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].hidden) continue;
+      if (typeof items[i].focus === 'function') items[i].focus();
+      return;
+    }
+  }
+
+  btn.addEventListener('click', function (ev) {
+    if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (isOpen()) closeMenu(true); else openMenu();
+  });
+
+  // A press on an item is the action; the menu closes AFTER it so the click
+  // still reaches the button's own handler.
+  menu.addEventListener('click', function () { closeMenu(false); });
+
+  btn.addEventListener('keydown', function (ev) {
+    if (!ev) return;
+    if (ev.key === 'ArrowDown' || ev.key === 'Enter' || ev.key === ' ') {
+      if (isOpen()) return;
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      openMenu();
+    }
+  });
+
+  menu.addEventListener('keydown', function (ev) {
+    if (!ev) return;
+    if (ev.key === 'Escape') {
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      closeMenu(true);
+    }
+  });
+
+  // A press anywhere else dismisses it — the popover is a transient surface.
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('click', function (ev) {
+      if (!isOpen()) return;
+      var t = ev && ev.target;
+      var wrap = btn.parentNode;
+      if (wrap && t && typeof wrap.contains === 'function' && wrap.contains(t)) return;
+      closeMenu(false);
+    });
+  }
 };

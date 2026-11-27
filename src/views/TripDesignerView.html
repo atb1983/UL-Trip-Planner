@@ -10171,11 +10171,10 @@
     /* No margins of its own any more: it is the BAR's first child (user request
        2026-11-19), so the bar's gap and grid tracks place it. */
     margin: 0;
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     min-width: 0;
-    /* Row 1 ends where the CTAs begin: a hairline separates the facts of the
-       line from the things you can do with it. */
-    padding: 0 2px 6px;
+    gap: 4px 8px;
+    padding: 0;
     /* No hairline: the bar is the only outline in this region (quiet pass,
        user request 2026-11-27). */
     border-bottom: 0;
@@ -10215,6 +10214,14 @@
   }
   /* The total follows the shape choice as a qualifier, separated by a middle
      dot rather than another divider line. */
+  /* Facts are one sentence, so each one after the first is separated by a dot
+     instead of a border (proposal/route-bar-mockup.html). */
+  .td-route-facts > * + *::before {
+    content: '\00B7';
+    margin-right: 5px;
+    color: var(--td-text-tertiary, #64748b);
+    font-weight: 400;
+  }
   .td-route-shapebar .td-route-conn::before {
     content: '\00B7';
     color: var(--td-text-tertiary, #64748b);
@@ -10731,9 +10738,15 @@
        second, with its own identity line and action line inside it. A single
        full-width track does that at every width, so the two surfaces can never
        end up side by side. */
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
+    /* ONE ROW, ONE BORDER (user request 2026-11-27, see
+       proposal/route-bar-mockup.html): shape, facts, the single next step and
+       ⋯ on one line; the row wraps only when the rail is narrower than its
+       content. The bar itself is the region's one outline. */
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    position: relative;
     /* Tighter vertical rhythm (user request 2026-11-19: "reduce some extra
        height gaps"): the capsule row and the applied row are one component,
        so the bar's gap plus the card's own top padding were stacking into a
@@ -10744,35 +10757,20 @@
        row 1 (shape, distance, time, climb) and row 2 (the CTAs). The two halves
        used to be separate bordered surfaces floating on the panel; the chrome
        lives here now and the applied card inside it is flat. */
-    padding: 6px;
-    border: 0;
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.015);
+    padding: 8px 10px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.02);
     --td-route-row-h: 36px;
+  }
+  .td-route-bar:focus-within {
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 32%, transparent);
   }
   /* A WIDE canvas keeps the whole component on ONE line (user report
      2026-11-27: the two-row version "doesn't look like your mockup"): the shape
      and the line's facts on the left, the route's lifecycle actions on the
      right. Narrow viewports keep the two-row grid, which is the only shape that
      fits a rail — nothing is moved, only the row's direction changes. */
-  @media (min-width: 1100px) {
-    .td-route-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 4px 16px;
-    }
-    .td-route-bar > .td-route-foot {
-      flex: 1 1 auto;
-      border-bottom: 0;
-      padding-bottom: 2px;
-    }
-    .td-route-bar > .td-route-applied {
-      width: auto;
-      flex: 0 1 auto;
-      justify-content: flex-end;
-    }
-  }
 
   .td-route-trigger {
     /* Neutralize the legacy unscoped `button { margin-top: 25px; width: 100% }`
@@ -11079,23 +11077,26 @@
        map preview, Directions and ✕ all ride one line. Where the rail cannot
        fit them the line scrolls inside the card rather than folding into a
        second row or spilling out of it. */
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-start;
     gap: 6px 8px;
-    overflow-x: auto;
+    overflow: visible;
     scrollbar-width: none;
+    /* The row's right end: the one next action and ⋯ (user request
+       2026-11-27). It keeps its place when the facts wrap above it. */
+    margin-left: auto;
     /* A grid ITEM now (the bar places the capsule beside it where there is
        room); min-width:0 lets the detail line ellipsize instead of pushing the
        controls out of their row. */
-    width: 100%;
+    width: auto;
     min-width: 0;
     /* FLAT inside the bar's card (user request 2026-11-19: one component). It
        supplies the second row; the border, radius and background belong to
        .td-route-bar now, so there is no nested card chrome. No top padding:
        the bar's gap already separates the two rows (user request: reduce the
        extra height gaps). */
-    padding: 2px 2px 0;
+    padding: 0;
     background: none;
     border: 0;
     border-radius: 0;
@@ -11437,10 +11438,10 @@
     flex: 0 0 auto;
     min-width: 0;
     min-height: 44px;
-    padding: 4px 10px 4px 4px;
-    /* Quiet action (user request 2026-11-27): the thumbnail already says what
-       the press does, so the button draws no outline of its own — it washes
-       under the pointer like the other text actions. */
+    padding: 0 12px;
+    /* A TEXT DOOR, like the mockup (user request 2026-11-27: "make the ui ux
+       like the mockup"): the thumbnail square doubled the row's height for a
+       picture the map card already shows, so the label alone carries it. */
     border: 1px solid transparent;
     background: none;
     color: inherit;
@@ -11467,6 +11468,101 @@
     .td-route-preview { transition: none; }
   }
   .td-route-preview[hidden] { display: none; }
+  /* The mockup's door is a label, not a thumbnail (user request 2026-11-27): the
+     picture doubled the row's height for something the map card already shows. */
+  .td-route-preview .td-route-preview-map,
+  .td-route-preview .td-route-preview-label-ico,
+  .td-route-preview .td-route-preview-spark {
+    display: none;
+  }
+  .td-route-preview .td-route-preview-label {
+    display: inline-flex;
+    align-items: center;
+  }
+  /* ── ⋯ : every route action keeps a home (proposal/route-bar-mockup.html) ── */
+  .td-route-more {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 auto;
+  }
+  .td-route-more-btn {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 9px;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--td-text-secondary, #94a3b8);
+    font: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .td-route-more-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-route-more-btn[aria-expanded="true"] {
+    color: var(--td-accent, #06b6d4);
+    border-color: color-mix(in srgb, var(--td-accent, #06b6d4) 40%, transparent);
+  }
+  .td-route-more-btn:focus-visible {
+    outline: 2px solid var(--td-accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  .td-route-more-btn[hidden] { display: none; }
+  .td-route-more-menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 60;
+    min-width: 214px;
+    padding: 5px;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    background: #101827;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  }
+  .td-route-more-menu[hidden] { display: none; }
+  .td-route-more-menu .td-route-action,
+  .td-route-more-menu .td-route-clear {
+    display: flex;
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding: 0 10px;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 9px;
+    text-align: left;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: var(--td-text-secondary, #94a3b8);
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .td-route-more-menu .td-route-action:hover,
+  .td-route-more-menu .td-route-clear:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
+  }
+  .td-route-more-menu .td-route-clear { color: #fca5a5; }
+  .td-route-more-menu .td-route-clear:hover {
+    background: rgba(239, 68, 68, 0.12);
+    color: #fecaca;
+  }
+  .td-route-more-menu .td-route-applied-actions { display: contents; }
+  .td-route-more-menu .td-route-status-item { display: none; }
   .td-route-preview-map {
     flex: 0 0 auto;
     width: 56px;
@@ -13051,6 +13147,8 @@
     'designer.where.loadRouteAria': { en: 'Load a saved route into this trip', es: 'Cargar una ruta guardada en este viaje' },
     'designer.where.routeApplied': { en: '✓ Route', es: '✓ Ruta' },
     'designer.where.routeClear': { en: 'Clear route', es: 'Quitar ruta' },
+    'designer.where.moreActions': { en: 'More route actions', es: 'M\u00e1s acciones de la ruta' },
+    'designer.where.routeMenu': { en: 'Route actions', es: 'Acciones de la ruta' },
     'designer.where.routeSwap': { en: 'Change Route', es: 'Cambiar ruta' },
     'designer.where.appliedRouteAria': { en: 'Applied route', es: 'Ruta aplicada' },
     'designer.where.badge.route': { en: '✓ Route', es: '✓ Ruta' },
