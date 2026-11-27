@@ -2300,6 +2300,25 @@ async function runTests() {
     t.assert(html.indexOf('Bivy rock') !== -1 && html.indexOf('Spring') !== -1,
       'every saved place is listed');
     t.assert(html.indexOf('Bivy rock') < html.indexOf('Spring'), 'the list is alphabetical by name');
+    // The places get the routes' sort row (user request 2026-11-27: "we need
+    // this [sort row] here: id=sr-pane-pois").
+    var poisPaneHtml = html.slice(html.indexOf('id="sr-pane-pois"'));
+    t.assert(/id="sr-poi-sort"/.test(poisPaneHtml)
+      && /data-poi-sort="recent"/.test(poisPaneHtml)
+      && /data-poi-sort="name"/.test(poisPaneHtml)
+      && /data-poi-sort="distance"/.test(poisPaneHtml),
+      'the places pane carries its own Recent / Name / Distance row');
+    t.assert(/class="sr-sort-pill active" data-poi-sort="name"/.test(poisPaneHtml),
+      'and states the order it opens in (alphabetical, the one it always drew)');
+    t.assert(poisPaneHtml.indexOf('id="sr-poi-sort"') < poisPaneHtml.indexOf('id="sr-poi-list"'),
+      'the row sits above the list it orders');
+    var routesPillsHtml = html.slice(html.indexOf('class="sr-sort-row"'), html.indexOf('id="sr-pane-pois"'));
+    t.assert(routesPillsHtml.indexOf('data-poi-sort') === -1,
+      'the routes row keeps its own state (no place-sort hooks on its pills)');
+    t.assert(/_poiSortOrder = 'name'/.test(mjsSrc)
+      && /if \(_poiSortOrder === 'recent'\)[\s\S]{0,300}?_poiRecency\(a\)[\s\S]{0,120}?_poiRecency\(b\)/.test(mjsSrc)
+      && /_poiSortOrder === 'distance'\)[\s\S]{0,400}?_poiDistanceKm\(a\)[\s\S]{0,200}?_poiDistanceKm\(b\)/.test(mjsSrc),
+      'the list orders by its own state: newest stamp, or km from the base');
     t.assert(/class="sr-poi-type-label">Water/.test(html),
       'a place states its TYPE in the catalog\u2019s words');
     t.assert(/<option value="water" selected>Water<\/option>/.test(html),

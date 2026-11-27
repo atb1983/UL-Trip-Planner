@@ -253,6 +253,11 @@
   var _routeDetailsAvailable = false;
   var _searchQuery = '';
   var _sortOrder = 'recent';  // 'recent' | 'name' | 'distance'
+  // The POI pane has its own order: the two lists hold different things, so a
+  // route sort must not silently reorder the places. Default is the order the
+  // pane has always drawn (alphabetical), so adding the control changes
+  // nothing until the user presses a pill.
+  var _poiSortOrder = 'name';  // 'recent' | 'name' | 'distance'
   var _filterActivity = '';   // '' = any | 'hiking' | 'cycling' | 'running' | 'walking'
   var _filterMaxDist = 0;     // 0 = any | max-distance cap in km
   var _filterToggleEl = null;   // current filter popover toggle (for doc listeners)
@@ -1770,6 +1775,14 @@
         + _esc(_t('panel.savedRoutes.poisEmpty', 'No saved places yet — add them from the map.'))
         + '</div>';
     }
+    // The sort pills paint from the state, exactly like the list they order:
+    // a press re-sorts the rows and this re-marks the pressed pill, so the two
+    // cannot disagree about which order is on screen.
+    var pills = slotEl.querySelectorAll('[data-poi-sort]');
+    for (var pi = 0; pi < pills.length; pi++) {
+      var isOn = pills[pi].getAttribute('data-poi-sort') === _poiSortOrder;
+      if (pills[pi].classList) pills[pi].classList.toggle('active', isOn);
+    }
     var head = slotEl.querySelector('.sr-pois-count');
     if (head) head.textContent = String(pois.length);
     var tabCount = slotEl.querySelector('#sr-tab-pois .sr-tab-count');
@@ -2186,6 +2199,14 @@
       // The library's two file doors (user request 2026-11-27).
       if (closest('#sr-poi-import')) { _importPois(); return; }
       if (closest('#sr-poi-export')) { _exportPois(); return; }
+      // The places' own sort pills: the route row's handler only owns the
+      // routes, so these are read here and repaint the pane in place.
+      var poiSortBtn = closest('[data-poi-sort]');
+      if (poiSortBtn && poiSortBtn.getAttribute) {
+        _poiSortOrder = poiSortBtn.getAttribute('data-poi-sort') || 'name';
+        _refreshPoiPane(slotEl);
+        return;
+      }
       var menuBtn = closest('[data-sr-poi-menu]');
       if (menuBtn && menuBtn.getAttribute) {
         // Stops the press reaching the document's outside-click closer, which
@@ -2386,6 +2407,9 @@
     // ── Sort pills ──
     var sortPills = slotEl.querySelectorAll('.sr-sort-pill');
     for (var sp = 0; sp < sortPills.length; sp++) {
+      // The POI pane's pills carry `data-poi-sort` and are owned by that pane's
+      // handler — wiring them here too would re-sort the ROUTES on a place sort.
+      if (sortPills[sp].getAttribute && sortPills[sp].getAttribute('data-poi-sort') != null) continue;
       sortPills[sp].addEventListener('click', function () {
         _sortOrder = this.getAttribute('data-sort') || 'recent';
         _rerender();
@@ -2895,12 +2919,15 @@
     } catch (_) {}
     return null;
   }
-  function _poiDistanceFromBase(poi) {
+  /** How far a place is from the base, in km — or null when either end is
+   *  unknown. The row's caption and the Distance sort read the SAME number, so
+   *  the order can never disagree with the "x from your base" text. */
+  function _poiDistanceKm(poi) {
     var lat = Number(poi && poi.lat);
     var lon = Number(poi && poi.lon);
-    if (!isFinite(lat) || !isFinite(lon)) return '';
+    if (!isFinite(lat) || !isFinite(lon)) return null;
     var home = _readHomeBase();
-    if (!home || !isFinite(home.lat) || !isFinite(home.lon)) return '';
+    if (!home || !isFinite(home.lat) || !isFinite(home.lon)) return null;
     var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     var km = null;
     try {
@@ -2908,7 +2935,13 @@
         km = helpers.haversineKm(home.lat, home.lon, lat, lon);
       }
     } catch (_) { km = null; }
-    if (km == null || !isFinite(km)) return '';
+    return (km == null || !isFinite(km)) ? null : km;
+  }
+
+  function _poiDistanceFromBase(poi) {
+    var km = _poiDistanceKm(poi);
+    if (km == null) return '';
+    var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     var distText = '';
     try {
       if (helpers && typeof helpers.fmtRouteDist === 'function') distText = helpers.fmtRouteDist(km);
@@ -2978,10 +3011,34 @@
       + '</div>';
   }
 
+  /** The place's newest known stamp. The store keeps the server's
+   *  `updatedAt`/`createdAt` (see PoiStore.pickPoiFields); a record cached by an
+   *  older build has neither, and sorts as "oldest" rather than being dropped. */
+  function _poiRecency(poi) {
+    var stamp = (poi && (poi.updatedAt || poi.createdAt)) || '';
+    var ms = Date.parse(stamp);
+    return isFinite(ms) ? ms : 0;
+  }
+
   function _buildPoiListRows(pois) {
     var list = (pois || []).slice().sort(function (a, b) {
       var an = String((a && a.name) || '').toLowerCase();
       var bn = String((b && b.name) || '').toLowerCase();
+      if (_poiSortOrder === 'recent') {
+        var ar = _poiRecency(a);
+        var br = _poiRecency(b);
+        if (ar !== br) return br - ar;
+      } else if (_poiSortOrder === 'distance') {
+        // A place with no known distance sinks below the ones that have one
+        // (the caption says nothing, so it cannot claim a position either).
+        var ad = _poiDistanceKm(a);
+        var bd = _poiDistanceKm(b);
+        if (ad == null && bd != null) return 1;
+        if (bd == null && ad != null) return -1;
+        if (ad != null && bd != null && ad !== bd) return ad - bd;
+      }
+      // Name is both the default order and the tiebreak of the other two, so
+      // equal stamps/distances still read alphabetically.
       if (an === bn) return 0;
       return an < bn ? -1 : 1;
     });
@@ -3014,6 +3071,16 @@
             + _srSvg('download', '\uD83D\uDCE4') + '</button>'
           + '<span class="sr-pois-count">' + pois.length + '</span>'
         + '</span>'
+      + '</div>'
+      // The routes pane has had a sort row since it shipped; the places list
+      // was stuck in one order (alphabetical). Same three choices, same pills,
+      // its own state (`_poiSortOrder`), so sorting routes never moves a place
+      // and vice versa (user request 2026-11-27).
+      + '<div class="sr-sort-row sr-sort-row--pois" id="sr-poi-sort">'
+        + '<span>' + _t('panel.savedRoutes.sort', 'Sort:') + '</span>'
+        + '<button type="button" class="sr-sort-pill' + (_poiSortOrder === 'recent' ? ' active' : '') + '" data-poi-sort="recent">' + _t('panel.savedRoutes.sortRecent', 'Recent') + '</button>'
+        + '<button type="button" class="sr-sort-pill' + (_poiSortOrder === 'name' ? ' active' : '') + '" data-poi-sort="name">' + _t('panel.savedRoutes.sortName', 'Name') + '</button>'
+        + '<button type="button" class="sr-sort-pill' + (_poiSortOrder === 'distance' ? ' active' : '') + '" data-poi-sort="distance">' + _t('panel.savedRoutes.sortDistance', 'Distance') + '</button>'
       + '</div>'
       + '<div class="sr-poi-list" id="sr-poi-list">'
         + (rows || '<div class="sr-pois-empty">'

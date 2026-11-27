@@ -67,7 +67,10 @@ function pickPoiFields(src) {
     lat: src.lat,
     lon: src.lon,
   };
-  for (const key of ['id', 'pointType', 'customPointType', 'note', 'elev']) {
+  // `createdAt`/`updatedAt` are the server's own stamps, kept so a list can
+  // offer "newest first" (SavedRoutesPanel's places pane does). They are read
+  // only — never sent back or rendered as raw text.
+  for (const key of ['id', 'pointType', 'customPointType', 'note', 'elev', 'createdAt', 'updatedAt']) {
     if (src[key] !== undefined && src[key] !== null && src[key] !== '') out[key] = src[key];
   }
   return out;
