@@ -246,6 +246,13 @@
   var _docPopoverHandlers = false; // document click/esc attached once
   var _importFlow = null;       // shared RouteImporter flow ({ stage, render(), close() })
   var _dragDepth = 0;           // dragenter/leave depth counter on the drop zone
+  // Sidebar tabs (user request 2026-11-27: an extra tab that lists every saved
+  // POI so the walker can manage them, modelled on the Map panel's Stops/POIs
+  // tabs). 'routes' is the list this panel was built around; 'pois' is the
+  // library, managed through PoiStore's own API — this panel never writes the
+  // cache key itself.
+  var _sidebarTab = 'routes';   // 'routes' | 'pois'
+  var _poiRenameId = null;      // POI row whose name is open for editing
 
   /* Document-level popover dismissal (outside-click + Escape) — attached
      ONCE at module scope; the element refs are refreshed by bindEvents on
@@ -1489,8 +1496,9 @@
     // Sidebar
     html += '<div class="sr-sidebar' + sidebarCls + '" id="sr-sidebar">' +
       '<button type="button" class="sr-sidebar-toggle" id="sr-sidebar-toggle" aria-label="' + _esc(_t('panel.savedRoutes.sidebarToggle', 'Toggle sidebar')) + '" aria-expanded="' + (sidebarExpanded ? 'true' : 'false') + '"></button>' +
-      '<div class="sr-sidebar-content" id="sr-sidebar-content">' +
-      '<div class="sr-search-bar">' +
+      '<div class="sr-sidebar-content' + (_sidebarTab === 'pois' ? ' is-pois' : '') + '" id="sr-sidebar-content">' +
+      _buildSidebarTabs(routes.length) +
+      '<div class="sr-search-bar" data-sr-pane="routes" id="sr-pane-routes">' +
       '<div class="sr-search-wrap">' +
       '<span class="search-ico" aria-hidden="true">' + _srSvg('search','🔍') + '</span>' +
       '<input type="text" id="sr-search" placeholder="' + _t('panel.savedRoutes.search', 'Search routes…') + '" value="' + _esc(_searchQuery) + '">' +
@@ -1528,17 +1536,24 @@
       '</div>' +
       '</div>' +
       '</div>' +
-      '<div class="sr-sort-row">' +
+      '<div class="sr-sort-row" data-sr-pane="routes">' +
       '<span>' + _t('panel.savedRoutes.sort', 'Sort:') + '</span>' +
       '<button type="button" class="sr-sort-pill' + (_sortOrder === 'recent' ? ' active' : '') + '" data-sort="recent">' + _t('panel.savedRoutes.sortRecent', 'Recent') + '</button>' +
       '<button type="button" class="sr-sort-pill' + (_sortOrder === 'name' ? ' active' : '') + '" data-sort="name">' + _t('panel.savedRoutes.sortName', 'Name') + '</button>' +
       '<button type="button" class="sr-sort-pill' + (_sortOrder === 'distance' ? ' active' : '') + '" data-sort="distance">' + _t('panel.savedRoutes.sortDistance', 'Distance') + '</button>' +
       '</div>';
 
+    // The POI tab's pane: every saved place, with the doors that manage one
+    // (user request 2026-11-27). Hidden — not absent — so switching tabs is a
+    // class toggle and the route list keeps its scroll position and wiring.
+    // Emitted BEFORE the list so the create CTA stays the content column's last
+    // child (a short list must not leave it riding up under the last row).
+    html += _buildPoisPane();
+
     if (filtered.length === 0) {
       html += _buildNoResults();
     } else {
-      html += '<div class="sr-course-list" id="sr-course-list">';
+      html += '<div class="sr-course-list" id="sr-course-list" data-sr-pane="routes">';
       for (var ci = 0; ci < filtered.length; ci++) {
         html += _buildCourseItem(filtered[ci], filtered[ci].id === _selectedRouteId);
       }
@@ -1551,7 +1566,7 @@
     // under the last row. It is the canonical .ul-cta--solid CTA (the app's
     // primary filled button, no panel-local blue) and stays hidden while the
     // no-results state owns the rail, whose own action is the one to press.
-    html += '<button type="button" class="ul-cta ul-cta--solid sr-create-route-btn" id="sr-create-route"' +
+    html += '<button type="button" class="ul-cta ul-cta--solid sr-create-route-btn" id="sr-create-route" data-sr-pane="routes"' +
       (filtered.length === 0 ? ' hidden' : '') + '>＋ ' +
       _t('panel.savedRoutes.newRoute', 'New Route') + '</button>';
 
@@ -1675,8 +1690,225 @@
     _refreshCacheState(slotEl);
   }
 
+  /* ── The POI tab's behaviour (user request 2026-11-27) ────────────────────
+     Switching tabs is a class + `hidden` toggle, never a re-render: the route
+     list keeps its scroll position and its row wiring, and the map column is
+     not rebuilt for a change of list. Every write goes through PoiStore. */
+
+  function _applySidebarTab(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var isPois = _sidebarTab === 'pois';
+    var content = slotEl.querySelector('#sr-sidebar-content');
+    if (content && content.classList) {
+      if (isPois) content.classList.add('is-pois'); else content.classList.remove('is-pois');
+    }
+    var tabs = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-sr-tab]') : [];
+    for (var i = 0; i < tabs.length; i++) {
+      var tab = tabs[i];
+      if (!tab || typeof tab.getAttribute !== 'function') continue;
+      var on = tab.getAttribute('data-sr-tab') === _sidebarTab;
+      if (tab.classList) { if (on) tab.classList.add('active'); else tab.classList.remove('active'); }
+      if (typeof tab.setAttribute === 'function') {
+        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+        tab.setAttribute('tabindex', on ? '0' : '-1');
+      }
+    }
+    var panes = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-sr-pane]') : [];
+    for (var p = 0; p < panes.length; p++) {
+      var pane = panes[p];
+      if (!pane || typeof pane.getAttribute !== 'function') continue;
+      pane.hidden = (pane.getAttribute('data-sr-pane') === 'pois') ? !isPois : isPois;
+    }
+    // The create CTA also obeys the no-results rule, so it is the one pane
+    // member whose hidden flag is recomputed rather than toggled.
+    var createBtn = slotEl.querySelector('#sr-create-route');
+    if (createBtn && !isPois) {
+      var empty = _computeFilteredSorted(_loadRoutes()).length === 0;
+      createBtn.hidden = empty;
+    }
+  }
+
+  function _poiById(id) {
+    var pois = _savedPois();
+    var want = String(id == null ? '' : id);
+    for (var i = 0; i < pois.length; i++) {
+      if (String(pois[i] && pois[i].id) === want) return pois[i];
+    }
+    return null;
+  }
+
+  function _refreshPoiPane(slotEl) {
+    if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    var pois = _savedPois();
+    var list = slotEl.querySelector('#sr-poi-list');
+    if (list) {
+      list.innerHTML = _buildPoiListRows(pois) || '<div class="sr-pois-empty">'
+        + _esc(_t('panel.savedRoutes.poisEmpty', 'No saved places yet — add them from the map.'))
+        + '</div>';
+    }
+    var head = slotEl.querySelector('.sr-pois-count');
+    if (head) head.textContent = String(pois.length);
+    var tabCount = slotEl.querySelector('#sr-tab-pois .sr-tab-count');
+    if (tabCount) tabCount.textContent = String(pois.length);
+  }
+
+  /** Show the place in the map's own body: the Map panel mounted read-only and
+   *  FRAMED on it, with the selected route when there is one — `focusPois` is
+   *  that panel's framing contract, so the place is framed and never seeded as
+   *  a waypoint. */
+  function _showPoiOnMap(poi) {
+    if (!poi || !isFinite(Number(poi.lat)) || !isFinite(Number(poi.lon))) return false;
+    var props = {
+      readOnly: true,
+      focusPois: [{ lat: Number(poi.lat), lon: Number(poi.lon), name: String(poi.name || '') }]
+    };
+    var route = _selectedRouteId ? _findRoute(_selectedRouteId) : null;
+    if (route) {
+      props.routeId = route.id;
+      props.routeName = route.name || '';
+      props.waypoints = Array.isArray(route.waypoints) ? route.waypoints : [];
+      props.transportMode = route.transportMode || 'walk';
+      props.routeFeature = route.routeFeature || null;
+    }
+    var ri = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+    if (ri && typeof ri.mountPanel === 'function') {
+      try { ri.mountPanel('map', props, { push: true, fullscreen: true }); return true; } catch (_) { /* no map */ }
+    }
+    return false;
+  }
+
+  function _commitPoiRename(slotEl, id, value) {
+    var name = String(value == null ? '' : value).trim();
+    _poiRenameId = null;
+    var store = _poiStoreHandle();
+    if (!name || !store || typeof store.update !== 'function') { _refreshPoiPane(slotEl); return; }
+    Promise.resolve(store.update(id, { name: name })).then(function (res) {
+      if (!res || res.ok !== false) _toast('✏️ ' + _t('panel.savedRoutes.poiRenamed', 'Place renamed'), 'success');
+      _refreshPoiPane(slotEl);
+    }, function () {
+      _toast(_t('panel.savedRoutes.poiSaveFailed', 'Could not save that place'), 'error');
+      _refreshPoiPane(slotEl);
+    });
+  }
+
+  function _deletePoi(slotEl, id) {
+    var store = _poiStoreHandle();
+    if (!store || typeof store.remove !== 'function') return;
+    var poi = _poiById(id);
+    var name = String((poi && poi.name) || _t('panel.savedRoutes.poiUntitled', 'Saved place'));
+    var doDelete = function () {
+      Promise.resolve(store.remove(id)).then(function () {
+        _toast('🗑️ ' + _t('panel.savedRoutes.poiDeleted', 'Place deleted'), 'info');
+        _refreshPoiPane(slotEl);
+      }, function () {
+        _toast(_t('panel.savedRoutes.poiSaveFailed', 'Could not save that place'), 'error');
+        _refreshPoiPane(slotEl);
+      });
+    };
+    if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+      window.globalShowConfirmDialogV2({
+        title: _t('panel.savedRoutes.poiConfirmDelete', 'Delete this place?'),
+        message: _t('panel.savedRoutes.poiConfirmDeleteMsg', '{name} will be removed from your saved places.').replace('{name}', name),
+        confirmLabel: _t('panel.savedRoutes.deleteConfirm', 'Delete'),
+        cancelLabel: _t('panel.savedRoutes.cancel', 'Cancel'),
+        iconHtml: '🗑️',
+        type: 'danger',
+        onConfirm: doDelete
+      });
+      return;
+    }
+    doDelete();
+  }
+
+  function _setPoiType(slotEl, id, key) {
+    if (key === '__custom') return;
+    var store = _poiStoreHandle();
+    if (!store || typeof store.update !== 'function') return;
+    Promise.resolve(store.update(id, { pointType: key || '', customPointType: '' })).then(function (res) {
+      if (!res || res.ok !== false) _refreshPoiPane(slotEl);
+    }, function () {
+      _toast(_t('panel.savedRoutes.poiSaveFailed', 'Could not save that place'), 'error');
+    });
+  }
+
+  function _bindSidebarTabs(slotEl) {
+    var tabs = (typeof slotEl.querySelectorAll === 'function') ? slotEl.querySelectorAll('[data-sr-tab]') : [];
+    for (var i = 0; i < tabs.length; i++) {
+      (function (tab) {
+        if (!tab || typeof tab.addEventListener !== 'function') return;
+        tab.addEventListener('click', function () {
+          var next = tab.getAttribute && tab.getAttribute('data-sr-tab');
+          if (!next || next === _sidebarTab) return;
+          _sidebarTab = next;
+          _poiRenameId = null;
+          _applySidebarTab(slotEl);
+        });
+      })(tabs[i]);
+    }
+  }
+
+  function _bindPoiPane(slotEl) {
+    var pane = slotEl.querySelector('#sr-pane-pois');
+    if (!pane || typeof pane.addEventListener !== 'function') return;
+    pane.addEventListener('click', function (e) {
+      var target = e && e.target;
+      var closest = (target && typeof target.closest === 'function') ? target.closest.bind(target) : null;
+      if (!closest) return;
+      var showBtn = closest('[data-sr-poi-show]');
+      if (showBtn && showBtn.getAttribute) {
+        var shown = _poiById(showBtn.getAttribute('data-sr-poi-show'));
+        if (shown && !_showPoiOnMap(shown)) {
+          _toast(_t('panel.savedRoutes.poiMapUnavailable', 'The map cannot open here'), 'info');
+        }
+        return;
+      }
+      var renameBtn = closest('[data-sr-poi-rename]');
+      if (renameBtn && renameBtn.getAttribute) {
+        _poiRenameId = renameBtn.getAttribute('data-sr-poi-rename');
+        _refreshPoiPane(slotEl);
+        // The cursor belongs in the field that just appeared.
+        var input = slotEl.querySelector('.sr-poi-name-input');
+        if (input && typeof input.focus === 'function') { try { input.focus(); } catch (_) {} }
+        return;
+      }
+      var delBtn = closest('[data-sr-poi-delete]');
+      if (delBtn && delBtn.getAttribute) {
+        _deletePoi(slotEl, delBtn.getAttribute('data-sr-poi-delete'));
+      }
+    });
+    pane.addEventListener('change', function (e) {
+      var target = e && e.target;
+      if (!target || typeof target.getAttribute !== 'function') return;
+      var id = target.getAttribute('data-sr-poi-type');
+      if (id == null) return;
+      _setPoiType(slotEl, id, target.value == null ? '' : String(target.value));
+    });
+    // Rename commits on Enter or when the field loses focus, and Escape puts
+    // the old name back — the row is the editor, so leaving it is a decision.
+    pane.addEventListener('keydown', function (e) {
+      var target = e && e.target;
+      if (!target || typeof target.getAttribute !== 'function') return;
+      var id = target.getAttribute('data-sr-poi-name');
+      if (id == null) return;
+      if (e.key === 'Enter') { _commitPoiRename(slotEl, id, target.value); }
+      else if (e.key === 'Escape') { _poiRenameId = null; _refreshPoiPane(slotEl); }
+    });
+    pane.addEventListener('focusout', function (e) {
+      var target = e && e.target;
+      if (!target || typeof target.getAttribute !== 'function') return;
+      var id = target.getAttribute('data-sr-poi-name');
+      if (id == null || !_poiRenameId) return;
+      _commitPoiRename(slotEl, id, target.value);
+    });
+  }
+
   function bindEvents(slotEl) {
     if (!slotEl) return;
+
+    // ── The rail's tabs + the POI list's doors (user request 2026-11-27) ──
+    _bindSidebarTabs(slotEl);
+    _bindPoiPane(slotEl);
+    _applySidebarTab(slotEl);
 
     // ── Sidebar toggle ──
     // Collapse/expand is a CSS-only class toggle on .sr-sidebar (never a full
@@ -2241,6 +2473,157 @@
     } catch (_) { store = null; }
     if (!store || typeof store.snapshot !== 'function') return [];
     try { return store.snapshot().pois || []; } catch (_) { return []; }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════
+     THE POI TAB (user request 2026-11-27)
+     The rail listed routes only, so the user's own places had no management
+     surface outside the Map panel. This tab lists EVERY saved place and the
+     three doors that manage one — show, rename, delete — through PoiStore's
+     own API (add/update/remove). It reads and writes nothing directly: the
+     cache key belongs to that store (AGENTS §4.3).
+     ═══════════════════════════════════════════════════════════════ */
+
+  /** The store handle, tolerating a classic harness where the import was
+   *  stripped — `typeof` is the safe probe. */
+  function _poiStoreHandle() {
+    try {
+      if (typeof getPoiStore === 'function') return getPoiStore();
+    } catch (_) { /* no store in this environment */ }
+    return null;
+  }
+
+  /** The place's TYPE in the same words the Map panel uses: the label the user
+   *  typed when they made a custom type, else the catalog's translated name,
+   *  else nothing (the neutral location pin is not a POI type). */
+  function _poiTabTypeLabel(poi) {
+    if (!poi) return '';
+    var custom = poi.customPointType && String(poi.customPointType).trim();
+    if (custom) return custom;
+    var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var built = null;
+    try { built = (helpers && typeof helpers.pointType === 'function') ? helpers.pointType(poi.pointType) : null; } catch (_) { built = null; }
+    if (!built || built.key === 'location') return '';
+    return _t(built.labelKey, built.key);
+  }
+
+  function _poiTabIcon(poi) {
+    var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var built = null;
+    try { built = (helpers && typeof helpers.pointType === 'function') ? helpers.pointType(poi.pointType) : null; } catch (_) { built = null; }
+    return (built && built.icon) ? built.icon : '📍';
+  }
+
+  /** The type picker: the built-in catalog, with the place's own custom label
+   *  kept as an unselectable "current" option so choosing a built-in type is
+   *  an explicit act and the row never lies about what it is. */
+  function _poiTabTypeSelect(poi) {
+    var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var types = (helpers && Array.isArray(helpers.POINT_TYPES)) ? helpers.POINT_TYPES : [];
+    var idEsc = _esc(String(poi && poi.id != null ? poi.id : ''));
+    var custom = poi && poi.customPointType && String(poi.customPointType).trim();
+    var out = '<select class="sr-poi-type" data-sr-poi-type="' + idEsc + '"'
+      + ' aria-label="' + _esc(_t('panel.savedRoutes.poiTypeAria', 'Type of this place')) + '">'
+      + '<option value=""' + ((!poi.pointType && !custom) ? ' selected' : '') + '>'
+      + _esc(_t('panel.savedRoutes.poiTypeNone', 'No type')) + '</option>';
+    if (custom) {
+      out += '<option value="__custom" selected disabled>' + _esc(custom) + '</option>';
+    }
+    for (var i = 0; i < types.length; i++) {
+      var t = types[i];
+      if (!t || t.key === 'location') continue;
+      out += '<option value="' + _esc(t.key) + '"' + (poi.pointType === t.key ? ' selected' : '') + '>'
+        + _esc(_t(t.labelKey, t.key)) + '</option>';
+    }
+    return out + '</select>';
+  }
+
+  /** One place: what it is, what it is called, and its doors. */
+  function _buildPoiRow(poi) {
+    var id = String(poi && poi.id != null ? poi.id : '');
+    var idEsc = _esc(id);
+    var name = String((poi && poi.name) || '').trim();
+    var fallback = _t('panel.savedRoutes.poiUntitled', 'Saved place');
+    var shown = name || fallback;
+    var editing = !!(_poiRenameId && String(_poiRenameId) === id);
+    var typeTxt = _poiTabTypeLabel(poi);
+    var nameHtml = editing
+      ? '<input type="text" class="sr-poi-name-input" data-sr-poi-name="' + idEsc + '"'
+        + ' value="' + _esc(name) + '" aria-label="' + _esc(_t('panel.savedRoutes.poiNameAria', 'Name of this place')) + '">'
+      : '<div class="sr-poi-name">' + _esc(shown) + '</div>';
+    var metaHtml = typeTxt
+      ? '<span class="sr-poi-type-label">' + _esc(typeTxt) + '</span>'
+      : '<span class="sr-poi-type-label is-none">' + _esc(_t('panel.savedRoutes.poiTypeNone', 'No type')) + '</span>';
+    return '<div class="sr-poi' + (editing ? ' is-editing' : '') + '" data-sr-poi-id="' + idEsc + '">'
+      + '<span class="sr-poi-ico" aria-hidden="true">' + _esc(_poiTabIcon(poi)) + '</span>'
+      + '<div class="sr-poi-body">' + nameHtml
+        + '<div class="sr-poi-meta">' + metaHtml + '</div>'
+      + '</div>'
+      + '<div class="sr-poi-actions">'
+        + '<button type="button" class="sr-poi-btn" data-sr-poi-show="' + idEsc + '"'
+          + ' title="' + _esc(_t('panel.savedRoutes.poiShow', 'Show on the map')) + '"'
+          + ' aria-label="' + _esc(_t('panel.savedRoutes.poiShowAria', 'Show {name} on the map').replace('{name}', shown)) + '">'
+          + '<span aria-hidden="true">' + _srSvg('pin', '📍') + '</span></button>'
+        + '<button type="button" class="sr-poi-btn" data-sr-poi-rename="' + idEsc + '"'
+          + ' title="' + _esc(_t('panel.savedRoutes.poiRename', 'Rename')) + '"'
+          + ' aria-label="' + _esc(_t('panel.savedRoutes.poiRenameAria', 'Rename {name}').replace('{name}', shown)) + '">'
+          + '<span aria-hidden="true">' + _srSvg('edit', '✏️') + '</span></button>'
+        + '<button type="button" class="sr-poi-btn danger" data-sr-poi-delete="' + idEsc + '"'
+          + ' title="' + _esc(_t('panel.savedRoutes.poiDelete', 'Delete')) + '"'
+          + ' aria-label="' + _esc(_t('panel.savedRoutes.poiDeleteAria', 'Delete {name}').replace('{name}', shown)) + '">'
+          + '<span aria-hidden="true">' + _srSvg('trash', '🗑️') + '</span></button>'
+      + '</div>'
+      + '<div class="sr-poi-type-row">' + _poiTabTypeSelect(poi) + '</div>'
+      + '</div>';
+  }
+
+  function _buildPoiListRows(pois) {
+    var list = (pois || []).slice().sort(function (a, b) {
+      var an = String((a && a.name) || '').toLowerCase();
+      var bn = String((b && b.name) || '').toLowerCase();
+      if (an === bn) return 0;
+      return an < bn ? -1 : 1;
+    });
+    if (!list.length) return '';
+    var out = '';
+    for (var i = 0; i < list.length; i++) out += _buildPoiRow(list[i]);
+    return out;
+  }
+
+  function _buildPoisPane() {
+    var pois = _savedPois();
+    var rows = _buildPoiListRows(pois);
+    return '<div class="sr-pois-pane" id="sr-pane-pois" data-sr-pane="pois"'
+      + (_sidebarTab === 'pois' ? '' : ' hidden') + '>'
+      + '<div class="sr-pois-head">'
+        + '<span>' + _esc(_t('panel.savedRoutes.poisTitle', 'Your places')) + '</span>'
+        + '<span class="sr-pois-count">' + pois.length + '</span>'
+      + '</div>'
+      + '<div class="sr-poi-list" id="sr-poi-list">'
+        + (rows || '<div class="sr-pois-empty">'
+          + _esc(_t('panel.savedRoutes.poisEmpty', 'No saved places yet — add them from the map.'))
+          + '</div>')
+      + '</div></div>';
+  }
+
+  /** The rail's tabs, modelled on the Map panel's Stops/POIs pair: role=tablist,
+   *  a real selected tab, and counts that say how much sits behind each one. */
+  function _buildSidebarTabs(routeCount) {
+    var poiCount = _savedPois().length;
+    var routesActive = _sidebarTab !== 'pois';
+    var lbl = function (key, fb) { return _esc(_t(key, fb)); };
+    return '<div class="sr-tabs" role="tablist" aria-label="' + _esc(_t('panel.savedRoutes.tablistLabel', 'Saved items')) + '">'
+      + '<button type="button" class="sr-tab' + (routesActive ? ' active' : '') + '"'
+        + ' id="sr-tab-routes" role="tab" aria-selected="' + routesActive + '" aria-controls="sr-pane-routes"'
+        + ' tabindex="' + (routesActive ? '0' : '-1') + '" data-sr-tab="routes">'
+        + '<span class="sr-tab-label">' + lbl('panel.savedRoutes.tabRoutes', 'Routes') + '</span>'
+        + '<span class="sr-tab-count">' + routeCount + '</span></button>'
+      + '<button type="button" class="sr-tab' + (routesActive ? '' : ' active') + '"'
+        + ' id="sr-tab-pois" role="tab" aria-selected="' + (!routesActive) + '" aria-controls="sr-pane-pois"'
+        + ' tabindex="' + (routesActive ? '-1' : '0') + '" data-sr-tab="pois">'
+        + '<span class="sr-tab-label">' + lbl('panel.savedRoutes.tabPois', 'POIs') + '</span>'
+        + '<span class="sr-tab-count">' + poiCount + '</span></button>'
+      + '</div>';
   }
 
   /** Saved POIs to draw under the preview, filtered by the shared helper (valid

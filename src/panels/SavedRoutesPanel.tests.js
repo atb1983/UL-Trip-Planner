@@ -2217,6 +2217,121 @@ async function runTests() {
       'the icon-only pip takes its square from the tail box (no per-surface sizing)');
   });
 
+  await tester.group('SavedRoutesPanel: the POI tab lists every saved place with its doors', (t) => {
+    // User request 2026-11-27: an extra tab in the rail that shows all the POIs
+    // so the user can manage them, modelled on the Map panel's Stops/POIs tabs.
+    const pois = [
+      { id: 'poi-2', name: 'Spring', pointType: 'water', lat: 40.1, lon: -3.7 },
+      { id: 'poi-1', name: 'Bivy rock', lat: 40.2, lon: -3.8 },
+    ];
+    const writes = [];
+    const fakeStore = {
+      snapshot() { return { pois: pois.map((p) => Object.assign({}, p)), pending: 0 }; },
+      update(id, patch) { writes.push({ op: 'update', id, patch }); return Promise.resolve({ ok: true }); },
+      remove(id) { writes.push({ op: 'remove', id }); return Promise.resolve({ ok: true }); },
+      subscribe() { return function () {}; }
+    };
+    const { sandbox: sb } = buildSandbox({
+      storage: { td_saved_routes: JSON.stringify([{ id: 'r1', name: 'Loop', waypoints: [], createdAt: 1 }]) }
+    });
+    // The import is stripped by the classic harness, so the store arrives as a
+    // context binding — exactly the shape `typeof getPoiStore === 'function'`
+    // probes for.
+    sb.getPoiStore = function () { return fakeStore; };
+    sb.window.globalT = (k, fb) => (k === 'panel.map.pointTypeWater' ? 'Water' : fb);
+    // A FULL sheet: the POI tab lives in the full rail's sidebar, and the
+    // condensed view is a different render.
+    const fullSheet = {
+      innerHTML: '',
+      classList: { add() {}, remove() {}, contains: () => false },
+      // A fullscreen sheet with NO sheet head: the panel renders its own
+      // header, which is the full-rail layout this tab lives in.
+      closest: (sel) => (sel === '.rail-sheet-wrapper'
+        ? { classList: { contains: () => true } }
+        : { querySelector: () => null, classList: { contains: () => false } }),
+      querySelector: () => null, querySelectorAll: () => [], appendChild() {}, setAttribute() {}, addEventListener() {}
+    };
+    const slot = fullSheet;
+    sb.document = {
+      getElementById: () => slot,
+      createElement: () => ({ style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {} }),
+      addEventListener() {},
+      querySelectorAll: () => [],
+      body: { appendChild() {} },
+      head: { appendChild() {} },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    // The shared point-type catalog, read at CALL time (like the page's bridge).
+    sb.window.RouteUiHelpers = {
+      esc: (s) => String(s == null ? '' : s), t: (k, fb) => fb, toast() {},
+      pointType: (k) => (k === 'water' ? { key: 'water', icon: '\uD83D\uDCA7', labelKey: 'panel.map.pointTypeWater' } : null),
+      POINT_TYPES: [{ key: 'water', icon: '\uD83D\uDCA7', labelKey: 'panel.map.pointTypeWater' }]
+    };
+    sb.window.SavedRoutesPanel.mount(slot, {});
+    const html = String(slot.innerHTML);
+
+    t.assert(/class="sr-tabs" role="tablist"/.test(html),
+      'the rail carries a tablist (got ' + (html.match(/class="sr-tabs[^>]*/) || ['none'])[0] + ')');
+    t.assert(/data-sr-tab="routes"/.test(html) && /data-sr-tab="pois"/.test(html),
+      'two tabs: the route list and the places');
+    t.assert(/id="sr-tab-routes" role="tab" aria-selected="true"/.test(html),
+      'routes is the selected tab on mount');
+    t.assert(/id="sr-tab-pois" role="tab" aria-selected="false" aria-controls="sr-pane-pois"/.test(html),
+      'and the POI tab points at its own panel');
+    t.assert(/class="sr-tab-count">1</.test(html) && /class="sr-tab-count">2</.test(html),
+      'each tab counts what sits behind it (one route, two places)');
+    t.assert(/id="sr-pane-pois" data-sr-pane="pois" hidden/.test(html),
+      'the POI pane starts hidden, so the route list is untouched until asked');
+    t.assert(html.indexOf('Bivy rock') !== -1 && html.indexOf('Spring') !== -1,
+      'every saved place is listed');
+    t.assert(html.indexOf('Bivy rock') < html.indexOf('Spring'), 'the list is alphabetical by name');
+    t.assert(/class="sr-poi-type-label">Water/.test(html),
+      'a place states its TYPE in the catalog\u2019s words');
+    t.assert(/<option value="water" selected>Water<\/option>/.test(html),
+      'the type picker carries the current type');
+    t.assert((html.match(/data-sr-poi-show="/g) || []).length === 2
+      && (html.match(/data-sr-poi-rename="/g) || []).length === 2
+      && (html.match(/data-sr-poi-delete="/g) || []).length === 2,
+      'each place carries its three doors: show, rename, delete');
+    t.assert(/aria-label="Show Spring on the map"/.test(html),
+      'each door names the place it acts on');
+    t.assert((html.match(/data-sr-poi-type="/g) || []).length === 2,
+      'and one type picker per place');
+
+    // The writes go through PoiStore's own API — never its cache key.
+    t.assert(!/td_poi_places/.test(mjsSrc),
+      'the panel never names the store\u2019s cache key (it asks the store)');
+    t.assert(/store\.update\(id, \{ name: name \}\)/.test(mjsSrc),
+      'a rename is a store update');
+    t.assert(/store\.update\(id, \{ pointType: key \|\| \x27\x27, customPointType: \x27\x27 \}\)/.test(mjsSrc),
+      'a type change is a store update that clears the custom label');
+    t.assert(/store\.remove\(id\)/.test(mjsSrc),
+      'a delete is a store removal');
+    t.assert(/globalShowConfirmDialogV2/.test(mjsSrc),
+      'the delete goes behind the shared confirmation, never a native confirm()');
+    t.assert(!/\bwindow\.confirm\(/.test(mjsSrc), 'no native confirm() in this panel');
+    t.assert(/focusPois/.test(mjsSrc) && /mountPanel\('map'/.test(mjsSrc),
+      '\u201cShow on the map\u201d mounts the map panel framed on the place');
+    t.assert(/params\.focusPois|props\.focusPois|focusPois: \[\{/.test(mjsSrc),
+      'through the panel\u2019s own framing contract (the place is framed, not seeded as a waypoint)');
+
+    // An empty library still shows the tab and an honest line.
+    fakeStore.snapshot = function () { return { pois: [], pending: 0 }; };
+    const slot2 = {
+      innerHTML: '',
+      classList: { add() {}, remove() {}, contains: () => false },
+      closest: (sel) => (sel === '.rail-sheet-wrapper'
+        ? { classList: { contains: () => true } }
+        : { querySelector: () => null, classList: { contains: () => false } }),
+      querySelector: () => null, querySelectorAll: () => [], appendChild() {}, setAttribute() {}, addEventListener() {}
+    };
+    sb.window.SavedRoutesPanel.mount(slot2, {});
+    const html2 = String(slot2.innerHTML);
+    t.assert(/class="sr-pois-empty"/.test(html2) && /class="sr-tab-count">0</.test(html2),
+      'no saved places \u2192 the tab says 0 and the pane says where places come from');
+    t.assert(writes.length === 0, 'mounting writes nothing to the store');
+  });
+
   return tester.report();
 }
 
