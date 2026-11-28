@@ -10462,8 +10462,7 @@
     align-items: center;
     gap: 4px 10px;
     margin: 6px 2px 0;
-    padding-top: 6px;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    padding-top: 2px;
   }
 
   .td-route-facts[hidden] { display: none; }
@@ -11523,23 +11522,30 @@
      ui ux and separation"). The measurements around it are plain text; this one
      place is tappable, so it wears the accent as a quiet pill — the eye finds
      the only interactive thing on the line without a label saying so. */
+  /* …BUT NOT A BUTTON INSIDE A BUTTON (user report 2026-11-27: "it looks like a
+     CTA inside another cta"). The pill made the place count look like a
+     control nested in the bar's own frame. It is a door, so it says so the way
+     text does: accent ink and a small arrow, no box, no fill. */
   #td-route-fact-pois[role="button"] {
     cursor: pointer;
     min-height: 44px;
-    padding: 0 10px;
-    border: 1px solid rgba(56, 189, 248, 0.32);
-    border-radius: 999px;
-    background: rgba(56, 189, 248, 0.08);
+    padding: 0 2px;
     color: var(--accent, #06b6d4);
   }
-  #td-route-fact-pois[role="button"]:hover {
-    background: rgba(56, 189, 248, 0.16);
-    border-color: rgba(56, 189, 248, 0.5);
+  #td-route-fact-pois[role="button"]::after {
+    content: '\2192';
+    margin-left: 4px;
+    font-size: 10px;
+    opacity: 0.75;
   }
+  #td-route-fact-pois[role="button"]:hover {
+    color: #a5f3fc;
+  }
+  #td-route-fact-pois[role="button"]:hover::after { opacity: 1; }
   #td-route-fact-pois[role="button"]:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
-    border-radius: 999px;
+    border-radius: 6px;
   }
   /* SEGMENTS, not pills inside a pill (user request 2026-11-19): the capsule is
      the ONLY frame. Each option loses its own border and fill, and the chosen
