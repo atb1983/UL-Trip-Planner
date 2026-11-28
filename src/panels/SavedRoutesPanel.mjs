@@ -1807,6 +1807,36 @@
     return true;
   }
 
+  /** The ONE answer to "show me this place": frame it on the preview map and
+   *  mark its row. Both the row's name/head and the place's PIN on that map run
+   *  through this (user report 2026-11-28: tapping the pin did nothing while
+   *  tapping the row centred the map — the same place, two behaviours). The row
+   *  is also brought into view, because a pin tap may name a row that is
+   *  scrolled off the rail. Returns false when the map cannot move. */
+  function _focusPoi(slotEl, id) {
+    if (id == null) return false;
+    var poi = _savedPois().filter(function (p) { return String(p.id) === String(id); })[0];
+    if (!poi || !_centerPoiOnPreviewMap(poi)) return false;
+    var rows = slotEl ? slotEl.querySelectorAll('.sr-poi') : [];
+    var target = null;
+    for (var i = 0; i < rows.length; i++) {
+      if (rows[i].getAttribute && rows[i].getAttribute('data-sr-poi-id') === String(id)) {
+        target = rows[i];
+        break;
+      }
+    }
+    for (var j = 0; j < rows.length; j++) {
+      if (rows[j].classList) rows[j].classList.remove('is-framed');
+    }
+    if (target && target.classList) {
+      target.classList.add('is-framed');
+      if (typeof target.scrollIntoView === 'function') {
+        try { target.scrollIntoView({ block: 'nearest' }); } catch (_) { /* already visible */ }
+      }
+    }
+    return true;
+  }
+
   /** Show the place in the map's own body: the Map panel mounted read-only and
    *  FRAMED on it, with the selected route when there is one — `focusPois` is
    *  that panel's framing contract, so the place is framed and never seeded as
@@ -2526,25 +2556,14 @@
       if (closest('[data-sr-poi-focus]')) {
         var headBtn = closest('[data-sr-poi-focus]');
         var headId = headBtn.getAttribute ? headBtn.getAttribute('data-sr-poi-focus') : null;
-        var headPoi = headId ? _savedPois().filter(function (p) { return String(p.id) === String(headId); })[0] : null;
-        if (headPoi && _centerPoiOnPreviewMap(headPoi)) {
-          var headRow = headBtn.closest('.sr-poi');
-          var prev = slotEl.querySelectorAll('.sr-poi.is-framed');
-          for (var hi = 0; hi < prev.length; hi++) prev[hi].classList.remove('is-framed');
-          if (headRow && headRow.classList) headRow.classList.add('is-framed');
-        }
+        _focusPoi(slotEl, headId);
         return;
       }
       var poiRow = closest('.sr-poi');
       if (poiRow && !closest('.sr-poi-overflow') && !closest('.sr-poi-type-row')
           && !closest('.sr-poi-name-input')) {
         var rowId = poiRow.getAttribute ? poiRow.getAttribute('data-sr-poi-id') : null;
-        var rowPoi = rowId ? _savedPois().filter(function (p) { return String(p.id) === String(rowId); })[0] : null;
-        if (rowPoi && _centerPoiOnPreviewMap(rowPoi)) {
-          var marked = slotEl.querySelectorAll('.sr-poi.is-framed');
-          for (var mi2 = 0; mi2 < marked.length; mi2++) marked[mi2].classList.remove('is-framed');
-          if (poiRow.classList) poiRow.classList.add('is-framed');
-        }
+        _focusPoi(slotEl, rowId);
         return;
       }
       var delBtn = closest('[data-sr-poi-delete]');
@@ -3657,6 +3676,7 @@
     mi._srPreviewPoiGroup = group;
     for (var i = 0; i < pois.length; i++) {
       var poi = pois[i];
+      var pinName = String(poi.name || '').trim();
       var marker;
       try {
         marker = L.marker([Number(poi.lat), Number(poi.lon)], {
@@ -3665,12 +3685,23 @@
             className: 'sr-poi-marker sr-poi--type-' + (String((poi && poi.pointType) || '').replace(/[^a-z]/g, '') || 'none'),
             iconSize: [18, 18], iconAnchor: [9, 9]
           }),
-          // A preview is read-only: the pin is a landmark, not a tab stop.
-          keyboard: false,
+          // The pin is an ACTION now, so it is reachable: Leaflet makes it a tab
+          // stop with `keyboard` and Enter/Space run the same click. Its name is
+          // the accessible label, exactly like the row's.
+          keyboard: true,
+          title: pinName || undefined,
           riseOnHover: true
         });
       } catch (_) { continue; }
-      var name = String(poi.name || '').trim();
+      // A PIN IS THE PLACE TOO (user report 2026-11-28): tapping it does what
+      // tapping the row's name does — frames it and marks its row.
+      marker.on('click', function (ev) {
+        if (ev && ev.originalEvent && L.DomEvent) {
+          L.DomEvent.stopPropagation(ev.originalEvent);
+        }
+        _focusPoi(_slotEl, poi.id);
+      });
+      var name = pinName;
       if (name && typeof marker.bindTooltip === 'function') {
         try {
           marker.bindTooltip(name, {
