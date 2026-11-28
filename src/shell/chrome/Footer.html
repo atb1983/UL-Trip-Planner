@@ -630,6 +630,11 @@
     box-shadow: 0 0 6px var(--palette-critical, #ef4444) !important;
   }
 
+  #shell-footer .topbar-status-dot[data-status="off"] .topbar-status-dot-led {
+    background: rgba(148, 163, 184, 0.9) !important;
+    box-shadow: 0 0 6px rgba(148, 163, 184, 0.35) !important;
+  }
+
   /* Network popover — the footer is `overflow: hidden`, so ChromeMounts
      moves the popover to document.body with fixed positioning (anchored
      just above the dot via getBoundingClientRect — same pattern as
