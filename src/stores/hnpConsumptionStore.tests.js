@@ -196,6 +196,42 @@ globalThis.window = {
   assert.strictEqual(S.logConsumption({ dateISO: '', itemName: 'x' }), null, 'no day, no write');
   delete window.JournalService;
 
+
+  // ── When it was logged ──
+  // The plan suggests a time; the reader acts at another one. The timeline
+  // prints the ACT's clock (user request 2026-11-28), so the store has to keep
+  // it beside the flag — and forget it when the flag is taken back.
+  memory['td_hnp_consumption_state'] = null;
+  delete memory['td_hnp_consumption_state'];
+  delete memory['td_hnp_consumption_at'];
+  assert.strictEqual(S.getConsumedAt('2026-06-15', 'advice-2-0'), 0, 'nothing logged reads as no time, not the epoch');
+  var beforeLog = Date.now();
+  S.setConsumption('2026-06-15', 'advice-2-0', true);
+  var stamped = S.getConsumedAt('2026-06-15', 'advice-2-0');
+  assert.ok(stamped >= beforeLog && stamped <= Date.now(), 'logging records the moment it happened');
+  var firstStamp = stamped;
+  S.setConsumption('2026-06-15', 'advice-2-0', true);
+  assert.strictEqual(S.getConsumedAt('2026-06-15', 'advice-2-0'), firstStamp,
+    'a re-press of the same flag is the same act, not a second one');
+  assert.strictEqual(S.getConsumedAt('2026-06-15', 'advice-other-0'), 0,
+    'another item has no time of its own');
+  S.setConsumption('2026-06-15', 'advice-2-0', false);
+  assert.strictEqual(S.getConsumedAt('2026-06-15', 'advice-2-0'), 0,
+    'un-logging forgets it, which is what puts the suggested time back on the row');
+  assert.deepStrictEqual(S.getConsumption('2026-06-15'), { 'advice-2-0': false },
+    'and the flag itself is untouched by the time bookkeeping');
+  assert.strictEqual(S.toggleConsumption('2026-06-15', 'advice-2-0'), true, 'toggling on again works');
+  assert.ok(S.getConsumedAt('2026-06-15', 'advice-2-0') > 0, 'and stamps the new act');
+  S.resetConsumption();
+  assert.strictEqual(S.getConsumedAt('2026-06-15', 'advice-2-0'), 0,
+    'a new trip starts with no act times, exactly like no flags');
+  memory['td_hnp_consumption_at'] = '{not json';
+  assert.strictEqual(S.getConsumedAt('2026-06-15', 'advice-2-0'), 0,
+    'a torn time document reads as no time instead of throwing');
+  delete memory['td_hnp_consumption_at'];
+  assert.strictEqual(S.getConsumedAt('', 'x'), 0, 'no day, no time');
+  assert.strictEqual(typeof S.getConsumedAt, 'function', 'the seam is exported for the timeline');
+
   // ── Null/empty names rejected ──
   assert.strictEqual(S.setConsumption('2026-06-15', '', true), undefined, 'empty name rejected');
   assert.strictEqual(S.setConsumption('2026-06-15', null, true), undefined, 'null name rejected');

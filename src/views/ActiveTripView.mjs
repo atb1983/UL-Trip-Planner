@@ -12169,6 +12169,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // a static line with no button, no pressed state and no underlined lead.
       var adviceLogKey = '';
       var adviceDone = false;
+      var adviceLoggedAt = 0;
       if (row.kind === 'intakeAdvice' && tripHasStarted) {
         var av = row.vars || {};
         adviceLogKey = 'advice-' + String(av.kind || 'intake') + '-' + String(Number(row.at) || 0)
@@ -12179,7 +12180,24 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             var adviceDay = adviceStore.getConsumption(atTimelineTodayISO()) || {};
             adviceDone = adviceDay[adviceLogKey] === true;
           }
-        } catch (_) { adviceDone = false; }
+          if (adviceDone && adviceStore && typeof adviceStore.getConsumedAt === 'function') {
+            adviceLoggedAt = Number(adviceStore.getConsumedAt(atTimelineTodayISO(), adviceLogKey)) || 0;
+          }
+        } catch (_) { adviceDone = false; adviceLoggedAt = 0; }
+      }
+      // THE STAMP OF A LOGGED RECOMMENDATION IS WHEN IT WAS ANSWERED (user request
+      // 2026-11-28: "we should update the date time of this to when the user
+      // logged it, not when it is suggested"). A tick beside a time the reader
+      // never acted at is a small lie about the day, and it is the one the log is
+      // read for. The row keeps its SUGGESTED slot in the list — `row.at` still
+      // sorts it, so the day does not reshuffle under the reader's eye — and only
+      // the printed stamp moves; undoing the log forgets the act time, which puts
+      // the suggestion back. A log made before this existed has no act time, and
+      // then the suggestion is the only honest thing left to print.
+      var adviceWhenLogged = '';
+      if (adviceLoggedAt > 0) {
+        try { adviceWhenLogged = atTimelineWhen(adviceLoggedAt); } catch (_) { adviceWhenLogged = ''; }
+        if (adviceWhenLogged) when = adviceWhenLogged;
       }
       // THE LEAD IS AN ICON, NOT A WORD (user request 2026-11-20: "maybe remove
       // the recommend and use the meal emoji instead or use a stroke svg"). An

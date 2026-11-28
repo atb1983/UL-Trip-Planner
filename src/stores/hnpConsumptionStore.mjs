@@ -46,6 +46,21 @@
 'use strict';
 
 const STORAGE_KEY = 'td_hnp_consumption_state';
+// WHEN IT WAS LOGGED (user request 2026-11-28: "if the user logs this, we should
+// update the date time of this to when the user logged it, not when it is
+// suggested"). A press is an act with its own time, and the timeline has to
+// print that time beside the tick — so the time is stored NEXT TO the flag, by
+// the same writer, under its own key:
+//
+//   { '2026-06-15': { 'advice-electrolyte-1795885200000-0': 1795886421000 } }
+//
+// Why a second key and not a second field in the day map: every reader of that
+// map treats each value as a boolean (counts, "eaten today" lists, `=== true`
+// checks), so a timestamp hidden in it would read as consumed everywhere it was
+// not expected to. Same owner, same document lifetime — one module writes both.
+// Absent for flags written before this existed: an old log simply prints the
+// plan's suggestion, which is honest, because nobody recorded an act time.
+const CONSUMED_AT_KEY = 'td_hnp_consumption_at';
 const EVENT_NAME = 'td:hnp-consumption-changed';
 /** Presses storage refused, waiting to be replayed (see `flushIntakeQueue`). */
 const QUEUE_KEY = 'td_hnp_intake_queue';
@@ -122,6 +137,50 @@ function _normName(name) {
   return String(name || '').trim();
 }
 
+function _readAt() {
+  var store = _storage();
+  try {
+    var raw = _storeGet(store, CONSUMED_AT_KEY);
+    if (raw === null || raw === undefined) return {};
+    var parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) return parsed;
+    return {};
+  } catch (_) { return {}; }
+}
+
+/** Record (or forget) the instant an item was logged. Best effort: losing the
+ *  time must not lose the flag, which is the fact the log is about. */
+function _stampConsumedAt(dateISO, itemName, atMs) {
+  var day = String(dateISO || '');
+  var name = _normName(itemName);
+  if (!day || !name) return;
+  try {
+    var all = _readAt();
+    var dayMap = (all[day] && typeof all[day] === 'object' && !Array.isArray(all[day])) ? all[day] : {};
+    if (atMs > 0) dayMap[name] = Math.round(atMs);
+    else delete dayMap[name];
+    if (atMs > 0 || Object.keys(dayMap).length) all[day] = dayMap;
+    else delete all[day];
+    _storeSet(_storage(), CONSUMED_AT_KEY, all);
+  } catch (_) { /* the flag is the record; the clock is a nicety */ }
+}
+
+/**
+ * When an item was logged, in ms. `0` means "no time was recorded" — either it
+ * was logged before this existed, or it is not logged at all. Callers must
+ * treat 0 as "say nothing", never as the epoch.
+ */
+export function getConsumedAt(dateISO, itemName) {
+  var day = String(dateISO || '');
+  var name = _normName(itemName);
+  if (!day || !name) return 0;
+  var all = _readAt();
+  var dayMap = all[day];
+  if (!dayMap || typeof dayMap !== 'object') return 0;
+  var at = Number(dayMap[name]);
+  return isFinite(at) && at > 0 ? at : 0;
+}
+
 /** Read one day's consumption map. */
 export function getConsumption(dateISO) {
   if (!dateISO) return {};
@@ -138,12 +197,18 @@ export function setConsumption(dateISO, itemName, consumed) {
   if (!(state[String(dateISO)] && typeof state[String(dateISO)] === 'object')) {
     state[String(dateISO)] = {};
   }
+  var wasOn = state[String(dateISO)][key] === true;
   state[String(dateISO)][key] = consumed === true;
   // A REFUSED WRITE SAID SO: `undefined` means storage would not hold it (quota,
   // private window) — the caller queues the press instead of believing it was
   // recorded. Returning the value regardless is how a press could look logged
   // and be gone on the next read.
   if (!_write(state)) return undefined;
+  // The press's own clock. A flag that was ALREADY on keeps its original time
+  // (a re-press is the same act, not a second one); un-logging forgets it, which
+  // is what makes an undo put the suggested time back on the row.
+  if (consumed === true && !wasOn) _stampConsumedAt(dateISO, key, Date.now());
+  else if (consumed !== true) _stampConsumedAt(dateISO, key, 0);
   return state[String(dateISO)][key];
 }
 
@@ -158,6 +223,10 @@ export function toggleConsumption(dateISO, itemName) {
   var prev = state[String(dateISO)][key] === true;
   state[String(dateISO)][key] = !prev;
   if (!_write(state)) return undefined;
+  // Every door to the flag stamps it: a toggle is the same act as a set, and a
+  // surface that toggles must not be the one whose log prints a wrong time.
+  if (state[String(dateISO)][key] === true && !prev) _stampConsumedAt(dateISO, key, Date.now());
+  else if (state[String(dateISO)][key] !== true) _stampConsumedAt(dateISO, key, 0);
   return state[String(dateISO)][key];
 }
 
@@ -362,6 +431,9 @@ export function setConsumptionState(state) {
  */
 export function resetConsumption() {
   _write({});
+  // The act times belong to the trip being lived, exactly like the flags: a new
+  // trip's first drink must not inherit yesterday's clock.
+  try { _storeSet(_storage(), CONSUMED_AT_KEY, {}); } catch (_) {}
   return {};
 }
 
@@ -413,6 +485,7 @@ export function subscribe(fn) {
 if (typeof window !== 'undefined') {
   window.hnpConsumptionStore = {
     getConsumption: getConsumption,
+    getConsumedAt: getConsumedAt,
     setConsumption: setConsumption,
     toggleConsumption: toggleConsumption,
     getConsumptionState: getConsumptionState,
