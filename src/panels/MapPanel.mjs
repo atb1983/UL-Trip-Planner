@@ -3733,7 +3733,15 @@ import {
         } else if (isFirst) {
           meta = _mpStartTimeMeta();
         }
-        h += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '" role="button" tabindex="0"'
+        // A stop row in a VIEWER is a door to its pin, exactly like the place
+        // rows beside it (user report 2026-11-28: tapping a stop "should center
+        // the zoom of the map to that location" — nothing happened, because the
+        // coordinates existed only in `title`). Same role/tab keys as the
+        // editor's rows, and the coordinates now ride their own data keys so
+        // the wiring below does not have to parse a tooltip.
+        h += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '"'
+          + ' data-wp-lat="' + rWp.lat + '" data-wp-lon="' + rWp.lon + '"'
+          + ' role="button" tabindex="0"'
           + ' title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + '">'
           + '<div class="mp-stop-bar"></div>'
           + _mpStopGlyphHtml(stopCls, rWp)
@@ -3746,6 +3754,7 @@ import {
     }
     routeStopsEl.innerHTML = h;
     _applyI18n(routeStopsEl);
+    _wireReadOnlyStopRows(routeStopsEl);
   }
 
   /**
@@ -3859,6 +3868,43 @@ import {
     _wireReadOnlyPoiRows(poiListEl);
   }
 
+  /** Fly the map to a point — the ONE camera move every read-only row uses
+   *  (a place row, a stop row). Never closer than the neighbourhood (zoom 15),
+   *  whatever the current zoom, and never further out than it. */
+  function _flyMapToPoint(lat, lon) {
+    var mi = (typeof window !== 'undefined' && window.mapLeaflet)
+      ? window.mapLeaflet.mapInstance : null;
+    if (!mi || typeof mi.flyTo !== 'function') return false;
+    var zoom = (typeof mi.getZoom === 'function' && isFinite(mi.getZoom())) ? mi.getZoom() : 13;
+    mi.flyTo([lat, lon], Math.max(zoom, 15), { duration: 0.6 });
+    return true;
+  }
+
+  /** A viewer's STOP row centers the map on it (user report 2026-11-28). Same
+   *  reading-only press as the place rows: it moves the camera and writes
+   *  nothing, and rows are rebuilt each render so each listener goes with its
+   *  row. */
+  function _wireReadOnlyStopRows(listEl) {
+    if (!listEl || typeof listEl.querySelectorAll !== 'function') return;
+    var rows = listEl.querySelectorAll('.mp-stop[data-wp-lat]');
+    for (var i = 0; i < rows.length; i++) {
+      (function (row) {
+        function centerOnStop(ev) {
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          var lat = parseFloat(row.getAttribute('data-wp-lat'));
+          var lon = parseFloat(row.getAttribute('data-wp-lon'));
+          if (isNaN(lat) || isNaN(lon)) return;
+          _flyMapToPoint(lat, lon);
+        }
+        row.addEventListener('click', centerOnStop);
+        row.addEventListener('keydown', function (ev) {
+          if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+          centerOnStop(ev);
+        });
+      })(rows[i]);
+    }
+  }
+
   /** A viewer's place row centers the map on its pin.
    *  The editor has flown the map from a POI row for a long time; the viewer's
    *  rows carried their coordinates only in `title`, so pressing one did
@@ -3875,11 +3921,7 @@ import {
           var lat = parseFloat(row.getAttribute('data-poi-lat'));
           var lon = parseFloat(row.getAttribute('data-poi-lon'));
           if (isNaN(lat) || isNaN(lon)) return;
-          var mi = (typeof window !== 'undefined' && window.mapLeaflet)
-            ? window.mapLeaflet.mapInstance : null;
-          if (!mi || typeof mi.flyTo !== 'function') return;
-          var zoom = (typeof mi.getZoom === 'function' && isFinite(mi.getZoom())) ? mi.getZoom() : 13;
-          mi.flyTo([lat, lon], Math.max(zoom, 15), { duration: 0.6 });
+          _flyMapToPoint(lat, lon);
         }
         row.addEventListener('click', centerOnPoi);
         row.addEventListener('keydown', function (ev) {
