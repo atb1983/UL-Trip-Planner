@@ -12422,8 +12422,14 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         // the hover/focus/44px behaviour and the one delegated handler — never a
         // second mechanism. The row's own sentence rides along as `undo-what`, so
         // the confirmation names what it removed.
+        // THE UNDO MUST NAME WHAT THE PRESS NAMED (bug 2026-11-28). The press
+        // logs the intake entry under the ROW's own text (`adviceText`), and
+        // `JournalService.removeIntake` matches on that label exactly — so the
+        // undo passing the row's full sentence ("Recomendado · …") removed
+        // nothing while the flag still flipped off, leaving the drink in the
+        // day's total. Same string on both halves, or the inverse is a half-write.
         ctaAttr = ' data-at-tl-undo-intake="' + escapeHtml(adviceLogKey) + '"'
-          + ' data-at-tl-undo-what="' + escapeHtml(label) + '"';
+          + ' data-at-tl-undo-what="' + escapeHtml(adviceText || label) + '"';
         ctaLabel = _atT('at.timeline.undoCta', 'Undo');
         ctaHint = _atT('at.timeline.undoIntake', 'Undo logging');
         ctaAria = ctaHint;
@@ -12490,6 +12496,11 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var isStartHistoryRow = foldStartHistory && (row.kind === 'created' || row.kind === 'started');
       var skipEarlier = !!AT_TIMELINE_EARLIER_SKIP[row.kind];
       if (isStartHistoryRow) skipEarlier = false;
+      // A MISSED RECOMMENDATION IS NOT HISTORY (bug 2026-11-28). The fold exists
+      // for context older than two hours, and a gap in the day's fuel is not
+      // context: folding it is how the mark disappears again the moment it is
+      // actually worth seeing — the older it gets, the more hidden it was.
+      if (adviceMissed) skipEarlier = true;
       if (!noFoldEarlier && tripHasStarted && !skipEarlier && (isStartHistoryRow || row.at < earlierCut)) {
         if (!earlierPlaced) { earlierPlaced = true; html += '__AT_TL_EARLIER__'; }
         earlierRows += rowWithDoor;

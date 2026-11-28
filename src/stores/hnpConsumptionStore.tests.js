@@ -232,6 +232,46 @@ globalThis.window = {
   assert.strictEqual(S.getConsumedAt('', 'x'), 0, 'no day, no time');
   assert.strictEqual(typeof S.getConsumedAt, 'function', 'the seam is exported for the timeline');
 
+
+  // ── The undo must name what the press named ──
+  // `removeIntake` matches a label exactly. Two surfaces naming the same drink
+  // differently is how an untick leaves the water in the day's total, so this
+  // pins the fact the renderer has to respect.
+  (function () {
+    var log = [];
+    window.JournalService = {
+      appendIntake: function (o) { log.push(o); },
+      // Faithful to `JournalService.removeIntake`: label-exact, and `limit`
+      // bounds the sweep so one press takes back one entry.
+      removeIntake: function (c) {
+        var limit = Math.round(Number(c.limit)) || 0;
+        var removed = 0;
+        log = log.filter(function (e) {
+          var match = e.kind === c.kind && e.label === c.label && e.amountMl === c.amountMl;
+          if (!match) return true;
+          if (limit > 0 && removed >= limit) return true;
+          removed++;
+          return false;
+        });
+        return removed;
+      },
+    };
+    memory['td_hnp_consumption_state'] = null;
+    delete memory['td_hnp_consumption_state'];
+    var press = S.logConsumption({ dateISO: '2026-06-15', itemName: 'advice-water-9-300', amountMl: 300, underName: 'Toma 300 ml de agua', source: 'activeTripTimeline' });
+    assert.deepStrictEqual(press, { consumed: true, amountMl: 300 }, 'the press logs the drink');
+    var undoTyped = S.logConsumption({ dateISO: '2026-06-15', itemName: 'advice-water-9-300', amountMl: 300, underName: 'Recomendado · Toma 300 ml de agua', source: 'activeTripTimeline' });
+    assert.strictEqual(undoTyped.consumed, false, 'a differently-named undo still clears the flag');
+    assert.strictEqual(undoTyped.amountMl, 0, 'but takes back no water it could not name — the reason both ends must share one string');
+    assert.strictEqual(log.length, 1, 'and the drink is still in the day\u2019s intake');
+    S.logConsumption({ dateISO: '2026-06-15', itemName: 'advice-water-9-300', amountMl: 300, underName: 'Toma 300 ml de agua', source: 'activeTripTimeline' });
+    assert.strictEqual(log.length, 2, 'logging it again is a second drink');
+    var undo = S.logConsumption({ dateISO: '2026-06-15', itemName: 'advice-water-9-300', amountMl: 300, underName: 'Toma 300 ml de agua', source: 'activeTripTimeline' });
+    assert.strictEqual(undo.amountMl, -300, 'the same-named undo takes back exactly one drink');
+    assert.strictEqual(log.length, 1, 'one entry, not the whole day');
+    delete window.JournalService;
+  })();
+
   // ── Null/empty names rejected ──
   assert.strictEqual(S.setConsumption('2026-06-15', '', true), undefined, 'empty name rejected');
   assert.strictEqual(S.setConsumption('2026-06-15', null, true), undefined, 'null name rejected');

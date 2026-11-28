@@ -287,8 +287,12 @@ function _applyPress(op) {
       } else if (J && !want && typeof J.removeIntake === 'function') {
         // Removing a press takes back the drink it logged — one entry, so a
         // second press walks back a second press rather than the whole day.
-        J.removeIntake({ kind: 'water', amountMl: amountMl, source: source, label: label, limit: 1 });
-        logged = -amountMl;
+        var taken = J.removeIntake({ kind: 'water', amountMl: amountMl, source: source, label: label, limit: 1 });
+        // ONLY WHAT WAS ACTUALLY REMOVED (bug 2026-11-28): `removeIntake` matches
+        // its label exactly, so a surface that names the drink differently takes
+        // back nothing — and reporting -amountMl anyway told the toast and the
+        // callers a number the intake list never lost.
+        logged = (typeof taken === 'number') ? (taken > 0 ? -amountMl : 0) : -amountMl;
       }
     } catch (_) { logged = 0; }
   }
