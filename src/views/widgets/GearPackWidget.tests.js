@@ -562,7 +562,7 @@ function buildSwapOverlayMock() {
         '[data-gp-sel-val]': selVal, '[data-gp-sel-meta]': selMeta, '[data-gp-sel-ico]': selIco,
         '[data-gp-sel-card]': selCard, '[data-gp-delta-badge]': deltaBadge, '[data-gp-delta-val]': deltaVal,
         '[data-gp-apply]': applyBtn, '[data-gp-context-pill]': mk(), '[data-gp-search]': searchInp,
-        '[data-gp-clear]': mk(), '[data-gp-chip-sub]': chipSub, '[data-gp-chip-cat]': chipCat,
+        '[data-gp-clear]': mk(), '[data-gp-chip-cat]': chipCat,
         '[data-gp-chip-packed]': chipPacked, '[data-gp-tbody]': tbody, '[data-gp-empty]': mk(),
         '[data-gp-swap-close]': mk(),
       };
@@ -9956,12 +9956,9 @@ async function runTests() {
       'a catalog name the closet does not hold is never invented into an owned row');
   });
 
-  await tester.group('Gear Picker: the subcategory chip narrows to the item own shelf (and sits last)', (t) => {
-    // User report 2026-11-24: "swap the cta, the subcategory should come last.
-    // Also make sure it shows, currently shows … so the filter by subcategory
-    // doesn't work". Two claims, both pinned here: the row order, and the chip
-    // actually narrowing (it was ON while every shelf flowed through because
-    // the source row carried no subcategory to match).
+  await tester.group('Gear Picker: same-subcategory chip filters by category+subcategory (default on)', (t) => {
+    // User request: the filter should be Same Subcategory and apply same
+    // category and subcategory at the same time. Default ON.
     const sb = buildSandbox({
       packedItems: { 'Down jacket': true },
       storage: {
@@ -9979,25 +9976,21 @@ async function runTests() {
     slot._els['.gp-swap-overlay'] = overlay;
     sb.sandbox.window.mountGearPackWidget(slot);
     gpOpenSwap(slot, 'Down jacket');
-    t.assert(tbody.innerHTML.indexOf('Rain Shell') !== -1,
-      'precondition: another shelf is offered while the subcategory chip is OFF');
-    const chipSub = overlay.querySelector('[data-gp-chip-sub]');
-    t.assert(chipSub.hidden !== true, 'the chip is offered when the source item has a subcategory');
-    slot._card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-chip-sub]' ? chipSub : null) } });
-    t.assert(chipSub.className.indexOf('on') !== -1, 'the subcategory chip turns ON');
     t.assert(tbody.innerHTML.indexOf('Grid Fleece') !== -1,
-      'the same-shelf alternative stays listed (got ' + tbody.innerHTML.slice(0, 200) + ')');
+      'same subcategory alternative is listed by default');
     t.assert(tbody.innerHTML.indexOf('Rain Shell') === -1,
-      'and a different shelf is filtered OUT — the chip is not a no-op');
+      'different subcategory is filtered OUT by default (category+subcategory)');
+    const chipCat = overlay.querySelector('[data-gp-chip-cat]');
+    t.assert(chipCat && chipCat.className.indexOf('on') !== -1, 'Same Subcategory chip is ON by default');
+    slot._card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-chip-cat]' ? chipCat : null) } });
+    t.assert(tbody.innerHTML.indexOf('Rain Shell') !== -1,
+      'turning chip OFF shows other subcategories in the same category');
 
-    // Order: broad scopes first, the narrowest LAST.
     const swapSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'GearSwapDialog.mjs'), 'utf8');
-    const iCat = swapSrc.indexOf('data-gp-chip-cat');
-    const iPacked = swapSrc.indexOf('data-gp-chip-packed');
-    const iSub = swapSrc.indexOf('data-gp-chip-sub');
-    t.assert(iCat !== -1 && iPacked !== -1 && iSub !== -1
-      && iCat < iPacked && iPacked < iSub,
-      'the chips read category → packed → subcategory (subcategory last)');
+    t.assert(swapSrc.indexOf('data-gp-chip-sub') === -1,
+      'separate Same Subcategory chip removed (merged into Same Subcategory/category+sub chip)');
+    t.assert(swapSrc.indexOf("widget.gearSwap.chipSameSubcategory', 'Same Subcategory'") !== -1,
+      'chip label is Same Subcategory');
   });
 
   await tester.group('Gear Picker: "Show already-packed" chip reveals packed items (IN PACK micro)', (t) => {

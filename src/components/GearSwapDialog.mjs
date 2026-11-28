@@ -57,22 +57,13 @@
       return String(s == null ? '' : s)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
-    // DEFAULT SCOPE IS THE WHOLE CATEGORY (user request: "by default … same
-    // category should be enabled"). The subcategory chip starts OFF because the
-    // drawer already ranks the source's own subcategory first, so narrowing to
-    // it would hide the rest of the category the picker is there to offer. The
-    // pack resets these same two defaults on every open (see
-    // `_openSwapDrawer`) — stating them in the markup too means a surface that
-    // adopts this shell cannot open with a filter the picker did not apply.
-    // ORDER: the broad scopes first, the narrowest LAST (user request
-    // 2026-11-24: "swap the cta, the subcategory should come last"). The row
-    // reads left to right as widening → narrowing: whole category, the packed
-    // reveal, then the subcategory-only narrowing.
+    // DEFAULT SCOPE IS SAME SUBCATEGORY (user request): the chip applies both
+    // category and subcategory filters together. The pack resets this default on
+    // every open (see `_openSwapDrawer`).
     var chipsRow = o.chips !== false
       ? '<div class="gp-chips">' +
-          '<button type="button" class="gp-chip on" data-gp-chip-cat=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg></span> ' + escHtml(t('widget.gearSwap.chipSameCategory', 'Same Category')) + '</button>' +
+          '<button type="button" class="gp-chip on" data-gp-chip-cat=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> ' + escHtml(t('widget.gearSwap.chipSameSubcategory', 'Same Subcategory')) + '</button>' +
           '<button type="button" class="gp-chip" data-gp-chip-packed=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></span> ' + escHtml(t('widget.gearSwap.chipShowPacked', 'Show Already-Packed')) + '</button>' +
-          '<button type="button" class="gp-chip" data-gp-chip-sub=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> ' + escHtml(t('widget.gearSwap.chipSameSubcategory', 'Same Subcategory')) + '</button>' +
         '</div>'
       : '';
     return '<div class="gp-swap-overlay" hidden>' +
