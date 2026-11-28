@@ -381,13 +381,19 @@ function atComputeSafetyPenalty(draft, wData) {
     if (startHour == null) return { canScore: false, val: 0, why: '' };
     var val = 0;
     var why = '';
+    // Parts for the pre-departure dialog's translated reason (see
+    // `atReadinessHazards`). The English `why` stays exactly as the canonical
+    // surfaces read it; these only describe which words may be translated.
+    var whyParts = [];
     var hh = startHour;
     if (hh >= 22 || hh < 6) {
       val += SAFETY_DEEP_NIGHT_PENALTY;
       why = 'Start at ' + hh + ':00 — deep-night/pre-dawn visibility −' + SAFETY_DEEP_NIGHT_PENALTY;
+      whyParts.push({ key: 'at.score.why.nightDeepStart', fallback: why, vars: { hh: hh, p: SAFETY_DEEP_NIGHT_PENALTY } });
     } else if (hh >= 20 || hh < 7) {
       val += SAFETY_DUSK_DAWN_PENALTY;
       why = 'Start at ' + hh + ':00 — dusk/dawn visibility −' + SAFETY_DUSK_DAWN_PENALTY;
+      whyParts.push({ key: 'at.score.why.nightDuskStart', fallback: why, vars: { hh: hh, p: SAFETY_DUSK_DAWN_PENALTY } });
     }
     // The trip's END matters as much as its start (user report 2026-11: "it is
     // not detecting night time anymore"). A 17:00 day hike that runs until
@@ -419,25 +425,37 @@ function atComputeSafetyPenalty(draft, wData) {
       var _afterDark = (isFinite(_sunset) && _sunset > 0)
         ? Math.round(_endAbs - (_sunset + SAFETY_DARK_MARGIN_MIN)) : null;
       var _sunLbl = '';
+      // The same fragment, localized, for the dialog's part below.
+      var _sunVar = '';
       if (_afterDark != null && _afterDark >= 0) {
         var _sunH = Math.floor(_sunset / 60);
         var _sunM = Math.round(_sunset % 60);
+        var _sunHm = _sunH + ':' + (_sunM < 10 ? '0' : '') + _sunM;
         _sunLbl = ' \u2014 ' + atRouteDurLabel(_afterDark)
-          + ' after sunset (' + _sunH + ':' + (_sunM < 10 ? '0' : '') + _sunM + ')';
+          + ' after sunset (' + _sunHm + ')';
+        _sunVar = _atT('at.score.why.nightSun', _sunLbl,
+          { d: atRouteDurLabel(_afterDark), hm: _sunHm });
       }
       if (_endAbs >= 1440 || _endH >= 22 || _endH < 6 || (_afterDark != null && _afterDark >= 60)) {
         val += SAFETY_DEEP_NIGHT_PENALTY;
         why = 'Ends ' + _endLbl + _sunLbl + ' — visibility −' + SAFETY_DEEP_NIGHT_PENALTY;
+        whyParts.push({ key: 'at.score.why.nightDeepEnd', fallback: why,
+          vars: { end: _endLbl, sun: _sunVar, p: SAFETY_DEEP_NIGHT_PENALTY } });
       } else if (_endH >= 20 || (_afterDark != null && _afterDark > 0)) {
         val += SAFETY_DUSK_DAWN_PENALTY;
         why = 'Ends ' + _endLbl + _sunLbl + ' — visibility −' + SAFETY_DUSK_DAWN_PENALTY;
+        whyParts.push({ key: 'at.score.why.nightDuskEnd', fallback: why,
+          vars: { end: _endLbl, sun: _sunVar, p: SAFETY_DUSK_DAWN_PENALTY } });
       }
     }
     if (isFinite(days) && days >= 2) {
       val += SAFETY_OVERNIGHT_PENALTY;
       why += (why ? ' · ' : '') + 'Overnight trip — hours of darkness −' + SAFETY_OVERNIGHT_PENALTY;
+      whyParts.push({ key: 'at.score.why.nightOvernight',
+        fallback: 'Overnight trip — hours of darkness −' + SAFETY_OVERNIGHT_PENALTY,
+        vars: { p: SAFETY_OVERNIGHT_PENALTY } });
     }
-    return { canScore: true, val: Math.min(SAFETY_PENALTY_CAP, val), why: why };
+    return { canScore: true, val: Math.min(SAFETY_PENALTY_CAP, val), why: why, whyParts: whyParts };
   } catch (_) { return { canScore: false, val: 0, why: '' }; }
 }
 
@@ -496,8 +514,13 @@ function atComputeHydrationPenalty(draft, wData) {
     var highOutput = isHighEffortTrip(draft);
     var val = Math.round(base * (highOutput ? HYDRATION_HIGH_OUTPUT_MULT : 1));
     var why = '';
+    var whyParts = [];
     if (val > 0) {
       why = 'Heat ' + Math.round(temp) + '\u00B0C raises fluid demand \u2212' + val + (highOutput ? ' (high-output activity \u00D71.25)' : '');
+      whyParts.push({ key: 'at.score.why.hydHeat', fallback: why, vars: {
+        t: Math.round(temp), v: val,
+        hi: highOutput ? _atT('at.score.why.hydHighOutput', ' (high-output activity \u00D71.25)') : ''
+      } });
     }
     // Carry-vs-required: a planned target that falls >10% short of the
     // day's requirement adds to the demand penalty (user request 2026-08).
@@ -509,14 +532,20 @@ function atComputeHydrationPenalty(draft, wData) {
         var carryPen = Math.min(HYDRATION_CARRY_PEN_CAP, Math.round(shortRatio * 10));
         val += carryPen;
         why += (why ? ' \u00B7 ' : '') + 'Planned ' + target + ' L/day < required ' + required + ' L/day \u2212' + carryPen;
+        whyParts.push({ key: 'at.score.why.hydCarry',
+          fallback: 'Planned ' + target + ' L/day < required ' + required + ' L/day \u2212' + carryPen,
+          vars: { t: target, r: required, p: carryPen } });
       }
     }
     var days = Number(draft.durationDays);
     if (isFinite(days) && days >= 2) {
       val += HYDRATION_OVERNIGHT_EXTRA;
       why += (why ? ' \u00B7 ' : '') + 'Overnight water logistics \u2212' + HYDRATION_OVERNIGHT_EXTRA;
+      whyParts.push({ key: 'at.score.why.hydOvernight',
+        fallback: 'Overnight water logistics \u2212' + HYDRATION_OVERNIGHT_EXTRA,
+        vars: { p: HYDRATION_OVERNIGHT_EXTRA } });
     }
-    return { canScore: true, val: Math.min(HYDRATION_PENALTY_CAP, val), why: why };
+    return { canScore: true, val: Math.min(HYDRATION_PENALTY_CAP, val), why: why, whyParts: whyParts };
   } catch (_) { return { canScore: false, val: 0, why: '' }; }
 }
 
@@ -699,6 +728,11 @@ function atRouteFeasibility(draft) {
     out.days = days;
     out.kmPerDay = Math.round(dist / days * 10) / 10;
     out.distanceKm = dist;
+    // The dialog's translated reason line reads these two (see
+    // `atReadinessHazards`): the ascent fragment and whether the trip packs a
+    // sub-day window (no breaks to charge). Exposed rather than re-derived.
+    out.ascentM = ascentM;
+    out.rawDays = rawDays;
     out.paceKph = Math.round(paceKph * 10) / 10;
     out.bandMin = band.min;
     out.bandMax = band.max;
@@ -4958,7 +4992,23 @@ function atComputeTripScore(draft, wxOverride) {
         pct: Math.min(100, _pw.penalty * 5),
         why: (_pw.crew > 1
           ? 'Pack ' + _pw.kg.toFixed(1) + ' kg shared across ' + _pw.crew + ' crew → ' + _pw.effKg.toFixed(1) + ' kg/person · '
-          : 'Pack ' + _pw.kg.toFixed(1) + ' kg · ') + _pw.tier + ' tier −' + _pw.penalty
+          : 'Pack ' + _pw.kg.toFixed(1) + ' kg · ') + _pw.tier + ' tier −' + _pw.penalty,
+        // `why` stays English for the canonical row; `whyParts` says which
+        // words the pre-departure dialog may translate (user request
+        // 2026-11-28: the briefing listed English reasons in a Spanish UI).
+        whyParts: [{
+          key: _pw.crew > 1 ? 'at.score.why.packCrew' : 'at.score.why.pack',
+          fallback: (_pw.crew > 1
+            ? 'Pack ' + _pw.kg.toFixed(1) + ' kg shared across ' + _pw.crew + ' crew → ' + _pw.effKg.toFixed(1) + ' kg/person · '
+            : 'Pack ' + _pw.kg.toFixed(1) + ' kg · ') + _pw.tier + ' tier −' + _pw.penalty,
+          vars: {
+            kg: _pw.kg.toFixed(1),
+            crew: _pw.crew,
+            eff: _pw.effKg.toFixed(1),
+            tier: _atPackTierLabel(_pw.tier),
+            p: _pw.penalty
+          }
+        }]
       });
       weatherScore = Math.max(0, weatherScore - _pw.penalty);
     } else {
@@ -4983,7 +5033,13 @@ function atComputeTripScore(draft, wxOverride) {
       val: _mgPen,
       pct: Math.min(100, _mgPen * 5),
       why: _mg.count + ' required item' + (_mg.count === 1 ? '' : 's')
-        + ' not in the gear closet (' + _mg.names.join(', ') + ') −' + _mgPen
+        + ' not in the gear closet (' + _mg.names.join(', ') + ') −' + _mgPen,
+      whyParts: [{
+        key: _mg.count === 1 ? 'at.score.why.essentialsOne' : 'at.score.why.essentials',
+        fallback: _mg.count + ' required item' + (_mg.count === 1 ? '' : 's')
+          + ' not in the gear closet (' + _mg.names.join(', ') + ') −' + _mgPen,
+        vars: { n: _mg.count, names: _mg.names.join(', '), p: _mgPen }
+      }]
     });
     weatherScore = Math.max(0, weatherScore - _mgPen);
   }
@@ -4998,12 +5054,47 @@ function atComputeTripScore(draft, wxOverride) {
   var _routeCheck = atRouteFeasibility(draft);
   var routePenalty = (_routeCheck && _routeCheck.canScore) ? _routeCheck.penalty : 0;
   if (routePenalty > 0) {
+    // The dialog's translated reason (see `atReadinessHazards`). Built from the
+    // same numbers the English line names, so the two cannot disagree; a
+    // derivation that cannot supply them leaves `whyParts` off and the dialog
+    // falls back to the canonical English sentence.
+    var _rWhyVars = null;
+    try {
+      var _rdays = Number(_routeCheck.days) || 1;
+      var _rAct = String(draft.activity || 'hike');
+      var _rMin = Number(_routeCheck.bandMin).toFixed(1);
+      var _rMax = Number(_routeCheck.bandMax).toFixed(1);
+      var _rAscentM = Number(_routeCheck.ascentM) || 0;
+      var _rBreak = atRouteDurLabel(_routeCheck.breakMin);
+      _rWhyVars = {
+        km: (Math.round(Number(_routeCheck.distanceKm) * 10) / 10).toFixed(1),
+        days: _rdays,
+        d: _rdays > 1 ? 's' : '',
+        rate: Number(_routeCheck.kmPerDay).toFixed(1),
+        comfort: _atT('at.score.why.comfort', _rAct + ' comfort ' + _rMin + '–' + _rMax + ' km/h',
+          { activity: _atT('designer.chip.activity.' + _rAct.toLowerCase(), _rAct), min: _rMin, max: _rMax }),
+        ascent: _rAscentM > 0
+          ? _atT('at.score.why.ascent', ' + ' + Math.round(_rAscentM) + ' m ascent', { m: Math.round(_rAscentM) })
+          : '',
+        walk: atRouteDurLabel(_routeCheck.neededMin),
+        breaks: (Number(_routeCheck.rawDays) < 1)
+          ? ''
+          : _atT('at.score.why.breaks', ' + ' + _rBreak + ' breaks', { b: _rBreak }),
+        avail: atRouteDurLabel(_routeCheck.availableMin),
+        nights: (Number(_routeCheck.nights) > 0)
+          ? _atT('at.score.why.nights', ' (after ' + _routeCheck.nights + ' night' + (_routeCheck.nights > 1 ? 's' : '') + ')',
+            { n: _routeCheck.nights, s: _routeCheck.nights > 1 ? 's' : '' })
+          : '',
+        p: routePenalty
+      };
+    } catch (_) { _rWhyVars = null; }
     deductions.push({
       icon: '🗺️',
       label: 'Route pacing',
       val: routePenalty,
       pct: Math.min(100, routePenalty * 5),
       why: _routeCheck.why,
+      whyParts: _rWhyVars ? [{ key: 'at.score.why.route', fallback: _routeCheck.why, vars: _rWhyVars }] : undefined,
       sev: _routeCheck.sev
     });
     weatherScore = Math.max(0, weatherScore - routePenalty);
@@ -5022,7 +5113,8 @@ function atComputeTripScore(draft, wxOverride) {
       label: 'Night safety',
       val: safetyInfo.val,
       pct: Math.min(100, safetyInfo.val * 5),
-      why: safetyInfo.why
+      why: safetyInfo.why,
+      whyParts: safetyInfo.whyParts
     });
     weatherScore = Math.max(0, weatherScore - safetyInfo.val);
   }
@@ -5040,7 +5132,12 @@ function atComputeTripScore(draft, wxOverride) {
         label: 'No headlamp',
         val: SAFETY_NO_HEADLAMP_PENALTY,
         pct: 50,
-        why: 'Night exposure (' + (safetyInfo.why || 'darkness') + ') and no headlamp packed −' + SAFETY_NO_HEADLAMP_PENALTY
+        why: 'Night exposure (' + (safetyInfo.why || 'darkness') + ') and no headlamp packed −' + SAFETY_NO_HEADLAMP_PENALTY,
+        whyParts: [{
+          key: 'at.score.why.headlamp',
+          fallback: 'Night exposure (' + (safetyInfo.why || 'darkness') + ') and no headlamp packed −' + SAFETY_NO_HEADLAMP_PENALTY,
+          vars: { why: safetyInfo.why || 'darkness', p: SAFETY_NO_HEADLAMP_PENALTY }
+        }]
       });
       weatherScore = Math.max(0, weatherScore - SAFETY_NO_HEADLAMP_PENALTY);
     }
@@ -5062,7 +5159,8 @@ function atComputeTripScore(draft, wxOverride) {
       label: 'Hydration demand',
       val: hydInfo.val,
       pct: Math.min(100, hydInfo.val * 5),
-      why: hydInfo.why
+      why: hydInfo.why,
+      whyParts: hydInfo.whyParts
     });
     weatherScore = Math.max(0, weatherScore - hydInfo.val);
   }
@@ -23419,6 +23517,54 @@ var AT_READINESS_DED_LABELS = {
   'Hydration demand': true
 };
 
+// The deduction's reason line is TRANSLATED HERE, at the render boundary
+// (user request 2026-11-28: the pre-departure briefing listed "3 required
+// items not in the gear closet (…)" and "6.8 km over 1 day = 6.8 km/day —
+// hike comfort 3.0–4.5 km/h …" in a Spanish UI). The canonical `why` stays
+// English so the English assertions keep describing one sentence; `whyParts`
+// (built beside each `why` in the scorers above) names the words that may be
+// translated and the vars they carry. A deduction with no parts — every
+// hand-built row, and any scorer path that did not supply them — renders its
+// English `why` unchanged.
+var AT_PACK_TIER_KEYS = {
+  'Expedition (>15 kg)': 'at.score.tier.expedition',
+  'Heavy (≤15 kg)': 'at.score.tier.heavy',
+  'Standard (≤10 kg)': 'at.score.tier.standard',
+  'Lightweight (≤7 kg)': 'at.score.tier.lightweight'
+};
+function _atPackTierLabel(tier) {
+  var t = String(tier == null ? '' : tier);
+  var k = AT_PACK_TIER_KEYS[t];
+  return k ? _atT(k, t) : t;
+}
+// HIGH, then MED, then anything untiered — a STABLE sort, so the order two
+// rows of the same tier arrived in is the order they keep.
+function _atSortBySeverity(items) {
+  var rank = function (it) {
+    var s = it && it.severity;
+    return s === 'high' ? 0 : (s === 'med' ? 1 : 2);
+  };
+  return (Array.isArray(items) ? items : []).map(function (it, i) { return { it: it, i: i }; })
+    .sort(function (a, b) {
+      var d = rank(a.it) - rank(b.it);
+      return d || (a.i - b.i);
+    })
+    .map(function (w) { return w.it; });
+}
+function _atDedWhy(d) {
+  var why = (d && d.why) ? String(d.why) : '';
+  var parts = (d && Array.isArray(d.whyParts)) ? d.whyParts : null;
+  if (!parts || !parts.length) return why;
+  var out = [];
+  for (var i = 0; i < parts.length; i++) {
+    var p = parts[i] || {};
+    var txt = (p.fallback == null) ? '' : String(p.fallback);
+    try { if (p.key) txt = _atT(p.key, txt, p.vars || null); } catch (_) { /* keep the English part */ }
+    if (txt) out.push(txt);
+  }
+  return out.length ? out.join(' · ') : why;
+}
+
 function atReadinessHazards(info) {
   var out = [];
   try {
@@ -23434,7 +23580,7 @@ function atReadinessHazards(info) {
       if (!sev) continue;
       out.push({
         title: _atDedLabel(d.label) + ' \u00b7 \u2212' + val,
-        sub: d.why || '',
+        sub: _atDedWhy(d),
         severity: sev,
         emoji: d.icon || (sev === 'high' ? '\uD83D\uDEA9' : '\u26A0\uFE0F')
       });
@@ -23691,6 +23837,14 @@ function atReviewHazards() {
     var _readyRows = atReadinessHazards(_scInfo);
     for (var _rri = 0; _rri < _readyRows.length; _rri++) items.push(toItem(_readyRows[_rri]));
   } catch (_) { /* best-effort — the weather hazards still stand alone */ }
+  // SEVERITY ORDER (user request 2026-11-28: "order by severity"). The card
+  // led with a MED bright-moon advisory and buried a −28 route gap at the
+  // bottom, so the row that actually explains the score was below the one that
+  // merely describes the night. HIGH first, then MED, then anything untiered;
+  // STABLE within a tier (the decoration keeps the order its derivations
+  // produced, so the weather band still reads in the order the hazard builder
+  // wrote it). Day headers carry no severity and are inserted after this.
+  try { items = _atSortBySeverity(items); } catch (_) { /* the unsorted list is still a valid briefing */ }
   if (!items.length) {
     items = atWeatherWarningTitles().slice(0, 5).map(function (title) { return { name: title, title: title, sub: '', severity: 'high', time: '', dayKey: '', emoji: '\uD83D\uDEA9' }; });
   }

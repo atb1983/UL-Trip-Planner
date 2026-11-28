@@ -2910,13 +2910,41 @@ function _ghostRow(name, entry) {
   // last stray in a pack whose every on-screen row was ticked (user report
   // 2026-11-22: "30/34 packed" beside a fully ticked 30-row list).
   var HYDRATION_PLAN_BASES = ['water carry', 'electrolyte tabs', 'pet water', 'pet food', 'food rations'];
-  function gearPackIsHydrationPlanName(name) {
+  // The same families in the language a row was STORED in. A checklist row is a
+  // NAME in `td_gear_checklist`, so the plan's row written while the app was in
+  // Spanish reads 'Agua para llevar 0.3L'. Comparing only the English constants
+  // answered "not a plan row" for it, which made a PACKED plan leftover look
+  // like the user's own gear — the reconcile may never collapse the user's rows,
+  // so every amount change left the old spelling beside the new one (user report
+  // 2026-11-28: 'Agua para llevar 0.2L' and '0.3L' listed as two rows, count
+  // 26/27). Identity here is LANGUAGE-NEUTRAL on purpose: the labels join the
+  // constants, they do not replace them.
+  var HYDRATION_PLAN_BASE_LABELS = [
+    ['widget.gearPack.waterCarry', 'Water Carry'],
+    ['widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'],
+    ['widget.gearPack.petWater', 'Pet Water'],
+    ['widget.gearPack.petFood', 'Pet Food'],
+    ['widget.gearPack.foodRations', 'Food Rations']
+  ];
+  function _hydPlanBaseAt(i) {
+    var def = HYDRATION_PLAN_BASE_LABELS[i] || [];
+    var loc = def[0] ? String(_t(def[0], def[1]) || '') : '';
+    return [String(HYDRATION_PLAN_BASES[i] || ''), loc];
+  }
+  function _hydPlanBaseIndex(name) {
     var n = _normGearName(name);
-    if (!n) return false;
+    if (!n) return -1;
     for (var i = 0; i < HYDRATION_PLAN_BASES.length; i++) {
-      if (n.indexOf(_normGearName(HYDRATION_PLAN_BASES[i])) === 0) return true;
+      var pair = _hydPlanBaseAt(i);
+      for (var j = 0; j < pair.length; j++) {
+        var base = _normGearName(pair[j]);
+        if (base && n.indexOf(base) === 0) return i;
+      }
     }
-    return false;
+    return -1;
+  }
+  function gearPackIsHydrationPlanName(name) {
+    return _hydPlanBaseIndex(name) !== -1;
   }
 
   // ── THE PLAN'S SECTION: one key, one name, one glyph, one predicate ───────
@@ -2966,12 +2994,8 @@ function _ghostRow(name, entry) {
     var name = (row && typeof row === 'object')
       ? String(row._name || row.name || row.item || '')
       : String(row == null ? '' : row);
-    var n = _normGearName(name);
-    if (!n) return 0;
-    for (var i = 0; i < HYDRATION_PLAN_BASES.length; i++) {
-      if (n.indexOf(_normGearName(HYDRATION_PLAN_BASES[i])) === 0) return i + 1;
-    }
-    return 0;
+    var idx = _hydPlanBaseIndex(name);
+    return idx === -1 ? 0 : idx + 1;
   }
 
   function gearPackIsPlanSectionRow(row) {
@@ -8832,6 +8856,28 @@ function _scanTripTemps(dayArr, draft) {
         var rowCat = (layerObj && layerObj.cls === 'carry')
           ? _backpackMeta('key', 'Backpack')
           : winCat;
+        // THE ROW'S SUBCATEGORY COMES FROM THE CLOSET'S OWN CLASSIFIER (user
+        // report 2026-11-28: a Multi-tool recommendation was captioned "Other ·
+        // Kit" while the very same item reads "Repair" in the closet, so
+        // packing it looked like a category change). The CATEGORY is the
+        // catalogue block's — the plan entry and the row must name one category
+        // (`GearPackCore.tests.js` asserts it) — but the SUB is the taxonomy's,
+        // which is what the closet row will state. Only a sub the resolved
+        // category actually declares is adopted, so the caption can never name
+        // a sub that does not belong where the row is filed.
+        var rowSub = '';
+        if (pick.name) {
+          try {
+            var _kTx = _tax();
+            var _kCls = (_kTx && typeof _kTx.classifyItemName === 'function')
+              ? _kTx.classifyItemName(pick.name) : null;
+            var _kCat = (_kCls && _kCls.category) ? _catKey(_kCls.category) : '';
+            var _kSub = (_kCls && _kCls.subcategory) ? _subBare(_kCls.subcategory) : '';
+            if (_kCat && _kCat === _catKey(rowCat) && _kSub && _ghostSubOwnedBy(_kCat, _kSub)) {
+              rowSub = _subFull(_kCat, _kSub);
+            }
+          } catch (_) { rowSub = ''; }
+        }
         missing.push({
           _name: pick.name,
           name: pick.name,
@@ -8844,6 +8890,10 @@ function _scanTripTemps(dayArr, draft) {
           // construction instead of by the table happening to agree.
           wt: _parseGrams(pick.wt),
           category: rowCat,
+          // The subcategory the resolved filing declares — the caption reads it
+          // instead of falling back to the layer's class label ('Kit'), so the
+          // row states the same sub the closet row will.
+          subcategory: rowSub || undefined,
           _reason: _kitRecReason(winCat, kl, pick, wxCtx, draft, kitTier),
           _isMissing: true,
           _must: kitTier === _recTierValue('RECOMMENDED'),
