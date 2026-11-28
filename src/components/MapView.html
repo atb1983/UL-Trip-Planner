@@ -1510,17 +1510,6 @@
 
   // Distinctive "You are here" marker for live geolocation (blue dot + pulse).
   // Kept separate from route/waypoint markers and static location pins.
-  function _mvActiveTripStarted() {
-    try {
-      var cs = (typeof window.tdTripConfirmState === 'object' && window.tdTripConfirmState) ? window.tdTripConfirmState : null;
-      var tripState = cs && cs.tripState;
-      var completed = !!(cs && (cs.isComplete || tripState === 'complete'));
-      if (completed) return false;
-      var started = !!(cs && (Number(cs.startedAt) > 0 || tripState === 'active'));
-      var locked = !!(typeof localStorage !== 'undefined' && localStorage.getItem('is_mission_locked') === 'true');
-      return started || (locked && !completed);
-    } catch (_) { return false; }
-  }
   function _mvUserAvatarUrl() {
     try {
       var u = window.__userIdentity || {};
@@ -1648,15 +1637,25 @@
   function _mvStopActiveTripTracking() {
     if (_mvGpsUnsub) { try { _mvGpsUnsub(); } catch (_) {} _mvGpsUnsub = null; }
   }
+  /**
+   * Live position + the walked line on THIS map.
+   *
+   * It used to require a RUNNING TRIP (`_mvActiveTripStarted`), so a map opened
+   * between trips moved the dot if a marker happened to exist and never grew a
+   * trail (user report 2026-11-28: "it doesn't leave any drawing of the
+   * previously walked route … we need to record and paint and draw the user
+   * location's movements"). A map with the GPS doing its job shows the walk; the
+   * isolation lives in the STORE (`GpsTrail` scopes a trail to the trip, or to a
+   * session when no trip is running), so a new trip still starts a clean line.
+   */
   function _mvStartActiveTripTracking() {
     try {
-      if (!_mvActiveTripStarted() || !mapInstance) return;
+      if (!mapInstance) return;
       var api = (typeof window !== 'undefined') ? window.TripDialedGps : null;
       if (!api || typeof api.subscribe !== 'function') return;
       if (_mvGpsUnsub) return;
       _mvRenderGpsTrail();
       _mvGpsUnsub = api.subscribe(function (snap) {
-        if (!_mvActiveTripStarted()) return;
         if (snap && snap.status === 'connected' && isFinite(Number(snap.lat)) && isFinite(Number(snap.lon))) {
           _mvUpsertUserLocMarker(Number(snap.lat), Number(snap.lon), snap.accuracyM);
         }
@@ -1667,7 +1666,7 @@
   }
   function _mvSyncActiveTripTracking() {
     try {
-      if (_mvActiveTripStarted() && mapInstance) _mvStartActiveTripTracking();
+      if (mapInstance) _mvStartActiveTripTracking();
       else _mvStopActiveTripTracking();
     } catch (_) {}
   }
