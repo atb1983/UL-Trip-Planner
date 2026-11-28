@@ -4358,6 +4358,52 @@ async function runTests() {
       'and every OTHER row keeps the existing three-state cycle unchanged');
   });
 
+  await tester.group('a PLAN row counts as Consumable in any language', (t) => {
+    // User report 2026-11-28: a packed "Pastillas de electrolitos" listed
+    // "llevado" in the Packed Items Summary. The role is `_countsAs(name,
+    // item)`, and everything it consulted before this rule speaks ENGLISH —
+    // `_isConsumedLayer` matches "tabs"/"food", the layer table is English —
+    // so a Spanish planner row fell through to the layer heuristic. Worse, the
+    // guess was STORED: the placeholder a plan packed carried
+    // `weightType: 'carry'`, which then read back as a declaration.
+    const a = buildCore();
+    const esGhost = a.api._ghostRow('Pastillas de electrolitos x2', {
+      src: 'plan', cat: 'Cook & Hydration', sub: 'Hydration', weightType: 'carry', wt: 10
+    });
+    t.assert(esGhost._planSource === true,
+      'the placeholder a plan wrote carries its authorship marker');
+    t.assert(a.api._countsAs(esGhost.name, esGhost) === 'consumable',
+      'THE REPORT: a plan-packed Spanish row counts as Consumable, not Carry (got "'
+      + a.api._countsAs(esGhost.name, esGhost) + '") — the plan outranks the stored guess');
+    t.assert(a.api._countsAs('Pastillas de electrolitos', {
+      name: 'Pastillas de electrolitos', _derivedHydration: true
+    }) === 'consumable',
+      'and a derived hydration row does not need to state an English weightType to be Consumable');
+
+    // The plan's own authorship record is the language-neutral answer even
+    // when the row object carries neither marker (a checklist-only read).
+    const rec = buildCore({ storage: { td_gear_plan_rows: JSON.stringify(['pastillas de electrolitos x2']) } });
+    t.assert(rec.api._countsAs('Pastillas de electrolitos x2', { name: 'Pastillas de electrolitos x2', category: 'Cook & Hydration' }) === 'consumable',
+      'a row the plan recorded is Consumable even with no item flags at all');
+
+    // …but the reader always wins: an explicit Carry is a choice, not a guess.
+    const chosen = buildCore({ storage: { td_gear_worn_state: JSON.stringify({ 'Pastillas de electrolitos x2': false }) } });
+    t.assert(chosen.api._countsAs('Pastillas de electrolitos x2', esGhost) === 'carry',
+      "the reader's own Carry still wins over the plan's default");
+
+    // The boundary: the rule is AUTHORSHIP, not the word "electrolitos", so a
+    // user row the plan never wrote keeps its existing classification.
+    t.assert(a.api._countsAs('Pastillas de electrolitos', { name: 'Pastillas de electrolitos' }) !== 'consumable',
+      'a row nobody claims is NOT made Consumable by its name — the rule is the plan\'s authorship, not a Spanish word list');
+
+    // …and the ghost is written correctly to begin with: the bulk write that
+    // packs the plan band's rows states the Counts-As it knows instead of
+    // leaving the payload to guess one from the name.
+    const widgetSrc = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+    t.assert(/Object\.assign\(\{ derived: true, countsAs: 'consumable' \}, ghostMeta\[dvName\]/.test(widgetSrc),
+      'the bulk write records a derived row as Consumable, so a new placeholder is not stored as Carry');
+  });
+
   await tester.group('a Worn row stays Worn when it is packed', (t) => {
     // User report: "as soon as I pack an item that it is 'worn' it becomes
     // carried".

@@ -4964,7 +4964,15 @@ function _gpRunPackAll(names, opts) {
   for (var dv = 0; dv < derived.length; dv++) {
     var dvName = derived[dv];
     if (!dvName) continue;
-    ghostMeta[dvName] = Object.assign({ derived: true }, ghostMeta[dvName] || {});
+    // A DERIVED ROW IS A CONSUMABLE (user report 2026-11-28: a packed
+    // "Pastillas de electrolitos" showed "llevado"). The hydration engine's
+    // rows are water, electrolytes and pet food — the trip eats and drinks
+    // them — so their Counts-As is not a question to guess at from the name.
+    // It was guessed anyway (this loop handed the ghost only `{ derived: true }`,
+    // so `_ghostWeightType` fell back to an ENGLISH name classifier and stored
+    // `carry` for a Spanish row). The facts that WAITED for this row still win:
+    // a caller that knows better overwrites the default.
+    ghostMeta[dvName] = Object.assign({ derived: true, countsAs: 'consumable' }, ghostMeta[dvName] || {});
   }
   // …and the plan that added a row, when the caller knows (the meal plan's
   // picks). Without it a bulk-packed meal placeholder is filed as an anonymous
