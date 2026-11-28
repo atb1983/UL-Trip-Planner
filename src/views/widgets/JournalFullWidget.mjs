@@ -3866,17 +3866,17 @@ function mountJournalFull(slotEl, props) {
   html += '</div>' +
 
     '<!-- Synthesis Stats Grid -->' +
-    '<div class="jf-sec-lbl">Active Day Synthesis</div>' +
+    '<div class="jf-sec-lbl">' + _esc(_jft('widget.journal.activeDaySynthesis', 'Active Day Synthesis')) + '</div>' +
     '<div class="jf-grid">' +
-      '<div class="jf-stat-card"><div class="jf-stat-lbl">Rating / Mood</div><div class="jf-stat-val accent">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + _esc(dayData.mood || 'Not set') + '</div></div>' +
-      '<div class="jf-stat-card"><div class="jf-stat-lbl">Distance & Elev</div><div class="jf-stat-val green">' + (distNum != null ? distNum + ' km' : '--') + (elevNum != null ? ' (+' + elevNum + 'm)' : '') + '</div></div>' +
-      (_gearOn !== false ? '<div class="jf-stat-card"><div class="jf-stat-lbl">Gear Delta</div><div class="jf-stat-val ' + (deltaVal ? 'amber' : '') + '">' + (deltaVal ? _jfI('svgAlert', '⚠️') + ' ' + deltaVal : 'On Plan') + '</div></div>' : '') +
-      '<div class="jf-stat-card"><div class="jf-stat-lbl">Hydration</div><div class="jf-stat-val green">' + (waterNum != null ? waterNum + ' L' : '--') + (electroNum != null ? ' (' + electroNum + ' tabs)' : '') + '</div></div>' +
-      '<div class="jf-stat-card"><div class="jf-stat-lbl">Nutrition</div><div class="jf-stat-val orange">' + (calNum != null ? calNum + ' kcal' : '--') + (protNum != null ? ' · ' + protNum + ' g' : '') + (foodNum != null ? ' · ' + foodNum + ' kg' : '') + '</div></div>' +
+      '<div class="jf-stat-card"><div class="jf-stat-lbl">' + _esc(_jft('widget.journal.ratingMood', 'Rating / Mood')) + '</div><div class="jf-stat-val accent">' + (ratingVal > 0 ? ratingVal.toFixed(1) + ' ★ ' : '') + _esc(dayData.mood || _jft('widget.journal.notSet', 'Not set')) + '</div></div>' +
+      '<div class="jf-stat-card"><div class="jf-stat-lbl">' + _esc(_jft('widget.journal.distanceElev', 'Distance & Elev')) + '</div><div class="jf-stat-val green">' + (distNum != null ? distNum + ' km' : '--') + (elevNum != null ? ' (+' + elevNum + 'm)' : '') + '</div></div>' +
+      (_gearOn !== false ? '<div class="jf-stat-card"><div class="jf-stat-lbl">' + _esc(_jft('widget.journal.gearDelta', 'Gear Delta')) + '</div><div class="jf-stat-val ' + (deltaVal ? 'amber' : '') + '">' + (deltaVal ? _jfI('svgAlert', '⚠️') + ' ' + deltaVal : _esc(_jft('widget.journal.onPlan', 'On Plan'))) + '</div></div>' : '') +
+      '<div class="jf-stat-card"><div class="jf-stat-lbl">' + _esc(_jft('widget.journal.hydration', 'Hydration')) + '</div><div class="jf-stat-val green">' + (waterNum != null ? waterNum + ' L' : '--') + (electroNum != null ? ' (' + electroNum + ' tabs)' : '') + '</div></div>' +
+      '<div class="jf-stat-card"><div class="jf-stat-lbl">' + _esc(_jft('widget.journal.nutrition', 'Nutrition')) + '</div><div class="jf-stat-val orange">' + (calNum != null ? calNum + ' kcal' : '--') + (protNum != null ? ' · ' + protNum + ' g' : '') + (foodNum != null ? ' · ' + foodNum + ' kg' : '') + '</div></div>' +
     '</div>' +
 
     '<!-- Recent Moments Feed -->' +
-    '<div class="jf-sec-lbl">Moments (' + moments.length + ')</div>' +
+    '<div class="jf-sec-lbl">' + _esc(_jft('widget.journal.momentsCount', 'Moments ({n})').replace('{n}', String(moments.length))) + '</div>' +
     '<div class="jf-moments-list" id="jf-moments-list-el">';
 
   if (!moments.length) {
@@ -3894,7 +3894,7 @@ function mountJournalFull(slotEl, props) {
   html += '</div>';
 
   if (notes) {
-    html += '<div class="jf-sec-lbl">Field Reflections Preview</div>' +
+    html += '<div class="jf-sec-lbl">' + _esc(_jft('widget.journal.fieldReflectionsPreview', 'Field Reflections Preview')) + '</div>' +
       '<div class="jf-notes-wrap">"' + _esc(notes.length > 100 ? notes.substring(0, 100) + '…' : notes) + '"</div>';
   }
 
@@ -4862,29 +4862,30 @@ function _openJournalEditModal(slotEl, props, opener) {
   if (_jeModalEl) return; // already open
   _injectJeModalCss();
   var ov = document.createElement('div');
+  var _editJournalTitle = _jft('widget.journal.editJournal', 'Edit Journal');
   ov.className = 'je-em';
   ov.setAttribute('role', 'dialog');
   ov.setAttribute('aria-modal', 'true');
-  ov.setAttribute('aria-label', 'Edit Journal');
+  ov.setAttribute('aria-label', _editJournalTitle);
   ov.innerHTML =
     '<div class="je-em-head">' +
-      '<div class="je-em-title"><span class="je-em-ico" aria-hidden="true">' + _jfI('svgBook', '📓') + '</span> Edit Journal</div>' +
-      '<div class="je-em-head-note">Edits save to your journal instantly.</div>' +
-      '<button type="button" class="je-em-close" data-je-em-close aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.closeEditJournal', 'Close edit journal')) || 'Close edit journal')) + '"><span aria-hidden="true">' + _jfI('svgX', '✕') + '</span></button>' +
+      '<div class="je-em-title"><span class="je-em-ico" aria-hidden="true">' + _jfI('svgBook', '📓') + '</span> ' + _esc(_editJournalTitle) + '</div>' +
+      '<div class="je-em-head-note">' + _esc(_jft('widget.journal.editsSaveInstantly', 'Edits save to your journal instantly.')) + '</div>' +
+      '<button type="button" class="je-em-close" data-je-em-close aria-label="' + _esc(_jft('widget.journal.closeEditJournal', 'Close edit journal')) + '"><span aria-hidden="true">' + _jfI('svgX', '✕') + '</span></button>' +
     '</div>' +
     '<div class="je-em-body">' +
       '<div class="je-em-main" data-je-em-main></div>' +
-      '<aside class="je-em-side" aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.journal.tripJournalCompanion', 'Trip Journal Companion')) || 'Trip Journal Companion')) + '">' +
+      '<aside class="je-em-side" aria-label="' + _esc(_jft('widget.journal.tripJournalCompanion', 'Trip Journal Companion')) + '">' +
         '<div class="je-em-side-card" data-je-em-side></div>' +
       '</aside>' +
     '</div>' +
     '<footer class="je-em-foot">' +
       '<div class="je-em-foot-actions">' +
-        '<button type="button" class="jf-btn jf-btn-secondary je-em-foot-btn" data-je-em-action="copy-day-summary"><span aria-hidden="true">' + _jfI('svgCopy', '📋') + '</span> Copy to Clipboard</button>' +
-        '<button type="button" class="jf-export-btn je-em-foot-btn" data-je-em-action="export-journal"><span aria-hidden="true">' + _jfI('svgExport', '📤') + '</span> Export journal</button>' +
+        '<button type="button" class="jf-btn jf-btn-secondary je-em-foot-btn" data-je-em-action="copy-day-summary"><span aria-hidden="true">' + _jfI('svgCopy', '📋') + '</span> ' + _esc(_jft('widget.journal.copyToClipboard', 'Copy to Clipboard')) + '</button>' +
+        '<button type="button" class="jf-export-btn je-em-foot-btn" data-je-em-action="export-journal"><span aria-hidden="true">' + _jfI('svgExport', '📤') + '</span> ' + _esc(_jft('widget.journal.exportJournal', 'Export journal')) + '</button>' +
       '</div>' +
-      '<span class="je-em-hint">Changes save as you edit.</span>' +
-      '<button type="button" class="je-em-done" data-je-em-done><span class="je-em-done-ico" aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span> DONE</button>' +
+      '<span class="je-em-hint">' + _esc(_jft('widget.journal.changesSaveAsYouEdit', 'Changes save as you edit.')) + '</span>' +
+      '<button type="button" class="je-em-done" data-je-em-done><span class="je-em-done-ico" aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span> ' + _esc(_jft('widget.journal.done', 'DONE')) + '</button>' +
     '</footer>';
   try { document.body.appendChild(ov); } catch (_) { return; }
   _jeModalEl = ov;
@@ -4968,17 +4969,18 @@ function _openJournalEditModal(slotEl, props, opener) {
       var water = (day.waterConsumed != null && day.waterConsumed !== '') ? day.waterConsumed : null;
       var elect = (day.electrolytes != null && day.electrolytes !== '') ? day.electrolytes : null;
       var notes = day.dayNotes || '';
-      var text = (st.tripName ? st.tripName + ' — ' : '') + dayKey + ' Summary\n' +
-        '• Rating / Vibe: ' + (isFinite(rating) && rating > 0 ? rating.toFixed(1) + ' ★ ' : '') + (day.mood || 'Not set') + '\n' +
-        '• Distance & Elev: ' + (dist != null ? dist + ' km, +' + (elev || 0) + 'm' : 'Not set') + '\n' +
-        '• Gear Weight Delta: ' + (delta || 'On Plan') + '\n' +
-        '• Water & Electrolytes: ' + (water != null ? water + ' L' : 'Not set') + (elect != null ? ' (' + elect + ' tabs)' : '') + '\n' +
-        '• Key Moments (' + moments.length + '):\n' +
-        (moments.length > 0 ? moments.map(function (m) { return '  - ' + (m.icon || '') + ' ' + (m.text || '') + ' (' + (m.time || '') + ')'; }).join('\n') : '  - None logged') + '\n' +
-        (notes ? '• Notes: ' + notes + '\n' : '');
+      var _notSet = _jft('widget.journal.notSet', 'Not set');
+      var text = (st.tripName ? st.tripName + ' — ' : '') + dayKey + ' ' + _jft('widget.journal.summary', 'Summary') + '\n' +
+        '• ' + _jft('widget.journal.ratingVibe', 'Rating / Vibe') + ': ' + (isFinite(rating) && rating > 0 ? rating.toFixed(1) + ' ★ ' : '') + (day.mood || _notSet) + '\n' +
+        '• ' + _jft('widget.journal.distanceElev', 'Distance & Elev') + ': ' + (dist != null ? dist + ' km, +' + (elev || 0) + 'm' : _notSet) + '\n' +
+        '• ' + _jft('widget.journal.gearWeightDelta', 'Gear Weight Delta') + ': ' + (delta || _jft('widget.journal.onPlan', 'On Plan')) + '\n' +
+        '• ' + _jft('widget.journal.waterElectrolytes', 'Water & Electrolytes') + ': ' + (water != null ? water + ' L' : _notSet) + (elect != null ? ' (' + elect + ' tabs)' : '') + '\n' +
+        '• ' + _jft('widget.journal.keyMoments', 'Key Moments ({n})').replace('{n}', String(moments.length)) + ':\n' +
+        (moments.length > 0 ? moments.map(function (m) { return '  - ' + (m.icon || '') + ' ' + (m.text || '') + ' (' + (m.time || '') + ')'; }).join('\n') : '  - ' + _jft('widget.journal.noneLogged', 'None logged')) + '\n' +
+        (notes ? '• ' + _jft('widget.journal.notes', 'Notes') + ': ' + notes + '\n' : '');
       var origHtml = copyBtn.innerHTML;
-      function _ok() { copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span> Copied!'; setTimeout(function () { copyBtn.innerHTML = origHtml; }, 1800); }
-      function _fail() { copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgAlert', '✕') + '</span> Copy failed'; setTimeout(function () { copyBtn.innerHTML = origHtml; }, 1800); }
+      function _ok() { copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgCheck', '✓') + '</span> ' + _esc(_jft('widget.journal.copied', 'Copied!')); setTimeout(function () { copyBtn.innerHTML = origHtml; }, 1800); }
+      function _fail() { copyBtn.innerHTML = '<span aria-hidden="true">' + _jfI('svgAlert', '✕') + '</span> ' + _esc(_jft('widget.journal.copyFailed', 'Copy failed')); setTimeout(function () { copyBtn.innerHTML = origHtml; }, 1800); }
       if (navigator && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
         navigator.clipboard.writeText(text).then(_ok, _fail);
       } else if (typeof document !== 'undefined' && document.execCommand) {
