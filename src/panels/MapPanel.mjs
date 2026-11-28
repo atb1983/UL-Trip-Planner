@@ -587,6 +587,76 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   function _headerRoot() {
     return _headerHostEl || _slotEl;
   }
+  /**
+   * The planned geometry the trail is compared against: cached ORS geometry,
+   * else the drawn route feature, else the waypoints themselves. Shared by the
+   * trail renderer and the off-trail check.
+   */
+  function _routePointsForSnap() {
+    if (Array.isArray(_routeElevCoords) && _routeElevCoords.length >= 2) {
+      var pts = [];
+      for (var i = 0; i < _routeElevCoords.length; i++) {
+        var c = _routeElevCoords[i];
+        if (c && typeof c[1] === 'number' && typeof c[0] === 'number') {
+          pts.push({ lat: c[1], lon: c[0] });
+        }
+      }
+      if (pts.length >= 2) return pts;
+    }
+    if (_routeFeature && _routeFeature.geometry &&
+        Array.isArray(_routeFeature.geometry.coordinates)) {
+      var coords = _routeFeature.geometry.coordinates;
+      var pts2 = [];
+      for (var j = 0; j < coords.length; j++) {
+        var cc = coords[j];
+        if (cc && typeof cc[1] === 'number' && typeof cc[0] === 'number') {
+          pts2.push({ lat: cc[1], lon: cc[0] });
+        }
+      }
+      if (pts2.length >= 2) return pts2;
+    }
+    var wps = _panelState.waypoints;
+    if (Array.isArray(wps) && wps.length >= 2) {
+      var pts3 = [];
+      for (var k = 0; k < wps.length; k++) {
+        if (wps[k] && typeof wps[k].lat === 'number') pts3.push({ lat: wps[k].lat, lon: wps[k].lon });
+      }
+      if (pts3.length >= 2) return pts3;
+    }
+    return null;
+  }
+
+  /**
+   * Draw the recorded walk: the raw trail (dashed), the same trail snapped to
+   * the planned route (green), and every fix that strayed too far (red).
+   *
+   * A READ of `td_gps_breadcrumbs` — it starts nothing, records nothing, and is
+   * therefore safe on a read-only viewer, which is where the walker wants it.
+   */
+  function _renderTrailFromFixes() {
+    var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+    if (!ml || typeof ml.renderGpsTrail !== 'function') return;
+    var fixes = (typeof window !== 'undefined' && window.GpsTrail) ? window.GpsTrail.getFixes() : [];
+    if (!fixes.length) return;
+    var trail = [];
+    for (var t = 0; t < fixes.length; t++) {
+      trail.push([fixes[t].lat, fixes[t].lon]);
+    }
+    var routePts = _routePointsForSnap();
+    var snapped = null;
+    var offTrail = null;
+    if (routePts && typeof window !== 'undefined' && window.GpsTrail) {
+      snapped = [];
+      offTrail = [];
+      for (var s = 0; s < fixes.length; s++) {
+        var snap = window.GpsTrail.snapPointToRoute(fixes[s], routePts, 100);
+        snapped.push([snap.snapped ? snap.lat : fixes[s].lat, snap.snapped ? snap.lon : fixes[s].lon]);
+        if (window.GpsTrail.isOffTrail(fixes[s], routePts, 100)) offTrail.push(fixes[s]);
+      }
+    }
+    ml.renderGpsTrail({ trail: trail, snapped: snapped, offTrail: offTrail });
+  }
+
   function _stopGpsWatch() {
     if (typeof _gpsTrailUnsub === 'function') {
       try { _gpsTrailUnsub(); } catch (_) { /* noop */ }
@@ -605,13 +675,27 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       var api = (typeof window !== 'undefined') ? window.TripDialedGps : null;
       if (!api || typeof api.subscribe !== 'function') return;
       var apply = function () {
+        // DRAW FIRST. A READ-ONLY map is a VIEWER, and the walked path is the main
+        // thing it is for; this used to return before drawing, so a trip's full
+        // map opened from a live trip (readOnly: true) showed the planned route
+        // and never the trail collected since the trip started (user report:
+        // "map view is not drawing the user location's path since the app
+        // started"). It starts no recorder of its own: recording belongs to the
+        // trip (js/gps-trail.mjs + ChromeMounts), this only draws what that
+        // already stored. Kept OUTSIDE the POI-distance work below, which is an
+        // enrichment and must never be able to swallow the trail.
+        if (_readOnlyMode) {
+          try { _renderTrailFromFixes(); } catch (_) {}
+        }
         try {
           var now = Date.now();
           if (now - _poiUserDistLast > 15000) {
             _poiUserDistLast = now;
             _refreshPoiUserDistances();
           }
-          if (_readOnlyMode) return;
+        } catch (_) {}
+        if (_readOnlyMode) return;
+        try {
           var allowed = (typeof api.isTripRecordingAllowed === 'function') ? !!api.isTripRecordingAllowed() : false;
           if (allowed && !_gpsTrailOn) _toggleGpsTrail(true, { silent: true });
           else if (!allowed && _gpsTrailOn) _toggleGpsTrail(false, { silent: true });
@@ -5765,6 +5849,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       host.appendChild(box);
       _routeLiveHud = mountRouteLive(box, props, { allowFollow: true });
     } catch (_) { _routeLiveHud = null; }
+    // Draw the walk so far immediately, outside the HUD's own try: waiting for
+    // the next GPS fix left the on-route map without the recorded path for as
+    // long as the phone was still (user report).
+    try { _renderTrailFromFixes(); } catch (_) {}
   }
 
   function _render(home) {
@@ -6094,6 +6182,12 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           if (_activeTile !== _bootTile && window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {
             window.mapLeaflet.switchBaseLayer(_activeTile);
           }
+          // The walked path, drawn the moment the map exists (user report: "map
+          // view is not drawing the user location's path since the app started").
+          // The trail is a READ of what the trip recorder stored, so a read-only
+          // viewer still shows the real route taken; drawing here also covers a
+          // host that mounts without a HUD.
+          try { _renderTrailFromFixes(); } catch (_) {}
           if (window.mapLeaflet && window.mapLeaflet.mapInstance && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 50);
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 200);
@@ -6951,65 +7045,13 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     // (storage + snap/off-trail math) and renders through mapLeaflet's
     // trail LayerGroup. Off-trail toasts are throttled to once/minute and
     // only fire when a planned route is available (no route → no alerts).
-    function _routePointsForSnap() {
-      // Prefer cached ORS geometry (real route), then the drawn waypoints.
-      if (Array.isArray(_routeElevCoords) && _routeElevCoords.length >= 2) {
-        var pts = [];
-        for (var i = 0; i < _routeElevCoords.length; i++) {
-          var c = _routeElevCoords[i];
-          if (c && typeof c[1] === 'number' && typeof c[0] === 'number') {
-            pts.push({ lat: c[1], lon: c[0] });
-          }
-        }
-        if (pts.length >= 2) return pts;
-      }
-      if (_routeFeature && _routeFeature.geometry &&
-          Array.isArray(_routeFeature.geometry.coordinates)) {
-        var coords = _routeFeature.geometry.coordinates;
-        var pts2 = [];
-        for (var j = 0; j < coords.length; j++) {
-          var cc = coords[j];
-          if (cc && typeof cc[1] === 'number' && typeof cc[0] === 'number') {
-            pts2.push({ lat: cc[1], lon: cc[0] });
-          }
-        }
-        if (pts2.length >= 2) return pts2;
-      }
-      var wps = _panelState.waypoints;
-      if (Array.isArray(wps) && wps.length >= 2) {
-        var pts3 = [];
-        for (var k = 0; k < wps.length; k++) {
-          if (wps[k] && typeof wps[k].lat === 'number') pts3.push({ lat: wps[k].lat, lon: wps[k].lon });
-        }
-        if (pts3.length >= 2) return pts3;
-      }
-      return null;
-    }
-
-    function _renderTrailFromFixes() {
-      var ml = window.mapLeaflet;
-      if (!ml || typeof ml.renderGpsTrail !== 'function') return;
-      var fixes = (typeof window !== 'undefined' && window.GpsTrail) ? window.GpsTrail.getFixes() : [];
-      if (!fixes.length) return;
-      var trail = [];
-      for (var t = 0; t < fixes.length; t++) {
-        trail.push([fixes[t].lat, fixes[t].lon]);
-      }
-      var routePts = _routePointsForSnap();
-      var snapped = null;
-      var offTrail = null;
-      if (routePts && typeof window !== 'undefined' && window.GpsTrail) {
-        snapped = [];
-        offTrail = [];
-        for (var s = 0; s < fixes.length; s++) {
-          var snap = window.GpsTrail.snapPointToRoute(fixes[s], routePts, 100);
-          snapped.push([snap.snapped ? snap.lat : fixes[s].lat, snap.snapped ? snap.lon : fixes[s].lon]);
-          if (window.GpsTrail.isOffTrail(fixes[s], routePts, 100)) offTrail.push(fixes[s]);
-        }
-      }
-      ml.renderGpsTrail({ trail: trail, snapped: snapped, offTrail: offTrail });
-    }
-
+    //
+    // `_routePointsForSnap` / `_renderTrailFromFixes` used to be declared HERE,
+    // inside `bindEvents`, so only the More-menu handler could draw the trail.
+    // Every caller outside that closure — the mount, the auto-sync, the map's
+    // own onReady — hit a ReferenceError that its try/catch swallowed, and the
+    // read-only map therefore never showed the walked path. They live at module
+    // scope now (see "The recorded trail" above `_startTrailAutoSync`).
     function _toggleGpsTrail(force, opts) {
       var wantOn = force === undefined ? !_gpsTrailOn : !!force;
       var silent = !!(opts && opts.silent);

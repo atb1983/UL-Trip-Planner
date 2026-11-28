@@ -823,6 +823,78 @@ async function runTests() {
     'read-only waypoint-only route draws a straight line through the waypoints (got ' + roDrawn.polylines.length + ')');
   roWin.MapPanel.unmount();
 
+  // THE WALKED PATH (user report: "map view is not drawing the user location's
+  // path since the app started"). The read-only map returned before drawing, so
+  // a trip's full map showed the PLANNED route and never the recorded trail.
+  // A viewer draws what the recorder stored and starts no recorder of its own.
+  console.log('\nTrail drawing on a read-only map');
+  var trailDrawn = [];
+  var trailWin2 = null;
+  trailWin2 = loadMapPanel({
+    L: {
+      layerGroup: function () {
+        return {
+          addLayer: function () {}, addTo: function () { return this; },
+          getBounds: function () { return { _b: true }; }, eachLayer: function () {}
+        };
+      }
+    },
+    GpsTrail: {
+      getFixes: function () {
+        return [
+          { t: Date.now() - 120000, lat: 40.0, lon: -3.0 },
+          { t: Date.now() - 60000, lat: 40.005, lon: -3.0 },
+          { t: Date.now(), lat: 40.01, lon: -3.0 }
+        ];
+      },
+      snapPointToRoute: function () { return { snapped: false }; },
+      isOffTrail: function () { return false; }
+    },
+    TripDialedGps: {
+      subscribe: function () { return function () {}; },
+      isTripRecordingAllowed: function () { return true; },
+      start: function () {}
+    },
+    mapLeaflet: {
+      rescueMapModal: function () {},
+      mapPreviewHtml: function () {
+        return '<div class="mp-cond-map map-readonly" id="map-inline-container" aria-label="Read-only"></div>';
+      },
+      openMap: function () {},
+      mapInstance: null,
+      switchBaseLayer: function () {},
+      clearRouteOverlays: function () { return 0; },
+      waypointTooltipHtml: function () { return ''; },
+      applyMarkerColors: function () {},
+      makeWaypointMarker: function () { return { on: function () {}, _mpWpIdx: 0 }; },
+      createRoutePolyline: function () {
+        return { addTo: function () { return this; }, getBounds: function () { return { _b: true }; } };
+      },
+      renderGpsTrail: function (opts) { trailDrawn.push(opts); return true; },
+      bootInlineMap: function (opts) {
+        // The same fake instance the read-only fixture above uses: the panel
+        // binds click handlers and marker groups on it during onReady.
+        trailWin2.mapLeaflet.mapInstance = roMi;
+        if (opts && typeof opts.onReady === 'function') opts.onReady();
+        return true;
+      }
+    }
+  });
+  var trailRoSlot = createSlotEl();
+  trailWin2.MapPanel.mount(trailRoSlot, {
+    readOnly: true,
+    routeLive: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.2, lon: -3.2, name: 'End', type: 'dest' }
+    ]
+  });
+  await new Promise(function (resolve) { setTimeout(resolve, 90); });
+  t.assert(trailDrawn.length >= 1, 'a read-only map draws the recorded trail (calls: ' + trailDrawn.length + ')');
+  t.assert(trailDrawn[0] && Array.isArray(trailDrawn[0].trail) && trailDrawn[0].trail.length === 3,
+    '...with every stored fix, so the real route since the trip started is visible');
+  trailWin2.MapPanel.unmount();
+
   // User report: editing a saved route could open in the condensed card — the
   // map preview with NO #mp-sidebar — when the wrapper-fullscreen sync raced
   // the sheet mount. An editable drill-in (real waypoints, not read-only)
