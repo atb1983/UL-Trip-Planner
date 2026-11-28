@@ -1288,7 +1288,7 @@ function _tierWord(which) {
         actionsHtml: readOnly
           ? ''
           : (hasCollision
-            ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-qa-swap="' + _esc(colName) + '" data-gp-qa-swap-new="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" title="Swap out ' + _esc(colName) + ' (' + _esc(deltaLabel) + ')">' + _giIco('swap') + ' Swap</button>'
+            ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-qa-swap="' + _esc(colName) + '" data-gp-qa-swap-new="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" title="Swap out ' + _esc(colName) + ' (' + _esc(deltaLabel) + ')">' + _giIco('swap') + ' ' + _esc(_gprT('widget.gearpack.swap', 'Swap')) + '</button>'
             : '')
           + '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" data-gp-qa-sub="' + mSubAttr + '">&#xFF0B; Add to Pack</button>'
       }) +
@@ -2371,7 +2371,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               // Subcategory moved OUT of the unowned tags row into the
               // colored meta line — it previously rendered twice (tags chip
               // + meta, user: "item details repeats the subcategory").
-              tagsHtml: match ? _tagChips(match, 'In Closet') : '<span class="dh-tag">Recommendation</span>',
+              tagsHtml: match ? _tagChips(match, _gprT('widget.gearpack.inCloset', 'In closet')) : '<span class="dh-tag">' + _esc(_gprT('widget.gearpack.recommendation', 'Recommendation')) + '</span>',
               tempHtml: _tempChipHtml(match ? match : m),
               // Category + subcategory BADGES (user: "the ACTIVE could be a
               // badge with an icon (subcategory) we need the category

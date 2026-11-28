@@ -6680,7 +6680,10 @@ function _scanTripTemps(dayArr, draft) {
   function _tempRangeLabel(keys) {
     var gk = _gk();
     var arr = Array.isArray(keys) && keys.length ? keys : ['any'];
-    if (arr.indexOf('any') !== -1) return 'Any temp';
+    if (arr.indexOf('any') !== -1) {
+      try { if (typeof window !== 'undefined' && window.globalT) return window.globalT('widget.gearpack.anyTemp', 'Any temp'); } catch (_) {}
+      return 'Any temp';
+    }
     var labels = [];
     for (var i = 0; i < arr.length; i++) {
       var band = gk && typeof gk.tempByKey === 'function' ? gk.tempByKey(arr[i]) : null;
