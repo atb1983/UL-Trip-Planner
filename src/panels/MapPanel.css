@@ -709,7 +709,12 @@
 .mp-stop.is-dest .mp-stop-icon {
   font-size: 20px;
 }
-.mp-stop.is-origin .mp-stop-icon { filter: drop-shadow(0 0 4px rgba(16,185,129,0.5)); }
+/* The start row's pennant takes the role colour (user request 2026-11-27): the
+   glyph draws with `currentColor`, so one line tints the whole mark. */
+.mp-stop.is-origin .mp-stop-icon {
+  color: var(--success, #10b981);
+  filter: drop-shadow(0 0 4px rgba(16,185,129,0.5));
+}
 .mp-stop.is-dest .mp-stop-icon { filter: drop-shadow(0 0 4px rgba(230,126,34,0.5)); }
 /* `margin-left: auto` keeps the actions at the row's right edge whether they sit
    beside the name or have wrapped onto their own line. On a phone the sidebar is

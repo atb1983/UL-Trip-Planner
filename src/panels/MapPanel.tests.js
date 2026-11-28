@@ -2499,7 +2499,7 @@ async function runTests() {
   // bridge via clearWaypointType) so the icon drops back to the numbered chip.
   t.assert(/var ptInfo = _pointTypeInfo\(wp\);[\s\S]*?var markerTip/.test(mpTypeSrc)
     && /makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, markerColor, markerIcon, markerTip, \{ permanent: false/.test(mpTypeSrc)
-    && /var roleIcon = isFirstWp \? _mpStartGlyph\(16\) : \(isLastWp \? '🏁' : null\);/.test(mpTypeSrc)
+    && /var roleIcon = isFirstWp \? _mpStartGlyph\(16, '#0b0f19'\) : \(isLastWp \? '🏁' : null\);/.test(mpTypeSrc)
     && /var markerIcon = roleIcon \|\| \(ptInfo \? ptInfo\.svg : null\);/.test(mpTypeSrc),
     'marker icon = role glyph for first (drawn start) / flag for last, else the type\u2019s stroke glyph, else number');
   t.assert(/makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, markerColor, markerIcon, markerTip, \{ permanent: false, direction: 'top'/.test(mpTypeSrc),

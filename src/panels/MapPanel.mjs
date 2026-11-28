@@ -57,12 +57,18 @@ import {
    *  two different ends, two different shapes.
    *  Used for the stop rows' badge and for the map marker's innerHTML (both
    *  accept markup), never for text-only surfaces. */
-  function _mpStartGlyph(size) {
+  function _mpStartGlyph(size, color) {
     var px = Number(size) || 14;
-    return '<svg viewBox="0 0 24 24" width="' + px + '" height="' + px + '" fill="none"'
-      + ' stroke="#0b0f19" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'
+    // A HAIRLINE ON A DARK ROW IS NOT A GLYPH (user report 2026-11-27: "add
+    // some vg otherwise it is difficult to see"). The pennant now has a filled
+    // body and a brighter ink, and a `color` argument lets the green map chip
+    // keep its dark mark while the sidebar row gets the emerald one.
+    var ink = color || 'currentColor';
+    return '<svg viewBox="0 0 24 24" width="' + px + '" height="' + px + '"'
+      + ' fill="' + ink + '" fill-opacity="0.22"'
+      + ' stroke="' + ink + '" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"'
       + ' aria-hidden="true" focusable="false" style="display:block">'
-      + '<path d="M5.5 21V3.5"></path>'
+      + '<path d="M5.5 21V3.5" fill="none"></path>'
       + '<path d="M5.5 4h11l-2.6 3.6L16.5 11h-11z"></path>'
       + '</svg>';
   }
@@ -4254,7 +4260,8 @@ import {
         ? _t('panel.map.startWaypoint', 'Start')
         : (isLastWp ? _t('panel.map.destinationWaypoint', 'Destination')
           : (_t('panel.map.waypointLabel', 'Waypoint') + ' ' + markerNum));
-      var roleIcon = isFirstWp ? _mpStartGlyph(16) : (isLastWp ? '🏁' : null);
+      // On the chip, whose fill IS the role colour, the mark stays dark.
+      var roleIcon = isFirstWp ? _mpStartGlyph(16, '#0b0f19') : (isLastWp ? '🏁' : null);
       // A typed waypoint draws its type's STROKE glyph and takes its type's
       // tint (user request 2026-11-27), so the chip's colour and its glyph come
       // from the same catalog entry the type picker and the places rail read.
