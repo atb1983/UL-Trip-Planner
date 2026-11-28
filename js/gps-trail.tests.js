@@ -347,5 +347,37 @@ t('currentPaceKph: a quiet window falls back to the last hops', () => {
   assert.ok(kph > 2.4 && kph < 2.6, 'the last two fixes still state their own rate (got ' + kph + ')');
 });
 
+// ── Which trip is being recorded (user report 2026-11-28) ────────────────────
+// The recorder, the map's walked line and the footer GPS popover all depend on
+// this key. It used to come from `window.tdTripConfirmState` alone, which
+// nothing in the app published, so no trip was ever "active": appendFix refused
+// every fix and the popover sat on "—" for pace and recorded distance while the
+// phone was walking.
+t('readTripConfirmState: the live window view wins, the persisted copy is the fallback', () => {
+  const g = load();
+  g.store.set('td_active_trip_confirm_state', JSON.stringify({ startedAt: 999, tripState: 'active' }));
+  assert.strictEqual(g.GT.readTripConfirmState().startedAt, 1700000000000,
+    'the live window view is preferred when it exists');
+  const bare = load({ tdTripConfirmState: undefined });
+  bare.store.set('td_active_trip_confirm_state', JSON.stringify({ startedAt: 1700000123000, tripState: 'active' }));
+  assert.strictEqual(bare.GT.readTripConfirmState().startedAt, 1700000123000,
+    'without the window view, the trip comes from the persisted confirmation state');
+  const none = load({ tdTripConfirmState: undefined });
+  assert.strictEqual(none.GT.readTripConfirmState(), null, 'no trip anywhere is no trip');
+  assert.strictEqual(none.GT.getActiveTripKey(), '', 'and no key to record against');
+});
+
+t('appendFix: a persisted trip alone is enough to record — and to measure pace', () => {
+  const bare = load({ tdTripConfirmState: undefined });
+  bare.store.set('td_active_trip_confirm_state', JSON.stringify({ startedAt: 1700000000000, tripState: 'active' }));
+  const t0 = 1700000100000;
+  assert.strictEqual(bare.GT.appendFix({ t: t0, lat: 40.0, lon: -3.0 }), 1, 'the first fix is stored');
+  bare.GT.appendFix({ t: t0 + 120000, lat: 40.001, lon: -3.0 }); // ≈111 m in 2 min
+  const fixes = bare.GT.getFixes();
+  assert.strictEqual(fixes.length, 2, 'the walk is on record (got ' + fixes.length + ' fixes)');
+  const kph = bare.GT.currentPaceKph({ nowMs: t0 + 120000 });
+  assert.ok(kph > 3.2 && kph < 3.5, 'and it states the measured pace (got ' + kph + ' km/h)');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

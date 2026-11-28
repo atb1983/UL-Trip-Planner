@@ -238,10 +238,35 @@ function trailStats(fixes, routePoints, thresholdM) {
 
 // ── Breadcrumb storage ────────────────────────────────────────────────
 
+/**
+ * The trip's confirmation state — the ONE object that says whether a trip is
+ * running (and since when).
+ *
+ * `window.tdTripConfirmState` is a live VIEW of it, published by
+ * `src/views/ActiveTripView.mjs`. This read used to trust that view alone, so a
+ * session where the Active Trip view had not mounted (the app opened on the
+ * map, or a screen that never renders it) saw NO trip: `appendFix` refused every
+ * fix, the map had no walked line, and the footer GPS popover sat on "—" for
+ * pace and recorded distance while the phone was moving (user report 2026-11-28:
+ * "I'm mocking the GPS but for the app it should behave the same"). The
+ * persisted copy is the same state the view writes, so it is the honest
+ * fallback rather than a second source of truth.
+ */
+function readTripConfirmState() {
+  try {
+    if (typeof window === 'undefined') return null;
+    var cs = (typeof window.tdTripConfirmState === 'object' && window.tdTripConfirmState) ? window.tdTripConfirmState : null;
+    if (cs) return cs;
+    var raw = window.localStorage ? window.localStorage.getItem('td_active_trip_confirm_state') : null;
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === 'object') ? parsed : null;
+  } catch (_) { return null; }
+}
+
 function _activeTripKey() {
   try {
-    if (typeof window === 'undefined') return '';
-    var cs = (typeof window.tdTripConfirmState === 'object' && window.tdTripConfirmState) ? window.tdTripConfirmState : null;
+    var cs = readTripConfirmState();
     if (!cs) return '';
     var id = cs.tripId || cs.id || cs.planId || '';
     var started = cs.startedAt || cs.mission_deployed_at || cs.deployedAt || '';
@@ -534,6 +559,7 @@ var GpsTrail = {
   currentPaceKph: currentPaceKph,
   clearFixes: clearFixes,
   getActiveTripKey: getActiveTripKey,
+  readTripConfirmState: readTripConfirmState,
   syncTrip: syncTrip,
 };
 
@@ -556,6 +582,7 @@ export {
   currentPaceKph,
   clearFixes,
   getActiveTripKey,
+  readTripConfirmState,
   syncTrip,
   buildTrackGpx,
   exportTrackGpx,

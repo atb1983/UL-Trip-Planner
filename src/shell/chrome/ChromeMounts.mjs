@@ -3759,7 +3759,15 @@ function globalMountFooter(container) {
   const _gpsTripRecordingAllowed = function () {
     try {
       if (typeof window === 'undefined') return false;
-      var cs = (typeof window.tdTripConfirmState === 'object' && window.tdTripConfirmState) ? window.tdTripConfirmState : null;
+      // `GpsTrail.readTripConfirmState` is the ONE reader of the trip's
+      // confirmation state (the shell's global view, else the persisted copy),
+      // so the recorder and the store cannot disagree about whether a trip is
+      // running. The local read is the boot fallback: this module can run before
+      // /js/gps-trail.mjs has loaded.
+      var GTc = window.GpsTrail;
+      var cs = (GTc && typeof GTc.readTripConfirmState === 'function')
+        ? GTc.readTripConfirmState()
+        : ((typeof window.tdTripConfirmState === 'object' && window.tdTripConfirmState) ? window.tdTripConfirmState : null);
       var tripState = cs && cs.tripState;
       var completed = !!(cs && (cs.isComplete || tripState === 'complete'));
       if (completed) return false;
