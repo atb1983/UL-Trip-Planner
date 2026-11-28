@@ -710,12 +710,13 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         try {
           window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
           _tdLocalSaveOk = true;
-          // Auto-fill the meal plan after every create/edit so the trip's picks
-          // are adjusted to the plan's recommendations without the user having
-          // to press "Auto-fill the day" in the HNP panel. Fail-soft: the trip
-          // is saved regardless of whether auto-fill could run.
+          // Auto-fill the meal plan once on NEW trip creation so the trip's
+          // picks start from the plan's recommendations. Do not reapply on
+          // edit/resume — resuming should preserve the user's existing meal
+          // choices. Fail-soft: the trip is saved regardless of whether
+          // auto-fill could run.
           try {
-            if (typeof window.hnpAutoFillApply === 'function') {
+            if (!tdEditModeActive && typeof window.hnpAutoFillApply === 'function') {
               window.hnpAutoFillApply(DESIGNER_DRAFT_KEY);
             }
           } catch (_) { /* best-effort — never block the deploy */ }
