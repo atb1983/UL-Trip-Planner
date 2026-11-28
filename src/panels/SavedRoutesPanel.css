@@ -250,7 +250,9 @@
   /* Flush with the list and the cards (user request 2026-11-27: "remove the
      left and right gaps") and one line, always: the three pills are short
      words, so squeezing the row is worse than shrinking the label. */
-  padding: 2px 0 6px;
+  /* A little air above the row (user request 2026-11-27): it sat flush under
+     the search bar's wrap. Left/right stay at zero — only the top gap grows. */
+  padding: 8px 0 6px;
   flex-wrap: nowrap;
   gap: 4px;
 }
