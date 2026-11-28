@@ -2269,6 +2269,28 @@
         if (input && typeof input.focus === 'function') { try { input.focus(); } catch (_) {} }
         return;
       }
+      // The type picker opens, picks and closes in the pane: the write is still
+      // `_setPoiType`, so the row and the map marker cannot disagree with it.
+      var typeBtn = closest('[data-sr-poi-type-btn]');
+      if (typeBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        var popEl = typeBtn.parentNode ? typeBtn.parentNode.querySelector('.sr-poi-type-pop') : null;
+        var willOpen = !!(popEl && popEl.hidden);
+        slotEl.querySelectorAll('.sr-poi-type-pop').forEach(function (p) {
+          p.hidden = true;
+          var b = p.parentNode ? p.parentNode.querySelector('[data-sr-poi-type-btn]') : null;
+          if (b && b.setAttribute) b.setAttribute('aria-expanded', 'false');
+        });
+        if (popEl) popEl.hidden = !willOpen;
+        if (typeBtn.setAttribute) typeBtn.setAttribute('aria-expanded', String(willOpen));
+        return;
+      }
+      var typeOpt = closest('[data-sr-poi-type-set]');
+      if (typeOpt && typeOpt.getAttribute) {
+        if (e.stopPropagation) e.stopPropagation();
+        _setPoiType(slotEl, typeOpt.getAttribute('data-sr-poi-type-set'), typeOpt.getAttribute('data-sr-poi-type-val') || '');
+        return;
+      }
       var delBtn = closest('[data-sr-poi-delete]');
       if (delBtn && delBtn.getAttribute) {
         _deletePoi(slotEl, delBtn.getAttribute('data-sr-poi-delete'));
@@ -2990,25 +3012,61 @@
   /** The type picker: the built-in catalog, with the place's own custom label
    *  kept as an unselectable "current" option so choosing a built-in type is
    *  an explicit act and the row never lies about what it is. */
+  // STROKE, NOT EMOJI (user request 2026-11-27: "we need stroke svgs for the
+  // popover options"). The catalog's own icon field is an emoji; the picker
+  // draws the same eight meanings as line art at 1em, so the menu reads as one
+  // set with every other icon in the rail.
+  var _POI_TYPE_SVG = {
+    '': '<circle cx="12" cy="12" r="7"></circle>',
+    landmark: '<path d="M4 21h16"></path><path d="M6 21V9l6-5 6 5v12"></path><path d="M10 21v-6h4v6"></path>',
+    water: '<path d="M12 3.5c3.2 3.6 5 6.4 5 8.9a5 5 0 0 1-10 0c0-2.5 1.8-5.3 5-8.9z"></path>',
+    shelter: '<path d="M3 11 12 3l9 8"></path><path d="M5 10v10h14V10"></path><path d="M10 20v-6h4v6"></path>',
+    food: '<path d="M7 3v8"></path><path d="M5 3v4a2 2 0 0 0 4 0V3"></path><path d="M7 11v10"></path><path d="M16 3c1.4 1.6 2 3.6 2 6s-.6 3-2 3"></path><path d="M16 12v9"></path>',
+    summit: '<path d="m3 19 6-11 3 5 2-3 7 9H3z"></path>',
+    trailhead: '<path d="M6 21V4"></path><path d="M6 4h11l-2 4 2 4H6"></path>',
+    hazard: '<path d="M12 4 2.5 20h19L12 4z"></path><path d="M12 10v4"></path><path d="M12 17h.01"></path>'
+  };
+  function _poiTypeSvg(key) {
+    var body = _POI_TYPE_SVG[key] || _POI_TYPE_SVG[''];
+    return '<svg class="ul-ico-svg sr-poi-type-ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + body + '</svg>';
+  }
+
   function _poiTabTypeSelect(poi) {
     var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     var types = (helpers && Array.isArray(helpers.POINT_TYPES)) ? helpers.POINT_TYPES : [];
     var idEsc = _esc(String(poi && poi.id != null ? poi.id : ''));
     var custom = poi && poi.customPointType && String(poi.customPointType).trim();
-    var out = '<select class="sr-poi-type" data-sr-poi-type="' + idEsc + '"'
-      + ' aria-label="' + _esc(_t('panel.savedRoutes.poiTypeAria', 'Type of this place')) + '">'
-      + '<option value=""' + ((!poi.pointType && !custom) ? ' selected' : '') + '>'
-      + _esc(_t('panel.savedRoutes.poiTypeNone', 'No type')) + '</option>';
+    var current = custom ? '__custom' : String(poi.pointType || '');
+    var currentLbl = custom
+      ? custom
+      : (current ? _t('panel.map.pointType' + current.charAt(0).toUpperCase() + current.slice(1), current) : _t('panel.savedRoutes.poiTypeNone', 'No type'));
+    // A native <select> can only offer text options, so the menu is a button +
+    // popover: same catalogue, same `_setPoiType` write, one row taller than the
+    // old control only while it is open.
+    var out = '<button type="button" class="sr-poi-type-btn' + (custom ? ' is-custom' : '') + '"'
+      + ' data-sr-poi-type-btn="' + idEsc + '" aria-haspopup="true" aria-expanded="false"'
+      + ' aria-label="' + _esc(_t('panel.savedRoutes.poiTypeAria', 'Type of this place') + ': ' + currentLbl) + '">'
+      + _poiTypeSvg(custom ? '' : current) + '<span class="sr-poi-type-val">' + _esc(currentLbl) + '</span>'
+      + '<svg class="ul-ico-svg sr-poi-type-caret" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>'
+      + '</button>'
+      + '<div class="sr-poi-type-pop" hidden>'
+        + '<button type="button" class="sr-poi-type-opt' + (!custom && !poi.pointType ? ' active' : '') + '"'
+          + ' data-sr-poi-type-set="' + idEsc + '" data-sr-poi-type-val="" role="menuitemradio" aria-checked="' + (!custom && !poi.pointType ? 'true' : 'false') + '">'
+          + _poiTypeSvg('') + '<span>' + _esc(_t('panel.savedRoutes.poiTypeNone', 'No type')) + '</span></button>';
     if (custom) {
-      out += '<option value="__custom" selected disabled>' + _esc(custom) + '</option>';
+      out += '<button type="button" class="sr-poi-type-opt active" data-sr-poi-type-set="' + idEsc + '" data-sr-poi-type-val="__custom" role="menuitemradio" aria-checked="true" disabled>'
+        + _poiTypeSvg('') + '<span>' + _esc(custom) + '</span></button>';
     }
     for (var i = 0; i < types.length; i++) {
       var t = types[i];
       if (!t || t.key === 'location') continue;
-      out += '<option value="' + _esc(t.key) + '"' + (poi.pointType === t.key ? ' selected' : '') + '>'
-        + _esc(_t(t.labelKey, t.key)) + '</option>';
+      var on = !custom && poi.pointType === t.key;
+      out += '<button type="button" class="sr-poi-type-opt' + (on ? ' active' : '') + '"'
+        + ' data-sr-poi-type-set="' + idEsc + '" data-sr-poi-type-val="' + _esc(t.key) + '"'
+        + ' role="menuitemradio" aria-checked="' + (on ? 'true' : 'false') + '">'
+        + _poiTypeSvg(t.key) + '<span>' + _esc(_t(t.labelKey, t.key)) + '</span></button>';
     }
-    return out + '</select>';
+    return out + '</div>';
   }
 
   /** One place: what it is, what it is called, and its doors. */

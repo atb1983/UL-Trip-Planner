@@ -2321,8 +2321,15 @@ async function runTests() {
       'the list orders by its own state: newest stamp, or km from the base');
     t.assert(/class="sr-poi-type-label">Water/.test(html),
       'a place states its TYPE in the catalog\u2019s words');
-    t.assert(/<option value="water" selected>Water<\/option>/.test(html),
+    // The picker outgrew <option> (user request 2026-11-27: "we need stroke
+    // svgs for the popover options"), so the current type is the trigger's
+    // label and the menu marks it `aria-checked`.
+    t.assert(/class="sr-poi-type-btn[^"]*" data-sr-poi-type-btn="[^"]*"[^>]*>/.test(html)
+      && /<span class="sr-poi-type-val">Water<\/span>/.test(html),
       'the type picker carries the current type');
+    t.assert(/data-sr-poi-type-val="water" role="menuitemradio" aria-checked="true"/.test(html)
+      && /class="ul-ico-svg sr-poi-type-ico"/.test(html),
+      'and every menu option names its type with stroke art');
     // The doors moved into one ⋯ popover per place (user request 2026-11-27:
     // "the ctas could be all put in a popover").
     t.assert((html.match(/data-sr-poi-menu="/g) || []).length === 2,
@@ -2356,7 +2363,7 @@ async function runTests() {
         + (html.match(/class="sr-poi-dist">[^<]*/) || ['none'])[0] + ')');
     t.assert(/getHomeLocationFlat/.test(mjsSrc) && /haversineKm\(home\.lat, home\.lon, lat, lon\)/.test(mjsSrc),
       'the distance is the base\u2019s own coordinates through the shared haversine');
-    t.assert((html.match(/data-sr-poi-type="/g) || []).length === 2,
+    t.assert((html.match(/data-sr-poi-type-btn="/g) || []).length === 2,
       'and one type picker per place');
 
     // ── Import / export the library (user request 2026-11-27) ──────────────
