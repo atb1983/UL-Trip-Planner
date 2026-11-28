@@ -8748,8 +8748,11 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     var savedEstimated = false;
     try {
       var ruStats = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-      if (ruStats && typeof ruStats.routeStatsAreEstimated === 'function') {
-        savedEstimated = !!ruStats.routeStatsAreEstimated(savedRec || {});
+      // No record, no question to ask: `routeStatsAreEstimated({})` answered a
+      // confident "not estimated" about a route that does not exist, which is
+      // the silent masking the guard discipline exists to stop.
+      if (savedRec && ruStats && typeof ruStats.routeStatsAreEstimated === 'function') {
+        savedEstimated = !!ruStats.routeStatsAreEstimated(savedRec);
       } else if (savedRec) {
         savedEstimated = savedRec.statsSource === 'estimated'
           || (!(savedRec.routeFeature && savedRec.routeFeature.geometry
