@@ -869,6 +869,11 @@
     content: '\2191';
     display: block;
     flex: 0 0 auto;
+    /* The gap lives OUTSIDE the transform: a space inside `content` is trimmed
+       at the start of an inline-block, and a trailing one would rotate with the
+       glyph (user report: "add a separation between the km/h and the wind
+       arrow"). */
+    margin-left: 6px;
     font-size: 1em;
     line-height: 1;
     transform: rotate(var(--wind-deg, 0deg));
@@ -10446,12 +10451,19 @@
   /* The route's facts: ascent, stops, tagged POIs, offline state, Directions.
      Chips wrap so a long trip never pushes the row off the card, and a hidden
      chip takes its gap with it. */
+  /* TWO GROUPS, NOT ONE SENTENCE (user request 2026-11-27: "improve the ui ux
+     and separation"): the shape + total answer "what kind of line is this?",
+     and the facts below answer "what is on it?". A hairline and a little air
+     make that one boundary, instead of a run of dots between measurements and
+     a tappable place. */
   .td-route-facts {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 4px 10px;
     margin: 6px 2px 0;
+    padding-top: 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
   }
 
   .td-route-facts[hidden] { display: none; }
@@ -11507,14 +11519,27 @@
   /* The POI fact is a DOOR (user request 2026-11-26): it opens the full map on
      the base and the points it just counted, so it carries pointer + keyboard
      affordances and the 44px touch box its neighbours keep. */
+  /* …and it LOOKS like the door it is (user request 2026-11-27: "improve the
+     ui ux and separation"). The measurements around it are plain text; this one
+     place is tappable, so it wears the accent as a quiet pill — the eye finds
+     the only interactive thing on the line without a label saying so. */
   #td-route-fact-pois[role="button"] {
     cursor: pointer;
     min-height: 44px;
+    padding: 0 10px;
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.08);
+    color: var(--accent, #06b6d4);
+  }
+  #td-route-fact-pois[role="button"]:hover {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.5);
   }
   #td-route-fact-pois[role="button"]:focus-visible {
     outline: 2px solid var(--accent, #06b6d4);
     outline-offset: 2px;
-    border-radius: 8px;
+    border-radius: 999px;
   }
   /* SEGMENTS, not pills inside a pill (user request 2026-11-19): the capsule is
      the ONLY frame. Each option loses its own border and fill, and the chosen
