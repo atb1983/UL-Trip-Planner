@@ -3755,46 +3755,26 @@ function globalMountFooter(container) {
    * through `GpsTrail.appendFix`, which is why every map (the Trip Route card,
    * the full route panel, the Map panel) can draw the SAME walk.
    *
-   * Recording needs no separate switch: a connected GPS is already the user's
-   * opt-in, and the store is local-only and capped. No fix, no breadcrumb —
-   * nothing is invented from a "searching" state.
+   * Recording needs no separate switch and no trip: a connected GPS is already
+   * the user's opt-in, and the store is local-only and capped. That policy was
+   * always written down — but the gate below also demanded a RUNNING TRIP, so a
+   * live map outside a trip drew a moving dot over empty ground (user report
+   * 2026-11-28: "it doesn't leave any drawing of the previously walked route … we
+   * need to record and paint and draw the user location's movements"). The
+   * scoping is the STORE's job now: `GpsTrail` records under the trip's key when
+   * one is running and under a session key otherwise, and a new trip still
+   * starts a clean trail. No fix, no breadcrumb — nothing is invented from a
+   * "searching" state.
    */
   const _gpsTripRecordingAllowed = function () {
     try {
-      if (typeof window === 'undefined') return false;
-      // `GpsTrail.readTripConfirmState` is the ONE reader of the trip's
-      // confirmation state (the shell's global view, else the persisted copy),
-      // so the recorder and the store cannot disagree about whether a trip is
-      // running. The local read is the boot fallback: this module can run before
-      // /js/gps-trail.mjs has loaded.
-      var GTc = window.GpsTrail;
-      var cs = (GTc && typeof GTc.readTripConfirmState === 'function')
-        ? GTc.readTripConfirmState()
-        : ((typeof window.tdTripConfirmState === 'object' && window.tdTripConfirmState) ? window.tdTripConfirmState : null);
-      var tripState = cs && cs.tripState;
-      var completed = !!(cs && (cs.isComplete || tripState === 'complete'));
-      if (completed) return false;
-      var started = !!(cs && (Number(cs.startedAt) > 0 || tripState === 'active'));
-      var locked = !!(typeof localStorage !== 'undefined' && localStorage.getItem('is_mission_locked') === 'true');
-      if (!(started || (locked && !completed))) return false;
-      var WC = window.WaypointCheckins;
-      if (WC && typeof WC.activeTripBreak === 'function') {
-        var draft = null;
-        try { draft = (window.__tdAppState && window.__tdAppState.draft) || (window.AppState && window.AppState.draft) || null; } catch (_) { draft = null; }
-        if (!draft) {
-          try {
-            var dk = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey()
-              : (localStorage.getItem('td_shell_designer_draft') ? 'td_shell_designer_draft' : 'tripDesignerDraft');
-            var raw = localStorage.getItem(dk);
-            draft = raw ? JSON.parse(raw) : null;
-          } catch (_) { draft = null; }
-        }
-        try {
-          var brk = WC.activeTripBreak(window.localStorage, draft);
-          if (brk) return false;
-        } catch (_) {}
-      }
-      return true;
+      const st = _gpsGet();
+      const eff = _gpsEffective();
+      // "Is there a live position to record?" — the name is kept because the map
+      // panel's dev recorder toggle reads it through the GPS API.
+      return !!((st.mock && st.mock.enabled))
+        || eff.status === 'connected'
+        || st.status === 'connected';
     } catch (_) { return false; }
   };
   const _gpsRecordBreadcrumb = function (st) {
@@ -3802,7 +3782,6 @@ function globalMountFooter(container) {
       if (typeof window === 'undefined' || !st) return;
       const GT = window.GpsTrail;
       if (GT && typeof GT.syncTrip === 'function') { try { GT.syncTrip(); } catch (_) {} }
-      if (!_gpsTripRecordingAllowed()) return;
       if (!GT || typeof GT.appendFix !== 'function') return;
       const mock = st.mock && st.mock.enabled ? st.mock : null;
       const connected = mock ? true : st.status === 'connected';

@@ -264,6 +264,39 @@ function readTripConfirmState() {
   } catch (_) { return null; }
 }
 
+/**
+ * Where a walk with no trip running is recorded. One rolling key per "not on a
+ * trip" stretch, persisted so it survives a reload (the map must still show the
+ * walk so far).
+ */
+var SESSION_KEY = 'td_gps_session_key';
+
+/**
+ * The key breadcrumbs are recorded under.
+ *
+ * The trip's key when one is running — a new trip gets a clean trail (user
+ * request: "it will reset if we discard or create a new one"). With NO trip, a
+ * SESSION key: the map has a live position and the walker expects the ground
+ * they covered to be drawn (user report 2026-11-28: "it doesn't leave any
+ * drawing of the previously walked route … we need to record and paint and draw
+ * the user location's movements"). Before this, no trip meant `appendFix`
+ * refused every fix, so the map showed a moving dot over empty ground no matter
+ * what the GPS was doing.
+ */
+function _recordingKey() {
+  var trip = _activeTripKey();
+  if (trip) return trip;
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return '';
+    var k = String(window.localStorage.getItem(SESSION_KEY) || '').trim();
+    if (!k) {
+      k = 'session-' + Date.now();
+      window.localStorage.setItem(SESSION_KEY, k);
+    }
+    return k;
+  } catch (_) { return ''; }
+}
+
 function _activeTripKey() {
   try {
     var cs = readTripConfirmState();
@@ -302,7 +335,7 @@ function _readState() {
     if (Array.isArray(parsed)) {
       // Legacy format: plain fixes array. Keep them only if we can bind to
       // the current active trip; otherwise they belong to an unknown/old trip.
-      var legacyKey = _activeTripKey();
+      var legacyKey = _recordingKey();
       return { tripKey: legacyKey, fixes: legacyKey ? _normalizeFixes(parsed) : [] };
     }
     if (parsed && typeof parsed === 'object') {
@@ -329,12 +362,10 @@ function _writeState(state) {
 
 function _read() {
   var st = _readState();
-  var active = _activeTripKey();
-  if (active && st.tripKey && st.tripKey !== active) {
-    _writeState({ tripKey: active, fixes: [] });
-    return [];
-  }
-  if (active && !st.tripKey && st.fixes.length) {
+  var active = _recordingKey();
+  // A different trip (or a fresh session) owns the trail now: those fixes are
+  // not THIS walk's, so they are dropped rather than drawn under the walker.
+  if (active && st.tripKey !== active) {
     _writeState({ tripKey: active, fixes: [] });
     return [];
   }
@@ -342,7 +373,7 @@ function _read() {
 }
 
 function _write(arr) {
-  var active = _activeTripKey();
+  var active = _recordingKey();
   _writeState({ tripKey: active || '', fixes: Array.isArray(arr) ? arr : [] });
 }
 
@@ -365,7 +396,7 @@ function _syncTripState() {
 function appendFix(fix) {
   if (!fix || typeof fix.lat !== 'number' || typeof fix.lon !== 'number' ||
       !isFinite(fix.lat) || !isFinite(fix.lon)) return 0;
-  var active = _activeTripKey();
+  var active = _recordingKey();
   if (!active) return 0;
   var now = typeof fix.t === 'number' && isFinite(fix.t) ? fix.t : Date.now();
   var st = _readState();
@@ -449,6 +480,12 @@ function syncTrip() {
   var st = _readState();
   if (active && st.tripKey !== active) {
     _writeState({ tripKey: active, fixes: [] });
+  }
+  if (active) {
+    // A trip has taken over recording: its key now scopes the trail, and the
+    // next non-trip stretch starts a NEW session instead of inheriting this
+    // one's key (which would look like "the trail did not reset").
+    try { if (typeof window !== 'undefined' && window.localStorage) window.localStorage.removeItem(SESSION_KEY); } catch (_) {}
   }
   return active;
 }

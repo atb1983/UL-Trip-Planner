@@ -379,5 +379,25 @@ t('appendFix: a persisted trip alone is enough to record — and to measure pace
   assert.ok(kph > 3.2 && kph < 3.5, 'and it states the measured pace (got ' + kph + ' km/h)');
 });
 
+t('no trip: a live map still records the walk, under ONE session key', () => {
+  const g = load({ tdTripConfirmState: undefined });
+  assert.strictEqual(g.GT.getActiveTripKey(), '', 'no trip means no trip key');
+  const t0 = 1700000000000;
+  assert.strictEqual(g.GT.appendFix({ t: t0, lat: 40.0, lon: -3.0 }), 1,
+    'a connected GPS outside a trip is recorded (the map has a walk to draw)');
+  g.GT.appendFix({ t: t0 + 60000, lat: 40.0005, lon: -3.0 });
+  assert.strictEqual(g.GT.getFixes().length, 2, 'the trail survives for the map to paint');
+  assert.ok(/^session-/.test(String(g.store.get('td_gps_session_key'))),
+    'scoped to a session, never to a phantom trip');
+  // A trip taking over still starts a CLEAN trail (user request: discard or
+  // create a new trip and the previous walk is gone).
+  g.store.set('td_trip_x', '1');
+  g.store.set('td_active_trip_confirm_state', JSON.stringify({ startedAt: 1700000500000, tripState: 'active' }));
+  g.GT.syncTrip();
+  assert.strictEqual(g.GT.getFixes().length, 0, 'the trip begins with an empty trail');
+  assert.strictEqual(g.store.get('td_gps_session_key'), undefined,
+    'and the next non-trip stretch opens a NEW session');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
