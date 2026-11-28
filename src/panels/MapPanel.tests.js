@@ -3014,8 +3014,13 @@ async function runTests() {
   // and the icon must sit at the trailing edge). A straight-line saved route
   // stores straight-line numbers; painting them as facts left the map strip
   // silent while the row beside it warned. Both read one shared rule.
+  // …and only when there IS a record: `routeStatsAreEstimated({})` answered a
+  // confident "not estimated" about a route that does not exist, which the shell's
+  // guard discipline forbids (`|| {}` on a non-optional input). The rule is still
+  // the shared one; the question just waits for something to ask it about.
   t.assert(/routeStatsAreEstimated/.test(mpBootSrc)
-    && /savedEstimated = !!ruStats\.routeStatsAreEstimated\(savedRec \|\| \{\}\)/.test(mpBootSrc),
+    && /savedRec && ruStats && typeof ruStats\.routeStatsAreEstimated === 'function'/.test(mpBootSrc)
+    && /savedEstimated = !!ruStats\.routeStatsAreEstimated\(savedRec\)/.test(mpBootSrc),
     'the saved-route strip asks the shared provenance rule whether its numbers are estimates');
   t.assert(/\.mp-preview-stats \.sr-stats-warn \{[^}]*?justify-self: end/.test(mapPanelCss)
     && /\.mp-preview-stats \.sr-stats-warn::after \{[^}]*?inset: -8px/.test(mapPanelCss)
