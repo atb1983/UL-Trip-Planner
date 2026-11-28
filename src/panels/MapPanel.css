@@ -872,6 +872,7 @@
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .mp-poi-dist {
+  display: block;
   font-weight: 600;
   text-transform: none;
   letter-spacing: normal;
