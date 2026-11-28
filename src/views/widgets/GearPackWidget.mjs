@@ -644,6 +644,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   var _swapTriggerEl = null;
   var _gpSwapOv = null;     // live swap-dialog ref (teleported to <body> while open)
   var _gpSwapOvHome = null; // original parent (the card) — restore target on close
+  var _gpSwapFocusTrap = null;
   var _gpSummaryOv = null;     // live summary-dialog ref (teleported to <body> while open)
   var _gpSummaryOvHome = null; // original parent (the card) — restore target on close
   var _gpDriftOv = null;     // live drift-dialog ref (teleported to <body> while open)
@@ -2031,6 +2032,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       }
     } catch (_) {}
     ov.hidden = false;
+    try {
+      var _swapTrapEl = ov.querySelector ? (ov.querySelector('.gp-swap-drawer') || ov) : ov;
+      if (typeof window !== 'undefined' && typeof window.FocusTrap === 'function' && _swapTrapEl) {
+        if (!_gpSwapFocusTrap) _gpSwapFocusTrap = new window.FocusTrap(_swapTrapEl);
+        if (_gpSwapFocusTrap && !_gpSwapFocusTrap.isActive()) _gpSwapFocusTrap.activate();
+      }
+    } catch (_) {}
     // A11y: move focus into the dialog (search) for keyboard users.
     try {
       var sInp = ov.querySelector('[data-gp-search]');
@@ -2043,6 +2051,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
 
   function _closeSwapDrawer(slotEl) {
+    try {
+      if (_gpSwapFocusTrap && _gpSwapFocusTrap.isActive()) _gpSwapFocusTrap.deactivate();
+    } catch (_) {}
     try {
       var ov = _findSwapOverlay(slotEl);
       if (ov) {
