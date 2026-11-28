@@ -1790,6 +1790,23 @@
     if (tabCount) tabCount.textContent = String(pois.length);
   }
 
+  /** Centre the rail's PREVIEW map on a place (user request 2026-11-27: "tapping
+   *  here should center the map in the POI tapped"). The preview is the shared
+   *  singleton (`mapLeaflet.mapInstance`, drawn into #map-inline-container), so
+   *  this is a setView on the map already on screen — never a new mount, which
+   *  would replace the route the user is looking at. Zoom only ever rises:
+   *  tapping a place should not pull the map back out from where the route was
+   *  framed. Returns false when there is no map to move. */
+  function _centerPoiOnPreviewMap(poi) {
+    var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+    var lat = Number(poi && poi.lat);
+    var lon = Number(poi && poi.lon);
+    if (!mi || typeof mi.setView !== 'function' || !isFinite(lat) || !isFinite(lon)) return false;
+    var z = (typeof mi.getZoom === 'function') ? Math.max(Number(mi.getZoom()) || 0, 15) : 15;
+    try { mi.setView([lat, lon], z); } catch (_) { return false; }
+    return true;
+  }
+
   /** Show the place in the map's own body: the Map panel mounted read-only and
    *  FRAMED on it, with the selected route when there is one — `focusPois` is
    *  that panel's framing contract, so the place is framed and never seeded as
@@ -2312,6 +2329,21 @@
       if (typeOpt && typeOpt.getAttribute) {
         if (e.stopPropagation) e.stopPropagation();
         _setPoiType(slotEl, typeOpt.getAttribute('data-sr-poi-type-set'), typeOpt.getAttribute('data-sr-poi-type-val') || '');
+        return;
+      }
+      // A press on the ROW (not on one of its controls) frames the place on the
+      // preview map and marks the row, so the map and the list say the same
+      // thing: this is where you just pointed.
+      var poiRow = closest('.sr-poi');
+      if (poiRow && !closest('.sr-poi-overflow') && !closest('.sr-poi-type-row')
+          && !closest('.sr-poi-name-input')) {
+        var rowId = poiRow.getAttribute ? poiRow.getAttribute('data-sr-poi-id') : null;
+        var rowPoi = rowId ? _savedPois().filter(function (p) { return String(p.id) === String(rowId); })[0] : null;
+        if (rowPoi && _centerPoiOnPreviewMap(rowPoi)) {
+          var marked = slotEl.querySelectorAll('.sr-poi.is-framed');
+          for (var mi2 = 0; mi2 < marked.length; mi2++) marked[mi2].classList.remove('is-framed');
+          if (poiRow.classList) poiRow.classList.add('is-framed');
+        }
         return;
       }
       var delBtn = closest('[data-sr-poi-delete]');
