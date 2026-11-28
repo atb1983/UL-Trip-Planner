@@ -597,9 +597,10 @@ import {
       if (!api || typeof api.subscribe !== 'function') return;
       var apply = function () {
         try {
+          if (_readOnlyMode) return;
           var allowed = (typeof api.isTripRecordingAllowed === 'function') ? !!api.isTripRecordingAllowed() : false;
-          if (allowed && !_gpsTrailOn) _toggleGpsTrail(true);
-          else if (!allowed && _gpsTrailOn) _toggleGpsTrail(false);
+          if (allowed && !_gpsTrailOn) _toggleGpsTrail(true, { silent: true });
+          else if (!allowed && _gpsTrailOn) _toggleGpsTrail(false, { silent: true });
         } catch (_) {}
       };
       _trailAutoUnsub = api.subscribe(function () { apply(); });
@@ -6667,11 +6668,12 @@ import {
       ml.renderGpsTrail({ trail: trail, snapped: snapped, offTrail: offTrail });
     }
 
-    function _toggleGpsTrail(force) {
+    function _toggleGpsTrail(force, opts) {
       var wantOn = force === undefined ? !_gpsTrailOn : !!force;
-      var toast = typeof window.globalShowToast === 'function'
-        ? window.globalShowToast
-        : function () {};
+      var silent = !!(opts && opts.silent);
+      var toast = (silent || typeof window.globalShowToast !== 'function')
+        ? function () {}
+        : window.globalShowToast;
       if (!wantOn) {
         _stopGpsWatch();
         _gpsTrailOn = false;
