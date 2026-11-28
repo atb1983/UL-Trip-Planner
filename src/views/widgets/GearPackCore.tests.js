@@ -4358,6 +4358,46 @@ async function runTests() {
       'and every OTHER row keeps the existing three-state cycle unchanged');
   });
 
+  await tester.group('a packed recommendation keeps its TIER, not just its identity', (t) => {
+    // User report 2026-11-28: a packed "Buff / Neck Gaiter" showed FUERA DEL
+    // ARMARIO with no tier badge — "why this is added as a recommendation but
+    // the badge is missing? is it really a recommendation or not?". It IS one:
+    // an unowned placeholder only exists because the user packed a
+    // recommendation. But the payload stored `must` (required) and `rec`
+    // (optional) and nothing for the PICK between them, so the ✨ went missing
+    // the moment the row was rebuilt from storage.
+    const a = buildCore();
+    t.assert(a.api._ghostPayload({ name: 'Buff / Neck Gaiter', tier: 'recommended' }).tier === 'recommended',
+      'the ghost payload stores the tier word the recommendation row carried');
+    t.assert(a.api._ghostPayload({ name: 'Stove' }).tier === undefined,
+      'a row that states no tier stores none — never invented');
+    const pick = a.api._ghostRow('Buff / Neck Gaiter', { tier: 'recommended', cat: 'Clothing', sub: 'Neck' });
+    t.assert(pick._badge === 'recommended',
+      'THE REPORT: the rebuilt PICK carries its RECOMMENDED tier (got "' + pick._badge + '")');
+    t.assert(a.api._ghostRow('Tent', { must: true })._must === true,
+      'and the essential flag survives the same rebuild (it used to be dropped too)');
+    t.assert(a.api._ghostRow('Stove', { rec: true })._badge === 'optional',
+      'a ghost written before `tier` existed still reads OPTIONAL from its `rec` flag');
+
+    // The CHECKLIST path rebuilds a ghost through `_mergeGhostRows`, a second
+    // reader that must agree with `_ghostRow` about the same stored row.
+    const merged = buildCore({ storage: { td_gear_packed_missing: JSON.stringify({ 'Buff / Neck Gaiter': { tier: 'recommended', cat: 'Clothing', sub: 'Neck', wt: 35 } }) } });
+    const list = [];
+    merged.api._mergeGhostRows(list);
+    const row = list.filter(function (r) { return r && r.name === 'Buff / Neck Gaiter'; })[0];
+    t.assert(!!row && row._badge === 'recommended',
+      'the checklist merge keeps the tier too (got "' + (row && row._badge) + '")');
+    t.assert(!!row && row._ghost === true && row.packed === true,
+      'and the row is still the packed placeholder it was');
+
+    // …and both writers that pack a recommendation FORWARD the tier, or the
+    // payload has nothing to store and the badge dies again at the next pack.
+    const widgetSrcTier = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
+    t.assert(/tier: \(matchItem && matchItem\._badge\) \|\| undefined/.test(widgetSrcTier)
+      && /tier: gm\._badge \|\| undefined/.test(widgetSrcTier),
+      "the row checkbox and the bulk pack both forward the row's own tier");
+  });
+
   await tester.group('a PLAN row counts as Consumable in any language', (t) => {
     // User report 2026-11-28: a packed "Pastillas de electrolitos" listed
     // "llevado" in the Packed Items Summary. The role is `_countsAs(name,

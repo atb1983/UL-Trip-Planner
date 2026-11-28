@@ -4951,6 +4951,8 @@ function _gpRunPackAll(names, opts) {
       layer: gm._layer && gm._layer.cls,
       must: gm._must === true,
       rec: gm._badge === _tierWord('OPTIONAL') && gm._must !== true,
+      // The PICK's own tier, which `rec` cannot express (see `_ghostPayload`).
+      tier: gm._badge || undefined,
       countsAs: _rowCountsAs(gname, gm, {
         hasClosetMatch: false,
         layerCls: gm._layer && gm._layer.cls
@@ -9135,7 +9137,11 @@ function mountGearPackWidget(slotEl, props) {
           must: matchItem && matchItem._must === true,
           // The recommendation's own tier travels with the ghost so a packed
           // suggestion keeps its RECOMMENDED badge (not just its identity).
+          // `rec` can only say "optional", so the PICK's own word rides beside
+          // it — without that, packing an engine pick stored neither flag and
+          // the ✨ disappeared on the next render (user report 2026-11-28).
           rec: !!(matchItem && matchItem._badge === _tierWord('OPTIONAL') && matchItem._must !== true),
+          tier: (matchItem && matchItem._badge) || undefined,
           // The plan that added this row, when the panel did (see
           // `_planMealNames`). Carried onto the ghost so the row names its
           // author instead of only the closet gap.
