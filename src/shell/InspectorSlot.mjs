@@ -1036,9 +1036,9 @@ export class InspectorSlot {
     const top = this._navStack[this._navStack.length - 1];
     if (!top) return '';
     const raw = top.panelId;
-    if (raw === 'saved-routes') return 'Back to Routes';
-    if (raw === 'map') return 'Back to Builder';
-    return 'Back to ' + this._backName(top);
+    if (raw === 'saved-routes') return _sheetT('shell.sheet.backTo', 'Back to {name}').replace('{name}', _sheetT('shell.sheet.title.saved-routes', 'Routes'));
+    if (raw === 'map') return _sheetT('shell.sheet.backTo', 'Back to {name}').replace('{name}', _sheetT('shell.sheet.title.map', 'Builder'));
+    return _sheetT('shell.sheet.backTo', 'Back to {name}').replace('{name}', this._backName(top));
   }
 
   /** The returning surface's name, as its own header named it. Falls back to a
@@ -1062,7 +1062,7 @@ export class InspectorSlot {
     if (!top) return '';
     if (top.panelId === 'saved-routes') return _sheetT('shell.sheet.backToRoutes', '← Routes');
     if (top.panelId === 'map') return _sheetT('shell.sheet.backToBuilder', '← Builder');
-    return '← ' + this._backName(top);
+    return _sheetT('shell.sheet.backToShort', '← {name}').replace('{name}', this._backName(top));
   }
 
   /**
