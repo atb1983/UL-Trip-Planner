@@ -286,6 +286,37 @@ check('a manual chain keeps the straight-line reading and its caption', () => {
   assert.strictEqual(sb.__canvas.strip.title, 'Straight-line distance between your selected points');
 });
 
+// User request 2026-11-28: the figure is HIGHLIGHTED inside the sentence
+// ("4 km en total"). The words stay the dictionary's — only the `{km}`
+// placeholder becomes its own element — so the split must change what carries
+// the emphasis, never what the readout SAYS (the span is aria-atomic).
+check('the total highlights its number in its own element, without changing the words', () => {
+  const sb = makeLocationSandbox(null);
+  const total = sb.__canvas.total;
+  // The shared fake keeps textContent only; the highlight needs real children
+  // to prove the split, so this check upgrades JUST the readout to
+  // node-capable (a text node is { nodeType: 3, text }).
+  total._kids = [];
+  total.appendChild = function (n) { this._kids.push(n); return n; };
+  Object.defineProperty(total, 'textContent', {
+    get() {
+      return this._kids.map((k) => (k && k.nodeType === 3 ? k.text : String(k.textContent || ''))).join('');
+    },
+    set(v) { this._kids = (v == null || v === '') ? [] : [{ nodeType: 3, text: String(v) }]; },
+  });
+  sb.document.createTextNode = (t) => ({ nodeType: 3, text: String(t) });
+  sb.document.createElement = () => ({ nodeType: 1, className: '', textContent: '' });
+  sb.tdRefreshRouteDistance(sb.__canvas.canvas, { origin: 'Start', destination: 'Finish' });
+  const chordKm = sb.__uh.haversineKm(40.0, -3.0, 40.1, -3.1);
+  const km = sb._tdDistFmt(chordKm);
+  const num = total._kids.filter((k) => k && k.className === 'td-route-dist-num')[0];
+  assert.ok(num, 'the reading has its own element');
+  assert.strictEqual(num.textContent, km, 'holding exactly the number (got ' + (num && num.textContent) + ')');
+  assert.strictEqual(total.textContent, '\u2248 ' + km + ' km total',
+    'the sentence reads the same as before (got ' + total.textContent + ')');
+  assert.strictEqual(total._kids.length, 3, 'text \u00b7 number \u00b7 text, in the dictionary\u2019s word order');
+});
+
 check('a round trip doubles a loaded route\u2019s distance and time, not the line', () => {
   const sb = makeLocationSandbox({ id: 'r1', distance: 19.6, duration: 11520, routeFeature: LINE, statsSource: 'measured' });
   sb.tdRouteDurationText = (r) => (typeof r.duration === 'number' ? String(r.duration) : '\u2014');

@@ -1529,6 +1529,45 @@ globalThis.tdRenderStopDistances = function tdRenderStopDistances(canvasEl, kmBy
   }
 };
 
+/** Write the strip's total with its NUMBER in its own element (user request
+ *  2026-11-28: "highlight the number" in "4 km en total").
+ *
+ *  The sentence stays the DICTIONARY's: only the `{km}` placeholder is split
+ *  out, so the number can carry its own weight without a second, per-language
+ *  copy of the words around it (and a translator still owns word order). Built
+ *  as nodes rather than innerHTML — the template is app-owned, but a formatter's
+ *  output must never be parsed as markup. A harness/host without a real DOM
+ *  falls back to the plain sentence, which is also what assistive tech reads:
+ *  the span carries `aria-atomic`, so the wrapped number does not change what
+ *  is announced. */
+function _tdWriteDistTotal(el, template, kmText) {
+  if (!el) return;
+  var tpl = String(template == null ? '' : template);
+  var km = String(kmText == null ? '' : kmText);
+  var doc = el.ownerDocument || ((typeof document !== 'undefined') ? document : null);
+  var at = tpl.indexOf('{km}');
+  if (at === -1 || !doc || typeof el.appendChild !== 'function'
+      || typeof doc.createElement !== 'function' || typeof doc.createTextNode !== 'function') {
+    el.textContent = tpl.split('{km}').join(km);
+    return;
+  }
+  var before = tpl.slice(0, at);
+  var after = tpl.slice(at + 4);
+  // Clear through the DOM, not only `textContent = ''`: the next render must
+  // replace the previous sentence, and dropping the old nodes is what makes
+  // that true for a host that keeps children alongside their text.
+  if (typeof el.removeChild === 'function') {
+    while (el.firstChild) el.removeChild(el.firstChild);
+  }
+  el.textContent = '';
+  if (before) el.appendChild(doc.createTextNode(before));
+  var num = doc.createElement('span');
+  num.className = 'td-route-dist-num';
+  num.textContent = km;
+  el.appendChild(num);
+  if (after) el.appendChild(doc.createTextNode(after));
+}
+
 globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, state) {
   // The pills ARE the roadmap's input, so the pass that redraws them redraws
   // the road — no second listener, and no state of its own.
@@ -1644,11 +1683,12 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
         if (isFinite(_shapeKm) && _shapeKm > 0) _plannedTotal = _shapeKm;
       }
     } catch (_) { _plannedTotal = _plannedKm; }
-    var _plannedText = tdResolveBadgeText(
+    var _plannedTpl = tdResolveBadgeText(
       _roundPlanned ? 'designer.where.distPlannedRoundTrip' : 'designer.where.distPlanned',
-      _roundPlanned ? '≈ {km} km planned round trip' : '≈ {km} km planned')
-      .replace('{km}', _tdDistFmt(_plannedTotal));
-    totalEl.textContent = _plannedText;
+      _roundPlanned ? '≈ {km} km planned round trip' : '≈ {km} km planned');
+    var _plannedKmText = _tdDistFmt(_plannedTotal);
+    var _plannedText = _plannedTpl.replace('{km}', _plannedKmText);
+    _tdWriteDistTotal(totalEl, _plannedTpl, _plannedKmText);
     // Prefer applied route duration when available; otherwise estimate from planned total.
     var _plannedRouteTimeSet = false;
     try {
@@ -1751,9 +1791,10 @@ globalThis.tdRefreshRouteDistance = function tdRefreshRouteDistance(canvasEl, st
   var totalFallback = roundTrip
     ? (measuredRoute ? '{km} km round trip' : '≈ {km} km round trip')
     : (measuredRoute ? '{km} km total' : '≈ {km} km total');
-  var totalText = tdResolveBadgeText(totalKey, totalFallback)
-    .replace('{km}', _tdDistFmt(displayTotal));
-  totalEl.textContent = totalText;
+  var totalTpl = tdResolveBadgeText(totalKey, totalFallback);
+  var totalKmText = _tdDistFmt(displayTotal);
+  var totalText = totalTpl.replace('{km}', totalKmText);
+  _tdWriteDistTotal(totalEl, totalTpl, totalKmText);
   // Prefer the applied route's own duration (single source of truth for travel
   // time) over a straight-line/planned estimate when the route is known.
   var routeTimeSet = false;
