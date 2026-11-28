@@ -3,7 +3,5 @@
   "updated": "2026-09-30T19:18:49.510Z",
   "$comment": "Unreferenced tracked source reported by `npm run audit:dead-source`\n(scripts/detect-dead-source.mjs). The gate fails only on GROWTH: an entry here is a file\nnothing in src/, js/, the shell include closure, the build records or the test discovery\nreaches, so adding one is a mistake to look at, and REMOVING one is progress the gate\nreports. An entry is NOT a deletion instruction — a dynamic import, a glob or a\nstring-built registry key is invisible to a static count, so each one carries a note\nexplaining why it is tolerated. `scanned` is the anti-no-op floor: a sweep that stopped\nmatching must fail, not pass.",
   "scannedFloor": 722,
-  "files": [
-    "src/components/PackingDashboard.html"
-  ]
+  "files": []
 }
