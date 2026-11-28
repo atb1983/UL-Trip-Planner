@@ -26,6 +26,22 @@ var _gprT = function (k, fb) {
   return fb != null ? fb : k;
 };
 
+function _locSuggestName(name) {
+  var n = String(name == null ? '' : name).trim();
+  if (!n) return n;
+  try {
+    var gk = (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
+    if (gk && typeof gk.suggestNameKey === 'function') {
+      var k = gk.suggestNameKey(n);
+      if (k) {
+        var v = _gprT(k, n);
+        if (v) return v;
+      }
+    }
+  } catch (_) {}
+  return n;
+}
+
 // The engine's two tier words. The render is the THIRD surface that held its
 // own 'must' / 'auto' comparisons, and it is where they were user-visible: the
 // tag column printed the literal words MUST and AUTO. It now asks the engine
@@ -2187,6 +2203,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       for (var mi = 0; mi < catMissing.length; mi++) {
         var m = catMissing[mi];
         var match = m._closetMatch || null;
+        var mDispName = match ? (match.name || match.item || m._name) : _locSuggestName(m._name);
         // The tooltip used to carry its OWN question: a boolean "is this a
         // worn-layer row" that the pill did not consult, and it had no third
         // state at all — so it said "Carried in pack" about a freeze-dried meal
@@ -2347,7 +2364,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // once packed. No data-gp-cb here — the tap bubbles to the row's
           // action (Pack the owned closet item / Pack the missing one), the
           // same path as clicking the row or its CTA button.
-          '<div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="' + (match ? 'Pack ' + _esc(match.name || match.item) : 'Pack ' + _esc(m._name)) + ' — ' + _esc(m._reason) + '"></div>' +
+          '<div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="' + (match ? 'Pack ' + _esc(match.name || match.item) : 'Pack ' + _esc(mDispName)) + ' — ' + _esc(m._reason) + '"></div>' +
           '<div class="gp-info">' +
           // The FIT mark belongs on this row too, not only on the checklist row
           // (:2524). A warning that "this is rated for warmer weather than the
@@ -2356,14 +2373,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // the beanie was wrong for the trip after committing to it (user report:
           // "why this is showing the risky here badge only when I pack it?").
           // Owned matches only — an unowned suggestion is the engine's own pick.
-            '<span class="gp-name"><span class="gp-name-txt">' + _esc(match ? (match.name || match.item) : m._name) + '</span> ' + badgeHtml + (match ? _rowFitBadgeHtml(match, wxCtx, draft) : '') + '</span>' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(mDispName) + '</span> ' + badgeHtml + (match ? _rowFitBadgeHtml(match, wxCtx, draft) : '') + '</span>' +
             '<span class="gp-sub">' + _esc(_subDisplayLabel(mSubTxt)) + '</span>' +
           '</div>' +
           '<span class="gp-worn-toggle' + mPill.cls + '" data-gp-worn="' + _esc(wornRowKey) + '"' + (!match ? ' data-gp-worn-simple="1"' : '') + ' title="' + _esc(mPill.tip) + '">' + mPill.label + '</span>' +
            '<span class="gp-weight" data-gp-wt-name="' + _esc(mPackKey) + '" data-gp-wt="' + (Number(mWt || 0)) + '">' + (mWt ? (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) : '--') + '</span>' +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({
-              name: match ? (match.name || match.item) : m._name,
+              name: mDispName,
               badgeHtml: badgeHtml,
               closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">' + _giIco('close') + '</button>',
               photoHtml: match ? _popPhotoHtml(match, mCatKey) : _popPhotoHtml(m, mCatKey),
@@ -2579,6 +2596,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // standing under.
         var gSub = _rowSub(g, false, canonSubs);
         var subTxt = _roleCaption(g, lyr, gSub);
+        var gDispName = _locSuggestName(g._name);
         // weightType / markedAsWeightType may be numeric (canonical closet
         // shape: 1 = worn, 2 = consumable) or strings ('worn'/'carry').
         // _wtType maps the numeric forms (1 → worn) matching the Gear Closet
@@ -2635,11 +2653,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // `data-gp-cb-pack`): a `role="checkbox"` with no accessible name is an
           // unnamed control to a screen reader, and this row shipped one on
           // every pack item.
-          '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc('Pack ' + String(g._name == null ? '' : g._name)) + '">' +
+          '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc('Pack ' + String(gDispName == null ? '' : gDispName)) + '">' +
             (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
           '</div>' +
           '<div class="gp-info">' +
-            '<span class="gp-name"><span class="gp-name-txt">' + _esc(g._name) + '</span> ' + badgeHtml + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + '</span>' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(gDispName) + '</span> ' + badgeHtml + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + '</span>' +
             '<span class="gp-sub">' + _esc(_subDisplayLabel(subTxt)) + '</span>' +
           '</div>' +
           wornBtnHtml +
@@ -2655,7 +2673,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
             : '<span class="gp-weight" data-gp-wt-name="' + _esc(g._name) + '" data-gp-wt="' + (Number(g.weight) || 0) + '">' + wtStr + '</span>') +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({
-              name: g._name,
+              name: gDispName,
               badgeHtml: badgeHtml,
               closeHtml: '<button type="button" class="dh-close gp-dp-close" data-gp-detail-close aria-label="' + ((typeof _gprT === 'function' && _gprT('widget.gearpack.closeDetails', 'Close details')) || ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.closeDetails', 'Close details')) || 'Close details')) + '">' + _giIco('close') + '</button>',
               photoHtml: _popPhotoHtml(g, gCatKey, { icon: planIco }),
