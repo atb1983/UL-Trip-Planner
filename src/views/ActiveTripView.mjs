@@ -160,6 +160,24 @@ var AT_PREDEP_CHECKS_SHOWN_KEY = '_tdPredepChecksShown';
 // { weatherConfirmed: bool, packedComplete: bool, mealsConfirmedCount: number,
 //   tripState: 'pre-deploy'|'active'|'complete' }
 var tdTripConfirmState = null;
+// THE SHELL'S VIEW OF THAT STATE (2026-11-28). ChromeMounts' GPS recorder, the
+// map's trail, the Trip Route widget and GpsTrail all read
+// `window.tdTripConfirmState` to answer "is a trip running, and since when?".
+// Nothing ever published it, so every one of them saw `null`: no trip was ever
+// "active", `appendFix` refused every fix, the map drew no walked line, and the
+// footer GPS popover sat on "—" for pace and recorded distance while the phone
+// was moving (user report: "doesn't seem to work"). A getter publishes the live
+// object once, instead of copying it at each of the twenty assignment sites — and
+// a host (or test) that already owns the property keeps its own.
+try {
+  if (typeof window !== 'undefined' && !Object.prototype.hasOwnProperty.call(window, 'tdTripConfirmState')) {
+    Object.defineProperty(window, 'tdTripConfirmState', {
+      configurable: true,
+      enumerable: true,
+      get: function () { return tdTripConfirmState; },
+    });
+  }
+} catch (_) { /* a frozen window is no reason to fail the module */ }
 
 // Widget profile applied to the AT canvas (at-pre-deploy / at-active /
 // at-complete). mountProfile clears any slot whose widget is missing from
