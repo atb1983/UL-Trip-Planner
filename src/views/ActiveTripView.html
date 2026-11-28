@@ -9196,10 +9196,13 @@
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
   }
   .at-tl-filters-pop[hidden] { display: none; }
-  /* The menu is clipped by the timeline's scroller, not by the viewport (user
-     report 2026-11-21: an open menu ran off the bottom of the trip log). With
-     no room below it opens upward, and its height is capped inline to the room
-     that exists — it already scrolls, so every pill stays reachable. */
+  /* The menu is clipped by whatever scrolls it, not by the log (user report
+     2026-11-21: an open menu ran off the bottom of the trip log). With no room
+     below it opens upward, and its height is capped inline to the room that
+     exists — it already scrolls, so every pill stays reachable. That room is
+     measured from the nearest scrolling ancestor, never from the log itself:
+     the log is only as tall as its rows, so a SHORT log used to cap the menu
+     to 132px with the whole panel empty below it (user report 2026-11-28). */
   .at-tl-filters-pop--up { top: auto; bottom: calc(100% + 4px); }
   /* The volume switch ("Next per category"): full width above the category
      pills, because it answers how many rows a category shows, not which

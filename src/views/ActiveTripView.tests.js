@@ -14767,7 +14767,19 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   var atViewSrc = fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8');
   tester.assert(/function atTimelineFiltersPopBox\(/.test(atViewSrc)
     && /atTimelineFiltersPopBox\(\s*\(typeof trig\.getBoundingClientRect/.test(atViewSrc),
-    'the open menu is sized from the trigger and host boxes, not the viewport');
+    'the open menu is sized from the trigger and the room box');
+  // SIZE THE MENU TO THE ROOM THAT EXISTS, NOT TO THE LOG'S OWN HEIGHT (user
+  // report 2026-11-28: "too small if I have very few items in the timeline").
+  // The log is exactly as tall as its rows, so measuring it capped a 6-pill menu
+  // to its 132px floor with the whole panel empty underneath.
+  tester.assert(/function atTimelineFiltersRoomRect\(/.test(atViewSrc)
+    && /atTimelineFiltersRoomRect\(host\)/.test(atViewSrc)
+    && /room \|\| \(\(host && typeof host\.getBoundingClientRect/.test(atViewSrc)
+    && /overflowY/.test(atViewSrc.slice(atViewSrc.indexOf('function atTimelineFiltersRoomRect('),
+      atViewSrc.indexOf('function atTimelineFiltersPopBox(')))
+    && /window\.innerHeight/.test(atViewSrc.slice(atViewSrc.indexOf('function atTimelineFiltersRoomRect('),
+      atViewSrc.indexOf('function atTimelineFiltersPopBox('))),
+    'the menu measures its nearest scrolling ancestor (or the viewport), never the log box alone');
 
   // Category marks + tints (user request 2026-11-17): ONE --at-cat value per
   // category feeds both the row's stroke icon and the filter pill that hides
