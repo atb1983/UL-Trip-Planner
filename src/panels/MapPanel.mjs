@@ -4820,6 +4820,14 @@ import {
   function mount(slotEl, props) {
     if (!slotEl) return;
     _slotEl = slotEl;
+    // A CALLER CAN ASK FOR A TAB (user request 2026-11-27: the places rail's
+    // "new place" CTA opens this panel "with Puntos selected automatically").
+    // It goes through the same `_activateSidebarTab` as a press, so the tab's
+    // aria state, persisted choice and count all agree. Never a silent write
+    // when the caller asked for nothing: no prop, no move.
+    if (props && (props.openTab === 'pois' || props.openTab === 'stops')) {
+      try { _activateSidebarTab(props.openTab, false); } catch (_) { /* pre-render: the initial state already applies */ }
+    }
     // Reset the map boot guard + pending init timer on every mount so a fresh
     // drill-in (Saved Routes → Edit) re-boots the map into its NEW DOM. Without
     // this, _mapInitialized stays true from the previous map session and
