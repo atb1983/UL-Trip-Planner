@@ -10193,7 +10193,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    align-self: flex-start;
+    /* The gap stack is centred on the road now that nodes are rows. */
+    align-self: center;
     /* The same chip box as the role icons, so its centre matches theirs and the
        rule neither jumps nor needs an optical nudge. */
     width: var(--td-roadmap-dot, 20px);
@@ -10685,16 +10686,16 @@
        wasted gaps"): the strip used 8px of margin, 6px of padding and 8px
        between nodes on top of the 44px touch target, so it read as a section
        with air above and below rather than a road. */
-    gap: 4px;
-    margin: 2px 2px 0;
-    padding: 2px 2px 0;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
   }
   /* The return line is its OWN row under the road (user report 2026-11-19: it
      rendered beside the last node and collided with the flag). */
   .td-route-roadmap .td-roadmap-return {
     flex: 1 0 100%;
     order: 3;
-    margin-top: -2px;
+    margin-top: 0;
   }
   /* The road's nodes are rendered into the track; the dashed line and the
      Add-stop node are static markup, so the track is the part that redraws. */
@@ -10702,8 +10703,8 @@
     display: flex;
     flex: 1 1 auto;
     justify-content: space-between;
-    align-items: flex-start;
-    gap: 4px;
+    align-items: center;
+    gap: 2px;
     min-width: 0;
   }
   /* A gap between two nodes owns the leg distance (user request 2026-11-19):
@@ -10715,7 +10716,7 @@
     align-items: center;
     /* The + and its km are one stack, not two rows with a gutter. */
     gap: 1px;
-    align-self: flex-start;
+    align-self: center;
     flex: 0 0 auto;
     min-width: 0;
   }
@@ -10728,7 +10729,10 @@
     /* The rule runs through the CENTRE of the chips it links: this strip's own
        padding-top (2px) + half a chip − half the 2px rule. Keep it in step with
        the strip's padding, or the road drifts off the icons. */
-    top: calc(2px + (var(--td-roadmap-dot, 20px) / 2) - 1px);
+    /* The rule now runs through the CENTRE of the row, because a node is a
+       dot-and-name ROW rather than a stack (see .td-roadmap-node): its height
+       is the 44px target, so the centre is half of it. */
+    top: calc((var(--td-roadmap-node-h, 44px) / 2) - 1px);
     height: 2px;
     background: repeating-linear-gradient(to right, rgba(127, 127, 127, 0.45) 0 6px, transparent 6px 12px);
     pointer-events: none;
@@ -10743,9 +10747,9 @@
     align-items: center;
     gap: 6px;
     /* The return row belongs to the road, not to a band under it. */
-    margin-top: 1px;
+    margin-top: 0;
     padding-left: calc(var(--td-roadmap-dot, 20px) / 2);
-    font-size: 10px;
+    font-size: 9.5px;
     font-weight: 600;
     color: color-mix(in srgb, var(--accent, #38bdf8) 80%, #cbd5e1);
     pointer-events: none;
@@ -10755,7 +10759,10 @@
     position: relative;
     flex: 0 1 var(--td-roadmap-spur, 40%);
     max-width: calc(100% - 96px);
-    height: 10px;
+    /* Shallower arc (user request 2026-11-28: "more minimalistic … reduce the
+       height gaps"): the U-turn still reads, without a 10px band under the
+       road. */
+    height: 8px;
   }
   .td-roadmap-return-arc {
     display: block;
@@ -10841,16 +10848,19 @@
   .td-roadmap-node {
     position: relative;
     display: flex;
-    flex-direction: column;
+    /* DOT AND NAME ON ONE LINE (user request 2026-11-28): stacked, a two-stop
+       road paid ~16px of dead height under every dot for a label that fits
+       beside it. The 44px target still holds — it is the row's height now, not
+       a column's. */
+    flex-direction: row;
     align-items: center;
-    /* Icon tight against its name; the 44px target below still holds, so this
-       changes the LOOK, not the tap area. */
-    gap: 2px;
+    gap: 6px;
+    --td-roadmap-node-h: 44px;
     /* A real touch target (44px, the baseline rule): the node opens its
        location's picker now, so it is an ACTION, not a caption. */
-    min-height: 44px;
-    max-width: 32%;
-    padding: 0 2px;
+    min-height: var(--td-roadmap-node-h, 44px);
+    max-width: 46%;
+    padding: 0 4px;
     border: 0;
     background: none;
     color: var(--text-secondary);
@@ -10885,6 +10895,14 @@
     border-radius: 6px;
     color: var(--success, #22c55e);
   }
+  /* The END keeps its dot on the ROAD'S right edge (user request 2026-11-28):
+     inline, its dot would sit left of its own name and the dashed rule would
+     run past the terminus under the text. Reversing the row puts the dot where
+     the road actually ends, without moving the node or its label. */
+  .td-roadmap-node.is-end { flex-direction: row-reverse; }
+  /* The road's rule starts and ends at the DOTS, so it must not depend on where
+     a node's name happens to end. */
+  .td-roadmap-node { flex-shrink: 0; }
   .td-roadmap-leg {
     font-size: 10px;
     line-height: 1.1;
