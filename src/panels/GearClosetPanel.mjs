@@ -1365,6 +1365,26 @@
     'active': 'Base / active layer', 'static': 'Insulation (puffy)', 'shell': 'Rain / wind shell',
     'bottom': 'Bottoms', 'socks': 'Socks', 'shoes': 'Shoes', 'gloves': 'Gloves', 'acc': 'Headwear'
   };
+  function _recoLayerLabel(k) {
+    var fb = RECO_LAYER_LABELS[k] || k;
+    return _t('panel.gearCloset.layer.' + k, fb);
+  }
+  var RECO_KIT_I18N = {
+    'Shelter': 'panel.gearCloset.kit.shelter',
+    'Sleep': 'panel.gearCloset.kit.sleep',
+    'Companion': 'panel.gearCloset.kit.companion',
+    'Shelter (tent/tarp/bivy)': 'panel.gearCloset.kitRole.shelterSystem',
+    'Groundsheet': 'panel.gearCloset.kitRole.groundsheet',
+    'Stakes': 'panel.gearCloset.kitRole.stakes',
+    'Sleeping bag': 'panel.gearCloset.kitRole.sleepingBag',
+    'Sleeping pad': 'panel.gearCloset.kitRole.sleepingPad',
+    'Dog gear': 'panel.gearCloset.kitRole.dogGear',
+    'Dog sleep': 'panel.gearCloset.kitRole.dogSleep'
+  };
+  function _recoKitStr(s) {
+    var k = RECO_KIT_I18N[String(s || '')];
+    return k ? _t(k, s) : s;
+  }
 
   function _recoGk() {
     return (typeof window !== 'undefined' && window.GearKit) ? window.GearKit : null;
@@ -1658,9 +1678,12 @@
         for (var m = 0; m < miss.length; m++) missingAgg[miss[m]] = true;
       }
       if (!missingCells.length) continue;
-      var keys = Object.keys(missingAgg).map(function (k) { return RECO_LAYER_LABELS[k] || k; });
+      var keys = Object.keys(missingAgg).map(function (k) { return _recoLayerLabel(k); });
       var actTxt = missingCells.slice(0, 2).map(function (cell) {
-        return cell.icon + ' ' + ((kit && typeof kit.actDisplay === 'function') ? kit.actDisplay(cell.act) : cell.act);
+        var an = ((kit && typeof kit.actDisplay === 'function') ? kit.actDisplay(cell.act) : cell.act);
+        var actKey = { walk: 'panel.gearCloset.act.walk', hiking: 'panel.gearCloset.act.hiking', cycling: 'panel.gearCloset.act.cycling', running: 'panel.gearCloset.act.running' }[String(cell.act || '').toLowerCase()];
+        if (actKey) an = _t(actKey, an);
+        return cell.icon + ' ' + an;
       }).join(' · ');
       if (missingCells.length > 2) actTxt += ' +' + (missingCells.length - 2);
       out.push({
@@ -7073,10 +7096,10 @@
         var covered = !c.missing.length;
         return '<span class="gcr-kit-item ' + (covered ? 'gcr-kit-ok' : 'gcr-kit-warn') + '">'
           + '<span class="gcr-kit-ico" aria-hidden="true">' + _gcSvg('svgBox', c.icon) + '</span>'
-          + '<span class="gcr-kit-name">' + _esc(c.label) + '</span>'
+          + '<span class="gcr-kit-name">' + _esc(_recoKitStr(c.label)) + '</span>'
           + (covered
             ? '<span class="gcr-kit-mark" aria-hidden="true">' + _gcSvg('svgCheck', '✓') + '</span>'
-            : '<span class="gcr-kit-count"><strong>' + c.have + '/' + c.total + '</strong> — ' + _t('panel.gearCloset.add', 'add:') + ' ' + c.missing.map(_esc).join(' · ') + '</span>')
+            : '<span class="gcr-kit-count"><strong>' + c.have + '/' + c.total + '</strong> — ' + _t('panel.gearCloset.add', 'add:') + ' ' + c.missing.map(function (m) { return _esc(_recoKitStr(m)); }).join(' · ') + '</span>')
           + '</span>';
       }).join('') + '</div>';
     }
@@ -7085,9 +7108,10 @@
     var gapsHtml;
     if (data.gaps.length) {
       gapsHtml = '<ul class="gcr-gaps">' + data.gaps.map(function (g) {
-        return '<li class="gcr-gap' + (g.kind === 'kit' ? ' gcr-gap--kit' : '') + '"><span class="gcr-gap-band">' + _esc(g.bandIcon) + ' ' + _esc(g.bandLabel) + '</span>'
+        var bandLbl = g.kind === 'kit' ? _recoKitStr(g.bandLabel) : g.bandLabel;
+        return '<li class="gcr-gap' + (g.kind === 'kit' ? ' gcr-gap--kit' : '') + '"><span class="gcr-gap-band">' + _esc(g.bandIcon) + ' ' + _esc(bandLbl) + '</span>'
           + (g.actTxt ? '<span class="gcr-gap-act">' + _esc(g.actTxt) + '</span>' : '')
-          + '<span class="gcr-gap-missing">' + _t('panel.gearCloset.add', 'add:') + ' ' + g.missing.map(_esc).join(' · ') + '</span></li>';
+          + '<span class="gcr-gap-missing">' + _t('panel.gearCloset.add', 'add:') + ' ' + g.missing.map(function (m) { return _esc(_recoKitStr(m)); }).join(' · ') + '</span></li>';
       }).join('') + '</ul>';
     } else {
       gapsHtml = '<div class="gcr-empty gcr-empty--ok">🎉 ' + _t('panel.gearCloset.allCovered', 'Every Clothing layer is covered for every activity × temperature.') + '</div>';
