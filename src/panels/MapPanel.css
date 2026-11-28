@@ -625,6 +625,9 @@
 .mp-stop-bar {
   width: 4px; flex-shrink: 0;
 }
+.mp-stop-bar:not(.mp-stop-bar--handle) {
+  display: none;
+}
 .mp-stop.is-origin .mp-stop-bar { background: var(--success, #10b981); box-shadow: 0 0 8px rgba(16,185,129,0.35); }
 .mp-stop.is-dest .mp-stop-bar { background: #e67e22; box-shadow: 0 0 8px rgba(230,126,34,0.35); }
 .mp-stop.is-mid .mp-stop-bar { background: var(--accent, #06b6d4); }
