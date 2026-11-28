@@ -993,6 +993,16 @@
       layer: o.layer || undefined,
       must: o.must ? true : undefined,
       rec: o.rec ? true : undefined,
+      // THE TIER the recommendation row carried, in the engine's own word
+      // ('recommended' / 'optional'). `must` and `rec` are the two EXTREMES this
+      // payload already stored; the PICK itself fell between them — a row the
+      // engine chose for the layer is neither required nor an alternative, so
+      // packing it stored neither flag and the ✨ was gone the moment the row
+      // reloaded from its ghost (user report 2026-11-28: "why this is added as a
+      // recommendation but the badge is missing? is it really a recommendation
+      // or not?"). Stored as the WORD, so no reader can invent a third
+      // vocabulary for the same badge.
+      tier: o.tier ? String(o.tier) : undefined,
       weightType: _ghostWeightType(o, sub),
       // The glyph the row was DRAWN with on the surface that wrote it (a plan
       // meal's emoji). A meal is not in the closet, so without it the checklist
@@ -1045,6 +1055,13 @@ function _ghostRow(name, entry) {
     // The plan that added this placeholder (see `_ghostPayload`), so a reader
     // can name its author instead of reporting the closet gap only.
     _planSource: gd.src === 'plan' ? true : undefined,
+    // The TIER the recommendation row carried (see `_ghostPayload`): this plain
+    // rebuild used to drop both it and `must`, so every OTHER surface that reads
+    // a ghost back — the Packed Items Summary, the weight cards — listed a
+    // packed recommendation bare while the checklist beside it still carried its
+    // badge. Same fact set, both readers.
+    _must: gd.must ? true : undefined,
+    _badge: gd.tier || (gd.rec ? _recTierValue('OPTIONAL') : undefined),
     // Its own glyph, so every surface that rebuilds the row from the ghost shows
     // the meal's emoji rather than the category's (see `_itemVisual`).
     icon: gd.icon || undefined,
@@ -1158,9 +1175,11 @@ function _ghostRow(name, entry) {
         // exactly like its recommendation row did.
         _must: (gd && gd.must) ? true : undefined,
         // Same for the tier: a RECOMMENDED (not essential) ghost keeps its
-        // badge across reloads. Ghosts stored before `rec` existed simply
-        // carry no tier, which is their previous rendering.
-        _badge: (gd && gd.rec) ? _recTierValue('OPTIONAL') : undefined,
+        // badge across reloads. `tier` is the persisted word (a packed PICK, the
+        // case `rec` could never express — it only ever meant "optional");
+        // `rec` stays as the fallback for ghosts written before it existed, and
+        // a ghost with neither simply carries no tier, its previous rendering.
+        _badge: (gd && (gd.tier || (gd.rec ? _recTierValue('OPTIONAL') : undefined))) || undefined,
         // Same provenance the plain `_ghostRow` carries: the packed row and the
         // surfaces that rebuild it must agree about who added it.
         _planSource: (gd && gd.src === 'plan') ? true : undefined,
@@ -10242,6 +10261,9 @@ function _scanTripTemps(dayArr, draft) {
               layer: recItem._layer && recItem._layer.cls,
               must: recItem._must === true,
               rec: (recItem._badge === 'optional' && recItem._must !== true),
+              // …and the row's OWN tier, so a packed PICK keeps its ✨ (see
+              // `_ghostPayload`: `rec` can only say "optional").
+              tier: recItem._badge || undefined,
               countsAs: _rowCountsAs(recName, recItem, {
                 hasClosetMatch: false,
                 layerCls: recItem._layer && recItem._layer.cls
@@ -10327,6 +10349,7 @@ function _scanTripTemps(dayArr, draft) {
           layer: meta.layer,
           must: meta.must,
           rec: meta.rec,
+          tier: meta.tier,
           // The glyph the row is drawn with. It was the ONE fact this writer
           // never forwarded, so a meal packed in bulk lost the emoji its own 🎒
           // stores with the row and fell back to the category glyph.
