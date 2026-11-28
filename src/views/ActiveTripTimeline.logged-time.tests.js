@@ -45,7 +45,9 @@ assert(/const CONSUMED_AT_KEY = 'td_hnp_consumption_at';/.test(STORE),
   'the act time has its own key, not a timestamp smuggled into a boolean map');
 assert(/export function getConsumedAt\(dateISO, itemName\)/.test(STORE),
   'the store exposes the time it recorded');
-assert(/if \(consumed === true && !wasOn\) _stampConsumedAt\(dateISO, key, Date\.now\(\)\);/.test(STORE),
+// The stamp is the PRESS's moment when one is handed over (a queued press keeps
+// its own clock through a replay) and now otherwise.
+assert(/if \(consumed === true && !wasOn\) _stampConsumedAt\(dateISO, key, isFinite\(actMs\) && actMs > 0 \? actMs : Date\.now\(\)\);/.test(STORE),
   'a set that turns the flag on stamps the moment');
 assert(/else if \(consumed !== true\) _stampConsumedAt\(dateISO, key, 0\);/.test(STORE),
   'taking the flag back forgets the moment');

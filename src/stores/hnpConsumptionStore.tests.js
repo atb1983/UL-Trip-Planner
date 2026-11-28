@@ -272,6 +272,43 @@ globalThis.window = {
     delete window.JournalService;
   })();
 
+
+  // ── A queued press keeps ITS OWN moment ──
+  // Storage refused the write, so the press waited; replaying it later must
+  // record the moment the walker pressed, not the moment the disk recovered.
+  (function () {
+    memory['td_hnp_consumption_state'] = null;
+    delete memory['td_hnp_consumption_state'];
+    delete memory['td_hnp_consumption_at'];
+    delete memory['td_hnp_intake_queue'];
+    var realSet = window.localStorage.setItem;
+    var refuse = true;
+    window.localStorage.setItem = function (k, v) {
+      if (refuse && k === 'td_hnp_consumption_state') throw new Error('quota');
+      return realSet.call(window.localStorage, k, v);
+    };
+    S.logConsumption({ dateISO: '2026-06-15', itemName: 'advice-water-4-250' });
+    var queued = JSON.parse(memory['td_hnp_intake_queue'] || '[]');
+    assert.strictEqual(queued.length, 1, 'the press waited in the queue');
+    assert.ok(Number(queued[0].at) > 0, 'and it recorded when it was pressed');
+    refuse = false;
+    var pressedAt = Number(queued[0].at);
+    S.flushIntakeQueue();
+    window.localStorage.setItem = realSet;
+    var stampedAt = S.getConsumedAt('2026-06-15', 'advice-water-4-250');
+    assert.ok(Math.abs(stampedAt - pressedAt) < 2000,
+      'the replay stamps the PRESS, not the replay (got ' + (stampedAt - pressedAt) + 'ms apart)');
+    delete memory['td_hnp_intake_queue'];
+  })();
+
+  // ── Replacing the whole document forgets the times too ──
+  S.setConsumption('2026-06-15', 'advice-9-0', true);
+  assert.ok(S.getConsumedAt('2026-06-15', 'advice-9-0') > 0, 'a flag has its moment');
+  S.setConsumptionState({ '2026-06-15': { 'other': true } });
+  assert.strictEqual(S.getConsumedAt('2026-06-15', 'advice-9-0'), 0,
+    'an item the replacement document does not carry keeps no act time');
+  assert.deepStrictEqual(S.getConsumption('2026-06-15'), { other: true }, 'and the document is exactly what was given');
+
   // ── Null/empty names rejected ──
   assert.strictEqual(S.setConsumption('2026-06-15', '', true), undefined, 'empty name rejected');
   assert.strictEqual(S.setConsumption('2026-06-15', null, true), undefined, 'null name rejected');
