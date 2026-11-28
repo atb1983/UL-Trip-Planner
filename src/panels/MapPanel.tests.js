@@ -2498,11 +2498,11 @@ async function runTests() {
   // marker reveals a "Clear waypoint type" menu item (shared _mpCtxWpIdx
   // bridge via clearWaypointType) so the icon drops back to the numbered chip.
   t.assert(/var ptInfo = _pointTypeInfo\(wp\);[\s\S]*?var markerTip/.test(mpTypeSrc)
-    && /makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, color, markerIcon, markerTip, \{ permanent: false/.test(mpTypeSrc)
+    && /makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, markerColor, markerIcon, markerTip, \{ permanent: false/.test(mpTypeSrc)
     && /var roleIcon = isFirstWp \? _mpStartGlyph\(16\) : \(isLastWp \? '🏁' : null\);/.test(mpTypeSrc)
-    && /var markerIcon = roleIcon \|\| \(ptInfo \? ptInfo\.icon : null\);/.test(mpTypeSrc),
-    'marker icon = role glyph for first (drawn start) / flag for last, else point-type icon, else number');
-  t.assert(/makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, color, markerIcon, markerTip, \{ permanent: false, direction: 'top'/.test(mpTypeSrc),
+    && /var markerIcon = roleIcon \|\| \(ptInfo \? ptInfo\.svg : null\);/.test(mpTypeSrc),
+    'marker icon = role glyph for first (drawn start) / flag for last, else the type\u2019s stroke glyph, else number');
+  t.assert(/makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, markerColor, markerIcon, markerTip, \{ permanent: false, direction: 'top'/.test(mpTypeSrc),
     'waypoint labels are tap/hover-only, not pinned over the map');
   t.assert(/clearTypeBtn\.style\.display = \(wp\.pointType \|\| wp\.customPointType\) \? '' : 'none'/.test(mpTypeSrc),
     'the clear-type menu item shows only when the waypoint has a type');

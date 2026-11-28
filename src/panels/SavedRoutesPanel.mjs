@@ -3207,8 +3207,27 @@
     hazard: '<path d="M12 4 2.5 20h19L12 4z"></path><path d="M12 10v4"></path><path d="M12 17h.01"></path>'
   };
   function _poiTypeSvg(key) {
+    // ONE SOURCE (user request 2026-11-27): the catalog in RouteUiHelpers owns
+    // the glyph and the tint; this rail only draws them. The local table is a
+    // harness-time fallback for a shell that has not loaded the shared module.
+    var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (RU && typeof RU.pointTypeSvgHtml === 'function') {
+      var shared = RU.pointTypeSvgHtml(key, 14);
+      if (shared) {
+        // Glyph in its type's tint, label in the row's own colour.
+        return '<span class="sr-poi-type-ico" style="color:' + _esc(_poiTypeTint(key)) + '">' + shared + '</span>';
+      }
+    }
     var body = _POI_TYPE_SVG[key] || _POI_TYPE_SVG[''];
     return '<svg class="ul-ico-svg sr-poi-type-ico" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + body + '</svg>';
+  }
+
+  /** The type's family colour, from the same catalog (inline custom properties
+   *  beat the class table, so a new type needs no CSS edit to be tinted). */
+  function _poiTypeTint(key) {
+    var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (RU && typeof RU.pointTypeTint === 'function') return RU.pointTypeTint(key || '');
+    return '#94a3b8';
   }
 
   function _poiTabTypeSelect(poi) {
@@ -3282,7 +3301,8 @@
     // tinted by what the place IS, so a list of places reads by kind before any
     // label is parsed. Unknown/custom types keep the quiet neutral.
     var tintKey = String(poi.pointType || '').replace(/[^a-z]/g, '');
-    return '<div class="sr-poi sr-poi--type-' + (tintKey || 'none') + (editing ? ' is-editing' : '') + '" data-sr-poi-id="' + idEsc + '">'
+    return '<div class="sr-poi sr-poi--type-' + (tintKey || 'none') + (editing ? ' is-editing' : '') + '"'
+      + ' style="--sr-poi-tint:' + _esc(_poiTypeTint(tintKey)) + '" data-sr-poi-id="' + idEsc + '">'
       + '<span class="sr-poi-ico' + (vis.tint ? ' is-tint-' + vis.tint : '') + '" aria-hidden="true">' + _srSvg(vis.svg, '📍') + '</span>'
       + '<div class="sr-poi-body">' + nameHtml
         + '<div class="sr-poi-meta">' + metaHtml + distHtml + '</div>'
@@ -3505,12 +3525,16 @@
 
   /** A saved POI's pin: the stroke marker glyph in the panel's violet, so a
    *  place reads as context and never as a route stop (those are numbered). */
-  function _previewPoiPinHtml() {
-    return '<span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;">'
-      + '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
-      + '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path>'
-      + '<circle cx="12" cy="11" r="2"></circle>'
-      + '</svg></span>';
+  /** The preview pin DRAWS THE PLACE's OWN TYPE (user request 2026-11-27: it
+   *  showed one generic droplet for every place). Glyph and tint come from the
+   *  shared catalog; the chip's tint arrives through the same
+   *  `.sr-poi--type-*` custom property the row's left line uses. */
+  function _previewPoiPinHtml(poi) {
+    var key = String((poi && poi.pointType) || '').replace(/[^a-z]/g, '');
+    return '<span aria-hidden="true" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;color:'
+      + _esc(_poiTypeTint(key)) + ';">'
+      + _poiTypeSvg(key)
+      + '</span>';
   }
 
   /** Draw the saved POIs of a preview route. They live in their OWN layer group
@@ -3533,8 +3557,8 @@
       try {
         marker = L.marker([Number(poi.lat), Number(poi.lon)], {
           icon: L.divIcon({
-            html: _previewPoiPinHtml(),
-            className: 'sr-poi-marker',
+            html: _previewPoiPinHtml(poi),
+            className: 'sr-poi-marker sr-poi--type-' + (String((poi && poi.pointType) || '').replace(/[^a-z]/g, '') || 'none'),
             iconSize: [18, 18], iconAnchor: [9, 9]
           }),
           // A preview is read-only: the pin is a landmark, not a tab stop.

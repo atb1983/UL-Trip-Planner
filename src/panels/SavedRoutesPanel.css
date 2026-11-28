@@ -467,23 +467,27 @@
    the width three buttons used to take (user request 2026-11-27). */
 .sr-poi-overflow {
   grid-area: actions;
-  /* 36px face over a 44px hit area (user report 2026-11-27: the ⋯ was "too
-     narrow") — the row is compact, the target is not. */
+  /* SAME FACE AS THE ROUTE ROW's trigger (user request 2026-11-27: "it should
+     be the same as .sr-overflow-trigger"): a 28px square, 15px glyph, same
+     radius and hover. The 44px hit area below is unchanged. */
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 32px;
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  flex-shrink: 0;
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.04);
   color: var(--text-secondary, #cbd5e1);
   font-family: inherit;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1;
   cursor: pointer;
+  transition: all 0.15s;
 }
 .sr-poi-overflow::after {
   content: '';
@@ -1138,9 +1142,12 @@
      over a pale map tile an 11px glyph disappeared; the fill now matches the
      dark chip the route markers use, so the violet ring and the glyph are the
      contrast, not the tile behind them. */
-  background: rgba(24, 16, 46, 0.92);
-  border: 1.5px solid rgba(167,139,250,0.9);
-  color: #ede9fe;
+  /* The chip takes the place's own type tint (user request 2026-11-27): the
+     `--sr-poi-tint` property is set by the SAME `.sr-poi--type-*` classes the
+     rail's cards use, so a pin and its row can never disagree. */
+  background: rgba(10, 18, 30, 0.92);
+  border: 1.5px solid var(--sr-poi-tint, #a78bfa);
+  color: var(--sr-poi-tint, #ede9fe);
   box-shadow: 0 1px 4px rgba(0,0,0,0.55);
   transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }

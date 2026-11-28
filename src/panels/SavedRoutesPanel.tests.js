@@ -1842,9 +1842,9 @@ async function runTests() {
       'they draw into their OWN layer group, not the route group');
     t.assert(/fitBounds\(group\.getBounds\(\)[\s\S]*?_ensurePreviewFitControl\(mi\);[\s\S]{0,400}?_drawPreviewPoiPins\(mi, wps\)/.test(mjsSrc),
       'and are added AFTER the route fit, so a far-away saved place cannot zoom the route out');
-    t.assert(/className: 'sr-poi-marker'/.test(mjsSrc)
-      && /\.sr-poi-marker \{[\s\S]{0,320}?border-radius: 50%/.test(readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8')),
-      'the pin carries the violet POI family style (distinct from the route-stop colours)');
+    t.assert(/className: 'sr-poi-marker sr-poi--type-/.test(mjsSrc)
+      && /\.sr-poi-marker \{[\s\S]{0,420}?border-radius: 50%/.test(readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.css'), 'utf8')),
+      'the pin is a round chip tinted by the place\u2019s own type (shared .sr-poi--type-* property)');
     const ownershipSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'components', 'map-leaflet', 'overlay-ownership.mjs'), 'utf8');
     t.assert(/key: '_srPreviewPoiGroup'[^\n]*reset: 'route'/.test(ownershipSrc),
       'the POI group is registered as route content, so every clear/open drops it with the route');
