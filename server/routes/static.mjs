@@ -144,7 +144,7 @@ export function registerStaticRoutes(app, { ensureAuthenticated, runtimeConfig, 
 
   // Serve ApiKeyManager compatibility script
   app.get('/ApiKeyManager.js', ensureAuthenticated, (req, res) => {
-    const sourcePath = join(__dirname, '..', '..', 'src', 'legacy', 'ApiKeyManager.mjs');
+    const sourcePath = join(__dirname, '..', '..', 'DEPRECATED', 'src', 'legacy', 'ApiKeyManager.mjs');
     try {
       const source = readFileSync(sourcePath, 'utf8');
       const classicSource = source.replace(/^\s*export\s+/gm, '');

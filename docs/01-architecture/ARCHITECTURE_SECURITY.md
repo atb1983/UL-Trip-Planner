@@ -187,7 +187,7 @@ Migration-complete when:
 - `docs/threat-model.md`
 - `docs/god-file-decomposition-plan.md`
 - `docs/mobile-shell-audit.md`
-- `src/views/index-shell.html`, `src/views/DialogSavedLocation.html`, `src/components/MapView.html`, `src/legacy/*`
+- `src/views/index-shell.html`, `src/views/DialogSavedLocation.html`, `src/components/MapView.html`, `DEPRECATED/src/legacy/*`
 - `server/server.js`, `server/rpc/` (13 domain handlers), `server/legacy/render-template.mjs`
 - `scripts/audit-gas-style.mjs`, `scripts/audit-window-namespace.mjs`, `scripts/audit-html-orphans.mjs`, `scripts/check-index-shell-graph.mjs`, `scripts/audit-map-entrypoint.mjs`
 ## 11. Weather data sources — surface × seam × re-render trigger (2026-09)

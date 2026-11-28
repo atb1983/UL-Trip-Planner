@@ -314,7 +314,7 @@ function inlineAvatarAssetsConfig(content, componentsDir) {
  * append for the derived adventure-images global.
  *
  * Note: `curated-locations.json5` is intentionally NOT inlined into the
- * browser bundle — its sole consumer is src/legacy/Component_Inspiration.mjs
+ * browser bundle — its sole consumer is DEPRECATED/src/legacy/Component_Inspiration.mjs
  * (server-side) which reads it via `config-loader.mjs#loadJson5Config`
  * directly. Skipping the browser inline saves a few KB in public/index.html.
  */
@@ -599,7 +599,7 @@ function resolveBundleFromString(content, opts) {
     content = inlineAvatarAssetsConfig(content, COMPONENTS_DIR);
     content = inlineUnsplashAssetsConfig(content, COMPONENTS_DIR);
     // NOTE: `curated-locations.json5` is intentionally NOT inlined here.
-    // Its sole consumer (src/legacy/Component_Inspiration.mjs) runs server-side in
+    // Its sole consumer (DEPRECATED/src/legacy/Component_Inspiration.mjs) runs server-side in
     // Node and reads the SOT directly via `loadJson5Config` — emitting
     // a browser `<script>` tag here would be dead-weight bytes in
     // public/index.html with no consumer. If a future browser caller

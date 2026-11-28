@@ -15,7 +15,7 @@
  *   const result = await runWithUser(currentUser, () => context[method](...validArgs));
  *
  * Browser-safe ESM readers (src/repositories/*.mjs, Utils/EnvKey.mjs,
- * src/legacy/Component_Inspiration.mjs) cannot `require` this Node module.
+ * DEPRECATED/src/legacy/Component_Inspiration.mjs) cannot `require` this Node module.
  * They read the current user through Utils/UserContext.mjs, which calls the
  * bridge installed here (`globalThis.__tdGetCurrentUser`). The legacy
  * `globalThis.currentUser` mirror was retired in PR-A4; Utils/UserContext.mjs

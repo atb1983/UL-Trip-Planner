@@ -70,7 +70,7 @@
       "phase": "N/A"
     },
     {
-      "path": "src/legacy/AllGearManagerComponent.mjs",
+      "path": "DEPRECATED/src/legacy/AllGearManagerComponent.mjs",
       "disposition": "migrate",
       "owner": "Gear domain",
       "description": "Server-side gear manager bridge; registered at the compatibility map and invoked from server/server.js.",
@@ -84,7 +84,7 @@
       "phase": "R3.7"
     },
     {
-      "path": "src/legacy/ApiKeyManager.mjs",
+      "path": "DEPRECATED/src/legacy/ApiKeyManager.mjs",
       "disposition": "migrate",
       "owner": "Preferences / API-key domain (PR-A3)",
       "description": "Backward-compat shim: showModal() closes top modal and opens Preferences at the API Keys section; returns a Promise resolved true when the masked status DTO shows a configured key (raw keys never read from a browser global). Served at /ApiKeyManager.js and included in index-shell.",
@@ -99,7 +99,7 @@
       "phase": "R3.7"
     },
     {
-      "path": "src/legacy/Component_Inspiration.mjs",
+      "path": "DEPRECATED/src/legacy/Component_Inspiration.mjs",
       "disposition": "migrate",
       "owner": "Inspiration domain",
       "description": "Active inspiration component with dedicated test; loaded by server.js and build pipeline.",

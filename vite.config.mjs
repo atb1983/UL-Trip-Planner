@@ -538,7 +538,7 @@ const staticFilesPlugin = {
     // Keep the authenticated /ApiKeyManager.js compatibility URL stable,
     // while generating its classic-script payload from the canonical ESM
     // source. This mirrors the legacy pipeline's source-to-public transform.
-    const apiKeyManagerSource = path.join(projectRoot, 'src', 'legacy', 'ApiKeyManager.mjs');
+    const apiKeyManagerSource = path.join(projectRoot, 'DEPRECATED', 'src', 'legacy', 'ApiKeyManager.mjs');
     if (fs.existsSync(apiKeyManagerSource)) {
       atomicWriteFile(
         path.join(PUBLIC_DIR, 'ApiKeyManager.js'),
