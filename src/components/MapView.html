@@ -1031,7 +1031,16 @@
         maxZoom: (config.defaults && config.defaults.maxZoom) || 19,
         zoomControl: true,
         rotate: true,
-        touchRotate: true
+        touchRotate: true,
+        zoomSnap: 0.25,
+        zoomDelta: 0.5,
+        wheelPxPerZoomLevel: 120,
+        wheelDebounceTime: 40,
+        inertia: true,
+        inertiaDeceleration: 3000,
+        easeLinearity: 0.2,
+        zoomAnimation: true,
+        fadeAnimation: true
       });
       // P7.5: sync map instance to the extracted mapLeaflet.js module
       // so its shared helpers can access it.
