@@ -21792,9 +21792,10 @@ function atHydrateHeroBpw(canvas) {
 function atHydrateHeroGearPacked(canvas) {
   if (!canvas) return;
   var text = '';
+  var st = null;
   if (atIsPluginEnabled('gearManager')) {
     try {
-      var st = atGearToolStatus();
+      st = atGearToolStatus();
       // ONE fact, ONE place — and the place MOVED (user request 2026-10-02).
       // The hero's tool chips were SHORTCUTS to surfaces the sidebar already
       // offers one click away; they are gone now (user request), so this row
@@ -21812,6 +21813,204 @@ function atHydrateHeroGearPacked(canvas) {
     } catch (_) {}
   }
   atHydrateHeroStat(canvas, 'gear', text);
+  // The tappable DEBUG door for developers (see atSyncGearDevChip): a plain
+  // span for everyone else, so the chip keeps its stat-only job.
+  try {
+    atSyncGearDevChip(canvas.querySelector('.ha-stat[data-stat="gear"]'), st);
+  } catch (_) { /* a chip that cannot be promoted stays a readout */ }
+}
+
+/** Is the signed-in user a developer?
+ *
+ *  The canonical helper when the shell has published it, the identity object
+ *  otherwise — the same pair JournalWidget's Garmin option reads, so the two
+ *  surfaces cannot disagree about who is a developer. */
+function _atIsDevUser() {
+  try {
+    if (typeof window === 'undefined') return false;
+    if (typeof window.globalIsUserDeveloper === 'function') return !!window.globalIsUserDeveloper();
+    return !!(window.__userIdentity && window.__userIdentity.isDeveloper);
+  } catch (_) { return false; }
+}
+
+/** What the hero gear chip is made of, row by row (developer debugging aid).
+ *
+ *  The chip states a ratio ("26/28 packed"), and a denominator over a pack the
+ *  user can count is exactly the question a count cannot answer: WHICH row is
+ *  the extra one? User report 2026-11-28: 26 packed / 28 total with 2 extra
+ *  ghost rows. So this reads the same bridge the chip reads —
+ *  `gearPackChecklistProgress` — and names:
+ *
+ *    • `packed[]`   — the rows the pack draws as packed (`snapshotRows`, the
+ *                     sanitized seam the finished-trip record uses, so the
+ *                     names are the list's own spellings, not normalized keys;
+ *                     `packedKeys` is the fallback when no view model exists).
+ *    • `unpacked[]` — the rows the bridge says are still out (`p.unpacked`).
+ *    • `ghost`      — per row: present in `td_gear_packed_missing`, i.e. packed
+ *                     with no closet record. Those are the rows that inflate a
+ *                     pack nobody can see, so they are marked, not hidden.
+ *
+ *  Nothing here is computed a second way: `packedCount`/`total` are the
+ *  bridge's own numbers, and the named rows sit beside them so a disagreement
+ *  is visible instead of explained. */
+function atGearPackDebugModel() {
+  var out = { packedCount: 0, total: 0, ghosts: 0, packed: [], unpacked: [] };
+  try {
+    if (typeof window === 'undefined') return out;
+    var bridge = window.gearPackChecklistProgress;
+    var prog = (typeof bridge === 'function') ? (bridge() || {}) : {};
+    out.packedCount = Number(prog.packed) || 0;
+    out.total = Number(prog.total) || 0;
+    var ghosts = {};
+    try {
+      var rawGhosts = window.localStorage && window.localStorage.getItem('td_gear_packed_missing');
+      if (rawGhosts) {
+        var gm = JSON.parse(rawGhosts) || {};
+        for (var gk in gm) {
+          if (!Object.prototype.hasOwnProperty.call(gm, gk) || !gm[gk]) continue;
+          var gnk = _atNormGearName(gk);
+          if (gnk) ghosts[gnk] = true;
+        }
+      }
+    } catch (_) { ghosts = {}; }
+    var rows = [];
+    try {
+      if (bridge && typeof bridge.snapshotRows === 'function') rows = bridge.snapshotRows() || [];
+    } catch (_) { rows = []; }
+    var i;
+    for (i = 0; i < rows.length; i++) {
+      var r = rows[i] || {};
+      var nm = String(r.name || '');
+      if (!nm) continue;
+      out.packed.push({ name: nm, g: Number(r.g) || 0, ghost: !!ghosts[_atNormGearName(nm)] });
+    }
+    if (!out.packed.length) {
+      // No edit-modal view model yet: the KEY SET still names the count, only
+      // in normalized spelling — better than a list that says nothing.
+      try {
+        var keys = (bridge && typeof bridge.packedKeys === 'function') ? (bridge.packedKeys() || {}) : {};
+        for (var k in keys) {
+          if (!Object.prototype.hasOwnProperty.call(keys, k) || !keys[k]) continue;
+          out.packed.push({ name: String(k), g: 0, ghost: !!ghosts[k] });
+        }
+      } catch (_) {}
+    }
+    var un = Array.isArray(prog.unpacked) ? prog.unpacked : [];
+    for (i = 0; i < un.length; i++) {
+      var n2 = String(un[i] || '');
+      if (!n2) continue;
+      out.unpacked.push({ name: n2, g: 0, ghost: !!ghosts[_atNormGearName(n2)] });
+    }
+    for (var gkey in ghosts) {
+      if (Object.prototype.hasOwnProperty.call(ghosts, gkey) && ghosts[gkey]) out.ghosts++;
+    }
+  } catch (_) { /* a debug view that cannot read the pack states nothing */ }
+  return out;
+}
+
+/** Open the developer-only row list behind the hero gear count.
+ *
+ *  Read-only on purpose: this answers "which rows make 28?" while the pack
+ *  itself stays the one place a row is ticked. Names are escaped at the HTML
+ *  boundary (they are user data) and the body goes through the shared modal, so
+ *  focus trapping, Escape and the close button are the app's, not a second
+ *  dialog's. */
+function atOpenGearPackDebug() {
+  if (!_atIsDevUser()) return false;
+  var m = atGearPackDebugModel();
+  var esc = escapeHtml;
+  var html = '<div class="at-gear-debug">'
+    + '<p class="at-gear-debug-sum">'
+    + esc(_atT('at.gearDebug.summary', '{p} packed · {t} total · ghosts: {g}', { p: m.packedCount, t: m.total, g: m.ghosts }))
+    + '</p>'
+    + '<p class="at-gear-debug-note">'
+    + esc(_atT('at.gearDebug.named', 'Rows named: {n} packed, {u} not packed', { n: m.packed.length, u: m.unpacked.length }))
+    + '</p>';
+  var section = function (title, rows, emptyKey, emptyFallback) {
+    var out = '<h3 class="at-gear-debug-h">' + esc(title) + ' (' + rows.length + ')</h3>';
+    if (!rows.length) {
+      return out + '<p class="at-gear-debug-empty">' + esc(_atT(emptyKey, emptyFallback)) + '</p>';
+    }
+    out += '<ul class="at-gear-debug-list">';
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i] || {};
+      out += '<li class="at-gear-debug-row' + (r.ghost ? ' at-gear-debug-row--ghost' : '') + '">'
+        + '<span class="at-gear-debug-name">' + esc(r.name) + '</span>'
+        + (r.ghost ? '<span class="at-gear-debug-tag">' + esc(_atT('at.gearDebug.ghost', 'ghost')) + '</span>' : '')
+        + (r.g ? '<span class="at-gear-debug-w">' + esc(Math.round(r.g) + ' g') + '</span>' : '')
+        + '</li>';
+    }
+    return out + '</ul>';
+  };
+  html += section(_atT('at.gearDebug.packedSection', 'Packed'), m.packed,
+    'at.gearDebug.packedEmpty', 'The pack names no packed row');
+  html += section(_atT('at.gearDebug.unpackedSection', 'Not packed'), m.unpacked,
+    'at.gearDebug.unpackedEmpty', 'Nothing left to pack');
+  html += '<p class="at-gear-debug-src">'
+    + esc(_atT('at.gearDebug.source', 'Ghosts are rows in td_gear_packed_missing: packed items with no closet record.'))
+    + '</p></div>';
+  var title = _atT('at.gearDebug.title', 'Gear pack') + ' · ' + m.packedCount + '/' + m.total;
+  try {
+    if (typeof window.globalShowSharedModal === 'function') {
+      window.globalShowSharedModal({ id: 'at-gear-pack-debug', title: title, bodyHtml: html });
+      return true;
+    }
+  } catch (_) { /* no modal seam — stay a readout */ }
+  return false;
+}
+
+/** Make the hero gear chip a door — DEVELOPERS ONLY.
+ *
+ *  User request 2026-11-28: "make this tappable for DEV users only… I want a
+ *  list of the 26 packed and the total 28". Everyone else keeps a plain span:
+ *  the chip states a fact, it does not open a surface, so the affordance
+ *  (role, tabindex, focus ring, pointer cursor) is applied only when the
+ *  identity says developer — and STRIPPED when it does not, because an identity
+ *  that lands after mount (or a dev session handing over to a normal one) must
+ *  not leave a tappable control behind. */
+function atSyncGearDevChip(chip, status) {
+  if (!chip || typeof chip.getAttribute !== 'function') return;
+  var dev = _atIsDevUser();
+  if (!dev) {
+    try {
+      if (typeof chip.removeAttribute === 'function') {
+        chip.removeAttribute('data-at-gear-dev');
+        chip.removeAttribute('role');
+        chip.removeAttribute('tabindex');
+        chip.removeAttribute('aria-label');
+        chip.removeAttribute('title');
+      }
+      if (chip.classList && typeof chip.classList.remove === 'function') chip.classList.remove('ha-stat--dev');
+      chip.__atGearDevWired = false;
+    } catch (_) {}
+    return;
+  }
+  var p = (status && Number(status.packed)) || 0;
+  var t = (status && Number(status.total)) || 0;
+  var label = _atT('at.gearDebug.openAria',
+    'Gear pack {p} of {t} packed — list the counted rows (developer)', { p: p, t: t });
+  try {
+    if (typeof chip.setAttribute === 'function') {
+      chip.setAttribute('data-at-gear-dev', '');
+      chip.setAttribute('role', 'button');
+      chip.setAttribute('tabindex', '0');
+      chip.setAttribute('aria-label', label);
+      chip.setAttribute('title', label);
+    }
+    if (chip.classList && typeof chip.classList.add === 'function') chip.classList.add('ha-stat--dev');
+  } catch (_) { /* a stub chip still gets its listeners below */ }
+  if (chip.__atGearDevWired || typeof chip.addEventListener !== 'function') return;
+  chip.__atGearDevWired = true;
+  var open = function (ev) {
+    try { if (ev && typeof ev.preventDefault === 'function') ev.preventDefault(); } catch (_) {}
+    try { atOpenGearPackDebug(); } catch (_) {}
+  };
+  chip.addEventListener('click', open);
+  chip.addEventListener('keydown', function (ev) {
+    if (!ev) return;
+    var key = ev.key;
+    if (key === 'Enter' || key === ' ' || key === 'Spacebar') open(ev);
+  });
 }
 
 function atHydrateHeroHydration(canvas) {
