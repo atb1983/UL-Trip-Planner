@@ -41,6 +41,14 @@ import {
   showElevationCursor as _rdShowCursor,
   hideElevationCursor as _rdHideCursor
 } from '/js/route-details.mjs';
+// ON-ROUTE MODE (user request): when the full map is opened "in route-live
+// mode" the walker gets a HUD over it — elapsed time, measured pace, ETA, the
+// next stop — plus a Registrar button for that stop and for any nearby place
+// (POI or resupply). The module owns the HUD, the follow toggle and the screen
+// wake lock; this panel supplies only what lives here: the Leaflet instance to
+// centre, and the ONE check-in writer (`WaypointCheckins.checkIn`).
+import { attachRouteLiveHud, routeLiveDistanceM } from '/js/route-live.mjs';
+import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
 
 (function () {
   'use strict';
@@ -5397,6 +5405,9 @@ import {
         || (_wrInit && _wrInit.classList && _wrInit.classList.contains('fullscreen'))) {
       _panelState.view = 'full';
     }
+    // Only a caller that explicitly asks for route-live mode gets the HUD; a
+    // plain map edit keeps its toolbar-only chrome.
+    _routeLiveProps = (props && props.routeLive === true) ? props : null;
     _render(_mapPanelReadHome(props));
     // Fresh drill-in from SavedRoutesPanel "New Route": one-shot hint so the
     // user knows the map is in add-waypoint mode.
@@ -5550,6 +5561,130 @@ import {
     try { _sheetObserver.observe(wrapper, { attributes: true, attributeFilter: ['class'] }); } catch (_) {}
   }
 
+  // ON-ROUTE MODE state: the props that asked for the HUD (null when this mount
+  // is a plain map), and the live HUD handle. The HUD is re-mounted after every
+  // `_render` because a view switch rewrites `.mp-full` from scratch.
+  var _routeLiveProps = null;
+  var _routeLiveHud = null;
+
+  function _teardownRouteLiveHud() {
+    if (_routeLiveHud && typeof _routeLiveHud.destroy === 'function') {
+      try { _routeLiveHud.destroy(); } catch (_) {}
+    }
+    _routeLiveHud = null;
+    try {
+      var old = (_slotEl && typeof _slotEl.querySelector === 'function') ? _slotEl.querySelector('.rl-host') : null;
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+    } catch (_) {}
+  }
+
+  // A place checked in from the map is a LOGGED stop: it goes through the one
+  // writer, under its own `poi:` id namespace, so the route progress engines
+  // (which count waypoint ids) are untouched by it while the trail record still
+  // shows the walker actually stood there.
+  function _routeLiveCheckIn(props, target) {
+    var wc = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (!wc || typeof wc.checkIn !== 'function') return { ok: false };
+    var p = props || {};
+    var routeKey = p.routeKey || 'default';
+    try {
+      if (target && target.kind === 'poi') {
+        var pid = String(target.id || target.name || '').trim();
+        if (!pid) return { ok: false };
+        return wc.checkIn(null, null, {
+          waypoints: [], totalWps: 0, wpId: 'poi:' + pid,
+          lat: Number(target.lat), lon: Number(target.lon),
+          routeKey: routeKey, since: p.liveSince
+        }) || { ok: false };
+      }
+      var idx = Number(target && target.index);
+      var wps = (_panelState && Array.isArray(_panelState.waypoints) && _panelState.waypoints.length)
+        ? _panelState.waypoints : (Array.isArray(p.waypoints) ? p.waypoints : []);
+      if (!isFinite(idx) || idx < 0 || !wps.length) return { ok: false };
+      return wc.checkIn(null, null, {
+        waypoints: wps, index: idx, totalWps: wps.length,
+        routeKey: routeKey, since: p.liveSince
+      }) || { ok: false };
+    } catch (_) { return { ok: false }; }
+  }
+
+  function _routeLiveState(props) {
+    var p = props || {};
+    var wps = (_panelState && Array.isArray(_panelState.waypoints) && _panelState.waypoints.length)
+      ? _panelState.waypoints : (Array.isArray(p.waypoints) ? p.waypoints : []);
+    var checkins = Array.isArray(p.checkins) ? p.checkins : [];
+    var wc = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (wc && typeof wc.loadCheckins === 'function') {
+      try { checkins = wc.loadCheckins(null, p.routeKey || 'default') || checkins; } catch (_) {}
+    }
+    // The progress engine states a remaining DISTANCE only from per-leg km
+    // (`legsKm`); the caller's total cannot be split into legs without
+    // pretending. When the caller has no legs, the stop-to-stop great-circle
+    // distance is used — a real measurement of the remaining hops, which is what
+    // the HUD's "Quedan" says.
+    var legsKm = Array.isArray(p.routeLegsKm) ? p.routeLegsKm : null;
+    if (!legsKm) {
+      legsKm = [];
+      var ok = wps.length > 1;
+      for (var li = 0; ok && li < wps.length - 1; li++) {
+        var a = wps[li] || {};
+        var b = wps[li + 1] || {};
+        var dM = routeLiveDistanceM(a, b);
+        if (dM == null || dM <= 0) { ok = false; break; }
+        legsKm.push(dM / 1000);
+      }
+      if (!ok) legsKm = null;
+    }
+    var progress = null;
+    try {
+      progress = buildTrailProgress({
+        waypoints: wps,
+        checkins: checkins,
+        since: p.liveSince,
+        legsKm: legsKm
+      });
+    } catch (_) { progress = null; }
+    return {
+      waypoints: wps,
+      progress: progress,
+      since: p.liveSince,
+      tripStartMs: p.liveSince,
+      planKm: p.routeDistanceKm,
+      planMin: p.planDurationMin,
+      pois: Array.isArray(p.livePois) ? p.livePois : []
+    };
+  }
+
+  function _mountRouteLiveHud() {
+    _teardownRouteLiveHud();
+    var props = _routeLiveProps;
+    if (!props || !_slotEl || typeof document === 'undefined') return;
+    try {
+      var host = _slotEl.querySelector('.mp-full') || _slotEl;
+      var box = document.createElement('div');
+      box.className = 'rl-host';
+      host.appendChild(box);
+      _routeLiveHud = attachRouteLiveHud({
+        root: box,
+        t: _t,
+        document: document,
+        gps: (typeof window !== 'undefined') ? window.TripDialedGps : null,
+        getState: function () { return _routeLiveState(props); },
+        onCenter: function (pos) {
+          // Centre through the panel's own Leaflet instance: the map is a
+          // singleton owned by mapLeaflet.js, and the user's dot is on it.
+          try {
+            var mi = (window.mapLeaflet && window.mapLeaflet.mapInstance) || null;
+            if (!mi || !pos || !isFinite(pos.lat) || !isFinite(pos.lon)) return;
+            var zoom = (typeof mi.getZoom === 'function' && mi.getZoom() >= 15) ? mi.getZoom() : 15;
+            if (typeof mi.setView === 'function') mi.setView([pos.lat, pos.lon], zoom, { animate: true });
+          } catch (_) {}
+        },
+        onCheckIn: function (target) { return _routeLiveCheckIn(props, target); }
+      });
+    } catch (_) { _routeLiveHud = null; }
+  }
+
   function _render(home) {
     if (!_slotEl) return;
     // Remove stale document-level popover listeners from prior render
@@ -5615,6 +5750,9 @@ import {
     }
     _initInlineMap(home);
     _startTrailAutoSync();
+    // After the map exists: the route-live HUD draws over `.mp-full` and reads
+    // the map instance only when it centres on a fix.
+    _mountRouteLiveHud();
   }
 
   // Remove a header this panel relocated into the shared sheet head. Used when
@@ -5722,6 +5860,11 @@ import {
       _routeFeature = null;
       _routeElevCoords = null;
     }
+    // The on-route HUD holds a GPS subscription, an interval and (while
+    // following) a screen wake lock — all of them must go before the slot is
+    // reused, or the next panel inherits a ticking HUD.
+    _teardownRouteLiveHud();
+    _routeLiveProps = null;
     _clearPendingWaypoint();
     _clearStopHighlight();
     _clearWaypointMarkers();

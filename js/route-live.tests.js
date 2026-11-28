@@ -1,0 +1,299 @@
+/**
+ * js/route-live.tests.js — the full map's ON-ROUTE HUD (js/route-live.mjs).
+ * ========================================================================
+ * Pure Node. Run: node js/route-live.tests.js
+ *
+ * The module is one ES module with no imports, so the harness drops the
+ * `export ` keywords and evaluates it in this realm — the functions become
+ * globals here, exactly as `stripEsmKeywords` leaves them for a classic include.
+ * The DOM half is exercised against a few fake elements: what matters is WHICH
+ * seam a press reaches (the one check-in writer, the map centre, the follow
+ * flag), not how a browser lays the HUD out.
+ */
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const SRC_PATH = path.join(__dirname, 'route-live.mjs');
+const SRC = fs.readFileSync(SRC_PATH, 'utf8');
+
+vm.runInThisContext(SRC.replace(/\bexport function /g, 'function '), { filename: 'route-live.mjs' });
+
+let passed = 0;
+let failed = 0;
+function run(name, fn) {
+  try { fn(); passed++; console.log('  ✓ ' + name); }
+  catch (e) { failed++; console.log('  ✗ ' + name + '\n      ' + (e && e.message)); }
+}
+
+/* ── fake DOM ─────────────────────────────────────────────────────────── */
+function fakeEl(label) {
+  return {
+    label: label || '',
+    textContent: '',
+    innerHTML: '',
+    hidden: false,
+    disabled: false,
+    attrs: {},
+    listeners: {},
+    setAttribute(k, v) {
+      this.attrs[k] = String(v);
+      if (k === 'hidden') this.hidden = true;
+    },
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+    },
+    addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
+    fire(t, ev) { (this.listeners[t] || []).forEach((fn) => fn(ev || { target: this })); },
+    click() { this.fire('click', { target: this }); },
+    appendChild() {},
+    closest() { return null; }
+  };
+}
+function fakeRoot() {
+  const map = Object.create(null);
+  const root = fakeEl('root');
+  root.querySelector = function (sel) {
+    if (!map[sel]) map[sel] = fakeEl(sel);
+    return map[sel];
+  };
+  return { root, map };
+}
+
+const WAYPOINTS = [
+  { name: 'Salida', lat: 38.98, lon: -3.93 },
+  { name: 'Miguelturra', lat: 38.95, lon: -3.89 },
+  { name: 'Ciudad Real', lat: 38.98, lon: -3.92 }
+];
+const NOW = 1700000000000;
+
+function progressStub(over) {
+  return Object.assign({
+    ok: true,
+    total: 3,
+    completedCount: 1,
+    next: { index: 1, name: 'Miguelturra' },
+    doneKm: 1.5,
+    remainingKm: 3.2,
+    complete: false
+  }, over || {});
+}
+
+/* ── pure arithmetic ──────────────────────────────────────────────────── */
+run('distance: one degree of latitude is ~111 km', () => {
+  const m = routeLiveDistanceM({ lat: 38, lon: -3 }, { lat: 39, lon: -3 });
+  assert.ok(m > 110000 && m < 112000, 'got ' + m);
+});
+
+run('distance: no fix means null, never a fabricated zero', () => {
+  assert.strictEqual(routeLiveDistanceM(null, { lat: 1, lon: 1 }), null);
+  assert.strictEqual(routeLiveDistanceM({ lat: 'x', lon: 1 }, { lat: 1, lon: 1 }), null);
+});
+
+run('bearing/arrow: north is ↑, east is →, and a heading rotates it', () => {
+  assert.strictEqual(routeLiveArrow(0), '↑');
+  assert.strictEqual(routeLiveArrow(90), '→');
+  assert.strictEqual(routeLiveArrow(180), '↓');
+  // Facing east, a stop to the north is on your left.
+  assert.strictEqual(routeLiveArrow(0, 90), '←');
+});
+
+run('model: elapsed, measured pace, ETA and distance to the next stop', () => {
+  const m = routeLiveModel({
+    waypoints: WAYPOINTS,
+    progress: progressStub(),
+    userPos: { lat: 38.955, lon: -3.895 },
+    nowMs: NOW,
+    tripStartMs: NOW - 3600000
+  });
+  assert.strictEqual(m.ok, true);
+  assert.strictEqual(m.elapsedMs, 3600000, 'elapsed is the trip clock');
+  assert.ok(Math.abs(m.paceKph - 1.5) < 0.01, 'pace is distance actually covered: ' + m.paceKph);
+  assert.strictEqual(m.next.name, 'Miguelturra');
+  assert.ok(m.toNextM > 0 && m.toNextM < 2000, 'next stop is ~600 m away, got ' + m.toNextM);
+  assert.ok(m.arrow !== '', 'a fix and a stop give a direction');
+  assert.ok(m.remainingMin > 0, 'remaining time comes from the pace');
+  assert.strictEqual(m.etaMs, NOW + m.remainingMin * 60000);
+});
+
+run('model: no progress = not ok, and nothing invented', () => {
+  const m = routeLiveModel({ waypoints: WAYPOINTS, progress: null });
+  assert.strictEqual(m.ok, false);
+  assert.strictEqual(m.remainingKm, null);
+  assert.strictEqual(m.etaMs, null);
+  assert.strictEqual(m.next, null);
+});
+
+run('model: an early walk still gets an ETA from the PLAN pace, but not a fake pace', () => {
+  const m = routeLiveModel({
+    waypoints: WAYPOINTS,
+    progress: progressStub({ doneKm: 0, remainingKm: 4 }),
+    nowMs: NOW,
+    tripStartMs: NOW - 120000,
+    planKm: 8,
+    planMin: 120
+  });
+  assert.strictEqual(m.paceKph, null, 'no distance covered is no measured pace');
+  assert.strictEqual(m.remainingMin, 60, 'the plan rate fills the ETA only');
+});
+
+run('model: complete route keeps the total but offers no next stop', () => {
+  const m = routeLiveModel({
+    waypoints: WAYPOINTS,
+    progress: progressStub({ complete: true, next: null, remainingKm: 0, completedCount: 3 })
+  });
+  assert.strictEqual(m.complete, true);
+  assert.strictEqual(m.next, null);
+  assert.strictEqual(m.checked, 3);
+});
+
+/* ── labels ───────────────────────────────────────────────────────────── */
+run('labels: durations, distances and the arrival clock', () => {
+  assert.strictEqual(routeLiveDurationLabel(0), '0 m');
+  assert.strictEqual(routeLiveDurationLabel(48 * 60000), '48 m');
+  assert.strictEqual(routeLiveDurationLabel(82 * 60000), '1 h 22 m');
+  assert.strictEqual(routeLiveDurationLabel(120 * 60000), '2 h');
+  assert.strictEqual(routeLiveDistanceLabel(640), '640 m');
+  assert.strictEqual(routeLiveDistanceLabel(3450), '3,5 km');
+  const eta = new Date(2026, 10, 28, 18, 5, 0).getTime();
+  assert.strictEqual(routeLiveClockLabel(eta), '18:05');
+  assert.strictEqual(routeLiveClockLabel(null), '');
+});
+
+/* ── markup ───────────────────────────────────────────────────────────── */
+run('markup: every live value has a hook and the HUD is announced', () => {
+  const t = (k, fb) => fb;   // English fallbacks are the source strings
+  const html = routeLiveHudHtml(t);
+  ['elapsed', 'pace', 'eta', 'remaining', 'follow', 'checkin', 'next-name', 'status', 'pois']
+    .forEach((hook) => assert.ok(html.includes('data-rl-' + hook), 'missing hook ' + hook));
+  assert.ok(html.includes('aria-pressed="false"'), 'follow is a toggle with a state');
+  assert.ok(html.includes('aria-live="polite"'), 'check-in result is announced');
+  assert.ok(html.includes('role="status"'));
+  assert.ok(/aria-label="Check in at \{name\}"/.test(html), 'the check-in is named by its stop');
+});
+
+run('css: 44px touch targets and a reduced-motion branch', () => {
+  const css = routeLiveCss();
+  assert.ok(css.includes('min-height:44px'));
+  assert.ok(css.includes('prefers-reduced-motion'));
+  assert.ok(css.includes('.rl-host{position:absolute'));
+});
+
+/* ── wiring ───────────────────────────────────────────────────────────── */
+run('wiring: Registrar reaches the check-in seam for the NEXT stop', () => {
+  const { root, map } = fakeRoot();
+  const calls = [];
+  const hud = attachRouteLiveHud({
+    root: root,
+    tickMs: 0,
+    document: null,
+    getState: () => ({
+      waypoints: WAYPOINTS,
+      progress: progressStub(),
+      tripStartMs: NOW - 3600000,
+      planKm: 5,
+      planMin: 100
+    }),
+    now: () => NOW,
+    onCheckIn: (target) => { calls.push(target); return { ok: true }; }
+  });
+  assert.ok(hud, 'the HUD mounts');
+  assert.strictEqual(map['[data-rl-elapsed]'].textContent, '1 h');
+  assert.strictEqual(map['[data-rl-checkin]'].disabled, false, 'a next stop enables Registrar');
+  map['[data-rl-checkin]'].click();
+  assert.strictEqual(calls.length, 1);
+  assert.deepStrictEqual(calls[0], { kind: 'stop', index: 1, name: 'Miguelturra' });
+  assert.strictEqual(map['[data-rl-status]'].textContent, '✓ Checked in');
+  hud.destroy();
+});
+
+run('wiring: follow is a toggle that centres the map and wakes the screen', () => {
+  const { root, map } = fakeRoot();
+  const centres = [];
+  let wakeAsked = 0;
+  const navDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', {
+    configurable: true,
+    value: { wakeLock: { request: () => { wakeAsked++; return Promise.resolve({ release() {} }); } } }
+  });
+  try {
+    const hud = attachRouteLiveHud({
+      root: root,
+      tickMs: 0,
+      document: null,
+      getState: () => ({
+        waypoints: WAYPOINTS,
+        progress: progressStub(),
+        userPos: { lat: 38.955, lon: -3.895 },
+        tripStartMs: NOW - 60000
+      }),
+      now: () => NOW,
+      onCenter: (p) => centres.push(p),
+      onCheckIn: () => ({ ok: true })
+    });
+    assert.strictEqual(hud.isFollowing(), false);
+    map['[data-rl-follow]'].click();
+    assert.strictEqual(hud.isFollowing(), true);
+    assert.strictEqual(map['[data-rl-follow]'].attrs['aria-pressed'], 'true');
+    assert.ok(centres.length >= 1, 'switching follow on centres on the fix');
+    assert.ok(wakeAsked >= 1, 'and asks for a screen wake lock');
+    map['[data-rl-follow]'].click();
+    assert.strictEqual(hud.isFollowing(), false);
+    assert.strictEqual(map['[data-rl-follow]'].attrs['aria-pressed'], 'false');
+    hud.destroy();
+  } finally {
+    if (navDesc) Object.defineProperty(globalThis, 'navigator', navDesc);
+    else delete globalThis.navigator;
+  }
+});
+
+run('wiring: a place in the list is a stop or a POI by what it carries', () => {
+  const { root } = fakeRoot();
+  const calls = [];
+  const stopBtn = fakeEl('stop-poi');
+  stopBtn.getAttribute = (k) => (k === 'data-rl-poi' ? '0' : null);
+  stopBtn.closest = (sel) => (sel === '[data-rl-poi]' ? stopBtn : null);
+  const placebtn = fakeEl('place-poi');
+  placebtn.getAttribute = (k) => (k === 'data-rl-poi' ? '1' : null);
+  placebtn.closest = (sel) => (sel === '[data-rl-poi]' ? placebtn : null);
+  const state = {
+    waypoints: WAYPOINTS,
+    progress: progressStub(),
+    tripStartMs: NOW - 60000,
+    pois: [
+      { kind: 'resupply', stopIndex: 2, name: 'Súper Centro' },
+      { kind: 'poi', id: 'fuente-plaza', name: 'Fuente', lat: 38.9, lon: -3.9 }
+    ]
+  };
+  const hud = attachRouteLiveHud({
+    root: root,
+    tickMs: 0,
+    document: null,
+    getState: () => state,
+    now: () => NOW,
+    onCheckIn: (t) => { calls.push(t); return { ok: true }; }
+  });
+  // A stop press goes to the waypoint writer, not the POI one.
+  root.fire('click', { target: stopBtn });
+  root.fire('click', { target: placebtn });
+  assert.deepStrictEqual(calls[0], { kind: 'stop', index: 2, name: 'Súper Centro' });
+  assert.deepStrictEqual(calls[1], { kind: 'poi', name: 'Fuente', lat: 38.9, lon: -3.9, id: 'fuente-plaza' });
+  hud.destroy();
+});
+
+run('i18n: every route-live string exists in English AND Spanish', () => {
+  const dict = fs.readFileSync(path.join(__dirname, 'i18n-dict.mjs'), 'utf8');
+  const keys = ['elapsed', 'pace', 'eta', 'remaining', 'follow', 'following', 'followAria',
+    'checkIn', 'checkInAria', 'checkInPlace', 'nextStop', 'etaIn', 'backToStart',
+    'complete', 'noFix', 'noRoute', 'checkedIn', 'checkInFailed'];
+  keys.forEach((k) => {
+    const hits = dict.split("'at.routeLive." + k + "':").length - 1;
+    assert.strictEqual(hits, 2, k + ' needs one entry per locale (found ' + hits + ')');
+  });
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

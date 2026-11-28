@@ -22697,6 +22697,18 @@ function atOpenCanvasMapReadOnly(canvas, fallback, inlineRoute, opts) {
   if (opts && Array.isArray(opts.focusPois) && opts.focusPois.length) {
     props.focusPois = opts.focusPois;
   }
+  // ON-ROUTE MODE: forwarded verbatim, never invented here. The map shows the
+  // HUD only when a caller with the trip's live state (route key, start, plan)
+  // asks for it, so a plain read-only map keeps its toolbar-only chrome.
+  if (opts && opts.routeLive && typeof opts.routeLive === 'object') {
+    var rl = opts.routeLive;
+    props.routeLive = true;
+    if (rl.routeKey) props.routeKey = rl.routeKey;
+    if (rl.liveSince) props.liveSince = rl.liveSince;
+    if (typeof rl.routeDistanceKm === 'number') props.routeDistanceKm = rl.routeDistanceKm;
+    if (typeof rl.planDurationMin === 'number') props.planDurationMin = rl.planDurationMin;
+    if (Array.isArray(rl.livePois)) props.livePois = rl.livePois;
+  }
   try {
     if (window.globalRightInspector && typeof window.globalRightInspector.mountPanel === 'function') {
       window.globalRightInspector.mountPanel('map', props, { push: true, fullscreen: true });
