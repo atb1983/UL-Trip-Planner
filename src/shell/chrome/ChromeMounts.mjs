@@ -1772,6 +1772,57 @@ function _netSurfaceHtml() {
             <span class="topbar-status-dot-led" aria-hidden="true"></span>
             <span class="topbar-status-dot-label">${safeNetLabel}</span>
           </button>
+          <button type="button" class="topbar-status-dot topbar-gps-pill" id="footer-gps-pill" data-status="off" aria-haspopup="true" aria-expanded="false" aria-controls="footer-gps-popover" aria-label="${esc(netT('shell.gps.aria', 'GPS status'))}" title="${esc(netT('shell.gps.aria', 'GPS status'))}">
+            <span class="topbar-status-dot-led" aria-hidden="true"></span>
+            <span class="topbar-status-dot-label">GPS</span>
+          </button>
+          <div class="footer-net-popover footer-gps-popover" id="footer-gps-popover" role="dialog" aria-label="${esc(netT('shell.gps.aria', 'GPS status'))}" hidden="">
+            <div class="footer-net-pop-head">
+              <span class="footer-net-pop-title">GPS</span>
+              <span class="footer-net-pop-state" data-gps-state="">${esc(netT('shell.gps.off', 'Off'))}</span>
+            </div>
+            <dl class="footer-net-pop-grid">
+              <dt>${esc(netT('shell.gps.statusLabel', 'Status'))}</dt>
+              <dd data-gps-status-text="">${esc(netT('shell.gps.off', 'Off'))}</dd>
+              <dt>${esc(netT('shell.gps.accuracy', 'Accuracy'))}</dt>
+              <dd data-gps-acc="">—</dd>
+              <dt>${esc(netT('shell.gps.lastUpdate', 'Last update'))}</dt>
+              <dd data-gps-last="">—</dd>
+            </dl>
+            <p style="margin:10px 0 0;font:500 12px/1.45 Inter,sans-serif;color:var(--text-tertiary,#94a3b8);" data-gps-desc="">${esc(netT('shell.gps.desc', 'Used to show your position and movement on the map.'))}</p>
+            <div class="footer-net-actions" style="margin-top:10px;">
+              <button type="button" class="footer-net-config" data-gps-action="toggle" aria-label="${esc(netT('shell.gps.enable', 'Enable GPS'))}">
+                <span data-gps-action-label="">${esc(netT('shell.gps.enable', 'Enable GPS'))}</span>
+              </button>
+            </div>
+            ${_isDevUser() ? `<div class="footer-net-mode" style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.12);">
+              <span class="footer-net-mode-label">Developer tools</span>
+              <div class="footer-net-mode-seg" role="group" aria-label="Mock GPS" style="margin-top:8px;">
+                <button type="button" class="footer-net-mode-btn" data-gps-mock="off" aria-pressed="true"><span>Device</span></button>
+                <button type="button" class="footer-net-mode-btn" data-gps-mock="on" aria-pressed="false"><span>Mock</span></button>
+              </div>
+              <div class="footer-net-mode-seg" role="group" aria-label="Simulate movement" style="margin-top:8px;">
+                <button type="button" class="footer-net-mode-btn is-active" data-gps-move="none" aria-pressed="true"><span>None</span></button>
+                <button type="button" class="footer-net-mode-btn" data-gps-move="walk" aria-pressed="false"><span>Walk</span></button>
+                <button type="button" class="footer-net-mode-btn" data-gps-move="run" aria-pressed="false"><span>Run</span></button>
+                <button type="button" class="footer-net-mode-btn" data-gps-move="cycle" aria-pressed="false"><span>Cycle</span></button>
+              </div>
+              <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                <label style="display:flex;flex-direction:column;gap:4px;font:600 11px/1.2 Inter,sans-serif;color:var(--text-tertiary,#94a3b8);">
+                  <span>Lat</span>
+                  <input type="number" step="any" data-gps-input="lat" placeholder="Lat" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.18);background:rgba(255,255,255,0.03);color:var(--text-primary,#f8fafc);font:600 12px/1.2 Inter,sans-serif;" />
+                </label>
+                <label style="display:flex;flex-direction:column;gap:4px;font:600 11px/1.2 Inter,sans-serif;color:var(--text-tertiary,#94a3b8);">
+                  <span>Lon</span>
+                  <input type="number" step="any" data-gps-input="lon" placeholder="Lon" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.18);background:rgba(255,255,255,0.03);color:var(--text-primary,#f8fafc);font:600 12px/1.2 Inter,sans-serif;" />
+                </label>
+              </div>
+              <div class="footer-net-actions" style="margin-top:10px;">
+                <button type="button" class="footer-net-config" data-gps-apply="true" aria-label="Apply mock location"><span>Apply</span></button>
+                <button type="button" class="footer-net-config" data-gps-clear="true" aria-label="Clear mock GPS"><span>Clear</span></button>
+              </div>
+            </div>` : ''}
+          </div>
           <div class="footer-net-popover" id="footer-net-popover" role="dialog" aria-label="${safeNetAria}" hidden="">
             <div class="footer-net-pop-head">
               <span class="footer-net-pop-title" data-i18n="shell.network.title">${safeNetTitle}</span>
@@ -2944,6 +2995,22 @@ function globalMountFooter(container) {
       if (dot) dot.setAttribute('aria-expanded', 'false');
     } catch (_) { /* best-effort */ }
   };
+  const _closeGpsPopover = function () {
+    try {
+      if (typeof document === 'undefined') return;
+      const pop = document.getElementById('footer-gps-popover');
+      if (pop) {
+        pop.setAttribute('hidden', '');
+        if (pop.parentNode === document.body) {
+          const host = document.getElementById('footer-net') || container;
+          if (host && typeof host.appendChild === 'function') host.appendChild(pop);
+          else pop.parentNode.removeChild(pop);
+        }
+      }
+      const dot = document.getElementById('footer-gps-pill');
+      if (dot) dot.setAttribute('aria-expanded', 'false');
+    } catch (_) { /* best-effort */ }
+  };
   // Live footer clock (user request): the active-trip hero's now-clock moved
   // to the shared footer so the chrome strip always shows the current date +
   // time in EVERY mode (dashboard, deployed, designing) — not just when the
@@ -3612,6 +3679,283 @@ function globalMountFooter(container) {
     } catch (_) { /* best-effort */ }
   };
 
+  const _gpsT = function (key, fallback) {
+    try {
+      if (window.globalT && typeof window.globalT === 'function') {
+        const v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+    } catch (_) {}
+    return fallback;
+  };
+  const _gpsDefault = function () {
+    return {
+      status: 'off', // off | searching | connected | blocked | unavailable
+      accuracyM: null,
+      lastFixAt: null,
+      lat: null,
+      lon: null,
+      speed: null,
+      watching: false,
+      watchId: null,
+      mock: { enabled: false, lat: null, lon: null, accuracyM: 12, speed: null, movement: 'none' }
+    };
+  };
+  const _gpsGet = function () {
+    try {
+      if (typeof window !== 'undefined' && window.__tdGpsState && typeof window.__tdGpsState === 'object') return window.__tdGpsState;
+    } catch (_) {}
+    const st = _gpsDefault();
+    try { if (typeof window !== 'undefined') window.__tdGpsState = st; } catch (_) {}
+    return st;
+  };
+  const _gpsListeners = new Set();
+  const _gpsNotify = function () {
+    const snap = _gpsEffective();
+    _gpsListeners.forEach((fn) => { try { fn(snap); } catch (_) {} });
+  };
+  const _gpsSet = function (patch) {
+    const st = Object.assign(_gpsGet(), patch || {});
+    try { if (typeof window !== 'undefined') window.__tdGpsState = st; } catch (_) {}
+    _updateGpsPopover();
+    _gpsNotify();
+    return st;
+  };
+  const _gpsEffective = function () {
+    const st = _gpsGet();
+    if (st.mock && st.mock.enabled) {
+      return {
+        status: 'connected',
+        accuracyM: st.mock.accuracyM,
+        lastFixAt: st.lastFixAt || Date.now(),
+        lat: st.mock.lat,
+        lon: st.mock.lon,
+        speed: st.mock.speed,
+        mock: true,
+        movement: st.mock.movement || 'none'
+      };
+    }
+    return {
+      status: st.status,
+      accuracyM: st.accuracyM,
+      lastFixAt: st.lastFixAt,
+      lat: st.lat,
+      lon: st.lon,
+      speed: st.speed,
+      mock: false,
+      movement: 'none'
+    };
+  };
+  const _gpsStatusLabel = function (status, mock) {
+    if (mock) return _gpsT('shell.gps.mock', 'Mock');
+    if (status === 'connected') return _gpsT('shell.gps.connected', 'Connected');
+    if (status === 'searching') return _gpsT('shell.gps.searching', 'Searching');
+    if (status === 'blocked') return _gpsT('shell.gps.blocked', 'Permission needed');
+    if (status === 'unavailable') return _gpsT('shell.gps.unavailable', 'Unavailable');
+    return _gpsT('shell.gps.off', 'Off');
+  };
+  const _gpsStop = function () {
+    try {
+      const st = _gpsGet();
+      if (st.watchId != null && typeof navigator !== 'undefined' && navigator.geolocation && typeof navigator.geolocation.clearWatch === 'function') {
+        navigator.geolocation.clearWatch(st.watchId);
+      }
+      _gpsSet({ watching: false, watchId: null, status: (st.mock && st.mock.enabled) ? st.status : 'off' });
+    } catch (_) {}
+  };
+  const _gpsHandlePos = function (pos) {
+    try {
+      const c = pos && pos.coords ? pos.coords : null;
+      if (!c) return;
+      _gpsSet({
+        status: 'connected',
+        accuracyM: Number.isFinite(c.accuracy) ? Math.round(c.accuracy) : null,
+        lastFixAt: Date.now(),
+        lat: Number.isFinite(c.latitude) ? c.latitude : null,
+        lon: Number.isFinite(c.longitude) ? c.longitude : null,
+        speed: Number.isFinite(c.speed) ? c.speed : null
+      });
+    } catch (_) {}
+  };
+  const _gpsHandleErr = function (err) {
+    try {
+      const code = err && err.code;
+      // 1=PERMISSION_DENIED, 2=POSITION_UNAVAILABLE, 3=TIMEOUT
+      if (code === 1) _gpsSet({ status: 'blocked', watching: false, watchId: null });
+      else if (code === 2) _gpsSet({ status: 'unavailable' });
+      else _gpsSet({ status: 'searching' });
+    } catch (_) {}
+  };
+  const _gpsStart = function () {
+    try {
+      if (typeof navigator === 'undefined' || !navigator.geolocation || typeof navigator.geolocation.watchPosition !== 'function') {
+        _gpsSet({ status: 'unavailable' });
+        return;
+      }
+      const st = _gpsGet();
+      if (st.watchId != null && typeof navigator.geolocation.clearWatch === 'function') {
+        try { navigator.geolocation.clearWatch(st.watchId); } catch (_) {}
+      }
+      _gpsSet({ status: 'searching', watching: true });
+      const id = navigator.geolocation.watchPosition(_gpsHandlePos, _gpsHandleErr, {
+        enableHighAccuracy: true,
+        maximumAge: 10000,
+        timeout: 15000
+      });
+      _gpsSet({ watchId: id, watching: true });
+    } catch (_) {
+      _gpsSet({ status: 'unavailable', watching: false, watchId: null });
+    }
+  };
+  const _gpsFmtLast = function (ts) {
+    if (!ts) return '—';
+    const sec = Math.max(0, Math.round((Date.now() - ts) / 1000));
+    if (sec < 5) return _gpsT('shell.gps.justNow', 'Just now');
+    if (sec < 60) return sec + 's';
+    const min = Math.round(sec / 60);
+    return min + 'm';
+  };
+  const _updateGpsPopover = function () {
+    try {
+      if (typeof document === 'undefined') return;
+      const pop = document.getElementById('footer-gps-popover');
+      const dot = document.getElementById('footer-gps-pill');
+      const eff = _gpsEffective();
+      const st = _gpsGet();
+      const label = _gpsStatusLabel(eff.status, eff.mock);
+      if (dot) {
+        dot.setAttribute('data-status', eff.mock ? 'degraded' : (eff.status === 'connected' ? 'online' : (eff.status === 'searching' ? 'degraded' : 'offline')));
+        const dotLabel = dot.querySelector('.topbar-status-dot-label');
+        if (dotLabel) dotLabel.textContent = eff.mock ? 'GPS MOCK' : 'GPS';
+      }
+      if (!pop) return;
+      const setTxt = (sel, val) => { const el = pop.querySelector(sel); if (el) el.textContent = val; };
+      setTxt('[data-gps-state]', label);
+      setTxt('[data-gps-status-text]', label);
+      setTxt('[data-gps-acc]', eff.accuracyM != null ? ('~' + Math.round(eff.accuracyM) + ' m') : '—');
+      setTxt('[data-gps-last]', _gpsFmtLast(eff.lastFixAt));
+      const actionBtn = pop.querySelector('[data-gps-action="toggle"]');
+      const actionLabel = pop.querySelector('[data-gps-action-label]');
+      const isOn = !!st.watching || !!(st.mock && st.mock.enabled);
+      if (actionLabel) actionLabel.textContent = isOn ? _gpsT('shell.gps.stop', 'Stop GPS') : _gpsT('shell.gps.enable', 'Enable GPS');
+      if (actionBtn) actionBtn.setAttribute('aria-label', isOn ? _gpsT('shell.gps.stop', 'Stop GPS') : _gpsT('shell.gps.enable', 'Enable GPS'));
+
+      // Dev tools
+      pop.querySelectorAll('[data-gps-mock]').forEach((btn) => {
+        const on = btn.getAttribute('data-gps-mock') === ((st.mock && st.mock.enabled) ? 'on' : 'off');
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      pop.querySelectorAll('[data-gps-move]').forEach((btn) => {
+        const on = btn.getAttribute('data-gps-move') === ((st.mock && st.mock.movement) || 'none');
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      const latInput = pop.querySelector('[data-gps-input="lat"]');
+      const lonInput = pop.querySelector('[data-gps-input="lon"]');
+      if (latInput && document.activeElement !== latInput) latInput.value = st.mock && st.mock.lat != null ? String(st.mock.lat) : '';
+      if (lonInput && document.activeElement !== lonInput) lonInput.value = st.mock && st.mock.lon != null ? String(st.mock.lon) : '';
+    } catch (_) { /* best-effort */ }
+  };
+  const _bindGpsPopoverActions = function (pop) {
+    try {
+      if (!pop || pop.__tdGpsBound) return;
+      pop.__tdGpsBound = true;
+      pop.addEventListener('click', function (ev) {
+        const t = ev && ev.target;
+        const actionBtn = t && t.closest ? t.closest('[data-gps-action="toggle"]') : null;
+        if (actionBtn) {
+          ev.stopPropagation();
+          const st = _gpsGet();
+          const isOn = !!st.watching || !!(st.mock && st.mock.enabled);
+          if (isOn) {
+            if (st.mock && st.mock.enabled) _gpsSet({ mock: Object.assign({}, st.mock, { enabled: false }) });
+            _gpsStop();
+          } else {
+            _gpsStart();
+          }
+          _updateGpsPopover();
+          return;
+        }
+        const mockBtn = t && t.closest ? t.closest('[data-gps-mock]') : null;
+        if (mockBtn) {
+          ev.stopPropagation();
+          const on = mockBtn.getAttribute('data-gps-mock') === 'on';
+          const st = _gpsGet();
+          _gpsSet({ mock: Object.assign({}, st.mock, { enabled: on }), lastFixAt: on ? Date.now() : st.lastFixAt });
+          _updateGpsPopover();
+          return;
+        }
+        const moveBtn = t && t.closest ? t.closest('[data-gps-move]') : null;
+        if (moveBtn) {
+          ev.stopPropagation();
+          const st = _gpsGet();
+          _gpsSet({ mock: Object.assign({}, st.mock, { movement: moveBtn.getAttribute('data-gps-move') || 'none' }) });
+          _updateGpsPopover();
+          return;
+        }
+        const applyBtn = t && t.closest ? t.closest('[data-gps-apply]') : null;
+        if (applyBtn) {
+          ev.stopPropagation();
+          const latInput = pop.querySelector('[data-gps-input="lat"]');
+          const lonInput = pop.querySelector('[data-gps-input="lon"]');
+          const latN = latInput ? Number(latInput.value) : NaN;
+          const lonN = lonInput ? Number(lonInput.value) : NaN;
+          const st = _gpsGet();
+          _gpsSet({
+            lastFixAt: Date.now(),
+            mock: Object.assign({}, st.mock, {
+              enabled: true,
+              lat: Number.isFinite(latN) ? latN : st.mock.lat,
+              lon: Number.isFinite(lonN) ? lonN : st.mock.lon
+            })
+          });
+          _updateGpsPopover();
+          return;
+        }
+        const clearBtn = t && t.closest ? t.closest('[data-gps-clear]') : null;
+        if (clearBtn) {
+          ev.stopPropagation();
+          const st = _gpsGet();
+          _gpsSet({ mock: Object.assign({}, _gpsDefault().mock), lastFixAt: st.lastFixAt });
+          _updateGpsPopover();
+        }
+      });
+    } catch (_) { /* best-effort */ }
+  };
+  const _openGpsPopover = function (dot) {
+    try {
+      if (typeof document === 'undefined' || !document.body || !dot) return;
+      let pop = document.getElementById('footer-gps-popover');
+      if (!pop) pop = container ? container.querySelector('#footer-gps-popover') : null;
+      if (!pop) return;
+      _bindGpsPopoverActions(pop);
+      document.body.appendChild(pop);
+      const rect = dot.getBoundingClientRect();
+      pop.removeAttribute('hidden');
+      pop.style.position = 'fixed';
+      pop.style.top = (rect.bottom + 8) + 'px';
+      pop.style.bottom = 'auto';
+      const popW = (pop.getBoundingClientRect && pop.getBoundingClientRect().width) || 360;
+      const maxLeft = Math.max(8, (window.innerWidth || 0) - popW - 8);
+      pop.style.right = 'auto';
+      pop.style.left = Math.max(8, Math.min(rect.left, maxLeft)) + 'px';
+      dot.setAttribute('aria-expanded', 'true');
+      _updateGpsPopover();
+    } catch (_) { /* best-effort */ }
+  };
+  try {
+    if (typeof window !== 'undefined') {
+      window.TripDialedGps = {
+        getSnapshot: function () { return _gpsEffective(); },
+        subscribe: function (fn) { if (typeof fn === 'function') _gpsListeners.add(fn); return function () { _gpsListeners.delete(fn); }; },
+        start: _gpsStart,
+        stop: _gpsStop,
+        setMock: function (patch) { const st = _gpsGet(); _gpsSet({ mock: Object.assign({}, st.mock, patch || {}) }); }
+      };
+    }
+  } catch (_) {}
+
   const _openNetPopover = function (dot) {
     try {
       // Plugin gate, with the Offline override: the badge is forced on while
@@ -3952,6 +4296,7 @@ function globalMountFooter(container) {
     // pattern as rail-ctx-menu) — a child of the footer would be clipped.
     try {
       _closeNetPopover(); // clean any popover orphaned in body by a prior open
+      _closeGpsPopover();
       // The surface is the topbar brand's (user request), so wiring resolves
       // it in the document rather than in this footer container.
       const netRoot = document.getElementById('footer-net');
@@ -3963,10 +4308,24 @@ function globalMountFooter(container) {
           if (netDot.getAttribute('aria-expanded') === 'true') {
             _closeNetPopover();
           } else {
+            _closeGpsPopover();
             _openNetPopover(netDot);
           }
         });
         netDot.setAttribute('data-td-net-wired', 'true');
+      }
+      const gpsDot = document.getElementById('footer-gps-pill');
+      if (gpsDot && gpsDot.getAttribute('data-td-gps-wired') !== 'true') {
+        gpsDot.addEventListener('click', function (ev) {
+          if (ev) ev.stopPropagation();
+          if (gpsDot.getAttribute('aria-expanded') === 'true') {
+            _closeGpsPopover();
+          } else {
+            _closeNetPopover();
+            _openGpsPopover(gpsDot);
+          }
+        });
+        gpsDot.setAttribute('data-td-gps-wired', 'true');
       }
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
     // Alarms bell + popover controls (timers/alarms). Each render replaces
@@ -4216,6 +4575,24 @@ function globalMountFooter(container) {
           const pop = document.getElementById('footer-net-popover');
           if (!pop || pop.hasAttribute('hidden')) return;
           _closeNetPopover();
+        } catch (_) { /* best-effort */ }
+      });
+      document.addEventListener('click', function (ev) {
+        try {
+          const dot = document.getElementById('footer-gps-pill');
+          const pop = document.getElementById('footer-gps-popover');
+          if (!dot || !pop || pop.hasAttribute('hidden')) return;
+          const t = ev && ev.target;
+          if (t && (dot.contains(t) || pop.contains(t))) return;
+          _closeGpsPopover();
+        } catch (_) { /* best-effort */ }
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (!ev || ev.key !== 'Escape') return;
+        try {
+          const pop = document.getElementById('footer-gps-popover');
+          if (!pop || pop.hasAttribute('hidden')) return;
+          _closeGpsPopover();
         } catch (_) { /* best-effort */ }
       });
       document.addEventListener('click', function (ev) {
