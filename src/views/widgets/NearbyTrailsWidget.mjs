@@ -124,6 +124,7 @@ var WR_CSS = ''
 // picker and this widget never disagree. Carry/intake logic is scoped to
 // water + food; the rest render as plain POI lists.
 var POI_CATEGORIES = [];
+var _catsLang = '';
 // The strict "nearby" answer is the shared 2 km rule (RouteUiHelpers
 // .POI_NEARBY_MAX_KM). When it returns nothing, this card lists the nearest
 // SAVED places up to this radius and SAYS so, instead of reporting an empty
@@ -145,17 +146,26 @@ var HERO_LABELS = {
 function syncCategories() {
   var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
   var types = (RU && Array.isArray(RU.POINT_TYPES)) ? RU.POINT_TYPES : [];
+  POI_CATEGORIES.length = 0;
+  for (var k in CATEGORY_POINT_TYPES) { if (Object.prototype.hasOwnProperty.call(CATEGORY_POINT_TYPES, k)) delete CATEGORY_POINT_TYPES[k]; }
+  for (var lk in POINT_TYPE_LABELS) { if (Object.prototype.hasOwnProperty.call(POINT_TYPE_LABELS, lk)) delete POINT_TYPE_LABELS[lk]; }
+  _catsLang = (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) ? String(document.documentElement.lang) : '';
   for (var i = 0; i < types.length; i++) {
     var pt = types[i];
     var id = pt.key;
+    var fallbackLabel = pt.label || (id.charAt(0).toUpperCase() + id.slice(1));
+    var label = (pt.labelKey && typeof window !== 'undefined' && typeof window.globalT === 'function')
+      ? (window.globalT(pt.labelKey) || fallbackLabel)
+      : fallbackLabel;
     POI_CATEGORIES.push({
       id: id,
-      label: pt.labelKey ? (pt.key.charAt(0).toUpperCase() + pt.key.slice(1)) : id,
+      label: label,
+      labelKey: pt.labelKey || '',
       icon: pt.icon || '📍',
       heroLabel: HERO_LABELS[id] || (id.charAt(0).toUpperCase() + id.slice(1))
     });
     CATEGORY_POINT_TYPES[id] = [id];
-    POINT_TYPE_LABELS[id] = pt.labelKey ? pt.key.charAt(0).toUpperCase() + pt.key.slice(1) : id;
+    POINT_TYPE_LABELS[id] = label;
   }
 }
 syncCategories();
@@ -168,7 +178,8 @@ syncCategories();
 // every tagged stop was then filtered out for the rest of the session. Re-read
 // once, on first use, when the load-time pass found nothing.
 function _ensureCategories() {
-  if (POI_CATEGORIES.length) return;
+  var lang = (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) ? String(document.documentElement.lang) : '';
+  if (POI_CATEGORIES.length && lang === _catsLang) return;
   syncCategories();
 }
 
