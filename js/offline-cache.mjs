@@ -72,10 +72,9 @@
 // stops, live pace). An installed worker kept answering `/js/route-live.mjs`
 // with the FIRST build, so the panel still rendered `Registrar en {name}` and a
 // plain emoji per place while the source had already fixed both (user report).
-// 2026-11-28f — the trip log's rows now follow the clock: a recommendation goes
-// from pending to missed while the panel sits open, instead of waiting for the
-// next press to repaint it.
-var CACHE_VERSION = '2026-11-28f';    // bump: publish the log's own clock
+// 2026-11-28g — a logged advice is read and written on the ROW's own calendar
+// day, so a multi-day trip's log stops hiding yesterday's records.
+var CACHE_VERSION = '2026-11-28g';    // bump: publish the per-row day fix
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches
