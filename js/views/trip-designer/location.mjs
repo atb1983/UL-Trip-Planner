@@ -2276,7 +2276,8 @@ globalThis.tdMountInlineDetailPicker = function tdMountInlineDetailPicker(canvas
 
   if (typeof window.globalGetTripDistancePickerHtml === 'function') {
     host.innerHTML = window.globalGetTripDistancePickerHtml({
-      prefix: 'td-inline-dist', label: 'Distance',
+      prefix: 'td-inline-dist',
+      label: (typeof window !== 'undefined' && window.globalT && window.globalT('widget.tripDistance.label', 'Distance')) || 'Distance',
       value: state.distance || 0, min: 0, activity: activity
     });
   }

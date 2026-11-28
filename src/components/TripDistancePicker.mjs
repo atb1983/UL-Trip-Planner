@@ -46,6 +46,10 @@
   // Local alias for the window helper (functions defined below reference it
   // by bare name; hoisted here so they resolve at call time).
   var _tripDistanceConvert;
+  function _t(key, fallback) {
+    try { return (typeof window !== 'undefined' && window.globalT && window.globalT(key, fallback)) || fallback; }
+    catch (_) { return fallback; }
+  }
 
   // Per-activity preset catalogs (TODO item: "make the chips more relevant
   // to the activity selected and the intensity"). run → 5k/10k/half/full,
@@ -53,24 +57,24 @@
   // keeps the general hiking catalog.
   var _CHIP_CATALOGS = {
     run: [
-      { km: 5,   icon: '🏃', label: '5 km',          subKm: '5k run',         subMi: '3.1 mi' },
-      { km: 10,  icon: '🎽', label: '10 km',         subKm: '10k run',        subMi: '6.2 mi' },
-      { km: 21,  icon: '🏅', label: 'Half Marathon', subKm: '21.1 km',        subMi: '13.1 mi' },
-      { km: 42,  icon: '🏆', label: 'Marathon',      subKm: '42.2 km',        subMi: '26.2 mi' }
+      { km: 5,   icon: '🏃', label: '5 km',          subKm: '5k run',         subMi: '3.1 mi',  subKey: 'widget.tripDistance.run5k' },
+      { km: 10,  icon: '🎽', label: '10 km',         subKm: '10k run',        subMi: '6.2 mi',  subKey: 'widget.tripDistance.run10k' },
+      { km: 21,  icon: '🏅', label: 'Half Marathon', labelKey: 'widget.tripDistance.halfMarathon', subKm: '21.1 km', subMi: '13.1 mi' },
+      { km: 42,  icon: '🏆', label: 'Marathon',      labelKey: 'widget.tripDistance.marathon',      subKm: '42.2 km', subMi: '26.2 mi' }
     ],
     cycle: [
-      { km: 10,  icon: '🚴', label: '10 km',         subKm: 'Quick ride',     subMi: '6.2 mi' },
-      { km: 25,  icon: '🚵', label: '25 km',         subKm: 'Leisure ride',   subMi: '15.5 mi' },
-      { km: 50,  icon: '🏅', label: '50 km',         subKm: 'Sportive',       subMi: '31 mi' },
-      { km: 100, icon: '🌍', label: '100 km',        subKm: 'Century',        subMi: '62 mi' }
+      { km: 10,  icon: '🚴', label: '10 km',         subKm: 'Quick ride',     subMi: '6.2 mi',  subKey: 'widget.tripDistance.quickRide' },
+      { km: 25,  icon: '🚵', label: '25 km',         subKm: 'Leisure ride',   subMi: '15.5 mi', subKey: 'widget.tripDistance.leisureRide' },
+      { km: 50,  icon: '🏅', label: '50 km',         subKm: 'Sportive',       subMi: '31 mi',   subKey: 'widget.tripDistance.sportive' },
+      { km: 100, icon: '🌍', label: '100 km',        subKm: 'Century',        subMi: '62 mi',   subKey: 'widget.tripDistance.century' }
     ],
     default: [
-      { km: 5,   icon: '🚶', label: '5 km',            subKm: 'Short hike',    subMi: '3.1 mi' },
-      { km: 10,  icon: '🥾', label: '10 km',           subKm: 'Day hike',      subMi: '6.2 mi' },
-      { km: 21,  icon: '🏃', label: 'Half Marathon',   subKm: '21 km',         subMi: '13.1 mi' },
-      { km: 42,  icon: '🏅', label: 'Marathon',        subKm: '42 km',         subMi: '26.2 mi' },
-      { km: 50,  icon: '🏔️', label: '50 km',           subKm: 'Ultra',         subMi: '31 mi' },
-      { km: 100, icon: '🌍', label: '100 km',          subKm: 'Century',       subMi: '62 mi' }
+      { km: 5,   icon: '🚶', label: '5 km',            subKm: 'Short hike',    subMi: '3.1 mi',  subKey: 'widget.tripDistance.shortHike' },
+      { km: 10,  icon: '🥾', label: '10 km',           subKm: 'Day hike',      subMi: '6.2 mi',  subKey: 'widget.tripDistance.dayHike' },
+      { km: 21,  icon: '🏃', label: 'Half Marathon',   labelKey: 'widget.tripDistance.halfMarathon', subKm: '21 km', subMi: '13.1 mi' },
+      { km: 42,  icon: '🏅', label: 'Marathon',        labelKey: 'widget.tripDistance.marathon',      subKm: '42 km', subMi: '26.2 mi' },
+      { km: 50,  icon: '🏔️', label: '50 km',           subKm: 'Ultra',         subMi: '31 mi',   subKey: 'widget.tripDistance.ultra' },
+      { km: 100, icon: '🌍', label: '100 km',          subKm: 'Century',       subMi: '62 mi',   subKey: 'widget.tripDistance.century' }
     ]
   };
 
@@ -104,7 +108,7 @@
     opts = opts || {};
     var prefix = opts.prefix || 'tdist';
     var id = function (suffix) { return prefix + '-' + suffix; };
-    var label = opts.label || 'Trip Distance';
+    var label = opts.label || _t('widget.tripDistance.label', 'Distance');
     var km = typeof opts.value === 'number' ? opts.value
       : (typeof opts.initial === 'number' ? opts.initial : 10);
     var unit = opts.unit === 'mi' ? 'mi' : 'km';
@@ -114,10 +118,11 @@
 
     var presets = window._tripDistanceChips(opts.activity).map(function (c) {
       var match = Math.abs(_tripDistanceConvert(c.km, 'km', unit) - displayVal) < 0.05;
-      var sub = unit === 'mi' ? c.subMi : c.subKm;
+      var chipLabel = c.labelKey ? _t(c.labelKey, c.label) : c.label;
+      var sub = unit === 'mi' ? c.subMi : (c.subKey ? _t(c.subKey, c.subKm) : c.subKm);
       return '<button type="button" class="tdist-preset' + (match ? ' active' : '') + '" data-dist="' + c.km + '" data-unit="km" aria-pressed="' + (match ? 'true' : 'false') + '">'
         + '<span class="tdist-ico" aria-hidden="true">' + c.icon + '</span>'
-        + '<span><span class="tdist-chip-label">' + c.label + '</span><span class="tdist-sub">' + sub + '</span></span>'
+        + '<span><span class="tdist-chip-label">' + chipLabel + '</span><span class="tdist-sub">' + sub + '</span></span>'
         + '</button>';
     }).join('');
 
@@ -139,7 +144,7 @@
       + '<div class="tdist-presets" role="group" aria-label="' + ((typeof window!=='undefined'&&window.globalT&&window.globalT('widget.tripDistance.quickDistance')!=='widget.tripDistance.quickDistance')?window.globalT('widget.tripDistance.quickDistance'):'Quick distance') + '">' + presets + '</div>'
       + (hideFooter ? '' : '<div class="tdist-footer">'
         + '<button type="button" class="tdist-cancel" id="' + id('cancel') + '">' + ((typeof window !== 'undefined' && window.globalT && window.globalT('common.cancel', 'Cancel')) || 'Cancel') + '</button>'
-        + '<button type="button" class="tdist-confirm" id="' + id('confirm') + '">Confirm</button>'
+        + '<button type="button" class="tdist-confirm" id="' + id('confirm') + '">' + _t('widget.tripDistance.confirm', 'Confirm') + '</button>'
       + '</div>')
     + '</div>';
   }
@@ -193,7 +198,7 @@
           var kmChip = Number(presetBtns[i].getAttribute('data-dist'));
           var chip = window._tripDistanceChips(activity).filter(function (c) { return c.km === kmChip; })[0];
           if (chip) {
-            sub.textContent = (unit === 'mi') ? chip.subMi : chip.subKm;
+            sub.textContent = unit === 'mi' ? chip.subMi : (chip.subKey ? _t(chip.subKey, chip.subKm) : chip.subKm);
           }
         }
       }
