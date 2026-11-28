@@ -207,7 +207,7 @@ function _openRailContextMenuAt(clientX, clientY) {
   menu.id = 'rail-ctx-menu';
   menu.className = 'rail-ctx-menu';
   menu.setAttribute('role', 'menu');
-  menu.setAttribute('aria-label', 'Sidebar buttons');
+  menu.setAttribute('aria-label', _t('preferences.sidebar.buttons', 'Sidebar buttons'));
 
   // Header row: title + an explicit ✕ close button (outside-click /
   // Escape already dismiss; the ✕ gives pointer users an in-menu affordance,
@@ -217,7 +217,7 @@ function _openRailContextMenuAt(clientX, clientY) {
 
   const title = document.createElement('div');
   title.className = 'rail-ctx-title';
-  title.textContent = 'Sidebar buttons';
+  title.textContent = _t('preferences.sidebar.buttons', 'Sidebar buttons');
   header.appendChild(title);
 
   const closeBtn = document.createElement('button');
