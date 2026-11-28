@@ -3204,9 +3204,17 @@
       out += '<button type="button" class="sr-poi-type-opt active" data-sr-poi-type-set="' + idEsc + '" data-sr-poi-type-val="__custom" role="menuitemradio" aria-checked="true" disabled>'
         + _poiTypeSvg('') + '<span>' + _esc(custom) + '</span></button>';
     }
-    for (var i = 0; i < types.length; i++) {
-      var t = types[i];
-      if (!t || t.key === 'location') continue;
+    // ORDERED BY NAME (user request 2026-11-27), in the reader's own language:
+    // the catalog's order is the map's legend, not a menu's. "Sin tipo" stays
+    // first because it is the empty choice, not a type.
+    var sorted = types.filter(function (t) { return t && t.key !== 'location'; }).slice()
+      .sort(function (a, b) {
+        var al = String(_t(a.labelKey, a.key)).toLowerCase();
+        var bl = String(_t(b.labelKey, b.key)).toLowerCase();
+        return al < bl ? -1 : (al > bl ? 1 : 0);
+      });
+    for (var i = 0; i < sorted.length; i++) {
+      var t = sorted[i];
       var on = !custom && poi.pointType === t.key;
       out += '<button type="button" class="sr-poi-type-opt' + (on ? ' active' : '') + '"'
         + ' data-sr-poi-type-set="' + idEsc + '" data-sr-poi-type-val="' + _esc(t.key) + '"'
@@ -3237,7 +3245,11 @@
     var distTxt = _poiDistanceFromBase(poi);
     var distHtml = distTxt ? '<span class="sr-poi-dist">' + _esc(distTxt) + '</span>' : '';
     var vis = _poiTypeVisual(poi);
-    return '<div class="sr-poi' + (editing ? ' is-editing' : '') + '" data-sr-poi-id="' + idEsc + '">'
+    // THE TYPE'S OWN COLOUR (user request 2026-11-27): the card's left line is
+    // tinted by what the place IS, so a list of places reads by kind before any
+    // label is parsed. Unknown/custom types keep the quiet neutral.
+    var tintKey = String(poi.pointType || '').replace(/[^a-z]/g, '');
+    return '<div class="sr-poi sr-poi--type-' + (tintKey || 'none') + (editing ? ' is-editing' : '') + '" data-sr-poi-id="' + idEsc + '">'
       + '<span class="sr-poi-ico' + (vis.tint ? ' is-tint-' + vis.tint : '') + '" aria-hidden="true">' + _srSvg(vis.svg, '📍') + '</span>'
       + '<div class="sr-poi-body">' + nameHtml
         + '<div class="sr-poi-meta">' + metaHtml + distHtml + '</div>'
