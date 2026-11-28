@@ -649,13 +649,73 @@ globalThis.tdInitRouteMoreMenu = function tdInitRouteMoreMenu(canvasEl) {
   if (!btn || !menu || btn._tdMoreWired) return;
   btn._tdMoreWired = true;
 
+  // ── The menu LEAVES the bar while it is open ──────────────────────────────
+  // PORTAL + FIXED (user report 2026-11-28: "the popover shows behind other
+  // elements of the screen"). The bar sits inside the WHERE section's own
+  // stacking context and inside cards that clip their overflow, so an
+  // absolutely-positioned panel was painted UNDER the map preview and the
+  // sections below it — no z-index inside that context can win, which is why
+  // raising the bar's z-index only ever half-fixed it. The panel is moved to
+  // <body> while open (the same fix the designer's preset popover documents)
+  // and put back when it closes, so its buttons keep their ids, their handlers
+  // and their place in the row.
+  var menuHome = { parent: menu.parentNode, next: menu.nextSibling };
+  // A panel that re-rendered while its menu was open would leave the old node
+  // on <body>: drop any orphan that is not THIS menu (this one is in the bar).
+  try {
+    var strays = document.querySelectorAll('body > #td-route-more-menu');
+    for (var si = 0; si < strays.length; si++) {
+      if (strays[si] !== menu && strays[si].parentNode) strays[si].parentNode.removeChild(strays[si]);
+    }
+  } catch (_) { /* no querySelectorAll → nothing to clean */ }
+
   function isOpen() {
     return menu.hidden === false;
+  }
+
+  function placeMenu() {
+    if (typeof btn.getBoundingClientRect !== 'function' || !menu.style) return;
+    var r = btn.getBoundingClientRect();
+    var vw = (typeof window !== 'undefined' && window.innerWidth) || 0;
+    var vh = (typeof window !== 'undefined' && window.innerHeight) || 0;
+    var w = menu.offsetWidth || 220;
+    var h = menu.offsetHeight || 0;
+    // Right-aligned to the ⋯, like the CSS version, but clamped INTO the
+    // viewport — a rail pinned to the right edge would otherwise push the panel
+    // off screen.
+    var left = Math.round(r.right - w);
+    if (left < 8) left = 8;
+    if (vw && left + w > vw - 8) left = Math.max(8, vw - w - 8);
+    var top = Math.round(r.bottom + 6);
+    // Flip above the opener when there is no room below it.
+    if (vh && h && top + h > vh - 8) top = Math.max(8, Math.round(r.top - h - 6));
+    menu.style.position = 'fixed';
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    menu.style.right = 'auto';
+    menu.style.bottom = 'auto';
+    menu.style.zIndex = '100200';
+  }
+
+  function restoreMenu() {
+    if (menu.style) {
+      menu.style.position = '';
+      menu.style.left = '';
+      menu.style.top = '';
+      menu.style.right = '';
+      menu.style.bottom = '';
+      menu.style.zIndex = '';
+    }
+    if (!menuHome || !menuHome.parent) return;
+    try {
+      if (menu.parentNode === document.body) menuHome.parent.insertBefore(menu, menuHome.next || null);
+    } catch (_) { /* keep it where it is — hidden, so it cannot be seen */ }
   }
 
   function closeMenu(refocus) {
     if (!isOpen()) return;
     menu.hidden = true;
+    restoreMenu();
     btn.setAttribute('aria-expanded', 'false');
     if (refocus && typeof btn.focus === 'function') btn.focus();
   }
@@ -663,6 +723,10 @@ globalThis.tdInitRouteMoreMenu = function tdInitRouteMoreMenu(canvasEl) {
   function openMenu() {
     if (btn.hidden) return;
     menu.hidden = false;
+    try {
+      if (menu.parentNode !== document.body && document.body) document.body.appendChild(menu);
+    } catch (_) { /* keep it in the bar — hidden-by-CSS is still better than nothing */ }
+    placeMenu();
     btn.setAttribute('aria-expanded', 'true');
     // Focus the first item that is actually offered, so the disclosure is a real
     // door for a keyboard user (and never lands on a hidden button).
@@ -671,6 +735,15 @@ globalThis.tdInitRouteMoreMenu = function tdInitRouteMoreMenu(canvasEl) {
       if (items[i].hidden) continue;
       if (typeof items[i].focus === 'function') items[i].focus();
       return;
+    }
+  }
+  // The bar (and the page under it) can scroll or resize while the panel is
+  // open: a fixed panel does not travel with its opener, so it is re-anchored.
+  function reanchor() { if (isOpen()) placeMenu(); }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('scroll', reanchor, true);
+    if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('resize', reanchor);
     }
   }
 
@@ -701,13 +774,21 @@ globalThis.tdInitRouteMoreMenu = function tdInitRouteMoreMenu(canvasEl) {
     }
   });
 
+  // The item action CLOSES the menu after the press lands (the comment on the
+  // menu's own listener explains the ordering); `_tdCloseMore` is also the seam
+  // tdSyncRouteMoreButton uses, so an item-set change can never hide the menu
+  // while leaving the portaled node on <body>.
+  menu._tdCloseMore = closeMenu;
+
   // A press anywhere else dismisses it — the popover is a transient surface.
+  // The MENU is part of "inside" now that it lives on <body>, not in the bar.
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('click', function (ev) {
       if (!isOpen()) return;
       var t = ev && ev.target;
       var wrap = btn.parentNode;
       if (wrap && t && typeof wrap.contains === 'function' && wrap.contains(t)) return;
+      if (t && typeof menu.contains === 'function' && menu.contains(t)) return;
       closeMenu(false);
     });
   }

@@ -11778,26 +11778,20 @@
     outline-offset: 2px;
   }
   .td-route-more-btn[hidden] { display: none; }
-  /* The bar LIFTS while its menu is open (user report 2026-11-27: the popover
-     rendered behind the rows below it). The menu's own z-index is meaningless
-     if the bar sits in a lower stacking context than the row after it, so the
-     region raises itself for as long as the disclosure is open. */
-  /* The bar LIFTS while its menu is open (user report 2026-11-27: the popover
-     "shows behind other elements"). 40 lost to the surfaces beside the bar — the
-     map canvas, the sidebar's sticky head, the sheet — so the menu's own 90 sat
-     inside a stacking context that was already underneath them. The bar now wins
-     that comparison and the menu sits one above it. */
-  .td-route-bar:has(.td-route-more-menu:not([hidden])) {
-    z-index: 400;
-  }
+  /* The menu is NOT in the bar's stacking context any more (user report
+     2026-11-28: "the popover shows behind other elements of the screen").
+     Raising the bar's z-index could never win that comparison — the map canvas,
+     the section cards and the sheet are different contexts entirely — so the
+     panel is portaled to <body> while open and anchored with `position: fixed`
+     (tdInitRouteMoreMenu). No `:has()` lift, no overflow to clip it. */
   .td-route-bar {
     overflow: visible;
   }
   .td-route-more-menu {
-    position: absolute;
-    right: 0;
-    top: calc(100% + 6px);
-    z-index: 401;
+    /* Fixed + viewport-anchored: the opener writes left/top/z-index on every
+       open, so the panel lands under the ⋯ button at any scroll position. */
+    position: fixed;
+    z-index: 100200;
     min-width: 214px;
     padding: 5px;
     display: flex;
