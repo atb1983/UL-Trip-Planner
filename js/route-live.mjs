@@ -194,7 +194,11 @@ export function routeLiveModel(input) {
   // claimed the morning's speed while the popover said "Stopped" — two paces for
   // one walk. The average survives only as the fallback for a host whose
   // GpsTrail has not loaded (and for the trip's check-in rate).
-  var givenPace = _num(src.paceKph);
+  // `null` means NOT MEASURED, and `_num(null)` is 0 — treating the two alike
+  // would print "Stopped" for a walk just starting and, worse, drop the ETA
+  // (the plan pace only covers an unknown pace, not a measured zero).
+  var givenPace = (src.paceKph === null || src.paceKph === undefined || src.paceKph === '')
+    ? null : _num(src.paceKph);
   if (givenPace != null && givenPace >= 0) {
     out.paceKph = givenPace;
     out.paceFrom = 'gps';
@@ -294,17 +298,14 @@ var _CSS = ''
   + 'border:1px solid rgba(6,182,212,0.4);background:rgba(6,182,212,0.14);color:#67e8f9}'
   + '.rl-follow[aria-pressed="true"]{background:rgba(6,182,212,0.34);color:#fff;border-color:rgba(6,182,212,0.75)}'
   + '.rl-follow:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  + '.rl-next{display:flex;align-items:center;gap:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08)}'
-  + '.rl-arrow{font-size:18px;line-height:1;color:var(--accent,#06b6d4);flex:0 0 auto}'
-  + '.rl-next-body{flex:1 1 auto;min-width:0}'
-  + '.rl-next-name{font-size:13px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-  + '.rl-next-meta{font-size:10.5px;color:var(--text-secondary,#94a3b8)}'
-  + '.rl-checkin{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:10px;cursor:pointer;font-family:inherit;'
-  + 'font-size:11px;font-weight:800;border:0;background:rgba(16,185,129,0.2);color:#a7f3d0}'
-  + '.rl-checkin:hover{background:rgba(16,185,129,0.32);color:#d1fae5}'
-  + '.rl-checkin:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  + '.rl-checkin[disabled]{opacity:0.45;cursor:not-allowed}'
-  + '.rl-undo{flex:0 0 auto;min-height:44px;padding:0 10px;border-radius:10px;cursor:pointer;font-family:inherit;'
+  // The CURRENT row IS the card (see routeLiveHudHtml): tinted, with the
+  // direction arrow where a row number would be. There is no second "next stop"
+  // block above the list — that was the same stop, drawn twice.
+  + '.rl-stop--current{background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.38);padding:6px 8px;margin:2px 0}'
+  + '.rl-stop--current .rl-stop-name{font-size:12.5px;color:var(--text-primary,#f8fafc)}'
+  + '.rl-stop-idx--arrow{width:20px;height:20px;font-size:13px;line-height:1;background:rgba(6,182,212,0.26);color:#a5f3fc}'
+  // ONE take-back for the walk, under the list it corrects.
+  + '.rl-undo{align-self:flex-start;min-height:36px;padding:0 10px;border-radius:8px;cursor:pointer;font-family:inherit;'
   + 'font-size:10.5px;font-weight:800;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);'
   + 'color:var(--text-secondary,#94a3b8)}'
   + '.rl-undo:hover{color:var(--text-primary,#f8fafc)}'
@@ -404,21 +405,21 @@ export function routeLiveHudHtml(t) {
     + '<span aria-hidden="true">◎</span> <span data-rl-follow-lbl>'
     + _esc(tt('at.routeLive.follow', 'Follow')) + '</span></button>'
     + '</div>'
-    + '<div class="rl-next" data-rl-next hidden>'
-    + '<span class="rl-arrow" data-rl-arrow aria-hidden="true">↑</span>'
-    + '<div class="rl-next-body">'
-    + '<div class="rl-next-name" data-rl-next-name>--</div>'
-    + '<div class="rl-next-meta" data-rl-next-meta></div>'
-    + '</div>'
-    + '<button type="button" class="rl-checkin" data-rl-checkin'
-    + ' aria-label="' + _esc(tt('at.routeLive.checkInAria', 'Check in at {name}')) + '">'
-    + _esc(tt('at.routeLive.checkIn', 'Check in')) + '</button>'
-    + '<button type="button" class="rl-undo" data-rl-undo hidden'
-    + ' aria-label="' + _esc(tt('at.routeLive.undoAria', 'Take back the last check-in')) + '">'
-    + _esc(tt('at.routeLive.undo', 'Take back')) + '</button>'
-    + '</div>'
+    // THE WALK'S ORDER, and the only place a stop is drawn. This HUD used to
+    // repeat the current stop: a "next stop" card above the list said
+    // "Ciudadreal · 832 m · Registrar" and row 1 of the list said the same thing
+    // with a second Registrar beside it (user report: "are refering to the same
+    // one … we only need 1 … we show the current, on our way to X, and we are
+    // able to say I'm here!, so we move to the next one".) The current ROW is
+    // now that card — direction arrow, distance, arrival, one action — and
+    // checking in moves the highlight to the next row.
     + '<div class="rl-stops" data-rl-stops role="list" aria-label="'
     + _esc(tt('at.routeLive.stopsAria', 'Stops in order')) + '"></div>'
+    // ONE take-back for the whole walk (the last record, stop or place), beside
+    // the list it corrects rather than beside the stop it happens to undo.
+    + '<button type="button" class="rl-undo rl-undo--list" data-rl-undo hidden'
+    + ' aria-label="' + _esc(tt('at.routeLive.undoAria', 'Take back the last check-in')) + '">'
+    + _esc(tt('at.routeLive.undo', 'Take back')) + '</button>'
     + '<div class="rl-pois" data-rl-pois hidden></div>'
     + '<p class="rl-status" data-rl-status role="status" aria-live="polite"></p>'
     + '</div>';
@@ -488,11 +489,6 @@ export function attachRouteLiveHud(opts) {
   var elRemain = q('[data-rl-remaining]');
   var elFollow = q('[data-rl-follow]');
   var elFollowLbl = q('[data-rl-follow-lbl]');
-  var elNext = q('[data-rl-next]');
-  var elArrow = q('[data-rl-arrow]');
-  var elNextName = q('[data-rl-next-name]');
-  var elNextMeta = q('[data-rl-next-meta]');
-  var elCheckIn = q('[data-rl-checkin]');
   var elUndo = q('[data-rl-undo]');
   var elPois = q('[data-rl-pois]');
   var elStops = q('[data-rl-stops]');
@@ -578,28 +574,6 @@ export function attachRouteLiveHud(opts) {
     setText(elRemain, model.remainingKm != null
       ? (String(model.remainingKm).replace('.', ',') + ' km') : '--');
 
-    if (elNext) {
-      setHidden(elNext, !model.next);
-      if (model.next) {
-        setText(elNextName, model.next.name || t('at.routeLive.nextStop', 'Next stop'));
-        var metaBits = [];
-        if (model.toNextM != null) metaBits.push(routeLiveDistanceLabel(model.toNextM));
-        if (model.remainingMin != null) {
-          metaBits.push(_fmt(t, 'at.routeLive.etaIn', 'arrival in {d}',
-            { d: routeLiveDurationLabel(model.remainingMin * 60000) }));
-        }
-        if (model.next.role === 'return') metaBits.push(t('at.routeLive.backToStart', 'back to the start'));
-        setText(elNextMeta, metaBits.join(' · '));
-        setText(elArrow, model.arrow || '↑');
-      }
-    }
-    if (elCheckIn) {
-      var canCheck = !!(model.next && model.next.index != null);
-      setDisabled(elCheckIn, !canCheck);
-      setAttr(elCheckIn, 'aria-label', model.next
-        ? _fmt(t, 'at.routeLive.checkInAria', 'Check in at {name}', { name: model.next.name || '' })
-        : t('at.routeLive.checkIn', 'Check in'));
-    }
     // The status line states ONE thing at a time. An action result holds it
     // briefly (STATUS_HOLD_MS), then the walk's own condition takes over: without
     // that expiry the first press froze the line forever, so the GPS-waiting
@@ -634,32 +608,37 @@ export function attachRouteLiveHud(opts) {
           var st = stops[sI];
           var isCur = st.state === 'current';
           var isDone = st.state === 'done';
-          var isLast = isDone && sI === model.lastDone;
           var stateTxt = isDone
             ? '\u2713 ' + t('widget.tripRoute.checkedIn', 'Checked in')
             : (isCur
               ? (model.hasFix ? t('widget.tripRoute.headingTo', 'Heading to') : t('widget.tripRoute.here', 'You are here'))
               : '');
-          var rowKm = (isCur && model.toNextM != null) ? routeLiveDistanceLabel(model.toNextM) : '';
+          // The CURRENT row is the card: where you are heading, how far, when
+          // you get there, and the one action that advances the walk.
+          var metaBits = [];
+          if (stateTxt) metaBits.push(stateTxt);
+          if (isCur && model.toNextM != null) metaBits.push(routeLiveDistanceLabel(model.toNextM));
+          if (isCur && model.remainingMin != null) {
+            metaBits.push(_fmt(t, 'at.routeLive.etaIn', 'arrival in {d}',
+              { d: routeLiveDurationLabel(model.remainingMin * 60000) }));
+          }
+          if (isCur && model.next && model.next.role === 'return') {
+            metaBits.push(t('at.routeLive.backToStart', 'back to the start'));
+          }
+          var rowMeta = metaBits.join(' \u00b7 ');
           sHtml += '<div class="rl-stop' + (isDone ? ' rl-stop--done' : (isCur ? ' rl-stop--current' : ' rl-stop--ahead'))
             + '" role="listitem" data-rl-stop="' + sI + '">'
-            + '<span class="rl-stop-idx" aria-hidden="true">' + (sI + 1) + '</span>'
+            + (isCur
+              ? '<span class="rl-stop-idx rl-stop-idx--arrow" aria-hidden="true">' + _esc(model.arrow || '\u2191') + '</span>'
+              : '<span class="rl-stop-idx" aria-hidden="true">' + (sI + 1) + '</span>')
             + '<span class="rl-stop-name">' + _esc(st.name || t('widget.tripRoute.stop', 'Stop')) + '</span>'
-            + ((stateTxt || rowKm)
-              ? '<span class="rl-stop-meta">'
-                + (stateTxt ? '<span class="rl-stop-state">' + _esc(stateTxt) + '</span>' : '')
-                + (rowKm ? '<span class="rl-stop-km">' + _esc(rowKm) + '</span>' : '')
-                + '</span>'
+            + (rowMeta
+              ? '<span class="rl-stop-meta"><span class="rl-stop-state">' + _esc(rowMeta) + '</span></span>'
               : '')
             + (isCur
               ? '<button type="button" class="rl-stop-btn" data-rl-stop-checkin="' + sI + '"'
                 + ' aria-label="' + _esc(_fmt(t, 'at.routeLive.checkInPlace', 'Check in at {name}', { name: st.name || '' })) + '">'
                 + _esc(t('widget.tripRoute.checkIn', 'Check in')) + '</button>'
-              : '')
-            + (isLast
-              ? '<button type="button" class="rl-stop-undo" data-rl-stop-undo="' + sI + '"'
-                + ' aria-label="' + _esc(_fmt(t, 'widget.tripRoute.undoCheckInAria', 'Undo the last check-in \u00b7 {name}', { name: st.name || '' })) + '">'
-                + _esc(t('at.routeLive.undo', 'Take back')) + '</button>'
               : '')
             + '</div>';
         }
@@ -773,12 +752,6 @@ export function attachRouteLiveHud(opts) {
   } else if (elFollow && typeof elFollow.addEventListener === 'function') {
     elFollow.addEventListener('click', function () { _setFollow(!follow); });
   }
-  if (elCheckIn && typeof elCheckIn.addEventListener === 'function') {
-    elCheckIn.addEventListener('click', function () {
-      if (!model || !model.next || model.next.index == null) return;
-      _checkIn({ kind: 'stop', index: model.next.index, name: model.next.name });
-    });
-  }
   if (elUndo && typeof elUndo.addEventListener === 'function') {
     // The map is where a mis-tap happens, so the map is where it is undone —
     // through the caller's seam, which removes the LAST record and saves it
@@ -806,16 +779,6 @@ export function attachRouteLiveHud(opts) {
         var rowIdx = parseInt(rowBtn.getAttribute('data-rl-stop-checkin'), 10);
         var rowStop = (model && Array.isArray(model.stops)) ? model.stops[isNaN(rowIdx) ? -1 : rowIdx] : null;
         if (rowStop && !rowStop.locked) _checkIn({ kind: 'stop', index: rowStop.index, name: rowStop.name });
-        return;
-      }
-      var undoBtn = target.closest('[data-rl-stop-undo]');
-      if (undoBtn) {
-        var undid = false;
-        try { undid = !!(typeof o.onUndo === 'function' && o.onUndo()); } catch (_) { undid = false; }
-        setText(elStatus, undid
-          ? t('at.routeLive.undone', '\u21b6 Check-in taken back')
-          : t('at.routeLive.undoFailed', 'Could not take the check-in back'));
-        render();
         return;
       }
       var btn = target.closest('[data-rl-poi]');
