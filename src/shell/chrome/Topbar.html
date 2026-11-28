@@ -154,6 +154,11 @@
     box-shadow: 0 0 6px var(--palette-critical, #ef4444) !important;
   }
 
+  #shell-topbar .topbar-brand .topbar-status-dot[data-status="off"] .topbar-status-dot-led {
+    background: rgba(148, 163, 184, 0.9) !important;
+    box-shadow: 0 0 6px rgba(148, 163, 184, 0.35) !important;
+  }
+
   /* Online is the quiet case: the dot already says it, so the word is
      suppressed. Offline/degraded print it next to the red/amber LED. */
   #shell-topbar .topbar-brand .topbar-status-dot[data-status="online"] .topbar-status-dot-label {

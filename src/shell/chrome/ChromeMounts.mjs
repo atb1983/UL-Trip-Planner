@@ -2998,6 +2998,7 @@ function globalMountFooter(container) {
   const _closeGpsPopover = function () {
     try {
       if (typeof document === 'undefined') return;
+      if (_gpsRefreshTimer) { try { clearInterval(_gpsRefreshTimer); } catch (_) {} _gpsRefreshTimer = null; }
       const pop = document.getElementById('footer-gps-popover');
       if (pop) {
         pop.setAttribute('hidden', '');
@@ -3710,6 +3711,7 @@ function globalMountFooter(container) {
     return st;
   };
   const _gpsListeners = new Set();
+  let _gpsRefreshTimer = null;
   const _gpsNotify = function () {
     const snap = _gpsEffective();
     _gpsListeners.forEach((fn) => { try { fn(snap); } catch (_) {} });
@@ -3824,7 +3826,11 @@ function globalMountFooter(container) {
       const st = _gpsGet();
       const label = _gpsStatusLabel(eff.status, eff.mock);
       if (dot) {
-        dot.setAttribute('data-status', eff.mock ? 'degraded' : (eff.status === 'connected' ? 'online' : (eff.status === 'searching' ? 'degraded' : 'offline')));
+        const dotStatus = eff.mock ? 'degraded'
+          : (eff.status === 'connected' ? 'online'
+            : (eff.status === 'searching' ? 'degraded'
+              : (eff.status === 'off' ? 'off' : 'offline')));
+        dot.setAttribute('data-status', dotStatus);
         const dotLabel = dot.querySelector('.topbar-status-dot-label');
         if (dotLabel) dotLabel.textContent = eff.mock ? 'GPS MOCK' : 'GPS';
       }
@@ -3942,6 +3948,14 @@ function globalMountFooter(container) {
       pop.style.left = Math.max(8, Math.min(rect.left, maxLeft)) + 'px';
       dot.setAttribute('aria-expanded', 'true');
       _updateGpsPopover();
+      if (_gpsRefreshTimer) { try { clearInterval(_gpsRefreshTimer); } catch (_) {} }
+      _gpsRefreshTimer = setInterval(function () {
+        try {
+          const p = document.getElementById('footer-gps-popover');
+          if (!p || p.hasAttribute('hidden')) { clearInterval(_gpsRefreshTimer); _gpsRefreshTimer = null; return; }
+          _updateGpsPopover();
+        } catch (_) {}
+      }, 15000);
     } catch (_) { /* best-effort */ }
   };
   try {
