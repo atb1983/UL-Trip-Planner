@@ -5911,7 +5911,9 @@ async function runTests() {
   // The toggle renders ON (POIs visible) and its handler flips the class, so the
   // stub starts where the markup leaves it — otherwise the "toggle" would read
   // as turning POIs on.
-  t.assert(/class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true" data-i18n="panel.map.show">Show<\/button>/.test(String(offSetup.slot.innerHTML)),
+  // The switch STATES the condition now (user request 2026-11-27: it should
+  // read "Mostrando"/"Showing"), so an ON switch is labelled Showing.
+  t.assert(/class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true" data-i18n="panel.map.showing">Showing<\/button>/.test(String(offSetup.slot.innerHTML)),
     'the Map markers switch renders ON (POIs visible by default)');
   offSetup.slot._els['#mp-toggle-pois'].classList.add('on');
   // The toggle handler stops propagation (it sits in a row of its own controls),
@@ -6248,7 +6250,7 @@ async function runTests() {
   await flushMap();
   var poiDefaultHtml = String(poiDefault.slot.innerHTML);
   var poiChip = poiDefault.slot._els['#mp-toggle-pois'];
-  t.assert(/class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true" data-i18n="panel.map.show">Show<\/button>/.test(poiDefaultHtml),
+  t.assert(/class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true" data-i18n="panel.map.showing">Showing<\/button>/.test(poiDefaultHtml),
     'with nothing stored, the switch opens ON (its own visible default)');
   t.equal(poiDefault.slot._els['#mp-poi-list'].style.display, '',
     '...and the list is not hidden on the way in');
@@ -6263,7 +6265,7 @@ async function runTests() {
   var poiOff = makeFilterWindow(POI_SEED, POI_STOPS, { td_map_pois_visible: false });
   await flushMap();
   var poiOffHtml = String(poiOff.slot.innerHTML);
-  t.assert(/class="mp-toggle-pois" id="mp-toggle-pois" aria-pressed="false" data-i18n="panel.map.hide">Hide<\/button>/.test(poiOffHtml),
+  t.assert(/class="mp-toggle-pois" id="mp-toggle-pois" aria-pressed="false" data-i18n="panel.map.hidden">Hidden<\/button>/.test(poiOffHtml),
     'a stored false paints the switch OFF in the markup itself (no flash of the wrong label)');
   t.equal(poiOff.slot._els['#mp-poi-list'].style.display, 'none',
     '...with the POI list already hidden');
@@ -6298,8 +6300,8 @@ async function runTests() {
   poiChip.fire('click', { preventDefault: function () {}, stopPropagation: function () {} });
   t.equal(poiChip.getAttribute('aria-pressed'), 'false',
     'one press switches the POIs off and says so');
-  t.equal(poiChip.textContent, 'Hide', '...naming the action the switch now performs');
-  t.equal(poiChip.getAttribute('data-i18n'), 'panel.map.hide',
+  t.equal(poiChip.textContent, 'Hidden', '...stating the condition it is now in');
+  t.equal(poiChip.getAttribute('data-i18n'), 'panel.map.hidden',
     '...and moving its i18n key with the label, so a later language change keeps the right one');
   t.equal(poiDefault.slot._els['#mp-poi-list'].style.display, 'none',
     '...hiding the list it governs');
@@ -6308,7 +6310,7 @@ async function runTests() {
   filterDrawn.length = 0;
   poiChip.fire('click', { preventDefault: function () {}, stopPropagation: function () {} });
   t.equal(poiChip.getAttribute('aria-pressed'), 'true', 'pressing again switches them back on');
-  t.equal(poiChip.getAttribute('data-i18n'), 'panel.map.show', '...with the Show key back');
+  t.equal(poiChip.getAttribute('data-i18n'), 'panel.map.showing', '...with the Showing key back');
   await flushMap();
   t.assert(drawnLats().indexOf('40.1') !== -1, '...and the pins come back');
   t.assert(poiDefault.storage.sets.length === 2
@@ -6345,10 +6347,10 @@ async function runTests() {
     'the label swap carries its dictionary key (a language change cannot desync them)');
   t.assert(!/localStorage[^\n]*td_map_pois_visible/.test(mpBootSrc),
     'no raw localStorage call for this key');
-  t.assert(/'panel\.map\.show' : 'panel\.map\.hide';/.test(mpBootSrc)
-    && /_t\(key, _poisVisible \? 'Show' : 'Hide'\)/.test(mpBootSrc)
+  t.assert(/'panel\.map\.showing' : 'panel\.map\.hidden';/.test(mpBootSrc)
+    && /_t\(key, _poisVisible \? 'Showing' : 'Hidden'\)/.test(mpBootSrc)
     && !/var _poisVisible = true;/.test(mpBootSrc),
-    'the Show/Hide copy comes from the dictionary, and the state is no longer hardcoded true');
+    'the Showing/Hidden copy comes from the dictionary, and the state is no longer hardcoded true');
 
   console.log('\n29d. A remembered OFF explains the empty POI tab — and leads back');
   // User request: "Make the remembered POI switch discoverable to the user who
@@ -7973,7 +7975,7 @@ async function runTests() {
   var markersOffFx = makeSidebarWindow({ td_map_pois_visible: false },
     { readOnly: true, waypoints: VIEWER_PLACES });
   var markersOffHtml = String(markersOffFx.slot.innerHTML);
-  t.assert(/class="mp-toggle-pois" id="mp-toggle-pois" aria-pressed="false" data-i18n="panel.map.hide">Hide<\/button>/.test(markersOffHtml),
+  t.assert(/class="mp-toggle-pois" id="mp-toggle-pois" aria-pressed="false" data-i18n="panel.map.hidden">Hidden<\/button>/.test(markersOffHtml),
     'a stored markers-OFF is applied in a viewer too (the switch paints OFF)');
   var markersOffList = markersOffFx.slot._els['#mp-poi-list'];
   t.equal(markersOffList ? markersOffList.style.display : null, 'none',

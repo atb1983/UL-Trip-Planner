@@ -1323,8 +1323,12 @@ import {
     if (btn) {
       if (btn.classList) btn.classList.toggle('on', _poisVisible);
       btn.setAttribute('aria-pressed', String(_poisVisible));
-      var key = _poisVisible ? 'panel.map.show' : 'panel.map.hide';
-      var label = _t(key, _poisVisible ? 'Show' : 'Hide');
+      // The switch STATES the current condition, it does not offer the action
+      // (user request 2026-11-27: "here it should say SHOWING or MOSTRANDO"):
+      // a pressed, on switch labelled "Mostrar" reads as an instruction to
+      // press it again, which is what turns the markers off.
+      var key = _poisVisible ? 'panel.map.showing' : 'panel.map.hidden';
+      var label = _t(key, _poisVisible ? 'Showing' : 'Hidden');
       btn.textContent = label;
       btn.setAttribute('data-i18n', key);
     }
@@ -2300,7 +2304,7 @@ import {
       + '<span class="mp-toggle-row-label" data-i18n="panel.map.mapMarkers">Map markers</span>'
       // Rendered from the REMEMBERED state, not a hardcoded ON: the chip is a
       // device preference now, so a mount has to paint where the user left it.
-      + '<button type="button" class="mp-toggle-pois' + (_poisVisible ? ' on' : '') + '" id="mp-toggle-pois" aria-pressed="' + String(_poisVisible) + '" data-i18n="' + (_poisVisible ? 'panel.map.show' : 'panel.map.hide') + '">' + (_poisVisible ? 'Show' : 'Hide') + '</button>'
+      + '<button type="button" class="mp-toggle-pois' + (_poisVisible ? ' on' : '') + '" id="mp-toggle-pois" aria-pressed="' + String(_poisVisible) + '" data-i18n="' + (_poisVisible ? 'panel.map.showing' : 'panel.map.hidden') + '">' + _escM(_poisVisible ? _t('panel.map.showing', 'Showing') : _t('panel.map.hidden', 'Hidden')) + '</button>'
       + '</div>'
       // Name search (user request): narrows the POI rows AND the POI pins as
       // you type. It is scoped to this TAB on purpose — it filters the POI

@@ -247,7 +247,12 @@
    head and the list it orders (the routes row lives in the sidebar column,
    which carries its own padding). */
 .sr-pois-pane .sr-sort-row {
-  padding: 2px 12px 6px;
+  /* Flush with the list and the cards (user request 2026-11-27: "remove the
+     left and right gaps") and one line, always: the three pills are short
+     words, so squeezing the row is worse than shrinking the label. */
+  padding: 2px 0 6px;
+  flex-wrap: nowrap;
+  gap: 4px;
 }
 
 .sr-pois-head-actions {

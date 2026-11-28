@@ -7778,6 +7778,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.poiAddFailed': 'Could not add the point of interest',
     'panel.map.renameHint': 'Double-click to rename',
     'panel.map.show': 'Show',
+    'panel.map.showing': 'Showing',
+    'panel.map.hidden': 'Hidden',
     'panel.map.hide': 'Hide',
     // The Map markers switch is REMEMBERED on this device, so a session can open
     // with the places already hidden. These three strings are the empty POI
@@ -20385,6 +20387,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.poiAddFailed': 'No se pudo añadir el punto de interés',
     'panel.map.renameHint': 'Doble clic para renombrar',
     'panel.map.show': 'Mostrar',
+    'panel.map.showing': 'Mostrando',
+    'panel.map.hidden': 'Oculto',
     'panel.map.hide': 'Ocultar',
     'panel.map.poisHiddenTitle': 'Los marcadores del mapa están apagados',
     'panel.map.poisHiddenDesc': 'Ocultaste tus lugares en una visita anterior: el interruptor Marcadores en el mapa se recuerda en este dispositivo, así que siguen fuera del mapa y de esta lista. Vuelve a activarlo para verlos de nuevo.',

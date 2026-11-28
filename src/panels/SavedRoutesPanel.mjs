@@ -3209,27 +3209,13 @@
   function _buildPoisPane() {
     var pois = _savedPois();
     var rows = _buildPoiListRows(pois);
-    // The library's two FILE doors (user request 2026-11-27): they act on the
-    // list, so they ride its own head beside the count — not the route options
-    // popover, whose actions are about routes.
-    var importLbl = _t('panel.savedRoutes.poiImport', 'Import places');
-    var exportLbl = _t('panel.savedRoutes.poiExport', 'Export places');
+
     return '<div class="sr-pois-pane" id="sr-pane-pois" data-sr-pane="pois"'
       + (_sidebarTab === 'pois' ? '' : ' hidden') + '>'
-      + '<div class="sr-pois-head">'
-        + '<span>' + _esc(_t('panel.savedRoutes.poisTitle', 'Your places')) + '</span>'
-        + '<span class="sr-pois-head-actions">'
-          + '<button type="button" class="sr-pois-act" id="sr-poi-import"'
-            + ' title="' + _esc(importLbl + ' — ' + _t('panel.savedRoutes.poiImportFormats', 'GeoJSON or GPX waypoints')) + '"'
-            + ' aria-label="' + _esc(_t('panel.savedRoutes.poiImportAria', 'Import saved places from a file')) + '">'
-            + _srSvg('upload', '\uD83D\uDCE5') + '</button>'
-          + '<button type="button" class="sr-pois-act" id="sr-poi-export"'
-            + ' title="' + _esc(exportLbl + ' — ' + _t('panel.savedRoutes.poiExportFormats', 'GeoJSON file')) + '"'
-            + ' aria-label="' + _esc(_t('panel.savedRoutes.poiExportAria', 'Export saved places to a file')) + '">'
-            + _srSvg('download', '\uD83D\uDCE4') + '</button>'
-          + '<span class="sr-pois-count">' + pois.length + '</span>'
-        + '</span>'
-      + '</div>'
+      // THE HEAD IS GONE (user request 2026-11-27). "Tus lugares", its import/
+      // export buttons and its count were a second toolbar for a pane whose own
+      // tabs already count the places; the file doors live in the filter
+      // popover above, beside the radius they belong with.
       // A place list you cannot search is a list you scroll (user request
       // 2026-11-27). Same bar the courses use, its own ids and its own state:
       // typing here narrows places only, and the radius options are the same
