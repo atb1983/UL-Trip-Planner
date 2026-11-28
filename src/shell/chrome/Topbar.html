@@ -171,8 +171,9 @@
   }
 
   /* Online is the quiet case: the dot already says it, so the word is
-     suppressed. Offline/degraded print it next to the red/amber LED. */
-  #shell-topbar .topbar-brand .topbar-status-dot[data-status="online"] .topbar-status-dot-label {
+     suppressed. Offline/degraded print it next to the red/amber LED.
+     GPS pill keeps its label visible so users can see GPS state at a glance. */
+  #shell-topbar .topbar-brand .topbar-status-dot[data-status="online"]:not(.topbar-gps-pill) .topbar-status-dot-label {
     display: none !important;
   }
 
