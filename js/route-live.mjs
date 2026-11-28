@@ -288,7 +288,22 @@ var _CSS = ''
   + 'background:rgba(15,23,42,0.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);'
   + 'box-shadow:0 10px 30px rgba(0,0,0,0.45);padding:10px 12px;color:var(--text-primary,#f8fafc);'
   + 'font-family:inherit;display:flex;flex-direction:column;gap:8px}'
-  + '.rl-top{display:flex;align-items:center;gap:10px}'
+  + '.rl-hud{will-change:transform}'
+  + '.rl-top{display:flex;align-items:center;gap:8px}'
+  + '.rl-grip,.rl-collapse{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;'
+  + 'justify-content:center;border-radius:10px;cursor:pointer;font-family:inherit;font-size:14px;line-height:1;'
+  + 'border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:var(--text-tertiary,#64748b)}'
+  // The grip drags, so the browser must not scroll the page instead.
+  + '.rl-grip{touch-action:none;cursor:grab;letter-spacing:0}'
+  + '.rl-grip:active{cursor:grabbing}'
+  + '.rl-grip:focus-visible,.rl-collapse:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.rl-follow:hover,.rl-grip:hover,.rl-collapse:hover{color:var(--text-primary,#f8fafc)}'
+  // Collapsed: the four numbers stay (and the grip, to move them); the list, the
+  // places and the status line go.
+  + '.rl-hud[data-rl-collapsed="1"] .rl-stops,'
+  + '.rl-hud[data-rl-collapsed="1"] .rl-pois,'
+  + '.rl-hud[data-rl-collapsed="1"] .rl-status,'
+  + '.rl-hud[data-rl-collapsed="1"] [data-rl-undo]{display:none}'
   + '.rl-stats{display:flex;flex:1 1 auto;gap:12px;min-width:0;overflow:hidden}'
   + '.rl-stat{display:flex;flex-direction:column;min-width:0;line-height:1.15}'
   + '.rl-k{font-size:9px;font-weight:800;letter-spacing:0.5px;text-transform:uppercase;color:var(--text-tertiary,#64748b)}'
@@ -388,8 +403,16 @@ function _esc(s) {
  */
 export function routeLiveHudHtml(t) {
   var tt = typeof t === 'function' ? t : function (_k, fb) { return fb == null ? '' : String(fb); };
-  return '<div class="rl-hud" data-rl-hud>'
+  return '<div class="rl-hud" data-rl-hud data-rl-collapsed="0">'
     + '<div class="rl-top">'
+    // MOVE IT (user request: "draggable left and right so we can move the
+    // position of the HUD"): a grip that takes pointer drags and arrow keys,
+    // because dragging a thing with your finger is the easy half and a keyboard
+    // needs its own door to the same preference.
+    + '<button type="button" class="rl-grip" data-rl-grip aria-label="'
+    + _esc(tt('at.routeLive.move', 'Move panel')) + '" title="'
+    + _esc(tt('at.routeLive.move', 'Move panel')) + '">'
+    + '<span aria-hidden="true">\u28ff</span></button>'
     + '<div class="rl-stats">'
     + '<span class="rl-stat"><span class="rl-k">' + _esc(tt('at.routeLive.elapsed', 'Out for')) + '</span>'
     + '<span class="rl-v" data-rl-elapsed>--</span></span>'
@@ -400,6 +423,12 @@ export function routeLiveHudHtml(t) {
     + '<span class="rl-stat"><span class="rl-k">' + _esc(tt('at.routeLive.remaining', 'Left')) + '</span>'
     + '<span class="rl-v" data-rl-remaining>--</span></span>'
     + '</div>'
+    // COLLAPSE / EXPAND: a live map on a phone is mostly map, and the numbers a
+    // walker checks mid-stride are the four at the top. Collapsed keeps that row
+    // (and the grip) and drops the list, the places and the status line.
+    + '<button type="button" class="rl-collapse" data-rl-collapse aria-expanded="true" aria-label="'
+    + _esc(tt('at.routeLive.collapse', 'Hide details')) + '">'
+    + '<span aria-hidden="true" data-rl-collapse-ico>\u25be</span></button>'
     + '<button type="button" class="rl-follow" data-rl-follow aria-pressed="false"'
     + ' aria-label="' + _esc(tt('at.routeLive.followAria', 'Follow my position on the map')) + '">'
     + '<span aria-hidden="true">◎</span> <span data-rl-follow-lbl>'
@@ -490,6 +519,9 @@ export function attachRouteLiveHud(opts) {
   var elFollow = q('[data-rl-follow]');
   var elFollowLbl = q('[data-rl-follow-lbl]');
   var elUndo = q('[data-rl-undo]');
+  var elHud = q('[data-rl-hud]') || root;
+  var elGrip = q('[data-rl-grip]');
+  var elCollapse = q('[data-rl-collapse]');
   var elPois = q('[data-rl-pois]');
   var elStops = q('[data-rl-stops]');
   var elStatus = q('[data-rl-status]');
@@ -507,6 +539,80 @@ export function attachRouteLiveHud(opts) {
   var timer = null;
   var unsub = null;
   var model = null;
+
+  // ── Layout preference: where the card sits, and whether it is folded ──
+  // A view preference, not app data: it belongs to the person looking at the
+  // map, survives a reload, and is stored through the ONE preference seam
+  // (`TripDialedStorage`, namespaced) when it is present. `x` is a FRACTION of
+  // the card's legal travel (-1 = hard left, 0 = centred, 1 = hard right), so a
+  // phone, a tablet and a wide desktop all keep the same intent.
+  var HUD_LAYOUT_KEY = 'routeHudLayout';
+  var layout = { x: 0, collapsed: false };
+  var drag = null;
+
+  function _layoutStore() {
+    try {
+      if (typeof window !== 'undefined' && window.TripDialedStorage) return window.TripDialedStorage;
+    } catch (_) {}
+    return null;
+  }
+  function _loadLayout() {
+    try {
+      var store = _layoutStore();
+      var saved = store && typeof store.get === 'function' ? store.get(HUD_LAYOUT_KEY, null) : null;
+      if (!saved && typeof window !== 'undefined' && window.localStorage) {
+        var raw = window.localStorage.getItem(HUD_LAYOUT_KEY);
+        saved = raw ? JSON.parse(raw) : null;
+      }
+      if (saved && typeof saved === 'object') {
+        if (typeof saved.x === 'number' && isFinite(saved.x)) layout.x = Math.max(-1, Math.min(1, saved.x));
+        layout.collapsed = saved.collapsed === true;
+      }
+    } catch (_) { /* a broken preference is not a broken map */ }
+  }
+  function _saveLayout() {
+    var v = { x: Math.round(layout.x * 1000) / 1000, collapsed: layout.collapsed === true };
+    try {
+      var store = _layoutStore();
+      if (store && typeof store.set === 'function') { store.set(HUD_LAYOUT_KEY, v); return; }
+    } catch (_) {}
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(HUD_LAYOUT_KEY, JSON.stringify(v));
+      }
+    } catch (_) {}
+  }
+  /** How far the card may travel each way, in px (it is centred by `margin:auto`). */
+  function _maxShift() {
+    try {
+      var hostW = Number(root && (root.clientWidth || root.offsetWidth)) || 0;
+      var cardW = Number(elHud && (elHud.offsetWidth || elHud.clientWidth)) || 0;
+      if (!hostW || !cardW) return 0;
+      return Math.max(0, (hostW - cardW) / 2);
+    } catch (_) { return 0; }
+  }
+  function _applyLayout() {
+    if (elHud) {
+      var px = Math.round(layout.x * _maxShift());
+      try { if (elHud.style) elHud.style.transform = 'translateX(' + px + 'px)'; } catch (_) {}
+      // Attribute, not a class: the state is asserted by tests and read by CSS,
+      // and both are happy without a DOM live-region of inline styles.
+      setAttr(elHud, 'data-rl-collapsed', layout.collapsed ? '1' : '0');
+    }
+    if (elCollapse) {
+      setAttr(elCollapse, 'aria-expanded', layout.collapsed ? 'false' : 'true');
+      setAttr(elCollapse, 'aria-label', layout.collapsed
+        ? t('at.routeLive.expand', 'Show details')
+        : t('at.routeLive.collapse', 'Hide details'));
+      var ico = (typeof elCollapse.querySelector === 'function') ? elCollapse.querySelector('[data-rl-collapse-ico]') : null;
+      setText(ico, layout.collapsed ? '\u25b8' : '\u25be');
+    }
+  }
+  function _nudge(delta) {
+    layout.x = Math.max(-1, Math.min(1, layout.x + delta));
+    _applyLayout();
+    _saveLayout();
+  }
   // When the last ACTION result ("✓ Checked in", a failed press) was put on the
   // status line. The line is also where the walk states its own condition —
   // "Waiting for a GPS fix…", "every stop checked in", "no route" — so an action
@@ -712,6 +818,9 @@ export function attachRouteLiveHud(opts) {
     if (follow && model.hasFix && typeof o.onCenter === 'function') {
       try { o.onCenter({ lat: Number(input.userPos.lat), lon: Number(input.userPos.lon) }); } catch (_) {}
     }
+    // Re-state the saved position: at mount the map may not have a width yet, so
+    // the fraction had nowhere to land. A render after that puts it back.
+    _applyLayout();
     return model;
   }
 
@@ -752,6 +861,61 @@ export function attachRouteLiveHud(opts) {
   } else if (elFollow && typeof elFollow.addEventListener === 'function') {
     elFollow.addEventListener('click', function () { _setFollow(!follow); });
   }
+  // ── move / fold the card ────────────────────────────────────────────
+  if (elCollapse && typeof elCollapse.addEventListener === 'function') {
+    elCollapse.addEventListener('click', function () {
+      layout.collapsed = !layout.collapsed;
+      _applyLayout();
+      _saveLayout();
+    });
+  }
+  function _onGripDown(ev) {
+    if (!ev) return;
+    drag = {
+      startX: Number(ev.clientX) || 0,
+      baseX: layout.x,
+      max: _maxShift() || 1
+    };
+    try { if (elHud && elHud.classList) elHud.classList.add('rl-hud--drag'); } catch (_) {}
+    // A drag must not also scroll the map or select the label.
+    try { ev.preventDefault(); } catch (_) {}
+  }
+  function _onPointerMove(ev) {
+    if (!drag || !ev) return;
+    var dx = (Number(ev.clientX) || 0) - drag.startX;
+    layout.x = Math.max(-1, Math.min(1, drag.baseX + (dx / drag.max)));
+    _applyLayout();
+  }
+  function _onPointerUp() {
+    if (!drag) return;
+    drag = null;
+    try { if (elHud && elHud.classList) elHud.classList.remove('rl-hud--drag'); } catch (_) {}
+    _saveLayout();
+  }
+  function _onGripKey(ev) {
+    var k = ev && ev.key;
+    var step = (ev && ev.shiftKey) ? 0.25 : 0.05;
+    if (k === 'ArrowLeft') _nudge(-step);
+    else if (k === 'ArrowRight') _nudge(step);
+    else if (k === 'Home') { layout.x = 0; _applyLayout(); _saveLayout(); }
+    else return;
+    try { ev.preventDefault(); } catch (_) {}
+  }
+  if (elGrip && typeof elGrip.addEventListener === 'function') {
+    elGrip.addEventListener('pointerdown', _onGripDown);
+    elGrip.addEventListener('keydown', _onGripKey);
+  }
+  // The pointer leaves the grip as soon as the hand moves, so the move and the
+  // release are watched on the document for the length of the drag.
+  try {
+    if (doc && typeof doc.addEventListener === 'function') {
+      doc.addEventListener('pointermove', _onPointerMove);
+      doc.addEventListener('pointerup', _onPointerUp);
+    }
+  } catch (_) {}
+  var _onResize = function () { _applyLayout(); };
+  try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', _onResize); } catch (_) {}
+
   if (elUndo && typeof elUndo.addEventListener === 'function') {
     // The map is where a mis-tap happens, so the map is where it is undone —
     // through the caller's seam, which removes the LAST record and saves it
@@ -836,7 +1000,9 @@ export function attachRouteLiveHud(opts) {
   }
   try { if (doc && typeof doc.addEventListener === 'function') doc.addEventListener('visibilitychange', _onVisibility); } catch (_) {}
 
+  _loadLayout();
   render();
+  _applyLayout();
   var tickMs = _num(o.tickMs);
   if (tickMs !== 0) {
     timer = setInterval(function () {
@@ -849,6 +1015,13 @@ export function attachRouteLiveHud(opts) {
     if (timer) { try { clearInterval(timer); } catch (_) {} timer = null; }
     if (unsub) { try { unsub(); } catch (_) {} unsub = null; }
     try { if (doc && typeof doc.removeEventListener === 'function') doc.removeEventListener('visibilitychange', _onVisibility); } catch (_) {}
+    try {
+      if (doc && typeof doc.removeEventListener === 'function') {
+        doc.removeEventListener('pointermove', _onPointerMove);
+        doc.removeEventListener('pointerup', _onPointerUp);
+      }
+    } catch (_) {}
+    try { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', _onResize); } catch (_) {}
     _releaseWake();
   }
 

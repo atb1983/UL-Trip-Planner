@@ -72,7 +72,10 @@
 // stops, live pace). An installed worker kept answering `/js/route-live.mjs`
 // with the FIRST build, so the panel still rendered `Registrar en {name}` and a
 // plain emoji per place while the source had already fixed both (user report).
-var CACHE_VERSION = '2026-11-28a';    // bump: publish the on-route HUD to installed workers
+// 2026-11-28b — the HUD changed shape again (one current-stop row, a grip to
+// move it and a fold toggle). A worker serving 2026-11-28a still answers
+// `/js/route-live.mjs` with the build that had the duplicated "next stop" card.
+var CACHE_VERSION = '2026-11-28b';    // bump: publish the reshaped HUD
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches

@@ -37,6 +37,7 @@ function fakeEl(label) {
     innerHTML: '',
     hidden: false,
     disabled: false,
+    style: {},
     attrs: {},
     listeners: {},
     setAttribute(k, v) {
@@ -177,7 +178,7 @@ run('labels: durations, distances and the arrival clock', () => {
 run('markup: every live value has a hook, and the current stop is drawn ONCE', () => {
   const t = (k, fb) => fb;   // English fallbacks are the source strings
   const html = routeLiveHudHtml(t);
-  ['elapsed', 'pace', 'eta', 'remaining', 'follow', 'stops', 'pois', 'undo', 'status']
+  ['elapsed', 'pace', 'eta', 'remaining', 'follow', 'stops', 'pois', 'undo', 'status', 'grip', 'collapse']
     .forEach((hook) => assert.ok(html.includes('data-rl-' + hook), 'missing hook ' + hook));
   // ONE surface for the stop being walked to (user report: the "next stop" card
   // and row 1 of the list named the same stop and offered two Registrar
@@ -326,7 +327,8 @@ run('wiring: a place chip centres the map and never checks anything in', () => {
 run('i18n: every route-live string exists in English AND Spanish', () => {
   const dict = fs.readFileSync(path.join(__dirname, 'i18n-dict.mjs'), 'utf8');
   const keys = ['elapsed', 'pace', 'eta', 'remaining', 'follow', 'following', 'followAria',
-    'checkIn', 'checkInAria', 'checkInPlace', 'centerOnPlace', 'nextStop', 'etaIn', 'backToStart',
+    'checkIn', 'checkInAria', 'checkInPlace', 'centerOnPlace', 'move', 'collapse', 'expand',
+    'nextStop', 'etaIn', 'backToStart',
     'complete', 'noFix', 'noRoute', 'checkedIn', 'checkInFailed'];
   keys.forEach((k) => {
     const hits = dict.split("'at.routeLive." + k + "':").length - 1;
@@ -351,6 +353,74 @@ run('model: the GPS track is the pace, so a walker with no check-in still moves'
   assert.ok(walking.remainingMin > 0 && walking.etaMs > NOW, 'so the ETA exists and advances');
   const stillStanding = routeLiveModel(Object.assign({ walkedM: 9, walkedMs: 18 * 60000 }, base));
   assert.strictEqual(stillStanding.paceKph, null, 'jitter-sized movement is not a pace');
+});
+
+run('layout: the card folds, and it can be dragged out of the way', () => {
+  const { root, map } = fakeRoot();
+  const saved = [];
+  const prev = globalThis.window;
+  const handlers = {};
+  const doc = {
+    addEventListener: (type, fn) => { (handlers[type] = handlers[type] || []).push(fn); },
+    removeEventListener: (type, fn) => {
+      handlers[type] = (handlers[type] || []).filter((f) => f !== fn);
+    },
+    fire: (type, ev) => (handlers[type] || []).forEach((f) => f(ev))
+  };
+  globalThis.window = {
+    TripDialedStorage: { get: () => null, set: (k, v) => saved.push({ k, v }) },
+    addEventListener: () => {},
+    removeEventListener: () => {}
+  };
+  try {
+    const hud = attachRouteLiveHud({
+      root: root,
+      doc: null,
+      document: doc,
+      tickMs: 0,
+      now: () => NOW,
+      getState: () => ({ waypoints: WAYPOINTS, progress: progressStub(), tripStartMs: NOW - 60000 })
+    });
+    const hudEl = map['[data-rl-hud]'];
+    // The card is centred by margin:auto, so its legal travel is what is left of
+    // the map on either side.
+    root.clientWidth = 600;
+    hudEl.offsetWidth = 300;
+    const grip = map['[data-rl-grip]'];
+    const collapse = map['[data-rl-collapse]'];
+    assert.ok(grip && collapse, 'the card carries a grip and a fold toggle');
+
+    // ── fold ──
+    assert.strictEqual(hudEl.getAttribute('data-rl-collapsed'), '0', 'open to begin with');
+    assert.strictEqual(collapse.getAttribute('aria-expanded'), 'true');
+    collapse.fire('click', { target: collapse });
+    assert.strictEqual(hudEl.getAttribute('data-rl-collapsed'), '1', 'the fold hides the list');
+    assert.strictEqual(collapse.getAttribute('aria-expanded'), 'false', 'and says so');
+    assert.strictEqual(saved[saved.length - 1].v.collapsed, true, 'the fold is remembered');
+    collapse.fire('click', { target: collapse });
+    assert.strictEqual(hudEl.getAttribute('data-rl-collapsed'), '0', 'and opens again');
+
+    // ── drag ──
+    grip.fire('pointerdown', { clientX: 100, preventDefault: () => {} });
+    // The hand leaves the grip immediately: the move is watched on the document.
+    doc.fire('pointermove', { clientX: 250 });
+    assert.strictEqual(hudEl.style.transform, 'translateX(150px)', 'dragged to the edge it was pulled to');
+    doc.fire('pointerup', {});
+    assert.strictEqual(saved[saved.length - 1].v.x, 1, 'and the offset is kept as a fraction of the travel');
+
+    // ── keyboard ──
+    grip.fire('keydown', { key: 'ArrowLeft', preventDefault: () => {} });
+    assert.strictEqual(hudEl.style.transform, 'translateX(143px)', 'an arrow nudges it left');
+    grip.fire('keydown', { key: 'Home', preventDefault: () => {} });
+    assert.strictEqual(hudEl.style.transform, 'translateX(0px)', 'Home re-centres it');
+    assert.strictEqual(saved[saved.length - 1].v.x, 0, 'and that is remembered too');
+
+    hud.destroy();
+    assert.strictEqual((handlers.pointermove || []).length, 0, 'a destroyed HUD stops watching the pointer');
+  } finally {
+    if (prev === undefined) delete globalThis.window;
+    else globalThis.window = prev;
+  }
 });
 
 run('handle: the HUD exposes the node it lives in, so a host can spot a stale one', () => {
