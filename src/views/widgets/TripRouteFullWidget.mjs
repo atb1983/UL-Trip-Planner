@@ -1001,10 +1001,25 @@
       // 2026-11-27: "unify the map preview route's symbols"), numbered by the
       // route's own stop count so the panel's last chip never says "2" on a
       // five-stop trip.
-      var stopCount = (stops && stops.length) ? stops.length : 0;
+      // `stops` here is the WHOLE chain (origin, middles, destination) — the
+      // shared resolver returns every located waypoint with its role — so the
+      // destination's ordinal is the LAST stop's own ordinal, not one past the
+      // number of stops (user report 2026-11-28: "the last waypoint shows as 4
+      // instead of 3" on a three-stop out-and-back). Ordinals are chain
+      // positions (`index + 1`), so the maximum wins over the array length when
+      // an unlocatable stop was dropped.
+      var endOrdinal = 0;
+      if (stops && stops.length) {
+        for (var sxi = 0; sxi < stops.length; sxi++) {
+          if (stops[sxi] && typeof stops[sxi].index === 'number') {
+            endOrdinal = Math.max(endOrdinal, stops[sxi].index + 1);
+          }
+        }
+        if (!endOrdinal) endOrdinal = stops.length;
+      }
       drawn = ml.renderMiniRouteMap({
         host: host, points: points, stops: enrichedStops, fitPadding: [16, 16], weight: 4,
-        startLabel: 1, endLabel: stopCount ? (stopCount + 1) : 2,
+        startLabel: 1, endLabel: endOrdinal || 2,
         interactive: true,
         // Forwarded VERBATIM: the rule's answer is already a line index (-1 for
         // "no split"), and the shared drawing seam decides whether a given index
