@@ -12186,6 +12186,20 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // advice row's label is "<lead> \u00B7 <what>": the visible line opens on
       // the meal's own emoji (or the kind's stroke mark) and the lead word is
       // gone, while the row's accessible name still states it.
+      // MISSED, NOT MERELY PAST (user request 2026-11-28: "if we miss it we
+      // should indicate it"). A recommendation whose time went by unlogged is a
+      // gap in the day's fuel, and the log says nothing about it — the dimmed
+      // "is-past" line reads as history like every other passed row. It turns
+      // amber and says Missed, but it STAYS a button: a late log is a real
+      // record (a walker who ate it 40 minutes late is not a liar), and logging
+      // clears the mark. The grace window keeps the recommendation that came due
+      // two minutes ago from being called missed while it is being answered.
+      var MISSED_AFTER_MS = 20 * 60000;
+      var adviceMissed = !!adviceLogKey && !adviceDone && rowPast
+        && (nowMs - Number(row.at)) > MISSED_AFTER_MS;
+      var missedWord = _atT('at.timeline.missed', 'Missed');
+      // `rowCls` was built above this point, so the state is appended here.
+      if (adviceMissed) rowCls += ' is-missed';
       var adviceLead = '';
       var adviceText = label;
       var adviceIcon = '';
@@ -12263,6 +12277,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
               ? '<span class="sr-only">' + escapeHtml(adviceLead) + '</span> ' : '')
               + escapeHtml(adviceText)
             : escapeHtml(label))
+          + (adviceMissed
+            ? ' <span class="at-tl-missed">' + escapeHtml(missedWord) + '</span>'
+            : '')
           + (rowDone || adviceDone ? ' <span class="at-tl-check" aria-hidden="true">\u2713</span>' : '')
           // UNDO A CHECK-IN FROM ITS OWN RECORD (user request 2026-11-27: "allow
           // me to undo the action"). The `Registrado en · X` row IS the record,
@@ -12294,7 +12311,8 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
             + ' data-at-tl-intake="' + escapeHtml(adviceLogKey) + '"'
             + ' aria-pressed="false"'
-            + ' aria-label="' + escapeHtml(label + ' \u2014 ' + _atT('at.timeline.logIntake', 'Log as taken')) + '">'
+            + ' aria-label="' + escapeHtml((adviceMissed ? missedWord + ' \u00B7 ' : '')
+              + label + ' \u2014 ' + _atT('at.timeline.logIntake', 'Log as taken')) + '">'
             + innerHtml + '</button>')
         : ((rowDoor && !readOnlyLog)
           ? '<button type="button" class="' + rowCls + ' at-tl-row-action at-tl-row-door"'
