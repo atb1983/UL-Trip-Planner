@@ -675,30 +675,26 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       var api = (typeof window !== 'undefined') ? window.TripDialedGps : null;
       if (!api || typeof api.subscribe !== 'function') return;
       var apply = function () {
-        // DRAW FIRST. A READ-ONLY map is a VIEWER, and the walked path is the main
-        // thing it is for; this used to return before drawing, so a trip's full
-        // map opened from a live trip (readOnly: true) showed the planned route
-        // and never the trail collected since the trip started (user report:
-        // "map view is not drawing the user location's path since the app
-        // started"). It starts no recorder of its own: recording belongs to the
-        // trip (js/gps-trail.mjs + ChromeMounts), this only draws what that
-        // already stored. Kept OUTSIDE the POI-distance work below, which is an
-        // enrichment and must never be able to swallow the trail.
-        if (_readOnlyMode) {
-          try { _renderTrailFromFixes(); } catch (_) {}
-        }
+        // DRAW FIRST, on every fix and on every map: the walked path is the main
+        // thing a live map is for, and on a READ-ONLY map (a trip's full map is
+        // readOnly: true) it is the only thing that moves. This used to return
+        // before drawing, so that map showed the planned route and never the
+        // trail collected since the trip started (user report: "map view is not
+        // drawing the user location's path since the app started").
+        //
+        // Recording is NOT this panel's job: the shell appends every fix for a
+        // running trip (ChromeMounts -> GpsTrail.appendFix). The branch that used
+        // to start a second recorder here called `_toggleGpsTrail`, which is
+        // declared inside `bindEvents` — a ReferenceError the catch below
+        // swallowed, so it silently did nothing on every mount.
+        try { _renderTrailFromFixes(); } catch (_) {}
+        // An enrichment, wrapped on its own so it can never swallow the trail.
         try {
           var now = Date.now();
           if (now - _poiUserDistLast > 15000) {
             _poiUserDistLast = now;
             _refreshPoiUserDistances();
           }
-        } catch (_) {}
-        if (_readOnlyMode) return;
-        try {
-          var allowed = (typeof api.isTripRecordingAllowed === 'function') ? !!api.isTripRecordingAllowed() : false;
-          if (allowed && !_gpsTrailOn) _toggleGpsTrail(true, { silent: true });
-          else if (!allowed && _gpsTrailOn) _toggleGpsTrail(false, { silent: true });
         } catch (_) {}
       };
       _trailAutoUnsub = api.subscribe(function () { apply(); });
@@ -5800,14 +5796,20 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     if (!root || !props) return null;
     var o = opts || {};
     var allowFollow = o.allowFollow !== false;
+    // The caller's props are a LIVE view: a mounted HUD outlives a trip edit, and
+    // it used to keep the snapshot it was mounted with, so a re-routed trip kept
+    // listing the stops it started with. `setProps` swaps them and re-renders —
+    // no remount, which would drop focus from the button just pressed.
+    var liveProps = props;
+    var handle;
     try {
-      return attachRouteLiveHud({
+      handle = attachRouteLiveHud({
         root: root,
         t: _t,
         document: (typeof document !== 'undefined') ? document : null,
         gps: (typeof window !== 'undefined') ? window.TripDialedGps : null,
         allowFollow: allowFollow,
-        getState: function () { return _routeLiveState(props); },
+        getState: function () { return _routeLiveState(liveProps); },
         onCenter: allowFollow ? function (pos) {
           // Centre through the panel's own Leaflet instance: the map is a
           // singleton owned by mapLeaflet.js, and the user's dot is on it.
@@ -5818,8 +5820,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
             if (typeof mi.setView === 'function') mi.setView([pos.lat, pos.lon], zoom, { animate: true });
           } catch (_) {}
         } : null,
-        onCheckIn: function (target) { return _routeLiveCheckIn(props, target); },
-        onUndo: function () { return _routeLiveUndo(props); },
+        onCheckIn: function (target) { return _routeLiveCheckIn(liveProps, target); },
+        onUndo: function () { return _routeLiveUndo(liveProps); },
         // The canonical place identity, read from the shared catalog the pins
         // themselves use — one glyph/tint per point type, never a private map.
         placeIcon: function (key, size) { return _mpTypeSvg(key, size || 15); },
@@ -5829,6 +5831,13 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         }
       });
     } catch (_) { return null; }
+    if (handle) {
+      handle.setProps = function (next) {
+        if (next && typeof next === 'object') liveProps = next;
+        try { handle.render(); } catch (_) {}
+      };
+    }
+    return handle;
   }
 
   function _mountRouteLiveHud() {

@@ -187,16 +187,21 @@ export function routeLiveModel(input) {
   if (start == null) start = _num(src.since);
   if (start != null && start > 0 && now >= start) out.elapsedMs = now - start;
 
-  // Pace answers "how fast am I going NOW". The live GPS TRACK is that answer:
-  // the distance between successive fixes over the time those fixes took, so a
-  // walker who has not checked in yet still sees a moving number (user report:
-  // "the user is moving but here the pace keeps being the same" — with no
-  // check-in the old figure had nothing to measure and the ETA sat on the plan
-  // rate). The check-in distance over the whole trip is the FALLBACK, because
-  // it cannot change until the next stop.
+  // Pace answers "how fast am I going NOW". The caller's `paceKph` WINS when it
+  // states one: `GpsTrail.currentPaceKph` is the single owner of that number
+  // (a 3-minute window), and it is what the footer GPS popover shows. The HUD's
+  // own track below is a session AVERAGE, so after a 20-minute stop it still
+  // claimed the morning's speed while the popover said "Stopped" — two paces for
+  // one walk. The average survives only as the fallback for a host whose
+  // GpsTrail has not loaded (and for the trip's check-in rate).
+  var givenPace = _num(src.paceKph);
+  if (givenPace != null && givenPace >= 0) {
+    out.paceKph = givenPace;
+    out.paceFrom = 'gps';
+  }
   var walkedM = _num(src.walkedM);
   var walkedMs = _num(src.walkedMs);
-  if (walkedM != null && walkedMs != null && walkedM >= 20 && walkedMs >= 60000) {
+  if (out.paceKph == null && walkedM != null && walkedMs != null && walkedM >= 20 && walkedMs >= 60000) {
     out.paceKph = (walkedM / 1000) / (walkedMs / 3600000);
     out.paceFrom = 'track';
   }
@@ -249,8 +254,11 @@ export function routeLiveDurationLabel(ms) {
 export function routeLiveDistanceLabel(m) {
   var n = Number(m);
   if (!isFinite(n) || n < 0) return '';
-  if (n < 1000) return Math.round(n) + ' m';
-  return (Math.round((n / 1000) * 10) / 10).toFixed(1).replace('.', ',') + ' km';
+  // Round to the METRE first, then pick the unit: 999.6 m used to print as
+  // "1000 m" — a kilometre dressed as metres — because the unit was chosen from
+  // the unrounded number.
+  if (Math.round(n) < 1000) return Math.round(n) + ' m';
+  return (Math.round(n / 100) / 10).toFixed(1).replace('.', ',') + ' km';
 }
 
 /** Clock label for an instant (the ETA). Empty when the model has none. */
@@ -416,6 +424,22 @@ export function routeLiveHudHtml(t) {
     + '</div>';
 }
 
+/**
+ * The walker's pace RIGHT NOW — `GpsTrail.currentPaceKph`, the one owner of that
+ * number (a 3-minute window over the recorded fixes, 0 when standing still).
+ * `null` means "not measured", never "zero": the HUD falls back to its own
+ * track average, and to "--" when that has nothing either.
+ */
+function _livePaceKph() {
+  try {
+    if (typeof window === 'undefined') return null;
+    var GT = window.GpsTrail;
+    if (!GT || typeof GT.currentPaceKph !== 'function') return null;
+    var kph = GT.currentPaceKph();
+    return (typeof kph === 'number' && isFinite(kph)) ? kph : null;
+  } catch (_) { return null; }
+}
+
 function _injectCss(doc) {
   try {
     if (!doc || !doc.head || typeof doc.createElement !== 'function') return;
@@ -527,14 +551,19 @@ export function attachRouteLiveHud(opts) {
       // The ORDER: ids/names resolved by the caller through the check-in store.
       stopIds: state.stopIds,
       stopNames: state.stopNames,
+      // The ONE pace (GpsTrail's window), so this HUD and the footer popover
+      // cannot state two speeds for the same walk.
+      paceKph: _livePaceKph(),
       walkedM: trackM,
       walkedMs: (trackStartMs != null && trackM > 0) ? (now() - trackStartMs) : null
     };
     model = routeLiveModel(input);
 
     setText(elElapsed, model.elapsedMs != null ? routeLiveElapsedLabel(model.elapsedMs) : '--');
-    setText(elPace, model.paceKph != null
-      ? (Math.round(model.paceKph * 10) / 10).toFixed(1).replace('.', ',') + ' km/h' : '--');
+    setText(elPace, model.paceKph === 0
+      ? t('shell.gps.stopped', 'Stopped')
+      : (model.paceKph != null
+        ? (Math.round(model.paceKph * 10) / 10).toFixed(1).replace('.', ',') + ' km/h' : '--'));
     if (elPace) setAttr(elPace, 'data-rl-pace-src', model.paceFrom || '');
     setText(elEta, model.etaMs ? routeLiveClockLabel(model.etaMs) : '--');
     setText(elRemain, model.remainingKm != null
