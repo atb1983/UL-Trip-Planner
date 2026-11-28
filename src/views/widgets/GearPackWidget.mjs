@@ -9131,7 +9131,15 @@ function mountGearPackWidget(slotEl, props) {
           // has no match object): without them the packed placeholder weighed 0 g
           // and was filed under Essentials instead of Cook & Hydration > Food.
           weight: _planFacts ? _planFacts.weight : undefined,
-          sub: _planFacts ? _planFacts.sub : undefined,
+          // The row's OWN stated subcategory when it has one (a kit
+          // recommendation filed through the taxonomy carries it), so the ghost
+          // is stored in the same sub the row displays instead of losing it and
+          // having the packed row re-file itself by layer (user report
+          // 2026-11-28: "it changes to essentials category when packing").
+          sub: _planFacts ? _planFacts.sub
+            : ((matchItem && matchItem.subcategory)
+              ? String(String(matchItem.subcategory).split(';')[0]).split('>').pop().trim() || undefined
+              : undefined),
           servings: _planFacts ? _planFacts.qty : undefined,
           icon: _planFacts ? _planFacts.icon : undefined,
           must: matchItem && matchItem._must === true,
@@ -12877,19 +12885,27 @@ function mountGearPackWidget(slotEl, props) {
         }
         // The labels the plan can derive, so a row it no longer asks for is still
         // recognised as the plan's row rather than as user gear with a similar name.
-        var planBases = [
-          _tGp('widget.gearPack.waterCarry', 'Water Carry'),
-          _tGp('widget.gearPack.foodRations', 'Food Rations'),
-          _tGp('widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'),
-          _tGp('widget.gearPack.petWater', 'Pet Water'),
-          _tGp('widget.gearPack.petFood', 'Pet Food')
+        var planBasePairs = [
+          ['widget.gearPack.waterCarry', 'Water Carry'],
+          ['widget.gearPack.foodRations', 'Food Rations'],
+          ['widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'],
+          ['widget.gearPack.petWater', 'Pet Water'],
+          ['widget.gearPack.petFood', 'Pet Food']
         ];
+        var planBases = planBasePairs.map(function (p) { return _tGp(p[0], p[1]); });
+        // A row stored under the OTHER language's label is the same base: the
+        // name in the checklist was written by whichever build was running, and
+        // a locale switch must not turn a plan row into "the user's own gear"
+        // that the collapse below may never touch (see `_hydPlanBaseKeys` in
+        // GearPackCore). Both spellings answer with the LOCALIZED base, so
+        // `desired` / `byBase` stay keyed by one string.
         function baseOf(key) {
           var k = String(key || '');
           if (!k) return null;
-          for (var bi = 0; bi < planBases.length; bi++) {
-            var b = String(planBases[bi] || '');
-            if (b && k.indexOf(b) === 0) return b;
+          for (var bi = 0; bi < planBasePairs.length; bi++) {
+            var loc = String(planBases[bi] || '');
+            var en = String(planBasePairs[bi][1] || '');
+            if ((loc && k.indexOf(loc) === 0) || (en && k.indexOf(en) === 0)) return loc || en;
           }
           return null;
         }

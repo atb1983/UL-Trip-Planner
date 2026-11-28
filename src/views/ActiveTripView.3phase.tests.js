@@ -249,3 +249,73 @@ assert(JSON.parse(ctx.store.td_active_trip_confirm_state).packedComplete === fal
 }
 
 process.stdout.write('All focused three-phase Active Trip tests passed.\n');
+
+// ── Pre-departure briefing: severity order + translated reasons ──────────
+// User request 2026-11-28: "order by severity and also make sure we translate
+// everything". The card led with a MED bright-moon advisory and buried a −28
+// route gap at the bottom, and both reason lines printed in English inside a
+// Spanish UI. Both behaviours are one function each, so they are tested here
+// rather than through the whole hazard pipeline.
+{
+  const bctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'mod', durationDays: 1 });
+  const sortBySeverity = bctx.sandbox._atSortBySeverity;
+  assert(typeof sortBySeverity === 'function', 'the briefing sorts rows through one severity helper');
+  const sorted = sortBySeverity([
+    { id: 'moon', severity: 'med' },
+    { id: 'pace', severity: 'high' },
+    { id: 'weight', severity: 'med' },
+    { id: 'untiered' },
+    { id: 'rain', severity: 'high' }
+  ]).map((row) => row.id);
+  assert(sorted.join(',') === 'pace,rain,moon,weight,untiered',
+    'HIGH rows lead, then MED, then untiered — stable inside a tier (got ' + sorted.join(',') + ')');
+
+  const dedWhy = bctx.sandbox._atDedWhy;
+  assert(typeof dedWhy === 'function', 'and every reason line goes through one translator');
+  const essentialsPart = {
+    why: '3 required items not in the gear closet (Warm Beanie) −12',
+    whyParts: [{
+      key: 'at.score.why.essentials',
+      fallback: '3 required items not in the gear closet (Warm Beanie) −12',
+      vars: { n: 3, names: 'Warm Beanie', p: 12 }
+    }]
+  };
+  assert(dedWhy({ why: 'Night exposure (Ends 21:00) and no headlamp packed −10' })
+    === 'Night exposure (Ends 21:00) and no headlamp packed −10',
+    'a deduction that states no parts keeps its canonical English line');
+  assert(dedWhy(essentialsPart) === '3 required items not in the gear closet (Warm Beanie) −12',
+    'with no dictionary loaded the part prints its English fallback unchanged');
+
+  bctx.window.i18nDict = {
+    'at.score.why.essentials': {
+      en: '{n} required items not in the gear closet ({names}) −{p}',
+      es: '{n} piezas obligatorias fuera del armario de equipo ({names}) −{p}'
+    },
+    'at.score.why.route': {
+      en: '{km} km over {days} day{d} = {rate} km/day{nights} −{p}',
+      es: '{km} km en {days} día{d} = {rate} km/día{nights} −{p}'
+    },
+    'at.score.why.nightOvernight': {
+      en: 'Overnight trip — hours of darkness −{p}',
+      es: 'Ruta de varios días — horas de oscuridad −{p}'
+    }
+  };
+  bctx.store.td_locale = 'es';
+  assert(dedWhy(essentialsPart) === '3 piezas obligatorias fuera del armario de equipo (Warm Beanie) −12',
+    'a Spanish reader gets the gear gap in Spanish, with its numbers intact');
+  const routeLine = dedWhy({
+    why: '6.8 km over 1 day = 6.8 km/day −28',
+    whyParts: [{ key: 'at.score.why.route', fallback: '6.8 km over 1 day = 6.8 km/day −28', vars: { km: '6.8', days: 1, d: '', rate: '6.8', nights: '', p: 28 } }]
+  });
+  assert(routeLine === '6.8 km en 1 día = 6.8 km/día −28',
+    'and the route gap in Spanish (got ' + routeLine + ')');
+  const joined = dedWhy({
+    why: 'Start at 22:00 — deep-night/pre-dawn visibility −8 · Overnight trip — hours of darkness −5',
+    whyParts: [
+      { key: 'at.score.why.nightDeepStart', fallback: 'Start at 22:00 — deep-night/pre-dawn visibility −8', vars: {} },
+      { key: 'at.score.why.nightOvernight', fallback: 'Overnight trip — hours of darkness −5', vars: { p: 5 } }
+    ]
+  });
+  assert(joined === 'Start at 22:00 — deep-night/pre-dawn visibility −8 · Ruta de varios días — horas de oscuridad −5',
+    'every part is translated on its own and the parts keep their separator (got ' + joined + ')');
+}
