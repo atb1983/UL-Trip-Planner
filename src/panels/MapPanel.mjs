@@ -5868,6 +5868,10 @@ import {
               if (!m) return;
               try { if (typeof m.invalidateSize === 'function') m.invalidateSize(); } catch (_) {}
               try {
+                // The same single-place frame the route fit uses (see
+                // _centerFocusedPoi): a viewer opened on one place centres it,
+                // even when the route has no geometry to fit.
+                if (_centerFocusedPoi()) return;
                 if (_focusPois.length) {
                   // The frame is the mount's waypoints PLUS the places the
                   // caller pointed at, so a viewer opened on the user's
@@ -7653,10 +7657,36 @@ import {
   // fits the waypoint marker group (_mpWpGroup) instead. Includes the
   // invalidateSize so a fit measured against a stale container size is
   // corrected — invalidateSize alone re-renders tiles but never re-fits.
+  /** Frame the ONE place the caller pointed at (`props.focusPois`).
+   *  A viewer opened on a single place — a Saved Routes row's "Show on the
+   *  map", a nearby-trail row — used to fit the ROUTE it was also handed, so
+   *  the map opened somewhere along the line with the place it named off to one
+   *  side (user report 2026-11-28: "it shows the map but it is not centered on
+   *  the selected POI"). Zoom 15 is the same "show this place" zoom the rail
+   *  preview uses, so tapping a row and then opening its map land identically.
+   *  Several pointed places keep the fit-all behaviour (the nearby-trails
+   *  request: frame every POI around the user's location), and a mount that
+   *  points at nothing fits the route exactly as before. */
+  function _centerFocusedPoi() {
+    if (_focusPois.length !== 1) return false;
+    var fp = _focusPois[0];
+    var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+    if (!mi || typeof mi.setView !== 'function') return false;
+    if (!fp || !isFinite(fp.lat) || !isFinite(fp.lon)) return false;
+    try { if (typeof mi.invalidateSize === 'function') mi.invalidateSize(); } catch (_) {}
+    try { mi.setView([fp.lat, fp.lon], 15); } catch (_) { return false; }
+    return true;
+  }
+
   function _fitMapToRoute() {
     var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
     if (!mi || typeof mi.fitBounds !== 'function') return;
     try { if (typeof mi.invalidateSize === 'function') mi.invalidateSize(); } catch (_) {}
+    // One pointed place IS the frame: the caller opened the map on it. Checked
+    // here rather than at the boot fit alone, because the sheet's settle refit
+    // and the sidebar toggle re-run this afterwards — centring once and then
+    // re-fitting the route would slide the place back off screen.
+    if (_centerFocusedPoi()) return;
     var target = mi._mpRoute || mi._mpWpGroup;
     if (!target || typeof target.getBounds !== 'function') return;
     var pad = mi._mpRoute ? 40 : 30;
