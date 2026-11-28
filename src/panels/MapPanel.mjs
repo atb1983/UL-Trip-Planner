@@ -48,6 +48,25 @@ import {
   /* ═══════════════════════════════════════════════════════════════
      HELPERS
      ═══════════════════════════════════════════════════════════════ */
+  /** THE START WAYPOINT DRAWN, NOT EMOJI-ED (user request 2026-11-27: use a
+   *  better start emoji or stroke svg). ⛳ was a text-default pictograph from a
+   *  font that does not carry it everywhere — the same reason the panel's other
+   *  camp/flag marks are written out. A pennant on a pole, in the chip's own ink
+   *  (dark on the green origin chip), so it reads as "start here" rather than
+   *  "golf" and stays crisp at 16px. The destination keeps its checkered flag:
+   *  two different ends, two different shapes.
+   *  Used for the stop rows' badge and for the map marker's innerHTML (both
+   *  accept markup), never for text-only surfaces. */
+  function _mpStartGlyph(size) {
+    var px = Number(size) || 14;
+    return '<svg viewBox="0 0 24 24" width="' + px + '" height="' + px + '" fill="none"'
+      + ' stroke="#0b0f19" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'
+      + ' aria-hidden="true" focusable="false" style="display:block">'
+      + '<path d="M5.5 21V3.5"></path>'
+      + '<path d="M5.5 4h11l-2.6 3.6L16.5 11h-11z"></path>'
+      + '</svg>';
+  }
+
   function _mpSvg(name, fallback) {
     var b = 'class="ul-ico-svg mp-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
     var p = {
@@ -3445,7 +3464,7 @@ import {
           && typeof rWp.lat === 'number' && typeof rWp.lon === 'number'
           && _haversineKm(originWp.lat, originWp.lon, rWp.lat, rWp.lon) < 0.05);
         var stopCls = isFirst ? 'is-origin' : (isLast ? 'is-dest' : 'is-mid');
-        var stopIcon = isFirst ? '⛳' : (isLast ? '🏁' : '📍');
+        var stopIcon = isFirst ? _mpStartGlyph() : (isLast ? '🏁' : '📍');
         var stopName = rWp.name || 'Waypoint';
         if (isReturnToStart) stopName = _t('panel.map.returnToStart', 'Return to start');
         var meta = '';
@@ -3744,7 +3763,7 @@ import {
           && typeof rWp.lat === 'number' && typeof rWp.lon === 'number'
           && _haversineKm(originWp.lat, originWp.lon, rWp.lat, rWp.lon) < 0.05);
         var stopCls = isFirst ? 'is-origin' : (isLast ? 'is-dest' : 'is-mid');
-        var stopIcon = isFirst ? '⛳' : (isLast ? '🏁' : '📍');
+        var stopIcon = isFirst ? _mpStartGlyph() : (isLast ? '🏁' : '📍');
         var stopName = rWp.name || 'Waypoint';
         if (isReturnToStart) stopName = _t('panel.map.returnToStart', 'Return to start');
         // NO terminal role chip (user request — it was removed from the row).
@@ -4171,7 +4190,7 @@ import {
         ? _t('panel.map.startWaypoint', 'Start')
         : (isLastWp ? _t('panel.map.destinationWaypoint', 'Destination')
           : (_t('panel.map.waypointLabel', 'Waypoint') + ' ' + markerNum));
-      var roleIcon = isFirstWp ? '⛳' : (isLastWp ? '🏁' : null);
+      var roleIcon = isFirstWp ? _mpStartGlyph(16) : (isLastWp ? '🏁' : null);
       var markerIcon = roleIcon || (ptInfo ? ptInfo.icon : null);
       var wpLabel = wp.name || roleLabel;
       // Captioned label body from the SHARED builder (mapLeaflet.js) — the
