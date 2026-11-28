@@ -283,9 +283,10 @@ run('wiring: follow is a toggle that centres the map and wakes the screen', () =
   }
 });
 
-run('wiring: a place in the list is a stop or a POI by what it carries', () => {
+run('wiring: a place chip centres the map and never checks anything in', () => {
   const { root } = fakeRoot();
   const calls = [];
+  const centres = [];
   const stopBtn = fakeEl('stop-poi');
   stopBtn.getAttribute = (k) => (k === 'data-rl-poi' ? '0' : null);
   stopBtn.closest = (sel) => (sel === '[data-rl-poi]' ? stopBtn : null);
@@ -307,20 +308,25 @@ run('wiring: a place in the list is a stop or a POI by what it carries', () => {
     document: null,
     getState: () => state,
     now: () => NOW,
-    onCheckIn: (t) => { calls.push(t); return { ok: true }; }
+    onCheckIn: (t) => { calls.push(t); return { ok: true }; },
+    onCenter: (p) => { centres.push(p); }
   });
-  // A stop press goes to the waypoint writer, not the POI one.
-  root.fire('click', { target: stopBtn });
+  // User request: tapping the POI centres the map on it — it is a map control,
+  // not a record. Logging a place stays in the place's own details.
   root.fire('click', { target: placebtn });
+  assert.deepStrictEqual(centres, [{ lat: 38.9, lon: -3.9 }],
+    'the chip centres the map on its pin');
+  assert.strictEqual(calls.length, 0, 'and writes no check-in');
+  // A route stop can only reach this path from a stale chip; it still logs.
+  root.fire('click', { target: stopBtn });
   assert.deepStrictEqual(calls[0], { kind: 'stop', index: 2, name: 'Súper Centro' });
-  assert.deepStrictEqual(calls[1], { kind: 'poi', name: 'Fuente', lat: 38.9, lon: -3.9, id: 'fuente-plaza' });
   hud.destroy();
 });
 
 run('i18n: every route-live string exists in English AND Spanish', () => {
   const dict = fs.readFileSync(path.join(__dirname, 'i18n-dict.mjs'), 'utf8');
   const keys = ['elapsed', 'pace', 'eta', 'remaining', 'follow', 'following', 'followAria',
-    'checkIn', 'checkInAria', 'checkInPlace', 'nextStop', 'etaIn', 'backToStart',
+    'checkIn', 'checkInAria', 'checkInPlace', 'centerOnPlace', 'nextStop', 'etaIn', 'backToStart',
     'complete', 'noFix', 'noRoute', 'checkedIn', 'checkInFailed'];
   keys.forEach((k) => {
     const hits = dict.split("'at.routeLive." + k + "':").length - 1;
