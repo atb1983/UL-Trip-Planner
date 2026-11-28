@@ -138,7 +138,7 @@
     // the current stop is stated by its tint and a 2px accent rule on the left.
     // Stop row: index + body. State/check-in live inside the body footer so they
     // sit above nearby places and stay grouped with the row content.
-    + '.trf-wp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"idx body";align-items:start;column-gap:8px;row-gap:0;padding:5px 8px;border:0;border-radius:10px;background:rgba(255,255,255,0.025)}'
+    + '.trf-wp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"idx body";align-items:start;column-gap:8px;row-gap:0;padding:4px 8px;border:0;border-radius:10px;background:rgba(255,255,255,0.025)}'
     + '.trf-wp--current{background:rgba(6,182,212,0.08);box-shadow:inset 2px 0 0 rgba(6,182,212,0.75)}'
     + '.trf-wp--done{background:rgba(16,185,129,0.07)}'
     + '.trf-wp-idx{flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:9px;font-weight:850;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.07);border:0}'
@@ -164,8 +164,8 @@
     // Sentence case, no tracking (user report 2026-11-27): shouted uppercase
     // beside the button made the row look like two competing controls.
     + '.trf-wp-idx{grid-area:idx;align-self:start;margin-top:1px}'
-    + '.trf-wp-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;min-width:0}'
-    + '.trf-wp-state{font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}'
+    + '.trf-wp-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;min-width:0}'
+    + '.trf-wp-state{font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap;line-height:1.2}'
     + '.trf-wp--done .trf-wp-state{color:var(--success,#10b981)}'
     + '.trf-wp--current .trf-wp-state{color:var(--accent,#06b6d4)}'
     // Check-in — the same write the Active Trip route tab performs, offered on
@@ -186,16 +186,16 @@
     // A pin alone is not enough — a place that sits exactly on a stop is
     // deliberately NOT re-pinned on the map, so without this list it would only
     // exist inside that stop's meta line.
-    + '.trf-pois{margin-top:4px}'
+    + '.trf-pois{margin-top:2px}'
     // INDENTED under the stop it belongs to: a left rule and an inset carry the
     // nesting, so the list reads as part of row 1 rather than a section that
     // happens to follow it.
-    + '.trf-pois--in-row{margin-left:2px;padding:4px 0 0 8px;border-top:1px dashed rgba(255,255,255,0.08);border-left:2px solid rgba(167,139,250,0.32)}'
+    + '.trf-pois--in-row{margin-left:2px;padding:2px 0 0 8px;border-top:0;border-left:2px solid rgba(167,139,250,0.28)}'
     // The section is toggled by the [hidden] attribute, and a bare rule must not
     // outrank it (same trap the demo badge fixed globally).
     + '.trf-pois[hidden]{display:none!important}'
-    + '.trf-pois-head{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:2px}'
-    + '.trf-pois-list{display:flex;flex-direction:column;gap:4px}'
+    + '.trf-pois-head{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:1px;line-height:1.2}'
+    + '.trf-pois-list{display:flex;flex-direction:column;gap:2px}'
     + '.trf-pois-row{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:3px 8px;border:1px solid rgba(167,139,250,0.28);border-radius:9px;background:rgba(167,139,250,0.08);color:var(--text-primary,#f8fafc);font-family:inherit;font-size:11px;font-weight:700;text-align:left;cursor:pointer}'
     + '.trf-pois-row:hover{background:rgba(167,139,250,0.16)}'
     + '.trf-pois-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
