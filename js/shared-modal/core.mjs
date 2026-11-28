@@ -130,6 +130,16 @@
  * run is sufficient to keep them in sync.
  */
 
+function _smcT(key, fallback) {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+      var v = window.globalT(key);
+      if (v && v !== key) return v;
+    }
+  } catch (_) {}
+  return fallback;
+}
+
 // ─── 1) globalRenderSharedModal ────────────────────────────────────────
 
 /**
@@ -333,8 +343,10 @@ function globalRenderSharedModal(opts) {
   // coherent fullscreen-at-open UI without post-mount button-sync at the
   // caller. Click handlers re-sync these on toggle; no behavior change
   // when initialFullscreen is omitted (defaults false → "⛶"/"Toggle"/"false").
+  const _fsLabel = _smcEscapeAttr(_smcT('common.toggleFullscreen', 'Toggle fullscreen'));
+  const _fsExitLabel = _smcEscapeAttr(_smcT('common.exitFullscreen', 'Exit fullscreen'));
   const fsHtml = (fullscreen && !lockedFullscreen) ? `
-        <button type="button" class="smc-btn" data-action="toggle-fullscreen" aria-label="Toggle fullscreen" title="${initialFullscreen ? 'Exit fullscreen' : 'Toggle fullscreen'}" aria-pressed="${initialFullscreen ? 'true' : 'false'}">${initialFullscreen ? '⤡' : '⛶'}</button>` : '';
+        <button type="button" class="smc-btn" data-action="toggle-fullscreen" aria-label="${_fsLabel}" title="${initialFullscreen ? _fsExitLabel : _fsLabel}" aria-pressed="${initialFullscreen ? 'true' : 'false'}">${initialFullscreen ? '⤡' : '⛶'}</button>` : '';
 
   // API contract: the rendered base z-index 100040 keeps shared-modal above
   // #webapp-modal-overlay (10002), floating tooltips (99999), and any future
@@ -358,7 +370,7 @@ function globalRenderSharedModal(opts) {
         <div class="shared-modal-card" role="dialog" aria-modal="true"${title          ? ' aria-label="' + _smcEscapeAttr(title) + '"' : ''}>
                       <div class="smc-header">
               <div class="smc-header-leading">
-                <button type="button" class="smc-back-btn" data-action="back-modal" data-smc-back-id="${id}" aria-label="Back" title="Back" style="display:none;">←</button>
+                <button type="button" class="smc-back-btn" data-action="back-modal" data-smc-back-id="${id}" aria-label="${_smcEscapeAttr(_smcT('common.back', 'Back'))}" title="${_smcEscapeAttr(_smcT('common.back', 'Back'))}" style="display:none;">←</button>
                 ${iconHtml}
                 <h3 class="smc-title">${_smcEscapeHtml(title)}</h3>
                 ${saveHtml}
@@ -366,7 +378,7 @@ function globalRenderSharedModal(opts) {
               </div>
             <div class="smc-header-actions">
               ${fsHtml}
-              ${noClose ? '' : '<button type="button" class="smc-btn smc-btn-close" data-action="close-modal" aria-label="Close" title="Close">✕</button>'}
+              ${noClose ? '' : '<button type="button" class="smc-btn smc-btn-close" data-action="close-modal" aria-label="' + _smcEscapeAttr(_smcT('common.close', 'Close')) + '" title="' + _smcEscapeAttr(_smcT('common.close', 'Close')) + '">✕</button>'}
             </div>
           </div>
           ${tourHtml}
@@ -523,7 +535,8 @@ function globalShowSharedModal(opts) {
       const isFs = overlay.classList.toggle('fullscreen');
       target.setAttribute('aria-pressed', isFs ? 'true' : 'false');
       target.textContent = isFs ? '⤡' : '⛶';
-      target.setAttribute('title', isFs ? 'Exit fullscreen' : 'Toggle fullscreen');
+      target.setAttribute('aria-label', isFs ? _smcT('common.exitFullscreen', 'Exit fullscreen') : _smcT('common.toggleFullscreen', 'Toggle fullscreen'));
+      target.setAttribute('title', isFs ? _smcT('common.exitFullscreen', 'Exit fullscreen') : _smcT('common.toggleFullscreen', 'Toggle fullscreen'));
       // Phase 51 PR-N12: persist the user's choice to localStorage
       // so a re-open of the same modal id restores the toggle state.
       // The render path in globalRenderSharedModal reads `smc-fs-<id>`

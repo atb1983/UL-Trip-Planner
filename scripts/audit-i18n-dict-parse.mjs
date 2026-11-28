@@ -37,7 +37,7 @@
  *   - `EXPECTED.phase142Banner`     = 1   (per file; post-Phase-146)
  *   - `EXPECTED.charcountMin`        = 20000    (floor — catches a reset)
  *   - `EXPECTED.growthBudget`       = 30000    (one change may add this many)
- *   - `EXPECTED.charcountMax`        = 1650000  (coarse backstop only)
+ *   - `EXPECTED.charcountMax`        = 1660000  (coarse backstop only)
  *   (current file ≈ 850,000 chars. The ceiling is deliberately NOT the working
  *    bound: it was raised 26 times and cleared by under 300 chars on several
  *    passes. The operative checks are the floor and the growth budget, both
@@ -196,7 +196,10 @@ export const EXPECTED = Object.freeze({
     // Trip Route nearby-places section, four keys x two locales) cleared the
     // backstop by 352 characters while growthBudget stayed untouched. Same
     // rule: re-set ~3% over current size; the floor and the budget still bind.
-    charcountMax: 1_650_000,
+    // RE-ANCHORED 2026-11 (1,650,000 → 1,660,000): gear edit dialog + shared
+    // modal + trip designer/active-trip i18n key coverage pushed the catalog
+    // past the coarse backstop; growthBudget stayed under limit.
+    charcountMax: 1_660_000,
     // How many characters ONE change may add before it looks like a runaway
     // rather than a feature. Measured: a normal localized feature lands
     // between 150 and 900 characters (the largest in recent history was the
