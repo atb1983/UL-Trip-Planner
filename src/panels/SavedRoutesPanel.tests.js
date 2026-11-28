@@ -2257,6 +2257,82 @@ async function runTests() {
       'the label it reuses is translated in both locales');
   });
 
+  // ─── A place change repaints its pin without re-opening the route ────────
+  // User report 2026-11-28: "any change should update [the pin] automatically".
+  // A pin draws the place's OWN type glyph and tint, so a type/name change from
+  // another surface (or the outbox replay) left the old glyph on the preview
+  // map while the row already said otherwise. The panel now follows the store.
+  await tester.group('SavedRoutesPanel: a place change repaints the preview pins automatically', (t) => {
+    const pois = [{ id: 'p1', name: 'Spring', pointType: 'water', lat: 40.1, lon: -3.7 }];
+    let notify = null;
+    let offCalls = 0;
+    const fakeStore = {
+      snapshot() { return { pois: pois.map((p) => Object.assign({}, p)), pending: 0 }; },
+      subscribe(fn) { notify = fn; return function () { offCalls++; notify = null; }; },
+    };
+    const { sandbox: sb } = buildSandbox({ storage: { td_saved_routes: '[]' } });
+    sb.getPoiStore = () => fakeStore;
+
+    // Just enough Leaflet for the pin layer: the redraw is observed through the
+    // layer groups it adds and the marker options it builds.
+    const groups = [];
+    const markerOpts = [];
+    sb.window.L = {
+      divIcon: (o) => ({ html: o.html, className: o.className }),
+      marker: (ll, opts) => { markerOpts.push(opts || {}); return { on() { return this; }, bindTooltip() { return this; } }; },
+      layerGroup: () => ({
+        layers: [],
+        addLayer(l) { this.layers.push(l); },
+        addTo() { groups.push(this); },
+      }),
+    };
+    const mapInstance = { removeLayer(g) { g.removed = true; } };
+    sb.window.mapLeaflet = { mapInstance };
+    sb.window.RouteUiHelpers = {
+      esc: (s) => String(s == null ? '' : s), t: (k, fb) => fb,
+      previewPois: (list) => list,
+    };
+    const slot = {
+      innerHTML: '', style: {}, closest: () => null,
+      querySelector: () => null, querySelectorAll: () => [], addEventListener() {},
+    };
+    sb.document = {
+      getElementById: () => slot,
+      createElement: () => ({ style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {} }),
+      addEventListener() {}, querySelectorAll: () => [], body: { appendChild() {} }, head: { appendChild() {} },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sb);
+    sb.window.SavedRoutesPanel.mount(slot, {});
+    t.assert(typeof notify === 'function',
+      'mount subscribes to the place store, so a change from ANY surface reaches this panel');
+
+    // The panel's preview route is on the shared map (`_srPreviewGroup`); the
+    // place then changes.
+    mapInstance._srPreviewGroup = { remove: () => {} };
+    notify();
+    t.assert(groups.length === 1 && markerOpts.length === 1 && markerOpts[0].title === 'Spring',
+      'a store change redraws the pins from the CURRENT snapshot');
+    pois[0].name = 'Fuente nueva';
+    pois[0].pointType = 'food';
+    notify();
+    t.assert(groups.length === 2 && groups[0].removed === true,
+      'a second change replaces the old pin layer instead of stacking another one');
+    t.assert(markerOpts[markerOpts.length - 1].title === 'Fuente nueva',
+      'and the new pin is built from the updated place, not a cached copy');
+
+    // A surface that has since taken the shared map clears this panel's route
+    // group; a later place change must not paint saved-route pins onto it.
+    const before = groups.length;
+    mapInstance._srPreviewGroup = null;
+    notify();
+    t.assert(groups.length === before,
+      'no pins are painted once another surface owns the shared map');
+
+    sb.window.SavedRoutesPanel.unmount();
+    t.assert(offCalls === 1 && notify === null,
+      'unmount drops the subscription (no repaint against a torn-down panel)');
+  });
+
   await tester.group('SavedRoutesPanel: the POI tab lists every saved place with its doors', (t) => {
     // User request 2026-11-27: an extra tab in the rail that shows all the POIs
     // so the user can manage them, modelled on the Map panel's Stops/POIs tabs.

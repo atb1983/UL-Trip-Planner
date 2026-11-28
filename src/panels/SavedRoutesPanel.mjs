@@ -3193,6 +3193,40 @@
     return null;
   }
 
+  /* ═══════════════════════════════════════════════════════════════
+     LIVE PLACES (user report 2026-11-28: "any change should update [the
+     pin] automatically")
+     The pins, the list and its counts are all views of ONE store, so they
+     subscribe to it instead of only repainting after this panel's own
+     writes: a place renamed or re-typed in the Map panel (or replayed from
+     the outbox) now reaches the rail with no re-open. Re-rendering the
+     panel is NOT how this refreshes — that would tear down the map the
+     user is looking at — so the pins and the places pane are patched in
+     place. */
+  var _poiStoreUnsub = null;
+  function _subscribePoiStore() {
+    if (_poiStoreUnsub) return;
+    var store = _poiStoreHandle();
+    if (!store || typeof store.subscribe !== 'function') return;
+    try {
+      var off = store.subscribe(function () {
+        _refreshPreviewPoiPins();
+        // A row whose name is OPEN for editing keeps its input: a store
+        // notification (an outbox flush, another surface's write) must not
+        // swallow what the user is typing.
+        if (_slotEl && !_poiRenameId) {
+          try { _refreshPoiPane(_slotEl); } catch (_) { /* pane not painted */ }
+        }
+      });
+      if (typeof off === 'function') _poiStoreUnsub = off;
+    } catch (_) { /* no store in this environment */ }
+  }
+  function _unsubscribePoiStore() {
+    if (!_poiStoreUnsub) return;
+    try { _poiStoreUnsub(); } catch (_) { /* already gone */ }
+    _poiStoreUnsub = null;
+  }
+
   /** The place's TYPE in the same words the Map panel uses: the label the user
    *  typed when they made a custom type, else the catalog's translated name,
    *  else nothing (the neutral location pin is not a POI type). */
@@ -3660,6 +3694,29 @@
       + _esc(_poiTypeTint(key)) + ';">'
       + _poiTypeSvg(key)
       + '</span>';
+  }
+
+  /** Redraw the preview's place pins from the CURRENT store snapshot — the
+   *  pins draw each place's own TYPE glyph and tint, so a type (or name) change
+   *  that did not repaint left the old glyph on the map while the row said
+   *  otherwise (user report 2026-11-28: "any change should update [it]
+   *  automatically"). The waypoints come from the route the preview is showing,
+   *  so no route has to be re-selected to get here. `_srPreviewGroup` is this
+   *  panel's live preview on the SHARED map: when it is absent — no route
+   *  selected yet, or another surface has since opened the map and cleared the
+   *  route overlays — there are no pins of ours to update, so nothing is
+   *  painted. */
+  function _refreshPreviewPoiPins() {
+    var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
+    var mi = ml && ml.mapInstance;
+    if (!_slotEl || !mi || !mi._srPreviewGroup) return;
+    var routes = _loadRoutes();
+    var route = null;
+    for (var i = 0; i < routes.length; i++) {
+      if (routes[i] && routes[i].id === _selectedRouteId) { route = routes[i]; break; }
+    }
+    var wps = (route && Array.isArray(route.waypoints)) ? route.waypoints : [];
+    try { _drawPreviewPoiPins(mi, wps); } catch (_) { /* best-effort */ }
   }
 
   /** Draw the saved POIs of a preview route. They live in their OWN layer group
@@ -4235,6 +4292,8 @@
     _observeSheetFullscreen();
 
     _render();
+    // Follow the store from now on (dropped in unmount).
+    _subscribePoiStore();
   }
 
   // Expand the sheet to fullscreen (used by the condensed view's featured
@@ -4336,6 +4395,8 @@
     _detailCacheAction = null;
     // Release the shared Details strip (js/route-details.mjs) with the panel.
     _destroyRouteDetails();
+    // Stop following the place store before anything it could repaint is gone.
+    _unsubscribePoiStore();
     // Reset inline flex styles on the sheet body
     if (_slotEl && _slotEl.style) {
       _slotEl.style.display = '';
