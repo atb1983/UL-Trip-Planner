@@ -305,7 +305,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 2px 8px 8px;
+  padding: 2px 5px 8px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -329,10 +329,43 @@
     "type type type";
   align-items: center;
   gap: 4px 8px;
-  padding: 7px 9px;
+  /* Tighter sides (user request 2026-11-27): the row and the list were both
+     inset, so the cards sat in a gutter of their own. */
+  padding: 7px 7px 7px 9px;
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.03);
+  position: relative;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+/* THE LEFT TINT LINE (user request 2026-11-27): the card's own edge says what
+   it is — accent while it is framed on the map, a quiet neutral on hover, so a
+   row under the pointer never looks selected. */
+.sr-poi::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: rgba(148, 163, 184, 0.28);
+  transition: background 0.12s ease;
+}
+.sr-poi:hover {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.sr-poi:hover::before {
+  background: rgba(148, 163, 184, 0.6);
+}
+.sr-poi.is-framed::before {
+  background: var(--accent, #06b6d4);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sr-poi,
+  .sr-poi::before { transition: none; }
 }
 
 .sr-poi.is-editing {
@@ -431,8 +464,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 30px;
+  width: 44px;
+  height: 32px;
   padding: 0;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 7px;
