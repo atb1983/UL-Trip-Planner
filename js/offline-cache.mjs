@@ -72,10 +72,10 @@
 // stops, live pace). An installed worker kept answering `/js/route-live.mjs`
 // with the FIRST build, so the panel still rendered `Registrar en {name}` and a
 // plain emoji per place while the source had already fixed both (user report).
-// 2026-11-28e — the intake undo now takes back the drink it logged (it and the
-// press share one name) and the store reports only what the journal actually
-// removed. The store module is served, so a stale worker keeps the old answer.
-var CACHE_VERSION = '2026-11-28e';    // bump: publish the honest intake undo
+// 2026-11-28f — the trip log's rows now follow the clock: a recommendation goes
+// from pending to missed while the panel sits open, instead of waiting for the
+// next press to repaint it.
+var CACHE_VERSION = '2026-11-28f';    // bump: publish the log's own clock
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches

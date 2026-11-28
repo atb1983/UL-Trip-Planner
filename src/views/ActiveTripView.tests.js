@@ -27435,6 +27435,89 @@ tester.group('intake advice re-times around the last break actually taken', func
     'a skipped drink never leaves the next suggestion behind the clock');
 });
 
+// ─── Group 41-H: the log's clock patches a stale row in place ────────────────
+// Rows are drawn once and left alone, so a recommendation due at 18:00 kept
+// wearing "still to come" at 18:30 and the Missed mark never appeared until the
+// panel happened to re-render — a clock fact waiting on a press (bug 2026-11-28).
+// The patch must fix the row WITHOUT rebuilding the log: no scroll jump, no
+// second read of the trip, and it must be idempotent.
+tester.group('Group 41-H — a stale row is patched by the clock, not by a re-render', function () {
+  // `sandboxWindow` lives inside Group 41-E's scope, and the patch needs a
+  // `document` of its own — the sandbox takes one through `__document__`.
+  function makeRow(overrides) {
+    const text = {
+      children: [],
+      appendChild(n) { this.children.push(n); },
+      querySelector(sel) { return sel === '.at-tl-check' ? null : null; },
+    };
+    const row = {
+      className: 'at-tl-row is-pending',
+      attrs: Object.assign({
+        'data-at-tl-at': String(Date.now() - 40 * 60000),
+        'data-at-tl-intake': 'advice-water-1-300',
+        'aria-label': 'Agua — Registrar como tomado',
+      }, overrides || {}),
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      querySelector(sel) { return sel === '.at-tl-text' ? text : null; },
+      text: text,
+    };
+    return row;
+  }
+
+  const made = [];
+  const rows = [makeRow()];
+  // The patch is not a window global (the repo gate refuses new ones), so this
+  // runs its REAL source body against a fake document: the assertions below are
+  // about the code that ships, extracted, not about a copy of it.
+  const viewSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  function sliceFn(name, nextName) {
+    const a = viewSrc.indexOf('function ' + name + '(');
+    const b = viewSrc.indexOf('function ' + nextName + '(');
+    if (a < 0 || b < 0 || b < a) throw new Error('cannot extract ' + name);
+    return viewSrc.slice(a, b);
+  }
+  const patchFactory = new Function('document', '_atT', 'AT_TIMELINE_MISSED_MS',
+    sliceFn('atTimelineAttr', 'atPatchTimelineClock')
+      + '\n' + sliceFn('atPatchTimelineClock', 'atClearTimelineClock')
+      + '\nreturn atPatchTimelineClock;');
+  const patch = patchFactory({
+    hidden: false,
+    querySelectorAll: function () { return rows; },
+    createElement: function () { const n = { className: '', textContent: '' }; made.push(n); return n; },
+  }, function (key, fallback) { return fallback; }, 20 * 60000);
+
+  const seen = patch();
+  tester.assert(seen === 1, 'the clock walks the rows it was given (got ' + seen + ')');
+  tester.assert(rows[0].className.indexOf('is-pending') === -1,
+    'a row whose time went by stops saying still-to-come (got "' + rows[0].className + '")');
+  tester.assert(/ is-missed$/.test(rows[0].className),
+    'and an unlogged recommendation 40 min past its time turns missed (got "' + rows[0].className + '")');
+  tester.assert(made.length === 1 && made[0].className === 'at-tl-missed' && made[0].textContent === 'Missed',
+    'the row gains the WORD, not only a colour (got ' + JSON.stringify(made[0] || null) + ')');
+  tester.assert(rows[0].text.children.length === 1,
+    'the pill is inserted into the row text');
+  tester.assert(rows[0].attrs['aria-label'].indexOf('Missed') === 0,
+    'and the accessible name says it too (got "' + rows[0].attrs['aria-label'] + '")');
+
+  // IDEMPOTENT: a second tick adds nothing.
+  patch();
+  tester.assert(made.length === 1, 'a second tick adds no second pill (got ' + made.length + ')');
+
+  // A row still ahead is untouched, and so is a logged one (no intake key).
+  const ahead = makeRow({ 'data-at-tl-at': String(Date.now() + 10 * 60000) });
+  const fresh = makeRow({ 'data-at-tl-at': String(Date.now() - 5 * 60000) });
+  const logged = makeRow({ 'data-at-tl-intake': '' });
+  rows.length = 0;
+  rows.push(ahead, fresh, logged);
+  patch();
+  tester.assert(ahead.className === 'at-tl-row is-pending', 'a row still ahead keeps its pending state');
+  tester.assert(/ is-missed/.test(fresh.className) === false,
+    'a drink 5 minutes late is answered, not missed (got "' + fresh.className + '")');
+  tester.assert(fresh.className.indexOf('is-pending') === -1, 'though it is no longer pending');
+  tester.assert(logged.className.indexOf('is-missed') === -1, 'a logged row is never marked missed');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {

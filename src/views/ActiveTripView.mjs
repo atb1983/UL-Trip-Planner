@@ -11841,6 +11841,90 @@ function atTimelineSummaryRows(draft, cs, sources) {
   return out;
 }
 
+// How long after its time a recommendation counts as missed. ONE home: the
+// renderer decides it when a row is drawn, and the log's clock re-decides it
+// while the panel sits open (see `atPatchTimelineClock`).
+var AT_TIMELINE_MISSED_MS = 20 * 60000;
+
+// ── The log's own clock ─────────────────────────────────────────────────────
+// Rows are drawn once and then left alone, so a recommendation due at 18:00 still
+// wore "still to come" at 18:30 and the Missed mark never appeared until the
+// panel happened to re-render — a clock fact waiting on a press (bug 2026-11-28).
+// This patches what the CLOCK says, in place: no rebuild, no scroll jump, no
+// second reading of the trip. It is the same two facts the row was drawn with.
+var atTimelineClockTimer = null;
+
+function atTimelineAttr(row, name) {
+  try { return row && row.getAttribute ? String(row.getAttribute(name) || '') : ''; } catch (_) { return ''; }
+}
+
+function atPatchTimelineClock() {
+  try {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return 0;
+    var rows = document.querySelectorAll('.at-tl-row[data-at-tl-at]');
+    if (!rows || !rows.length) return 0;
+    var nowMs = Date.now();
+    var missedWord = _atT('at.timeline.missed', 'Missed');
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (!row) continue;
+      var at = Number(atTimelineAttr(row, 'data-at-tl-at'));
+      if (!isFinite(at) || at <= 0 || at >= nowMs) continue;
+      var cls = String(row.className || '');
+      // "Still to come" is a fact about the clock, not about the last paint.
+      if (/(^|\s)is-pending(\s|$)/.test(cls)) {
+        row.className = cls.replace(/\s*\bis-pending\b/, '').trim();
+        cls = String(row.className || '');
+      }
+      // A recommendation past its time and logged nowhere is missed — same two
+      // facts the renderer tests, read from the row instead of the store.
+      if (!atTimelineAttr(row, 'data-at-tl-intake')) continue;
+      if ((nowMs - at) <= AT_TIMELINE_MISSED_MS) continue;
+      if (/(^|\s)is-missed(\s|$)/.test(cls)) continue;
+      row.className = (cls + ' is-missed').trim();
+      try {
+        var textEl = row.querySelector ? row.querySelector('.at-tl-text') : null;
+        if (textEl && document.createElement && !textEl.querySelector('.at-tl-missed')) {
+          var pill = document.createElement('span');
+          pill.className = 'at-tl-missed';
+          pill.textContent = missedWord;
+          // Same position the renderer puts it: after the advice, before the ✓.
+          var chk = textEl.querySelector('.at-tl-check');
+          if (chk && chk.parentNode) chk.parentNode.insertBefore(pill, chk);
+          else textEl.appendChild(pill);
+        }
+      } catch (_) { /* the class alone still says it */ }
+      try {
+        var lbl = atTimelineAttr(row, 'aria-label');
+        if (lbl && lbl.indexOf(missedWord) !== 0) row.setAttribute('aria-label', missedWord + ' \u00B7 ' + lbl);
+      } catch (_) {}
+    }
+    return rows.length;
+  } catch (_) { return 0; }
+}
+
+function atClearTimelineClock() {
+  if (atTimelineClockTimer) {
+    try { clearInterval(atTimelineClockTimer); } catch (_) {}
+    atTimelineClockTimer = null;
+  }
+}
+
+function atEnsureTimelineClock() {
+  try {
+    if (atTimelineClockTimer) return;
+    if (typeof setInterval !== 'function') return;
+    atTimelineClockTimer = setInterval(function () {
+      try {
+        // A hidden tab is not a reader: no paint, no work.
+        if (typeof document !== 'undefined' && document.hidden) return;
+        // Self-clearing: the log is gone, so its clock goes with it.
+        if (atPatchTimelineClock() === 0) atClearTimelineClock();
+      } catch (_) { /* never throw out of a timer */ }
+    }, 60000);
+  } catch (_) {}
+}
+
 function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
   try {
     var host = (optsIn && optsIn.host) ? optsIn.host
@@ -12227,7 +12311,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // record (a walker who ate it 40 minutes late is not a liar), and logging
       // clears the mark. The grace window keeps the recommendation that came due
       // two minutes ago from being called missed while it is being answered.
-      var MISSED_AFTER_MS = 20 * 60000;
+      var MISSED_AFTER_MS = AT_TIMELINE_MISSED_MS;
       var adviceMissed = !!adviceLogKey && !adviceDone && rowPast
         && (nowMs - Number(row.at)) > MISSED_AFTER_MS;
       var missedWord = _atT('at.timeline.missed', 'Missed');
@@ -12597,6 +12681,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         }
       }
     } catch (_) { /* a host without listeners just cannot be tapped */ }
+    // The rows are drawn; now let the clock keep them honest (see
+    // `atPatchTimelineClock`). Idempotent, and it clears itself when the log is
+    // gone, so a reopened panel never stacks timers.
+    atEnsureTimelineClock();
     return true;
   } catch (_) { return false; }
 }
@@ -22411,6 +22499,8 @@ function globalUnmountActiveTripView() {
   // Stop the "Now" capsule timer: it exists for a mounted hero, and a view
   // switch must not leave it painting into a canvas that is gone.
   atClearNowRefreshInterval();
+  // …and the log's clock, for the same reason.
+  atClearTimelineClock();
   // Remove the document click listener for the more-menu leak fix.
   if (_atMoreDocHandler) {
     document.removeEventListener('click', _atMoreDocHandler);
