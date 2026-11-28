@@ -473,6 +473,8 @@
   let leafletRoute = null;       // The current route polyline (any mode)
   let userLocationMarker = null; // "You are here" pin dropped by the locate-me button (lifecycle: cleared on every new click)
   let userLocationCircle = null; // Accuracy radius around the user-location pin (skipped when accuracy is missing or <= 0)
+  let _mvGpsUnsub = null;        // TripDialedGps subscription for active-trip live tracking
+  let _mvGpsTrailLayer = null;   // GpsTrail polyline layer(s) for active trip
   let currentMode = 'single';          // 'single' | 'multi' | 'route'
   let routeRequestId = 0;              // Bumped on every new route request
   var _mapIsInline = false;            // true when map is embedded inside MapPanel (set by the opener)
@@ -1071,6 +1073,8 @@
         _measClickHandler = null;
         if (measBtn) { measBtn.style.color = ''; measBtn.classList.remove('measuring'); }
         // Locate marker + accuracy circle, and the standalone draft pins.
+        _mvStopActiveTripTracking();
+        _mvClearGpsTrail();
         var locate = mapInstance && mapInstance._mvLocateGroup;
         if (locate && typeof locate.clearLayers === 'function') { try { locate.clearLayers(); } catch (_) {} }
         userLocationMarker = null; userLocationCircle = null;
@@ -1481,6 +1485,7 @@
 
     // Force a size invalidation in case the modal was hidden when the map mounted.
     setTimeout(() => { if (mapInstance) mapInstance.invalidateSize(); }, 100);
+    _mvSyncActiveTripTracking();
   }
 
   function clearMarkersAndRoute() {
@@ -1505,14 +1510,113 @@
 
   // Distinctive "You are here" marker for live geolocation (blue dot + pulse).
   // Kept separate from route/waypoint markers and static location pins.
-  function buildUserLocationIcon(L) {
+  function _mvActiveTripStarted() {
+    try {
+      var cs = (typeof window.tdTripConfirmState === 'object' && window.tdTripConfirmState) ? window.tdTripConfirmState : null;
+      var tripState = cs && cs.tripState;
+      var completed = !!(cs && (cs.isComplete || tripState === 'complete'));
+      if (completed) return false;
+      var started = !!(cs && (Number(cs.startedAt) > 0 || tripState === 'active'));
+      var locked = !!(typeof localStorage !== 'undefined' && localStorage.getItem('is_mission_locked') === 'true');
+      return started || (locked && !completed);
+    } catch (_) { return false; }
+  }
+  function _mvUserAvatarUrl() {
+    try {
+      var u = window.__userIdentity || {};
+      return u.photoURL || u.avatar || u.picture || '';
+    } catch (_) { return ''; }
+  }
+  function buildUserLocationIcon(L, opts) {
+    var avatarUrl = opts && opts.avatarUrl ? String(opts.avatarUrl) : '';
+    var safeUrl = avatarUrl.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    var html = avatarUrl
+      ? '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
+        + '<span class="mapview-user-loc-dot" style="width:28px;height:28px;border-radius:50%;overflow:hidden;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);background:#0b0f19;">'
+        + '<img src="' + safeUrl + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" referrerpolicy="no-referrer" />'
+        + '</span>'
+      : '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
+        + '<span class="mapview-user-loc-dot" aria-hidden="true"></span>';
     return L.divIcon({
-      className: 'mapview-user-loc',
-      html: '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
-        + '<span class="mapview-user-loc-dot" aria-hidden="true"></span>',
-      iconSize: [36, 36],
+      className: 'mapview-user-loc' + (avatarUrl ? ' mapview-user-loc--avatar' : ''),
+      html: html,
+      iconSize: avatarUrl ? [36, 36] : [36, 36],
       iconAnchor: [18, 18]
     });
+  }
+
+  function _mvClearGpsTrail() {
+    try {
+      if (_mvGpsTrailLayer && mapInstance) { mapInstance.removeLayer(_mvGpsTrailLayer); }
+    } catch (_) {}
+    _mvGpsTrailLayer = null;
+  }
+  function _mvRenderGpsTrail() {
+    try {
+      if (!mapInstance || typeof window === 'undefined') return;
+      var Lref = _lastL || window.L;
+      if (!Lref) return;
+      var fixes = (window.GpsTrail && typeof window.GpsTrail.getFixes === 'function') ? window.GpsTrail.getFixes() : [];
+      _mvClearGpsTrail();
+      if (!Array.isArray(fixes) || fixes.length < 2) return;
+      var latlngs = [];
+      for (var i = 0; i < fixes.length; i++) {
+        var f = fixes[i];
+        if (f && isFinite(Number(f.lat)) && isFinite(Number(f.lon))) latlngs.push([Number(f.lat), Number(f.lon)]);
+      }
+      if (latlngs.length < 2) return;
+      _mvGpsTrailLayer = Lref.polyline(latlngs, { color: '#06b6d4', weight: 4, opacity: 0.85, lineCap: 'round', lineJoin: 'round' }).addTo(mapInstance);
+    } catch (_) {}
+  }
+  function _mvUpsertUserLocMarker(lat, lon, accuracy) {
+    try {
+      if (!mapInstance) return;
+      var Lref = _lastL || window.L;
+      if (!Lref) return;
+      var locateGroup = mapInstance._mvLocateGroup || mapInstance;
+      var icon = (typeof buildUserLocationIcon === 'function') ? buildUserLocationIcon(Lref, { avatarUrl: _mvUserAvatarUrl() }) : null;
+      if (!icon) return;
+      if (userLocationMarker && typeof userLocationMarker.setLatLng === 'function') {
+        userLocationMarker.setLatLng([lat, lon]);
+        if (typeof userLocationMarker.setIcon === 'function') userLocationMarker.setIcon(icon);
+      } else {
+        if (userLocationMarker) { try { locateGroup.removeLayer(userLocationMarker); } catch (_) {} }
+        userLocationMarker = Lref.marker([lat, lon], { icon: icon, zIndexOffset: 1000 }).addTo(locateGroup);
+      }
+      if (userLocationCircle) { try { locateGroup.removeLayer(userLocationCircle); } catch (_) {} userLocationCircle = null; }
+      if (isFinite(Number(accuracy)) && Number(accuracy) > 0) {
+        var displayRadius = Math.min(Number(accuracy), 5000);
+        userLocationCircle = Lref.circle([lat, lon], {
+          radius: displayRadius, color: '#2563eb', fillColor: '#2563eb', fillOpacity: 0.1, weight: 1.5, opacity: 0.45
+        }).addTo(locateGroup);
+      }
+    } catch (_) {}
+  }
+  function _mvStopActiveTripTracking() {
+    if (_mvGpsUnsub) { try { _mvGpsUnsub(); } catch (_) {} _mvGpsUnsub = null; }
+  }
+  function _mvStartActiveTripTracking() {
+    try {
+      if (!_mvActiveTripStarted() || !mapInstance) return;
+      var api = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+      if (!api || typeof api.subscribe !== 'function') return;
+      if (_mvGpsUnsub) return;
+      _mvRenderGpsTrail();
+      _mvGpsUnsub = api.subscribe(function (snap) {
+        if (!_mvActiveTripStarted()) return;
+        if (snap && snap.status === 'connected' && isFinite(Number(snap.lat)) && isFinite(Number(snap.lon))) {
+          _mvUpsertUserLocMarker(Number(snap.lat), Number(snap.lon), snap.accuracyM);
+        }
+        _mvRenderGpsTrail();
+      });
+      try { if (typeof api.start === 'function') api.start(); } catch (_) {}
+    } catch (_) {}
+  }
+  function _mvSyncActiveTripTracking() {
+    try {
+      if (_mvActiveTripStarted() && mapInstance) _mvStartActiveTripTracking();
+      else _mvStopActiveTripTracking();
+    } catch (_) {}
   }
 
   function buildMultiPinIcon(L) {
@@ -1809,7 +1913,7 @@
         if (userLocationMarker) { try { locateGroup.removeLayer(userLocationMarker); } catch (e) {} userLocationMarker = null; }
         if (userLocationCircle) { try { locateGroup.removeLayer(userLocationCircle); } catch (e) {} userLocationCircle = null; }
         var userLocIcon = (typeof buildUserLocationIcon === 'function')
-          ? buildUserLocationIcon(L)
+          ? buildUserLocationIcon(L, { avatarUrl: _mvUserAvatarUrl() })
           : buildMarkerIcon(L, '#2563eb');
         userLocationMarker = L.marker([lat, lon], { icon: userLocIcon, zIndexOffset: 1000 })
           .bindTooltip('📍 You are here', { direction: 'top', permanent: false })
