@@ -40,8 +40,10 @@ const HTML = fs.readFileSync(path.join(__dirname, 'ActiveTripView.html'), 'utf8'
 const DICT = fs.readFileSync(path.join(ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
 
 // ── the rule ────────────────────────────────────────────────────────────────
-assert(/var MISSED_AFTER_MS = 20 \* 60000;/.test(VIEW),
-  'a grace window exists, so a recommendation that came due just now is not already "missed"');
+assert(/var MISSED_AFTER_MS = AT_TIMELINE_MISSED_MS;/.test(VIEW)
+  && /var AT_TIMELINE_MISSED_MS = 20 \* 60000;/.test(VIEW),
+  'a grace window exists — one home, because the renderer and the clock both apply it');
+
 assert(/var adviceMissed = !!adviceLogKey && !adviceDone && rowPast[\s\S]{0,120}nowMs - Number\(row\.at\)\) > MISSED_AFTER_MS;/.test(VIEW),
   'missed = has a log key (started trip), not logged yet, past, and older than the window');
 assert(/if \(adviceMissed\) rowCls \+= ' is-missed';/.test(VIEW),
@@ -70,11 +72,27 @@ assert(/if \(adviceMissed\) skipEarlier = true;/.test(VIEW),
 assert(/if \(!noFoldEarlier && tripHasStarted && !skipEarlier && \(isStartHistoryRow \|\| row\.at < earlierCut\)\)/.test(VIEW),
   'and the fold still reads that flag (the exclusion is wired, not decorative)');
 
+// ── the clock keeps the mark current ────────────────────────────────────────
+// A row is drawn once and then left alone, so the mark has to be re-decided by
+// the clock while the log sits open — in place, without rebuilding the list.
+assert(/function atPatchTimelineClock\(\)/.test(VIEW), 'the log has its own clock patch');
+assert(/atEnsureTimelineClock\(\);\n\s+return true;/.test(VIEW),
+  'the render starts that clock (once per log, not once per paint)');
+assert(/if \(atPatchTimelineClock\(\) === 0\) atClearTimelineClock\(\);/.test(VIEW),
+  'and the clock clears itself when the log is gone');
+assert(/atClearNowRefreshInterval\(\);\n\s+\/\/ …and the log's clock/.test(VIEW),
+  'leaving the view stops it');
+assert(/var MISSED_AFTER_MS = AT_TIMELINE_MISSED_MS;/.test(VIEW)
+  && /var AT_TIMELINE_MISSED_MS = 20 \* 60000;/.test(VIEW),
+  'and the grace window has ONE home, read by the renderer and the clock alike');
+
 // ── copy, in both locales ───────────────────────────────────────────────────
 assert(/'at\.timeline\.missed': 'Missed'/.test(DICT), 'English copy exists');
 assert(/'at\.timeline\.missed': 'Omitido'/.test(DICT), 'Spanish copy exists, and is not the English value');
-assert((VIEW.match(/at\.timeline\.missed/g) || []).length === 1,
-  'the copy is read once and shared by the pill and the accessible name');
+// One read per surface: the renderer and the clock each read it once and use the
+// same string for the pill and the accessible name.
+assert((VIEW.match(/at\.timeline\.missed/g) || []).length === 2,
+  'the copy is read once per surface and shared inside it');
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
