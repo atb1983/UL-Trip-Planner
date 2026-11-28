@@ -6944,9 +6944,14 @@ async function runTests() {
     // Same reason as the header block above: the header is rendered by `_thCol`,
     // so the wiring is read off the markup the user clicks, and only the
     // comparator stays a source pin (it is logic, not markup).
+    // The label seam moved from a bare `TEMP_LABELS[tk]` lookup to
+    // `_tempLabelFor(tk)`: the bands still come from that map, but the wildcard
+    // is a word and has to be resolved through the dictionary at render time
+    // (user report 2026-11-28: a Spanish table printed '🌡️ Any Temp').
     t.assert((slotEl.innerHTML || '').indexOf('data-sort="temp"') !== -1
       && src.indexOf('gc-td-temp') !== -1
-      && src.indexOf('TEMP_LABELS[tk]') !== -1,
+      && src.indexOf('function _tempLabelFor') !== -1
+      && src.indexOf('_tempLabelFor(tk)') !== -1,
       'Temp header is sortable and the cell renders canonical labels');
     t.assert(src.indexOf('function _tempRank') !== -1 && src.indexOf('_tempRank(va) - _tempRank(vb)') !== -1,
       'Temp sorts numerically by temperature rank, not alphabetically');
@@ -7221,6 +7226,35 @@ async function runTests() {
       'select-in-closet checks the sell item box without touching the keep item');
     t.assert(updaterCalls.length === 1, 'select-in-closet refreshes the bulk bar via the updater');
     t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'modal closes after select-in-closet');
+  });
+
+  // ─── GearClosetPanel: the wildcard Temp chip follows the locale ─────────
+  // User report 2026-11-28: a Spanish table printed '🌡️ Any Temp' in the Temp
+  // column while every other word was Spanish. The temperature BANDS are emoji
+  // + degrees (no translation), but the wildcard is a WORD, so it has to come
+  // from the dictionary at RENDER time — the label map is frozen at module
+  // load and cannot follow a locale flip.
+  await tester.group('GearClosetPanel: the Any Temp chip is translated', (t) => {
+    const gcWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [
+        { id: '1', name: 'Gafas de sol', weight: 30, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Head', bestForTemp: 'any', bestForActivity: 'any' },
+      ],
+      globalT: (key, fallback) => (key === 'panel.gearCloset.anyTemp' ? 'Cualquier temperatura'
+        : (fallback == null ? '' : fallback)),
+    });
+    const gcObj = gcWin.GearClosetPanel;
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+
+    const cell = slotEl.querySelectorAll('.gc-td-temp')[0];
+    const text = (cell && cell._textContent) || '';
+    t.assert(String(text).indexOf('Cualquier temperatura') !== -1,
+      'the Temp cell renders the dictionary text for a wildcard rating (got ' + text + ')');
+    t.assert(String(text).indexOf('Any Temp') === -1,
+      'and the English literal is gone under a Spanish locale');
+    t.assert(cell && String(cell.getAttribute('title') || '').indexOf('Cualquier temperatura') !== -1,
+      'the cell title carries the same translation (hover text is not left in English)');
   });
 
   // ─── GearClosetPanel recommendations match on the CATEGORY KEY ─────────
