@@ -301,5 +301,51 @@ t('exportTrackGpx: no map builder is a no-op, and a long trail is capped', () =>
     '...keeping the NEWEST fixes (the end of the walk)');
 });
 
+// ── current pace (the GPS popover's headline number) ────────────────────
+t('currentPaceKph: the walker own hop rate, in km/h', () => {
+  const g = load();
+  const now = 1700000600000;
+  // ~5 km/h: 83 m every minute for four minutes (~333 m).
+  const fixes = [];
+  for (let i = 0; i < 5; i++) {
+    fixes.push({ t: now - (4 - i) * 60000, lat: 40 + i * 0.00075, lon: -3 });
+  }
+  g.store.set('td_gps_breadcrumbs', JSON.stringify({ tripKey: '1700000000000', fixes }));
+  const kph = g.GT.currentPaceKph({ nowMs: now });
+  assert.ok(kph > 4.5 && kph < 5.6, 'a walking trail measures ~5 km/h (got ' + kph + ')');
+});
+
+t('currentPaceKph: standing still is zero, not a frozen number', () => {
+  const g = load();
+  const now = 1700000600000;
+  const fixes = [];
+  for (let i = 0; i < 5; i++) {
+    fixes.push({ t: now - (4 - i) * 60000, lat: 40 + (i % 2) * 0.00004, lon: -3 });
+  }
+  g.store.set('td_gps_breadcrumbs', JSON.stringify({ tripKey: '1700000000000', fixes }));
+  assert.strictEqual(g.GT.currentPaceKph({ nowMs: now }), 0, 'phone noise is not a pace');
+});
+
+t('currentPaceKph: unknown without a trail', () => {
+  const g = load();
+  g.store.set('td_gps_breadcrumbs', JSON.stringify({ tripKey: '1700000000000', fixes: [{ t: 1, lat: 40, lon: -3 }] }));
+  assert.strictEqual(g.GT.currentPaceKph({ nowMs: 2 }), null);
+});
+
+t('currentPaceKph: a quiet window falls back to the last hops', () => {
+  const g = load();
+  const now = 1700000600000;
+  // The last fixes are an hour old (a break in a tunnel): the window is empty,
+  // so the pace is whatever those hops measured — never a fabricated zero.
+  const fixes = [
+    { t: now - 3600000 - 120000, lat: 40, lon: -3 },
+    { t: now - 3600000, lat: 40.00075, lon: -3 },
+  ];
+  g.store.set('td_gps_breadcrumbs', JSON.stringify({ tripKey: '1700000000000', fixes }));
+  const kph = g.GT.currentPaceKph({ nowMs: now });
+  // 83 m in 2 minutes ≈ 2.5 km/h — the hop rate those fixes actually measured.
+  assert.ok(kph > 2.4 && kph < 2.6, 'the last two fixes still state their own rate (got ' + kph + ')');
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

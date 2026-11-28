@@ -362,6 +362,52 @@ function getFixes() {
   return _read();
 }
 
+/**
+ * How fast the walker is moving RIGHT NOW, in km/h — the ONE pace the shell's GPS
+ * popover and the on-route HUD both state.
+ *
+ * Measured from the recorded fixes, not from a speed field: the browser's
+ * `coords.speed` is null on most devices, and a number derived from the same
+ * breadcrumbs the map draws cannot disagree with the trail beside it. The window
+ * is the last few minutes, so a pause lets the figure fall instead of being
+ * anchored to a morning average.
+ *
+ * @param {Object} [opts] { nowMs, windowMs, minM }
+ * @returns {number|null|0} km/h · 0 when standing still · null when unknowable
+ */
+function currentPaceKph(opts) {
+  var o = opts || {};
+  var fixes = getFixes();
+  if (!Array.isArray(fixes) || fixes.length < 2) return null;
+  var nowMs = (typeof o.nowMs === 'number' && isFinite(o.nowMs)) ? o.nowMs : Date.now();
+  var windowMs = (typeof o.windowMs === 'number' && o.windowMs > 0) ? o.windowMs : 180000;
+  var minM = (typeof o.minM === 'number' && o.minM > 0) ? o.minM : 15;
+  var cut = nowMs - windowMs;
+  var recent = [];
+  for (var i = 0; i < fixes.length; i++) {
+    if (fixes[i] && typeof fixes[i].t === 'number' && fixes[i].t >= cut) recent.push(fixes[i]);
+  }
+  // A trail that stopped growing (a break, a tunnel) still has its last hops:
+  // the pace is then whatever those hops measured, never a fabricated zero.
+  if (recent.length < 2) recent = fixes.slice(-3);
+  if (recent.length < 2) return null;
+  var first = recent[0];
+  var last = recent[recent.length - 1];
+  var hours = (last.t - first.t) / 3600000;
+  if (!(hours > 0)) return null;
+  var distM = 0;
+  for (var k = 1; k < recent.length; k++) {
+    var d = haversineM(recent[k - 1], recent[k]);
+    if (isFinite(d)) distM += d;
+  }
+  if (distM < minM) return 0;
+  var kph = (distM / 1000) / hours;
+  // Below 0.3 km/h is the phone's own noise; above 40 km/h is a relock or a
+  // vehicle, neither of which is a walking pace.
+  if (!isFinite(kph) || kph < 0.3 || kph > 40) return null;
+  return kph;
+}
+
 /** Wipe the trail (used by tests + the Clear action). */
 function clearFixes() {
   _write([]);
@@ -485,6 +531,7 @@ var GpsTrail = {
   trailStats: trailStats,
   appendFix: appendFix,
   getFixes: getFixes,
+  currentPaceKph: currentPaceKph,
   clearFixes: clearFixes,
   getActiveTripKey: getActiveTripKey,
   syncTrip: syncTrip,
@@ -506,6 +553,7 @@ export {
   trailStats,
   appendFix,
   getFixes,
+  currentPaceKph,
   clearFixes,
   getActiveTripKey,
   syncTrip,

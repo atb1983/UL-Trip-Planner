@@ -1766,6 +1766,16 @@ function _netSurfaceHtml() {
               <span class="footer-net-pop-title">GPS</span>
               <span class="footer-net-pop-state" data-gps-state="">${esc(netT('shell.gps.off', 'Off'))}</span>
             </div>
+            <div class="footer-gps-live" role="group" aria-label="${esc(netT('shell.gps.movement', 'Movement'))}">
+              <div class="footer-gps-live-cell">
+                <span class="footer-gps-k">${esc(netT('shell.gps.pace', 'Pace'))}</span>
+                <span class="footer-gps-v" data-gps-pace="">—</span>
+              </div>
+              <div class="footer-gps-live-cell">
+                <span class="footer-gps-k">${esc(netT('shell.gps.recorded', 'Recorded'))}</span>
+                <span class="footer-gps-v" data-gps-track="">—</span>
+              </div>
+            </div>
             <dl class="footer-net-pop-grid">
               <dt>${esc(netT('shell.gps.statusLabel', 'Status'))}</dt>
               <dd data-gps-status-text="">${esc(netT('shell.gps.off', 'Off'))}</dd>
@@ -1776,8 +1786,8 @@ function _netSurfaceHtml() {
               <dt>${esc(netT('shell.gps.lastLocation', 'Last location'))}</dt>
               <dd data-gps-coords="">—</dd>
             </dl>
-            <p style="margin:10px 0 0;font:500 12px/1.45 Inter,sans-serif;color:var(--text-tertiary,#94a3b8);" data-gps-desc="">${esc(netT('shell.gps.desc', 'Used to show your position and movement on the map.'))}</p>
-            <div class="footer-net-actions" style="margin-top:10px;">
+            <p class="footer-gps-desc" data-gps-desc="">${esc(netT('shell.gps.desc', 'Used to show your position and movement on the map.'))}</p>
+            <div class="footer-net-actions footer-gps-actions">
               <button type="button" class="footer-net-config" data-gps-action="toggle" aria-label="${esc(netT('shell.gps.enable', 'Enable GPS'))}">
                 <span data-gps-action-label="">${esc(netT('shell.gps.enable', 'Enable GPS'))}</span>
               </button>
@@ -1785,15 +1795,18 @@ function _netSurfaceHtml() {
                 <span data-gps-export-label="">${esc(netT('shell.gps.exportGpx', 'Export GPX trail'))}</span>
               </button>
             </div>
-            <div class="footer-net-mode" data-gps-dev-tools="" style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.12);${_isDevUser() ? '' : 'display:none;'}">
-              <span class="footer-net-mode-label">Developer tools</span>
-              <div class="footer-net-mode-seg" role="group" aria-label="Mock GPS" style="margin-top:8px;">
-                <button type="button" class="footer-net-mode-btn" data-gps-mock="off" aria-pressed="true"><span>Device</span></button>
-                <button type="button" class="footer-net-mode-btn" data-gps-mock="on" aria-pressed="false"><span>Mock</span></button>
+            <details class="footer-gps-dev" data-gps-dev-tools=""${_isDevUser() ? '' : ' hidden'}>
+              <summary class="footer-gps-dev-sum">${esc(netT('shell.gps.devTools', 'Developer tools'))}</summary>
+              <div class="footer-net-mode">
+                <span class="footer-net-mode-label">${esc(netT('shell.gps.mockSource', 'Location source'))}</span>
+                <div class="footer-net-mode-seg" role="group" aria-label="${esc(netT('shell.gps.mockSource', 'Location source'))}">
+                  <button type="button" class="footer-net-mode-btn" data-gps-mock="off" aria-pressed="true"><span>${esc(netT('shell.gps.device', 'Device'))}</span></button>
+                  <button type="button" class="footer-net-mode-btn" data-gps-mock="on" aria-pressed="false"><span>Mock</span></button>
+                </div>
               </div>
-              <div data-gps-move-wrap="" style="margin-top:8px;display:none;">
-                <span class="footer-net-mode-label" style="display:block;margin-bottom:6px;">Simulate movement</span>
-                <div class="footer-net-mode-seg" role="group" aria-label="Simulate movement">
+              <div class="footer-net-mode" data-gps-move-wrap="" hidden>
+                <span class="footer-net-mode-label">${esc(netT('shell.gps.simulate', 'Simulate movement'))}</span>
+                <div class="footer-net-mode-seg" role="group" aria-label="${esc(netT('shell.gps.simulate', 'Simulate movement'))}">
                   <button type="button" class="footer-net-mode-btn is-active" data-gps-move="none" aria-pressed="true" title="None">
                     <svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M8 12h8"></path></svg>
                     <span>None</span>
@@ -1812,21 +1825,21 @@ function _netSurfaceHtml() {
                   </button>
                 </div>
               </div>
-              <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                <label style="display:flex;flex-direction:column;gap:4px;font:600 11px/1.2 Inter,sans-serif;color:var(--text-tertiary,#94a3b8);">
-                  <span>Lat</span>
-                  <input type="number" step="any" data-gps-input="lat" placeholder="Lat" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.18);background:rgba(255,255,255,0.03);color:var(--text-primary,#f8fafc);font:600 12px/1.2 Inter,sans-serif;" />
+              <div class="footer-gps-dev-grid">
+                <label class="footer-gps-field">
+                  <span>${esc(netT('shell.gps.lat', 'Lat'))}</span>
+                  <input class="footer-gps-input" type="number" step="any" data-gps-input="lat" placeholder="${esc(netT('shell.gps.lat', 'Lat'))}" />
                 </label>
-                <label style="display:flex;flex-direction:column;gap:4px;font:600 11px/1.2 Inter,sans-serif;color:var(--text-tertiary,#94a3b8);">
-                  <span>Lon</span>
-                  <input type="number" step="any" data-gps-input="lon" placeholder="Lon" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.18);background:rgba(255,255,255,0.03);color:var(--text-primary,#f8fafc);font:600 12px/1.2 Inter,sans-serif;" />
+                <label class="footer-gps-field">
+                  <span>${esc(netT('shell.gps.lon', 'Lon'))}</span>
+                  <input class="footer-gps-input" type="number" step="any" data-gps-input="lon" placeholder="${esc(netT('shell.gps.lon', 'Lon'))}" />
                 </label>
               </div>
-              <div class="footer-net-actions" style="margin-top:10px;">
-                <button type="button" class="footer-net-config" data-gps-apply="true" aria-label="Apply mock location"><span>Apply</span></button>
-                <button type="button" class="footer-net-config" data-gps-clear="true" aria-label="Clear mock GPS"><span>Clear</span></button>
+              <div class="footer-net-actions footer-gps-actions">
+                <button type="button" class="footer-net-config" data-gps-apply="true" aria-label="${esc(netT('shell.gps.applyMock', 'Apply mock location'))}"><span>${esc(netT('shell.gps.apply', 'Apply'))}</span></button>
+                <button type="button" class="footer-net-config" data-gps-clear="true" aria-label="${esc(netT('shell.gps.clearMock', 'Clear mock GPS'))}"><span>${esc(netT('shell.gps.clear', 'Clear'))}</span></button>
               </div>
-            </div>
+            </details>
           </div>
           <div class="footer-net-popover" id="footer-net-popover" role="dialog" aria-label="${safeNetAria}" hidden="">
             <div class="footer-net-pop-head">
@@ -3902,10 +3915,46 @@ function globalMountFooter(container) {
       }
       if (!pop) return;
       const setTxt = (sel, val) => { const el = pop.querySelector(sel); if (el) el.textContent = val; };
+      // A collapsed <details> keeps the diagnostics from burying the two numbers
+      // a walker actually came for; `hidden` is the switch, never an inline
+      // display, so the disclosure keeps its own state.
       const devTools = pop.querySelector('[data-gps-dev-tools]');
-      if (devTools) devTools.style.display = _isDevUser() ? '' : 'none';
+      if (devTools) devTools.hidden = !_isDevUser();
       const moveWrap = pop.querySelector('[data-gps-move-wrap]');
-      if (moveWrap) moveWrap.style.display = (st.mock && st.mock.enabled) ? '' : 'none';
+      if (moveWrap) moveWrap.hidden = !(st.mock && st.mock.enabled);
+      // PACE and the recorded distance (user request: "ideally we should show
+      // the current pace of the user there"). Both are the recorded trail's own
+      // answer (`GpsTrail.currentPaceKph` / `trailStats`), the same source the
+      // map draws, so this popover and the on-route HUD cannot disagree.
+      const GT = (typeof window !== 'undefined') ? window.GpsTrail : null;
+      let paceTxt = '—';
+      try {
+        const kph = (GT && typeof GT.currentPaceKph === 'function') ? GT.currentPaceKph() : null;
+        if (kph === 0) paceTxt = _gpsT('shell.gps.stopped', 'Stopped');
+        else if (typeof kph === 'number' && isFinite(kph)) {
+          paceTxt = (Math.round(kph * 10) / 10).toFixed(1).replace('.', ',') + ' km/h';
+        }
+      } catch (_) { paceTxt = '—'; }
+      setTxt('[data-gps-pace]', paceTxt);
+      let trackTxt = '—';
+      try {
+        const fixes = (GT && typeof GT.getFixes === 'function') ? (GT.getFixes() || []) : [];
+        if (fixes.length >= 2 && GT && typeof GT.trailStats === 'function') {
+          const m = Number((GT.trailStats(fixes) || {}).distanceM);
+          if (isFinite(m) && m > 0) {
+            // Metres under a kilometre, one decimal above it — the same wording
+            // the on-route HUD uses for a distance.
+            trackTxt = m < 1000
+              ? (Math.round(m) + ' m')
+              : ((Math.round((m / 1000) * 10) / 10).toFixed(1).replace('.', ',') + ' km');
+          } else {
+            trackTxt = '0 m';
+          }
+        } else if (fixes.length === 1) {
+          trackTxt = '0 m';
+        }
+      } catch (_) { trackTxt = '—'; }
+      setTxt('[data-gps-track]', trackTxt);
       setTxt('[data-gps-state]', label);
       setTxt('[data-gps-status-text]', label);
       const stateEl = pop.querySelector('[data-gps-state]');

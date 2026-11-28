@@ -742,6 +742,101 @@
     padding: 0 !important;
   }
 
+  /* ── GPS popover ────────────────────────────────────────────────────────
+     The two numbers a walker opens this for (pace, recorded distance) sit at
+     the top in their own cells; the diagnostics sit under them, and the
+     developer tools are a native disclosure so they cannot bury either. */
+  .footer-gps-live {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+    margin: 0 0 10px !important;
+  }
+  .footer-gps-live-cell {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 2px !important;
+    padding: 8px 10px !important;
+    border-radius: 10px !important;
+    border: 1px solid rgba(148, 163, 184, 0.16) !important;
+    background: rgba(255, 255, 255, 0.03) !important;
+  }
+  .footer-gps-k {
+    font-size: 9px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+    color: rgba(248, 250, 252, 0.45) !important;
+  }
+  .footer-gps-v {
+    font-size: 16px !important;
+    font-weight: 800 !important;
+    font-family: 'Sora', 'Inter', sans-serif !important;
+    font-variant-numeric: tabular-nums !important;
+    color: var(--accent, #06b6d4) !important;
+    white-space: nowrap !important;
+  }
+  .footer-gps-desc {
+    margin: 10px 0 0 !important;
+    font: 500 12px/1.45 'Inter', sans-serif !important;
+    color: var(--text-tertiary, #94a3b8) !important;
+  }
+  .footer-gps-actions {
+    margin-top: 10px !important;
+  }
+  .footer-gps-dev {
+    margin-top: 12px !important;
+    padding-top: 12px !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.12) !important;
+  }
+  .footer-gps-dev[hidden] { display: none !important; }
+  .footer-gps-dev .footer-net-mode { margin-top: 10px !important; }
+  .footer-gps-dev-sum {
+    cursor: pointer !important;
+    list-style: none !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+    color: rgba(248, 250, 252, 0.5) !important;
+    min-height: 32px !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+  .footer-gps-dev-sum::-webkit-details-marker { display: none !important; }
+  .footer-gps-dev-sum::before { content: '\25B8' !important; margin-right: 6px !important; }
+  .footer-gps-dev[open] .footer-gps-dev-sum::before { content: '\25BE' !important; }
+  .footer-gps-dev-sum:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4) !important;
+    outline-offset: 2px !important;
+  }
+  .footer-gps-dev-grid {
+    margin-top: 10px !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+  .footer-gps-field {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 4px !important;
+    font: 600 11px/1.2 'Inter', sans-serif !important;
+    color: var(--text-tertiary, #94a3b8) !important;
+  }
+  .footer-gps-input {
+    width: 100% !important;
+    padding: 8px 10px !important;
+    border-radius: 8px !important;
+    border: 1px solid rgba(148, 163, 184, 0.18) !important;
+    background: rgba(255, 255, 255, 0.03) !important;
+    color: var(--text-primary, #f8fafc) !important;
+    font: 600 12px/1.2 'Inter', sans-serif !important;
+  }
+  .footer-gps-input:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4) !important;
+    outline-offset: 1px !important;
+  }
+
   .footer-net-failed-btn {
     display: flex !important;
     align-items: center !important;
