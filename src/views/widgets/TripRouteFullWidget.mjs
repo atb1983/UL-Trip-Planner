@@ -141,18 +141,22 @@
     // places block — is the row; its state and its one action are the row's
     // FOOTER, so a long name or a places list can never squeeze the button or
     // push the state off the edge.
-    + '.trf-wp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"idx body body" "idx state checkin";align-items:center;column-gap:10px;row-gap:0;padding:8px 10px;border:0;border-radius:10px;background:rgba(255,255,255,0.025)}'
+    + '.trf-wp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"idx body body" "idx state checkin";align-items:center;column-gap:8px;row-gap:0;padding:5px 8px;border:0;border-radius:10px;background:rgba(255,255,255,0.025)}'
     + '.trf-wp--current{background:rgba(6,182,212,0.08);box-shadow:inset 2px 0 0 rgba(6,182,212,0.75)}'
     + '.trf-wp--done{background:rgba(16,185,129,0.07)}'
     + '.trf-wp-idx{flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:9px;font-weight:850;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.07);border:0}'
     + '.trf-wp--done .trf-wp-idx{color:#d1fae5;background:rgba(16,185,129,0.22)}'
     + '.trf-wp--current .trf-wp-idx{color:#cffafe;background:rgba(6,182,212,0.24)}'
-    + '.trf-wp-body{grid-area:body;min-width:0;display:flex;flex-direction:column;gap:2px}'
+    // Two lines, not three (user request 2026-11-27: "more compact, especially
+    // height wise"): the name takes the full first line, and the distance and
+    // the departure time share the second, baseline-aligned.
+    + '.trf-wp-body{grid-area:body;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}'
+    + '.trf-wp-name{flex:1 1 100%}'
     + '.trf-wp-name{font-size:12px;font-weight:750;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '.trf-wp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0;font-size:9px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:1px;line-height:1.3}'
     // The third line (time + schedule) gets a hair more air than the second, so
     // the three read as name / ground / time rather than one wrapped sentence.
-    + '.trf-wp-meta--time{margin-top:2px}'
+    + '.trf-wp-meta--time{margin-top:0}'
     // Stroke glyphs on the meta lines (user request 2026-11-21: "add some stroke
     // svgs for the elevation, distance, or estimated times"): small enough to
     // ride inside 9px text, and aria-hidden because the number is the fact.
@@ -184,17 +188,17 @@
     // A pin alone is not enough — a place that sits exactly on a stop is
     // deliberately NOT re-pinned on the map, so without this list it would only
     // exist inside that stop's meta line.
-    + '.trf-pois{margin-top:8px}'
+    + '.trf-pois{margin-top:4px}'
     // INDENTED under the stop it belongs to: a left rule and an inset carry the
     // nesting, so the list reads as part of row 1 rather than a section that
     // happens to follow it.
-    + '.trf-pois--in-row{margin-left:2px;padding:6px 0 0 10px;border-top:1px dashed rgba(255,255,255,0.08);border-left:2px solid rgba(167,139,250,0.32)}'
+    + '.trf-pois--in-row{margin-left:2px;padding:4px 0 0 8px;border-top:1px dashed rgba(255,255,255,0.08);border-left:2px solid rgba(167,139,250,0.32)}'
     // The section is toggled by the [hidden] attribute, and a bare rule must not
     // outrank it (same trap the demo badge fixed globally).
     + '.trf-pois[hidden]{display:none!important}'
-    + '.trf-pois-head{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:4px}'
+    + '.trf-pois-head{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:2px}'
     + '.trf-pois-list{display:flex;flex-direction:column;gap:4px}'
-    + '.trf-pois-row{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:6px 9px;border:1px solid rgba(167,139,250,0.28);border-radius:9px;background:rgba(167,139,250,0.08);color:var(--text-primary,#f8fafc);font-family:inherit;font-size:11px;font-weight:700;text-align:left;cursor:pointer}'
+    + '.trf-pois-row{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:3px 8px;border:1px solid rgba(167,139,250,0.28);border-radius:9px;background:rgba(167,139,250,0.08);color:var(--text-primary,#f8fafc);font-family:inherit;font-size:11px;font-weight:700;text-align:left;cursor:pointer}'
     + '.trf-pois-row:hover{background:rgba(167,139,250,0.16)}'
     + '.trf-pois-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
     + '.trf-pois-ico{flex:0 0 auto;display:inline-flex;color:#c4b5fd;font-size:11px}'
