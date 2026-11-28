@@ -661,7 +661,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // "no alternatives" while the closet was full of them. Narrowing is a
   // choice, so the chip is the user's to turn on; the drawer's default is the
   // item's whole category.
-  var _gpChipSub = false;
+  var _gpChipSub = true;
   var _gpChipCat = true;
   var _gpChipPacked = false;
   var _gpSort = 'weight';
@@ -1590,6 +1590,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var tbody = ov.querySelector ? ov.querySelector('[data-gp-tbody]') : null;
     var emptyEl = ov.querySelector ? ov.querySelector('[data-gp-empty]') : null;
     if (!tbody) return;
+    var hideCatCol = !!(_gpChipCat && _gpChipSub);
+    try {
+      var _catThBtn = ov.querySelector ? ov.querySelector('[data-gp-sort="category"]') : null;
+      var _catTh = _catThBtn && _catThBtn.closest ? _catThBtn.closest('th') : null;
+      if (_catTh) _catTh.hidden = hideCatCol;
+    } catch (_) {}
     if (!list.length) {
       tbody.innerHTML = '';
       if (emptyEl) emptyEl.hidden = false;
@@ -1619,7 +1625,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       h += '<tr class="gp-row' + (inPack ? ' dim' : '') + (picked ? ' picked' : '') + '" data-gp-pick="1" data-gp-pick-name="' + _esc(it.name) + '" data-gp-pick-cat="' + _esc(it.category || '') + '" data-gp-pick-wt="' + _gpGrams(it.weight) + '" data-gp-pick-tempwarn="' + (it.tempWarn ? '1' : '0') + '">' +
         '<td><div class="gp-cell-item"><span class="thumb">' + (it.icon || '\uD83D\uDCE6') + '</span>' +
           '<span class="nm">' + (it.brand ? '<span class="brand">' + _esc(it.brand) + '</span>' : '') + '<span class="name">' + _esc(it.name) + ' ' + micros + '</span></span></div></td>' +
-        '<td class="gp-cell-cat">' + _esc(it.category || '') + (it.subcategory ? ' \u00B7 ' + _esc(it.subcategory) : '') + '</td>' +
+        (hideCatCol ? '' : '<td class="gp-cell-cat">' + _esc(it.category || '') + (it.subcategory ? ' \u00B7 ' + _esc(it.subcategory) : '') + '</td>') +
         '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + tInfo.bg + ';border:1px solid ' + tInfo.bd + ';color:' + tInfo.tx + ';">' + tInfo.icon + ' ' + tInfo.label + '</span>' + warnPill + '</td>' +
         '<td class="gp-cell-wt">' + (it === lightest ? '<span class="feather" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg></span>' : '') + _fmtWt(_gpGrams(it.weight)) + '</td>' +
         '<td class="gp-cell-delta ' + dCls + '"><span class="d-arrow">' + dArrow + '</span> ' + (d < 0 ? '\u2212' : '+') + _gpDeltaLabel(d) + '</td>' +
@@ -1913,7 +1919,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     }
     // Reset picker state per open (mockup parity).
     _gpQuery = '';
-    _gpChipSub = false;
+    _gpChipSub = true;
     _gpChipCat = true;
     _gpChipPacked = false;
     _gpSort = 'weight';
@@ -1999,15 +2005,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       if (searchInp) searchInp.value = '';
       var clearBtn = ov.querySelector('[data-gp-clear]');
       if (clearBtn) clearBtn.hidden = true;
-      var chipSub = ov.querySelector('[data-gp-chip-sub]');
-      if (chipSub) {
-        chipSub.className = 'gp-chip';
-        // No source sub means there is nothing to narrow by; a chip that can
-        // only ever be a no-op is not offered at all.
-        try { chipSub.hidden = !_gpSubTok(_gpSourceSub); } catch (_) {}
-      }
       var chipCat = ov.querySelector('[data-gp-chip-cat]');
-      if (chipCat) chipCat.className = 'gp-chip on';
+      if (chipCat) {
+        var _hasSub = !!_gpSubTok(_gpSourceSub);
+        chipCat.className = 'gp-chip' + (_hasSub ? ' on' : '');
+        try { chipCat.hidden = !_hasSub; } catch (_) {}
+        if (!_hasSub) { _gpChipCat = true; _gpChipSub = false; }
+      }
       var chipPacked = ov.querySelector('[data-gp-chip-packed]');
       if (chipPacked) chipPacked.className = 'gp-chip';
       var sortBtns = ov.querySelectorAll ? ov.querySelectorAll('[data-gp-sort]') : [];
@@ -9637,16 +9641,12 @@ function mountGearPackWidget(slotEl, props) {
       }
 
       // Filter chips
-      var chipSub = e.target.closest && e.target.closest('[data-gp-chip-sub]');
-      if (chipSub) {
-        _gpChipSub = !_gpChipSub; chipSub.className = 'gp-chip' + (_gpChipSub ? ' on' : '');
-        var ovC1 = _findSwapOverlay(slotEl);
-        if (ovC1) _renderSwapPicker(slotEl, ovC1, _swapActiveItem, filtered, wxCtx);
-        return;
-      }
       var chipCat = e.target.closest && e.target.closest('[data-gp-chip-cat]');
       if (chipCat) {
-        _gpChipCat = !_gpChipCat; chipCat.className = 'gp-chip' + (_gpChipCat ? ' on' : '');
+        var _next = !(_gpChipCat && _gpChipSub);
+        _gpChipCat = _next;
+        _gpChipSub = _next;
+        chipCat.className = 'gp-chip' + (_next ? ' on' : '');
         var ovC2 = _findSwapOverlay(slotEl);
         if (ovC2) _renderSwapPicker(slotEl, ovC2, _swapActiveItem, filtered, wxCtx);
         return;
