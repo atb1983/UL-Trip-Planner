@@ -1274,9 +1274,20 @@
       stops: stopPts,
       // The end chip states the DESTINATION'S ORDINAL, not "the second thing
       // drawn" (user report 2026-11-27: this preview read 1·2 while the full
-      // panel read 1·3 for the same route). Same formula the panel uses, so one
-      // route cannot carry two different numbers on two surfaces.
-      endLabel: stopPts.length + 1,
+      // panel read 1·3 for the same route). `stopPts` is the WHOLE located
+      // chain, ends included, so the destination's ordinal is the last stop's
+      // own (`index + 1`) — never one past the count, which read 4 on a
+      // three-stop out-and-back (user report 2026-11-28). Same formula the full
+      // panel uses, so one route cannot carry two numbers on two surfaces.
+      endLabel: (function () {
+        var last = 0;
+        for (var ei = 0; ei < stopPts.length; ei++) {
+          if (stopPts[ei] && typeof stopPts[ei].index === 'number') {
+            last = Math.max(last, stopPts[ei].index + 1);
+          }
+        }
+        return last || (stopPts.length + 1);
+      })(),
       fitPadding: [24, 24]
     });
   }
