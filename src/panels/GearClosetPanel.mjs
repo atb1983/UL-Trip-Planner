@@ -5594,11 +5594,14 @@
           });
         };
 
+        var _delN = targetItems.length;
         var confirmOpts = {
-          title: 'Delete ' + targetItems.length + ' Item' + (targetItems.length > 1 ? 's' : '') + '?',
-          message: 'Selected gear items will be permanently removed from your Gear Closet.',
-          confirmLabel: 'Delete',
-          cancelLabel: 'Cancel',
+          title: _delN === 1
+            ? _t('panel.gearCloset.deleteBulkTitleOne', 'Delete 1 item?')
+            : _t('panel.gearCloset.deleteBulkTitleMany', 'Delete {n} items?').replace('{n}', String(_delN)),
+          message: _t('panel.gearCloset.deleteBulkMsg', 'Selected gear items will be permanently removed from your Gear Closet.'),
+          confirmLabel: _t('common.delete', 'Delete'),
+          cancelLabel: _t('common.cancel', 'Cancel'),
           onConfirm: executeDelete
         };
 
@@ -6687,11 +6690,12 @@
         }
       };
 
+      var _delName = String(item.name || item.displayName || 'Item');
       var singleConfirmOpts = {
-        title: 'Delete this item?',
-        message: '"' + (item.name || item.displayName || 'Item') + '" will be permanently removed from your Gear Closet.',
-        confirmLabel: 'Delete',
-        cancelLabel: 'Cancel',
+        title: _t('panel.gearCloset.deleteSingleTitle', 'Delete this item?'),
+        message: _t('panel.gearCloset.deleteSingleMsg', '"{name}" will be permanently removed from your Gear Closet.').replace('{name}', _delName),
+        confirmLabel: _t('common.delete', 'Delete'),
+        cancelLabel: _t('common.cancel', 'Cancel'),
         onConfirm: runDelete
       };
 
