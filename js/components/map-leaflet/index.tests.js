@@ -53,6 +53,7 @@ const EXPECTED = {
   // preview seam
   mapPreviewHtml: 'function', bootMapPreview: 'function', expandMapPreview: 'function',
   collapseMapPreview: 'function', renderMiniRouteMap: 'function', destroyMiniRouteMap: 'function',
+  renderRecordedTrail: 'function', // the walk (`td_gps_breadcrumbs`) on any map
   MAP_PREVIEW_HOST_ID: 'string', MAP_PREVIEW_HOST_CLASS: 'string',
   // Deliberate ADDITION (not a split artefact): the single-LOCATION sibling of
   // renderMiniRouteMap, for a one-place preview that must keep its own Leaflet
@@ -100,7 +101,8 @@ const EXPECTED = {
   openReadOnlyLocationsMap: 'function', bootInlineMap: 'function', onInlineBootState: 'function',
   getInlineBootState: 'function', openMap: 'function', registerMapOpener: 'function',
   normalizeMapOpenArgs: 'function', validateMapOpenOpts: 'function', makeWaypointMarker: 'function',
-  waypointTooltipHtml: 'function', expandIconSvg: 'function', applyMarkerColors: 'function',
+  waypointTooltipHtml: 'function', expandIconSvg: 'function', startIconSvg: 'function',
+  applyMarkerColors: 'function',
   resetModalToFullscreen: 'function', inlineMapModal: 'function', rescueMapModal: 'function',
   isOpenerRegistered: 'boolean', mapInstance: 'object', leafletPromise: 'object',
 };

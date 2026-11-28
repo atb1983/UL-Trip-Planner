@@ -996,6 +996,11 @@ export function renderMiniRouteMap(opts) {
     } catch (_) {}
     // The stops between the ends, on their own vertices (see syncMiniRouteStops).
     syncMiniRouteStops(host, opts.stops);
+    // THE WALK SO FAR (user request 2026-11-28: record the user's movement and
+    // draw it on the map, one source of truth, in every map). The route frames
+    // the box; the recorded line is drawn inside it and never changes the fit —
+    // a walk that wandered off would otherwise zoom the plan out of view.
+    renderRecordedTrail(host._tdLeafletMap);
     var pad = Array.isArray(opts.fitPadding) ? opts.fitPadding : [24, 24];
     host._tdLeafletMap.fitBounds(window.L.latLngBounds(latlngs), { padding: pad });
     return true;
@@ -1195,6 +1200,59 @@ export function renderLocationPreview(opts) {
   }
 }
 
+/* ── The RECORDED trail, drawn on any map ───────────────────────────────── */
+/**
+ * Where the walker actually went, as one line on whatever map is asked.
+ *
+ * The breadcrumbs have ONE owner — `js/gps-trail.mjs` (`td_gps_breadcrumbs`) —
+ * and this is their ONE drawing seam: every private preview (the Trip Route
+ * card, the full route panel, the saved-route card) calls it, so the walk looks
+ * the same everywhere instead of each surface keeping its own track. The Map
+ * panel keeps its richer overlays (snapped / off-trail) drawn from the same
+ * fixes.
+ *
+ * The line is drawn UNDER the route and is never interactive: it is a record,
+ * not a control. An empty or single-fix trail removes the layer, so a cleared
+ * trail cannot linger on a map that was already open.
+ */
+export function renderRecordedTrail(map, opts) {
+  try {
+    if (!map || !window.L) return false;
+    opts = opts || {};
+    var GT = window.GpsTrail;
+    var fixes = (GT && typeof GT.getFixes === 'function') ? (GT.getFixes() || []) : [];
+    var pts = [];
+    for (var i = 0; i < fixes.length; i++) {
+      var f = fixes[i] || {};
+      var la = Number(f.lat), lo = Number(f.lon);
+      if (isFinite(la) && isFinite(lo)) pts.push([la, lo]);
+    }
+    if (pts.length < 2) {
+      if (map._tdRecordedTrail) {
+        try { map.removeLayer(map._tdRecordedTrail); } catch (_) {}
+        map._tdRecordedTrail = null;
+      }
+      return false;
+    }
+    if (map._tdRecordedTrail) {
+      try { map._tdRecordedTrail.setLatLngs(pts); } catch (_) {}
+      return true;
+    }
+    map._tdRecordedTrail = window.L.polyline(pts, {
+      color: opts.color || '#22d3ee',
+      weight: opts.weight || 3,
+      opacity: 0.85,
+      dashArray: '6 6',
+      interactive: false,
+      // Beneath the route and its stops: the plan is what the map is about, the
+      // walk is the trace over it.
+      pane: opts.pane || undefined
+    });
+    try { map._tdRecordedTrail.addTo(map); } catch (_) { return false; }
+    return true;
+  } catch (_) { return false; }
+}
+
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
 provide({
   mapPreviewHtml: mapPreviewHtml,
@@ -1206,6 +1264,7 @@ provide({
   collapseMapPreview: collapseMapPreview,
   renderMiniRouteMap: renderMiniRouteMap,
   destroyMiniRouteMap: destroyMiniRouteMap,
+  renderRecordedTrail: renderRecordedTrail,
   // The covered/remaining route track: the ONE place that decides how a live
   // trip's walked-vs-remaining line is drawn (the WHERE rule is
   // RouteUiHelpers.routeCoveredEndIndex). Owned by the Active Trip Trip Route

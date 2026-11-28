@@ -632,4 +632,48 @@ check(surface.locationPinIcon(null) === null
         dot: !!host._tdLeafletPosMarker, line: !!host._tdLeafletPolyline }));
 }
 
+// ── The RECORDED trail: one owner, one drawing seam ──────────────────
+// (user request 2026-11-28: record the user's movement and draw it on the map,
+// one source of truth, on every map). The line comes from GpsTrail's stored
+// breadcrumbs — never from a track this seam keeps itself — and a trail with
+// fewer than two fixes must remove what is on screen, not linger.
+{
+  const drawn = [];
+  const removed = [];
+  const fakeMap = {
+    addLayer(l) { drawn.push(l); return this; },
+    removeLayer(l) { removed.push(l); return this; }
+  };
+  win.L = {
+    polyline(latlngs, style) {
+      const line = { latlngs, style, setLatLngs(next) { this.latlngs = next; } };
+      line.addTo = (m) => { m.addLayer(line); return line; };
+      return line;
+    }
+  };
+  let fixes = [{ lat: 1, lon: 1 }, { lat: 1.01, lon: 1.01 }, { lat: 1.02, lon: 1.02 }];
+  win.GpsTrail = { getFixes: () => fixes };
+
+  check(surface.renderRecordedTrail(fakeMap) === true, 'a stored walk draws a line');
+  check(drawn.length === 1 && drawn[0].latlngs.length === 3,
+    'the line is the recorded fixes, in order (got ' + JSON.stringify(drawn[0] && drawn[0].latlngs) + ')');
+  check(drawn[0].style && drawn[0].style.interactive === false && drawn[0].style.dashArray,
+    'the walk is styled as a record: dashed and not interactive');
+
+  fixes = fixes.concat([{ lat: 1.03, lon: 1.03 }]);
+  surface.renderRecordedTrail(fakeMap);
+  check(drawn.length === 1 && drawn[0].latlngs.length === 4,
+    'a later render REPOINTS the same line instead of stacking a second one');
+
+  fixes = [{ lat: 1, lon: 1 }];
+  surface.renderRecordedTrail(fakeMap);
+  check(removed.length === 1 && !fakeMap._tdRecordedTrail,
+    'a cleared trail removes the layer from a map that was already open');
+
+  win.GpsTrail = null;
+  check(surface.renderRecordedTrail(fakeMap) === false,
+    'no GpsTrail seam means no line — the drawer never invents one');
+  delete win.L;
+}
+
 report('map-leaflet/preview');

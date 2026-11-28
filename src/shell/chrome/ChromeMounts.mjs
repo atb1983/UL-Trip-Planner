@@ -2342,42 +2342,7 @@ function globalMountTopbar(container) {
     } catch (_) { /* best-effort */ }
   }
 
-  // First option is Live (default), then a separator, then the canonical
-  // MockWeatherProvider scenarios. When a mock scenario is selected we store
-  // it in localStorage and force-refresh all mounted Forecast widgets so
-  // the new synthetic data appears immediately. The "📵 Offline" option is
-  // NOT a weather scenario — it toggles the offline simulator instead and is
-  // never persisted to td_weather_mock_scenario (session-scoped by design).
-  try {
-    var mockSelect = container.querySelector('#topbar-mock-select');
-    if (mockSelect && mockSelect.getAttribute('data-td-mock-wired') !== 'true') {
-      try {
-        var savedScenario = localStorage.getItem('td_weather_mock_scenario');
-        if (savedScenario) mockSelect.value = savedScenario;
-      } catch (_) {}
-      _fitTopbarMockSelect(mockSelect);
-      mockSelect.addEventListener('change', function () {
-        _fitTopbarMockSelect(mockSelect);
-        var val = mockSelect.value;
-        if (val === 'offline') {
-          _setOfflineSim(true);
-          return;
-        }
-        _setOfflineSim(false);
-        try { localStorage.setItem('td_weather_mock_scenario', val); } catch (_) {}
-        var slots = document.querySelectorAll('[data-widget="Forecast"], [data-widget="ForecastFull"]');
-        for (var i = 0; i < slots.length; i++) {
-          var wn = slots[i].getAttribute('data-widget');
-          if (wn === 'Forecast' && typeof window.refreshForecastWidget === 'function') {
-            window.refreshForecastWidget(slots[i], { forceRefresh: true });
-          } else if (wn === 'ForecastFull' && typeof window.mountForecastFull === 'function') {
-            window.mountForecastFull(slots[i], { forceRefresh: true });
-          }
-        }
-      });
-      mockSelect.setAttribute('data-td-mock-wired', 'true');
-    }
-  } catch (_) { /* best-effort */ }
+
 
   // D.2 PR-N — Real user identity wiring. Tries multiple sources in
   // priority order and renders the avatar image + initial letter +
@@ -3791,7 +3756,36 @@ function globalMountFooter(container) {
     _updateGpsPopover();
     _gpsNotify();
     _gpsEnsureMockMove();
+    _gpsRecordBreadcrumb(st);
     return st;
+  };
+  /**
+   * THE ONE RECORDER of where the user has been (user request 2026-11-28:
+   * "record user's GPS movement and draw it in the map — 1 source of truth").
+   *
+   * The shell's GPS is the only thing that ever holds a fix, so it is the one
+   * place a breadcrumb is appended. Persistence, throttling and the cap belong
+   * to `js/gps-trail.mjs` (`td_gps_breadcrumbs`) — this only hands it the fix
+   * through `GpsTrail.appendFix`, which is why every map (the Trip Route card,
+   * the full route panel, the Map panel) can draw the SAME walk.
+   *
+   * Recording needs no separate switch: a connected GPS is already the user's
+   * opt-in, and the store is local-only and capped. No fix, no breadcrumb —
+   * nothing is invented from a "searching" state.
+   */
+  const _gpsRecordBreadcrumb = function (st) {
+    try {
+      if (typeof window === 'undefined' || !st) return;
+      const GT = window.GpsTrail;
+      if (!GT || typeof GT.appendFix !== 'function') return;
+      const mock = st.mock && st.mock.enabled ? st.mock : null;
+      const connected = mock ? true : st.status === 'connected';
+      if (!connected) return;
+      const lat = Number(mock ? mock.lat : st.lat);
+      const lon = Number(mock ? mock.lon : st.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+      GT.appendFix({ lat: lat, lon: lon, accuracy: mock ? mock.accuracyM : st.accuracyM });
+    } catch (_) { /* a breadcrumb is never worth breaking GPS over */ }
   };
   const _gpsEffective = function () {
     const st = _gpsGet();
@@ -4935,23 +4929,7 @@ function globalMountKeyboardShortcuts() {
       var _topbarEl = document.getElementById('shell-topbar');
       if (_topbarEl && typeof _renderTopbarWeatherState === 'function') _renderTopbarWeatherState(_topbarEl);
     } catch (_) { /* best-effort */ }
-    // Keep the mock scenario selector in sync with the weather plugin toggle.
-    // DEV-only (user request 2026-08): the select only appears for developer
-    // accounts — regular accounts stay hidden regardless of the plugin.
-    try {
-      var _mockSel = document.getElementById('topbar-mock-select');
-      if (_mockSel) {
-        if (weatherOn && _isDevUser()) {
-          _mockSel.classList.remove('weather-plugin-disabled');
-          _mockSel.hidden = false;
-          _mockSel.removeAttribute('aria-hidden');
-        } else {
-          _mockSel.classList.add('weather-plugin-disabled');
-          _mockSel.hidden = true;
-          _mockSel.setAttribute('aria-hidden', 'true');
-        }
-      }
-    } catch (_) { /* best-effort */ }
+
   }
 
   // Cross-tab: native storage event fires in OTHER tabs when
