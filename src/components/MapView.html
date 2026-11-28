@@ -293,6 +293,7 @@
         <span class="map-view-title" data-i18n="panel.map.title">Map</span>
       </div>
       <div class="map-view-actions">
+        <div class="pp-relative map-view-tile-wrap" id="mv-tile-wrap"></div>
         <!-- ✓ Confirm — location-picker action ({ pick: true }): delivers
              the tapped pin (or the map center if none was tapped) and
              closes. Hidden for every other open; disabled until a pin
@@ -488,6 +489,150 @@
   var _pickMarker = null;              // the pick pin layer (separate from leafletMarker so pick mode never clashes with single-mode rendering)
   var _lastL = null;                   // cached Leaflet lib (used by the async GPS recenter, which may fire after ensureMap)
 
+  // -------- Fullscreen map tile picker --------
+  var _mvTileBound = false;
+  var _mvTileCloser = null;
+  function _mvSvg(name) {
+    var b = 'class="ul-ico-svg mp-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
+    var p = {
+      map: '<path d="M3 6.5 9 4l6 2.5 6-2.5v13L15 19.5 9 17 3 19.5z"></path><path d="M9 4v13"></path><path d="M15 6.5V19.5"></path>',
+      layers: '<path d="m12 3 9 5-9 5-9-5 9-5z"></path><path d="m3 12 9 5 9-5"></path><path d="m3 16 9 5 9-5"></path>',
+      satellite: '<path d="M13 7 9 3 3 9l4 4"></path><path d="m10 10 4 4"></path><path d="m14 6 4 4"></path><path d="M17 13a5 5 0 0 1-5 5"></path><path d="M20 13a8 8 0 0 1-8 8"></path>',
+      mountain: '<path d="M3 20h18"></path><path d="M5 20l7-12 7 12"></path><path d="M9.5 14.5 12 11l2.5 3.5"></path>'
+    };
+    return p[name] ? '<svg ' + b + '>' + p[name] + '</svg>' : '';
+  }
+  function _mvTileIconSvg(tileId) {
+    var id = String(tileId || '').toLowerCase();
+    if (id === 'satellite') return _mvSvg('satellite');
+    if (id === 'topo') return _mvSvg('layers');
+    if (id === 'terrain') return _mvSvg('mountain');
+    return _mvSvg('map');
+  }
+  function _mvTileOptions() {
+    var cfg = getConfig();
+    var tiles = cfg && Array.isArray(cfg.tiles) ? cfg.tiles : [];
+    return tiles.filter(function (t) { return t && t.id; });
+  }
+  function _mvActiveTileId() {
+    try {
+      if (window.mapLeaflet && typeof window.mapLeaflet.activeTileId === 'function') {
+        var id = window.mapLeaflet.activeTileId();
+        if (id) return id;
+      }
+    } catch (_) {}
+    var opts = _mvTileOptions();
+    return (opts[0] && opts[0].id) || 'osm';
+  }
+  function _mvTileLabel(tile) {
+    var id = tile && tile.id ? tile.id : '';
+    var fb = (tile && tile.label) || id;
+    try { if (window.globalT) return window.globalT('panel.map.tile.' + id, fb); } catch (_) {}
+    return fb;
+  }
+  function _mvBuildTilePicker() {
+    var wrap = document.getElementById('mv-tile-wrap');
+    if (!wrap) return;
+    var opts = _mvTileOptions();
+    if (!opts.length) { wrap.innerHTML = ''; wrap.hidden = true; return; }
+    wrap.hidden = false;
+    var activeId = _mvActiveTileId();
+    var active = null;
+    for (var i = 0; i < opts.length; i++) { if (opts[i].id === activeId) { active = opts[i]; break; } }
+    if (!active) active = opts[0];
+    var h = '<button type="button" class="mp-pill active" id="mv-tile-pill" aria-haspopup="true" aria-expanded="false">'
+      + '<span class="mp-pill-ico" aria-hidden="true">' + _mvTileIconSvg(active.id) + '</span>'
+      + '<span id="mv-tile-label">' + _mvEsc(_mvTileLabel(active)) + '</span> ▾'
+      + '</button>'
+      + '<div class="mp-popover" id="mv-tile-popover" role="menu" hidden>';
+    for (var j = 0; j < opts.length; j++) {
+      var o = opts[j];
+      var isActive = o.id === active.id;
+      h += '<div class="mp-popover-item' + (isActive ? ' active' : '') + '" data-tile-id="' + _mvEscAttr(o.id) + '" role="menuitemradio" aria-checked="' + (isActive ? 'true' : 'false') + '" tabindex="0">'
+        + '<span class="mp-item-ico" aria-hidden="true">' + _mvTileIconSvg(o.id) + '</span>' + _mvEsc(_mvTileLabel(o)) + '</div>';
+    }
+    h += '</div>';
+    wrap.innerHTML = h;
+    _mvTileBound = false;
+    if (_mvTileCloser) { try { document.removeEventListener('click', _mvTileCloser); } catch (_) {} _mvTileCloser = null; }
+    _mvWireTilePicker();
+  }
+  function _mvEsc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function _mvEscAttr(s) { return _mvEsc(s).replace(/'/g, '&#39;'); }
+  function _mvSyncTilePicker() {
+    var wrap = document.getElementById('mv-tile-wrap');
+    if (!wrap) return;
+    if (!wrap.querySelector('#mv-tile-pill')) { _mvBuildTilePicker(); return; }
+    var activeId = _mvActiveTileId();
+    var opts = _mvTileOptions();
+    var active = null;
+    for (var i = 0; i < opts.length; i++) { if (opts[i].id === activeId) { active = opts[i]; break; } }
+    if (!active) active = opts[0];
+    if (!active) return;
+    var label = wrap.querySelector('#mv-tile-label');
+    if (label) label.textContent = _mvTileLabel(active);
+    var ico = wrap.querySelector('#mv-tile-pill .mp-pill-ico');
+    if (ico) ico.innerHTML = _mvTileIconSvg(active.id);
+    var items = wrap.querySelectorAll('#mv-tile-popover .mp-popover-item');
+    for (var k = 0; k < items.length; k++) {
+      var on = items[k].getAttribute('data-tile-id') === active.id;
+      items[k].classList.toggle('active', on);
+      items[k].setAttribute('aria-checked', on ? 'true' : 'false');
+    }
+  }
+  function _mvSelectTile(tid) {
+    if (!tid) return;
+    try { if (window.localStorage) window.localStorage.setItem('mp_activeTile', tid); } catch (_) {}
+    try {
+      if (window.mapLeaflet && typeof window.mapLeaflet.switchBaseLayer === 'function') {
+        window.mapLeaflet.switchBaseLayer(tid);
+      }
+    } catch (_) {}
+    _mvSyncTilePicker();
+  }
+  function _mvWireTilePicker() {
+    if (_mvTileBound) return;
+    var wrap = document.getElementById('mv-tile-wrap');
+    var pill = wrap ? wrap.querySelector('#mv-tile-pill') : null;
+    var pop = wrap ? wrap.querySelector('#mv-tile-popover') : null;
+    if (!wrap || !pill || !pop) return;
+    _mvTileBound = true;
+    if (_mvTileCloser) { try { document.removeEventListener('click', _mvTileCloser); } catch (_) {} _mvTileCloser = null; }
+    pill.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var open = !pop.hidden;
+      pop.hidden = open;
+      pill.setAttribute('aria-expanded', String(!open));
+    });
+    _mvTileCloser = function (e) {
+      var curWrap = document.getElementById('mv-tile-wrap');
+      var curPop = curWrap ? curWrap.querySelector('#mv-tile-popover') : null;
+      var curPill = curWrap ? curWrap.querySelector('#mv-tile-pill') : null;
+      if (!curWrap || !curPop || curPop.hidden) return;
+      if (!curWrap.contains(e.target)) { curPop.hidden = true; if (curPill) curPill.setAttribute('aria-expanded', 'false'); }
+    };
+    document.addEventListener('click', _mvTileCloser);
+    pop.addEventListener('click', function (e) {
+      var item = e.target && e.target.closest ? e.target.closest('[data-tile-id]') : null;
+      if (!item) return;
+      _mvSelectTile(item.getAttribute('data-tile-id'));
+      pop.hidden = true;
+      pill.setAttribute('aria-expanded', 'false');
+    });
+    pop.addEventListener('keydown', function (e) {
+      var item = e.target && e.target.closest ? e.target.closest('[data-tile-id]') : null;
+      if (!item) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        _mvSelectTile(item.getAttribute('data-tile-id'));
+        pop.hidden = true;
+        pill.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
   // -------- Public entry point --------
   /**
    * Open the map modal. Two forms are supported:
@@ -542,6 +687,7 @@
       confirmEl.hidden = !_pickMode;
       _setPickConfirmState(false);
     }
+    try { _mvSyncTilePicker(); } catch (_) {}
     // Self-heal: the singleton modal can be destroyed when a panel that
     // mounted it inline (MapPanel / SavedRoutesPanel full view) has its
     // slot's innerHTML wiped without the rescueMapModal handshake. In that
@@ -552,6 +698,7 @@
       try {
         await window.FragmentLoader.remount('map-view', 'map-view-mount');
         mEl = document.getElementById('map-view-modal');
+        try { _mvSyncTilePicker(); } catch (_) {}
       } catch (_) { /* remount failed — fall through to the toast below */ }
     }
     if (!mEl) {
