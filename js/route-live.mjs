@@ -440,6 +440,10 @@ function _livePaceKph() {
   } catch (_) { return null; }
 }
 
+// How long an action result ("✓ Checked in") holds the HUD's status line before
+// the line goes back to stating the walk's own condition.
+var STATUS_HOLD_MS = 6000;
+
 function _injectCss(doc) {
   try {
     if (!doc || !doc.head || typeof doc.createElement !== 'function') return;
@@ -507,6 +511,11 @@ export function attachRouteLiveHud(opts) {
   var timer = null;
   var unsub = null;
   var model = null;
+  // When the last ACTION result ("✓ Checked in", a failed press) was put on the
+  // status line. The line is also where the walk states its own condition —
+  // "Waiting for a GPS fix…", "every stop checked in", "no route" — so an action
+  // message holds it for a moment and then yields.
+  var statusAt = 0;
 
   function setText(el, txt) {
     if (el && 'textContent' in el) el.textContent = String(txt == null ? '' : txt);
@@ -591,11 +600,22 @@ export function attachRouteLiveHud(opts) {
         ? _fmt(t, 'at.routeLive.checkInAria', 'Check in at {name}', { name: model.next.name || '' })
         : t('at.routeLive.checkIn', 'Check in'));
     }
-    if (elStatus && !elStatus.textContent) {
-      setText(elStatus, model.ok
-        ? (model.complete ? t('at.routeLive.complete', 'All stops checked in — tap a place to log it too')
-          : (model.hasFix ? '' : t('at.routeLive.noFix', 'Waiting for a GPS fix…')))
-        : t('at.routeLive.noRoute', 'No route loaded for this trip'));
+    // The status line states ONE thing at a time. An action result holds it
+    // briefly (STATUS_HOLD_MS), then the walk's own condition takes over: without
+    // that expiry the first press froze the line forever, so the GPS-waiting
+    // hint, the "every stop checked in" note and the no-route warning could never
+    // appear again on that mount.
+    if (elStatus) {
+      if (elStatus.textContent && statusAt && (now() - statusAt) > STATUS_HOLD_MS) {
+        setText(elStatus, '');
+        statusAt = 0;
+      }
+      if (!elStatus.textContent) {
+        setText(elStatus, model.ok
+          ? (model.complete ? t('at.routeLive.complete', 'All stops checked in — tap a place to log it too')
+            : (model.hasFix ? '' : t('at.routeLive.noFix', 'Waiting for a GPS fix…')))
+          : t('at.routeLive.noRoute', 'No route loaded for this trip'));
+      }
     }
 
     // Nearby places the caller handed over: each one is check-in-able, which is
@@ -739,6 +759,7 @@ export function attachRouteLiveHud(opts) {
     setText(elStatus, ok
       ? t('at.routeLive.checkedIn', '✓ Checked in')
       : t('at.routeLive.checkInFailed', 'Could not check in'));
+    statusAt = now();
     render();
     return ok;
   }
@@ -768,6 +789,7 @@ export function attachRouteLiveHud(opts) {
       setText(elStatus, done
         ? t('at.routeLive.undone', '↶ Check-in taken back')
         : t('at.routeLive.undoFailed', 'Could not take the check-in back'));
+      statusAt = now();
       render();
     });
   }
@@ -863,6 +885,9 @@ export function attachRouteLiveHud(opts) {
   }
 
   return {
+    // The node the HUD lives in. A host that re-renders its own markup can use
+    // it to tell a LIVE HUD from one whose card was replaced underneath it.
+    root: root,
     render: render,
     destroy: destroy,
     model: function () { return model; },

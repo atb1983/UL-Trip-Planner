@@ -337,6 +337,42 @@ run('model: the GPS track is the pace, so a walker with no check-in still moves'
   assert.strictEqual(stillStanding.paceKph, null, 'jitter-sized movement is not a pace');
 });
 
+run('handle: the HUD exposes the node it lives in, so a host can spot a stale one', () => {
+  const { root } = fakeRoot();
+  const hud = attachRouteLiveHud({ root: root, tickMs: 0, document: null, now: () => NOW });
+  assert.strictEqual(hud.root, root,
+    'a replaced card can tell its HUD is detached instead of re-rendering into nothing');
+  hud.destroy();
+});
+
+run("status: an action result yields to the walk's own condition", () => {
+  const { root, map } = fakeRoot();
+  let clock = NOW;
+  const hud = attachRouteLiveHud({
+    root: root,
+    tickMs: 0,
+    document: null,
+    now: () => clock,
+    getState: () => ({
+      waypoints: WAYPOINTS,
+      progress: progressStub(),
+      tripStartMs: NOW - 60000
+    }),
+    onCheckIn: () => ({ ok: true })
+  });
+  assert.strictEqual(map['[data-rl-status]'].textContent, 'Waiting for a GPS fix…',
+    'with no fix the line says so');
+  map['[data-rl-checkin]'].click();
+  assert.strictEqual(map['[data-rl-status]'].textContent, '✓ Checked in', 'a press is confirmed');
+  // The confirmation must not freeze the line: the same mount has to be able to
+  // say "waiting for a fix" again, which it could not before the expiry.
+  clock += 7000;
+  hud.render();
+  assert.strictEqual(map['[data-rl-status]'].textContent, 'Waiting for a GPS fix…',
+    'the action result yields after a few seconds');
+  hud.destroy();
+});
+
 run('model: the caller states the pace, so the HUD and the footer cannot disagree', () => {
   const base = {
     waypoints: WAYPOINTS,
