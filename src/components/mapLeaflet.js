@@ -810,16 +810,23 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
           + '<span class="mp-wp-tip-val' + (valueClass ? ' ' + valueClass : '') + '">' + value + '</span>'
           + '</div>';
       }
+      function iconHtml(v) {
+        if (!v) return '';
+        var s = String(v);
+        // Allow trusted internal SVG icons; escape anything scriptable.
+        if (/<svg[\s>]/i.test(s) && !/\son\w+\s*=|javascript:|<script/i.test(s)) return s;
+        return esc(s);
+      }
       var html = '<div class="mp-wp-tip">';
       // Head — the waypoint itself (name + its type badge).
       html += '<div class="mp-wp-tip-head">'
         + '<span class="mp-wp-tip-name">'
-        + (values.nameIcon ? '<span class="mp-wp-tip-ico" aria-hidden="true">' + esc(values.nameIcon) + '</span>' : '')
+        + (values.nameIcon ? '<span class="mp-wp-tip-ico" aria-hidden="true">' + iconHtml(values.nameIcon) + '</span>' : '')
         + esc(values.name)
         + '</span>';
       if (values.type) {
         html += '<span class="mp-wp-tip-type">'
-          + (values.typeIcon ? '<span aria-hidden="true">' + esc(values.typeIcon) + '</span> ' : '')
+          + (values.typeIcon ? '<span aria-hidden="true">' + iconHtml(values.typeIcon) + '</span> ' : '')
           + esc(values.type) + '</span>';
       }
       html += '</div>';
