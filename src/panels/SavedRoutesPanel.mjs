@@ -2244,11 +2244,11 @@
         + '</div></div>'
       : '<div class="sr-import-card" role="dialog" aria-modal="true" aria-label="' + _esc(title) + '">'
         + '<button type="button" class="sr-card-close" data-sr-card-close aria-label="' + _esc(_t('panel.savedRoutes.poiCardClose', 'Close')) + '">\u2715</button>'
-        + '<div class="sr-import-card-ico" aria-hidden="true">\uD83D\uDCE5</div>'
+        + '<div class="sr-import-card-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 3v12"></path><path d="M8 11l4 4 4-4"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path></svg></div>'
         + '<div class="sr-import-card-title">' + _esc(title) + '</div>'
         + '<div class="sr-import-card-sub">' + _esc(sub) + '</div>'
         + '<button type="button" class="sr-import-pick-drop" id="sr-poi-import-drop" title="' + _esc(_t('panel.savedRoutes.poiImportDropTitle', 'Drop a places file here')) + '">'
-          + '<span class="sr-import-pick-drop-ico" aria-hidden="true">\uD83D\uDCC1</span>'
+          + '<span class="sr-import-pick-drop-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span>'
           + '<span class="sr-import-pick-drop-txt">' + _esc(_t('panel.savedRoutes.poiImportDrop', 'Drop a places file here')) + '</span>'
         + '</button>'
         + '<div class="sr-import-pick-or">' + _esc(_t('panel.savedRoutes.poiImportOr', 'or choose a format')) + '</div>'
@@ -2259,7 +2259,7 @@
         + '</div>'
         + '<div class="sr-import-actions">'
           + '<button type="button" class="ul-cta ul-cta--ghost" data-sr-card-close>' + _esc(_t('panel.savedRoutes.poiCardCancel', 'Cancel')) + '</button>'
-          + '<button type="button" class="ul-cta ul-cta--primary" id="sr-poi-file-go">' + _esc(_t('panel.savedRoutes.poiImportBrowse', 'Browse files')) + '</button>'
+          + '<button type="button" class="ul-cta ul-cta--primary" id="sr-poi-file-go"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="vertical-align:-2px;margin-right:4px;"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>' + _esc(_t('panel.savedRoutes.poiImportBrowse', 'Browse files')) + '</button>'
         + '</div></div>';
     var wrap = document.createElement('div');
     wrap.id = 'sr-poi-file-card';
@@ -2456,16 +2456,16 @@
       if (!closest) return;
       // The library's two file doors (user request 2026-11-27).
       if (closest('#sr-create-poi')) { _openPoiCreator(); return; }
-      if (closest('#sr-poi-import')) { _importPois(); return; }
+      if (closest('#sr-poi-import')) { _openPoiFileCard('import'); return; }
       var poiFile = closest('[data-poi-file]');
       if (poiFile && poiFile.getAttribute) {
         var which = poiFile.getAttribute('data-poi-file');
         var fp = slotEl.querySelector('#sr-poi-filter-popover');
         if (fp) fp.classList.remove('open');
-        if (which === 'import') _importPois(); else _exportPois();
+        _openPoiFileCard(which);
         return;
       }
-      if (closest('#sr-poi-export')) { _exportPois(); return; }
+      if (closest('#sr-poi-export')) { _openPoiFileCard('export'); return; }
       // The places' search filter popover, its own pair of nodes and its own
       // state (see _buildPoisPane): a press here never touches the route filter.
       var poiFilterToggle = closest('#sr-poi-filter-toggle');
