@@ -377,7 +377,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var frozen = frozenTripResult();
       if (frozen) {
         var frozenPlan = tripPlanResult(draft);
-        return frozenPlan || frozen;
+        return frozenPlan || applyPlanAdjust(frozen, readPlanAdjust(draft));
       }
       // …AND IN A TRIP THE ANSWER STOPS HERE. Questions 1 and 2 above are a
       // DASHBOARD's, on a surface the user is simulating on; a running trip's
@@ -400,7 +400,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var plan = tripPlanResult(draft);
       if (plan && typeof plan === 'object') return plan;
     } catch (_) { /* no plan seam → the engine on the scenario below */ }
-    return calculateScenario(scen);
+    return applyPlanAdjust(calculateScenario(scen), readPlanAdjust(draft));
   }
 
   /**

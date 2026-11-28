@@ -1367,14 +1367,16 @@
         var plan = calc.tripPlanResult();
         if (plan) return plan;
       }
+      var _adj = (typeof calc.readPlanAdjust === 'function') ? calc.readPlanAdjust() : {};
       if (typeof calc.frozenTripResult === 'function') {
         var frozen = calc.frozenTripResult();
-        if (frozen) return frozen;
+        if (frozen) return (typeof calc.applyPlanAdjust === 'function') ? calc.applyPlanAdjust(frozen, _adj) : frozen;
       }
       var scenario = (typeof calc.readTripDraftScenario === 'function')
         ? calc.readTripDraftScenario()
         : calc.normalizeScenario({});
-      return calc.calculate(_withCarriedWater(scenario));
+      var _raw = calc.calculate(_withCarriedWater(scenario));
+      return (typeof calc.applyPlanAdjust === 'function') ? calc.applyPlanAdjust(_raw, _adj) : _raw;
     } catch (_) { return null; }
   }
 
