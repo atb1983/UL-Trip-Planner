@@ -298,12 +298,17 @@ globalThis.WHERE_TEMPLATE = `
                share the shape capsule's line. The group is addressed by id, so
                moving it out of the card changes no writer. -->
           <span class="td-route-facts" id="td-route-facts" role="group" aria-label="Route summary" data-i18n-aria-label="designer.where.facts.label" hidden>
-            <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
+            <!-- MEASUREMENTS FIRST, THE DOOR LAST (user request 2026-11-28):
+                 time and climb describe the line; the place count opens the map
+                 on it, so the one interactive fact sits at the end where a
+                 trailing "go" action belongs. The dot separators are sibling
+                 rules, so this order is also the order the dots claim. -->
             <span class="td-route-time" id="td-route-time" hidden aria-live="polite">
               <span class="td-route-time-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgClock || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>'}</span>
               <span class="td-route-time-val" data-bind="td-route-time-val"></span>
             </span>
             <span class="td-route-fact" id="td-route-fact-ascent" hidden></span>
+            <span class="td-route-fact" id="td-route-fact-pois" hidden></span>
           </span>
         </div>
         <!-- Route load trigger moved to section header (td-route-open). -->
