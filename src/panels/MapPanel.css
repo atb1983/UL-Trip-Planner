@@ -700,10 +700,20 @@
    ~32-87px of the sidebar's ~299px content width to the name column. The map
    markers keep their long role labels. The `.is-origin` / `.is-dest` classes
    still style the rows themselves. */
+/* The badge is a CHIP, not a bare character (user report 2026-11-27: the rows
+   should keep "the start stroke svg and bg, and tint"). Every stop draws a
+   stroke glyph inside a tinted disc, and the disc's ink is the role's colour —
+   emerald for the start pennant, amber for the destination flag, the place
+   type's own tint for a mid stop. The mid disc carries its colour inline
+   (`color:` from pointTypeTint), which both the glyph and the wash follow. */
 .mp-stop-icon {
-  width: 28px; flex-shrink: 0;
+  width: 28px; height: 28px; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center;
   font-size: 15px; align-self: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 26%, transparent);
+  color: var(--text-secondary, #94a3b8);
 }
 .mp-stop.is-origin .mp-stop-icon,
 .mp-stop.is-dest .mp-stop-icon {
@@ -713,9 +723,12 @@
    glyph draws with `currentColor`, so one line tints the whole mark. */
 .mp-stop.is-origin .mp-stop-icon {
   color: var(--success, #10b981);
-  filter: drop-shadow(0 0 4px rgba(16,185,129,0.5));
+  filter: drop-shadow(0 0 4px rgba(16,185,129,0.35));
 }
-.mp-stop.is-dest .mp-stop-icon { filter: drop-shadow(0 0 4px rgba(230,126,34,0.5)); }
+.mp-stop.is-dest .mp-stop-icon {
+  color: #e67e22;
+  filter: drop-shadow(0 0 4px rgba(230,126,34,0.35));
+}
 /* `margin-left: auto` keeps the actions at the row's right edge whether they sit
    beside the name or have wrapped onto their own line. On a phone the sidebar is
    ~159px and three 44px touch targets (132px) do not fit a ~116px line, so the

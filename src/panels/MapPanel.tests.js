@@ -1143,8 +1143,11 @@ async function runTests() {
   // emoji was a font-default pictograph), so the bubble carries an SVG.
   t.assert(fcList != null && /mp-stop-icon[^>]*><svg[^>]*>\s*<path d="M5\.5 21V3\.5"/.test(fcList._innerHTML),
     'first waypoint shows the green start bubble with a stroke pennant (position-based)');
-  t.assert(fcList != null && /mp-stop-icon[^>]*>🏁</.test(fcList._innerHTML),
-    'last waypoint shows the amber 🏁 Destination bubble (position-based)');
+  // The destination is DRAWN too (user report 2026-11-27: the rows must use the
+  // canonical stroke set): a checkered flag in the same SVG vocabulary as the
+  // start pennant, so the ends cannot depend on the emoji font.
+  t.assert(fcList != null && /mp-stop-icon mp-stop-icon--dest[^>]*><svg[^>]*>\s*<path d="M5\.5 21V3\.5"/.test(fcList._innerHTML),
+    'last waypoint shows the amber destination bubble with a stroke flag (position-based)');
   // The terminal role chip was REMOVED (user request): the position bubble
   // already says which end is which, and the chip cost the name column 32-87px
   // of the sidebar's ~299px content width.

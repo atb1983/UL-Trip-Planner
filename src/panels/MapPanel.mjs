@@ -73,12 +73,84 @@ import {
       + '</svg>';
   }
 
+  /** The DESTINATION, drawn in the same vocabulary as the start pennant (user
+   *  report 2026-11-27: the stops list "should show the start location stroke
+   *  svg and bg, and tint, and the destination ones"). A checkered flag: two
+   *  different ends, two different shapes, both stroke SVG so neither depends on
+   *  a font that may not carry the emoji. */
+  function _mpDestGlyph(size, color) {
+    var px = Number(size) || 14;
+    var ink = color || 'currentColor';
+    return '<svg viewBox="0 0 24 24" width="' + px + '" height="' + px + '"'
+      + ' fill="' + ink + '" fill-opacity="0.18"'
+      + ' stroke="' + ink + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"'
+      + ' aria-hidden="true" focusable="false" style="display:block">'
+      + '<path d="M5.5 21V3.5" fill="none"></path>'
+      + '<path d="M5.5 4h13v8h-13z"></path>'
+      + '<path d="M9 4v8"></path><path d="M12.5 4v8"></path><path d="M5.5 8h13"></path>'
+      + '</svg>';
+  }
+
+  /** Does this stop list carry EXPLICIT endpoints? A route loaded from a saved
+   *  GPX or handed to the read-only viewer can arrive without `type: 'origin' /
+   *  'dest'` on its ends; the list then called every row a mid stop, drew every
+   *  row with the neutral pin and never said where the route starts (user report
+   *  2026-11-27: the first row should read as the start). When no row claims a
+   *  terminal, the ends ARE the terminals — position is then the only role the
+   *  data has. */
+  function _mpStopsHaveRoles(list) {
+    for (var i = 0; i < list.length; i++) {
+      var t = list[i] && list[i].wp ? list[i].wp.type : null;
+      if (t === 'origin' || t === 'dest') return true;
+    }
+    return false;
+  }
+
+  /** The badge every stop row draws: the start pennant, the destination flag, or
+   *  the row's own place TYPE in the canonical stroke set (a water stop is a
+   *  droplet, an untyped one the neutral pin). No emoji reaches the list — a
+   *  glyph that depends on a font is not a glyph (user report 2026-11-27). */
+  function _mpStopGlyphHtml(stopCls, wp) {
+    if (stopCls === 'is-origin') {
+      return '<div class="mp-stop-icon mp-stop-icon--origin">' + _mpStartGlyph(16) + '</div>';
+    }
+    if (stopCls === 'is-dest') {
+      return '<div class="mp-stop-icon mp-stop-icon--dest">' + _mpDestGlyph(16) + '</div>';
+    }
+    var key = (wp && wp.pointType && wp.pointType !== 'location') ? wp.pointType : '';
+    var tint = '';
+    var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (key && RU && typeof RU.pointTypeTint === 'function') tint = RU.pointTypeTint(key);
+    return '<div class="mp-stop-icon mp-stop-icon--mid"'
+      + (tint ? ' style="color:' + _escM(tint) + '"' : '') + '>'
+      + _mpTypeSvg(key, 15) + '</div>';
+  }
+
+  /** Legacy point-type text → catalog key (user report 2026-11-27: a water POI
+   *  "is not using our canonical way" [sic]). Older rows and facets carry the
+   *  EMOJI rather than the key, so an emoji is resolved through the same catalog
+   *  before it reaches a glyph. Unknown text falls through unchanged, which the
+   *  glyph helper then renders as the neutral pin. */
+  function _mpTypeKeyFor(value) {
+    var raw = String(value == null ? '' : value).trim();
+    if (!raw) return '';
+    var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var types = (RU && Array.isArray(RU.POINT_TYPES)) ? RU.POINT_TYPES : [];
+    var lower = raw.toLowerCase();
+    for (var i = 0; i < types.length; i++) {
+      if (types[i].key === lower) return types[i].key;
+      if (types[i].icon === raw) return types[i].key;
+    }
+    return lower;
+  }
+
   /** The ONE stroke glyph for a place type (user request 2026-11-27): read
    *  from `RouteUiHelpers.pointTypeSvgHtml`, the catalog the saved-places rail
    *  reads too, so a water source cannot look like a droplet here and a pin
    *  there. Falls back to the neutral marker only if the shared module is
    *  missing (classic harness). */
   function _mpTypeSvg(key, size) {
+    key = _mpTypeKeyFor(key);
     var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     if (RU && typeof RU.pointTypeSvgHtml === 'function') {
       var html = RU.pointTypeSvgHtml(key, size || 14);
@@ -165,21 +237,20 @@ import {
     return _mpSvg('mountain', ''); // hiking/default
   }
 
+  /** The icon a POI/facet draws. It used to keep a SECOND, hand-rolled table
+   *  (water → droplet, camp → route, food → compass …) that disagreed with the
+   *  catalog, so a water place was a droplet in the rail and a pin here (user
+   *  report 2026-11-27). One catalog now answers every surface. */
   function _mpPoiTypeIconSvg(wpOrInfo) {
     var key = '';
     if (wpOrInfo && typeof wpOrInfo === 'object') {
-      key = String(wpOrInfo.key || wpOrInfo.pointType || wpOrInfo.icon || wpOrInfo.label || '').toLowerCase();
+      if (wpOrInfo.svg) return wpOrInfo.svg;
+      key = wpOrInfo.key || wpOrInfo.pointType || wpOrInfo.icon || wpOrInfo.label || '';
     } else {
-      key = String(wpOrInfo || '').toLowerCase();
+      key = wpOrInfo || '';
     }
-    var iconChar = (wpOrInfo && typeof wpOrInfo === 'object' && wpOrInfo.icon) ? String(wpOrInfo.icon) : key;
-    if (key.indexOf('water') !== -1 || iconChar === '💧') return _mpSvg('droplet', '');
-    if (key.indexOf('camp') !== -1 || iconChar === '⛺') return _mpSvg('route', '');
-    if (key.indexOf('summit') !== -1 || key.indexOf('peak') !== -1 || iconChar === '⛰️' || iconChar === '🏔️') return _mpSvg('mountain', '');
-    if (key.indexOf('shelter') !== -1 || iconChar === '🛖') return _mpSvg('globe', '');
-    if (key.indexOf('food') !== -1 || iconChar === '🍽️') return _mpSvg('compass', '');
-    if (key.indexOf('hazard') !== -1 || iconChar === '⚠️' || iconChar === '⚠') return _mpSvg('warning', '');
-    if (key.indexOf('photo') !== -1 || key.indexOf('view') !== -1 || iconChar === '📷') return _mpSvg('external', '');
+    var resolved = _mpTypeKeyFor(key);
+    if (resolved) return _mpTypeSvg(resolved, 14);
     return _mpSvg('pin', '');
   }
 
@@ -3401,8 +3472,11 @@ import {
         fromHomeKm: _homeDistanceKm(poi.lat, poi.lon),
         elev: typeof poi.elev === 'number' ? poi.elev : null
       });
+      // The PIN draws the catalog's stroke glyph, not the legacy emoji (user
+      // report 2026-11-27: the water POI "is not using our canonical way"): the
+      // same droplet the rail and the type picker show.
       var marker = window.mapLeaflet.makeWaypointMarker(L, poi.lat, poi.lon, i + 1,
-        'var(--mp-poi, #a78bfa)', info ? info.icon : '📍', tip,
+        info ? info.tint : 'var(--mp-poi, #a78bfa)', _mpTypeSvg(poi.pointType || '', 12), tip,
         { permanent: false, direction: 'top', offset: [0, -10] });
       marker._mpPoiId = poi.id;
       marker.on('click', function (e) {
@@ -3449,7 +3523,7 @@ import {
         })
         : pLabel;
       var pMarker = window.mapLeaflet.makeWaypointMarker(L, pp.lat, pp.lon, fp + 1,
-        'var(--mp-poi, #a78bfa)', pInfo ? pInfo.icon : '📍', pTip,
+        pInfo ? pInfo.tint : 'var(--mp-poi, #a78bfa)', _mpTypeSvg(pp.pointType || '', 12), pTip,
         { permanent: false, direction: 'top', offset: [0, -10] });
       group.addLayer(pMarker);
     }
@@ -3524,17 +3598,17 @@ import {
         + '<div class="mp-empty-desc" data-i18n="panel.map.noWaypointsDesc">Click the map or use search to add waypoints to your route.</div>'
         + '</div>';
     } else {
+      var hasRoles = _mpStopsHaveRoles(routing);
       for (var r = 0; r < routing.length; r++) {
         var rWp = routing[r].wp;
         var rIdx = routing[r].idx;
-        var isFirst = rWp.type === 'origin';
-        var isLast = rWp.type === 'dest';
+        var isFirst = hasRoles ? rWp.type === 'origin' : (r === 0 && routing.length > 1);
+        var isLast = hasRoles ? rWp.type === 'dest' : (r === routing.length - 1 && routing.length > 1);
         var originWp = routing.length ? routing[0].wp : null;
         var isReturnToStart = !!(isLast && rIdx > 0 && originWp
           && typeof rWp.lat === 'number' && typeof rWp.lon === 'number'
           && _haversineKm(originWp.lat, originWp.lon, rWp.lat, rWp.lon) < 0.05);
         var stopCls = isFirst ? 'is-origin' : (isLast ? 'is-dest' : 'is-mid');
-        var stopIcon = isFirst ? _mpStartGlyph() : (isLast ? '🏁' : '📍');
         var stopName = rWp.name || 'Waypoint';
         if (isReturnToStart) stopName = _t('panel.map.returnToStart', 'Return to start');
         var meta = '';
@@ -3571,7 +3645,7 @@ import {
         h += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '" role="button" tabindex="0"'
           + ' title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + '">'
           + '<div class="mp-stop-bar"></div>'
-          + '<div class="mp-stop-icon">' + stopIcon + '</div>'
+          + _mpStopGlyphHtml(stopCls, rWp)
           + '<div class="mp-stop-body">'
           + '<div class="mp-stop-name">' + _escM(stopName) + '</div>'
           + meta
@@ -3818,6 +3892,7 @@ import {
         + '<div class="mp-empty-desc" data-i18n="panel.map.noWaypointsDesc">Click the map or use search to add waypoints to your route.</div>'
         + '</div>';
     } else {
+      var hasRoles = _mpStopsHaveRoles(routingWps);
       for (var r = 0; r < routingWps.length; r++) {
         var rItem = routingWps[r];
         var rWp = rItem.wp;
@@ -3825,15 +3900,15 @@ import {
         // The ROW's role comes from the stop's own role (derived from the
         // routing subset by _syncRouteRoles), not from its array index: a POI
         // parked at either end is on the other tab entirely and must never
-        // take the ⛳/🏁 badge away from a real stop.
-        var isFirst = rWp.type === 'origin';
-        var isLast = rWp.type === 'dest';
+        // take the start/destination badge away from a real stop. Position is
+        // only consulted when NO row declares a role (see _mpStopsHaveRoles).
+        var isFirst = hasRoles ? rWp.type === 'origin' : (r === 0 && routingWps.length > 1);
+        var isLast = hasRoles ? rWp.type === 'dest' : (r === routingWps.length - 1 && routingWps.length > 1);
         var originWp = routingWps.length ? routingWps[0].wp : null;
         var isReturnToStart = !!(isLast && rIdx > 0 && originWp
           && typeof rWp.lat === 'number' && typeof rWp.lon === 'number'
           && _haversineKm(originWp.lat, originWp.lon, rWp.lat, rWp.lon) < 0.05);
         var stopCls = isFirst ? 'is-origin' : (isLast ? 'is-dest' : 'is-mid');
-        var stopIcon = isFirst ? _mpStartGlyph() : (isLast ? '🏁' : '📍');
         var stopName = rWp.name || 'Waypoint';
         if (isReturnToStart) stopName = _t('panel.map.returnToStart', 'Return to start');
         // NO terminal role chip (user request — it was removed from the row).
@@ -3885,7 +3960,7 @@ import {
             + ' title="' + _escM(_t('panel.map.reorderStopHint', 'Drag to reorder, or press ↑ / ↓')) + '"></button>';
         routeH += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '" data-wp-lat="' + rWp.lat + '" data-wp-lon="' + rWp.lon + '" role="button" tabindex="0" title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + ' — ' + _escM(_t('panel.map.stopCenterRenameHint', 'Click to center · Double-click name to edit')) + '">'
           + barHtml
-          + '<div class="mp-stop-icon">' + stopIcon + '</div>'
+          + _mpStopGlyphHtml(stopCls, rWp)
           + '<div class="mp-stop-body">'
           + '<div class="mp-stop-name" data-wp-idx="' + rIdx + '" title="Double-click to rename" data-i18n-title="panel.map.doubleClickRename">' + _escM(stopName) + '</div>'
           + segDist
