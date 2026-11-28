@@ -4678,6 +4678,35 @@ async function runTests() {
       'THE FIX: the ghost and its owned twin render the same role caption (got '
         + (row && b.api._layer(row).label) + ')');
 
+    // THE REPORTED FLIP: a placeholder stored under the DETECTOR's guess
+    // ('Essentials>Repair' for a multi-tool, which the import vocabulary files
+    // with the knives and pumps) used to survive the read repair, which only
+    // looked at the legacy 'Clothing' seed — so packing the row the card had
+    // just shown as "Other · Kit" made it read Essentials · Repair (user
+    // report: "this changes to essentials category when packing why???!!").
+    // A placeholder is never user-filed, so the catalogue wins.
+    const e = buildCore({ storage: {
+      td_gear_packed_missing: JSON.stringify({ 'Multi-tool': { cat: 'Essentials', sub: 'Repair', wt: 110 } }),
+    } });
+    const rep = e.api._mergeGhostRows([]).find((it) => (it.name || it.item) === 'Multi-tool');
+    t.assert(rep && rep.category === 'Other',
+      "a stored Essentials placeholder for a catalogue 'Other' item reloads under Other (got "
+        + (rep && rep.category) + ')');
+    t.assert(rep && rep.subcategory === undefined,
+      'and the stale Repair sub is dropped, not captioned under Other (got '
+        + JSON.stringify(rep && rep.subcategory) + ')');
+    t.assert(rep && e.api._layer(rep).label === 'Other · Kit',
+      'the repacked row wears its real role label (got '
+        + (rep && e.api._layer(rep).label) + ')');
+    // A name the catalogue does NOT know keeps the category it was stored with:
+    // the repair is the catalogue's authority, not a blanket rewrite.
+    const u = buildCore({ storage: {
+      td_gear_packed_missing: JSON.stringify({ 'Café con leche flask': { cat: 'Cook & Hydration', sub: 'Bottle', wt: 300 } }),
+    } });
+    const unk = u.api._mergeGhostRows([]).find((it) => (it.name || it.item) === 'Café con leche flask');
+    t.assert(unk && unk.category === 'Cook & Hydration',
+      'a name outside the catalogue is left as stored (got ' + (unk && unk.category) + ')');
+
     // A REAL kit sub is untouched: the packing row still buckets and captions
     // under the subcategory its recommendation row was painted in, so nothing
     // but the fabricated pairs changed.

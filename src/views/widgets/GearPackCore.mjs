@@ -1122,18 +1122,24 @@ function _ghostRow(name, entry) {
       var gSub = _ghostSub({ sub: gd.sub, layer: gd.layer });
       var gCat = gd.cat || '';
       if (gSub) gCat = _ghostCategory({ name: gk, category: (gCat && gCat !== 'Clothing') ? gCat : '', sub: gSub }, gSub);
-      // A placeholder already sitting in a user's storage under the legacy
-      // 'Clothing' seed would stay there FOREVER without this: the write-side
-      // repair above can only re-derive from a sub, and the ambiguous ones
-      // ('Accessories', 'Other') resolve straight back to the seed. The row
-      // came from the shared GearKit SUGGEST table, and that table STATES the
-      // category it belongs to — `SUGGEST['Other']` holds the multi-tool and the
-      // pack liner. Gated on the stored category being exactly that legacy seed,
-      // so a row whose catalogue entry really is Clothing is untouched.
-      if (gCat === 'Clothing') {
-        var gOrigin = _catalogCategory(gk);
-        if (gOrigin && gOrigin !== 'Clothing') gCat = gOrigin;
-      }
+      // A placeholder's category is a DERIVATION, never a user's filing: the
+      // row exists because the recommendation was packed and is not in the
+      // closet. The shared GearKit SUGGEST table STATES the category that
+      // recommendation belongs to — `SUGGEST['Other']` holds the multi-tool and
+      // the pack liner — so it is authoritative for the placeholder, whatever an
+      // older writer stored.
+      //
+      // The gate below used to be `gCat === 'Clothing'` (the legacy seed), which
+      // left a ghost stored under the CLASSIFIER's guess stuck there forever: the
+      // Multi-tool was written as Essentials>Repair by the import/detector rules,
+      // so packing it showed an "Other · Kit" row jumping to Essentials · Repair
+      // (user report: "this changes to essentials category when packing why???!!").
+      // A name the catalogue knows now takes the catalogue's category; a name it
+      // does not know (`Rain Shell`) keeps what it had. The sub is re-checked
+      // against the winning category below, so a stale `Repair` is dropped rather
+      // than captioned under Other.
+      var gOrigin = _catalogCategory(gk);
+      if (gOrigin && gOrigin !== gCat) gCat = gOrigin;
       if (!gCat) gCat = 'Essentials';
       // A FABRICATED SUB MUST BE ONE THE CATEGORY OWNS. See `_ghostSubOwnedBy`:
       // a layer-class token that is nobody's subcategory (the Other category
