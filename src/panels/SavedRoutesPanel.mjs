@@ -2392,6 +2392,17 @@
       var t = e && e.target;
       if (t && t.closest && (t.closest('.sr-poi-type-pop') || t.closest('[data-sr-poi-type-btn]'))) return;
       _closePoiTypePops();
+      // The places FILTER popover closes on any outside press too (user request
+      // 2026-11-27): it sits at the top of the pane, so a tap on a card, the map
+      // or the sort row is exactly where a user goes next.
+      if (!(t && t.closest && (t.closest('#sr-poi-filter-popover') || t.closest('#sr-poi-filter-toggle')))) {
+        var fp = document.getElementById('sr-poi-filter-popover');
+        if (fp && fp.classList && fp.classList.contains('open')) {
+          fp.classList.remove('open');
+          var ft = document.getElementById('sr-poi-filter-toggle');
+          if (ft && ft.setAttribute) ft.setAttribute('aria-expanded', 'false');
+        }
+      }
     });
     document.addEventListener('keydown', function (e) {
       if (e && e.key === 'Escape') _closePoiTypePops();
@@ -2444,7 +2455,7 @@
         _refreshPoiFilterMarks(slotEl);
         return;
       }
-      if (closest('#sr-poi-filter-clear')) {
+      if (closest('[data-poi-clear-dist]') || closest('#sr-poi-filter-clear')) {
         _poiQuery = '';
         _poiMaxDistKm = 0;
         var poiInputEl = slotEl.querySelector('#sr-poi-search');
@@ -3530,6 +3541,20 @@
           + '</div>'
         + '</div>'
       + '</div>'
+      // A FILTER IN FORCE SAYS SO (user request 2026-11-27): a radius typed
+      // into a popover is invisible once the popover closes, and a short list
+      // then reads as missing places. The note names the radius and offers the
+      // one press that drops it.
+      + (_poiMaxDistKm > 0
+        ? '<div class="sr-poi-filter-note" role="status">'
+          + '<span class="sr-poi-filter-note-ico" aria-hidden="true">' + _srSvg('filter', '\u25BC') + '</span>'
+          + '<span class="sr-poi-filter-note-txt">'
+            + _esc(_t('panel.savedRoutes.poiFilterNote', 'Showing places within {km} km').replace('{km}', String(_poiMaxDistKm)))
+          + '</span>'
+          + '<button type="button" class="sr-poi-filter-note-clear" data-poi-clear-dist>'
+            + _esc(_t('panel.savedRoutes.poiFilterNoteClear', 'Show all')) + '</button>'
+        + '</div>'
+        : '')
       // The routes pane has had a sort row since it shipped; the places list
       // was stuck in one order (alphabetical). Same three choices, same pills,
       // its own state (`_poiSortOrder`), so sorting routes never moves a place

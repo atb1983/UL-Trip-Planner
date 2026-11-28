@@ -246,6 +246,54 @@
 /* The places' sort row sits under the head, on the same 12px gutter as the
    head and the list it orders (the routes row lives in the sidebar column,
    which carries its own padding). */
+/* A radius in force, said out loud (user request 2026-11-27). It sits above
+   the sort row, in the warning family but quiet: this is information, not an
+   error. */
+.sr-poi-filter-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 10px 0;
+  padding: 5px 8px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.1);
+  color: #fcd34d;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.sr-poi-filter-note-ico {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+.sr-poi-filter-note-txt {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sr-poi-filter-note-clear {
+  flex: 0 0 auto;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  border-radius: 7px;
+  background: transparent;
+  color: #fde68a;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+}
+.sr-poi-filter-note-clear:hover {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fff7ed;
+}
+.sr-poi-filter-note-clear:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+
 .sr-pois-pane .sr-sort-row {
   /* Flush with the list and the cards (user request 2026-11-27: "remove the
      left and right gaps") and one line, always: the three pills are short
