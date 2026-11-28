@@ -7096,15 +7096,35 @@ function _scanTripTemps(dayArr, draft) {
    *
    *  `item` is optional \u2014 a caller with only a name (a ghost, a chip, a summary
    *  row) still gets the override; the heuristic then has only the NAME. */
+  /** Is this row one a PLAN owns, i.e. food or water the trip consumes?
+   *
+   *  Ask this instead of the reader's language (user report 2026-11-28:
+   *  "Pastillas de electrolitos … this one should be consumible"). The plan's
+   *  rows are water, electrolytes, pet food and meals \u2014 things the trip eats
+   *  or drinks \u2014 and they are the one family whose role cannot be read off the
+   *  name: `_isConsumedLayer` matches ENGLISH words ("tabs", "food") and the
+   *  layer table is English too, so a Spanish planner row fell through to the
+   *  layer heuristic, and its placeholder was WRITTEN with that guess (`carry`)
+   *  and read back as a declaration. The plan records authorship in a
+   *  language-neutral form \u2014 `_derivedHydration` on the row, `src:'plan'` on its
+   *  placeholder, the names in `td_gear_plan_rows` \u2014 so those are the test. A
+   *  reader's own pill choice was answered before this and still wins. */
+  function _isPlanRowConsumed(name, item) {
+    try {
+      if (item && (item._derivedHydration === true || item._planSource === true)) return true;
+      return _planOwnedRow(name);
+    } catch (_) { return false; }
+  }
+
   function _countsAs(name, item) {
     var map = _getWornState() || {};
     var key = name ? _checklistKeyFor(map, name) : '';
     var stored = key ? map[key] : undefined;
     if (stored === true || stored === 'worn') return 'worn';
     if (stored === 'consumable') return 'consumable';
-    // A falsy stored entry is the reader SAYING carry \u2014 a choice, not an
-    // absence \u2014 and neither the item nor the heuristic may overrule it.
+    // A falsy stored entry is the reader SAYING carry \u2014 a choice, not an absence.
     if (key && Object.prototype.hasOwnProperty.call(map, key)) return 'carry';
+    if (_isPlanRowConsumed(name, item)) return 'consumable';
     var t = '';
     try { t = _wtType(item); } catch (_) { t = ''; }
     if (t === 'worn' || t === 'consumable') {
