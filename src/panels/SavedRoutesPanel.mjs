@@ -1356,12 +1356,14 @@
   function _buildCondensedView(routes, total) {
     var recent = routes.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
     var totalKm = 0;
-    var actSet = {};
     for (var s = 0; s < routes.length; s++) {
       totalKm += (routes[s].distance || 0);
-      actSet[routes[s].activity || 'hiking'] = true;
     }
-    var actCount = Object.keys(actSet).length;
+    // The third stat counts the user's SAVED PLACES (user request 2026-11-28),
+    // not the activities the routes happen to use: a route already states its
+    // own activity, while the places are a library of their own — the one the
+    // POIs tab manages. Read through `_savedPois()`, the store's single reader,
+    // so this counter can never disagree with that tab.
 
     // In the inspector sheet, the rail-sheet-head already carries the
     // title ("Routes") + route count via _syncSheetHead — skip the in-body
@@ -1382,7 +1384,7 @@
       '<div class="panel-mini-stats">' +
         '<div class="panel-mini-stat"><div class="v">' + total + '</div><div class="l">' + _t('panel.savedRoutes.condRoutes', 'Routes') + '</div></div>' +
         '<div class="panel-mini-stat"><div class="v v--accent">' + (totalKm > 0 ? totalKm.toFixed(1) : '0') + ' km</div><div class="l">' + _t('panel.savedRoutes.condTotal', 'Total km') + '</div></div>' +
-        '<div class="panel-mini-stat"><div class="v v--warning">' + actCount + '</div><div class="l">' + _t('panel.savedRoutes.condActivities', 'Activities') + '</div></div>' +
+        '<div class="panel-mini-stat"><div class="v v--warning">' + _savedPois().length + '</div><div class="l">' + _t('panel.savedRoutes.tabPois', 'POIs') + '</div></div>' +
       '</div>';
 
     if (recent.length === 0) {

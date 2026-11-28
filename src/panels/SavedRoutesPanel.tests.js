@@ -2228,6 +2228,35 @@ async function runTests() {
       'the icon-only pip takes its square from the tail box (no per-surface sizing)');
   });
 
+  // ─── The digest's third counter is the user's places ────────────────────
+  // User request 2026-11-28: the "Actividades" card counted how many distinct
+  // activities the saved routes happen to use, which says nothing the routes
+  // above do not already say. It now counts the user's saved PLACES — the
+  // library the POIs tab manages, read through that store's one reader.
+  await tester.group('SavedRoutesPanel: the condensed digest counts saved places, not activities', (t) => {
+    const mjs = readSrc(path.join(PANEL_DIR, 'SavedRoutesPanel.mjs'), 'utf8');
+    const start = mjs.indexOf('function _buildCondensedView');
+    t.assert(start !== -1, 'the condensed renderer exists');
+    const tail = mjs.slice(start + 10);
+    const nextFn = tail.search(/\n  function /);
+    const cond = nextFn === -1 ? tail : tail.slice(0, nextFn);
+
+    t.assert(/_savedPois\(\)\.length/.test(cond),
+      'the third mini-stat counts the user\'s POIs through the store\'s single reader (_savedPois)');
+    t.assert(cond.indexOf('condActivities') === -1
+      && /panel\.savedRoutes\.tabPois/.test(cond),
+      'and it wears the places label the POIs tab uses, not the retired Activities one');
+    t.assert(!/Object\.keys\(actSet\)/.test(cond),
+      'the activity-set tally that fed the old card is gone with it');
+
+    const i18nSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(!/'panel\.savedRoutes\.condActivities'/.test(i18nSrc),
+      'the retired Activities stat key is removed from the dictionary (no dead copy)');
+    t.assert(/'panel\.savedRoutes\.tabPois': 'POIs'/.test(i18nSrc)
+      && /'panel\.savedRoutes\.tabPois': 'Puntos'/.test(i18nSrc),
+      'the label it reuses is translated in both locales');
+  });
+
   await tester.group('SavedRoutesPanel: the POI tab lists every saved place with its doors', (t) => {
     // User request 2026-11-27: an extra tab in the rail that shows all the POIs
     // so the user can manage them, modelled on the Map panel's Stops/POIs tabs.
