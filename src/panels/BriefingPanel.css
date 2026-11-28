@@ -607,6 +607,10 @@
 .br-ot-cell-hint { font-size: 10px; font-weight: 600; color: var(--text-secondary, #94a3b8); line-height: 1.2; }
 .br-ot-cell--pace .br-ot-cell-val,
 .br-ot-cell--food .br-ot-cell-val { color: var(--text-primary, #f8fafc); }
+/* A MEASURED pace, not a planned one (user request 2026-11-28): the walker's
+   own number takes the accent so the card says "this is you" while the plan
+   sits in the hint beneath it. */
+.br-ot-cell--pace.is-live .br-ot-cell-val { color: var(--accent, #22d3ee); }
 .br-ot-cell--action { cursor: pointer; width: 100%; }
 .br-ot-cell--action:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.14); }
 .br-ot-cell--action:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }

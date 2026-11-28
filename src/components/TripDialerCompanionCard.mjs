@@ -840,7 +840,11 @@ function _trailElapsed(nowMs) {
 // distance ÷ hours when the activity is unknown. Empty string when neither
 // seam can answer — the cell prints an honest dash.
 function _trailPaceInfo(draft) {
-  var out = { paceTxt: '', rangeTxt: '', statusTxt: '' };
+  // `obsKph`/`obsTxt` are the walk's MEASURED pace (from check-ins). They used
+  // to be consumed only to colour the hint, while the cell kept stating the
+  // plan (user request 2026-11-28: once movement is detected the card should
+  // show the walker's pace, not the plan's).
+  var out = { paceTxt: '', rangeTxt: '', statusTxt: '', obsKph: 0, obsTxt: '' };
   try {
     var UH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     var kph = null;
@@ -890,6 +894,8 @@ function _trailPaceInfo(draft) {
       if (obs > high * 1.1) out.statusTxt = _tdccT('dashboard.widget.tripDialerCompanion.paceAhead', 'Ahead');
       else if (obs < low * 0.9) out.statusTxt = _tdccT('dashboard.widget.tripDialerCompanion.paceBehind', 'Behind');
       else out.statusTxt = _tdccT('dashboard.widget.tripDialerCompanion.paceOnPace', 'On pace');
+      out.obsKph = obs;
+      out.obsTxt = fmt(obs) + ' km/h';
     }
   } catch (_) { return out; }
   return out;
@@ -1146,10 +1152,17 @@ function _renderOnTrailCard(params, phase) {
     ? ((pace.statusTxt ? pace.statusTxt + ' · ' : '')
       + _tdccT('dashboard.widget.tripDialerCompanion.cellPaceRange', 'plan {range}', { range: pace.rangeTxt }))
     : (pace.statusTxt || _tdccT('dashboard.widget.tripDialerCompanion.cellPaceHint', 'plan'));
-  var cells = '<div class="br-ot-cell br-ot-cell--pace">'
+  // MOVEMENT WINS (user request 2026-11-28): once the check-ins give a real
+  // pace, that is what the card states — the plan moves down to the hint, where
+  // it still answers "is this fast or slow?". No movement yet keeps the plan as
+  // the value, because there is nothing measured to show.
+  var paceLive = !!(pace.obsKph > 0);
+  var cells = '<div class="br-ot-cell br-ot-cell--pace' + (paceLive ? ' is-live' : '') + '">'
     + '<span class="br-ot-cell-lbl"><span aria-hidden="true">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgFootprints || '') + '</span> '
-    + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellPace', 'Planned pace')) + '</span>'
-    + '<strong class="br-ot-cell-val">' + _tdccEsc(pace.paceTxt || '—') + '</strong>'
+    + _tdccEsc(paceLive
+      ? _tdccT('dashboard.widget.tripDialerCompanion.cellPaceLive', 'Live pace')
+      : _tdccT('dashboard.widget.tripDialerCompanion.cellPace', 'Planned pace')) + '</span>'
+    + '<strong class="br-ot-cell-val">' + _tdccEsc(paceLive ? pace.obsTxt : (pace.paceTxt || '—')) + '</strong>'
     + '<span class="br-ot-cell-hint">' + _tdccEsc(paceHint) + '</span>'
     + '</div>';
   // Water is the HYDRATION plugin's number, so the cell goes with the plugin:
