@@ -6674,7 +6674,10 @@ import {
         var key = fix.lat.toFixed(6) + ',' + fix.lon.toFixed(6) + ',' + (fix.lastFixAt || 0);
         if (key === lastFixKey) return;
         lastFixKey = key;
-        var added = (typeof window !== 'undefined' && window.GpsTrail)
+        var canRecord = (typeof window !== 'undefined' && window.TripDialedGps && typeof window.TripDialedGps.isTripRecordingAllowed === 'function')
+          ? !!window.TripDialedGps.isTripRecordingAllowed()
+          : true;
+        var added = (canRecord && typeof window !== 'undefined' && window.GpsTrail)
           ? window.GpsTrail.appendFix({ lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy }) : 0;
         _renderTrailFromFixes();
         var routePts = _routePointsForSnap();
