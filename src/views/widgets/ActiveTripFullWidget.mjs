@@ -1269,8 +1269,9 @@ function _injectActiveTripStyles() {
     // beside SOS, in the panel that is open on every live step. Amber, the
     // Travel Helper's own accent, keeps it distinct from the red emergency
     // affordance while still reading as the second safety action.
-    '.atf-sub-btn#atf-problem-btn { background:rgba(251, 191, 36, 0.12); border:1px solid rgba(251, 191, 36, 0.42); color:#fde68a; }' +
-    '.atf-sub-btn#atf-problem-btn:hover { background:rgba(251, 191, 36, 0.22); border-color:#fbbf24; color:#fef3c7; }' +
+    '.atf-sub-btn#atf-problem-btn { background:rgba(249, 115, 22, 0.16); border:1px solid rgba(251, 146, 60, 0.46); color:#fff7ed; }' +
+    '.atf-sub-btn#atf-problem-btn:hover { background:rgba(249, 115, 22, 0.26); border-color:#fb923c; color:#ffffff; }' +
+    '.atf-sub-btn#atf-problem-btn .ul-ico-svg { color:#ffffff; stroke:#ffffff; flex:0 0 auto; }' +
     // Live-trip exits in the footer (user request 2026-11-21): the break toggle
     // and Stop trip used to live only inside the Route tab / the stop rail, so a
     // walker on another tab had to find them. They sit beside the safety row —
@@ -5876,7 +5877,7 @@ function mountActiveTripFull(slotEl, props) {
         var safety = travelHelperOn
           ? '<div style="display:flex; gap:8px;">' +
               '<button type="button" class="atf-sub-btn" id="atf-problem-btn" aria-label="' + _esc(_t('travelHelper.panel.triageStartA11y', 'I have a problem — answer two or three questions and we will show you what to do')) + '">' +
-                '<span aria-hidden="true">🩺</span>' +
+                '<span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v8M8 12h8"></path></svg></span>' +
                 '<span data-i18n="travelHelper.panel.triageStart">' + _esc(_t('travelHelper.panel.triageStart', 'I have a problem')) + '</span>' +
               '</button>' +
               '<button type="button" class="atf-sub-btn" id="atf-sos-btn">'
