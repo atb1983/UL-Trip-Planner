@@ -1815,6 +1815,20 @@
     return false;
   }
 
+  /** The place equivalent of "New Route": the full map panel, drilled in via
+   *  the nav stack, with its Puntos tab already selected (`openTab` is that
+   *  panel's contract, so the rail never reaches into its DOM). */
+  function _openPoiCreator() {
+    var ri = (typeof window !== 'undefined') ? window.globalRightInspector : null;
+    if (ri && typeof ri.mountPanel === 'function') {
+      try {
+        ri.mountPanel('map', { openTab: 'pois' }, { push: true, fullscreen: true });
+        return true;
+      } catch (_) { /* no map */ }
+    }
+    return false;
+  }
+
   function _commitPoiRename(slotEl, id, value) {
     var name = String(value == null ? '' : value).trim();
     _poiRenameId = null;
@@ -2205,6 +2219,7 @@
       var closest = (target && typeof target.closest === 'function') ? target.closest.bind(target) : null;
       if (!closest) return;
       // The library's two file doors (user request 2026-11-27).
+      if (closest('#sr-create-poi')) { _openPoiCreator(); return; }
       if (closest('#sr-poi-import')) { _importPois(); return; }
       if (closest('#sr-poi-export')) { _exportPois(); return; }
       // The places' search filter popover, its own pair of nodes and its own
@@ -3253,7 +3268,15 @@
         + '<button type="button" class="sr-sort-pill' + (_poiSortOrder === 'name' ? ' active' : '') + '" data-poi-sort="name">' + _t('panel.savedRoutes.sortName', 'Name') + '</button>'
         + '<button type="button" class="sr-sort-pill' + (_poiSortOrder === 'distance' ? ' active' : '') + '" data-poi-sort="distance">' + _t('panel.savedRoutes.sortDistance', 'Distance') + '</button>'
       + '</div>'
-      + '<div class="sr-poi-list" id="sr-poi-list">' + (rows || _poiEmptyHtml()) + '</div></div>';
+      + '<div class="sr-poi-list" id="sr-poi-list">' + (rows || _poiEmptyHtml()) + '</div>'
+      // The places rail gets the routes rail's own footer CTA (user request
+      // 2026-11-27): pinned under the list, same .ul-cta--solid grammar, and it
+      // opens the full map on the Puntos tab so a new place is drawn where the
+      // map already puts it.
+      + '<button type="button" class="ul-cta ul-cta--solid sr-create-poi-btn"'
+        + ' id="sr-create-poi" data-sr-pane="pois">\uFF0B '
+        + _esc(_t('panel.savedRoutes.poiNew', 'New Place')) + '</button>'
+      + '</div>';
   }
 
   /** The rail's tabs, modelled on the Map panel's Stops/POIs pair: role=tablist,
