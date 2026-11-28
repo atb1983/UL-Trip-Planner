@@ -68,6 +68,13 @@ assert(!/row\.at = adviceLoggedAt/.test(VIEW),
 
 // ── undo is the inverse, in the same store ──────────────────────────────────
 assert(/data-at-tl-undo-intake=/.test(VIEW), 'a logged row offers its undo');
+// The press logs the intake entry under the ROW's text, and `removeIntake`
+// matches that label exactly — so the undo has to carry the same string, or the
+// drink stays in the day's total while the flag flips off.
+assert(/data-at-tl-undo-what="' \+ escapeHtml\(adviceText \|\| label\)/.test(VIEW),
+  'and it names exactly what the press named (the row text, not the full sentence)');
+assert(/data-at-tl-what="' \+ escapeHtml\(adviceText \|\| label\)/.test(VIEW),
+  'the press takes its name from the same expression');
 assert(/itemName: undoKey,[\s\S]{0,200}source: 'activeTripTimeline'/.test(VIEW),
   'the undo goes through the same composer (a toggle), which clears the act time');
 

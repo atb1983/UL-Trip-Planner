@@ -72,11 +72,10 @@
 // stops, live pace). An installed worker kept answering `/js/route-live.mjs`
 // with the FIRST build, so the panel still rendered `Registrar en {name}` and a
 // plain emoji per place while the source had already fixed both (user report).
-// 2026-11-28d — a logged recommendation prints the time it was logged, which
-// means the store module itself changed. A worker on 2026-11-28c serves
-// `/js/stores/hnpConsumptionStore.mjs` without `getConsumedAt`, so the row would
-// silently keep the suggested stamp.
-var CACHE_VERSION = '2026-11-28d';    // bump: publish the logged-time stamp
+// 2026-11-28e — the intake undo now takes back the drink it logged (it and the
+// press share one name) and the store reports only what the journal actually
+// removed. The store module is served, so a stale worker keeps the old answer.
+var CACHE_VERSION = '2026-11-28e';    // bump: publish the honest intake undo
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches

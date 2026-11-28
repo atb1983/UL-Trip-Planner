@@ -61,6 +61,15 @@ assert(/\.at-tl-row\.is-missed \{[^}]*--at-cat: var\(--warning/.test(HTML),
 assert(/\.at-tl-missed \{[^}]*text-transform: uppercase/.test(HTML),
   'the pill is a word, not a coloured dot');
 
+// ── a missed row is never folded away ───────────────────────────────────────
+// The log folds rows older than two hours into an "Earlier" disclosure. A missed
+// recommendation older than two hours would land there — hidden exactly when the
+// gap matters most — so the fold must skip it.
+assert(/if \(adviceMissed\) skipEarlier = true;/.test(VIEW),
+  'a missed row is excluded from the Earlier fold');
+assert(/if \(!noFoldEarlier && tripHasStarted && !skipEarlier && \(isStartHistoryRow \|\| row\.at < earlierCut\)\)/.test(VIEW),
+  'and the fold still reads that flag (the exclusion is wired, not decorative)');
+
 // ── copy, in both locales ───────────────────────────────────────────────────
 assert(/'at\.timeline\.missed': 'Missed'/.test(DICT), 'English copy exists');
 assert(/'at\.timeline\.missed': 'Omitido'/.test(DICT), 'Spanish copy exists, and is not the English value');
