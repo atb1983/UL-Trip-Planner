@@ -6345,16 +6345,8 @@ function _scanTripTemps(dayArr, draft) {
   // neither grams nor worn/carry).
   // `insulation` (the Clothing STATIC layer: fleece / puffy / midlayer / camp
   // layer) is deliberately NOT in this table (user request: "STATIC clothing
-  // should be marked as CARRY by default"). It used to be, so every garment
-  // the engine files as the static role defaulted to Worn and the pack's base
-  // weight described a jacket as if it were on the user's back. Static
-  // clothing is the layer you add when you stop, which is exactly a thing you
-  // CARRY; a row that should ride on the body still says so — the stored
-  // `td_gear_worn_state` choice or the item's own `weightType` are both read
-  // BEFORE this table (`_countsAs` / `_rowCountsAs`), so the default moves and
-  // the overrides do not. The engine's name vocabulary agrees: `wornRoleByName`
-  // answers only for socks / shoes / gloves.
-  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, gloves: 1, shell: 1, accessory: 1 };
+  // should be marked as CARRY by default") — see the ONE definition below, in
+  // the worn/consumed block, for the table itself and the rest of the rationale.
 
   // The three roles a requirement may be answered by NAME as well as by filing.
   // A name may CONFIRM its role; it may not STEAL another role's word: `_layer`
@@ -7014,8 +7006,18 @@ function _scanTripTemps(dayArr, draft) {
    *  defaults to CARRY (user request), so the default matches what the layer
    *  is for — the thing you add when you stop. An explicit stored choice or the
    *  item's own `weightType` still wins, because both are read before this
-   *  table. */
-  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, gloves: 1, shell: 1, accessory: 1 };
+   *  table.
+   *
+   *  `socks` IS here (user report 2026-11-28: "Calcetines de senderismo de lana
+   *  merino … this is a WORM element", on a row reading "En la mochila"). Socks
+   *  were covered only by `WORN_ROLE_CLS` below, which matches the NAME in
+   *  English: that answered for "Ankle Liner Socks" and left every socks row
+   *  named in another language, or filed by its own subcategory, counting as
+   *  carried. The LAYER is the language-neutral answer, so it is stated here
+   *  too — this is the ONE definition (an older duplicate near the missing-row
+   *  estimates was removed with this change, because two identical tables let a
+   *  fix land on the copy that no longer ran). */
+  var WORN_LAYER_CLS = { active: 1, bottom: 1, shoes: 1, socks: 1, gloves: 1, shell: 1, accessory: 1 };
 
   /** Is this layer a WORN one? `WORN_LAYER_CLS` alone was not enough, and the
    *  NAME is asked first: the engine's role vocabulary ("Wool Socks for Trail

@@ -4358,6 +4358,32 @@ async function runTests() {
       'and every OTHER row keeps the existing three-state cycle unchanged');
   });
 
+  await tester.group('socks are WORN by LAYER, not by English name', (t) => {
+    // User report 2026-11-28: "Calcetines de senderismo de lana merino … this is
+    // a WORM element", on a recommendation row reading "En la mochila". The
+    // socks layer was covered only by the NAME table (`WORN_ROLE_CLS`, English
+    // words), so a row named in another language fell through to Carry.
+    const a = buildCore();
+    const es = 'Calcetines de senderismo de lana merino';
+    t.assert(a.api._isWornLayer('socks', es) === true,
+      'the layer table answers Worn for socks with no help from the name');
+    t.assert(a.api._countsAs(es, { name: es, _layer: { cls: 'socks' }, category: 'Clothing' }) === 'worn',
+      'THE REPORT: a Spanish-named socks row counts as Worn (got "'
+      + a.api._countsAs(es, { name: es, _layer: { cls: 'socks' }, category: 'Clothing' }) + '")');
+    t.assert(a.api._rowCountsAs(es, { name: es, _layer: { cls: 'socks' } }, { hasClosetMatch: true, layerCls: 'socks' }) === 'worn',
+      "and the renderer's own resolver (closet match + paint-time layer) agrees");
+    t.assert(a.api._countsAs('Tienda de campaña', { name: 'Tienda de campaña', _layer: { cls: 'tent' }, category: 'Shelter' }) === 'carry',
+      'a Spanish shelter row is still Carry — the fix is the socks layer, not a blanket guess');
+    const chosen = buildCore({ storage: { td_gear_worn_state: JSON.stringify({ 'Calcetines de senderismo de lana merino': false }) } });
+    t.assert(chosen.api._rowCountsAs(es, { name: es, _layer: { cls: 'socks' } }, { hasClosetMatch: true, layerCls: 'socks' }) === 'carry',
+      'a stored Carry for that row still wins over the layer default');
+    // ONE table, not two: a duplicate definition is how a fix lands on the copy
+    // that no longer runs.
+    const coreNow = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8');
+    t.assert((coreNow.match(/var WORN_LAYER_CLS = /g) || []).length === 1,
+      'WORN_LAYER_CLS is defined exactly once');
+  });
+
   await tester.group('a packed recommendation keeps its TIER, not just its identity', (t) => {
     // User report 2026-11-28: a packed "Buff / Neck Gaiter" showed FUERA DEL
     // ARMARIO with no tier badge — "why this is added as a recommendation but
