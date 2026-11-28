@@ -237,6 +237,11 @@ var _CSS = ''
   + '.rl-poi:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.rl-status{margin:0;font-size:10.5px;color:var(--text-secondary,#94a3b8);min-height:0}'
   + '.rl-status:empty{display:none}'
+  // The full map is a two-column grid on a wide screen (map | sidebar, the
+  // sidebar clamped 230–320px). The host spans the panel, so the HUD's box is
+  // inset by that same clamp to stay over the MAP and off the sidebar's last
+  // rows — the same rule the grid states, not a new breakpoint.
+  + '@media (min-width: 900px){.rl-host{right:clamp(230px,24%,320px)}}'
   + '@media (prefers-reduced-motion: reduce){.rl-hud{transition:none}}';
 
 export function routeLiveCss() { return _CSS; }
