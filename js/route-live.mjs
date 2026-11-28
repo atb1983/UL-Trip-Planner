@@ -114,6 +114,8 @@ export function routeLiveModel(input) {
     complete: false,
     remainingKm: null,
     remainingMin: null,
+    stops: [],
+    lastDone: -1,
     elapsedMs: null,
     paceKph: null,
     paceFrom: null,
@@ -151,6 +153,33 @@ export function routeLiveModel(input) {
         out.bearingDeg = Math.round(bear);
         out.arrow = routeLiveArrow(bear, src.headingDeg);
       }
+    }
+  }
+
+  // ── The walk's order, stated once ───────────────────────────────────
+  // The stop list is the SAME list the trip card draws, in the same order and
+  // with the same three states — done · current · ahead — and every one of them
+  // is read off `buildTrailProgress` (`visitedIds` + `next`), which is the one
+  // engine both surfaces ask. The caller supplies the ids/names because the ID
+  // RULE (`WaypointCheckins.waypointId`) belongs to the check-in store; this
+  // module never invents a second one.
+  out.stops = [];
+  out.lastDone = -1;
+  if (Array.isArray(src.stopIds) && src.stopIds.length) {
+    var visitedIds = Array.isArray(prog.visitedIds) ? prog.visitedIds.map(String) : [];
+    var nextIdx = out.next ? out.next.index : null;
+    for (var si = 0; si < src.stopIds.length; si++) {
+      var sid = src.stopIds[si] == null ? '' : String(src.stopIds[si]);
+      var doneS = sid !== '' && visitedIds.indexOf(sid) !== -1;
+      var curS = !doneS && nextIdx != null && si === Number(nextIdx);
+      out.stops.push({
+        index: si,
+        id: sid,
+        name: String((Array.isArray(src.stopNames) && src.stopNames[si]) || ''),
+        state: doneS ? 'done' : (curS ? 'current' : 'ahead'),
+        locked: !doneS && !curS
+      });
+      if (doneS) out.lastDone = si;
     }
   }
 
@@ -250,6 +279,24 @@ var _CSS = ''
   + '.rl-undo:hover{color:var(--text-primary,#f8fafc)}'
   + '.rl-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.rl-undo[disabled]{opacity:0.4;cursor:not-allowed}'
+  + '.rl-stops{display:flex;flex-direction:column;gap:4px;max-height:38vh;overflow-y:auto}'
+  + '.rl-stop{display:grid;grid-template-columns:20px minmax(0,1fr) auto auto;align-items:center;gap:8px;'
+  + 'padding:4px 2px;border-radius:8px}'
+  + '.rl-stop-idx{width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;'
+  + 'font-size:9px;font-weight:900;font-family:Sora,sans-serif;background:rgba(255,255,255,0.08);color:var(--text-secondary,#94a3b8)}'
+  + '.rl-stop--done .rl-stop-idx{background:rgba(16,185,129,0.22);color:#a7f3d0}'
+  + '.rl-stop--current .rl-stop-idx{background:rgba(6,182,212,0.26);color:#a5f3fc}'
+  + '.rl-stop-name{font-size:11.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+  + '.rl-stop--ahead .rl-stop-name{color:var(--text-tertiary,#64748b);font-weight:600}'
+  + '.rl-stop-state{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap}'
+  + '.rl-stop--done .rl-stop-state{color:var(--success,#10b981)}'
+  + '.rl-stop--current .rl-stop-state{color:var(--accent,#06b6d4)}'
+  + '.rl-stop-km{font-size:10px;font-weight:800;color:var(--text-secondary,#94a3b8);white-space:nowrap}'
+  + '.rl-stop-btn,.rl-stop-undo{min-height:36px;padding:0 10px;border-radius:8px;cursor:pointer;font-family:inherit;'
+  + 'font-size:10.5px;font-weight:800;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);'
+  + 'color:var(--text-primary,#f8fafc)}'
+  + '.rl-stop-btn{background:rgba(16,185,129,0.2);color:#a7f3d0;border-color:rgba(16,185,129,0.35)}'
+  + '.rl-stop-btn:focus-visible,.rl-stop-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.rl-pois{display:flex;flex-wrap:wrap;gap:6px}'
   // A PLACE and a STOP are different things and must not look alike (user
   // request): the tint comes from the canonical point-type catalog, a stop is
@@ -336,6 +383,8 @@ export function routeLiveHudHtml(t) {
     + ' aria-label="' + _esc(tt('at.routeLive.undoAria', 'Take back the last check-in')) + '">'
     + _esc(tt('at.routeLive.undo', 'Take back')) + '</button>'
     + '</div>'
+    + '<div class="rl-stops" data-rl-stops role="list" aria-label="'
+    + _esc(tt('at.routeLive.stopsAria', 'Stops in order')) + '"></div>'
     + '<div class="rl-pois" data-rl-pois hidden></div>'
     + '<p class="rl-status" data-rl-status role="status" aria-live="polite"></p>'
     + '</div>';
@@ -392,6 +441,7 @@ export function attachRouteLiveHud(opts) {
   var elCheckIn = q('[data-rl-checkin]');
   var elUndo = q('[data-rl-undo]');
   var elPois = q('[data-rl-pois]');
+  var elStops = q('[data-rl-stops]');
   var elStatus = q('[data-rl-status]');
 
   var pos = null;
@@ -448,6 +498,9 @@ export function attachRouteLiveHud(opts) {
       since: state.since,
       planKm: state.planKm,
       planMin: state.planMin,
+      // The ORDER: ids/names resolved by the caller through the check-in store.
+      stopIds: state.stopIds,
+      stopNames: state.stopNames,
       walkedM: trackM,
       walkedMs: (trackStartMs != null && trackM > 0) ? (now() - trackStartMs) : null
     };
@@ -492,6 +545,48 @@ export function attachRouteLiveHud(opts) {
 
     // Nearby places the caller handed over: each one is check-in-able, which is
     // what makes a POI or a resupply stop a logged stop and not just a pin.
+    // THE WALK'S ORDER (user request: "show the waypoints in order … after the
+    // user checks in we say 'on our way to …' and the second waypoint"): every
+    // stop the trip has, numbered, with the one the walker is standing at in
+    // front and the rest locked behind it — the card's own rule, read off the
+    // same progress engine.
+    if (elStops) {
+      var stops = Array.isArray(model.stops) ? model.stops : [];
+      setHidden(elStops, !stops.length);
+      if (stops.length) {
+        var sHtml = '';
+        for (var sI = 0; sI < stops.length; sI++) {
+          var st = stops[sI];
+          var isCur = st.state === 'current';
+          var isDone = st.state === 'done';
+          var isLast = isDone && sI === model.lastDone;
+          var stateTxt = isDone
+            ? '\u2713 ' + t('widget.tripRoute.checkedIn', 'Checked in')
+            : (isCur
+              ? (model.hasFix ? t('widget.tripRoute.headingTo', 'Heading to') : t('widget.tripRoute.here', 'You are here'))
+              : '');
+          sHtml += '<div class="rl-stop' + (isDone ? ' rl-stop--done' : (isCur ? ' rl-stop--current' : ' rl-stop--ahead'))
+            + '" role="listitem" data-rl-stop="' + sI + '">'
+            + '<span class="rl-stop-idx" aria-hidden="true">' + (sI + 1) + '</span>'
+            + '<span class="rl-stop-name">' + _esc(st.name || t('widget.tripRoute.stop', 'Stop')) + '</span>'
+            + (stateTxt ? '<span class="rl-stop-state">' + _esc(stateTxt) + '</span>' : '')
+            + (isCur
+              ? (model.toNextM != null ? '<span class="rl-stop-km">' + _esc(routeLiveDistanceLabel(model.toNextM)) + '</span>' : '')
+                + '<button type="button" class="rl-stop-btn" data-rl-stop-checkin="' + sI + '"'
+                + ' aria-label="' + _esc(_fmt(t, 'at.routeLive.checkInPlace', 'Check in at {name}', { name: st.name || '' })) + '">'
+                + _esc(t('widget.tripRoute.checkIn', 'Check in')) + '</button>'
+              : '')
+            + (isLast
+              ? '<button type="button" class="rl-stop-undo" data-rl-stop-undo="' + sI + '"'
+                + ' aria-label="' + _esc(_fmt(t, 'widget.tripRoute.undoCheckInAria', 'Undo the last check-in \u00b7 {name}', { name: st.name || '' })) + '">'
+                + _esc(t('at.routeLive.undo', 'Take back')) + '</button>'
+              : '')
+            + '</div>';
+        }
+        try { elStops.innerHTML = sHtml; } catch (_) {}
+      }
+    }
+
     var pois = Array.isArray(state.pois) ? state.pois : [];
     if (elPois) {
       setHidden(elPois, !pois.length);
@@ -604,7 +699,27 @@ export function attachRouteLiveHud(opts) {
     // per-button binding would be dropped with the node it was bound to.
     root.addEventListener('click', function (ev) {
       var target = ev && ev.target;
-      var btn = (target && typeof target.closest === 'function') ? target.closest('[data-rl-poi]') : null;
+      if (!target || typeof target.closest !== 'function') return;
+      // One delegated listener for the ORDERED rows too: a re-render replaces
+      // every row, so per-row bindings would be dropped with their nodes.
+      var rowBtn = target.closest('[data-rl-stop-checkin]');
+      if (rowBtn && typeof rowBtn.getAttribute === 'function') {
+        var rowIdx = parseInt(rowBtn.getAttribute('data-rl-stop-checkin'), 10);
+        var rowStop = (model && Array.isArray(model.stops)) ? model.stops[isNaN(rowIdx) ? -1 : rowIdx] : null;
+        if (rowStop && !rowStop.locked) _checkIn({ kind: 'stop', index: rowStop.index, name: rowStop.name });
+        return;
+      }
+      var undoBtn = target.closest('[data-rl-stop-undo]');
+      if (undoBtn) {
+        var undid = false;
+        try { undid = !!(typeof o.onUndo === 'function' && o.onUndo()); } catch (_) { undid = false; }
+        setText(elStatus, undid
+          ? t('at.routeLive.undone', '\u21b6 Check-in taken back')
+          : t('at.routeLive.undoFailed', 'Could not take the check-in back'));
+        render();
+        return;
+      }
+      var btn = target.closest('[data-rl-poi]');
       if (!btn || typeof btn.getAttribute !== 'function') return;
       var state = getState() || {};
       var idx = parseInt(btn.getAttribute('data-rl-poi'), 10);
