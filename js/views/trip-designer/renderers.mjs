@@ -2251,8 +2251,11 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
         type: 'rain',
         icon: '🌧️',
         msg: tdI18nText('designer.env.nowcast.rain', 'Rain likely in ~{time}').replace('{time}', tdFormatMinsAhead(minsAhead)),
-        detail: tdI18nText('designer.env.nowcast.rainDetail', '{n}% chance · {cond}')
-          .replace('{n}', String(slot.rain)).replace('{cond}', slot.condition || ''),
+        detail: slot.condition
+          ? tdI18nText('designer.env.nowcast.rainDetail', '{n}% chance · {cond}')
+            .replace('{n}', String(slot.rain)).replace('{cond}', slot.condition)
+          : tdI18nText('designer.env.nowcast.rainDetailShort', '{n}% chance')
+            .replace('{n}', String(slot.rain)),
         severity: slot.rain > 70 ? 'high' : 'med'
       });
     }
