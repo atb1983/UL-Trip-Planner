@@ -10653,6 +10653,35 @@ window.atTimelineFocusRow = atTimelineFocusRow;
  * below when it fits, above when it does not, and capped to the room so the
  * remaining pills are reachable by its own scroll rather than hidden.
  * Pure, so the decision is testable without a layout engine. */
+/** The box the category menu is actually allowed to occupy.
+ *
+ *  NOT the log itself: `#at-briefing-timeline` is exactly as tall as the rows
+ *  it holds, so on a short log there was barely any room "below the trigger"
+ *  inside it and the menu could never grow past its 132px floor — six pills in
+ *  a 132px box (user report 2026-11-28: "too small if I have very few items in
+ *  the timeline"). The room that matters belongs to whatever clips the menu, so
+ *  this walks up to the nearest SCROLLING ancestor and falls back to the
+ *  viewport when the whole log moves with the page. */
+function atTimelineFiltersRoomRect(el) {
+  var node = el && el.parentNode;
+  var guard = 0;
+  while (node && node.nodeType === 1 && guard++ < 16) {
+    var oy = '';
+    try {
+      var cs = (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function')
+        ? window.getComputedStyle(node) : null;
+      oy = (cs && cs.overflowY) ? String(cs.overflowY) : '';
+    } catch (_) { oy = ''; }
+    if (oy === 'auto' || oy === 'scroll' || oy === 'overlay') {
+      return (typeof node.getBoundingClientRect === 'function') ? node.getBoundingClientRect() : null;
+    }
+    node = node.parentNode;
+  }
+  if (typeof window === 'undefined') return null;
+  var vh = Number(window.innerHeight) || 0;
+  return vh > 0 ? { top: 0, bottom: vh } : null;
+}
+
 function atTimelineFiltersPopBox(trigRect, boxRect, prefs) {
   var pad = 6;
   var minH = (prefs && prefs.min) || 132;
@@ -10691,12 +10720,13 @@ function atTimelineHostClick(ev) {
       var pop = host && host.querySelector ? host.querySelector('.at-tl-filters-pop') : null;
       if (pop) {
         pop.hidden = open;
-        // Size the menu to the room it actually has inside this host (§ above):
+        // Size the menu to the room it actually has (§ atTimelineFiltersRoomRect):
         // an un-measurable box leaves the CSS cap standing.
         if (!open && pop.style) {
+          var room = atTimelineFiltersRoomRect(host);
           var box = atTimelineFiltersPopBox(
             (typeof trig.getBoundingClientRect === 'function') ? trig.getBoundingClientRect() : null,
-            (host && typeof host.getBoundingClientRect === 'function') ? host.getBoundingClientRect() : null);
+            room || ((host && typeof host.getBoundingClientRect === 'function') ? host.getBoundingClientRect() : null));
           if (box.maxHeight > 0) pop.style.maxHeight = box.maxHeight + 'px';
           if (pop.classList) {
             if (box.up) pop.classList.add('at-tl-filters-pop--up');
