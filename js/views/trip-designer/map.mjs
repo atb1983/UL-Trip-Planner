@@ -2365,82 +2365,27 @@ globalThis.tdWireRouteBar = function tdWireRouteBar(canvasEl) {
     }
     btn.hidden = !hasVisible;
     if (!hasVisible && menu) {
-      menu.hidden = true;
+      // Close through the disclosure that owns the menu (it also restores the
+      // portaled node to the bar); a bare `hidden = true` would strand an open
+      // menu on <body>.
+      if (typeof menu._tdCloseMore === 'function') {
+        try { menu._tdCloseMore(false); } catch (_) { /* best-effort */ }
+      } else {
+        menu.hidden = true;
+      }
       if (typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'false');
     }
   };
 
   // THE QUIET MENU (user request 2026-11-26: "Remove sat beside Save at the same
-  // weight"). One control opens the secondary jobs, which keep their own IDs so
-  // the handlers below stay the only ones that act on them.
-  var moreBtn = canvasEl.querySelector('#td-route-more');
-  var moreMenu = canvasEl.querySelector('#td-route-more-menu');
-  if (moreBtn && moreMenu && !moreBtn._tdWired) {
-    moreBtn._tdWired = true;
-    var _tdMoreHome = { parent: moreMenu.parentNode, next: moreMenu.nextSibling };
-    var _tdMoreSetOpen = function (open) {
-      if (open && typeof moreBtn.getBoundingClientRect === 'function') {
-        // Portal to body to escape transformed/overflow ancestors, then
-        // position fixed under the opener.
-        try {
-          if (moreMenu.parentNode !== document.body) {
-            _tdMoreHome = { parent: moreMenu.parentNode, next: moreMenu.nextSibling };
-            document.body.appendChild(moreMenu);
-          }
-        } catch (_) { /* keep in place */ }
-        try {
-          var r = moreBtn.getBoundingClientRect();
-          var vw = (typeof window !== 'undefined' && window.innerWidth) || 0;
-          var vh = (typeof window !== 'undefined' && window.innerHeight) || 0;
-          var menuW = 220;
-          var left = Math.round(r.right - menuW);
-          if (left < 8) left = 8;
-          if (vw && left + menuW > vw - 8) left = Math.max(8, vw - menuW - 8);
-          var top = Math.round(r.bottom + 6);
-          if (vh && top + 160 > vh - 8) top = Math.max(8, Math.round(r.top - 160 - 6));
-          moreMenu.style.position = 'fixed';
-          moreMenu.style.top = top + 'px';
-          moreMenu.style.left = left + 'px';
-          moreMenu.style.right = 'auto';
-          moreMenu.style.zIndex = '100200';
-        } catch (_) { /* keep the CSS position */ }
-      }
-      moreMenu.hidden = !open;
-      if (!open) {
-        try {
-          if (_tdMoreHome && _tdMoreHome.parent && moreMenu.parentNode === document.body) {
-            _tdMoreHome.parent.insertBefore(moreMenu, _tdMoreHome.next || null);
-          }
-        } catch (_) { /* keep in body */ }
-      }
-      if (typeof moreBtn.setAttribute === 'function') {
-        moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-      }
-    };
-    moreBtn.addEventListener('click', function (e) {
-      if (typeof e.stopPropagation === 'function') e.stopPropagation();
-      if (typeof globalThis.tdSyncRouteMoreButton === 'function') globalThis.tdSyncRouteMoreButton(canvasEl);
-      if (moreBtn.hidden) return;
-      _tdMoreSetOpen(moreMenu.hidden !== false);
-    });
-    // An item action CLOSES the menu: the sheet it opens (picker, confirm) must
-    // not sit on top of an open menu, and a menu that lingered read as stuck.
-    moreMenu.addEventListener('click', function () { _tdMoreSetOpen(false); });
-    canvasEl.addEventListener('click', function (e) {
-      if (moreMenu.hidden) return;
-      var t = e && e.target;
-      if (t && ((moreBtn.contains && moreBtn.contains(t)) || (moreMenu.contains && moreMenu.contains(t)))) return;
-      _tdMoreSetOpen(false);
-    });
-    if (typeof document !== 'undefined' && document.addEventListener) {
-      document.addEventListener('keydown', function (e) {
-        if (!e || e.key !== 'Escape' || moreMenu.hidden) return;
-        _tdMoreSetOpen(false);
-        if (typeof moreBtn.focus === 'function') { try { moreBtn.focus(); } catch (_) { /* no focus */ } }
-      });
-    }
-    if (typeof globalThis.tdSyncRouteMoreButton === 'function') globalThis.tdSyncRouteMoreButton(canvasEl);
-  }
+  // weight") has ONE owner: `tdInitRouteMoreMenu` (where-route-actions.mjs)
+  // owns the disclosure — open/close, portal, Escape, outside click and the
+  // focus hand-off. This file only counts the items it is offered
+  // (`tdSyncRouteMoreButton` above), because a second click handler here would
+  // fight that one for the same `hidden` flag: the real button stops
+  // propagation, so this branch could only ever fire from the wrapper's own
+  // padding and leave the menu open with a stale aria state. It also kept a
+  // SECOND portal implementation whose behaviour could drift from the live one.
   // Explicit "Change route" control (clear, focusable affordance).
   var changeBtn = canvasEl.querySelector('#td-route-change');
   if (changeBtn && !changeBtn._tdWired) {
