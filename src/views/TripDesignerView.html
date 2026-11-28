@@ -10458,11 +10458,13 @@
 
   .td-route-panel .td-route-bar {
     margin-bottom: 0;
-    padding-top: 4px;
-    /* The panel is this region's ONE outline (quiet pass, user request
-       2026-11-27): a second hairline between the two halves re-drew the split
-       the two-row layout exists to remove. */
-    border-top: 0;
+    /* THE BAR KEEPS ALL FOUR SIDES (user report 2026-11-28: "the top border
+       line is not shown (outer one)"). This block used to drop the bar's top
+       border, on the theory that the panel was the region's one outline — but
+       the bar is the card the mockup draws (proposal/route-bar-mockup.html:
+       "a bordered bar"), so the missing edge made one surface read as a card
+       sliced open against the panel above it. No compensating padding: the
+       base 8px is what the other three sides already have. */
   }
 
   /* The route's facts: ascent, stops, tagged POIs, offline state, Directions.
