@@ -40,6 +40,11 @@
   // opinion. buildTrailProgress is pure: check-ins are passed in.
   import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
 
+  // The furthest a routine fit may zoom (user report 2026-11-28: the preview
+  // sat at street level on an 8 km day). Street-level is what "Locate me" is
+  // for; a route frame belongs at neighbourhood scale.
+  var TR_MAP_MAX_FIT_ZOOM = 17;
+
   var TR_CSS = ''
     // Expanded body — map first, stats strip, pills, footer.
     + '.tr-widget-root{font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,sans-serif}'
@@ -71,6 +76,13 @@
     + '.tr-marker{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--surface-2,#0f1624);border:2px solid var(--accent,#06b6d4);box-shadow:0 2px 8px rgba(0,0,0,0.45);color:var(--text-primary,#f8fafc);font:800 10px/1 Sora,sans-serif}'
     + '.tr-marker.tr-marker--start{border-color:#22d3ee}'
     + '.tr-marker.tr-marker--dest{border-color:#f43f5e}'
+    // WHERE THE USER IS (user request 2026-11-28: "show the user's location"):
+    // a dot with a white ring and a soft halo, drawn UNDER the numbered stops
+    // (static z-index) so it can never sit on top of a stop the trip is about.
+    + '.tr-user-dot{position:relative;width:14px;height:14px;border-radius:50%;background:#38bdf8;box-shadow:0 0 0 2px #0b0f19,0 0 0 3.5px rgba(56,189,248,0.55)}'
+    + '.tr-user-dot::after{content:\'\';position:absolute;inset:-6px;border-radius:50%;border:2px solid rgba(56,189,248,0.45);animation:trUserPulse 2.4s ease-out infinite}'
+    + '@keyframes trUserPulse{0%{transform:scale(0.7);opacity:0.9}70%{transform:scale(1.25);opacity:0}100%{opacity:0}}'
+    + '@media (prefers-reduced-motion:reduce){.tr-user-dot::after{animation:none;opacity:0.5}}'
     // "You are here" marker — the check-in pointer (the first waypoint with no
     // check-in). Cyan, the colour every other surface gives the current
     // waypoint (the Waypoint Check-In widget's current row, the AT hero band).
@@ -1900,13 +1912,28 @@
       // Nearby saved places (user request): the card's map is the one place a
       // walker sees the route AND what is around it, so the pins ride here too.
       _drawRoutePois(host, lineLatLngs.length >= 2 ? lineLatLngs : latlngs, wps);
+      _drawUserLocation(host);
       try {
+        // `maxZoom` caps the frame (user report 2026-11-28: the preview was
+        // zoomed to street level): a short route — or a round trip whose ends
+        // share a point — asked fitBounds for the closest zoom it could give,
+        // which showed two hundred metres of an 8 km day.
         if (lineLatLngs.length >= 2) {
-          map.fitBounds(bounds, { padding: [28, 28] });
+          map.fitBounds(bounds, { padding: [28, 28], maxZoom: TR_MAP_MAX_FIT_ZOOM });
         } else {
-          map.setView(latlngs[0], 15);
+          map.setView(latlngs[0], Math.min(15, TR_MAP_MAX_FIT_ZOOM));
         }
-        setTimeout(function () { try { map.invalidateSize(); } catch (_) {} }, 60);
+        // The box has no height until layout settles, and a fit run against a
+        // zero-height container resolves to the maximum zoom it is allowed. The
+        // size check therefore re-runs the SAME frame — invalidateSize alone
+        // kept the over-zoom it had just measured.
+        setTimeout(function () {
+          try {
+            map.invalidateSize();
+            if (lineLatLngs.length >= 2) map.fitBounds(bounds, { padding: [28, 28], maxZoom: TR_MAP_MAX_FIT_ZOOM });
+            else map.setView(latlngs[0], Math.min(15, TR_MAP_MAX_FIT_ZOOM));
+          } catch (_) {}
+        }, 60);
       } catch (_) {}
     } else {
       // Update in place (route swap after refresh while still expanded).
@@ -1936,14 +1963,59 @@
         }
         host._trBounds = window.L.latLngBounds(lineLatLngs.length >= 2 ? lineLatLngs : latlngs);
         _drawRoutePois(host, lineLatLngs.length >= 2 ? lineLatLngs : latlngs, wps);
+        _drawUserLocation(host);
         if (lineLatLngs.length >= 2) {
-          host._trMap.fitBounds(host._trBounds, { padding: [28, 28] });
+          host._trMap.fitBounds(host._trBounds, { padding: [28, 28], maxZoom: TR_MAP_MAX_FIT_ZOOM });
         } else {
-          host._trMap.setView(latlngs[0], 15);
+          host._trMap.setView(latlngs[0], Math.min(15, TR_MAP_MAX_FIT_ZOOM));
         }
-        setTimeout(function () { try { host._trMap.invalidateSize(); } catch (_) {} }, 60);
+        setTimeout(function () {
+          try {
+            host._trMap.invalidateSize();
+            if (lineLatLngs.length >= 2) host._trMap.fitBounds(host._trBounds, { padding: [28, 28], maxZoom: TR_MAP_MAX_FIT_ZOOM });
+            else host._trMap.setView(latlngs[0], Math.min(15, TR_MAP_MAX_FIT_ZOOM));
+          } catch (_) {}
+        }, 60);
       } catch (_) {}
     }
+  }
+
+  /** WHERE THE USER IS (user request 2026-11-28). Read from the shell's ONE GPS
+   *  source (`window.TripDialedGps.getSnapshot`) — the same snapshot the GPS
+   *  status chip reads — so this card never opens a second geolocation stream
+   *  and never prompts for permission. A snapshot that is not connected simply
+   *  draws no dot: an app that has no fix has nothing honest to show. The dot is
+   *  decorative (no interaction, no tab stop) and sits under the stops. */
+  function _drawUserLocation(host) {
+    try {
+      var map = host && host._trMap;
+      var gps = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+      if (!map) return;
+      var snap = (gps && typeof gps.getSnapshot === 'function') ? gps.getSnapshot() : null;
+      var lat = snap ? Number(snap.lat) : NaN;
+      var lon = snap ? Number(snap.lon) : NaN;
+      var ok = !!(snap && snap.status === 'connected' && isFinite(lat) && isFinite(lon));
+      if (!ok) {
+        if (host._trUserDot) {
+          try { map.removeLayer(host._trUserDot); } catch (_) {}
+          host._trUserDot = null;
+        }
+        return;
+      }
+      if (host._trUserDot) {
+        try { host._trUserDot.setLatLng([lat, lon]); } catch (_) {}
+        return;
+      }
+      host._trUserDot = window.L.marker([lat, lon], {
+        icon: window.L.divIcon({
+          className: 'tr-user-dot', html: '',
+          iconSize: [14, 14], iconAnchor: [7, 7]
+        }),
+        interactive: false,
+        keyboard: false,
+        zIndexOffset: -1000
+      }).addTo(map);
+    } catch (_) { /* no GPS, no dot — the route still draws */ }
   }
 
   /** The small landmark pin a nearby POI gets on this card's map. Shape, not a
