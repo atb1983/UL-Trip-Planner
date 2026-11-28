@@ -271,48 +271,48 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
         state.originObj = userLoc;
         tdSetField(canvasEl, 'origin', userLoc.name);
       }
-    } else if (typeof navigator !== 'undefined' && navigator.geolocation) {
-      // Fallback: request browser GPS position if no stored location
-      navigator.geolocation.getCurrentPosition(function (pos) {
-        var lat = pos.coords.latitude;
-        var lon = pos.coords.longitude;
-        var curState = tdGetState();
-        // Only fill if origin is still empty (user may have typed something)
-        if (!curState.origin) {            curState.originName = 'My Location';
+    } else {
+      var gpsApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+      var hasGeo = typeof navigator !== 'undefined' && navigator.geolocation;
+      if (hasGeo || (gpsApi && typeof gpsApi.getFix === 'function')) {
+        // Fallback: request GPS position if no stored location
+        var _onGeoOk = function (lat, lon) {
+          var curState = tdGetState();
+          // Only fill if origin is still empty (user may have typed something)
+          if (!curState.origin) {
+            curState.originName = 'My Location';
             curState.originObj = { lat: lat, lon: lon };
-          tdSetField(canvasEl, 'origin', lat.toFixed(4) + ',' + lon.toFixed(4));
-          // Persist coords immediately — the location name will be
-          // persisted by tdSetField's reverse geocoding callback
-          // once the RPC resolves (no setTimeout needed).
-          try {
-            var locObj = { lat: lat, lon: lon };
-            if (typeof window !== 'undefined') window.userlocation = locObj;
-            if (typeof localStorage !== 'undefined') {
-              localStorage.setItem('userlocation', JSON.stringify(locObj));
-            }
-          } catch (_) {}
-        }
-      }, function () {
-        // Denied / unavailable / timed out. Failing SILENTLY left the user
-        // with an empty start point and no reason for it — the section simply
-        // stayed "Not set". Say so, and name the way out. The copy is the
-        // dashboard location prompt's own (existing keys, EN + ES), so this
-        // adds no new strings. Guarded twice on purpose: a late failure must
-        // not narrate over a start the user has since set, and a missing toast
-        // seam must not break the mount.
-        try {
-          var gpsState = tdGetState();
-          if (gpsState && gpsState.origin) return;
-          var denied = tdResolveBadgeText('dashboard.location.toast.errGeneral',
-            'Couldn\'t get your location.');
-          var manual = tdResolveBadgeText('designer.where.origin.empty', 'Set start point');
-          if (manual) denied = denied + ' \u2014 ' + manual;
-          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-            window.globalShowToast(denied, 'warning');
+            tdSetField(canvasEl, 'origin', lat.toFixed(4) + ',' + lon.toFixed(4));
+            try {
+              var locObj = { lat: lat, lon: lon };
+              if (typeof window !== 'undefined') window.userlocation = locObj;
+              if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('userlocation', JSON.stringify(locObj));
+              }
+            } catch (_) {}
           }
-        } catch (_) { /* the note is best-effort; the field still works by hand */ }
-      },
-      { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 });
+        };
+        var _onGeoErr = function () {
+          try {
+            var gpsState = tdGetState();
+            if (gpsState && gpsState.origin) return;
+            var denied = tdResolveBadgeText('dashboard.location.toast.errGeneral',
+              'Couldn\'t get your location.');
+            var manual = tdResolveBadgeText('designer.where.origin.empty', 'Set start point');
+            if (manual) denied = denied + ' \u2014 ' + manual;
+            if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+              window.globalShowToast(denied, 'warning');
+            }
+          } catch (_) { /* the note is best-effort; the field still works by hand */ }
+        };
+        if (gpsApi && typeof gpsApi.getFix === 'function') {
+          gpsApi.getFix({ timeout: 5000 }).then(function (fix) { _onGeoOk(fix.lat, fix.lon); }).catch(_onGeoErr);
+        } else {
+          navigator.geolocation.getCurrentPosition(function (pos) {
+            _onGeoOk(pos.coords.latitude, pos.coords.longitude);
+          }, _onGeoErr, { enableHighAccuracy: false, timeout: 5000, maximumAge: 300000 });
+        }
+      }
     }
   }
 

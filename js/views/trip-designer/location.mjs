@@ -2649,36 +2649,33 @@ globalThis.tdRequestLocation = function tdRequestLocation(canvasEl, field) {
   var label = field === 'origin' ? tdResolveBadgeText('designer.where.startPoint', 'Start point') : tdResolveBadgeText('designer.where.endPoint', 'End point');
 
   // Try the geolocation path first (same pattern as globalRequestHomeLocation).
+  var _applyGeoFix = function (lat, lon) {
+    if (window.API && typeof window.API.rpc === 'function') {
+      window.cachedRpc('reverseGeocode', { lat: lat, lon: lon }, { ttl: 21600 })
+        .then(function (name) {
+          if (name && typeof name === 'string') tdSetField(canvasEl, field, name);
+          else tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
+        })
+        .catch(function () { tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4)); });
+    } else {
+      tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
+    }
+  };
+  var gpsApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+  if (gpsApi && typeof gpsApi.getFix === 'function') {
+    try {
+      gpsApi.getFix({ timeout: 10000 }).then(function (fix) { _applyGeoFix(fix.lat, fix.lon); }).catch(function () {
+        tdOpenMapLocationPicker(canvasEl, field);
+      });
+      return;
+    } catch (_) { /* fall through to map picker */ }
+  }
   if (typeof navigator !== 'undefined' && navigator.geolocation &&
       typeof navigator.geolocation.getCurrentPosition === 'function') {
     try {
       navigator.geolocation.getCurrentPosition(
-        function (pos) {
-          var lat = pos.coords.latitude;
-          var lon = pos.coords.longitude;
-          // Reverse geocode via the existing RPC contract.
-          if (window.API && typeof window.API.rpc === 'function') {
-            window.cachedRpc('reverseGeocode', { lat: lat, lon: lon }, { ttl: 21600 })
-              .then(function (name) {
-                if (name && typeof name === 'string') {
-                  tdSetField(canvasEl, field, name);
-                } else {
-                  // RPC returned empty — fall through to formatted coords.
-                  tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
-                }
-              })
-              .catch(function () {
-                // RPC failed — use formatted coords as fallback.
-                tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
-              });
-          } else {
-            tdSetField(canvasEl, field, lat.toFixed(4) + ', ' + lon.toFixed(4));
-          }
-        },
-        function () {
-          // Geolocation denied or failed — open MapView as location picker.
-          tdOpenMapLocationPicker(canvasEl, field);
-        },
+        function (pos) { _applyGeoFix(pos.coords.latitude, pos.coords.longitude); },
+        function () { tdOpenMapLocationPicker(canvasEl, field); },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
       );
       return;

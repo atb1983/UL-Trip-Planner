@@ -336,15 +336,41 @@ import { resolveText } from '/js/i18n-bridge.mjs';
   // ── GPS watch ───────────────────────────────────────────────
 
   /**
-   * Watch the device's real-time GPS position. Returns a promise that resolves
-   * with { lat, lon, accuracy } on the first fix, and calls `onFix` for
-   * subsequent updates so the map marker moves with the user.
-   *
-   * Falls back to the trip waypoint when GPS is unavailable (desktop,
-   * permission denied, timeout). The caller stores the returned watchId on
-   * the slot element for cleanup in unmountMapWidget.
+   * Subscribe to the shell GPS single source of truth (window.TripDialedGps).
+   * Falls back to a direct navigator.geolocation watch only if the seam is
+   * unavailable. The subscription is stored on slotEl for cleanup.
    */
   function _startGpsWatch(slotEl, onFix) {
+    _stopGpsWatch(slotEl);
+    var api = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+    if (api && typeof api.subscribe === 'function') {
+      var lastKey = '';
+      var unsub = api.subscribe(function (snap) {
+        if (!snap || !Number.isFinite(snap.lat) || !Number.isFinite(snap.lon)) return;
+        if (snap.status !== 'connected') return;
+        var key = snap.lat.toFixed(6) + ',' + snap.lon.toFixed(6) + ',' + (snap.lastFixAt || 0);
+        if (key === lastKey) return;
+        lastKey = key;
+        if (typeof onFix === 'function') {
+          onFix({ lat: snap.lat, lon: snap.lon, accuracy: Number.isFinite(snap.accuracyM) ? snap.accuracyM : 0 });
+        }
+      });
+      if (slotEl) slotEl._dashMapGpsUnsub = unsub;
+      // Ensure the source is running when GPS is enabled and permission is
+      // already granted (no prompt on mount; user can enable from GPS pill).
+      try {
+        var prefOn = typeof localStorage === 'undefined' || localStorage.getItem('td_gps_enabled') !== '0';
+        if (prefOn && typeof api.start === 'function') {
+          if (typeof navigator !== 'undefined' && navigator.permissions && navigator.permissions.query) {
+            navigator.permissions.query({ name: 'geolocation' }).then(function (p) {
+              try { if (p && p.state === 'granted') api.start(); } catch (_) {}
+            }).catch(function () {});
+          }
+        }
+      } catch (_) { /* best-effort */ }
+      return Promise.resolve(null);
+    }
+    // Defensive fallback: direct watch when seam missing.
     if (typeof navigator === 'undefined' || !navigator.geolocation
         || typeof navigator.geolocation.watchPosition !== 'function') {
       return Promise.resolve(null);
@@ -353,32 +379,30 @@ import { resolveText } from '/js/i18n-bridge.mjs';
       var resolved = false;
       var watchId = navigator.geolocation.watchPosition(
         function (pos) {
-          var fix = {
-            lat: pos.coords.latitude,
-            lon: pos.coords.longitude,
-            accuracy: pos.coords.accuracy
-          };
+          var fix = { lat: pos.coords.latitude, lon: pos.coords.longitude, accuracy: pos.coords.accuracy };
           if (!resolved) { resolved = true; resolve(fix); }
           if (typeof onFix === 'function') onFix(fix);
         },
-        function () {
-          // GPS unavailable — the caller keeps the waypoint fallback.
-          if (!resolved) { resolved = true; resolve(null); }
-        },
+        function () { if (!resolved) { resolved = true; resolve(null); } },
         { enableHighAccuracy: true, maximumAge: 10000, timeout: 15000 }
       );
-      // Store for cleanup on unmount.
       if (slotEl) slotEl._dashMapGpsWatchId = watchId;
     });
   }
 
   function _stopGpsWatch(slotEl) {
-    if (!slotEl || typeof navigator === 'undefined' || !navigator.geolocation) return;
-    var id = slotEl._dashMapGpsWatchId;
-    if (typeof id === 'number') {
-      try { navigator.geolocation.clearWatch(id); } catch (_) {}
-      slotEl._dashMapGpsWatchId = null;
+    if (!slotEl) return;
+    if (typeof slotEl._dashMapGpsUnsub === 'function') {
+      try { slotEl._dashMapGpsUnsub(); } catch (_) {}
+      slotEl._dashMapGpsUnsub = null;
     }
+    if (typeof navigator !== 'undefined' && navigator.geolocation) {
+      var id = slotEl._dashMapGpsWatchId;
+      if (typeof id === 'number') {
+        try { navigator.geolocation.clearWatch(id); } catch (_) {}
+      }
+    }
+    slotEl._dashMapGpsWatchId = null;
   }
 
   /**

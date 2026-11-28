@@ -255,10 +255,23 @@ function _onEvent(event, callback) {
 }
 
 async function captureGps(options) {
+  const opts = options || {};
+  const gpsApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+  if (gpsApi && typeof gpsApi.getFix === 'function') {
+    try {
+      const fix = await gpsApi.getFix({ timeout: opts.timeout || 10000 });
+      return { lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy };
+    } catch (err) {
+      const msg = err && err.message ? err.message : 'Geolocation error';
+      if (msg === 'blocked') throw new Error('User denied geolocation permission');
+      if (msg === 'unavailable') throw new Error('Position unavailable');
+      if (msg === 'timeout') throw new Error('Geolocation timed out');
+      throw err;
+    }
+  }
   if (typeof window === 'undefined' || typeof navigator === 'undefined' || typeof navigator.geolocation !== 'object') {
     throw new Error('Geolocation API unavailable');
   }
-  const opts = options || {};
   return new Promise(function (resolve, reject) {
     navigator.geolocation.getCurrentPosition(
       function (pos) {
