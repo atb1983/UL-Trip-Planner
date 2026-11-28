@@ -5142,6 +5142,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.footer.buildCopied': 'Build version copied',
     // Shell footer chrome — network status dot + popover (ChromeMounts.mjs)
     'shell.network.aria': 'Network status',
+    'shell.notification.new': 'New notification',
     'shell.network.title': 'Network status',
     'shell.network.speed': 'Connection speed',
     'shell.network.db': 'Database',
@@ -18198,6 +18199,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.footer.buildCopied': 'Versión de compilación copiada',
     // Shell footer chrome — network status dot + popover (ChromeMounts.mjs)
     'shell.network.aria': 'Estado de la red',
+    'shell.notification.new': 'Nueva notificación',
     'shell.network.title': 'Estado de la red',
     'shell.network.speed': 'Velocidad de conexión',
     'shell.network.db': 'Base de datos',

@@ -1270,6 +1270,11 @@ function _showTopbarNotificationArrivalChip(bell) {
       _hideTopbarNotificationArrivalChip(bell);
       return;
     }
+    var _newNotifLabel = 'New notification';
+    try {
+      var _newNotifT = (typeof window !== 'undefined' && typeof window.globalT === 'function') ? window.globalT('shell.notification.new') : '';
+      if (_newNotifT && _newNotifT !== 'shell.notification.new') _newNotifLabel = _newNotifT;
+    } catch (_) {}
     var chip = bell && bell.parentElement && bell.parentElement.querySelector && bell.parentElement.querySelector('#topbar-notif-arrival');
     // Reuse an existing chip if present; the chip is positioned inside the same
     // topbar container so it stays where the bell is and reads as "the bell's cue"
@@ -1283,8 +1288,8 @@ function _showTopbarNotificationArrivalChip(bell) {
         chip.setAttribute('aria-label', text);
         chip.textContent = text;
       } else {
-        chip.setAttribute('aria-label', 'New notification');
-        chip.textContent = 'New notification';
+        chip.setAttribute('aria-label', _newNotifLabel);
+        chip.textContent = _newNotifLabel;
       }
       chip.classList.remove('topbar-notif-arrival--hidden');
       return;
@@ -1301,8 +1306,8 @@ function _showTopbarNotificationArrivalChip(bell) {
     chip.setAttribute('tabindex', '0');
     chip.setAttribute('role', 'status');
     chip.setAttribute('aria-live', 'polite');
-    chip.setAttribute('aria-label', 'New notification');
-    chip.textContent = 'New notification';
+    chip.setAttribute('aria-label', _newNotifLabel);
+    chip.textContent = _newNotifLabel;
     // The chip opens the notification feed panel — it does NOT reach into the
     // feed's DOM for user-controlled values and does NOT put any user-controlled
     // value into an inline event handler. Its only wiring is a delegated action
