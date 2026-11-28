@@ -7740,6 +7740,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.tabStops': 'Stops',
     'panel.map.tabPois': 'POIs',
     'panel.map.mapMarkers': 'Map markers',
+    'panel.map.tile.osm': 'Street',
+    'panel.map.tile.topo': 'Topo',
+    'panel.map.tile.satellite': 'Satellite',
+    'panel.map.tile.terrain': 'Terrain',
     // Sidebar collapse control. The label names the ACTION the press performs,
     // so it flips with the state (the button is the rail's only control and its
     // visual is a rotated chevron, which says nothing to a screen reader).
@@ -20387,6 +20391,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.tabStops': 'Paradas',
     'panel.map.tabPois': 'Puntos',
     'panel.map.mapMarkers': 'Marcadores en el mapa',
+    'panel.map.tile.osm': 'Callejero',
+    'panel.map.tile.topo': 'Topo',
+    'panel.map.tile.satellite': 'Satélite',
+    'panel.map.tile.terrain': 'Relieve',
     'panel.map.collapseSidebar': 'Contraer barra lateral',
     'panel.map.expandSidebar': 'Expandir barra lateral',
     'panel.map.stepsOnMap': 'Pasos en el mapa',
