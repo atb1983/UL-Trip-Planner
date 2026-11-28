@@ -2367,22 +2367,19 @@ async function runTests() {
       'and one type picker per place');
 
     // ── Import / export the library (user request 2026-11-27) ──────────────
-    // Two file doors on the pane's own head, beside the count. The parsing and
-    // serialising are a PURE module (unit-tested in src/services/PoiFile.tests.mjs);
-    // this panel owns the picker, the store writes and the words.
-    t.assert(/class="sr-pois-head-actions">[\s\S]{0,900}?id="sr-poi-import"[\s\S]{0,900}?id="sr-poi-export"[\s\S]{0,900}?class="sr-pois-count">2</.test(html),
-      'the places head carries import + export, then the count');
-    t.assert(/id="sr-poi-import"[^>]*aria-label="Import saved places from a file"/.test(html),
-      'the import door is named for a screen reader');
-    t.assert(/id="sr-poi-export"[^>]*aria-label="Export saved places to a file"/.test(html),
-      'and so is the export door');
-    t.assert(/id="sr-poi-import"[^>]*title="Import places — GeoJSON or GPX waypoints"/.test(html),
-      'each carries the formats it takes/writes in its tooltip');
-    t.assert(/<button type="button" class="sr-pois-act" id="sr-poi-import"[^>]*>\s*<svg/.test(html)
-      && /<button type="button" class="sr-pois-act" id="sr-poi-export"[^>]*>\s*<svg/.test(html),
-      'both doors are stroke-icon buttons (no emoji glyph)');
-    t.assert(/closest\('#sr-poi-import'\)\) \{ _importPois\(\)/.test(mjsSrc)
-      && /closest\('#sr-poi-export'\)\) \{ _exportPois\(\)/.test(mjsSrc),
+    // The doors live in the places FILTER POPOVER, beside the radius they
+    // belong with; the pane head was retired (user request: remove it — its
+    // title, doors and count were a second toolbar for a pane whose tabs
+    // already count the places). The parsing and serialising are a PURE
+    // module (unit-tested in src/services/PoiFile.tests.mjs); this panel owns
+    // the picker, the store writes and the words.
+    t.assert(/sr-poi-filter-clear"[\s\S]{0,600}?data-poi-file="import"[\s\S]{0,600}?data-poi-file="export"/.test(html),
+      'the filter popover carries import and export, after Clear filters');
+    t.assert(/class="sr-popover-action" id="sr-poi-import-pop" data-poi-file="import">[\s\S]{0,300}?<svg/.test(html),
+      'each door is a stroke-icon popover action');
+    t.assert(!/sr-pois-head/.test(html),
+      'the pane head (title, doors, count) is gone');
+    t.assert(/data-poi-file\]'[\s\S]{0,700}?which === 'import'\) _importPois\(\); else _exportPois\(\);/.test(mjsSrc),
       'the pane\u2019s delegated handler runs the two doors');
     t.assert(/store\.add\(row\)/.test(mjsSrc),
       'an imported place is written through PoiStore\'s own add (queued, upsert-safe)');
