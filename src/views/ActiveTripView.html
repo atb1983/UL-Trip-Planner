@@ -5867,6 +5867,92 @@
      hidden by atSyncTripChips / atHydrateHeroStat, so the row never shows
      placeholder dashes. */
   .ha-stat[hidden] { display: none; }
+  /* THE GEAR COUNT IS A DOOR FOR DEVELOPERS (user request 2026-11-28: "make
+     this tappable for DEV users only"). The affordance lives on the attribute
+     the wiring owns, so a non-developer chip keeps the plain readout it had:
+     no pointer cursor, no focus ring, no role. */
+  .ha-stat[data-at-gear-dev] { cursor: pointer; }
+  .ha-stat[data-at-gear-dev]:hover { border-color: rgba(148, 163, 184, 0.45); }
+  .ha-stat[data-at-gear-dev]:focus-visible {
+    outline: 2px solid var(--accent, #06b6d4);
+    outline-offset: 2px;
+  }
+  @media (pointer: coarse) {
+    .ha-stat[data-at-gear-dev] { min-height: 44px; }
+  }
+  /* The developer row list behind that chip: what the count is made of, so an
+     extra ghost row can be pointed at instead of guessed at. */
+  .at-gear-debug {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 12.5px;
+  }
+  .at-gear-debug-sum {
+    margin: 0;
+    font-weight: 700;
+    color: var(--text-primary, #e2e8f0);
+  }
+  .at-gear-debug-note,
+  .at-gear-debug-src {
+    margin: 0;
+    color: var(--text-secondary, #94a3b8);
+  }
+  .at-gear-debug-src { font-size: 11px; color: var(--text-tertiary, #64748b); }
+  .at-gear-debug-h {
+    margin: 4px 0 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-tertiary, #64748b);
+  }
+  .at-gear-debug-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-height: 46vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .at-gear-debug-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .at-gear-debug-row--ghost { background: rgba(245, 158, 11, 0.08); }
+  .at-gear-debug-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    color: var(--text-primary, #e2e8f0);
+    overflow-wrap: anywhere;
+  }
+  .at-gear-debug-tag {
+    flex: 0 0 auto;
+    padding: 0 6px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--warning, #f59e0b);
+  }
+  .at-gear-debug-w {
+    flex: 0 0 auto;
+    color: var(--text-secondary, #94a3b8);
+    font-variant-numeric: tabular-nums;
+  }
+  .at-gear-debug-empty {
+    margin: 0;
+    color: var(--text-tertiary, #64748b);
+  }
   /* Base weight is a reference number, not a headline (user request 2026-11:
      "tone down" the BPW chip). It keeps the pill, the 🎒 glyph and its
      tooltip, but reads in the row's secondary voice instead of pulling the

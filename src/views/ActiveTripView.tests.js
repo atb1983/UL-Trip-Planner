@@ -3770,6 +3770,116 @@ tester.group('Group 13-C2b — atHydrateHeroGearPacked hydrates the hero gear-pa
   tester.assert(ctx.chip._hidden === true, 'plugin off → gear-packed chip hidden');
 });
 
+// ─── Group 13-C2c: the DEV-ONLY row list behind that chip ────────────────
+// User request 2026-11-28: "make this tappable for DEV users only … I want a
+// list of the 26 packed and the total 28. here we have 2 extra ghost rows".
+// The chip is a door ONLY for a developer identity: everyone else keeps the
+// plain readout (no role, no tabindex, no label). Tapping it lists what the
+// pack counted — the packed rows as the pack draws them, the rows the bridge
+// says are still out, and which of them are GHOSTS (`td_gear_packed_missing`),
+// so "2 extra" can be pointed at a row instead of guessed at.
+tester.group('Group 13-C2c — the hero gear chip opens a developer row list', function () {
+  function makeCtx(isDev) {
+    const sandboxWindow = makeDefaultSandboxWindow();
+    sandboxWindow.__userIdentity = isDev ? { isDeveloper: true } : { isDeveloper: false };
+    // The pack's own seam, stubbed to the shape GearPackWidget publishes: two
+    // packed rows (one of them a GHOST) of three total.
+    const bridge = function () { return { packed: 2, total: 3, unpacked: ['Stove'] }; };
+    bridge.snapshotRows = function () {
+      return [{ name: 'Tent', g: 2100 }, { name: 'Jetboil', g: 100 }];
+    };
+    bridge.packedKeys = function () { return { tent: true, jetboil: true }; };
+    sandboxWindow.gearPackChecklistProgress = bridge;
+    sandboxWindow.localStorage.setItem('td_gear_packed_missing', JSON.stringify({ 'Jetboil': { wt: 100 } }));
+    const modals = [];
+    sandboxWindow.globalShowSharedModal = function (opts) { modals.push(opts); };
+    const sandbox = runOrchestratorInSandbox(sandboxWindow);
+    const attrs = {};
+    const classes = {};
+    const listeners = {};
+    const chip = {
+      _hidden: true, _vl: '',
+      getAttribute: function (n) { return Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null; },
+      setAttribute: function (n, v) {
+        attrs[n] = v === undefined ? '' : v;
+        if (n === 'hidden') this._hidden = true;
+      },
+      removeAttribute: function (n) { delete attrs[n]; if (n === 'hidden') this._hidden = false; },
+      classList: {
+        add: function (c) { classes[c] = true; },
+        remove: function (c) { delete classes[c]; },
+        contains: function (c) { return !!classes[c]; },
+      },
+      addEventListener: function (t, fn) { listeners[t] = fn; },
+      querySelector: function (sel) {
+        if (sel === '[data-bind]') {
+          const self = this;
+          return { set textContent(v) { self._vl = v; }, get textContent() { return self._vl; } };
+        }
+        return null;
+      },
+    };
+    const canvas = {
+      querySelector: function (sel) { return sel === '.ha-stat[data-stat="gear"]' ? chip : null; },
+    };
+    return { sandbox: sandbox, chip: chip, canvas: canvas, attrs: attrs, classes: classes, listeners: listeners, modals: modals };
+  }
+
+  // DEVELOPER → the chip becomes a real button.
+  let ctx = makeCtx(true);
+  ctx.sandbox.window.atHydrateHeroGearPacked(ctx.canvas);
+  tester.assert(ctx.chip._vl === '2/3 packed', 'developer chip still states its count (got "' + ctx.chip._vl + '")');
+  tester.assert(ctx.attrs['data-at-gear-dev'] === '' && ctx.attrs.role === 'button' && ctx.attrs.tabindex === '0',
+    'developer → the chip carries the door contract (data-at-gear-dev, role=button, tabindex=0)');
+  tester.assert(/2 of 3 packed/.test(ctx.attrs['aria-label'] || '') && /developer/i.test(ctx.attrs['aria-label'] || ''),
+    'developer → the accessible name states the count and that the list is a developer tool (got "' + ctx.attrs['aria-label'] + '")');
+  tester.assert(ctx.classes['ha-stat--dev'] === true, 'developer → the chip is marked so CSS can give it the affordance');
+
+  // CLICK → the shared modal lists the rows, the ghosts flagged.
+  tester.assert(typeof ctx.listeners.click === 'function', 'developer → the chip has a click listener');
+  if (typeof ctx.listeners.click === 'function') ctx.listeners.click({ preventDefault: function () {} });
+  tester.assert(ctx.modals.length === 1, 'a tap opens exactly one modal (got ' + ctx.modals.length + ')');
+  const modal = ctx.modals[0] || {};
+  const body = String(modal.bodyHtml || '');
+  tester.assert(/at-gear-pack-debug/.test(modal.id || ''),
+    'the list rides the shared modal under its own id (got "' + modal.id + '")');
+  tester.assert(/2\/3/.test(modal.title || ''), 'the modal title states the ratio the chip states (got "' + modal.title + '")');
+  tester.assert(body.indexOf('Tent') !== -1 && body.indexOf('Jetboil') !== -1 && body.indexOf('Stove') !== -1,
+    'the body names the packed rows AND the row still to pack');
+  tester.assert(/at-gear-debug-row--ghost/.test(body) && /at-gear-debug-tag/.test(body),
+    'the ghost row is flagged, so the extra can be pointed at');
+  tester.assert(/2 packed · 3 total · ghosts: 1/.test(body),
+    'the summary counts the ghosts it found (got "' + (body.match(/[^>]*ghosts:[^<]*/) || body.slice(0, 120)) + '")');
+
+  // KEYBOARD → Enter and Space open the same list (a role=button must work).
+  ctx.modals.length = 0;
+  if (typeof ctx.listeners.keydown === 'function') {
+    ctx.listeners.keydown({ key: 'Enter', preventDefault: function () {} });
+    ctx.listeners.keydown({ key: ' ', preventDefault: function () {} });
+  }
+  tester.assert(ctx.modals.length === 2, 'Enter and Space both open the list (got ' + ctx.modals.length + ')');
+
+  // NOT A DEVELOPER → nothing about the chip changes.
+  ctx = makeCtx(false);
+  ctx.sandbox.window.atHydrateHeroGearPacked(ctx.canvas);
+  tester.assert(ctx.chip._vl === '2/3 packed', 'non-developer chip keeps its count');
+  tester.assert(!Object.prototype.hasOwnProperty.call(ctx.attrs, 'data-at-gear-dev')
+    && !Object.prototype.hasOwnProperty.call(ctx.attrs, 'role')
+    && !Object.prototype.hasOwnProperty.call(ctx.attrs, 'tabindex'),
+    'non-developer → no door contract on the chip');
+  tester.assert(typeof ctx.listeners.click !== 'function', 'non-developer → no click listener at all');
+
+  // IDENTITY LANDS LATE (or a dev session hands over): the affordance is gone.
+  ctx = makeCtx(true);
+  ctx.sandbox.window.atHydrateHeroGearPacked(ctx.canvas);
+  ctx.sandbox.window.__userIdentity = { isDeveloper: false };
+  ctx.sandbox.window.atHydrateHeroGearPacked(ctx.canvas);
+  tester.assert(!Object.prototype.hasOwnProperty.call(ctx.attrs, 'data-at-gear-dev')
+    && !Object.prototype.hasOwnProperty.call(ctx.attrs, 'role')
+    && ctx.classes['ha-stat--dev'] !== true,
+    'a chip that stops being a developer door drops the role, the attribute and the class');
+});
+
 // ─── Group 13-C3: the hero SOS stat (profile → dashboard hero) ─────────
 // atHydrateHeroSos reads the emergency contact configured in the User
 // Profile full panel (td_user_profile → emergencyName/emergencyPhone) and
