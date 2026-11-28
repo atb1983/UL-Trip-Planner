@@ -3893,6 +3893,13 @@ function globalMountFooter(container) {
       const setTxt = (sel, val) => { const el = pop.querySelector(sel); if (el) el.textContent = val; };
       setTxt('[data-gps-state]', label);
       setTxt('[data-gps-status-text]', label);
+      const stateEl = pop.querySelector('[data-gps-state]');
+      if (stateEl) {
+        const stateTone = (eff.status === 'connected' || eff.mock) ? 'online'
+          : (eff.status === 'searching') ? 'degraded'
+          : 'off';
+        stateEl.setAttribute('data-net-state', stateTone);
+      }
       setTxt('[data-gps-acc]', eff.accuracyM != null ? ('~' + Math.round(eff.accuracyM) + ' m') : '—');
       setTxt('[data-gps-last]', _gpsFmtLast(eff.lastFixAt));
       const coords = (Number.isFinite(eff.lat) && Number.isFinite(eff.lon))
