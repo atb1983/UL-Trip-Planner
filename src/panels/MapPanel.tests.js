@@ -8071,6 +8071,18 @@ async function runTests() {
   var routeViewerCount = routeViewerFx.slot._els['#mp-pois-count'];
   t.equal(routeViewerCount ? routeViewerCount.textContent : null, '1',
     '...with the POI badge counting exactly those');
+  // A STOP ROW IN A VIEWER IS A DOOR (user report 2026-11-28: tapping the
+  // "Miguelturra" stop "should center the zoom of the map to that location" —
+  // nothing happened: the row carried its coordinates only in `title`, and no
+  // handler was ever attached to the viewer's stop list).
+  t.assert(routeViewerStops.innerHTML.indexOf('data-wp-lat="40"') !== -1
+    && routeViewerStops.innerHTML.indexOf('data-wp-lon="-3"') !== -1,
+    'a viewer stop row carries its own coordinates (a tooltip is not a press target)');
+  t.assert(/function _wireReadOnlyStopRows\(listEl\)[\s\S]{0,1200}?_flyMapToPoint\(lat, lon\);[\s\S]{0,140}?row\.addEventListener\('click', centerOnStop\)/.test(mpBootSrc)
+    && /_applyI18n\(routeStopsEl\);\s*_wireReadOnlyStopRows\(routeStopsEl\);/.test(mpBootSrc),
+    'and every render wires the press that flies the map to it');
+  t.assert(/function _flyMapToPoint\(lat, lon\)[\s\S]{0,320}?mi\.flyTo\(\[lat, lon\], Math\.max\(zoom, 15\), \{ duration: 0\.6 \}\)/.test(mpBootSrc),
+    'the camera move is ONE helper shared with the place rows (same minimum zoom)');
 
   // Source contracts for the two rules a mount cannot show: the one predicate
   // that decides "is there a route" and the tab fallback.
