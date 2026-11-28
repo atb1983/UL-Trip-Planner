@@ -635,6 +635,17 @@
     box-shadow: 0 0 6px rgba(148, 163, 184, 0.35) !important;
   }
 
+  #shell-footer .topbar-gps-pill .topbar-status-dot-led {
+    display: none !important;
+  }
+  #shell-footer .topbar-gps-pill .topbar-status-dot-label {
+    color: var(--palette-success, #2ecc71) !important;
+  }
+  #shell-footer .topbar-gps-pill[data-status="off"] .topbar-status-dot-label,
+  #shell-footer .topbar-gps-pill[data-status="offline"] .topbar-status-dot-label {
+    color: rgba(148, 163, 184, 0.95) !important;
+  }
+
   /* Network popover — the footer is `overflow: hidden`, so ChromeMounts
      moves the popover to document.body with fixed positioning (anchored
      just above the dot via getBoundingClientRect — same pattern as

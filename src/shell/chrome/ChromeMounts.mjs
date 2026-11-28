@@ -1763,6 +1763,12 @@ function _netSurfaceHtml() {
     };
     return `<svg ${b}>${p[name] || ''}</svg>`;
   };
+  const gpsEff = (typeof _gpsEffective === 'function') ? _gpsEffective() : { status: 'off', mock: false };
+  const gpsDotStatus = gpsEff.mock ? 'degraded'
+    : (gpsEff.status === 'connected' ? 'online'
+      : (gpsEff.status === 'searching' ? 'degraded'
+        : (gpsEff.status === 'off' ? 'off' : 'offline')));
+  const gpsLabel = gpsEff.mock ? 'GPS MOCK' : 'GPS';
   return `
         <span class="footer-net" id="footer-net">
           <button type="button" class="topbar-status-dot" id="footer-status-dot" data-status="${net.status}"
@@ -1772,9 +1778,9 @@ function _netSurfaceHtml() {
             <span class="topbar-status-dot-led" aria-hidden="true"></span>
             <span class="topbar-status-dot-label">${safeNetLabel}</span>
           </button>
-          <button type="button" class="topbar-status-dot topbar-gps-pill" id="footer-gps-pill" data-status="off" aria-haspopup="true" aria-expanded="false" aria-controls="footer-gps-popover" aria-label="${esc(netT('shell.gps.aria', 'GPS status'))}" title="${esc(netT('shell.gps.aria', 'GPS status'))}">
+          <button type="button" class="topbar-status-dot topbar-gps-pill" id="footer-gps-pill" data-status="${gpsDotStatus}" aria-haspopup="true" aria-expanded="false" aria-controls="footer-gps-popover" aria-label="${esc(netT('shell.gps.aria', 'GPS status'))}" title="${esc(netT('shell.gps.aria', 'GPS status'))}">
             <span class="topbar-status-dot-led" aria-hidden="true"></span>
-            <span class="topbar-status-dot-label">GPS</span>
+            <span class="topbar-status-dot-label">${esc(gpsLabel)}</span>
           </button>
           <div class="footer-net-popover footer-gps-popover" id="footer-gps-popover" role="dialog" aria-label="${esc(netT('shell.gps.aria', 'GPS status'))}" hidden="">
             <div class="footer-net-pop-head">
@@ -1788,6 +1794,8 @@ function _netSurfaceHtml() {
               <dd data-gps-acc="">—</dd>
               <dt>${esc(netT('shell.gps.lastUpdate', 'Last update'))}</dt>
               <dd data-gps-last="">—</dd>
+              <dt>${esc(netT('shell.gps.lastLocation', 'Last location'))}</dt>
+              <dd data-gps-coords="">—</dd>
             </dl>
             <p style="margin:10px 0 0;font:500 12px/1.45 Inter,sans-serif;color:var(--text-tertiary,#94a3b8);" data-gps-desc="">${esc(netT('shell.gps.desc', 'Used to show your position and movement on the map.'))}</p>
             <div class="footer-net-actions" style="margin-top:10px;">
@@ -3689,6 +3697,13 @@ function globalMountFooter(container) {
     } catch (_) {}
     return fallback;
   };
+  const GPS_PREF_KEY = 'td_gps_enabled';
+  const _gpsPrefEnabled = function () {
+    try { return typeof localStorage === 'undefined' || localStorage.getItem(GPS_PREF_KEY) !== '0'; } catch (_) { return true; }
+  };
+  const _gpsSetPrefEnabled = function (on) {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(GPS_PREF_KEY, on ? '1' : '0'); } catch (_) {}
+  };
   const _gpsDefault = function () {
     return {
       status: 'off', // off | searching | connected | blocked | unavailable
@@ -3840,6 +3855,16 @@ function globalMountFooter(container) {
       setTxt('[data-gps-status-text]', label);
       setTxt('[data-gps-acc]', eff.accuracyM != null ? ('~' + Math.round(eff.accuracyM) + ' m') : '—');
       setTxt('[data-gps-last]', _gpsFmtLast(eff.lastFixAt));
+      const coords = (Number.isFinite(eff.lat) && Number.isFinite(eff.lon))
+        ? (eff.lat.toFixed(5) + ', ' + eff.lon.toFixed(5))
+        : '—';
+      setTxt('[data-gps-coords]', coords);
+      const descEl = pop.querySelector('[data-gps-desc]');
+      if (descEl) {
+        const base = _gpsT('shell.gps.desc', 'Used to show your position and movement on the map.');
+        const note = _gpsT('shell.gps.browserNote', 'In a browser, location access requires your permission and may depend on HTTPS and device settings.');
+        descEl.textContent = base + ' ' + note;
+      }
       const actionBtn = pop.querySelector('[data-gps-action="toggle"]');
       const actionLabel = pop.querySelector('[data-gps-action-label]');
       const isOn = !!st.watching || !!(st.mock && st.mock.enabled);
@@ -3875,9 +3900,11 @@ function globalMountFooter(container) {
           const st = _gpsGet();
           const isOn = !!st.watching || !!(st.mock && st.mock.enabled);
           if (isOn) {
+            _gpsSetPrefEnabled(false);
             if (st.mock && st.mock.enabled) _gpsSet({ mock: Object.assign({}, st.mock, { enabled: false }) });
             _gpsStop();
           } else {
+            _gpsSetPrefEnabled(true);
             _gpsStart();
           }
           _updateGpsPopover();
@@ -3967,6 +3994,17 @@ function globalMountFooter(container) {
         stop: _gpsStop,
         setMock: function (patch) { const st = _gpsGet(); _gpsSet({ mock: Object.assign({}, st.mock, patch || {}) }); }
       };
+    }
+  } catch (_) {}
+  // Default-on preference: auto-start only when permission is already granted,
+  // so we never trigger a browser permission prompt on load.
+  try {
+    if (_gpsPrefEnabled() && !_gpsGet().watching) {
+      if (typeof navigator !== 'undefined' && navigator.permissions && typeof navigator.permissions.query === 'function') {
+        navigator.permissions.query({ name: 'geolocation' }).then(function (p) {
+          try { if (p && p.state === 'granted') _gpsStart(); } catch (_) {}
+        }).catch(function () {});
+      }
     }
   } catch (_) {}
 
@@ -4340,6 +4378,7 @@ function globalMountFooter(container) {
           }
         });
         gpsDot.setAttribute('data-td-gps-wired', 'true');
+        _updateGpsPopover();
       }
     } catch (_) { /* best-effort — mock DOM lacks addEventListener */ }
     // Alarms bell + popover controls (timers/alarms). Each render replaces
