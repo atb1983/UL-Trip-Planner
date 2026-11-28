@@ -1304,6 +1304,69 @@
     var paceEl = slotEl.querySelector('[data-bind="trf-pace"]');
 
     /**
+     * The places the on-route map may log from: the nearby POIs this panel
+     * already lists, plus every stop the trip has NOT visited yet — a resupply
+     * or camp stop is a stop, and the walker standing at one wants to check in
+     * there instead of waiting for it to be "next" (user request). Checked stops
+     * are left out so the HUD never offers a press that is a no-op, and the id
+     * is the card's own (`_wpId`), so a record written here is the one the card
+     * and the trip progress read.
+     */
+    function _trfRouteLivePlaces(mapPois) {
+      var WCp = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      var out = [];
+      var i;
+      var list = Array.isArray(mapPois) ? mapPois : [];
+      for (i = 0; i < list.length; i++) {
+        var p = list[i] || {};
+        if (!p.name || !isFinite(Number(p.lat)) || !isFinite(Number(p.lon))) continue;
+        out.push({
+          kind: 'poi', name: p.name,
+          lat: Number(p.lat), lon: Number(p.lon),
+          id: String(p.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)
+        });
+      }
+      var wpsL = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
+      if (!WCp || !wpsL.length) return out;
+      var done = {};
+      try {
+        var recs = WCp.loadCheckins(window.localStorage, _routeKey(data)) || [];
+        if (typeof WCp.sinceFilter === 'function') recs = WCp.sinceFilter(recs, _tripStart(data));
+        for (i = 0; i < recs.length; i++) {
+          if (recs[i] && recs[i].wpId != null) done[String(recs[i].wpId)] = true;
+        }
+      } catch (_) { done = {}; }
+      // Resupply / camp are the stores' own classifications (`isResupplyStop`
+      // reads the resupply list, not the draft), so the label on a stop comes
+      // from the store that decides it, never from a name guess here.
+      var resList = [];
+      var campList = [];
+      try { resList = WCp.loadResupplyStops(window.localStorage, _routeKey(data)) || []; } catch (_) { resList = []; }
+      try { campList = WCp.loadCampStops(window.localStorage, _routeKey(data)) || []; } catch (_) { campList = []; }
+      for (i = 1; i < wpsL.length; i++) {
+        var wp = wpsL[i] || {};
+        if (!isFinite(Number(wp.lat)) || !isFinite(Number(wp.lon))) continue;
+        var id = _wpId(WCp, wp, i);
+        if (!id || done[String(id)]) continue;
+        var isRes = false;
+        var isCamp = false;
+        try {
+          isRes = !!(typeof WCp.isResupplyStop === 'function'
+            && WCp.isResupplyStop(resList, _routeKey(data), id));
+          isCamp = !!(typeof WCp.isCampStop === 'function'
+            && WCp.isCampStop(campList, _routeKey(data), id));
+        } catch (_) { isRes = false; isCamp = false; }
+        out.push({
+          kind: isRes ? 'resupply' : (isCamp ? 'camp' : 'stop'), stopIndex: i,
+          name: wp.name || _t('widget.tripRoute.stop', 'Stop'),
+          lat: Number(wp.lat), lon: Number(wp.lon),
+          icon: isRes ? '🛒' : (isCamp ? '⛺' : '📍')
+        });
+      }
+      return out;
+    }
+
+    /**
      * Open this trip on the full READ-ONLY map. The drill-in is the host's own
      * (`atOpenCanvasMapReadOnly` in the Active Trip — the same one the canvas
      * map card's tap and ⛶ run), so this panel never mounts a second map rule;
@@ -1327,12 +1390,32 @@
           customPointType: mapPois[mpI].customPointType || ''
         });
       }
+      // ON-ROUTE MODE (user request): the map opened from a live trip is where
+      // the walker is standing, so it opens with the HUD — elapsed time, pace,
+      // ETA, next stop — and a Registrar for the next stop AND for the places /
+      // resupply stops around it. The live knobs ride their own props; the map
+      // stays read-only either way.
+      var liveOpts = { routeLive: true, routeKey: _routeKey(data), liveSince: _tripStart(data) };
+      // `data` here IS the trip the card drew (the same object `_drawMap` reads
+      // as `tripData`): its planned distance and duration give the HUD a plan
+      // rate, which is the fallback ETA before the first check-in produces a
+      // measured one.
+      if (data && typeof data.distance === 'number' && data.distance > 0) {
+        liveOpts.routeDistanceKm = data.distance;
+      }
+      if (data && typeof data.duration === 'number' && data.duration > 0) {
+        liveOpts.planDurationMin = data.duration / 60;
+      }
+      try { liveOpts.livePois = _trfRouteLivePlaces(mapPois); } catch (_) { liveOpts.livePois = []; }
       try {
         if (typeof window !== 'undefined' && typeof window.atOpenCanvasMapReadOnly === 'function') {
           var canvasEl = (typeof document !== 'undefined' && typeof document.querySelector === 'function')
             ? document.querySelector('#at-canvas') : null;
-          opened = !!window.atOpenCanvasMapReadOnly(canvasEl || slotEl, null, data,
-            focusPois.length ? { focusPois: focusPois } : undefined);
+          // `focusPois` rides only when there ARE places (the host's contract:
+          // an absent key means "draw your own empty viewer", not an empty list).
+          var openOpts = { routeLive: liveOpts };
+          if (focusPois.length) openOpts.focusPois = focusPois;
+          opened = !!window.atOpenCanvasMapReadOnly(canvasEl || slotEl, null, data, openOpts);
         }
       } catch (_) { opened = false; }
       if (!opened && typeof window !== 'undefined' && window.globalRightInspector
@@ -1343,7 +1426,11 @@
             waypoints: Array.isArray(data.waypoints) ? data.waypoints : [],
             transportMode: data.transportMode || 'walk',
             routeFeature: data.routeFeature || null, readOnly: true,
-            focusPois: focusPois
+            focusPois: focusPois,
+            routeLive: true, routeKey: liveOpts.routeKey, liveSince: liveOpts.liveSince,
+            routeDistanceKm: liveOpts.routeDistanceKm,
+            planDurationMin: liveOpts.planDurationMin,
+            livePois: liveOpts.livePois
           }, { push: true, fullscreen: true });
           opened = true;
         } catch (_) { opened = false; }

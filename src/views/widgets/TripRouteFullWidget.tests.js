@@ -753,8 +753,10 @@ async function runTests() {
       && opened[0].route.waypoints.length === 3,
       'the route still travels with it');
 
-    // Nothing detected → no `focusPois` argument at all, so the map keeps its
-    // own empty viewer (no invented places).
+    // Nothing detected → no `focusPois` at all, so the map keeps its own empty
+    // viewer (no invented places). The opts object itself now also carries the
+    // route-live knobs (the map opens with the on-route HUD from a live trip),
+    // so "no places" is asserted on the key that means places.
     const bareOpened = [];
     const bare = runSandbox({
       atOpenCanvasMapReadOnly: (canvas, fallback, route, opts) => {
@@ -765,8 +767,12 @@ async function runTests() {
     const bareSlot = makeNode();
     bare.mountTripRouteFull(bareSlot, { routeData: ROUTE });
     bareSlot.querySelector('[data-bind="trf-map-expand"]').fire('click', { stopPropagation() {} });
-    t.assert(bareOpened.length === 1 && bareOpened[0].opts === undefined,
+    const bareOpts = bareOpened[0] && bareOpened[0].opts;
+    t.assert(bareOpened.length === 1
+      && (!bareOpts || bareOpts.focusPois === undefined),
       'no detected place → no focusPois is handed over');
+    t.assert(bareOpts && bareOpts.routeLive && bareOpts.routeLive.routeLive === true,
+      'the same press still asks for on-route mode');
   });
 
   await tester.group('6. The map is the canonical private-host contract', (t) => {
