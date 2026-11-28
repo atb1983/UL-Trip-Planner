@@ -3727,15 +3727,55 @@ function globalMountFooter(container) {
   };
   const _gpsListeners = new Set();
   let _gpsRefreshTimer = null;
+  let _gpsMockMoveTimer = null;
   const _gpsNotify = function () {
     const snap = _gpsEffective();
     _gpsListeners.forEach((fn) => { try { fn(snap); } catch (_) {} });
+  };
+  const _gpsMockStep = function () {
+    try {
+      const st = _gpsGet();
+      const m = st.mock || {};
+      if (!m.enabled) return;
+      const mode = m.movement || 'none';
+      const speedMps = mode === 'walk' ? 1.4 : mode === 'run' ? 3 : mode === 'cycle' ? 6 : 0;
+      if (!speedMps || !Number.isFinite(m.lat) || !Number.isFinite(m.lon)) return;
+      const heading = Number.isFinite(m.heading) ? m.heading : (Math.random() * Math.PI * 2);
+      // Small random drift for realism
+      const nextHeading = heading + (Math.random() - 0.5) * 0.25;
+      const dLat = (Math.cos(nextHeading) * speedMps) / 111320;
+      const cosLat = Math.cos((m.lat * Math.PI) / 180) || 1;
+      const dLon = (Math.sin(nextHeading) * speedMps) / (111320 * cosLat);
+      _gpsSet({
+        lastFixAt: Date.now(),
+        mock: Object.assign({}, m, {
+          lat: m.lat + dLat,
+          lon: m.lon + dLon,
+          heading: nextHeading,
+          accuracyM: Number.isFinite(m.accuracyM) ? m.accuracyM : 12
+        })
+      });
+    } catch (_) { /* best-effort */ }
+  };
+  const _gpsEnsureMockMove = function () {
+    try {
+      const st = _gpsGet();
+      const m = st.mock || {};
+      const shouldRun = !!m.enabled && m.movement && m.movement !== 'none' && Number.isFinite(m.lat) && Number.isFinite(m.lon);
+      if (shouldRun) {
+        if (!_gpsMockMoveTimer) _gpsMockMoveTimer = setInterval(_gpsMockStep, 1000);
+      } else if (_gpsMockMoveTimer) {
+        clearInterval(_gpsMockMoveTimer);
+        _gpsMockMoveTimer = null;
+      }
+    } catch (_) {}
   };
   const _gpsSet = function (patch) {
     const st = Object.assign(_gpsGet(), patch || {});
     try { if (typeof window !== 'undefined') window.__tdGpsState = st; } catch (_) {}
     _updateGpsPopover();
     _gpsNotify();
+    _gpsEnsureMockMove();
     return st;
   };
   const _gpsEffective = function () {
@@ -3915,7 +3955,18 @@ function globalMountFooter(container) {
           ev.stopPropagation();
           const on = mockBtn.getAttribute('data-gps-mock') === 'on';
           const st = _gpsGet();
-          _gpsSet({ mock: Object.assign({}, st.mock, { enabled: on }), lastFixAt: on ? Date.now() : st.lastFixAt });
+          const eff = _gpsEffective();
+          const seedLat = Number.isFinite(st.mock.lat) ? st.mock.lat : (Number.isFinite(eff.lat) ? eff.lat : st.mock.lat);
+          const seedLon = Number.isFinite(st.mock.lon) ? st.mock.lon : (Number.isFinite(eff.lon) ? eff.lon : st.mock.lon);
+          _gpsSet({
+            lastFixAt: on ? Date.now() : st.lastFixAt,
+            mock: Object.assign({}, st.mock, {
+              enabled: on,
+              lat: on ? seedLat : st.mock.lat,
+              lon: on ? seedLon : st.mock.lon,
+              heading: Number.isFinite(st.mock.heading) ? st.mock.heading : (Math.random() * Math.PI * 2)
+            })
+          });
           _updateGpsPopover();
           return;
         }
@@ -3989,10 +4040,52 @@ function globalMountFooter(container) {
     if (typeof window !== 'undefined') {
       window.TripDialedGps = {
         getSnapshot: function () { return _gpsEffective(); },
-        subscribe: function (fn) { if (typeof fn === 'function') _gpsListeners.add(fn); return function () { _gpsListeners.delete(fn); }; },
+        subscribe: function (fn) {
+          if (typeof fn !== 'function') return function () {};
+          _gpsListeners.add(fn);
+          try { fn(_gpsEffective()); } catch (_) {}
+          return function () { _gpsListeners.delete(fn); };
+        },
         start: _gpsStart,
         stop: _gpsStop,
-        setMock: function (patch) { const st = _gpsGet(); _gpsSet({ mock: Object.assign({}, st.mock, patch || {}) }); }
+        setMock: function (patch) { const st = _gpsGet(); _gpsSet({ mock: Object.assign({}, st.mock, patch || {}) }); },
+        getFix: function (opts) {
+          const timeoutMs = Math.max(1000, Number(opts && opts.timeout) || 12000);
+          return new Promise(function (resolve, reject) {
+            try {
+              const snap = _gpsEffective();
+              if (snap && snap.status === 'connected' && Number.isFinite(snap.lat) && Number.isFinite(snap.lon)) {
+                resolve({ lat: snap.lat, lon: snap.lon, accuracy: snap.accuracyM, lastFixAt: snap.lastFixAt });
+                return;
+              }
+              let done = false;
+              let timer = null;
+              const unsub = window.TripDialedGps.subscribe(function (s) {
+                if (done) return;
+                if (s && s.status === 'connected' && Number.isFinite(s.lat) && Number.isFinite(s.lon)) {
+                  done = true;
+                  if (timer) clearTimeout(timer);
+                  try { unsub(); } catch (_) {}
+                  resolve({ lat: s.lat, lon: s.lon, accuracy: s.accuracyM, lastFixAt: s.lastFixAt });
+                } else if (s && (s.status === 'blocked' || s.status === 'unavailable')) {
+                  done = true;
+                  if (timer) clearTimeout(timer);
+                  try { unsub(); } catch (_) {}
+                  reject(new Error(s.status));
+                }
+              });
+              timer = setTimeout(function () {
+                if (done) return;
+                done = true;
+                try { unsub(); } catch (_) {}
+                const s2 = _gpsEffective();
+                if (s2 && Number.isFinite(s2.lat) && Number.isFinite(s2.lon)) resolve({ lat: s2.lat, lon: s2.lon, accuracy: s2.accuracyM, lastFixAt: s2.lastFixAt });
+                else reject(new Error('timeout'));
+              }, timeoutMs);
+              try { _gpsStart(); } catch (_) {}
+            } catch (e) { reject(e); }
+          });
+        }
       };
     }
   } catch (_) {}

@@ -2173,7 +2173,12 @@
               + '&travelmode=walking';
             try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (_) { location.href = url; }
           };
-          if (navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
+          var gpsApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+          if (gpsApi && typeof gpsApi.getFix === 'function') {
+            gpsApi.getFix({ timeout: 6000 }).then(function (fix) {
+              openDir(fix && typeof fix.lat === 'number' ? fix.lat : null, fix && typeof fix.lon === 'number' ? fix.lon : null);
+            }).catch(function () { openDir(null, null); });
+          } else if (navigator.geolocation && typeof navigator.geolocation.getCurrentPosition === 'function') {
             navigator.geolocation.getCurrentPosition(function (pos) {
               var c = pos && pos.coords;
               openDir(c && typeof c.latitude === 'number' ? c.latitude : null, c && typeof c.longitude === 'number' ? c.longitude : null);

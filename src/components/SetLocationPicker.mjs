@@ -1363,7 +1363,8 @@
     }
 
     function doGps() {
-      if (!navigator || !navigator.geolocation) {
+      var gpsApi0 = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+      if ((!navigator || !navigator.geolocation) && !(gpsApi0 && typeof gpsApi0.getFix === 'function')) {
         updateValidationRow('⚠️', _t('setlocation.geoUnavailable', 'Geolocation not available'), 'error');
         return;
       }
@@ -1377,32 +1378,37 @@
       updateValidationRow('⏳', _t('setlocation.detecting', 'Detecting your location…'), 'info');
       if (recentResults) { recentResults.style.display = 'none'; recentResults.innerHTML = ''; }
 
-      navigator.geolocation.getCurrentPosition(
-        function (pos) {
-          if (gpsBtn) gpsBtn.classList.remove('loading');
-          var lat = pos.coords.latitude;
-          var lon = pos.coords.longitude;
-          _reverseGeocode(lat, lon).then(function (name) {
-            setValid(name, lat, lon);
+      var _onGpsOk = function (lat, lon) {
+        if (gpsBtn) gpsBtn.classList.remove('loading');
+        _reverseGeocode(lat, lon).then(function (name) { setValid(name, lat, lon); });
+      };
+      var _onGpsErr = function () {
+        if (gpsBtn) gpsBtn.classList.remove('loading');
+        updateValidationRow('⏳', _t('setlocation.detectingIp', 'Detecting via IP…'), 'info');
+        clearTimeout(gpsFallbackTimer);
+        gpsFallbackTimer = setTimeout(function () {
+          _reverseGeocode(40.7128, -74.0060).then(function (name) {
+            setValid(name, 40.7128, -74.0060);
+          }).catch(function () {
+            updateValidationRow('⚠️', _t('setlocation.detectFailed', 'Location detection failed'), 'error');
+            if (input) input.value = '';
+            updateIcon();
+            updateClearBtn();
           });
-        },
-        function () {
-          if (gpsBtn) gpsBtn.classList.remove('loading');
-          updateValidationRow('⏳', _t('setlocation.detectingIp', 'Detecting via IP…'), 'info');
-          clearTimeout(gpsFallbackTimer);
-          gpsFallbackTimer = setTimeout(function () {
-            _reverseGeocode(40.7128, -74.0060).then(function (name) {
-              setValid(name, 40.7128, -74.0060);
-            }).catch(function () {
-              updateValidationRow('⚠️', _t('setlocation.detectFailed', 'Location detection failed'), 'error');
-              if (input) input.value = '';
-              updateIcon();
-              updateClearBtn();
-            });
-          }, 1200);
-        },
-        { timeout: 10000, enableHighAccuracy: true }
-      );
+        }, 1200);
+      };
+      var gpsApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+      if (gpsApi && typeof gpsApi.getFix === 'function') {
+        gpsApi.getFix({ timeout: 10000 }).then(function (fix) {
+          _onGpsOk(fix.lat, fix.lon);
+        }).catch(_onGpsErr);
+      } else {
+        navigator.geolocation.getCurrentPosition(
+          function (pos) { _onGpsOk(pos.coords.latitude, pos.coords.longitude); },
+          _onGpsErr,
+          { timeout: 10000, enableHighAccuracy: true }
+        );
+      }
     }
 
     var _mapOnClose = null;

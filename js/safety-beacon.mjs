@@ -218,7 +218,21 @@ function startLiveWatch(token, opts) {
     }
   }
 
-  if (geo) {
+  var gpsApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+  var unsub = null;
+  if (gpsApi && typeof gpsApi.subscribe === 'function') {
+    unsub = gpsApi.subscribe(function (snap) {
+      if (!snap || !Number.isFinite(snap.lat) || !Number.isFinite(snap.lon)) return;
+      if (snap.status !== 'connected') return;
+      last = {
+        lat: snap.lat,
+        lon: snap.lon,
+        accuracy: snap.accuracyM != null ? Math.round(snap.accuracyM) : null,
+      };
+      pushIfDue();
+    });
+    try { if (typeof gpsApi.start === 'function') gpsApi.start(); } catch (_) {}
+  } else if (geo) {
     watchId = geo.watchPosition(
       function (pos) {
         last = {
@@ -244,6 +258,7 @@ function startLiveWatch(token, opts) {
   return {
     stop: function () {
       stopped = true;
+      if (typeof unsub === 'function') { try { unsub(); } catch (_) {} }
       if (geo && watchId != null) geo.clearWatch(watchId);
       if (timer) clearInterval(timer);
       onState('stopped', {});

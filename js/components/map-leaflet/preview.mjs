@@ -920,6 +920,13 @@ export function renderMiniRouteMap(opts) {
               locBtn.innerHTML = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3"></path><path d="M12 19v3"></path><path d="M2 12h3"></path><path d="M19 12h3"></path></svg>';
               window.L.DomEvent.on(locBtn, 'click', function (e) {
                 window.L.DomEvent.preventDefault(e); window.L.DomEvent.stopPropagation(e);
+                var gpsApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+                if (gpsApi && typeof gpsApi.getFix === 'function') {
+                  gpsApi.getFix({ timeout: 10000 }).then(function (fix) {
+                    try { map.setView([fix.lat, fix.lon], Math.max(map.getZoom(), 15), { animate: true }); } catch (_) {}
+                  }).catch(function () {});
+                  return;
+                }
                 if (!navigator.geolocation) return;
                 navigator.geolocation.getCurrentPosition(function (pos) {
                   try { map.setView([pos.coords.latitude, pos.coords.longitude], Math.max(map.getZoom(), 15), { animate: true }); } catch (_) {}

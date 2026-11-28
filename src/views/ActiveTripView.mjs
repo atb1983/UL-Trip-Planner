@@ -21495,27 +21495,37 @@ function _atWireSosCoords(overlayEl) {
       window.globalShowToast(msg, type || 'error');
     }
   }
+  function _applyFix(fix) {
+    try {
+      if (!C || !fix) return;
+      var b = C.bundle(fix.lat, fix.lon, {
+        altitudeM: (typeof fix.altitudeM === 'number' && isFinite(fix.altitudeM)) ? fix.altitudeM : undefined
+      });
+      var dd = overlayEl.querySelector('[data-sos-dd]');
+      var dms = overlayEl.querySelector('[data-sos-dms]');
+      var utm = overlayEl.querySelector('[data-sos-utm]');
+      var mgrs = overlayEl.querySelector('[data-sos-mgrs]');
+      var alt = overlayEl.querySelector('[data-sos-alt]');
+      if (dd) dd.textContent = b.dd;
+      if (dms) dms.textContent = b.dms;
+      if (utm) utm.textContent = (b.utm && b.utm.label) || '—';
+      if (mgrs) mgrs.textContent = b.mgrs;
+      if (alt) alt.textContent = b.altitude || '—';
+    } catch (_) {}
+  }
   function _fetchCoords() {
+    var gpsApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+    if (gpsApi && typeof gpsApi.getFix === 'function') {
+      gpsApi.getFix({ timeout: 12000 }).then(_applyFix).catch(function () {
+        _sosToast(_atSosT('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
+      });
+      return;
+    }
     if (typeof navigator === 'undefined' || !navigator.geolocation ||
         typeof navigator.geolocation.getCurrentPosition !== 'function') return;
     navigator.geolocation.getCurrentPosition(function (pos) {
-      try {
-        if (!C) return;
-        var coords = pos.coords || {};
-        var b = C.bundle(coords.latitude, coords.longitude, {
-          altitudeM: (typeof coords.altitude === 'number' && isFinite(coords.altitude)) ? coords.altitude : undefined
-        });
-        var dd = overlayEl.querySelector('[data-sos-dd]');
-        var dms = overlayEl.querySelector('[data-sos-dms]');
-        var utm = overlayEl.querySelector('[data-sos-utm]');
-        var mgrs = overlayEl.querySelector('[data-sos-mgrs]');
-        var alt = overlayEl.querySelector('[data-sos-alt]');
-        if (dd) dd.textContent = b.dd;
-        if (dms) dms.textContent = b.dms;
-        if (utm) utm.textContent = (b.utm && b.utm.label) || '—';
-        if (mgrs) mgrs.textContent = b.mgrs;
-        if (alt) alt.textContent = b.altitude || '—';
-      } catch (_) {}
+      var coords = pos && pos.coords ? pos.coords : {};
+      _applyFix({ lat: coords.latitude, lon: coords.longitude, altitudeM: coords.altitude });
     }, function () {
       _sosToast(_atSosT('widget.activeTrip.sos.unavailable', '⚠️ Location unavailable — enable location access and try again.'), 'error');
     }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });

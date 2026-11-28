@@ -445,7 +445,7 @@ import {
   var _importFlow = null;          // shared RouteImporter flow ({ stage, render(), close() })
   var _wpCtxCloser = null;      // persistent document click listener for waypoint context popovers
   var _gpsTrailOn = false;      // PR-TF.2: GPS breadcrumb recording active
-  var _gpsWatchId = null;       // navigator.geolocation watch id (cleared on unmount)
+  var _gpsTrailUnsub = null;    // TripDialedGps subscription (single source of truth)
   var _gpsOffTrailToastAt = 0;  // throttle off-trail toasts to once/min
 
   // PR-TF.2: stop the breadcrumb geolocation watch. IIFE-level so both the
@@ -463,10 +463,10 @@ import {
     return _headerHostEl || _slotEl;
   }
   function _stopGpsWatch() {
-    if (_gpsWatchId != null && typeof navigator !== 'undefined' && navigator.geolocation) {
-      try { navigator.geolocation.clearWatch(_gpsWatchId); } catch (_) { /* noop */ }
+    if (typeof _gpsTrailUnsub === 'function') {
+      try { _gpsTrailUnsub(); } catch (_) { /* noop */ }
     }
-    _gpsWatchId = null;
+    _gpsTrailUnsub = null;
   }
   // The shared Details-and-Elevation strip's handle (js/route-details.mjs): the
   // component owns the markup, the stat cells, the profile painter and the
@@ -6469,35 +6469,57 @@ import {
         toast(_t('panel.map.gpsTrailOff', '📍 GPS trail recording stopped'), 'info');
         return;
       }
-      if (typeof navigator === 'undefined' || !navigator.geolocation) {
-        toast(_t('panel.map.gpsUnavailable', '⚠️ GPS unavailable — enable location access and try again.'), 'error');
-        return;
+      var gpsApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+      if (!gpsApi || typeof gpsApi.subscribe !== 'function') {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) {
+          toast(_t('panel.map.gpsUnavailable', '⚠️ GPS unavailable — enable location access and try again.'), 'error');
+          return;
+        }
       }
       _gpsTrailOn = true;
       _setTrailToggleItem(slotEl, true);
       _renderTrailFromFixes(); // immediately draw any previously stored fixes
-      _gpsWatchId = navigator.geolocation.watchPosition(
-        function (pos) {
-          var coords = pos && pos.coords;
-          if (!coords || typeof coords.latitude !== 'number') return;
-          var fix = { lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy };
-          var added = (typeof window !== 'undefined' && window.GpsTrail)
-            ? window.GpsTrail.appendFix(fix) : 0;
-          _renderTrailFromFixes();
-          var routePts = _routePointsForSnap();
-          var now = Date.now();
-          if (added > 0 && routePts && typeof window !== 'undefined' && window.GpsTrail &&
-              window.GpsTrail.isOffTrail(fix, routePts, 100) &&
-              now - _gpsOffTrailToastAt > 60 * 1000) {
-            _gpsOffTrailToastAt = now;
-            toast(_t('panel.map.offTrail', '⚠️ Off the planned route — check your bearing'), 'warn');
-          }
-        },
-        function () {
+      var lastFixKey = '';
+      var onFix = function (fix, status) {
+        if (status === 'blocked' || status === 'unavailable') {
           toast(_t('panel.map.gpsError', '⚠️ GPS signal lost'), 'error');
-        },
-        { enableHighAccuracy: true, maximumAge: 10 * 1000, timeout: 30 * 1000 }
-      );
+          return;
+        }
+        if (!fix || typeof fix.lat !== 'number' || typeof fix.lon !== 'number') return;
+        var key = fix.lat.toFixed(6) + ',' + fix.lon.toFixed(6) + ',' + (fix.lastFixAt || 0);
+        if (key === lastFixKey) return;
+        lastFixKey = key;
+        var added = (typeof window !== 'undefined' && window.GpsTrail)
+          ? window.GpsTrail.appendFix({ lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy }) : 0;
+        _renderTrailFromFixes();
+        var routePts = _routePointsForSnap();
+        var now = Date.now();
+        if (added > 0 && routePts && typeof window !== 'undefined' && window.GpsTrail &&
+            window.GpsTrail.isOffTrail({ lat: fix.lat, lon: fix.lon }, routePts, 100) &&
+            now - _gpsOffTrailToastAt > 60 * 1000) {
+          _gpsOffTrailToastAt = now;
+          toast(_t('panel.map.offTrail', '⚠️ Off the planned route — check your bearing'), 'warn');
+        }
+      };
+      if (gpsApi && typeof gpsApi.subscribe === 'function') {
+        _gpsTrailUnsub = gpsApi.subscribe(function (snap) {
+          if (!snap) return;
+          if (snap.status === 'connected') onFix({ lat: snap.lat, lon: snap.lon, accuracy: snap.accuracyM, lastFixAt: snap.lastFixAt }, snap.status);
+          else if (snap.status === 'blocked' || snap.status === 'unavailable') onFix(null, snap.status);
+        });
+        try { if (typeof gpsApi.start === 'function') gpsApi.start(); } catch (_) {}
+      } else {
+        var watchId = navigator.geolocation.watchPosition(
+          function (pos) {
+            var coords = pos && pos.coords;
+            if (!coords || typeof coords.latitude !== 'number') return;
+            onFix({ lat: coords.latitude, lon: coords.longitude, accuracy: coords.accuracy, lastFixAt: Date.now() }, 'connected');
+          },
+          function () { onFix(null, 'unavailable'); },
+          { enableHighAccuracy: true, maximumAge: 10 * 1000, timeout: 30 * 1000 }
+        );
+        _gpsTrailUnsub = function () { try { navigator.geolocation.clearWatch(watchId); } catch (_) {} };
+      }
       toast(_t('panel.map.gpsTrailOn', '📍 GPS trail recording — walk the route'), 'success');
     }
 
