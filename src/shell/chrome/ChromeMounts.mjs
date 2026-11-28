@@ -1058,33 +1058,18 @@ function _renderTopbarWeatherState(container) {
     weatherPill.hidden = true;
     weatherPill.setAttribute('aria-hidden', 'true');
     weatherPill.setAttribute('tabindex', '-1');
-    if (mockSelect) {
-      mockSelect.classList.add('weather-plugin-disabled');
-      mockSelect.hidden = true;
-      mockSelect.setAttribute('aria-hidden', 'true');
-    }
     return;
   }
   weatherPill.classList.remove('weather-plugin-disabled');
   weatherPill.hidden = false;
   weatherPill.removeAttribute('aria-hidden');
   weatherPill.removeAttribute('tabindex');
-  if (mockSelect) {
-    // DEV-only surface (user request 2026-08): regular accounts never see
-    // the mock weather scenario selector, even with the weather plugin on.
-    // The base rule is `display:inline-flex !important`, which beats the
-    // hidden attribute — so the hidden state reuses the
-    // `.weather-plugin-disabled` class (the only authoritative display:none).
-    if (_isDevUser()) {
-      mockSelect.classList.remove('weather-plugin-disabled');
-      mockSelect.hidden = false;
-      mockSelect.removeAttribute('aria-hidden');
-    } else {
-      mockSelect.classList.add('weather-plugin-disabled');
-      mockSelect.hidden = true;
-      mockSelect.setAttribute('aria-hidden', 'true');
-    }
-  }
+  // No mock-scenario chrome here any more: the dev weather "source" select
+  // (and the per-branch show/hide it needed) was retired with the element it
+  // drove. A leftover reference to it does not degrade to `undefined` — an
+  // undeclared identifier THROWS, so the whole renderer aborted before the
+  // fetch and the pill sat on its '—°' placeholder for every account
+  // (user report 2026-11-28: "this is no longer working").
   var home = _resolveHomeCoords();
   var hasLoc = home && typeof home.lat === 'number' && typeof home.lon === 'number';
 
