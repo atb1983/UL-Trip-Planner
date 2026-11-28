@@ -12,7 +12,7 @@
 
 | Layer | Mechanism | State | PR / Commit |
 |-------|-----------|-------|-------------|
-| **App shell + modules + styles** | `src/sw.js` service worker, `precachesShellDocument`, `precacheShellModules`, measured dev-vs-production module list (`js/offline-cache.mjs` `SHELL_MODULE_PATHS`) | ✅ works — shell boots offline with every module | `c8f14ea5` (proposal), `dae7b393` (RPC cache policy), `7fb07139` (stale-data hints), `9086fa3e` (Cached data sub-panel), `952a9c47` (SW cache version bump) |
+| **App shell + modules + styles** | `src/sw.js` service worker, `precachesShellDocument`, `warmShellGraph` (the document's whole module/style/asset graph), `precacheShellModules`, measured dev-vs-production module list (`js/offline-cache.mjs` `SHELL_MODULE_PATHS`) | ✅ works — shell boots offline with every module, from a SINGLE online visit | `c8f14ea5` (proposal), `dae7b393` (RPC cache policy), `7fb07139` (stale-data hints), `9086fa3e` (Cached data sub-panel), `952a9c47` (SW cache version bump), cold-start fix (2026-11-28) |
 | **Leaflet tiles** | tile cache (cache-first + background fill) + `OfflineMapAction` warm | ✅ works (per-area, user-initiated; zoom window auto-fit via `js/offline-readiness.mjs`) | `f82ac76a` (proposal), `307c5210` (page-owned download job), `f66712ea` (store tiles from page), `ddfef05b` (register SW at `/sw.js`) |
 | **RPC reads (37 declared methods)** | `js/cached-rpc.mjs` TTL store + `js/rpc-cache-policy.mjs` table | ✅ works — all user-private reads cached under per-user scope | `dae7b393` (one RPC cache policy, scoped offline), `7fb07139` (stale-data hints, per-user scoped cache) |
 | **Non-RPC boot endpoints (6)** | `js/api-endpoint-policy.mjs` + `apiGet` in `js/api.service.mjs` | ✅ works — 0 failed requests on offline boot | `cba723cc` (stop offline boot from firing /api reads it cannot complete) |
@@ -116,8 +116,16 @@ Sign-out wipes snapshot + resets scope → shared device safe. **PR:** `43683c63
 - Tiles (OSM, OpenTopoMap, Esri, Open-Meteo, RainViewer) → **cache-first + background fill** (verified `image/*` before store, rebuilt as `Response` type `default` for no-cors `<img>`)
 - Static assets (`/js`, `/styles`, `/vendor`, `/fragments`, `/assets`, `/img`) → **stale-while-revalidate**
 - Shell modules (`/src/utils/Config.mjs`, `Theme.mjs`, `WeatherGrades.mjs`) → **static** but **ONLY outside dev** (probe `/@vite/client` at install; dev modules = live, never cached)
-- Shell document (`/`) → **network-first** (offline reload boots app)
+- Shell document (`/`) → **network-first** (offline reload boots app), and any navigation URL the worker has no entry for falls back to it (an app-shell fallback, so `/index.html` or a deep link boots the app instead of the offline page)
 - Backdrop artwork (`/assets/svg/wallpaper 2.svg`) → precached at install
+
+**Cold start — the "restart the app with no server" path.** User report: *"the app works offline but I restart the app (and no server is running) it doesn't work at all."* Three separate defects, each measured in a real browser (build, one online visit, kill the server, reopen):
+
+1. **The shell graph was never cached by a normal visit.** Static is stale-while-revalidate, which only stores a response to a request the worker CONTROLLED — and the page that registers the worker is not controlled. A single visit therefore left `td-static` with the document and the root-level modules and no `/js/` file at all: the offline restart got the shell HTML and an empty module graph (`window.CONFIG` absent, no widget mounted). `warmShellGraph` now walks the graph from the document at install (and on the first controlled navigation, which covers a signed-out install where `/` answered the landing page). It resolves relative specs against the body's own URL — the built shell writes `src="js/api.service.mjs"` and `href="styles/theme.css"` — follows a module's own imports, verifies every body as the file it claims to be, stays out of `/src/`, and is bounded (400 files / 64 MB) and quiet.
+2. **A restarted worker lost the dev-vs-production verdict.** `shellModuleCaching` is module state, so after the browser relaunches the worker it starts `false` with no install/activate to re-measure — `/src/utils/Config.mjs` then classifies `network-only`, and with no server running the app never boots. `shellModuleWhileUnknown` answers a shell-module request from the cache when it is there (only a production install ever pins those URLs) and from the network otherwise, never storing while the verdict is unknown; one cheap probe settles it for the rest of the generation.
+3. **Only `/` was cached.** `/index.html` met the minimal offline page. `networkFirst` now falls back to the precached scope document for any navigation.
+
+Measured after the fix (all four shapes — single visit, browser restart on the same profile, restart with no internet at all, and a boot at `/index.html`): `window.CONFIG` + `#shell` + 18 widgets render with the server dead. `src/sw.tests.js` §5d pins each part.
 
 **Background Sync:** relays `td-outbox-flush` → posts message to client → page runs `OfflineOutbox.flush()`
 
@@ -157,7 +165,7 @@ Sign-out wipes snapshot + resets scope → shared device safe. **PR:** `43683c63
 | **TTL = not a purge** | Open | Store is TTL-driven on read; mutation does not invalidate. `invalidation` field documents what *should* purge — mutation-aware purge is follow-up. |
 | **Offline identity = device-historic, no expiry** | Accepted | Snapshot (`td_identity_snapshot`) recorded on successful `/api/auth/check`. Device with no prior online auth has no identity offline → private reads refused (fail-closed, app reads empty). No expiry, no refresh path, wiped only on sign-out. |
 | **Comprehensive plugin capability classification** | In progress | `plugin-surfaces.json5` supports `offlineCapability` (`offline-ready`, `cached-readonly`, `queued-edits`, `connection-required`, `demo`); Preferences consumes it where declared. Existing entries need full classification. |
-| **Cold-start offline boot** | Open | App should open a prepared trip offline without waiting for network-dependent boot work. |
+| **Cold-start offline boot** | Resolved (2026-11-28) | The shell, its graph and the document now come from the cache on a relaunch with no server (see §6). Remaining: boot *work* that awaits the network still runs on every boot — it degrades to local data, it just costs time. |
 
 ---
 
@@ -186,3 +194,4 @@ After any change touching offline paths:
 - [ ] New mutation → added to `OfflineOutbox.KIND_METHODS` if it should queue offline
 - [ ] New tile host → added to `js/offline-cache.mjs` `TILE_HOST_PATTERNS` (test fails if missing)
 - [ ] New shell module → added to `SHELL_MODULE_PATHS` (test cross-checks `vite.config.mjs`)
+- [ ] New shell graph member (a `/js`, `/styles`, `/fragments`, `/assets`, `/vendor` file) → referenced from the document or an imported module, so `warmShellGraph` finds it; a member only reached from `/src/` or a CDN is NOT warmed and will miss on a cold start

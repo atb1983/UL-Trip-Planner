@@ -117,17 +117,140 @@ async function precacheShellModules() {
  *  session-gated, so a JSON/plain body answered for it must never become the
  *  offline boot page. Bounded and quiet — install must not fail or hang
  *  because the document was unreachable, and the next online navigation fills
- *  the cache the normal way. */
+ *  the cache the normal way.
+ *
+ *  Returns the document's TEXT (or '') so the graph warm below can read what
+ *  the shell actually asks for, from the same fetch. */
 async function precacheShellDocument() {
   const cache = await openCache(SHELL_CACHE);
-  if (!cache) return;
+  if (!cache) return '';
   try {
     const url = shellModuleUrl(SHELL_DOCUMENT_PATH);
     const res = await fetch(new Request(url, { cache: 'no-store', mode: 'same-origin' }));
     if (res && res.ok && isHtmlContentType(res.headers.get('content-type'))) {
-      putQuietly(cache, url, res.clone());
+      const copy = res.clone();
+      const body = typeof res.text === 'function' ? await res.text() : '';
+      putQuietly(cache, url, copy);
+      return body;
     }
   } catch (_) { /* leave it to the next online navigation (shell is network-first) */ }
+  return '';
+}
+
+// ── Shell graph: the modules/styles/fonts a cold start needs ───────────
+//
+// THE BUG THIS FIXES (user report: "the app works offline but I restart the
+// app and no server is running, it doesn't work at all"). Static assets are
+// stale-while-revalidate, which only caches a response to a request this worker
+// CONTROLLED — and the page that registers the worker is not controlled, so a
+// normal visit left the cache with the document and the three root-level
+// modules and NOTHING else. An offline restart then got the shell HTML and an
+// empty module graph: the shell's CONFIG global never arrived and no widget
+// mounted. The
+// graph is therefore warmed at install (and on the first controlled navigation
+// below, which is the signed-out-install case: '/' answers the landing page then
+// and carries no references).
+//
+// Only same-origin build output is walked — `/src/` stays out, because that URL
+// namespace is the one the classifier reserves for the shell's root-level
+// entries and the authenticated presenter route. Every fetched body must match
+// what it claims to be before it is pinned (an HTML error page stored under a
+// module URL is a boot failure the browser refuses, with `nosniff`), and every
+// step is bounded and quiet: a crawl that fails costs the graph, never install.
+const SHELL_GRAPH_MAX_FILES = 400;             // the shipped graph is ~190 files
+const SHELL_GRAPH_MAX_BYTES = 64 * 1024 * 1024;
+const SHELL_GRAPH_CONCURRENCY = 4;
+const SHELL_GRAPH_PATH_RE = /^\/(?:js|styles|fragments|assets|vendor|img)\//;
+const SHELL_GRAPH_EXT_RE = /\.(?:mjs|js|css|json|html|svg|png|jpe?g|webp|ico|woff2?|ttf|otf)$/i;
+const SHELL_GRAPH_SCRIPT_RE = /\.(?:mjs|js)$/i;
+
+/** A quoted graph path inside a served body — a `<script src>`/`<link href>`,
+ *  a static `import`/`export … from`, a dynamic `import()`. The crawl does not
+ *  try to parse the language: a path that is merely MENTIONED is fetched
+ *  (bounded), and one that does not answer as the file it claims to be is
+ *  discarded. `/src/` and every other prefix are refused here.
+ *
+ *  Specs are resolved against the body's own URL, because the shell does not
+ *  write them all root-absolute: the built document says `src="js/api.service.mjs"`
+ *  and `href="styles/theme.css"`, and a module may import `./sibling.mjs`. A
+ *  root-only reader missed those — the first cold start booted the shell with
+ *  no API service and no theme, which looks exactly like "the app doesn't work". */
+function shellGraphRefs(body, basePath) {
+  const refs = [];
+  if (typeof body !== 'string' || !body) return refs;
+  let base;
+  try {
+    base = new URL(shellModuleUrl(basePath || '/'));
+  } catch (_) {
+    return refs;
+  }
+  // Any quoted path that ENDS in a cacheable extension. A module's own import
+  // may not carry a prefix dir at all (`./nested/b.mjs`), so the SPEC is kept
+  // loose and the RESOLVED pathname is what has to fall inside the graph.
+  const re = /["']((?:\.{1,2}\/|\/)?[^"'\s]+\.(?:mjs|js|css|json|html|svg|png|jpe?g|webp|ico|woff2?|ttf|otf)(?:[?#][^"'\s]*)?)["']/g;
+  let match = re.exec(body);
+  while (match) {
+    try {
+      const resolved = new URL(match[1], base.href);
+      if (resolved.origin === base.origin
+          && SHELL_GRAPH_PATH_RE.test(resolved.pathname)
+          && SHELL_GRAPH_EXT_RE.test(resolved.pathname)) {
+        refs.push(resolved.pathname);
+      }
+    } catch (_) { /* a spec that does not parse is not a graph member */ }
+    match = re.exec(body);
+  }
+  return refs;
+}
+
+/** The fetched body has to BE the file the shell asked for. Same rule (and same
+ *  reason) as the document and artwork precaches: a mid-deploy or error answer
+ *  pinned under a module URL outlives the glitch. */
+function shellGraphBodyMatches(path, contentType) {
+  const type = typeof contentType === 'string' ? contentType : '';
+  if (SHELL_GRAPH_SCRIPT_RE.test(path)) return isJavaScriptContentType(type);
+  if (/\.css$/i.test(path)) return /^(?:text|application)\/css\b/i.test(type);
+  if (/\.json$/i.test(path)) return /^(?:application|text)\/json\b/i.test(type);
+  if (/\.html$/i.test(path)) return isHtmlContentType(type);
+  if (/\.(?:woff2?|ttf|otf)$/i.test(path)) return /^(?:font|application\/font|application\/octet-stream)\b/i.test(type);
+  return isImageContentType(type);
+}
+
+/** Warm the shell's boot graph into STATIC_CACHE, starting from a document body
+ *  (or any HTML body — a controlled navigation is just as good a seed). Once per
+ *  worker generation: a second navigation has nothing new to add. */
+let shellGraphWarmed = false;
+async function warmShellGraph(seedBody, seedPath) {
+  if (shellGraphWarmed) return;
+  shellGraphWarmed = true;
+  const cache = await openCache(STATIC_CACHE);
+  if (!cache) return;
+  const seen = new Set();
+  const queue = shellGraphRefs(seedBody, seedPath || '/');
+  let files = 0;
+  let bytes = 0;
+  async function take() {
+    while (queue.length > 0 && files < SHELL_GRAPH_MAX_FILES && bytes < SHELL_GRAPH_MAX_BYTES) {
+      const path = queue.shift();
+      if (seen.has(path)) continue;
+      seen.add(path);
+      const url = shellModuleUrl(path);
+      try {
+        const res = await fetch(new Request(url, { cache: 'no-store', mode: 'same-origin' }));
+        if (!res || !res.ok) continue;
+        if (!shellGraphBodyMatches(path, res.headers.get('content-type'))) continue;
+        const copy = res.clone();
+        const body = typeof res.text === 'function' ? await res.text() : '';
+        putQuietly(cache, url, copy);
+        files += 1;
+        bytes += body.length;
+        if (SHELL_GRAPH_SCRIPT_RE.test(path)) shellGraphRefs(body, path).forEach((ref) => queue.push(ref));
+      } catch (_) { /* one unreachable file costs one file, never the warm */ }
+    }
+  }
+  const lanes = [];
+  for (let i = 0; i < SHELL_GRAPH_CONCURRENCY; i += 1) lanes.push(take());
+  await Promise.all(lanes);
 }
 
 /** Store the app's image-based backdrop artwork (see SHELL_BACKDROP_ASSETS)
@@ -172,7 +295,10 @@ async function resolveShellModuleMode() {
     // question decides it: behind Vite the shell is a live transform, and
     // pinning that into the cache is the stale-dev-shell trap the module
     // bypass exists to avoid.
-    await precacheShellDocument();
+    const documentBody = await precacheShellDocument();
+    // …and everything that document asks for (see "Shell graph" above), so the
+    // FIRST offline run is not a shell with an empty module graph.
+    await warmShellGraph(documentBody);
   }
   return shellModuleCaching;
 }
@@ -420,11 +546,27 @@ async function networkFirst(request, cacheName) {
   const cache = await openCache(cacheName);
   try {
     const res = await fetch(request);
-    if (res && res.ok) putQuietly(cache, request, res.clone());
+    if (res && res.ok) {
+      putQuietly(cache, request, res.clone());
+      // A controlled navigation is the second (and for a signed-out install the
+      // only) chance to learn the graph: '/' answered the landing page at
+      // install and carried no references, while this document is the shell.
+      if (shellModuleCaching && !shellGraphWarmed && isHtmlContentType(res.headers.get('content-type'))) {
+        const warmed = res.clone();
+        warmed.text().then((body) => warmShellGraph(body)).catch(() => {});
+      }
+    }
     return res;
   } catch (err) {
     const hit = await matchQuietly(cache, request);
     if (hit) return hit;
+    // An app-shell fallback: the boot URL is precached under the scope root, so
+    // a navigation to `/index.html`, a deep link or any other path the worker
+    // never saw offline still boots the app instead of the offline page.
+    if (request.mode === 'navigate' || request.destination === 'document') {
+      const shell = await matchQuietly(cache, shellModuleUrl(SHELL_DOCUMENT_PATH));
+      if (shell) return shell;
+    }
     // Last resort: a minimal offline page so the reload isn't a dead end.
     return new Response(
       '<!doctype html><html><head><meta charset="utf-8"><title>Offline</title></head>' +
@@ -436,6 +578,36 @@ async function networkFirst(request, cacheName) {
       { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
     );
   }
+}
+
+/**
+ * While the dev-vs-production verdict is UNKNOWN, a shell module is answered by
+ * the cache if it is there and by the network if it is not — never stored.
+ *
+ * The verdict is module state, so a worker the browser restarted (a relaunched
+ * app, an evicted worker) starts with `shellModuleCaching = false` and no
+ * install/activate to re-measure it. Classification alone then makes
+ * '/src/utils/Config.mjs' network-only, and with no server running the shell
+  *  loses the shell's CONFIG / MAP_CONFIG globals — the whole app, not one file.
+ *  The cache
+ * is the durable form of that verdict: only a production install ever pins
+ * these URLs, so a hit is production build output. A miss stays out of the
+ * cache, which is what keeps a dev server's live modules out of it.
+ */
+async function shellModuleWhileUnknown(request) {
+  const cache = await openCache(STATIC_CACHE);
+  const hit = await matchQuietly(cache, request);
+  if (hit) {
+    // One cheap probe settles the verdict for the rest of this generation, so
+    // the server's fresh copy wins again on the next request.
+    probeDevServer().then((dev) => {
+      if (dev === null) return;
+      shellModuleModeKnown = true;
+      shellModuleCaching = !dev;
+    }).catch(() => {});
+    return hit;
+  }
+  return fetch(request);
 }
 
 /**
@@ -452,9 +624,25 @@ function settleWithResponse(strategy, req) {
       .catch(() => new Response('', { status: 504, statusText: 'Offline' })));
 }
 
+/** True when the request URL is one of the shell's root-level ESM entries. */
+function isShellModuleRequest(url) {
+  try {
+    return SHELL_MODULE_PATHS.indexOf(new URL(url).pathname) !== -1;
+  } catch (_) {
+    return false;
+  }
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return; // never touch POST/DELETE (API/auth)
+  // A restarted worker forgets the install-time verdict (see
+  // shellModuleWhileUnknown): while it is unknown, a shell module is served
+  // from the cache when it is there, so a relaunched app still boots.
+  if (!shellModuleModeKnown && isShellModuleRequest(req.url)) {
+    event.respondWith(settleWithResponse(shellModuleWhileUnknown(req), req));
+    return;
+  }
   // `shellModules` is the ONE piece of state the classifier cannot derive from
   // the URL: the same /src/utils/*.mjs path is a shipped artifact in production
   // and a live dev module behind the Vite middleware. It is true only after the

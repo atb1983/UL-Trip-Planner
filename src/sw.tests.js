@@ -219,6 +219,22 @@ function loadSw(overrides) {
         if (kind === 'html') return new Response('<html>not an image</html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } });
         return new Response(SVG_BYTES, { headers: { 'Content-Type': 'image/svg+xml' } });
       }
+      // Shell graph members (the module/style/font graph the shell boots with).
+      // Only reached when a document body actually references them, so every
+      // other test's call list is unchanged.
+      const pathname = (() => { try { return new URL(url).pathname; } catch (_) { return ''; } })();
+      if (/^\/js\//.test(pathname)) {
+        const kind = plan.graph || 'ok';
+        if (kind === 'throw') throw new TypeError('Failed to fetch');
+        if (kind === 'html') return corsTypedResponse('<html>maintenance</html>', 'text/html; charset=utf-8');
+        const bodies = plan.graphBodies || {};
+        const body = Object.prototype.hasOwnProperty.call(bodies, pathname) ? bodies[pathname] : 'export const x = 1;\n';
+        return corsTypedResponse(body, 'text/javascript; charset=utf-8');
+      }
+      if (/^\/styles\//.test(pathname)) {
+        if (plan.graph === 'throw') throw new TypeError('Failed to fetch');
+        return corsTypedResponse('body{color:red}', 'text/css; charset=utf-8');
+      }
       // The shell DOCUMENT (the worker's scope root) — fetched plain at install,
       // or as the navigation itself. Simulated AFTER the plain-throw switch, so a
       // test that takes the network down still takes it down here.
@@ -227,6 +243,17 @@ function loadSw(overrides) {
         if (kind === 'throw') throw new TypeError('Failed to fetch');
         if (kind === 'notok') return corsTypedResponse('<html>500</html>', 'text/html; charset=utf-8', 500);
         if (kind === 'json') return corsTypedResponse('{"ok":true}', 'application/json');
+        if (kind === 'graph') {
+          return corsTypedResponse('<html><body>shell'
+            + '<script src="/js/a.mjs"></script><link href="/styles/app.css">'
+            + '</body></html>', 'text/html; charset=utf-8');
+        }
+        if (kind === 'graph-relative') {
+          // The built shell writes these the way it really does: relative.
+          return corsTypedResponse('<html><body>shell'
+            + '<script src="js/rel.mjs"></script><link href="styles/rel.css">'
+            + '</body></html>', 'text/html; charset=utf-8');
+        }
         return corsTypedResponse('<html><body>shell</body></html>', 'text/html; charset=utf-8');
       }
       return opaqueResponse(PNG_BYTES);
@@ -539,8 +566,8 @@ function bodyText(res) {
       && /write\.catch\(\(\) => \{\}\)/.test(SW_SRC),
       'every cache write is guarded (quota must not fail a tile)');
     assert.ok(/function settleWithResponse\(strategy, req\)/.test(SW_SRC)
-      && (SW_SRC.match(/settleWithResponse\(/g) || []).length === 4,
-      'all three strategies are wrapped by the response net (plus its own definition)');
+      && (SW_SRC.match(/settleWithResponse\(/g) || []).length === 5,
+      'all four strategies are wrapped by the response net (plus its own definition)');
     assert.ok(SW_SRC.indexOf("res.type === 'opaque'") === -1,
       'opaque responses are still never cached');
   });
@@ -622,8 +649,14 @@ function bodyText(res) {
     await fireLifecycle(sw, 'install');
     assert.strictEqual(sw.caches._entries(staticCacheName(sw)).size, 0,
       'an unknown mode caches nothing (the safe direction)');
-    assert.strictEqual(dispatch(sw, scriptRequest(CONFIG_URL)).responded, false,
-      '...and leaves the request alone');
+    // An unknown verdict still ANSWERS a shell-module request (cache if there,
+    // network if not — see shellModuleWhileUnknown: a restarted worker has to
+    // boot an offline app), but it must never pin what it cannot vouch for.
+    const unknown = dispatch(sw, scriptRequest(CONFIG_URL));
+    assert.ok(unknown.responded, '...while still answering a shell module');
+    await unknown.response;
+    assert.strictEqual(sw.caches._entries(staticCacheName(sw)).size, 0,
+      '...and storing nothing from it');
     // The origin answers properly before activate: the retry resolves it.
     sw.plan.devClient = 'missing';
     await fireLifecycle(sw, 'activate');
@@ -744,6 +777,104 @@ function bodyText(res) {
     await fireLifecycle(sw, 'install');
     assert.strictEqual(sw.calls.filter((c) => c.url.indexOf('/assets/svg/') !== -1).length, 0,
       'a live dev server owns the asset graph; nothing is precached from it');
+  });
+
+  console.log('\n5d. Cold start: the shell graph is in the cache before the first offline run');
+  // User report: "the app works offline but I restart the app (and no server is
+  // running) it doesn't work at all". Static is stale-while-revalidate, so a
+  // response is only stored when THIS worker controlled the request — and the
+  // page that registers the worker is not controlled. A single normal visit
+  // therefore left the cache with the document and the root-level modules and
+  // no `/js/` module at all: an offline restart got the shell HTML and an empty
+  // graph (window.CONFIG never arrived, no widget mounted).
+  const graphDoc = () => loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok', document: 'graph' } });
+
+  await t('install warms the graph the document asks for, and follows its imports', async () => {
+    const sw = graphDoc();
+    sw.plan.graphBodies = {
+      '/js/a.mjs': 'import "/js/b.mjs";\nexport const a = 1;',
+      '/js/b.mjs': 'import "/src/utils/Config.mjs";\nexport const b = 1;',
+    };
+    await fireLifecycle(sw, 'install');
+    const store = sw.caches._entries(staticCacheName(sw));
+    assert.ok(store.has(ORIGIN + '/js/a.mjs'), 'the document\u2019s own module is pinned');
+    assert.ok(store.has(ORIGIN + '/js/b.mjs'), '...and the module that module imports (a partial graph is a LinkError)');
+    assert.ok(store.has(ORIGIN + '/styles/app.css'), 'stylesheets are part of the graph');
+    assert.strictEqual(sw.calls.filter((c) => c.url.indexOf('/src/presenters/') !== -1).length, 0,
+      'the /src/ namespace stays out of the crawl (authenticated + dev-server URLs live there)');
+    const stored = store.get(ORIGIN + '/js/a.mjs');
+    assert.strictEqual(stored.headers.get('content-type'), 'text/javascript; charset=utf-8',
+      'a graph member is stored as the file it claims to be');
+  });
+
+  await t('a relative reference is resolved, and a module\u2019s own imports resolve against it', async () => {
+    const sw = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok', document: 'graph-relative' } });
+    sw.plan.graphBodies = {
+      '/js/rel.mjs': 'import "./nested/dir/b.mjs";',
+      '/js/nested/dir/b.mjs': 'export const b = 1;',
+    };
+    await fireLifecycle(sw, 'install');
+    const store = sw.caches._entries(staticCacheName(sw));
+    assert.ok(store.has(ORIGIN + '/js/rel.mjs'),
+      'src="js/rel.mjs" in the document is the same file as /js/rel.mjs (the shell ships it relative)');
+    assert.ok(store.has(ORIGIN + '/styles/rel.css'), '...as is href="styles/rel.css" (the generated theme)');
+    assert.ok(store.has(ORIGIN + '/js/nested/dir/b.mjs'),
+      'a relative import inside a module resolves against THAT module, not the root');
+  });
+
+  await t('a non-JavaScript answer at a module URL is never pinned', async () => {
+    const sw = graphDoc();
+    sw.plan.graph = 'html';
+    await fireLifecycle(sw, 'install');
+    const store = sw.caches._entries(staticCacheName(sw));
+    assert.ok(!store.has(ORIGIN + '/js/a.mjs'),
+      'a text/html body at a module URL is not stored (the browser would refuse it, with nosniff)');
+    assert.ok(store.has(ORIGIN + '/src/utils/Config.mjs'), 'the rest of install is unaffected');
+  });
+
+  await t('an unreachable graph never fails install', async () => {
+    const sw = graphDoc();
+    sw.plan.plain = 'throw';
+    sw.plan.document = 'graph';
+    await fireLifecycle(sw, 'install');
+    const keys = [...sw.caches._entries(staticCacheName(sw)).keys()];
+    assert.deepStrictEqual(keys.filter((k) => /\/js\/|\/styles\//.test(k)), [],
+      'no graph member is stored when the origin is unreachable');
+  });
+
+  await t('a restarted worker still serves the shell modules from the cache', async () => {
+    // No install, no activate: exactly what the browser hands a worker after a
+    // relaunch — the dev-vs-production verdict is gone, the cache is not.
+    const sw = loadSw({ fetchPlan: { plain: 'throw' } });
+    sw.caches._entries(staticCacheName(sw)).set(CONFIG_URL,
+      new Response('window.MAP_CONFIG = { tile: 1 };', { headers: { 'Content-Type': 'application/javascript' } }));
+    const out = dispatch(sw, scriptRequest(CONFIG_URL));
+    assert.ok(out.responded, 'the shell module is still handled by the worker');
+    const res = await out.response;
+    assert.strictEqual(await bodyText(res), 'window.MAP_CONFIG = { tile: 1 };',
+      'the cached module answers, so an offline relaunch keeps window.MAP_CONFIG');
+  });
+
+  await t('while the verdict is unknown a cache MISS is never stored (the dev-module trap)', async () => {
+    const sw = loadSw({});
+    const out = dispatch(sw, scriptRequest(CONFIG_URL));
+    assert.ok(out.responded, 'the request is handled');
+    await out.response;
+    assert.strictEqual(sw.caches._entries(staticCacheName(sw)).size, 0,
+      'an unknown verdict must not pin a module it cannot vouch for');
+  });
+
+  await t('a navigation the worker never saw falls back to the precached shell document', async () => {
+    // The offline page used to answer any path that was not exactly '/', so a
+    // relaunch at /index.html (a bookmark, a desktop shell URL) was a dead end.
+    const sw = loadSw({ fetchPlan: { devClient: 'missing', plain: 'ok' } });
+    await fireLifecycle(sw, 'install');
+    sw.plan.plain = 'throw';
+    sw.plan.document = 'throw';
+    const body = await bodyText(await dispatch(sw, navigateRequest(ORIGIN + '/index.html')).response);
+    assert.strictEqual(body, '<html><body>shell</body></html>',
+      'the app shell answers for a different boot path');
+    assert.ok(!/You&#39;re offline|You're offline/.test(body), '...instead of the offline page');
   });
 
   console.log('\n6. Source contracts: the decision stays measured, never guessed');
