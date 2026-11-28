@@ -5841,18 +5841,32 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   }
 
   function _mountRouteLiveHud() {
-    _teardownRouteLiveHud();
     var props = _routeLiveProps;
     if (!props || !_slotEl || typeof document === 'undefined') return;
+    // THE MAP, not the panel: `.mp-full` also holds the details strip with the
+    // elevation profile, so anchoring the HUD to the panel covered it (user
+    // report). Inside the map container the HUD floats over the tiles and ends
+    // above the strip, which keeps both readable.
+    var host = null;
     try {
-      // THE MAP, not the panel: `.mp-full` also holds the details strip with the
-      // elevation profile, so anchoring the HUD to the panel covered it (user
-      // report). Inside the map container the HUD floats over the tiles and ends
-      // above the strip, which keeps both readable.
-      var host = _slotEl.querySelector('#map-inline-container')
+      host = _slotEl.querySelector('#map-inline-container')
         || _slotEl.querySelector('.mp-map')
         || _slotEl.querySelector('.mp-full')
         || _slotEl;
+    } catch (_) { host = null; }
+    // Still mounted where it belongs: hand it the new props instead of
+    // rebuilding. A rebuild drops focus from the button just pressed and
+    // restarts the HUD's own track and follow state — every panel re-render used
+    // to do exactly that. `_render` wipes `innerHTML` first, so a replaced map
+    // fails this test and the HUD IS rebuilt.
+    if (_routeLiveHud && _routeLiveHud.root && host && host.contains && host.contains(_routeLiveHud.root)) {
+      if (typeof _routeLiveHud.setProps === 'function') _routeLiveHud.setProps(props);
+      else { try { _routeLiveHud.render(); } catch (_) {} }
+      try { _renderTrailFromFixes(); } catch (_) {}
+      return;
+    }
+    _teardownRouteLiveHud();
+    try {
       var box = document.createElement('div');
       box.className = 'rl-host';
       host.appendChild(box);

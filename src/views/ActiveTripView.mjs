@@ -22725,7 +22725,12 @@ function atMountCanvasRouteLive(canvas, draft, route) {
       planDurationMin: (typeof route.duration === 'number' && route.duration > 0) ? route.duration / 60 : null,
       livePois: []
     };
-    if (_atCanvasLiveHud && typeof _atCanvasLiveHud.setProps === 'function') {
+    // Only a HUD still inside THIS card is reusable: a card rebuild replaces the
+    // node it lived in, and `setProps` on a detached handle would paint into
+    // nothing while the visible card stayed bare.
+    var attached = !!(_atCanvasLiveHud && _atCanvasLiveHud.root
+      && typeof host.contains === 'function' && host.contains(_atCanvasLiveHud.root));
+    if (attached && typeof _atCanvasLiveHud.setProps === 'function') {
       // A refresh of the SAME card: hand the HUD the CURRENT view (the stops a
       // trip edit just changed) without remounting — a remount would drop focus
       // from the button the walker just pressed.
