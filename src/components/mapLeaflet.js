@@ -732,6 +732,27 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     }
 
     /**
+     * THE START OF A ROUTE, drawn as a pennant on a pole — ONE definition for
+     * every surface that marks the route's origin with a glyph (user report
+     * 2026-11-28: the saved-route preview's first waypoint wore the expand
+     * arrows, which read as "maximise this map", not "this is where the route
+     * starts"). Same shape the Map panel draws, so the two surfaces that both
+     * show a route start cannot disagree.
+     * opts: { size?: number (default 16), stroke?: string (default currentColor) }
+     */
+    function startIconSvg(opts) {
+      opts = opts || {};
+      var size = opts.size != null ? opts.size : 16;
+      var stroke = opts.stroke || 'currentColor';
+      return '<svg viewBox="0 0 24 24" width="' + size + '" height="' + size + '"'
+        + ' fill="' + stroke + '" fill-opacity="0.22" stroke="' + stroke + '"'
+        + ' stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"'
+        + ' aria-hidden="true" focusable="false">'
+        + '<path d="M5.5 21V3.5" fill="none"></path>'
+        + '<path d="M5.5 4h11l-2.6 3.6L16.5 11h-11z"></path></svg>';
+    }
+
+    /**
      * Waypoint label card — ONE definition for every surface that shows a
      * waypoint label (Map panel markers, Saved Routes preview). The numbers are
      * captioned (Distance / Elevation / Coordinates) and grouped in a row grid
@@ -1066,6 +1087,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       makeWaypointMarker: makeWaypointMarker,
       waypointTooltipHtml: waypointTooltipHtml,
       expandIconSvg: expandIconSvg,
+      startIconSvg: startIconSvg,
       applyMarkerColors: applyMarkerColors,
       resetModalToFullscreen: resetModalToFullscreen,
       inlineMapModal: inlineMapModal,
