@@ -491,14 +491,15 @@ import {
       // and the layer list share — a configured emoji here rendered as a
       // colour glyph beside those stroke icons (user request).
       + '<span class="mp-pill-ico" aria-hidden="true">' + _mpTileIconSvg(active.id) + '</span>'
-      + '<span id="mp-tile-label">' + _escM(active.label) + '</span> ▾'
+      + '<span id="mp-tile-label">' + _escM(_t('panel.map.tile.' + active.id, active.label)) + '</span> ▾'
       + '</button>'
       + '<div class="mp-popover" id="mp-tile-popover" role="menu" hidden>';
     for (var i = 0; i < opts.length; i++) {
       var o = opts[i];
       var isActive = _panelState.activeTileId === o.id;
+      var tileLabel = _t('panel.map.tile.' + o.id, o.label);
       h += '<div class="mp-popover-item' + (isActive ? ' active' : '') + '" data-tile-id="' + _escM(o.id) + '" role="menuitemradio" aria-checked="' + (isActive ? 'true' : 'false') + '" tabindex="0">'
-        + '<span class="mp-item-ico" aria-hidden="true">' + _mpTileIconSvg(o.id) + '</span>' + _escM(o.label) + '</div>';
+        + '<span class="mp-item-ico" aria-hidden="true">' + _mpTileIconSvg(o.id) + '</span>' + _escM(tileLabel) + '</div>';
     }
     return h + '</div></div>';
   }
@@ -6109,7 +6110,7 @@ import {
       // so a config-only tile reads correctly without a per-id lookup here.
       var opt = _tileOption(tid);
       var label = headRoot.querySelector('#mp-tile-label');
-      if (label) label.textContent = (opt && opt.label) || tid;
+      if (label) label.textContent = _t('panel.map.tile.' + tid, (opt && opt.label) || tid);
       // Also update the icon inside the pill button — the same stroke icon the
       // popover row draws, never the configured emoji.
       var pillIcon = headRoot.querySelector('#mp-tile-pill .mp-pill-ico');

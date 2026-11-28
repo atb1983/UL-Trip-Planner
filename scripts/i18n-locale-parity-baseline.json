@@ -84,6 +84,7 @@
   "panel.map.estimated",
   "panel.map.forecastKind.unknown",
   "panel.map.radarOverlay",
+  "panel.map.tile.topo",
   "panel.profile.avatarUrlPlaceholder",
   "panel.profile.cm",
   "panel.profile.emergencyPhonePlaceholder",
