@@ -2190,19 +2190,44 @@
     var goLbl = isExport
       ? _t('panel.savedRoutes.poiExportGo', 'Export')
       : _t('panel.savedRoutes.poiImportGo', 'Choose a file');
+    // IMPORT HAS ITS OWN CARD (user request 2026-11-27): the same shape the
+    // route import uses — drop zone, format chips, browse — because an import
+    // is a thing you start by pointing at a file, not a list of numbers you
+    // confirm. Export keeps the stats card, where the numbers ARE the point.
+    var cardInner = isExport
+      ? '<div class="sr-export-card" role="dialog" aria-modal="true" aria-label="' + _esc(title) + '">'
+        + '<button type="button" class="sr-card-close" data-sr-card-close aria-label="' + _esc(_t('panel.savedRoutes.poiCardClose', 'Close')) + '">\u2715</button>'
+        + '<div class="sr-export-card-ico" aria-hidden="true">\uD83D\uDCE4</div>'
+        + '<div class="sr-export-card-title">' + _esc(title) + '</div>'
+        + '<div class="sr-export-card-sub">' + _esc(sub) + '</div>'
+        + '<div class="sr-export-stats">' + stats + '</div>'
+        + '<div class="sr-export-actions">'
+          + '<button type="button" class="ul-cta ul-cta--ghost" data-sr-card-close>' + _esc(_t('panel.savedRoutes.poiCardCancel', 'Cancel')) + '</button>'
+          + '<button type="button" class="ul-cta ul-cta--primary" id="sr-poi-file-go">' + _esc(goLbl) + '</button>'
+        + '</div></div>'
+      : '<div class="sr-import-card" role="dialog" aria-modal="true" aria-label="' + _esc(title) + '">'
+        + '<button type="button" class="sr-card-close" data-sr-card-close aria-label="' + _esc(_t('panel.savedRoutes.poiCardClose', 'Close')) + '">\u2715</button>'
+        + '<div class="sr-import-card-ico" aria-hidden="true">\uD83D\uDCE5</div>'
+        + '<div class="sr-import-card-title">' + _esc(title) + '</div>'
+        + '<div class="sr-import-card-sub">' + _esc(sub) + '</div>'
+        + '<button type="button" class="sr-import-pick-drop" id="sr-poi-import-drop" title="' + _esc(_t('panel.savedRoutes.poiImportDropTitle', 'Drop a places file here')) + '">'
+          + '<span class="sr-import-pick-drop-ico" aria-hidden="true">\uD83D\uDCC1</span>'
+          + '<span class="sr-import-pick-drop-txt">' + _esc(_t('panel.savedRoutes.poiImportDrop', 'Drop a places file here')) + '</span>'
+        + '</button>'
+        + '<div class="sr-import-pick-or">' + _esc(_t('panel.savedRoutes.poiImportOr', 'or choose a format')) + '</div>'
+        + '<div class="sr-import-pick-chips">'
+          + '<button type="button" class="sr-import-pick-chip" data-sr-import-pick="geojson">GeoJSON</button>'
+          + '<button type="button" class="sr-import-pick-chip" data-sr-import-pick="gpx">GPX</button>'
+          + '<button type="button" class="sr-import-pick-chip" data-sr-import-pick="any">' + _esc(_t('panel.savedRoutes.poiImportAny', 'Any places file')) + '</button>'
+        + '</div>'
+        + '<div class="sr-import-actions">'
+          + '<button type="button" class="ul-cta ul-cta--ghost" data-sr-card-close>' + _esc(_t('panel.savedRoutes.poiCardCancel', 'Cancel')) + '</button>'
+          + '<button type="button" class="ul-cta ul-cta--primary" id="sr-poi-file-go">' + _esc(_t('panel.savedRoutes.poiImportBrowse', 'Browse files')) + '</button>'
+        + '</div></div>';
     var wrap = document.createElement('div');
     wrap.id = 'sr-poi-file-card';
     wrap.className = 'sr-card-overlay';
-    wrap.innerHTML = '<div class="sr-export-card" role="dialog" aria-modal="true" aria-label="' + _esc(title) + '">'
-      + '<button type="button" class="sr-card-close" data-sr-card-close aria-label="' + _esc(_t('panel.savedRoutes.poiCardClose', 'Close')) + '">\u2715</button>'
-      + '<div class="sr-export-card-ico" aria-hidden="true">' + (isExport ? '\uD83D\uDCE4' : '\uD83D\uDCE5') + '</div>'
-      + '<div class="sr-export-card-title">' + _esc(title) + '</div>'
-      + '<div class="sr-export-card-sub">' + _esc(sub) + '</div>'
-      + '<div class="sr-export-stats">' + stats + '</div>'
-      + '<div class="sr-export-actions">'
-        + '<button type="button" class="ul-cta ul-cta--ghost" data-sr-card-close>' + _esc(_t('panel.savedRoutes.poiCardCancel', 'Cancel')) + '</button>'
-        + '<button type="button" class="ul-cta ul-cta--primary" id="sr-poi-file-go">' + _esc(goLbl) + '</button>'
-      + '</div></div>';
+    wrap.innerHTML = cardInner;
     document.body.appendChild(wrap);
     var keyHandler = function (e) { if (e && e.key === 'Escape') _closePoiFileCard(); };
     wrap._srKeyHandler = keyHandler;
@@ -2211,11 +2236,32 @@
       var t = e && e.target;
       if (t === wrap) { _closePoiFileCard(); return; }
       if (t && t.closest && t.closest('[data-sr-card-close]')) { _closePoiFileCard(); return; }
-      if (t && t.closest && t.closest('#sr-poi-file-go')) {
+      if (t && t.closest && (t.closest('#sr-poi-file-go') || t.closest('[data-sr-import-pick]') || t.closest('#sr-poi-import-drop'))) {
         _closePoiFileCard();
         if (isExport) _exportPois(); else _importPois();
       }
     });
+    // DROP IS A REAL DOOR (user request 2026-11-27): a file released on the
+    // drop zone goes through the same `_handlePoiFile` the picker feeds, so a
+    // dragged file and a browsed one cannot take different paths.
+    var dropEl = wrap.querySelector('#sr-poi-import-drop');
+    if (dropEl && typeof dropEl.addEventListener === 'function') {
+      dropEl.addEventListener('dragover', function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (dropEl.classList) dropEl.classList.add('is-over');
+      });
+      dropEl.addEventListener('dragleave', function () {
+        if (dropEl.classList) dropEl.classList.remove('is-over');
+      });
+      dropEl.addEventListener('drop', function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (dropEl.classList) dropEl.classList.remove('is-over');
+        var file = e && e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (!file) return;
+        _closePoiFileCard();
+        try { _handlePoiFile(file); } catch (_) { /* the picker's own errors surface via toast */ }
+      });
+    }
     var go = wrap.querySelector('#sr-poi-file-go');
     if (go && typeof go.focus === 'function') { try { go.focus(); } catch (_) {} }
     return true;

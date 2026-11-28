@@ -2352,6 +2352,13 @@ async function runTests() {
       && mjsSrc.indexOf("wrap.className = 'sr-card-overlay'") !== -1
       && mjsSrc.indexOf('isExport) _exportPois(); else _importPois();') !== -1,
       'export/import open the file card, whose CTA runs the same handlers');
+    // IMPORT wears the route import card's shape (user request 2026-11-27).
+    t.assert(mjsSrc.indexOf("class=\"sr-import-card\"") !== -1
+      && mjsSrc.indexOf('data-sr-import-pick="geojson"') !== -1
+      && mjsSrc.indexOf('id="sr-poi-import-drop"') !== -1
+      && mjsSrc.indexOf("'dragover'") !== -1
+      && mjsSrc.indexOf('_handlePoiFile(file)') !== -1,
+      'import shows a drop zone, format chips and the same file handler');
     t.assert(/aria-label="' \+ _esc\(aria\)/.test(mjsSrc)
       && /'panel.savedRoutes.poiShowAria', 'Show \{name\} on the map'/.test(mjsSrc),
       'each door is announced with the place\u2019s name');
