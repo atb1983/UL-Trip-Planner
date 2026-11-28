@@ -385,5 +385,82 @@ run('a thumbnail host hides the follow toggle it cannot honour', () => {
   hud.destroy();
 });
 
+/* ── the walk's order (one engine, one list) ──────────────────────────── */
+run('stops: order and state come from the progress engine, not a second rule', () => {
+  const m = routeLiveModel({
+    waypoints: WAYPOINTS,
+    progress: progressStub({ visitedIds: ['wp-0'], next: { index: 1, name: 'Miguelturra' } }),
+    stopIds: ['wp-0', 'wp-1', 'wp-2'],
+    stopNames: ['Salida', 'Miguelturra', 'Ciudadreal'],
+    nowMs: NOW,
+    tripStartMs: NOW - 60000
+  });
+  assert.deepStrictEqual(m.stops.map((s) => s.state), ['done', 'current', 'ahead']);
+  assert.deepStrictEqual(m.stops.map((s) => s.name), ['Salida', 'Miguelturra', 'Ciudadreal']);
+  assert.strictEqual(m.stops[2].locked, true, 'a stop behind the current one is locked, as on the card');
+  assert.strictEqual(m.stops[1].locked, false);
+  assert.strictEqual(m.lastDone, 0, 'only one row can offer take-back');
+});
+
+run('stops: the list is numbered, offers ONE check-in and says where the walk is', () => {
+  const { root, map } = fakeRoot();
+  const calls = [];
+  const hud = attachRouteLiveHud({
+    root: root,
+    tickMs: 0,
+    document: null,
+    now: () => NOW,
+    getState: () => ({
+      waypoints: WAYPOINTS,
+      progress: progressStub({ visitedIds: ['wp-0'], next: { index: 1, name: 'Miguelturra' } }),
+      stopIds: ['wp-0', 'wp-1', 'wp-2'],
+      stopNames: ['Salida', 'Miguelturra', 'Ciudadreal'],
+      tripStartMs: NOW - 60000,
+      userPos: { lat: 38.955, lon: -3.895 }
+    }),
+    onCheckIn: (t) => { calls.push(t); return { ok: true }; },
+    onUndo: () => true
+  });
+  const html = map['[data-rl-stops]'].innerHTML;
+  assert.ok(html.includes('>1<') && html.includes('>2<') && html.includes('>3<'), 'the rows are numbered');
+  assert.strictEqual((html.match(/data-rl-stop-checkin=/g) || []).length, 1,
+    'only the stop the walk is standing at can be checked in');
+  assert.strictEqual((html.match(/data-rl-stop-undo=/g) || []).length, 1,
+    'only the last check-in can be taken back');
+  assert.ok(html.includes('✓ Checked in'), 'a done stop says so');
+  assert.ok(html.includes('Heading to'), 'and the current one names where the walk is going');
+  // Pressing the current row logs THAT stop.
+  const btn = fakeEl('row');
+  btn.getAttribute = (k) => (k === 'data-rl-stop-checkin' ? '1' : null);
+  btn.closest = (sel) => (sel === '[data-rl-stop-checkin]' ? btn : null);
+  root.fire('click', { target: btn });
+  assert.deepStrictEqual(calls[0], { kind: 'stop', index: 1, name: 'Miguelturra' });
+  hud.destroy();
+});
+
+run('stops: a locked row press is a no-op', () => {
+  const { root } = fakeRoot();
+  const calls = [];
+  const hud = attachRouteLiveHud({
+    root: root,
+    tickMs: 0,
+    document: null,
+    now: () => NOW,
+    getState: () => ({
+      waypoints: WAYPOINTS,
+      progress: progressStub({ visitedIds: ['wp-0'], next: { index: 1 } }),
+      stopIds: ['wp-0', 'wp-1', 'wp-2'],
+      stopNames: ['Salida', 'Miguelturra', 'Ciudadreal']
+    }),
+    onCheckIn: (t) => { calls.push(t); return { ok: true }; }
+  });
+  const btn = fakeEl('row');
+  btn.getAttribute = (k) => (k === 'data-rl-stop-checkin' ? '2' : null);
+  btn.closest = (sel) => (sel === '[data-rl-stop-checkin]' ? btn : null);
+  root.fire('click', { target: btn });
+  assert.strictEqual(calls.length, 0, 'a later stop cannot be logged before the current one');
+  hud.destroy();
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

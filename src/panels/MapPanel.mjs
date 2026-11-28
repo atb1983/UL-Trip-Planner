@@ -5666,9 +5666,23 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         legsKm: legsKm
       });
     } catch (_) { progress = null; }
+    // The stop IDs are the CHECK-IN STORE's own rule (`WaypointCheckins.waypointId`),
+    // exactly the ids the card's rows and `buildTrailProgress` use — the HUD
+    // resolves none of them itself, so its numbered list and the card's list are
+    // the same list.
+    var stopIds = [];
+    var stopNames = [];
+    for (var si = 0; si < wps.length; si++) {
+      var wid = null;
+      try { wid = (wc && typeof wc.waypointId === 'function') ? wc.waypointId(wps[si], si) : null; } catch (_) { wid = null; }
+      stopIds.push(wid == null ? ('wp-' + si) : String(wid));
+      stopNames.push(String((wps[si] && wps[si].name) || ''));
+    }
     return {
       waypoints: wps,
       progress: progress,
+      stopIds: stopIds,
+      stopNames: stopNames,
       // A record is a record: a POI check-in is not counted by the route
       // progress, but it IS something "take back" can remove.
       canUndo: Array.isArray(checkins) && checkins.length > 0,
