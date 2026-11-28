@@ -2156,11 +2156,18 @@ var AT_HERO_TEMPLATE = `
               <span class="at-wrap-card-sub" data-i18n="wrapHub.journal.sub">Notes &amp; Memories</span>
             </div>
           </div>
-          <span class="at-wrap-card-badge amber" id="at-wrap-badge-journal" data-i18n="wrapHub.journal.open"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg> Review</span>
+          <!-- A LEAF, so the i18n walk cannot flatten it: the icon is painted by
+               the hydrator together with the word (it writes both), never
+               shipped as a child of a [data-i18n] node. -->
+          <span class="at-wrap-card-badge amber" id="at-wrap-badge-journal" data-i18n="wrapHub.journal.open">Review</span>
         </div>
         <div class="at-wrap-card-body">
           <div class="at-wrap-card-pill">
-            <strong data-bind="at-wrap-journal-count" data-i18n="wrapHub.journal.count"><span class="jf-badge warning">0/0 logged</span></strong>
+            <!-- data-i18n sits on the SPAN, never on the container: the walker
+                 writes textContent, so a key on the strong would flatten the
+                 badge element (and its warning class) on the next locale flip
+                 — and would print the static default over the real count. -->
+            <strong data-bind="at-wrap-journal-count"><span class="jf-badge warning" data-i18n="wrapHub.journal.count">0/0 logged</span></strong>
           </div>
         </div>
         <div class="at-wrap-card-footer">
@@ -11014,12 +11021,20 @@ function atTimelineHostClick(ev) {
       // missing from every total that counts what went in. `logConsumption` is
       // the composer: the flag AND the intake entry, in one call.
       if (intakeKey && intakeStore && typeof intakeStore.logConsumption === 'function') {
+        // The row states what it logs; scrape the DOM only when it does not (an
+        // older served copy of the row). Reading the painted text is how the
+        // "Missed" badge once ended up inside an intake journal entry.
         var intakeText = '';
         try {
-          var txtEl = intakeBtn.querySelector ? intakeBtn.querySelector('.at-tl-text') : null;
-          intakeText = String((txtEl && txtEl.textContent) || '')
-            .replace(/\u2713/g, '').replace(/\s+/g, ' ').trim();
+          intakeText = String((intakeBtn.getAttribute && intakeBtn.getAttribute('data-at-tl-what')) || '').trim();
         } catch (_) { intakeText = ''; }
+        if (!intakeText) {
+          try {
+            var txtEl = intakeBtn.querySelector ? intakeBtn.querySelector('.at-tl-text') : null;
+            intakeText = String((txtEl && txtEl.textContent) || '')
+              .replace(/\u2713/g, '').replace(/\s+/g, ' ').trim();
+          } catch (_) { intakeText = ''; }
+        }
         // The row's key states what it logs (`advice-<kind>-<stamp>-<ml>`), so
         // the volume is the plan's own figure rather than anything this handler
         // reconstructs. Only the human's drink adds to the day's water; a pet
@@ -12218,6 +12233,12 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var missedWord = _atT('at.timeline.missed', 'Missed');
       // `rowCls` was built above this point, so the state is appended here.
       if (adviceMissed) rowCls += ' is-missed';
+      // A LOGGED RECOMMENDATION IS NOT PENDING (bug 2026-11-28: the row shipped
+      // as `class="at-tl-row is-pending is-done"`). Logging a 20:00 drink at
+      // 18:00 left the "still to come" class on a completed row — and the
+      // pending tier dims the category icon, so a done row was drawn as
+      // upcoming. The flag is the fact; pending is the absence of it.
+      if (adviceDone) rowCls = rowCls.replace(' is-pending', '');
       var adviceLead = '';
       var adviceText = label;
       var adviceIcon = '';
@@ -12328,6 +12349,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             + ' data-at-tl-at="' + Number(row.at) + '"'
             + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
             + ' data-at-tl-intake="' + escapeHtml(adviceLogKey) + '"'
+            // WHAT IT LOGS, stated by the builder (bug 2026-11-28: the press
+            // scraped `.at-tl-text`, so logging a MISSED row wrote the badge
+            // word into the intake journal — "Omitido Come Frutos secos…").
+            + ' data-at-tl-what="' + escapeHtml(adviceText || label) + '"'
             + ' aria-pressed="false"'
             + ' aria-label="' + escapeHtml((adviceMissed ? missedWord + ' \u00B7 ' : '')
               + label + ' \u2014 ' + _atT('at.timeline.logIntake', 'Log as taken')) + '">'
