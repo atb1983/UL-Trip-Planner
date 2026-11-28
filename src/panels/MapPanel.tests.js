@@ -5439,8 +5439,12 @@ async function runTests() {
   t.assert(typePop && /mp-poi-type-popover/.test(String(typePop.className))
     && /mp-wp-ctx-popover/.test(String(typePop.className)),
     'tapping the icon opens the picker popover on the shared popover surface');
-  t.assert(typePop && /class="mp-wp-type-opt active" data-point-type-key="water"/.test(String(typePop.innerHTML)),
-    '...showing the canonical type grid with the POI\u2019s CURRENT type marked active');
+  var typePopHtml = String((typePop && typePop.innerHTML) || '');
+  t.assert(/class="mp-wp-type-opt[^"]*active" data-point-type-key="water"/.test(typePopHtml),
+    '...with the POI\u2019s CURRENT type marked active');
+  t.assert(/class="sr-poi-type-btn" data-mp-type-toggle/.test(typePopHtml)
+    && /class="sr-poi-type-pop"/.test(typePopHtml),
+    '...drawn with the places rail\u2019s canonical trigger + popover, not a tile grid');
   t.equal(savedBtn.getAttribute('aria-expanded'), 'true', '...and marking the icon expanded');
   campOpt.fire('click');
   t.deepEqual(iconStore.calls.update, [['p-1', { pointType: 'shelter', customPointType: null }]],
@@ -5539,7 +5543,7 @@ async function runTests() {
   addA.btn.fire('click');
   var popA = (addA.win.__createdEls || []).slice(-1)[0];
   var popAHtml = String((popA && popA.innerHTML) || '');
-  t.assert(/class="mp-wp-type-opt active" data-point-type-key=""/.test(popAHtml),
+  t.assert(/class="mp-wp-type-opt[^"]*active" data-point-type-key=""/.test(popAHtml),
     'the picker opens on None — nothing is assigned to a marker that does not exist yet');
   t.equal((popAHtml.match(/aria-checked="true"/g) || []).length, 1,
     '...with exactly ONE checked option (a radiogroup cannot report two)');
