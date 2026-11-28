@@ -1796,6 +1796,9 @@ function _netSurfaceHtml() {
               <button type="button" class="footer-net-config" data-gps-action="toggle" aria-label="${esc(netT('shell.gps.enable', 'Enable GPS'))}">
                 <span data-gps-action-label="">${esc(netT('shell.gps.enable', 'Enable GPS'))}</span>
               </button>
+              <button type="button" class="footer-net-config" data-gps-action="export-gpx" aria-label="${esc(netT('shell.gps.exportGpx', 'Export GPX trail'))}">
+                <span>${esc(netT('shell.gps.exportGpx', 'Export GPX trail'))}</span>
+              </button>
             </div>
             <div class="footer-net-mode" data-gps-dev-tools="" style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.12);${_isDevUser() ? '' : 'display:none;'}">
               <span class="footer-net-mode-label">Developer tools</span>
@@ -3981,6 +3984,23 @@ function globalMountFooter(container) {
             _gpsStart();
           }
           _updateGpsPopover();
+          return;
+        }
+        const exportBtn = t && t.closest ? t.closest('[data-gps-action="export-gpx"]') : null;
+        if (exportBtn) {
+          ev.stopPropagation();
+          try {
+            var GT = window.GpsTrail;
+            if (GT && typeof GT.exportTrackGpx === 'function') {
+              var tripName = '';
+              try {
+                var cs = (typeof window.tdTripConfirmState === 'object' && window.tdTripConfirmState) ? window.tdTripConfirmState : null;
+                tripName = (cs && (cs.tripName || cs.name)) || '';
+                if (!tripName && window.__tdAppState && window.__tdAppState.draft) tripName = window.__tdAppState.draft.tripName || window.__tdAppState.draft.name || '';
+              } catch (_) {}
+              GT.exportTrackGpx({ name: tripName || undefined });
+            }
+          } catch (_) {}
           return;
         }
         const mockBtn = t && t.closest ? t.closest('[data-gps-mock]') : null;

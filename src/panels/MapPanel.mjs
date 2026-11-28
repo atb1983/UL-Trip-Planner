@@ -562,6 +562,7 @@ import {
   var _gpsTrailOn = false;      // PR-TF.2: GPS breadcrumb recording active
   var _gpsTrailUnsub = null;    // TripDialedGps subscription (single source of truth)
   var _gpsOffTrailToastAt = 0;  // throttle off-trail toasts to once/min
+  var _trailAutoUnsub = null;   // auto-enable trail display when trip recording is allowed
 
   // PR-TF.2: stop the breadcrumb geolocation watch. IIFE-level so both the
   // bindEvents toggle and unmount() can reach it (no watcher leaks).
@@ -582,6 +583,28 @@ import {
       try { _gpsTrailUnsub(); } catch (_) { /* noop */ }
     }
     _gpsTrailUnsub = null;
+  }
+  function _stopTrailAutoSync() {
+    if (typeof _trailAutoUnsub === 'function') {
+      try { _trailAutoUnsub(); } catch (_) { /* noop */ }
+    }
+    _trailAutoUnsub = null;
+  }
+  function _startTrailAutoSync() {
+    _stopTrailAutoSync();
+    try {
+      var api = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+      if (!api || typeof api.subscribe !== 'function') return;
+      var apply = function () {
+        try {
+          var allowed = (typeof api.isTripRecordingAllowed === 'function') ? !!api.isTripRecordingAllowed() : false;
+          if (allowed && !_gpsTrailOn) _toggleGpsTrail(true);
+          else if (!allowed && _gpsTrailOn) _toggleGpsTrail(false);
+        } catch (_) {}
+      };
+      _trailAutoUnsub = api.subscribe(function () { apply(); });
+      apply();
+    } catch (_) {}
   }
   // The shared Details-and-Elevation strip's handle (js/route-details.mjs): the
   // component owns the markup, the stat cells, the profile painter and the
@@ -5477,6 +5500,7 @@ import {
       _renderWaypointMarkers();
     }
     _initInlineMap(home);
+    _startTrailAutoSync();
   }
 
   // Remove a header this panel relocated into the shared sheet head. Used when
@@ -5598,6 +5622,7 @@ import {
     _elevBlockedUntil = {};
     _elevFetchInflight = false;
     // PR-TF.2: stop GPS breadcrumb recording so no geolocation watcher leaks.
+    _stopTrailAutoSync();
     _stopGpsWatch();
     _gpsTrailOn = false;
     clearTimeout(_initTimer);

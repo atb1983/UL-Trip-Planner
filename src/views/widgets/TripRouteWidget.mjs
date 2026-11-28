@@ -1999,6 +1999,7 @@
         host._trBounds = window.L.latLngBounds(lineLatLngs.length >= 2 ? lineLatLngs : latlngs);
         _drawRoutePois(host, lineLatLngs.length >= 2 ? lineLatLngs : latlngs, wps);
         _drawUserLocation(host);
+        _drawRecordedTrail(host);
         if (lineLatLngs.length >= 2) {
           host._trMap.fitBounds(host._trBounds, { padding: [28, 28], maxZoom: TR_MAP_MAX_FIT_ZOOM });
         } else {
@@ -2013,6 +2014,14 @@
         }, 60);
       } catch (_) {}
     }
+  }
+
+  function _drawRecordedTrail(host) {
+    try {
+      var map = host && host._trMap;
+      if (!map || !window.mapLeaflet || typeof window.mapLeaflet.renderRecordedTrail !== 'function') return;
+      window.mapLeaflet.renderRecordedTrail(map);
+    } catch (_) {}
   }
 
   /** WHERE THE USER IS (user request 2026-11-28). Read from the shell's ONE GPS

@@ -1191,6 +1191,9 @@ export function renderLocationPreview(opts) {
     var sameView = !firstDraw && previousView
       && previousView.lat === lat && previousView.lon === lon && previousView.zoom === zoom;
     if (!sameView) host._tdLeafletMap.setView([lat, lon], zoom);
+    // Live GPS trail (one source of truth: GpsTrail). Drawn under the marker;
+    // renderRecordedTrail is a no-op when <2 fixes exist.
+    try { renderRecordedTrail(host._tdLeafletMap); } catch (_) {}
     return true;
   } catch (err) {
     // NEVER silent (same rule as renderMiniRouteMap): a preview that fails
