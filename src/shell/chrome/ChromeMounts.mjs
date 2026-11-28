@@ -1803,7 +1803,7 @@ function _netSurfaceHtml() {
                 <span data-gps-action-label="">${esc(netT('shell.gps.enable', 'Enable GPS'))}</span>
               </button>
             </div>
-            ${_isDevUser() ? `<div class="footer-net-mode" style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.12);">
+            <div class="footer-net-mode" data-gps-dev-tools="" style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.12);${_isDevUser() ? '' : 'display:none;'}">
               <span class="footer-net-mode-label">Developer tools</span>
               <div class="footer-net-mode-seg" role="group" aria-label="Mock GPS" style="margin-top:8px;">
                 <button type="button" class="footer-net-mode-btn" data-gps-mock="off" aria-pressed="true"><span>Device</span></button>
@@ -1829,7 +1829,7 @@ function _netSurfaceHtml() {
                 <button type="button" class="footer-net-config" data-gps-apply="true" aria-label="Apply mock location"><span>Apply</span></button>
                 <button type="button" class="footer-net-config" data-gps-clear="true" aria-label="Clear mock GPS"><span>Clear</span></button>
               </div>
-            </div>` : ''}
+            </div>
           </div>
           <div class="footer-net-popover" id="footer-net-popover" role="dialog" aria-label="${safeNetAria}" hidden="">
             <div class="footer-net-pop-head">
@@ -3891,6 +3891,8 @@ function globalMountFooter(container) {
       }
       if (!pop) return;
       const setTxt = (sel, val) => { const el = pop.querySelector(sel); if (el) el.textContent = val; };
+      const devTools = pop.querySelector('[data-gps-dev-tools]');
+      if (devTools) devTools.style.display = _isDevUser() ? '' : 'none';
       setTxt('[data-gps-state]', label);
       setTxt('[data-gps-status-text]', label);
       const stateEl = pop.querySelector('[data-gps-state]');
