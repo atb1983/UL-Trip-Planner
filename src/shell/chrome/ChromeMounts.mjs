@@ -1044,17 +1044,11 @@ function _renderTopbarWeatherState(container) {
   if (!weatherPill) return;
   _wireTopbarLocationRefresh();
   _wireTopbarWeatherAutoRefresh();
-  var mockSelect = container.querySelector('#topbar-mock-select');
   if (!_isWeatherPluginEnabled()) {
     weatherPill.classList.add('weather-plugin-disabled');
     weatherPill.hidden = true;
     weatherPill.setAttribute('aria-hidden', 'true');
     weatherPill.setAttribute('tabindex', '-1');
-    if (mockSelect) {
-      mockSelect.classList.add('weather-plugin-disabled');
-      mockSelect.hidden = true;
-      mockSelect.setAttribute('aria-hidden', 'true');
-    }
     return;
   }
   // Opt-in gate — applied BEFORE any state paints so a hidden pill never
@@ -1969,19 +1963,7 @@ function globalMountTopbar(container) {
            <span class="tw-temp-ico" aria-hidden="true">${TOPBAR_WEATHER_EMOJI_DEFAULT}</span>
            <span id="tw-temp">—°</span>
          </button>
-         <select class="topbar-mock-select" id="topbar-mock-select" aria-label="${_topbarT('shell.topbar.weatherSource', 'Weather data source')}" style="display:none">
-           <option value="live">Live</option>
-           <option disabled>──────────</option>
-           <option value="clear">Clear</option>
-           <option value="bad">Bad</option>
-           <option value="cold">Cold</option>
-           <option value="windy">Windy</option>
-           <option value="heat">Heat</option>
-           <option value="extreme">Extreme</option>
-           <option value="night">Night</option>
-           <option disabled>──────────</option>
-           <option value="offline">📵 Offline</option>
-         </select>
+
          <button type="button" class="topbar-loc-hint" id="topbar-location-hint" title="${_topbarT('shell.topbar.changeDefaultLocationHint', 'Update your home base')}" aria-label="${_topbarT('shell.topbar.changeDefaultLocationHint', 'Update your home base')}" hidden style="display:none">
            <span class="topbar-loc-hint-text" data-i18n="shell.topbar.changeDefaultLocationCta">Set your location</span>
            <span class="topbar-loc-hint-arrow" aria-hidden="true">→</span>
