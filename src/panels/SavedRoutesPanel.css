@@ -350,18 +350,27 @@
   bottom: 6px;
   width: 3px;
   border-radius: 0 3px 3px 0;
-  background: rgba(148, 163, 184, 0.28);
-  transition: background 0.12s ease;
+  background: var(--sr-poi-tint, rgba(148, 163, 184, 0.9));
+  opacity: 0.55;
+  transition: opacity 0.12s ease, background 0.12s ease;
 }
+/* One tint per type (user request 2026-11-27) — the same families the map's
+   type markers use, so a place's line and its pin agree. A custom or untyped
+   place keeps the neutral grey. */
+.sr-poi--type-water { --sr-poi-tint: #38bdf8; }
+.sr-poi--type-landmark { --sr-poi-tint: #f59e0b; }
+.sr-poi--type-shelter { --sr-poi-tint: #34d399; }
+.sr-poi--type-food { --sr-poi-tint: #fb923c; }
+.sr-poi--type-summit { --sr-poi-tint: #a78bfa; }
+.sr-poi--type-trailhead { --sr-poi-tint: #a3e635; }
+.sr-poi--type-hazard { --sr-poi-tint: #f87171; }
 .sr-poi:hover {
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(255, 255, 255, 0.14);
 }
-.sr-poi:hover::before {
-  background: rgba(148, 163, 184, 0.6);
-}
+.sr-poi:hover::before,
 .sr-poi.is-framed::before {
-  background: var(--accent, #06b6d4);
+  opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
   .sr-poi,
