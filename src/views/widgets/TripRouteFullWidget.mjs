@@ -136,12 +136,9 @@
     // A stop is a ROW of text on the panel, not a card inside the card (user
     // report 2026-11-27: the list read as boxes stacked in a box). No outline:
     // the current stop is stated by its tint and a 2px accent rule on the left.
-    // TWO LINES, NOT A CROWDED ONE (user request 2026-11-27: move the state and
-    // the check-in CTA BELOW the row's content). The stop's text — including the
-    // places block — is the row; its state and its one action are the row's
-    // FOOTER, so a long name or a places list can never squeeze the button or
-    // push the state off the edge.
-    + '.trf-wp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"idx body body" "idx state checkin";align-items:center;column-gap:8px;row-gap:0;padding:5px 8px;border:0;border-radius:10px;background:rgba(255,255,255,0.025)}'
+    // Stop row: index + body. State/check-in live inside the body footer so they
+    // sit above nearby places and stay grouped with the row content.
+    + '.trf-wp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"idx body";align-items:start;column-gap:8px;row-gap:0;padding:5px 8px;border:0;border-radius:10px;background:rgba(255,255,255,0.025)}'
     + '.trf-wp--current{background:rgba(6,182,212,0.08);box-shadow:inset 2px 0 0 rgba(6,182,212,0.75)}'
     + '.trf-wp--done{background:rgba(16,185,129,0.07)}'
     + '.trf-wp-idx{flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:9px;font-weight:850;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.07);border:0}'
@@ -167,7 +164,8 @@
     // Sentence case, no tracking (user report 2026-11-27): shouted uppercase
     // beside the button made the row look like two competing controls.
     + '.trf-wp-idx{grid-area:idx;align-self:start;margin-top:1px}'
-    + '.trf-wp-state{grid-area:state;justify-self:start;align-self:center;padding-top:5px;font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}'
+    + '.trf-wp-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;min-width:0}'
+    + '.trf-wp-state{font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap}'
     + '.trf-wp--done .trf-wp-state{color:var(--success,#10b981)}'
     + '.trf-wp--current .trf-wp-state{color:var(--accent,#06b6d4)}'
     // Check-in — the same write the Active Trip route tab performs, offered on
@@ -176,7 +174,7 @@
     // 44px hit area, filled face (user report 2026-11-27): the log action is the
     // row's one filled control, so it no longer needs a border plus uppercase to
     // be found — and sentence case keeps it from shouting at "Estás aquí".
-    + '.trf-wp-checkin{grid-area:checkin;justify-self:end;align-self:center;margin-top:5px;min-height:44px;padding:0 14px;position:relative;display:inline-flex;align-items:center;gap:4px;border:0;border-radius:8px;background:rgba(16,185,129,0.18);color:#a7f3d0;font-family:inherit;font-size:10.5px;font-weight:800;letter-spacing:0.1px;text-transform:none;cursor:pointer}'
+    + '.trf-wp-checkin{justify-self:end;align-self:center;min-height:44px;padding:0 14px;position:relative;display:inline-flex;align-items:center;gap:4px;border:0;border-radius:8px;background:rgba(16,185,129,0.18);color:#a7f3d0;font-family:inherit;font-size:10.5px;font-weight:800;letter-spacing:0.1px;text-transform:none;cursor:pointer;margin-left:auto}'
     + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.28);color:#d1fae5}'
     // The nearby-place row under a stop (user request 2026-11-27): what the
     // place IS, its name, how far it sits, and the two doors it needs. Sits
