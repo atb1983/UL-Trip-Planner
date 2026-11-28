@@ -20063,6 +20063,14 @@ async function runTests() {
     t.assert(/\.td-route-bar\s*\{[^}]*flex-wrap:\s*wrap/.test(htmlSrc)
       && /\.td-route-actions\s*\{[^}]*flex:\s*0 0 auto/.test(htmlSrc),
       'CSS: the bar is a wrapping row and the actions keep their natural size inside it');
+    // THE BAR KEEPS ITS TOP EDGE (user report 2026-11-28: "the top border line
+    // is not shown (outer one)"). A panel-scoped rule used to drop it on the
+    // theory that the panel was the region's one outline, so the card read as
+    // sliced open against the panel above it — while the mockup draws "a
+    // bordered bar" (proposal/route-bar-mockup.html).
+    t.assert(!/\.td-route-panel \.td-route-bar\s*\{[^}]*border-top:/.test(htmlSrc)
+      && /\.td-route-bar\s*\{[^}]*border:\s*1px solid/.test(htmlSrc),
+      'the bar draws all four sides (nothing panel-scoped removes its top edge)');
     t.assert(/id="td-route-open"[\s\S]*?data-i18n="designer\.where\.loadRouteShort"|data-i18n="designer\.where\.loadRouteShort"[\s\S]*?id="td-route-open"/.test(mjsSrc),
       'the load-route CTA is a simple i18n-keyed header action');
     const triggerStart = mjsSrc.indexOf('id="td-route-open"');
