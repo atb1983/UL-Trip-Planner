@@ -2147,12 +2147,12 @@ globalThis.tdEnvRenderTripScore = function tdEnvRenderTripScore(card, state, wxR
     dialEl.style.setProperty('--sc-color', dialColor);
   }
 
-  var advice = score >= 80 ? 'Well dialed'
-    : (score >= 60 ? 'Some caution needed'
-    : 'Challenging conditions');
-  var adviceSub = score >= 80 ? 'Strong readiness. No major concerns.'
-    : (score >= 60 ? 'Good conditions, but review weather advisories.'
-    : 'Difficult conditions — consider postponing or adjusting route.');
+  var advice = score >= 80 ? tdI18nText('widget.score.verdict.great', 'Well dialed')
+    : (score >= 60 ? tdI18nText('widget.score.verdict.ok', 'Some caution needed')
+    : tdI18nText('widget.score.verdict.tough', 'Challenging conditions'));
+  var adviceSub = score >= 80 ? tdI18nText('widget.score.advice.great', 'Strong readiness. No major concerns.')
+    : (score >= 60 ? tdI18nText('widget.score.advice.ok', 'Good conditions, but review weather advisories.')
+    : tdI18nText('widget.score.advice.tough', 'Difficult conditions — consider postponing or adjusting route.'));
 
   if (verdictEl) {
     verdictEl.textContent = advice;
