@@ -569,6 +569,23 @@
 .sr-poi-type-ico {
   flex: 0 0 auto;
 }
+/* The place's body is the map door (user request 2026-11-27: tapping a row
+   centres the preview on it). Only the body says so: the ⋯, the type picker
+   and a rename field are their own controls and keep their own cursors. */
+.sr-poi-body {
+  cursor: pointer;
+  border-radius: 6px;
+}
+.sr-poi-body:hover .sr-poi-name {
+  color: var(--accent, #06b6d4);
+}
+.sr-poi.is-framed {
+  border-color: rgba(6, 182, 212, 0.55);
+  box-shadow: inset 0 0 0 1px rgba(6, 182, 212, 0.28);
+}
+.sr-poi.is-framed .sr-poi-name {
+  color: var(--accent, #06b6d4);
+}
 .sr-poi-type-pop {
   position: absolute;
   z-index: 60;
