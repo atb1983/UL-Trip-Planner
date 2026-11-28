@@ -637,7 +637,7 @@ function buildEvents(d) {
   // start the user chose against the clock (see _wtNotLeftText).
   var planNote = _wtPlanNoteText(d.planNotes);
   var notLeftNote = _wtNotLeftText(d.plan);
-  var departSub = isQuick ? 'Quick evening loop — out and back, no camp needed.' : 'Start window opens — beat the midday heat & storms.';
+  var departSub = isQuick ? _t('weatherTimeline.departSubQuick', 'Quick evening loop — out and back, no camp needed.') : _t('weatherTimeline.departSubDefault', 'Start window opens — beat the midday heat & storms.');
   if (planNote) departSub = planNote;
   if (notLeftNote) departSub = notLeftNote;
   // A PAST day with check-ins states the RECORD instead of the advice: the
@@ -650,7 +650,7 @@ function buildEvents(d) {
   var actualEnd = (actual && actual.endIso) ? _wtActualCopy('end', actual) : null;
   ev.push(actualStart
     ? { time: actual.startIso, ico: '🚀', title: actualStart.title, sub: actualStart.tip, tip: actualStart.tip, dot: 'depart' }
-    : { time: d.departTime, ico: '🚀', title: 'Recommended depart', sub: departSub, pill: 'start', dot: 'depart', pin: 'depart', startedLate: !!(d.plan && d.plan.notLeftYet) });
+    : { time: d.departTime, ico: '🚀', title: _t('weatherTimeline.recommendedDepart', 'Recommended depart'), sub: departSub, pill: 'start', dot: 'depart', pin: 'depart', startedLate: !!(d.plan && d.plan.notLeftYet) });
   var _rainOnsetH = rainOnset != null ? hh(rainOnset) : '';
   var _rainPeakH = (showRainPeak && rainPeak != null) ? hh(rainPeak) : '';
   var _rainSameHour = !!(_rainOnsetH && _rainPeakH && _rainOnsetH === _rainPeakH);
@@ -673,8 +673,8 @@ function buildEvents(d) {
   }
   if (showWindPeak) ev.push({ time: hh(windPeak), ico: '💨', title: 'Strongest gusts', sub: windWarn ? 'Wind risk for ridgelines & exposed passes.' : 'Breeziest hour — otherwise mostly calm.', val: windPeakVal + ' km/h', cls: 'wind', dot: 'wind', cap: 'Peak', warn: windWarn, sev: windSev, peakCrit: windWarn });
   if (isQuick) {
-    ev.push({ time: d.returnTime, ico: '🏁', title: 'Recommended return', sub: 'Back at the trailhead before full dark — no camping.', pill: 'return', dot: 'return', pin: 'return' });
-    ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — you are already back.', val: '', cls: 'empty', dot: 'cyan' });
+    ev.push({ time: d.returnTime, ico: '🏁', title: _t('weatherTimeline.recommendedReturn', 'Recommended return'), sub: _t('weatherTimeline.recommendedReturnSubQuick', 'Back at the trailhead before full dark — no camping.'), pill: 'return', dot: 'return', pin: 'return' });
+    ev.push({ time: d.dusk, ico: '🌇', title: _t('weatherTimeline.duskSunset', 'Dusk / sunset'), sub: _t('weatherTimeline.duskSubAlreadyBack', 'Light fades — you are already back.'), val: '', cls: 'empty', dot: 'cyan' });
   } else if (d.planEndKind === 'return') {
     // The last day of a multi-day trip ends at the TRAILHEAD, not at a camp:
     // the per-day plan says so (endKind 'return') and the row must say so too,
@@ -682,13 +682,13 @@ function buildEvents(d) {
     // in the car park.
     ev.push(actualEnd
       ? { time: actual.endIso, ico: '🏁', title: actualEnd.title, sub: actualEnd.tip, tip: actualEnd.tip, dot: 'return' }
-      : { time: d.returnTime || d.campTime, ico: '🏁', title: 'Recommended return', sub: 'Back at the trailhead before full dark.', pill: 'return', dot: 'return', pin: 'return' });
-    ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — aim to be back before full dark.', val: '', cls: 'empty', dot: 'cyan' });
+      : { time: d.returnTime || d.campTime, ico: '🏁', title: _t('weatherTimeline.recommendedReturn', 'Recommended return'), sub: _t('weatherTimeline.recommendedReturnSubTrailhead', 'Back at the trailhead before full dark.'), pill: 'return', dot: 'return', pin: 'return' });
+    ev.push({ time: d.dusk, ico: '🌇', title: _t('weatherTimeline.duskSunset', 'Dusk / sunset'), sub: _t('weatherTimeline.duskSubReturnBeforeDark', 'Light fades — aim to be back before full dark.'), val: '', cls: 'empty', dot: 'cyan' });
   } else {
     ev.push(actualEnd
       ? { time: actual.endIso, ico: '⛺', title: actualEnd.title, sub: actualEnd.tip, tip: actualEnd.tip, dot: 'camp' }
-      : { time: d.campTime, ico: '⛺', title: 'Recommended camp', sub: 'Target camp time — settle before nightfall.', pill: 'camp', dot: 'camp', pin: 'camp' });
-    ev.push({ time: d.dusk, ico: '🌇', title: 'Dusk / sunset', sub: 'Light fades — aim to be in camp before full dark.', val: '', cls: 'empty', dot: 'cyan' });
+      : { time: d.campTime, ico: '⛺', title: _t('weatherTimeline.recommendedCamp', 'Recommended camp'), sub: _t('weatherTimeline.recommendedCampSub', 'Target camp time — settle before nightfall.'), pill: 'camp', dot: 'camp', pin: 'camp' });
+    ev.push({ time: d.dusk, ico: '🌇', title: _t('weatherTimeline.duskSunset', 'Dusk / sunset'), sub: _t('weatherTimeline.duskSubCampBeforeDark', 'Light fades — aim to be in camp before full dark.'), val: '', cls: 'empty', dot: 'cyan' });
   }
 
   // Strict chronological sort (stable: same-time keeps insertion order).
