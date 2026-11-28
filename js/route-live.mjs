@@ -116,6 +116,7 @@ export function routeLiveModel(input) {
     remainingMin: null,
     elapsedMs: null,
     paceKph: null,
+    paceFrom: null,
     etaMs: null,
     hasFix: !!pos
   };
@@ -157,12 +158,24 @@ export function routeLiveModel(input) {
   if (start == null) start = _num(src.since);
   if (start != null && start > 0 && now >= start) out.elapsedMs = now - start;
 
-  // Real pace = distance actually covered over the time actually out. The plan's
-  // own rate is the fallback ONLY for the ETA, so an early walk still says when
-  // it will arrive; the printed pace stays the measured one.
+  // Pace answers "how fast am I going NOW". The live GPS TRACK is that answer:
+  // the distance between successive fixes over the time those fixes took, so a
+  // walker who has not checked in yet still sees a moving number (user report:
+  // "the user is moving but here the pace keeps being the same" — with no
+  // check-in the old figure had nothing to measure and the ETA sat on the plan
+  // rate). The check-in distance over the whole trip is the FALLBACK, because
+  // it cannot change until the next stop.
+  var walkedM = _num(src.walkedM);
+  var walkedMs = _num(src.walkedMs);
+  if (walkedM != null && walkedMs != null && walkedM >= 20 && walkedMs >= 60000) {
+    out.paceKph = (walkedM / 1000) / (walkedMs / 3600000);
+    out.paceFrom = 'track';
+  }
   var doneKm = _num(prog.doneKm);
-  if (out.elapsedMs != null && out.elapsedMs >= 60000 && doneKm != null && doneKm > 0) {
+  if (out.paceKph == null && out.elapsedMs != null && out.elapsedMs >= 60000
+      && doneKm != null && doneKm > 0) {
     out.paceKph = doneKm / (out.elapsedMs / 3600000);
+    out.paceFrom = 'checkins';
   }
   var planKm = _num(src.planKm);
   var planMin = _num(src.planMin);
@@ -231,9 +244,24 @@ var _CSS = ''
   + '.rl-checkin:hover{background:rgba(16,185,129,0.32);color:#d1fae5}'
   + '.rl-checkin:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.rl-checkin[disabled]{opacity:0.45;cursor:not-allowed}'
+  + '.rl-undo{flex:0 0 auto;min-height:44px;padding:0 10px;border-radius:10px;cursor:pointer;font-family:inherit;'
+  + 'font-size:10.5px;font-weight:800;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);'
+  + 'color:var(--text-secondary,#94a3b8)}'
+  + '.rl-undo:hover{color:var(--text-primary,#f8fafc)}'
+  + '.rl-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.rl-undo[disabled]{opacity:0.4;cursor:not-allowed}'
   + '.rl-pois{display:flex;flex-wrap:wrap;gap:6px}'
-  + '.rl-poi{min-height:36px;padding:0 10px;border-radius:9px;cursor:pointer;font-family:inherit;font-size:10.5px;'
-  + 'font-weight:700;border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);color:var(--text-primary,#f8fafc)}'
+  // A PLACE and a STOP are different things and must not look alike (user
+  // request): the tint comes from the canonical point-type catalog, a stop is
+  // outlined (it is part of the route), a place is a plain ghost chip.
+  + '.rl-poi{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border-radius:9px;'
+  + 'cursor:pointer;font-family:inherit;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);'
+  + 'border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);max-width:100%}'
+  + '.rl-poi--stop{border-style:dashed;border-color:color-mix(in srgb,var(--rl-tint,rgba(255,255,255,0.3)) 55%,transparent)}'
+  + '.rl-poi-ico{display:inline-flex;align-items:center;color:var(--rl-tint,#cbd5e1);flex:0 0 auto}'
+  + '.rl-poi-ico svg{display:block}'
+  + '.rl-poi-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}'
+  + '.rl-poi-dist{flex:0 0 auto;font-size:10px;font-weight:800;color:var(--rl-tint,#94a3b8);opacity:0.9}'
   + '.rl-poi:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.rl-status{margin:0;font-size:10.5px;color:var(--text-secondary,#94a3b8);min-height:0}'
   + '.rl-status:empty{display:none}'
@@ -245,6 +273,26 @@ var _CSS = ''
   + '@media (prefers-reduced-motion: reduce){.rl-hud{transition:none}}';
 
 export function routeLiveCss() { return _CSS; }
+
+/** i18n lookup + `{var}` substitution.
+ *
+ * The panel's `_t(key, fallback)` states the translated STRING; it has no
+ * variable channel, so a template like `Registrar en {name}` used to reach the
+ * DOM with the brace still in it (user report: the place buttons all read
+ * "Registrar en {name}"). Interpolation happens HERE, after the lookup, so both
+ * a two-argument lookup and a three-argument one produce the same text. */
+function _fmt(t, key, fallback, vars) {
+  var s = '';
+  try { s = t(key, fallback); } catch (_) { s = ''; }
+  if (s == null || s === '') s = fallback == null ? '' : String(fallback);
+  s = String(s);
+  if (vars) {
+    Object.keys(vars).forEach(function (k) {
+      s = s.split('{' + k + '}').join(String(vars[k] == null ? '' : vars[k]));
+    });
+  }
+  return s;
+}
 
 function _esc(s) {
   return String(s == null ? '' : s)
@@ -284,6 +332,9 @@ export function routeLiveHudHtml(t) {
     + '<button type="button" class="rl-checkin" data-rl-checkin'
     + ' aria-label="' + _esc(tt('at.routeLive.checkInAria', 'Check in at {name}')) + '">'
     + _esc(tt('at.routeLive.checkIn', 'Check in')) + '</button>'
+    + '<button type="button" class="rl-undo" data-rl-undo hidden'
+    + ' aria-label="' + _esc(tt('at.routeLive.undoAria', 'Take back the last check-in')) + '">'
+    + _esc(tt('at.routeLive.undo', 'Take back')) + '</button>'
     + '</div>'
     + '<div class="rl-pois" data-rl-pois hidden></div>'
     + '<p class="rl-status" data-rl-status role="status" aria-live="polite"></p>'
@@ -339,12 +390,19 @@ export function attachRouteLiveHud(opts) {
   var elNextName = q('[data-rl-next-name]');
   var elNextMeta = q('[data-rl-next-meta]');
   var elCheckIn = q('[data-rl-checkin]');
+  var elUndo = q('[data-rl-undo]');
   var elPois = q('[data-rl-pois]');
   var elStatus = q('[data-rl-status]');
 
   var pos = null;
   var heading = null;
   var follow = false;
+  // Live pace bookkeeping (see routeLiveModel): the distance between successive
+  // fixes and when the first of them arrived. Kept here because only this half
+  // sees the fixes as they land.
+  var trackM = 0;
+  var trackStartMs = null;
+  var lastFix = null;
   var wakeSentinel = null;
   var timer = null;
   var unsub = null;
@@ -389,13 +447,16 @@ export function attachRouteLiveHud(opts) {
       tripStartMs: state.tripStartMs,
       since: state.since,
       planKm: state.planKm,
-      planMin: state.planMin
+      planMin: state.planMin,
+      walkedM: trackM,
+      walkedMs: (trackStartMs != null && trackM > 0) ? (now() - trackStartMs) : null
     };
     model = routeLiveModel(input);
 
     setText(elElapsed, model.elapsedMs != null ? routeLiveDurationLabel(model.elapsedMs) : '--');
     setText(elPace, model.paceKph != null
       ? (Math.round(model.paceKph * 10) / 10).toFixed(1).replace('.', ',') + ' km/h' : '--');
+    if (elPace) setAttr(elPace, 'data-rl-pace-src', model.paceFrom || '');
     setText(elEta, model.etaMs ? routeLiveClockLabel(model.etaMs) : '--');
     setText(elRemain, model.remainingKm != null
       ? (String(model.remainingKm).replace('.', ',') + ' km') : '--');
@@ -406,7 +467,10 @@ export function attachRouteLiveHud(opts) {
         setText(elNextName, model.next.name || t('at.routeLive.nextStop', 'Next stop'));
         var metaBits = [];
         if (model.toNextM != null) metaBits.push(routeLiveDistanceLabel(model.toNextM));
-        if (model.remainingMin != null) metaBits.push(t('at.routeLive.etaIn', 'arrival in {d}', { d: routeLiveDurationLabel(model.remainingMin * 60000) }));
+        if (model.remainingMin != null) {
+          metaBits.push(_fmt(t, 'at.routeLive.etaIn', 'arrival in {d}',
+            { d: routeLiveDurationLabel(model.remainingMin * 60000) }));
+        }
         if (model.next.role === 'return') metaBits.push(t('at.routeLive.backToStart', 'back to the start'));
         setText(elNextMeta, metaBits.join(' · '));
         setText(elArrow, model.arrow || '↑');
@@ -416,7 +480,7 @@ export function attachRouteLiveHud(opts) {
       var canCheck = !!(model.next && model.next.index != null);
       setDisabled(elCheckIn, !canCheck);
       setAttr(elCheckIn, 'aria-label', model.next
-        ? t('at.routeLive.checkInAria', 'Check in at {name}', { name: model.next.name || '' })
+        ? _fmt(t, 'at.routeLive.checkInAria', 'Check in at {name}', { name: model.next.name || '' })
         : t('at.routeLive.checkIn', 'Check in'));
     }
     if (elStatus && !elStatus.textContent) {
@@ -433,15 +497,46 @@ export function attachRouteLiveHud(opts) {
       setHidden(elPois, !pois.length);
       if (pois.length) {
         var html = '';
+        var userPos = input.userPos;
         for (var i = 0; i < pois.length; i++) {
           var p = pois[i] || {};
           if (!p.name) continue;
-          html += '<button type="button" class="rl-poi" data-rl-poi="' + i + '"'
-            + ' aria-label="' + _esc(t('at.routeLive.checkInPlace', 'Check in at {name}', { name: p.name })) + '">'
-            + _esc(p.icon || (p.kind === 'resupply' ? '🛒' : '📍')) + ' ' + _esc(p.name) + '</button>';
+          // DISTINCT, CANONICAL, AND MEASURED (user request): each place wears
+          // the same stroke glyph and tint its pin wears on the map (the shared
+          // `RouteUiHelpers` catalog, resolved by the caller), says how far away
+          // it is from the walker RIGHT NOW, and states whether pressing it logs
+          // a stop of the route or a place beside it.
+          var isStop = p.stopIndex != null;
+          var typeKey = p.pointType || (isStop ? (p.kind === 'resupply' ? 'resupply' : (p.kind === 'camp' ? 'camp' : 'location')) : 'location');
+          var icon = '';
+          try { icon = typeof o.placeIcon === 'function' ? (o.placeIcon(typeKey, 15) || '') : ''; } catch (_) { icon = ''; }
+          var tint = '';
+          try { tint = typeof o.placeTint === 'function' ? (o.placeTint(typeKey) || '') : ''; } catch (_) { tint = ''; }
+          if (!icon) icon = '<span aria-hidden="true">' + (isStop ? '◦' : '·') + '</span>';
+          var awayM = null;
+          if (userPos && isFinite(Number(p.lat)) && isFinite(Number(p.lon))) {
+            awayM = routeLiveDistanceM(userPos, { lat: Number(p.lat), lon: Number(p.lon) });
+          }
+          html += '<button type="button" class="rl-poi rl-poi--' + (isStop ? 'stop' : 'place') + '"'
+            + ' data-rl-poi="' + i + '"'
+            + (tint ? ' style="--rl-tint:' + _esc(tint) + '"' : '')
+            + ' aria-label="' + _esc(_fmt(t, 'at.routeLive.checkInPlace', 'Check in at {name}', { name: p.name }))
+            + (awayM != null ? _esc(' · ' + routeLiveDistanceLabel(awayM)) : '') + '">'
+            + '<span class="rl-poi-ico" aria-hidden="true">' + icon + '</span>'
+            + '<span class="rl-poi-name">' + _esc(p.name) + '</span>'
+            + (awayM != null ? '<span class="rl-poi-dist">' + _esc(routeLiveDistanceLabel(awayM)) + '</span>' : '')
+            + '</button>';
         }
         try { elPois.innerHTML = html; } catch (_) {}
       }
+    }
+    if (elUndo) {
+      // A POI press is a record too, and it is not counted by the route's own
+      // check-in count — so the caller's "is there anything to take back" wins
+      // when it states one.
+      var canUndo = (state.canUndo === true) || model.checked > 0;
+      setHidden(elUndo, !canUndo);
+      setDisabled(elUndo, !canUndo);
     }
     if (follow && model.hasFix && typeof o.onCenter === 'function') {
       try { o.onCenter({ lat: Number(input.userPos.lat), lon: Number(input.userPos.lon) }); } catch (_) {}
@@ -476,13 +571,32 @@ export function attachRouteLiveHud(opts) {
     return ok;
   }
 
-  if (elFollow && typeof elFollow.addEventListener === 'function') {
+  // A host whose map is a non-interactive thumbnail (the Active Trip's canvas
+  // card) has nothing to centre, so it hides the toggle instead of offering a
+  // press that would do nothing. The ⛶ on that card opens the map that follows.
+  if (o.allowFollow === false && elFollow) {
+    setHidden(elFollow, true);
+    if ('disabled' in elFollow) elFollow.disabled = true;
+  } else if (elFollow && typeof elFollow.addEventListener === 'function') {
     elFollow.addEventListener('click', function () { _setFollow(!follow); });
   }
   if (elCheckIn && typeof elCheckIn.addEventListener === 'function') {
     elCheckIn.addEventListener('click', function () {
       if (!model || !model.next || model.next.index == null) return;
       _checkIn({ kind: 'stop', index: model.next.index, name: model.next.name });
+    });
+  }
+  if (elUndo && typeof elUndo.addEventListener === 'function') {
+    // The map is where a mis-tap happens, so the map is where it is undone —
+    // through the caller's seam, which removes the LAST record and saves it
+    // through the store that announces the write.
+    elUndo.addEventListener('click', function () {
+      var done = false;
+      try { done = !!(typeof o.onUndo === 'function' && o.onUndo()); } catch (_) { done = false; }
+      setText(elStatus, done
+        ? t('at.routeLive.undone', '↶ Check-in taken back')
+        : t('at.routeLive.undoFailed', 'Could not take the check-in back'));
+      render();
     });
   }
   if (root && typeof root.addEventListener === 'function') {
@@ -513,6 +627,17 @@ export function attachRouteLiveHud(opts) {
       unsub = gps.subscribe(function (snap) {
         if (!snap) return;
         if (snap.status === 'connected' && typeof snap.lat === 'number' && typeof snap.lon === 'number') {
+          var tNow = now();
+          var step = lastFix
+            ? routeLiveDistanceM(lastFix, { lat: snap.lat, lon: snap.lon }) : null;
+          // A phone standing still reports ±5–15 m of noise, which would invent
+          // a walking pace out of nothing; a 500 m jump between two fixes is a
+          // relock, not a stride. Both are dropped.
+          if (step != null && step >= 8 && step <= 500) {
+            if (trackStartMs == null) trackStartMs = lastFix.t;
+            trackM += step;
+          }
+          lastFix = { lat: snap.lat, lon: snap.lon, t: tNow };
           pos = { lat: snap.lat, lon: snap.lon, accuracyM: snap.accuracyM };
           if (typeof snap.heading === 'number' && isFinite(snap.heading)) heading = snap.heading;
           render();

@@ -295,5 +295,95 @@ run('i18n: every route-live string exists in English AND Spanish', () => {
   });
 });
 
+/* ── the live pace, the place chips and take-back ─────────────────────── */
+run('model: the GPS track is the pace, so a walker with no check-in still moves', () => {
+  const base = {
+    waypoints: WAYPOINTS,
+    progress: progressStub({ doneKm: 0 }),
+    nowMs: NOW,
+    tripStartMs: NOW - 20 * 60000
+  };
+  const noTrack = routeLiveModel(base);
+  assert.strictEqual(noTrack.paceKph, null, 'nothing measured is no number');
+  assert.strictEqual(noTrack.etaMs, null, 'and no plan rate means no ETA either');
+  const walking = routeLiveModel(Object.assign({ walkedM: 1200, walkedMs: 18 * 60000 }, base));
+  assert.ok(Math.abs(walking.paceKph - 4) < 0.05, 'track pace is distance over time (got ' + walking.paceKph + ')');
+  assert.strictEqual(walking.paceFrom, 'track');
+  assert.ok(walking.remainingMin > 0 && walking.etaMs > NOW, 'so the ETA exists and advances');
+  const stillStanding = routeLiveModel(Object.assign({ walkedM: 9, walkedMs: 18 * 60000 }, base));
+  assert.strictEqual(stillStanding.paceKph, null, 'jitter-sized movement is not a pace');
+});
+
+run('places: a stop and a place look different, carry their type, and state their distance', () => {
+  const { root, map } = fakeRoot();
+  const hud = attachRouteLiveHud({
+    root: root,
+    tickMs: 0,
+    document: null,
+    now: () => NOW,
+    getState: () => ({
+      waypoints: WAYPOINTS,
+      progress: progressStub(),
+      tripStartMs: NOW - 60000,
+      userPos: { lat: 38.955, lon: -3.895 },
+      pois: [
+        { kind: 'resupply', stopIndex: 2, name: 'Súper Centro', lat: 38.98, lon: -3.92 },
+        { kind: 'poi', name: 'Fuente', lat: 38.9401, lon: -3.8950, pointType: 'water' }
+      ]
+    }),
+    placeIcon: (key, size) => '<svg data-type="' + key + '" width="' + size + '"></svg>',
+    placeTint: (key) => (key === 'water' ? '#38bdf8' : '#a78bfa'),
+    onCheckIn: () => ({ ok: true })
+  });
+  const html = map['[data-rl-pois]'].innerHTML;
+  assert.ok(html.includes('rl-poi--stop') && html.includes('rl-poi--place'),
+    'a route stop and a place beside it are different chips');
+  assert.ok(html.includes('data-type="water"'), 'the place wears its canonical glyph');
+  assert.ok(html.includes('--rl-tint:#38bdf8'), 'and its canonical tint');
+  assert.ok(/rl-poi-dist">[\d,.]+\s?(m|km)</.test(html), 'each place states how far it is from the walker');
+  assert.ok(!html.includes('{name}'), 'the label is interpolated, never a raw template');
+  hud.destroy();
+});
+
+run('undo: the last check-in is taken back through the caller seam', () => {
+  const { root, map } = fakeRoot();
+  let undos = 0;
+  const hud = attachRouteLiveHud({
+    root: root,
+    tickMs: 0,
+    document: null,
+    now: () => NOW,
+    getState: () => ({
+      waypoints: WAYPOINTS,
+      progress: progressStub({ completedCount: 2 }),
+      tripStartMs: NOW - 60000,
+      canUndo: true
+    }),
+    onCheckIn: () => ({ ok: true }),
+    onUndo: () => { undos++; return true; }
+  });
+  assert.strictEqual(map['[data-rl-undo]'].hidden, false, 'a taken check-in offers take-back');
+  map['[data-rl-undo]'].click();
+  assert.strictEqual(undos, 1);
+  assert.strictEqual(map['[data-rl-status]'].textContent, '↶ Check-in taken back');
+  hud.destroy();
+});
+
+run('a thumbnail host hides the follow toggle it cannot honour', () => {
+  const { root, map } = fakeRoot();
+  const hud = attachRouteLiveHud({
+    root: root,
+    tickMs: 0,
+    document: null,
+    allowFollow: false,
+    now: () => NOW,
+    getState: () => ({ waypoints: WAYPOINTS, progress: progressStub() }),
+    onCheckIn: () => ({ ok: true })
+  });
+  assert.strictEqual(map['[data-rl-follow]'].hidden, true);
+  assert.strictEqual(hud.isFollowing(), false);
+  hud.destroy();
+});
+
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);

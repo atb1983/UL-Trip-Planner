@@ -1320,9 +1320,13 @@
       for (i = 0; i < list.length; i++) {
         var p = list[i] || {};
         if (!p.name || !isFinite(Number(p.lat)) || !isFinite(Number(p.lon))) continue;
+        // The place's POINT TYPE travels with it: the HUD draws the canonical
+        // glyph and tint for that type, so a water/shop/camp place is
+        // recognisable at a glance instead of every row wearing one pin.
         out.push({
           kind: 'poi', name: p.name,
           lat: Number(p.lat), lon: Number(p.lon),
+          pointType: p.pointType || '', customPointType: p.customPointType || '',
           id: String(p.name).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40)
         });
       }
@@ -1360,7 +1364,10 @@
           kind: isRes ? 'resupply' : (isCamp ? 'camp' : 'stop'), stopIndex: i,
           name: wp.name || _t('widget.tripRoute.stop', 'Stop'),
           lat: Number(wp.lat), lon: Number(wp.lon),
-          icon: isRes ? '🛒' : (isCamp ? '⛺' : '📍')
+          // The stop's own place type when it states one (a water stop keeps
+          // its droplet), else the role its store assigned it.
+          pointType: wp.pointType || '',
+          customPointType: wp.customPointType || ''
         });
       }
       return out;
