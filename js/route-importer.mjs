@@ -354,18 +354,18 @@
       }
       return '<div class="sr-import-overlay" data-sr-import-stage="pick" role="dialog" aria-modal="true" aria-label="' + _esc(_t('panel.savedRoutes.importRouteFormats', 'Import route')) + '">' +
         '<div class="sr-import-card">' +
-        '<div class="sr-import-card-ico" aria-hidden="true">📥</div>' +
+        '<div class="sr-import-card-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 3v12"></path><path d="M8 11l4 4 4-4"></path><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"></path></svg></div>' +
         '<div class="sr-import-card-title">' + _esc(_t('panel.savedRoutes.importRouteFormats', 'Import route')) + '</div>' +
         '<div class="sr-import-card-sub">' + _esc(_t('panel.savedRoutes.pickSub', 'Drag & drop a route file, or pick a format below.')) + '</div>' +
         '<button type="button" class="sr-import-pick-drop" data-pick-drop="1" title="' + _esc(_t('panel.savedRoutes.pickDrop', 'Drop a route file here')) + '">' +
-        '<span class="sr-import-pick-drop-ico" aria-hidden="true">📁</span>' +
+        '<span class="sr-import-pick-drop-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span>' +
         '<span class="sr-import-pick-drop-txt">' + _esc(_t('panel.savedRoutes.pickDrop', 'Drop route file here')) + '</span>' +
         '</button>' +
         '<div class="sr-import-pick-or">' + _esc(_t('panel.savedRoutes.pickOr', 'or choose a format')) + '</div>' +
         '<div class="sr-import-pick-chips">' + chips + '</div>' +
         '<div class="sr-import-actions">' +
         '<button type="button" class="ul-cta ul-cta--ghost" id="sr-import-cancel">' + _esc(_t('panel.savedRoutes.cancel', 'Cancel')) + '</button>' +
-        '<button type="button" class="ul-cta ul-cta--primary" id="sr-import-browse">📂 ' + _esc(_t('panel.savedRoutes.pickBrowse', 'Browse files')) + '</button>' +
+        '<button type="button" class="ul-cta ul-cta--primary" id="sr-import-browse"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="vertical-align:-2px;margin-right:4px;"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>' + _esc(_t('panel.savedRoutes.pickBrowse', 'Browse files')) + '</button>' +
         '</div>' +
         '</div></div>';
     }
