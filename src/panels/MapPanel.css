@@ -519,6 +519,7 @@
      1400/1000/700/560/420/320px: the strip never overflows its column and a
      tab is never narrower than its own icon + count. */
   display: flex; flex-wrap: wrap; gap: 4px; padding: 4px;
+  margin-top: -10px;
   background: rgba(0,0,0,0.28);
   border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   border-radius: var(--radius-sm, 8px);
