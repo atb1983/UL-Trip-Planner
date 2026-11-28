@@ -711,7 +711,12 @@ function atRouteFeasibility(draft) {
     out.availableMin = availableMin;
     out.neededMin = neededMin;
     out.overrunMin = overrunMin;
-    out.why = dist + ' km over ' + days + ' day' + (days > 1 ? 's' : '')
+    // The reason line is READ, not computed on (user report 2026-11-28): it
+    // printed the raw float — "8.05290263001381 km over 1 day". The rate beside
+    // it was already rounded, so the total now gets the same one decimal
+    // treatment as every other distance the app shows.
+    var distShown = (Math.round(dist * 10) / 10).toFixed(1);
+    out.why = distShown + ' km over ' + days + ' day' + (days > 1 ? 's' : '')
       + ' = ' + out.kmPerDay.toFixed(1) + ' km/day — ' + String(draft.activity || 'hike')
       + ' comfort ' + band.min.toFixed(1) + '–' + band.max.toFixed(1) + ' km/h'
       + (ascentM > 0 ? ' + ' + Math.round(ascentM) + ' m ascent' : '')
