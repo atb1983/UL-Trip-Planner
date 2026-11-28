@@ -1864,15 +1864,53 @@ export function baseKphForActivity(act, fallback) {
  * types. `labelKey` is the i18n key for the human label (the picker and any
  * accessible name resolve it through the caller's own translator).
  */
+/**
+ * THE place-type catalog — ONE source of truth (user request 2026-11-27).
+ * Every surface that draws a place reads these fields, so a water source is
+ * the same glyph in the same tint in the type picker, on a map marker, in a
+ * saved-place card and in the preview's pins:
+ *   key      stable storage key (never renamed)
+ *   labelKey flat i18n key for its name
+ *   svg      inner paths of a 24×24 STROKE icon (no emoji: a pictograph is a
+ *            font's opinion, and the fallback is different on every platform)
+ *   tint     the family colour, used by chips, left lines and marker fills
+ *   icon     legacy emoji, kept for stored/older UI that still prints text
+ * `pointTypeSvgHtml(key)` gives the markup, `pointTypeTint(key)` the colour.
+ */
 export const POINT_TYPES = [
-  { key: 'landmark',  icon: '🏛️', labelKey: 'panel.map.pointTypeLandmark' },
-  { key: 'water',     icon: '💧', labelKey: 'panel.map.pointTypeWater' },
-  { key: 'shelter',   icon: '🛖', labelKey: 'panel.map.pointTypeShelter' },
-  { key: 'food',      icon: '🍽️', labelKey: 'panel.map.pointTypeFood' },
-  { key: 'summit',    icon: '⛰️', labelKey: 'panel.map.pointTypeSummit' },
-  { key: 'trailhead', icon: '🥾', labelKey: 'panel.map.pointTypeTrailhead' },
-  { key: 'hazard',    icon: '⚠️', labelKey: 'panel.map.pointTypeHazard' },
+  { key: 'landmark', icon: '🏛️', tint: '#f59e0b', labelKey: 'panel.map.pointTypeLandmark',
+    svg: '<path d="M4 21h16"></path><path d="M6 21V9l6-5 6 5v12"></path><path d="M10 21v-6h4v6"></path>' },
+  { key: 'water', icon: '💧', tint: '#38bdf8', labelKey: 'panel.map.pointTypeWater',
+    svg: '<path d="M12 3.5c3.2 3.6 5 6.4 5 8.9a5 5 0 0 1-10 0c0-2.5 1.8-5.3 5-8.9z"></path>' },
+  { key: 'shelter', icon: '🛖', tint: '#34d399', labelKey: 'panel.map.pointTypeShelter',
+    svg: '<path d="M3 11 12 3l9 8"></path><path d="M5 10v10h14V10"></path><path d="M10 20v-6h4v6"></path>' },
+  { key: 'food', icon: '🍽️', tint: '#fb923c', labelKey: 'panel.map.pointTypeFood',
+    svg: '<path d="M7 3v8"></path><path d="M5 3v4a2 2 0 0 0 4 0V3"></path><path d="M7 11v10"></path><path d="M16 3c1.4 1.6 2 3.6 2 6s-.6 3-2 3"></path><path d="M16 12v9"></path>' },
+  { key: 'summit', icon: '⛰️', tint: '#a78bfa', labelKey: 'panel.map.pointTypeSummit',
+    svg: '<path d="m3 19 6-11 3 5 2-3 7 9H3z"></path>' },
+  { key: 'trailhead', icon: '🥾', tint: '#a3e635', labelKey: 'panel.map.pointTypeTrailhead',
+    svg: '<path d="M6 21V4"></path><path d="M6 4h11l-2 4 2 4H6"></path>' },
+  { key: 'hazard', icon: '⚠️', tint: '#f87171', labelKey: 'panel.map.pointTypeHazard',
+    svg: '<path d="M12 4 2.5 20h19L12 4z"></path><path d="M12 10v4"></path><path d="M12 17h.01"></path>' },
 ];
+
+/** The type's stroke icon as markup. `size` is a number of px; the glyph takes
+ *  the current text colour, so a caller tints it by setting `color` (or, for a
+ *  chip, by putting it on the chip's tint). */
+export function pointTypeSvgHtml(key, size) {
+  var t = pointType(key);
+  if (!t || !t.svg) return '';
+  var px = Number(size) || 16;
+  return '<svg viewBox="0 0 24 24" width="' + px + '" height="' + px + '" fill="none" stroke="currentColor"'
+    + ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"'
+    + ' style="display:block">' + t.svg + '</svg>';
+}
+
+/** The type's family colour, or the neutral grey that means "no type". */
+export function pointTypeTint(key) {
+  var t = pointType(key);
+  return (t && t.tint) ? t.tint : '#94a3b8';
+}
 
 const LEGACY_POINT_TYPE_MIGRATION = {
   location: null,
@@ -2917,6 +2955,8 @@ if (typeof window !== 'undefined') {
     baseKphForActivity: baseKphForActivity,
     POINT_TYPES: POINT_TYPES,
     pointType: pointType,
+    pointTypeSvgHtml: pointTypeSvgHtml,
+    pointTypeTint: pointTypeTint,
     pointTypeIcon: pointTypeIcon,
     pointTypeLabel: pointTypeLabel,
     migratePointType: migratePointType,

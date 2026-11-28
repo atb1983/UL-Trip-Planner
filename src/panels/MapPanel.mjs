@@ -67,6 +67,24 @@ import {
       + '</svg>';
   }
 
+  /** The ONE stroke glyph for a place type (user request 2026-11-27): read
+   *  from `RouteUiHelpers.pointTypeSvgHtml`, the catalog the saved-places rail
+   *  reads too, so a water source cannot look like a droplet here and a pin
+   *  there. Falls back to the neutral marker only if the shared module is
+   *  missing (classic harness). */
+  function _mpTypeSvg(key, size) {
+    var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (RU && typeof RU.pointTypeSvgHtml === 'function') {
+      var html = RU.pointTypeSvgHtml(key, size || 14);
+      if (html) return html;
+    }
+    var px = Number(size) || 14;
+    return '<svg viewBox="0 0 24 24" width="' + px + '" height="' + px + '" fill="none" stroke="currentColor"'
+      + ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"></path>'
+      + '<circle cx="12" cy="11" r="2"></circle></svg>';
+  }
+
   function _mpSvg(name, fallback) {
     var b = 'class="ul-ico-svg mp-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"';
     var p = {
@@ -1098,10 +1116,17 @@ import {
       var types = _pointTypes();
       for (var p = 0; p < types.length; p++) {
         if (types[p].key === wp.pointType) {
-          return { icon: types[p].icon, label: _t(types[p].labelKey, wp.pointType) };
+          return {
+            icon: types[p].icon,
+            // `svg` is what every surface DRAWS now; `icon` stays for the
+            // tooltip's text fallback and for older stored screenshots.
+            svg: _mpTypeSvg(types[p].key, 14),
+            tint: types[p].tint || '#94a3b8',
+            label: _t(types[p].labelKey, wp.pointType)
+          };
         }
       }
-      return { icon: '📍', label: String(wp.pointType) };
+      return { icon: '📍', svg: _mpTypeSvg('', 14), tint: '#94a3b8', label: String(wp.pointType) };
     }
     if (wp.customPointType && String(wp.customPointType).trim()) {
       return { icon: '✏️', label: String(wp.customPointType).trim() };
@@ -1615,12 +1640,19 @@ import {
       + '<span class="mp-wp-type-opt-ico" aria-hidden="true">—</span>'
       + '<span class="mp-wp-type-opt-label">' + _escM(_t('panel.map.pointTypeNone', 'None')) + '</span>'
       + '</button>';
-    var typeCatalog = _pointTypes();
+    // The SAME catalog, in the SAME order and with the SAME stroke art the saved
+    // places use (user request 2026-11-27: "unify... one source of truth"):
+    // alphabetical by the reader's label, each option in its type's tint.
+    var typeCatalog = _pointTypes().slice().sort(function (a, b) {
+      var al = String(_t(a.labelKey, a.key)).toLowerCase();
+      var bl = String(_t(b.labelKey, b.key)).toLowerCase();
+      return al < bl ? -1 : (al > bl ? 1 : 0);
+    });
     for (var p = 0; p < typeCatalog.length; p++) {
       var pt = typeCatalog[p];
       var active = !!cur && pt.key === cur;
       h += '<button type="button" class="mp-wp-type-opt' + (active ? ' active' : '') + '" data-point-type-key="' + pt.key + '" role="radio" aria-checked="' + (active ? 'true' : 'false') + '" title="' + _escM(_t(pt.labelKey, pt.key)) + '">'
-        + '<span class="mp-wp-type-opt-ico" aria-hidden="true">' + pt.icon + '</span>'
+        + '<span class="mp-wp-type-opt-ico" aria-hidden="true" style="color:' + _escM(pt.tint || '#94a3b8') + '">' + _mpTypeSvg(pt.key, 16) + '</span>'
         + '<span class="mp-wp-type-opt-label">' + _escM(_t(pt.labelKey, pt.key)) + '</span>'
         + '</button>';
     }
@@ -4191,7 +4223,11 @@ import {
         : (isLastWp ? _t('panel.map.destinationWaypoint', 'Destination')
           : (_t('panel.map.waypointLabel', 'Waypoint') + ' ' + markerNum));
       var roleIcon = isFirstWp ? _mpStartGlyph(16) : (isLastWp ? '🏁' : null);
-      var markerIcon = roleIcon || (ptInfo ? ptInfo.icon : null);
+      // A typed waypoint draws its type's STROKE glyph and takes its type's
+      // tint (user request 2026-11-27), so the chip's colour and its glyph come
+      // from the same catalog entry the type picker and the places rail read.
+      var markerIcon = roleIcon || (ptInfo ? ptInfo.svg : null);
+      var markerColor = (!roleIcon && ptInfo && ptInfo.tint) ? ptInfo.tint : color;
       var wpLabel = wp.name || roleLabel;
       // Captioned label body from the SHARED builder (mapLeaflet.js) — the
       // Saved Routes preview renders the same label from the same definition,
@@ -4221,7 +4257,7 @@ import {
       });
       // Label is tap/hover-only (user request): a pinned chip sat over the map
       // next to every marker.
-      var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, markerNum, color, markerIcon, markerTip, { permanent: false, direction: 'top', offset: [0, -10] });
+      var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, markerNum, markerColor, markerIcon, markerTip, { permanent: false, direction: 'top', offset: [0, -10] });
       marker._mpWpIdx = wpOrigIdx;  // ORIGINAL waypoints index for right-click delete (visible array is filtered)
       // Click on an EXISTING waypoint marker → highlight that waypoint in the
       // sidebar list so it can be edited (rename/type), instead of letting the
