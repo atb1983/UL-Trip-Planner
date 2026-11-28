@@ -1883,13 +1883,14 @@ async function runTests() {
       'the waypoint loop iterates the declared wps (no bare wps reference)');
   });
 
-  await tester.group('SavedRoutesPanel: preview map marks the first waypoint with the expand glyph', (t) => {
-    // User request: the detail map preview's first waypoint renders the expand
-    // (fit-to-route) glyph instead of the numbered badge, so the route start is
-    // identifiable at a glance. Every other marker keeps its number, and the
+  await tester.group('SavedRoutesPanel: preview map marks the first waypoint with the start glyph', (t) => {
+    // The detail map preview's first waypoint renders a START PENNANT instead of
+    // the numbered badge, so the route start is identifiable at a glance. It
+    // used to borrow the expand (fit-to-route) arrows, which read as "maximise"
+    // (user report 2026-11-28). Every other marker keeps its number, and the
     // glyph is not applied to the draw-mode or list-preview markers.
-    t.assert(/function _previewFirstWpIcon\(\)[\s\S]*?window\.mapLeaflet\.expandIconSvg\(\{ stroke: '#0b0f19' \}\)/.test(mjsSrc),
-      'the preview borrows the shared mapLeaflet expand glyph (MapView\'s fit icon)');
+    t.assert(/function _previewFirstWpIcon\(\)[\s\S]*?window\.mapLeaflet\.startIconSvg\(\{ stroke: '#0b0f19' \}\)/.test(mjsSrc),
+      'the preview borrows the shared mapLeaflet start glyph (the Map panel\'s pennant)');
     t.assert(mjsSrc.indexOf('<path d="M16 3h5v5') === -1,
       'the panel keeps NO local copy of the glyph path (single definition in mapLeaflet)');
     t.assert(/makeWaypointMarker\([\s\S]{0,160}?isFirst \? _previewFirstWpIcon\(\) : null/.test(mjsSrc),

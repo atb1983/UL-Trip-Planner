@@ -3087,17 +3087,17 @@
     }, 50);
   }
 
-  // First waypoint of the detail map preview (user request): the shared
-  // expand-arrows glyph (mapLeaflet.expandIconSvg — the SAME definition
-  // MapView's fit-to-route button renders) in place of the numbered badge, so
-  // the route start reads at a glance. The ink matches the badge it replaces
-  // (#0b0f19 text on the coloured chip); the chip keeps the first-waypoint
-  // green via makeWaypointMarker's colour argument. Returns null when the map
-  // helper is absent — the caller then falls back to the numbered badge.
+  // First waypoint of the detail map preview: a START PENNANT (user report
+  // 2026-11-28: the chip showed the expand arrows, which say "maximise", not
+  // "this is where the route begins"). mapLeaflet.startIconSvg is the shared
+  // definition the Map panel draws too. The ink matches the badge it replaces
+  // (#0b0f19 on the coloured chip); the chip keeps the first-waypoint green via
+  // makeWaypointMarker's colour argument. Returns null when the map helper is
+  // absent — the caller then falls back to the numbered badge.
   function _previewFirstWpIcon() {
     if (typeof window === 'undefined' || !window.mapLeaflet
-      || typeof window.mapLeaflet.expandIconSvg !== 'function') return null;
-    return window.mapLeaflet.expandIconSvg({ stroke: '#0b0f19' });
+      || typeof window.mapLeaflet.startIconSvg !== 'function') return null;
+    return window.mapLeaflet.startIconSvg({ stroke: '#0b0f19' });
   }
 
   // Captioned label for a preview marker (user request: tapping a saved-route
