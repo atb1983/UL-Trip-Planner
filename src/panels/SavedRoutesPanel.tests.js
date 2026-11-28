@@ -2341,11 +2341,17 @@ async function runTests() {
       'the trigger declares the popover it opens');
     t.assert(/aria-label="Actions for Spring"/.test(html),
       'and names the place it acts on');
-    t.assert(/_openPoiMenu\(triggerEl, id\)[\s\S]{0,2400}?_poiMenuItemHtml\('show'[\s\S]{0,600}?_poiMenuItemHtml\('rename'[\s\S]{0,600}?_poiMenuItemHtml\('delete'/.test(mjsSrc)
+    t.assert(/_openPoiMenu\(triggerEl, id\)[\s\S]{0,3200}?_poiMenuItemHtml\('show'[\s\S]{0,600}?_poiMenuItemHtml\('rename'[\s\S]{0,600}?_poiMenuItemHtml\('export'[\s\S]{0,600}?_poiMenuItemHtml\('import'[\s\S]{0,600}?_poiMenuItemHtml\('delete'/.test(mjsSrc)
       && /function _runPoiAction\(/.test(mjsSrc)
       && /if \(action === 'show'\)/.test(mjsSrc)
       && /action === 'delete'\) _deletePoi\(slotEl, id\)/.test(mjsSrc),
-      'the popover holds show / rename / delete and runs the same handlers');
+      'the popover holds show / rename / export / import / delete and runs the same handlers');
+    // Both file doors open a CARD, not a picker (user request 2026-11-27).
+    t.assert(mjsSrc.indexOf("_openPoiFileCard(action, cardPoi)") !== -1
+      && mjsSrc.indexOf('function _openPoiFileCard(kind, poi)') !== -1
+      && mjsSrc.indexOf("wrap.className = 'sr-card-overlay'") !== -1
+      && mjsSrc.indexOf('isExport) _exportPois(); else _importPois();') !== -1,
+      'export/import open the file card, whose CTA runs the same handlers');
     t.assert(/aria-label="' \+ _esc\(aria\)/.test(mjsSrc)
       && /'panel.savedRoutes.poiShowAria', 'Show \{name\} on the map'/.test(mjsSrc),
       'each door is announced with the place\u2019s name');

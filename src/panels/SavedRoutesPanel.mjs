@@ -2146,6 +2146,81 @@
     _poiMenuTrigger = null;
   }
   /** One door of the place's menu, rendered with its own stroke glyph + tint. */
+  /** THE FILE CARDS (user request 2026-11-27: "add an import and export feature
+   *  that also shows that export or import cards"). Same `.sr-export-card`
+   *  vocabulary the route export uses, so the two read as one family: the
+   *  numbers first, then what the file will contain, then the one button that
+   *  does it. Built on <body> and closed by ✕, Escape or a backdrop press. */
+  function _poiCardRow(label, value) {
+    return '<div class="sr-export-stat"><span class="sr-export-stat-lbl">' + _esc(label) + '</span>'
+      + '<span class="sr-export-stat-val">' + _esc(String(value)) + '</span></div>';
+  }
+
+  function _closePoiFileCard() {
+    var el = (typeof document !== 'undefined') ? document.getElementById('sr-poi-file-card') : null;
+    if (!el) return;
+    if (el._srKeyHandler) { try { document.removeEventListener('keydown', el._srKeyHandler); } catch (_) {} }
+    if (el.parentNode) el.parentNode.removeChild(el);
+  }
+
+  function _openPoiFileCard(kind, poi) {
+    if (typeof document === 'undefined' || !document.body) return false;
+    _closePoiFileCard();
+    var pois = _savedPois();
+    var typing = (!poi.pointType && !(poi.customPointType && String(poi.customPointType).trim()))
+      ? _t('panel.savedRoutes.poiTypeNone', 'No type') : _poiTabTypeLabel(poi);
+    var dist = _poiDistanceFromBase(poi);
+    var isExport = kind === 'export';
+    var title = isExport
+      ? _t('panel.savedRoutes.poiExportTitle', 'Export places')
+      : _t('panel.savedRoutes.poiImportTitle', 'Import places');
+    var sub = isExport
+      ? _t('panel.savedRoutes.poiExportSub', 'This is what will be exported:')
+      : _t('panel.savedRoutes.poiImportSub', 'Places are matched by name and coordinates, so importing twice does not duplicate them.');
+    var stats = isExport
+      ? _poiCardRow(_t('panel.savedRoutes.poiCardName', 'Name'), poi.name || _t('panel.savedRoutes.poiUntitled', 'Saved place'))
+        + _poiCardRow(_t('panel.savedRoutes.poiCardType', 'Type'), typing)
+        + _poiCardRow(_t('panel.savedRoutes.poiCardCoords', 'Coordinates'), (isFinite(Number(poi.lat)) && isFinite(Number(poi.lon)))
+          ? (Math.round(Number(poi.lat) * 1e5) / 1e5) + ', ' + (Math.round(Number(poi.lon) * 1e5) / 1e5) : '\u2014')
+        + _poiCardRow(_t('panel.savedRoutes.poiCardDist', 'From your base'), dist || '\u2014')
+        + _poiCardRow(_t('panel.savedRoutes.poiCardCount', 'Places in the file'), String(pois.length))
+      : _poiCardRow(_t('panel.savedRoutes.poiCardFormats', 'Formats'), 'GeoJSON \u00b7 GPX')
+        + _poiCardRow(_t('panel.savedRoutes.poiCardCount', 'Places in the file'), _t('panel.savedRoutes.poiCardCountAny', 'Every place it finds'))
+        + _poiCardRow(_t('panel.savedRoutes.poiCardSaved', 'Already saved'), String(pois.length));
+    var goLbl = isExport
+      ? _t('panel.savedRoutes.poiExportGo', 'Export')
+      : _t('panel.savedRoutes.poiImportGo', 'Choose a file');
+    var wrap = document.createElement('div');
+    wrap.id = 'sr-poi-file-card';
+    wrap.className = 'sr-card-overlay';
+    wrap.innerHTML = '<div class="sr-export-card" role="dialog" aria-modal="true" aria-label="' + _esc(title) + '">'
+      + '<button type="button" class="sr-card-close" data-sr-card-close aria-label="' + _esc(_t('panel.savedRoutes.poiCardClose', 'Close')) + '">\u2715</button>'
+      + '<div class="sr-export-card-ico" aria-hidden="true">' + (isExport ? '\uD83D\uDCE4' : '\uD83D\uDCE5') + '</div>'
+      + '<div class="sr-export-card-title">' + _esc(title) + '</div>'
+      + '<div class="sr-export-card-sub">' + _esc(sub) + '</div>'
+      + '<div class="sr-export-stats">' + stats + '</div>'
+      + '<div class="sr-export-actions">'
+        + '<button type="button" class="ul-cta ul-cta--ghost" data-sr-card-close>' + _esc(_t('panel.savedRoutes.poiCardCancel', 'Cancel')) + '</button>'
+        + '<button type="button" class="ul-cta ul-cta--primary" id="sr-poi-file-go">' + _esc(goLbl) + '</button>'
+      + '</div></div>';
+    document.body.appendChild(wrap);
+    var keyHandler = function (e) { if (e && e.key === 'Escape') _closePoiFileCard(); };
+    wrap._srKeyHandler = keyHandler;
+    document.addEventListener('keydown', keyHandler);
+    wrap.addEventListener('click', function (e) {
+      var t = e && e.target;
+      if (t === wrap) { _closePoiFileCard(); return; }
+      if (t && t.closest && t.closest('[data-sr-card-close]')) { _closePoiFileCard(); return; }
+      if (t && t.closest && t.closest('#sr-poi-file-go')) {
+        _closePoiFileCard();
+        if (isExport) _exportPois(); else _importPois();
+      }
+    });
+    var go = wrap.querySelector('#sr-poi-file-go');
+    if (go && typeof go.focus === 'function') { try { go.focus(); } catch (_) {} }
+    return true;
+  }
+
   function _poiMenuItemHtml(action, icon, tint, labelKey, fallback, ariaKey, ariaFallback, shown, idEsc, danger) {
     var title = _t(labelKey, fallback);
     var aria = _t(ariaKey, ariaFallback).replace('{name}', shown);
@@ -2176,6 +2251,16 @@
       + _poiMenuItemHtml('rename', 'edit', 'warning',
         'panel.savedRoutes.poiRename', 'Rename',
         'panel.savedRoutes.poiRenameAria', 'Rename {name}', shown, idEsc, false)
+      // The library's file doors, here too (user request 2026-11-27): a place's
+      // menu is where the user looks for "something about my places", and both
+      // open a CARD that says what will be written or read before it happens.
+      + '<div class="sr-poi-menu-divider" role="separator"></div>'
+      + _poiMenuItemHtml('export', 'download', 'info',
+        'panel.savedRoutes.poiExport', 'Export places',
+        'panel.savedRoutes.poiExportAria', 'Export your saved places to a file', shown, idEsc, false)
+      + _poiMenuItemHtml('import', 'upload', 'info',
+        'panel.savedRoutes.poiImport', 'Import places',
+        'panel.savedRoutes.poiImportAria', 'Import saved places from a file', shown, idEsc, false)
       + '<div class="sr-poi-menu-divider" role="separator"></div>'
       + _poiMenuItemHtml('delete', 'trash', 'critical',
         'panel.savedRoutes.poiDelete', 'Delete',
@@ -2203,6 +2288,13 @@
   function _runPoiAction(action, id) {
     if (!action || !id) return;
     var slotEl = _slotEl;
+    if (action === 'export' || action === 'import') {
+      // Both open a CARD, not a picker: the user sees what the file will hold
+      // (or what the file will be matched against) before anything is written.
+      var cardPoi = _poiById(id) || { id: id, name: '' };
+      _openPoiFileCard(action, cardPoi);
+      return;
+    }
     if (action === 'show') {
       var poi = _poiById(id);
       if (poi && !_showPoiOnMap(poi)) {
