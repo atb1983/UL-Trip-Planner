@@ -775,21 +775,30 @@ const ALIASES = [
   // subs` must resolve it instead of falling back to the raw label (which is
   // what made the new category's own descriptor unreachable by its own id).
   { re: /^backpack/i, key: 'Backpack' },
+  { re: /^mochila/i, key: 'Backpack' },
   { re: /^cloth/i, key: 'Clothing' },
+  { re: /^ropa/i, key: 'Clothing' },
   { re: /^comp/i, key: 'Companion' },
   { re: /^dog/i, key: 'Companion' },
   { re: /^pet/i, key: 'Companion' },
+  { re: /^compa[ñn]ero/i, key: 'Companion' },
   { re: /^shelter/i, key: 'Shelter' },
   { re: /^tent/i, key: 'Shelter' },
+  { re: /^refugio/i, key: 'Shelter' },
   { re: /^sleep/i, key: 'Sleep' },
+  { re: /^dormir/i, key: 'Sleep' },
   { re: /^nutr/i, key: 'Cook & Hydration' },
   { re: /^cook/i, key: 'Cook & Hydration' },
   { re: /^food/i, key: 'Cook & Hydration' },
   { re: /^hydr/i, key: 'Cook & Hydration' },
+  { re: /^cocina/i, key: 'Cook & Hydration' },
+  { re: /^hidrat/i, key: 'Cook & Hydration' },
   { re: /^essent/i, key: 'Essentials' },
+  { re: /^esencial/i, key: 'Essentials' },
   { re: /^gear/i, key: 'Essentials' },
   { re: /^med/i, key: 'Essentials' },
   { re: /^other/i, key: 'Other' },
+  { re: /^otro/i, key: 'Other' },
 ];
 
 /** Strip a leading numeric prefix + emoji + punctuation from a raw label so
