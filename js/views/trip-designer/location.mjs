@@ -923,10 +923,20 @@ globalThis.tdOpenRoadmapMenu = function tdOpenRoadmapMenu(canvasEl, node, step) 
   var rect = (typeof node.getBoundingClientRect === 'function') ? node.getBoundingClientRect() : null;
   if (rect) {
     var vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 360;
+    var vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 640;
+    var margin = 8;
+    var menuW = (menu.offsetWidth || menu.getBoundingClientRect().width || 176);
+    var menuH = (menu.offsetHeight || menu.getBoundingClientRect().height || 200);
     var left = rect.left + rect.width / 2;
-    left = Math.max(96, Math.min(left, vw - 96));
+    var half = menuW / 2;
+    left = Math.max(margin + half, Math.min(left, vw - margin - half));
+    var top = rect.bottom + 6;
+    if (top + menuH > vh - margin && rect.top - 6 - menuH >= margin) {
+      top = rect.top - 6 - menuH;
+    }
+    top = Math.max(margin, Math.min(top, vh - margin - menuH));
     menu.style.left = left + 'px';
-    menu.style.top = (rect.bottom + 6) + 'px';
+    menu.style.top = top + 'px';
   }
   var first = menu.querySelector('.td-roadmap-menu-item');
   if (first && typeof first.focus === 'function') { try { first.focus(); } catch (_) { /* no focus */ } }
