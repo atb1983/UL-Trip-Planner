@@ -2704,6 +2704,18 @@ async function runTests() {
   // waypoint's zoom 13 alone.
   t.assert(/if \(_focusPois\.length\) \{[\s\S]*?fitBounds\(\[\[minLa, minLo\], \[maxLa, maxLo\]\], \{ padding: \[30, 30\], maxZoom: 15 \}\)[\s\S]*?\} else if \(_panelState\.waypoints\.length === 1\)/.test(mpBootSrc),
     'focus places frame the open view together with the waypoints, before the single-waypoint fallback');
+  // ONE pointed place is the frame (user report 2026-11-28: a place row's
+  // "Mostrar en el mapa" opened the map, but on the route — the place it named
+  // sat off to one side). The centring lives in the SHARED fit so the
+  // sheet-settle refit and the sidebar toggle cannot slide it back off screen,
+  // and it uses the rail preview's own zoom so both maps agree. Several pointed
+  // places keep the fit-all behaviour above (the nearby-trails request).
+  t.assert(/function _centerFocusedPoi\(\) \{[\s\S]*?if \(_focusPois\.length !== 1\) return false;[\s\S]*?setView\(\[fp\.lat, fp\.lon\], 15\)/.test(mpBootSrc),
+    'a single pointed place is centred at the rail preview\'s zoom 15 (several keep fit-all)');
+  t.assert(/function _fitMapToRoute\(\) \{[\s\S]*?_centerFocusedPoi\(\)\) return;[\s\S]*?var target = mi\._mpRoute \|\| mi\._mpWpGroup/.test(mpBootSrc),
+    'the shared fit centres that place instead of the route, so every later refit stays on it');
+  t.assert(/var _fitToWaypoints = function \(\) \{[\s\S]*?_centerFocusedPoi\(\)\) return;[\s\S]*?if \(_focusPois\.length\) \{/.test(mpBootSrc),
+    'and a viewer whose route has no geometry gets the same single-place frame');
 
   // Inactive "+ Add Waypoint" button guides the user (user request): when no
   // waypoint is selected the button is greyed out, and clicking it must NOT
