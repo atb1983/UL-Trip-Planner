@@ -10988,11 +10988,14 @@ function atTimelineHostClick(ev) {
       // the intake total takes back exactly what it added.
       var undoBits = /^advice-([A-Za-z]+)-(\d+)-(\d+)$/.exec(String(undoKey));
       var undoMl = (undoBits && undoBits[1] === 'water') ? Number(undoBits[3]) || 0 : 0;
+      // The undo takes the record back from the day it was written to.
+      var undoDayISO = String((undoCta.getAttribute && undoCta.getAttribute('data-at-tl-undo-day')) || '')
+        || atTimelineTodayISO();
       var undone = null;
       if (undoKey && undoStore && typeof undoStore.logConsumption === 'function') {
         try {
           undone = undoStore.logConsumption({
-            dateISO: atTimelineTodayISO(),
+            dateISO: undoDayISO,
             itemName: undoKey,
             amountMl: undoMl,
             underName: undoWhat,
@@ -11042,10 +11045,14 @@ function atTimelineHostClick(ev) {
         var intakeBits = /^advice-([A-Za-z]+)-(\d+)-(\d+)$/.exec(String(intakeKey));
         var intakeKind = intakeBits ? intakeBits[1] : '';
         var intakeMl = (intakeBits && intakeKind === 'water') ? Number(intakeBits[3]) || 0 : 0;
+        // THE ROW'S DAY, not today's (bug 2026-11-28): a log landed on the wrong
+        // calendar day whenever the list held more than one.
+        var intakeDayISO = String((intakeBtn.getAttribute && intakeBtn.getAttribute('data-at-tl-day')) || '')
+          || atTimelineTodayISO();
         var logged = null;
         try {
           logged = intakeStore.logConsumption({
-            dateISO: atTimelineTodayISO(),
+            dateISO: intakeDayISO,
             itemName: intakeKey,
             amountMl: intakeMl,
             underName: intakeText || intakeKey,
@@ -11132,11 +11139,22 @@ function atTimelineHostClick(ev) {
 }
 
 /** Today's local calendar date (`YYYY-MM-DD`) — the consumption document's key. */
-function atTimelineTodayISO() {
+// THE DAY A ROW BELONGS TO (bug 2026-11-28). Advice flags are stored per
+// calendar day, and a multi-day trip's log holds rows from more than one of them
+// (the list draws a rule wherever the day changes). Reading and writing every
+// row against TODAY meant an advice logged yesterday was invisible today — the
+// row came back unlogged, and pressing it wrote a false record into today's map.
+// A row's day is its own stamp's day; "today" is just the helper's default.
+function atTimelineDayISO(ms) {
   try {
-    var d = new Date();
+    var d = new Date((ms === null || ms === undefined) ? Date.now() : Number(ms));
+    if (isNaN(d.getTime())) return '';
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   } catch (_) { return ''; }
+}
+
+function atTimelineTodayISO() {
+  return atTimelineDayISO(Date.now());
 }
 
 function atTimelineClock(ms) {
@@ -12269,6 +12287,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var adviceLogKey = '';
       var adviceDone = false;
       var adviceLoggedAt = 0;
+      var adviceDayISO = atTimelineDayISO(row.at) || atTimelineTodayISO();
       if (row.kind === 'intakeAdvice' && tripHasStarted) {
         var av = row.vars || {};
         adviceLogKey = 'advice-' + String(av.kind || 'intake') + '-' + String(Number(row.at) || 0)
@@ -12276,11 +12295,11 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         try {
           var adviceStore = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
           if (adviceStore && typeof adviceStore.getConsumption === 'function') {
-            var adviceDay = adviceStore.getConsumption(atTimelineTodayISO()) || {};
+            var adviceDay = adviceStore.getConsumption(adviceDayISO) || {};
             adviceDone = adviceDay[adviceLogKey] === true;
           }
           if (adviceDone && adviceStore && typeof adviceStore.getConsumedAt === 'function') {
-            adviceLoggedAt = Number(adviceStore.getConsumedAt(atTimelineTodayISO(), adviceLogKey)) || 0;
+            adviceLoggedAt = Number(adviceStore.getConsumedAt(adviceDayISO, adviceLogKey)) || 0;
           }
         } catch (_) { adviceDone = false; adviceLoggedAt = 0; }
       }
@@ -12433,6 +12452,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             + ' data-at-tl-at="' + Number(row.at) + '"'
             + ' data-at-tl-kind="' + row.kind + '" data-at-tl-cat="' + (row.cat || 'plan') + '"'
             + ' data-at-tl-intake="' + escapeHtml(adviceLogKey) + '"'
+            // The day the row belongs to: the flag is per-day, so the press must
+            // land on the row's day, not on whatever day it is now.
+            + ' data-at-tl-day="' + escapeHtml(adviceDayISO) + '"'
             // WHAT IT LOGS, stated by the builder (bug 2026-11-28: the press
             // scraped `.at-tl-text`, so logging a MISSED row wrote the badge
             // word into the intake journal — "Omitido Come Frutos secos…").
@@ -12513,6 +12535,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         // nothing while the flag still flipped off, leaving the drink in the
         // day's total. Same string on both halves, or the inverse is a half-write.
         ctaAttr = ' data-at-tl-undo-intake="' + escapeHtml(adviceLogKey) + '"'
+          + ' data-at-tl-undo-day="' + escapeHtml(adviceDayISO) + '"'
           + ' data-at-tl-undo-what="' + escapeHtml(adviceText || label) + '"';
         ctaLabel = _atT('at.timeline.undoCta', 'Undo');
         ctaHint = _atT('at.timeline.undoIntake', 'Undo logging');
