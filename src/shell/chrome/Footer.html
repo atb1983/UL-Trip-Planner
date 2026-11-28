@@ -785,33 +785,57 @@
     margin-top: 10px !important;
   }
   .footer-gps-dev {
-    margin-top: 12px !important;
-    padding-top: 12px !important;
+    margin-top: 8px !important;
+    padding-top: 8px !important;
     border-top: 1px solid rgba(148, 163, 184, 0.12) !important;
   }
   .footer-gps-dev[hidden] { display: none !important; }
-  .footer-gps-dev .footer-net-mode { margin-top: 10px !important; }
+  .footer-gps-dev .footer-net-mode { margin-top: 8px !important; }
+  /* The disclosure row: one 10px chevron and a 10px label, on a single 28px
+     line. It used to be a text glyph (\25B8) inside a 32px flex row, which the
+     font fallback could paint at a much larger size than the label and which
+     Firefox drew beside its own native marker — the "huge chevron". An SVG is a
+     fixed box whatever font the device resolves. Height is under the 44px touch
+     target on purpose: it is a DEV-only disclosure, and the row is full width. */
   .footer-gps-dev-sum {
     cursor: pointer !important;
     list-style: none !important;
+    -webkit-appearance: none !important;
+    appearance: none !important;
     font-size: 10px !important;
+    line-height: 1 !important;
     font-weight: 800 !important;
     letter-spacing: 0.5px !important;
     text-transform: uppercase !important;
     color: rgba(248, 250, 252, 0.5) !important;
-    min-height: 32px !important;
+    min-height: 28px !important;
+    padding: 0 !important;
     display: flex !important;
     align-items: center !important;
+    gap: 5px !important;
   }
   .footer-gps-dev-sum::-webkit-details-marker { display: none !important; }
-  .footer-gps-dev-sum::before { content: '\25B8' !important; margin-right: 6px !important; }
-  .footer-gps-dev[open] .footer-gps-dev-sum::before { content: '\25BE' !important; }
+  /* Firefox hides its marker through ::marker, not the Chrome pseudo-element:
+     leaving it in place painted a second, unsized triangle next to ours. */
+  .footer-gps-dev-sum::marker { content: '' !important; font-size: 0 !important; }
+  .footer-gps-dev-chev {
+    flex: 0 0 auto !important;
+    display: block !important;
+    width: 10px !important;
+    height: 10px !important;
+    transition: transform 0.15s ease !important;
+  }
+  .footer-gps-dev[open] .footer-gps-dev-chev { transform: rotate(90deg) !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .footer-gps-dev-chev { transition: none !important; }
+  }
+  .footer-gps-dev-sum > span { min-width: 0 !important; }
   .footer-gps-dev-sum:focus-visible {
     outline: 2px solid var(--accent, #06b6d4) !important;
     outline-offset: 2px !important;
   }
   .footer-gps-dev-grid {
-    margin-top: 10px !important;
+    margin-top: 8px !important;
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
     gap: 8px !important;

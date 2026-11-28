@@ -1796,7 +1796,10 @@ function _netSurfaceHtml() {
               </button>
             </div>
             <details class="footer-gps-dev" data-gps-dev-tools=""${_isDevUser() ? '' : ' hidden'}>
-              <summary class="footer-gps-dev-sum">${esc(netT('shell.gps.devTools', 'Developer tools'))}</summary>
+              <summary class="footer-gps-dev-sum">\
+                <svg class="footer-gps-dev-chev" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 6l6 6-6 6"></path></svg>\
+                <span>${esc(netT('shell.gps.devTools', 'Developer tools'))}</span>\
+              </summary>
               <div class="footer-net-mode">
                 <span class="footer-net-mode-label">${esc(netT('shell.gps.mockSource', 'Location source'))}</span>
                 <div class="footer-net-mode-seg" role="group" aria-label="${esc(netT('shell.gps.mockSource', 'Location source'))}">
