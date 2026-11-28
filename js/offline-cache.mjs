@@ -68,7 +68,11 @@
 // telemetry the build had already silenced and the fix looked like it had not
 // landed (user report: "spamming again I think"). One bump publishes the whole
 // shell at once, which is the only way a mixed module graph never happens.
-var CACHE_VERSION = '2026-11-13a';    // bump: a mixed module graph, not a code defect
+// 2026-11-28a — the on-route HUD landed in three rounds (place chips, ordered
+// stops, live pace). An installed worker kept answering `/js/route-live.mjs`
+// with the FIRST build, so the panel still rendered `Registrar en {name}` and a
+// plain emoji per place while the source had already fixed both (user report).
+var CACHE_VERSION = '2026-11-28a';    // bump: publish the on-route HUD to installed workers
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches
