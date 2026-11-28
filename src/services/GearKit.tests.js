@@ -3181,3 +3181,34 @@ function run() {
 }
 
 run();
+
+// ── Every starter-catalogue row is translatable in BOTH locales ───────────
+// The starter closet is imported under the name the reader SEES, resolved by
+// `suggestNameKey(name)` → `gear.suggest.<slug>`. A catalogue row added
+// without a dict entry is therefore imported in ENGLISH in every locale —
+// which is what left 'Trash Bag Liner', 'Waterproof Pack Cover' and the whole
+// Essentials block in English in a Spanish closet (user report 2026-11-28).
+// The two values must also differ: a Spanish entry that repeats the English
+// text translates nothing.
+(async function catalogueNamesAreTranslatable() {
+  const dictMod = await import('../../js/i18n-dict.mjs');
+  const dict = dictMod.i18nDict || dictMod.default;
+  const k = loadKit();
+  const has = (block, key) => Object.prototype.hasOwnProperty.call(block, key);
+  const missing = [];
+  const untranslated = [];
+  Object.keys(k.SUGGEST).forEach((catKey) => {
+    (k.SUGGEST[catKey] || []).forEach((row) => {
+      const key = k.suggestNameKey(row.name);
+      if (!key) return;
+      if (!has(dict.en, key) || !has(dict.es, key)) { missing.push(row.name + ' → ' + key); return; }
+      if (dict.es[key] === dict.en[key]) untranslated.push(key);
+    });
+  });
+  assert.deepEqual(missing, [],
+    'every catalogue row needs an en AND es gear.suggest.* key, or the starter import stays English: '
+    + missing.join(' | '));
+  assert.deepEqual(untranslated, [],
+    'a Spanish name key must not repeat the English text: ' + untranslated.join(', '));
+  console.log(`GearKit.tests.js → starter catalogue: every row has an en+es name key (${Object.keys(k.SUGGEST).length} categories)`);
+})().catch((err) => { console.error(err); process.exitCode = 1; });

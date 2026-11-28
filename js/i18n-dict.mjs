@@ -6228,6 +6228,24 @@ const TD_ATTR_BRIDGE_DICT = {
     'gear.suggest.daypack-20-25-l': 'Daypack 20–25 L',
     'gear.suggest.running-belt-1-l': 'Running Belt 1 L',
     'gear.suggest.backpack-45-65-l': 'Backpack 45–65 L',
+    // Starter-catalogue rows that were imported under their English name in
+    // EVERY locale because no key existed for them (user report 2026-11-28:
+    // 'Trash Bag Liner', 'Waterproof Pack Cover' and the whole Essentials
+    // block stayed English in a Spanish closet). One key per catalogue name —
+    // `GearKit.suggestNameKey` derives them, and `GearKit.tests.js` fails if a
+    // row is ever added without one.
+    'gear.suggest.softshell': 'Softshell',
+    'gear.suggest.rain-shell': 'Rain Shell',
+    'gear.suggest.waterproof-pack-liner': 'Waterproof Pack Liner',
+    'gear.suggest.waterproof-pack-cover': 'Waterproof Pack Cover',
+    'gear.suggest.trash-bag-liner': 'Trash Bag Liner',
+    'gear.suggest.map-compass': 'Map & Compass',
+    'gear.suggest.mobile-phone': 'Mobile Phone',
+    'gear.suggest.first-aid-kit': 'First Aid Kit',
+    'gear.suggest.headlamp': 'Headlamp',
+    'gear.suggest.repair-kit-tape': 'Repair Kit / Tape',
+    'gear.suggest.sunscreen': 'Sunscreen',
+    'gear.suggest.multi-tool': 'Multi-tool',
     'panel.gearCloset.importing': 'Importing…',
     'panel.gearCloset.importInProgress': 'An import is already running — the closet refreshes when it finishes.',
     'panel.gearCloset.waitImportTitle': 'Waiting for the current import to finish',
@@ -19007,6 +19025,18 @@ const TD_ATTR_BRIDGE_DICT = {
     'gear.suggest.daypack-20-25-l': 'Mochila de día 20–25 L',
     'gear.suggest.running-belt-1-l': 'Cinturón de running 1 L',
     'gear.suggest.backpack-45-65-l': 'Mochila 45–65 L',
+    'gear.suggest.softshell': 'Chaqueta softshell',
+    'gear.suggest.rain-shell': 'Chaqueta de lluvia',
+    'gear.suggest.waterproof-pack-liner': 'Forro impermeable de mochila',
+    'gear.suggest.waterproof-pack-cover': 'Funda impermeable de mochila',
+    'gear.suggest.trash-bag-liner': 'Forro de bolsa de basura',
+    'gear.suggest.map-compass': 'Mapa y brújula',
+    'gear.suggest.mobile-phone': 'Teléfono móvil',
+    'gear.suggest.first-aid-kit': 'Botiquín de primeros auxilios',
+    'gear.suggest.headlamp': 'Frontal',
+    'gear.suggest.repair-kit-tape': 'Kit de reparación / cinta',
+    'gear.suggest.sunscreen': 'Protector solar',
+    'gear.suggest.multi-tool': 'Herramienta multiusos',
     'panel.gearCloset.importing': 'Importando…',
     'panel.gearCloset.importInProgress': 'Ya hay una importación en curso: el armario se actualizará cuando termine.',
     'panel.gearCloset.waitImportTitle': 'Esperando a que termine la importación actual',
