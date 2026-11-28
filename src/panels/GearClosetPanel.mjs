@@ -1484,6 +1484,28 @@
   function _itemCategory(it) {
     return _catLabel((it && (it.category || 'Other')) ? String(it.category).trim() : 'Other');
   }
+  // The canonical CATEGORY KEY ('Clothing', 'Shelter', 'Sleep'…) for MATCHING.
+  // `_itemCategory` is the DISPLAY label, and `_catLabel` translates it, so in
+  // Spanish it answers 'Ropa' / 'Refugio' / 'Sueño'. Anything that compares a
+  // category against the GearKit vocabulary must read this instead: the
+  // coverage matrix, the kit rows and the gap filter all did compare labels,
+  // so a full closet reported 0/8 layers in every band and 0/3 Shelter while
+  // the shelf in front of the owner held a tent, a groundsheet and stakes
+  // (user report 2026-11-28). Goes through GearTaxonomy's alias table (which
+  // already canonicalizes localized and emoji-suffixed labels) so there is no
+  // second copy of that vocabulary here; without the bridge it still strips
+  // the storage chrome ('Clothing 🧥' → 'Clothing').
+  function _itemCatKey(it) {
+    var raw = (it && (it.category || 'Other')) ? String(it.category).trim() : 'Other';
+    var tx = _tax();
+    if (tx && typeof tx.normalizeCategory === 'function') {
+      try {
+        var k = tx.normalizeCategory(raw);
+        if (k) return String(k);
+      } catch (_) { /* fall back to the chrome strip below */ }
+    }
+    return raw.replace(/[^\p{L}& ]/gu, ' ').replace(/\s+/g, ' ').trim() || 'Other';
+  }
   // A recommendation must reason about the WHOLE coverage, not just one
   // shared token. Two shells that both cover 8–11°C are not interchangeable
   // when one also covers <0°C or adds an activity: the heavier one earns its
@@ -1530,7 +1552,7 @@
   // so the gap/redundancy view lines up with the optimizer's matrix columns.
   function _recoLayer(item, GK) {
     if (GK && typeof GK.layerFor === 'function') {
-      var l = GK.layerFor(item, _itemCategory(item));
+      var l = GK.layerFor(item, _itemCatKey(item));
       if (l) return l;
     }
     return '';
@@ -1612,7 +1634,7 @@
     var matched = false;
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
-      if (_itemCategory(it) !== 'Clothing') continue;
+      if (_itemCatKey(it) !== 'Clothing') continue;
       var layer = _recoLayer(it, GK);
       if (!layer) continue;
       if (typeof GK.matchForBandActivity !== 'function' || !GK.matchForBandActivity(it, bandKey, actKey)) continue;
@@ -1724,15 +1746,12 @@
     }
   ];
 
-  // The canonical CATEGORY KEY, not its display label. `_catLabel` answers
-  // 'Shelter ⛺' when the taxonomy bridge is absent (early boot, a vm harness),
-  // and `layerFor` matches exact keys ('Shelter'), so comparing display labels
-  // recognised the category and then resolved none of its roles.
+  // The canonical CATEGORY KEY, not its display label — see `_itemCatKey`.
+  // `layerFor` matches exact keys ('Shelter'), so a translated or
+  // emoji-suffixed label recognised the category and then resolved none of its
+  // roles (and under a Spanish UI it did not recognise the category at all).
   function _recoCatKey(it) {
-    return String(_itemCategory(it) || '')
-      .replace(/[^\p{L}& ]/gu, ' ')
-      .replace(/\s+/g, ' ')
-      .trim();
+    return _itemCatKey(it);
   }
 
   function _recoKitCoverage(items, GK) {
@@ -1897,7 +1916,7 @@
     for (var i = 0; i < n; i++) {
       var nm = _normItemName(items[i].name || items[i].item || '');
       if (!nm || !hasWeight(items[i])) continue;
-      nm = _itemCategory(items[i]) + '|' + nm;
+      nm = _itemCatKey(items[i]) + '|' + nm;
       (byNorm[nm] = byNorm[nm] || []).push(i);
     }
     var nk = Object.keys(byNorm);
@@ -1922,7 +1941,7 @@
       var sub = _recoSubKey(items[r]);
       var sig = _recoTypeSig(items[r]);
       if (!sub || !sig) continue;
-      var role = _itemCategory(items[r]) + '|' + sub + '|' + sig;
+      var role = _itemCatKey(items[r]) + '|' + sub + '|' + sig;
       (byRole[role] = byRole[role] || []).push(r);
     }
     var rk = Object.keys(byRole);
@@ -1987,7 +2006,7 @@
     // none, the matrix is all gaps and a "0% coverage" pill would mislead.
     var hasClothing = false;
     for (var hc = 0; hc < list.length; hc++) {
-      if (_itemCategory(list[hc]).indexOf('Clothing') === 0) { hasClothing = true; break; }
+      if (_itemCatKey(list[hc]) === 'Clothing') { hasClothing = true; break; }
     }
 
     // Findings row for "Closet at a glance": one pill per concern. Split the
@@ -6867,10 +6886,9 @@
     var rows = cov && cov.rows ? cov.rows : [];
     for (var i = 0; i < items2.length; i++) {
       var it = items2[i];
-      // Category prefix match (not exact): the canonical label normalizes
-      // 'Clothing 🧥' → 'Clothing', but without GearTaxonomy the raw emoji
-      // string survives, so compare the leading word.
-      if (_itemCategory(it).indexOf('Clothing') !== 0) continue;
+      // Canonical key, never the display label: `_itemCategory` is translated
+      // under a non-English UI, which made this filter match nothing.
+      if (_itemCatKey(it) !== 'Clothing') continue;
       if (key === 'coverage') { set[_recoItemKey(it, i)] = true; continue; }
       if (key === 'gaps') {
         for (var r = 0; r < rows.length; r++) {

@@ -7223,6 +7223,103 @@ async function runTests() {
     t.assert(gcWin.document.body.querySelectorAll('#gcr-overlay').length === 0, 'modal closes after select-in-closet');
   });
 
+  // ─── GearClosetPanel recommendations match on the CATEGORY KEY ─────────
+  // User report 2026-11-28 (Spanish UI): the dialog said every Clothing layer
+  // and every Shelter/Sleep role were missing while the closet in front of the
+  // owner held a tent, a groundsheet, stakes, a base layer, trousers, boots,
+  // socks, a hat, gloves, a shell and a puffy — 111 items, 29.1 kg. The
+  // matchers compared against `_itemCategory`, the DISPLAY label, which is
+  // translated ('Ropa' / 'Refugio' / 'Sueño'), against GearKit's canonical
+  // keys ('Clothing' / 'Shelter' / 'Sleep'), so nothing ever matched.
+  await tester.group('GearClosetPanel: recommendations match categories by canonical key, not the localized label', (t) => {
+    const esLabel = (key, fallback) => {
+      const m = /breakdown\.cat\.([a-z]+)$/.exec(String(key || ''));
+      const dict = { clothing: 'Ropa', shelter: 'Refugio', sleep: 'Sueño', companion: 'Compañero' };
+      if (m && dict[m[1]]) return dict[m[1]];
+      return fallback == null ? '' : fallback;
+    };
+    const items = [
+      { id: '0', name: 'Merino Base', weight: 150, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: '1', name: 'Trail Pants', weight: 260, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: '2', name: 'Hiking Boots', weight: 520, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shoes', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: '3', name: 'Merino Socks', weight: 60, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: '4', name: 'Warm Beanie', weight: 45, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Head', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: '5', name: 'Liner Gloves', weight: 35, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Gloves', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: '6', name: 'Rain Shell', weight: 250, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: '7', name: 'Puffy Jacket', weight: 450, category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Static', bestForTemp: 'any', bestForActivity: 'any' },
+      { id: '8', name: 'Tent', weight: 1500, category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Tent' },
+      { id: '9', name: 'Bajera', weight: 120, category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Groundsheet' },
+      { id: '10', name: 'Piquetas', weight: 60, category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Stakes' },
+      { id: '11', name: 'Saco', weight: 800, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag' },
+      { id: '12', name: 'Aislante', weight: 340, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Pad' },
+    ];
+    const gcWin = loadPanel('GearClosetPanel.mjs', { cachedGearItems: items, globalT: esLabel });
+    const gcObj = gcWin.GearClosetPanel;
+    const GK = gcWin.GearKit;
+
+    // Guard the fixture: the labels really ARE Spanish in this run (if this
+    // ever stops holding, the test would pass for the wrong reason).
+    const slotEl = gcWin.document.createElement('div');
+    gcWin.document.body.appendChild(slotEl);
+    gcObj.mount(slotEl);
+    t.assert(gcWin.document.body.querySelectorAll('.gc-table-row[data-cat="Ropa"]').length > 0
+      && gcWin.document.body.querySelectorAll('.gc-table-row[data-cat="Refugio"]').length > 0,
+      'closet rows render the LOCALIZED category label (Ropa / Refugio), which is what the report used to match against');
+
+    const compute = gcObj._recoCompute(items, GK);
+
+    // The matrix must recognise the wardrobe: a 1–4°C hiking cell with every
+    // layer owned is not an all-gap cell.
+    const row = (compute.coverage.rows || []).find((r) => r.band.key === 'range2_5');
+    const cell = row && row.cells.find((c) => c.act === 'hiking');
+    t.assert(!!cell && cell.state !== 'gap' && parseInt(cell.frac, 10) >= 5,
+      'Clothing layers are recognized under a Spanish label (cell is not an empty gap); got '
+      + (cell ? cell.state + ' ' + cell.frac : 'no cell'));
+    t.assert(compute.coverage.covered + compute.coverage.partial > 0
+      && compute.coverage.gap < compute.coverage.total,
+      'cells score covered/partial instead of the whole matrix reading "32 celdas con huecos"');
+
+    // Kit rows: the tent + groundsheet + stakes and the bag + pad are on the
+    // shelf, so neither kit may report 0/3 or 0/2.
+    const shelter = (compute.kitCoverage || []).find((k) => k.key === 'Shelter');
+    const sleep = (compute.kitCoverage || []).find((k) => k.key === 'Sleep');
+    t.assert(!!shelter && shelter.have === 3 && shelter.missing.length === 0,
+      'Shelter kit scores 3/3 from a localized-label closet (was 0/3)');
+    t.assert(!!sleep && sleep.have === 2 && sleep.missing.length === 0,
+      'Sleep kit scores 2/2 from a localized-label closet (was 0/2)');
+    t.assert(!compute.gaps.some((g) => g.kind === 'kit'),
+      'no kit gap rows are listed when the closet holds both kits');
+
+    // The findings pill is scoreable because Clothing is detected.
+    t.assert(typeof compute.findings.coveragePct === 'number' && compute.findings.coveragePct > 0,
+      'coverage percentage is computed (Clothing detected) under a non-English UI');
+
+    // A closet whose data was STORED under Spanish category labels must match
+    // through GearTaxonomy's alias table (the real production bridge), never by
+    // comparing the label itself.
+    const storedEs = items.map((it) => Object.assign({}, it, {
+      category: it.category.replace('Clothing', 'Ropa').replace('Shelter', 'Refugio').replace('Sleep', 'Dormir'),
+    }));
+    const esWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: storedEs,
+      globalT: esLabel,
+      // The real shell injects GearTaxonomy before the panel renders; this
+      // stub only carries the seam the panel is required to call.
+      GearTaxonomy: {
+        label: (c) => String(c), color: () => '#38bdf8', subs: () => [],
+        normalizeCategory: (raw) => {
+          const s = String(raw).replace(/\p{Extended_Pictographic}/gu, '').trim();
+          return ({ Ropa: 'Clothing', Refugio: 'Shelter', Dormir: 'Sleep' })[s] || s;
+        },
+      },
+    });
+    const esCompute = esWin.GearClosetPanel._recoCompute(storedEs, esWin.GearKit);
+    const esShelter = (esCompute.kitCoverage || []).find((k) => k.key === 'Shelter');
+    const esSleep = (esCompute.kitCoverage || []).find((k) => k.key === 'Sleep');
+    t.assert(!!esShelter && esShelter.have === 3 && !!esSleep && esSleep.have === 2,
+      'Spanish-STORED categories resolve through GearTaxonomy.normalizeCategory (bridge is consulted)');
+  });
+
   // ─── GearClosetPanel same-role detection needs category + subcategory ──
   // User report: a Dog Bowl, Dog Booties, Dog Fleece Jacket and Dog Pack were
   // all flagged "Same role" because GearKit.layerFor collapses EVERY Companion

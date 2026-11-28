@@ -53,7 +53,9 @@ kept** and the rest are the **sell candidates** (with the weight you'd shed).
 
 Two items are exact duplicates when they share:
 
-- the **same category** (normalized), **and**
+- the **same category** (the canonical KEY — `_itemCatKey`, i.e.
+  `GearTaxonomy.normalizeCategory`, so `Clothing`/`Ropa`/`Clothing 🧥` are one
+  category; never the localized display label), **and**
 - the **same normalized name** (`_normItemName`: case/whitespace/punctuation folded).
 
 Example: `Rain Shell` + `Rain Shell` → keep one, sell the other.
@@ -105,6 +107,7 @@ The rules were tightened after two classes of false positives:
 |---|---|---|
 | Companion gear — a Dog Bowl, Dog Booties, Dog Fleece Jacket and Dog Pack all flagged "same role" | grouped by `GearKit.layerFor`, which collapses **every** Companion item to the single layer `dog` | must share the **same subcategory** (`_recoSubKey`) |
 | Softshell vs Rain Shell flagged "same role, covers the same temps/activity" | grouped by subcategory alone (`gear-detection.mjs` maps both to Clothing `Shell`) | must share the **same detectable type** (`_recoTypeSig`) |
+| Spanish UI: the whole report reported every gap (all 8 bands `0/8 capas`, `Refugio 0/3`, `Sueño 0/2`) while the closet held a tent, groundsheet, stakes, base layer, trousers, boots, socks, hat, gloves, shell and puffy | every matcher compared against `_itemCategory`, the **display** label, which is translated (`Ropa` / `Refugio` / `Sueño`) against GearKit's canonical keys | match on `_itemCatKey` (`GearTaxonomy.normalizeCategory`) — coverage cells, kit rows, gap filter and duplicate grouping all read the KEY |
 
 Product rule (from the user): *"to sell would be having 2 rain shells covering the
 same temperatures and activities."* Different subcategories or different types are
