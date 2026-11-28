@@ -174,15 +174,19 @@ run('labels: durations, distances and the arrival clock', () => {
 });
 
 /* ── markup ───────────────────────────────────────────────────────────── */
-run('markup: every live value has a hook and the HUD is announced', () => {
+run('markup: every live value has a hook, and the current stop is drawn ONCE', () => {
   const t = (k, fb) => fb;   // English fallbacks are the source strings
   const html = routeLiveHudHtml(t);
-  ['elapsed', 'pace', 'eta', 'remaining', 'follow', 'checkin', 'next-name', 'status', 'pois']
+  ['elapsed', 'pace', 'eta', 'remaining', 'follow', 'stops', 'pois', 'undo', 'status']
     .forEach((hook) => assert.ok(html.includes('data-rl-' + hook), 'missing hook ' + hook));
+  // ONE surface for the stop being walked to (user report: the "next stop" card
+  // and row 1 of the list named the same stop and offered two Registrar
+  // buttons).
+  assert.ok(!html.includes('rl-next'), 'no second "next stop" block above the list');
+  assert.ok(!html.includes('data-rl-checkin'), 'no second check-in beside the list');
   assert.ok(html.includes('aria-pressed="false"'), 'follow is a toggle with a state');
   assert.ok(html.includes('aria-live="polite"'), 'check-in result is announced');
   assert.ok(html.includes('role="status"'));
-  assert.ok(/aria-label="Check in at \{name\}"/.test(html), 'the check-in is named by its stop');
 });
 
 run('css: 44px touch targets and a reduced-motion branch', () => {
@@ -206,7 +210,7 @@ run('css: the HUD floats over the MAP only, above Leaflet, off the details strip
 });
 
 /* ── wiring ───────────────────────────────────────────────────────────── */
-run('wiring: Registrar reaches the check-in seam for the NEXT stop', () => {
+run('wiring: the ONE Registrar reaches the check-in seam for the current stop', () => {
   const { root, map } = fakeRoot();
   const calls = [];
   const hud = attachRouteLiveHud({
@@ -216,6 +220,8 @@ run('wiring: Registrar reaches the check-in seam for the NEXT stop', () => {
     getState: () => ({
       waypoints: WAYPOINTS,
       progress: progressStub(),
+      stopIds: ['wp-0', 'wp-1', 'wp-2'],
+      stopNames: ['Salida', 'Miguelturra', 'Ciudad Real'],
       tripStartMs: NOW - 3600000,
       planKm: 5,
       planMin: 100
@@ -225,8 +231,12 @@ run('wiring: Registrar reaches the check-in seam for the NEXT stop', () => {
   });
   assert.ok(hud, 'the HUD mounts');
   assert.strictEqual(map['[data-rl-elapsed]'].textContent, '1 h');
-  assert.strictEqual(map['[data-rl-checkin]'].disabled, false, 'a next stop enables Registrar');
-  map['[data-rl-checkin]'].click();
+  // The row is the only action, and rows are re-painted, so it is delegated:
+  // drive it the way a browser does.
+  const btn = fakeEl('row');
+  btn.getAttribute = (k) => (k === 'data-rl-stop-checkin' ? '1' : null);
+  btn.closest = (sel) => (sel === '[data-rl-stop-checkin]' ? btn : null);
+  root.fire('click', { target: btn });
   assert.strictEqual(calls.length, 1);
   assert.deepStrictEqual(calls[0], { kind: 'stop', index: 1, name: 'Miguelturra' });
   assert.strictEqual(map['[data-rl-status]'].textContent, '✓ Checked in');
@@ -356,13 +366,18 @@ run("status: an action result yields to the walk's own condition", () => {
     getState: () => ({
       waypoints: WAYPOINTS,
       progress: progressStub(),
+      stopIds: ['wp-0', 'wp-1', 'wp-2'],
+      stopNames: ['Salida', 'Miguelturra', 'Ciudad Real'],
       tripStartMs: NOW - 60000
     }),
     onCheckIn: () => ({ ok: true })
   });
   assert.strictEqual(map['[data-rl-status]'].textContent, 'Waiting for a GPS fix…',
     'with no fix the line says so');
-  map['[data-rl-checkin]'].click();
+  const pressRow = fakeEl('row');
+  pressRow.getAttribute = (k) => (k === 'data-rl-stop-checkin' ? '1' : null);
+  pressRow.closest = (sel) => (sel === '[data-rl-stop-checkin]' ? pressRow : null);
+  root.fire('click', { target: pressRow });
   assert.strictEqual(map['[data-rl-status]'].textContent, '✓ Checked in', 'a press is confirmed');
   // The confirmation must not freeze the line: the same mount has to be able to
   // say "waiting for a fix" again, which it could not before the expiry.
@@ -371,6 +386,27 @@ run("status: an action result yields to the walk's own condition", () => {
   assert.strictEqual(map['[data-rl-status]'].textContent, 'Waiting for a GPS fix…',
     'the action result yields after a few seconds');
   hud.destroy();
+});
+
+run('model: an unmeasured pace is not a stopped walk', () => {
+  const base = {
+    waypoints: WAYPOINTS,
+    progress: progressStub({ doneKm: 0 }),
+    nowMs: NOW,
+    tripStartMs: NOW - 60000,
+    planKm: 5,
+    planMin: 100
+  };
+  // GpsTrail says `null` when it has nothing to measure and 0 when the walker is
+  // standing still. Collapsing the two (Number(null) === 0) printed "Stopped" for
+  // a walk just starting and dropped the ETA the plan pace could still give.
+  const unknown = routeLiveModel(Object.assign({ paceKph: null }, base));
+  assert.strictEqual(unknown.paceKph, null, 'nothing measured is NOT zero');
+  assert.strictEqual(unknown.paceFrom, null);
+  assert.ok(unknown.remainingMin > 0, 'and the plan pace still supplies an ETA');
+  const stopped = routeLiveModel(Object.assign({ paceKph: 0 }, base));
+  assert.strictEqual(stopped.paceKph, 0, 'a measured standstill IS zero');
+  assert.strictEqual(stopped.paceFrom, 'gps');
 });
 
 run('model: the caller states the pace, so the HUD and the footer cannot disagree', () => {
@@ -540,13 +576,21 @@ run('stops: the list is numbered, offers ONE check-in and says where the walk is
     onUndo: () => true
   });
   const html = map['[data-rl-stops]'].innerHTML;
-  assert.ok(html.includes('>1<') && html.includes('>2<') && html.includes('>3<'), 'the rows are numbered');
+  // The CURRENT row is the card (arrow instead of a number, distance, arrival),
+  // so it is drawn once and only once.
+  assert.ok(/rl-stop-idx rl-stop-idx--arrow" aria-hidden="true">[^<]+</.test(html),
+    'the current row wears the direction arrow');
+  assert.ok(html.includes('>1<') && html.includes('>3<'),
+    'the numbered rows keep their order numbers (1 done, 3 still ahead)');
+  assert.ok(!html.includes('>2<'),
+    'the row being walked to spends its badge on the arrow, not on a number');
   assert.strictEqual((html.match(/data-rl-stop-checkin=/g) || []).length, 1,
-    'only the stop the walk is standing at can be checked in');
-  assert.strictEqual((html.match(/data-rl-stop-undo=/g) || []).length, 1,
-    'only the last check-in can be taken back');
+    'only the stop the walk is heading to can be checked in');
+  assert.strictEqual((html.match(/data-rl-stop-undo=/g) || []).length, 0,
+    'take-back lives once, under the list, not on a row');
   assert.ok(html.includes('✓ Checked in'), 'a done stop says so');
   assert.ok(html.includes('Heading to'), 'and the current one names where the walk is going');
+  assert.ok(html.includes('arrival in'), 'with when the walker gets there');
   // Pressing the current row logs THAT stop.
   const btn = fakeEl('row');
   btn.getAttribute = (k) => (k === 'data-rl-stop-checkin' ? '1' : null);
