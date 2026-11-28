@@ -7570,7 +7570,7 @@ function atRenderLatestNote() {
   }
   if (notes.length === 0) {
     body.innerHTML = '<div class="empty"><strong>' + _atT('at.journal.emptyTitle', 'No notes yet.') + '</strong> ' + _atT('at.journal.emptyBody', 'Add your first observation from the field above or use the 📓 Journal panel later.') + '</div>';
-    if (time) time.textContent = 'Today';
+    if (time) time.textContent = _atT('at.journal.today', 'Today');
     return;
   }
   const latest = notes[notes.length - 1];
@@ -7811,25 +7811,25 @@ function atSyncCanvasHeadLock(canvas) {
       if (typeof designerBtn.classList !== 'undefined' && designerBtn.classList) {
         designerBtn.classList.add('at-qa-btn--locked');
       }
-      designerBtn.textContent = '\uD83D\uDD12 Trip started';
-      designerBtn.title = 'Trip has started — the itinerary is locked';
-      designerBtn.setAttribute('aria-label', 'Trip has started — editing is locked');
+      designerBtn.textContent = _atT('at.nav.tripStarted', '🔒 Trip started');
+      designerBtn.title = _atT('at.nav.tripStartedTitle', 'Trip has started — the itinerary is locked');
+      designerBtn.setAttribute('aria-label', _atT('at.nav.tripStartedAria', 'Trip has started — editing is locked'));
     } else if (finished) {
       designerBtn.removeAttribute('aria-disabled');
       if (typeof designerBtn.classList !== 'undefined' && designerBtn.classList) {
         designerBtn.classList.remove('at-qa-btn--locked');
       }
-      designerBtn.textContent = 'New trip';
-      designerBtn.title = 'Start a new trip';
-      designerBtn.setAttribute('aria-label', 'Start a new trip');
+      designerBtn.textContent = _atT('at.nav.newTrip', 'New trip');
+      designerBtn.title = _atT('at.nav.newTripAria', 'Start a new trip');
+      designerBtn.setAttribute('aria-label', _atT('at.nav.newTripAria', 'Start a new trip'));
     } else {
       designerBtn.removeAttribute('aria-disabled');
       if (typeof designerBtn.classList !== 'undefined' && designerBtn.classList) {
         designerBtn.classList.remove('at-qa-btn--locked');
       }
-      designerBtn.textContent = '\u2190 Trip Designer';
+      designerBtn.textContent = _atT('at.nav.backToDesigner', '← Trip Designer');
       designerBtn.title = '';
-      designerBtn.setAttribute('aria-label', 'Back to Trip Designer');
+      designerBtn.setAttribute('aria-label', _atT('at.nav.backToDesignerAria', 'Back to Trip Designer'));
     }
   } catch (_) { /* badge may be missing attrs in test stubs */ }
 }
