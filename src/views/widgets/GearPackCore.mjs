@@ -6757,7 +6757,7 @@ function _scanTripTemps(dayArr, draft) {
         if (sub) return sub;
       } catch (_) { /* fall through to the local copy */ }
     }
-    if (/\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?)\b/.test(nm)) return 'Neck';
+    if (/\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?|bragas?(?:\s+de\s+cuello)?|cuellos?|pañuelos?)\b/.test(nm)) return 'Neck';
     if (/\b(hats?|beanies?|bennies?|caps?|balaclavas?|headbands?|visors?|toques?|sombreros?|helmets?)\b/.test(nm)) return 'Head';
     return '';
   }

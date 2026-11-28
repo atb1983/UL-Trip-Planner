@@ -557,7 +557,7 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
 // headwear, a buff is neckwear, and anything else (eyewear) keeps the general
 // bucket. ONE owner: the import rules below, the pack's sectioning and the
 // one-pass store heal all ask this function.
-const ACCESSORY_NECK_RE = /\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?)\b/i;
+const ACCESSORY_NECK_RE = /\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?|bragas?(?:\s+de\s+cuello)?|cuellos?|pañuelos?)\b/i;
 const ACCESSORY_HEAD_RE = /\b(hats?|beanies?|bennies?|caps?|balaclavas?|headbands?|visors?|toques?|sombreros?|helmets?)\b/i;
 function accessorySubForName(name) {
   const s = String(name == null ? '' : name);
