@@ -10337,6 +10337,10 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
+    /* Its own line, sized to its content (user report 2026-11-27): as a
+       `1 1 auto` item it ate the free space of the line and pushed the route's
+       controls onto a third row, leaving the first one half empty. */
+    flex: 1 1 100%;
     gap: 8px 10px;
     /* No margins of its own any more: it is the BAR's first child (user request
        2026-11-19), so the bar's gap and grid tracks place it. */
@@ -10923,11 +10927,15 @@
     align-items: center;
     gap: 4px 10px;
     position: relative;
-    /* Tighter vertical rhythm (user request 2026-11-19: "reduce some extra
-       height gaps"): the capsule row and the applied row are one component,
-       so the bar's gap plus the card's own top padding were stacking into a
-       ~14px dead band between two lines that belong together. */
-    gap: 3px;
+    /* TWO DELIBERATE LINES (user report 2026-11-27: the bar "is still very
+       ugly" — one line of mismatched chips above a second line holding two
+       oversized controls, with the first line's right half empty): the shape
+       switch owns line 1, the facts and the route's next step share line 2. A
+       single `gap` was also collapsing the column rhythm to 3px, which stacked
+       unrelated items into one run of text and left the controls hugging each
+       other. */
+    row-gap: 8px;
+    column-gap: 12px;
     margin-bottom: 2px;
     /* ONE component (user request 2026-11-19): the bar is the card that holds
        row 1 (shape, distance, time, climb) and row 2 (the CTAs). The two halves
@@ -11493,8 +11501,12 @@
   .td-route-facts {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 6px 10px;
     margin: 0;
+    /* Line 2's left half, so the facts and the next step sit on one baseline
+       instead of the facts floating above an empty row. */
+    flex: 0 1 auto;
+    align-self: center;
     justify-content: flex-start;
   }
   /* The ascent fact justifies LEFT (user request 2026-11-19). The id beats the
@@ -11532,6 +11544,23 @@
     padding: 0 2px;
     color: var(--accent, #06b6d4);
   }
+  /* The counts are drawn with the catalog's stroke glyphs, one tinted item per
+     place type (user report 2026-11-27): a text run of emoji could not match
+     the rail, and a row of tinted glyphs says WHAT is out there before the
+     number does. */
+  .td-route-poi-set {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+  .td-route-poi-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+  .td-route-poi-word { color: var(--text-secondary, #cbd5e1); }
   #td-route-fact-pois[role="button"]::after {
     content: '\2192';
     margin-left: 4px;
@@ -11700,9 +11729,11 @@
     flex: 0 0 auto;
   }
   .td-route-more-btn {
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
+    /* The SAME row height as the action beside it (user report 2026-11-27): a
+       44px square next to a 36px primary read as two different toolbars. */
+    width: var(--td-route-row-h, 36px);
+    min-width: var(--td-route-row-h, 36px);
+    height: var(--td-route-row-h, 36px);
     display: inline-flex;
     align-items: center;
     justify-content: center;

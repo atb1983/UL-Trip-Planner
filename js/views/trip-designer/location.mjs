@@ -1311,7 +1311,26 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
     } catch (_) { /* no saved places — the tagged counts stand */ }
   }
   var poiText = '';
-  for (var oi = 0; oi < order.length; oi++) poiText += order[oi] + counts[order[oi]] + ' ';
+  // The same counts DRAWN with the catalog's stroke glyphs (user report
+  // 2026-11-27: the fact kept the legacy emoji). `poiText` stays the plain
+  // string for aria/title; `poiMarkup` is what the row paints.
+  var poiMarkup = '';
+  for (var oi = 0; oi < order.length; oi++) {
+    poiText += order[oi] + counts[order[oi]] + ' ';
+    var oIco = order[oi];
+    var oKey = '';
+    var oTint = '';
+    if (RU && Array.isArray(RU.POINT_TYPES)) {
+      for (var oti = 0; oti < RU.POINT_TYPES.length; oti++) {
+        if (RU.POINT_TYPES[oti].icon === oIco) { oKey = RU.POINT_TYPES[oti].key; break; }
+      }
+    }
+    if (RU && typeof RU.pointTypeTint === 'function' && oKey) oTint = RU.pointTypeTint(oKey);
+    var oSvg = (RU && typeof RU.pointTypeSvgHtml === 'function' && oKey) ? RU.pointTypeSvgHtml(oKey, 12) : '';
+    poiMarkup += '<span class="td-route-poi-item"'
+      + (oTint ? ' style="color:' + oTint + '"' : '') + '>'
+      + oSvg + '<span>' + counts[oIco] + '</span></span>';
+  }
   poiText = poiText.trim();
   var poiEl = canvasEl.querySelector('#td-route-fact-pois');
   var nPoiTotal = 0;
@@ -1324,6 +1343,13 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
     : _txt('designer.where.facts.poisNearby', 'POIs near by');
   _set(poiEl, poiText ? (poiText + ' ' + poiWord) : '',
     _txt('designer.where.facts.poisNearbyTitle', 'Points of interest near by'));
+  // Only the GLYPH changes: the accessible name above was just set on the
+  // plain text, so painting markup here cannot change what a screen reader
+  // announces.
+  if (poiEl && poiText && poiMarkup) {
+    poiEl.innerHTML = '<span class="td-route-poi-set">' + poiMarkup
+      + '<span class="td-route-poi-word">' + poiWord + '</span></span>';
+  }
   // TAPPING THE FACTS OPENS THE FULL MAP ON THEM (user request 2026-11-26): a
   // READ-ONLY viewer framed on the user's location plus the places the chip
   // just counted, so the drill-in frames exactly what was named. It is the
