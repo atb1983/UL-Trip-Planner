@@ -5810,7 +5810,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         gps: (typeof window !== 'undefined') ? window.TripDialedGps : null,
         allowFollow: allowFollow,
         getState: function () { return _routeLiveState(liveProps); },
-        onCenter: allowFollow ? function (pos) {
+        // Centring is not "follow me": a place chip centres the map on its pin
+        // even in the Active Trip thumbnail, where the follow toggle is hidden
+        // (it has nothing to follow). `allowFollow` gates the BUTTON only.
+        onCenter: function (pos) {
           // Centre through the panel's own Leaflet instance: the map is a
           // singleton owned by mapLeaflet.js, and the user's dot is on it.
           try {
@@ -5819,7 +5822,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
             var zoom = (typeof mi.getZoom === 'function' && mi.getZoom() >= 15) ? mi.getZoom() : 15;
             if (typeof mi.setView === 'function') mi.setView([pos.lat, pos.lon], zoom, { animate: true });
           } catch (_) {}
-        } : null,
+        },
         onCheckIn: function (target) { return _routeLiveCheckIn(liveProps, target); },
         onUndo: function () { return _routeLiveUndo(liveProps); },
         // The canonical place identity, read from the shared catalog the pins

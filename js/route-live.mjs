@@ -691,7 +691,7 @@ export function attachRouteLiveHud(opts) {
           html += '<button type="button" class="rl-poi rl-poi--place"'
             + ' data-rl-poi="' + poiIdx + '"'
             + (tint ? ' style="--rl-tint:' + _esc(tint) + '"' : '')
-            + ' aria-label="' + _esc(_fmt(t, 'at.routeLive.checkInPlace', 'Check in at {name}', { name: p.name }))
+            + ' aria-label="' + _esc(_fmt(t, 'at.routeLive.centerOnPlace', 'Centre on {name}', { name: p.name }))
             + (awayM != null ? _esc(' · ' + routeLiveDistanceLabel(awayM)) : '') + '">'
             + '<span class="rl-poi-ico" aria-hidden="true">' + icon + '</span>'
             + '<span class="rl-poi-name">' + _esc(p.name) + '</span>'
@@ -783,18 +783,23 @@ export function attachRouteLiveHud(opts) {
       }
       var btn = target.closest('[data-rl-poi]');
       if (!btn || typeof btn.getAttribute !== 'function') return;
+      // A PLACE CHIP NAVIGATES, IT DOES NOT LOG (user request 2026-11-28).
+      // Pressing "Punto de interés 2 · 658 m" used to check it in, which wrote a
+      // stop the walker never reached; the chip is a map control — it centres
+      // the map on that pin so the walker can look at it. Logging a place stays
+      // where it belongs: the place's own details.
       var state = getState() || {};
       var idx = parseInt(btn.getAttribute('data-rl-poi'), 10);
       var place = (Array.isArray(state.pois) ? state.pois : [])[isNaN(idx) ? -1 : idx];
       if (!place) return;
-      // A stop in the place list is a WAYPOINT press (`index`), a place beside
-      // the route is a POI press (its own id namespace). Calling it resupply is
-      // a label; which store write it triggers is decided here.
       if (place.stopIndex != null) {
+        // A route stop only reaches here from a stale chip; its row owns it.
         _checkIn({ kind: 'stop', index: Number(place.stopIndex), name: place.name });
         return;
       }
-      _checkIn({ kind: 'poi', name: place.name, lat: place.lat, lon: place.lon, id: place.id || '' });
+      if (typeof o.onCenter === 'function' && isFinite(Number(place.lat)) && isFinite(Number(place.lon))) {
+        try { o.onCenter({ lat: Number(place.lat), lon: Number(place.lon) }); } catch (_) {}
+      }
     });
   }
 
