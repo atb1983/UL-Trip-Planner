@@ -3362,18 +3362,18 @@
 
           <!-- 2. Category + Subcategory (summary chips + focused pickers) -->
           <div class="field-group">
-            ${_fieldLabel('svgLayers', 'Category &amp; subcategory')}
+            ${_fieldLabel('svgLayers', _uiText('gear.edit.categorySubcategory', 'Category &amp; subcategory'))}
             <div class="emc-picker-summary-row">
               <div class="popover-anchor emc-picker-anchor">
                 <button type="button" class="emc-picker-chip" id="gear-category-chip" data-picker="category" aria-haspopup="dialog" aria-expanded="false" aria-controls="gear-category-popover">
-                  <span class="emc-picker-chip-label">Category</span>
+                  <span class="emc-picker-chip-label">${_uiText('gear.edit.category', 'Category')}</span>
                   <span class="emc-picker-chip-value" id="gear-category-summary">${catSummaryLabel}</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
-                <div class="popover-box emc-picker-popover" id="gear-category-popover" role="dialog" aria-modal="false" aria-label="Choose category" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
+                <div class="popover-box emc-picker-popover" id="gear-category-popover" role="dialog" aria-modal="false" aria-label="${_uiText('gear.edit.chooseCategory', 'Choose category')}" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
                   <div class="popover-header">
-                    <span>Category</span>
-                    <button type="button" class="popover-close-btn" aria-label="Close category picker">✕</button>
+                    <span>${_uiText('gear.edit.category', 'Category')}</span>
+                    <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closeCategoryPicker', 'Close category picker')}">✕</button>
                   </div>
                   <div class="category-pills-row emc-picker-options" id="gearPrimaryCats">
                     ${categoryPillsHtml}
@@ -3383,18 +3383,18 @@
               </div>
               <div class="popover-anchor emc-picker-anchor">
                 <button type="button" class="emc-picker-chip" id="gear-subcategory-chip" data-picker="subcategory" aria-haspopup="dialog" aria-expanded="false" aria-controls="gear-subcategory-popover" ${subPickerDisabled ? 'disabled' : ''}>
-                  <span class="emc-picker-chip-label">Subcategory</span>
+                  <span class="emc-picker-chip-label">${_uiText('gear.edit.subcategory', 'Subcategory')}</span>
                   <span class="emc-picker-chip-value" id="gear-subcategory-summary">${subSummaryLabel}</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
-                <div class="popover-box emc-picker-popover" id="gear-subcategory-popover" role="dialog" aria-modal="false" aria-label="Choose subcategory" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
+                <div class="popover-box emc-picker-popover" id="gear-subcategory-popover" role="dialog" aria-modal="false" aria-label="${_uiText('gear.edit.chooseSubcategory', 'Choose subcategory')}" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
                   <div class="popover-header">
-                    <span>Subcategory</span>
-                    <button type="button" class="popover-close-btn" aria-label="Close subcategory picker">✕</button>
+                    <span>${_uiText('gear.edit.subcategory', 'Subcategory')}</span>
+                    <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closeSubcategoryPicker', 'Close subcategory picker')}">✕</button>
                   </div>
                   <div id="gear-subcategory-body">${activeSubList.length
                     ? `<div class="category-sub-row emc-picker-options" id="categorySubRow">${subCatsHtml}</div>`
-                    : `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">${_uiIcon('svgLayers')}</span><span class="emc-picker-empty-title">${activeMainCat ? 'No subcategories to choose' : 'Pick a category first'}</span><span class="emc-picker-empty-hint">${activeMainCat ? 'This category files items directly — nothing to pick here.' : 'The subcategory list follows the category you choose.'}</span></div>`}</div>
+                    : `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">${_uiIcon('svgLayers')}</span><span class="emc-picker-empty-title">${activeMainCat ? _uiText('gear.edit.noSubcategories', 'No subcategories to choose') : _uiText('gear.edit.pickCategoryFirst', 'Pick a category first')}</span><span class="emc-picker-empty-hint">${activeMainCat ? _uiText('gear.edit.noSubcategoriesHint', 'This category files items directly — nothing to pick here.') : _uiText('gear.edit.pickCategoryFirstHint', 'The subcategory list follows the category you choose.')}</span></div>`}</div>
                   <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">${_uiText('gear.edit.done', 'Done')}</button></div>
                 </div>
               </div>
@@ -3405,19 +3405,19 @@
                    flex row). -->
               <div class="popover-anchor emc-picker-anchor" id="gear-counts-as-group">
                 <button type="button" class="emc-picker-chip" id="gear-counts-as-chip" data-picker="countsAs" aria-haspopup="dialog" aria-expanded="false" aria-controls="gear-counts-as-popover">
-                  <span class="emc-picker-chip-label">Counts As</span>
+                  <span class="emc-picker-chip-label">${_uiText('gear.edit.countsAs', 'Counts As')}</span>
                   <span class="emc-picker-chip-value" id="gear-counts-as-summary">${countsAsSummary}</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
-                <div class="popover-box emc-picker-popover" id="gear-counts-as-popover" role="dialog" aria-modal="false" aria-label="Choose how this item counts" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
+                <div class="popover-box emc-picker-popover" id="gear-counts-as-popover" role="dialog" aria-modal="false" aria-label="${_uiText('gear.edit.chooseCountsAs', 'Choose how this item counts')}" style="left:0; top:calc(100% + 6px); width:min(420px, 92vw);">
                   <div class="popover-header">
-                    <span>Counts As</span>
-                    <button type="button" class="popover-close-btn" aria-label="Close counts-as picker">✕</button>
+                    <span>${_uiText('gear.edit.countsAs', 'Counts As')}</span>
+                    <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closeCountsAsPicker', 'Close counts-as picker')}">✕</button>
                   </div>
-                  <div class="weight-type-grid" role="group" aria-label="Weight type">
-                    <button type="button" class="wt-option ${currentWeightType === 0 ? 'active' : ''}" data-wt="0" aria-pressed="${currentWeightType === 0 ? 'true' : 'false'}">${_wtSvg(0)} Base Weight (Carry)</button>
-                    <button type="button" class="wt-option ${currentWeightType === 1 ? 'active' : ''}" data-wt="1" aria-pressed="${currentWeightType === 1 ? 'true' : 'false'}">${_wtSvg(1)} Worn on Body</button>
-                    <button type="button" class="wt-option ${currentWeightType === 2 ? 'active' : ''}" data-wt="2" aria-pressed="${currentWeightType === 2 ? 'true' : 'false'}">${_wtSvg(2)} Consumed</button>
+                  <div class="weight-type-grid" role="group" aria-label="${_uiText('gear.edit.weightType', 'Weight type')}">
+                    <button type="button" class="wt-option ${currentWeightType === 0 ? 'active' : ''}" data-wt="0" aria-pressed="${currentWeightType === 0 ? 'true' : 'false'}">${_wtSvg(0)} ${_uiText('gear.edit.weightTypeBase', 'Base Weight (Carry)')}</button>
+                    <button type="button" class="wt-option ${currentWeightType === 1 ? 'active' : ''}" data-wt="1" aria-pressed="${currentWeightType === 1 ? 'true' : 'false'}">${_wtSvg(1)} ${_uiText('gear.edit.weightTypeWorn', 'Worn on Body')}</button>
+                    <button type="button" class="wt-option ${currentWeightType === 2 ? 'active' : ''}" data-wt="2" aria-pressed="${currentWeightType === 2 ? 'true' : 'false'}">${_wtSvg(2)} ${_uiText('gear.edit.weightTypeConsumed', 'Consumed')}</button>
                   </div>
                   <div class="emc-picker-footer"><button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">${_uiText('gear.edit.done', 'Done')}</button></div>
                 </div>
@@ -3428,7 +3428,7 @@
           <!-- 3-5. Weight · Brand · Product Link (one row; stacks on narrow) -->
           <div class="emc-spec-row">
           <div class="field-group">
-            ${_fieldLabel('svgScale', 'Weight')}
+            ${_fieldLabel('svgScale', _uiText('gear.edit.weight', 'Weight'))}
             <div class="popover-anchor">
               <div class="cp-metric-pill emc-metric-pill" id="weight-chip">
                 <span class="cp-metric-pill-main">
@@ -3470,15 +3470,15 @@
 
           <!-- 4. Brand -->
           <div class="field-group">
-            ${_fieldLabel('svgTag', 'Brand')}
+            ${_fieldLabel('svgTag', _uiText('gear.edit.brand', 'Brand'))}
             <input type="text" class="std-input" id="edit-gear-brand" list="edit-brand-suggestions" aria-label="${_uiText('gear.edit.brand', 'Brand')}" placeholder="${_uiText('gear.edit.brandPlaceholder', 'Brand (e.g. Therm-a-Rest)')}" value="${currentBrand.replace(/"/g, '&quot;')}">
           </div>
 
           <!-- 5. Product Link -->
           <div class="field-group">
-            ${_fieldLabel('svgLink', 'Product Link')}
+            ${_fieldLabel('svgLink', _uiText('gear.edit.productPageLink', 'Product Link'))}
             <div class="popover-anchor">
-              <button type="button" class="link-attach-chip ${linkActive ? 'has-url is-link' : ''}" id="url-chip-btn" title="${linkActive ? 'Edit product link' : 'Attach product link'}" aria-label="${linkActive ? 'Edit product link' : 'Attach product link'}" aria-haspopup="dialog" aria-expanded="false">
+              <button type="button" class="link-attach-chip ${linkActive ? 'has-url is-link' : ''}" id="url-chip-btn" title="${linkActive ? _uiText('gear.edit.editProductLink', 'Edit product link') : _uiText('gear.edit.attachProductLink', 'Attach product link')}" aria-label="${linkActive ? _uiText('gear.edit.editProductLink', 'Edit product link') : _uiText('gear.edit.attachProductLink', 'Attach product link')}" aria-haspopup="dialog" aria-expanded="false">
                 <span aria-hidden="true">🔗</span>
               </button>
 
@@ -3517,10 +3517,10 @@
                time. -->
           <input type="hidden" id="edit-gear-is-backpack" value="${currentIsBackpack ? '1' : ''}">
           <div class="field-group" id="backpack-specs-group" ${_bpBySub ? '' : 'hidden'}>
-            ${_fieldLabel('svgBox', 'Backpack Specs')}
+            ${_fieldLabel('svgBox', _uiText('gear.edit.backpackSpecs', 'Backpack Specs'))}
             <div class="backpack-specs-row">
               <div class="field-group" style="flex:1; min-width:140px;">
-                ${_fieldLabel('svgRuler', 'Capacity <span class="emc-opt">' + _uiText('gear.edit.optional', 'Optional') + '</span>', { sub: true })}
+                ${_fieldLabel('svgRuler', _uiText('gear.edit.capacity', 'Capacity') + ' <span class="emc-opt">' + _uiText('gear.edit.optional', 'Optional') + '</span>', { sub: true })}
                 <div class="popover-anchor">
                   <div class="cp-metric-pill emc-metric-pill" id="bp-capacity-chip">
                     <span class="cp-metric-pill-main">
@@ -3544,7 +3544,7 @@
                 <input type="hidden" id="edit-gear-capacity" value="${currentCapacityL}">
               </div>
               <div class="field-group" style="flex:1; min-width:170px;">
-                ${_fieldLabel('svgScale', 'Comfort weight <span class="emc-opt">' + _uiText('gear.edit.optional', 'Optional') + '</span>', { sub: true })}
+                ${_fieldLabel('svgScale', _uiText('gear.edit.comfortWeight', 'Comfort weight') + ' <span class="emc-opt">' + _uiText('gear.edit.optional', 'Optional') + '</span>', { sub: true })}
                 <div class="popover-anchor">
                   <div class="cp-metric-pill emc-metric-pill" id="bp-comfort-chip">
                     <span class="cp-metric-pill-main">
@@ -3556,20 +3556,20 @@
                   </div>
                   <div class="popover-box" id="bp-comfort-popover" style="left:0; top:52px; width:300px;">
                     <div class="popover-header">
-                      <span>🏋️ Comfort Weight</span>
-                      <button type="button" class="popover-close-btn" aria-label="Close comfort weight picker">✕</button>
+                      <span>🏋️ ${_uiText('gear.edit.comfortWeightHeader', 'Comfort Weight')}</span>
+                      <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closeComfortWeightPicker', 'Close comfort weight picker')}">✕</button>
                     </div>
-                    <div class="bp-preset-pills" id="bp-comfort-presets" role="group" aria-label="Common comfort weights">
+                    <div class="bp-preset-pills" id="bp-comfort-presets" role="group" aria-label="${_uiText('gear.edit.commonComfortWeights', 'Common comfort weights')}">
                       ${bpComfortPillsHtml}
                     </div>
                     ${bpComfortPickerHtml}
-                    <div class="bp-zone-hint" id="bp-zone-hint" aria-live="polite">${_bpZoneLine(bpComfortKgVal) ? '<span class="bp-zone-hint-text">' + _bpZoneLine(bpComfortKgVal) + '</span>' : '<span class="bp-zone-hint-text bp-zone-muted">Pick a comfort weight to see the ultralight / overweight thresholds.</span>'}</div>
+                    <div class="bp-zone-hint" id="bp-zone-hint" aria-live="polite">${_bpZoneLine(bpComfortKgVal) ? '<span class="bp-zone-hint-text">' + _bpZoneLine(bpComfortKgVal) + '</span>' : '<span class="bp-zone-hint-text bp-zone-muted">' + _uiText('gear.edit.comfortWeightHint', 'Pick a comfort weight to see the ultralight / overweight thresholds.') + '</span>'}</div>
                   </div>
                 </div>
                 <input type="hidden" id="edit-gear-comfort-weight" value="${currentComfortWeightG}">
               </div>
             </div>
-            <span class="bp-spec-hint" id="bp-spec-hint">${_bpZoneLine(bpComfortKgVal) ? _bpZoneLine(bpComfortKgVal) + ' · <span class="bp-zone-sub">used for trip advisories</span>' : 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.'}</span>
+            <span class="bp-spec-hint" id="bp-spec-hint">${_bpZoneLine(bpComfortKgVal) ? _bpZoneLine(bpComfortKgVal) + ' · <span class="bp-zone-sub">' + _uiText('gear.edit.backpackSpecsHintShort', 'used for trip advisories') + '</span>' : _uiText('gear.edit.backpackSpecsHint', 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.')}</span>
           </div>
 
           <!-- 7. Usage & details: the optional fields (temperature, activity,
@@ -3589,20 +3589,20 @@
             <div class="field-group" id="best-temp-group">
               <div class="popover-anchor emc-picker-anchor">
                 <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-temp-chip" aria-label="${_uiText('gear.edit.bestForTemperature', 'Best for temperature')}" aria-haspopup="dialog" aria-expanded="false" aria-controls="best-temp-popover">
-                  <span class="emc-picker-chip-value" id="best-temp-summary">🌡️ Any temp</span>
+                  <span class="emc-picker-chip-value" id="best-temp-summary">${_uiText('gear.edit.anyTempSummary', '🌡️ Any temp')}</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
-                <div class="popover-box emc-picker-popover emc-picker-popover--multi" id="best-temp-popover" role="dialog" aria-modal="false" aria-label="Best for temperature" style="left:0; top:calc(100% + 6px); width:min(460px, 94vw);">
+                <div class="popover-box emc-picker-popover emc-picker-popover--multi" id="best-temp-popover" role="dialog" aria-modal="false" aria-label="${_uiText('gear.edit.bestForTemperature', 'Best for temperature')}" style="left:0; top:calc(100% + 6px); width:min(460px, 94vw);">
                   <div class="popover-header">
-                    <span>Best for temp</span>
-                    <button type="button" class="popover-close-btn" aria-label="Close temperature picker">✕</button>
+                    <span>${_uiText('gear.edit.bestForTemp', 'Best for temp')}</span>
+                    <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closeTempPicker', 'Close temperature picker')}">✕</button>
                   </div>
-                  <div class="emc-picker-help">Select all that apply. Choosing a specific range clears Any.</div>
-                  <div class="temp-pills-grid emc-picker-options" role="group" aria-label="Best for temperature">
+                  <div class="emc-picker-help">${_uiText('gear.edit.multiSelectHelpTemp', 'Select all that apply. Choosing a specific range clears Any.')}</div>
+                  <div class="temp-pills-grid emc-picker-options" role="group" aria-label="${_uiText('gear.edit.bestForTemperature', 'Best for temperature')}">
                     ${_tempPillOptions(currentBestForTemp)}
                   </div>
                   <div class="emc-picker-footer emc-picker-footer--split">
-                    <button type="button" class="btn-ghost emc-picker-clear" data-clear-multi="temp" style="padding:7px 10px;font-size:11px;">Clear to Any</button>
+                    <button type="button" class="btn-ghost emc-picker-clear" data-clear-multi="temp" style="padding:7px 10px;font-size:11px;">${_uiText('gear.edit.clearToAny', 'Clear to Any')}</button>
                     <button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">${_uiText('gear.edit.done', 'Done')}</button>
                   </div>
                 </div>
@@ -3613,20 +3613,20 @@
             <div class="field-group" id="best-activity-group">
               <div class="popover-anchor emc-picker-anchor">
                 <button type="button" class="emc-picker-chip emc-picker-chip--wide" id="best-activity-chip" aria-label="${_uiText('gear.edit.bestForActivity', 'Best for activity')}" aria-haspopup="dialog" aria-expanded="false" aria-controls="best-activity-popover">
-                  <span class="emc-picker-chip-value" id="best-activity-summary">🌟 Any activity</span>
+                  <span class="emc-picker-chip-value" id="best-activity-summary">${_uiText('gear.edit.anyActivity', '🌟 Any activity')}</span>
                   <span class="emc-picker-chip-caret" aria-hidden="true">▾</span>
                 </button>
-                <div class="popover-box emc-picker-popover emc-picker-popover--multi" id="best-activity-popover" role="dialog" aria-modal="false" aria-label="Best for activity" style="left:0; top:calc(100% + 6px); width:min(420px, 94vw);">
+                <div class="popover-box emc-picker-popover emc-picker-popover--multi" id="best-activity-popover" role="dialog" aria-modal="false" aria-label="${_uiText('gear.edit.bestForActivity', 'Best for activity')}" style="left:0; top:calc(100% + 6px); width:min(420px, 94vw);">
                   <div class="popover-header">
-                    <span>Best for activity</span>
-                    <button type="button" class="popover-close-btn" aria-label="Close activity picker">✕</button>
+                    <span>${_uiText('gear.edit.bestForActivity', 'Best for activity')}</span>
+                    <button type="button" class="popover-close-btn" aria-label="${_uiText('gear.edit.closeActivityPicker', 'Close activity picker')}">✕</button>
                   </div>
-                  <div class="emc-picker-help">Select all that apply. Choosing a specific activity clears Any.</div>
-                  <div class="activity-pills-row emc-picker-options" role="group" aria-label="Best for activity">
+                  <div class="emc-picker-help">${_uiText('gear.edit.multiSelectHelpActivity', 'Select all that apply. Choosing a specific activity clears Any.')}</div>
+                  <div class="activity-pills-row emc-picker-options" role="group" aria-label="${_uiText('gear.edit.bestForActivity', 'Best for activity')}">
                     ${activityPillsHtml}
                   </div>
                   <div class="emc-picker-footer emc-picker-footer--split">
-                    <button type="button" class="btn-ghost emc-picker-clear" data-clear-multi="activity" style="padding:7px 10px;font-size:11px;">Clear to Any</button>
+                    <button type="button" class="btn-ghost emc-picker-clear" data-clear-multi="activity" style="padding:7px 10px;font-size:11px;">${_uiText('gear.edit.clearToAny', 'Clear to Any')}</button>
                     <button type="button" class="btn-primary popover-done-btn" style="padding:7px 12px;font-size:11px;">${_uiText('gear.edit.done', 'Done')}</button>
                   </div>
                 </div>
@@ -3658,7 +3658,7 @@
           <div class="emc-footer-actions">
             <button type="button" id="edit-gear-cancel-btn" class="btn-ghost" data-i18n="common.cancel">Cancel</button>
             <button type="button" id="edit-gear-save-btn" class="btn-primary">
-              <span id="edit-gear-save-label">${((itemData.name || itemData.item) && !_forceCreate) ? 'Save Changes' : 'Create Item'}</span>
+              <span id="edit-gear-save-label">${((itemData.name || itemData.item) && !_forceCreate) ? _uiText('gear.edit.saveChanges', 'Save Changes') : _uiText('gear.edit.createItem', 'Create Item')}</span>
             </button>
           </div>
         </div>
@@ -3668,7 +3668,9 @@
     // The shared modal escapes its title as TEXT, so the heading carries no
     // markup and no emoji: the stroke mark goes in the modal's leading slot
     // (a real .svg path icon) and the words stay plain.
-    const __gearEditTitle = (itemData.name || itemData.item) && !_forceCreate ? 'Edit Gear Item' : 'Create New Gear Item';
+    const __gearEditTitle = (itemData.name || itemData.item) && !_forceCreate
+      ? _uiText('gear.edit.editTitle', 'Edit Gear Item')
+      : _uiText('gear.edit.createTitle', 'Create New Gear Item');
     if (typeof window.globalShowSharedModal !== 'function') {
       console.error('[GearEdit] FATAL: window.globalShowSharedModal is NOT a function! src/controllers/ModalsController.html may not have loaded yet.');
       return;
