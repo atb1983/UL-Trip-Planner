@@ -2456,9 +2456,21 @@
         _setPoiType(slotEl, typeOpt.getAttribute('data-sr-poi-type-set'), typeOpt.getAttribute('data-sr-poi-type-val') || '');
         return;
       }
-      // A press on the ROW (not on one of its controls) frames the place on the
-      // preview map and marks the row, so the map and the list say the same
-      // thing: this is where you just pointed.
+      // The place's own head button, and any press on the card that is not one
+      // of its controls: both frame the place on the preview map and mark the
+      // row, so the map and the list say the same thing.
+      if (closest('[data-sr-poi-focus]')) {
+        var headBtn = closest('[data-sr-poi-focus]');
+        var headId = headBtn.getAttribute ? headBtn.getAttribute('data-sr-poi-focus') : null;
+        var headPoi = headId ? _savedPois().filter(function (p) { return String(p.id) === String(headId); })[0] : null;
+        if (headPoi && _centerPoiOnPreviewMap(headPoi)) {
+          var headRow = headBtn.closest('.sr-poi');
+          var prev = slotEl.querySelectorAll('.sr-poi.is-framed');
+          for (var hi = 0; hi < prev.length; hi++) prev[hi].classList.remove('is-framed');
+          if (headRow && headRow.classList) headRow.classList.add('is-framed');
+        }
+        return;
+      }
       var poiRow = closest('.sr-poi');
       if (poiRow && !closest('.sr-poi-overflow') && !closest('.sr-poi-type-row')
           && !closest('.sr-poi-name-input')) {
@@ -3303,10 +3315,23 @@
     var tintKey = String(poi.pointType || '').replace(/[^a-z]/g, '');
     return '<div class="sr-poi sr-poi--type-' + (tintKey || 'none') + (editing ? ' is-editing' : '') + '"'
       + ' style="--sr-poi-tint:' + _esc(_poiTypeTint(tintKey)) + '" data-sr-poi-id="' + idEsc + '">'
-      + '<span class="sr-poi-ico' + (vis.tint ? ' is-tint-' + vis.tint : '') + '" aria-hidden="true">' + _srSvg(vis.svg, '📍') + '</span>'
-      + '<div class="sr-poi-body">' + nameHtml
-        + '<div class="sr-poi-meta">' + metaHtml + distHtml + '</div>'
-      + '</div>'
+      // THE WHOLE HEAD IS THE DOOR (user request 2026-11-27: "make the whole
+      // tappable, not just the name"). Icon + name + meta are one real button,
+      // so the empty space to the right of a short name is a target too, and the
+      // keyboard reaches it like any button. While renaming it stays a plain
+      // group: a text field inside a button is not markup a parser honours.
+      + (editing
+        ? '<span class="sr-poi-ico' + (vis.tint ? ' is-tint-' + vis.tint : '') + '" aria-hidden="true">' + _srSvg(vis.svg, '📍') + '</span>'
+          + '<div class="sr-poi-body">' + nameHtml
+            + '<div class="sr-poi-meta">' + metaHtml + distHtml + '</div>'
+          + '</div>'
+        : '<button type="button" class="sr-poi-hit" data-sr-poi-focus="' + idEsc + '"'
+          + ' aria-label="' + _esc(_t('panel.savedRoutes.poiCenterAria', 'Centre {name} on the map').replace('{name}', shown)) + '">'
+          + '<span class="sr-poi-ico' + (vis.tint ? ' is-tint-' + vis.tint : '') + '" aria-hidden="true">' + _srSvg(vis.svg, '📍') + '</span>'
+          + '<div class="sr-poi-body">' + nameHtml
+            + '<div class="sr-poi-meta">' + metaHtml + distHtml + '</div>'
+          + '</div>'
+        + '</button>')
       // One ⋯ per place, the same grammar as a route row (user request
       // 2026-11-27: "the ctas could be all put in a popover"). Three always-
       // visible buttons in a rail-width row left the name almost no room.
