@@ -5411,6 +5411,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // split the raw registry id: "ForecastFull" → "Forecast Full").
     'shell.sheet.title.ForecastFull': 'Forecast Detail',
     'shell.sheet.title.HydrationTrackerFull': 'Hydration & Nutrition',
+    'shell.sheet.title.InsightsFull': 'Trip Insights & Warnings',
     // The notes panel is "My Notes" everywhere else (widget title, inspector
     // head); the prettifier split the raw id into "Notes Full".
     'shell.sheet.title.NotesFull': 'My Notes',
@@ -18530,6 +18531,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'shell.sheet.title.travelHelper': 'Ayuda en viaje',
     'shell.sheet.title.ForecastFull': 'Detalle del Pronóstico',
     'shell.sheet.title.HydrationTrackerFull': 'Hidratación y Nutrición',
+    'shell.sheet.title.InsightsFull': 'Información y Avisos del Viaje',
     'shell.sheet.title.NotesFull': 'Mis notas',
     'widget.supportFull.rowFree': 'Gratis para siempre',
     'widget.supportFull.rowFreeSub': 'Sin anuncios, sin muros de pago, sin rastreo.',
