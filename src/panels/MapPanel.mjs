@@ -563,6 +563,7 @@ import {
   var _gpsTrailUnsub = null;    // TripDialedGps subscription (single source of truth)
   var _gpsOffTrailToastAt = 0;  // throttle off-trail toasts to once/min
   var _trailAutoUnsub = null;   // auto-enable trail display when trip recording is allowed
+  var _poiUserDistLast = 0;     // throttle POI user-distance refresh
 
   // PR-TF.2: stop the breadcrumb geolocation watch. IIFE-level so both the
   // bindEvents toggle and unmount() can reach it (no watcher leaks).
@@ -597,6 +598,11 @@ import {
       if (!api || typeof api.subscribe !== 'function') return;
       var apply = function () {
         try {
+          var now = Date.now();
+          if (now - _poiUserDistLast > 15000) {
+            _poiUserDistLast = now;
+            _refreshPoiUserDistances();
+          }
           if (_readOnlyMode) return;
           var allowed = (typeof api.isTripRecordingAllowed === 'function') ? !!api.isTripRecordingAllowed() : false;
           if (allowed && !_gpsTrailOn) _toggleGpsTrail(true, { silent: true });
@@ -1329,6 +1335,52 @@ import {
     var gap = _fmtRouteGap(km);
     if (!gap) return '';
     return _t('panel.map.poiRouteDistance', '{d} from the route').replace('{d}', gap);
+  }
+
+  function _poiUserDistanceText(poi) {
+    try {
+      if (!poi) return '';
+      var lat = Number(poi.lat), lon = Number(poi.lon);
+      if (!isFinite(lat) || !isFinite(lon)) return '';
+      var api = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+      var snap = (api && typeof api.getSnapshot === 'function') ? api.getSnapshot() : null;
+      var uLat = snap ? Number(snap.lat) : NaN;
+      var uLon = snap ? Number(snap.lon) : NaN;
+      if (!isFinite(uLat) || !isFinite(uLon)) return '';
+      var km = _haversineKm(uLat, uLon, lat, lon);
+      var gap = _fmtRouteGap(km);
+      if (!gap) return '';
+      return _t('panel.map.poiUserDistance', '{d} from you').replace('{d}', gap);
+    } catch (_) { return ''; }
+  }
+
+  function _refreshPoiUserDistances() {
+    try {
+      if (!_slotEl || !_slotEl.querySelectorAll) return;
+      var rows = _slotEl.querySelectorAll('.mp-poi[data-poi-lat][data-poi-lon], .mp-poi[data-wp-lat][data-wp-lon]');
+      for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        var lat = Number(row.getAttribute('data-poi-lat') || row.getAttribute('data-wp-lat'));
+        var lon = Number(row.getAttribute('data-poi-lon') || row.getAttribute('data-wp-lon'));
+        var txt = _poiUserDistanceText({ lat: lat, lon: lon });
+        var body = row.querySelector('.mp-poi-body');
+        if (!body) continue;
+        var distEl = body.querySelector('.mp-poi-dist-user');
+        if (!txt) {
+          if (distEl) distEl.remove();
+          continue;
+        }
+        if (!distEl) {
+          distEl = document.createElement('span');
+          distEl.className = 'mp-poi-dist mp-poi-dist-user';
+          var label = body.querySelector('.mp-poi-label');
+          if (label && label.nextSibling) body.insertBefore(distEl, label.nextSibling);
+          else if (label) body.appendChild(distEl);
+          else body.appendChild(distEl);
+        }
+        distEl.textContent = txt;
+      }
+    } catch (_) {}
   }
 
   /** How many saved places the nearby rule counts for this route. */
@@ -3768,6 +3820,7 @@ import {
       for (var r = 0; r < rows.length; r++) {
         var rWp = rows[r];
         var rInfo = _pointTypeInfo(rWp);
+        var rUser = _poiUserDistanceText(rWp);
         // A row in a VIEWER is a door to its pin (user request 2026-11-27: "tapping
         // this should center the map into that selected POI"): the coordinates
         // were only ever in `title`, so nothing said the row could be pressed.
@@ -3780,6 +3833,7 @@ import {
           + '<div class="mp-poi-body">'
           + '<div class="mp-poi-name">' + _escM(rWp.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
           + '<span class="mp-poi-label">' + _escM(rInfo ? rInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
+          + (rUser ? '<span class="mp-poi-dist mp-poi-dist-user">' + _escM(rUser) + '</span>' : '')
           + '</div>'
           + '</div>';
       }
@@ -4049,15 +4103,16 @@ import {
         // The second line states the type AND (when the route is drawn) how far
         // the place is from it, from the shared rule.
         var gGap = _poiRouteDistanceText(gPoi);
+        var gUser = _poiUserDistanceText(gPoi);
         poiH += '<div class="mp-poi is-global" data-poi-id="' + gId + '" data-poi-lat="' + gPoi.lat + '" data-poi-lon="' + gPoi.lon + '" role="button" tabindex="0" title="' + gPoi.lat.toFixed(5) + ', ' + gPoi.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
           + _poiTypeIconHtml('data-poi-id="' + gId + '"', gInfo, gPoi.name || _t('panel.map.poiLabel', 'POI'))
-          // THREE lines when route distance is known (user request 2026-11-27):
-          // name, type, and distance each get their own row so the label doesn't
-          // crowd the sidebar's ~300px.
+          // Name, type, and distance(s) each on their own row so the ~300px
+          // sidebar stays readable.
           + '<div class="mp-poi-body">'
           + '<div class="mp-poi-name" data-poi-id="' + gId + '" title="' + _escM(_t('panel.map.renameHint', 'Double-click to rename')) + '">' + _escM(gPoi.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
           + '<span class="mp-poi-label">' + _escM(gInfo ? gInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
+          + (gUser ? '<span class="mp-poi-dist mp-poi-dist-user">' + _escM(gUser) + '</span>' : '')
           + (gGap ? '<span class="mp-poi-dist">' + _escM(gGap) + '</span>' : '')
           + '</div>'
           + '<div class="mp-poi-actions">'
@@ -4071,12 +4126,14 @@ import {
         var pWp = pItem.wp;
         var pIdx = pItem.idx;
         var ptInfo = _pointTypeInfo(pWp);
+        var pUser = _poiUserDistanceText(pWp);
         poiH += '<div class="mp-poi" data-wp-idx="' + pIdx + '" data-wp-lat="' + pWp.lat + '" data-wp-lon="' + pWp.lon + '" role="button" tabindex="0" title="' + pWp.lat.toFixed(5) + ', ' + pWp.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
           + _poiTypeIconHtml('data-wp-idx="' + pIdx + '"', ptInfo, pWp.name || 'Waypoint')
           + '<div class="mp-poi-body">'
           + '<div class="mp-poi-name" data-wp-idx="' + pIdx + '">' + _escM(pWp.name || 'Waypoint') + '</div>'
           + '<span class="mp-poi-label">' + _escM(ptInfo ? ptInfo.label : 'poi') + '</span>'
+          + (pUser ? '<span class="mp-poi-dist mp-poi-dist-user">' + _escM(pUser) + '</span>' : '')
           + '</div>'
           + '<div class="mp-poi-actions">'
           + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-edit-btn" title="' + _escM(_t('common.edit', 'Edit')) + '" aria-label="' + _escM(_t('common.edit', 'Edit')) + '" data-wp-idx="' + pIdx + '">' + ICO_EDIT + '</button>'
