@@ -1612,8 +1612,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // stayed empty), and reset each row so one row's badges cannot leak
       // into the next.
       var micros = '';
-      if (inPack) micros += '<span class="gp-micro packed">IN PACK</span>';
-      if (it === lightest) micros += '<span class="gp-micro best"><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg></span> LIGHTEST</span>';
+      if (inPack) micros += '<span class="gp-micro packed">' + _esc(_tGp('widget.gearpack.inPack', 'IN PACK')) + '</span>';
+      if (it === lightest) micros += '<span class="gp-micro best"><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg></span> ' + _esc(_tGp('widget.gearpack.lightest', 'LIGHTEST')) + '</span>';
       var picked = !!( _gpPicked && _gpPicked.name === it.name);
       h += '<tr class="gp-row' + (inPack ? ' dim' : '') + (picked ? ' picked' : '') + '" data-gp-pick="1" data-gp-pick-name="' + _esc(it.name) + '" data-gp-pick-cat="' + _esc(it.category || '') + '" data-gp-pick-wt="' + _gpGrams(it.weight) + '" data-gp-pick-tempwarn="' + (it.tempWarn ? '1' : '0') + '">' +
         '<td><div class="gp-cell-item"><span class="thumb">' + (it.icon || '\uD83D\uDCE6') + '</span>' +
