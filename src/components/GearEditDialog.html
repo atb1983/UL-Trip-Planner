@@ -1646,8 +1646,11 @@
       // The chip ALWAYS opens the URL editor popover (the ↗ open action now
       // lives on the popover's "Visit product page" button, shown only for
       // valid URLs), so it always carries the dialog affordances.
-      chip.setAttribute('title', valid ? 'Edit product link' : 'Attach product link');
-      chip.setAttribute('aria-label', valid ? 'Edit product link' : 'Attach product link');
+      var _urlTitle = (typeof window.resolveText === 'function')
+        ? (valid ? window.resolveText('gear.edit.editProductLink', 'Edit product link') : window.resolveText('gear.edit.attachProductLink', 'Attach product link'))
+        : (valid ? 'Edit product link' : 'Attach product link');
+      chip.setAttribute('title', _urlTitle);
+      chip.setAttribute('aria-label', _urlTitle);
       chip.setAttribute('aria-haspopup', 'dialog');
       chip.setAttribute('aria-expanded', 'false');
     }
@@ -2100,7 +2103,12 @@
   // Human-readable labels for the Auto-Fill summary toast. These mirror the
   // exact vocabulary of the weight-type options and temperature pills in the
   // form so the toast reads the same as what the user sees on screen.
-  const WT_LABELS = { 0: 'Base Weight', 1: 'Worn on Body', 2: 'Consumed' };
+  const wtLabelI18n = (code) => {
+    const map = { 0: ['gear.edit.weightTypeBase', 'Base Weight (Carry)'], 1: ['gear.edit.weightTypeWorn', 'Worn on Body'], 2: ['gear.edit.weightTypeConsumed', 'Consumed'] };
+    const entry = map[Number(code)];
+    if (!entry) return String(code);
+    return (typeof window.resolveText === 'function') ? window.resolveText(entry[0], entry[1]) : entry[1];
+  };
   // ── ONE temperature table ───────────────────────────────────────────────
   // The picker's pills used to be nine hardcoded buttons here, so the form kept
   // its own 8-band vocabulary while the engine grew 18–20 °C and >20 °C: the
@@ -2387,7 +2395,7 @@
       const wtOpt = topDoc.querySelector(`.wt-option[data-wt="${rec.weightType}"]`);
       if (wtOpt) {
         wtOpt.click();
-        filled.push('Counts as: ' + (WT_LABELS[rec.weightType] || rec.weightType));
+        filled.push((typeof window.resolveText === 'function' ? window.resolveText('gear.edit.countsAs', 'Counts As') : 'Counts As') + ': ' + wtLabelI18n(rec.weightType));
       }
     }
     if (rec.bestForTemp && rec.bestForTemp !== 'any') {
@@ -3286,7 +3294,11 @@
       if (c === '2') return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c3 3 5 5.5 5 8.5a5 5 0 1 1-10 0C7 8.5 9 6 12 3z"></path><path d="M12 13v4"></path></svg>'; // consumed
       return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 8V7a6 6 0 0 1 12 0v1"></path><rect x="4" y="8" width="16" height="12" rx="3"></rect></svg>'; // carry/base
     };
-    const _wtLabel = (code) => ({ '0': 'Base Weight (Carry)', '1': 'Worn on Body', '2': 'Consumed' }[String(code)] || 'Base Weight (Carry)');
+    const _wtLabel = (code) => ({
+      '0': _uiText('gear.edit.weightTypeBase', 'Base Weight (Carry)'),
+      '1': _uiText('gear.edit.weightTypeWorn', 'Worn on Body'),
+      '2': _uiText('gear.edit.weightTypeConsumed', 'Consumed')
+    }[String(code)] || _uiText('gear.edit.weightTypeBase', 'Base Weight (Carry)'));
     const _wtSummaryHtml = (code) => _wtSvg(code) + ' <span>' + _wtLabel(code) + '</span>';
 
     // Counts As is a picker chip too (user request): show selected option icon + label.
@@ -3457,7 +3469,7 @@
                       // steppers default on → − / + fine-tune buttons flank
                       // the readout (user request).
                       prefix: 'gew', unitSystem: 'g',
-                      label: 'Fine-Tune Weight', value: currentWeight,
+                      label: _uiText('gear.edit.fineTuneWeight', 'Fine-tune weight'), value: currentWeight,
                       min: 0, max: _gearWeightMaxForCats(currentCats), hideLabel: true, showTicks: true,
                       hideFooter: true, hidePresets: true
                     })
@@ -4082,14 +4094,23 @@
       const has = !isNaN(g) && g > 0;
       const line = has ? _bpZoneLine(_bpKgOfG(g)) : '';
       if (bpZonePopEl) {
+        var _bpHintTxt = (typeof window.resolveText === 'function')
+          ? window.resolveText('gear.edit.comfortWeightHint', 'Pick a comfort weight to see the ultralight / overweight thresholds.')
+          : 'Pick a comfort weight to see the ultralight / overweight thresholds.';
         bpZonePopEl.innerHTML = has
           ? '<span class="bp-zone-hint-text">' + line + '</span>'
-          : '<span class="bp-zone-hint-text bp-zone-muted">Pick a comfort weight to see the ultralight / overweight thresholds.</span>';
+          : '<span class="bp-zone-hint-text bp-zone-muted">' + _bpHintTxt + '</span>';
       }
       if (bpZoneDrawerEl) {
+        var _bpAdvShort = (typeof window.resolveText === 'function')
+          ? window.resolveText('gear.edit.backpackSpecsHintShort', 'used for trip advisories')
+          : 'used for trip advisories';
+        var _bpAdvLong = (typeof window.resolveText === 'function')
+          ? window.resolveText('gear.edit.backpackSpecsHint', 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.')
+          : 'Used for trip advisories — ultralight / overweight thresholds appear once you set a comfort weight.';
         bpZoneDrawerEl.innerHTML = has
-          ? line + ' · <span class="bp-zone-sub">used for trip advisories</span>'
-          : 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.';
+          ? line + ' · <span class="bp-zone-sub">' + _bpAdvShort + '</span>'
+          : '<span class="bp-zone-sub">' + _bpAdvLong.replace(/^ℹ️\s*/, '') + '</span>';
       }
     };
 
