@@ -968,12 +968,12 @@
         cells.push('<div class="tr-stat"><div class="tr-stat-val">' + _esc(stopsVal)
           + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Stops')) + '</div></div>');
       }
-      var paceTxt = _liveGpsPaceText();
-      if (paceTxt) {
-        cells.push('<div class="tr-stat"><div class="tr-stat-val">' + _esc(paceTxt)
-          + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.pace', 'Pace')) + '</div></div>');
-      }
       if (modeHtml) cells.push(modeHtml);
+    }
+    var paceTxt = _liveGpsPaceText();
+    if (paceTxt) {
+      cells.push('<div class="tr-stat"><div class="tr-stat-val">' + _esc(paceTxt)
+        + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.pace', 'Pace')) + '</div></div>');
     }
     return cells;
   }

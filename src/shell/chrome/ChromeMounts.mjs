@@ -1797,7 +1797,7 @@ function _netSurfaceHtml() {
                 <span data-gps-action-label="">${esc(netT('shell.gps.enable', 'Enable GPS'))}</span>
               </button>
               <button type="button" class="footer-net-config" data-gps-action="export-gpx" aria-label="${esc(netT('shell.gps.exportGpx', 'Export GPX trail'))}">
-                <span>${esc(netT('shell.gps.exportGpx', 'Export GPX trail'))}</span>
+                <span data-gps-export-label="">${esc(netT('shell.gps.exportGpx', 'Export GPX trail'))}</span>
               </button>
             </div>
             <div class="footer-net-mode" data-gps-dev-tools="" style="margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.12);${_isDevUser() ? '' : 'display:none;'}">
@@ -3946,6 +3946,11 @@ function globalMountFooter(container) {
       const isOn = !!st.watching || !!(st.mock && st.mock.enabled);
       if (actionLabel) actionLabel.textContent = isOn ? _gpsT('shell.gps.stop', 'Stop GPS') : _gpsT('shell.gps.enable', 'Enable GPS');
       if (actionBtn) actionBtn.setAttribute('aria-label', isOn ? _gpsT('shell.gps.stop', 'Stop GPS') : _gpsT('shell.gps.enable', 'Enable GPS'));
+      const exportLabel = pop.querySelector('[data-gps-export-label]');
+      const exportBtn = pop.querySelector('[data-gps-action="export-gpx"]');
+      const exportTxt = _gpsT('shell.gps.exportGpx', 'Export GPX trail');
+      if (exportLabel) exportLabel.textContent = exportTxt;
+      if (exportBtn) exportBtn.setAttribute('aria-label', exportTxt);
 
       // Dev tools
       pop.querySelectorAll('[data-gps-mock]').forEach((btn) => {
