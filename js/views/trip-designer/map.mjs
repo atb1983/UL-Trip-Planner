@@ -1723,9 +1723,13 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
             ? (factsTimeEl.querySelector('.td-route-time-lbl') || factsTimeEl.querySelector('[data-bind="td-route-time-lbl"]'))
             : null;
           if (factsTimeVal) factsTimeVal.textContent = factsTime; else factsTimeEl.textContent = factsTime;
-          if (factsTimeLbl) factsTimeLbl.textContent = factsTimeEstimated ? 'Est. time' : 'Time';
+          var _timeShortKey = factsTimeEstimated ? 'designer.where.facts.timeEstimatedShort' : 'designer.where.facts.timeShort';
+          var _timeShortFb = factsTimeEstimated ? 'Est. time' : 'Time';
+          if (factsTimeLbl) factsTimeLbl.textContent = tdResolveBadgeText(_timeShortKey, _timeShortFb);
           factsTimeEl.hidden = false;
-          var factsTimeFull = (factsTimeEstimated ? 'Estimated travel time' : 'Travel time') + ': ' + factsTime;
+          var _timeFullKey = factsTimeEstimated ? 'designer.where.facts.timeEstimated' : 'designer.where.facts.time';
+          var _timeFullFb = factsTimeEstimated ? 'Estimated travel time' : 'Travel time';
+          var factsTimeFull = tdResolveBadgeText(_timeFullKey, _timeFullFb) + ': ' + factsTime;
           if (typeof factsTimeEl.setAttribute === 'function') {
             factsTimeEl.setAttribute('title', factsTimeFull);
             factsTimeEl.setAttribute('aria-label', factsTimeFull);
