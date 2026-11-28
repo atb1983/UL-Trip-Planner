@@ -2542,6 +2542,14 @@ async function runTests() {
       && !/id="tw-sync"/.test(chromeSrc),
       'the pill markup carries no sunrise, sunset or sync spans (temperature only)');
     t.assert(/<span id="tw-temp">/.test(chromeSrc), 'the temperature readout is the pill content');
+    // The dev mock-scenario select was retired; its show/hide blocks stayed
+    // behind and referenced a declaration that no longer existed. That is not a
+    // harmless leftover — an undeclared identifier THROWS, so the renderer
+    // aborted before fetching and the pill kept its '—°' placeholder for every
+    // account (user report 2026-11-28). The group below calls the renderer, so
+    // a returning reference fails there too; this catches it at the source.
+    t.assert(!/\bmockSelect\b/.test(chromeSrc),
+      'no reference to the retired mock-scenario select survives (it throws at runtime)');
 
     const sb = buildSandbox({
       window: buildMockWindow({ search: '?shell=new', localStorageState: {} }),
