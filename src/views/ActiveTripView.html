@@ -9665,6 +9665,33 @@
   .at-tl-row.is-late .at-tl-ico { color: var(--warning, #f59e0b); }
   .at-tl-row.is-past .at-tl-ico { opacity: 0.5; }
   .at-tl-row.is-past .at-tl-text { color: var(--text-tertiary, #94a3b8); }
+  /* A MISSED RECOMMENDATION IS A DECISION, NOT HISTORY (user request 2026-11-28:
+     "if we miss it we should indicate it"). A passed row is dimmed because it
+     happened; a recommendation whose time went by unlogged did NOT happen, and
+     dimming it is what made the gap invisible. The category's own rail and wash
+     switch to the warning colour, the row comes back to full opacity, and the
+     word says it — colour is the second signal, never the only one. */
+  .at-tl-row.is-missed {
+    --at-cat: var(--warning, #f59e0b);
+    --at-cat-bg: rgba(245, 158, 11, 0.10);
+    --at-cat-bd: rgba(245, 158, 11, 0.30);
+  }
+  .at-tl-row.is-missed .at-tl-ico { opacity: 1; }
+  .at-tl-row.is-missed .at-tl-text { color: var(--text-primary, #e2e8f0); }
+  .at-tl-missed {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    vertical-align: 1px;
+    color: var(--warning, #f59e0b);
+    background: rgba(245, 158, 11, 0.14);
+    border: 1px solid var(--at-cat-bd, rgba(245, 158, 11, 0.34));
+  }
   /* A PLANNED START IS DYNAMIC (user request 2026-11): once its time has
      passed and no start is recorded, the row reads amber. This is a late plan,
      not an owed check, so it is keyed on the event kind and never inside
