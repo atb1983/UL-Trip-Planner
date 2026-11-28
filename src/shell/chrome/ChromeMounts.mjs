@@ -3791,8 +3791,9 @@ function globalMountFooter(container) {
   const _gpsRecordBreadcrumb = function (st) {
     try {
       if (typeof window === 'undefined' || !st) return;
-      if (!_gpsTripRecordingAllowed()) return;
       const GT = window.GpsTrail;
+      if (GT && typeof GT.syncTrip === 'function') { try { GT.syncTrip(); } catch (_) {} }
+      if (!_gpsTripRecordingAllowed()) return;
       if (!GT || typeof GT.appendFix !== 'function') return;
       const mock = st.mock && st.mock.enabled ? st.mock : null;
       const connected = mock ? true : st.status === 'connected';
