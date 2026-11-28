@@ -1297,14 +1297,14 @@ function _tierWord(which) {
           // "Calculated from your Hydration & Nutrition plan" contradicted
           // itself one line later — and it is the exact row the closet tagger
           // cannot tag.
-          ((it._ghost || it._derivedHydration) ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>'),
+          ((it._ghost || it._derivedHydration) ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> ' + _esc(_gprT('panel.gearOptimizer.inYourCloset', 'In your closet')) + '</span>'),
         fullHtml: readOnly
           ? ''
-          : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(mName) + '">' + _giIco('list') + ' Full Details</button>',
+          : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(mName) + '">' + _giIco('list') + ' ' + _esc(_gprT('panel.gearOptimizer.fullDetails', 'Full Details')) + '</button>',
         actionsHtml: readOnly
           ? ''
           : (hasCollision
-            ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-qa-swap="' + _esc(colName) + '" data-gp-qa-swap-new="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" title="Swap out ' + _esc(colName) + ' (' + _esc(deltaLabel) + ')">' + _giIco('swap') + ' ' + _esc(_gprT('widget.gearpack.swap', 'Swap')) + '</button>'
+            ? '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-qa-swap="' + _esc(colName) + '" data-gp-qa-swap-new="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" title="' + _esc(_gprT('widget.gearpack.swapOutTitle', 'Swap out {name} ({delta})').replace('{name}', colName).replace('{delta}', deltaLabel)) + '">' + _giIco('swap') + ' ' + _esc(_gprT('widget.gearpack.swap', 'Swap')) + '</button>'
             : '')
           + '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-qa-add="' + _esc(mName) + '" data-gp-qa-cat="' + mCatAttr + '" data-gp-qa-wt="' + mWt + '" data-gp-qa-sub="' + mSubAttr + '">&#xFF0B; Add to Pack</button>'
       }) +
@@ -2364,7 +2364,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // once packed. No data-gp-cb here — the tap bubbles to the row's
           // action (Pack the owned closet item / Pack the missing one), the
           // same path as clicking the row or its CTA button.
-          '<div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="' + (match ? 'Pack ' + _esc(match.name || match.item) : 'Pack ' + _esc(mDispName)) + ' — ' + _esc(m._reason) + '"></div>' +
+          '<div class="gp-cb" role="checkbox" aria-checked="false" tabindex="0" data-gp-cb-pack="1" aria-label="' + _esc(_gprT('widget.gearpack.packAria', 'Pack {name}').replace('{name}', String(match ? (match.name || match.item) : mDispName))) + ' — ' + _esc(m._reason) + '"></div>' +
           '<div class="gp-info">' +
           // The FIT mark belongs on this row too, not only on the checklist row
           // (:2524). A warning that "this is rated for warmer weather than the
@@ -2414,13 +2414,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                   '<span class="gid-badge gid-badge-counts-as' + mPill.cls + '" title="' + _esc(mPill.tip) + '">' + mPill.label + '</span>' +
                 '</div>' +
                 '<div class="gid-meta-row">' +
-                  '<span class="gid-meta-left">&#9888;&#65039; ' + _esc(m._reason || 'Auto-flagged') + '</span>' +
+                  '<span class="gid-meta-left">&#9888;&#65039; ' + _esc(m._reason || _gprT('widget.gearpack.autoFlagged', 'Auto-flagged')) + '</span>' +
                   (mWt ? '<span class="gid-wt">' + (match ? _fmtWt(mWt) : '~' + _fmtWt(mWt)) + '</span>' : '') +
                 '</div>' +
                 // A recommendation the user already OWNS (closet match) gets
                 // the same green in-your-closet badge as owned rows; truly
                 // unowned rows keep the purple NOT-IN-CLOSET badge instead.
-                (match ? '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>' : ''),
+                (match ? '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> ' + _esc(_gprT('panel.gearOptimizer.inYourCloset', 'In your closet')) + '</span>' : ''),
               actionsHtml:
                 // The swap opens the item THIS row shows. A recommendation the
                 // closet answers is displayed as the owned item (`match`), so
@@ -2429,7 +2429,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                 // 2026-11-24: "here it should say the same item I'm trying to
                 // swap"). An unmatched recommendation still names the catalog
                 // pick, which is exactly what its row says.
-                '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(match ? (match.name || match.item) : m._name) + '">' + _giIco('swap') + ' Swap</button>' +
+                '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(match ? (match.name || match.item) : m._name) + '">' + _giIco('swap') + ' ' + _esc(_gprT('widget.gearpack.swap', 'Swap')) + '</button>' +
                 (match ? '<button type="button" class="pack gp-dpa gp-dpa-pack" data-gp-pack="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : (opts.canCreateCloset === false ? '' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>'))
             }) +
           '</div>' +
@@ -2653,7 +2653,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // `data-gp-cb-pack`): a `role="checkbox"` with no accessible name is an
           // unnamed control to a screen reader, and this row shipped one on
           // every pack item.
-          '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc('Pack ' + String(gDispName == null ? '' : gDispName)) + '">' +
+          '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc(_gprT('widget.gearpack.packAria', 'Pack {name}').replace('{name}', String(gDispName == null ? '' : gDispName))) + '">' +
             (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
           '</div>' +
           '<div class="gp-info">' +
@@ -2711,7 +2711,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                 // A DERIVED Hydration & Nutrition row comes from the plan, not
                 // from the closet, so it has no closet record to claim (user
                 // request: hide "In your closet" on a plan-derived row).
-                ((g._ghost || g._derivedHydration) ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> In your closet</span>') +
+                ((g._ghost || g._derivedHydration) ? '' : '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> ' + _esc(_gprT('panel.gearOptimizer.inYourCloset', 'In your closet')) + '</span>') +
                 // MUST items explain WHY (user: "if an item is a must we need
                 // to add to the item details the reason"). Ghost-packed
                 // essentials carry _must; owned rows carry the rules badge.
@@ -2728,7 +2728,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               // same case: its amount and name are owned by the meal planner, so
               // the gear item dialog has nothing to open (user request: hide Full
               // Details on a Hydration & Nutrition row).
-              fullHtml: (planOwned || g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">' + _giIco('list') + ' Full Details</button>',
+              fullHtml: (planOwned || g._derivedHydration) ? '' : '<button type="button" class="dh-detail-btn" data-gp-detail-full="' + _esc(g._name) + '">' + _giIco('list') + ' ' + _esc(_gprT('panel.gearOptimizer.fullDetails', 'Full Details')) + '</button>',
               actionsHtml:
                 // ONE rule for a Hydration & Nutrition row: NO actions. Every
                 // button here was wrong for one — Swap asked the closet for a
@@ -2746,7 +2746,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                 ((planOwned || _isPlanOwnedRow(g))
                   ? (_planRowsEditableElsewhere()
                     ? ''
-                    : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">' + _giIco('trash') + ' Remove</button>')
+                    : '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">' + _giIco('trash') + ' ' + _esc(_gprT('widget.gearpack.remove', 'Remove')) + '</button>')
                   // A row the USER packs: Swap asks the closet for a
                   // substitute; a ghost (packed NOT-IN-CLOSET placeholder) has
                   // no closet record, so it is promoted instead of edited
@@ -2754,13 +2754,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                   // ghost via '+ Add to Closet', reuse the ghost name and delete
                   // the ghost map entry immediately"); an owned row is edited;
                   // Remove takes it out of the pack.
-                  : '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">' + _giIco('swap') + ' Swap</button>' +
+                  : '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-swap="' + _esc(g._name) + '">' + _giIco('swap') + ' ' + _esc(_gprT('widget.gearpack.swap', 'Swap')) + '</button>' +
                     (g._ghost
                       ? (opts.canCreateCloset === false
                         ? ''
                         : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>')
-                      : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">' + _giIco('edit') + ' Edit</button>') +
-                    '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">' + _giIco('trash') + ' Remove</button>')
+                      : '<button type="button" class="edit gp-dpa gp-dpa-edit" data-gp-edit="' + _esc(g._name) + '">' + _giIco('edit') + ' ' + _esc(_gprT('common.edit', 'Edit')) + '</button>') +
+                    '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(g._name) + '">' + _giIco('trash') + ' ' + _esc(_gprT('widget.gearpack.remove', 'Remove')) + '</button>')
             }) +
           '</div>' +
         '</div>';
