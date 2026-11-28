@@ -258,6 +258,11 @@
   // pane has always drawn (alphabetical), so adding the control changes
   // nothing until the user presses a pill.
   var _poiSortOrder = 'name';  // 'recent' | 'name' | 'distance'
+  // The places list searches and filters on its own state, beside its own sort
+  // order: a query typed here must never narrow the routes list, and a route
+  // distance filter must never hide a place.
+  var _poiQuery = '';
+  var _poiMaxDistKm = 0;
   var _filterActivity = '';   // '' = any | 'hiking' | 'cycling' | 'running' | 'walking'
   var _filterMaxDist = 0;     // 0 = any | max-distance cap in km
   var _filterToggleEl = null;   // current filter popover toggle (for doc listeners)
@@ -1770,11 +1775,7 @@
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var pois = _savedPois();
     var list = slotEl.querySelector('#sr-poi-list');
-    if (list) {
-      list.innerHTML = _buildPoiListRows(pois) || '<div class="sr-pois-empty">'
-        + _esc(_t('panel.savedRoutes.poisEmpty', 'No saved places yet — add them from the map.'))
-        + '</div>';
-    }
+    if (list) list.innerHTML = _buildPoiListRows(pois) || _poiEmptyHtml();
     // The sort pills paint from the state, exactly like the list they order:
     // a press re-sorts the rows and this re-marks the pressed pill, so the two
     // cannot disagree about which order is on screen.
@@ -2192,6 +2193,13 @@
   function _bindPoiPane(slotEl) {
     var pane = slotEl.querySelector('#sr-pane-pois');
     if (!pane || typeof pane.addEventListener !== 'function') return;
+    pane.addEventListener('input', function (e) {
+      var el = e && e.target;
+      if (!el || el.id !== 'sr-poi-search') return;
+      _poiQuery = el.value || '';
+      // In place, never a pane rebuild: the input keeps focus and caret.
+      _refreshPoiPane(slotEl);
+    });
     pane.addEventListener('click', function (e) {
       var target = e && e.target;
       var closest = (target && typeof target.closest === 'function') ? target.closest.bind(target) : null;
@@ -2199,6 +2207,35 @@
       // The library's two file doors (user request 2026-11-27).
       if (closest('#sr-poi-import')) { _importPois(); return; }
       if (closest('#sr-poi-export')) { _exportPois(); return; }
+      // The places' search filter popover, its own pair of nodes and its own
+      // state (see _buildPoisPane): a press here never touches the route filter.
+      var poiFilterToggle = closest('#sr-poi-filter-toggle');
+      var poiFilterPop = slotEl.querySelector('#sr-poi-filter-popover');
+      if (poiFilterToggle && poiFilterPop) {
+        if (e.stopPropagation) e.stopPropagation();
+        var poiOpen = !poiFilterPop.classList.contains('open');
+        poiFilterPop.classList.toggle('open', poiOpen);
+        poiFilterToggle.setAttribute('aria-expanded', String(poiOpen));
+        return;
+      }
+      var poiDistBtn = closest('[data-poi-filter-dist]');
+      if (poiDistBtn && poiDistBtn.getAttribute) {
+        _poiMaxDistKm = parseInt(poiDistBtn.getAttribute('data-poi-filter-dist'), 10) || 0;
+        if (poiFilterPop) poiFilterPop.classList.remove('open');
+        _refreshPoiPane(slotEl);
+        _refreshPoiFilterMarks(slotEl);
+        return;
+      }
+      if (closest('#sr-poi-filter-clear')) {
+        _poiQuery = '';
+        _poiMaxDistKm = 0;
+        var poiInputEl = slotEl.querySelector('#sr-poi-search');
+        if (poiInputEl) poiInputEl.value = '';
+        if (poiFilterPop) poiFilterPop.classList.remove('open');
+        _refreshPoiPane(slotEl);
+        _refreshPoiFilterMarks(slotEl);
+        return;
+      }
       // The places' own sort pills: the route row's handler only owns the
       // routes, so these are read here and repaint the pane in place.
       var poiSortBtn = closest('[data-poi-sort]');
@@ -3020,8 +3057,36 @@
     return isFinite(ms) ? ms : 0;
   }
 
+  /** The pressed radius option and the toggle's "filter is on" mark, painted
+   *  from state after a press so the popover cannot describe an older radius. */
+  function _refreshPoiFilterMarks(slotEl) {
+    if (!slotEl || typeof slotEl.querySelectorAll !== 'function') return;
+    var opts = slotEl.querySelectorAll('[data-poi-filter-dist]');
+    for (var i = 0; i < opts.length; i++) {
+      var km = parseInt(opts[i].getAttribute('data-poi-filter-dist'), 10) || 0;
+      if (opts[i].classList) opts[i].classList.toggle('active', km === _poiMaxDistKm);
+    }
+    var toggle = slotEl.querySelector('#sr-poi-filter-toggle');
+    if (toggle && toggle.classList) toggle.classList.toggle('active', _poiMaxDistKm > 0);
+  }
+
   function _buildPoiListRows(pois) {
-    var list = (pois || []).slice().sort(function (a, b) {
+    var rowsIn = (pois || []).slice();
+    var q = String(_poiQuery || '').trim().toLowerCase();
+    if (q) {
+      rowsIn = rowsIn.filter(function (p) {
+        return String((p && p.name) || '').toLowerCase().indexOf(q) !== -1;
+      });
+    }
+    if (_poiMaxDistKm > 0) {
+      // A place with no known distance cannot prove it is within the radius, so
+      // the filter excludes it rather than guessing a position for it.
+      rowsIn = rowsIn.filter(function (p) {
+        var k = _poiDistanceKm(p);
+        return k != null && k <= _poiMaxDistKm;
+      });
+    }
+    var list = rowsIn.sort(function (a, b) {
       var an = String((a && a.name) || '').toLowerCase();
       var bn = String((b && b.name) || '').toLowerCase();
       if (_poiSortOrder === 'recent') {
@@ -3048,6 +3113,18 @@
     return out;
   }
 
+  /** One empty state, two meanings (user request 2026-11-27): a vault with no
+   *  places and a query that matches none are different facts, and saying "no
+   *  places yet" to someone who has forty of them reads as lost data. */
+  function _poiEmptyHtml() {
+    var filtered = String(_poiQuery || '').trim() !== '' || _poiMaxDistKm > 0;
+    return '<div class="sr-pois-empty">'
+      + _esc(filtered
+        ? _t('panel.savedRoutes.poiNoMatches', 'No places match this search.')
+        : _t('panel.savedRoutes.poisEmpty', 'No saved places yet — add them from the map.'))
+      + '</div>';
+  }
+
   function _buildPoisPane() {
     var pois = _savedPois();
     var rows = _buildPoiListRows(pois);
@@ -3072,6 +3149,42 @@
           + '<span class="sr-pois-count">' + pois.length + '</span>'
         + '</span>'
       + '</div>'
+      // A place list you cannot search is a list you scroll (user request
+      // 2026-11-27). Same bar the courses use, its own ids and its own state:
+      // typing here narrows places only, and the radius options are the same
+      // five the route filter offers.
+      + '<div class="sr-search-bar sr-search-bar--pois" data-sr-pane="pois" id="sr-poi-search-bar">'
+        + '<div class="sr-search-wrap">'
+          + '<span class="search-ico" aria-hidden="true">' + _srSvg('search', '\uD83D\uDD0D') + '</span>'
+          + '<input type="text" id="sr-poi-search" autocomplete="off"'
+            + ' placeholder="' + _esc(_t('panel.savedRoutes.poiSearch', 'Search places…')) + '"'
+            + ' aria-label="' + _esc(_t('panel.savedRoutes.poiSearchAria', 'Search saved places')) + '"'
+            + ' value="' + _esc(_poiQuery) + '">'
+        + '</div>'
+        + '<div class="sr-filter-wrap">'
+          + '<button type="button" class="sr-filter-toggle' + (_poiMaxDistKm > 0 ? ' active' : '') + '"'
+            + ' id="sr-poi-filter-toggle" aria-label="' + _esc(_t('panel.savedRoutes.poiFilterMore', 'More filters')) + '"'
+            + ' title="' + _esc(_t('panel.savedRoutes.poiFilterMore', 'More filters')) + '"'
+            + ' aria-haspopup="true" aria-expanded="false">'
+            + '<span class="sr-filter-toggle-ico" aria-hidden="true">\u22EF</span></button>'
+          + '<div class="sr-filter-popover" id="sr-poi-filter-popover">'
+            + '<div class="sr-popover-section">'
+              + '<div class="sr-popover-label">' + _esc(_t('panel.savedRoutes.filterDistance', 'Distance')) + '</div>'
+              + '<div class="sr-popover-options">'
+                + [_t('panel.savedRoutes.any', 'Any')].map(function (lbl) {
+                  return '<button type="button" class="sr-popover-option' + (_poiMaxDistKm === 0 ? ' active' : '') + '" data-poi-filter-dist="0">' + _esc(lbl) + '</button>';
+                }).join('')
+                + [5, 10, 25, 50].map(function (km) {
+                  return '<button type="button" class="sr-popover-option' + (_poiMaxDistKm === km ? ' active' : '') + '" data-poi-filter-dist="' + km + '">\u2264 ' + km + ' km</button>';
+                }).join('')
+              + '</div>'
+            + '</div>'
+            + '<div class="sr-popover-divider"></div>'
+            + '<button type="button" class="sr-popover-clear" id="sr-poi-filter-clear">'
+              + _esc(_t('panel.savedRoutes.poiClearFilters', 'Clear filters')) + '</button>'
+          + '</div>'
+        + '</div>'
+      + '</div>'
       // The routes pane has had a sort row since it shipped; the places list
       // was stuck in one order (alphabetical). Same three choices, same pills,
       // its own state (`_poiSortOrder`), so sorting routes never moves a place
@@ -3082,11 +3195,7 @@
         + '<button type="button" class="sr-sort-pill' + (_poiSortOrder === 'name' ? ' active' : '') + '" data-poi-sort="name">' + _t('panel.savedRoutes.sortName', 'Name') + '</button>'
         + '<button type="button" class="sr-sort-pill' + (_poiSortOrder === 'distance' ? ' active' : '') + '" data-poi-sort="distance">' + _t('panel.savedRoutes.sortDistance', 'Distance') + '</button>'
       + '</div>'
-      + '<div class="sr-poi-list" id="sr-poi-list">'
-        + (rows || '<div class="sr-pois-empty">'
-          + _esc(_t('panel.savedRoutes.poisEmpty', 'No saved places yet — add them from the map.'))
-          + '</div>')
-      + '</div></div>';
+      + '<div class="sr-poi-list" id="sr-poi-list">' + (rows || _poiEmptyHtml()) + '</div></div>';
   }
 
   /** The rail's tabs, modelled on the Map panel's Stops/POIs pair: role=tablist,
