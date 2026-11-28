@@ -218,6 +218,22 @@ export function routeLiveModel(input) {
   return out;
 }
 
+/**
+ * The trip clock: "32 min", "1 h 05 min". Minutes are SPELLED OUT here because
+ * this HUD also prints METRES as "m" — "En marcha 32 m" next to "Quedan
+ * 6,8 km" read as 32 metres (screenshot).
+ */
+export function routeLiveElapsedLabel(ms) {
+  var n = Number(ms);
+  if (!isFinite(n) || n < 0) return '';
+  var min = Math.floor(n / 60000);
+  if (min < 1) return '1 min';   // just set off: "0 min" reads like a failure
+  if (min < 60) return min + ' min';
+  var h = Math.floor(min / 60);
+  var m = min % 60;
+  return m ? (h + ' h ' + (m < 10 ? '0' : '') + m + ' min') : (h + ' h');
+}
+
 /** "1 h 22 m" / "48 m" — the duration wording the trip card already uses. */
 export function routeLiveDurationLabel(ms) {
   var n = Number(ms);
@@ -295,6 +311,11 @@ var _CSS = ''
   + '.rl-stop--current .rl-stop-idx{background:rgba(6,182,212,0.26);color:#a5f3fc}'
   + '.rl-stop-name{font-size:11.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
   + '.rl-stop--ahead .rl-stop-name{color:var(--text-tertiary,#64748b);font-weight:600}'
+  // ONE cell for the state and the distance. The row used to emit them as two
+  // siblings of a two-track grid, so the current row — which also carries its
+  // action — held five items in four tracks and the button wrapped onto a
+  // second line, orphaned under the row (user report, screenshot).
+  + '.rl-stop-meta{display:flex;align-items:baseline;gap:6px;justify-self:end;min-width:0;overflow:hidden}'
   + '.rl-stop-state{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap}'
   + '.rl-stop--done .rl-stop-state{color:var(--success,#10b981)}'
   + '.rl-stop--current .rl-stop-state{color:var(--accent,#06b6d4)}'
@@ -305,13 +326,12 @@ var _CSS = ''
   + '.rl-stop-btn{background:rgba(16,185,129,0.2);color:#a7f3d0;border-color:rgba(16,185,129,0.35)}'
   + '.rl-stop-btn:focus-visible,.rl-stop-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.rl-pois{display:flex;flex-wrap:wrap;gap:6px}'
-  // A PLACE and a STOP are different things and must not look alike (user
-  // request): the tint comes from the canonical point-type catalog, a stop is
-  // outlined (it is part of the route), a place is a plain ghost chip.
+  // A place beside the route wears the tint of its canonical point type (the
+  // same one its map pin wears). Route stops are NOT chips — they hold a row
+  // in the ordered list above, which owns their state and their action.
   + '.rl-poi{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 10px;border-radius:9px;'
   + 'cursor:pointer;font-family:inherit;font-size:11px;font-weight:700;color:var(--text-primary,#f8fafc);'
   + 'border:1px solid rgba(255,255,255,0.16);background:rgba(255,255,255,0.06);max-width:100%}'
-  + '.rl-poi--stop{border-style:dashed;border-color:color-mix(in srgb,var(--rl-tint,rgba(255,255,255,0.3)) 55%,transparent)}'
   + '.rl-poi-ico{display:inline-flex;align-items:center;color:var(--rl-tint,#cbd5e1);flex:0 0 auto}'
   + '.rl-poi-ico svg{display:block}'
   + '.rl-poi-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}'
@@ -512,7 +532,7 @@ export function attachRouteLiveHud(opts) {
     };
     model = routeLiveModel(input);
 
-    setText(elElapsed, model.elapsedMs != null ? routeLiveDurationLabel(model.elapsedMs) : '--');
+    setText(elElapsed, model.elapsedMs != null ? routeLiveElapsedLabel(model.elapsedMs) : '--');
     setText(elPace, model.paceKph != null
       ? (Math.round(model.paceKph * 10) / 10).toFixed(1).replace('.', ',') + ' km/h' : '--');
     if (elPace) setAttr(elPace, 'data-rl-pace-src', model.paceFrom || '');
@@ -571,14 +591,19 @@ export function attachRouteLiveHud(opts) {
             : (isCur
               ? (model.hasFix ? t('widget.tripRoute.headingTo', 'Heading to') : t('widget.tripRoute.here', 'You are here'))
               : '');
+          var rowKm = (isCur && model.toNextM != null) ? routeLiveDistanceLabel(model.toNextM) : '';
           sHtml += '<div class="rl-stop' + (isDone ? ' rl-stop--done' : (isCur ? ' rl-stop--current' : ' rl-stop--ahead'))
             + '" role="listitem" data-rl-stop="' + sI + '">'
             + '<span class="rl-stop-idx" aria-hidden="true">' + (sI + 1) + '</span>'
             + '<span class="rl-stop-name">' + _esc(st.name || t('widget.tripRoute.stop', 'Stop')) + '</span>'
-            + (stateTxt ? '<span class="rl-stop-state">' + _esc(stateTxt) + '</span>' : '')
+            + ((stateTxt || rowKm)
+              ? '<span class="rl-stop-meta">'
+                + (stateTxt ? '<span class="rl-stop-state">' + _esc(stateTxt) + '</span>' : '')
+                + (rowKm ? '<span class="rl-stop-km">' + _esc(rowKm) + '</span>' : '')
+                + '</span>'
+              : '')
             + (isCur
-              ? (model.toNextM != null ? '<span class="rl-stop-km">' + _esc(routeLiveDistanceLabel(model.toNextM)) + '</span>' : '')
-                + '<button type="button" class="rl-stop-btn" data-rl-stop-checkin="' + sI + '"'
+              ? '<button type="button" class="rl-stop-btn" data-rl-stop-checkin="' + sI + '"'
                 + ' aria-label="' + _esc(_fmt(t, 'at.routeLive.checkInPlace', 'Check in at {name}', { name: st.name || '' })) + '">'
                 + _esc(t('widget.tripRoute.checkIn', 'Check in')) + '</button>'
               : '')
@@ -595,31 +620,48 @@ export function attachRouteLiveHud(opts) {
 
     var pois = Array.isArray(state.pois) ? state.pois : [];
     if (elPois) {
-      setHidden(elPois, !pois.length);
-      if (pois.length) {
+      // A ROUTE STOP IS NOT A CHIP. It already owns a numbered row in the
+      // ordered list, carrying its own state and lock, so listing it here too
+      // put "Miguelturra · 2,9 km — check in" beside a row that said that stop
+      // was still two away (screenshot). Only places BESIDE the route stay
+      // chips: a spring, a shop, a shelter — things the walk does not stop at
+      // by order.
+      var stopNames = {};
+      for (var sN = 0; sN < ((Array.isArray(stops) ? stops : []).length); sN++) {
+        if (stops[sN] && stops[sN].name) stopNames[String(stops[sN].name).trim().toLowerCase()] = true;
+      }
+      var chips = [];
+      for (var cI = 0; cI < pois.length; cI++) {
+        var c0 = pois[cI] || {};
+        if (!c0.name) continue;
+        if (c0.stopIndex != null) continue;
+        if (stopNames[String(c0.name).trim().toLowerCase()]) continue;
+        chips.push({ p: c0, i: cI });
+      }
+      setHidden(elPois, !chips.length);
+      if (chips.length) {
         var html = '';
         var userPos = input.userPos;
-        for (var i = 0; i < pois.length; i++) {
-          var p = pois[i] || {};
-          if (!p.name) continue;
+        for (var i = 0; i < chips.length; i++) {
+          var p = chips[i].p;
+          var poiIdx = chips[i].i;
           // DISTINCT, CANONICAL, AND MEASURED (user request): each place wears
           // the same stroke glyph and tint its pin wears on the map (the shared
           // `RouteUiHelpers` catalog, resolved by the caller), says how far away
           // it is from the walker RIGHT NOW, and states whether pressing it logs
           // a stop of the route or a place beside it.
-          var isStop = p.stopIndex != null;
-          var typeKey = p.pointType || (isStop ? (p.kind === 'resupply' ? 'resupply' : (p.kind === 'camp' ? 'camp' : 'location')) : 'location');
+          var typeKey = p.pointType || (p.kind === 'resupply' ? 'resupply' : (p.kind === 'camp' ? 'camp' : 'location'));
           var icon = '';
           try { icon = typeof o.placeIcon === 'function' ? (o.placeIcon(typeKey, 15) || '') : ''; } catch (_) { icon = ''; }
           var tint = '';
           try { tint = typeof o.placeTint === 'function' ? (o.placeTint(typeKey) || '') : ''; } catch (_) { tint = ''; }
-          if (!icon) icon = '<span aria-hidden="true">' + (isStop ? '◦' : '·') + '</span>';
+          if (!icon) icon = '<span aria-hidden="true">\u00b7</span>';
           var awayM = null;
           if (userPos && isFinite(Number(p.lat)) && isFinite(Number(p.lon))) {
             awayM = routeLiveDistanceM(userPos, { lat: Number(p.lat), lon: Number(p.lon) });
           }
-          html += '<button type="button" class="rl-poi rl-poi--' + (isStop ? 'stop' : 'place') + '"'
-            + ' data-rl-poi="' + i + '"'
+          html += '<button type="button" class="rl-poi rl-poi--place"'
+            + ' data-rl-poi="' + poiIdx + '"'
             + (tint ? ' style="--rl-tint:' + _esc(tint) + '"' : '')
             + ' aria-label="' + _esc(_fmt(t, 'at.routeLive.checkInPlace', 'Check in at {name}', { name: p.name }))
             + (awayM != null ? _esc(' · ' + routeLiveDistanceLabel(awayM)) : '') + '">'

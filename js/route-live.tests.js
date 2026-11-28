@@ -152,6 +152,13 @@ run('model: complete route keeps the total but offers no next stop', () => {
 
 /* ── labels ───────────────────────────────────────────────────────────── */
 run('labels: durations, distances and the arrival clock', () => {
+  // The trip clock spells out minutes: "32 m" beside "Quedan 6,8 km" was read
+  // as 32 METRES (screenshot).
+  assert.strictEqual(routeLiveElapsedLabel(0), '1 min');
+  assert.strictEqual(routeLiveElapsedLabel(32000), '1 min');
+  assert.strictEqual(routeLiveElapsedLabel(32 * 60000), '32 min');
+  assert.strictEqual(routeLiveElapsedLabel(65 * 60000), '1 h 05 min');
+  assert.strictEqual(routeLiveElapsedLabel(120 * 60000), '2 h');
   assert.strictEqual(routeLiveDurationLabel(0), '0 m');
   assert.strictEqual(routeLiveDurationLabel(48 * 60000), '48 m');
   assert.strictEqual(routeLiveDurationLabel(82 * 60000), '1 h 22 m');
@@ -180,6 +187,9 @@ run('css: 44px touch targets and a reduced-motion branch', () => {
   assert.ok(css.includes('min-height:44px'));
   assert.ok(css.includes('prefers-reduced-motion'));
   assert.ok(css.includes('.rl-host{position:absolute'));
+  // One cell for state + distance: the current row (state, km, action) used to
+  // overflow its four tracks and wrap its button onto a second line.
+  assert.ok(css.includes('.rl-stop-meta{display:flex'), 'the row meta is one cell');
 });
 
 run('css: the HUD floats over the MAP only, above Leaflet, off the details strip', () => {
@@ -324,7 +334,7 @@ run('model: the GPS track is the pace, so a walker with no check-in still moves'
   assert.strictEqual(stillStanding.paceKph, null, 'jitter-sized movement is not a pace');
 });
 
-run('places: a stop and a place look different, carry their type, and state their distance', () => {
+run('places: only places beside the route are chips — a stop already owns a row', () => {
   const { root, map } = fakeRoot();
   const hud = attachRouteLiveHud({
     root: root,
@@ -346,8 +356,13 @@ run('places: a stop and a place look different, carry their type, and state thei
     onCheckIn: () => ({ ok: true })
   });
   const html = map['[data-rl-pois]'].innerHTML;
-  assert.ok(html.includes('rl-poi--stop') && html.includes('rl-poi--place'),
-    'a route stop and a place beside it are different chips');
+  // Súper Centro is a ROUTE STOP (stopIndex 2): it has its own numbered row in
+  // the ordered list, so a chip for it both duplicated the name and offered a
+  // check-in the list said was still locked (screenshot).
+  assert.ok(!html.includes('S\u00faper Centro'), 'a route stop is never repeated as a chip');
+  assert.ok(html.includes('rl-poi--place'), 'a place beside the route is a chip');
+  assert.ok(html.includes('data-rl-poi="1"'),
+    'the chip keeps the index of its place in the caller\'s list, so a press logs the right one');
   assert.ok(html.includes('data-type="water"'), 'the place wears its canonical glyph');
   assert.ok(html.includes('--rl-tint:#38bdf8'), 'and its canonical tint');
   assert.ok(/rl-poi-dist">[\d,.]+\s?(m|km)</.test(html), 'each place states how far it is from the walker');
