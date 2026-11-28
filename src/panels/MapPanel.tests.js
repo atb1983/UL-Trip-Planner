@@ -1139,8 +1139,10 @@ async function runTests() {
   // don't set wp.type, so the bubble must not depend on it. The Start/End CHIP
   // that used to accompany these bubbles is removed (user request): it repeated
   // what the bubble already says and starved the stop's name column.
-  t.assert(fcList != null && /mp-stop-icon[^>]*>⛳</.test(fcList._innerHTML),
-    'first waypoint shows the green ⛳ Start bubble (position-based)');
+  // The start badge is a DRAWN pennant now (user request 2026-11-27: the ⛳
+  // emoji was a font-default pictograph), so the bubble carries an SVG.
+  t.assert(fcList != null && /mp-stop-icon[^>]*><svg[^>]*>\s*<path d="M5\.5 21V3\.5"/.test(fcList._innerHTML),
+    'first waypoint shows the green start bubble with a stroke pennant (position-based)');
   t.assert(fcList != null && /mp-stop-icon[^>]*>🏁</.test(fcList._innerHTML),
     'last waypoint shows the amber 🏁 Destination bubble (position-based)');
   // The terminal role chip was REMOVED (user request): the position bubble
@@ -2497,9 +2499,9 @@ async function runTests() {
   // bridge via clearWaypointType) so the icon drops back to the numbered chip.
   t.assert(/var ptInfo = _pointTypeInfo\(wp\);[\s\S]*?var markerTip/.test(mpTypeSrc)
     && /makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, color, markerIcon, markerTip, \{ permanent: false/.test(mpTypeSrc)
-    && /var roleIcon = isFirstWp \? '⛳' : \(isLastWp \? '🏁' : null\);/.test(mpTypeSrc)
+    && /var roleIcon = isFirstWp \? _mpStartGlyph\(16\) : \(isLastWp \? '🏁' : null\);/.test(mpTypeSrc)
     && /var markerIcon = roleIcon \|\| \(ptInfo \? ptInfo\.icon : null\);/.test(mpTypeSrc),
-    'marker icon = role emoji for first/last (⛳/🏁), else point-type icon, else number');
+    'marker icon = role glyph for first (drawn start) / flag for last, else point-type icon, else number');
   t.assert(/makeWaypointMarker\(L, wp\.lat, wp\.lon, markerNum, color, markerIcon, markerTip, \{ permanent: false, direction: 'top'/.test(mpTypeSrc),
     'waypoint labels are tap/hover-only, not pinned over the map');
   t.assert(/clearTypeBtn\.style\.display = \(wp\.pointType \|\| wp\.customPointType\) \? '' : 'none'/.test(mpTypeSrc),
