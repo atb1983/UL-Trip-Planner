@@ -319,3 +319,35 @@ process.stdout.write('All focused three-phase Active Trip tests passed.\n');
   assert(joined === 'Start at 22:00 — deep-night/pre-dawn visibility −8 · Ruta de varios días — horas de oscuridad −5',
     'every part is translated on its own and the parts keep their separator (got ' + joined + ')');
 }
+
+// ── Timeline copy: the sentence is ours, the food name is the catalogue's ──
+// User report 2026-11-28: "Come Trail mix & jerky y descansa 10 min" — a
+// translated sentence around an English meal name. The library carries both
+// spellings, so the row asks it for the reader's one; a name it does not know
+// stays exactly as the user wrote it.
+{
+  const llctx = makeSandbox({ origin: 'Alpine Basecamp', activity: 'hike', startDate: '2026-08-20', intensity: 'mod', durationDays: 1 });
+  const advice = llctx.sandbox.atTimelineAdviceLabel;
+  assert(typeof advice === 'function', 'the timeline advice label is exposed for its readers');
+  assert(advice({ kind: 'food', label: 'Trail mix & jerky', rest: true })
+    === 'Recommended · Eat Trail mix & jerky and take a 10 min break',
+    'an English reader gets the catalogue name unchanged');
+  llctx.window.MealLibrary = {
+    listLibrary: () => [
+      { name: 'Trail mix & jerky', en: { name: 'Trail mix & jerky' }, es: { name: 'Frutos secos y cecina' } }
+    ]
+  };
+  llctx.store.td_locale = 'es';
+  llctx.window.i18nDict = {
+    'at.timeline.adviceEatRest': {
+      en: 'Recommended · Eat {name} and take a 10 min break',
+      es: 'Recomendado · Come {name} y descansa 10 min'
+    },
+    'at.timeline.adviceEat': { en: 'Recommended · Eat {name}', es: 'Recomendado · Come {name}' }
+  };
+  assert(advice({ kind: 'food', label: 'Trail mix & jerky', rest: true })
+    === 'Recomendado · Come Frutos secos y cecina y descansa 10 min',
+    'a Spanish reader gets the Spanish meal name inside the Spanish sentence');
+  assert(advice({ kind: 'food', label: 'Mi barrita casera' }) === 'Recomendado · Come Mi barrita casera',
+    'and a meal the library does not know keeps the user\'s own words');
+}

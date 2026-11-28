@@ -11598,6 +11598,36 @@ function atTimelinePitchLabel(kind, vars) {
     : _atT('at.timeline.pitchCamp', 'Pitch · best camp');
 }
 
+/** A meal's name in the reader's language.
+ *
+ *  The plan and the intake log store the catalogue's ENGLISH name ('Trail mix &
+ *  jerky'), and the timeline printed it inside a translated sentence — "Come
+ *  Trail mix & jerky y descansa 10 min" (user report 2026-11-28). The meal
+ *  library carries both spellings, so the row asks it for the one the reader can
+ *  read. A name the library does not know — the user's own meal, a free-text
+ *  snack — is returned untouched: it is their word, not ours to translate.
+ */
+function atMealLabelForLocale(label) {
+  var raw = String(label == null ? '' : label).trim();
+  if (!raw) return raw;
+  if (atGetLocale() !== 'es') return raw;
+  var norm = function (v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().toLowerCase(); };
+  try {
+    var lib = (typeof window !== 'undefined' && window.MealLibrary) ? window.MealLibrary : null;
+    if (!lib || typeof lib.listLibrary !== 'function') return raw;
+    var list = lib.listLibrary() || [];
+    var want = norm(raw);
+    for (var i = 0; i < list.length; i++) {
+      var m = list[i] || {};
+      var esName = String((m.es && m.es.name) || '').trim();
+      if (!esName) continue;
+      var enName = String((m.en && m.en.name) || m.name || '').trim();
+      if (norm(enName) === want || norm(m.name) === want) return esName;
+    }
+  } catch (_) { /* no library on this surface → the plan's own word stands */ }
+  return raw;
+}
+
 /** The plan's own recommendation row: when to drink, and what to eat. */
 function atTimelineAdviceLabel(vars) {
   vars = vars || {};
@@ -11647,11 +11677,14 @@ function atTimelineAdviceLabel(vars) {
   // stop. Every reader of this label — the timeline, the Trip Dialer's next
   // intake card, field mode — gets the combined sentence from here.
   if (_advKind === 'food') {
+    // The meal's name is translated on its own (see atMealLabelForLocale): the
+    // sentence is ours, the food is the catalogue's.
+    var _foodName = atMealLabelForLocale(vars.label);
     return vars.rest
       ? _atT('at.timeline.adviceEatRest', 'Recommended · Eat {name} and take a 10 min break',
-        { name: String(vars.label || '') })
+        { name: _foodName })
       : _atT('at.timeline.adviceEat', 'Recommended · Eat {name}',
-        { name: String(vars.label || '') });
+        { name: _foodName });
   }
   var amt = atTimelineIntakeAmountLabel(vars.amountMl);
   if (vars.rest) {
@@ -11671,7 +11704,7 @@ function atTimelineIntakeLabel(vars) {
     return _atT('at.timeline.intake', 'Intake logged');
   }
   if (kind === 'food') {
-    if (label) return _atT('at.timeline.intakeFood', 'Food · {label}', { label: label });
+    if (label) return _atT('at.timeline.intakeFood', 'Food · {label}', { label: atMealLabelForLocale(label) });
     if (amt) return _atT('at.timeline.intakeFood', 'Food · {label}', { label: amt });
     return _atT('at.timeline.intake', 'Intake logged');
   }
