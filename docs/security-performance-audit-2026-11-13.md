@@ -254,7 +254,7 @@ session receives 401.
     ? rpcUser.recentLocations.filter(loc => loc && loc.name)
     : [];
   ```
-- `src/legacy/Component_Inspiration.mjs:95` — reads it:
+- `DEPRECATED/src/legacy/Component_Inspiration.mjs:95` — reads it:
   ```js
   return Array.isArray(globalThis.recentLocations) ? globalThis.recentLocations.slice() : [];
   ```

@@ -1036,11 +1036,11 @@ async function startServer() {
     // Phase 106 PR-N — unified path map (name → relative path from project root).
     // Files still at project root keep bare names; files moved to src/ carry their full subpath.
     const MIGRATED_FILES_MAP = {
-      // src/legacy/ — moved from project root (Phase 167 cleanup)
-      'loader-tips-content':       'fixtures/loader-tips-content.mjs',  // PR-R3.7: migrated from src/legacy/
-      'Component_Inspiration':     'src/legacy/Component_Inspiration.mjs',
-      'AllGearManagerComponent':   'src/legacy/AllGearManagerComponent.mjs',
-      'ApiKeyManager':             'src/legacy/ApiKeyManager.mjs',
+      // DEPRECATED/src/legacy/ — legacy compatibility sources kept outside active src tree
+      'loader-tips-content':       'fixtures/loader-tips-content.mjs',  // PR-R3.7: migrated from legacy source
+      'Component_Inspiration':     'DEPRECATED/src/legacy/Component_Inspiration.mjs',
+      'AllGearManagerComponent':   'DEPRECATED/src/legacy/AllGearManagerComponent.mjs',
+      'ApiKeyManager':             'DEPRECATED/src/legacy/ApiKeyManager.mjs',
       // src/presenters/
       'SavedLocationsPresenter':   'src/presenters/SavedLocationsPresenter.mjs',
       'AstroEventsPresenter':      'src/presenters/AstroEventsPresenter.mjs',
@@ -1165,7 +1165,7 @@ try {
     }
 
     // Phase 26 PR-N: companion stub for globalEnrichLocationMetadata. Same
-    // .mjs-bare-identifier pattern — src/legacy/Component_Inspiration.mjs calls
+    // .mjs-bare-identifier pattern — DEPRECATED/src/legacy/Component_Inspiration.mjs calls
     // `Object.assign(pick, globalEnrichLocationMetadata(name))`.
     // Identity stub is sufficient: only `name` is consumed downstream in
     // the current RPC paths (region/countryCode are not yet threaded to
@@ -2250,7 +2250,7 @@ try {
           // resolves the per-request userId from the ALS context
           // (Utils/UserContext.mjs) via _scopeFilter-style filtering.
           const items = await context.GearRepositoryInstance.getGearLibraryFull();
-          // src/legacy/AllGearManagerComponent.js (the classic-script file)
+          // DEPRECATED/src/legacy/AllGearManagerComponent.mjs (the legacy classic-script source)
           // declares its top-level identifier as `Component_AllGearManager`
           // — an old name kept for AppGlobals.js's pre-GAS-migration
           // references. The VM-context binding matches the file's
@@ -2829,7 +2829,7 @@ app.get('/terms.html', async (req, res) => {
 // The public build emits the same classic-script mirror, but this route must
 // also work when `npm start` is used before a build has produced public/.
 app.get('/ApiKeyManager.js', ensureAuthenticated, (req, res) => {
-  const sourcePath = path.join(__dirname, '..', 'src', 'legacy', 'ApiKeyManager.mjs');
+  const sourcePath = path.join(__dirname, '..', 'DEPRECATED', 'src', 'legacy', 'ApiKeyManager.mjs');
   try {
     const source = fs.readFileSync(sourcePath, 'utf8');
     const classicSource = source.replace(/^\s*export\s+/gm, '');

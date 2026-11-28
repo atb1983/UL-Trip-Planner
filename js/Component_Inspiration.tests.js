@@ -76,7 +76,7 @@ const sandbox = {
   THEME: { GEAR_CATEGORIES: { 'navigation': { color: '#3498db' } } }
 };
 vm.createContext(sandbox);
-let source = fs.readFileSync(path.join(__dirname, '..', 'src/legacy/Component_Inspiration.mjs'), 'utf8');
+let source = fs.readFileSync(path.join(__dirname, '..', 'DEPRECATED/src/legacy/Component_Inspiration.mjs'), 'utf8');
 // Strip ESM imports/exports for vm.runInContext compatibility
 source = source.replace(/^\s*import\b[^;\n]*;/gm, '');
 source = source.replace(/\bexport\s+const\s+InspirationComponent\b/g, 'const InspirationComponent');
