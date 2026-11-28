@@ -22353,6 +22353,14 @@ function globalUnmountActiveTripView() {
   if (typeof window.globalAppEventBus === 'object' && typeof window.globalAppEventBus.clear === 'function') {
     try { window.globalAppEventBus.clear(); } catch (_) {}
   }
+  // The on-route HUD over the canvas map card owns a 30s tick and a GPS
+  // subscription. Both outlive a DOM wipe, so a view switch used to leave it
+  // rendering into a detached card forever — and every re-mount added another
+  // subscription on top of the last one.
+  if (_atCanvasLiveHud && typeof _atCanvasLiveHud.destroy === 'function') {
+    try { _atCanvasLiveHud.destroy(); } catch (_) {}
+  }
+  _atCanvasLiveHud = null;
   // Clear the canvas.
   const canvas = document.getElementById('shell-canvas');
   if (canvas) canvas.innerHTML = '';
@@ -22690,24 +22698,17 @@ function atMountCanvasRouteLive(canvas, draft, route) {
       ? canvas.querySelector('#td-canvas-map-card') : null;
     var host = card ? card.querySelector('.td-insp-map') : null;
     var MP = (typeof window !== 'undefined') ? window.MapPanel : null;
-    if (!card || !host || !route || !MP || typeof MP.mountRouteLive !== 'function') {
+    var wpmap = (route && Array.isArray(route.waypoints)) ? route.waypoints : [];
+    // Nothing to show — INCLUDING an emptied route, which used to `return`
+    // before tearing down, leaving the old HUD ticking against a detached card
+    // and still offering check-ins for stops the trip no longer has.
+    if (!card || !host || !route || !wpmap.length || !MP || typeof MP.mountRouteLive !== 'function') {
       if (_atCanvasLiveHud && typeof _atCanvasLiveHud.destroy === 'function') {
         try { _atCanvasLiveHud.destroy(); } catch (_) {}
       }
       _atCanvasLiveHud = null;
       return;
     }
-    var wpmap = Array.isArray(route.waypoints) ? route.waypoints : [];
-    if (!wpmap.length) return;
-    if (_atCanvasLiveHud && typeof _atCanvasLiveHud.render === 'function') {
-      // A refresh of the SAME card: re-read the store, do not remount (a
-      // remount would drop focus from the button the walker just pressed).
-      _atCanvasLiveHud.render();
-      return;
-    }
-    var box = document.createElement('div');
-    box.className = 'rl-host rl-host--card';
-    host.appendChild(box);
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
     var key = 'default';
     try {
@@ -22717,13 +22718,28 @@ function atMountCanvasRouteLive(canvas, draft, route) {
     } catch (_) { key = 'default'; }
     var since = null;
     try { since = (WC && typeof WC.tripStartMs === 'function') ? WC.tripStartMs(draft) : null; } catch (_) { since = null; }
-    _atCanvasLiveHud = MP.mountRouteLive(box, {
+    var props = {
       waypoints: wpmap,
       routeKey: key,
       liveSince: since,
       planDurationMin: (typeof route.duration === 'number' && route.duration > 0) ? route.duration / 60 : null,
       livePois: []
-    }, { allowFollow: false });
+    };
+    if (_atCanvasLiveHud && typeof _atCanvasLiveHud.setProps === 'function') {
+      // A refresh of the SAME card: hand the HUD the CURRENT view (the stops a
+      // trip edit just changed) without remounting — a remount would drop focus
+      // from the button the walker just pressed.
+      _atCanvasLiveHud.setProps(props);
+      return;
+    }
+    if (_atCanvasLiveHud && typeof _atCanvasLiveHud.destroy === 'function') {
+      try { _atCanvasLiveHud.destroy(); } catch (_) {}
+      _atCanvasLiveHud = null;
+    }
+    var box = document.createElement('div');
+    box.className = 'rl-host rl-host--card';
+    host.appendChild(box);
+    _atCanvasLiveHud = MP.mountRouteLive(box, props, { allowFollow: false });
   } catch (_) { _atCanvasLiveHud = null; }
 }
 

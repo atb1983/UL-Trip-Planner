@@ -164,6 +164,9 @@ run('labels: durations, distances and the arrival clock', () => {
   assert.strictEqual(routeLiveDurationLabel(82 * 60000), '1 h 22 m');
   assert.strictEqual(routeLiveDurationLabel(120 * 60000), '2 h');
   assert.strictEqual(routeLiveDistanceLabel(640), '640 m');
+  assert.strictEqual(routeLiveDistanceLabel(999), '999 m');
+  // Round to the metre BEFORE choosing the unit: 999.6 m printed as "1000 m".
+  assert.strictEqual(routeLiveDistanceLabel(999.6), '1,0 km');
   assert.strictEqual(routeLiveDistanceLabel(3450), '3,5 km');
   const eta = new Date(2026, 10, 28, 18, 5, 0).getTime();
   assert.strictEqual(routeLiveClockLabel(eta), '18:05');
@@ -332,6 +335,60 @@ run('model: the GPS track is the pace, so a walker with no check-in still moves'
   assert.ok(walking.remainingMin > 0 && walking.etaMs > NOW, 'so the ETA exists and advances');
   const stillStanding = routeLiveModel(Object.assign({ walkedM: 9, walkedMs: 18 * 60000 }, base));
   assert.strictEqual(stillStanding.paceKph, null, 'jitter-sized movement is not a pace');
+});
+
+run('model: the caller states the pace, so the HUD and the footer cannot disagree', () => {
+  const base = {
+    waypoints: WAYPOINTS,
+    progress: progressStub({ doneKm: 0 }),
+    nowMs: NOW,
+    tripStartMs: NOW - 60 * 60000
+  };
+  // GpsTrail's 3-minute window is the one owner of "how fast am I going now".
+  // The HUD's own track is a session AVERAGE, so after a long pause the two
+  // surfaces used to state different speeds for the same walk.
+  const given = routeLiveModel(Object.assign({ paceKph: 4.5, walkedM: 9000, walkedMs: 3600000 }, base));
+  assert.strictEqual(given.paceKph, 4.5, 'the stated pace wins over the session average');
+  assert.strictEqual(given.paceFrom, 'gps');
+  const stopped = routeLiveModel(Object.assign({ paceKph: 0 }, base));
+  assert.strictEqual(stopped.paceKph, 0, 'zero is a measurement, not an absence');
+  assert.strictEqual(stopped.paceFrom, 'gps');
+  const noSeam = routeLiveModel(Object.assign({ walkedM: 3600, walkedMs: 3600000 }, base));
+  assert.ok(Math.abs(noSeam.paceKph - 3.6) < 0.05,
+    'a host without GpsTrail still gets the track average (got ' + noSeam.paceKph + ')');
+});
+
+run('pace: the HUD reads GpsTrail, and says Stopped instead of "0,0 km/h"', () => {
+  const { root, map } = fakeRoot();
+  const prev = globalThis.window;
+  let kph = 0;
+  globalThis.window = { GpsTrail: { currentPaceKph: function () { return kph; } } };
+  try {
+    const hud = attachRouteLiveHud({
+      root: root,
+      tickMs: 0,
+      document: null,
+      now: () => NOW,
+      getState: () => ({
+        waypoints: WAYPOINTS,
+        progress: progressStub(),
+        tripStartMs: NOW - 3600000,
+        planKm: 5,
+        planMin: 100
+      })
+    });
+    assert.strictEqual(map['[data-rl-pace]'].textContent, 'Stopped',
+      'standing still is stated the same way the footer popover states it');
+    kph = 4.26;
+    hud.render();
+    assert.strictEqual(map['[data-rl-pace]'].textContent, '4,3 km/h', 'and a walk states its measured pace');
+    assert.strictEqual(map['[data-rl-pace]'].getAttribute('data-rl-pace-src'), 'gps',
+      'the source of the number is on the element');
+    hud.destroy();
+  } finally {
+    if (prev === undefined) delete globalThis.window;
+    else globalThis.window = prev;
+  }
 });
 
 run('places: only places beside the route are chips — a stop already owns a row', () => {
