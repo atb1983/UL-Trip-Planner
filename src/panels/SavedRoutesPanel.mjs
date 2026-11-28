@@ -2313,9 +2313,42 @@
     if (action === 'delete') _deletePoi(slotEl, id);
   }
 
+  /** DISMISS ON AN OUTSIDE PRESS (user request 2026-11-27). The type popover
+   *  lives inside a row and the pane's own handler only sees presses that
+   *  bubble through it, so a tap on the map, the search bar or another card left
+   *  the menu hanging open. One document listener, bound once, closes every open
+   *  popover and puts its trigger's `aria-expanded` back; Escape does the same,
+   *  because a menu you can only dismiss with a pointer is not dismissible on a
+   *  keyboard. The trigger's own press stops propagation, so it never closes
+   *  the menu it is about to open. */
+  var _poiTypeOutsideBound = false;
+  function _closePoiTypePops() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    var pops = document.querySelectorAll('.sr-poi-type-pop');
+    for (var i = 0; i < pops.length; i++) {
+      if (pops[i].hidden) continue;
+      pops[i].hidden = true;
+      var b = pops[i].parentNode ? pops[i].parentNode.querySelector('[data-sr-poi-type-btn]') : null;
+      if (b && b.setAttribute) b.setAttribute('aria-expanded', 'false');
+    }
+  }
+  function _bindPoiTypeOutside() {
+    if (_poiTypeOutsideBound || typeof document === 'undefined') return;
+    _poiTypeOutsideBound = true;
+    document.addEventListener('click', function (e) {
+      var t = e && e.target;
+      if (t && t.closest && (t.closest('.sr-poi-type-pop') || t.closest('[data-sr-poi-type-btn]'))) return;
+      _closePoiTypePops();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e && e.key === 'Escape') _closePoiTypePops();
+    });
+  }
+
   function _bindPoiPane(slotEl) {
     var pane = slotEl.querySelector('#sr-pane-pois');
     if (!pane || typeof pane.addEventListener !== 'function') return;
+    _bindPoiTypeOutside();
     pane.addEventListener('input', function (e) {
       var el = e && e.target;
       if (!el || el.id !== 'sr-poi-search') return;
