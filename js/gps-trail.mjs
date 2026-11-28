@@ -238,37 +238,99 @@ function trailStats(fixes, routePoints, thresholdM) {
 
 // ── Breadcrumb storage ────────────────────────────────────────────────
 
-function _read() {
+function _activeTripKey() {
+  try {
+    if (typeof window === 'undefined') return '';
+    var cs = (typeof window.tdTripConfirmState === 'object' && window.tdTripConfirmState) ? window.tdTripConfirmState : null;
+    if (!cs) return '';
+    var id = cs.tripId || cs.id || cs.planId || '';
+    var started = cs.startedAt || cs.mission_deployed_at || cs.deployedAt || '';
+    var key = String(started || '').trim();
+    if (!key && id) key = String(id).trim();
+    return key;
+  } catch (_) { return ''; }
+}
+
+function _normalizeFixes(arr) {
+  if (!Array.isArray(arr)) return [];
+  var out = [];
+  for (var i = 0; i < arr.length; i++) {
+    var f = arr[i];
+    if (f && typeof f.t === 'number' && typeof f.lat === 'number' && typeof f.lon === 'number' &&
+        isFinite(f.t) && isFinite(f.lat) && isFinite(f.lon)) {
+      out.push({ t: f.t, lat: f.lat, lon: f.lon, accuracy: f.accuracy != null ? Math.round(f.accuracy) : null });
+    }
+  }
+  return out;
+}
+
+function _readState() {
   var raw = null;
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
       raw = window.localStorage.getItem(STORAGE_KEY);
     }
   } catch (_) { /* ignore */ }
-  if (!raw) return [];
+  if (!raw) return { tripKey: '', fixes: [] };
   try {
-    var arr = JSON.parse(raw);
-    if (!Array.isArray(arr)) return [];
-    var out = [];
-    for (var i = 0; i < arr.length; i++) {
-      var f = arr[i];
-      if (f && typeof f.t === 'number' && typeof f.lat === 'number' && typeof f.lon === 'number' &&
-          isFinite(f.t) && isFinite(f.lat) && isFinite(f.lon)) {
-        out.push({ t: f.t, lat: f.lat, lon: f.lon, accuracy: f.accuracy || null });
-      }
+    var parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      // Legacy format: plain fixes array. Keep them only if we can bind to
+      // the current active trip; otherwise they belong to an unknown/old trip.
+      var legacyKey = _activeTripKey();
+      return { tripKey: legacyKey, fixes: legacyKey ? _normalizeFixes(parsed) : [] };
     }
-    return out;
-  } catch (_) {
+    if (parsed && typeof parsed === 'object') {
+      return {
+        tripKey: String(parsed.tripKey || '').trim(),
+        fixes: _normalizeFixes(parsed.fixes)
+      };
+    }
+  } catch (_) {}
+  return { tripKey: '', fixes: [] };
+}
+
+function _writeState(state) {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        v: 1,
+        tripKey: String((state && state.tripKey) || '').trim(),
+        fixes: Array.isArray(state && state.fixes) ? state.fixes : []
+      }));
+    }
+  } catch (_) { /* best-effort */ }
+}
+
+function _read() {
+  var st = _readState();
+  var active = _activeTripKey();
+  if (active && st.tripKey && st.tripKey !== active) {
+    _writeState({ tripKey: active, fixes: [] });
     return [];
   }
+  if (active && !st.tripKey && st.fixes.length) {
+    _writeState({ tripKey: active, fixes: [] });
+    return [];
+  }
+  return st.fixes;
 }
 
 function _write(arr) {
-  try {
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
-    }
-  } catch (_) { /* best-effort */ }
+  var active = _activeTripKey();
+  _writeState({ tripKey: active || '', fixes: Array.isArray(arr) ? arr : [] });
+}
+
+function _syncTripState() {
+  var active = _activeTripKey();
+  var st = _readState();
+  if (active && st.tripKey !== active) {
+    st = { tripKey: active, fixes: [] };
+    _writeState(st);
+  } else if (!active && st.tripKey) {
+    // No active trip: keep storage but don't expose stale fixes as current.
+  }
+  return st;
 }
 
 /**
@@ -278,8 +340,11 @@ function _write(arr) {
 function appendFix(fix) {
   if (!fix || typeof fix.lat !== 'number' || typeof fix.lon !== 'number' ||
       !isFinite(fix.lat) || !isFinite(fix.lon)) return 0;
+  var active = _activeTripKey();
+  if (!active) return 0;
   var now = typeof fix.t === 'number' && isFinite(fix.t) ? fix.t : Date.now();
-  var arr = _read();
+  var st = _readState();
+  var arr = (st.tripKey === active) ? st.fixes.slice() : [];
   var last = arr.length ? arr[arr.length - 1] : null;
   if (last) {
     var d = haversineM(last, { lat: fix.lat, lon: fix.lon });
@@ -288,7 +353,7 @@ function appendFix(fix) {
   }
   arr.push({ t: now, lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy != null ? Math.round(fix.accuracy) : null });
   if (arr.length > MAX_FIXES) arr = arr.slice(arr.length - MAX_FIXES);
-  _write(arr);
+  _writeState({ tripKey: active, fixes: arr });
   return arr.length;
 }
 
@@ -300,6 +365,21 @@ function getFixes() {
 /** Wipe the trail (used by tests + the Clear action). */
 function clearFixes() {
   _write([]);
+}
+
+/** Active trip key used to scope recorded GPS breadcrumbs. */
+function getActiveTripKey() {
+  return _activeTripKey();
+}
+
+/** Clear recorded breadcrumbs when the active trip changed. */
+function syncTrip() {
+  var active = _activeTripKey();
+  var st = _readState();
+  if (active && st.tripKey !== active) {
+    _writeState({ tripKey: active, fixes: [] });
+  }
+  return active;
 }
 
 // ── Recorded-track export (GPX) ───────────────────────────────────────
@@ -406,6 +486,8 @@ var GpsTrail = {
   appendFix: appendFix,
   getFixes: getFixes,
   clearFixes: clearFixes,
+  getActiveTripKey: getActiveTripKey,
+  syncTrip: syncTrip,
 };
 
 if (typeof window !== 'undefined') {
@@ -425,6 +507,8 @@ export {
   appendFix,
   getFixes,
   clearFixes,
+  getActiveTripKey,
+  syncTrip,
   buildTrackGpx,
   exportTrackGpx,
 };

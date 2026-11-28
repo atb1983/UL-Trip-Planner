@@ -20,6 +20,7 @@ function load(extraWindow) {
         setItem: (k, v) => store.set(k, String(v)),
         removeItem: (k) => store.delete(k),
       },
+      tdTripConfirmState: { startedAt: 1700000000000, tripState: 'active' },
     }, extraWindow || {}),
     Date,
     JSON,
