@@ -2221,6 +2221,14 @@
       // The library's two file doors (user request 2026-11-27).
       if (closest('#sr-create-poi')) { _openPoiCreator(); return; }
       if (closest('#sr-poi-import')) { _importPois(); return; }
+      var poiFile = closest('[data-poi-file]');
+      if (poiFile && poiFile.getAttribute) {
+        var which = poiFile.getAttribute('data-poi-file');
+        var fp = slotEl.querySelector('#sr-poi-filter-popover');
+        if (fp) fp.classList.remove('open');
+        if (which === 'import') _importPois(); else _exportPois();
+        return;
+      }
       if (closest('#sr-poi-export')) { _exportPois(); return; }
       // The places' search filter popover, its own pair of nodes and its own
       // state (see _buildPoisPane): a press here never touches the route filter.
@@ -3255,6 +3263,16 @@
             + '<div class="sr-popover-divider"></div>'
             + '<button type="button" class="sr-popover-clear" id="sr-poi-filter-clear">'
               + _esc(_t('panel.savedRoutes.poiClearFilters', 'Clear filters')) + '</button>'
+            // The library's file doors, where the routes popover keeps its own
+            // import (user request 2026-11-27). Same handlers as the head
+            // buttons, so the two doors cannot drift apart.
+            + '<div class="sr-popover-divider"></div>'
+            + '<button type="button" class="sr-popover-action" id="sr-poi-import-pop" data-poi-file="import">'
+              + _srSvg('upload', '\uD83D\uDCE5') + ' '
+              + _esc(_t('panel.savedRoutes.poiImport', 'Import places')) + '</button>'
+            + '<button type="button" class="sr-popover-action" id="sr-poi-export-pop" data-poi-file="export">'
+              + _srSvg('download', '\uD83D\uDCE4') + ' '
+              + _esc(_t('panel.savedRoutes.poiExport', 'Export places')) + '</button>'
           + '</div>'
         + '</div>'
       + '</div>'
