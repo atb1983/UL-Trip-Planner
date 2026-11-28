@@ -6129,6 +6129,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // Empty-state action: the pre-populated starter closet, instead of an
     // Optimizer with nothing to weigh.
     'panel.gearCloset.loadDefaults': 'Load default list',
+    // Wildcard chips in the closet table + item meta. The temperature BANDS
+    // are emoji + degrees and need no key, but these two are words and do
+    // (user report 2026-11-28: a Spanish table printed '🌡️ Any Temp').
+    'panel.gearCloset.anyTemp': 'Any Temp',
+    'panel.gearCloset.anyActivity': 'Any Activity',
     'gear.suggest.merino-base-layer': 'Merino Base Layer',
     'gear.suggest.windshirt': 'Windshirt',
     'gear.suggest.sun-hoody': 'Sun Hoody',
@@ -18926,6 +18931,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearCloset.optimizer': '⚖️ Optimizador',
     'panel.gearCloset.optimizerTitle': 'Abrir el optimizador de equipo',
     'panel.gearCloset.loadDefaults': 'Cargar lista por defecto',
+    'panel.gearCloset.anyTemp': 'Cualquier temperatura',
+    'panel.gearCloset.anyActivity': 'Cualquier actividad',
     'gear.suggest.merino-base-layer': 'Primera capa de merino',
     'gear.suggest.windshirt': 'Camiseta cortavientos',
     'gear.suggest.sun-hoody': 'Sudadera con capucha solar',

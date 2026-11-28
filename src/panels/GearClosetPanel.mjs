@@ -1041,18 +1041,24 @@
     var tokens = _tempTokens(item);
     var plain = [];
     for (var i = 0; i < tokens.length; i++) {
-      plain.push(String(TEMP_LABELS[tokens[i]] || tokens[i] || '').trim());
+      plain.push(_tempLabelFor(tokens[i]).trim());
     }
     var plainText = plain.join(', ');
-    if (!tokens.length || (tokens.length === 1 && tokens[0] === 'any')) {
-      return { html: _esc(plainText || (TEMP_LABELS && TEMP_LABELS.any) || 'Any Temp'), title: plainText || 'Any Temp' };
+    if (!tokens.length) {
+      // No rating is not a rating: the cell stays a plain, translated word.
+      var none = _t('panel.gearCloset.anyTemp', 'Any Temp');
+      return { html: _esc(none), title: none };
+    }
+    if (tokens.length === 1 && tokens[0] === 'any') {
+      var anyLbl = _tempLabelFor('any');
+      return { html: _esc(anyLbl), title: anyLbl };
     }
     if (tokens.length === 1) {
       return { html: _esc(plainText), title: plainText };
     }
     var ordered = tokens.slice().sort(function (a, b) { return _tempRank(a) - _tempRank(b); });
     function pointLabel(tk) {
-      var s = String(TEMP_LABELS[tk] || tk || '');
+      var s = _tempLabelFor(tk);
       // Strip leading emoji/symbols for a compact point label (e.g. "🍃 12–14°C" -> "12–14°C")
       s = s.replace(/^[^\w<>\d-]+/u, '').trim();
       return s || String(tk);
@@ -1283,6 +1289,28 @@
   }
   // Human label for an activity token (emoji + label from the canonical
   // vocabulary, falling back to the raw token for custom activities).
+  // Temperature chip label. The BANDS are emoji + degrees (`TEMP_LABELS`, built
+  // once at module load, identical in every language), but the WILDCARD is a
+  // word: 'Any Temp' has to follow the locale like every other text the panel
+  // prints (user report 2026-11-28: a Spanish table rendered '🌡️ Any Temp').
+  // Resolved per render, so a locale flip repaints it — the label map cannot,
+  // it is frozen at module load. Same shape as `_actLabelFor` below.
+  function _tempLabelFor(token) {
+    var k = String(token == null ? '' : token);
+    if (k === 'any') {
+      var fallback = 'Any Temp';
+      var label = fallback;
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+          var gt = window.globalT('panel.gearCloset.anyTemp', '');
+          if (gt && gt !== 'panel.gearCloset.anyTemp') label = gt;
+        }
+      } catch (_) {}
+      if (label === fallback) label = _t('panel.gearCloset.anyTemp', fallback);
+      return '🌡️ ' + label;
+    }
+    return String((TEMP_LABELS && TEMP_LABELS[k]) || k || '');
+  }
   function _actLabelFor(token) {
     var icons = { walk: '🚶', hiking: '🏔️', cycling: '🚴', running: '🏃', any: '🌟' };
     var keyMap = {
@@ -2735,7 +2763,7 @@
       .sort(function (a, b) { return (rank(a.k) - rank(b.k)) || (a.i - b.i); })
       .map(function (x) { return x.k; });
     for (var i = 0; i < ordered.length; i++) {
-      var label = TEMP_LABELS[ordered[i]] || ordered[i];
+      var label = _tempLabelFor(ordered[i]) || ordered[i];
       if (out.indexOf(label) === -1) out.push(label);
     }
     return out;
