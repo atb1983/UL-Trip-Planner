@@ -2250,8 +2250,9 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
       alerts.push({
         type: 'rain',
         icon: '🌧️',
-        msg: 'Rain likely in ~' + tdFormatMinsAhead(minsAhead),
-        detail: slot.rain + '% chance · ' + (slot.condition || ''),
+        msg: tdI18nText('designer.env.nowcast.rain', 'Rain likely in ~{time}').replace('{time}', tdFormatMinsAhead(minsAhead)),
+        detail: tdI18nText('designer.env.nowcast.rainDetail', '{n}% chance · {cond}')
+          .replace('{n}', String(slot.rain)).replace('{cond}', slot.condition || ''),
         severity: slot.rain > 70 ? 'high' : 'med'
       });
     }
@@ -2263,11 +2264,14 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
       var _ncFeelVal = (_ncFeelMode === 'tripdialer' && typeof slot.effectiveC === 'number' && isFinite(slot.effectiveC))
         ? Math.round(slot.effectiveC)
         : (typeof slot.feel === 'number' && isFinite(slot.feel) ? Math.round(slot.feel) : (typeof slot.feel === 'string' ? slot.feel : Math.round(slot.temp) + '°C'));
-      var _ncFeelLabel = (_ncFeelMode === 'tripdialer' && typeof slot.effectiveC === 'number' && isFinite(slot.effectiveC)) ? 'Real feel' : 'Feels like';
+      var _ncFeelLabel = (_ncFeelMode === 'tripdialer' && typeof slot.effectiveC === 'number' && isFinite(slot.effectiveC))
+        ? tdI18nText('widget.forecastFull.active', 'Real feel')
+        : tdI18nText('widget.forecast.activeExplainProviderFeels', 'Feels like');
       alerts.push({
         type: 'heat',
         icon: '🌡️',
-        msg: 'Heat spike to ' + Math.round(slot.temp) + '°C in ~' + tdFormatMinsAhead(minsAhead),
+        msg: tdI18nText('designer.env.nowcast.heat', 'Heat spike to {temp}°C in ~{time}')
+          .replace('{temp}', String(Math.round(slot.temp))).replace('{time}', tdFormatMinsAhead(minsAhead)),
         detail: _ncFeelLabel + ' ' + (typeof _ncFeelVal === 'number' ? (_ncFeelVal + '°C') : _ncFeelVal),
         severity: 'high'
       });
@@ -2278,7 +2282,8 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
       alerts.push({
         type: 'wind',
         icon: '💨',
-        msg: 'Strong winds (' + Math.round(slot.wind) + ' km/h) in ~' + tdFormatMinsAhead(minsAhead),
+        msg: tdI18nText('designer.env.nowcast.wind', 'Strong winds ({wind} km/h) in ~{time}')
+          .replace('{wind}', String(Math.round(slot.wind))).replace('{time}', tdFormatMinsAhead(minsAhead)),
         detail: slot.condition || '',
         severity: slot.wind >= 50 ? 'high' : 'med'
       });
@@ -2289,8 +2294,10 @@ globalThis.tdEnvRenderNowcast = function tdEnvRenderNowcast(card, wxRaw) {
       alerts.push({
         type: 'cold',
         icon: '❄️',
-        msg: 'Temperature dropping to ' + Math.round(slot.temp) + '°C in ~' + tdFormatMinsAhead(minsAhead),
-        detail: 'Down ' + Math.round(current.temp - slot.temp) + '° from now',
+        msg: tdI18nText('designer.env.nowcast.cold', 'Temperature dropping to {temp}°C in ~{time}')
+          .replace('{temp}', String(Math.round(slot.temp))).replace('{time}', tdFormatMinsAhead(minsAhead)),
+        detail: tdI18nText('designer.env.nowcast.coldDetail', 'Down {n}° from now')
+          .replace('{n}', String(Math.round(current.temp - slot.temp))),
         severity: 'med'
       });
     }
