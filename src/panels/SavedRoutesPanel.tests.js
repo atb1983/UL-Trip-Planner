@@ -2319,8 +2319,12 @@ async function runTests() {
       && /if \(_poiSortOrder === 'recent'\)[\s\S]{0,300}?_poiRecency\(a\)[\s\S]{0,120}?_poiRecency\(b\)/.test(mjsSrc)
       && /_poiSortOrder === 'distance'\)[\s\S]{0,400}?_poiDistanceKm\(a\)[\s\S]{0,200}?_poiDistanceKm\(b\)/.test(mjsSrc),
       'the list orders by its own state: newest stamp, or km from the base');
-    t.assert(/class="sr-poi-type-label">Water/.test(html),
-      'a place states its TYPE in the catalog\u2019s words');
+    // The type label left the meta row (user request 2026-11-27: redundant) —
+    // the picker under the name states it, and the row now carries only the
+    // distance there.
+    t.assert(!/class="sr-poi-type-label"/.test(html)
+      && /class="sr-poi-meta"><span class="sr-poi-dist">/.test(html),
+      'the meta row states the distance only (the type picker states the type)');
     // The picker outgrew <option> (user request 2026-11-27: "we need stroke
     // svgs for the popover options"), so the current type is the trigger's
     // label and the menu marks it `aria-checked`.
@@ -2341,17 +2345,20 @@ async function runTests() {
       'the trigger declares the popover it opens');
     t.assert(/aria-label="Actions for Spring"/.test(html),
       'and names the place it acts on');
-    t.assert(/_openPoiMenu\(triggerEl, id\)[\s\S]{0,3200}?_poiMenuItemHtml\('show'[\s\S]{0,600}?_poiMenuItemHtml\('rename'[\s\S]{0,600}?_poiMenuItemHtml\('export'[\s\S]{0,600}?_poiMenuItemHtml\('import'[\s\S]{0,600}?_poiMenuItemHtml\('delete'/.test(mjsSrc)
+    t.assert(/_openPoiMenu\(triggerEl, id\)[\s\S]{0,3200}?_poiMenuItemHtml\('show'[\s\S]{0,600}?_poiMenuItemHtml\('rename'[\s\S]{0,900}?_poiMenuItemHtml\('export'[\s\S]{0,900}?_poiMenuItemHtml\('delete'/.test(mjsSrc)
+      && mjsSrc.indexOf("_poiMenuItemHtml('import'") === -1
       && /function _runPoiAction\(/.test(mjsSrc)
+      && mjsSrc.indexOf("'panel.savedRoutes.poiExportOne', 'Export this place'") !== -1
       && /if \(action === 'show'\)/.test(mjsSrc)
       && /action === 'delete'\) _deletePoi\(slotEl, id\)/.test(mjsSrc),
-      'the popover holds show / rename / export / import / delete and runs the same handlers');
+      'the popover holds show / rename / export / delete (no import) and runs the same handlers');
     // Both file doors open a CARD, not a picker (user request 2026-11-27).
     t.assert(mjsSrc.indexOf("_openPoiFileCard(action, cardPoi)") !== -1
       && mjsSrc.indexOf('function _openPoiFileCard(kind, poi)') !== -1
       && mjsSrc.indexOf("wrap.className = 'sr-card-overlay'") !== -1
-      && mjsSrc.indexOf('isExport) _exportPois(); else _importPois();') !== -1,
-      'export/import open the file card, whose CTA runs the same handlers');
+      && mjsSrc.indexOf('isExport) _exportPois(poi && poi.id ? [poi] : null); else _importPois();') !== -1
+      && mjsSrc.indexOf('function _exportPois(only)') !== -1,
+      'export/import open the file card; the row\u2019s export writes that one place');
     // IMPORT wears the route import card's shape (user request 2026-11-27).
     t.assert(mjsSrc.indexOf("class=\"sr-import-card\"") !== -1
       && mjsSrc.indexOf('data-sr-import-pick="geojson"') !== -1

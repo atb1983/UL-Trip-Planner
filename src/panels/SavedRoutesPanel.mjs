@@ -1815,6 +1815,9 @@
     if (!poi || !isFinite(Number(poi.lat)) || !isFinite(Number(poi.lon))) return false;
     var props = {
       readOnly: true,
+      // "Ver en el mapa" must land on the READ-ONLY map's Puntos tab (user
+      // request 2026-11-27), not the editor with a place framed in it.
+      openTab: 'pois',
       focusPois: [{ lat: Number(poi.lat), lon: Number(poi.lon), name: String(poi.name || '') }]
     };
     var route = _selectedRouteId ? _findRoute(_selectedRouteId) : null;
@@ -1921,12 +1924,16 @@
       .replace('{n}', String(count));
   }
 
-  function _exportPois() {
+  function _exportPois(only) {
     if (typeof toGeoJson !== 'function') {
       _toast(_t('panel.savedRoutes.poiFileUnavailable', 'File actions are unavailable here'), 'warn');
       return false;
     }
-    var pois = _savedPois();
+    // ONE PLACE OR THE LIBRARY (user request 2026-11-27): the row menu exports
+    // the place it belongs to and passes it in; the pane's own door passes
+    // nothing and writes everything.
+    var one = Array.isArray(only) ? only : null;
+    var pois = one || _savedPois();
     var text = null;
     try { text = toGeoJson(pois); } catch (_) { text = null; }
     if (!text) {
@@ -1939,7 +1946,7 @@
       var url = window.URL.createObjectURL(blob);
       var anchor = doc.createElement('a');
       anchor.href = url;
-      anchor.download = 'trip-dialed-places-' + _fmtDate(Date.now()) + '.geojson';
+      anchor.download = (one ? 'trip-dialed-place-' : 'trip-dialed-places-') + _fmtDate(Date.now()) + '.geojson';
       if (doc.body && typeof doc.body.appendChild === 'function') doc.body.appendChild(anchor);
       if (typeof anchor.click === 'function') anchor.click();
       // The blob is the browser's now; the node and the URL are ours to drop.
@@ -2183,7 +2190,7 @@
         + _poiCardRow(_t('panel.savedRoutes.poiCardCoords', 'Coordinates'), (isFinite(Number(poi.lat)) && isFinite(Number(poi.lon)))
           ? (Math.round(Number(poi.lat) * 1e5) / 1e5) + ', ' + (Math.round(Number(poi.lon) * 1e5) / 1e5) : '\u2014')
         + _poiCardRow(_t('panel.savedRoutes.poiCardDist', 'From your base'), dist || '\u2014')
-        + _poiCardRow(_t('panel.savedRoutes.poiCardCount', 'Places in the file'), String(pois.length))
+        + _poiCardRow(_t('panel.savedRoutes.poiCardCount', 'Places in the file'), (poi && poi.id) ? '1' : String(pois.length))
       : _poiCardRow(_t('panel.savedRoutes.poiCardFormats', 'Formats'), 'GeoJSON \u00b7 GPX')
         + _poiCardRow(_t('panel.savedRoutes.poiCardCount', 'Places in the file'), _t('panel.savedRoutes.poiCardCountAny', 'Every place it finds'))
         + _poiCardRow(_t('panel.savedRoutes.poiCardSaved', 'Already saved'), String(pois.length));
@@ -2238,7 +2245,7 @@
       if (t && t.closest && t.closest('[data-sr-card-close]')) { _closePoiFileCard(); return; }
       if (t && t.closest && (t.closest('#sr-poi-file-go') || t.closest('[data-sr-import-pick]') || t.closest('#sr-poi-import-drop'))) {
         _closePoiFileCard();
-        if (isExport) _exportPois(); else _importPois();
+        if (isExport) _exportPois(poi && poi.id ? [poi] : null); else _importPois();
       }
     });
     // DROP IS A REAL DOOR (user request 2026-11-27): a file released on the
@@ -2301,12 +2308,12 @@
       // menu is where the user looks for "something about my places", and both
       // open a CARD that says what will be written or read before it happens.
       + '<div class="sr-poi-menu-divider" role="separator"></div>'
+      // Export is about THIS place (user request 2026-11-27): the menu belongs
+      // to one row, so it writes one place. Import is gone from here — a file
+      // of places is a library action, and it lives in the filter popover.
       + _poiMenuItemHtml('export', 'download', 'info',
-        'panel.savedRoutes.poiExport', 'Export places',
-        'panel.savedRoutes.poiExportAria', 'Export your saved places to a file', shown, idEsc, false)
-      + _poiMenuItemHtml('import', 'upload', 'info',
-        'panel.savedRoutes.poiImport', 'Import places',
-        'panel.savedRoutes.poiImportAria', 'Import saved places from a file', shown, idEsc, false)
+        'panel.savedRoutes.poiExportOne', 'Export this place',
+        'panel.savedRoutes.poiExportOneAria', 'Export {name} to a file', shown, idEsc, false)
       + '<div class="sr-poi-menu-divider" role="separator"></div>'
       + _poiMenuItemHtml('delete', 'trash', 'critical',
         'panel.savedRoutes.poiDelete', 'Delete',
@@ -2335,8 +2342,8 @@
     if (!action || !id) return;
     var slotEl = _slotEl;
     if (action === 'export' || action === 'import') {
-      // Both open a CARD, not a picker: the user sees what the file will hold
-      // (or what the file will be matched against) before anything is written.
+      // The card says what the file will hold before anything is written; for
+      // the row's own export that card is about THIS place.
       var cardPoi = _poiById(id) || { id: id, name: '' };
       _openPoiFileCard(action, cardPoi);
       return;
@@ -3347,9 +3354,10 @@
       ? '<input type="text" class="sr-poi-name-input" data-sr-poi-name="' + idEsc + '"'
         + ' value="' + _esc(name) + '" aria-label="' + _esc(_t('panel.savedRoutes.poiNameAria', 'Name of this place')) + '">'
       : '<div class="sr-poi-name">' + _esc(shown) + '</div>';
-    var metaHtml = typeTxt
-      ? '<span class="sr-poi-type-label">' + _esc(typeTxt) + '</span>'
-      : '<span class="sr-poi-type-label is-none">' + _esc(_t('panel.savedRoutes.poiTypeNone', 'No type')) + '</span>';
+    // NO TYPE LABEL IN THE META (user request 2026-11-27: redundant — the type
+    // picker sits directly under the name and states it). The meta keeps the
+    // one thing the picker does not say: how far it is.
+    var metaHtml = '';
     // The one reference the app has about the walker: how far this place is
     // from their base. Absent (not "0 km") when either end is unknown.
     var distTxt = _poiDistanceFromBase(poi);
