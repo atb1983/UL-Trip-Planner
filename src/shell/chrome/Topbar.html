@@ -159,6 +159,17 @@
     box-shadow: 0 0 6px rgba(148, 163, 184, 0.35) !important;
   }
 
+  #shell-topbar .topbar-brand .topbar-gps-pill .topbar-status-dot-led {
+    display: none !important;
+  }
+  #shell-topbar .topbar-brand .topbar-gps-pill .topbar-status-dot-label {
+    color: var(--palette-success, #2ecc71) !important;
+  }
+  #shell-topbar .topbar-brand .topbar-gps-pill[data-status="off"] .topbar-status-dot-label,
+  #shell-topbar .topbar-brand .topbar-gps-pill[data-status="offline"] .topbar-status-dot-label {
+    color: rgba(148, 163, 184, 0.95) !important;
+  }
+
   /* Online is the quiet case: the dot already says it, so the word is
      suppressed. Offline/degraded print it next to the red/amber LED. */
   #shell-topbar .topbar-brand .topbar-status-dot[data-status="online"] .topbar-status-dot-label {
