@@ -118,7 +118,7 @@
               '<thead><tr>' +
                 '<th style="width:auto;"><button type="button" class="gp-sort" data-gp-sort="name">' + escHtml(t('widget.gearSwap.colItems', 'Candidate Items')) + ' <span class="gp-sort-ind">&#8645;</span></button></th>' +
                 '<th style="width:120px;"><button type="button" class="gp-sort" data-gp-sort="category">' + escHtml(t('widget.gearSwap.colCategory', 'Category')) + ' <span class="gp-sort-ind">&#8645;</span></button></th>' +
-                '<th style="width:120px; text-align:center;">' + escHtml(t('widget.gearSwap.colTemp', 'Temperature')) + '</th>' +
+                '<th style="width:120px; text-align:center;"><button type="button" class="gp-sort" data-gp-sort="temp">' + escHtml(t('widget.gearSwap.colTemp', 'Temperature')) + ' <span class="gp-sort-ind">&#8645;</span></button></th>' +
                 '<th style="width:100px; text-align:right;"><button type="button" class="gp-sort" data-gp-sort="weight">' + escHtml(t('widget.gearSwap.colWeight', 'Weight')) + ' <span class="gp-sort-ind">&#8645;</span></button></th>' +
                 '<th style="width:110px; text-align:right;"><button type="button" class="gp-sort" data-gp-sort="delta">' + escHtml(t('widget.gearSwap.colDelta', 'Delta')) + ' <span class="gp-sort-ind">&#8645;</span></button></th>' +
               '</tr></thead>' +

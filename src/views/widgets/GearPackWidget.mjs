@@ -1381,6 +1381,26 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     } catch (_) { /* no RPC in this host — the local cache is all there is */ }
   }
 
+  // Numeric sort key for the Temperature column. Uses GearKit's canonical band
+  // order (cold → warm); 'any'/unrated sort last.
+  function _gpTempSortVal(it) {
+    var t = it && (it.bestForTemp != null ? it.bestForTemp : (it.temp || ''));
+    var raw = !t ? 'any' : String(t).split(';')[0].split(',')[0].trim();
+    var gk = (typeof window !== 'undefined') ? window.GearKit : null;
+    var key = (gk && typeof gk.normTempKey === 'function') ? gk.normTempKey(raw) : String(raw || 'any').toLowerCase();
+    if (!key || key === 'any') return 999;
+    var temps = gk && gk.TEMPS;
+    if (Array.isArray(temps)) {
+      for (var i = 0; i < temps.length; i++) {
+        if (temps[i] && temps[i].key === key) return i;
+      }
+    }
+    var band = (gk && typeof gk.tempByKey === 'function') ? gk.tempByKey(key) : null;
+    if (band && band.min != null) return Number(band.min);
+    if (band && band.max != null) return Number(band.max);
+    return 998;
+  }
+
   // Gear Picker (mockup parity): canonical temp-badge vocabulary. The band
   // keys/labels/colors come from GearKit's TEMPS — the SAME grading the Gear
   // Optimizer matrix uses — so the picker's Temp column and the optimizer's
@@ -1546,6 +1566,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       if (_gpSort === 'name') { va = String(a.name || '').toLowerCase(); vb = String(b.name || '').toLowerCase(); }
       else if (_gpSort === 'category') { va = String(a.category || ''); vb = String(b.category || ''); }
       else if (_gpSort === 'delta') { va = _gpGrams(a.weight) - _gpSourceWt; vb = _gpGrams(b.weight) - _gpSourceWt; }
+      else if (_gpSort === 'temp') { va = _gpTempSortVal(a); vb = _gpTempSortVal(b); }
       else { va = _gpGrams(a.weight); vb = _gpGrams(b.weight); }
       if (va < vb) return _gpSortAsc ? -1 : 1;
       if (va > vb) return _gpSortAsc ? 1 : -1;
