@@ -10011,6 +10011,18 @@
   .td-route-dist-total {
     white-space: nowrap;
   }
+  /* THE NUMBER IS THE READING, the words are its caption (user request
+     2026-11-28: "highlight the number" in "4 km en total"). Same line, one step
+     larger and in the primary ink, while "km en total" keeps the strip's quiet
+     accent — so the figure is what the eye lands on without a second colour
+     being invented. The unit words keep the parent's weight, which is what
+     makes the bump read as emphasis rather than a different label. */
+  .td-route-dist-num {
+    font-size: 11px;
+    font-weight: 900;
+    color: var(--td-text-primary, #f8fafc);
+    letter-spacing: 0.01em;
+  }
   /* The caption is a QUALIFIER of the number, not a second number (user
      request 2026-11-19): at 9px it competed with the total it describes, so it
      is now screen-reader only and the visible line stays "≈ 160 km · 37 h 41 m".
