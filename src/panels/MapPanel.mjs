@@ -1632,12 +1632,31 @@ import {
     // A custom type lives in the input below, so only a clean slate highlights
     // None — a custom-typed marker highlights nothing in the grid.
     var noneActive = cur === null && !customVal;
+    // THE PLACES RAIL'S PICKER IS THE CANONICAL ONE (user request 2026-11-27):
+    // a trigger that states the current type, and a popover that lists the
+    // catalog. The map used to open a nine-tile grid that pushed the panel
+    // around; the same `.sr-poi-type-*` markup is used here (both stylesheets
+    // are loaded by the shell), so the two surfaces cannot drift again.
+    var curLabel = customVal
+      ? customVal
+      : (cur ? _t((_pointTypes().filter(function (t) { return t.key === cur; })[0] || {}).labelKey || '', cur) : _t('panel.map.pointTypeNone', 'None'));
+    var curTint = cur ? (function () {
+      var m = _pointTypes().filter(function (t) { return t.key === cur; })[0];
+      return (m && m.tint) || '#94a3b8';
+    })() : '#94a3b8';
     var h = '<div class="mp-wp-type-picker">'
       + '<div class="mp-wp-type-picker-label">' + _escM(labelText) + '</div>'
+      + '<button type="button" class="sr-poi-type-btn" data-mp-type-toggle aria-haspopup="true" aria-expanded="false"'
+        + ' aria-label="' + _escM(labelText + ': ' + curLabel) + '">'
+        + '<span class="sr-poi-type-ico" style="color:' + _escM(curTint) + '">' + _mpTypeSvg(cur || '', 14) + '</span>'
+        + '<span class="sr-poi-type-val">' + _escM(curLabel) + '</span>'
+        + '<svg class="ul-ico-svg sr-poi-type-caret" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>'
+      + '</button>'
+      + '<div class="sr-poi-type-pop" hidden>'
       + '<div class="mp-wp-type-grid" role="radiogroup" aria-label="' + _escM(labelText) + '">';
     // "None" option — clears any assigned type.
-    h += '<button type="button" class="mp-wp-type-opt' + (noneActive ? ' active' : '') + '" data-point-type-key="" role="radio" aria-checked="' + (noneActive ? 'true' : 'false') + '" title="' + _escM(_t('panel.map.pointTypeNone', 'None')) + '">'
-      + '<span class="mp-wp-type-opt-ico" aria-hidden="true">—</span>'
+    h += '<button type="button" class="mp-wp-type-opt sr-poi-type-opt' + (noneActive ? ' active' : '') + '" data-point-type-key="" role="menuitemradio" aria-checked="' + (noneActive ? 'true' : 'false') + '" title="' + _escM(_t('panel.map.pointTypeNone', 'None')) + '">'
+      + '<span class="mp-wp-type-opt-ico sr-poi-type-ico" aria-hidden="true">' + _mpTypeSvg('', 14) + '</span>'
       + '<span class="mp-wp-type-opt-label">' + _escM(_t('panel.map.pointTypeNone', 'None')) + '</span>'
       + '</button>';
     // The SAME catalog, in the SAME order and with the SAME stroke art the saved
@@ -1651,8 +1670,8 @@ import {
     for (var p = 0; p < typeCatalog.length; p++) {
       var pt = typeCatalog[p];
       var active = !!cur && pt.key === cur;
-      h += '<button type="button" class="mp-wp-type-opt' + (active ? ' active' : '') + '" data-point-type-key="' + pt.key + '" role="radio" aria-checked="' + (active ? 'true' : 'false') + '" title="' + _escM(_t(pt.labelKey, pt.key)) + '">'
-        + '<span class="mp-wp-type-opt-ico" aria-hidden="true" style="color:' + _escM(pt.tint || '#94a3b8') + '">' + _mpTypeSvg(pt.key, 16) + '</span>'
+      h += '<button type="button" class="mp-wp-type-opt sr-poi-type-opt' + (active ? ' active' : '') + '" data-point-type-key="' + pt.key + '" role="menuitemradio" aria-checked="' + (active ? 'true' : 'false') + '" title="' + _escM(_t(pt.labelKey, pt.key)) + '">'
+        + '<span class="mp-wp-type-opt-ico sr-poi-type-ico" aria-hidden="true" style="color:' + _escM(pt.tint || '#94a3b8') + '">' + _mpTypeSvg(pt.key, 14) + '</span>'
         + '<span class="mp-wp-type-opt-label">' + _escM(_t(pt.labelKey, pt.key)) + '</span>'
         + '</button>';
     }
@@ -1660,6 +1679,7 @@ import {
       + '<div class="mp-wp-type-custom-row">'
       + '<input type="text" class="mp-wp-type-custom-input" data-point-type-custom-input placeholder="' + _escM(_t('panel.map.customTypePlaceholder', 'Custom type…')) + '" value="' + _escM(customVal) + '" maxlength="40" aria-label="' + _escM(_t('panel.map.customTypePlaceholder', 'Custom type…')) + '">'
       + (customVal ? '<button type="button" class="mp-wp-type-clear" data-point-type-clear title="' + _escM(_t('panel.map.clearType', 'Clear type')) + '" aria-label="' + _escM(_t('panel.map.clearType', 'Clear type')) + '">' + _mpSvg('close','✕') + '</button>' : '')
+      + '</div>'
       + '</div>'
       + '</div>';
     return h;
@@ -1839,6 +1859,18 @@ import {
       if (afterApply) { afterApply(patch); return; }
       _renderWaypointList();
       _toast('🏷️ ' + _t(toastKey, toastFallback), toastType);
+    }
+    // The canonical trigger opens/closes its popover; the options below keep
+    // their own click wiring, so one press still means one write.
+    var typeToggle = rootEl.querySelector('[data-mp-type-toggle]');
+    var typePop = rootEl.querySelector('.sr-poi-type-pop');
+    if (typeToggle && typePop) {
+      typeToggle.addEventListener('click', function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        var open = typePop.hidden;
+        typePop.hidden = !open;
+        typeToggle.setAttribute('aria-expanded', String(open));
+      });
     }
     var hasTarget = !!(target && typeof target.get === 'function' && target.get());
     var opts = rootEl.querySelectorAll('.mp-wp-type-opt');

@@ -1551,6 +1551,28 @@
 .mp-wp-type-grid {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
 }
+/* The picker is the places rail's canonical trigger + popover (user request
+   2026-11-27). Inside that popover the catalogue is a single column of rows —
+   the two-up tile grid is the surface this replaced. */
+.mp-wp-type-picker {
+  position: relative;
+}
+.mp-wp-type-picker .sr-poi-type-pop {
+  left: 0;
+  right: 0;
+  margin-top: 4px;
+}
+.sr-poi-type-pop .mp-wp-type-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.sr-poi-type-pop .mp-wp-type-opt {
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+}
 .mp-wp-type-opt {
   --wpt-tint: 148,163,184;
   --wpt-fg: #e2e8f0;
