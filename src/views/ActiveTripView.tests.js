@@ -21468,6 +21468,12 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
             set: function (v) { writes['journal-badge'] = v; },
             get: function () { return writes['journal-badge'] || ''; },
           });
+          // The unreviewed state writes an icon + word as markup, so the same
+          // capture has to listen on innerHTML (see the data-bind note above).
+          Object.defineProperty(badgeNode, 'innerHTML', {
+            set: function (v) { writes['journal-badge'] = String(v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); },
+            get: function () { return writes['journal-badge'] || ''; },
+          });
           return badgeNode;
         }
         if (sel === '#at-wrap-badge-badges') {
@@ -21488,7 +21494,16 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
         if (sel === '#at-hero-footer') return { style: {} };
         if (sel === '#at-ov-score') return { classList: mkClassList() };
         const m = /\[data-bind="([^"]+)"\]/.exec(sel);
-        if (m) return { set textContent(v) { writes[m[1]] = v; } };
+        if (m) {
+          // `atSetBind` writes `innerHTML` when the value carries markup (the
+          // journal count is a `.jf-badge` span), so a stub that only watched
+          // textContent reported every such write as "undefined" — six
+          // assertions were reading a channel the harness never listened to.
+          return {
+            set textContent(v) { writes[m[1]] = v; },
+            set innerHTML(v) { writes[m[1]] = String(v).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); },
+          };
+        }
         return null;
       },
     };
@@ -21512,8 +21527,13 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
   const noNotes = hydrateJournal(sandboxWindow(), function (win) {
     win.globalIsPluginEnabled = function () { return true; };
   });
-  tester.assert(String(noNotes || '').indexOf('Open the trip log') !== -1,
-    'with no notes the hub invites the reader to open the log (got "' + noNotes + '")');
+  // 35796d859 replaced the invitation with the record's own progress: the pill
+  // now states `{done}/{total} logged` and the card's CTA ("Open trip log →")
+  // is the door. What still has to hold is that an empty log reads as empty,
+  // never as a completion.
+  tester.assert(String(noNotes || '').indexOf('0/0 logged') !== -1
+    && String(noNotes || '').indexOf('%') === -1,
+    'with no notes the pill states the record is empty (got "' + noNotes + '")');
 
   // NOTES ARE NOT REQUIRED (user request): the card's DONE state comes from the
   // review flag the open writes, so a trip whose journal was read back but not
@@ -21521,8 +21541,9 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
   const unreviewed = hydrateJournal(sandboxWindow(), function (win) {
     win.globalIsPluginEnabled = function () { return true; };
   }, true);
-  tester.assert(String(unreviewed['journal-badge'] || '').indexOf('Open log') !== -1,
-    'before it is opened the badge invites the open (got "' + unreviewed['journal-badge'] + '")');
+  tester.assert(String(unreviewed['journal-badge'] || '').indexOf('Review') !== -1
+    && String(unreviewed['journal-badge'] || '').indexOf('Reviewed') === -1,
+    'before it is opened the badge asks for the review, not the ✓ (got "' + unreviewed['journal-badge'] + '")');
   // THE MARK NAMES ITS TRIP (user request: "don't mark this as reviewed unless
   // the user taps on it at least once"). A bare '1' left by the previous trip
   // pre-ticked the next trip's card; only this record's own mark counts.
@@ -21543,7 +21564,8 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
     ]));
     win.localStorage.setItem('td_active_trip_journal_reviewed', '9001');
   }, true);
-  tester.assert(String(journalStale['journal-badge'] || '').indexOf('Open log') !== -1,
+  tester.assert(String(journalStale['journal-badge'] || '').indexOf('Review') !== -1
+    && String(journalStale['journal-badge'] || '').indexOf('Reviewed') === -1,
     'a mark written for the PREVIOUS trip does not pre-tick this one (got "' + journalStale['journal-badge'] + '")');
 
   // A TAP ON THE CARE CARD IS THE REVIEW (user request): the card stops asking
@@ -21596,8 +21618,10 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
     win.globalIsPluginEnabled = function () { return true; };
     win.localStorage.setItem('td_active_trip_journal_notes', JSON.stringify([{ text: 'a' }, { text: 'b' }]));
   });
-  tester.assert(String(notes || '').indexOf('2 moments') !== -1,
-    'the quick notes\u2019 count still reads (got "' + notes + '")');
+  // The pill states the STRUCTURED record's progress now, so quick notes are
+  // not a completion claim: two loose notes must not read as journal progress.
+  tester.assert(String(notes || '').indexOf('0/0 logged') !== -1,
+    'quick notes alone are not journal progress (got "' + notes + '")');
 
   const structured = hydrateJournal(sandboxWindow(), function (win) {
     win.globalIsPluginEnabled = function () { return true; };
@@ -21610,8 +21634,8 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
   });
   // C1: the count is the STRUCTURED record's, not the quick notes' — the two
   // halves of "N moments · P%" must describe the same journal.
-  tester.assert(String(structured || '').indexOf('1 moment · 50%') !== -1,
-    'the count and the completion describe ONE record (got "' + structured + '")');
+  tester.assert(String(structured || '').indexOf('5/10 logged') !== -1,
+    'the count is the structured record\u2019s own progress (got "' + structured + '")');
   tester.assert(String(structured || '').indexOf('2 moments') === -1,
     'the quick-notes count does not leak in beside the structured one');
 
@@ -21623,9 +21647,9 @@ tester.group('Group 41-E — the journal\u2019s count + completion, now on the w
       journalCompletion: function () { return { done: 0, total: 10, pct: 0 }; },
     };
   });
-  tester.assert(String(fallback || '').indexOf('2 moments') !== -1
+  tester.assert(String(fallback || '').indexOf('0/10 logged') !== -1
     && String(fallback || '').indexOf('%') === -1,
-    'a quick-notes-only count claims no completion % (got "' + fallback + '")');
+    'a quick-notes-only count claims no completion (got "' + fallback + '")');
 });
 
 // ─── Group 41-G: hero clarity contracts (touch, one-fact-one-place) ──

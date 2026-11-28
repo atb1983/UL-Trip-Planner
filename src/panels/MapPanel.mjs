@@ -1889,7 +1889,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     var h = '<div class="mp-wp-type-picker">'
       + '<div class="mp-wp-type-picker-label">' + _escM(labelText) + '</div>'
       + '<button type="button" class="sr-poi-type-btn" data-mp-type-toggle aria-haspopup="true" aria-expanded="false"'
-        + ' aria-label="' + _escM(labelText + ': ' + curLabel) + '">'
+        // Each part escaped at its own boundary: an accessible name is plain
+        // text, and a place-type label carrying a quote must not end the
+        // attribute early.
+        + ' aria-label="' + _escM(labelText) + ': ' + _escM(curLabel) + '">'
         + '<span class="sr-poi-type-ico" style="color:' + _escM(curTint) + '">' + _mpTypeSvg(cur || '', 14) + '</span>'
         + '<span class="sr-poi-type-val">' + _escM(curLabel) + '</span>'
         + '<svg class="ul-ico-svg sr-poi-type-caret" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>'
@@ -4179,7 +4182,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         var barHtml = (isFirst || isLast)
           ? '<div class="mp-stop-bar"></div>'
           : '<button type="button" class="mp-stop-bar mp-stop-bar--handle" data-stop-handle="' + rIdx + '"'
-            + ' aria-label="' + _escM(_t('panel.map.reorderStop', 'Reorder {name} — drag, or press ↑ / ↓').replace('{name}', rWp.name || ('Waypoint ' + (rIdx + 1)))) + '"'
+            + ' aria-label="' + _escM(_t('panel.map.reorderStop', 'Reorder {name} — drag, or press ↑ / ↓'))
+              .replace('{name}', _escM(rWp.name || ('Waypoint ' + (rIdx + 1)))) + '"'
             + ' title="' + _escM(_t('panel.map.reorderStopHint', 'Drag to reorder, or press ↑ / ↓')) + '"></button>';
         routeH += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '" data-wp-lat="' + rWp.lat + '" data-wp-lon="' + rWp.lon + '" role="button" tabindex="0" title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + ' — ' + _escM(_t('panel.map.stopCenterRenameHint', 'Click to center · Double-click name to edit')) + '">'
           + barHtml

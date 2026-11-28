@@ -3375,7 +3375,9 @@
     // old control only while it is open.
     var out = '<button type="button" class="sr-poi-type-btn' + (custom ? ' is-custom' : '') + '"'
       + ' data-sr-poi-type-btn="' + idEsc + '" aria-haspopup="true" aria-expanded="false"'
-      + ' aria-label="' + _esc(_t('panel.savedRoutes.poiTypeAria', 'Type of this place') + ': ' + currentLbl) + '">'
+      // Escaped part by part: the type name is a place's own label, and it must
+      // not be able to end the attribute it sits in.
+      + ' aria-label="' + _esc(_t('panel.savedRoutes.poiTypeAria', 'Type of this place')) + ': ' + _esc(currentLbl) + '">'
       + _poiTypeSvg(custom ? '' : current) + '<span class="sr-poi-type-val">' + _esc(currentLbl) + '</span>'
       + '<svg class="ul-ico-svg sr-poi-type-caret" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>'
       + '</button>'
