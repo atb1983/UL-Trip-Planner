@@ -5608,6 +5608,28 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     } catch (_) { return { ok: false }; }
   }
 
+  // Take back the LAST check-in for this route, through the store's own
+  // correction API (`removeCheckin` + `saveCheckins`, which announces the write
+  // so every reader re-reads). Only the last: an earlier record with later ones
+  // above it is a re-order, not a correction.
+  function _routeLiveUndo(props) {
+    var wc = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    if (!wc || typeof wc.loadCheckins !== 'function' || typeof wc.saveCheckins !== 'function'
+        || typeof wc.removeCheckin !== 'function') return false;
+    var p = props || {};
+    var key = p.routeKey || 'default';
+    try {
+      var list = wc.loadCheckins(window.localStorage, key) || [];
+      if (!list.length) return false;
+      var last = list[list.length - 1];
+      if (!last || last.wpId == null) return false;
+      var next = wc.removeCheckin(list, { wpId: last.wpId, routeKey: key, timestamp: last.timestamp });
+      if (!Array.isArray(next) || next.length === list.length) return false;
+      wc.saveCheckins(next, window.localStorage);
+      return true;
+    } catch (_) { return false; }
+  }
+
   function _routeLiveState(props) {
     var p = props || {};
     var wps = (_panelState && Array.isArray(_panelState.waypoints) && _panelState.waypoints.length)
@@ -5647,12 +5669,68 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     return {
       waypoints: wps,
       progress: progress,
+      // A record is a record: a POI check-in is not counted by the route
+      // progress, but it IS something "take back" can remove.
+      canUndo: Array.isArray(checkins) && checkins.length > 0,
       since: p.liveSince,
       tripStartMs: p.liveSince,
       planKm: p.routeDistanceKm,
       planMin: p.planDurationMin,
       pois: Array.isArray(p.livePois) ? p.livePois : []
     };
+  }
+
+  /**
+   * Mount the on-route HUD into `root` for `props`.
+   *
+   * The ONE implementation of the surface: the full map mounts it over
+   * `.mp-full`, and the Active Trip's canvas card mounts the SAME HUD into its
+   * thumbnail (user request: "show the same on-route HUD on the Active Trip
+   * canvas map") through `window.MapPanel.mountRouteLive`, so the two surfaces
+   * cannot state different paces or offer different check-ins.
+   *
+   * `opts.allowFollow === false` hides the follow toggle: a non-interactive
+   * thumbnail has nothing to centre.
+   *
+   * @param {Element} root   container the HUD is written into
+   * @param {Object}  props  { waypoints, routeKey, liveSince, routeLegsKm,
+   *                          planDurationMin, livePois }
+   * @param {Object}  [opts] { allowFollow }
+   * @returns {Object|null} the HUD handle (render/destroy)
+   */
+  function mountRouteLive(root, props, opts) {
+    if (!root || !props) return null;
+    var o = opts || {};
+    var allowFollow = o.allowFollow !== false;
+    try {
+      return attachRouteLiveHud({
+        root: root,
+        t: _t,
+        document: (typeof document !== 'undefined') ? document : null,
+        gps: (typeof window !== 'undefined') ? window.TripDialedGps : null,
+        allowFollow: allowFollow,
+        getState: function () { return _routeLiveState(props); },
+        onCenter: allowFollow ? function (pos) {
+          // Centre through the panel's own Leaflet instance: the map is a
+          // singleton owned by mapLeaflet.js, and the user's dot is on it.
+          try {
+            var mi = (window.mapLeaflet && window.mapLeaflet.mapInstance) || null;
+            if (!mi || !pos || !isFinite(pos.lat) || !isFinite(pos.lon)) return;
+            var zoom = (typeof mi.getZoom === 'function' && mi.getZoom() >= 15) ? mi.getZoom() : 15;
+            if (typeof mi.setView === 'function') mi.setView([pos.lat, pos.lon], zoom, { animate: true });
+          } catch (_) {}
+        } : null,
+        onCheckIn: function (target) { return _routeLiveCheckIn(props, target); },
+        onUndo: function () { return _routeLiveUndo(props); },
+        // The canonical place identity, read from the shared catalog the pins
+        // themselves use — one glyph/tint per point type, never a private map.
+        placeIcon: function (key, size) { return _mpTypeSvg(key, size || 15); },
+        placeTint: function (key) {
+          var RU = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+          try { return (RU && typeof RU.pointTypeTint === 'function') ? (RU.pointTypeTint(_mpTypeKeyFor(key)) || '') : ''; } catch (_) { return ''; }
+        }
+      });
+    } catch (_) { return null; }
   }
 
   function _mountRouteLiveHud() {
@@ -5664,24 +5742,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       var box = document.createElement('div');
       box.className = 'rl-host';
       host.appendChild(box);
-      _routeLiveHud = attachRouteLiveHud({
-        root: box,
-        t: _t,
-        document: document,
-        gps: (typeof window !== 'undefined') ? window.TripDialedGps : null,
-        getState: function () { return _routeLiveState(props); },
-        onCenter: function (pos) {
-          // Centre through the panel's own Leaflet instance: the map is a
-          // singleton owned by mapLeaflet.js, and the user's dot is on it.
-          try {
-            var mi = (window.mapLeaflet && window.mapLeaflet.mapInstance) || null;
-            if (!mi || !pos || !isFinite(pos.lat) || !isFinite(pos.lon)) return;
-            var zoom = (typeof mi.getZoom === 'function' && mi.getZoom() >= 15) ? mi.getZoom() : 15;
-            if (typeof mi.setView === 'function') mi.setView([pos.lat, pos.lon], zoom, { animate: true });
-          } catch (_) {}
-        },
-        onCheckIn: function (target) { return _routeLiveCheckIn(props, target); }
-      });
+      _routeLiveHud = mountRouteLive(box, props, { allowFollow: true });
     } catch (_) { _routeLiveHud = null; }
   }
 
@@ -8975,6 +9036,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   var MapPanel = {
     mount: mount,
     unmount: unmount,
+    /** The on-route HUD for any host (see `mountRouteLive`). */
+    mountRouteLive: mountRouteLive,
     /**
      * Shell leave guard (InspectorSlot's `beforeShellNav` hook). The inspector
      * asks the ACTIVE panel before it navigates away — Back (the sheet's

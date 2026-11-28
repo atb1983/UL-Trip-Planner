@@ -22658,6 +22658,53 @@ function atSaveCalculatedRoute(canvas, route) {
   atRefreshTripMapPreview(canvas);
 }
 
+/* The on-route HUD mounted over the canvas card's map. Idempotent: a refresh
+   re-renders the live handle instead of stacking a second HUD, and a card that
+   disappeared takes its HUD with it. */
+var _atCanvasLiveHud = null;
+function atMountCanvasRouteLive(canvas, draft, route) {
+  try {
+    var card = (canvas && typeof canvas.querySelector === 'function')
+      ? canvas.querySelector('#td-canvas-map-card') : null;
+    var host = card ? card.querySelector('.td-insp-map') : null;
+    var MP = (typeof window !== 'undefined') ? window.MapPanel : null;
+    if (!card || !host || !route || !MP || typeof MP.mountRouteLive !== 'function') {
+      if (_atCanvasLiveHud && typeof _atCanvasLiveHud.destroy === 'function') {
+        try { _atCanvasLiveHud.destroy(); } catch (_) {}
+      }
+      _atCanvasLiveHud = null;
+      return;
+    }
+    var wpmap = Array.isArray(route.waypoints) ? route.waypoints : [];
+    if (!wpmap.length) return;
+    if (_atCanvasLiveHud && typeof _atCanvasLiveHud.render === 'function') {
+      // A refresh of the SAME card: re-read the store, do not remount (a
+      // remount would drop focus from the button the walker just pressed).
+      _atCanvasLiveHud.render();
+      return;
+    }
+    var box = document.createElement('div');
+    box.className = 'rl-host rl-host--card';
+    host.appendChild(box);
+    var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var key = 'default';
+    try {
+      key = (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function')
+        ? window.RouteUiHelpers.activeRouteKey(draft)
+        : String((draft && draft.routeId) || 'default');
+    } catch (_) { key = 'default'; }
+    var since = null;
+    try { since = (WC && typeof WC.tripStartMs === 'function') ? WC.tripStartMs(draft) : null; } catch (_) { since = null; }
+    _atCanvasLiveHud = MP.mountRouteLive(box, {
+      waypoints: wpmap,
+      routeKey: key,
+      liveSince: since,
+      planDurationMin: (typeof route.duration === 'number' && route.duration > 0) ? route.duration / 60 : null,
+      livePois: []
+    }, { allowFollow: false });
+  } catch (_) { _atCanvasLiveHud = null; }
+}
+
 /* Open the Active Trip's canvas preview in the FULL read-only Map panel — the
    ONE drill-in both the whole-surface tap and the card's visible ⛶ button run
    (see the expand affordance in TripMapPreviewCard.mjs). The route is read off
@@ -23173,6 +23220,15 @@ function atRefreshTripMapPreview(canvas) {
     });
     if (route) window.TripMapPreviewCard.refreshRouteDetails(canvas, route);
   } catch (_) { /* best-effort */ }
+  // ON-ROUTE HUD on the canvas card (user request): the SAME surface the full
+  // map carries — elapsed, pace, ETA, next stop, check-in and take-back — so
+  // the trip's own screen answers the walk without opening the map. It is
+  // mounted through the map panel's ONE implementation (`window.MapPanel.
+  // mountRouteLive`): this file is a classic include with no import channel,
+  // and a second copy of the HUD would be a second set of rules. The card is a
+  // non-interactive thumbnail, so `allowFollow: false` hides the follow toggle
+  // (the ⛶ opens the map that follows).
+  atMountCanvasRouteLive(canvas, draft, route || inlineRoute);
   // Open-in-full-map: the whole preview map is tappable AND the card carries
   // a visible ⛶ button (both run atOpenCanvasMapReadOnly, so there is ONE
   // drill-in, same as the Trip Designer). Wired once per mount; only acts when
