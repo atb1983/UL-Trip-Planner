@@ -189,8 +189,14 @@ export function getConsumption(dateISO) {
   return (day && typeof day === 'object' && !Array.isArray(day)) ? day : {};
 }
 
-/** Set one item's consumed flag for a day. Returns the stored boolean. */
-export function setConsumption(dateISO, itemName, consumed) {
+/**
+ * Set one item's consumed flag for a day. Returns the stored boolean.
+ *
+ * `atMs` is when the act happened — a press that was queued while the device
+ * refused storage is replayed later, and its record must carry the moment the
+ * walker pressed, not the moment the disk accepted it. Omitted = now.
+ */
+export function setConsumption(dateISO, itemName, consumed, atMs) {
   if (!dateISO || !itemName) return undefined;
   var state = _read();
   var key = _normName(itemName);
@@ -207,7 +213,8 @@ export function setConsumption(dateISO, itemName, consumed) {
   // The press's own clock. A flag that was ALREADY on keeps its original time
   // (a re-press is the same act, not a second one); un-logging forgets it, which
   // is what makes an undo put the suggested time back on the row.
-  if (consumed === true && !wasOn) _stampConsumedAt(dateISO, key, Date.now());
+  var actMs = Number(atMs);
+  if (consumed === true && !wasOn) _stampConsumedAt(dateISO, key, isFinite(actMs) && actMs > 0 ? actMs : Date.now());
   else if (consumed !== true) _stampConsumedAt(dateISO, key, 0);
   return state[String(dateISO)][key];
 }
@@ -272,7 +279,10 @@ function _applyPress(op) {
   // press that finds it already there writes nothing — no second drink, no
   // second flag. A toggle (`consumed` omitted) is a live press and always moves.
   if (explicit && want === wasOn) return { consumed: wasOn, amountMl: 0, stored: true };
-  var flag = setConsumption(day, name, want);
+  // THE PRESS'S CLOCK, not the replay's: a queued press keeps the moment the
+  // walker pressed it (`op.at`), so a late replay does not rewrite history.
+  var pressAt = Number(op && op.at);
+  var flag = setConsumption(day, name, want, isFinite(pressAt) && pressAt > 0 ? pressAt : undefined);
   if (flag === undefined) return { consumed: want, amountMl: 0, stored: false };
   var amountMl = Math.round(Number(op.amountMl) || 0);
   var logged = 0;
@@ -362,6 +372,8 @@ export function flushIntakeQueue() {
     var res = op ? _applyPress({
       dateISO: op.dateISO, itemName: op.itemName, consumed: op.consumed,
       amountMl: op.amountMl, underName: op.underName, source: op.source,
+      // The press time travels with the press (see `_queuePush`).
+      at: op.at,
     }) : null;
     if (res && res.stored) applied++;
     else if (op) left.push(op);
@@ -420,6 +432,9 @@ export function getConsumptionState() {
 /** Replace the entire document. Used by tests and migration. */
 export function setConsumptionState(state) {
   _write(state || {});
+  // The times belong to the flags they were written for: a document that was
+  // replaced wholesale must not leave a timestamp for an item it no longer has.
+  try { _storeSet(_storage(), CONSUMED_AT_KEY, {}); } catch (_) {}
   return state || {};
 }
 
