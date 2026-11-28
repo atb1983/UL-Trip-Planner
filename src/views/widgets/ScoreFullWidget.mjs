@@ -163,6 +163,20 @@
     return s;
   }
 
+  function _resolveWhy(ded) {
+    if (!ded) return '';
+    if (ded.whyParts && ded.whyParts.length) {
+      var parts = [];
+      for (var i = 0; i < ded.whyParts.length; i++) {
+        var p = ded.whyParts[i];
+        if (p && p.key) parts.push(_t(p.key, p.fallback || '', p.vars));
+        else if (p && p.fallback) parts.push(p.fallback);
+      }
+      if (parts.length) return parts.join(' · ');
+    }
+    return ded.why || '';
+  }
+
   // Canonical deduction label → i18n key (user request 2026-09): the
   // canonical emits English labels that internal grouping matches on; the
   // RENDER layer localizes. Unknown labels fall back to the label itself.
@@ -566,12 +580,12 @@
         var dd = realDeds[di];
         // Skip Pack weight deduction if gear plugin is disabled
         if (!gearPluginOn && (dd.label === 'Pack weight' || dd.label === 'Missing essentials')) continue;
-        var ddWhy = dd.why || _dedWhyFallback(dd.label, dd.val);
+        var ddWhy = _resolveWhy(dd) || _dedWhyFallback(dd.label, dd.val);
         var sevColor = dd.val >= 15 ? '#ef4444' : (dd.val >= 8 ? '#f59e0b' : '#10b981');
         dedRows += '<div class="at-insp-score-dedrow">' +
           '<div class="at-insp-score-dedhead"><span class="si" aria-hidden="true">' + (dd.icon || '\u26A0\uFE0F') + '</span>' +
             '<span class="sl">' + _escHtml(_dedLabel(dd.label)) + '</span><span class="sv" style="color:' + sevColor + ';">\u2212' + dd.val + '</span></div>' +
-          '<div class="at-insp-score-dedwhy" style="color:var(--text-secondary,#94a3b8);font-size:11px;margin-top:4px;">' + ddWhy + '</div>' +
+          '<div class="at-insp-score-dedwhy" style="color:var(--text-secondary,#94a3b8);font-size:11px;margin-top:4px;">' + _escHtml(ddWhy) + '</div>' +
           '<div class="strack"><div class="sfill" style="width:' + Math.min(100, dd.pct || dd.val * 10) + '%;background:' + sevColor + ';"></div></div>' +
         '</div>';
       }
@@ -676,9 +690,9 @@
     // Mark categories with no real penalties
     if (realDeds.length > 0) {
       var noPenaltyCats = [];
-      if (routePct === 100) noPenaltyCats.push('Route');
-      if (safetyPct === 100) noPenaltyCats.push('Safety');
-      if (hydroPct === 100) noPenaltyCats.push('Hydration');
+      if (routePct === 100) noPenaltyCats.push(_t('widget.score.cat.route', 'Route'));
+      if (safetyPct === 100) noPenaltyCats.push(_t('widget.score.cat.safety', 'Safety'));
+      if (hydroPct === 100) noPenaltyCats.push(_t('widget.score.cat.hydration', 'Hydration'));
       if (noPenaltyCats.length > 0) {
         // The sub row is a data-bind element (no id) — select it by binding.
         var subEl = slotEl.querySelector('[data-bind="at-insp-score-sub"]');
@@ -741,7 +755,7 @@
       // Weather — the worst day across the window drives the rows.
       var wxText;
       if (wxDeds.length > 0) {
-        wxText = wxDeds.map(function (d) { return d.label.replace(' impact', '') + ' −' + d.val; }).join(' · ');
+        wxText = wxDeds.map(function (d) { return _dedLabel(d.label) + ' −' + d.val; }).join(' · ');
       } else {
         wxText = hasRealWeather ? _t('at.score.reason.noWxRisk', 'No significant weather risk') : _t('at.score.reason.noLiveWx', 'No live weather — intensity estimate');
       }
@@ -752,7 +766,7 @@
       // Gear (row hidden without the Gear Pack plugin).
       if (gearPluginOn) {
         var gText = packDed
-          ? (packDed.why || 'Pack weight penalty −' + packDed.val) + ' → ' + gearPct + '/100'
+          ? (_resolveWhy(packDed) || 'Pack weight penalty −' + packDed.val) + ' → ' + gearPct + '/100'
           : _t('at.score.reason.noPackPenalty', 'No pack-weight penalty (≤4.5 kg/person)') + ' → ' + gearPct + '/100';
         _fillReason(slotEl, 'at-insp-score-reason-g', gText);
       }
@@ -760,7 +774,7 @@
       if (routePct == null) {
         _fillReason(slotEl, 'at-insp-score-reason-r', _t('at.score.reason.noRoute', 'No distance & duration — score the Route once added'));
       } else if (rtDed) {
-        _fillReason(slotEl, 'at-insp-score-reason-r', (rtDed.why || 'Route pacing −' + rtDed.val) + ' → ' + routePct + '/100');
+        _fillReason(slotEl, 'at-insp-score-reason-r', (_resolveWhy(rtDed) || 'Route pacing −' + rtDed.val) + ' → ' + routePct + '/100');
       } else {
         var actLabel = draft && draft.activity ? String(draft.activity).charAt(0).toUpperCase() + String(draft.activity).slice(1) : 'Activity';
         var intensityLabel = draft && draft.intensity ? draft.intensity : 'moderate';
@@ -780,7 +794,7 @@
       if (safetyCanScore === false) {
         _fillReason(slotEl, 'at-insp-score-reason-s', 'Add a start time to score Safety');
       } else if (sfDeds.length > 0) {
-        _fillReason(slotEl, 'at-insp-score-reason-s', sfDeds.map(function (d) { return d.label + ' −' + d.val; }).join(' · ') + ' → ' + safetyPct + '/100');
+        _fillReason(slotEl, 'at-insp-score-reason-s', sfDeds.map(function (d) { return _dedLabel(d.label) + ' −' + d.val; }).join(' · ') + ' → ' + safetyPct + '/100');
       } else {
         _fillReason(slotEl, 'at-insp-score-reason-s', _t('at.score.reason.daytimeStart', 'Daytime start — no night, seasonal or overnight risk') + ' → ' + safetyPct + '/100');
       }
