@@ -1809,11 +1809,26 @@ function _netSurfaceHtml() {
                 <button type="button" class="footer-net-mode-btn" data-gps-mock="off" aria-pressed="true"><span>Device</span></button>
                 <button type="button" class="footer-net-mode-btn" data-gps-mock="on" aria-pressed="false"><span>Mock</span></button>
               </div>
-              <div class="footer-net-mode-seg" role="group" aria-label="Simulate movement" style="margin-top:8px;">
-                <button type="button" class="footer-net-mode-btn is-active" data-gps-move="none" aria-pressed="true"><span>None</span></button>
-                <button type="button" class="footer-net-mode-btn" data-gps-move="walk" aria-pressed="false"><span>Walk</span></button>
-                <button type="button" class="footer-net-mode-btn" data-gps-move="run" aria-pressed="false"><span>Run</span></button>
-                <button type="button" class="footer-net-mode-btn" data-gps-move="cycle" aria-pressed="false"><span>Cycle</span></button>
+              <div data-gps-move-wrap="" style="margin-top:8px;display:none;">
+                <span class="footer-net-mode-label" style="display:block;margin-bottom:6px;">Simulate movement</span>
+                <div class="footer-net-mode-seg" role="group" aria-label="Simulate movement">
+                  <button type="button" class="footer-net-mode-btn is-active" data-gps-move="none" aria-pressed="true" title="None">
+                    <svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M8 12h8"></path></svg>
+                    <span>None</span>
+                  </button>
+                  <button type="button" class="footer-net-mode-btn" data-gps-move="walk" aria-pressed="false" title="Walk">
+                    <svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="13" cy="4" r="1.5"></circle><path d="M10 20l2-5 2 2 1 3"></path><path d="M12 15l-2-3 2-3 3 2"></path></svg>
+                    <span>Walk</span>
+                  </button>
+                  <button type="button" class="footer-net-mode-btn" data-gps-move="run" aria-pressed="false" title="Run">
+                    <svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="14" cy="4" r="1.5"></circle><path d="M6 19l3-4 3 1 3-3"></path><path d="M9 15l1-4 4 1 2-2"></path></svg>
+                    <span>Run</span>
+                  </button>
+                  <button type="button" class="footer-net-mode-btn" data-gps-move="cycle" aria-pressed="false" title="Cycle">
+                    <svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="17" r="3"></circle><circle cx="18" cy="17" r="3"></circle><path d="M6 17l4-8h4l2 4h2"></path><path d="M10 9l2 8"></path></svg>
+                    <span>Cycle</span>
+                  </button>
+                </div>
               </div>
               <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
                 <label style="display:flex;flex-direction:column;gap:4px;font:600 11px/1.2 Inter,sans-serif;color:var(--text-tertiary,#94a3b8);">
@@ -3893,6 +3908,8 @@ function globalMountFooter(container) {
       const setTxt = (sel, val) => { const el = pop.querySelector(sel); if (el) el.textContent = val; };
       const devTools = pop.querySelector('[data-gps-dev-tools]');
       if (devTools) devTools.style.display = _isDevUser() ? '' : 'none';
+      const moveWrap = pop.querySelector('[data-gps-move-wrap]');
+      if (moveWrap) moveWrap.style.display = (st.mock && st.mock.enabled) ? '' : 'none';
       setTxt('[data-gps-state]', label);
       setTxt('[data-gps-status-text]', label);
       const stateEl = pop.querySelector('[data-gps-state]');
@@ -4003,7 +4020,7 @@ function globalMountFooter(container) {
               lon: Number.isFinite(lonN) ? lonN : st.mock.lon
             })
           });
-          _updateGpsPopover();
+          _closeGpsPopover();
           return;
         }
         const clearBtn = t && t.closest ? t.closest('[data-gps-clear]') : null;
