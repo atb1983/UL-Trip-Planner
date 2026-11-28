@@ -2856,6 +2856,24 @@ export function routeStopRows(opts) {
         currentExtraHtml = String(opts.currentRowExtra(wps[i], i, { done: !!doneMark, locked: !allPrevDone }) || '');
       } catch (_) { currentExtraHtml = ''; }
     }
+    var footHtml = '';
+    if (stateTxt || (!doneMark) || (doneMark && lastDoneIdx === i)) {
+      footHtml = '<div class="trf-wp-foot">'
+        + (stateTxt ? '<span class="trf-wp-state">' + escFn(stateTxt) + '</span>' : '<span class="trf-wp-state" aria-hidden="true"></span>')
+        + (doneMark && lastDoneIdx === i
+          ? '<button type="button" class="trf-wp-undo" data-trf-wp-undo="' + i + '"'
+            + ' aria-label="' + escFn(t('widget.tripRoute.undoCheckInAria', 'Undo the last check-in \u00b7 {name}')
+              .replace('{name}', wpLabel)) + '"'
+            + ' title="' + escFn(t('widget.tripRoute.undoCheckInHint', 'Undo the last check-in \u2014 earlier stops stay recorded')) + '">'
+            + escFn(t('widget.tripRoute.undoCheckIn', 'Undo')) + '</button>'
+          : '')
+        + (doneMark ? '' : '<button type="button" class="trf-wp-checkin'
+            + (allPrevDone ? '' : ' trf-wp-checkin--locked') + '" data-trf-wp-idx="' + i
+            + '"' + (allPrevDone ? '' : ' disabled aria-disabled="true" title="' + escFn(lockHint) + '"')
+            + ' aria-label="' + escFn(checkInAriaFull) + '">'
+            + escFn(rowCheckInText) + '</button>')
+      + '</div>';
+    }
     rows += '<div class="' + cls + '" role="listitem">'
       + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
       + '<div class="trf-wp-body">'
@@ -2863,21 +2881,9 @@ export function routeStopRows(opts) {
         + (geoLine ? '<div class="trf-wp-meta trf-wp-meta--geo">' + geoLine + '</div>' : '')
         + (timeLine ? '<div class="trf-wp-meta trf-wp-meta--time">' + timeLine + '</div>' : '')
         + poiHtml
+        + footHtml
         + currentExtraHtml
       + '</div>'
-      + (stateTxt ? '<span class="trf-wp-state">' + escFn(stateTxt) + '</span>' : '')
-      + (doneMark && lastDoneIdx === i
-        ? '<button type="button" class="trf-wp-undo" data-trf-wp-undo="' + i + '"'
-          + ' aria-label="' + escFn(t('widget.tripRoute.undoCheckInAria', 'Undo the last check-in \u00b7 {name}')
-            .replace('{name}', wpLabel)) + '"'
-          + ' title="' + escFn(t('widget.tripRoute.undoCheckInHint', 'Undo the last check-in \u2014 earlier stops stay recorded')) + '">'
-          + escFn(t('widget.tripRoute.undoCheckIn', 'Undo')) + '</button>'
-        : '')
-      + (doneMark ? '' : '<button type="button" class="trf-wp-checkin'
-          + (allPrevDone ? '' : ' trf-wp-checkin--locked') + '" data-trf-wp-idx="' + i
-          + '"' + (allPrevDone ? '' : ' disabled aria-disabled="true" title="' + escFn(lockHint) + '"')
-          + ' aria-label="' + escFn(checkInAriaFull) + '">'
-          + escFn(rowCheckInText) + '</button>')
     + '</div>';
     if (!doneMark) allPrevDone = false;
   }

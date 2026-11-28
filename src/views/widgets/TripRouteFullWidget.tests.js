@@ -631,10 +631,11 @@ async function runTests() {
       'the per-stop POI caption is gone (got ' + rows.slice(0, 700) + ')');
     t.assert(rows.indexOf('trf-pois trf-pois--in-row') !== -1,
       'the nearby-places box is drawn inside a stop row');
-    // The row it rides is the one the walk is standing at: the box appears
-    // before that row states "You are here" / offers its check-in.
+    // The row it rides is the one the walk is standing at: state/check-in sit
+    // above the nearby-places box inside that row.
     const firstCtaAt = rows.indexOf('trf-wp-checkin');
-    t.assert(firstCtaAt !== -1 && rows.slice(0, firstCtaAt).indexOf('trf-pois--in-row') !== -1,
+    const poisAt = rows.indexOf('trf-pois--in-row');
+    t.assert(firstCtaAt !== -1 && poisAt > firstCtaAt,
       'and it rides the row that still asks for a check-in');
     t.assert((rows.match(/trf-pois--in-row/g) || []).length === 1,
       'exactly one row hosts it (got ' + (rows.match(/trf-pois--in-row/g) || []).length + ')');

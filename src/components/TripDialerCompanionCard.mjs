@@ -995,12 +995,35 @@ function _buildTrailSunRows(draft, daylight, wData, nowMins, nowMs, opts) {
     var sunriseTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailSunrise', 'Sunrise {time} — in {left}', {
       time: _trailClock(sunEvent.mins), left: _trailDuration(sunEvent.leftMins)
     }) + _trailTempTail(sunEvent, 'high') + ' \u00b7 ' + riseAdvice;
-    sunriseHtml = '<div class="br-ot-sunrise">'
+    sunriseHtml = '<div class="br-ot-sunrise" data-sunrise-mins="' + Number(sunEvent.mins) + '">'
       + '<span aria-hidden="true">🌅</span> '
       + '<span>' + _tdccEsc(sunriseTxt) + '</span></div>';
   }
   return { daylightHtml: daylightHtml, sunriseHtml: sunriseHtml, sunEvent: sunEvent };
 }
+
+function _tdccNowMins() {
+  var d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+function _tdccRefreshSunriseRows() {
+  try {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    var now = _tdccNowMins();
+    var rows = document.querySelectorAll('.br-ot-sunrise[data-sunrise-mins]');
+    for (var i = 0; i < rows.length; i++) {
+      var mins = Number(rows[i].getAttribute('data-sunrise-mins'));
+      if (isFinite(mins) && now >= mins) rows[i].hidden = true;
+    }
+  } catch (_) {}
+}
+try {
+  if (typeof window !== 'undefined') {
+    if (window.__tdSunriseRefreshTimer) clearInterval(window.__tdSunriseRefreshTimer);
+    window.__tdSunriseRefreshTimer = setInterval(_tdccRefreshSunriseRows, 30000);
+    _tdccRefreshSunriseRows();
+  }
+} catch (_) {}
 
 export function renderTrailSunWarningHtml(params) {
   params = params || {};
