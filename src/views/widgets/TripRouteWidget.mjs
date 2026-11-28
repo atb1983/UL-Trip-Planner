@@ -343,6 +343,36 @@
     return (mins || 1) + 'm';
   }
 
+  function _tripIsStarted() {
+    try {
+      var cs = (typeof window.tdTripConfirmState === 'object' && window.tdTripConfirmState) ? window.tdTripConfirmState : null;
+      var tripState = cs && cs.tripState;
+      var completed = !!(cs && (cs.isComplete || tripState === 'complete'));
+      if (completed) return false;
+      var started = !!(cs && (Number(cs.startedAt) > 0 || tripState === 'active'));
+      var locked = !!(typeof localStorage !== 'undefined' && localStorage.getItem('is_mission_locked') === 'true');
+      return started || (locked && !completed);
+    } catch (_) { return false; }
+  }
+
+  function _fmtPaceKph(speedMps) {
+    if (!(typeof speedMps === 'number') || !isFinite(speedMps) || speedMps <= 0.2) return '';
+    var kph = speedMps * 3.6;
+    var v = Math.round(kph * 10) / 10;
+    return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1)) + ' km/h';
+  }
+
+  function _liveGpsPaceText() {
+    try {
+      if (!_tripIsStarted()) return '';
+      var api = (typeof window !== 'undefined') ? window.TripDialedGps : null;
+      if (!api || typeof api.getSnapshot !== 'function') return '';
+      var snap = api.getSnapshot();
+      if (!snap || snap.status !== 'connected') return '';
+      return _fmtPaceKph(Number(snap.speed));
+    } catch (_) { return ''; }
+  }
+
   function _looksLikeCoords(str) {
     if (!str) return false;
     return /^-?\d{1,2}\.?\d*\s*,\s*-?\d{1,3}\.?\d*$/.test(String(str).trim());
@@ -937,6 +967,11 @@
         var stopsVal = (onTrail && doneN > 0) ? (doneN + '/' + stats.count) : String(stats.count);
         cells.push('<div class="tr-stat"><div class="tr-stat-val">' + _esc(stopsVal)
           + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.waypoints', 'Stops')) + '</div></div>');
+      }
+      var paceTxt = _liveGpsPaceText();
+      if (paceTxt) {
+        cells.push('<div class="tr-stat"><div class="tr-stat-val">' + _esc(paceTxt)
+          + '</div><div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.pace', 'Pace')) + '</div></div>');
       }
       if (modeHtml) cells.push(modeHtml);
     }

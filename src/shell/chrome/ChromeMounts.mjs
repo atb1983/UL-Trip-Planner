@@ -3755,9 +3755,40 @@ function globalMountFooter(container) {
    * opt-in, and the store is local-only and capped. No fix, no breadcrumb —
    * nothing is invented from a "searching" state.
    */
+  const _gpsTripRecordingAllowed = function () {
+    try {
+      if (typeof window === 'undefined') return false;
+      var cs = (typeof window.tdTripConfirmState === 'object' && window.tdTripConfirmState) ? window.tdTripConfirmState : null;
+      var tripState = cs && cs.tripState;
+      var completed = !!(cs && (cs.isComplete || tripState === 'complete'));
+      if (completed) return false;
+      var started = !!(cs && (Number(cs.startedAt) > 0 || tripState === 'active'));
+      var locked = !!(typeof localStorage !== 'undefined' && localStorage.getItem('is_mission_locked') === 'true');
+      if (!(started || (locked && !completed))) return false;
+      var WC = window.WaypointCheckins;
+      if (WC && typeof WC.activeTripBreak === 'function') {
+        var draft = null;
+        try { draft = (window.__tdAppState && window.__tdAppState.draft) || (window.AppState && window.AppState.draft) || null; } catch (_) { draft = null; }
+        if (!draft) {
+          try {
+            var dk = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey()
+              : (localStorage.getItem('td_shell_designer_draft') ? 'td_shell_designer_draft' : 'tripDesignerDraft');
+            var raw = localStorage.getItem(dk);
+            draft = raw ? JSON.parse(raw) : null;
+          } catch (_) { draft = null; }
+        }
+        try {
+          var brk = WC.activeTripBreak(window.localStorage, draft);
+          if (brk) return false;
+        } catch (_) {}
+      }
+      return true;
+    } catch (_) { return false; }
+  };
   const _gpsRecordBreadcrumb = function (st) {
     try {
       if (typeof window === 'undefined' || !st) return;
+      if (!_gpsTripRecordingAllowed()) return;
       const GT = window.GpsTrail;
       if (!GT || typeof GT.appendFix !== 'function') return;
       const mock = st.mock && st.mock.enabled ? st.mock : null;
@@ -4050,6 +4081,7 @@ function globalMountFooter(container) {
         },
         start: _gpsStart,
         stop: _gpsStop,
+        isTripRecordingAllowed: _gpsTripRecordingAllowed,
         setMock: function (patch) { const st = _gpsGet(); _gpsSet({ mock: Object.assign({}, st.mock, patch || {}) }); },
         getFix: function (opts) {
           const timeoutMs = Math.max(1000, Number(opts && opts.timeout) || 12000);
