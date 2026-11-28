@@ -19731,14 +19731,18 @@ function atHydrateHeroSubline(canvas) {
   else if (textEl.textContent !== undefined) textEl.textContent = line;
   // Mirror to textContent for non-DOM test mocks that only capture text writes.
   if (textEl && textEl.nodeType !== 1 && 'textContent' in textEl) textEl.textContent = line;
-  // When no content, collapse the slot (and wrap fallback) so no empty space is
-  // reserved. When content exists, keep the slot/wrap in flow and let
-  // visibility/pointer-events swap between the rest-state hint and the hover sub.
+  // THE LINE IS NOT SHOWN ON THIS SCREEN (user request 2026-11-28). It restated
+  // what the chips above and the panel below already say — a second copy of the
+  // trip's facts ("35m de luz diurna restante · Ciudadreal ↔ Miguelturra") under
+  // a "Trip details" hint pointing at a panel that is already open, and it cost
+  // a row of hero height on the screen the walker looks at most. The builder and
+  // the binding stay (the Dashboard hero reads the SAME builder), so re-showing
+  // it here is this one flag.
   if (slot) {
-    slot.hidden = !line;
+    slot.hidden = true;
     if (wrap) wrap.hidden = false;
   } else if (wrap) {
-    wrap.hidden = !line;
+    wrap.hidden = true;
   }
 }
 
