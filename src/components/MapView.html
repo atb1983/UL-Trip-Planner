@@ -119,6 +119,15 @@
   #map-view-modal .map-confirm-btn:focus-visible {
     outline: 2px solid #00f2fe; outline-offset: 2px;
   }
+  #map-view-modal .map-view-pick-coords {
+    font-size: 11px;
+    font-weight: 700;
+    color: #a5b4fc;
+    font-family: 'Sora', monospace;
+    white-space: nowrap;
+    letter-spacing: 0.2px;
+  }
+  #map-view-modal .map-view-pick-coords[hidden] { display: none !important; }
   #map-view-modal .map-loading {
     position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     color: #00f2fe; font-size: 13px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase;
@@ -295,9 +304,9 @@
       <div class="map-view-actions">
         <div class="pp-relative map-view-tile-wrap" id="mv-tile-wrap"></div>
         <!-- ✓ Confirm — location-picker action ({ pick: true }): delivers
-             the tapped pin (or the map center if none was tapped) and
-             closes. Hidden for every other open; disabled until a pin
-             exists (initial coords, live GPS, or a tap). -->
+             the tapped pin and closes. Hidden for every other open; disabled
+             until the user selects a point on the map. -->
+        <span id="map-view-pick-coords" class="map-view-pick-coords" hidden></span>
         <button type="button" class="map-confirm-btn" id="map-view-confirm" aria-label="Confirm location" hidden>
           <span aria-hidden="true">✓</span> Confirm
         </button>
@@ -800,13 +809,24 @@
   });
 
   // -------- Modal close / pick delivery --------
-  /** Enable/disable the ✓ Confirm button (pick mode). Disabled until a pin
-   *  exists — initial coords, a live GPS fix, or a tap. */
+  function _fmtPickCoord(n) {
+    var v = Number(n);
+    return Number.isFinite(v) ? v.toFixed(5) : '';
+  }
+  /** Enable/disable the ✓ Confirm button (pick mode). Disabled until the user
+   *  has selected a point on the map; shows the chosen coordinates. */
   function _setPickConfirmState(has) {
     var btn = document.getElementById('map-view-confirm');
-    if (!btn) return;
-    btn.disabled = !has;
-    btn.setAttribute('aria-disabled', has ? 'false' : 'true');
+    if (btn) {
+      btn.disabled = !has;
+      btn.setAttribute('aria-disabled', has ? 'false' : 'true');
+    }
+    var coordsEl = document.getElementById('map-view-pick-coords');
+    if (coordsEl) {
+      var p = (has && _pickPoint && Number.isFinite(Number(_pickPoint.lat)) && Number.isFinite(Number(_pickPoint.lon))) ? _pickPoint : null;
+      coordsEl.hidden = !p;
+      coordsEl.textContent = p ? (_fmtPickCoord(p.lat) + ', ' + _fmtPickCoord(p.lon)) : '';
+    }
   }
   /** Dedicated pick-mode tap handler (module-level so it can be rebound on
    *  EVERY open). The main click handlers are registered only inside the
