@@ -1527,21 +1527,74 @@
       return u.photoURL || u.avatar || u.picture || '';
     } catch (_) { return ''; }
   }
+  /** The REAL avatars of who is coming (user request): the trip's own crew —
+   *  people and pet companions — rather than a generic dot. Read from the one
+   *  roster owner (`appDataStore.getCrewMembers`), the current user first, and
+   *  only members the roster still counts (a removed member has no business on
+   *  the map). Empty when nobody has a picture, which keeps the plain dot. */
+  function _mvCrewAvatars() {
+    var out = [];
+    try {
+      var mine = _mvUserAvatarUrl();
+      if (mine) out.push(mine);
+      var store = (typeof window !== 'undefined') ? window.appDataStore : null;
+      var list = (store && typeof store.getCrewMembers === 'function') ? store.getCrewMembers() : [];
+      if (Array.isArray(list)) {
+        for (var i = 0; i < list.length && out.length < 3; i++) {
+          var m = list[i] || {};
+          if (m.isActive === false || m.removed === true) continue;
+          var url = m.avatarUrl || m.photoURL || m.avatar || m.picture || '';
+          if (!url) continue;
+          url = String(url);
+          if (out.indexOf(url) !== -1) continue;
+          out.push(url);
+        }
+      }
+    } catch (_) { /* no roster, no avatars — the dot still works */ }
+    return out;
+  }
+  /**
+   * The "you are here" marker.
+   *
+   * `opts.avatars` (array) draws the crew's real faces — up to three, overlapping
+   * so a group of four is a group of four and not a blank dot; `opts.avatarUrl`
+   * is the single-face form kept for older callers. With no picture at all the
+   * original blue dot is unchanged: a marker must never be emptier than before.
+   */
   function buildUserLocationIcon(L, opts) {
-    var avatarUrl = opts && opts.avatarUrl ? String(opts.avatarUrl) : '';
-    var safeUrl = avatarUrl.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    var html = avatarUrl
-      ? '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
-        + '<span class="mapview-user-loc-dot" style="width:28px;height:28px;border-radius:50%;overflow:hidden;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);background:#0b0f19;">'
-        + '<img src="' + safeUrl + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" referrerpolicy="no-referrer" />'
-        + '</span>'
-      : '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
+    var list = [];
+    if (opts && Array.isArray(opts.avatars)) list = opts.avatars.filter(function (u) { return !!u; }).slice(0, 3);
+    if (!list.length && opts && opts.avatarUrl) list = [String(opts.avatarUrl)];
+    var safe = list.map(function (u) { return String(u).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); });
+    var html;
+    if (!safe.length) {
+      html = '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
         + '<span class="mapview-user-loc-dot" aria-hidden="true"></span>';
+    } else if (safe.length === 1) {
+      html = '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
+        + '<span class="mapview-user-loc-dot" style="width:30px;height:30px;overflow:hidden;border:2px solid #fff;">'
+        + '<img src="' + safe[0] + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" referrerpolicy="no-referrer" />'
+        + '</span>';
+    } else {
+      // Overlapping faces read as "this party", and the marker grows sideways
+      // only, so its anchor (the walker's own position) stays on the dot.
+      var faces = '';
+      for (var i = 0; i < safe.length; i++) {
+        faces += '<img src="' + safe[i] + '" alt="" referrerpolicy="no-referrer"'
+          + ' style="width:22px;height:22px;border-radius:50%;object-fit:cover;display:block;'
+          + 'border:2px solid #0b0f19;margin-left:' + (i ? '-8px' : '0') + ';background:#0b0f19;" />';
+      }
+      html = '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
+        + '<span class="mapview-user-loc-dot" style="width:auto;height:26px;margin-left:-13px;'
+        + 'display:flex;align-items:center;gap:0;background:none;border:0;box-shadow:none;">'
+        + faces + '</span>';
+    }
+    var wide = safe.length > 1;
     return L.divIcon({
-      className: 'mapview-user-loc' + (avatarUrl ? ' mapview-user-loc--avatar' : ''),
+      className: 'mapview-user-loc' + (safe.length ? ' mapview-user-loc--avatar' : '') + (wide ? ' mapview-user-loc--crew' : ''),
       html: html,
-      iconSize: avatarUrl ? [36, 36] : [36, 36],
-      iconAnchor: [18, 18]
+      iconSize: [wide ? 54 : 36, 36],
+      iconAnchor: [wide ? 27 : 18, 18]
     });
   }
 
@@ -1574,7 +1627,7 @@
       var Lref = _lastL || window.L;
       if (!Lref) return;
       var locateGroup = mapInstance._mvLocateGroup || mapInstance;
-      var icon = (typeof buildUserLocationIcon === 'function') ? buildUserLocationIcon(Lref, { avatarUrl: _mvUserAvatarUrl() }) : null;
+      var icon = (typeof buildUserLocationIcon === 'function') ? buildUserLocationIcon(Lref, { avatars: _mvCrewAvatars() }) : null;
       if (!icon) return;
       if (userLocationMarker && typeof userLocationMarker.setLatLng === 'function') {
         userLocationMarker.setLatLng([lat, lon]);
@@ -1913,7 +1966,7 @@
         if (userLocationMarker) { try { locateGroup.removeLayer(userLocationMarker); } catch (e) {} userLocationMarker = null; }
         if (userLocationCircle) { try { locateGroup.removeLayer(userLocationCircle); } catch (e) {} userLocationCircle = null; }
         var userLocIcon = (typeof buildUserLocationIcon === 'function')
-          ? buildUserLocationIcon(L, { avatarUrl: _mvUserAvatarUrl() })
+          ? buildUserLocationIcon(L, { avatars: _mvCrewAvatars() })
           : buildMarkerIcon(L, '#2563eb');
         userLocationMarker = L.marker([lat, lon], { icon: userLocIcon, zIndexOffset: 1000 })
           .bindTooltip('📍 You are here', { direction: 'top', permanent: false })
