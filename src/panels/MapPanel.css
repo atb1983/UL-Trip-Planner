@@ -800,6 +800,13 @@
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
 }
 .mp-poi {
+  /* THE ROW WEARS ITS TYPE'S TINT (user report 2026-11-28: "it is not showing
+     the correct tint"). The bar and the icon box used to be one hardcoded
+     violet whatever the row was — a food place and a water place read alike
+     while their glyph and label disagreed. The writer puts the catalog's tint
+     on this property, so the bar, the box and the glyph tint from one value;
+     an untyped row keeps the previous violet through the fallback. */
+  --mp-poi-tint: var(--violet, #a78bfa);
   display: flex; align-items: center; gap: 8px;
   padding: 6px 10px;
   border-radius: var(--radius-sm, 8px);
@@ -823,17 +830,19 @@
 }
 .mp-poi-bar {
   width: 4px; flex-shrink: 0;
-  background: rgba(167,139,250,0.25);
+  background: color-mix(in srgb, var(--mp-poi-tint) 25%, transparent);
   border-radius: 2px;
   align-self: stretch;
   margin-right: 2px;
 }
-.mp-poi:hover .mp-poi-bar { background: rgba(167,139,250,0.45); }
+.mp-poi:hover .mp-poi-bar { background: color-mix(in srgb, var(--mp-poi-tint) 45%, transparent); }
 .mp-poi-icon {
   width: 26px; height: 26px;
   border-radius: var(--radius-sm, 8px);
-  background: rgba(167,139,250,0.10);
-  border: 1px solid rgba(167,139,250,0.20);
+  /* The glyph is its type's colour, the same reading the label under it names. */
+  color: var(--mp-poi-tint);
+  background: color-mix(in srgb, var(--mp-poi-tint) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--mp-poi-tint) 20%, transparent);
   display: flex; align-items: center; justify-content: center;
   font-size: 14px; flex-shrink: 0;
 }
@@ -846,10 +855,16 @@
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, transform 0.06s ease;
 }
-.mp-poi-icon-btn:hover { background: rgba(167,139,250,0.20); border-color: rgba(167,139,250,0.45); }
+.mp-poi-icon-btn:hover {
+  background: color-mix(in srgb, var(--mp-poi-tint) 20%, transparent);
+  border-color: color-mix(in srgb, var(--mp-poi-tint) 45%, transparent);
+}
 .mp-poi-icon-btn:active { transform: scale(0.92); }
 .mp-poi-icon-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
-.mp-poi-icon-btn[aria-expanded="true"] { background: rgba(167,139,250,0.28); border-color: var(--violet, #a78bfa); }
+.mp-poi-icon-btn[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--mp-poi-tint) 28%, transparent);
+  border-color: var(--mp-poi-tint);
+}
 /* The row reads on two or three lines: name, type label, and (when a route is
    drawn) distance from the route. Each gets its own row so long labels don't
    crowd the sidebar's ~300px. */

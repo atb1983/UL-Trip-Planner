@@ -3021,6 +3021,20 @@ import {
   /** The row's icon rendered as a button. `keyAttr` is the SAME key the row
    *  itself carries — store id for a saved POI, waypoint index for a tagged
    *  one — so the click handler never has to guess which row it came from. */
+  /** The row's TYPE TINT as a custom property (user report 2026-11-28: "it is
+   *  not showing the correct tint"). Every place row painted the same violet —
+   *  the bar and the icon box were hardcoded — so a food row and a water row
+   *  looked identical while their icon and label said otherwise. One property
+   *  on the row lets the stylesheet tint the bar, the icon box and the glyph
+   *  from the SAME reading the label comes from, and leaves an untyped row on
+   *  the old violet. Only a hex from the shared point-type catalog is accepted,
+   *  so this can never be the way markup reaches a style attribute. */
+  function _mpPoiTintAttr(info) {
+    var tint = (info && typeof info.tint === 'string') ? info.tint.trim() : '';
+    if (!/^#[0-9a-f]{3,8}$/i.test(tint)) return '';
+    return ' style="--mp-poi-tint:' + tint + '"';
+  }
+
   function _poiTypeIconHtml(keyAttr, info, name) {
     var hint = _t('panel.map.changeTypeFor', 'Change type: {name}').replace('{name}', name);
     return '<button type="button" class="mp-poi-icon mp-poi-icon-btn" ' + keyAttr
@@ -3825,7 +3839,7 @@ import {
         // this should center the map into that selected POI"): the coordinates
         // were only ever in `title`, so nothing said the row could be pressed.
         // Same role/tab keys as the editor's rows, so keyboard reaches it too.
-        h += '<div class="mp-poi" role="button" tabindex="0"'
+        h += '<div class="mp-poi" role="button" tabindex="0"' + _mpPoiTintAttr(rInfo)
           + ' data-poi-lat="' + rWp.lat + '" data-poi-lon="' + rWp.lon + '"'
           + ' title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
@@ -4104,7 +4118,7 @@ import {
         // the place is from it, from the shared rule.
         var gGap = _poiRouteDistanceText(gPoi);
         var gUser = _poiUserDistanceText(gPoi);
-        poiH += '<div class="mp-poi is-global" data-poi-id="' + gId + '" data-poi-lat="' + gPoi.lat + '" data-poi-lon="' + gPoi.lon + '" role="button" tabindex="0" title="' + gPoi.lat.toFixed(5) + ', ' + gPoi.lon.toFixed(5) + '">'
+        poiH += '<div class="mp-poi is-global"' + _mpPoiTintAttr(gInfo) + ' data-poi-id="' + gId + '" data-poi-lat="' + gPoi.lat + '" data-poi-lon="' + gPoi.lon + '" role="button" tabindex="0" title="' + gPoi.lat.toFixed(5) + ', ' + gPoi.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
           + _poiTypeIconHtml('data-poi-id="' + gId + '"', gInfo, gPoi.name || _t('panel.map.poiLabel', 'POI'))
           // Name, type, and distance(s) each on their own row so the ~300px
@@ -4127,7 +4141,7 @@ import {
         var pIdx = pItem.idx;
         var ptInfo = _pointTypeInfo(pWp);
         var pUser = _poiUserDistanceText(pWp);
-        poiH += '<div class="mp-poi" data-wp-idx="' + pIdx + '" data-wp-lat="' + pWp.lat + '" data-wp-lon="' + pWp.lon + '" role="button" tabindex="0" title="' + pWp.lat.toFixed(5) + ', ' + pWp.lon.toFixed(5) + '">'
+        poiH += '<div class="mp-poi"' + _mpPoiTintAttr(ptInfo) + ' data-wp-idx="' + pIdx + '" data-wp-lat="' + pWp.lat + '" data-wp-lon="' + pWp.lon + '" role="button" tabindex="0" title="' + pWp.lat.toFixed(5) + ', ' + pWp.lon.toFixed(5) + '">'
           + '<div class="mp-poi-bar" aria-hidden="true"></div>'
           + _poiTypeIconHtml('data-wp-idx="' + pIdx + '"', ptInfo, pWp.name || 'Waypoint')
           + '<div class="mp-poi-body">'

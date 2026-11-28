@@ -705,6 +705,15 @@ async function runTests() {
     'both tagged places are listed under POIs (the user-visible half of the report)');
   t.assert(poiListHtml.indexOf('Trailhead') === -1 && stopListHtml.indexOf('Trailhead') !== -1,
     'and a routing stop stays out of the POI list');
+  // EVERY ROW WEARS ITS OWN TYPE (user report 2026-11-28: "it is not showing
+  // the correct tint"). The row carries the catalog's tint, so the bar, the
+  // icon box and the glyph are tinted from the same reading the label names —
+  // not from the one hardcoded violet every row used to share.
+  t.assert(/style="--mp-poi-tint:#[0-9a-f]{6}"/i.test(poiListHtml),
+    'a typed place row carries its type tint (got '
+    + (poiListHtml.match(/--mp-poi-tint:[^"]*/) || ['none'])[0] + ')');
+  t.assert((poiListHtml.match(/--mp-poi-tint:/g) || []).length >= 2,
+    'and each typed row gets its own, not one tint for the whole list');
   poiWin.MapPanel.unmount();
 
   // Reuse the same MapPanel singleton for both transitions so this verifies
@@ -1945,6 +1954,20 @@ async function runTests() {
     && /\.mp-poi-name\s*\{[^}]*text-overflow:\s*ellipsis/.test(mapPanelCss)
     && /\.mp-poi-label[^{]*\{[^}]*text-overflow:\s*ellipsis/.test(mapPanelCss),
     'the POI row is a multi-line column, and EACH line ellipsises on its own');
+  // EVERY ROW WEARS ITS TYPE'S TINT (user report 2026-11-28: "it is not showing
+  // the correct tint" — a food row and a water row both painted the same
+  // hardcoded violet). The writer puts the catalog's tint on the row and the
+  // stylesheet reads it, so the bar, the icon box and the glyph are one
+  // reading; an untyped row keeps the old violet through the fallback.
+  t.assert(/\.mp-poi\s*\{[^}]*--mp-poi-tint:\s*var\(--violet/.test(mapPanelCss)
+    && /\.mp-poi-bar\s*\{[^}]*color-mix\(in srgb, var\(--mp-poi-tint\)/.test(mapPanelCss)
+    && /\.mp-poi-icon\s*\{[^}]*color:\s*var\(--mp-poi-tint\)[^}]*color-mix\(in srgb, var\(--mp-poi-tint\)/.test(mapPanelCss),
+    'the row bar and icon box tint from --mp-poi-tint (violet only as the untyped fallback)');
+  t.assert(/function _mpPoiTintAttr\(info\)/.test(mpSrc)
+    && /\[0-9a-f\]\{3,8\}/.test(mpSrc)
+    && /' style="--mp-poi-tint:' \+ tint/.test(mpSrc)
+    && (mpSrc.match(/_mpPoiTintAttr\(/g) || []).length >= 4,
+    'only a validated hex from the catalog may reach the style attribute, on the viewer row and both editor rows');
   // The Create-trip actions are pinned to the sidebar bottom via margin-top:auto
   // (user request) — the auto top margin absorbs leftover column space so the
   // pin hugs the bottom even when the scrollable content above is short.
