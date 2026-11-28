@@ -830,7 +830,10 @@ export function renderMiniRouteMap(opts) {
       var map = window.L.map(host, {
         zoomControl: !!interactive, attributionControl: true, dragging: !!interactive,
         scrollWheelZoom: interactive ? 'center' : false, doubleClickZoom: !!interactive, boxZoom: !!interactive,
-        keyboard: !!interactive, tap: !!interactive, touchZoom: !!interactive
+        keyboard: !!interactive, tap: !!interactive, touchZoom: !!interactive,
+        zoomSnap: 0.25, zoomDelta: 0.5, wheelPxPerZoomLevel: 120, wheelDebounceTime: 40,
+        inertia: !!interactive, inertiaDeceleration: 3000, easeLinearity: 0.2,
+        zoomAnimation: true, fadeAnimation: true
       });
       surface.createBaseLayer(window.L, activeTileId()).addTo(map);
       // The route line: one plain polyline, or the covered/remaining pair when
