@@ -182,6 +182,16 @@ run('css: 44px touch targets and a reduced-motion branch', () => {
   assert.ok(css.includes('.rl-host{position:absolute'));
 });
 
+run('css: the HUD floats over the MAP only, above Leaflet, off the details strip', () => {
+  const css = routeLiveCss();
+  // It used to be anchored to the panel, which put it on top of the route
+  // details / elevation profile at the bottom (user report: "are overlapping").
+  assert.ok(/z-index:1100/.test(css), 'above Leaflet panes (<=1000) in the map stacking context');
+  assert.ok(/bottom:22px/.test(css), 'the attribution line stays readable under it');
+  assert.ok(/max-height:calc\(100% - 22px\)/.test(css), 'a long stop list scrolls inside the map');
+  assert.ok(!/min-width: 900px/.test(css), 'the sidebar clamp went with the panel anchor');
+});
+
 /* ── wiring ───────────────────────────────────────────────────────────── */
 run('wiring: Registrar reaches the check-in seam for the NEXT stop', () => {
   const { root, map } = fakeRoot();

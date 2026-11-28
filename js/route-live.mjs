@@ -248,8 +248,15 @@ export function routeLiveClockLabel(ms) {
 }
 
 var _CSS = ''
-  + '.rl-host{position:absolute;left:0;right:0;bottom:0;z-index:640;pointer-events:none;padding:0 10px 10px}'
-  + '.rl-hud{pointer-events:auto;max-width:560px;margin:0 auto;border-radius:14px;border:1px solid rgba(255,255,255,0.14);'
+  // The host overlays the MAP ONLY (the caller mounts it inside the map
+  // container), never the strip beneath it: the elevation profile and the route
+  // details share the bottom of the panel, and a HUD pinned to the panel covered
+  // them (user report: "are overlapping"). z-index sits above Leaflet's panes
+  // (≤1000) inside the map's own stacking context, and the whole host scrolls
+  // when the stop list is long, so a short phone map never hides a button.
+  + '.rl-host{position:absolute;left:0;right:0;bottom:22px;z-index:1100;pointer-events:none;padding:0 10px 10px;'
+  + 'max-height:calc(100% - 22px);overflow-y:auto;overscroll-behavior:contain}'
+  + '.rl-hud{pointer-events:auto;max-width:560px;margin:0 auto;max-height:none;border-radius:14px;border:1px solid rgba(255,255,255,0.14);'
   + 'background:rgba(15,23,42,0.92);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);'
   + 'box-shadow:0 10px 30px rgba(0,0,0,0.45);padding:10px 12px;color:var(--text-primary,#f8fafc);'
   + 'font-family:inherit;display:flex;flex-direction:column;gap:8px}'
@@ -312,11 +319,10 @@ var _CSS = ''
   + '.rl-poi:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.rl-status{margin:0;font-size:10.5px;color:var(--text-secondary,#94a3b8);min-height:0}'
   + '.rl-status:empty{display:none}'
-  // The full map is a two-column grid on a wide screen (map | sidebar, the
-  // sidebar clamped 230–320px). The host spans the panel, so the HUD's box is
-  // inset by that same clamp to stay over the MAP and off the sidebar's last
-  // rows — the same rule the grid states, not a new breakpoint.
-  + '@media (min-width: 900px){.rl-host{right:clamp(230px,24%,320px)}}'
+  // The host lives INSIDE the map now, so the sidebar clamp it used to dodge is
+  // unnecessary: `left/right:0` are the map's own edges.
+  // The 22px bottom offset keeps Leaflet's attribution line readable under the
+  // HUD instead of hidden behind it.
   + '@media (prefers-reduced-motion: reduce){.rl-hud{transition:none}}';
 
 export function routeLiveCss() { return _CSS; }

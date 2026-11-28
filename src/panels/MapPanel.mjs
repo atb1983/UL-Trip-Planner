@@ -5752,7 +5752,14 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     var props = _routeLiveProps;
     if (!props || !_slotEl || typeof document === 'undefined') return;
     try {
-      var host = _slotEl.querySelector('.mp-full') || _slotEl;
+      // THE MAP, not the panel: `.mp-full` also holds the details strip with the
+      // elevation profile, so anchoring the HUD to the panel covered it (user
+      // report). Inside the map container the HUD floats over the tiles and ends
+      // above the strip, which keeps both readable.
+      var host = _slotEl.querySelector('#map-inline-container')
+        || _slotEl.querySelector('.mp-map')
+        || _slotEl.querySelector('.mp-full')
+        || _slotEl;
       var box = document.createElement('div');
       box.className = 'rl-host';
       host.appendChild(box);
