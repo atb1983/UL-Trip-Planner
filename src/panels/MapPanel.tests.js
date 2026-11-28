@@ -4446,9 +4446,12 @@ async function runTests() {
     'a read-only viewer arms neither button');
   t.assert(/setPendingWaypoint: function \(lat, lon\) \{[\s\S]{0,400}?_readOnlyMode \|\| _panelState\.view === 'condensed'\) return;/.test(mpBootSrc),
     '...because a read-only viewer never drafts at all (guarded in setPendingWaypoint)');
-  // A viewer renders the route it was handed and nothing else: it neither reads
-  // nor subscribes to the account's library (no `hydrate` call, no snapshot).
-  t.equal(roStore.calls.refresh, 0, 'a read-only viewer never attaches the POI library');
+  // A viewer no longer pretends the account has no places (user report
+  // 2026-11-27): its Puntos tab said "0" and "no points yet" beside a route
+  // whose saved places exist. It now reads the SAME library an editor does and
+  // simply renders none of the editing controls; `_poisVisible` still owns
+  // whether the pins and rows appear.
+  t.equal(roStore.calls.refresh, 1, 'a read-only viewer reads the POI library too');
   roWin.MapPanel.unmount();
   draftWin.MapPanel.unmount();
 
