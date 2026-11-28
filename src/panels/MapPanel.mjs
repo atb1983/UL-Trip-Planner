@@ -5040,13 +5040,16 @@ import {
       if (!_hasUnsavedChanges() && !_prevSessionHadUnsavedWork) _retireWorkingRoute();
       _originalWaypoints = null;
     }
-    // The user's GLOBAL POI library — attached on every EDITABLE mount and
-    // BEFORE the first render, so its pins and rows are there from the start
-    // instead of popping in after a server round-trip. A read-only viewer
-    // renders the route it was handed and nothing else, so it holds an empty
-    // list (never the previous mount's).
-    if (_readOnlyMode) _panelState.pois = [];
-    else _attachPoiStore();
+    // The user's GLOBAL POI library — attached BEFORE the first render, so its
+    // pins and rows are there from the start instead of popping in after a
+    // server round-trip. Read-only viewers attach it too (user report
+    // 2026-11-27: opening a saved route's "Ver ruta" showed a Puntos tab with
+    // 0 places and "no points yet" while the route's own places exist): the
+    // library is the user's, not the editor's, and the viewer's Puntos tab is
+    // exactly where they expect to find it. `_poisVisible` still decides
+    // whether the pins and rows appear, and every editing control stays gated
+    // on `_readOnlyMode`.
+    _attachPoiStore();
     // Subscribe to location changes (re-render non-map parts when home location updates)
     _locationUnsub();
     if (typeof window !== 'undefined' && window.globalLocationStore) {
