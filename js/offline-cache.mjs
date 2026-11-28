@@ -72,10 +72,11 @@
 // stops, live pace). An installed worker kept answering `/js/route-live.mjs`
 // with the FIRST build, so the panel still rendered `Registrar en {name}` and a
 // plain emoji per place while the source had already fixed both (user report).
-// 2026-11-28c — the trip log marks a recommendation that went by unlogged. The
-// served page is the bundle, so a worker answering 2026-11-28b from cache still
-// prints the old dimmed-only row.
-var CACHE_VERSION = '2026-11-28c';    // bump: publish the missed-recommendation mark
+// 2026-11-28d — a logged recommendation prints the time it was logged, which
+// means the store module itself changed. A worker on 2026-11-28c serves
+// `/js/stores/hnpConsumptionStore.mjs` without `getConsumedAt`, so the row would
+// silently keep the suggested stamp.
+var CACHE_VERSION = '2026-11-28d';    // bump: publish the logged-time stamp
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches
