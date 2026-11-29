@@ -8057,8 +8057,17 @@ function _scanTripTemps(dayArr, draft) {
         + '<span class="gp-fc-chev" aria-hidden="true">\u25BE</span>'
         + '</button>';
     }
+    // THE BASIS LINE IS PART OF THE STRIP (user request: "if we are using the new
+    // effective weather feature … we need to specify here that we are using
+    // that"). `basisText` was accepted and never rendered, and the caller passed
+    // '' — so the sentence explaining what the advice was graded on vanished with
+    // the strip's last rework while `_effectiveBasisMini` stayed behind as dead
+    // code. It sits INSIDE the strip so the collapsed state can hold it back with
+    // the rest of the readings (CSS: `.gp-fc-basis` is hidden while collapsed).
     return '<div class="' + cls + '"' + (more > 0 ? ' data-gp-fc-collapsed="1"' : '') + '>'
-      + leadHtml + rest.join('') + toggle + '</div>';
+      + leadHtml + rest.join('') + toggle
+      + (basisText ? '<div class="gp-fc-basis">' + basisText + '</div>' : '')
+      + '</div>';
   }
 
   function _triggerStrip(ctx, draft, hasWeather, mini) {
@@ -8189,10 +8198,10 @@ function _scanTripTemps(dayArr, draft) {
         miniPills.push(lead[mp]);
       }
       if (!miniPills.length) return '';
-      return _fcStripHtml('gp-fc-strip gp-fc-strip--mini', miniPills, '');
+      return _fcStripHtml('gp-fc-strip gp-fc-strip--mini', miniPills, _effectiveBasisMini(ctx));
     }
     if (!lead.length) return '';
-    return _fcStripHtml('gp-fc-strip', lead, '');
+    return _fcStripHtml('gp-fc-strip', lead, _effectiveBasisMini(ctx));
   }
 
   // Missing-mandatory detection — band-scaled, shared GearKit model.
