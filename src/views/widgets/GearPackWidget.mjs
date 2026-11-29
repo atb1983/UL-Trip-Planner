@@ -1229,10 +1229,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // to match, so the whole closet is the candidate set — the same-category
     // chip cannot filter it either, because it has no source category to
     // compare against.
+    //
+    // When the user disables the Same Subcategory chip or starts typing a
+    // search, they are explicitly asking to browse beyond the narrow bucket —
+    // show the full closet (all categories) so they can find any item.
+    var _broadPool = (!_gpChipCat && !_gpChipSub) || !!(_gpQuery && String(_gpQuery).trim());
     var out = srcCat
-      ? _rank(sameSub).concat(_rank(sameCat))
-      : _rank(anyCat);
-    return out.slice(0, 6);
+      ? (_broadPool ? _rank(sameSub).concat(_rank(sameCat), _rank(anyCat)) : _rank(sameSub).concat(_rank(sameCat)))
+      : _rank(anyCat).concat(_rank(sameSub), _rank(sameCat));
+    return _broadPool ? out : out.slice(0, 6);
   }
 
   function _fmtDelta(d) {
@@ -1540,6 +1545,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   function _gpVisibleList(item, filtered, wxCtx) {
     var opts = _getSwapAlternatives(item, filtered, wxCtx);
     var q = _gpQuery.toLowerCase().trim();
+    var _qActive = !!q;
     var curName = (item && (item._name || item.name)) || '';
     var out = [];
     for (var i = 0; i < opts.length; i++) {
@@ -1551,13 +1557,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // and 'Layer' are different shelves, and `indexOf` treated them as a
       // match. Both sides reduce to the bare token, so the stored pair
       // ('Clothing 🧥>Gloves') and the bare value ('Gloves') agree.
-      if (_gpChipSub && srcSub && oSub && oSub !== srcSub) continue;
+      // When the user is actively searching, broaden to the whole closet so
+      // typed queries can find any item, not just the current sub/category.
+      if (!_qActive && _gpChipSub && srcSub && oSub && oSub !== srcSub) continue;
       var oCat = String(o.category || '').toLowerCase().trim();
       var srcCat = String(_gpSourceCat || '').toLowerCase().trim();
       // Prefix, both ways — the same comparison `_getSwapAlternatives` uses to
       // bucket a candidate: a bare key ('Clothing') describes the emoji-suffixed
       // shelf ('Clothing 🧥').
-      if (_gpChipCat && srcCat && oCat && oCat !== srcCat && oCat.indexOf(srcCat) !== 0 && srcCat.indexOf(oCat) !== 0) continue;
+      if (!_qActive && _gpChipCat && srcCat && oCat && oCat !== srcCat && oCat.indexOf(srcCat) !== 0 && srcCat.indexOf(oCat) !== 0) continue;
       var inPack = false;
       try { inPack = _packedKeyHas(_packedKeySet(_getPackedState()), o.name); } catch (_) {}
       if (!_gpChipPacked && inPack) continue;
