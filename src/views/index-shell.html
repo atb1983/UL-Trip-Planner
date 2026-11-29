@@ -2339,6 +2339,9 @@
     import '/js/barometric-trend.mjs';
     import '/js/safety-beacon.mjs';
     import '/js/gps-trail.mjs';
+    // The developer GPS simulator's own settings (source, movement, simulated
+    // fix) are persisted — the footer's GPS popover reads this one store.
+    import '/js/gps-mock-prefs.mjs';
     import '/js/rainviewer.mjs';
     // PR-TF.2 (slice 1): load the shared offline-cache classifier into the
     // page so window.OfflineCache.TILE_CACHE is set — mapLeaflet.js reads it
