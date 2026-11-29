@@ -3641,6 +3641,18 @@ function _ghostRow(name, entry) {
       var byKey = _closetByKey();
       var exclude = _packedNameSet();
 
+      // A COLD CLOSET IS NOT AN EMPTY ONE. The closet reaches this device from
+      // the server; while it is still empty, step 0 below reads "the user
+      // deleted everything" and PURGES packed rows — silently editing the
+      // checklist, and toasting one removal per row. That is the resume-time
+      // "the gear checklist has changed" report: nothing was deleted, the closet
+      // simply had not arrived yet. Nothing may be removed on evidence that is
+      // not yet a reading, and the baseline is left alone too (capturing an empty
+      // closet would erase the weights the next real check compares against).
+      if (!owned.length && Object.keys(packed).length) {
+        return drift;
+      }
+
       // 0) Rows whose closet item was DELETED since the baseline. FIRST, so
       //    nothing below iterates a row that no longer stands for anything.
       drift.removed = gearPackPurgeRemovedClosetItems();

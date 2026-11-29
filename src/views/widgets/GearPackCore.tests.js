@@ -769,6 +769,31 @@ async function runTests() {
       'and the ghost entry is dropped from the store');
   });
 
+  await tester.group('a cold closet never purges the pack (the resume-time "checklist changed" report)', (t) => {
+    // The closet arrives from the server. Until it does, an empty list is
+    // INDISTINGUISHABLE from "the user deleted every item" — and the drift check
+    // answers the second reading by purging the rows and toasting each removal,
+    // which edits the checklist on a resume where the user changed nothing.
+    const storage = {
+      'td_gear_closet': JSON.stringify([{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }]),
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+      'td_gear_packed_missing': JSON.stringify({}),
+    };
+    const core = buildCore({ storage });
+    core.api._capturePackSnapshot();
+    // Next session: the pack is restored before the closet has loaded.
+    storage['td_gear_closet'] = JSON.stringify([]);
+    const drift = core.api.gearPackCheckClosetDrift();
+    t.assert(drift.removed.length === 0 && drift.weight.length === 0
+      && drift.fit.length === 0 && drift.ghosts.length === 0,
+      'an empty closet reports no drift (got ' + JSON.stringify(drift) + ')');
+    t.assert(core.api._getPackedState()['Puffy Jacket'] === true,
+      'and the packed row survives — a cold closet is not a deleted closet');
+    const snap = JSON.parse(storage['td_gear_pack_snapshot'] || '{}');
+    t.assert(snap.items && snap.items['Puffy Jacket'] === 450,
+      'the baseline is not overwritten with the empty closet (got ' + JSON.stringify(snap.items) + ')');
+  });
+
   // A CONFIRMED PACK IS FROZEN (user report 2026-11-21: "if we confirmed the
   // gear pack, don't change the gear checklist with new recommendations. we
   // need to freeze it. unless the user make changes manually"). A restart
@@ -813,7 +838,11 @@ async function runTests() {
     };
     const open = buildCore({ storage: openStorage });
     open.api._capturePackSnapshot();
-    openStorage['td_gear_closet'] = JSON.stringify([]);
+    // The closet still has items — Puffy is the ONE that was deleted. An EMPTY
+    // closet is not evidence of a deletion (that is also what a cold cache looks
+    // like, see the cold-closet group), so this case has to keep a loaded closet
+    // for the freeze guard to be the only difference.
+    openStorage['td_gear_closet'] = JSON.stringify([{ name: 'Fleece', category: 'Clothing', weight: 300 }]);
     const openDrift = open.api.gearPackCheckClosetDrift();
     t.assert(openDrift.removed.indexOf('Puffy Jacket') !== -1,
       'an unconfirmed pack still removes the deleted closet row (got '
