@@ -6261,6 +6261,28 @@ function _gpRunPackAll(names, opts) {
         var spellings = byBase[bn];
         if (!spellings || spellings.length < 2) continue;
         var keep = null;
+        // THE SPELLING THE ROW ON SCREEN STATES WINS (user report 2026-11-29: "I
+        // used pack all but the last row here wasn't packed" — the electrolytes
+        // row read x3 while the plan's order said x2). A derived row's amount can
+        // be the PLANNER's, not the plan's: its stepper persists the figure and
+        // the pack draws it (see the render loop's `_hydAdjRow`). Pack all ticks
+        // exactly the drawn row, and this prune then deleted that spelling as
+        // the stale one — the tick went with the row it belonged to and the
+        // section drew it unticked again. Ask the planner FIRST: an amount it
+        // states is current, whatever the plan's own order says.
+        var statedRows = [];
+        try {
+          var _adjPanel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+          statedRows = (_adjPanel && typeof _adjPanel.packAdjustedRows === 'function'
+            ? _adjPanel.packAdjustedRows() : null) || [];
+        } catch (_) { statedRows = []; }
+        for (var sti = 0; sti < statedRows.length && !keep; sti++) {
+          var statedName = statedRows[sti] && statedRows[sti].name;
+          if (!statedName) continue;
+          for (var ssi = 0; ssi < spellings.length; ssi++) {
+            if (_normGearName(spellings[ssi]) === _normGearName(statedName)) { keep = spellings[ssi]; break; }
+          }
+        }
         for (var pi = planOrder.length - 1; pi >= 0 && !keep; pi--) {
           for (var si = 0; si < spellings.length; si++) {
             if (_normGearName(planOrder[pi]) === _normGearName(spellings[si])) { keep = spellings[si]; break; }
@@ -9277,6 +9299,34 @@ function mountGearPackWidget(slotEl, props) {
             addPlanName((_pmFact && _pmFact.name) || _pmk, false);
           }
         } catch (_) { /* the checklist answer still packs what it names */ }
+        // …AND THE SPELLINGS THE SECTION DRAWS (user report 2026-11-29: "I used
+        // pack all but the last row here wasn't packed" — the electrolytes row
+        // on screen read x3 while the engine's row read x2). Every source above
+        // names the PLAN's rows, but the row on screen may wear a spelling the
+        // plan does not: the planner's stepped amount (`packAdjustedRows`), or
+        // the spelling the row was packed with. Pack all then wrote the engine's
+        // name, the drawn row asked for its own, and the section stayed
+        // half-ticked through a button that had done exactly what it was told.
+        // The section is the subject, so ASK THE SECTION: the rows it draws by
+        // the identity `data-gp-item` carries are the rows this press packs.
+        try {
+          var planSecEl = e.target.closest('[data-gp-sub-plan]');
+          if (planSecEl && typeof planSecEl.querySelectorAll === 'function') {
+            var drawnEls = planSecEl.querySelectorAll('[data-gp-item]');
+            for (var drn = 0; drn < drawnEls.length; drn++) {
+              var drawnEl = drawnEls[drn];
+              if (!drawnEl || typeof drawnEl.getAttribute !== 'function') continue;
+              var drawnNm = String(drawnEl.getAttribute('data-gp-item') || '');
+              if (!drawnNm) continue;
+              // A derived row's Counts-As is a fact about the row (~the hydration
+              // engine's water/electrolyte/pet rows), so the drawn element says
+              // so; a bulk write that guessed would file it as Carry.
+              var drawnDerived = typeof drawnEl.hasAttribute === 'function'
+                && drawnEl.hasAttribute('data-gp-derived-hydration');
+              addPlanName(drawnNm, drawnDerived);
+            }
+          }
+        } catch (_) { /* the derivation above is still a valid subject */ }
         if (!planNames.length) return;
         _capturePackSnapshot();
         if (planUnpackBtn) {
