@@ -1476,7 +1476,7 @@ function globalMountRail(container) {
         var next = !expanded;
         btn.setAttribute('aria-expanded', next ? 'true' : 'false');
         if (li) li.classList.toggle('is-collapsed', !next);
-        container.querySelectorAll('li[data-rail-group="' + slug + '"][data-rail-overflow="1"]').forEach(function (item) {
+        container.querySelectorAll('li[data-rail-group="' + slug + '"]:not(.rail-section-label)').forEach(function (item) {
           item.classList.toggle('rail-group-collapsed', !next);
         });
       });
