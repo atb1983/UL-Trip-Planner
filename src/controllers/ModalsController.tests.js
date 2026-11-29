@@ -311,6 +311,56 @@ function clickEvent(target) {
     'plain message stays escaped (markup shown literally, not executed)');
 }
 
+// ── 1c. The two aliases the gear dialogs write ────────────────────
+// `body` and `danger: true` are the shape three gear confirmations use, and the
+// dialog read neither: the prompt appeared with its question and NOTHING under
+// it, in the informational blue rather than the danger tone. `message`/`type`
+// still win when both are given.
+{
+  const { doc, win, flushRaf } = makeHarness();
+  win.globalShowConfirmDialogV2({
+    title: 'Replace your gear checklist?',
+    body: 'Autofill replaces your gear checklist with the Normal recommendations list.',
+    confirmLabel: 'Replace my pack',
+    cancelLabel: 'Keep my pack',
+    danger: true,
+  });
+  flushRaf();
+  const overlay = doc.getElementById('gconfirm-overlay');
+  const msg = findById(overlay, 'gconfirm-msg');
+  const cardHtml = msg && msg.parentNode ? msg.parentNode._innerHTML : '';
+  assert(cardHtml.indexOf('Autofill replaces your gear checklist') !== -1,
+    'a `body` renders as the dialog message (got the prompt with no explanation)');
+  // The theme lands on the card as `--gconfirm-type` (the mock records
+  // setProperty), so the tone is asserted where the renderer puts it.
+  const card = findById(overlay, 'gconfirm-title');
+  const cardEl = card ? card.parentNode : null;
+  assert(cardEl && cardEl.style._props['--gconfirm-type'] === '#ef4444',
+    'and `danger: true` paints the destructive theme instead of the primary one (got '
+      + (cardEl ? cardEl.style._props['--gconfirm-type'] : 'no card') + ')');
+}
+{
+  const { doc, win, flushRaf } = makeHarness();
+  win.globalShowConfirmDialogV2({
+    title: 'Both',
+    message: 'MESSAGE WINS',
+    body: 'BODY LOSES',
+    type: 'warning',
+    danger: true,
+  });
+  flushRaf();
+  const overlay = doc.getElementById('gconfirm-overlay');
+  const msg = findById(overlay, 'gconfirm-msg');
+  const cardHtml = msg && msg.parentNode ? msg.parentNode._innerHTML : '';
+  assert(cardHtml.indexOf('MESSAGE WINS') !== -1 && cardHtml.indexOf('BODY LOSES') === -1,
+    '`message` wins over `body` when a caller passes both');
+  const card2 = findById(overlay, 'gconfirm-title');
+  const cardEl2 = card2 ? card2.parentNode : null;
+  assert(cardEl2 && cardEl2.style._props['--gconfirm-type'] === '#f59e0b',
+    'and an explicit `type` wins over `danger` (warning keeps its own theme, got '
+      + (cardEl2 ? cardEl2.style._props['--gconfirm-type'] : 'no card') + ')');
+}
+
 // ── 2. Singleton replacement ──────────────────────────────────────
 {
   const { doc, win, flushRaf } = makeHarness();
@@ -752,7 +802,14 @@ function clickEvent(target) {
       '...through the one applier the online path uses, never a second copy');
     assert(/^window\.globalApplyAccountTheme\(\);/.test(src.slice(offlineCallIx, offlineCallIx + 60)),
       '...as a bare call (no inline key logic here — the applier owns the lookup)');
-    const catchIx = src.indexOf("if (!(err && err.offline)) console.error('Failed to fetch user info:', err);");
+    // The catch line gained a second condition (`&& !databaseDown`), so the exact
+    // literal stopped matching and this took the whole "offline theme" check with
+    // it. The INTENT is "the theme call sits inside the auth-check failure
+    // branch", which the tolerant pattern keeps measuring.
+    const catchIx = (function () {
+      const m = /if \(!\(err && err\.offline\)[^\n]*Failed to fetch user info/.exec(src);
+      return m ? m.index : -1;
+    })();
     assert(catchIx !== -1 && catchIx < offlineGuardIx && offlineGuardIx < src.indexOf('globalUpdateUserInfo =', catchIx),
       '...inside the auth-check failure branch (the path an offline boot actually takes)');
   }

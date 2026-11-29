@@ -5344,9 +5344,11 @@ async function runTests() {
     const d0 = filled.dialogs[0] || {};
     t.assert(d0.title === 'Replace your gear checklist?',
       'the title names the action (got: ' + d0.title + ')');
-    t.assert(String(d0.body || '').indexOf('Normal recommendations') !== -1
-      && String(d0.body || '').indexOf('2 packed items') !== -1,
-      'and the body names the list AND how many ticks it clears (got: ' + d0.body + ')');
+    // The dialog's key is `message` (it aliases `body`, but the pack states the
+    // documented one).
+    t.assert(String(d0.message || '').indexOf('Normal recommendations') !== -1
+      && String(d0.message || '').indexOf('2 packed items') !== -1,
+      'and the message names the list AND how many ticks it clears (got: ' + d0.message + ')');
     t.assert(d0.danger === true, 'it is asked as a destructive change');
     t.assert(filled.sb.storage['td_gear_pack_strategy'] === 'manual'
       && String(filled.sb.storage['td_gear_checklist']).indexOf('Puffy Jacket') !== -1,
@@ -5369,8 +5371,8 @@ async function runTests() {
       'Cancel writes nothing');
     pressBar(staged.slot);
     t.assert(staged.dialogs.length === 2, 'a second press asks again rather than applying silently');
-    t.assert(String((staged.dialogs[1] || {}).body || '').indexOf('Ultralight focus') !== -1,
-      'and it still names the staged list the CTA shows (got: ' + (staged.dialogs[1] || {}).body + ')');
+    t.assert(String((staged.dialogs[1] || {}).message || '').indexOf('Ultralight focus') !== -1,
+      'and it still names the staged list the CTA shows (got: ' + (staged.dialogs[1] || {}).message + ')');
 
     // An EMPTY checklist has nothing to lose, so it never asks.
     const empty = mount({});
