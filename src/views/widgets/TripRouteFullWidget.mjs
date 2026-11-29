@@ -957,8 +957,20 @@
     // CTA, because there is nothing larger to open.
     var outer = slotEl.querySelector('[data-bind="trf-map-wrap"]');
     var expBtn = slotEl.querySelector('[data-bind="trf-map-expand"]');
+    // ONE LOCATION IS STILL A MAP. A trip whose start and destination are the
+    // same place — a there-and-back with no destination picked, or a loop the
+    // router gave no geometry for — arrives with one drawable point and no
+    // line, and this panel used to collapse the whole region for it: a trip
+    // WITH coordinates showed no map unless a saved route supplied a second
+    // point (user report 2026-11-29: "it shows when we have a saved route
+    // loaded but it should work without it as well"). A place still draws —
+    // the shared single-location preview centres on it.
     var hasLine = !!(points && points.length >= 2);
-    if (outer) outer.hidden = !hasLine;
+    var hasSpot = !hasLine && !!(points && points.length === 1
+      && isFinite(points[0].lat) && isFinite(points[0].lon));
+    if (outer) outer.hidden = !(hasLine || hasSpot);
+    // The full-screen CTA stays a route's action: there is no larger view of a
+    // single point to offer.
     if (expBtn) expBtn.hidden = !hasLine || expBtn._trfCanOpen === false;
     var ml = (typeof window !== 'undefined') ? window.mapLeaflet : null;
     var host = wrap.querySelector('.trf-map-host');
@@ -970,6 +982,27 @@
       host = wrap.querySelector('.trf-map-host');
     }
     var empty = wrap.querySelector('[data-bind="trf-map-empty"]');
+    if (hasSpot) {
+      // The point's own name rides into the marker tooltip; the shared renderer
+      // owns the icon and the framing.
+      var spotName = '';
+      try {
+        spotName = (stops && stops[0] && stops[0].name) ? String(stops[0].name) : '';
+      } catch (_) { spotName = ''; }
+      // A host is the shared module's markup: without it there is no box to
+      // centre on, so the region stands down like the line path does.
+      if (!host) { if (outer) outer.hidden = true; return; }
+      var drewSpot = false;
+      try {
+        if (ml && typeof ml.renderLocationPreview === 'function') {
+          drewSpot = ml.renderLocationPreview({
+            host: host, lat: points[0].lat, lon: points[0].lon, zoom: 13, label: spotName
+          });
+        }
+      } catch (_) { drewSpot = false; }
+      if (empty) empty.hidden = drewSpot;
+      return;
+    }
     if (!host || !ml || typeof ml.renderMiniRouteMap !== 'function') {
       // A route exists but nothing could be drawn into it: keep the region (its
       // own explanation is the state) and drop the CTA — there is no larger

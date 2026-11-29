@@ -479,6 +479,41 @@ async function runTests() {
       'a drawn map leaves the region open');
   });
 
+  await tester.group('4f. A trip with one place still shows its map', (t) => {
+    // User report 2026-11-29: "the map is not shown here? it shows when we have
+    // a saved route loaded but it should work without it as well". A there-and-back
+    // with no destination picked has one drawable place and no line; the panel
+    // collapsed its whole map region for it.
+    const draftStore = {
+      _d: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'walk', startDate: '2026-11-30T08:00' }) },
+      getItem(k) { return Object.prototype.hasOwnProperty.call(this._d, k) ? this._d[k] : null; },
+      setItem(k, v) { this._d[k] = String(v); },
+      removeItem(k) { delete this._d[k]; }
+    };
+    const spot = { name: 'Trailhead', lat: 40.2, lon: -3.5 };
+    const calls = [];
+    const ml = Object.assign({}, realMapPreviewHtml().mapLeaflet, {
+      renderMiniRouteMap() { throw new Error('one place is not a route line'); },
+      renderLocationPreview(o) { calls.push(o); return true; }
+    });
+    const win = runSandbox({ localStorage: draftStore, mapLeaflet: ml });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, {
+      routeData: { routeName: 'There and back', transportMode: 'walk', waypoints: [spot] }
+    });
+    const wrap = slot.querySelector('[data-bind="trf-map-wrap"]');
+    t.assert(wrap && wrap.hidden !== true,
+      'the map region is shown for the trip\u2019s one place (hidden=' + (wrap && wrap.hidden) + ')');
+    t.assert(calls.length === 1,
+      'and it is drawn by the shared single-location preview (got ' + calls.length + ' draws)');
+    t.assert(calls[0] && calls[0].lat === spot.lat && calls[0].lon === spot.lon,
+      'centred on that place (got ' + JSON.stringify(calls[0] && { lat: calls[0].lat, lon: calls[0].lon }) + ')');
+    t.assert(calls[0] && calls[0].label === 'Trailhead',
+      'with the stop\u2019s own name (got ' + (calls[0] && calls[0].label) + ')');
+    t.assert(slot.querySelector('[data-bind="trf-map-expand"]').hidden === true,
+      'and no full-screen CTA, because there is no larger view of one point');
+  });
+
   await tester.group('5. Waypoint rows carry their cumulative km', (t) => {
     const win = runSandbox();
     const slot = makeNode();
