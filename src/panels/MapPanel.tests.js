@@ -3179,10 +3179,12 @@ async function runTests() {
   t.assert(/menu: !_readOnlyMode,/.test(mpBootSrc),
     'only an editable mount asks for the context-menu button (a viewer has no menu)');
   // ONE definition of the menu: the marker right-click and the card's button
-  // must never offer different actions.
-  t.assert(/function _openWaypointCtxPopover\(w, latlng\) \{/.test(mpBootSrc)
-    && /_openWaypointCtxPopover\(this\._mpWpIdx, e\.latlng\);/.test(mpBootSrc)
-    && /_openWaypointCtxPopover\(idx, null\);/.test(mpBootSrc),
+  // must never offer different actions. The panel draws this menu itself — the
+  // old host (#map-ctx-popover) ships in fragments/map-view.html, which the
+  // workspace shell never injects, so aiming at it opened nothing.
+  t.assert(/function _openWaypointMenu\(idx, anchorEl\) \{/.test(mpBootSrc)
+    && /_openWaypointMenu\(this\._mpWpIdx, typeof this\.getElement/.test(mpBootSrc)
+    && /_openWaypointMenu\(idx, typeof marker\.getElement/.test(mpBootSrc),
     'one opener is shared by the marker right-click and the card\'s menu button');
   // The button is wired wherever the tooltip opens (Leaflet builds the DOM
   // lazily) and must NOT capture the loop's waypoint index.
@@ -5341,8 +5343,8 @@ async function runTests() {
   // that still removes on its own.
   t.equal((mpBootSrc.match(/_deleteWaypointAt\(/g) || []).length, 2,
     'exactly one call site performs a waypoint removal (the one confirmed path)');
-  t.equal((mpBootSrc.match(/_requestDeleteWaypoint\(/g) || []).length, 4,
-    'the definition + the sidebar\u2019s two row kinds + the map bridge are the only mentions of the one entry point');
+  t.equal((mpBootSrc.match(/_requestDeleteWaypoint\(/g) || []).length, 5,
+    'the definition + the sidebar\u2019s two row kinds + the map bridge + the card\u2019s action menu are the only mentions of the one entry point');
   t.assert(!/_confirmDeleteStop|_confirmDeleteTaggedPoi|_confirmDeletePoi/.test(mpBootSrc),
     'the retired per-surface delete wrappers are gone');
 
@@ -6076,6 +6078,28 @@ async function runTests() {
     t.equal(afterPoiDrag[1].lat, 43.5, 'a POI-tagged waypoint drags to its new latitude too');
     t.equal(afterPoiDrag[0].lat, 42.25, '...leaving the stop already moved where it was dropped');
     dragSetup.win.MapPanel.unmount();
+  }
+
+  // ── THE WAYPOINT ACTION MENU IS PANEL-OWNED (user report 2026-11-29) ──────
+  // "more option shows nothing": the label card's button opened #map-ctx-popover,
+  // markup that ships inside /fragments/map-view.html — fetched only when the
+  // legacy full-screen map modal opens — so on the workspace shell the element
+  // does not exist and the button opened nothing at all.
+  {
+    var mpSrcForMenu = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+    t.assert(/function _openWaypointMenu\(idx, anchorEl\)/.test(mpSrcForMenu),
+      'the panel builds its own waypoint action menu');
+    t.assert(/_openWaypointMenu\(idx, typeof marker\.getElement/.test(mpSrcForMenu),
+      'the label card\u2019s "More options" button opens that menu\u2026');
+    t.assert(/_openWaypointMenu\(this\._mpWpIdx/.test(mpSrcForMenu),
+      '\u2026and so does a marker right-click');
+    t.assert(/data-mp-wp-menu="type"[\s\S]{0,600}?data-mp-wp-menu="remove"/.test(mpSrcForMenu),
+      'the menu runs from type editing to removal\u2014the actions the row exposes');
+    t.assert(/_closeWpMenu\(false\);\s*\n\s*_clearPendingWaypoint\(\);/.test(mpSrcForMenu),
+      'unmount() drops a menu that would otherwise outlive the panel');
+    var menuCss = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
+    t.assert(/\.mp-wp-menu \.mp-wp-ctx-item \{ min-height: 44px/.test(menuCss),
+      'the menu\u2019s rows carry the 44px touch target');
   }
 
   // A single bucket is not a filter, and the markers master switch owns the row.
