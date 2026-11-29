@@ -8321,20 +8321,13 @@ function mountGearPackWidget(slotEl, props) {
 
     var confirmState = _readConfirmState();
     var preDeploy = confirmState.tripState !== 'active' && confirmState.tripState !== 'complete';
-    if (showConfirm && preDeploy && !confirmState.packedComplete && totalItems > 0) {
-      // No empty-pack warning state: the gear pack is OPTIONAL, so confirming
-      // with 0 items packed is legitimate (user request — the "1 element must
-      // be packed" validation is removed). The CTA is the normal green confirm
-      // whether or not anything is ticked; the pair is stated only when there
-      // IS a checklist, so an empty one avoids a vacant "(0/0)".
-      body += '<div class="gp-confirm-wrap">' +
-        '<button type="button" class="gp-confirm-btn" data-gp-confirm="1" title="' + _esc(_tGp('widget.gearpack.confirmPacking', 'Confirm gear packing')) + '">' +
-          '&#10003; Confirm Gear Packed' +
-          (progress.total > 0 ? ' (' + progress.packed + '/' + progress.total + ')' : '') +
-        '</button>' +
-        '<div class="gp-confirm-hint">Locks in your checklist and unlocks &#128640; Start Trip.</div>' +
-      '</div>';
-    } else if (showConfirm && confirmState.packedComplete) {
+    // NO CONFIRM CTA ON THE CARD (user request 2026-11-29: "remove <div
+    // class=\"gp-confirm-wrap\">…"). The card used to carry its own green
+    // "Confirm Gear Packed (n/N)" button plus a hint line; the Active Trip hero
+    // already owns that step (`#at-confirm-gear-cta`), so the card duplicated a
+    // gate the step machine draws. The confirmed state's own notice stays — it
+    // says the list is locked, which the card still has to state.
+    if (showConfirm && confirmState.packedComplete) {
       var lockTxt = _tGp('widget.gearpack.lockedNotice',
         'Packed and confirmed — the forecast no longer changes this list.');
       body += '<div class="gp-confirm-done">&#10003; Gear checklist confirmed'
@@ -12030,10 +12023,6 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-quick-add-bar.gp-qa-flash { border-radius:12px; animation:gpQaFlash 1.4s ease-out; } ' +
       '@keyframes gpQaFlash { 0% { box-shadow:0 0 0 0 rgba(6,182,212,0.55); background:rgba(6,182,212,0.12); } 100% { box-shadow:0 0 0 14px rgba(6,182,212,0); background:transparent; } } ' +
       '@media (prefers-reduced-motion: reduce) { .gp-quick-add-bar.gp-qa-flash { animation:none; box-shadow:0 0 0 2px rgba(6,182,212,0.5); } } ' +
-      '.gp-confirm-wrap { display:flex; flex-direction:column; gap:6px; margin-top:14px; padding:12px 14px; background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(16,185,129,0.04)); border:1px solid rgba(16,185,129,0.3); border-radius:14px; } ' +
-      '.gp-confirm-btn { width:100%; height:42px; display:inline-flex; align-items:center; justify-content:center; gap:8px; margin:0; padding:0 16px; border-radius:11px; border:1px solid rgba(16,185,129,0.55); background:linear-gradient(135deg,#10b981,#059669); color:#fff; font-family:Sora,sans-serif; font-size:11.5px; font-weight:850; letter-spacing:0.5px; cursor:pointer; box-shadow:0 0 18px rgba(16,185,129,0.3); transition:all .18s ease; } ' +
-      '.gp-confirm-btn:hover { transform:translateY(-1px); box-shadow:0 0 24px rgba(16,185,129,0.5); } ' +
-      '.gp-confirm-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '.gp-confirm-hint { font-size:9.5px; color:var(--text-tertiary,#64748b); text-align:center; } ' +
       '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11.5px; font-weight:750; color:var(--success,#34d399); background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); border-radius:10px; } ' +
       '.gp-card { position:relative; } ' +
@@ -12226,7 +12215,7 @@ function mountGearPackWidget(slotEl, props) {
       // hide the interactive checklist / summary body and show only the mini-preview.
       '.gp-summary-card[data-widget-state-hidden] > :not(.widget-mini-preview):not(.w-h) { display:none !important; } ' +
       '.gp-card[data-widget-state-hidden] > :not(.widget-mini-preview):not(.w-h) { display:none !important; } ' +
-      '[data-widget-state="mini"] .gp2,[data-widget-state="mini"] .gp-summary-metrics,[data-widget-state="mini"] .gp-summary-cats,[data-widget-state="mini"] .gp-confirm-wrap,[data-widget-state="mini"] .gp-card-body,[data-widget-state="mini"] .gp-filter-bar,[data-widget-state="mini"] .gp-items { display:none !important; } ' +
+      '[data-widget-state="mini"] .gp2,[data-widget-state="mini"] .gp-summary-metrics,[data-widget-state="mini"] .gp-summary-cats,[data-widget-state="mini"] .gp-card-body,[data-widget-state="mini"] .gp-filter-bar,[data-widget-state="mini"] .gp-items { display:none !important; } ' +
       // Shared gear-item detail popover styles (GearItemDetail.mjs) — the
       // same dialog the Gear Optimizer renders on cell hover.
       (window.GearItemDetail && typeof window.GearItemDetail.css === 'function' ? window.GearItemDetail.css() : '');

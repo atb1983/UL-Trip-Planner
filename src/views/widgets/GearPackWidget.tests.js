@@ -2186,7 +2186,11 @@ async function runTests() {
       'a stale fold preference opens nothing: the card has no dialog to open');
   });
 
-  await tester.group('Rec 4: confirm bar renders in AT context (opt-in prop) when gear not confirmed', (t) => {
+  await tester.group('the card carries NO confirm CTA — the hero owns that step', (t) => {
+    // User request 2026-11-29: remove `<div class="gp-confirm-wrap">` from the
+    // card. Its green "Confirm Gear Packed (n/N)" button duplicated the Active
+    // Trip hero's own gate (`#at-confirm-gear-cta`), so the card must render no
+    // confirm bar in ANY context — before or after the pack is confirmed.
     const sb = buildSandbox({
       storage: {
       // PR-GP-3: stated, not inherited from the default.
@@ -2199,17 +2203,21 @@ async function runTests() {
     const slot = buildMockSlot();
     // ActiveTripView mounts with { showConfirm: true } (Rec 4 opt-in).
     sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
-    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap') !== -1 && slot._innerHTML.indexOf('Confirm Gear Packed') !== -1,
-      'AT context + pre-deploy + unconfirmed → sticky confirm bar with explicit label');
+    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap') === -1 && slot._innerHTML.indexOf('gp-confirm-btn') === -1,
+      'AT context + pre-deploy + unconfirmed → no confirm bar on the card');
+    t.assert(slot._innerHTML.indexOf('Confirm Gear Packed') === -1,
+      'and none of its copy (the hero CTA states the step)');
+    t.assert(slot._innerHTML.indexOf('data-gp-cb') !== -1,
+      'the interactive checklist itself still renders — packing is unchanged, only the gate moved');
     t.assert(slot._innerHTML.indexOf('gp-confirm-done') === -1,
       'no confirmed-state chip while unconfirmed');
   });
 
-  await tester.group('User request: confirm gear with NOTHING packed is the normal green confirm (pack is optional)', (t) => {
-    // 1) Nothing packed → NO warn-empty amber treatment: the pack is optional,
-    // so an empty pack confirms like any other count (user request: "we can
-    // confirm gear with 0 items, this is optional, not mandatory, remove the 1
-    // element must be packed validation").
+  await tester.group('an empty pack renders no confirm gate either (the pack is optional)', (t) => {
+    // The gate is gone from the card, but the empty pack must still be a usable
+    // surface: the checklist (or its own empty CTA) renders, and no confirm bar
+    // appears for EITHER count — the button that stated "(0/N)" was the removed
+    // element (user request 2026-11-29).
     const sb = buildSandbox({
       storage: {
       // PR-GP-3: stated, not inherited from the default.
@@ -2221,14 +2229,13 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
-    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap warn-empty') === -1,
-      'nothing packed → NO warn-empty class (the pack is optional, 0/N is a legit confirm)');
-    t.assert(slot._innerHTML.indexOf('Confirm Gear Packed') !== -1,
-      'nothing packed → the confirm bar still renders with its label');
-    t.assert(slot._innerHTML.indexOf('Locks in your checklist') !== -1,
-      'nothing packed → the normal (non-warning) hint copy');
+    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap') === -1
+      && slot._innerHTML.indexOf('Confirm Gear Packed') === -1,
+      'nothing packed → no confirm bar and no "(0/N)" count');
+    t.assert(slot._innerHTML.indexOf('Locks in your checklist') === -1,
+      'nothing packed → the gate\u2019s hint copy is gone with it');
 
-    // 2) Some items packed → normal green confirm (no warning).
+    // 2) Some items packed → same answer.
     const sb2 = buildSandbox({
       storage: {
         'td_shell_designer_draft': '{"origin":"Sierra"}',
@@ -2239,12 +2246,10 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearPackWidget(slot2, { showConfirm: true });
-    t.assert(slot2._innerHTML.indexOf('gp-confirm-wrap warn-empty') === -1,
-      'items packed → no warn-empty class');
-    t.assert(slot2._innerHTML.indexOf('&#10003;') !== -1,
-      'items packed → confirm button shows the ✓ icon');
-    t.assert(slot2._innerHTML.indexOf('Locks in your checklist') !== -1,
-      'items packed → normal hint copy');
+    t.assert(slot2._innerHTML.indexOf('gp-confirm-wrap') === -1,
+      'items packed → still no confirm bar');
+    t.assert(slot2._innerHTML.indexOf('data-gp-cb') !== -1,
+      'items packed → the checklist itself is drawn');
   });
 
   await tester.group('Rec 4: confirm bar does NOT render on the dashboard (no opt-in prop)', (t) => {
@@ -2412,7 +2417,7 @@ async function runTests() {
     const focusSlot = buildMockSlot();
     focusSlot.id = 'slot-gearpack-at';
     sb.sandbox.window.mountGearPackWidget(focusSlot, { showConfirm: true });
-    t.assert(focusSlot._innerHTML.indexOf('gp-summary-card') === -1 && focusSlot._innerHTML.indexOf('gp-confirm-wrap') !== -1,
+    t.assert(focusSlot._innerHTML.indexOf('gp-summary-card') === -1 && focusSlot._innerHTML.indexOf('data-gp-cb') !== -1,
       'unconfirmed Focus-grid mount stays interactive (rule does not leak)');
   });
 
@@ -2507,8 +2512,8 @@ async function runTests() {
     });
     t.assert(!md.bodyChildren.some((el) => el.className.indexOf('gp-em') !== -1),
       '✕ close closes the modal');
-    t.assert(slot._innerHTML.indexOf('gp-confirm-wrap') !== -1 && slot._innerHTML.indexOf('gp-summary-card') === -1,
-      'confirm bar returns after the change (slot re-mounts interactive)');
+    t.assert(slot._innerHTML.indexOf('data-gp-cb') !== -1 && slot._innerHTML.indexOf('gp-summary-card') === -1,
+      'the interactive checklist returns after the change (slot re-mounts editable)');
   });
 
   await tester.group('Edit Pack modal: weight + advice + advisory companion mount in the right column', (t) => {
@@ -4536,7 +4541,7 @@ async function runTests() {
       'the AT slot re-mounts as the summary card on close (pack unchanged)');
   });
 
-  await tester.group('Rec 4: confirm click routes through globalFinishPacking', (t) => {
+  await tester.group('Rec 4: the confirm seam still routes through globalFinishPacking', (t) => {
     const sb = buildSandbox({
       storage: {
       // PR-GP-3: stated, not inherited from the default.
@@ -4548,8 +4553,12 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
-    t.assert(slot._innerHTML.indexOf('data-gp-confirm="1"') !== -1,
-      'precondition: confirm button rendered');
+    // The card no longer DRAWS a confirm gate (user request 2026-11-29), but the
+    // delegated seam stays: it is the one path a confirm press takes when a host
+    // dispatches it, and it must keep ending in `globalFinishPacking` rather
+    // than in a private copy of the confirmation write.
+    t.assert(slot._innerHTML.indexOf('data-gp-confirm') === -1,
+      'the card renders no confirm gate');
     const card = slot._card;
     const btn = { closest: function (sel) { return sel === '[data-gp-confirm]' ? { getAttribute() { return '1'; } } : null; } };
     card.fire('click', { target: btn });
@@ -17360,8 +17369,9 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // The confirm-carrying surface mounts LAST, so a module-level "last mount
     // props" would hand the edited card the OTHER surface's shape.
     sb.sandbox.window.mountGearPackWidget(at, { showConfirm: true });
-    t.assert(at._innerHTML.indexOf('gp-confirm-btn') !== -1, 'precondition: the AT pack carries the confirm gate');
-    t.assert(dash._innerHTML.indexOf('gp-confirm-btn') === -1, 'precondition: the dashboard card has no gate');
+    t.assert(at._innerHTML.indexOf('gp-confirm-btn') === -1 && dash._innerHTML.indexOf('gp-confirm-btn') === -1,
+      'precondition: neither surface carries the retired confirm gate');
+    t.assert(at._innerHTML.indexOf('data-gp-cb') !== -1, 'precondition: the AT pack draws its checklist');
 
     const numEl = { value: '', textContent: '' };
     const overlay = {
@@ -17399,10 +17409,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const ovrs = JSON.parse(sb.storage['td_gear_pack_weight_overrides'] || '{}');
     t.assert(ovrs['Puffy Jacket'] === 300, 'the override is persisted');
     t.assert(dash._innerHTML.indexOf('Puffy Jacket') !== -1, 'the edited surface re-rendered');
-    t.assert(dash._innerHTML.indexOf('gp-confirm-btn') === -1,
-      'the edited surface kept ITS props (no other surface\'s confirm gate leaked in)');
-    t.assert(at._innerHTML.indexOf('gp-confirm-btn') !== -1,
-      'the other mounted surface is untouched');
+    t.assert(dash._innerHTML.indexOf('gp-summary-card') === -1,
+      'the edited surface kept ITS props (no other surface\'s summary leaked in)');
+    t.assert(at._innerHTML.indexOf('data-gp-cb') !== -1,
+      'the other mounted surface is untouched and still interactive');
   });
 
 await tester.group('search results state gear-checklist membership (user report)', (t) => {
@@ -18341,9 +18351,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       && foot.innerHTML.indexOf('data-gp-em-update') === -1,
       'the foot stays the horizontal progress card after a segment switch');
 
-    // The pack's confirm gate also lives in the widget BODY (gp-confirm-btn).
-    t.assert(slot._innerHTML.indexOf('data-gp-confirm') !== -1,
-      'the pack widget body still carries its confirm gate');
+    // The card's own confirm gate was removed (user request 2026-11-29): the
+    // AT hero CTA owns that step, and the card must not grow a second copy.
+    t.assert(slot._innerHTML.indexOf('data-gp-confirm') === -1,
+      'the pack widget body no longer carries a confirm gate');
 
     // No orphaned bridge: the dedicated Edit Pack modal owns the footer markup
     // and its event wiring; the widget only supplies canonical engine seams.
