@@ -8297,6 +8297,88 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     try { mi.fitBounds(target.getBounds(), { padding: [pad, pad] }); } catch (_) {}
   }
 
+  /* ── Direction arrows along the route (user request 2026-11-29) ─────────
+     A single cyan line says where the route goes but not which END is which,
+     and that changes the plan: the same leg ridden downhill is a different
+     ride from the one climbed. Arrows ride the geometry at a spacing measured
+     in SCREEN pixels, so their density follows the zoom the user is at rather
+     than the number of ORS vertices (a motorway leg and a hairpin both get
+     readable arrows), and they are redrawn on zoom for the same reason. */
+  var ROUTE_ARROW_GAP_PX = 130;
+
+  function _routeArrowIcon(deg) {
+    var svg = '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false">'
+      + '<path d="M12 2.6 20 21l-8-4.6L4 21z" fill="#0b0f19" fill-opacity="0.55"'
+      + ' stroke="#22d3ee" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+    return window.L.divIcon({
+      className: 'mp-route-arrow',
+      html: '<span class="mp-route-arrow-glyph" style="transform: rotate(' + deg.toFixed(1) + 'deg)">' + svg + '</span>',
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
+    });
+  }
+
+  function _clearRouteArrows() {
+    var mi = typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance;
+    if (!mi) return;
+    mi._mpRouteLatLngs = null;
+    if (!mi._mpRouteArrows) return;
+    try { mi.removeLayer(mi._mpRouteArrows); } catch (_) { /* already gone */ }
+    mi._mpRouteArrows = null;
+  }
+
+  /** Draw the direction arrows for `latlngs`, replacing any previous set. */
+  function _drawRouteArrows(latlngs) {
+    if (typeof window === 'undefined' || !window.L || !window.mapLeaflet
+        || !window.mapLeaflet.mapInstance) return;
+    var mi = window.mapLeaflet.mapInstance;
+    var L = window.L;
+    // Arrows are decoration on top of the line, never a precondition for it:
+    // a map instance without the projection API (or a Leaflet stub) simply
+    // loses the arrows instead of taking the route paint down with it.
+    if (typeof mi.latLngToLayerPoint !== 'function' || typeof mi.layerPointToLatLng !== 'function') return;
+    if (typeof L.point !== 'function' || typeof L.marker !== 'function' || typeof L.divIcon !== 'function') return;
+    var path = Array.isArray(latlngs) && latlngs.length >= 2 ? latlngs : null;
+    _clearRouteArrows();
+    if (!path) return;
+    mi._mpRouteLatLngs = path;
+    var pts = [];
+    for (var i = 0; i < path.length; i++) pts.push(mi.latLngToLayerPoint(path[i]));
+    var group = L.layerGroup();
+    // Half a gap in, so no arrow sits under the start chip.
+    var carry = ROUTE_ARROW_GAP_PX / 2;
+    for (var s = 1; s < pts.length; s++) {
+      var a = pts[s - 1];
+      var b = pts[s];
+      var dx = b.x - a.x;
+      var dy = b.y - a.y;
+      var len = Math.sqrt(dx * dx + dy * dy);
+      if (!len) continue;
+      // Screen bearing: the glyph points UP, so north (dy<0) is 0deg.
+      var deg = Math.atan2(dy, dx) * 180 / Math.PI + 90;
+      for (var travel = carry; travel <= len; travel += ROUTE_ARROW_GAP_PX) {
+        var t = travel / len;
+        var ll = mi.layerPointToLatLng(L.point(a.x + dx * t, a.y + dy * t));
+        group.addLayer(L.marker(ll, {
+          icon: _routeArrowIcon(deg),
+          interactive: false,   // decoration: never steals a tap from the line
+          keyboard: false,
+          zIndexOffset: -1000   // under every waypoint chip
+        }));
+      }
+      carry = travel - len;
+    }
+    group.addTo(mi);
+    mi._mpRouteArrows = group;
+    // Spacing is in pixels, so a zoom changes how many arrows fit.
+    if (!mi._mpArrowZoomBound) {
+      mi._mpArrowZoomBound = true;
+      mi.on('zoomend', function () {
+        if (mi._mpRouteLatLngs) _drawRouteArrows(mi._mpRouteLatLngs);
+      });
+    }
+  }
+
   // ── Draw route polyline on the Leaflet map ──
   // Straight line through the current waypoints — the viewer's route when no
   // routed geometry exists. Mirrors _drawRoutePolyline's polyline creation
@@ -8318,7 +8400,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     try {
       mi._mpRoute = window.mapLeaflet.createRoutePolyline(latlngs, { weight: 5 });
       if (mi._mpRoute && typeof mi._mpRoute.addTo === 'function') mi._mpRoute.addTo(mi);
-    } catch (_) { mi._mpRoute = null; }
+      _drawRouteArrows(latlngs);
+    } catch (_) { mi._mpRoute = null; _clearRouteArrows(); }
   }
 
   function _drawRoutePolyline(feature) {
@@ -8339,6 +8422,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     mi._mpRoute = window.mapLeaflet.createRoutePolyline(latlngs, { weight: 5 });
     if (!mi._mpRoute) return;
     mi._mpRoute.addTo(mi);
+    // The same geometry carries the direction arrows (see _drawRouteArrows).
+    _drawRouteArrows(latlngs);
     // Boot-time fit runs while the fullscreen container may still be settling
     // at a stale/zero size, so the immediate fit can land off the route. The
     // staggered invalidateSize retries re-measure WITHOUT re-fitting, so a
@@ -9722,6 +9807,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     if (typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance) {
       var mi = window.mapLeaflet.mapInstance;
       if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} mi._mpRoute = null; }
+      _clearRouteArrows();
       if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} mi._mpStepMarkers = null; }
       if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
       if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
@@ -9749,6 +9835,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // clear — clearing the route deliberately leaves them attached).
       if (mi._mpPoiGroup) { try { mi.removeLayer(mi._mpPoiGroup); } catch (_) {} mi._mpPoiGroup = null; }
       if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} mi._mpRoute = null; }
+      _clearRouteArrows();
       if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} mi._mpStepMarkers = null; }
       if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
       if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }

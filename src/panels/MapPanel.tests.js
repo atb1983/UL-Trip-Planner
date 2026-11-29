@@ -6102,6 +6102,25 @@ async function runTests() {
       'the menu\u2019s rows carry the 44px touch target');
   }
 
+  // ── ROUTE DIRECTION ARROWS (user request 2026-11-29) ─────────────────────
+  // The line said where the route goes but not which end is which. The arrows
+  // ride the SAME geometry as the line, at a screen-pixel spacing so their
+  // density follows the zoom, and they are redrawn when the zoom changes.
+  {
+    var mpSrcForArrows = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+    t.assert(/var ROUTE_ARROW_GAP_PX = 130;/.test(mpSrcForArrows),
+      'arrow spacing is a screen distance, in one named constant');
+    t.assert(/function _drawRouteArrows\(latlngs\)/.test(mpSrcForArrows)
+      && /_drawRouteArrows\(latlngs\);/.test(mpSrcForArrows),
+      'both route painters draw arrows for the geometry they just drew');
+    t.assert(/mi\.on\('zoomend', function \(\) \{\s*\n\s*if \(mi\._mpRouteLatLngs\) _drawRouteArrows\(mi\._mpRouteLatLngs\);/.test(mpSrcForArrows),
+      'a zoom redraws the arrows (their spacing is in pixels, not vertices)');
+    t.assert(/_clearRouteArrows\(\);/.test(mpSrcForArrows),
+      'clearing the route clears its arrows too');
+    t.assert(/interactive: false,[\s\S]{0,240}zIndexOffset: -1000/.test(mpSrcForArrows),
+      'arrows never steal a tap from the line and sit under every waypoint chip');
+  }
+
   // A single bucket is not a filter, and the markers master switch owns the row.
   var oneTypeSetup = makeFilterWindow(
     [{ id: 'q-1', name: 'Only spring', lat: 42.0, lon: -6.0, pointType: 'water' }],

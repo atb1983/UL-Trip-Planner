@@ -1032,13 +1032,20 @@
         zoomControl: true,
         rotate: true,
         touchRotate: true,
-        zoomSnap: 0.25,
-        zoomDelta: 0.5,
-        wheelPxPerZoomLevel: 120,
-        wheelDebounceTime: 40,
+        zoomSnap: 0.25,             // quarter levels: no half-screen jumps
+        zoomDelta: 0.5,             // the +/- buttons move half a level
+        // Wheel/trackpad: more travel per level and a short debounce, so a
+        // two-finger scroll eases through the zoom instead of snapping a level
+        // per flick (user request 2026-11-29: smoother zoom in/out).
+        wheelPxPerZoomLevel: 180,
+        wheelDebounceTime: 20,
         inertia: true,
-        inertiaDeceleration: 3000,
-        easeLinearity: 0.2,
+        // Drag: a lower ease follows the finger more closely, and a longer,
+        // capped glide keeps a flick from overshooting the target.
+        inertiaDeceleration: 2200,
+        inertiaMaxSpeed: 1400,
+        easeLinearity: 0.12,
+        bounceAtZoomLimits: true,
         zoomAnimation: true,
         fadeAnimation: true
       });
