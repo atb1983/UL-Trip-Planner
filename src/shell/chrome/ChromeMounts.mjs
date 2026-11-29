@@ -1815,21 +1815,21 @@ function _netSurfaceHtml() {
               <div class="footer-net-mode" data-gps-move-wrap="" hidden>
                 <span class="footer-net-mode-label">${esc(netT('shell.gps.simulate', 'Simulate movement'))}</span>
                 <div class="footer-net-mode-seg" role="group" aria-label="${esc(netT('shell.gps.simulate', 'Simulate movement'))}">
-                  <button type="button" class="footer-net-mode-btn is-active" data-gps-move="none" aria-pressed="true" title="None">
+                  <button type="button" class="footer-net-mode-btn is-active" data-gps-move="none" aria-pressed="true" title="${esc(netT('shell.gps.move.none', 'None'))}">
                     <svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8"></circle><path d="M8 12h8"></path></svg>
-                    <span>None</span>
+                    <span>${esc(netT('shell.gps.move.none', 'None'))}</span>
                   </button>
-                  <button type="button" class="footer-net-mode-btn" data-gps-move="walk" aria-pressed="false" title="Walk">
+                  <button type="button" class="footer-net-mode-btn" data-gps-move="walk" aria-pressed="false" title="${esc(netT('shell.gps.move.walk', 'Walk'))}">
                     <svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="13" cy="4" r="1.5"></circle><path d="M10 20l2-5 2 2 1 3"></path><path d="M12 15l-2-3 2-3 3 2"></path></svg>
-                    <span>Walk</span>
+                    <span>${esc(netT('shell.gps.move.walk', 'Walk'))}</span>
                   </button>
-                  <button type="button" class="footer-net-mode-btn" data-gps-move="run" aria-pressed="false" title="Run">
+                  <button type="button" class="footer-net-mode-btn" data-gps-move="run" aria-pressed="false" title="${esc(netT('shell.gps.move.run', 'Run'))}">
                     <svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="14" cy="4" r="1.5"></circle><path d="M6 19l3-4 3 1 3-3"></path><path d="M9 15l1-4 4 1 2-2"></path></svg>
-                    <span>Run</span>
+                    <span>${esc(netT('shell.gps.move.run', 'Run'))}</span>
                   </button>
-                  <button type="button" class="footer-net-mode-btn" data-gps-move="cycle" aria-pressed="false" title="Cycle">
+                  <button type="button" class="footer-net-mode-btn" data-gps-move="cycle" aria-pressed="false" title="${esc(netT('shell.gps.move.cycle', 'Cycle'))}">
                     <svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="17" r="3"></circle><circle cx="18" cy="17" r="3"></circle><path d="M6 17l4-8h4l2 4h2"></path><path d="M10 9l2 8"></path></svg>
-                    <span>Cycle</span>
+                    <span>${esc(netT('shell.gps.move.cycle', 'Cycle'))}</span>
                   </button>
                 </div>
               </div>
@@ -3675,6 +3675,43 @@ function globalMountFooter(container) {
   const _gpsSetPrefEnabled = function (on) {
     try { if (typeof localStorage !== 'undefined') localStorage.setItem(GPS_PREF_KEY, on ? '1' : '0'); } catch (_) {}
   };
+  /** The blank simulator row — never the SAVED one (see `_gpsMockPref`). */
+  const _gpsEmptyMock = function () {
+    return { enabled: false, lat: null, lon: null, accuracyM: 12, speed: null, movement: 'none' };
+  };
+  /**
+   * The simulator settings the reader left behind.
+   *
+   * The mock source and its simulated position used to live only in
+   * `window.__tdGpsState`, so every reload put the source back on `Device` and
+   * the fix back to nothing — the same test trip had to be re-seeded each time
+   * (user request 2026-11-29: "persist options"). `js/gps-mock-prefs.mjs` owns
+   * the versioned, validated row (`td_gps_mock_v1`); this only asks it. The
+   * store is developer-only kit, so a non-dev user never inherits a mock.
+   */
+  const _gpsMockPref = function () {
+    try {
+      if (typeof _isDevUser === 'function' && !_isDevUser()) return _gpsEmptyMock();
+      const P = (typeof window !== 'undefined') ? window.GpsMockPrefs : null;
+      if (!P || typeof P.read !== 'function') return _gpsEmptyMock();
+      const row = P.read(window.localStorage);
+      if (!row || typeof row !== 'object') return _gpsEmptyMock();
+      return {
+        enabled: !!row.enabled,
+        lat: row.lat,
+        lon: row.lon,
+        accuracyM: row.accuracyM,
+        speed: null,
+        movement: row.movement || 'none'
+      };
+    } catch (_) { return _gpsEmptyMock(); }
+  };
+  const _gpsPersistMock = function (mock) {
+    try {
+      const P = (typeof window !== 'undefined') ? window.GpsMockPrefs : null;
+      if (P && typeof P.write === 'function') P.write(mock || _gpsEmptyMock(), window.localStorage);
+    } catch (_) { /* best-effort — the session keeps its state */ }
+  };
   const _gpsDefault = function () {
     return {
       status: 'off', // off | searching | connected | blocked | unavailable
@@ -3685,7 +3722,7 @@ function globalMountFooter(container) {
       speed: null,
       watching: false,
       watchId: null,
-      mock: { enabled: false, lat: null, lon: null, accuracyM: 12, speed: null, movement: 'none' }
+      mock: _gpsMockPref()
     };
   };
   const _gpsGet = function () {
@@ -3725,7 +3762,7 @@ function globalMountFooter(container) {
           heading: nextHeading,
           accuracyM: Number.isFinite(m.accuracyM) ? m.accuracyM : 12
         })
-      });
+      }, { persistMock: false });
     } catch (_) { /* best-effort */ }
   };
   const _gpsEnsureMockMove = function () {
@@ -3741,9 +3778,41 @@ function globalMountFooter(container) {
       }
     } catch (_) {}
   };
-  const _gpsSet = function (patch) {
+  /**
+   * Seed the session's simulator row from the saved one, ONCE.
+   *
+   * `_gpsDefault()` already reads the preference, but the state object can be
+   * created by an earlier script (or by a shell that mounted before
+   * `js/gps-mock-prefs.mjs` loaded). This reconciles whatever is there with
+   * what the reader saved, without ever overwriting a choice made this session
+   * (`__tdMockHydrated` is the one-shot latch).
+   */
+  const _gpsHydrateMock = function () {
+    try {
+      const st = _gpsGet();
+      if (st.__tdMockHydrated) return;
+      st.__tdMockHydrated = true;
+      if (typeof _isDevUser === 'function' && !_isDevUser()) return;
+      const saved = _gpsMockPref();
+      if (!saved) return;
+      const cur = st.mock || {};
+      const blank = !cur.enabled && cur.lat == null && cur.lon == null
+        && (!cur.movement || cur.movement === 'none');
+      if (!blank) return;
+      if (saved.enabled || (saved.movement && saved.movement !== 'none')) {
+        _gpsSet({ mock: saved });
+      }
+    } catch (_) { /* a preference that cannot be read is a preference unset */ }
+  };
+  const _gpsSet = function (patch, opts) {
     const st = Object.assign(_gpsGet(), patch || {});
     try { if (typeof window !== 'undefined') window.__tdGpsState = st; } catch (_) {}
+    // The simulator's settings survive the reload; a MOVING fix does not need
+    // to — writing the store every simulated second is a quota gamble for no
+    // benefit, so the step tick opts out (`opts.persistMock === false`).
+    if (patch && typeof patch === 'object' && patch.mock && !(opts && opts.persistMock === false)) {
+      _gpsPersistMock(st.mock);
+    }
     _updateGpsPopover();
     _gpsNotify();
     _gpsEnsureMockMove();
@@ -3914,7 +3983,36 @@ function globalMountFooter(container) {
       // a walker actually came for; `hidden` is the switch, never an inline
       // display, so the disclosure keeps its own state.
       const devTools = pop.querySelector('[data-gps-dev-tools]');
-      if (devTools) devTools.hidden = !_isDevUser();
+      if (devTools) {
+        devTools.hidden = !_isDevUser();
+        // The disclosure's own open state is a PREFERENCE (user request
+        // 2026-11-29: "persist options"): the simulator tools a developer left
+        // open came back shut after every reload. Restored once per popover
+        // node — this update runs on every state change and must not fight the
+        // reader's own toggle — and written back as they open or close it.
+        if (!devTools.__tdOpenRestored) {
+          devTools.__tdOpenRestored = true;
+          let devOpen = false;
+          try {
+            const P = (typeof window !== 'undefined') ? window.GpsMockPrefs : null;
+            devOpen = !devTools.hidden && !!(P && typeof P.readDevOpen === 'function'
+              && P.readDevOpen(window.localStorage));
+          } catch (_) { devOpen = false; }
+          devTools.open = devOpen;
+          try {
+            devTools.addEventListener('toggle', function () {
+              try {
+                const P2 = (typeof window !== 'undefined') ? window.GpsMockPrefs : null;
+                if (P2 && typeof P2.writeDevOpen === 'function') {
+                  P2.writeDevOpen(!!devTools.open, window.localStorage);
+                }
+              } catch (_) { /* best-effort preference */ }
+            });
+          } catch (_) { /* no listener seam — the state still shows */ }
+        }
+        // A non-dev account never sees (or restores) the simulator kit.
+        if (devTools.hidden && devTools.open) devTools.open = false;
+      }
       const moveWrap = pop.querySelector('[data-gps-move-wrap]');
       if (moveWrap) moveWrap.hidden = !(st.mock && st.mock.enabled);
       // PACE and the recorded distance (user request: "ideally we should show
@@ -4089,7 +4187,9 @@ function globalMountFooter(container) {
         if (clearBtn) {
           ev.stopPropagation();
           const st = _gpsGet();
-          _gpsSet({ mock: Object.assign({}, _gpsDefault().mock), lastFixAt: st.lastFixAt });
+          // CLEAR means the blank row, never the saved one — `_gpsDefault()`
+          // seeds the mock from storage now.
+          _gpsSet({ mock: _gpsEmptyMock(), lastFixAt: st.lastFixAt });
           _updateGpsPopover();
         }
       });
@@ -4103,6 +4203,11 @@ function globalMountFooter(container) {
       if (!pop) return;
       _bindGpsPopoverActions(pop);
       document.body.appendChild(pop);
+      // The saved simulator settings are seeded on the FIRST look at the
+      // popover, not only when the state object was born — a shell that built
+      // `window.__tdGpsState` before `js/gps-mock-prefs.mjs` loaded would
+      // otherwise start from a blank mock and never notice the stored one.
+      _gpsHydrateMock();
       const rect = dot.getBoundingClientRect();
       pop.removeAttribute('hidden');
       pop.style.position = 'fixed';
