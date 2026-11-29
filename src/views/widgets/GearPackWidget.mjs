@@ -1668,6 +1668,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         } catch (_) { _cCatIco = ''; }
         var _cSubRaw = it.subcategory ? String(it.subcategory) : '';
         var _cSubTok = _cSubRaw;
+        if (_cSubTok.indexOf(';') !== -1) _cSubTok = _cSubTok.split(';')[0].trim();
         if (_cSubTok.indexOf('>') !== -1) { var _sp = _cSubTok.split('>'); _cSubTok = _sp[_sp.length - 1].trim(); }
         var _cSubLbl = _cSubTok;
         try { _cSubLbl = _cSubTok ? _subDisplayLabel(_cSubTok) : ''; } catch (_) { _cSubLbl = _cSubTok; }
@@ -1683,7 +1684,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
           (_cSubLbl ? '<span class="gp-cell-cat-sub"> \u00B7 ' + (_cSubIco ? _cSubIco + ' ' : '') + _esc(_cSubLbl) + '</span>' : '') + '</td>';
       }
       h += '<tr class="gp-row' + (inPack ? ' dim' : '') + (picked ? ' picked' : '') + '" data-gp-pick="1" data-gp-pick-name="' + _esc(it.name) + '" data-gp-pick-cat="' + _esc(it.category || '') + '" data-gp-pick-wt="' + _gpGrams(it.weight) + '" data-gp-pick-tempwarn="' + (it.tempWarn ? '1' : '0') + '">' +
-        '<td><div class="gp-cell-item"><span class="thumb">' + (it.icon || '\uD83D\uDCE6') + '</span>' +
+        '<td><div class="gp-cell-item"><span class="thumb">' + _esc(_thumb(it)) + '</span>' +
           '<span class="nm">' + (it.brand ? '<span class="brand">' + _esc(it.brand) + '</span>' : '') + '<span class="name">' + _esc(it.name) + ' ' + micros + '</span></span></div></td>' +
         _catCell +
         '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + tInfo.bg + ';border:1px solid ' + tInfo.bd + ';color:' + tInfo.tx + ';">' + tInfo.icon + ' ' + tInfo.label + '</span>' + warnPill + '</td>' +
