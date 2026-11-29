@@ -249,6 +249,30 @@ const path = require('path');
       ok(!threw, 'walker tolerates null doc / null dict / null locale (no throw)');
     }
 
+    // ── The shell's globalT honours a fallback ───────────────────────
+    // `lookupKey` returns the KEY on a miss (asserted above), and callers across
+    // the app write `globalT(key, 'Cancel') || 'Cancel'` — a truthy key walks
+    // past that guard. The shell's wrapper is what has to make the second
+    // argument real, so this evaluates the SHIPPED function body rather than a
+    // copy of it.
+    {
+      const fs = require('fs');
+      const shell = fs.readFileSync(path.join(__dirname, '..', 'src', 'views', 'index-shell.html'), 'utf8');
+      const m = /window\.globalT = function \(key, fallback\) \{[\s\S]*?\n    \};/.exec(shell);
+      ok(!!m, 'index-shell defines globalT with a fallback argument');
+      if (m) {
+        const body = m[0].replace('window.globalT = ', '').replace(/;$/, '');
+        const make = new Function('lookupKey', 'TD_ATTR_BRIDGE_DICT', 'tdGetLocale', 'return ' + body + ';');
+        const stubLookup = (key, dict, loc) => (dict[loc] && dict[loc][key] != null ? dict[loc][key] : key);
+        const t = make(stubLookup, { en: { 'common.cancel': 'Cancel' }, es: { 'common.cancel': 'Cancelar' } }, () => 'es');
+        ok(t('common.cancel') === 'Cancelar', 'a present key resolves to its locale value');
+        ok(t('common.cancel', 'Cancel') === 'Cancelar', 'and a fallback does not disturb a real translation');
+        ok(t('common.absent', 'Cancel') === 'Cancel', 'a MISSING key returns the fallback, never the raw key');
+        ok(t('common.absent') === 'common.absent', 'while a single-argument call still returns the key (existing `!== key` guards)');
+        ok(t('common.absent', '') === '', 'an empty-string fallback is honoured too (null != undefined)');
+      }
+    }
+
     console.log(`\n${passed} passed, ${failed} failed`);
     if (failed > 0) {
       console.log('\nFailures:');

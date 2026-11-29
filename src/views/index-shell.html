@@ -1510,8 +1510,18 @@
     // a querySelectorAll + per-node attribute set). They short-circuit
     // silently when the module failed to load (e.g. legacy build skipped
     // the type=module script), so the wizard degrades to English.
-    window.globalT = function (key) {
-      return lookupKey(key, TD_ATTR_BRIDGE_DICT, tdGetLocale());
+    // A KEY IS NOT A TRANSLATION. `lookupKey` hands back the key when neither
+    // locale carries it, and a large share of the app writes
+    // `globalT(key, 'Cancel') || 'Cancel'` — a truthy key sails past that `||`,
+    // so a missing entry printed `common.cancel` on the button instead of the
+    // literal. Ignoring the second argument is what made every one of those
+    // fallbacks decorative; honouring it fixes the class at the one seam instead
+    // of 184 call sites. Single-argument calls are unchanged, so the existing
+    // `globalT(k) !== k` guards keep working.
+    window.globalT = function (key, fallback) {
+      var _out = lookupKey(key, TD_ATTR_BRIDGE_DICT, tdGetLocale());
+      if (fallback != null && _out === key) return String(fallback);
+      return _out;
     };
     // Widgets resolve their own strings via window.i18nDict ({en, es}
     // object entries, populated by DashboardView.html) — but the canonical
