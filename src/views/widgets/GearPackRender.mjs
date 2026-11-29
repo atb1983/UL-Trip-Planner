@@ -1779,7 +1779,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       // `weightType` was counted into `carriedG` — the number this card's
       // capacity line and its "what's in the pack" roll-up are computed from.
       // Three copies of one question, three answers.
-      var wt = Number(it.weight || 0);
+      var wt = gearRowWeight(it);
       if (wt <= 0) continue;
       // Identify the backpack via the shared _isCarryItem (explicit flag or
       // carry-layer classification — ONE source with the missing scan) BEFORE
@@ -1911,7 +1911,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           var pNm = pIt._name || pIt.name || pIt.item || '';
           if (!pNm) continue;
           if (_rowCountsAs(pNm, pIt) !== 'carry') continue;
-          var pWt = Number(pIt.weight || pIt.wt || 0) || 0;
+          var pWt = gearRowWeight(pIt);
           if (pWt > 0) potCarry += pWt;
         }
         potentialG = Math.max(totalG, potCarry + bpWt);
