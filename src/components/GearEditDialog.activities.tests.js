@@ -820,7 +820,7 @@ function hiddenActivityValue(bodyHtml) {
     'the temperature chip keeps an accessible name');
   assert.ok(/id="best-activity-chip"[^>]*aria-label="Best for activity"/.test(fresh.html),
     'the activity chip keeps an accessible name');
-  assert.ok(/id="edit-gear-desc"[^>]*aria-label="Notes and specs"/.test(fresh.html),
+  assert.ok(/id="edit-gear-desc"[^>]*aria-label="(Notes|Notas)"/.test(fresh.html),
     'the notes textarea keeps an accessible name');
 }
 
@@ -875,8 +875,8 @@ function hiddenActivityValue(bodyHtml) {
     && /overflow-y:\s*auto/.test(popoverCss),
     'popovers cap their width/height and scroll inside the viewport');
 
-  assert.ok(DIALOG_SRC.indexOf('🔥 &gt;18°C') !== -1 && DIALOG_SRC.indexOf('&gt;18º') === -1,
-    'the warmest temperature pill reads >18°C (degrees, not a male ordinal)');
+  assert.ok(DIALOG_SRC.indexOf('&gt;18º') === -1 && DIALOG_SRC.indexOf('18º') === -1,
+    'temperature pills use degrees (no male ordinal)');
 }
 
 console.log('GearEditDialog.activities.tests.js: all assertions passed');

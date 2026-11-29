@@ -149,12 +149,12 @@ function run() {
   assert.deepEqual(norm(t.ORDER.slice()), ['Backpack', 'Clothing', 'Companion', 'Cook & Hydration', 'Essentials', 'Other', 'Shelter', 'Sleep'],
     'canonical display order is A–Z');
 
-  // Clothing subcategories are A–Z too — this is the SINGLE source of truth
-  // that GearOptimizerPanel, the Gear edit dialog and GearPackWidget mirror,
-  // so a drift here reorders every surface.
+  // Clothing subcategories are A–Z with "Other/Others" pinned last — this is the
+  // SINGLE source of truth that GearOptimizerPanel, the Gear edit dialog and
+  // GearPackWidget mirror, so a drift here reorders every surface.
   assert.deepEqual(norm(t.subs('Clothing')),
-    ['Accessories', 'Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Others', 'Shell', 'Shoes', 'Socks', 'Static'],
-    'Clothing subcategories ordered A–Z');
+    ['Accessories', 'Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static', 'Others'],
+    'Clothing subcategories ordered A–Z with Other/Others pinned last');
   // The renamed subcategory VALUE (user request: "rename it anywhere else we
   // still show Camp Layer"). The old token is DATA — it is on every item saved
   // before the rename — so it must keep normalizing, and the map that owns it
@@ -190,7 +190,7 @@ function run() {
   // through the enum instead of falling back to its own raw label, which is
   // what makes `label/icon/color/subs` reachable for a real closet row.
   assert.deepEqual(norm(t.subs('Backpack')),
-    ['Other', 'Pack', 'Pack Liner', 'Waterproof Cover'],
+    ['Pack', 'Pack Liner', 'Waterproof Cover', 'Other'],
     'the category declares the ONE subcategory a stored backpack carries (Pack), which is the optimizer\'s carry column');
   assert.equal(t.icon('Backpack'), t.BACKPACK.icon, 'the category icon is the descriptor icon');
   assert.equal(t.color('Backpack'), t.BACKPACK.color, '…the colour likewise');
@@ -198,7 +198,7 @@ function run() {
   assert.equal(t.icon('Backpack 🎒'), t.BACKPACK.icon, '…and its icon');
   assert.equal(t.color('Backpack 🎒'), t.BACKPACK.color, '…and its colour');
   assert.deepEqual(norm(t.subs('Backpack 🎒')),
-    ['Other', 'Pack', 'Pack Liner', 'Waterproof Cover'], '…and its subs, A–Z');
+    ['Pack', 'Pack Liner', 'Waterproof Cover', 'Other'], '…and its subs, A–Z with Other last');
   assert.equal(t.storageId('Backpack'), t.BACKPACK.storageId,
     'and the storage id the descriptor publishes is the one the enum computes');
   assert.equal(t.normalizeCategory('Backpack 🎒'), 'Backpack',
