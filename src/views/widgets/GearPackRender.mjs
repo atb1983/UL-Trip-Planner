@@ -2833,6 +2833,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               if (_dr.disp) _ownedDisps[_dr.disp] = true;
             }
             var _seenKeys = {};
+            var _seenDisps = {};
             var _deduped = [];
             for (var _dj = 0; _dj < bucket.rows.length; _dj++) {
               var _dr2 = bucket.rows[_dj];
@@ -2846,7 +2847,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                 }
                 continue;
               }
+              if (_dr2.disp && _seenDisps[_dr2.disp]) {
+                // same display name: prefer non-missing
+                if (!_dr2.missing) {
+                  for (var _dk2 = 0; _dk2 < _deduped.length; _dk2++) { if (_deduped[_dk2].disp === _dr2.disp) { _deduped[_dk2] = _dr2; break; } }
+                }
+                continue;
+              }
               if (_dr2.k) _seenKeys[_dr2.k] = true;
+              if (_dr2.disp) _seenDisps[_dr2.disp] = true;
               _deduped.push(_dr2);
             }
             // ONE order for a subcategory, independent of packed state: the rows
