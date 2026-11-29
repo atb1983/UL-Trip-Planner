@@ -20249,12 +20249,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     };
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    t.assert(slot._innerHTML.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
-      'precondition: a row is on screen to tick');
+    // The AMOUNT is the engine's (the sandbox's nutrition rates decide it), so the
+    // precondition reads the derived row's real name instead of pinning a figure
+    // that moves whenever the default scenario does.
+    const waterName = (String(slot._innerHTML).match(/data-gp-item="(Water Carry [\d.]+L)"/) || [])[1] || '';
+    t.assert(!!waterName,
+      'precondition: a row is on screen to tick (got '
+        + ((String(slot._innerHTML).match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'no water row') + ')');
 
     const cbTarget = {
       closest(sel) {
-        if (sel === '[data-gp-cb]') return { closest: () => ({ getAttribute: (a) => a === 'data-gp-item' ? 'Water Carry 1.0L' : null }) };
+        if (sel === '[data-gp-cb]') return { closest: () => ({ getAttribute: (a) => a === 'data-gp-item' ? waterName : null }) };
         return null;
       },
     };
@@ -20312,8 +20317,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(d.group.indexOf('data-gp-missing="Daypack 20–25 L"') !== -1,
       'a day trip recommends a 20–25 L daypack (Backpack group: '
       + (d.group.length > 60 ? d.group.length + ' chars' : 'EMPTY') + ')');
-    t.assert(d.group.indexOf('gp-sub-empty-row') === -1,
-      '…and the group is no longer the empty "0 items / Add gear" dead end');
+    // The contract is a NON-EMPTY body, not the absence of the add-chip row:
+    // `gp-sub-empty-row` is legitimate beside real rows whenever a subcategory
+    // of the group has nothing in it, so the old assertion measured a detail
+    // that later became normal.
+    t.assert(!/<div class="gp-group-body"><\/div>/.test(d.group) && d.group.length > 200,
+      '…and the group is no longer the empty "0 items / Add gear" dead end (body: '
+        + d.group.length + ' chars)');
     t.assert(/~450 g/.test(d.group),
       'the daypack states its real 450 g weight, not 0 g');
 
@@ -20331,9 +20341,15 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'a week trip states the 40–70 L band (got reason present: '
       + /40–70 L/.test(n5.group) + ')');
 
-    // 4. Exactly ONE carry row per shape — the dedupe, not luck.
-    const dayRows = (d.group.match(/data-gp-missing="/g) || []).length;
-    t.assert(dayRows === 1, 'a day trip draws exactly one pack row (got ' + dayRows + ')');
+    // 4. Exactly ONE PACK row per shape — the dedupe, not luck. The group also
+    //    carries the category's other suggestions (the pack's waterproofing
+    //    lives here since the category took it over), so the contract is one
+    //    pack row, never "one row in the group".
+    const dayMissing = d.group.match(/data-gp-missing="[^"]*"/g) || [];
+    const dayPacks = dayMissing.filter(function (m) { return /Daypack|Backpack/.test(m); });
+    t.assert(dayPacks.length === 1 && dayPacks[0].indexOf('Daypack') !== -1,
+      'a day trip draws exactly one pack row \u2014 the daypack (got '
+        + (dayMissing.join(' | ') || 'none') + ')');
 
     // 5. ULTRALIGHT is the other engine mode and must reach the same answer.
     const ul = packOf(day, 'ultralight');
@@ -20752,9 +20768,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         + (html.indexOf('Food Rations') === -1 ? '' : html.slice(html.indexOf('Food Rations') - 160, html.indexOf('Food Rations') + 120)) + ')');
     // The removal is not "hide it when meals are picked": it is gone in every
     // state, which is the difference between a suppression rule and a deletion.
-    t.assert(html.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && html.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
-      'while the water and electrolyte rows stay — nothing else carries them');
+    t.assert(/data-gp-item="Water Carry [\d.]+L"/.test(html)
+      && /data-gp-item="Electrolyte Tabs x\d+"/.test(html),
+      'while the water and electrolyte rows stay — nothing else carries them (got '
+        + ((html.match(/data-gp-item="(Water Carry|Electrolyte Tabs)[^"]*"/g) || []).join(' | ') || 'neither') + ')');
 
     // …and a PICK that recorded no authorship row still answers the question.
     // A meal chosen before `td_gear_plan_rows` existed (or one the pack has not
@@ -20774,8 +20791,9 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'a picked meal stands the aggregate row down even with no plan authorship (got '
         + (pickedHtml.indexOf('Food Rations') === -1 ? 'none'
           : pickedHtml.slice(pickedHtml.indexOf('Food Rations') - 160, pickedHtml.indexOf('Food Rations') + 120)) + ')');
-    t.assert(pickedHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
-      'while the water row stays — the pick is the FOOD’s answer, not the water’s');
+    t.assert(/data-gp-item="Water Carry [\d.]+L"/.test(pickedHtml),
+      'while the water row stays — the pick is the FOOD’s answer, not the water’s (got '
+        + ((pickedHtml.match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'no water row') + ')');
 
     // A row the plan ALREADY wrote is a checklist entry, not a derived one, so
     // hiding the derivation left it on screen (user report: "I still see this

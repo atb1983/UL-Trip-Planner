@@ -147,6 +147,30 @@ import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, _normGear
     return c.total > 0 ? (c.done + '/' + c.total) : '--/--';
   }
 
+  // `globalT(key, fallback)` does NOT promise the fallback — the shell's resolver
+  // hands back the KEY when a locale lacks it, and a truthy key sails past `||`,
+  // so a missing entry rendered this panel's aria-label as
+  // `widget.gearpack.exportPdfAria`. A key is not a translation.
+  function _tGpFull(key, fallback) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalT === 'function') {
+        var v = window.globalT(key);
+        if (v && v !== key) return v;
+      }
+      if (typeof window !== 'undefined' && window.i18nDict) {
+        var entry = window.i18nDict[key];
+        if (typeof entry === 'string' && entry) return entry;
+        if (entry && typeof entry === 'object') {
+          var loc = 'en';
+          try { loc = (window.localStorage && window.localStorage.getItem('td_locale')) || 'en'; } catch (_) {}
+          if (entry[loc]) return entry[loc];
+          if (entry.en) return entry.en;
+        }
+      }
+    } catch (_) {}
+    return fallback;
+  }
+
   // ── Mount ────────────────────────────────────────────────────────────
 
   function mountGearPackFull(slotEl, props) {
@@ -159,7 +183,7 @@ import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, _normGear
           '<span class="at-insp-panel-icon" aria-hidden="true">🎒</span>' +
           '<span class="at-insp-panel-title" id="at-insp-gear-pack-title" data-i18n="widget.title.gearPack">Gear Pack</span>' +
           '<span class="at-insp-panel-badge" data-bind="at-insp-gear-pack-badge">--/--</span>' +
-          '<button type="button" class="gp-export-pdf-btn" data-gp-export-pdf aria-label="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.exportPdfAria', 'Export this pack list as a PDF')) || 'Export this pack list as a PDF')) + '" title="' + _esc(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.exportPdfAria', 'Export this pack list as a PDF')) || 'Export this pack list as a PDF')) + '"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9V4h12v5"></path><rect x="3" y="9" width="18" height="7" rx="2"></rect><path d="M6 16h12v4H6z"></path></svg></button>' +
+          '<button type="button" class="gp-export-pdf-btn" data-gp-export-pdf aria-label="' + _esc(_tGpFull('widget.gearpack.exportPdfAria', 'Export this pack list as a PDF')) + '" title="' + _esc(_tGpFull('widget.gearpack.exportPdfAria', 'Export this pack list as a PDF')) + '"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9V4h12v5"></path><rect x="3" y="9" width="18" height="7" rx="2"></rect><path d="M6 16h12v4H6z"></path></svg></button>' +
         '</div>' +
         '<div class="at-insp-gear-pack-body" id="at-insp-gear-pack-body"></div>' +
       '</div>';
@@ -214,7 +238,7 @@ import { _getGearItems, _getPackedState, _packedKeySet, _packedKeyHas, _normGear
           try { window.print(); } catch (_) {}
         }
         if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          try { window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.pdfHint', 'Use the print dialog to save as PDF.')) || 'Use the print dialog to save as PDF.').replace(/^🖨️\s*/, ''), 'info'); } catch (_) {}
+          try { window.globalShowToast(_tGpFull('widget.gearpack.pdfHint', 'Use the print dialog to save as PDF.').replace(/^🖨️\s*/, ''), 'info'); } catch (_) {}
         }
       } catch (_) { /* cosmetic */ }
     });
