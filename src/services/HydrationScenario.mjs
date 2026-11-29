@@ -1359,6 +1359,37 @@ function resolveTripWorstHourC(draft) {
  * Returns null when no source is available (the caller falls back to the mild
  * default / DEFAULT_TRIP_TEMP_C — one answer, two spellings).
  */
+/**
+ * Has this trip's own window already passed?
+ *
+ * A trip that is resumed long after it was planned (user report 2026-11-29: "we
+ * restart the app and resume a trip and that trip is stale … the hydration and
+ * nutrition is generating crazy rows … like 8 liters of water") is still priced
+ * from the draft — which is right, that draft IS the trip — but the WEATHER it is
+ * priced with must be the window's, not today's. `resolveTripTempC` falls back to
+ * the origin's CURRENT reading when no forecast survives, and for a window in the
+ * past that reading is the weather of a different day: the trip is re-planned for
+ * a heatwave it never saw.
+ *
+ * The window is the draft's own start plus its stated length (days for a
+ * multi-day trip, the hours for a single outing). When neither is stated there is
+ * no window to be stale, and every caller keeps its previous behaviour.
+ */
+function tripWindowEnded(draft, nowMs) {
+  var d = _adjustDraft(draft);
+  var startMs = Date.parse(String(d.startDate || d.start || ''));
+  if (!isFinite(startMs) || startMs <= 0) return false;
+  var spanMs = 0;
+  var days = tripDayCount(d);
+  var hrs = toNumber(d.durationHours, 0);
+  if (days >= 2) spanMs = days * 24 * 3600e3;
+  else if (hrs > 0) spanMs = hrs * 3600e3;
+  else if (toNumber(d.durationDays, 0) > 0) spanMs = toNumber(d.durationDays, 0) * 24 * 3600e3;
+  if (!(spanMs > 0)) return false;
+  var now = Number(nowMs) || Date.now();
+  return now > startMs + spanMs;
+}
+
 function resolveTripTempC(draft, opts) {
   opts = opts || {};
   draft = draft || {};
@@ -1377,6 +1408,17 @@ function resolveTripTempC(draft, opts) {
   // otherwise always win and this band would never be reached.
   var worstHour = resolveTripWorstHourC(draft);
   if (worstHour != null) return worstHour;
+  // …AND A TRIP ALREADY UNDER WAY HAS NO "NOW" ONCE ITS WINDOW HAS PASSED.
+  // Everything below reads TODAY at the trailhead, which is the trip's condition
+  // only while the trip is ahead of the reader. For a RUNNING trip whose window
+  // is in the past it is another day's weather, and it used to re-plan the trip
+  // for it (user report 2026-11-29: resuming a stale trip inflated the water
+  // rows). Scoped to a running trip on purpose: a draft being DESIGNED for a
+  // past date still previews today's forecast, which is the only reading it has.
+  // The trip's own stated condition (above) and its own window forecast
+  // (`resolveTripWorstHourC`) still answer; with neither, the engine's default
+  // band is the honest "we no longer know this day".
+  if (tripRunning() && tripWindowEnded(draft)) return null;
   try {
     if (typeof window !== 'undefined' && window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
       var origin = draft.origin || '';
@@ -2377,7 +2419,26 @@ function tripPlanResult(draft, store) {
     // The user's own stepped amounts outrank the engine's requirement and the
     // snapshot alike (see `applyPlanAdjust`): they are the figure every surface
     // has to state, with the planner open or closed.
-    return applyPlanAdjust(base, adj);
+    var out = applyPlanAdjust(base, adj);
+    // A CREATED TRIP RECORDS ITS PLAN HERE — NOT ONLY WHEN THE PLANNER HAPPENS TO
+    // OPEN. The snapshot existed so a mid-trip draft edit could not move the
+    // recommendation, but it was written by the planner's own confirm: a trip
+    // that was started and then resumed after a restart (the planner never
+    // opened in between) had no snapshot at all, so every surface re-derived the
+    // plan from whatever the app could see at that moment — new weather, a new
+    // body weight, a crew list that had moved since (user report 2026-11-29: a
+    // stale trip's gear checklist "generating crazy rows … like 8 liters of
+    // water"; "once the trip is created, the hydration recommendations should be
+    // based on the original window and conditions, not new ones"). The first
+    // answer a deployed trip states IS its plan; recording it makes the next read
+    // — after a restart, after the window passes — the same answer.
+    //
+    // `freezeTripResult` refuses an unstarted trip (no deploy stamp) and a
+    // simulation (`_sandbox`), so only a real trip is recorded.
+    try {
+      if (!frozen && out && typeof out === 'object') freezeTripResult(out, store);
+    } catch (_) { /* the answer stands whether or not it could be recorded */ }
+    return out;
   } catch (_) { return null; }
 }
 
@@ -2704,7 +2765,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust, resetPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust, resetPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

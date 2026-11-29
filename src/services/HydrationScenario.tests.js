@@ -501,10 +501,13 @@ function assert(condition, message) {
       + JSON.stringify(plan && plan.totalWater) + ')');
   assert(Number(plan.electrolytes) < 142 && Number(plan.foodKg) < 6.96,
     'and none of the simulator\u2019s figures survive it');
-  assert(sandbox.freezeTripResult(plan) === true,
-    'the next paint records the trip\u2019s own plan');
-  assert(sandbox.frozenTripResult().totalWater === plan.totalWater,
-    'which is then what every surface quotes');
+  // The READ ITSELF records it now (see `tripPlanResult`): the first answer a
+  // deployed trip states is its plan, so a resumed trip cannot be re-derived
+  // from conditions that moved in the meantime.
+  assert(sandbox.frozenTripResult() && sandbox.frozenTripResult().totalWater === plan.totalWater,
+    'the trip\u2019s own plan is recorded by the answer that stated it');
+  assert(sandbox.freezeTripResult(plan) === false,
+    'so a later paint cannot move the recommendation');
 
   // …AND THE ROW BUILDER REFUSES THE SIMULATOR'S FIGURES BY ITSELF (user report
   // 2026-11-22, again: the Active Trip drew "Water Carry 70.9L"). A trip's
@@ -695,8 +698,11 @@ function assert(condition, message) {
   const marked = Object.assign({}, live);
   Object.defineProperty(marked, '_sandbox', { value: true });
   assert(sandbox.freezeTripResult(marked) === false, 'the snapshot refuses a simulation');
-  assert(sandbox.frozenTripResult() === null, 'so the trip keeps no simulated plan');
-  assert(sandbox.freezeTripResult(live) === true, 'while its own plan freezes');
+  const kept = sandbox.frozenTripResult();
+  assert(kept && kept.totalWater === live.totalWater && kept._sandbox !== true,
+    'so the trip keeps its OWN plan — the answer that stated it, never the simulation');
+  assert(sandbox.freezeTripResult(live) === false,
+    'and a second snapshot cannot overwrite the first answer');
 })();
 
 // A SANDBOX SCENARIO NEVER REACHES A TRIP THROUGH THE CARD'S OWN BRANCH either:
@@ -2323,6 +2329,95 @@ function loadDashboardSandbox(store, extraWindow) {
   const result = sb.calculateScenario(scen);
   assert(result.people[0].restRefined === true,
     'which is what makes the resting rate personalised rather than flat');
+})();
+
+// ── A RESUMED, STALE TRIP KEEPS ITS OWN CONDITIONS ────────────────────────
+// User report 2026-11-29: after restarting the app and resuming a trip whose
+// window had passed, the Hydration & Nutrition rows went crazy ("like 8 liters
+// of water"), and the requirement is explicit: "once the trip is created, the
+// hydration recommendations should be based on the original window and
+// conditions, not new ones". Two rules keep that true — a running trip whose
+// window has passed never reads today's weather, and the first answer a created
+// trip states records THAT plan.
+(function aStaleRunningTripNeverReadsTodaysWeather() {
+  const mem = new Map([
+    ['td_shell_designer_draft', JSON.stringify({
+      origin: 'Sierra', activity: 'hike', durationDays: 1, durationHours: 4,
+      startDate: '2026-10-10', distance: 6,
+    })],
+  ]);
+  const store = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+  // TODAY is a heatwave at the trailhead: 35 °C. Nothing about that is this
+  // trip's weather — its window is three weeks gone.
+  const win = {
+    NUTRITION_CONFIG,
+    localStorage: store,
+    __tdWeatherService: { getWeatherData: () => ({ current: { temp: 35 } }) },
+  };
+  const sb = { window: win, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sb);
+  loadScenario(sb);
+
+  const draft = JSON.parse(mem.get('td_shell_designer_draft'));
+  assert(sb.tripWindowEnded(draft) === true, 'precondition: the trip\u2019s window has passed');
+  // Before deployment (a draft being DESIGNED for a past date) the live reading
+  // is the only forecast there is, so the preview keeps it.
+  assert(sb.resolveTripTempC(draft) === 35,
+    'a draft still being planned previews today\u2019s reading (got ' + sb.resolveTripTempC(draft) + ')');
+
+  store.setItem('mission_deployed_at', String(Date.now() - 3 * 24 * 3600e3));
+  assert(sb.tripRunning() === true, 'precondition: the trip is running');
+  assert(sb.resolveTripTempC(draft) === null,
+    'a running trip whose window passed reads no temperature from today (got '
+      + sb.resolveTripTempC(draft) + ')');
+  assert(sb.tripDraftScenario(draft).temperature !== 'hot',
+    'so the stale trip is not re-planned for today\u2019s heatwave (got '
+      + sb.tripDraftScenario(draft).temperature + ')');
+
+  // …and the plan it states is a four-hour hike's, not a heatwave day's.
+  const plan = sb.tripPlanResult(draft);
+  assert(plan && plan.totalWater > 0 && plan.totalWater < 4,
+    'the resumed trip\u2019s water stays a day out\u2019s (got '
+      + JSON.stringify(plan && plan.totalWater) + ')');
+})();
+
+(function theFirstAnswerACreatedTripStatesIsRecorded() {
+  const mem = new Map([
+    ['td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike', durationDays: 1, durationHours: 4, distance: 6 })],
+  ]);
+  const store = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => mem.set(k, String(v)),
+    removeItem: (k) => mem.delete(k),
+  };
+  const win = {
+    NUTRITION_CONFIG,
+    localStorage: store,
+    __tdWeatherService: { getWeatherData: () => ({ current: { temp: 9 } }) },
+  };
+  const sb = { window: win, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sb);
+  loadScenario(sb);
+
+  store.setItem('mission_deployed_at', String(Date.now()));
+  const first = sb.tripPlanResult();
+  assert(first && first.totalWater > 0, 'the created trip states a plan');
+  assert(sb.frozenTripResult() && sb.frozenTripResult().totalWater === first.totalWater,
+    'and the answer itself recorded it, with no planner confirm in between');
+
+  // Conditions move after the restart: a different draft and a heatwave.
+  mem.set('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', activity: 'run', durationDays: 3, durationHours: 9, distance: 40,
+  }));
+  win.__tdWeatherService = { getWeatherData: () => ({ current: { temp: 35 } }) };
+  const after = sb.tripPlanResult();
+  assert(after && after.totalWater === first.totalWater && after.totalCalories === first.totalCalories,
+    'a later read states the SAME plan, whatever the app sees now (got '
+      + (after && after.totalWater) + ' vs ' + first.totalWater + ')');
 })();
 
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
