@@ -255,19 +255,20 @@
 
     // No emoji in the title: the hero mark above it IS the icon now. A
     // wrapped emoji next to a stroke icon read as two different icon sets.
-    let title = "Import Gear Closet";
-    let desc = "Drag and drop your CSV file exported from PackWizard, LighterPack, or your spreadsheet to populate your closet.";
+    const _t = (k, f) => (typeof window.globalT === 'function' ? window.globalT(k, f) : f);
+    let title = _t('onboarding.import.title', 'Import Gear Closet');
+    let desc = _t('onboarding.import.desc', 'Drag and drop your CSV file exported from PackWizard, LighterPack, or your spreadsheet to populate your closet.');
 
     if (expectedType === 'clothing' || expectedType === 'sleep') {
-      title = "Import Gear Closet";
-      desc = "Upload your CSV file to populate your closet items.";
+      title = _t('onboarding.import.title', 'Import Gear Closet');
+      desc = _t('onboarding.import.descSpecific', 'Upload your CSV file to populate your closet items.');
     }
 
     const overlayHTML = `
       <div id="onboarding-import-overlay" style="position:fixed; inset:0; background:rgba(6,8,20,0.85); z-index:20000; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); font-family:'Inter',system-ui,-apple-system,sans-serif; box-sizing:border-box;">
         <div id="onboarding-import-card" style="background:radial-gradient(circle at top left, #1e2445 0%, #0d0f1e 100%); border:1px solid rgba(255,255,255,0.08); border-radius:24px; padding:36px 32px; max-width:460px; width:90vw; position:relative; box-shadow:0 30px 70px rgba(0,0,0,0.7), inset 0 1px 0 rgba(255,255,255,0.05); animation: onboardingSlideUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); max-height: 90vh; overflow-y: auto;">
 
-          <button id="onboarding-import-x" type="button" aria-label="Close import dialog" onclick="window.globalCloseOnboardingImportDialog()"><svg class="ob-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+          <button id="onboarding-import-x" type="button" aria-label="${_t('onboarding.import.closeAria', 'Close import dialog')}" onclick="window.globalCloseOnboardingImportDialog()"><svg class="ob-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
 
           <div id="onboarding-import-initial-view">
             <div style="text-align:center; margin-bottom:24px;">
@@ -284,8 +285,8 @@
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3498db" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
               </span>
               <div>
-                <span id="onboarding-zone-text" style="font-weight: 700; font-size: 14px; color: #fff; display:block; margin-bottom:4px;">Drag & drop your CSV file here</span>
-                <span style="font-size: 12px; color: rgba(255,255,255,0.45);">or click to browse local files</span>
+                <span id="onboarding-zone-text" style="font-weight: 700; font-size: 14px; color: #fff; display:block; margin-bottom:4px;">${_t('onboarding.import.dropHere', 'Drag & drop your CSV file here')}</span>
+                <span style="font-size: 12px; color: rgba(255,255,255,0.45);">${_t('onboarding.import.browseFiles', 'or click to browse local files')}</span>
               </div>
             </div>
 
@@ -298,12 +299,12 @@
                  DISCOVERABLE, it just does not have to be switchable. -->
             <p style="margin:0 0 12px; font-size:11.5px; color:#94a3b8; line-height:1.5; display:flex; align-items:flex-start; gap:7px;">
               <svg class="ob-ico" style="margin-top:2px; color:#7cc4f0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c.6 4.6 3 7 7.6 7.6C15 11.2 12.6 13.6 12 18.2 11.4 13.6 9 11.2 4.4 10.6 9 10 11.4 7.6 12 3Z"/><path d="M18.5 16.5v3"/><path d="M17 18h3"/></svg>
-              <span>Missing weights, temperature ratings and activity matches are filled in automatically.</span>
+              <span>${_t('onboarding.import.autofillNote', 'Missing weights, temperature ratings and activity matches are filled in automatically.')}</span>
             </p>
 
             <!-- Bottom Actions / Fallbacks -->
             <div style="display:flex; flex-direction:column; gap:8px;">
-              <button id="onboarding-pw-btn" type="button" class="ob-pw-btn" onclick="window.globalOpenPackWizardGuide()"><svg class="ob-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg> Import from PackWizard</button>
+              <button id="onboarding-pw-btn" type="button" class="ob-pw-btn" onclick="window.globalOpenPackWizardGuide()"><svg class="ob-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8"/><path d="M3.6 15h16.8"/><path d="M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg> ${_t('onboarding.import.fromPackWizard', 'Import from PackWizard')}</button>
             <!-- The Load Default recommended Data button is gone: the empty
                  Gear Closet offers those defaults in place (user request), so
                  this dialog only offers importing. window.globalHandle
@@ -313,7 +314,7 @@
 
           <!-- Preview & Verification View (Hidden initially) -->
           <div id="onboarding-import-preview-view" style="display:none;">
-            <h3 style="margin:0 0 6px 0; font-size:18px; font-weight:800; color:#fff; text-align:center; display:flex; align-items:center; justify-content:center; gap:8px;"><svg style="width:18px;height:18px;color:#7cc4f0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg> Verify Import Data</h3>
+            <h3 style="margin:0 0 6px 0; font-size:18px; font-weight:800; color:#fff; text-align:center; display:flex; align-items:center; justify-content:center; gap:8px;"><svg style="width:18px;height:18px;color:#7cc4f0;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/></svg> ${_t('onboarding.import.verifyTitle', 'Verify Import Data')}</h3>
             <p style="margin:0 0 14px 0; font-size:12px; color:#a2b6d5; text-align:center;" id="onboarding-preview-desc"></p>
 
             <!-- Merge-vs-replace lives HERE, not on a separate confirm screen
@@ -322,24 +323,24 @@
                  steps: choose a file, then Import Now. These two radios are
                  the ONE place replace mode is chosen — isClearFirst() and
                  verifyAndRenderPreview() read chosenImportMode/applyRecommendations. -->
-            <p class="ob-merge-label" id="onboarding-merge-label">How should we combine this with your closet?</p>
-            <div class="ob-confirm-options" id="onboarding-merge-options" role="group" aria-label="How should we combine this with your closet?">
+            <p class="ob-merge-label" id="onboarding-merge-label">${_t('onboarding.import.mergeQuestion', 'How should we combine this with your closet?')}</p>
+            <div class="ob-confirm-options" id="onboarding-merge-options" role="group" aria-label="${_t('onboarding.import.mergeQuestion', 'How should we combine this with your closet?')}">
               <div class="ob-confirm-opt is-selected" id="ob-opt-apply" role="switch" aria-checked="true" tabindex="0" onclick="window.globalToggleApplyRecommendations()">
                 <span class="ob-confirm-toggle" aria-hidden="true"><span class="ob-confirm-toggle-knob"></span></span>
                 <span>
-                  <span class="ob-co-title"><svg class="ob-ico" style="color:#2ecc71;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c.6 4.6 3 7 7.6 7.6C15 11.2 12.6 13.6 12 18.2 11.4 13.6 9 11.2 4.4 10.6 9 10 11.4 7.6 12 3Z"/></svg> Apply recommendations</span>
-                  <span class="ob-co-desc">Merge into your closet and skip items already in it (smart duplicate detection). After importing, review the automatically filled-in data.</span>
+                  <span class="ob-co-title"><svg class="ob-ico" style="color:#2ecc71;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c.6 4.6 3 7 7.6 7.6C15 11.2 12.6 13.6 12 18.2 11.4 13.6 9 11.2 4.4 10.6 9 10 11.4 7.6 12 3Z"/></svg> ${_t('onboarding.import.applyRecs', 'Apply recommendations')}</span>
+                  <span class="ob-co-desc">${_t('onboarding.import.applyRecsDesc', 'Merge into your closet and skip items already in it (smart duplicate detection). After importing, review the automatically filled-in data.')}</span>
                 </span>
-                <span class="ob-co-badge ob-co-badge-rec">Recommended</span>
+                <span class="ob-co-badge ob-co-badge-rec">${_t('onboarding.import.recommended', 'Recommended')}</span>
               </div>
 
               <div class="ob-confirm-opt is-danger" id="ob-opt-delete" role="radio" aria-checked="false" tabindex="0" onclick="window.globalSelectImportMode('delete')">
                 <span class="ob-confirm-radio" aria-hidden="true"></span>
                 <span>
-                  <span class="ob-co-title"><svg class="ob-ico" style="color:#f87171;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg> Delete previous data</span>
-                  <span class="ob-co-desc">Replace your closet with this file. Your existing gear items are removed and overwritten.</span>
+                  <span class="ob-co-title"><svg class="ob-ico" style="color:#f87171;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2"/></svg> ${_t('onboarding.import.deletePrevious', 'Delete previous data')}</span>
+                  <span class="ob-co-desc">${_t('onboarding.import.deletePreviousDesc', 'Replace your closet with this file. Your existing gear items are removed and overwritten.')}</span>
                 </span>
-                <span class="ob-co-badge ob-co-badge-warn">Replaces</span>
+                <span class="ob-co-badge ob-co-badge-warn">${_t('onboarding.import.replaces', 'Replaces')}</span>
               </div>
             </div>
 
@@ -354,10 +355,10 @@
 
             <div style="display:flex; gap:12px;">
               <button id="onboarding-preview-back" onclick="window.globalBackToUpload()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:#ccc; padding:12px; border-radius:12px; font-weight:600; cursor:pointer; font-size:13px; transition:all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.08)'; this.style.color='#fff';" onmouseout="this.style.background='rgba(255,255,255,0.04)'; this.style.color='#ccc';">
-                &larr; Back
+                &larr; ${_t('common.back', 'Back')}
               </button>
               <button onclick="window.globalStartProcessImport()" style="flex:1; display:flex; align-items:center; justify-content:center; gap:8px; background:#3498db; border:none; color:#fff; padding:12px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; box-shadow: 0 4px 15px rgba(52,152,219,0.3); transition:all 0.2s;" onmouseover="this.style.background='#2980b9'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#3498db'; this.style.transform='none';">
-                <svg class="ob-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg> Import Now
+                <svg class="ob-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v11"/><path d="m7.5 9.5 4.5 4.5 4.5-4.5"/><path d="M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg> ${_t('onboarding.import.importNow', 'Import Now')}
               </button>
             </div>
           </div>
@@ -365,7 +366,7 @@
           <!-- Progress Block (Hidden initially) -->
           <div id="onboarding-progress-container" style="display:none; margin-top:24px; margin-bottom:24px;">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-              <span id="onboarding-progress-status" style="font-size:12px; font-weight:600; color:#3498db;">Starting…</span>
+              <span id="onboarding-progress-status" style="font-size:12px; font-weight:600; color:#3498db;">${_t('onboarding.import.starting', 'Starting…')}</span>
               <span id="onboarding-progress-percent" style="font-size:12px; font-weight:700; color:#2ecc71;">0%</span>
             </div>
             <div style="background:rgba(255,255,255,0.06); border-radius:8px; height:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.04);">
@@ -377,10 +378,10 @@
           <!-- Results View (Hidden initially) -->
           <div id="onboarding-import-results-view" style="display:none; text-align:center; padding:16px 0;">
             <div class="ob-hero-ico is-success" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.4 2.4 2.4 4.6-5"/></svg></div>
-            <h3 style="margin:0 0 8px 0; font-size:20px; font-weight:800; color:#fff;">Import Completed</h3>
+            <h3 style="margin:0 0 8px 0; font-size:20px; font-weight:800; color:#fff;">${_t('onboarding.import.completed', 'Import Completed')}</h3>
             <p id="onboarding-results-text" style="margin:0 0 24px 0; font-size:13px; color:#a2b6d5; line-height:1.6;"></p>
             <button onclick="window.globalFinishImportFlow()" style="width:100%; display:flex; align-items:center; justify-content:center; gap:8px; background:#2ecc71; border:none; color:#fff; padding:13px; border-radius:12px; font-weight:700; cursor:pointer; font-size:13px; box-shadow:0 4px 15px rgba(46,204,113,0.3); transition:all 0.2s;" onmouseover="this.style.background='#27ae60'; this.style.transform='translateY(-1px)';" onmouseout="this.style.background='#2ecc71'; this.style.transform='none';">
-              <svg class="ob-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> Done
+              <svg class="ob-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg> ${_t('common.done', 'Done')}
             </button>
           </div>
 
@@ -746,16 +747,16 @@
 
       if (existingKeys.has(uniqueKey)) {
         dbDupCount++;
-        statusLabel = 'Duplicate (Skip)';
+        statusLabel = _dlgT('panel.gearCloset.importDuplicateSkip', 'Duplicate (Skip)');
         statusColor = '#e74c3c';
       } else if (seenInFile.has(uniqueKey)) {
         fileDupCount++;
-        statusLabel = 'File Duplicate (Skip)';
+        statusLabel = _dlgT('panel.gearCloset.importFileDuplicateSkip', 'File Duplicate (Skip)');
         statusColor = '#ff9f43';
       } else {
         seenInFile.add(uniqueKey);
         uniqueRows.push(row);
-        statusLabel = 'Ready to Import';
+        statusLabel = _dlgT('panel.gearCloset.importReady', 'Ready to Import');
         statusColor = '#2ecc71';
       }
 
