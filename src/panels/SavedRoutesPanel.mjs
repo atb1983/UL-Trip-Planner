@@ -1924,11 +1924,22 @@
     doDelete();
   }
 
-  function _setPoiType(slotEl, id, key) {
-    if (key === '__custom') return;
+  /** Assign a place's type. `customName` writes a type the catalogue does not
+   *  have (the picker's free-text row); without it the chosen catalogue key
+   *  replaces whatever was there, custom text included — the same pair of
+   *  writes the map's own picker makes, so a place means one thing everywhere. */
+  function _setPoiType(slotEl, id, key, customName) {
     var store = _poiStoreHandle();
     if (!store || typeof store.update !== 'function') return;
-    Promise.resolve(store.update(id, { pointType: key || '', customPointType: '' })).then(function (res) {
+    var custom = String(customName == null ? '' : customName).trim().slice(0, 40);
+    var patch; /* the patch this press writes */
+    if (key === '__custom') {
+      if (!custom) return;
+      patch = { pointType: null, customPointType: custom };
+    } else {
+      patch = { pointType: key || '', customPointType: '' };
+    }
+    Promise.resolve(store.update(id, patch)).then(function (res) {
       if (!res || res.ok !== false) _refreshPoiPane(slotEl);
     }, function () {
       _toast(_t('panel.savedRoutes.poiSaveFailed', 'Could not save that place'), 'error');
@@ -2552,6 +2563,13 @@
         _setPoiType(slotEl, typeOpt.getAttribute('data-sr-poi-type-set'), typeOpt.getAttribute('data-sr-poi-type-val') || '');
         return;
       }
+      // The custom type's clear door, beside the place it belongs to.
+      var typeClear = closest('[data-sr-poi-type-clear]');
+      if (typeClear && typeClear.getAttribute) {
+        if (e.stopPropagation) e.stopPropagation();
+        _setPoiType(slotEl, typeClear.getAttribute('data-sr-poi-type-clear'), '');
+        return;
+      }
       // The place's own head button, and any press on the card that is not one
       // of its controls: both frame the place on the preview map and mark the
       // row, so the map and the list say the same thing.
@@ -2596,6 +2614,21 @@
       var id = target.getAttribute('data-sr-poi-name');
       if (id == null || !_poiRenameId) return;
       _commitPoiRename(slotEl, id, target.value);
+    });
+    // A CUSTOM TYPE APPLIES ON ENTER, exactly as the map's picker does: a field
+    // inside a menu must not save on every keystroke, and Escape must be able
+    // to put the menu away without writing anything.
+    pane.addEventListener('keydown', function (e) {
+      var target = e && e.target;
+      if (!target || typeof target.getAttribute !== 'function') return;
+      var cid = target.getAttribute('data-sr-poi-type-custom');
+      if (cid == null) return;
+      if (e.key === 'Enter') {
+        if (e.preventDefault) e.preventDefault();
+        _setPoiType(slotEl, cid, '__custom', target.value);
+      } else if (e.key === 'Escape') {
+        _closePoiTypePops();
+      }
     });
   }
 
@@ -3373,22 +3406,26 @@
     // A native <select> can only offer text options, so the menu is a button +
     // popover: same catalogue, same `_setPoiType` write, one row taller than the
     // old control only while it is open.
-    var out = '<button type="button" class="sr-poi-type-btn' + (custom ? ' is-custom' : '') + '"'
-      + ' data-sr-poi-type-btn="' + idEsc + '" aria-haspopup="true" aria-expanded="false"'
-      // Escaped part by part: the type name is a place's own label, and it must
-      // not be able to end the attribute it sits in.
-      + ' aria-label="' + _esc(_t('panel.savedRoutes.poiTypeAria', 'Type of this place')) + ': ' + _esc(currentLbl) + '">'
-      + _poiTypeSvg(custom ? '' : current) + '<span class="sr-poi-type-val">' + _esc(currentLbl) + '</span>'
-      + '<svg class="ul-ico-svg sr-poi-type-caret" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>'
-      + '</button>'
-      + '<div class="sr-poi-type-pop" hidden>'
-        + '<button type="button" class="sr-poi-type-opt' + (!custom && !poi.pointType ? ' active' : '') + '"'
-          + ' data-sr-poi-type-set="' + idEsc + '" data-sr-poi-type-val="" role="menuitemradio" aria-checked="' + (!custom && !poi.pointType ? 'true' : 'false') + '">'
-          + _poiTypeSvg('') + '<span>' + _esc(_t('panel.savedRoutes.poiTypeNone', 'No type')) + '</span></button>';
-    if (custom) {
-      out += '<button type="button" class="sr-poi-type-opt active" data-sr-poi-type-set="' + idEsc + '" data-sr-poi-type-val="__custom" role="menuitemradio" aria-checked="true" disabled>'
-        + _poiTypeSvg('') + '<span>' + _esc(custom) + '</span></button>';
-    }
+    //
+    // THE POPOVER IS THE MAP'S PICKER (user request 2026-11-29: "we need this
+    // popover here: when tapping here"). The rail's menu was a bare list — no
+    // heading, no type grid, no way to name a type the catalogue does not have
+    // — while the map's waypoint picker next door already had all three. The
+    // same `.mp-wp-type-*` markup is rendered here (MapPanel.css owns its look,
+    // including the single-column grid inside `.sr-poi-type-pop`), so the two
+    // surfaces cannot drift and a custom type finally has a home in the rail.
+    var pickerLabel = _t('panel.map.chooseType', 'Waypoint type');
+    var optHtml = function (key, label) {
+      var on = !custom && String(poi.pointType || '') === key;
+      return '<button type="button" class="mp-wp-type-opt sr-poi-type-opt' + (on ? ' active' : '') + '"'
+        // …and the key on the element, which is what the shared CSS tints by.
+        + ' data-point-type-key="' + _esc(key) + '"'
+        + ' data-sr-poi-type-set="' + idEsc + '" data-sr-poi-type-val="' + _esc(key) + '"'
+        + ' role="menuitemradio" aria-checked="' + (on ? 'true' : 'false') + '"'
+        + ' title="' + _esc(label) + '">'
+        + '<span class="mp-wp-type-opt-ico">' + _poiTypeSvg(key) + '</span>'
+        + '<span class="mp-wp-type-opt-label">' + _esc(label) + '</span></button>';
+    };
     // ORDERED BY NAME (user request 2026-11-27), in the reader's own language:
     // the catalog's order is the map's legend, not a menu's. "Sin tipo" stays
     // first because it is the empty choice, not a type.
@@ -3398,15 +3435,35 @@
         var bl = String(_t(b.labelKey, b.key)).toLowerCase();
         return al < bl ? -1 : (al > bl ? 1 : 0);
       });
+    var gridHtml = optHtml('', _t('panel.savedRoutes.poiTypeNone', 'No type'));
     for (var i = 0; i < sorted.length; i++) {
-      var t = sorted[i];
-      var on = !custom && poi.pointType === t.key;
-      out += '<button type="button" class="sr-poi-type-opt' + (on ? ' active' : '') + '"'
-        + ' data-sr-poi-type-set="' + idEsc + '" data-sr-poi-type-val="' + _esc(t.key) + '"'
-        + ' role="menuitemradio" aria-checked="' + (on ? 'true' : 'false') + '">'
-        + _poiTypeSvg(t.key) + '<span>' + _esc(_t(t.labelKey, t.key)) + '</span></button>';
+      gridHtml += optHtml(sorted[i].key, _t(sorted[i].labelKey, sorted[i].key));
     }
-    return out + '</div>';
+    var customPlaceholder = _t('panel.map.customTypePlaceholder', 'Custom type…');
+    return '<button type="button" class="sr-poi-type-btn' + (custom ? ' is-custom' : '') + '"'
+      + ' data-sr-poi-type-btn="' + idEsc + '" aria-haspopup="true" aria-expanded="false"'
+      // Escaped part by part: the type name is a place's own label, and it must
+      // not be able to end the attribute it sits in.
+      + ' aria-label="' + _esc(_t('panel.savedRoutes.poiTypeAria', 'Type of this place')) + ': ' + _esc(currentLbl) + '">'
+      + _poiTypeSvg(custom ? '' : current) + '<span class="sr-poi-type-val">' + _esc(currentLbl) + '</span>'
+      + '<svg class="ul-ico-svg sr-poi-type-caret" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>'
+      + '</button>'
+      + '<div class="sr-poi-type-pop" hidden>'
+        + '<div class="mp-wp-type-picker-label">' + _esc(pickerLabel) + '</div>'
+        + '<div class="mp-wp-type-grid" role="radiogroup" aria-label="' + _esc(pickerLabel) + '">'
+        + gridHtml
+        + '</div>'
+        + '<div class="mp-wp-type-custom-row">'
+        + '<input type="text" class="mp-wp-type-custom-input" data-sr-poi-type-custom="' + idEsc + '"'
+          + ' placeholder="' + _esc(customPlaceholder) + '" value="' + _esc(custom || '') + '" maxlength="40"'
+          + ' aria-label="' + _esc(customPlaceholder) + '">'
+        // A custom type is a WRITE, so it gets the same clear door the map
+        // picker has instead of a dead "active" row nobody could undo.
+        + (custom ? '<button type="button" class="mp-wp-type-clear" data-sr-poi-type-clear="' + idEsc + '"'
+          + ' title="' + _esc(_t('panel.map.clearType', 'Clear type')) + '"'
+          + ' aria-label="' + _esc(_t('panel.map.clearType', 'Clear type')) + '">\u2715</button>' : '')
+        + '</div>'
+      + '</div>';
   }
 
   /** One place: what it is, what it is called, and its doors. */
