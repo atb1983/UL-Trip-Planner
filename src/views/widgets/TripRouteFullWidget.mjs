@@ -147,12 +147,14 @@
     // Two lines, not three (user request 2026-11-27: "more compact, especially
     // height wise"): the name takes the full first line, and the distance and
     // the departure time share the second, baseline-aligned.
-    + '.trf-wp-body{grid-area:body;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}'
+    + '.trf-wp-body{grid-area:body;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px}'
     + '.trf-wp-name{flex:1 1 100%}'
     + '.trf-wp-name{font-size:12px;font-weight:750;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.trf-wp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0;font-size:9px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:1px;line-height:1.3}'
-    // The third line (time + schedule) gets a hair more air than the second, so
-    // the three read as name / ground / time rather than one wrapped sentence.
+    + '.trf-wp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0;font-size:9px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:0;line-height:1.3}'
+    // Ground and time SHARE a line when they fit (user report 2026-11-29: the
+    // row read as four stacked statements); the body's 8px column gap keeps the
+    // two facts apart, and no separator glyph is added because a wrapped line
+    // would then open or close on a stray dot.
     + '.trf-wp-meta--time{margin-top:0}'
     // Stroke glyphs on the meta lines (user request 2026-11-21: "add some stroke
     // svgs for the elevation, distance, or estimated times"): small enough to
@@ -164,7 +166,11 @@
     // Sentence case, no tracking (user report 2026-11-27): shouted uppercase
     // beside the button made the row look like two competing controls.
     + '.trf-wp-idx{grid-area:idx;align-self:start;margin-top:1px}'
-    + '.trf-wp-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;min-width:0}'
+    // THE FOOT IS A LINE OF ITS OWN (user report 2026-11-29, with a screenshot:
+    // "Estás aquí" and the green Registrar block were squeezing onto the meta
+    // line, pushing both out of the row's reading order). Full-bleed basis so
+    // it wraps under the meta no matter how short the stop's numbers are.
+    + '.trf-wp-foot{flex:1 1 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;min-width:0}'
     + '.trf-wp-state{font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap;line-height:1.2}'
     + '.trf-wp--done .trf-wp-state{color:var(--success,#10b981)}'
     + '.trf-wp--current .trf-wp-state{color:var(--accent,#06b6d4)}'
@@ -174,7 +180,11 @@
     // 44px hit area, filled face (user report 2026-11-27): the log action is the
     // row's one filled control, so it no longer needs a border plus uppercase to
     // be found — and sentence case keeps it from shouting at "Estás aquí".
-    + '.trf-wp-checkin{justify-self:end;align-self:center;min-height:44px;padding:0 14px;position:relative;display:inline-flex;align-items:center;gap:4px;border:0;border-radius:8px;background:rgba(16,185,129,0.18);color:#a7f3d0;font-family:inherit;font-size:10.5px;font-weight:800;letter-spacing:0.1px;text-transform:none;cursor:pointer;margin-left:auto}'
+    // Compact face, 44px hit: the filled green block dominated the row it
+    // belongs to (user report 2026-11-29). The face is a 32px pill; the
+    // ::after carries the target, so the a11y floor is unchanged.
+    + '.trf-wp-checkin{justify-self:end;align-self:center;min-height:32px;padding:0 12px;position:relative;display:inline-flex;align-items:center;gap:4px;border:0;border-radius:7px;background:rgba(16,185,129,0.18);color:#a7f3d0;font-family:inherit;font-size:10px;font-weight:800;letter-spacing:0.1px;text-transform:none;cursor:pointer;margin-left:auto}'
+    + '.trf-wp-checkin::after{content:"";position:absolute;inset:-6px}'
     + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.28);color:#d1fae5}'
     // The nearby-place row under a stop (user request 2026-11-27): what the
     // place IS, its name, how far it sits, and the two doors it needs. Sits
@@ -190,13 +200,14 @@
     // INDENTED under the stop it belongs to: a left rule and an inset carry the
     // nesting, so the list reads as part of row 1 rather than a section that
     // happens to follow it.
-    + '.trf-pois--in-row{margin-left:2px;padding:2px 0 0 8px;border-top:0;border-left:2px solid rgba(167,139,250,0.28)}'
+    + '.trf-pois--in-row{flex:1 1 100%;margin-left:2px;padding:0 0 2px 8px;border-top:0;border-left:2px solid rgba(167,139,250,0.28)}'
     // The section is toggled by the [hidden] attribute, and a bare rule must not
     // outrank it (same trap the demo badge fixed globally).
     + '.trf-pois[hidden]{display:none!important}'
-    + '.trf-pois-head{display:flex;align-items:center;gap:4px;font-size:9px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin-bottom:1px;line-height:1.2}'
+    + '.trf-pois-head{display:flex;align-items:center;gap:4px;font-size:8.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin:0 0 2px;line-height:1.2}'
     + '.trf-pois-list{display:flex;flex-direction:column;gap:2px}'
-    + '.trf-pois-row{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:3px 8px;border:1px solid rgba(167,139,250,0.28);border-radius:9px;background:rgba(167,139,250,0.08);color:var(--text-primary,#f8fafc);font-family:inherit;font-size:11px;font-weight:700;text-align:left;cursor:pointer}'
+    + '.trf-pois-row{position:relative;display:flex;align-items:center;gap:6px;width:100%;min-height:36px;padding:2px 8px;border:1px solid rgba(167,139,250,0.22);border-radius:8px;background:rgba(167,139,250,0.07);color:var(--text-primary,#f8fafc);font-family:inherit;font-size:10.5px;font-weight:700;text-align:left;cursor:pointer}'
+    + '.trf-pois-row::after{content:"";position:absolute;inset:-4px}'
     + '.trf-pois-row:hover{background:rgba(167,139,250,0.16)}'
     + '.trf-pois-row:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}'
     + '.trf-pois-ico{flex:0 0 auto;display:inline-flex;color:#c4b5fd;font-size:11px}'
