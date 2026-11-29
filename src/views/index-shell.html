@@ -376,9 +376,8 @@
        resolved to a 404 HTML page inside the sandboxed HtmlService iframe.
        The explicit `.js` extension here is REQUIRED: GAS's HtmlService
        include() helper falls back to `<name>.html` when no extension is
-       supplied, but only `src/legacy/ApiKeyManager.mjs` / `src/presenters/PluginsPresenter.js` exist
-       in the project (no .html wrappers). Omitting the extension triggers
-       `Include failed for ApiKeyManager: ENOENT ... ApiKeyManager.html`. -->
+       supplied, but only the `.mjs` sources exist (no .html wrappers).
+       Omitting the extension triggers `Include failed: ... .html`. -->
   <script type="module">
   /* Canonical gear taxonomy — imported (not inlined) so ESM consumers and the
      classic-panel bridge share ONE module instance. The import is hoisted and
@@ -386,7 +385,7 @@
      available to gear-detection and to classic consumers at call time. */
   import '/js/services/GearTaxonomy.mjs';
   <?!= include('src/utils/Logger.mjs'); ?>
-  <?!= include('src/legacy/ApiKeyManager.mjs'); ?>
+  <?!= include('DEPRECATED/src/legacy/ApiKeyManager.mjs'); ?>
   <?!= include('Utils/Cache.mjs'); ?>
   /* Services are ESM modules mirrored to /js/services/*.mjs (see
      vite.config.mjs ul-static-files). They are NOT inlined here — each
