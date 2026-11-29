@@ -6095,7 +6095,7 @@
     } catch (_) { manualPackG = 0; }
     var manualPackHtml = manualPackG > 0
       ? '<div class="gop-compare-pack" id="gop-compare-your-pack">' +
-          _esc(_t('panel.gearOptimizer.compareYourPack', 'Your pack right now: {wt} carried — switching to either column below is what would change that number.')
+          _esc(_t('panel.gearOptimizer.compareYourPack', 'Included in your gear checklist: {wt} — switching to either column below would change that total.')
             .replace('{wt}', _formatSimWeight(manualPackG))) +
         '</div>'
       : '';
