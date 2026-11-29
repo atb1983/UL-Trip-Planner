@@ -1131,6 +1131,10 @@ function observePreviewHost(host) {
  *   interactive?: boolean (default true — hover shows the label). A PASSIVE
  *     preview whose host owns the click (the dashboard card is one tap target)
  *     passes false so the pin never offers a pointer cursor for nothing.
+ *   trail?: boolean (default true). Pass false to keep the recorded walk off
+ *     this map — the dashboard's location card is not a trip surface, and a
+ *     track there leaks the active trip's GPS. A line already drawn on a
+ *     reused instance is removed, so a re-render cannot resurrect it.
  * }
  * Returns true when a live map is showing.
  */
@@ -1195,8 +1199,11 @@ export function renderLocationPreview(opts) {
       && previousView.lat === lat && previousView.lon === lon && previousView.zoom === zoom;
     if (!sameView) host._tdLeafletMap.setView([lat, lon], zoom);
     // Live GPS trail (one source of truth: GpsTrail). Drawn under the marker;
-    // renderRecordedTrail is a no-op when <2 fixes exist.
-    try { renderRecordedTrail(host._tdLeafletMap); } catch (_) {}
+    // renderRecordedTrail is a no-op when <2 fixes exist. A caller that owns no
+    // trip passes `trail:false`: the walk belongs to the surfaces tracking it,
+    // never to a card that merely shows where someone lives (user report
+    // 2026-11-29 — the dashboard preview was drawing the active trip's track).
+    try { renderRecordedTrail(host._tdLeafletMap, { show: opts.trail !== false }); } catch (_) {}
     return true;
   } catch (err) {
     // NEVER silent (same rule as renderMiniRouteMap): a preview that fails
@@ -1221,10 +1228,24 @@ export function renderLocationPreview(opts) {
  * not a control. An empty or single-fix trail removes the layer, so a cleared
  * trail cannot linger on a map that was already open.
  */
+/** Take the recorded line off a map (idempotent). Exported as part of the
+ *  seam's contract through `renderRecordedTrail(map, { show: false })`; this
+ *  helper only exists so "draw" and "remove" cannot disagree about which
+ *  layer is the walk. */
+function clearRecordedTrail(map) {
+  if (!map || !map._tdRecordedTrail) return false;
+  try { map.removeLayer(map._tdRecordedTrail); } catch (_) {}
+  map._tdRecordedTrail = null;
+  return true;
+}
+
 export function renderRecordedTrail(map, opts) {
   try {
     if (!map || !window.L) return false;
     opts = opts || {};
+    // A map that must NOT show the walk asks for that here, and a line left by
+    // an earlier render on the same instance goes with it.
+    if (opts.show === false) { clearRecordedTrail(map); return false; }
     var GT = window.GpsTrail;
     var fixes = (GT && typeof GT.getFixes === 'function') ? (GT.getFixes() || []) : [];
     var pts = [];
@@ -1234,10 +1255,7 @@ export function renderRecordedTrail(map, opts) {
       if (isFinite(la) && isFinite(lo)) pts.push([la, lo]);
     }
     if (pts.length < 2) {
-      if (map._tdRecordedTrail) {
-        try { map.removeLayer(map._tdRecordedTrail); } catch (_) {}
-        map._tdRecordedTrail = null;
-      }
+      clearRecordedTrail(map);
       return false;
     }
     if (map._tdRecordedTrail) {

@@ -450,7 +450,12 @@ import { resolveText } from '/js/i18n-bridge.mjs';
       lat: lat,
       lon: lon,
       zoom: DASH_MAP_ZOOM,
-      interactive: false
+      interactive: false,
+      // NO RECORDED WALK ON THE DASHBOARD (user report 2026-11-29): this card
+      // shows where the walker is, not where the active trip has been — a GPS
+      // track here leaked the trip's movement onto a surface that never asked
+      // for it. The seam removes a line an earlier render may have drawn.
+      trail: false
     });
   }
 

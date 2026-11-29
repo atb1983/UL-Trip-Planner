@@ -670,6 +670,20 @@ check(surface.locationPinIcon(null) === null
   check(removed.length === 1 && !fakeMap._tdRecordedTrail,
     'a cleared trail removes the layer from a map that was already open');
 
+  // A surface that owns NO trip says so (user report 2026-11-29: the
+  // dashboard's location card was drawing the active trip's track). The line a
+  // previous render left on that same instance is REMOVED, not skipped.
+  fixes = [{ lat: 2, lon: 2 }, { lat: 2.1, lon: 2.1 }];
+  check(surface.renderRecordedTrail(fakeMap) === true, 'a cleared map can draw the walk again');
+  check(surface.renderRecordedTrail(fakeMap, { show: false }) === false
+    && !fakeMap._tdRecordedTrail && removed.length === 2,
+    'show:false takes the walk OFF the map instead of drawing it (got removed='
+      + removed.length + ', layer=' + !!fakeMap._tdRecordedTrail + ')');
+
+  check(/renderRecordedTrail\(host\._tdLeafletMap, \{ show: opts\.trail !== false \}\)/
+    .test(source('js/components/map-leaflet/preview.mjs')),
+    'the single-location preview forwards the caller\u2019s trail:false opt-out');
+
   win.GpsTrail = null;
   check(surface.renderRecordedTrail(fakeMap) === false,
     'no GpsTrail seam means no line — the drawer never invents one');

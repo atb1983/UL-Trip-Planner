@@ -641,6 +641,11 @@ async function runTests() {
         + JSON.stringify(draw && [draw.lat, draw.lon, draw.zoom]) + ')');
     t.assert(draw.interactive === false,
       'a passive preview asks for a non-interactive pin (the whole card is the tap target)');
+    // NO RECORDED WALK HERE (user report 2026-11-29): the dashboard card was
+    // drawing the active trip's GPS track. A home-location preview asks the
+    // seam for the place only.
+    t.assert(draw.trail === false,
+      'and keeps the recorded GPS trail off the dashboard (got trail=' + JSON.stringify(draw.trail) + ')');
     t.assert(draw.label === undefined,
       'no pin label — the host already carries the accessible name (no double announcement)');
 
