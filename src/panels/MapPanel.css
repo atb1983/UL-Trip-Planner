@@ -2241,6 +2241,18 @@
 }
 .mp-dist-measure-label::before { display: none !important; }
 
+/* ── Direction arrows on the route polyline ───────────────────── */
+/* A dark glyph with the route's cyan outline reads over satellite imagery and
+   over the light basemaps alike. The rotation lives on the INNER span: Leaflet
+   owns the marker element's own transform (positioning), so rotating that
+   would drag every arrow off its point. */
+.mp-route-arrow { background: transparent; border: none; }
+.mp-route-arrow-glyph {
+  display: block; width: 16px; height: 16px;
+  transform-origin: 50% 50%;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.6));
+}
+
 /* ── Distance marker dots on route polyline ───────────────────── */
 .mp-dist-marker-dot { transition: box-shadow 0.2s ease; }
 .mp-dist-marker-dot:hover {
