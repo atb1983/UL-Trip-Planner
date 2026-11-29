@@ -669,6 +669,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   var _gpPicked = null;
   var _gpSourceWt = 0;
   var _gpSourceSub = '';
+  // The CLOSET's filing for the source row ('' when the closet has no record of
+  // it). The same-subcategory chip compares this — never the role caption.
+  var _gpSourceFiling = '';
   var _gpSourceCat = '';
   var _gpTripMin = null;
   var _mobileBarEl = null;
@@ -1577,7 +1580,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var o = opts[i];
       if (o.name && _normGearName(o.name) === _normGearName(curName)) continue;
       var oSub = _gpSubTok(o.subcategory);
-      var srcSub = _gpSubTok(_gpSourceSub);
+      var srcSub = _gpSubTok(_gpSourceFiling);
       // Same subcategory is the same SHELF, not a substring of one: 'Midlayer'
       // and 'Layer' are different shelves, and `indexOf` treated them as a
       // match. Both sides reduce to the bare token, so the stored pair
@@ -2098,6 +2101,30 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         }
       } catch (_) {}
     }
+    // THE CHIP FILTERS BY THE CLOSET'S FILING, NOT BY THE ROLE CAPTION.
+    // `_rowSub` / `_roleCaption` produce DISPLAY shelves ('Static', 'Gloves',
+    // 'Active layer · Baselayer') that a stored subcategory token does not have
+    // to share — and the same-subcategory chip compares bare tokens. With the
+    // caption as the filter key, a source whose filing did not match hid EVERY
+    // candidate: the drawer said "no alternatives" while the closet held exactly
+    // the right swaps. The filing is what the closet files swaps by; the role
+    // caption stays the display value. A source with no filing at all (a
+    // recommendation row the closet does not own) filters nothing rather than
+    // guessing.
+    _gpSourceFiling = _subCaption(item);
+    if (!_gpSubTok(_gpSourceFiling)) {
+      try {
+        var _filCloset = _getAllClosetItems() || [];
+        var _filKey = _normGearName((item && (item._name || item.name || item.item)) || '');
+        for (var _fk = 0; _fk < _filCloset.length; _fk++) {
+          var _filRec = _filCloset[_fk];
+          if (_filRec && _normGearName(_filRec.name || _filRec.item || '') === _filKey) {
+            _gpSourceFiling = _subCaption(_filRec) || (_filRec.subcategory ? String(_filRec.subcategory) : '');
+            break;
+          }
+        }
+      } catch (_) { _gpSourceFiling = ''; }
+    }
     // `tempMin` is the third spelling of the same fact (`nightTemp` /
     // `tempLow` are the others), and the ⚠ pill is driven by this value — so all
     // three resolve here rather than leaving the drawer cold-aware for two
@@ -2164,7 +2191,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       if (clearBtn) clearBtn.hidden = true;
       var chipCat = ov.querySelector('[data-gp-chip-cat]');
       if (chipCat) {
-        var _hasSub = !!_gpSubTok(_gpSourceSub);
+        // The chip still reads ON when the ROW has a shelf to show (the closet's
+        // filing, else the role caption the row prints) — that is the default
+        // state the drawer opens in. What it FILTERS by is the filing alone: a
+        // role caption the closet does not use must not narrow the list to
+        // nothing (`_gpVisibleList`).
+        var _hasSub = !!_gpSubTok(_gpSourceFiling || _gpSourceSub);
         chipCat.className = 'gp-chip' + (_hasSub ? ' on' : '');
         try { chipCat.hidden = !_hasSub; } catch (_) {}
         if (!_hasSub) { _gpChipCat = true; _gpChipSub = false; }

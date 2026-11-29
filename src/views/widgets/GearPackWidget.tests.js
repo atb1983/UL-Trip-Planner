@@ -10419,15 +10419,50 @@ async function runTests() {
     gpOpenSwap(slot, 'Puffy Jacket');
     const woolRow = gpPickRow(tbody.innerHTML, 'Wool Sweater');
     const linerRow = gpPickRow(tbody.innerHTML, 'Silk Liner');
-    t.assert(woolRow !== '' && linerRow !== '', 'both string-weight candidates are listed');
+        t.assert(woolRow !== '' && linerRow !== '',
+      'both string-weight candidates are listed (tbody: ' + String(tbody.innerHTML).replace(/\s+/g, ' ').slice(0, 500) + ')');
     t.assert(woolRow.indexOf('+750 g') !== -1,
-      '1.2 kg against a 450 g source reads as +750 g, not ±0 g');
+      '1.2 kg against a 450 g source reads as +750 g, not ±0 g (got ' + woolRow + ')');
     t.assert(linerRow.indexOf('\u2212360 g') !== -1 || linerRow.indexOf('-360 g') !== -1,
-      '90 g against a 450 g source reads as 360 g saved');
+      '90 g against a 450 g source reads as 360 g saved (got ' + linerRow + ')');
     t.assert(linerRow.indexOf('LIGHTEST') !== -1 && woolRow.indexOf('LIGHTEST') === -1,
-      'LIGHTEST lands on the 90 g liner, not on the first row');
+      'LIGHTEST lands on the 90 g liner, not on the first row (wool: ' + woolRow + ' | liner: ' + linerRow + ')');
     t.assert(woolRow.indexOf('NaN') === -1 && linerRow.indexOf('NaN') === -1,
       'no NaN leaks into a candidate row');
+  });
+
+  await tester.group('Gear Picker: the same-subcategory chip narrows by the closet filing, not the role caption', (t) => {
+    // The other half of the fix above: when the closet DOES file the source row
+    // on a shelf, the chip must still narrow to it. The role caption ('Static')
+    // is a display value and never the filter key.
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      packedItems: { 'Puffy Jacket': true },
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Puffy Jacket', category: 'Clothing', subcategory: 'Clothing >Static', weight: 450 },
+          { name: 'Grid Fleece', category: 'Clothing', subcategory: 'Clothing >Static', weight: 300 },
+          { name: 'Rain Shell', category: 'Clothing', subcategory: 'Clothing >Shell', weight: 320 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const { overlay, tbody } = buildSwapOverlayMock();
+    slot._els['.gp-swap-overlay'] = overlay;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    gpOpenSwap(slot, 'Puffy Jacket');
+    t.assert(gpPickRow(tbody.innerHTML, 'Grid Fleece') !== '',
+      'a candidate on the source\u2019s OWN shelf is listed (tbody: ' + String(tbody.innerHTML).slice(0, 200) + ')');
+    t.assert(gpPickRow(tbody.innerHTML, 'Rain Shell') === '',
+      'and one on another shelf is narrowed out while the chip is on');
+    // Chip off → the broader pool comes back.
+    slot._card.fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-chip-cat]' ? overlay.querySelector('[data-gp-chip-cat]') : null) },
+    });
+    t.assert(gpPickRow(tbody.innerHTML, 'Rain Shell') !== '',
+      'turning the chip off lists the rest of the category');
   });
 
   await tester.group('Gear Picker: one row per item when the closet spells it twice', (t) => {
