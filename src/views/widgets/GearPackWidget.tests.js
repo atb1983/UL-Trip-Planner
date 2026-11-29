@@ -22028,6 +22028,63 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and places it in the checklist\u2019s own group');
   });
 
+  // PACK ALL PACKS THE ROWS THE SECTION DRAWS, SPELLING INCLUDED (user report
+  // 2026-11-29: "I used pack all but the last row here wasn't packed" — the
+  // electrolytes row read x3 on screen while the engine's row read x2). Every
+  // derivation the handler could reach named the PLAN's spelling, so the press
+  // wrote a name no drawn row asked for and the section stayed half-ticked.
+  await tester.group('the section packs the spelling each drawn row states', (t) => {
+    const sb = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+      'td_hydration_scenario': JSON.stringify({
+        activity: 'run', intensity: 'hard', temperature: 'hot', partySize: 1, resupplyDays: 1,
+      }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // The PLANNER's persisted step: the pack draws its figure over the plan's
+    // (`_hydAdjRow`), which is how the row on screen came to read x3 while the
+    // plan's own order said x2.
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel = {
+      packAdjustedRows() { return [{ name: 'Electrolyte Tabs x3', _hydKey: 'electrolytes', weight: 15 }]; },
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const planStart = slot._innerHTML.indexOf('data-gp-sub-plan="1"');
+    const drawn = [...slot._innerHTML.slice(planStart).matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
+    t.assert(drawn.length > 0, 'precondition: the section draws rows');
+    t.assert(drawn.indexOf('Electrolyte Tabs x3') !== -1,
+      'precondition: the drawn tabs row states the planner\u2019s figure, not the plan\u2019s '
+        + '(drawn ' + JSON.stringify(drawn) + ')');
+    const drawnEls = drawn.map((n) => ({
+      getAttribute: (a) => (a === 'data-gp-item' ? n : null),
+      hasAttribute: (a) => a === 'data-gp-derived-hydration' && /^(Water Carry|Electrolyte Tabs)/.test(n),
+    }));
+    const section = { querySelectorAll: (sel) => (sel === '[data-gp-item]' ? drawnEls : []) };
+    slot._card.fire('click', {
+      target: {
+        closest: (sel) => {
+          if (sel === '[data-gp-plan-pack]') return { closest: () => null };
+          if (sel === '[data-gp-sub-plan]') return section;
+          return null;
+        },
+      },
+    });
+    const state = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    const missed = drawn.filter((n) => state[n] !== true);
+    t.assert(missed.length === 0,
+      'every drawn row is packed (missed ' + JSON.stringify(missed) + ')');
+    t.assert(state['Electrolyte Tabs x3'] === true,
+      'and the stepped spelling the row on screen states stays packed after the '
+        + 'mount\u2019s stale-spelling prune (checklist ' + JSON.stringify(Object.keys(state)) + ')');
+    // …and the row it belongs to reads ticked on the repaint the press caused.
+    const repaint = slot._innerHTML.slice(slot._innerHTML.indexOf('data-gp-sub-plan="1"'));
+    const tabsRow = (repaint.match(/<div class="gp-item([^"]*)" data-gp-item="Electrolyte Tabs x3"/) || [])[1] || '';
+    t.assert(tabsRow.indexOf('gp-checked') !== -1,
+      'the drawn stepped row is ticked after Pack all (classes: '
+        + JSON.stringify(tabsRow.trim()) + ')');
+  });
+
   return tester.report();
 }
 
