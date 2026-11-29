@@ -1886,19 +1886,29 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       var m = _pointTypes().filter(function (t) { return t.key === cur; })[0];
       return (m && m.tint) || '#94a3b8';
     })() : '#94a3b8';
-    var h = '<div class="mp-wp-type-picker">'
-      + '<div class="mp-wp-type-picker-label">' + _escM(labelText) + '</div>'
-      + '<button type="button" class="sr-poi-type-btn" data-mp-type-toggle aria-haspopup="true" aria-expanded="false"'
-        // Each part escaped at its own boundary: an accessible name is plain
-        // text, and a place-type label carrying a quote must not end the
-        // attribute early.
-        + ' aria-label="' + _escM(labelText) + ': ' + _escM(curLabel) + '">'
-        + '<span class="sr-poi-type-ico" style="color:' + _escM(curTint) + '">' + _mpTypeSvg(cur || '', 14) + '</span>'
-        + '<span class="sr-poi-type-val">' + _escM(curLabel) + '</span>'
-        + '<svg class="ul-ico-svg sr-poi-type-caret" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>'
-      + '</button>'
-      + '<div class="sr-poi-type-pop" hidden>'
-      + '<div class="mp-wp-type-grid" role="radiogroup" aria-label="' + _escM(labelText) + '">';
+    // TWO HOSTS, ONE CATALOGUE (user report 2026-11-29).
+    //
+    // The sidebar's picker is a trigger with a popover anchored under it —
+    // `<div class="sr-poi-type-pop" hidden>` is that popover. The FLOATING
+    // surfaces (the POI row icon's popover, the waypoint menu's "Set type"
+    // submenu) are the popover themselves, and they clip what they contain
+    // (`overflow: hidden` on `.mp-wp-ctx-popover`). Nesting the anchored
+    // popover inside them therefore clipped the list to the few pixels the
+    // absolutely-positioned box could reach: the picker read as a sliver and
+    // the custom-type row was never visible, which is what "very narrow" and
+    // "missing the custom option" were describing. `opts.floating` renders
+    // the same option list directly into the host, which then scrolls it.
+    var labelHtml = '<div class="mp-wp-type-picker-label">' + _escM(labelText) + '</div>';
+    var triggerHtml = '<button type="button" class="sr-poi-type-btn" data-mp-type-toggle aria-haspopup="true" aria-expanded="false"'
+      // Each part escaped at its own boundary: an accessible name is plain
+      // text, and a place-type label carrying a quote must not end the
+      // attribute early.
+      + ' aria-label="' + _escM(labelText) + ': ' + _escM(curLabel) + '">'
+      + '<span class="sr-poi-type-ico" style="color:' + _escM(curTint) + '">' + _mpTypeSvg(cur || '', 14) + '</span>'
+      + '<span class="sr-poi-type-val">' + _escM(curLabel) + '</span>'
+      + '<svg class="ul-ico-svg sr-poi-type-caret" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"></path></svg>'
+      + '</button>';
+    var h = '<div class="mp-wp-type-grid" role="radiogroup" aria-label="' + _escM(labelText) + '">';
     // "None" option — clears any assigned type.
     h += '<button type="button" class="mp-wp-type-opt sr-poi-type-opt' + (noneActive ? ' active' : '') + '" data-point-type-key="" role="menuitemradio" aria-checked="' + (noneActive ? 'true' : 'false') + '" title="' + _escM(_t('panel.map.pointTypeNone', 'None')) + '">'
       + '<span class="mp-wp-type-opt-ico sr-poi-type-ico" aria-hidden="true">' + _mpTypeSvg('', 14) + '</span>'
@@ -1924,10 +1934,15 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       + '<div class="mp-wp-type-custom-row">'
       + '<input type="text" class="mp-wp-type-custom-input" data-point-type-custom-input placeholder="' + _escM(_t('panel.map.customTypePlaceholder', 'Custom type…')) + '" value="' + _escM(customVal) + '" maxlength="40" aria-label="' + _escM(_t('panel.map.customTypePlaceholder', 'Custom type…')) + '">'
       + (customVal ? '<button type="button" class="mp-wp-type-clear" data-point-type-clear title="' + _escM(_t('panel.map.clearType', 'Clear type')) + '" aria-label="' + _escM(_t('panel.map.clearType', 'Clear type')) + '">' + _mpSvg('close','✕') + '</button>' : '')
-      + '</div>'
-      + '</div>'
       + '</div>';
-    return h;
+    if (opts.floating) {
+      return '<div class="mp-wp-type-picker mp-wp-type-picker--floating">' + labelHtml + h + '</div>';
+    }
+    return '<div class="mp-wp-type-picker">'
+      + labelHtml
+      + triggerHtml
+      + '<div class="sr-poi-type-pop" hidden>' + h + '</div>'
+      + '</div>';
   }
   // Position an open waypoint context popover (moved to document.body) with
   // fixed coords anchored to its ⋮ button, flipping above when it would
@@ -2070,7 +2085,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     sub.className = 'mp-wp-type-submenu';
     sub.innerHTML = '<button type="button" class="mp-wp-ctx-item mp-wp-type-back" data-action="type-back" role="menuitem">'
       + '<span aria-hidden="true">←</span> ' + _escM(_t('panel.map.backToMenu', 'Back to menu')) + '</button>'
-      + _buildPointTypePicker(current);
+      // The submenu IS the popover surface — render the catalogue directly
+      // instead of nesting the anchored popover inside a clipping host.
+      + _buildPointTypePicker(current, { floating: true });
     popover.appendChild(sub);
     popover._mpMenuKids = menuKids;
     // The picker is wider than the menu — re-anchor to the button.
@@ -3197,7 +3214,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     pop.className = 'mp-wp-ctx-popover mp-poi-type-popover';
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('aria-label', opts.label || _t('panel.map.changeType', 'Change type'));
-    pop.innerHTML = _buildPointTypePicker(current, opts);
+    // The popover IS the picker's surface (see the two-host note in
+    // _buildPointTypePicker): render the catalogue directly so the host's
+    // clipping cannot swallow the list or the custom-type row.
+    pop.innerHTML = _buildPointTypePicker(current, Object.assign({}, opts, { floating: true }));
     // The shared repositioner anchors on this; the popover itself is moved to
     // <body> so the sidebar's scroll/clipping cannot cut the picker off.
     pop._mpOwnerBtn = anchorEl;

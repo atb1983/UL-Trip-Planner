@@ -5557,9 +5557,16 @@ async function runTests() {
   var typePopHtml = String((typePop && typePop.innerHTML) || '');
   t.assert(/class="mp-wp-type-opt[^"]*active" data-point-type-key="water"/.test(typePopHtml),
     '...with the POI\u2019s CURRENT type marked active');
-  t.assert(/class="sr-poi-type-btn" data-mp-type-toggle/.test(typePopHtml)
-    && /class="sr-poi-type-pop"/.test(typePopHtml),
-    '...drawn with the places rail\u2019s canonical trigger + popover, not a tile grid');
+  // One catalogue, two hosts: the sidebar's picker is a trigger + anchored
+  // popover, but a floating host (this icon popover, the waypoint "Set type"
+  // submenu) IS the popover, so it renders the option list DIRECTLY. Nesting
+  // the anchored popover inside it clipped the list to a sliver and hid the
+  // custom-type row (user report 2026-11-29).
+  t.assert(/class="mp-wp-type-grid" role="radiogroup"/.test(typePopHtml)
+    && /data-point-type-custom-input/.test(typePopHtml)
+    && !/class="sr-poi-type-pop"/.test(typePopHtml)
+    && !/data-mp-type-toggle/.test(typePopHtml),
+    '...drawing the places rail\u2019s catalogue directly, with the custom-type row, and no nested clipped popover');
   t.equal(savedBtn.getAttribute('aria-expanded'), 'true', '...and marking the icon expanded');
   campOpt.fire('click');
   t.deepEqual(iconStore.calls.update, [['p-1', { pointType: 'shelter', customPointType: null }]],
