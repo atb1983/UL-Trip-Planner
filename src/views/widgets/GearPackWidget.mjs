@@ -1978,6 +1978,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     if (typeof document !== 'undefined' && document.body && ov.parentNode !== document.body) {
       try { document.body.appendChild(ov); } catch (_) {}
     }
+    // Modal means the page behind stops moving (shared lock, same class the
+    // optimizer's always-modal drawer uses).
+    try { if (window.GearSwapDialog && window.GearSwapDialog.lockScroll) window.GearSwapDialog.lockScroll(true); } catch (_) {}
     // Reset picker state per open (mockup parity).
     _gpQuery = '';
     _gpChipSub = true;
@@ -2147,6 +2150,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var ov = _findSwapOverlay(slotEl);
       if (ov) {
         ov.hidden = true;
+        try { if (window.GearSwapDialog && window.GearSwapDialog.lockScroll) window.GearSwapDialog.lockScroll(false); } catch (_) {}
         try { if (ov.classList) ov.classList.remove('gp-swap-overlay--modal'); } catch (_) {}
         // Restore the dialog into the card so a later card re-render keeps
         // exactly one copy of the dialog markup.
@@ -10655,6 +10659,9 @@ function mountGearPackWidget(slotEl, props) {
       if (_gpSwapOv && _gpSwapOv.parentNode) {
         try { _gpSwapOv.parentNode.removeChild(_gpSwapOv); } catch (_) {}
       }
+      // …and release the scroll lock its modal held, or a torn-down card leaves
+      // the page frozen with no dialog on it.
+      try { if (window.GearSwapDialog && window.GearSwapDialog.lockScroll) window.GearSwapDialog.lockScroll(false); } catch (_) {}
       _gpSwapOv = null;
       _gpSwapOvHome = null;
     }

@@ -146,10 +146,17 @@
 
   // ── Drawer stylesheet ────────────────────────────────────────────────────
   function css() {
-    return '.gp-swap-overlay { position:absolute; inset:0; z-index:80; display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:16px; background:rgba(4,8,18,0.78); border-radius:inherit; } ' +
+    return '.gp-swap-overlay { position:absolute; inset:0; z-index:80; display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:16px; background:rgba(4,8,18,0.78); border-radius:inherit; overscroll-behavior:contain; } ' +
       '.gp-swap-overlay--modal { position:fixed; inset:0; z-index:9999; border-radius:0; padding:24px; background:rgba(4,8,18,0.85); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); } ' +
       '.gp-swap-overlay[hidden] { display:none; } ' +
-      '.gp-swap-drawer { width:min(940px, calc(100vw - 32px)); margin:auto; background:linear-gradient(180deg,#111827 0%,#0b1120 100%); border:1px solid rgba(255,255,255,0.14); border-radius:20px; padding:0; box-shadow:0 32px 80px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.06); max-height:92%; } ' +
+      // Scroll lock while a modal drawer is open (see lockScroll): the page
+      // behind must not move, or a touch scroll inside the list drags the whole
+      // dialog with it and it stops reading as a fixed modal.
+      'body.gp-swap-scroll-locked { overflow:hidden !important; overscroll-behavior:none; } ' +
+      // The drawer is sized against the VIEWPORT, not against a percentage of an
+      // overlay that a mobile browser may have already shrunk for its chrome:
+      // it can never grow past the visible area, and dvh follows the toolbar.
+      '.gp-swap-drawer { width:min(940px, calc(100vw - 32px)); margin:auto; background:linear-gradient(180deg,#111827 0%,#0b1120 100%); border:1px solid rgba(255,255,255,0.14); border-radius:20px; padding:0; box-shadow:0 32px 80px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,255,255,0.06); max-height:min(92%, calc(100dvh - 48px)); } ' +
       '.gp-swap-overlay .gp-picker { display:flex; flex-direction:column; overflow:hidden; border-radius:20px; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; } ' +
       '.gp-swap-overlay .gp-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 22px; background:linear-gradient(135deg,rgba(6,182,212,0.14),rgba(124,111,240,0.10)); border-bottom:1px solid rgba(255,255,255,0.08); flex-shrink:0; } ' +
       '.gp-swap-overlay .gp-head-left { display:flex; align-items:center; gap:14px; min-width:0; } ' +
@@ -159,7 +166,7 @@
       '.gp-swap-overlay button { margin-top:0; width:auto; padding:0; font-size:inherit; line-height:normal; } ' +
       '.gp-swap-overlay .gp-close { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#9aa7bd; width:30px; height:30px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:800; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.15s ease; font-family:inherit; } .gp-swap-overlay .gp-close .ul-ico-svg { width:14px; height:14px; } ' +
       '.gp-swap-overlay .gp-close:hover { background:rgba(239,68,68,0.25); border-color:rgba(239,68,68,0.5); color:#ff7675; transform:scale(1.05); } ' +
-      '.gp-swap-overlay .gp-body { padding:16px 22px 20px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; } ' +
+      '.gp-swap-overlay .gp-body { padding:16px 22px 20px; display:flex; flex-direction:column; gap:14px; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; } ' +
       '.gp-swap-overlay .gp-compare { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:14px; } ' +
       '.gp-swap-overlay .gp-cc { background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.09); border-radius:16px; padding:12px 16px; display:flex; align-items:center; gap:14px; min-width:0; min-height:84px; box-sizing:border-box; overflow:hidden; transition:all 0.2s ease; } ' +
       '.gp-swap-overlay .gp-cc.picked { border:1.5px solid #10b981; background:rgba(16,185,129,0.07); box-shadow:0 0 24px rgba(16,185,129,0.25), inset 0 0 12px rgba(16,185,129,0.06); } ' +
@@ -188,7 +195,7 @@
       '.gp-swap-overlay .gp-chip { font-size:10.5px; font-weight:750; padding:6px 14px; border-radius:100px; cursor:pointer; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); font-family:inherit; transition:all 0.14s ease; display:inline-flex; align-items:center; gap:6px; } .gp-swap-overlay .gp-chip .ul-ico-svg, .gp-swap-overlay .gp-clear .ul-ico-svg, .gp-swap-overlay .gp-btn .ul-ico-svg, .gp-swap-overlay .gp-foot-hint .ul-ico-svg { width:1em; height:1em; vertical-align:-0.125em; } .gp-swap-overlay .gp-btn { display:inline-flex; align-items:center; gap:6px; } .gp-swap-overlay .gp-clear { display:inline-flex; align-items:center; gap:4px; } .gp-swap-overlay .gp-foot-hint { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; } ' +
       '.gp-swap-overlay .gp-chip:hover { border-color:rgba(255,255,255,0.25); color:var(--text-primary,#f8fafc); } ' +
       '.gp-swap-overlay .gp-chip.on { background:rgba(6,182,212,0.14); border-color:#06b6d4; color:#22d3ee; box-shadow:0 0 12px rgba(6,182,212,0.25); } ' +
-      '.gp-swap-overlay .gp-list { max-height:260px; overflow-y:auto; overflow-x:auto; border:1px solid rgba(255,255,255,0.08); border-radius:14px; background:rgba(8,12,20,0.55); } ' +
+      '.gp-swap-overlay .gp-list { max-height:260px; overflow-y:auto; overflow-x:auto; overscroll-behavior:contain; border:1px solid rgba(255,255,255,0.08); border-radius:14px; background:rgba(8,12,20,0.55); } ' +
       '.gp-swap-overlay .gp-table { width:100%; border-collapse:collapse; } ' +
       '.gp-swap-overlay .gp-table thead th { position:sticky; top:0; z-index:2; background:#111827; text-align:left; font-size:9px; font-weight:850; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-tertiary,#64748b); padding:7px 10px; border-bottom:1px solid rgba(255,255,255,0.08); white-space:nowrap; } ' +
       '.gp-swap-overlay .gp-table thead th .gp-sort { background:none; border:none; color:inherit; font:inherit; letter-spacing:inherit; cursor:pointer; padding:0; text-transform:inherit; font-weight:inherit; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; } ' +
@@ -233,10 +240,26 @@
       '.gp-swap-overlay .gp-btn.primary:disabled { opacity:0.4; cursor:not-allowed; transform:none; box-shadow:none; } ';
   }
 
+  /** Hold the page still while a modal drawer is open.
+   *
+   *  A dialog that is `position:fixed` is only fixed relative to the viewport —
+   *  the page BEHIND it still scrolls, and on touch a drag inside the dialog
+   *  chains to that scroll (the visible symptom is the dialog drifting under
+   *  the finger). Both openers are modal, so both lock on open and release on
+   *  close; the lock is a body class, never an inline style, so nothing has to
+   *  remember (and restore) the previous value. Idempotent and safe to call
+   *  from either surface. */
+  function lockScroll(on) {
+    if (typeof document === 'undefined' || !document.body || !document.body.classList) return false;
+    try { document.body.classList.toggle('gp-swap-scroll-locked', !!on); } catch (_) { return false; }
+    return true;
+  }
+
   if (typeof window !== 'undefined') {
     window.GearSwapDialog = {
       css: css,
-      shell: shell
+      shell: shell,
+      lockScroll: lockScroll
     };
   }
 })();

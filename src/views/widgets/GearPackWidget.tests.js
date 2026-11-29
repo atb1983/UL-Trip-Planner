@@ -9993,6 +9993,28 @@ async function runTests() {
       'chip label is Same Subcategory');
   });
 
+  await tester.group('Swap dialog stays FIXED: the page behind cannot scroll it away', (t) => {
+    // User report (2026-11-29): a modal drawer has to stay put. `position:fixed`
+    // alone only pins it to the VIEWPORT — the page behind still scrolls, and a
+    // touch drag inside the dialog chains to that scroll, so the dialog appears
+    // to drift under the finger. One shared lock, owned by the drawer module,
+    // released by every close path (including an unmount mid-dialog).
+    const swapSrcNow = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'GearSwapDialog.mjs'), 'utf8');
+    t.assert(/gp-swap-overlay--modal \{ position:fixed; inset:0;/.test(swapSrcNow),
+      'the modal overlay is viewport-fixed');
+    t.assert(/body\.gp-swap-scroll-locked \{ overflow:hidden/.test(swapSrcNow)
+      && /function lockScroll\(on\)/.test(swapSrcNow)
+      && /lockScroll: lockScroll/.test(swapSrcNow),
+      'one shared body lock freezes the page behind a modal drawer');
+    t.assert(/overscroll-behavior:contain/.test(swapSrcNow),
+      'inner scrolling never chains to the page under the overlay');
+    t.assert(/max-height:min\(92%, calc\(100dvh - 48px\)\)/.test(swapSrcNow),
+      'the drawer is sized against the viewport, so it cannot grow past the screen');
+    t.assert(/window\.GearSwapDialog\.lockScroll\(true\)/.test(mjsSrc)
+      && (mjsSrc.match(/window\.GearSwapDialog\.lockScroll\(false\)/g) || []).length >= 2,
+      'the pack locks on open and releases on close AND on unmount');
+  });
+
   await tester.group('Gear Picker: "Show already-packed" chip reveals packed items (IN PACK micro)', (t) => {
     // Audit fix: _getSwapAlternatives excluded already-packed items
     // UNCONDITIONALLY, so the 🔎 Show already-packed chip was a no-op and
