@@ -10395,6 +10395,14 @@ function _scanTripTemps(dayArr, draft) {
         // to ghost it either.
         var pubMeta = _renderedExtraMeta[nm];
         if ((pubMeta && pubMeta.derived) || (meta && meta.derived)) return;
+        // The placeholder this row already has, under whichever spelling it was
+        // stored — `ghosts[ghostName]` above only answers for the bare key, and
+        // a row first packed with its subcaption is stored decorately.
+        var priorGhost = null;
+        try {
+          var priorKey = _checklistKeyFor(ghosts, ghostName);
+          priorGhost = priorKey ? (ghosts[priorKey] || null) : null;
+        } catch (_) { priorGhost = null; }
         // Same payload as the row's own checkbox — including the Counts-As. This
         // writer used to be the one that recorded none of the three fields, which
         // is why a bulk Pack All reset every Worn/Consumable row to Carry and
@@ -10414,8 +10422,15 @@ function _scanTripTemps(dayArr, draft) {
           // stores with the row and fell back to the category glyph.
           icon: meta.icon,
           // The plan's own rows reach a bulk pack through `ghostMeta`, so the
-          // provenance rides in with the rest of the row's facts.
-          src: meta.src,
+          // provenance rides in with the rest of the row's facts — AND A ROW
+          // THAT ALREADY HAD ONE KEEPS IT. The Edit Pack modal's Pack All states
+          // only the facts it can see, so a plan meal repacked from there was
+          // rewritten as an anonymous NOT-IN-CLOSET placeholder: it left the
+          // plan band (whose count fell from 7 rows to 4), lost its plan badge,
+          // and the band's Unpack all no longer reached it (user report
+          // 2026-11-29: "when I pack them all show fewer"). Authorship is not a
+          // fact the caller may forget; the stored placeholder still knows it.
+          src: meta.src || (priorGhost && priorGhost.src) || undefined,
           countsAs: meta.countsAs
         });
         ghosts[ghostName].wt = Number(meta.weight != null ? meta.weight : meta.wt) || _typicalWeight({ name: ghostName });
@@ -10424,7 +10439,7 @@ function _scanTripTemps(dayArr, draft) {
         // syncPlanRows all read `td_gear_plan_rows` — so a bulk pack used to
         // create a `src: 'plan'` placeholder the list did not know, and the next
         // unpack deleted the row (see `_planOwnedRow`).
-        if (meta && meta.src === 'plan') {
+        if (ghosts[ghostName] && ghosts[ghostName].src === 'plan') {
           try { _rememberPlanRow(ghostName, meta.icon, meta.qty); } catch (_) { /* the ghost still states its author */ }
         }
       };
