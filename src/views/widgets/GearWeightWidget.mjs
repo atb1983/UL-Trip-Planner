@@ -477,7 +477,7 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 
     // ── Shape validated: from here on nothing may fail ─────────────────────
     numEl.textContent = m.bpwNum;
-    var wtText = [m.carryWt.toLocaleString() + ' g', m.wornWt.toLocaleString() + ' g', m.consWt.toLocaleString() + ' g'];
+    var wtText = [_fmtWt(m.carryWt), _fmtWt(m.wornWt), _fmtWt(m.consWt)];
     var pcts = [m.basePct, m.wornPct, m.consPct];
     for (var b = 0; b < 3; b++) {
       barVals[b].textContent = wtText[b];
@@ -734,9 +734,9 @@ import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
         '</div>' +
       '</div>' +
       '<div class="gw-wbars">' +
-        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot base"></span> ' + _esc(_tGw('widget.gearWeight.packableBase', 'Packable Base')) + '</span><span class="gw-wbar-val">' + carryWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill base" style="width:' + basePct + '%;"></div></div></div>' +
-        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot worn"></span> ' + _esc(_tGw('widget.gearWeight.wornCarried', 'Worn & Carried')) + '</span><span class="gw-wbar-val">' + wornWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill worn" style="width:' + wornPct + '%;"></div></div></div>' +
-        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot consumable"></span> ' + _esc(_tGw('widget.gearWeight.consumablesFoodWater', 'Consumables Food/Water')) + '</span><span class="gw-wbar-val">' + consWt.toLocaleString() + ' g</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill consumable" style="width:' + consPct + '%;"></div></div></div>' +
+        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot base"></span> ' + _esc(_tGw('widget.gearWeight.packableBase', 'Packable Base')) + '</span><span class="gw-wbar-val">' + _fmtWt(carryWt) + '</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill base" style="width:' + basePct + '%;"></div></div></div>' +
+        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot worn"></span> ' + _esc(_tGw('widget.gearWeight.wornCarried', 'Worn & Carried')) + '</span><span class="gw-wbar-val">' + _fmtWt(wornWt) + '</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill worn" style="width:' + wornPct + '%;"></div></div></div>' +
+        '<div class="gw-wbar"><div class="gw-wbar-line"><span class="gw-wbar-type"><span class="gw-wbar-dot consumable"></span> ' + _esc(_tGw('widget.gearWeight.consumablesFoodWater', 'Consumables Food/Water')) + '</span><span class="gw-wbar-val">' + _fmtWt(consWt) + '</span></div><div class="gw-wbar-track"><div class="gw-wbar-fill consumable" style="width:' + consPct + '%;"></div></div></div>' +
       '</div>' +
 
       // Unified Packing Progress & Confirm Card.
