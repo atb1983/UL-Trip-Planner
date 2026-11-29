@@ -1230,10 +1230,17 @@ async function runTests() {
 
   // ── The day's dark window (user request: "if detecting starting the trip or
   // finishing when it is dark, we need to recommend a headlamp"). The rule is
-  // GearKit's; the lamp is a STARTER row in Essentials, written by the card's
-  // own starter writer (user request: "integrate this recommendation with the
-  // gpa-block gpa-starters … we are recommending headlamp, so let's add it to
-  // the starter group -> Essentials"). ───────────────────────────────────────
+  // GearKit's; in MANUAL the lamp is a STARTER row in Essentials, written by the
+  // card's own starter writer (user request: "integrate this recommendation
+  // with the gpa-block gpa-starters … we are recommending headlamp, so let's add
+  // it to the starter group -> Essentials").
+  //
+  // In an AUTO strategy it is NOT a card row at all (user report 2026-11-29:
+  // "this shouldn't [be] recommended as a separated element if the user is using
+  // the recommendation mode. it should be added to the gear checklist list
+  // directly"): the pack injects the same row into its own Essentials group
+  // (`gearPackDarkLampRow`), so these cases state the mode they are about. The
+  // checklist half is pinned in GearPackWidget.tests.js. ─────────────────────
   await tester.group('the dark window recommends a headlamp as an Essentials starter row', (t) => {
     function mounted(opts) {
       const storage = Object.assign({
@@ -1270,9 +1277,20 @@ async function runTests() {
     //    own reason names the clock that asked for it. The advice is no longer a
     //    block of its own: one list, in the place the reader is already adding
     //    things from.
+    // 0. A RECOMMENDED pack is not offered the lamp here: that mode DRAWS the
+    //    list, and the lamp is one of its checklist rows.
+    const recommended = mounted({
+      draft: { origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10, activity: 'hike' },
+      weather: { sunrise: '06:00', sunset: '20:00' },
+    });
+    t.assert(!hasLampRow(recommended.html),
+      'a Recommended pack is never offered the lamp as a separate suggestion (got '
+        + recommended.html + ')');
+
     const dark = mounted({
       draft: { origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10, activity: 'hike' },
       weather: { sunrise: '06:00', sunset: '20:00' },
+      extra: { td_gear_pack_strategy: 'manual', td_gear_checklist: '{}' },
     });
     t.assert(dark.html.indexOf('data-gpa-dark') === -1,
       'the dark advice renders no block of its own any more');
@@ -1303,9 +1321,12 @@ async function runTests() {
     const lit = mounted({
       draft: { origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10, activity: 'hike' },
       weather: { sunrise: '06:00', sunset: '20:00' },
-      extra: { td_gear_closet: JSON.stringify([
-        { name: 'NU25 400 LM Headlamp', category: 'Essentials', weight: 30 }
-      ]) },
+      extra: {
+        td_gear_pack_strategy: 'manual',
+        td_gear_closet: JSON.stringify([
+          { name: 'NU25 400 LM Headlamp', category: 'Essentials', weight: 30 }
+        ]),
+      },
     });
     t.assert(hasLampRow(lit.html), 'precondition: the lamp is still recommended in the dark');
     t.assert(lit.html.indexOf('gp-badge-missing') === -1,

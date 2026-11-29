@@ -102,7 +102,7 @@ import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catO
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
-import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
+import { mountGearPackAdvice, unmountGearPackAdvice, gearPackDarkLampRow, gearPackIsLightName } from '/js/widgets/GearAdviceWidget.mjs';
 
 /**
  * THE MANDATORY-GAP ANSWER: every required layer this trip's plan asks for
@@ -7779,6 +7779,93 @@ function mountGearPackWidget(slotEl, props) {
         }
       }
     } catch (_) { /* meal rows are best-effort — the gear list still renders */ }
+
+    // ── THE DARK WINDOW'S LAMP IS A CHECKLIST ROW IN AN AUTO STRATEGY ────────
+    // (user report 2026-11-29: "this shouldn't [be] recommended as a separated
+    // element if the user is using the recommendation mode. it should be added
+    // to the gear checklist list directly".)
+    //
+    // Recommended and Ultralight DRAW the list, so the lamp the clock asks for is
+    // one of its rows: it belongs in the Essentials group beside everything else
+    // this trip recommends — one list to pack, one row to tick — instead of a
+    // suggestion card row carrying its own ＋ for the same lamp. MANUAL keeps it
+    // in the advice card (`_withDarkLampRow`), because nothing enters a list the
+    // user owns without their press.
+    //
+    // The row is the ADVICE module's own (`gearPackDarkLampRow`), not a second
+    // composition here: it already answers "is it dark?", "is a light already
+    // packed?" and "does the closet own one?", and the two surfaces must not be
+    // able to disagree about the lamp. It is derived like the plan's rows — never
+    // written by this injection — so packing it goes through the ordinary row
+    // write (a ghost placeholder, exactly what the advice card's ＋ wrote).
+    if (currentStrategy !== 'manual') {
+      try {
+        var _lampRow = (typeof gearPackDarkLampRow === 'function') ? gearPackDarkLampRow() : null;
+        if (_lampRow && _lampRow.name) {
+          var _lampNorm = _normGearName(_lampRow.name);
+          // "A light is already listed" is the SHARED classifier's answer, not a
+          // spelling of the word: the closet may hold it as Frontal, Torch or
+          // NU25, and a name comparison would then draw a second lamp row beside
+          // the one the trip already carries.
+          var _lampRowIsLight = function (r) {
+            var nm = String((r && (r._name || r.name || r.item)) || '');
+            if (!nm) return false;
+            if (_normGearName(nm) === _lampNorm) return true;
+            // The ADVICE module's vocabulary, not this file's: it is the one that
+            // decided a lamp is missing in the first place, so the two surfaces
+            // cannot call different things a light. A taxonomy layer lookup
+            // would say "light" about "Light Gloves / Liners" — a name test in
+            // the same words `_ownsLight` uses is the narrower question.
+            if (typeof gearPackIsLightName === 'function') return gearPackIsLightName(nm);
+            return false;
+          };
+          var _lampListed = false;
+          var _lampSrcs = [filtered, missingItems];
+          for (var _lsi = 0; _lsi < _lampSrcs.length && !_lampListed; _lsi++) {
+            var _lsl = _lampSrcs[_lsi] || [];
+            for (var _lsi2 = 0; _lsi2 < _lsl.length; _lsi2++) {
+              if (_lampRowIsLight(_lsl[_lsi2])) { _lampListed = true; break; }
+            }
+          }
+          // …and the rows already placed in the groups this paint draws.
+          for (var _lck in categorized) {
+            if (_lampListed) break;
+            if (!Object.prototype.hasOwnProperty.call(categorized, _lck)) continue;
+            var _lcl = categorized[_lck] || [];
+            for (var _lci = 0; _lci < _lcl.length; _lci++) {
+              if (_lampRowIsLight(_lcl[_lci])) { _lampListed = true; break; }
+            }
+          }
+          if (!_lampListed) {
+            try {
+              var _lampGhosts = _normGearName(_lampRow.name);
+              var _lampPackedNow = _getPackedState() || {};
+              for (var _lgk in _lampPackedNow) {
+                if (!Object.prototype.hasOwnProperty.call(_lampPackedNow, _lgk)) continue;
+                if (_normGearName(_lgk) === _lampGhosts) { _lampListed = true; break; }
+              }
+            } catch (_) { /* unreadable pack: the list check above stands */ }
+          }
+          var _lampCat = 'Essentials';
+          if (!_lampListed && _isCategoryAllowed(_lampCat, draft)) {
+            _lampRow._name = _lampRow.name;
+            _lampRow.category = _lampCat;
+            // The tier mark is the checklist's own (✨), so the row reads as the
+            // recommendation it is rather than as gear the user chose.
+            if (!_lampRow._badge) {
+              try { _lampRow._badge = _tagItem(_lampRow, wxCtx) || _tierWord('RECOMMENDED'); }
+              catch (_) { _lampRow._badge = _tierWord('RECOMMENDED'); }
+            }
+            if (!categorized[_lampCat]) categorized[_lampCat] = [];
+            // A GEAR row, not a plan-owned extra: it is ticked and packed through
+            // the ordinary row write (a ghost placeholder, exactly what the
+            // advice card's ＋ used to write), so it must not enter the
+            // `_renderedExtra`/plan bookkeeping those rows go through.
+            categorized[_lampCat].push(_lampRow);
+          }
+        }
+      } catch (_) { /* the clock is best-effort: the pack renders without it */ }
+    }
     _publishDrawnExtras(_renderedExtra);
 
     var mustCount = 0, autoCount = 0;
