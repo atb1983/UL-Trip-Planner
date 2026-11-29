@@ -5130,6 +5130,32 @@ function _gpRunPackAll(names, opts) {
     var pnFacts = _planMealFacts[pn] || _planMealFacts[_normGearName(pn)] || {};
     ghostMeta[pn] = Object.assign({}, pnFacts, ghostMeta[pn] || {}, { src: 'plan' });
   }
+  // …and a caller need not REMEMBER to say which rows the plan authored: the
+  // pack already answers that per name (the plan's write record, a packed
+  // placeholder, the hydration name families). Every Pack All presses the same
+  // write, but only the plan band's own button and the shared bridge passed
+  // `planNames` — the Edit Pack modal's Pack All passes names alone, so a meal
+  // packed from there became an anonymous NOT-IN-CLOSET placeholder: it fell
+  // out of the plan band (7 rows became 4), lost its plan badge, and the band's
+  // "Unpack all" no longer reached it (user report 2026-11-29: "when I pack
+  // them all show fewer"). Authorship is asked HERE, for every name, so no
+  // caller can pack a plan row bare.
+  for (var authI = 0; authI < names.length; authI++) {
+    var authName = String(names[authI] || '');
+    if (!authName) continue;
+    if (ghostMeta[authName] && ghostMeta[authName].src === 'plan') continue;
+    var authNorm = '';
+    try { authNorm = _normGearName(authName); } catch (_) { authNorm = authName; }
+    var authored = false;
+    try {
+      authored = gearPackIsPlanRow(authName) === true
+        || gearPackIsHydrationPlanName(authName) === true
+        || !!(authNorm && _planMealFacts[authNorm]);
+    } catch (_) { authored = false; }
+    if (!authored) continue;
+    var authFacts = _planMealFacts[authName] || _planMealFacts[authNorm] || {};
+    ghostMeta[authName] = Object.assign({}, authFacts, ghostMeta[authName] || {}, { src: 'plan' });
+  }
   return gearPackChecklistMutation('packAll', { names: names, ghostMeta: ghostMeta }) || null;
 }
 

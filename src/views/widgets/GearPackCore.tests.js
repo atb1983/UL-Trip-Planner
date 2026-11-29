@@ -6745,6 +6745,43 @@ async function runTests() {
         + JSON.stringify(write['td_gear_checklist_trip']) + ')');
   });
 
+  // ── A bulk Pack All must not launder a plan row into the user's own ────────
+  // The plan band draws a row only while the pack calls it the plan's. Two of
+  // the three Pack All buttons hand over names alone (the Edit Pack modal's),
+  // so the row's authorship has to survive a write that never mentions it —
+  // otherwise the meal leaves the band, the band's count falls from 7 rows to 4
+  // and its Unpack all no longer reaches the row (user report 2026-11-29:
+  // "when I pack them all show fewer").
+  await tester.group('Pack All keeps a plan row in the plan band', (t) => {
+    const storage = { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', durationDays: 2 }) };
+    const api = buildCore({ storage }).api;
+    api.gearPackChecklistMutation('add', {
+      name: 'Miso Soup', category: 'Cook & Hydration', sub: 'Food', weight: 130,
+      src: 'plan', unpacked: true, ghost: true,
+    });
+    t.assert(api.gearPackIsPlanSectionRow('Miso Soup') === true,
+      'precondition: the planner\u2019s row is plan-owned');
+    // The row's own tick packs it and writes its placeholder, author included.
+    api.gearPackChecklistMutation('set', {
+      name: 'Miso Soup', packed: true, missing: true, inCloset: false,
+      weight: 130, category: 'Cook & Hydration', sub: 'Food', src: 'plan',
+    });
+    const before = (api._getGhostPacked() || {})['Miso Soup'] || {};
+    t.assert(before.src === 'plan', 'precondition: the placeholder names the plan');
+    // …and the Edit Pack modal's Pack All repacks it knowing only its facts.
+    api.gearPackChecklistMutation('packAll', {
+      names: ['Miso Soup'],
+      ghostMeta: { 'Miso Soup': { category: 'Cook & Hydration', weight: 130 } },
+    });
+    t.assert(api.gearPackIsPlanRow('Miso Soup') === true,
+      'a bulk pack that never said "plan" leaves the authorship record alone');
+    t.assert(api.gearPackIsPlanSectionRow('Miso Soup') === true,
+      'so the row stays in the band it was drawn in');
+    const ghost = (api._getGhostPacked() || {})['Miso Soup'] || {};
+    t.assert(ghost.src === 'plan',
+      'the rebuilt placeholder keeps its author (got ' + JSON.stringify(ghost.src) + ')');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }

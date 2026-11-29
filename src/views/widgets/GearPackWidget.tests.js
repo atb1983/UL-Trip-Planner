@@ -9993,6 +9993,26 @@ async function runTests() {
       'chip label is Same Subcategory');
   });
 
+  await tester.group('Every Pack All stamps a plan row as the plan\u2019s', (t) => {
+    // The Edit Pack modal's Pack All hands over names and the facts it can see
+    // (`missingList`), never `planNames` — so a meal packed from there was
+    // written as an anonymous NOT-IN-CLOSET placeholder: it left the plan band,
+    // the band's count fell from 7 rows to 4 and its Unpack all no longer
+    // reached it (user report 2026-11-29: "when I pack them all show fewer").
+    // The authorship is asked of the PACK, for every name, so no caller can
+    // pack a plan row bare.
+    const start = mjsSrc.indexOf('function _gpRunPackAll');
+    const end = mjsSrc.indexOf("return gearPackChecklistMutation('packAll'", start);
+    const body = start === -1 || end === -1 ? '' : mjsSrc.slice(start, end);
+    t.assert(body.length > 0, 'precondition: the one bulk-write builder is found');
+    t.assert(/for \(var authI = 0; authI < names\.length; authI\+\+\)/.test(body),
+      'the builder walks the names it was handed, not just the caller\u2019s plan map');
+    t.assert(/gearPackIsPlanRow\(authName\)[\s\S]{0,200}?gearPackIsHydrationPlanName\(authName\)[\s\S]{0,200}?_planMealFacts\[authNorm\]/.test(body),
+      'a name the plan wrote is recognised from the plan\u2019s record, its placeholder or its own facts');
+    t.assert(/ghostMeta\[authName\] = Object\.assign\(\{\}, authFacts, ghostMeta\[authName\] \|\| \{\}, \{ src: 'plan' \}\)/.test(body),
+      'and its placeholder is written with the plan as its author');
+  });
+
   await tester.group('Search field and its pills read as ONE control', (t) => {
     // User report (2026-11-29): the chips floated on a second row under the
     // input and read as unrelated controls. They are now a segmented group at
