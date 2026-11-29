@@ -2847,7 +2847,7 @@
           prefix: 'bpcw', unitSystem: 'kg', unit: 'kg',
           value: bpComfortKgVal !== null ? bpComfortKgVal : 10,
           min: BP_COMFORT_MIN_KG, max: BP_COMFORT_MAX_KG,
-          label: 'Comfort Weight', hideLabel: true, hidePresets: true, hideFooter: true, showTicks: true
+          label: _uiText('gear.edit.comfortWeight', 'Comfort weight'), hideLabel: true, hidePresets: true, hideFooter: true, showTicks: true
         })
       : '';
     // Capacity uses the SAME picker in its volume mode (user request: "make the
@@ -2859,7 +2859,7 @@
           prefix: 'bpca', unitSystem: 'l', unit: 'L',
           value: bpCapacityVal !== null ? bpCapacityVal : 40,
           min: BP_CAPACITY_MIN_L, max: BP_CAPACITY_MAX_L,
-          label: 'Capacity', hideLabel: true, hidePresets: true, hideFooter: true, showTicks: true
+          label: _uiText('gear.edit.capacity', 'Capacity'), hideLabel: true, hidePresets: true, hideFooter: true, showTicks: true
         })
       : '';
 
