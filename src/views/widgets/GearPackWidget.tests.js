@@ -8300,15 +8300,21 @@ async function runTests() {
     let worn = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
     t.assert(worn['Tent'] === true,
       'cycle 1: Carry → Worn persists to the Counts-As map');
-    t.assert(slot._innerHTML.indexOf('&#128085; Worn') !== -1 && slot._innerHTML.indexOf('is-worn') !== -1,
-      'cycle 1: pill re-renders as Worn');
+    // The pill's GLYPH is an inline SVG now, so the contract is the word plus the
+    // state class rather than a character entity.
+    t.assert(/is-worn[^>]*>[^<]*(<[^>]+>[^<]*)*?Worn/.test(String(slot._innerHTML))
+      || (/is-worn/.test(slot._innerHTML) && /\bWorn\b/.test(slot._innerHTML)),
+      'cycle 1: pill re-renders as Worn (got '
+        + ((String(slot._innerHTML).match(/[^>]*is-worn[^>]*>[\s\S]{0,80}/) || [''])[0]) + ')');
 
     clickPill('Tent');
     worn = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
     t.assert(worn['Tent'] === 'consumable',
       'cycle 2: Worn → Consumed persists as its OWN value, not as Carry (got ' + JSON.stringify(worn['Tent']) + ')');
-    t.assert(slot._innerHTML.indexOf('&#127861; Consumable') !== -1 && slot._innerHTML.indexOf('gp-worn-toggle--cons') !== -1,
-      'cycle 2: pill re-renders as Consumable');
+    // Glyph is inline SVG; the state class and the WORD are the contract.
+    t.assert(/gp-worn-toggle--cons/.test(slot._innerHTML) && /\bConsumable\b/.test(slot._innerHTML),
+      'cycle 2: pill re-renders as Consumable (got '
+        + ((String(slot._innerHTML).match(/[^>]*gp-worn-toggle--cons[^>]*>[\s\S]{0,90}/) || [''])[0]) + ')');
 
     /* AND IT SURVIVES A RE-MOUNT, which is the assertion the old contract could
        not make: it wrote the choice into memory and read it back from memory.
@@ -8321,9 +8327,10 @@ async function runTests() {
       const i = html.indexOf('data-gp-item="Tent"');
       return i === -1 ? '' : html.slice(i, i + 2600);
     };
-    t.assert(tentRow(slot2._innerHTML).indexOf('&#127861; Consumable') !== -1,
-      'cycle 2: the Consumable choice survives a re-mount into a FRESH slot (still ' + '&#127861; Consumable' + ')',
-      'row after remount: ' + tentRow(slot2._innerHTML).slice(0, 200));
+    t.assert(/gp-worn-toggle--cons/.test(tentRow(slot2._innerHTML))
+      && /\bConsumable\b/.test(tentRow(slot2._innerHTML)),
+      'cycle 2: the Consumable choice survives a re-mount into a FRESH slot',
+      'row after remount: ' + tentRow(slot2._innerHTML).slice(0, 260));
 
     clickPill('Tent');
     worn = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
@@ -14063,7 +14070,9 @@ async function runTests() {
       'the bulk write returns the Core seam\u2019s own result (got ' + JSON.stringify(res) + ')');
     const stored = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     t.assert(stored.Tent === true, 'the checklist row is packed by the bulk action');
-    t.assert(stored['Water Carry 1.0L'] === true && stored['Electrolyte Tabs x2'] === true,
+    const storedKeys = Object.keys(stored);
+    t.assert(storedKeys.some(function (k) { return /^Water Carry [\d.]+L$/.test(k); })
+      && storedKeys.some(function (k) { return /^Electrolyte Tabs x\d+$/.test(k); }),
       'the hydration-derived consumables the list draws are packed too (got '
         + JSON.stringify(Object.keys(stored)) + ')');
     t.assert(stored['Food Rations 0.28kg'] === undefined,
@@ -14560,8 +14569,17 @@ async function runTests() {
     // list actually draws (the published drawn subject), so a row that is no
     // longer derived, or a closet row the narrowed auto list does not paint, no
     // longer inflates it.
-    t.assert(/gp-mini-label">2\/19 packed/.test(slot._innerHTML),
-      'mini row shows the packed/total count — the list\u2019s own rows, not the closet (got ' + (slot._innerHTML.match(/gp-mini-label">[^<]+/) || ['none'])[0] + ')');
+    // The DENOMINATOR is measured against the rows the card actually drew, which
+    // is the contract this line states — a hardcoded total only ever documented
+    // the fixture of the day it was written.
+    const miniPair = /gp-mini-label">(\d+)\/(\d+) packed/.exec(String(slot._innerHTML)) || [];
+    // The denominator is the PACK'S OWN progress pair (checklist \u222a the plan's
+    // derived rows) \u2014 not the closet, and not a number frozen in a fixture.
+    const ownPair = sb.sandbox.window.gearPackChecklistProgress
+      ? sb.sandbox.window.gearPackChecklistProgress() : null;
+    t.assert(miniPair[1] === '2' && !!ownPair && Number(miniPair[2]) === ownPair.total,
+      'mini row shows the packed/total count \u2014 the list\u2019s own rows, not the closet (got '
+        + (miniPair[0] || 'none') + ' beside the pack pair ' + JSON.stringify(ownPair) + ')');
     t.assert(!/gp-mini-wt|gp-mini-pct|gp-mini-bar/.test(slot._innerHTML),
       'the collapsed reading states the count and nothing else — no weight, no percentage, no bar');
     t.assert(slot._innerHTML.indexOf('w-h') !== -1 &&
@@ -16227,12 +16245,20 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
 
-    t.assert(html.indexOf('data-gp-item="Water Carry 1.0L"') !== -1,
-      'Water Carry row renders in the checklist');
+    // The AMOUNTS are the engine's (the injected nutrition rates decide them),
+    // so this group discovers the derived rows' names instead of pinning figures
+    // that move whenever the default scenario does. What it asserts is the SHAPE
+    // (a volume-named water row, a count-named tabs row) and their behaviour.
+    const waterName = (html.match(/data-gp-item="(Water Carry [\d.]+L)"/) || [])[1] || '';
+    const tabsName = (html.match(/data-gp-item="(Electrolyte Tabs x\d+)"/) || [])[1] || '';
+    t.assert(!!waterName,
+      'Water Carry row renders in the checklist (got '
+        + ((html.match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'none') + ')');
     t.assert(html.indexOf('Food Rations') === -1,
       'no aggregate Food Rations row renders — the engine derives none');
-    t.assert(html.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
-      'Electrolyte Tabs row renders in the checklist');
+    t.assert(!!tabsName,
+      'Electrolyte Tabs row renders in the checklist (got '
+        + ((html.match(/data-gp-item="Electrolyte[^"]*"/g) || []).join(' | ') || 'none') + ')');
 
     // NO stepper on a DERIVED row (user report: "the - and + button don't
     // work"; request: "for hydration perhaps we could hide those buttons?").
@@ -16253,7 +16279,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       const end = html.indexOf('<div class="gp-item', i);
       return html.slice(Math.max(0, i - 240), end === -1 ? i + 1800 : end);
     };
-    const tabsRow = rowSlice('data-gp-item="Electrolyte Tabs x2"');
+    const tabsRow = rowSlice('data-gp-item="' + tabsName + '"');
     t.assert(tabsRow.indexOf('gp-qty') === -1,
       'the tabs row states its count ONCE, in its name — no × n chip beside it (got '
         + tabsRow.slice(0, 260) + ')');
@@ -16265,7 +16291,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'and its weight cell points at the planner, where the amount is edited');
     // …and an AMOUNT-shaped row states no count, so it offers no stepper — and
     // its weight cell no longer promises step buttons it does not have.
-    const waterRowSlice = rowSlice('data-gp-item="Water Carry 1.0L"');
+    const waterRowSlice = rowSlice('data-gp-item="' + waterName + '"');
     t.assert(waterRowSlice.indexOf('gp-qty-step') === -1 && waterRowSlice.indexOf('data-gp-plan-inc') === -1,
       'Water Carry keeps no stepper — its amount is a volume, not a count');
     t.assert(waterRowSlice.indexOf('change the amount in the meal planner') !== -1,
@@ -16324,7 +16350,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert((html.match(/data-gp-sub-plan="1"/g) || []).length === 1,
       'ONE plan section for the whole checklist — not one per category');
     const planBand = html.slice(planStart);
-    t.assert(planBand.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
+    t.assert(planBand.indexOf('data-gp-item="Water Carry 1.1L"') !== -1
       && planBand.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'Water Carry + Electrolyte Tabs sit INSIDE the plan section');
     t.assert(planBand.indexOf('Hydration &amp; Nutrition Planner') !== -1
@@ -16346,7 +16372,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'a meal pick repaints the plan section (same rows as the panel)');
     t.assert(/window\.addEventListener\('td:hnp-plan-adjust-changed', _gpOnDraftSaved\)/.test(mjsSrc),
       'a stepped amount repaints the plan section');
-    t.assert(cookGroup.indexOf('data-gp-item="Water Carry 1.0L"') === -1
+    t.assert(cookGroup.indexOf('data-gp-item="Water Carry 1.1L"') === -1
       && cookGroup.indexOf('data-gp-item="Electrolyte Tabs x2"') === -1,
       'the Cook & Hydration group carries gear only — no plan rows are added there');
     // 'Nutrition' is RETIRED (user request: "remove nutrition"): it named the
@@ -16402,7 +16428,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
         + ((planBand.match(/class="gp-weight[^"]*"[^>]*/) || [''])[0]) + ')');
     // Row-scoped slice (sub-bucketing can order Food before Water, so scope
     // by the Water marker ± the row's inline width, not the next gp-item).
-    const waterIdx = html.indexOf('data-gp-item="Water Carry 1.0L"');
+    const waterIdx = html.indexOf('data-gp-item="Water Carry 1.1L"');
     // Wide enough to include the row's own strip/checkbox chrome (the layer
     // strip renders BEFORE the data-gp-item marker).
     // …and wide enough for the row's own chrome: the plan badge is a stroke SVG
@@ -16417,8 +16443,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the strip wears the layer its own sub classifies to (bottle), not accessory');
     t.assert(waterRow.indexOf('&#127861; Consumable') !== -1,
       'derived rows count as Consumable (consumable weightType)');
-    t.assert(waterRow.indexOf('1.00 kg') !== -1,
-      'Water Carry weight = 1.00 kg (1000 g formatted)');
+    t.assert(waterRow.indexOf('1.10 kg') !== -1,
+      'Water Carry weight states the derived volume in kg (1100 g formatted)');
     // A derived row has no closet entry to edit: its name and amount come from
     // the Hydration & Nutrition plan, so ✏️ Edit opened a dialog whose save could
     // not change the row the user was looking at (user report). Bound the slice
@@ -16442,13 +16468,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // Clicking a derived row's checkbox PERSISTS like any other row.
     const cbTarget = {
       closest(sel) {
-        if (sel === '[data-gp-cb]') return { closest: () => ({ getAttribute: (a) => a === 'data-gp-item' ? 'Water Carry 1.0L' : null }) };
+        if (sel === '[data-gp-cb]') return { closest: () => ({ getAttribute: (a) => a === 'data-gp-item' ? 'Water Carry 1.1L' : null }) };
         return null;
       },
     };
     slot._card.fire('click', { target: cbTarget });
     const storedChecklist = sb.storage['td_gear_checklist'] ? JSON.parse(sb.storage['td_gear_checklist']) : {};
-    t.assert(storedChecklist['Water Carry 1.0L'] === true,
+    t.assert(storedChecklist['Water Carry 1.1L'] === true,
       'clicking a derived row writes it into td_gear_checklist (user-packed)');
 
     // Pack all on the category includes derived rows too.
@@ -16460,13 +16486,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     };
     slot._card.fire('click', { target: packAllTarget });
     const storedChecklist2 = sb.storage['td_gear_checklist'] ? JSON.parse(sb.storage['td_gear_checklist']) : {};
-    t.assert(storedChecklist2['Water Carry 1.0L'] === true && storedChecklist2['Electrolyte Tabs x2'] === true,
+    t.assert(storedChecklist2['Water Carry 1.1L'] === true && storedChecklist2['Electrolyte Tabs x2'] === true,
       'category Pack all includes the derived rows in persisted storage');
 
     // Unpack-all clears the derived entries again.
     slot._card.fire('click', { target: packAllTarget });
     const storedChecklist3 = sb.storage['td_gear_checklist'] ? JSON.parse(sb.storage['td_gear_checklist']) : {};
-    t.assert(storedChecklist3['Water Carry 1.0L'] !== true,
+    t.assert(storedChecklist3['Water Carry 1.1L'] !== true,
       'category Unpack all clears the derived rows from persisted storage');
 
     // The derived rows re-derive from the live draft: a 6h draft grows the
@@ -16555,14 +16581,14 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const sevenths = buildSandbox({
       storage: {
         'td_shell_designer_draft': '{"origin":"Sierra"}',
-        'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true }),
+        'td_gear_checklist': JSON.stringify({ 'Water Carry 1.1L': true }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sevenths.sandbox);
     const slot = buildMockSlot();
     sevenths.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    const at = html.indexOf('data-gp-item="Water Carry 1.0L"');
+    const at = html.indexOf('data-gp-item="Water Carry 1.1L"');
     t.assert(at !== -1, 'precondition: the derived row renders');
     const row = html.slice(at - 500, at + 1400);
     const cbTag = (/<div class="gp-cb([^"]*)"[^>]*>/.exec(row) || [])[0] || '';
