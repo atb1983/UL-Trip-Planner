@@ -3737,34 +3737,35 @@ function _ghostRow(name, entry) {
     if (!total) return;
     var shown = 0;
     for (var ri = 0; ri < r.length && shown < 3; ri++, shown++) {
-      window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.removedFromPack', '🗑️ Removed from the pack')) || '🗑️ Removed from the pack'), {
+      window.globalShowToast(_t('widget.gearpack.toast.removedFromPack', '🗑️ Removed from the pack'), {
         message: r[ri] + ' was deleted from your gear closet, so its packed row was removed too.',
         variant: 'info'
       });
     }
     for (var wi = 0; wi < w.length && shown < 3; wi++, shown++) {
-      window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.weightUpdated', '⚖️ Weight updated')) || '⚖️ Weight updated'), {
+      window.globalShowToast(_t('widget.gearpack.toast.weightUpdated', '⚖️ Weight updated'), {
         message: w[wi].name + ' now weighs ' + _fmtWt(w[wi].newWt) + ' in your closet (was ' + _fmtWt(w[wi].oldWt) + ')',
         variant: 'info'
       });
     }
     for (var fi = 0; fi < f.length && shown < 3; fi++, shown++) {
-      window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.betterFit', '🎐 Better fit found')) || '🎐 Better fit found'), {
+      window.globalShowToast(_t('widget.gearpack.toast.betterFit', '🎐 Better fit found'), {
         message: f[fi].alt + ' (' + _fmtWt(f[fi].altWt) + ') is a lighter ' + f[fi].layerLabel +
           ' than ' + f[fi].packed + ' (' + _fmtWt(f[fi].packedWt) + ')',
         variant: 'success'
       });
     }
     for (var gi = 0; gi < g.length && shown < 3; gi++, shown++) {
-      window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.nowInCloset', '🎐 Now in your closet')) || '🎐 Now in your closet'), {
-        message: ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.nowInClosetMsg', '{name} was packed for speed and is now in your gear closet.', { name: g[gi] })) || (g[gi] + ' was packed for speed and is now in your gear closet.')).replace('{name}', String(g[gi] || '')),
+      window.globalShowToast(_t('widget.gearpack.toast.nowInCloset', '🎐 Now in your closet'), {
+        message: _t('widget.gearpack.toast.nowInClosetMsg', '{name} was packed for speed and is now in your gear closet.').replace('{name}', String(g[gi] || '')),
         variant: 'success'
       });
     }
     if (total > shown) {
       var rest = total - shown;
-      window.globalShowToast(((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.closetChanged', '🧪 Gear closet changed')) || '🧪 Gear closet changed'), {
-        message: rest === 1 ? ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.closetChangedOne', '1 more item changed — review the Gear Pack.')) || '1 more item changed — review the Gear Pack.') : ((typeof window !== 'undefined' && window.globalT && window.globalT('widget.gearpack.toast.closetChangedMany', '{count} more items changed — review the Gear Pack.', { count: rest })) || (rest + ' more items changed — review the Gear Pack.')).replace('{count}', String(rest)),
+      window.globalShowToast(_t('widget.gearpack.toast.closetChanged', '🧪 Gear closet changed'), {
+        message: rest === 1 ? _t('widget.gearpack.toast.closetChangedOne', '1 more item changed — review the Gear Pack.')
+          : _t('widget.gearpack.toast.closetChangedMany', '{count} more items changed — review the Gear Pack.').replace('{count}', String(rest)),
         variant: 'info'
       });
     }
@@ -6730,8 +6731,12 @@ function _scanTripTemps(dayArr, draft) {
     var gk = _gk();
     var arr = Array.isArray(keys) && keys.length ? keys : ['any'];
     if (arr.indexOf('any') !== -1) {
-      try { if (typeof window !== 'undefined' && window.globalT) return window.globalT('widget.gearpack.anyTemp', 'Any temp'); } catch (_) {}
-      return 'Any temp';
+      // `_t`, not `globalT(key, fallback)`: the shell's resolver hands back the
+      // KEY when a locale is missing it, and a truthy key sails past `||` — the
+      // detail popover printed `widget.gearpack.anyTemp` where it meant "Any
+      // temp". `_t` rejects a result equal to the key and reads the dictionary
+      // directly.
+      return _t('widget.gearpack.anyTemp', 'Any temp');
     }
     var labels = [];
     for (var i = 0; i < arr.length; i++) {
