@@ -98,7 +98,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -1239,7 +1239,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     if (!d) return '&plusmn;0g';
     var abs = Math.abs(d);
     var label = abs >= 1000 ? (abs / 1000).toFixed(2) + ' kg' : Math.round(abs) + ' g';
-    return (d > 0 ? '+' + label + ' heavier' : '-' + label + ' saved');
+    var savedTxt = (typeof window !== 'undefined' && window.globalT) ? window.globalT('widget.gearSwap.saved', 'saved') : 'saved';
+    var heavierTxt = (typeof window !== 'undefined' && window.globalT) ? window.globalT('widget.gearSwap.heavier', 'heavier') : 'heavier';
+    return (d > 0 ? '+' + label + ' ' + heavierTxt : '-' + label + ' ' + savedTxt);
   }
 
   function _findFilteredItem(name, filtered) {
@@ -1409,7 +1411,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var t = it && (it.bestForTemp != null ? it.bestForTemp : (it.temp || ''));
     var any = !t || String(t).toLowerCase().indexOf('any') !== -1;
     if (any) {
-      return { label: 'Any', icon: '🌤️', bg: 'rgba(148,163,184,0.10)', bd: 'rgba(148,163,184,0.25)', tx: '#94a3b8' };
+      var _anyLbl = (typeof window !== 'undefined' && window.globalT) ? window.globalT('widget.gearSwap.anyTemp', 'Any') : 'Any';
+      return { label: _anyLbl, icon: '🌤️', bg: 'rgba(148,163,184,0.10)', bd: 'rgba(148,163,184,0.25)', tx: '#94a3b8' };
     }
     var raw = String(t).split(';')[0].split(',')[0].trim();
     var gk = (typeof window !== 'undefined') ? window.GearKit : null;
@@ -1600,7 +1603,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var badge = ov.querySelector('[data-gp-delta-badge]');
       if (badge) badge.className = 'gp-delta ' + cls;
       var deltaVal = ov.querySelector('[data-gp-delta-val]');
-      if (deltaVal) deltaVal.textContent = (d < 0 ? '\u2212' : '+') + _gpDeltaLabel(d) + (d === 0 ? '' : (d < 0 ? ' saved' : ' heavier'));
+      if (deltaVal) deltaVal.textContent = (d < 0 ? '\u2212' : '+') + _gpDeltaLabel(d) + (d === 0 ? '' : (d < 0 ? ' ' + _tGp('widget.gearSwap.saved', 'saved') : ' ' + _tGp('widget.gearSwap.heavier', 'heavier')));
       var applyBtn = ov.querySelector('[data-gp-apply]');
       if (applyBtn) applyBtn.disabled = false;
     } catch (_) {}
@@ -1642,11 +1645,39 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var micros = '';
       if (inPack) micros += '<span class="gp-micro packed">' + _esc(_tGp('widget.gearpack.inPack', 'IN PACK')) + '</span>';
       if (it === lightest) micros += '<span class="gp-micro best"><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg></span> ' + _esc(_tGp('widget.gearpack.lightest', 'LIGHTEST')) + '</span>';
-      var picked = !!( _gpPicked && _gpPicked.name === it.name);
+      var picked = !!(_gpPicked && _gpPicked.name === it.name);
+      var _catCell = '';
+      if (!hideCatCol) {
+        var _cCat = it.category || '';
+        var _cKey = _cCat;
+        try { _cKey = (typeof _catKey === 'function') ? (_catKey(_cCat) || _cCat) : _cCat; } catch (_) { _cKey = _cCat; }
+        var _cCatLbl = _cCat;
+        try { _cCatLbl = (typeof _catLabel === 'function') ? (_catLabel(_cKey) || _cCat) : _cCat; } catch (_) { _cCatLbl = _cCat; }
+        var _cCatIco = '';
+        try {
+          var _tx2 = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+          _cCatIco = _tx2 && typeof _tx2.iconSvg === 'function' ? (_tx2.iconSvg(_cKey) || '') : ((typeof _catIcon === 'function' ? _catIcon(_cKey) : '') || '');
+        } catch (_) { _cCatIco = ''; }
+        var _cSubRaw = it.subcategory ? String(it.subcategory) : '';
+        var _cSubTok = _cSubRaw;
+        if (_cSubTok.indexOf('>') !== -1) { var _sp = _cSubTok.split('>'); _cSubTok = _sp[_sp.length - 1].trim(); }
+        var _cSubLbl = _cSubTok;
+        try { _cSubLbl = _cSubTok ? _subDisplayLabel(_cSubTok) : ''; } catch (_) { _cSubLbl = _cSubTok; }
+        var _cSubIco = '';
+        try {
+          var _tx3 = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+          _cSubIco = (_cSubTok && _tx3 && typeof _tx3.subIconSvg === 'function') ? (_tx3.subIconSvg(_cKey, _cSubTok) || '') : '';
+        } catch (_) { _cSubIco = ''; }
+        var _icoStyle = 'style="width:12px;height:12px;vertical-align:-2px;flex-shrink:0;" ';
+        if (_cCatIco) _cCatIco = _cCatIco.replace('<svg ', '<svg ' + _icoStyle);
+        if (_cSubIco) _cSubIco = _cSubIco.replace('<svg ', '<svg ' + _icoStyle);
+        _catCell = '<td class="gp-cell-cat"><span class="gp-cell-cat-main">' + (_cCatIco ? _cCatIco + ' ' : '') + _esc(_cCatLbl) + '</span>' +
+          (_cSubLbl ? '<span class="gp-cell-cat-sub"> \u00B7 ' + (_cSubIco ? _cSubIco + ' ' : '') + _esc(_cSubLbl) + '</span>' : '') + '</td>';
+      }
       h += '<tr class="gp-row' + (inPack ? ' dim' : '') + (picked ? ' picked' : '') + '" data-gp-pick="1" data-gp-pick-name="' + _esc(it.name) + '" data-gp-pick-cat="' + _esc(it.category || '') + '" data-gp-pick-wt="' + _gpGrams(it.weight) + '" data-gp-pick-tempwarn="' + (it.tempWarn ? '1' : '0') + '">' +
         '<td><div class="gp-cell-item"><span class="thumb">' + (it.icon || '\uD83D\uDCE6') + '</span>' +
           '<span class="nm">' + (it.brand ? '<span class="brand">' + _esc(it.brand) + '</span>' : '') + '<span class="name">' + _esc(it.name) + ' ' + micros + '</span></span></div></td>' +
-        (hideCatCol ? '' : '<td class="gp-cell-cat">' + _esc(it.category || '') + (it.subcategory ? ' \u00B7 ' + _esc(it.subcategory) : '') + '</td>') +
+        _catCell +
         '<td class="gp-cell-temp"><span class="gp-temp" style="background:' + tInfo.bg + ';border:1px solid ' + tInfo.bd + ';color:' + tInfo.tx + ';">' + tInfo.icon + ' ' + tInfo.label + '</span>' + warnPill + '</td>' +
         '<td class="gp-cell-wt">' + (it === lightest ? '<span class="feather" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 4c-5 0-9 3-11 8l-2 5 5-2c5-2 8-6 8-11z"></path><path d="M7 17 4 20"></path><path d="M10 14h4"></path></svg></span>' : '') + _fmtWt(_gpGrams(it.weight)) + '</td>' +
         '<td class="gp-cell-delta ' + dCls + '"><span class="d-arrow">' + dArrow + '</span> ' + (d < 0 ? '\u2212' : '+') + _gpDeltaLabel(d) + '</td>' +
@@ -1949,7 +1980,21 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // Same grams reader as the candidates, so the ±delta is a real number even
     // when the pack row's weight arrived as a display string.
     _gpSourceWt = _gpGrams(item.weight);
-    _gpSourceSub = _subCaption(item) || ((item && item.subcategory) ? String(item.subcategory) : '');
+    _gpSourceCat = (item && item.category) || '';
+    // Resolve source sub the SAME way rows/popovers do: role-aware (_rowSub +
+    // _roleCaption) so a neck gaiter resolves to Neck, not a stale stored "Head"
+    // token. Keep _gpSourceSub as canonical token for filter/chip logic; render
+    // translated display.
+    var _canonSubs = [];
+    try {
+      var _tx = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null;
+      if (_tx && typeof _tx.subs === 'function') _canonSubs = _tx.subs(_gpSourceCat) || [];
+    } catch (_) { _canonSubs = []; }
+    var _roleSub = null;
+    try { _roleSub = _rowSub(item, !item || !!item._ghost || !!item._isMissing, _canonSubs); } catch (_) { _roleSub = null; }
+    var _roleSubTxt = '';
+    try { _roleSubTxt = _roleCaption(item, _layer(item), _roleSub) || ''; } catch (_) { _roleSubTxt = ''; }
+    _gpSourceSub = _roleSubTxt || _subCaption(item) || ((item && item.subcategory) ? String(item.subcategory) : '');
     // A row the pack SYNTHESIZED (a recommendation, not a closet record) has no
     // subcategory, so the subcategory chip had nothing to match and stayed ON
     // while every candidate passed (user report 2026-11-24: "the filter by
@@ -1962,13 +2007,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         for (var _ci = 0; _ci < _closetAll.length; _ci++) {
           var _cand = _closetAll[_ci];
           if (_cand && _normGearName(_cand.name || _cand.item || '') === _srcKey) {
-            _gpSourceSub = _subCaption(_cand) || String(_cand.subcategory || '');
+            var _cRoleSub = null;
+            try { _cRoleSub = _rowSub(_cand, false, _canonSubs); } catch (_) { _cRoleSub = null; }
+            var _cRoleTxt = '';
+            try { _cRoleTxt = _roleCaption(_cand, _layer(_cand), _cRoleSub) || ''; } catch (_) { _cRoleTxt = ''; }
+            _gpSourceSub = _cRoleTxt || _subCaption(_cand) || String(_cand.subcategory || '');
             break;
           }
         }
       } catch (_) {}
     }
-    _gpSourceCat = (item && item.category) || '';
     // `tempMin` is the third spelling of the same fact (`nightTemp` /
     // `tempLow` are the others), and the ⚠ pill is driven by this value — so all
     // three resolve here rather than leaving the drawer cold-aware for two
@@ -1985,7 +2033,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         var _wtLabel = (item._estWeight ? '~' : '') + _fmtWt(_gpSourceWt);
         var _catLabelTxt = '';
         try { _catLabelTxt = _catLabel(_gpSourceCat) || _gpSourceCat || ''; } catch (_) { _catLabelTxt = _gpSourceCat || ''; }
-        curMeta.textContent = _wtLabel + ' \u00B7 ' + (_gpSourceSub || _catLabelTxt || 'Gear');
+        var _subLabelTxt = '';
+        try { _subLabelTxt = _gpSourceSub ? _subDisplayLabel(_gpSourceSub) : ''; } catch (_) { _subLabelTxt = _gpSourceSub || ''; }
+        curMeta.textContent = _wtLabel + ' \u00B7 ' + (_subLabelTxt || _catLabelTxt || _tGp('widget.gearpack.gear', 'Gear'));
       }
       var selVal = ov.querySelector('[data-gp-sel-val]');
       if (selVal) { selVal.textContent = '\u2014'; selVal.className = 'gp-cc-val ph'; }
