@@ -2445,7 +2445,9 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // change, so the position is stable in both directions.
           subBuckets[mSub].rows.push({
             k: _normGearName(match ? (match.name || match.item || m._name) : m._name) || _esc(m._name),
-            html: mRowHtml
+            html: mRowHtml,
+            missing: !match,
+            disp: _normGearName(String(mDispName || m._name || ''))
           });
           subBuckets[mSub].missingN++;
         } else {
@@ -2788,7 +2790,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           if (isPacked) planPackedN++;
         } else if (gSub) {
           if (!subBuckets[gSub]) subBuckets[gSub] = { rows: [], missingN: 0, itemsN: 0 };
-          subBuckets[gSub].rows.push({ k: _normGearName(g._name) || _esc(g._name), html: gRowHtml });
+          subBuckets[gSub].rows.push({ k: _normGearName(g._name) || _esc(g._name), html: gRowHtml, missing: false, disp: _normGearName(String(gDispName || g._name || '')) });
           subBuckets[gSub].itemsN++;
         } else {
           flatRows += gRowHtml;
@@ -2818,12 +2820,41 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           var sLabel = canonSubs[ss];
           var bucket = subBuckets[sLabel];
           if (bucket && bucket.rows && bucket.rows.length) {
+            // Dedupe: a missing rec and an owned item can represent the same
+            // thing under different names (e.g. "Buff / Neck Gaiter" vs "Braga
+            // de cuello"). Keep non-missing over missing; drop missing rows whose
+            // normalized display name matches an owned row.
+            var _ownedKeys = {};
+            var _ownedDisps = {};
+            for (var _di = 0; _di < bucket.rows.length; _di++) {
+              var _dr = bucket.rows[_di];
+              if (!_dr || _dr.missing) continue;
+              if (_dr.k) _ownedKeys[_dr.k] = true;
+              if (_dr.disp) _ownedDisps[_dr.disp] = true;
+            }
+            var _seenKeys = {};
+            var _deduped = [];
+            for (var _dj = 0; _dj < bucket.rows.length; _dj++) {
+              var _dr2 = bucket.rows[_dj];
+              if (!_dr2) continue;
+              if (_dr2.missing && _dr2.disp && _ownedDisps[_dr2.disp]) continue;
+              if (_dr2.missing && _dr2.k && _ownedKeys[_dr2.k]) continue;
+              if (_dr2.k && _seenKeys[_dr2.k]) {
+                // same key: prefer non-missing
+                if (!_dr2.missing) {
+                  for (var _dk = 0; _dk < _deduped.length; _dk++) { if (_deduped[_dk].k === _dr2.k) { _deduped[_dk] = _dr2; break; } }
+                }
+                continue;
+              }
+              if (_dr2.k) _seenKeys[_dr2.k] = true;
+              _deduped.push(_dr2);
+            }
             // ONE order for a subcategory, independent of packed state: the rows
             // are sorted by name rather than "recommendations first, owned after",
             // because that split is exactly what let a packed row jump position.
             // `sort` is stable, so two rows that normalize to one name keep the
             // order they were pushed in.
-            var ordered = bucket.rows.slice().sort(function (a, b) {
+            var ordered = _deduped.slice().sort(function (a, b) {
               return String(a.k).localeCompare(String(b.k));
             });
             html += '<div class="gp-sub-sec" data-gp-sub="' + _esc(sLabel) + '">' +
