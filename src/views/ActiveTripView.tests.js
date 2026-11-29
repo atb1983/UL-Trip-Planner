@@ -26703,6 +26703,18 @@ tester.group('Group 45-C — the collapsed sidebar tab names the panel it reveal
     'it asks the dict for the panel it is about to reveal');
   tester.assert(fnSrc.indexOf('removeAttribute') !== -1 && fnSrc.indexOf('textContent') !== -1,
     'it drops data-i18n and then writes the label');
+  // THE LABEL IS IN THE READER'S LANGUAGE (user report 2026-11-29: the tab said
+  // "Briefing" on a Spanish sidebar). The old write required the raw dict entry
+  // to be a STRING, but every entry is an {en, es} pair — so it never matched and
+  // fell through to the title-cased English panel id. It now resolves through the
+  // ONE locale-aware helper and rebinds data-i18n to the panel's own key, so a
+  // locale flip re-translates instead of leaving the old language behind.
+  tester.assert(fnSrc.indexOf('_atT(key, fallback)') !== -1,
+    'the tab label resolves through the locale-aware helper');
+  tester.assert(fnSrc.indexOf("typeof window.i18nDict[key] === 'string'") === -1,
+    'no branch asks the locale-pair entry to be a bare string');
+  tester.assert(/setAttribute\('data-i18n', key\)/.test(fnSrc),
+    'and the label stays bound to the panel key it was written from');
   // …and the Summary panel has a name in BOTH locales, so a Spanish sidebar reads
   // "Resumen" rather than an English panel id title-cased.
   const sideDictText = fs.readFileSync(__dirname + '/../../js/i18n-dict.mjs', 'utf8');

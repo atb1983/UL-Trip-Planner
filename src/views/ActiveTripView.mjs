@@ -7658,16 +7658,27 @@ function atSetSideTabLabel(canvas, panelName) {
   if (!canvas || !panelName) return;
   var span = canvas.querySelector('#at-side-expand-tab [data-at-side-tab-label]');
   if (!span) return;
-  var label = null;
+  var key = 'at.sidebar.' + panelName;
+  // Does the dict have a NAME for this panel? Presence is asked of the ENTRY, not
+  // of a string: every entry is a `{en, es}` pair, so the old
+  // `typeof … === 'string'` test was false for every real key and the tab fell
+  // through to the title-cased panel id — an English "Briefing" over a Spanish
+  // column (user report 2026-11-29).
+  var hasKey = false;
+  try { hasKey = !!(window.i18nDict && window.i18nDict[key]); } catch (_) { hasKey = false; }
+  var fallback = String(panelName).replace(/-/g, ' ');
+  fallback = fallback.charAt(0).toUpperCase() + fallback.slice(1);
+  // Resolved in the READER'S LOCALE through the one helper every other AT string
+  // uses, so a Spanish sidebar reads "Informe" and an English one "Briefing".
+  var label = hasKey ? _atT(key, fallback) : fallback;
   try {
-    if (typeof window !== 'undefined' && window.i18nDict
-        && typeof window.i18nDict['at.sidebar.' + panelName] === 'string') {
-      label = window.i18nDict['at.sidebar.' + panelName];
-    }
-  } catch (_) { /* no dict — the readable fallback below still names the panel */ }
-  if (!label) label = String(panelName).replace(/-/g, ' ');
-  label = label.charAt(0).toUpperCase() + label.slice(1);
-  try { span.removeAttribute('data-i18n'); } catch (_) {}
+    // Bound to the PANEL's own key — not deleted outright — so a locale flip
+    // re-translates the tab instead of leaving the previous language behind. The
+    // static `at.sidebar.previewTab` it shipped with is the one thing that must
+    // not come back, and it cannot: the attribute now names this path's key.
+    if (hasKey) span.setAttribute('data-i18n', key);
+    else span.removeAttribute('data-i18n');
+  } catch (_) { /* attribute work is best-effort — the text below still lands */ }
   span.textContent = label;
 }
 

@@ -11573,6 +11573,13 @@ const TD_ATTR_BRIDGE_DICT = {
     // 2026-11). atSetSideTabLabel rewrites it per mounted panel from here on.
     'at.sidebar.previewTab': 'Briefing',
     'at.sidebar.summary': 'Summary',
+    // The other panels this column can land on. atSetSideTabLabel resolves the
+    // expanded tab's label through `at.sidebar.<panel>`, so a panel with no key
+    // here would name itself in English whatever the locale (user report
+    // 2026-11-29: the tab read "Briefing" on a Spanish sidebar).
+    'at.sidebar.gear': 'Gear',
+    'at.sidebar.journal': 'Journal',
+    'at.sidebar.activetrip': 'Active trip',
     'at.nav.tripStarted': '🔒 Trip started',
     'at.nav.tripStartedTitle': 'Trip has started — the itinerary is locked',
     'at.nav.tripStartedAria': 'Trip has started — editing is locked',
@@ -23839,6 +23846,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.sidebar.briefing': 'Informe',
     'at.sidebar.previewTab': 'Informe',
     'at.sidebar.summary': 'Resumen',
+    'at.sidebar.gear': 'Equipo',
+    'at.sidebar.journal': 'Diario',
+    'at.sidebar.activetrip': 'Viaje activo',
     'at.nav.tripStarted': '🔒 Viaje iniciado',
     'at.nav.tripStartedTitle': 'El viaje ha comenzado — el itinerario está bloqueado',
     'at.nav.tripStartedAria': 'El viaje ha comenzado — la edición está bloqueada',
