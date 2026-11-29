@@ -4991,8 +4991,13 @@ async function runTests() {
         'td_gear_checklist': JSON.stringify({}),
         'mission_deployed_at': String(stamp),
         'td_hnp_frozen_plan': JSON.stringify({
-          // `v: 3` = the current snapshot shape (the whole plan).
-          v: 3, deployStamp: stamp, at: stamp,
+          // `v` is the snapshot SHAPE version (`FROZEN_PLAN_VERSION` in
+          // HydrationScenario.mjs). A fixture pinned to an older number was not a
+          // stale copy of a plan — it was a plan the app DISCARDS on read
+          // (frozenTripResult refuses a shape it cannot trust), so the group was
+          // measuring the trip's re-derived plan (2 days, 6.7 L) while asserting
+          // the snapshot's 0.9 L. Keep this in step with the constant.
+          v: 5, deployStamp: stamp, at: stamp,
           result: { humanWater: 0.9, totalWater: 1.1, electrolytes: 3, foodKg: 0.31 },
         }),
       }, TRIP_WEATHER),
@@ -5040,7 +5045,7 @@ async function runTests() {
           // The trip\u2019s snapshot, and the engine re-deriving SMALLER figures
           // from the day it now sees: the mismatch the report was made of.
           'td_hnp_frozen_plan': JSON.stringify({
-            v: 3, deployStamp: stamp, at: stamp,
+            v: 5, deployStamp: stamp, at: stamp,
             // `splitConsumables` derives the pets' share as the remainder, and
             // `humanFoodKg` is the people's part of `foodKg`.
             result: { humanWater: 0.3, totalWater: 0.4, electrolytes: 1, foodKg: 0.02, humanFoodKg: 0.01 },
@@ -16634,7 +16639,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
         // strategy rule is phase-gated now).
         'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active', packedComplete: false }),
         'td_hnp_frozen_plan': JSON.stringify({
-          v: 3, deployStamp: 1700000000000,
+          v: 5, deployStamp: 1700000000000,
           result: {
             totalWater: 1.1, humanWater: 1.1, electrolytes: 2, foodKg: 0.2,
             humanFoodKg: 0.2, totalCalories: 600, humanCalories: 600,
@@ -16733,7 +16738,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
         'td_gear_checklist': JSON.stringify({}),
         'mission_deployed_at': String(stamp),
         'td_hnp_frozen_plan': JSON.stringify({
-          v: 3, deployStamp: stamp, at: stamp,
+          v: 5, deployStamp: stamp, at: stamp,
           result: { humanWater: 4.4, totalWater: 4.4, electrolytes: 6, foodKg: 0.8 },
         }),
         'td_hnp_plan_adjust': JSON.stringify({ 'trip:1': { water: 1.1 } }),
@@ -16997,7 +17002,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'td_gear_pack_strategy': 'recommended',
       'mission_deployed_at': '1700000000000',
       'td_hnp_frozen_plan': JSON.stringify({
-        v: 3, deployStamp: 1700000000000,
+        v: 5, deployStamp: 1700000000000,
         result: {
           totalWater: 1.1, humanWater: 1.1, electrolytes: 2, foodKg: 0.2,
           humanFoodKg: 0.2, totalCalories: 600, humanCalories: 600,
