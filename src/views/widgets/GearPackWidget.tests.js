@@ -4740,9 +4740,11 @@ async function runTests() {
       const count = /<span class="tab-count">(\d+)<\/span>/.exec(m[2]);
       if (count) tabCounts[m[1]] = Number(count[1]);
     }
-    for (const m of html.matchAll(/data-gp-cat="([^"]*)"[\s\S]*?<span class="gp-gcount[^"]*">(\d+) packed · (\d+) left</g)) {
+    for (const m of html.matchAll(/data-gp-cat="([^"]*)"[\s\S]*?<span class="gp-gcount[^"]*">(?:(\d+) left|all packed)</g)) {
       const cat = m[1];
-      const left = Number(m[3]);
+      // The header states ONE number now (what is left), so a fully packed group
+      // reads "all packed" and contributes 0 — the tab still counts rows left.
+      const left = m[2] == null ? 0 : Number(m[2]);
       t.assert(tabCounts[cat] === left,
         `${cat}: tab (${tabCounts[cat]}) equals the group header's "left" (${left})`);
     }
@@ -7560,8 +7562,8 @@ async function runTests() {
         'Pack all packed the recommendation row "' + recName + '" (checklist or ghost)');
     }
     const recAfter = groupHtml(slot._innerHTML, 'Clothing');
-    t.assert(recAfter.indexOf('data-gp-missing=') === -1 && recAfter.indexOf('0 left') !== -1,
-      'no recommendation row is left unpacked after Pack all (counter reads 0 left)');
+    t.assert(recAfter.indexOf('data-gp-missing=') === -1 && recAfter.indexOf('all packed') !== -1,
+      'no recommendation row is left unpacked after Pack all (counter reads "all packed")');
     t.assert(recAfter.indexOf('Unpack all') !== -1,
       'the button now offers Unpack all, so its label and its counter agree');
   });
@@ -8041,8 +8043,8 @@ async function runTests() {
     const slotPartial = buildMockSlot();
     sbPartial.sandbox.window.mountGearPackWidget(slotPartial);
     g = catGcount(slotPartial._innerHTML, 'Clothing');
-    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === '1 packed \u00b7 0 left',
-      'the whole listed category packed → GREEN "1 packed · 0 left" (got ' + JSON.stringify(g) + ')');
+    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === 'all packed',
+      'the whole listed category packed → GREEN "all packed" (got ' + JSON.stringify(g) + ')');
     g = catGcount(slotPartial._innerHTML, 'Essentials');
     t.assert(g && g.cls === '' && g.text === '0 items',
       'a category with nothing in the pack keeps the zero-row badge (got ' + JSON.stringify(g) + ')');
@@ -8059,10 +8061,10 @@ async function runTests() {
     const slotFull = buildMockSlot();
     sbFull.sandbox.window.mountGearPackWidget(slotFull);
     g = catGcount(slotFull._innerHTML, 'Clothing');
-    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === '2 packed \u00b7 0 left',
-      'fully packed category → GREEN "2 packed · 0 left" (got ' + JSON.stringify(g) + ')');
+    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === 'all packed',
+      'fully packed category → GREEN "all packed" (got ' + JSON.stringify(g) + ')');
     g = catGcount(slotFull._innerHTML, 'Essentials');
-    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === '1 packed \u00b7 0 left',
+    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === 'all packed',
       'fully packed Essentials → GREEN too (got ' + JSON.stringify(g) + ')');
 
     // Recommended mode + cold draft: REQUIRED essentials stay missing → the
@@ -8084,8 +8086,8 @@ async function runTests() {
     const slotReq = buildMockSlot();
     sbReq.sandbox.window.mountGearPackWidget(slotReq);
     g = catGcount(slotReq._innerHTML, 'Clothing');
-    t.assert(g && g.cls.indexOf('is-red') !== -1 && /^2 packed \u00b7 [0-9]+ left$/.test(g.text || ''),
-      'required items missing → badge RED with packed/left counts (got ' + JSON.stringify(g) + ')');
+    t.assert(g && g.cls.indexOf('is-red') !== -1 && /^[0-9]+ left$/.test(g.text || ''),
+      'required items missing → badge RED stating only what is LEFT (got ' + JSON.stringify(g) + ')');
   });
 
   await tester.group('Counts-as pill: Carry / Worn / Consumable per item (user request)', (t) => {
@@ -8111,12 +8113,16 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
-    t.assert(html.indexOf('&#127890; Carry') !== -1 && html.indexOf('gp-worn-toggle--carry') !== -1,
-      'carry item shows the 🎒 Carry pill (cyan tint)');
-    t.assert(html.indexOf('&#128085; Worn') !== -1 && html.indexOf('gp-worn-toggle is-worn') !== -1,
-      'worn item shows the 👕 Worn pill (slate tint)');
-    t.assert(html.indexOf('&#127861; Consumable') !== -1 && html.indexOf('gp-worn-toggle--cons') !== -1,
-      'consumable shows the 🍵 Consumable pill (amber tint) — non-wearable rows get the pill too');
+    // The pill is DRAWN with stroke SVGs (emoji ignored currentColor), and the
+    // shape of the label follows the audit's `user request 2026-11-29`: the two
+    // states that MOVE grams print their word, and the default Carry state
+    // prints the glyph alone — so the pill is not saying "carry" on every row.
+    t.assert(/class="gp-worn-toggle gp-worn-toggle--carry" data-gp-worn="[^"]*"/.test(html),
+      'a carry row gets the default pill (glyph only — the word is the exception, not the rule)');
+    t.assert(/class="gp-worn-toggle is-worn" data-gp-worn="[^"]*"[^>]*>[\s\S]*?Worn<\/button>/.test(html),
+      'a worn item shows the "Worn" pill (glyph + word, slate tint)');
+    t.assert(/class="gp-worn-toggle gp-worn-toggle--cons" data-gp-worn="[^"]*"[^>]*>[\s\S]*?Consumable<\/button>/.test(html),
+      'consumable shows the "Consumable" pill (glyph + word, amber tint) — non-wearable rows get the pill too');
     t.assert(html.indexOf('&#128146;') === -1 && html.indexOf('gp-worn-toggle--pack') === -1,
       'the old Pack label + chapel icon + --pack class are gone');
 
@@ -8189,8 +8195,9 @@ async function runTests() {
     worn = JSON.parse(sb.storage['td_gear_worn_state'] || '{}');
     t.assert(worn['Tent'] === false,
       'cycle 3: Consumable → Carry clears the choice (back to default)');
-    t.assert(slot._innerHTML.indexOf('&#127890; Carry') !== -1 && slot._innerHTML.indexOf('gp-worn-toggle--carry') !== -1,
-      'cycle 3: pill re-renders as Carry');
+    const backToCarry = (/<button type="button" class="gp-worn-toggle gp-worn-toggle--carry" data-gp-worn="Tent"[^>]*>([\s\S]*?)<\/button>/).exec(slot._innerHTML);
+    t.assert(!!backToCarry && /<svg/.test(backToCarry[1]) && !/>Carry</.test(backToCarry[1]),
+      'cycle 3: pill re-renders as the default Carry state (glyph only, no word)');
   });
 
   await tester.group('Counts-As: an OWNED row with no weightType is inferred from what it is', (t) => {
@@ -8216,8 +8223,11 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = slot._innerHTML;
+    // The pill is a real <button> now (audit 2026-11-29): as a `<span>` it had no
+    // role, no tabindex and no key handling, so the control that decides which
+    // WEIGHT BUCKET a row counts in was unreachable from a keyboard.
     const pillCls = (name) => {
-      const m = new RegExp('<span class="gp-worn-toggle([^"]*)" data-gp-worn="' + name + '"').exec(html);
+      const m = new RegExp('<button type="button" class="gp-worn-toggle([^"]*)" data-gp-worn="' + name + '"').exec(html);
       return m ? m[1] : '<no row>';
     };
     t.assert(pillCls('Rain Shell').indexOf('is-worn') !== -1,
@@ -8256,7 +8266,7 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb2.sandbox);
     const slot2 = buildMockSlot();
     sb2.sandbox.window.mountGearPackWidget(slot2);
-    const m2 = new RegExp('<span class="gp-worn-toggle([^"]*)" data-gp-worn="Rain Shell"').exec(slot2._innerHTML);
+    const m2 = new RegExp('<button type="button" class="gp-worn-toggle([^"]*)" data-gp-worn="Rain Shell"').exec(slot2._innerHTML);
     t.assert(m2 && m2[1].indexOf('--carry') !== -1,
       'an explicit stored Carry is never inferred away (got "' + (m2 ? m2[1] : '<no row>') + '")');
   });
@@ -16095,8 +16105,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       && planBand.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
       'Water Carry + Electrolyte Tabs sit INSIDE the plan section');
     t.assert(planBand.indexOf('Hydration &amp; Nutrition Planner') !== -1
-      && planBand.indexOf('mirrors your Hydration &amp; Nutrition plan') !== -1,
-      'the section is named for the planner and says it mirrors the plan');
+      && planBand.indexOf('mirrors your Hydration &amp; Nutrition plan') === -1,
+      'the section is named for the planner and does not restate it in a note (the band\u2019s title already says it)');
     t.assert(planBand.indexOf('data-gp-plan-block="1"') !== -1,
       'and it keeps the card\'s own blocks (meals / hydration & essentials)');
     t.assert((html.match(/data-gp-item="Water Carry 1\.0L"/g) || []).length === 1,
@@ -16133,9 +16143,14 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // the badge with a stroke svg only"). The chip keeps its colour, its
     // tooltip and an accessible name; what it no longer does is print a phrase
     // the plan section's heading already says.
-    t.assert((html.match(/class="gp-badge gp-badge-auto"/g) || []).length === 4,
-      'both derived rows carry the cyan plan badge twice — row + detail popover (got '
+    // …and ONLY the detail popover prints it now (audit 2026-11-29): every
+    // plan-owned row is drawn INSIDE the plan band, whose heading names the plan,
+    // so the row badge said the same thing a third time on each of them.
+    t.assert((html.match(/class="gp-badge gp-badge-auto"/g) || []).length === 2,
+      'the cyan plan badge survives in the detail popover only (got '
         + (html.match(/class="gp-badge gp-badge-auto"/g) || []).length + ')');
+    t.assert(!/gp-name-txt">[^<]*<\/span> <span class="gp-badge/.test(planBand),
+      'no plan row repeats the band\u2019s own authorship badge beside its name');
     t.assert(/class="gp-badge gp-badge-auto" role="img" aria-label="Hydration \/ Nutrition" title="[^"]+"><svg class="ul-ico-svg"/.test(html),
       'the badge renders the plan\u2019s stroke glyph, named for assistive tech');
     t.assert(html.indexOf('>Hydration / Nutrition<') === -1,
@@ -16149,8 +16164,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(mjsSrc.indexOf('.gp-item.gp-item-auto { border:1px solid var(--gp-layer-color') !== -1,
       'the stylesheet gives derived rows a solid border in their own layer color');
     t.assert(mjsSrc.indexOf('.gp-sub-sec.gp-plan-sec {') !== -1
-      && mjsSrc.indexOf('.gp-plan-note {') !== -1,
-      'and the plan band has its own frame + note rule — the visual separation is styled, not just classed');
+      && mjsSrc.indexOf('.gp-plan-note') === -1,
+      'and the plan band keeps its own frame while the note rule (and its paragraph) are gone');
     t.assert(/data-gp-item="Water Carry 1\.0L" data-gp-derived-hydration="1" style="--gp-layer-color:[^"]+"/.test(html),
       'and the derived row itself carries the --gp-layer-color the rule reads');
     t.assert(html.indexOf('>AUTO<') === -1,

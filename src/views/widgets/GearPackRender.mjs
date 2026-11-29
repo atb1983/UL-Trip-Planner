@@ -91,24 +91,29 @@ export function countsAsPill(countsAs) {
      weight effect differently from another. */
   if (type === 'worn') {
     var _wornWord = resolveText('widget.gearpack.countsAs.worn', 'Worn');
+    var _wornIco = '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4 4 7l3 3 1-1v10h8V9l1 1 3-3-4-3-2 2h-4z"></path></svg></span>';
     return {
-      cls: ' is-worn', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4 4 7l3 3 1-1v10h8V9l1 1 3-3-4-3-2 2h-4z"></path></svg></span> ' + _wornWord, word: _wornWord,
+      // `icon` is the glyph alone, so a caller can render the same control with
+      // no word (the default Carry state does — see the row's pill).
+      cls: ' is-worn', icon: _wornIco, label: _wornIco + ' ' + _wornWord, word: _wornWord,
       tip: resolveText('widget.gearpack.countsAsTip.worn',
         'Counts As: Worn — counts in Worn & Carried, not Packable Base. Click to change.'),
     };
   }
   if (type === 'consumable') {
     var _consWord = resolveText('widget.gearpack.countsAs.consumable', 'Consumable');
+    var _consIco = '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><path d="M12 2v4"></path><path d="M7 7h10l-1 13H8L7 7z"></path><path d="M9 11h6"></path></svg></span>';
     return {
-      cls: ' gp-worn-toggle--cons', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h4"></path><path d="M12 2v4"></path><path d="M7 7h10l-1 13H8L7 7z"></path><path d="M9 11h6"></path></svg></span> ' + _consWord, word: _consWord,
+      cls: ' gp-worn-toggle--cons', icon: _consIco, label: _consIco + ' ' + _consWord, word: _consWord,
       tip: resolveText('widget.gearpack.countsAsTip.consumable',
         'Counts As: Consumable — counts in Consumables, not Packable Base. Click to change.'),
     };
   }
   var _carryWord = resolveText('widget.gearpack.countsAs.carry', 'Carry');
   var _carryWordLong = resolveText('widget.gearpack.countsAs.carriedInPack', 'Carried in pack');
+  var _carryIco = '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5a3 3 0 0 1 6 0"></path><rect x="5" y="6" width="14" height="14" rx="3"></rect><path d="M9 13h6"></path></svg></span>';
   return {
-    cls: ' gp-worn-toggle--carry', label: '<span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5a3 3 0 0 1 6 0"></path><rect x="5" y="6" width="14" height="14" rx="3"></rect><path d="M9 13h6"></path></svg></span> ' + _carryWord, word: _carryWordLong,
+    cls: ' gp-worn-toggle--carry', icon: _carryIco, label: _carryIco + ' ' + _carryWord, word: _carryWordLong,
     tip: resolveText('widget.gearpack.countsAsTip.carry',
       'Counts As: Carried in pack — counts in Packable Base, the weight on your back. Click to change.'),
   };
@@ -453,7 +458,6 @@ function _planSectionHtml(foodRows, foodN, tr, hydRows, hydN, packedN) {
         _esc(allPacked ? t('widget.gearpack.planUnpackAll', 'Unpack all') : t('widget.gearpack.planPackAll', 'Pack all')) +
       '</button>' +
     '</div>' +
-    '<p class="gp-plan-note">' + _esc(t('widget.gearpack.planSectionNote', 'This section mirrors your Hydration & Nutrition plan. Tick these rows to pack them like any other item.')) + '</p>' +
     _block('widget.gearpack.planSecMeals', 'Meals', foodRows, foodN) +
     _block('widget.gearpack.planSecPack', 'Hydration & essentials', hydRows, hydN) +
   '</div>';
@@ -2187,10 +2191,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       var flatRows = '';
       html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '"' + (isCatVisible ? '' : ' style="display:none;"') + '>' +
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +            '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
-            '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? _gprT('widget.gearpack.packedLeft','{packed} packed · {left} left').replace('{packed}', String(catPacked)).replace('{left}', String(leftCount)) : totalDisplayCount + ' ' + _gprT(totalDisplayCount === 1 ? 'widget.gearpack.item' : 'widget.gearpack.items', totalDisplayCount === 1 ? 'item' : 'items')) + '</span></span>' +
+            '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? (leftCount > 0 ? _gprT('widget.gearpack.leftOnly','{left} left').replace('{left}', String(leftCount)) : _gprT('widget.gearpack.allPackedGroup','all packed')) : totalDisplayCount + ' ' + _gprT(totalDisplayCount === 1 ? 'widget.gearpack.item' : 'widget.gearpack.items', totalDisplayCount === 1 ? 'item' : 'items')) + '</span></span>' +
           '<div class="gp-gright">' +
-            (totalDisplayCount > 0 ? '<span class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>' + '</span> ' + _esc(_gprT(allDone ? 'widget.gearpack.unpackAll' : 'widget.gearpack.packAll', allDone ? 'Unpack all' : 'Pack all')) + '</span>' : '') +
-            '<span class="gp-add-icon" data-gp-focus-qa title="' + _esc(_gprT('widget.gearpack.addItem','Add item')) + '" role="button" aria-label="' + _esc(_gprT('widget.gearpack.addItemTo','Add item to {name}').replace('{name}', catLabel)) + '"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>' + '</span></span>' +
+            (totalDisplayCount > 0 ? '<button type="button" class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">' + '<span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>' + '</span> ' + _esc(_gprT(allDone ? 'widget.gearpack.unpackAll' : 'widget.gearpack.packAll', allDone ? 'Unpack all' : 'Pack all')) + '</button>' : '') +
+            // A real button, not `span role="button"` with no tabindex: the audit
+            // found the add control unreachable from the Tab key.
+            '<button type="button" class="gp-add-icon" data-gp-focus-qa title="' + _esc(_gprT('widget.gearpack.addItem','Add item')) + '" aria-label="' + _esc(_gprT('widget.gearpack.addItemTo','Add item to {name}').replace('{name}', catLabel)) + '"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>' + '</span></button>' +
             '<span class="gp-chevron gp-chev-open">&#9654;</span>' +
           '</div>' +
         '</div>' +
@@ -2620,10 +2626,21 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // Clicking cycles Carry → Worn → Consumable. The vocabulary is
         // `countsAsPill`, shared with the pack list row so the two cannot drift.
         var countsAsP = countsAsPill(countsAsType);
+        // ONE CONTROL, ONE WORD AT A TIME (user request 2026-11-29: simplify the
+        // checklist). Carry is the default for most rows, so printing the word on
+        // every one of them was the loudest text in the list saying the least —
+        // the two states that actually MOVE grams keep their word, and the
+        // default keeps the same button, its glyph and its accessible name (the
+        // tooltip that explains the weight effect). The control itself is not
+        // hidden: it is the only way to reclassify a row from here.
+        var countsAsFace = (countsAsType === 'carry') ? countsAsP.icon : countsAsP.label;
+        // A REAL BUTTON: this was a `<span data-gp-worn>` — clickable, but with no
+        // role, no tabindex and no key handling, so the control that decides which
+        // WEIGHT BUCKET a row counts in was unreachable from a keyboard.
         var wornBtnHtml =
-          '<span class="gp-worn-toggle' + countsAsP.cls + '" data-gp-worn="' + _esc(g._name) + '" title="' + _esc(countsAsP.tip) + '">' +
-            countsAsP.label +
-          '</span>';
+          '<button type="button" class="gp-worn-toggle' + countsAsP.cls + '" data-gp-worn="' + _esc(g._name) + '" title="' + _esc(countsAsP.tip) + '" aria-label="' + _esc(countsAsP.tip) + '">' +
+            countsAsFace +
+          '</button>';
 
         // Popover category chrome (user: item details lacked badges/icons/
         // color grading): category icon + label in the canonical category
@@ -2666,7 +2683,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
             (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
           '</div>' +
           '<div class="gp-info">' +
-            '<span class="gp-name"><span class="gp-name-txt">' + _esc(gDispName) + '</span> ' + badgeHtml + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + '</span>' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(gDispName) + '</span> ' + ((planOwned || g._derivedHydration) ? '' : badgeHtml) + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + '</span>' +
             '<span class="gp-sub">' + _esc(_subDisplayLabel(subTxt)) + '</span>' +
           '</div>' +
           wornBtnHtml +
@@ -2679,7 +2696,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // stepper any more, so the cell must never promise one.
           (g._derivedHydration
             ? '<span class="gp-weight gp-weight--plan" title="' + _esc(_tt('widget.gearpack.planWeightTipPlanner', 'Set by your Hydration & Nutrition plan — change the amount in the meal planner')) + '">' + wtStr + '</span>'
-            : '<span class="gp-weight" data-gp-wt-name="' + _esc(g._name) + '" data-gp-wt="' + (Number(g.weight) || 0) + '">' + wtStr + '</span>') +
+            // A REAL BUTTON (user request 2026-11-29: the audit found the weight
+            // picker was a `<span>` — mouse-only). Styled as the same dashed
+            // figure, so the row looks unchanged.
+            : '<button type="button" class="gp-weight" data-gp-wt-name="' + _esc(g._name) + '" data-gp-wt="' + (Number(g.weight) || 0) + '" aria-label="' + _esc(_tt('widget.gearpack.editWeightAria', 'Edit the weight of {name}').replace('{name}', String(gDispName == null ? '' : gDispName))) + '">' + wtStr + '</button>') +
           '<div class="gp-detail-pop detail-hover gid-pop" hidden>' +
             _detailPopover({
               name: gDispName,

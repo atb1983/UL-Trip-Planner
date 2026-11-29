@@ -11151,7 +11151,6 @@ function mountGearPackWidget(slotEl, props) {
       // The Base Pack Weight advice the card absorbed from the weight card's
       // retired ⓘ popover: a warning tone that reads as "do this", not "this is
       // bad news" (the red variant is reserved for an over-comfort load).
-      '.gp-bp-chip--warn { background:rgba(245,158,11,0.09); border-color:rgba(245,158,11,0.35); color:#fcd34d; } ' +
       // width:auto + margin:0 + flex:0 0 auto neutralize the legacy unscoped
       // `button { width:100%; margin-top:25px }` / `input, select, button {
       // width:100%; margin-top:10px; padding:20px; font-size:20px }` from
@@ -11287,7 +11286,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-btn-balance:hover { background:rgba(6,182,212,0.14); border-color:rgba(6,182,212,0.4); color:var(--accent,#06b6d4); } ' +
       '.gp-wx-enable-btn { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; color:var(--accent,#06b6d4); background:rgba(6,182,212,0.12); border:1px solid rgba(6,182,212,0.3); border-radius:6px; padding:3px 8px; cursor:pointer; transition:all 0.15s; } ' +
       '.gp-wx-enable-btn:hover { background:rgba(6,182,212,0.22); border-color:rgba(6,182,212,0.5); } ' +
-      '.gp-weight { cursor:pointer; border-bottom:1px dashed rgba(255,255,255,0.15); transition:all 0.15s; padding-bottom:1px; } ' +
+      '.gp-weight { cursor:pointer; border:0; border-bottom:1px dashed rgba(255,255,255,0.15); background:none; transition:all 0.15s; padding-bottom:1px; } ' +
       '.gp-weight:hover { border-bottom-color:var(--accent,#06b6d4); color:var(--text-primary,#f8fafc); } ' +
       // The dashed purple row already says "not in closet"; the old infinite
       // pulse made it the loudest thing on the checklist. Static keeps the
@@ -11774,13 +11773,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-fc-ico { font-size:13px; line-height:1; } ' +
       '.gp-fc-l { font-size:9px; font-weight:750; text-transform:uppercase; letter-spacing:0.4px; color:var(--text-secondary,#94a3b8); } ' +
       '.gp-fc-v { font-family:var(--font-display,Sora,monospace); font-weight:800; font-size:10px; color:var(--text-primary,#f8fafc); margin-left:2px; } ' +
-      '.gp-progress-wrap { display:flex; align-items:center; gap:12px; margin-bottom:8px; } ' +
       '.gp-progress-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:14px; } ' +
-      '.gp-progress-track { flex:1; height:10px; background:rgba(0,0,0,0.35); border-radius:99px; position:relative; overflow:hidden; border:1px solid rgba(255,255,255,0.08); box-shadow:inset 0 1px 3px rgba(0,0,0,0.5); } ' +
-      '.gp-progress-fill { position:absolute; inset:0; border-radius:99px; background:linear-gradient(90deg,var(--success,#10b981),#34d399); box-shadow:0 0 14px rgba(16,185,129,0.4); transition:width 0.4s cubic-bezier(0.34,1.56,0.64,1); } ' +
-      '.gp-progress-count { font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:15px; white-space:nowrap; } ' +
-      '.gp-progress-sep { color:var(--text-tertiary,#64748b); font-weight:400; } ' +
-      '.gp-progress-total { color:var(--text-tertiary,#64748b); } ' +
       // FLAT GROUP SHELL: the checklist is the content, so a group is a quiet
       // section with a hairline, not a second card floating over the pack card.
       // The shadows were removed; hover now only lifts the border.
@@ -11967,14 +11960,14 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-group.gp-collapsed .gp-group-h { border-bottom:none; border-radius:14px; } ' +
       '.gp-glabel { font-family:var(--font-display,Sora,sans-serif); font-weight:850; font-size:11.5px; letter-spacing:1.2px; text-transform:uppercase; display:flex; align-items:center; gap:8px; } ' +
       '.gp-gi { font-size:16px; } ' +
-      '.gp-gcount { font-size:8.5px; font-weight:800; letter-spacing:0.5px; padding:2px 8px; border-radius:99px; background:rgba(255,255,255,0.06); color:var(--text-secondary,#94a3b8); border:1px solid rgba(255,255,255,0.08); } ' +
+      '.gp-gcount { font-size:10px; font-weight:800; letter-spacing:0.4px; padding:2px 8px; border-radius:99px; background:rgba(255,255,255,0.06); color:var(--text-secondary,#94a3b8); border:1px solid rgba(255,255,255,0.08); } ' +
       // gp-gcount state colors (user request): red until required elements
       // are all entered (or nothing packed), green once the category is
       // fully packed.
       '.gp-gcount.is-red { background:rgba(239,68,68,0.16); color:#fca5a5; border-color:rgba(239,68,68,0.45); } ' +
       '.gp-gcount.is-green { background:rgba(16,185,129,0.16); color:#6ee7b7; border-color:rgba(16,185,129,0.45); } ' +
       '.gp-gright { display:flex; align-items:center; gap:8px; } ' +
-      '.gp-pack-btn { font-size:9.5px; font-weight:750; letter-spacing:0.4px; padding:3px 9px; border-radius:6px; background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; border:1px solid rgba(255,255,255,0.08); transition:all 0.15s ease; } ' +
+      '.gp-pack-btn { font-family:inherit; line-height:1.1; font-size:11px; font-weight:750; letter-spacing:0.3px; padding:5px 9px; min-height:28px; border-radius:6px; background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; border:1px solid rgba(255,255,255,0.08); transition:all 0.15s ease; } ' +
       '.gp-pack-btn:hover { background:rgba(16,185,129,0.14); color:var(--success,#10b981); border-color:rgba(16,185,129,0.35); } ' +
       '.gp-chevron { font-size:8px; color:var(--text-tertiary,#64748b); transition:transform 0.2s ease; display:inline-block; } ' +
       '.gp-chevron.gp-chev-open { transform:rotate(90deg); } ' +
@@ -11987,10 +11980,10 @@ function mountGearPackWidget(slotEl, props) {
       // SUGGESTION for an empty sub-group, not an action competing with the
       // green gear rows above them, so they take neutral border/surface/text
       // instead of the success accent. The ✚ glyph inherits the same tone.
-      '.gp-sub-chip { font-size:9.5px; font-weight:750; letter-spacing:0.3px; padding:3px 10px; border-radius:99px; border:1px dashed rgba(148,163,184,0.32); background:rgba(148,163,184,0.06); color:var(--text-tertiary,#64748b); cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; transition:all 0.15s ease; } ' +
+      '.gp-sub-chip { font-size:11px; font-weight:750; letter-spacing:0.2px; padding:4px 10px; border-radius:99px; border:1px dashed rgba(148,163,184,0.32); background:rgba(148,163,184,0.06); color:var(--text-tertiary,#64748b); cursor:pointer; font-family:inherit; width:auto; margin:0; white-space:nowrap; transition:all 0.15s ease; } ' +
       '.gp-sub-chip:hover { background:rgba(148,163,184,0.16); border-style:solid; border-color:rgba(148,163,184,0.50); color:var(--text-secondary,#94a3b8); transform:translateY(-1px); } ' +
       '.gp-group.gp-collapsed .gp-group-body { display:none; } ' +
-      '.gp-item { display:flex; align-items:center; gap:8px; padding:5px 10px; min-height:36px; margin:1px 4px; border-radius:8px; border:1px solid transparent; cursor:pointer; transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease; position:relative; } ' +
+      '.gp-item { display:flex; align-items:center; gap:8px; padding:5px 10px; min-height:44px; margin:1px 4px; border-radius:8px; border:1px solid transparent; cursor:pointer; transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease; position:relative; } ' +
       // The card's lower edge is not a row's edge: without this the last row sat
       // 2px off the rounded border while the header padded 10px at the top — the
       // card looked short at the bottom. 4px + the row's own 2px = 6px, between
@@ -12033,7 +12026,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-item.gp-checked .gp-name, .gp-item.gp-checked .gp-sub { color:var(--text-tertiary,#64748b); } ' +
       '.gp-item.gp-checked .gp-thumb { filter:grayscale(0.85); opacity:0.6; } ' +
       '.gp-item.gp-checked::after { content:\'\'; position:absolute; left:36px; right:40px; top:50%; height:1.5px; background:rgba(148,163,184,0.5); border-radius:99px; pointer-events:none; } ' +
-      '.gp-sub { font-size:8px; font-weight:700; letter-spacing:0.35px; text-transform:uppercase; color:var(--text-tertiary); } ' +
+      '.gp-sub { font-size:10px; font-weight:700; letter-spacing:0.3px; text-transform:uppercase; color:var(--text-tertiary); } ' +
       // ONE rule tints the row caption, and the caption is a SUBCATEGORY name,
       // so it takes the canonical subcategory shade (`GearTaxonomy.subColor` —
       // the same one the closet group band, the edit-dialog sub pills and this
@@ -12060,7 +12053,10 @@ function mountGearPackWidget(slotEl, props) {
       // keeps a 58px MIN width (so Carry/Worn rows still align with the
       // weight column) but grows to its natural one-line width, and
       // white-space:nowrap forbids any wrap.
-      '.gp-worn-toggle { min-width:58px; width:auto; white-space:nowrap; font-size:8.5px; font-weight:850; letter-spacing:0.4px; padding:3px 7px; border-radius:6px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-tertiary); cursor:pointer; transition:all 0.15s; flex-shrink:0; user-select:none; text-align:center; display:inline-flex; align-items:center; justify-content:center; } ' +
+      // `min-width` keeps the WEIGHT column aligned across states: the default state
+      // prints only the glyph now, so it would otherwise be narrower than Worn and
+      // push every weight cell left on those rows.
+      '.gp-worn-toggle { min-width:58px; width:auto; white-space:nowrap; font-family:inherit; line-height:1.1; font-size:10px; font-weight:850; letter-spacing:0.3px; padding:5px 8px; border-radius:6px; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); color:var(--text-tertiary); cursor:pointer; transition:all 0.15s; flex-shrink:0; user-select:none; text-align:center; display:inline-flex; align-items:center; justify-content:center; min-height:28px; } ' +
       '.gp-worn-toggle:hover { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.25); color:var(--accent,#06b6d4); } ' +
       '.gp-worn-toggle.is-worn { background:rgba(148,163,184,0.15); border-color:rgba(148,163,184,0.3); color:#cbd5e1; } ' +
       '.gp-worn-toggle--carry { background:rgba(6,182,212,0.12); border-color:rgba(6,182,212,0.3); color:#67e8f9; } ' +
@@ -12069,7 +12065,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-worn-toggle--cons:hover { background:rgba(245,158,11,0.2); border-color:rgba(245,158,11,0.5); color:#fcd34d; } ' +
       '.gp-worn-hint { cursor:default; pointer-events:none; } ' +
       '.gp-item.is-worn .gp-weight { text-decoration:underline dotted; color:#94a3b8; } ' +
-      '.gp-weight { width:48px; font-family:var(--font-display,Sora,monospace); font-size:11px; font-weight:750; color:var(--text-tertiary); flex-shrink:0; text-align:right; cursor:pointer; } ' +
+      '.gp-weight { width:48px; padding:2px 0; background:none; font-family:var(--font-display,Sora,monospace); font-size:11px; font-weight:750; color:var(--text-tertiary); flex-shrink:0; text-align:right; cursor:pointer; } ' +
       '.gp-weight:hover { color:var(--text-primary,#f8fafc); } ' +
       // A plan-derived row's amount is the plan's (its name states it), so its
       // weight cell must not ADVERTISE an editor it does not open: no pointer, no
@@ -12111,7 +12107,6 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-plan-ico { font-size:12px; line-height:1; } ' +
       '.gp-plan-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#7dd3fc; font:850 9.5px/1.2 Inter,system-ui,sans-serif; letter-spacing:.6px; text-transform:uppercase; } ' +
       '.gp-plan-count { flex:0 0 auto; padding:0 5px; border-radius:6px; background:rgba(56,189,248,0.16); color:#7dd3fc; font:800 9px/1.5 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; } ' +
-      '.gp-plan-note { margin:3px 0 7px; color:var(--text-tertiary,#64748b); font:600 9px/1.35 Inter,system-ui,sans-serif; } ' +
       '.gp-plan-block { margin:6px 0 0; } ' +
       '.gp-plan-block-h { display:flex; align-items:center; gap:6px; margin:2px 0 3px; } ' +
       '.gp-plan-block-label { flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-secondary,#94a3b8); font:800 9px/1.2 Inter,system-ui,sans-serif; letter-spacing:.5px; text-transform:uppercase; } ' +
@@ -12219,7 +12214,14 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-qa-btn-swap:hover { background:rgba(245,158,11,0.28); color:#fff; } ' +
       '.gp-qa-btn-second { background:rgba(16,185,129,0.14); border-color:rgba(16,185,129,0.35); color:#34d399; } ' +
       '.gp-qa-btn-second:hover { background:rgba(16,185,129,0.28); color:#fff; } ' +
-      '.gp-add-icon { width:24px; height:24px; display:inline-flex; align-items:center; justify-content:center; border-radius:5px; font-size:15px; color:var(--text-tertiary,#64748b); cursor:pointer; transition:all 0.15s; } ' +
+      '.gp-add-icon { width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; border-radius:5px; font-size:15px; color:var(--text-tertiary,#64748b); background:none; border:0; cursor:pointer; transition:all 0.15s; } ' +
+      // Keyboard-visible focus for the four row/group controls the audit found
+      // unreachable or unhinted (they were spans; the global reset gives them no
+      // ring). One rule, so no control can ship without it.
+      '.gp-worn-toggle:focus-visible, .gp-pack-btn:focus-visible, .gp-add-icon:focus-visible, .gp-weight:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      // Touch targets: the row is 44px tall, so the inline controls reach 44px
+      // only on a coarse pointer instead of inflating every desktop row.
+      '@media (pointer:coarse) { .gp-worn-toggle, .gp-pack-btn, .gp-add-icon, .gp-weight { min-height:44px; } .gp-add-icon { width:44px; height:44px; } } ' +
       '.gp-ui-ico{display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.125em;} .gp-ui-ico .ul-ico-svg,.gp-add-icon .ul-ico-svg,.gp-pack-btn .ul-ico-svg,.gp-qa-rel .ul-ico-svg,.gp-qa-panel .ul-ico-svg,.gp-qa-icon .ul-ico-svg,.gp-qa-clear .ul-ico-svg,.gp-worn-toggle .ul-ico-svg,.gp-bp-chip .ic .ul-ico-svg{width:1em;height:1em;} .gp-pack-btn,.gp-qa-rel,.gp-qa-panel{display:inline-flex;align-items:center;gap:6px;} .gp-worn-toggle{display:inline-flex;align-items:center;gap:4px;} .gp-bp-chip .ic{display:inline-flex;align-items:center;} ' +
       '.gp-add-icon:hover { color:var(--accent,#06b6d4); background:rgba(6,182,212,0.08); } ' +
       // Shared gear swap drawer styles (GearSwapDialog.mjs) — the SAME
