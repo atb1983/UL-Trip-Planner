@@ -907,6 +907,24 @@
     flex: 1 1 auto;
     background: linear-gradient(90deg, rgba(85, 224, 177, .32), rgba(56, 189, 248, .08), transparent);
   }
+  #shell-rail .rail-section-count {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text-secondary, #90a2bc);
+    background: rgba(148, 163, 184, 0.14);
+    flex: 0 0 auto;
+  }
+  #shell-rail .rail-section-label.is-collapsed .rail-section-count {
+    display: inline-flex;
+  }
   #shell-rail .rail-section-label.is-collapsed .rail-section-chevron {
     transform: rotate(-90deg);
   }
