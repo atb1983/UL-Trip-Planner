@@ -8838,14 +8838,55 @@ function mountGearPackWidget(slotEl, props) {
         if (e.stopPropagation) e.stopPropagation();
         var afTarget = _gpStagedStrategy || currentStrategy;
         _gpStagedStrategy = null;
-        // THE PICK IS THE MODE FROM HERE ON. With auto-apply OFF the radio is
-        // STAGED and this bar is what turns it into the pack — but this path
-        // never wrote the mode key, so the list changed while the next mount
-        // read the old mode and the choice was gone (user report 2026-11-25:
-        // "persist selected option"). Same write the auto-apply path makes, so
-        // the chip, the menu and the next mount agree on the option chosen.
-        try { _setGearMode(afTarget); } catch (_) {}
-        _applyPackStrategy(slotEl, props, afTarget);
+        // THE PICK IS THE MODE FROM HERE ON. The radio is STAGED and this bar is
+        // what turns it into the pack — but this path once never wrote the mode
+        // key, so the list changed while the next mount read the old mode and
+        // the choice was gone (user report 2026-11-25: "persist selected option").
+        // Same write the auto-apply path makes, so the chip, the menu and the
+        // next mount agree on the option chosen.
+        var afApply = function () {
+          try { _setGearMode(afTarget); } catch (_) {}
+          _applyPackStrategy(slotEl, props, afTarget);
+        };
+        // AN AUTOFILL OVER A PACKED CHECKLIST IS A REPLACEMENT, AND IT IS SAID
+        // (user request 2026-11-29: "if autofill but the user has packed items we
+        // need to mention that we will replace the gear checklist with the
+        // autofill content"). Applying a list unpacks what the previous list left
+        // behind — that is the documented behaviour ("when switching modes we
+        // need to unpack all") — so over a pack with ticks it silently discards
+        // work the user did by hand. The press is the same; the sentence is new,
+        // and it names the list and the number of ticks it will clear.
+        var afPacked = 0;
+        try {
+          var _afState = _getPackedState() || {};
+          for (var _afk in _afState) {
+            if (Object.prototype.hasOwnProperty.call(_afState, _afk) && _afState[_afk]) afPacked++;
+          }
+        } catch (_) { afPacked = 0; }
+        if (afPacked > 0 && afTarget !== 'manual' && typeof window.globalShowConfirmDialogV2 === 'function') {
+          var afModeLbl = afTarget === 'ultralight'
+            ? _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus')
+            : _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations');
+          try {
+            window.globalShowConfirmDialogV2({
+              title: _tGp('widget.gearpack.autofill.replaceTitle', 'Replace your gear checklist?'),
+              body: afPacked === 1
+                ? _tGpFormat('widget.gearpack.autofill.replaceBodyOne',
+                  'Autofill replaces your gear checklist with the {mode} list \u2014 the packed item you have now will be unpacked.',
+                  { mode: afModeLbl })
+                : _tGpFormat('widget.gearpack.autofill.replaceBodyMany',
+                  'Autofill replaces your gear checklist with the {mode} list \u2014 the {n} packed items you have now will be unpacked.',
+                  { mode: afModeLbl, n: String(afPacked) }),
+              confirmLabel: _tGp('widget.gearpack.autofill.replaceConfirm', 'Replace my pack'),
+              cancelLabel: _tGp('widget.gearpack.autofill.replaceCancel', 'Keep my pack'),
+              danger: true,
+              onConfirm: afApply,
+              onCancel: function () {}
+            });
+            return;
+          } catch (_) { /* no dialog available: the press proceeds, as before */ }
+        }
+        afApply();
         return;
       }
       var afReset = e.target.closest('[data-gp-autofill-reset]');

@@ -5265,6 +5265,63 @@ async function runTests() {
       'and so is the packed Clothing ghost');
   });
 
+  await tester.group('an autofill over a packed checklist asks before it replaces it', (t) => {
+    // User request 2026-11-29: "if autofill but the user has packed items we
+    // need to mention that we will replace the gear checklist with the autofill
+    // content". Applying a list unpacks the previous list's rows, so a press over
+    // a pack with ticks discards work the user did by hand.
+    const gear = [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+    ];
+    const mount = (checklist) => {
+      const sb = buildSandbox({ gear: gear, storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify(checklist),
+        'td_gear_worn_state': JSON.stringify({}),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+      } });
+      const dialogs = [];
+      sb.sandbox.window.globalShowConfirmDialogV2 = (o) => { dialogs.push(o); };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb, slot, dialogs };
+    };
+    const pressBar = (slot) => slot._card.fire('click', {
+      stopPropagation() {},
+      target: { closest: (sel) => (sel === '[data-gp-autofill]' ? { disabled: false } : null) },
+    });
+
+    const filled = mount({ 'Puffy Jacket': true, 'Rain Shell': true });
+    filled.slot._card.fire('click', {
+      stopPropagation() {},
+      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'recommended' } : null) },
+    });
+    pressBar(filled.slot);
+    t.assert(filled.dialogs.length === 1,
+      'the press asks instead of applying (got ' + filled.dialogs.length + ' dialog(s))');
+    const d0 = filled.dialogs[0] || {};
+    t.assert(d0.title === 'Replace your gear checklist?',
+      'the title names the action (got: ' + d0.title + ')');
+    t.assert(String(d0.body || '').indexOf('Normal recommendations') !== -1
+      && String(d0.body || '').indexOf('2 packed items') !== -1,
+      'and the body names the list AND how many ticks it clears (got: ' + d0.body + ')');
+    t.assert(d0.danger === true, 'it is asked as a destructive change');
+    t.assert(filled.sb.storage['td_gear_pack_strategy'] === 'manual'
+      && String(filled.sb.storage['td_gear_checklist']).indexOf('Puffy Jacket') !== -1,
+      'and nothing is written until the answer comes');
+    d0.onConfirm();
+    t.assert(filled.sb.storage['td_gear_pack_strategy'] === 'recommended',
+      'confirming applies the staged list');
+
+    // An EMPTY checklist has nothing to lose, so it never asks.
+    const empty = mount({});
+    pressBar(empty.slot);
+    t.assert(empty.dialogs.length === 0,
+      'a pack with no ticks is filled without a question (got ' + empty.dialogs.length + ')');
+  });
+
   await tester.group('a staged strategy pick is persisted when the autofill bar applies it', (t) => {
     // User request 2026-11-25: "persist selected option". With auto-apply OFF
     // the radio is STAGED, and the bar's press applied the list without ever
