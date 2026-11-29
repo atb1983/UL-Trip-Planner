@@ -2440,6 +2440,20 @@ async function runTests() {
     t.assert(/data-sr-poi-type-val="water" role="menuitemradio" aria-checked="true"/.test(html)
       && /class="ul-ico-svg sr-poi-type-ico"/.test(html),
       'and every menu option names its type with stroke art');
+    // THE MENU IS THE MAP'S PICKER (user request 2026-11-29: "we need this
+    // popover here: when tapping here"): a heading, the tinted type grid and
+    // the free-text row that names a type the catalogue does not have — none
+    // of which the rail's bare list had.
+    t.assert(/class="mp-wp-type-picker-label">Waypoint type</.test(html)
+      && /class="mp-wp-type-grid" role="radiogroup"/.test(html)
+      && /class="mp-wp-type-opt sr-poi-type-opt[^"]*" data-point-type-key="/.test(html)
+      && /class="mp-wp-type-custom-input" data-sr-poi-type-custom="/.test(html),
+      'the type menu is the waypoint picker: heading, tinted grid, custom field');
+    t.assert(/function _setPoiType\(slotEl, id, key, customName\)/.test(mjsSrc)
+      && /pointType: null, customPointType: custom/.test(mjsSrc)
+      && /getAttribute\('data-sr-poi-type-custom'\)[\s\S]{0,220}_setPoiType\(slotEl, cid, '__custom'/.test(mjsSrc)
+      && /closest\('\[data-sr-poi-type-clear\]'\)/.test(mjsSrc),
+      'and a custom type saves on Enter through the same store write, with a clear door');
     // The doors moved into one ⋯ popover per place (user request 2026-11-27:
     // "the ctas could be all put in a popover").
     t.assert((html.match(/data-sr-poi-menu="/g) || []).length === 2,
@@ -2537,7 +2551,10 @@ async function runTests() {
       'the panel never names the store\u2019s cache key (it asks the store)');
     t.assert(/store\.update\(id, \{ name: name \}\)/.test(mjsSrc),
       'a rename is a store update');
-    t.assert(/store\.update\(id, \{ pointType: key \|\| \x27\x27, customPointType: \x27\x27 \}\)/.test(mjsSrc),
+    // One patch, chosen by the press: a catalogue key clears the custom text,
+    // a custom name clears the key (the same pair the map's picker writes).
+    t.assert(/patch = \{ pointType: key \|\| \x27\x27, customPointType: \x27\x27 \};/.test(mjsSrc)
+      && /store\.update\(id, patch\)/.test(mjsSrc),
       'a type change is a store update that clears the custom label');
     t.assert(/store\.remove\(id\)/.test(mjsSrc),
       'a delete is a store removal');
