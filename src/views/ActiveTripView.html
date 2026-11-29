@@ -8806,7 +8806,11 @@
        layout exactly the same in flow; it only re-anchors absolute children. */
     position: relative;
     top: auto;
-    margin-top: 46px;
+    /* The column's first card alignment, measured from the main column's own
+       top offset. Trimmed 12px (user request 2026-11-29: "reduce a bit the top
+       gap just a bit") — the strip above the briefing was reading as a gap
+       rather than as the panel's shoulder. */
+    margin-top: 34px;
     max-height: none;
     overflow: visible;
     overflow-y: visible;
@@ -8815,7 +8819,9 @@
   /* ── Sidebar collapse toggle ─────────────────────────────── */
   .at-side-collapse-btn {
     position: absolute;
-    top: 60px;
+    /* Tracks the card it sits beside: the column's own top gap shrank by 12px,
+       so the handle moves with it instead of drifting down the panel. */
+    top: 48px;
     left: -16px;
     width: 28px;
     height: 28px;
