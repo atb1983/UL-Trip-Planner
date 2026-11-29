@@ -8325,7 +8325,28 @@ function _scanTripTemps(dayArr, draft) {
       if (_satisfiesLayer(it, 'shoes', null, 'Clothing')) hasShoes = true;
       if (_satisfiesLayer(it, 'socks', null, 'Clothing')) hasSocks = true;
       if (_satisfiesLayer(it, 'gloves', null, 'Clothing')) hasGloves = true;
-      var warmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('bennie') >= 0 || nm.indexOf('balaclava') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
+      // THE SHARED TAXONOMY OWNS THE WORDS (user report 2026-11-29: a Spanish pack
+      // that carried "Braga de cuello" still warned "2 piezas obligatorias fuera
+      // del armario (Warm Beanie, Buff / Neck Gaiter)"). Every token list in this
+      // scan is English, so a name the reader sees in their own language never
+      // answered the head/neck roles and the deploy warning claimed mandatory
+      // pieces were missing from a closet that had them. `accessorySubForName` is
+      // the ONE owner of head-vs-neck — it already knows 'braga (de cuello)',
+      // 'cuello', 'pañuelo', 'gorro', 'sombrero' — so the scan asks it instead of
+      // growing a second vocabulary. The English tokens stay as the fallback for
+      // a boot without the taxonomy bridge.
+      var accRole = '';
+      try {
+        var _accTax = _tax();
+        if (_accTax && typeof _accTax.accessorySubForName === 'function') {
+          accRole = String(_accTax.accessorySubForName(nm) || '');
+        }
+      } catch (_) { accRole = ''; }
+      // HEAD is not WARM: a sun cap files as Head too, and the sub-freezing bands
+      // ask for a warm hat specifically. So the taxonomy answers the ROLE and the
+      // words still decide the warmth.
+      var warmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('bennie') >= 0 || nm.indexOf('balaclava') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0
+        || nm.indexOf('gorro') >= 0 || nm.indexOf('pasamonta\u00f1as') >= 0 || nm.indexOf('cubreorejas') >= 0;
       // "Any headwear" for the milder bands — MUST stay in lockstep with
       // _satisfiesLayer('accessory')'s warm-band acceptance (which includes
       // 'neck gaiter'). Before this, an owned Neck Gaiter / Buff left the
@@ -8334,10 +8355,12 @@ function _scanTripTemps(dayArr, draft) {
       // missed the 'neck gaiter' token that the stricter match accepts
       // (audit fix). Sub-freezing bands are unaffected: they require
       // hasWarmHat, not hasAcc.
-      if (warmHat || nm.indexOf('sun hat') >= 0 || /\bhat\b/.test(nm) || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0 || /\bcap\b/.test(nm)) hasAcc = true;
+      if (accRole === 'Head' || accRole === 'Neck'
+          || warmHat || nm.indexOf('sun hat') >= 0 || /\bhat\b/.test(nm) || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0 || /\bcap\b/.test(nm)) hasAcc = true;
       // The acc role has TWO filing targets and the cold bands ask for both:
       // a beanie alone satisfies `acc` but leaves the Neck column empty.
-      if (/\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?|balaclavas?)\b/.test(nm)) hasNeck = true;
+      if (accRole === 'Neck'
+          || /\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?|balaclavas?)\b/.test(nm)) hasNeck = true;
       if (warmHat) hasWarmHat = true;
       if (lyr.cls === 'insulation' || nm.indexOf('puffy') >= 0 || nm.indexOf('down') >= 0 || nm.indexOf('fleece') >= 0) hasInsulation = true;
       if (lyr.cls === 'shell' || nm.indexOf('shell') >= 0 || nm.indexOf('rain') >= 0 || nm.indexOf('waterproof') >= 0) hasShell = true;

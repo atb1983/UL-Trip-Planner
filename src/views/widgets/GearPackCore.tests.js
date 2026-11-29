@@ -2898,6 +2898,48 @@ async function runTests() {
       'and the Neck row is drawn BESIDE it \u2014 the two sections are independent');
   });
 
+  await tester.group('_detectMissingMandatory: a Spanish-named pack answers the head and neck roles', (t) => {
+    // User report 2026-11-29: the deploy warning said "2 mandatory pieces outside
+    // the gear closet (Warm Beanie, Buff / Neck Gaiter)" while the pack beside it
+    // listed "Braga de cuello". The scan's own words were English only, so a name
+    // the reader sees in THEIR language never answered the role. The shared
+    // taxonomy is the one owner of head-vs-neck and already knows the Spanish
+    // names — ask it, instead of keeping a second vocabulary here.
+    const { api: win } = buildCore();
+    const base = [
+      { name: 'Camiseta merino', category: 'Clothing' },
+      { name: 'Pantal\u00f3n de senderismo', category: 'Clothing' },
+      { name: 'Zapatillas de trail', category: 'Clothing' },
+      { name: 'Calcetines de lana', category: 'Clothing' },
+    ];
+    const SUBS = ['Head', 'Neck', 'Accessories'];
+    const cool = { tempHigh: 4, tempLow: 2, rain: 0, precip: '0%', nightTemp: '2\u00B0C' };
+    const accRow = (rows, sub) => rows.filter((m) => m._layer && m._layer.cls === 'accessory'
+      && win._rowSub(m, true, SUBS) === sub);
+
+    const buff = { name: 'Braga de cuello', category: 'Clothing' };
+    const withBuff = win._detectMissingMandatory(base.concat([buff]), cool, { activity: 'hiking' }) || [];
+    t.assert(accRow(withBuff, 'Neck').length === 0,
+      'an owned "Braga de cuello" answers the Neck role (got '
+        + JSON.stringify(accRow(withBuff, 'Neck').map((m) => m._name || m.name)) + ')');
+
+    const beanie = { name: 'Gorro de lana', category: 'Clothing' };
+    const withHat = win._detectMissingMandatory(base.concat([beanie]), cool, { activity: 'hiking' }) || [];
+    t.assert(accRow(withHat, 'Head').length === 0,
+      'and an owned "Gorro de lana" answers the Head role (got '
+        + JSON.stringify(accRow(withHat, 'Head').map((m) => m._name || m.name)) + ')');
+
+    const both = win._detectMissingMandatory(base.concat([buff, beanie]), cool, { activity: 'hiking' }) || [];
+    t.assert(accRow(both, 'Head').length === 0 && accRow(both, 'Neck').length === 0,
+      'together they cover both sections \u2014 nothing is called missing');
+
+    // A SUN CAP is Head, not warm: the cold band still asks for the warm hat.
+    const cap = { name: 'Gorra de sol', category: 'Clothing' };
+    const withCap = win._detectMissingMandatory(base.concat([cap]), cool, { activity: 'hiking' }) || [];
+    t.assert(accRow(withCap, 'Head').length === 1,
+      'a sun cap does not stand in for a warm hat (got ' + accRow(withCap, 'Head').length + ')');
+  });
+
   await tester.group('gearPackOnePerSub: one unpresented recommendation per section', (t) => {
     const { api: win } = buildCore();
     const rows = [
