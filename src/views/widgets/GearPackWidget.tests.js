@@ -5265,6 +5265,33 @@ async function runTests() {
       'and so is the packed Clothing ghost');
   });
 
+  await tester.group('a packed row names the action its press takes, not the opposite', (t) => {
+    // The checkbox on a ticked row was announced as "Pack X" while its press
+    // UNPACKS the item — a screen-reader user was asked for the reverse of what
+    // the control does.
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(/aria-checked="true"[^>]*data-gp-cb=""[^>]*aria-label="Unpack Puffy Jacket"/.test(html),
+      'a packed row says "Unpack <name>" (got '
+        + ((html.match(/data-gp-cb=""[^>]*aria-label="[^"]*"/g) || [])[0] || 'no checkbox') + ')');
+    t.assert(/aria-label="Pack Puffy Jacket"/.test(html) === false,
+      'and never the "Pack" name on a row that is already ticked');
+    // …and the category discloser is a real control: the header collapses on
+    // click, but a keyboard user had no way in while the chevron was a span.
+    t.assert(/<button type="button" class="gp-chevron gp-chevron-btn gp-chev-open" aria-expanded="true"[^>]*aria-label="Show or hide Clothing"/.test(html),
+      'the group chevron is a named button that states its expanded state (got '
+        + ((html.match(/<button[^>]*gp-chevron[^>]*>/) || [''])[0]) + ')');
+  });
+
   await tester.group('an autofill over a packed checklist asks before it replaces it', (t) => {
     // User request 2026-11-29: "if autofill but the user has packed items we
     // need to mention that we will replace the gear checklist with the autofill
@@ -16311,6 +16338,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the old AUTO wording is gone from the pack rows');
     t.assert((html.match(/data-gp-derived-hydration="1"/g) || []).length === 2,
       'derived rows are marked data-gp-derived-hydration for hover highlight');
+    // A plan row's weight is not editable from here, and the sentence saying so
+    // used to live in a `title` only — unreachable by keyboard or touch.
+    t.assert(/class="gp-weight gp-weight--plan" tabindex="0"[^>]*aria-label="[^"]*Hydration[^"]*"/.test(planBand),
+      'the plan weight cell is focusable and carries its explanation as a name (got '
+        + ((planBand.match(/class="gp-weight[^"]*"[^>]*/) || [''])[0]) + ')');
     // Row-scoped slice (sub-bucketing can order Food before Water, so scope
     // by the Water marker ± the row's inline width, not the next gp-item).
     const waterIdx = html.indexOf('data-gp-item="Water Carry 1.0L"');
