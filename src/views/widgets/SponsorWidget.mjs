@@ -158,6 +158,18 @@ function _safeUrl(value) {
   return /^https:\/\//i.test(url) ? url : '';
 }
 
+function _sponsorField(s, field, fallback) {
+  var id = s && s.id ? String(s.id) : '';
+  var k = 'sponsor.item.' + id + '.' + field;
+  try {
+    if (typeof window !== 'undefined' && window.globalT) {
+      var v = window.globalT(k, fallback);
+      if (v && v !== k) return v;
+    }
+  } catch (_) {}
+  return fallback;
+}
+
 function _sponsorAriaLabel(s) {
   return 'View ' + String(s.name || 'sponsored gear') + ' at ' + String(s.brand || 'the sponsor');
 }
@@ -214,20 +226,20 @@ function _buildHtml(slotIdx) {
 
         '<div class="sp-compact-body">' +
           '<h4 class="sp-compact-name">' + _esc(s.name) + '</h4>' +
-          '<p class="sp-compact-why">' + _esc(s.why) + '</p>' +
+          '<p class="sp-compact-why">' + _esc(_sponsorField(s, 'why', s.why)) + '</p>' +
         '</div>' +
       '</div>' +
 
       '<div class="sp-compact-footer">' +
         '<div style="display:flex; align-items:center; gap:6px;">' +
-          '<span class="sp-category-pill">' + (s.emoji ? s.emoji + ' ' : '') + _esc(s.category) + '</span>' +
+          '<span class="sp-category-pill">' + (s.emoji ? s.emoji + ' ' : '') + _esc(_sponsorField(s, 'category', s.category)) + '</span>' +
           '<span class="sp-weight-pill">' +
             (_isUl(s) ? '<span class="ul-spark">UL</span> ' : '') +
             _esc(s.weight) +
           '</span>' +
         '</div>' +
         '<a class="btn-shop-cta" href="' + _esc(_safeUrl(s.url)) + '" target="_blank" rel="noopener noreferrer nofollow" aria-label="' + _esc(_sponsorAriaLabel(s)) + '">' +
-          '<span data-i18n="sponsorSlideshow.cta">Shop ' + _esc(s.price || '') + ' ↗</span>' +
+          '<span>' + _esc(((window.globalT && window.globalT('widget.sponsor.shopPrice') !== 'widget.sponsor.shopPrice') ? window.globalT('widget.sponsor.shopPrice') : 'Shop {price} ↗').replace('{price}', (s.price || ''))) + '</span>' +
         '</a>' +
       '</div>' +
     '</div>';
@@ -269,11 +281,11 @@ function _applySlideContent(cardEl, s) {
   var nameEl = cardEl.querySelector('.sp-compact-name');
   if (nameEl) nameEl.textContent = s.name;
   var catEl = cardEl.querySelector('.sp-category-pill');
-  if (catEl) catEl.textContent = (s.emoji ? s.emoji + ' ' : '') + s.category;
+  if (catEl) catEl.textContent = (s.emoji ? s.emoji + ' ' : '') + _sponsorField(s, 'category', s.category);
   var wEl = cardEl.querySelector('.sp-weight-pill');
   if (wEl) wEl.innerHTML = (_isUl(s) ? '<span class="ul-spark">UL</span> ' : '') + _esc(s.weight);
   var whyEl = cardEl.querySelector('.sp-compact-why');
-  if (whyEl) whyEl.textContent = s.why;
+  if (whyEl) whyEl.textContent = _sponsorField(s, 'why', s.why);
   var cta = cardEl.querySelector('.btn-shop-cta');
   if (cta) {
     cta.href = _safeUrl(s.url);
