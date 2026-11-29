@@ -6188,10 +6188,16 @@
           manualPackHtml +
           riskBlock +
           tableBlock +
-          '<section class="gop-score-explain">' +
-            '<h3>' + _t('panel.gearOptimizer.compareHowTitle', 'Why Ultralight is lighter') + '</h3>' +
-            '<p>' + _t('panel.gearOptimizer.compareHowBody', 'Ultralight takes the lightest single item per layer and will borrow across activities; Recommended takes the item actually rated for this temperature and activity. The saving is therefore real, but it is bought with fit — the Risk column is what you give up for it.') + '</p>' +
-          '</section>' +
+          (function () {
+            var dismissed = false;
+            try { dismissed = localStorage.getItem('td_gop_compare_how_dismissed') === '1'; } catch (_) {}
+            if (dismissed) return '';
+            return '<section class="gop-score-explain">' +
+              '<button type="button" class="gop-score-explain-dismiss" id="btn-dismiss-compare-how" aria-label="' + _esc(_t('common.dismiss', 'Dismiss')) + '">✕</button>' +
+              '<h3>' + _t('panel.gearOptimizer.compareHowTitle', 'Why Ultralight is lighter') + '</h3>' +
+              '<p>' + _t('panel.gearOptimizer.compareHowBody', 'Ultralight takes the lightest single item per layer and will borrow across activities; Recommended takes the item actually rated for this temperature and activity. The saving is therefore real, but it is bought with fit — the Risk column is what you give up for it.') + '</p>' +
+            '</section>';
+          })() +
         '</div>' +
         '<div class="gop-score-modal-footer">' +
           '<span>' + _t('panel.gearOptimizer.compareFooter', 'The comparison follows the simulator temperature, weather, activity and trip style above.') + '</span>' +
@@ -6247,7 +6253,8 @@
         .replace(/id="gop-compare-title"/g, 'id="gop-compare-title-shared"')
         .replace(/aria-labelledby="gop-compare-title"/g, 'aria-labelledby="gop-compare-title-shared"')
         .replace(/id="btn-close-compare"/g, 'id="btn-close-compare-shared"')
-        .replace(/id="btn-done-compare"/g, 'id="btn-done-compare-shared"');
+        .replace(/id="btn-done-compare"/g, 'id="btn-done-compare-shared"')
+        .replace(/id="btn-dismiss-compare-how"/g, 'id="btn-dismiss-compare-how-shared"');
     } catch (_) {
       return '';
     } finally {
@@ -6314,8 +6321,15 @@
     try {
       var closeBtn = overlay.querySelector('#btn-close-compare-shared');
       var doneBtn = overlay.querySelector('#btn-done-compare-shared');
+      var dismissHowBtn = overlay.querySelector('#btn-dismiss-compare-how-shared');
       if (closeBtn && closeBtn.addEventListener) closeBtn.addEventListener('click', function () { _sharedCompareClose(); });
       if (doneBtn && doneBtn.addEventListener) doneBtn.addEventListener('click', function () { _sharedCompareClose(); });
+      if (dismissHowBtn && dismissHowBtn.addEventListener) dismissHowBtn.addEventListener('click', function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        try { localStorage.setItem('td_gop_compare_how_dismissed', '1'); } catch (_) {}
+        var sec = dismissHowBtn.closest ? dismissHowBtn.closest('.gop-score-explain') : null;
+        if (sec && sec.parentNode) sec.parentNode.removeChild(sec);
+      });
       overlay.addEventListener('click', function (e) {
         if (e && e.target === overlay) _sharedCompareClose();
       });
@@ -9566,6 +9580,7 @@
     var compareModal = container.querySelector('#gop-compare-modal');
     var closeCompareBtn = container.querySelector('#btn-close-compare');
     var doneCompareBtn = container.querySelector('#btn-done-compare');
+    var dismissCompareHowBtn = container.querySelector('#btn-dismiss-compare-how');
     function closeStrategyCompare() {
       if (compareModal) compareModal.setAttribute('hidden', '');
       if (compareBtn) compareBtn.setAttribute('aria-expanded', 'false');
@@ -9579,6 +9594,12 @@
       });
       if (closeCompareBtn) closeCompareBtn.addEventListener('click', closeStrategyCompare);
       if (doneCompareBtn) doneCompareBtn.addEventListener('click', closeStrategyCompare);
+      if (dismissCompareHowBtn) dismissCompareHowBtn.addEventListener('click', function (e) {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        try { localStorage.setItem('td_gop_compare_how_dismissed', '1'); } catch (_) {}
+        var sec = dismissCompareHowBtn.closest ? dismissCompareHowBtn.closest('.gop-score-explain') : null;
+        if (sec && sec.parentNode) sec.parentNode.removeChild(sec);
+      });
       compareModal.addEventListener('click', function (e) {
         if (e && e.target === compareModal) closeStrategyCompare();
       });

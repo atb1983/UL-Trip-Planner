@@ -381,6 +381,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // translation would confuse users who relocale mid-session).
     'common.back': 'Back',
     'common.close': 'Close',
+    'common.dismiss': 'Dismiss',
     'common.toggleFullscreen': 'Toggle fullscreen',
     'common.exitFullscreen': 'Exit fullscreen',
     'common.copy': 'Copy',
@@ -13756,6 +13757,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // string by design (see en comment).
     'common.back': 'Atrás',
     'common.close': 'Cerrar',
+    'common.dismiss': 'Descartar',
     'common.toggleFullscreen': 'Alternar pantalla completa',
     'common.exitFullscreen': 'Salir de pantalla completa',
     'common.copy': 'Copiar',
