@@ -7879,10 +7879,15 @@ function atSlotPluginHidden(slotId, vis) {
   // (the live steps have their own cards). The owning `tripDialer` toggle still
   // gates it — the gallery switch writes this AT surface too, so an explicit
   // off must hide it here rather than only on the dashboard.
-  if (slotId === 'slot-trip-dialer-at') {
-    if (!atIsPluginEnabled('tripDialer')) return true;
-    return atDeriveTripState() === 'active';
-  }
+  // Trip Dialer follows its OWN switch, whatever phase the trip is in (user
+  // request 2026-11-29: "in this canvas when the trip is active, the trip
+  // dialer is missing, even if I have it enabled and visible suppously"). The
+  // phase rule this replaces stood the card down once `atDeriveTripState` said
+  // 'active' — which is exactly the canvas the report is about, while the step
+  // profiles keep the slot in the live steps. The owning `tripDialer` toggle is
+  // the whole gate; the finished Summary step still removes it through
+  // AT_STEP_HIDDEN_SLOTS (the debrief recap owns that canvas).
+  if (slotId === 'slot-trip-dialer-at') return !atIsPluginEnabled('tripDialer');
   if (slotId === 'slot-hydration-at') return !atIsPluginEnabled('weather');
   // Pitch Guide is its own Pro plugin (2026-08 restore): the pitch toggle
   // gates the slot in every arrange/layout/filter path (catalogue + registry

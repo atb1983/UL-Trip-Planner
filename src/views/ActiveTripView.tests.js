@@ -4566,12 +4566,11 @@ tester.group('Astronomy slots use independent sky/lunar plugin gates', function 
   tester.assert(/'Skyline'/.test(src) && /'LunarPhase'/.test(src),
     'Active Trip profiles include Skyline and LunarPhase');
 
-  // Trip Dialer is a PRE-TRIP card (user request 2026-11-27: "trip dialer is
-  // not longer shown but I do have it enabled … active trip (before trip is on
-  // trail)") — a trip that has not started keeps its dialer card (see the
-  // dedicated phase group below).
+  // Trip Dialer follows its own switch, in every phase (user requests
+  // 2026-11-27 and 2026-11-29 — pre-deploy AND on trail; see the dedicated
+  // group below).
   tester.assertEq(sandbox.window.atSlotPluginHidden('slot-trip-dialer-at', {}), false,
-    'a pre-deploy trip shows the Trip Dialer slot');
+    'the Trip Dialer slot follows its plugin switch');
 
   // Default-enabled plugins leave both slots available.
   tester.assertEq(sandbox.window.atSlotPluginHidden('slot-celestial-at', {}), false,
@@ -4607,12 +4606,14 @@ tester.group('Astronomy slots use independent sky/lunar plugin gates', function 
     'both re-enabled → LunarPhase is restored independently');
 });
 
-// ─── Trip Dialer phase gate ─────────────────────────────────────────────────
-// User request 2026-11-27: the dialer is the pre-flight readiness card, so it
-// renders on the Active Trip BEFORE the trail and stands down once the trip is
-// actually running. The owning `tripDialer` plugin toggle still hides it, and
-// the finished Summary step removes it through AT_STEP_HIDDEN_SLOTS.
-tester.group('Trip Dialer shows before the trail and stands down once the trip runs', function () {
+// ─── Trip Dialer gate ───────────────────────────────────────────────────────
+// User request 2026-11-29: "in this canvas when the trip is active, the trip
+// dialer is missing, even if I have it enabled and visible suppously". The
+// phase rule that stood the card down on a running trip is gone — the owning
+// `tripDialer` toggle is the whole gate (the step profiles already keep the
+// slot in the live steps), and the finished Summary step still removes it
+// through AT_STEP_HIDDEN_SLOTS.
+tester.group('Trip Dialer follows its plugin switch in every phase', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   function setState(tripState) {
@@ -4627,8 +4628,8 @@ tester.group('Trip Dialer shows before the trail and stands down once the trip r
     'pre-deploy → the dialer card is shown');
 
   setState('active');
-  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-trip-dialer-at', {}), true,
-    'on trail → the dialer card stands down');
+  tester.assertEq(sandbox.window.atSlotPluginHidden('slot-trip-dialer-at', {}), false,
+    'on trail → the dialer card is still shown (user request 2026-11-29)');
 
   // Re-enabling / disabling the owning plugin decides the pre-trip card too:
   // the gallery switch writes this AT surface, so an explicit off cannot be
