@@ -1353,6 +1353,11 @@
   transition: transform 0.15s;
 }
 .mp-wp-map-marker-icon { border: 2px solid rgba(255,255,255,0.28); }
+/* Drag to move a stop (user request 2026-11-29): Leaflet stamps
+   .leaflet-marker-draggable on a marker it can be dragged from, so the cursor
+   and the behaviour are enabled by the same signal. */
+.mp-wp-map-marker.leaflet-marker-draggable { cursor: grab; }
+.mp-wp-map-marker.leaflet-marker-draggable:active { cursor: grabbing; }
 .mp-wp-map-marker:hover { transform: scale(1.15); z-index: 999 !important; }
 
 /* ── Intermediate STOP pins of a private route preview (preview.mjs) ──────

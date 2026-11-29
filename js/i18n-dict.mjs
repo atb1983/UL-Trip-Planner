@@ -7996,6 +7996,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.startTime': 'Start {time}',
     'panel.map.returnToStart': 'Return to start',
     'panel.map.stopMoved': '{name} moved to position {n} of {total}',
+    // Announced in the stops live region after a marker drag — the gesture is
+    // invisible to assistive tech, so the new position has to be said.
+    'panel.map.stopDragged': '{name} moved to {coords}',
     'panel.map.weatherForecast': 'Weather forecast',
     'panel.map.addRouteStop': 'Add route stop',
     'panel.map.addPoi': 'Add POI',
@@ -20943,6 +20946,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.startTime': 'Inicio {time}',
     'panel.map.returnToStart': 'Regreso al inicio',
     'panel.map.stopMoved': '{name} movido a la posición {n} de {total}',
+    'panel.map.stopDragged': '{name} movido a {coords}',
     'panel.map.weatherForecast': 'Previsión meteorológica',
     'panel.map.addRouteStop': 'Añadir parada',
     'panel.map.addPoi': 'Añadir punto de interés',
