@@ -2145,6 +2145,27 @@ function deployedStamp(store) {
  */
 function tripRunning(store) {
   try { if (deployedStamp(store)) return true; } catch (_) { /* ask the surface */ }
+  // THE TRIP'S OWN CONFIRM STATE ANSWERS TOO — and it has to, because the local
+  // deploy stamp is written by the Active Trip's MOUNT, which can land after the
+  // gear pack has already derived its rows. The pack then asked "is a trip
+  // running?" of a key nobody had written yet, was told no, and priced the WHOLE
+  // ROSTER into a resumed trip: 7.8 L of water in a checklist whose card read
+  // 0.4 L (user report 2026-11-29 — still after the crew resolver landed: "we
+  // still got the issue with the resuming a trip … adding crazy water amounts
+  // instead of respecting the previously shown and confirmed pack"). The confirm
+  // state and the mission lock are the two markers the Active Trip itself trusts
+  // to call a trip active (see its stamp-healing `isActiveTrip`), so they answer
+  // the same question here with the same evidence.
+  try {
+    var w0 = (typeof window !== 'undefined') ? window : null;
+    var cs = (w0 && w0.tdTripConfirmState) || null;
+    if (cs && typeof cs === 'object') {
+      if (cs.tripState === 'active') return true;
+      if (cs.startedAt != null && String(cs.startedAt).trim() !== '') return true;
+      if (cs.mission_deployed_at != null && String(cs.mission_deployed_at).trim() !== '') return true;
+    }
+    if (w0 && w0.localStorage && w0.localStorage.getItem('is_mission_locked') === 'true') return true;
+  } catch (_) { /* no confirm state → the surface answers below */ }
   try {
     var w = (typeof window !== 'undefined') ? window : null;
     if (w && w.globalShellMode && w.globalShellMode.currentMode) {
@@ -2164,12 +2185,25 @@ function tripRunning(store) {
 function frozenTripResult(store) {
   try {
     var stamp = deployedStamp(store);
-    if (!stamp) return null;
     var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
     if (!st) return null;
     var raw = st.getItem(FROZEN_PLAN_KEY);
     var data = raw ? JSON.parse(raw) : null;
-    if (!data || Number(data.deployStamp) !== stamp || !data.result) return null;
+    if (!data || !data.result) return null;
+    if (!stamp) {
+      // THE SNAPSHOT REMEMBERS THE STAMP IT WAS TAKEN UNDER, so a restart that
+      // lost the local stamp can still read the plan the trip STARTED with
+      // instead of re-deriving one from whatever the app can see now (user
+      // report 2026-11-29: a resumed trip's checklist said 7.8 L of water beside
+      // a card stating 0.4 L — "instead of respecting the previously shown and
+      // confirmed pack"). Trusted only while the app still says a trip is
+      // running: a snapshot outlives the trip that wrote it, and a fresh draft
+      // must not inherit the previous trip's plan.
+      if (!tripRunning(st)) return null;
+      stamp = Number(data.deployStamp);
+      if (!isFinite(stamp) || stamp <= 0) return null;
+    }
+    if (Number(data.deployStamp) !== stamp || !data.result) return null;
     if (Number(data.v) !== FROZEN_PLAN_VERSION) return null;
     return data.result;
   } catch (_) { return null; }
