@@ -8201,75 +8201,31 @@ function mountGearPackWidget(slotEl, props) {
     if (!pcNoWx) {
       try { stratWts = _strategyModeWeights(); } catch (_) { stratWts = null; }
     }
-    // The THIRD list — the pack the reader is actually holding (user request:
-    // "manual vs recommended vs ultralight"). Both engine rows used to compare
-    // only with each other, so on a manual pack the menu described a trade
-    // between two lists nobody was carrying and "your pack" had no column at
-    // all. Read through the published seam so the chip, the weight card and the
-    // journal's planned weight state ONE number; `0` (empty pack, or a seam that
-    // is not up yet) makes the sentence say nothing rather than claim a
-    // comparison against nothing.
-    var packG = 0;
-    try {
-      var _pwSeam = (typeof window !== 'undefined' && window.gearPackChecklistProgress)
-        ? window.gearPackChecklistProgress.packWeightKg : null;
-      var _pwKg = (typeof _pwSeam === 'function') ? Number(_pwSeam()) : NaN;
-      if (isFinite(_pwKg) && _pwKg > 0) packG = Math.round(_pwKg * 1000);
-    } catch (_) { packG = 0; }
-    // …and whether that pack COVERS the trip. A pack missing mandatory gear is
-    // lighter because it is incomplete, so quoting the difference would sell
-    // missing kit as a saving: the rows fall back to stating their own carried
-    // weight instead (the same shape they use when there is no pack to compare).
-    // The plan-to-plan line (Ultralight vs Recommendations) is unaffected — it
-    // compares two complete lists.
-    var packGaps = 0;
-    try {
-      var _pgSeam = (typeof window !== 'undefined' && window.gearPackChecklistProgress)
-        ? window.gearPackChecklistProgress.mandatoryGaps : null;
-      var _pgN = (typeof _pgSeam === 'function') ? Number(_pgSeam()) : 1;
-      if (isFinite(_pgN) && _pgN > 0) packGaps = _pgN;
-    } catch (_) { packGaps = 1; }
     var _stratWeightHtml = function (mode) {
       var w = stratWts && stratWts[mode];
       if (!w) return '';
       var carried = _fmtWt(w.carryG);
       var cons = _fmtWt(w.consumG);
-      // THE NET NUMBER IS THE DECISION, so it gets the badge: what choosing this
-      // list changes about the pack on screen. The carried/consumable breakdown
-      // stays beneath it, dimmed, because it is context for the badge rather than
-      // a second headline (user request: "perhaps highlight the net weight").
-      var vsPackG = 0;
-      if (packG > 0 && packGaps === 0 && isFinite(w.carryG)) vsPackG = Math.round(w.carryG - packG);
-      var net, netCls, rest;
-      if (vsPackG !== 0) {
-        net = _tGpFormat(vsPackG < 0
-          ? 'widget.gearpack.strategy.netLighter'
-          : 'widget.gearpack.strategy.netHeavier',
-          vsPackG < 0 ? '{delta} lighter than your pack' : '{delta} heavier than your pack',
-          { delta: _fmtWt(Math.abs(vsPackG)) });
-        netCls = vsPackG < 0 ? ' gp-strat-net--down' : ' gp-strat-net--up';
-        rest = _tGpFormat('widget.gearpack.strategy.weightLine',
-          '\u2248 {carry} carried \u00b7 {cons} consumables',
-          { carry: carried, cons: cons });
-      } else {
-        // No pack to compare against (empty checklist, the seam is not up yet,
-        // or a pack that does not cover the trip): the list's own carried
-        // weight IS the net figure. A blank badge would hide the one number the
-        // row exists to state, and a "saving" against missing gear would state
-        // the wrong one.
-        net = _tGpFormat('widget.gearpack.strategy.netCarried',
-          '{wt} carried', { wt: carried });
-        netCls = '';
-        rest = _tGpFormat('widget.gearpack.strategy.weightConsLine',
-          '{cons} consumables', { cons: cons });
-      }
+      // EACH LIST STATES ITS OWN WEIGHT (user request 2026-11-29: "don't mention
+      // the gear closet's total kg, it is not relevant"). The badge used to be a
+      // DELTA against the pack currently on screen — "{delta} lighter than your
+      // pack" — which made a row that offers a list answer a question about the
+      // reader's closet, and against an empty, partial or unconfirmed pack it was
+      // a comparison with something nobody had built. The figure the row exists
+      // to state is what choosing it puts on your back, with its consumables
+      // beside it; the plan-to-plan line below (Ultralight vs Recommendations)
+      // stays, because those are two complete lists.
+      var net = _tGpFormat('widget.gearpack.strategy.netCarried',
+        '\u2248 {wt} carried', { wt: carried });
+      var rest = _tGpFormat('widget.gearpack.strategy.weightConsLine',
+        '{cons} consumables', { cons: cons });
       if (mode === 'ultralight' && stratWts.recommended &&
           stratWts.recommended.carryG > w.carryG) {
         rest += _tGpFormat('widget.gearpack.strategy.lighterLine',
           ' \u00b7 {delta} lighter than Recommendations',
           { delta: _fmtWt(stratWts.recommended.carryG - w.carryG) });
       }
-      return '<span class="gp-strat-net' + netCls + '">' + _esc(net) + '</span>'
+      return '<span class="gp-strat-net">' + _esc(net) + '</span>'
         + '<span class="gp-strat-wt-rest">' + _esc(rest) + '</span>';
     };
     var stratRadio = function (mode, label, hint, iconName, weightHtml) {
@@ -11956,8 +11912,6 @@ function mountGearPackWidget(slotEl, props) {
       // its own line: amber when the list is HEAVIER than the pack on screen,
       // green when it is lighter, neutral when there is nothing to compare.
       '.gp-strat-net { display:inline-flex; align-items:center; gap:4px; width:auto; margin-top:4px; padding:1px 7px; border-radius:99px; font-size:10px; font-weight:800; line-height:1.5; color:var(--gp-strat-fg); background:rgba(255,255,255,0.07); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.10); font-variant-numeric:tabular-nums; } ' +
-      '.gp-strat-net--up { color:#fbbf24; background:rgba(251,191,36,0.14); box-shadow:inset 0 0 0 1px rgba(251,191,36,0.30); } ' +
-      '.gp-strat-net--down { color:#34d399; background:rgba(52,211,153,0.14); box-shadow:inset 0 0 0 1px rgba(52,211,153,0.30); } ' +
       '.gp-strat-wt-rest { display:block; margin-top:3px; font-size:10px; font-weight:650; line-height:1.35; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; } ' +
       // Separated by a hairline so the caveat reads as the panel's footer rather
       // than as a fourth, dimmer option.

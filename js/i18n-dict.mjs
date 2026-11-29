@@ -2632,13 +2632,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategy.startHere': 'Start here',
     // Per-mode weight line in the strategy menu (user request: show carry +
     // consumables so the two lists can be compared before switching).
-    'widget.gearpack.strategy.weightLine': '≈ {carry} carried · {cons} consumables',
     'widget.gearpack.strategy.lighterLine': ' · {delta} lighter than Recommendations',
     // The MANUAL column of the same comparison: each engine row states what
     // choosing it would change about the pack the reader is holding.
-    'widget.gearpack.strategy.netLighter': '{delta} lighter than your pack',
-    'widget.gearpack.strategy.netHeavier': '{delta} heavier than your pack',
-    'widget.gearpack.strategy.netCarried': '{wt} carried',
+    'widget.gearpack.strategy.netCarried': '≈ {wt} carried',
     'widget.gearpack.strategy.weightConsLine': '{cons} consumables',
     'widget.gearpack.strategy.heavierNote': 'Recommendations can weigh more — it is the safer, more comfortable list.',
     // The mode's name as a NOUN, for sentences that are ABOUT the mode rather
@@ -16148,11 +16145,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.autofill.advice': 'Mostrar la tarjeta de consejos de mochila',
     'widget.gearpack.strategy.needsForecast': 'Necesita un pronóstico',
     'widget.gearpack.strategy.startHere': 'Empieza aquí',
-    'widget.gearpack.strategy.weightLine': '≈ {carry} a la espalda · {cons} consumibles',
     'widget.gearpack.strategy.lighterLine': ' · {delta} más ligero que Recomendaciones',
-    'widget.gearpack.strategy.netLighter': '{delta} más ligero que tu mochila',
-    'widget.gearpack.strategy.netHeavier': '{delta} más pesado que tu mochila',
-    'widget.gearpack.strategy.netCarried': '{wt} a la espalda',
+    'widget.gearpack.strategy.netCarried': '≈ {wt} a la espalda',
     'widget.gearpack.strategy.weightConsLine': '{cons} consumibles',
     'widget.gearpack.strategy.heavierNote': 'Recomendaciones puede pesar más — es la lista más segura y cómoda.',
     'widget.gearpack.mode.manual': 'Tu mochila',
