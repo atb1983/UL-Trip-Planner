@@ -2837,6 +2837,25 @@
       const on = bpComfortKgVal !== null && Math.abs(bpComfortKgVal - kg) < 0.05;
       return `<button type="button" class="bp-preset-pill${on ? ' active' : ''}" data-comfort-kg="${kg}" aria-pressed="${on ? 'true' : 'false'}">${kg} kg</button>`;
     }).join('');
+    // Field-label chrome, built from the canonical stroke registry (the dialog
+    // used to carry a handful of emoji on some labels and plain text on the
+    // rest). `_fieldLabel` also owns the required mark so every required field
+    // states it the same way; `_uiText` keeps new copy translatable.
+    const _uiIcon = (key) => {
+      const svg = (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[key]) || '';
+      return svg ? '<span class="emc-lbl-ico" aria-hidden="true">' + svg + '</span>' : '';
+    };
+    const _uiText = (key, fallback) => (typeof window.resolveText === 'function'
+      ? window.resolveText(key, fallback) : fallback);
+    const _fieldLabel = (iconKey, text, opts) => {
+      const o = opts || {};
+      return '<div class="field-label' + (o.required ? ' is-required' : '') + (o.sub ? ' emc-sub-label' : '') + '">'
+        + _uiIcon(iconKey)
+        + '<span class="emc-lbl-txt">' + text + '</span>'
+        + (o.required ? '<span class="emc-req" aria-hidden="true">*</span>' : '')
+        + '</div>';
+    };
+
     const bpComfortPickerHtml = (typeof window.globalGetTripWeightPickerHtml === 'function')
       ? window.globalGetTripWeightPickerHtml({
           // unit 'kg' FORCED: comfort weight is a pack spec (like capacity L)
@@ -3249,25 +3268,6 @@
     const initialAuto = subRowPartsFor(activeMainCat, currentSubTokens).autoToken;
     if (initialAuto && !initialSubTokens.includes(initialAuto)) initialSubTokens.push(initialAuto);
     const initialSubcategoryValue = initialSubTokens.join(';');
-
-    // Field-label chrome, built from the canonical stroke registry (the dialog
-    // used to carry a handful of emoji on some labels and plain text on the
-    // rest). `_fieldLabel` also owns the required mark so every required field
-    // states it the same way; `_uiText` keeps new copy translatable.
-    const _uiIcon = (key) => {
-      const svg = (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[key]) || '';
-      return svg ? '<span class="emc-lbl-ico" aria-hidden="true">' + svg + '</span>' : '';
-    };
-    const _uiText = (key, fallback) => (typeof window.resolveText === 'function'
-      ? window.resolveText(key, fallback) : fallback);
-    const _fieldLabel = (iconKey, text, opts) => {
-      const o = opts || {};
-      return '<div class="field-label' + (o.required ? ' is-required' : '') + (o.sub ? ' emc-sub-label' : '') + '">'
-        + _uiIcon(iconKey)
-        + '<span class="emc-lbl-txt">' + text + '</span>'
-        + (o.required ? '<span class="emc-req" aria-hidden="true">*</span>' : '')
-        + '</div>';
-    };
 
     // Subcategory picker state. A category with NO subcategories used to open
     // a popover whose entire body was one italic line ("No subcategories for
