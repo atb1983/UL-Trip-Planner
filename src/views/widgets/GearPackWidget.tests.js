@@ -532,7 +532,15 @@ function buildSwapOverlayMock() {
     addEventListener(type, fn) { this._handlers[type] = fn; },
     focus() { this._focused = true; },
   };
-  const mk = () => ({ textContent: '', innerHTML: '', className: '', hidden: false, disabled: false });
+  // The chip toggles carry `aria-pressed` beside the `on` class; without
+  // setAttribute the mock silently swallows that state and the assertion would
+  // pass on nothing.
+  const mk = () => ({
+    textContent: '', innerHTML: '', className: '', hidden: false, disabled: false,
+    _attrs: {},
+    setAttribute(k, v) { this._attrs[k] = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+  });
   // Stable element references: the widget mutates the SAME node the test
   // inspects (apply disabled state, selected-card meta text, chip toggles).
   const selMeta = mk();
@@ -10121,8 +10129,24 @@ async function runTests() {
     // the chip state itself round-trips on the element.)
     const chipCat = overlay.querySelector('[data-gp-chip-cat]');
     t.assert(chipCat.className.indexOf('on') !== -1, 'category chip starts ON (same category first)');
+    // The state is not only paint: the chip is a toggle and says so.
+    t.assert(chipCat.getAttribute('aria-pressed') === 'true',
+      'the chip states its pressed state for a screen reader (got '
+        + chipCat.getAttribute('aria-pressed') + ')');
+    const chipPackedEl = overlay.querySelector('[data-gp-chip-packed]');
+    t.assert(chipPackedEl.getAttribute('aria-pressed') === 'false',
+      'and so does the packed chip, off on open (got '
+        + (chipPackedEl ? chipPackedEl.getAttribute('aria-pressed') : 'no chip') + ')');
     card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-chip-cat]' ? chipCat : null; } } });
     t.assert(chipCat.className.indexOf('on') === -1, 'category chip toggles OFF on click');
+    t.assert(chipCat.getAttribute('aria-pressed') === 'false',
+      'and the pressed state follows the class (got ' + chipCat.getAttribute('aria-pressed') + ')');
+    // The dialog's own markup states the initial state, so the very first paint
+    // (before any handler runs) is not a class-only control.
+    const dialogSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'GearSwapDialog.mjs'), 'utf8');
+    t.assert(/class="gp-chip on" aria-pressed="true" data-gp-chip-cat/.test(dialogSrc)
+      && /class="gp-chip" aria-pressed="false" data-gp-chip-packed/.test(dialogSrc),
+      'both toggle chips ship with aria-pressed in the dialog template');
     t.assert(tbody.innerHTML.indexOf('Down jacket') !== -1,
       'search still narrows after the chip toggle (only the matching row remains)');
 
@@ -12400,9 +12424,21 @@ async function runTests() {
       'item with a url renders a real View product link (not href="#")');
     t.assert(html.indexOf('onclick="return false;"') === -1,
       'no dead-link onclick on the popover');
-    const rainPop = html.slice(html.indexOf('data-gp-item="Rain Shell"'));
-    t.assert(/dh-link/.test(rainPop) === false,
-      'item without a url renders NO View product link');
+    // SCOPE THE CHECK TO THE ROW. Slicing to the END of the document pulled every
+    // later row's popover into the window, so another item's product link made
+    // this fail (or, worse, could have made it pass for the wrong reason).
+    const rowBlock = (h, name) => {
+      const at = h.indexOf('data-gp-item="' + name + '"');
+      if (at === -1) return '';
+      const next = h.indexOf('data-gp-item="', at + 1);
+      return h.slice(h.lastIndexOf('<div', at), next === -1 ? h.length : next);
+    };
+    const rainPop = rowBlock(html, 'Rain Shell');
+    t.assert(rainPop !== '' && /dh-link/.test(rainPop) === false,
+      'item without a url renders NO View product link (got '
+        + ((rainPop.match(/dh-link[^>]*/) || ['','none'])[0]) + ')');
+    t.assert(/dh-link[^>]*href="https:\/\/example.com\/puffy"/.test(rowBlock(html, 'Puffy Jacket')),
+      'and the scoped window still sees the item that HAS one (a check that cannot pass for the wrong reason)');
 
     // Real tags: item tags render as chips; the hardcoded "UL" tag is gone.
     t.assert(/dh-tag">down<\/span>/.test(html) && /dh-tag">warm<\/span>/.test(html),
