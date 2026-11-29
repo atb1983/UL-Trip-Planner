@@ -6,6 +6,36 @@
 // store stamp — the Offline & freshness card owns that measurement now (see
 // tdEnvRenderFreshness), so this module imports nothing from
 // offline-readiness.mjs.
+
+// ── The day chips' own words ─────────────────────────────────────────────────
+// A chip said "Sun" (and announced "Day 1 · Sun Nov 29") in every language:
+// the labels came from the English arrays with no locale in the path, so the
+// strip was the one part of a Spanish designer that could not be translated
+// (user report 2026-11-29). Intl names the reader's own weekday/month; the
+// arrays stay as the fallback for an engine without it.
+function _tdEnvLocaleCode() {
+  try {
+    if (typeof window !== 'undefined' && window.__tripDesignerLocale === 'es') return 'es-ES';
+  } catch (_) { /* no window — English arrays below */ }
+  return 'en-US';
+}
+function _tdEnvDayWord(d) {
+  if (!d || typeof d.toLocaleDateString !== 'function') return '';
+  try {
+    var s = d.toLocaleDateString(_tdEnvLocaleCode(), { weekday: 'short' });
+    // "dom." in some ICU builds — the chip is one word, not a sentence end.
+    if (s) return String(s).replace(/\.$/, '');
+  } catch (_) { /* fall through to the arrays */ }
+  return (TD_ENV_DAY_NAMES[d.getDay()] || '');
+}
+function _tdEnvDateWords(d) {
+  if (!d || typeof d.toLocaleDateString !== 'function') return '';
+  try {
+    var s = d.toLocaleDateString(_tdEnvLocaleCode(), { weekday: 'short', day: 'numeric', month: 'short' });
+    if (s) return String(s).replace(/\.$/, '');
+  } catch (_) { /* fall through to the arrays */ }
+  return (TD_ENV_DAY_NAMES[d.getDay()] || '') + ' ' + (TD_ENV_MONTH_NAMES[d.getMonth()] || '') + ' ' + d.getDate();
+}
 /**
  * The crew roster, with the SAME person stated once.
  *
@@ -713,7 +743,7 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state, wxRaw
     var _dayNo = (typeof tdI18nFmt === 'function')
       ? tdI18nFmt('designer.env.band.scopeDay', 'Day {n}', { n: String(i + 1) })
       : 'Day ' + (i + 1);
-    var _dayAria = _dayNo + ' \u00B7 ' + TD_ENV_DAY_NAMES[d.getDay()] + ' ' + TD_ENV_MONTH_NAMES[d.getMonth()] + ' ' + d.getDate()
+    var _dayAria = _dayNo + ' \u00B7 ' + _tdEnvDateWords(d)
       + (_dayWx ? ' \u00B7 ' + _dayWx : '');
     chip.setAttribute('aria-label', _dayAria);
     chip.setAttribute('title', _dayAria);
@@ -724,7 +754,7 @@ globalThis.tdEnvRenderDayStrip = function tdEnvRenderDayStrip(card, state, wxRaw
     // spends its width on the one token only the chip can show at a glance.
     var nameSpan = document.createElement('span');
     nameSpan.className = 'td-env-day-name';
-    nameSpan.textContent = TD_ENV_DAY_NAMES[d.getDay()];
+    nameSpan.textContent = _tdEnvDayWord(d);
     chip.appendChild(nameSpan);
     (function (chipEl, dayStr) {
       chipEl.addEventListener('click', function () {
@@ -2416,8 +2446,7 @@ globalThis.tdEnvBandScopeText = function tdEnvBandScopeText(card, state) {
   var d = (typeof tdEnvPreviewDate === 'function') ? tdEnvPreviewDate(state) : state.startDate;
   var dt = d ? new Date(d) : null;
   if (!dt || isNaN(dt.getTime())) return '';
-  var names = TD_ENV_DAY_NAMES;
   var dayNo = (idx >= 0 ? idx : 0) + 1;
   return tdI18nFmt('designer.env.band.scopeDay', 'Day {n}', { n: String(dayNo) })
-    + ' \u00B7 ' + names[dt.getDay()] + ' ' + dt.getDate();
+    + ' \u00B7 ' + _tdEnvDayWord(dt) + ' ' + dt.getDate();
 };

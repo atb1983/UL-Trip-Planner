@@ -34,6 +34,9 @@ import './triggers.mjs';
 import './inspector.mjs';
 import './state.mjs';
 
+// One `td:locale-changed` listener per page, not per mount (see the bind site).
+var _tdLocaleListenerBound = false;
+
 globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(canvasEl, props) {
     props = props || {};
     if (!canvasEl) return;
@@ -437,6 +440,33 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     window.addEventListener('storage', _pluginStorageListener);
   }
   canvasEl._tdPluginStorageListener = _pluginStorageListener;
+
+  // A LANGUAGE FLIP HAS TO RE-BAKE THE COPY THIS VIEW COMPUTES IN JS (user
+  // report 2026-11-29: a Spanish designer still read "Darkness left",
+  // "Waning Gibbous", "Bright moonlight — carry a headlamp." and
+  // "Day 1 · Sun Nov 29", while every [data-i18n] node beside them had already
+  // been translated). The shell walker only reaches `[data-i18n]` nodes; the
+  // sun/lunar cards, the day chips and their aria-labels are rendered from
+  // `tdResolveBadgeText`/`tdI18nText`, which read `__tripDesignerLocale` — the
+  // value mount() pinned at the OLD locale. The shell publishes
+  // `td:locale-changed` for exactly this, so re-render through the same
+  // pipeline that built them (it is also what refreshes them on a new
+  // forecast). Bound once for the page, not once per mount.
+  if (!_tdLocaleListenerBound && typeof window !== 'undefined'
+      && typeof window.addEventListener === 'function') {
+    _tdLocaleListenerBound = true;
+    window.addEventListener('td:locale-changed', function (evt) {
+      var next = (evt && evt.detail && evt.detail.locale) || tdGetLocale();
+      if (!next) return;
+      window.__tripDesignerLocale = next;
+      // Only a mounted designer has a card to repaint; the briefing clone is
+      // refreshed by its own host when it renders.
+      if (typeof document === 'undefined' || !document.getElementById('td-canvas-env')) return;
+      try {
+        if (typeof tdRefreshEnvironmentPreview === 'function') tdRefreshEnvironmentPreview(null);
+      } catch (_) { /* a card that cannot repaint keeps its last language */ }
+    });
+  }
   if (typeof window !== 'undefined' && typeof window.globalApplyPlugins === 'function') {
     var _tdOrigApplyPlugins = window.globalApplyPlugins;
     var _tdWrappedApplyPlugins = function () {
