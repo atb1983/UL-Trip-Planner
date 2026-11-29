@@ -1539,6 +1539,31 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return _normGearName(String(v == null ? '' : v).split('>').pop());
   }
 
+  /* The Category column's sort key: [shelf rank, division rank].
+   *
+   *  Ranks come from the ONE taxonomy the pack already orders its checklist by
+   *  (`_catRank` / `_checklistSubRank`), so this column follows the catalogue
+   *  instead of the alphabet, and the DIVISION inside a shelf is part of the
+   *  order: two sleeping mats must sit together, not every mat beside every
+   *  sleeping bag by name (user report 2026-11-29: "should sort by category
+   *  and subcategory both"). Comparing the raw labels would also scatter a
+   *  category whose rows mix 'Companion' and 'Companion 🐕'. Unknown values
+   *  rank LAST rather than first. */
+  function _gpCatSortPair(o) {
+    var catRank = 999;
+    var subRank = 999;
+    try {
+      var cat = _catOfItem ? _catOfItem(o) : (o && o.category);
+      var r = _catRank(cat);
+      if (typeof r === 'number') catRank = r;
+    } catch (_) { /* unranked shelf sorts last */ }
+    try {
+      var sr = _checklistSubRank(o);
+      if (typeof sr === 'number') subRank = sr;
+    } catch (_) { /* unranked division sorts last */ }
+    return [catRank, subRank];
+  }
+
   // Mockup-parity candidate list: apply the filter chips + sort to the
   // alternatives. Shared by the table renderer and the ✨ magic picker so
   // magic always picks from what the user can actually see.
@@ -1575,7 +1600,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     out.sort(function (a, b) {
       var va, vb;
       if (_gpSort === 'name') { va = String(a.name || '').toLowerCase(); vb = String(b.name || '').toLowerCase(); }
-      else if (_gpSort === 'category') { va = String(a.category || ''); vb = String(b.category || ''); }
+      else if (_gpSort === 'category') {
+        // Shelf first, then the division inside it (see _gpCatSortPair). A
+        // difference resolves here; equal pairs fall through to the name
+        // tiebreak below, which the direction toggle then orders.
+        var ca = _gpCatSortPair(a);
+        var cb = _gpCatSortPair(b);
+        if (ca[0] !== cb[0]) return _gpSortAsc ? ca[0] - cb[0] : cb[0] - ca[0];
+        if (ca[1] !== cb[1]) return _gpSortAsc ? ca[1] - cb[1] : cb[1] - ca[1];
+        va = String(a.name || '').toLowerCase();
+        vb = String(b.name || '').toLowerCase();
+      }
       else if (_gpSort === 'delta') { va = _gpGrams(a.weight) - _gpSourceWt; vb = _gpGrams(b.weight) - _gpSourceWt; }
       else if (_gpSort === 'temp') { va = _gpTempSortVal(a); vb = _gpTempSortVal(b); }
       else { va = _gpGrams(a.weight); vb = _gpGrams(b.weight); }

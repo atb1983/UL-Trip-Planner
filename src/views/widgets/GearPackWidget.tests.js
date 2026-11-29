@@ -9993,6 +9993,22 @@ async function runTests() {
       'chip label is Same Subcategory');
   });
 
+  await tester.group('Category sort orders the shelf AND the division inside it', (t) => {
+    // User report (2026-11-29): clicking the Category header only compared the
+    // category, so rows of one shelf were left in name order and the divisions
+    // inside it came out interleaved. The key is now [shelf rank, division
+    // rank] from the shared taxonomy — the same order the checklist uses.
+    t.assert(/function _gpCatSortPair\(o\)/.test(mjsSrc)
+      && /_catRank\(cat\)/.test(mjsSrc)
+      && /_checklistSubRank\(o\)/.test(mjsSrc),
+      'the category sort key is [categoryRank, subcategoryRank] from the one taxonomy');
+    t.assert(/_gpSort === 'category'\) \{\s*\n\s*\/\/[^\n]*\n(?:[^\n]*\n){0,4}?\s*var ca = _gpCatSortPair\(a\);/.test(mjsSrc)
+      && /if \(ca\[1\] !== cb\[1\]\) return _gpSortAsc \? ca\[1\] - cb\[1\] : cb\[1\] - ca\[1\];/.test(mjsSrc),
+      'category sorting compares the shelf, then the division, respecting the direction');
+    t.assert(/var catRank = 999;/.test(mjsSrc) && /var subRank = 999;/.test(mjsSrc),
+      'an unranked value sorts last instead of jumping to the top');
+  });
+
   await tester.group('Swap dialog stays FIXED: the page behind cannot scroll it away', (t) => {
     // User report (2026-11-29): a modal drawer has to stay put. `position:fixed`
     // alone only pins it to the VIEWPORT — the page behind still scrolls, and a
