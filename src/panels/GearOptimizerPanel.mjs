@@ -6386,6 +6386,12 @@
           var it = items[i];
           if (!it || !it.layer) continue;
           var gk = catKey + '::' + it.layer;
+          // Clothing accessories split into Head/Neck/Accessories filing subs —
+          // compare and swap within the same subcategory, never across them.
+          if (catKey === 'Clothing' && it.layer === 'acc') {
+            var _accSubKey = _filingSubFor(it, catKey, it.layer) || 'Accessories';
+            gk += '::' + _accSubKey;
+          }
           if (!map[gk]) {
             map[gk] = { catKey: catKey, layer: it.layer, items: [] };
             order.push(gk);
