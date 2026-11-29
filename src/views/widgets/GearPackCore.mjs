@@ -5748,6 +5748,27 @@ function _scanTripTemps(dayArr, draft) {
       var pickName = (pick && (pick.name || pick.item)) || '';
       var rowName = item.name || item.item || item._name || '';
       var nameMatches = !!pickName && _normGearName(pickName) === _normGearName(rowName);
+      // THE CATALOGUE NAMES ONE SPELLING; THE READER'S ROW CARRIES ANOTHER.
+      // `_pick` answered on an exact name comparison, so every catalogue row the
+      // reader met in their own language stopped being recognised as the pick:
+      // a Spanish pack holding "Botella plegable", "Mochila de día 20–25 L",
+      // "Filtro de agua", "Kit de reparación / cinta", "Protector solar" or
+      // "Herramienta multiusos" showed those rows WITHOUT the ✨ while the four
+      // flagged entries (Mapa, Móvil, Botiquín, Frontal) kept it — the engine had
+      // added all of them (user report 2026-11-29: "those items were added by the
+      // gear checklist recommendation engine but the recommended badge is
+      // missing"). A localized row is not a different item, so ask the
+      // catalogue's own alias index — the SAME lookup that already gives the row
+      // its weight and bands under both spellings — instead of comparing two
+      // languages word by word.
+      if (pickName && !nameMatches && typeof gk.catalogEntryForName === 'function') {
+        try {
+          var _aliasHit = gk.catalogEntryForName(rowName, { prefix: true });
+          if (_aliasHit && _aliasHit.entry && _aliasHit.entry.name) {
+            nameMatches = _normGearName(_aliasHit.entry.name) === _normGearName(pickName);
+          }
+        } catch (_) { /* keep the exact comparison */ }
+      }
       var tempTok = String(item.bestForTemp || item.temp || '').trim().toLowerCase();
       var realTemp = !!tempTok && tempTok !== 'any' && tempTok !== 'all' && tempTok !== '*';
       item._pick = nameMatches || realTemp;
