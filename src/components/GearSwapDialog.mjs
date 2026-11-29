@@ -188,10 +188,10 @@
       '.gp-swap-overlay .gp-chip.on { background:rgba(6,182,212,0.14); border-color:#06b6d4; color:#22d3ee; box-shadow:0 0 12px rgba(6,182,212,0.25); } ' +
       '.gp-swap-overlay .gp-list { max-height:260px; overflow-y:auto; overflow-x:auto; border:1px solid rgba(255,255,255,0.08); border-radius:14px; background:rgba(8,12,20,0.55); } ' +
       '.gp-swap-overlay .gp-table { width:100%; border-collapse:collapse; } ' +
-      '.gp-swap-overlay .gp-table thead th { position:sticky; top:0; z-index:2; background:#111827; text-align:left; font-size:9px; font-weight:850; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-tertiary,#64748b); padding:7px 14px; border-bottom:1px solid rgba(255,255,255,0.08); } ' +
-      '.gp-swap-overlay .gp-table thead th .gp-sort { background:none; border:none; color:inherit; font:inherit; letter-spacing:inherit; cursor:pointer; padding:0; text-transform:inherit; font-weight:inherit; } ' +
+      '.gp-swap-overlay .gp-table thead th { position:sticky; top:0; z-index:2; background:#111827; text-align:left; font-size:9px; font-weight:850; letter-spacing:0.8px; text-transform:uppercase; color:var(--text-tertiary,#64748b); padding:7px 10px; border-bottom:1px solid rgba(255,255,255,0.08); white-space:nowrap; } ' +
+      '.gp-swap-overlay .gp-table thead th .gp-sort { background:none; border:none; color:inherit; font:inherit; letter-spacing:inherit; cursor:pointer; padding:0; text-transform:inherit; font-weight:inherit; display:inline-flex; align-items:center; gap:4px; white-space:nowrap; } ' +
       '.gp-swap-overlay .gp-table thead th .gp-sort:hover { color:var(--text-secondary,#94a3b8); } ' +
-      '.gp-swap-overlay .gp-sort-ind { opacity:0.55; font-size:8.5px; } ' +
+      '.gp-swap-overlay .gp-sort-ind { opacity:0.55; font-size:8.5px; flex:0 0 auto; } ' +
       '.gp-swap-overlay .gp-row { cursor:pointer; transition:background 0.12s ease; } ' +
       '.gp-swap-overlay .gp-row:hover { background:rgba(6,182,212,0.08); } ' +
       '.gp-swap-overlay .gp-row.picked { background:rgba(16,185,129,0.12); box-shadow:inset 3px 0 0 var(--success,#10b981); } ' +
