@@ -1461,12 +1461,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           _esc(_bpTargetText('widget.gearPack.advisory.addCarry', 'Add carry items to evaluate base weight against the {target} kg target.', targetKg)) + '</span></div>';
       return out;
     }
-    if (s.carryWt > targetG) {
-      out.kind = 'over';
-      out.chip = '<div class="gp-bp-chip gp-bp-chip--warn"><span class="ic">&#9888;&#65039;</span>' +
-        '<span><b>' + _esc(_bpTargetText('widget.gearPack.advisory.overTarget', 'Over the {target} kg target:', targetKg)) + '</b> ' +
-        _esc(_tR('widget.gearPack.advisory.overTargetHint', 'move non-essential items or swap to lighter alternatives.')) + '</span></div>';
-    }
+    // NO OVER-TARGET SENTENCE (user request 2026-11-29: "hide this one, it is
+    // not necessary"). The card's own caption already states the load and the
+    // target as two numbers in one line ("Base Pack Weight 6.8 of 4.5 kg"), so a
+    // chip saying that a bigger number is bigger repeated the caption — while
+    // being the loudest thing in a dock whose subject is the checklist below it.
+    // `kind` still reports the verdict, so nothing downstream has to re-measure.
+    if (s.carryWt > targetG) out.kind = 'over';
     return out;
   }
 
@@ -1928,8 +1929,14 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       // "how it works" chip instead of a misleading 'comfy' or 'over-load'
       // call. The Base Pack Weight chip above already says the same thing in
       // that state, so it is not repeated.
+      //
+      // KEYED ON THE VERDICT, NOT ON THE CHIP (user request 2026-11-29: the
+      // over-target sentence was hidden, and this chip must not take its place).
+      // The gate read `!load.chip`, which was only ever false here because that
+      // sentence existed — so removing it invited "pack your gear and this will
+      // flag" onto a pack that is already packed and over its target.
       if (otherPacked === 0) {
-        if (!load.chip && !compact) {
+        if (load.kind !== 'over' && !load.chip && !compact) {
           chips.push('<div class="gp-bp-chip gp-bp-chip--info"><span class="ic">&#128230;</span>' +
             '<span><b>' + capLabel + '</b> — pack your gear and this will flag when your kit is nearly full or over your comfort load.</span></div>');
         }

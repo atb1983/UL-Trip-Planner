@@ -1483,23 +1483,30 @@ async function runTests() {
     t.assert(empty.indexOf('30 L') === -1,
       'and states no capacity it cannot measure');
 
-    // 1b. A pack with NO capacity spec cannot be measured for volume, so the
-    //     caption must fall back to the load — never to a capacity it lacks.
+    // 1b. A pack with NO capacity spec and NOTHING else packed: the over-target
+    //     sentence was this card's only content for such a pack (it has no
+    //     capacity to report and the Weight Breakdown beside it already states
+    //     the load), so hiding the sentence leaves it with nothing to say and it
+    //     renders nothing rather than inventing a subject.
     const noSpec = sb.sandbox._buildBackpackAdvisory(
       [{ name: 'Pack', weight: 5000, category: 'Backpack' }], { Pack: true });
-    t.assert(noSpec.indexOf('data-gp-bp-advisory="1"') !== -1,
-      'a capacity-less packed pack still gets the card (it has a load to advise on)');
-    t.assert(noSpec.indexOf('Base Pack Weight') !== -1 && noSpec.indexOf('used ·') === -1,
-      'and its caption states the Base Pack Weight, not an invented capacity or utilization');
+    t.assert(noSpec === '',
+      'a capacity-less pack with only itself packed renders no card (got '
+        + JSON.stringify(String(noSpec).slice(0, 160)) + ')');
 
-    // 1c. One heavy pack and nothing else: over-target advice is shown once,
-    //     not repeated with the neutral "pack your gear" chip.
+    // 1c. One heavy pack and nothing else: NO over-target sentence (user
+    //     request 2026-11-29: "hide this one, it is not necessary") and no
+    //     neutral duplicate either. The caption's own two numbers state the
+    //     verdict; the chip only said them again, louder.
     const bpOnly = sb.sandbox._buildBackpackAdvisory(
       [{ name: 'Big Pack', weight: 5000, capacityL: 30, category: 'Shelter' }],
       { 'Big Pack': true });
-    t.assert(bpOnly.indexOf('Over the 4.5 kg target') !== -1
+    t.assert(bpOnly.indexOf('Over the') === -1
+      && bpOnly.indexOf('gp-bp-chip--warn') === -1
       && bpOnly.indexOf('pack your gear and this will flag') === -1,
-      'one empty-state message, not two lines saying the same thing');
+      'a pack over target gets no sentence — the caption already states both numbers');
+    t.assert(bpOnly.indexOf('pack your gear and this will flag') === -1,
+      'and the "pack your gear" invite does not take the sentence\u2019s place');
 
     // 1d. THE TARGET COMES FROM THE SELECTED BACKPACK (user report 2026-11-25:
     //     the card "should be based on the selected backpack, and not in a
@@ -1517,8 +1524,16 @@ async function runTests() {
       // so would never cross the target these assertions are about.
       { name: 'Spork', weight: 300, category: 'Cook & Hydration' },
     ], { 'Exos 45 L': true, Stove: true, Cookware: true, 'Water Filter': true, 'Food Bag': true, Spork: true });
-    t.assert(comfortWins.indexOf('Over the 1.0 kg target') !== -1,
-      'a pack\u2019s stated comfort load is the target');
+    t.assert(comfortWins.indexOf('Over the') === -1 && comfortWins.indexOf('~1.00 kg recommended load') !== -1,
+      'an over-target pack states no sentence — the pack\u2019s own load figure stands');
+    // …and the target the card MEASURES against is still the pack\u2019s, read
+    // where it is decided rather than off the sentence that used to print it.
+    t.assert(sb.sandbox._bpTargetG({ comfortWeightG: 1000 }) === 1000,
+      'a stated comfort load is the target');
+    t.assert(sb.sandbox._bpTargetG({ capacityL: 5 }) === 500,
+      'a pack that states only its size measures against 100 g per litre (5 L → 500 g)');
+    t.assert(sb.sandbox._bpTargetG(null) === 4500,
+      'and with no pack at all the canonical ultralight figure is the target');
     // COMPACT mode is the Edit Pack dock's shape: the Weight Breakdown card
     // above already states the pack, capacity, carried weight and target, so
     // the advisory contributes only a verdict — and nothing at all when it has
@@ -1529,10 +1544,10 @@ async function runTests() {
       { name: 'Exos 45 L', weight: 300, comfortWeightG: 1000, category: 'Backpack' },
       { name: 'Tent', weight: 1200, category: 'Shelter' },
     ], { 'Exos 45 L': true, Tent: true }, { compact: true });
-    t.assert(compactHeavy.indexOf('Over the 1.0 kg target') !== -1
+    t.assert(compactHeavy.indexOf('Over the') === -1
       && compactHeavy.indexOf('gp-bp-cap') === -1
       && compactHeavy.indexOf('data-gp-bp-advisory') === -1,
-      'compact: keeps the verdict, drops the caption/card chrome');
+      'compact: keeps the verdict, drops the caption/card chrome — and the target sentence is gone');
     t.assert(comfortWins.indexOf('4.5 kg') === -1,
       'and the hardcoded 4.5 kg does not override the pack’s own figure');
     const sizeDerived = sb.sandbox._buildBackpackAdvisory([
@@ -1540,8 +1555,8 @@ async function runTests() {
       { name: 'Snacks', weight: 300, category: 'Cook & Hydration' },
       { name: 'Liner', weight: 300, category: 'Sleep' },
     ], { 'Hip Pack 5 L': true, Snacks: true, Liner: true });
-    t.assert(sizeDerived.indexOf('Over the 0.5 kg target') !== -1,
-      'a pack that states only its size measures against 100 g per litre (5 L → 0.5 kg)');
+    t.assert(sizeDerived.indexOf('Over the') === -1,
+      'a pack measured by size states no target sentence either');
 
     // 2. A packed backpack over its comfort load, carrying more than the UL
     //    base target: ONE card, BOTH subjects — the capacity call and the
@@ -1553,8 +1568,8 @@ async function runTests() {
     ], { 'Big Pack': true, Quilt: true, Tent: true });
     t.assert(heavy.indexOf('Over comfort load') !== -1,
       'the capacity verdict still renders (this card did not lose its own subject)');
-    t.assert(heavy.indexOf('Over the 3.0 kg target') !== -1,
-      'and it carries the over-target base-pack-weight advice');
+    t.assert(heavy.indexOf('Over the') === -1 && heavy.indexOf('gp-bp-chip--warn') === -1,
+      'and states no over-target sentence beside them');
     t.assert(heavy.indexOf('30 L') !== -1 && heavy.indexOf('used ·') !== -1,
       'the caption still states the pack and its utilization');
     t.assert((heavy.match(/class="gc-card gp-bp-advisory"/g) || []).length === 1,
@@ -1604,8 +1619,8 @@ async function runTests() {
       'the weight card renders no ⓘ affordance, no popover and none of the advice copy');
     t.assert(/window\.GearLogicCore/.test(renderSrc) && /computePackWeightSummary/.test(renderSrc),
       'the advice is computed through the shared GearLogicCore seam, not a private weight loop');
-    t.assert(mjsSrc.indexOf('.gp-bp-chip--warn') !== -1,
-      'the warn chip has its own CSS variant (a borrowed tone would be a second language)');
+    t.assert(renderSrc.indexOf('advisory.overTarget') === -1,
+      'no over-target sentence is composed anywhere in the render');
   });
 
   // The advisory card and the checklist beside it must weigh the SAME pack.
@@ -19614,8 +19629,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'precondition: carried weight exceeds the 4.5 kg base target (got ' + advSum.carryWt + ' g)');
 
     const advisory = sb.sandbox._buildBackpackAdvisory(advRows, advPacked);
-    t.assert(advisory.indexOf('Over the 4.5 kg target') !== -1,
-      'over-target advisory renders the generic warning chip');
+    t.assert(advisory.indexOf('Over the') === -1,
+      'an over-target pack renders no sentence beside its measured figures');
     t.assert(advisory.indexOf('Heaviest carry:') === -1,
       'and does not name a specific heaviest-carry item');
   });
