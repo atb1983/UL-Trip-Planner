@@ -11993,6 +11993,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     for (var hs = 0; hs < rows.length; hs++) {
       if (rows[hs].kind === 'started' && rows[hs].at) { tripHasStarted = true; break; }
     }
+
     // Pre-start mode (user request 2026-11-18): the SAME composer the Trip
     // Route card renders. Before departure the log states the PLAN, not
     // progress, so the live "You are here" cursor and the ahead/behind pace
@@ -12275,7 +12276,11 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // A planned start on a STARTED trip is a record of the plan, not a pending
       // event: the walk is already on the clock (the `started` row above).
       var rowSuperseded = tripHasStarted && row.kind === 'plannedStart';
-      var rowPending = !rowDone && !rowLate && !rowSuperseded && row.at > nowMs;
+      // AN UNCHECKED START ROW IS STILL TO DO, not history: its slot passed when
+      // the trip began, but nothing has been recorded there yet (user report
+      // 2026-11-29). It reads as the day's open action until the check-in lands.
+      var rowStartDoorOpen = row.kind === 'startPoint' && !rowCheckedAt;
+      var rowPending = !rowDone && !rowLate && !rowSuperseded && (row.at > nowMs || rowStartDoorOpen);
       var rowPast = !rowDone && !rowLate && !rowPending && row.at < nowMs;
       // The start row is the highlighted next action only when the checklist
       // is finished — otherwise the first outstanding check owns the mark.
