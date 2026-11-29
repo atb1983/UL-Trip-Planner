@@ -19,7 +19,7 @@
   //
   // Contract:
   //   css()      → the swap drawer stylesheet (`gp-swap-overlay` / `gp-picker`
-  //                / `gp-head` / `gp-compare` / `gp-search` / `gp-chips` /
+  //                / `gp-head` / `gp-compare` / `gp-search-panel` /
   //                `gp-list` / `gp-foot` rules). Consumers inject it once
   //                (the pack appends it to its style element, the optimizer
   //                creates a `<style id="gop-swap-styles">`).
@@ -57,14 +57,23 @@
       return String(s == null ? '' : s)
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
-    // DEFAULT SCOPE IS SAME SUBCATEGORY (user request): the chip applies both
-    // category and subcategory filters together. The pack resets this default on
-    // every open (see `_openSwapDrawer`).
-    var chipsRow = o.chips !== false
-      ? '<div class="gp-chips">' +
-          '<button type="button" class="gp-chip on" data-gp-chip-cat=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> ' + escHtml(t('widget.gearSwap.chipSameSubcategory', 'Same Subcategory')) + '</button>' +
-          '<button type="button" class="gp-chip" data-gp-chip-packed=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></span> ' + escHtml(t('widget.gearSwap.chipShowPacked', 'Show Already-Packed')) + '</button>' +
-        '</div>'
+    // Combined search/filter component (user request): search + scope chips +
+    // mode/context pills live together so the picker has one control surface.
+    // DEFAULT SCOPE IS SAME SUBCATEGORY: the chip applies both category and
+    // subcategory filters together. The pack resets this default on every open.
+    // Options: chips=false hides cat+packed chips (optimizer). packedChip=false
+    // hides only the packed toggle while keeping cat chip available.
+    var showCat = o.chips !== false && o.catChip !== false;
+    var showPacked = o.chips !== false && o.packedChip !== false;
+    var filterChips = '';
+    if (showCat) {
+      filterChips += '<button type="button" class="gp-chip on" data-gp-chip-cat=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> ' + escHtml(t('widget.gearSwap.chipSameSubcategory', 'Same Subcategory')) + '</button>';
+    }
+    if (showPacked) {
+      filterChips += '<button type="button" class="gp-chip" data-gp-chip-packed=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></span> ' + escHtml(t('widget.gearSwap.chipShowPacked', 'Show Already-Packed')) + '</button>';
+    }
+    var filtersRow = filterChips
+      ? '<div class="gp-search-filters">' + filterChips + '</div>'
       : '';
     return '<div class="gp-swap-overlay" hidden>' +
       '<div class="gp-swap-drawer gp-picker" role="dialog" aria-modal="true" aria-label="' + escAttr(t('widget.gearSwap.dialogAria', 'Swap item alternative')) + '">' +
@@ -73,10 +82,6 @@
             '<span class="gp-head-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 7h11l-3-3"></path><path d="M18 17H7l3 3"></path></svg></span>' +
             '<div>' +
               '<div class="gp-title">' + escHtml(t('widget.gearSwap.title', 'Swap Gear Item')) + '</div>' +
-              '<div class="gp-title-sub">' +
-                '<span class="gp-pill" data-gp-mode-pill="">' + escHtml(t('widget.gearSwap.modePill', 'GEAR PICKER \u00B7 ACTIVE LAYER')) + '</span>' +
-                '<span class="gp-pill ghost" data-gp-context-pill="">' + escHtml(t('widget.gearSwap.sameCategoryPill', 'SAME CATEGORY')) + '</span>' +
-              '</div>' +
             '</div>' +
           '</div>' +
           '<button type="button" class="gp-close" data-gp-swap-close="" aria-label="' + escAttr(t('common.close', 'Close')) + '"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></button>' +
@@ -101,18 +106,20 @@
               '</div>' +
             '</div>' +
           '</div>' +
-          '<div class="gp-search">' +
-            '<div class="gp-search-wrap">' +
-              '<span class="gp-search-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span>' +
-              '<input type="text" class="gp-search-input" data-gp-search="" placeholder="' + escAttr(t('widget.gearSwap.searchPlaceholder', 'Search gear closet by name, brand, or tag\u2026')) + '" autocomplete="off" aria-label="' + escAttr(t('widget.gearSwap.searchAria', 'Search your gear closet')) + '" />' +
-              '<button type="button" class="gp-clear" data-gp-clear="" hidden><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></span> ' + escHtml(t('widget.gearSwap.clear', 'Clear')) + '</button>' +
+          '<div class="gp-search-panel">' +
+            '<div class="gp-search-meta">' +
+              '<span class="gp-pill" data-gp-mode-pill="">' + escHtml(t('widget.gearSwap.modePill', 'GEAR PICKER \u00B7 ACTIVE LAYER')) + '</span>' +
+              '<span class="gp-pill ghost" data-gp-context-pill="">' + escHtml(t('widget.gearSwap.sameCategoryPill', 'SAME CATEGORY')) + '</span>' +
             '</div>' +
-            // NO "Auto-Pick Lightest" press (user request: "remove this button
-            // and apply it automatically"). The lightest visible candidate is
-            // preselected when the drawer opens — picking is not applying, so
-            // Replace stays the deliberate second press.
+            '<div class="gp-search-row">' +
+              '<div class="gp-search-wrap">' +
+                '<span class="gp-search-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg></span>' +
+                '<input type="text" class="gp-search-input" data-gp-search="" placeholder="' + escAttr(t('widget.gearSwap.searchPlaceholder', 'Search gear closet by name, brand, or tag\u2026')) + '" autocomplete="off" aria-label="' + escAttr(t('widget.gearSwap.searchAria', 'Search your gear closet')) + '" />' +
+                '<button type="button" class="gp-clear" data-gp-clear="" hidden><span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"></path><path d="M6 6l12 12"></path></svg></span> ' + escHtml(t('widget.gearSwap.clear', 'Clear')) + '</button>' +
+              '</div>' +
+              filtersRow +
+            '</div>' +
           '</div>' +
-          chipsRow +
           '<div class="gp-list">' +
             '<table class="gp-table">' +
               '<thead><tr>' +
@@ -152,7 +159,6 @@
       '.gp-swap-overlay .gp-head-left { display:flex; align-items:center; gap:14px; min-width:0; } ' +
       '.gp-swap-overlay .gp-head-ico { width:42px; height:42px; flex-shrink:0; border-radius:12px; background:rgba(6,182,212,0.16); border:1px solid rgba(6,182,212,0.38); display:flex; align-items:center; justify-content:center; font-size:18px; box-shadow:0 0 14px rgba(6,182,212,0.25); color:#22d3ee; } .gp-swap-overlay .gp-head-ico .ul-ico-svg { width:20px; height:20px; } ' +
       '.gp-swap-overlay .gp-title { font-family:var(--font-display,"Sora",sans-serif); font-weight:850; font-size:15px; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-primary,#f8fafc); } ' +
-      '.gp-swap-overlay .gp-title-sub { display:flex; align-items:center; gap:6px; margin-top:4px; flex-wrap:wrap; } ' +
       '.gp-swap-overlay .gp-pill { background:rgba(6,182,212,0.16); border:1px solid #06b6d4; color:#22d3ee; font-size:9px; font-weight:900; letter-spacing:0.8px; padding:3px 9px; border-radius:100px; text-transform:uppercase; box-shadow:0 0 12px rgba(6,182,212,0.35); } ' +
       '.gp-swap-overlay .gp-pill.ghost { background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.12); color:var(--text-secondary,#94a3b8); box-shadow:none; } ' +
       '.gp-swap-overlay button { margin-top:0; width:auto; padding:0; font-size:inherit; line-height:normal; } ' +
@@ -173,16 +179,18 @@
       '.gp-swap-overlay .gp-delta.saved { color:#34d399; background:radial-gradient(circle at center top,rgba(16,185,129,0.2) 0%,rgba(16,185,129,0.06) 100%); border:1.5px solid rgba(16,185,129,0.55); box-shadow:0 0 20px rgba(16,185,129,0.25); } ' +
       '.gp-swap-overlay .gp-delta.heavier { color:#fbbf24; background:radial-gradient(circle at center top,rgba(245,158,11,0.2) 0%,rgba(245,158,11,0.06) 100%); border:1.5px solid rgba(245,158,11,0.55); box-shadow:0 0 20px rgba(245,158,11,0.25); } ' +
       '.gp-swap-overlay .gp-delta.neutral { color:var(--text-tertiary,#64748b); background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.1); } ' +
-      '.gp-swap-overlay .gp-search { display:flex; gap:10px; align-items:center; } ' +
-      '.gp-swap-overlay .gp-search-wrap { flex:1; position:relative; } ' +
+      '.gp-swap-overlay .gp-search-panel { display:flex; flex-direction:column; gap:10px; padding:12px; background:rgba(255,255,255,0.025); border:1px solid rgba(255,255,255,0.08); border-radius:14px; } ' +
+      '.gp-swap-overlay .gp-search-meta { display:flex; align-items:center; gap:6px; flex-wrap:wrap; } ' +
+      '.gp-swap-overlay .gp-search-row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; } ' +
+      '.gp-swap-overlay .gp-search-wrap { flex:1 1 260px; min-width:0; position:relative; } ' +
       '.gp-swap-overlay .gp-search-ico { position:absolute; left:14px; top:50%; transform:translateY(-50%); font-size:14px; pointer-events:none; opacity:0.75; display:inline-flex; align-items:center; } .gp-swap-overlay .gp-search-ico .ul-ico-svg { width:14px; height:14px; } ' +
       '.gp-swap-overlay .gp-search-input { width:100%; height:42px; box-sizing:border-box; padding:0 88px 0 38px; margin:0; background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.12); border-radius:12px; color:var(--text-primary,#f8fafc); font-family:inherit; font-size:12.5px; outline:none; transition:border-color 0.15s ease, box-shadow 0.15s ease; } ' +
       '.gp-swap-overlay .gp-search-input::placeholder { color:var(--text-tertiary,#64748b); } ' +
       '.gp-swap-overlay .gp-search-input:focus { border-color:#06b6d4; box-shadow:0 0 0 3px rgba(6,182,212,0.22); background:rgba(255,255,255,0.06); } ' +
       '.gp-swap-overlay .gp-clear { position:absolute; right:10px; top:50%; transform:translateY(-50%); background:rgba(255,255,255,0.08); border:none; color:var(--text-secondary,#cbd5e1); cursor:pointer; font-size:10px; font-weight:800; padding:4px 10px; border-radius:6px; font-family:inherit; } ' +
       '.gp-swap-overlay .gp-clear:hover { color:#fff; background:rgba(255,255,255,0.18); } ' +
-      '.gp-swap-overlay .gp-chips { display:flex; flex-wrap:nowrap; gap:8px; overflow-x:auto; scrollbar-width:thin; padding-bottom:2px; } ' +
-      '.gp-swap-overlay .gp-chips .gp-chip { flex:1 1 auto; white-space:nowrap; } ' +
+      '.gp-swap-overlay .gp-search-filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; } ' +
+      '.gp-swap-overlay .gp-search-filters .gp-chip { flex:0 0 auto; white-space:nowrap; } ' +
       '.gp-swap-overlay .gp-chip { font-size:10.5px; font-weight:750; padding:6px 14px; border-radius:100px; cursor:pointer; border:1px solid rgba(255,255,255,0.1); background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); font-family:inherit; transition:all 0.14s ease; display:inline-flex; align-items:center; gap:6px; } .gp-swap-overlay .gp-chip .ul-ico-svg, .gp-swap-overlay .gp-clear .ul-ico-svg, .gp-swap-overlay .gp-btn .ul-ico-svg, .gp-swap-overlay .gp-foot-hint .ul-ico-svg { width:1em; height:1em; vertical-align:-0.125em; } .gp-swap-overlay .gp-btn { display:inline-flex; align-items:center; gap:6px; } .gp-swap-overlay .gp-clear { display:inline-flex; align-items:center; gap:4px; } .gp-swap-overlay .gp-foot-hint { display:inline-flex; align-items:center; gap:6px; flex-wrap:wrap; } ' +
       '.gp-swap-overlay .gp-chip:hover { border-color:rgba(255,255,255,0.25); color:var(--text-primary,#f8fafc); } ' +
       '.gp-swap-overlay .gp-chip.on { background:rgba(6,182,212,0.14); border-color:#06b6d4; color:#22d3ee; box-shadow:0 0 12px rgba(6,182,212,0.25); } ' +
