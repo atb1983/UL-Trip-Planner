@@ -430,7 +430,7 @@ function gearPackAdviceModel(ctx) {
   // than painted as a block beside them (see `_withDarkLampRow`), so the chip,
   // the caption, the bulk press and the row press all describe one list.
   var starterGroups = _groupStarters(host.starters);
-  try { starterGroups = _withDarkLampRow(starterGroups); } catch (_) { /* the clock is best-effort */ }
+  try { starterGroups = _withDarkLampRow(starterGroups, mode); } catch (_) { /* the clock is best-effort */ }
   return {
     mode: mode,
     needsForecast: needsForecast,
@@ -1676,12 +1676,31 @@ function _darkLightCopy() {
  * CLOSET claim about gear the user owns is the one thing this badge must never
  * do, so the answer is read, never assumed.
  */
+// THE ONE LIGHT VOCABULARY. A lamp is named a headlamp, a frontal, a torch…
+// and the list that must not grow a second lamp row needs the same reading the
+// closet badge uses ("Light Gloves / Liners" is NOT a light — the taxonomy's
+// keyword classifier answers 'light' for it, which is why this is a name
+// vocabulary and not a layer lookup).
+var LIGHT_NAME_RE = /headlamp|frontal|flashlight|torch|lantern|\blamp\b/i;
+
+function _isLightName(name) {
+  var n = String(name == null ? '' : name);
+  return !!n && LIGHT_NAME_RE.test(n);
+}
+
+/** Is this a lighting item by name? Exported so a surface that injects the
+ *  lamp into its own list can ask "is one already here?" in the same words
+ *  (the pack, see `gearPackDarkLampRow`). */
+function gearPackIsLightName(name) {
+  return _isLightName(name);
+}
+
 function _ownsLight() {
   var items = [];
   try { items = _getAllClosetItems() || []; } catch (_) { items = []; }
   for (var i = 0; i < items.length; i++) {
     var n = String((items[i] && (items[i].name || items[i].item)) || '');
-    if (/headlamp|frontal|flashlight|torch|lantern|\blamp\b/i.test(n)) return true;
+    if (_isLightName(n)) return true;
   }
   return false;
 }
@@ -1720,8 +1739,27 @@ function _darkLampRow() {
  * engine's rows still lacks a lamp), and a list that already names a lamp does
  * not get a second row.
  */
-function _withDarkLampRow(groups) {
+/** The dark window's lamp row, for the surfaces that draw the checklist
+ *  themselves: an AUTO strategy puts it IN the list (see `_withDarkLampRow`),
+ *  and the pack asks for the same row rather than composing a second one.
+ *  A named function (not an aliased export) keeps this module runnable under
+ *  the harness that strips ESM keywords.
+ */
+function gearPackDarkLampRow() {
+  return _darkLampRow();
+}
+
+function _withDarkLampRow(groups, mode) {
   var list = Array.isArray(groups) ? groups : [];
+  // IN AN AUTO STRATEGY THE CHECKLIST OWNS THE LAMP (user report 2026-11-29:
+  // "this shouldn't [be] recommended as a separated element if the user is
+  // using the recommendation mode. it should be added to the gear checklist
+  // list directly"). Recommended and Ultralight DRAW a list; the clock's lamp is
+  // one of its rows there — injected into the pack's own Essentials group by the
+  // host (`gearPackDarkLampRow`), so it is ticked and packed with everything
+  // else instead of being offered again here with its own ＋. MANUAL keeps the
+  // suggestion: nothing enters a list the user owns without their press.
+  if (mode && mode !== 'manual') return list;
   var row = _darkLampRow();
   if (!row) return list;
   var key = 'essentials';
@@ -2636,5 +2674,6 @@ function unmountGearPackAdvice(hostEl) {
 
 export {
   mountGearPackAdvice, unmountGearPackAdvice, buildGearPackAdviceHtml, gearPackAdviceModel,
-  applyGearPackAdvice, applyGearPackAdviceStarters, applyGearPackAdviceSwap
+  applyGearPackAdvice, applyGearPackAdviceStarters, applyGearPackAdviceSwap,
+  gearPackDarkLampRow, gearPackIsLightName
 };

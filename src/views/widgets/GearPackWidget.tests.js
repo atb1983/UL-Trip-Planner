@@ -21952,6 +21952,82 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the weight-sync payload carries the backpack specs as well');
   });
 
+  // ── THE DARK WINDOW'S LAMP IS A CHECKLIST ROW IN AN AUTO STRATEGY ────────
+  // (user report 2026-11-29: "this shouldn't [be] recommended as a separated
+  // element if the user is using the recommendation mode. it should be added to
+  // the gear checklist list directly".) Recommended draws the list, so the lamp
+  // the clock asks for is one of its rows — ticked and packed with everything
+  // else. MANUAL keeps it as advice: nothing enters a list the user owns
+  // without their press (the advice half is pinned in
+  // GearAdviceWidget.norerefresh.tests.js).
+  await tester.group('the dark window puts the lamp IN the checklist, not beside it', async (t) => {
+    function painted(strategy) {
+      const sb = buildSandbox({
+        strategy,
+        storage: {
+          'td_shell_designer_draft': JSON.stringify({
+            origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10, activity: 'hike',
+          }),
+        },
+      });
+      // The clock the lamp rule reads: first light and last light for that day.
+      sb.sandbox.window.__tdLastWeatherData = { sunrise: '06:00', sunset: '20:00' };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { html: String(slot.innerHTML || ''), sb };
+    }
+
+    // The lamp on the CHECKLIST, in whichever form that list draws it: the
+    // engine's own Essentials recommendation (`data-gp-missing`) or a row of the
+    // user's checklist (`data-gp-item`). It is one list either way — which is the
+    // point of the report.
+    const onChecklist = (html) => html.indexOf('data-gp-missing="Headlamp"') !== -1
+      || html.indexOf('data-gp-item="Headlamp"') !== -1
+      || html.indexOf('data-gp-item="Frontal"') !== -1;
+
+    const recRun = painted('recommended');
+    const rec = recRun.html;
+    // Preconditions, so a failure below says WHICH condition moved.
+    t.assert(typeof recRun.sb.sandbox.gearPackDarkLampRow === 'function',
+      'precondition: the advice module\u2019s lamp row is reachable from the pack');
+    let darkNow = null;
+    try { darkNow = recRun.sb.sandbox.window.GearKit.readTripDarkWindow(); } catch (_) { darkNow = null; }
+    t.assert(!!darkNow && darkNow.dark === true,
+      'precondition: a 04:30 start with a 06:00 sunrise is a dark window (got '
+        + JSON.stringify(darkNow) + ')' );
+    const lampRow = recRun.sb.sandbox.gearPackDarkLampRow();
+    t.assert(!!lampRow && lampRow.name === 'Headlamp',
+      'precondition: the lamp row itself is composed (got ' + JSON.stringify(lampRow) + ')');
+    t.assert(typeof recRun.sb.sandbox._tagItem === 'function'
+      && typeof recRun.sb.sandbox._tierWord === 'function',
+      'precondition: the row can carry its tier mark (tagItem '
+        + typeof recRun.sb.sandbox._tagItem + ' / tierWord '
+        + typeof recRun.sb.sandbox._tierWord + ')');
+    t.assert(recRun.sb.sandbox._isCategoryAllowed('Essentials', {
+      origin: 'Sierra', startDate: '2026-08-01T04:30', durationHours: 10, activity: 'hike',
+    }) === true, 'precondition: Essentials is an allowed category for this trip');
+    t.assert(onChecklist(rec),
+      'a Recommended pack carries the lamp ON the checklist (got missing '
+        + (rec.match(/data-gp-missing="[^"]*"/g) || []).join(',') + ' / items '
+        + (rec.match(/data-gp-item="[^"]*"/g) || []).join(',') + ')');
+    t.assert(rec.indexOf('Add Headlamp') === -1 && rec.indexOf('Add Frontal') === -1,
+      'and it is never offered a second time as a suggestion row of its own');
+
+    const man = painted('manual').html;
+    t.assert(man.indexOf('data-gp-missing="Headlamp"') === -1
+      && man.indexOf('data-gp-item="Headlamp"') === -1,
+      'a MANUAL checklist is the user\u2019s own list — the lamp is not written into it');
+
+    // The row is the ADVICE module's, not a second composition: one owner for
+    // "is it dark / is a light already carried / does the closet hold one".
+    t.assert(/import \{[^}]*gearPackDarkLampRow[^}]*\} from '\/js\/widgets\/GearAdviceWidget.mjs'/.test(mjsSrc),
+      'the pack asks the advice module for the lamp row');
+    t.assert(/gearPackDarkLampRow\(\)/.test(mjsSrc)
+      && /categorized\[_lampCat\]\.push\(_lampRow\)/.test(mjsSrc),
+      'and places it in the checklist\u2019s own group');
+  });
+
   return tester.report();
 }
 
