@@ -2270,8 +2270,8 @@ var AT_HERO_TEMPLATE = `
            loud"): the header's progress already says what is left, so the tip
            spent a whole row saying it a second time. -->
       <div class="at-wrap-footer-actions">
-        <button type="button" class="at-wrap-btn-primary" id="at-wrap-btn-dashboard" data-at-wrap-action="dashboard" data-i18n-aria-label="at.wrap.dashboardAria" aria-label="Return to Dashboard">
-          <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path><path d="M9 21v-6h6v6"></path></svg></span> <span data-i18n="wrapHub.footer.dashboardCta">RETURN TO DASHBOARD</span> <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></span>
+        <button type="button" class="at-wrap-btn-primary" id="at-wrap-btn-dashboard" data-at-wrap-action="dashboard" data-i18n-aria-label="at.wrap.dashboardAria" aria-label="Return to Home">
+          <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.5 12 3l9 7.5"></path><path d="M5 9.5V21h14V9.5"></path><path d="M9 21v-6h6v6"></path></svg></span> <span data-i18n="wrapHub.footer.dashboardCta">RETURN TO HOME</span> <span aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg></span>
         </button>
       </div>
     </div>
@@ -2838,7 +2838,7 @@ var AT_CANVAS_TEMPLATE =
     // Trip Designer's (user request). The stage a trip is really at is stated
     // below by the roadmap's three phases, which name the same stages from the
     // same owner.
-    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" data-i18n-aria-label="at.nav.backDashboardAria" aria-label="Back to Dashboard" data-i18n="at.nav.backDashboard">← Dashboard</button>' +
+    '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-dashboard" data-i18n-aria-label="at.nav.backDashboardAria" aria-label="Back to Home" data-i18n="at.nav.backDashboard">← Home</button>' +
     '<button type="button" class="at-qa-btn at-qa-btn-back" id="at-btn-back-designer" data-i18n-aria-label="at.nav.backDesignerAria" aria-label="Back to Trip Designer" data-i18n="at.nav.backDesigner">← Trip Designer</button>' +
     '<div class="at-canvas-title-group">' +
       // A LABEL, not a heading: the surface name is shell chrome, and the
@@ -15510,11 +15510,11 @@ function atHydrateDeployBtn(canvas) {
   if (state === 'complete') {
     btn.classList.add('complete', 'emerald');
     if (label) label.textContent = atCompleteCtaMorphed
-      ? _atT('at.cta.returnToDashboardUpper', 'RETURN TO DASHBOARD')
+      ? _atT('at.cta.returnToDashboardUpper', 'RETURN TO HOME')
       : _atT('at.cta.expeditionCompleteUpper', 'EXPEDITION COMPLETED ✓');
     btn.setAttribute('aria-label', atCompleteCtaMorphed
-      ? _atT('at.cta.returnToDashboard', 'Return to Dashboard')
-      : _atT('at.cta.expeditionComplete', 'Expedition complete — return to Dashboard'));
+      ? _atT('at.cta.returnToDashboard', 'Return to Home')
+      : _atT('at.cta.expeditionComplete', 'Expedition complete — return to Home'));
     if (!atCompleteCtaMorphed && !atCompleteCtaTimer && canvas.ownerDocument) {
       var morphCanvas = canvas;
       atCompleteCtaTimer = setTimeout(function () {

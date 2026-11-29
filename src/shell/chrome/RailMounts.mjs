@@ -40,7 +40,7 @@
 // Designing (trip planner): 4 form-section jump anchors.
 // Deployed (active trip):  the original 4 trip-level tabs.
 const PINNED_TOP = [
-  { id: 'overview', icon: '🏠', label: 'Dashboard' },
+  { id: 'overview', icon: '🏠', label: 'Home' },
 ];
 const PINNED_BOTTOM = [
   { id: 'preferences', icon: '⚙️', label: 'Preferences', separator: true },

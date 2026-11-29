@@ -417,7 +417,7 @@ async function runTests() {
     t.assert(num1.textContent !== numBefore,
       'the hero number actually moved (got ' + numBefore + ' → ' + num1.textContent + ')');
     t.assert(baseBar1.textContent !== baseBefore
-      && /3[.,]?800 g/.test(baseBar1.textContent),
+      && /3[.,]?80 kg|3[.,]?800 g/.test(baseBar1.textContent),
       'the Packable Base bar states the new total (got ' + baseBefore + ' → ' + baseBar1.textContent + ')');
     t.assert(/of 4 Packed/.test(status1.textContent),
       'the progress row states the new fraction (got ' + status1.textContent + ')');

@@ -10196,13 +10196,13 @@ tester.group('Group 24-D4 — completed trip: summary done-green, start not lock
     'completed stepper pushes summary + depart as done to the rail (got ' + JSON.stringify(railPush[railPush.length - 1]) + ')');
 });
 
-// ─── Group 24-D4b: completed CTA morphs to RETURN TO DASHBOARD ───────────
+// ─── Group 24-D4b: completed CTA morphs to RETURN TO HOME ───────────
 // User request: the completed trip's deploy button first shows the
 // celebratory "EXPEDITION COMPLETED ✓", then a few seconds later morphs to
-// "RETURN TO DASHBOARD" (the final action of a finished trip). The morph is
+// "RETURN TO HOME" (the final action of a finished trip). The morph is
 // armed once on real-DOM canvases (ownerDocument) — the vm harness captures
 // the sandbox timer to drive it deterministically.
-tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO DASHBOARD after a few seconds', function () {
+tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO HOME after a few seconds', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   sandbox.window.atClearActiveTripState();
@@ -10263,14 +10263,14 @@ tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO DASHBOAR
 
   // Fire the morph: label + aria flip to the dashboard return.
   fire();
-  tester.assert(attrs.label === 'RETURN TO DASHBOARD',
-    'after the morph the CTA reads RETURN TO DASHBOARD (got "' + attrs.label + '")');
-  tester.assert(attrs.aria === 'Return to Dashboard', 'morphed CTA aria reads Return to Dashboard');
+  tester.assert(attrs.label === 'RETURN TO HOME',
+    'after the morph the CTA reads RETURN TO HOME (got "' + attrs.label + '")');
+  tester.assert(attrs.aria === 'Return to Home', 'morphed CTA aria reads Return to Home');
 
-  // Re-hydration after the morph keeps RETURN TO DASHBOARD (no revert).
+  // Re-hydration after the morph keeps RETURN TO HOME (no revert).
   sandbox.window.atHydrateDeployBtn(canvas);
-  tester.assert(attrs.label === 'RETURN TO DASHBOARD',
-    're-hydration after the morph keeps RETURN TO DASHBOARD');
+  tester.assert(attrs.label === 'RETURN TO HOME',
+    're-hydration after the morph keeps RETURN TO HOME');
 
   // Leaving the complete state (reset/discard) resets the morph so a fresh
   // trip completes with the celebratory label again. The module reads its
@@ -10293,7 +10293,7 @@ tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO DASHBOAR
   tester.assert(typeof capturedTimer === 'function', 'fresh complete re-arms the morph timer');
 });
 
-// ─── Group 24-D4c: RETURN TO DASHBOARD click actually navigates ─────────
+// ─── Group 24-D4c: RETURN TO HOME click actually navigates ─────────
 // Regression (user report: "active trip return to dashboard CTA doesn't
 // work"): the complete-state deploy click referenced a never-defined
 // window.globalSwitchShellMode and fell through to legacy
@@ -10302,7 +10302,7 @@ tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO DASHBOAR
 // globalDiscardActiveTrip / globalArchiveTrip — globalReturnToDashboard()
 // (which flips the shell mode so DashboardView re-mounts), falling back to
 // globalShellMode.set('dashboard').
-tester.group('Group 24-D4c — RETURN TO DASHBOARD click navigates via the canonical shell path', function () {
+tester.group('Group 24-D4c — RETURN TO HOME click navigates via the canonical shell path', function () {
   const sandboxWindow = makeDefaultSandboxWindow();
   const sandbox = runOrchestratorInSandbox(sandboxWindow);
   sandbox.window.atClearActiveTripState();
@@ -10334,7 +10334,7 @@ tester.group('Group 24-D4c — RETURN TO DASHBOARD click navigates via the canon
   sandbox.window.atWireDeployBtn(canvas);
   tester.assert(clicks.length >= 1, 'complete-state deploy click handler attached');
   clicks[0]();
-  tester.assert(returnCalls === 1, 'clicking RETURN TO DASHBOARD calls globalReturnToDashboard (got ' + returnCalls + ')');
+  tester.assert(returnCalls === 1, 'clicking RETURN TO HOME calls globalReturnToDashboard (got ' + returnCalls + ')');
   tester.assert(modeCalls.length === 0, 'globalReturnToDashboard owns the mode flip — direct set() not double-fired');
   tester.assert(legacyStepCalls === 0, 'legacy globalChangeStep(0) fallback is never reached');
 

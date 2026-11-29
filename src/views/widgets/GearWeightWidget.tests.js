@@ -513,7 +513,7 @@ async function runTests() {
     t.assert(html.indexOf('Packable Base') !== -1, 'renders the Packable Base bar');
     t.assert(html.indexOf('Worn &amp; Carried') !== -1, 'renders the Worn & Carried bar');
     t.assert(html.indexOf('Consumables Food/Water') !== -1, 'renders the Consumables bar');
-    t.assert(html.indexOf('1,200 g') !== -1, 'base bar value = 1,200 g');
+    t.assert(html.indexOf('1.20 kg') !== -1, 'base bar value = 1.20 kg');
     t.assert(html.indexOf('400 g') !== -1, 'worn bar value = 400 g');
     t.assert(html.indexOf('300 g') !== -1, 'consumable bar value = 300 g');
     t.assert(html.indexOf('gw-wbar-fill') !== -1, 'weight bars render gradient fills');

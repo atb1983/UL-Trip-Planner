@@ -1482,7 +1482,7 @@ globalThis.TRIPDESIGNER_TEMPLATE = '<div class="tripdesigner-view" id="tripdesig
            the i18n walker onto the inner span), so there is no hand-written
            English aria-label to drift out of sync in Spanish — and the arrow is
            decoration, hidden from the accessible name. */
-        '<div class="canvas-head"><button type="button" id="td-btn-back" class="td-qa-btn td-qa-btn-back"><span class="td-qa-btn-back-arrow" aria-hidden="true">←</span><span data-i18n="designer.action.back">Dashboard</span></button>'
+        '<div class="canvas-head"><button type="button" id="td-btn-back" class="td-qa-btn td-qa-btn-back"><span class="td-qa-btn-back-arrow" aria-hidden="true">←</span><span data-i18n="designer.action.back">Home</span></button>'
         /* Lead group: the surface's NAME and the trip's JOURNEY on ONE line
            (title · Plan → Brief → Depart), with the tools still pinned right.
            The band is resolved at mount (PrepSteps.mjs, tdResolvePrepSteps) and
