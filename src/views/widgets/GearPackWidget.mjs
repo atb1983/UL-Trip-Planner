@@ -2201,11 +2201,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         // nothing (`_gpVisibleList`).
         var _hasSub = !!_gpSubTok(_gpSourceFiling || _gpSourceSub);
         chipCat.className = 'gp-chip' + (_hasSub ? ' on' : '');
+        // The chip is a TOGGLE: `on` is paint, `aria-pressed` is the state a
+        // screen reader can read. class-only meant the control announced nothing.
+        if (chipCat.setAttribute) chipCat.setAttribute('aria-pressed', _hasSub ? 'true' : 'false');
         try { chipCat.hidden = !_hasSub; } catch (_) {}
         if (!_hasSub) { _gpChipCat = true; _gpChipSub = false; }
       }
       var chipPacked = ov.querySelector('[data-gp-chip-packed]');
-      if (chipPacked) chipPacked.className = 'gp-chip';
+      if (chipPacked) {
+        chipPacked.className = 'gp-chip';
+        if (chipPacked.setAttribute) chipPacked.setAttribute('aria-pressed', 'false');
+      }
       var sortBtns = ov.querySelectorAll ? ov.querySelectorAll('[data-gp-sort]') : [];
       for (var si = 0; si < sortBtns.length; si++) {
         var ind = sortBtns[si].querySelector ? sortBtns[si].querySelector('.gp-sort-ind') : null;
@@ -10042,6 +10048,7 @@ function mountGearPackWidget(slotEl, props) {
         _gpChipCat = _next;
         _gpChipSub = _next;
         chipCat.className = 'gp-chip' + (_next ? ' on' : '');
+        if (chipCat.setAttribute) chipCat.setAttribute('aria-pressed', _next ? 'true' : 'false');
         var ovC2 = _findSwapOverlay(slotEl);
         if (ovC2) _renderSwapPicker(slotEl, ovC2, _swapActiveItem, filtered, wxCtx);
         return;
@@ -10049,6 +10056,7 @@ function mountGearPackWidget(slotEl, props) {
       var chipPacked = e.target.closest && e.target.closest('[data-gp-chip-packed]');
       if (chipPacked) {
         _gpChipPacked = !_gpChipPacked; chipPacked.className = 'gp-chip' + (_gpChipPacked ? ' on' : '');
+        if (chipPacked.setAttribute) chipPacked.setAttribute('aria-pressed', _gpChipPacked ? 'true' : 'false');
         var ovC3 = _findSwapOverlay(slotEl);
         if (ovC3) _renderSwapPicker(slotEl, ovC3, _swapActiveItem, filtered, wxCtx);
         return;
