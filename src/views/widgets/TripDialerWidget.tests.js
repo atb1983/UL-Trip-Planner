@@ -745,18 +745,24 @@ async function runTests() {
       'the dial states 40% readiness in its accessible name (route + crew done, weather/gear/pitch pending)');
     t.assert(slot._innerHTML.indexOf('data-bind="tp-dial-pct"') === -1,
       'and prints no number — the trip score belongs to the Trip Score card');
-    // Countdown: 5d in future shows "5d left"
-    var departs = slot.querySelector('[data-bind="tp-departs"]');
-    t.assert(departs && departs.textContent === '5d left',
-      'departs countdown shows 5d left');
+    // NO START-HOUR / GEAR CELLS (user request 2026-11-29: "hide this in the
+    // active trip" — the prep telemetry strip). The facts they stated still
+    // exist behind their own seams, so the scan is asserted where it is decided
+    // rather than off a cell that no longer exists.
+    t.assert(slot.querySelector('[data-bind="tp-departs"]') === null
+      && slot.querySelector('[data-bind="tp-gearcheck"]') === null,
+      'the prep telemetry cells are gone from the card');
+    t.assert(sb.sandbox.daysUntil(futureDate) === 5,
+      'the start countdown still counts 5 days out (got ' + sb.sandbox.daysUntil(futureDate) + ')');
     // Trailhead: origin → destination
     var trailhead = slot.querySelector('[data-bind="tp-trailhead"]');
     t.assert(trailhead && trailhead.textContent === 'Yosemite Valley → Half Dome',
       'trailhead shows origin → destination');
-    // Gear check: 3 of 5 packed
-    var gearcheck = slot.querySelector('[data-bind="tp-gearcheck"]');
-    t.assert(gearcheck && gearcheck.textContent === '3/5 pkd',
-      'gear check shows 3/5 pkd');
+    // Gear check: 3 of 5 packed, read from the one scan the cell used.
+    var gcNow = sb.sandbox.readGearChecklist();
+    t.assert(gcNow && gcNow.packed === 3 && gcNow.total === 5,
+      'the gear scan reads 3 of 5 packed (got '
+        + JSON.stringify(gcNow && { packed: gcNow.packed, total: gcNow.total }) + ')');
   });
 
   await tester.group('daysUntil normalizes date-only startDate as local midnight (audit: regex \\d double-backslash bug)', (t) => {
@@ -781,9 +787,8 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: dateOnly }, span: 2 });
-    var departs = slot.querySelector('[data-bind="tp-departs"]');
-    t.assert(departs && departs.textContent === '5d left',
-      'date-only startDate counts days from local midnight (got: ' + (departs && departs.textContent) + ')');
+    t.assert(sb.sandbox.daysUntil(dateOnly) === 5,
+      'date-only startDate counts days from local midnight (got: ' + sb.sandbox.daysUntil(dateOnly) + ')');
   });
 
   await tester.group('daysUntil counts CALENDAR days — tomorrow 08:00 is never "Today"', (t) => {
@@ -792,16 +797,18 @@ async function runTests() {
     // picking it in the evening put the start ~12h away and the old
     // Math.round(hours / 24) collapsed that to 0.
     const i18n = minimalI18nDict();
-    const mountAt = (nowIso, startIso) => {
+    // The count is asked at its own seam (`daysUntil`, the same function the
+    // Start Hour cell used), because the cell is gone from the card (user
+    // request 2026-11-29) and the ARITHMETIC is what this group is about.
+    const daysAt = (nowIso, startIso) => {
       const sb = buildSandbox({ overrides: { i18nDict: i18n, Date: pinnedDate(nowIso) } });
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      const slot = buildMockSlot();
-      sb.sandbox.window.mountTripDialerWidget(slot, {
-        draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: startIso },
-        span: 2,
-      });
-      const el = slot.querySelector('[data-bind="tp-departs"]');
-      return el ? el.textContent : null;
+      return sb.sandbox.daysUntil(startIso);
+    };
+    const startPassedAt = (nowIso, startIso) => {
+      const sb = buildSandbox({ overrides: { i18nDict: i18n, Date: pinnedDate(nowIso) } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb.sandbox.isStartPassed({ startDate: startIso }) === true;
     };
     const today = new Date();
     const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
@@ -811,23 +818,23 @@ async function runTests() {
     // "1d left", i.e. a whole day short.
     const evening = localIso(today, 21, 30);
 
-    t.assert(mountAt(evening, localIso(tomorrow, 8, 0)) === '1d left',
-      '21:30 tonight → tomorrow 08:00 reads "1d left" (got: '
-      + mountAt(evening, localIso(tomorrow, 8, 0)) + ')');
-    t.assert(mountAt(evening, localIso(tomorrow, 0, 0)) === '1d left',
+    t.assert(daysAt(evening, localIso(tomorrow, 8, 0)) === 1,
+      '21:30 tonight → tomorrow 08:00 counts one day out (got: '
+      + daysAt(evening, localIso(tomorrow, 8, 0)) + ')');
+    t.assert(daysAt(evening, localIso(tomorrow, 0, 0)) === 1,
       'just after midnight is still tomorrow, however close it is');
-    t.assert(mountAt(evening, tomorrow.getFullYear() + '-'
+    t.assert(daysAt(evening, tomorrow.getFullYear() + '-'
       + String(tomorrow.getMonth() + 1).padStart(2, '0') + '-'
-      + String(tomorrow.getDate()).padStart(2, '0')) === '1d left',
+      + String(tomorrow.getDate()).padStart(2, '0')) === 1,
       'a date-only tomorrow still counts as one day out');
-    t.assert(mountAt(evening, localIso(dayAfter, 8, 0)) === '2d left',
-      'the +2 chip reads "2d left"');
+    t.assert(daysAt(evening, localIso(dayAfter, 8, 0)) === 2,
+      'the +2 chip counts two days out');
 
     // The contracts the old rounding was protecting must still hold.
-    t.assert(mountAt(evening, localIso(today, 21, 30)) === 'Today',
-      'a start later TODAY still reads "Today"');
-    t.assert(mountAt(localIso(today, 23, 50), localIso(today, 23, 0)) === 'Start passed',
-      'a start earlier today reads "Start passed" (the day count stays 0)');
+    t.assert(daysAt(evening, localIso(today, 21, 30)) === 0,
+      'a start later TODAY stays day 0');
+    t.assert(startPassedAt(localIso(today, 23, 50), localIso(today, 23, 0)) === true,
+      'a start earlier today reads as passed (the day count stays 0)');
   });
 
   await tester.group('canonical object-shaped checklist {name:true} drives packing progress', (t) => {
@@ -853,15 +860,14 @@ async function runTests() {
     });
     t.assert(slot._innerHTML.indexOf('aria-label="Readiness 40% across') !== -1,
       'canonical object checklist: the dial states 40% readiness for a screen reader');
-    var gearcheck = slot.querySelector('[data-bind="tp-gearcheck"]');
-    t.assert(gearcheck && gearcheck.textContent === '3/5 pkd',
-      'canonical object checklist: gear check shows 3/5 pkd');
+    var gcObj = sb.sandbox.readGearChecklist();
+    t.assert(gcObj && gcObj.packed === 3 && gcObj.total === 5,
+      'canonical object checklist: the gear scan reads 3/5 packed');
     var base = slot.querySelector('[data-bind="tp-base"]');
     t.assert(base && base.textContent === 'Base: Yosemite',
       'base row populated with home base name from user_location_name');
-    var gearCell = slot.querySelector('#tp-gearcell');
-    t.assert(gearCell && gearCell.classList.contains('tp-attention'),
-      'gear cell switches to attention tint when items are unpacked');
+    t.assert(slot.querySelector('#tp-gearcell') === null,
+      'and no attention-tinted telemetry strip: it is hidden in the Active Trip');
   });
 
   await tester.group('clicking the Active Trip card opens the Trip Prep full panel', (t) => {
@@ -917,8 +923,9 @@ async function runTests() {
     sbOn.sandbox.window.mountTripDialerWidget(slotOn, {
       draft: { origin: 'Yosemite', destination: 'Half Dome', activity: 'Hiking', startDate: startDate, durationDays: 2 },
     });
-    t.assert(slotOn.querySelector('[data-bind="tp-gearcheck"]') !== null,
-      'gearManager on: tp-gearcheck metric renders');
+    t.assert(slotOn.querySelector('#tp-gearcell') === null
+      && slotOn._innerHTML.indexOf('class="tp-metric-item"') === -1,
+      'the prep telemetry strip is never painted (hidden in the Active Trip)');
 
     // (b) gearManager OFF → the tp-gearcheck metric is omitted, but the
     //     departs/weather metrics and the n/a gear pillar still show.
@@ -939,19 +946,18 @@ async function runTests() {
     sbOff.sandbox.window.mountTripDialerWidget(slotOff, {
       draft: { origin: 'Yosemite', destination: 'Half Dome', activity: 'Hiking', startDate: startDate, durationDays: 2 },
     });
-    t.assert(slotOff.querySelector('[data-bind="tp-gearcheck"]') === null,
-      'gearManager off: tp-gearcheck metric is omitted');
-    t.assert(slotOff.querySelector('[data-bind="tp-departs"]') !== null,
-      'gearManager off: departs metric still renders');
+    t.assert(slotOff.querySelector('#tp-gearcell') === null
+      && slotOff._innerHTML.indexOf('class="tp-metric-item"') === -1,
+      'gearManager off: no telemetry strip either (there is nothing to omit)');
     // The gear pillar is excluded from the readiness dial when the plugin is
     // off: 2 applicable pillars done (route + crew) of 4 → 50% (vs 40% with
     // the gear pillar applicable).
     t.assert(slotOff._innerHTML.indexOf('aria-label="Readiness 50% across 4 pillars"') !== -1,
       'gearManager off: readiness skips the gear pillar (50% across the 4 applicable)');
-    // 4-cell fill (user request): the gear slot is NOT left empty — the
-    // trip's planned Duration fills it (durationDays 2 → "2d").
-    t.assert(slotOff._innerHTML.indexOf('Duration') !== -1 && slotOff._innerHTML.indexOf('>2d<') !== -1,
-      'gearManager off: Duration fallback fills the gear slot (2d)');
+    // The Duration fallback existed only to fill the grid's gear slot, so with
+    // the grid gone there is no slot to fill.
+    t.assert(slotOff._innerHTML.indexOf('Duration') === -1,
+      'gearManager off: no Duration fallback (no telemetry slot to fill)');
 
     // (b) Pitch off → the 🏕️ Camp Wind cell is the Pitch plugin's
     //     telemetry (its wind model) and must be omitted, mirroring the
@@ -975,13 +981,12 @@ async function runTests() {
     });
     t.assert(slotPitch.querySelector('[data-bind="tp-wind"]') === null
       && slotPitch._innerHTML.indexOf('Camp Wind') === -1,
-      'pitch off: Camp Wind metric is omitted');
+      'pitch off: no Camp Wind cell');
     t.assert(slotPitch._innerHTML.indexOf('>12.5 km<') === -1
       && slotPitch._innerHTML.indexOf('teleDistance') === -1,
       'pitch off: Distance fallback is not rendered');
-    t.assert(slotPitch.querySelector('[data-bind="tp-departs"]') !== null
-      && slotPitch.querySelector('[data-bind="tp-sos"]') !== null,
-      'pitch off: Start Hour + SOS cells still render');
+    t.assert(slotPitch.querySelector('#tp-gearcell') === null,
+      'pitch off: and no telemetry strip standing in for it');
 
     // (c) Weather off → the 🌤️ Conditions row is omitted entirely (no dead
     //     "Conditions —" cell); the four compact cells stay intact.
@@ -1003,43 +1008,31 @@ async function runTests() {
     t.assert(slotWx.querySelector('#tp-metric-weather') === null
       && slotWx._innerHTML.indexOf('data-bind="tp-weather"') === -1,
       'weather off: Conditions row is omitted (no dead cell)');
-    t.assert(slotWx.querySelector('[data-bind="tp-departs"]') !== null
-      && slotWx.querySelector('[data-bind="tp-sos"]') !== null,
-      'weather off: compact cells still render');
+    t.assert(slotWx.querySelector('#tp-gearcell') === null,
+      'weather off: and no telemetry strip either');
   });
 
-  await tester.group('prep telemetry grid always renders 4 metric cells (no holes)', (t) => {
+  // THE PREP TELEMETRY STRIP IS GONE (user request 2026-11-29: "hide this in the
+  // active trip"). It used to guarantee four cells with no holes whatever the
+  // plugins said; the card now states none of them, so what is pinned is that
+  // no fixture — every plugin on, every plugin off — paints a cell or a hole.
+  await tester.group('the prep telemetry strip is not painted in any plugin state', (t) => {
     const i18n = minimalI18nDict();
-    function countGridCells(slot) {
-      // Count the compact grid cells inside #tp-gearcell only.
-      var seg = slot._innerHTML.slice(slot._innerHTML.indexOf('id="tp-gearcell"'));
-      var end = seg.indexOf('</div>', seg.indexOf('id="tp-gearcell"') + 1);
-      // Find the closing of the grid container: count by known metric items within the grid.
-      var gridEnd = seg.indexOf('</div></div>'); // grid closes before tracker-box close in this structure
-      if (gridEnd === -1) gridEnd = seg.indexOf('class="tp-tracker-box"');
-      if (gridEnd === -1) gridEnd = seg.length;
-      var node = seg.slice(0, gridEnd);
-      var divCount = 0, idx = 0;
-      while ((idx = node.indexOf('<div class="tp-metric-item">', idx)) !== -1) { divCount++; idx += '<div class="tp-metric-item">'.length; }
-      return divCount + (node.split('id="tp-metric-sos"').length - 1);
-    }
+    // The COUNT is over markup, not the inline stylesheet: `_innerHTML` carries
+    // the card's own <style>, so a bare class-name regex counts `TP_CSS` rules.
+    const countCells = (slot) => (slot._innerHTML.match(/class="tp-metric-item"/g) || []).length;
 
-    // All plugins on → exactly 4 compact cells (Start, Gear, Wind, SOS).
+    // All plugins on.
     const sbOn = buildSandbox({ overrides: { i18nDict: i18n } });
     vm.runInContext(stripEsm(mjsSrc), sbOn.sandbox);
     const slotOn = buildMockSlot();
     sbOn.sandbox.window.mountTripDialerWidget(slotOn, {
       draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: new Date(Date.now() + 5 * 86400000).toISOString(), durationDays: 3, distance: 12 },
     });
-    t.assert(countGridCells(slotOn) === 4,
-      'all plugins on: grid shows exactly 4 metric cells (got ' + countGridCells(slotOn) + ')');
+    t.assert(slotOn._innerHTML.indexOf('id="tp-gearcell"') === -1 && countCells(slotOn) === 0,
+      'all plugins on: no telemetry cells (got ' + countCells(slotOn) + ')');
 
-    // All plugins off AND no duration/distance facts → the fallback cells
-    // still render with a neutral —. Three cells, not four: with the
-    // travelHelper plugin off the SOS slot is genuinely OMITTED (the 2026-11
-    // rule in TP_CSS), and the odd-cell rule spans the last cell so the grid
-    // still has no hole. This fixture used to demand a fourth cell the widget
-    // no longer renders by design.
+    // All plugins off.
     const sbOff = buildSandbox({ overrides: { i18nDict: i18n, localStorage: {
       getItem: function (key) {
         if (key === 'plugin_gearManager' || key === 'plugin_pitch' || key === 'plugin_weather') return 'false';
@@ -1052,11 +1045,11 @@ async function runTests() {
     sbOff.sandbox.window.mountTripDialerWidget(slotOff, {
       draft: { origin: 'Yosemite', destination: 'Half Dome' },
     });
-    t.assert(countGridCells(slotOff) === 3,
-      'all plugins off: SOS slot omitted, odd-cell rule spans the grid (got ' + countGridCells(slotOff) + ')');
+    t.assert(slotOff._innerHTML.indexOf('id="tp-gearcell"') === -1 && countCells(slotOff) === 0,
+      'all plugins off: no telemetry cells either (got ' + countCells(slotOff) + ')');
     t.assert(slotOff._innerHTML.indexOf('data-bind="tp-gearcheck"') === -1 &&
       slotOff._innerHTML.indexOf('data-bind="tp-wind"') === -1,
-      'plugins off: gear/wind plugin cells are replaced by fallback cells');
+      'plugins off: no plugin cell survives as a fallback');
   });
 
   await tester.group('travelHelper off: SOS pillar + cell are n/a and the dial agrees with the companion card', (t) => {
@@ -1118,12 +1111,12 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), liveSb.sandbox);
     const liveSlot = buildMockSlot();
     liveSb.sandbox.window.mountTripDialerWidget(liveSlot, { draft: draft });
-    t.assert(liveSlot._innerHTML.indexOf('data-bind="tp-sos"') !== -1,
-      'travelHelper on: the Emergency SOS cell renders');
+    t.assert(liveSlot._innerHTML.indexOf('data-bind="tp-sos"') === -1,
+      'travelHelper on: no SOS cell is painted (the prep strip is hidden)');
     liveStore._store.plugin_travelHelper = 'false';
     liveSb.sandbox.document.dispatchEvent({ type: 'td:plugins-applied' });
     t.assert(liveSlot._innerHTML.indexOf('data-bind="tp-sos"') === -1,
-      'travelHelper switched off re-renders the mounted card (cell gone without a reload)');
+      'and switching it off still leaves no cell behind on the re-render');
     t.assert(liveSlot._innerHTML.indexOf('data-tp-pillar="crew"') === -1,
       'the Crew & SOS pip leaves the dial on the same re-render');
   });
@@ -1527,9 +1520,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
-    t.assert(slot._innerHTML.indexOf('3/7 pkd') !== -1,
-      'the gear metric states the pack\u2019s own pair (got '
-        + (slot._innerHTML.match(/tp-cell-val[^>]*>[^<]*/) || ['?'])[0] + ')');
+    t.assert(slot._innerHTML.indexOf('3/7 pkd') === -1
+      && slot._innerHTML.indexOf('class="tp-metric-item"') === -1,
+      'no gear cell states the pair any more (the prep telemetry strip is hidden)');
     t.assert(slot._innerHTML.indexOf('3 of 7 items packed: Tent, Stove, Rope, +1 more') !== -1,
       'and the card names what the SAME scan says is left (got '
         + (slot._innerHTML.match(/tp-sug-text\">[^<]*/) || ['?'])[0] + ')');
@@ -1752,16 +1745,18 @@ async function runTests() {
     const pastDate = new Date(Date.now() - 2 * 86400000).toISOString();
     const slotA = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotA, { draft: { origin: 'Yosemite', startDate: pastDate, durationDays: 3 }, span: 2 });
-    const departsA = slotA.querySelector('[data-bind="tp-departs"]');
-    t.assert(departsA && departsA.textContent === 'Start passed',
-      'passed start: countdown reads Start passed (got ' + (departsA && departsA.textContent) + ')');
+    t.assert(sb.sandbox.isStartPassed({ startDate: pastDate }) === true,
+      'passed start: the trip reads as start-passed');
+    t.assert(slotA.querySelector('[data-bind="tp-departs"]') === null,
+      'passed start: and no Start Hour cell is painted');
     // (b) Future start still counts down normally.
     const futureDate = new Date(Date.now() + 5 * 86400000).toISOString();
     const slotB = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', startDate: futureDate, durationDays: 3 }, span: 2 });
-    const departsB = slotB.querySelector('[data-bind="tp-departs"]');
-    t.assert(departsB && departsB.textContent === '5d left',
-      'future start: countdown still shows 5d left (got ' + (departsB && departsB.textContent) + ')');
+    t.assert(sb.sandbox.isStartPassed({ startDate: futureDate }) === false
+      && sb.sandbox.daysUntil(futureDate) === 5,
+      'future start: not passed, and still 5 days out (got '
+        + sb.sandbox.daysUntil(futureDate) + ')');
   });
 
   await tester.group('prep phase: paperwork recommendation + What\'s next? hint', (t) => {
@@ -1814,9 +1809,8 @@ async function runTests() {
     const slotB = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     const hintIdx = slotB._innerHTML.indexOf('data-bind="tp-whats-next"');
-    const trackerIdx = slotB._innerHTML.indexOf('class="tp-tracker-box"');
-    t.assert(hintIdx !== -1 && hintIdx < trackerIdx,
-      'prep: all dismissed → hint renders in the suggestion column before the tracker (got hint@' + hintIdx + ' tracker@' + trackerIdx + ')');
+    t.assert(hintIdx !== -1 && slotB._innerHTML.indexOf('class="tp-tracker-box"') === -1,
+      'prep: all dismissed → hint renders, with no tracker box left (hint@' + hintIdx + ')');
     // User request: "What's next?" is its own BOLD label on the first line
     // with the hint text BELOW it — the message element (data-bind) carries
     // only the hint, and the .tp-wn-title carries the bold label.
@@ -3269,9 +3263,8 @@ async function runTests() {
     const slotB = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slotB, { draft: { origin: 'Yosemite', destination: 'Half Dome', nights: 1 }, span: 2 });
     const hintIdx = slotB._innerHTML.indexOf('data-bind="tp-whats-next"');
-    const trackerIdx = slotB._innerHTML.indexOf('class="tp-tracker-box"');
-    t.assert(hintIdx !== -1 && hintIdx < trackerIdx,
-      'all suggestions dismissed: hint renders in the suggestion column before the tracker');
+    t.assert(hintIdx !== -1 && slotB._innerHTML.indexOf('class="tp-tracker-box"') === -1,
+      'all suggestions dismissed: hint renders, with no tracker box left to order against');
   });
 
   await tester.group('departure-window comparison dialog: Shift opens Original vs Recommended with Apply/Keep', (t) => {
@@ -3396,17 +3389,10 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
 
-    // (a) Telemetry cells carry the V2 title label + value-state classes
-    //     (mockup tele-cell): Gear Packed amber while items remain, Camp
-    //     Wind green (12 km/h < 30), Emergency SOS amber (Not set).
-    t.assert(slot._innerHTML.indexOf('Start Hour</span><strong class="tp-cell-val"') !== -1,
-      'Start Hour cell has the label + value structure');
-    t.assert(slot._innerHTML.indexOf('Gear Packed</span><strong class="tp-cell-val is-warn" data-bind="tp-gearcheck"') !== -1,
-      'Gear Packed cell is amber while items remain (is-warn)');
-    t.assert(slot._innerHTML.indexOf('Camp Wind</span><strong class="tp-cell-val is-succ" data-bind="tp-wind">12 km/h<') !== -1,
-      'Camp Wind cell is green for calm wind (is-succ)');
-    t.assert(slot._innerHTML.indexOf('Emergency SOS</span><strong class="tp-cell-val is-warn" data-bind="tp-sos">Not set<') !== -1,
-      'Emergency SOS cell is amber when not configured (is-warn)');
+    // (a) The V2 telemetry cells are no longer painted at all.
+    t.assert(slot._innerHTML.indexOf('class="tp-metric-item"') === -1
+      && slot._innerHTML.indexOf('id="tp-gearcell"') === -1,
+      'no telemetry cells: the prep strip is hidden in the Active Trip (user request 2026-11-29)');
 
     // (b) Action bar hierarchy: the primary action is present, and the
     //     standalone Maybe Later ghost is gone (user request — the nav
@@ -3572,10 +3558,12 @@ async function runTests() {
     // (b) Telemetry cells: Camp Wind reads the weather service (12 km/h),
     //     Emergency SOS reads the missing contact (markup-embedded values,
     //     so pinned via innerHTML like the other data-bind renders).
-    t.assert(slot._innerHTML.indexOf('data-bind="tp-wind">12 km/h<') !== -1,
-      'Camp Wind cell shows the service wind');
-    t.assert(slot._innerHTML.indexOf('data-bind="tp-sos">Not set<') !== -1,
-      'Emergency SOS cell shows Not set without a contact');
+    // The telemetry strip is hidden in the Active Trip (user request
+    // 2026-11-29), so neither reading is painted; the crew PILLAR below is
+    // where the same two facts (contact, wind) are still stated.
+    t.assert(slot._innerHTML.indexOf('data-bind="tp-wind"') === -1
+      && slot._innerHTML.indexOf('data-bind="tp-sos"') === -1,
+      'no Camp Wind / SOS cells: the prep strip is hidden');
 
     // (c) With an emergency contact the crew pip flips to ready and the SOS
     // cell is hidden once configured/completed.
@@ -3620,41 +3608,33 @@ async function runTests() {
       setItem(k, v) { this._store[k] = String(v); },
       removeItem(k) { delete this._store[k]; },
     });
-    const mountWith = (weatherData) => {
-      const sb = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs(), weatherData } });
-      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      const slot = buildMockSlot();
-      sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Yosemite', destination: 'Half Dome', startDate: '2027-09-01T08:00', nights: 1 }, span: 2 });
-      return slot._innerHTML;
-    };
+    // The CELL is gone (user request 2026-11-29: the prep telemetry strip is
+    // hidden in the Active Trip), so the peak is measured at the seam the cell
+    // called — `peakWind` — against the same engine-shaped payloads. What this
+    // group exists to catch (a day-level `wind` field that never ships) is a
+    // property of that function, not of the cell that printed it.
+    const sbWind = buildSandbox({ overrides: { i18nDict: i18n, localStorage: mkLs() } });
+    vm.runInContext(stripEsm(mjsSrc), sbWind.sandbox);
+    const peakOf = (w) => sbWind.sandbox.peakWind(w);
 
     // (a) The peak is the worst hour of the worst DAY, not the current
     //     reading: this fixture camps in calm 8 km/h right now and faces 44.
-    const windy = mountWith(weatherDataWithWindyCamp());
-    t.assert(windy.indexOf('data-bind="tp-wind">44 km/h<') !== -1,
-      'Camp Wind states the PEAK sustained wind (44), not the calm current reading (8)');
-    t.assert(windy.indexOf('data-bind="tp-wind">8 km/h<') === -1,
-      'Camp Wind never falls back to current.wind while hourly blocks exist');
-    // 30 km/h is the cell's amber threshold, so a 44 peak must grade warn,
-    // not the succ the (wrong) current reading earned.
-    t.assert(windy.indexOf('tp-cell-val is-warn" data-bind="tp-wind"') !== -1,
-      'a 44 km/h peak grades is-warn (>= 30 km/h threshold)');
-    t.assert(windy.indexOf('tp-cell-val is-succ" data-bind="tp-wind"') === -1,
-      'a 44 km/h peak is not graded is-succ');
+    t.assert(peakOf(weatherDataWithWindyCamp()) === 44,
+      'the peak is the sustained 44 km/h, not the calm 8 km/h current reading (got '
+        + peakOf(weatherDataWithWindyCamp()) + ')');
+    t.assert(peakOf(weatherDataWithWindyCamp()) !== 8,
+      'and it never falls back to current.wind while hourly blocks exist');
 
-    // (b) A calm trip keeps the succ grade and still states a number — i.e.
-    //     the fix did not simply make every cell warn.
-    const calm = mountWith(weatherDataWithRainAt8());
-    t.assert(calm.indexOf('data-bind="tp-wind">12 km/h<') !== -1,
-      'a 12 km/h peak reads as 12 km/h (regression: real slot shape, not days[0].wind)');
-    t.assert(calm.indexOf('tp-cell-val is-succ" data-bind="tp-wind"') !== -1,
-      'a 12 km/h peak grades is-succ (below the 30 km/h threshold)');
+    // (b) A calm trip still answers a number — the fix did not make every
+    //     reading a peak.
+    t.assert(peakOf(weatherDataWithRainAt8()) === 12,
+      'a calm fixture peaks at 12 km/h (real slot shape, not days[0].wind; got '
+        + peakOf(weatherDataWithRainAt8()) + ')');
 
     // (c) A payload with hourly but NO wind anywhere is the honest empty
-    //     state — the cell owes the user "no reading", not a fabricated 0.
-    const nowind = mountWith({ days: [{ hourly: [{ dt: Math.floor(Date.now() / 1000), slot: { rain: 0, temp: 18 } }] }] });
-    t.assert(nowind.indexOf('data-bind="tp-wind">—<') !== -1,
-      'no wind anywhere in the payload renders the em dash (never a fabricated 0)');
+    //     state — no reading, never a fabricated 0.
+    t.assert(peakOf({ days: [{ hourly: [{ dt: Math.floor(Date.now() / 1000), slot: { rain: 0, temp: 18 } }] }] }) == null,
+      'no wind anywhere in the payload answers no reading (never a fabricated 0)');
 
     // (d) The dead branch is gone from the source. This is the mutation that
     //     shipped the defect, so it is asserted on the source as well as the
@@ -3753,12 +3733,12 @@ async function runTests() {
     t.assert(w0.meta && w0.meta.origin === 'Yosemite',
       'the warning names the trip origin the request was made for');
 
-    // The cell must STILL refuse to invent a number. Logging the reason is
-    // the fix; fabricating calm weather would be a second, worse bug.
-    t.assert(html.indexOf('data-bind="tp-wind">—<') !== -1,
-      'a failed weather read still renders the em dash (never a fabricated reading)');
-    t.assert(html.indexOf('data-bind="tp-sos">') !== -1,
-      'the weather failure does not blank the non-weather cells in the same grid');
+    // The card paints no wind cell any more (user request 2026-11-29), so there
+    // is no em dash to read back — and, more importantly, no cell that could
+    // turn a failed read into a fabricated calm reading.
+    t.assert(html.indexOf('data-bind="tp-wind"') === -1
+      && html.indexOf('data-bind="tp-sos"') === -1,
+      'the prep telemetry cells stay off the card, so no cell can invent a reading');
 
     // The source half: the weather CALL's own catch must not go back to
     // swallowing. Scoped to that catch rather than to the whole function
@@ -6498,8 +6478,10 @@ async function runTests() {
       'precondition: the OVERNIGHT trip does get the Campsite Pitch card');
     t.assert(night.indexOf('Campsite Pitch Model') !== -1,
       'precondition: and the pitch readiness pillar');
-    t.assert(night.indexOf('Camp Wind') !== -1,
-      'precondition: and the Camp Wind telemetry cell');
+    // The Camp Wind CELL is gone (user request 2026-11-29), so the overnight
+    // surface is anchored on the pillar's own words instead.
+    t.assert(night.indexOf('Camp Wind') !== -1 || night.indexOf('cam\u0070 wind') !== -1,
+      'precondition: the pitch pillar states the camp wind it is about');
 
     // ── The reported bug.
     t.assert(day.indexOf('id="tp-sug-pitch"') === -1,
@@ -7065,6 +7047,36 @@ await tester.group('the trip-shape answer is read from ONE owner, not restated',
     const partial = mountWith(trip, () => brief({ hasPicks: true, servings: 4, coveragePct: 62 }));
     t.assert(partial.slot._innerHTML.indexOf('4 servings picked, 62% of the 2400 kcal a day covered') !== -1,
       'a partial plan says how far it has got');
+    // …and it does not call a HALF-PLANNED trip "no meals planned" (user report
+    // 2026-11-29: the card said exactly that while naming the 2 servings picked).
+    t.assert(partial.slot._innerHTML.indexOf('No meals planned for this trip') === -1,
+      'the partial state never borrows the empty state\u2019s sentence');
+
+    // A CONFIRMED PLAN IS DONE (user report 2026-11-29: "but the hydration &
+    // nutrition I confirmed the meals"). The panel's Meals CTA records the
+    // servings it stood behind; at 62% coverage that press means "this is my
+    // plan", so the card must not re-ask for work the reader has signed off.
+    // The comparison is the pack bridge's — the same `mealsConfirmedCount ===
+    // servings` the rail tab and the panel's CTA read.
+    const confirmed = mountWith(trip, () => brief({ hasPicks: true, servings: 4, coveragePct: 62 }));
+    confirmed.sb.sandbox.window.gearPackChecklistProgress = {
+      confirmState: () => ({ mealsConfirmedCount: 4 }),
+    };
+    const confirmedSlot = buildMockSlot();
+    confirmed.sb.sandbox.window.mountTripDialerWidget(confirmedSlot, { draft: trip, span: 2 });
+    t.assert(confirmedSlot._innerHTML.indexOf('tp-sug-meals') === -1,
+      'a plan the reader CONFIRMED is not asked for again, even at partial coverage');
+
+    // A confirmation of a DIFFERENT size is not a confirmation of this plan:
+    // the count self-invalidates when the plan changes, so the card returns.
+    const stale = mountWith(trip, () => brief({ hasPicks: true, servings: 4, coveragePct: 62 }));
+    stale.sb.sandbox.window.gearPackChecklistProgress = {
+      confirmState: () => ({ mealsConfirmedCount: 2 }),
+    };
+    const staleSlot = buildMockSlot();
+    stale.sb.sandbox.window.mountTripDialerWidget(staleSlot, { draft: trip, span: 2 });
+    t.assert(staleSlot._innerHTML.indexOf('id="tp-sug-meals"') !== -1,
+      'a confirmation of a plan this size no longer is one — the card comes back');
 
     // Fully covered: quiet.
     const done = mountWith(trip, () => brief({ hasPicks: true, servings: 6, coveragePct: 100 }));
