@@ -1681,6 +1681,27 @@ function detectSurface(slotEl, props) {
   return 'dashboard';
 }
 
+// Is the meal plan CONFIRMED? The panel's Meals CTA records the plan SIZE it
+// stood behind (`mealsConfirmedCount`) and compares it against the servings the
+// plan holds now, so the flag invalidates itself when the plan changes. That
+// comparison is asked here through the pack bridge — the same published reader
+// the rail tab uses (`gearPackChecklistProgress.confirmState`) — rather than by
+// opening the trip's confirm-state key, so this widget never becomes a second
+// reader of that state machine. Unreadable state answers false: an absent
+// bridge must not silently suppress the card.
+function _tpMealPlanConfirmed(servings) {
+  try {
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (!bridge || typeof bridge.confirmState !== 'function') return false;
+    var cs = bridge.confirmState();
+    if (!cs || typeof cs !== 'object') return false;
+    var at = Number(cs.mealsConfirmedCount);
+    if (!isFinite(at)) return false;
+    var now = Math.max(0, Math.round(Number(servings) || 0));
+    return now > 0 && at === now;
+  } catch (_) { return false; }
+}
+
 // Weather data seam (same as ForecastWidget/InsightsWidget). Returns null
 // when the service is unavailable or the weather plugin is off — callers
 // must treat null as "no weather data" and never fabricate conditions.
@@ -4572,7 +4593,15 @@ function mountTripDialerWidget(slotEl, props) {
     if (!isSuggestionDismissed('meal_plan_check') && !isQuickTrip && isPluginEnabled('hydrationNutrition')) {
       var mealBrief = null;
       try { mealBrief = mealPlanBrief(draft); } catch (_) { mealBrief = null; }
-      if (mealBrief && (!mealBrief.hasPicks || Number(mealBrief.coveragePct) < 100)) {
+      // A CONFIRMED PLAN IS DONE, whatever its coverage (user report 2026-11-29:
+      // "but the hydration & nutrition I confirmed the meals"). Confirming records
+      // the servings it stood behind; a 28% day after that press is the reader's
+      // own decision, so a card still asking for it is arguing with the button
+      // that dismissed it. The comparison is the ONE the panel's CTA and the rail
+      // tab read (`mealsConfirmedCount === servings`, through the pack bridge),
+      // so the three surfaces cannot disagree about "is the plan confirmed".
+      if (mealBrief && (!mealBrief.hasPicks || Number(mealBrief.coveragePct) < 100)
+        && !_tpMealPlanConfirmed(mealBrief.servings)) {
         var mealServings = Math.max(0, Math.round(Number(mealBrief.servings) || 0));
         var mealPct = Math.max(0, Math.round(Number(mealBrief.coveragePct) || 0));
         var mealKcal = Math.max(0, Math.round(Number(mealBrief.kcalPerDay) || 0));
@@ -4587,7 +4616,11 @@ function mountTripDialerWidget(slotEl, props) {
             ? _t(locale, 'dashboard.widget.tripDialer.sugMealPlanEmpty',
               'No meals planned for this trip — pick a few before you leave and the planner sizes them to the day.') 
             : _t(locale, 'dashboard.widget.tripDialer.sugMealPlan',
-              'Meals aren’t planned for this trip — {n} servings picked, {pct}% of the {kcal} kcal a day covered.',
+              // NOT "aren't planned" (user report 2026-11-29: the card said no
+              // meals were planned while naming the 2 servings already picked).
+              // The partial state names the gap it measured; only the empty state
+              // may say nothing is planned.
+              'Meals are partly planned for this trip — {n} servings picked, {pct}% of the {kcal} kcal a day covered.',
               { n: mealServings, pct: mealPct, kcal: mealKcal }),
           actionCls: 'tp-btn-action tp-btn-sec',
           actionLabel: _t(locale, 'dashboard.widget.tripDialer.actPlanMeals', 'Plan meals'),
@@ -5538,26 +5571,6 @@ function mountTripDialerWidget(slotEl, props) {
     // The dismiss X is wired by rule name at click time, so the render has to
     // leave the rule it represents on the slot.
   }
-  // Gear metric only makes sense when the gearManager plugin is on (no
-  // checklist/pack data without it) — hide the 🎒 tp-gearcheck item
-  // otherwise (user request). Same gate the gear pillar + Gear tool button
-  // use.
-  // V2 tele-cell (mockup): icon + title label left, value right with an
-  // is-warn / is-succ state color. Gear is green when fully packed, amber
-  // when items remain; the cell only renders when gearManager is on.
-  // 4-cell fill (user request): the prep metrics grid ALWAYS shows FOUR
-  // cells — when a plugin is off, its slot is filled with an always-
-  // available trip fact from the draft (Gear Packed → Duration, Camp Wind
-  // → Distance); when even that fact is missing the cell still renders with
-  // a neutral — so the 2×2 grid never has a hole.
-  var gearMetricHtml = '';
-  if (isPluginEnabled('gearManager')) {
-    var gearState = needsAttention > 0 ? 'is-warn' : 'is-succ';
-    gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgBox || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleGearPacked', 'Gear Packed') + '</span><strong class="tp-cell-val ' + gearState + '" data-bind="tp-gearcheck">' + gearPkd + '</strong></div>';
-  } else {
-    var durTxt = formatTripDuration(draft && draft.durationDays);
-    gearMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgClock || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleDuration', 'Duration') + '</span><strong class="tp-cell-val">' + (durTxt || '—') + '</strong></div>';
-  }
   var trackerHtml = '';
   if (surface === 'dashboard') {
     // Dashboard radar block (user request + trip_dialer_v2_mockup §13): the
@@ -5572,58 +5585,16 @@ function mountTripDialerWidget(slotEl, props) {
       + _t(locale, 'dashboard.widget.tripDialer.idleTracker', 'Route, weather &amp; packing telemetry will appear here when a trip is planned.')
       + '</div></div>';
   } else if (phase === 'prep') {
-    // The trip's own forecast (user request 2026-11), not today's condition.
-    var tripWx = tripWeatherSummary(wData, draft, locale);
-    var weatherTxt = tripWx
-      ? tripWx.value
-      : (wData ? _t(locale, 'dashboard.widget.tripDialer.weatherLoaded', 'Loaded') : '—');
-    var weatherTip = tripWx
-      ? tripWx.full
-      : _t(locale, 'dashboard.widget.tripDialer.weatherAria', 'Open weather forecast');
-    // Conditions/weather metric removed per UI request.
-    // V2 prep telemetry cells (trip_dialer_v2_mockup): Camp Wind reads the
-    // weather service's peak wind (— when absent, never fabricated);
-    // Emergency SOS reads the configured emergency contact (same seam as the
-    // Crew & SOS pillar).
-    // 💡 SOS is the travelHelper plugin's channel — the same contact the Crew &
-    // SOS pillar reads. With the plugin off the cell is omitted instead of
-    // warning "Not set" about a capability the user switched off (user report
-    // 2026-11: the cell nagged next to a readiness dial that already excluded
-    // the pillar). The grid is allowed to run 3 cells; the odd-cell rule in
-    // TP_CSS spans the last one so there is no hole.
-    var sosMetricHtml = '';
-    if (isPluginEnabled('travelHelper')) {
-      var sosReady = readEmergencyContact();
-      var sosOk = !!(sosReady && (sosReady.name || sosReady.phone));
-      // Hide the Emergency SOS cell once configured/completed.
-      if (!sosOk) {
-        var sosTxt = _t(locale, 'dashboard.widget.tripDialer.sosNone', 'Not set');
-        var sosState = 'is-warn';
-        var sosAria = _t(locale, 'dashboard.widget.tripDialer.sosAria', 'Edit the emergency contact');
-        sosMetricHtml = '<button type="button" class="tp-metric-item" id="tp-metric-sos" title="' + _esc(sosAria) + '" aria-label="' + _esc(sosAria) + '"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgSignal || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleSos', 'Emergency SOS') + '</span><strong class="tp-cell-val ' + sosState + '" data-bind="tp-sos">' + sosTxt + '</strong></button>';
-      }
-    }
-    // Camp Wind is the Pitch plugin's telemetry (its wind model) — the cell
-    // only renders when pitch is enabled, mirroring the gear cell gate
-    // (user report: 🏕️ Camp Wind showed with the pitch plugin disabled).
-    var windMetricHtml = '';
-    if (dialerPitchApplies(draft)) {
-      var windVal = (function () {
-        var w = peakWind(wData);
-        return w == null ? null : Math.round(w);
-      })();
-      var windTxt = windVal == null ? '—' : windVal + ' km/h';
-      var windState = windVal == null ? '' : (windVal >= 30 ? 'is-warn' : 'is-succ');
-      windMetricHtml = '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgCamp || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleCampWind', 'Camp Wind') + '</span><strong class="tp-cell-val ' + windState + '" data-bind="tp-wind">' + windTxt + '</strong></div>';
-    }
-    trackerHtml = '<div class="tp-tracker-box">'
-      + '<div class="tp-metrics tp-metrics-grid" id="tp-gearcell">'
-      + '<div class="tp-metric-item"><span class="tp-cell-lbl"><span aria-hidden="true">' + ((window.UL_ICONS || {}).svgClock || '') + '</span> ' + _t(locale, 'dashboard.widget.tripDialer.teleStartHour', 'Start Hour') + '</span><strong class="tp-cell-val" data-bind="tp-departs">' + departs + '</strong></div>'
-      + gearMetricHtml
-      + windMetricHtml
-      + sosMetricHtml
-      + '</div>'
-      + '</div>';
+    // NO PREP TELEMETRY GRID (user request 2026-11-29: "hide this in the active
+    // trip"). The 2×2 strip (Start Hour / Gear Packed / Camp Wind / Emergency
+    // SOS) was the mockup's summary of the same facts the Active Trip surface
+    // states in its own hero and checklist, so on this surface it was a second
+    // reading of one trip — and the strip also carried a state tint
+    // (`tp-attention`) that made it the loudest thing in a card whose subject is
+    // when you leave. The cells' sources stay where they are owned (the gear
+    // bridge, the emergency contact, the weather service); nothing is measured
+    // here any more.
+    trackerHtml = '';
   } else if (phase === 'active') {
     // V2 Active Elevation Gradient Stepper (trip_dialer_v2_mockup §13) —
     // the waypoint chain sits on a decorative terrain-contour track (SVG
@@ -6229,15 +6200,6 @@ function mountTripDialerWidget(slotEl, props) {
   setBind(slotEl, 'tp-elapsed', (phase === 'active') ? elapsedTxt : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }));
   setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase);
-
-  if (needsAttention > 0 && phase === 'prep') {
-    var activeSug = (sugs && sugs.length && typeof currIdx === 'number') ? sugs[currIdx] : null;
-    var hasImportantSug = !!(activeSug && activeSug.cls && /(?:^|\s)tp-sug-(?:warn|red)(?:\s|$)/.test(activeSug.cls));
-    if (!hasImportantSug) {
-      var gearCell = slotEl.querySelector('#tp-gearcell');
-      if (gearCell && gearCell.classList) gearCell.classList.add('tp-attention');
-    }
-  }
 
   // ── Wire 1-tap actions ──
   function wireById(id, fn) {
