@@ -17888,6 +17888,13 @@ async function runTests() {
         'a risk Recommended shares is NOT reported as something Ultralight asks you to accept');
       t.assert(/if \(!differs && !risk\) continue;/.test(body),
         'and a layer both strategies fill identically is not a row at all');
+      // …and the RISK cell names the activity in the reader's language. It was
+      // filled with `model.act` — the engine key — so a Spanish dialog printed
+      // "No previsto para 1–4°C walk: …", an English token inside a translated
+      // sentence. The activity is a UI word, so it resolves through the same
+      // `_actDisplay` the summary line uses.
+      t.assert(/compareRiskStretch[\s\S]{0,240}?_actDisplay\(model\.act\)/.test(src),
+        'the stretch risk resolves the activity through the shared display label');
     }
 
     // 6. THE TABLE RECONCILES. Every row is a member of the pack whose weight

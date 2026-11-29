@@ -6095,7 +6095,7 @@
     } catch (_) { manualPackG = 0; }
     var manualPackHtml = manualPackG > 0
       ? '<div class="gop-compare-pack" id="gop-compare-your-pack">' +
-          _esc(_t('panel.gearOptimizer.compareYourPack', 'Included in your gear checklist: {wt} — switching to either column below would change that total.')
+          _esc(_t('panel.gearOptimizer.compareYourPack', 'Your checklist: {wt} — switching columns changes that total.')
             .replace('{wt}', _formatSimWeight(manualPackG))) +
         '</div>'
       : '';
@@ -6123,7 +6123,9 @@
       if (row.risk === 'buy') {
         riskCell = '<span class="gop-compare-risk gop-compare-risk--buy">' + _t('panel.gearOptimizer.compareRiskBuy', 'Not in your closet — Ultralight is advising this pick, so you would have to buy it.') + '</span>';
       } else if (row.risk === 'stretch') {
-        riskCell = '<span class="gop-compare-risk gop-compare-risk--stretch">' + _t('panel.gearOptimizer.compareRiskStretch', 'Not rated for {band} {act} — the lightest option may underperform here.').replace('{band}', _esc(model.bandLabel)).replace('{act}', _esc(model.act)) + '</span>';
+        // The activity is a UI word here too: `model.act` is the key ('walk'),
+        // so a Spanish dialog printed "No previsto para 1–4°C walk".
+        riskCell = '<span class="gop-compare-risk gop-compare-risk--stretch">' + _t('panel.gearOptimizer.compareRiskStretch', 'Not rated for {band} {act} — may be too light here.').replace('{band}', _esc(model.bandLabel)).replace('{act}', _esc(_actDisplay(model.act))) + '</span>';
       }
       rows += '<tr class="gop-compare-row' + (row.risk ? ' gop-compare-row--risk' : '') + '">' +
         '<th scope="row"><span class="gop-compare-layer">' + _esc(row.label) + '</span>' +
@@ -6144,17 +6146,17 @@
     var riskBlock = '';
     if (model.risks) {
       riskBlock = '<section class="gop-compare-risks">' +
-        '<h3>' + _t('panel.gearOptimizer.compareRisksTitle', 'What Ultralight asks you to accept ({n})').replace('{n}', model.risks) + '</h3>' +
+        '<h3>' + _t('panel.gearOptimizer.compareRisksTitle', 'Not rated for these conditions ({n})').replace('{n}', model.risks) + '</h3>' +
         '<p>' + (model.risks === 1
-          ? _t('panel.gearOptimizer.compareRisksOne', 'One Ultralight pick is not a safe substitute for the Recommended one. It is the lightest thing you own or are advised to buy for that layer.')
-          : _t('panel.gearOptimizer.compareRisksMany', '{n} Ultralight picks are not safe substitutes for the Recommended ones. They are the lightest option per layer, which is exactly the trade this mode makes.')
+          ? _t('panel.gearOptimizer.compareRisksOne', 'One Ultralight pick is the lightest thing for its layer, not rated for these conditions — that is the trade this mode makes.')
+          : _t('panel.gearOptimizer.compareRisksMany', '{n} Ultralight picks are the lightest thing per layer, not rated for these conditions — that is the trade this mode makes.')
             .replace('{n}', model.risks)) + '</p>' +
         '</section>';
     }
 
     var tableBlock = model.rows.length
       ? '<section class="gop-compare-list">' +
-          '<h3>' + _t('panel.gearOptimizer.compareTableTitle', 'What changed ({n})').replace('{n}', model.swaps) + '</h3>' +
+          '<h3>' + _t('panel.gearOptimizer.compareTableTitle', 'Swaps ({n})').replace('{n}', model.swaps) + '</h3>' +
           '<table class="gop-compare-table">' +
             '<thead><tr>' +
               '<th scope="col">' + _t('panel.gearOptimizer.compareColLayer', 'Layer') + '</th>' +
@@ -6178,7 +6180,7 @@
           '<button type="button" class="gop-mcp-close" id="btn-close-compare" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
         '</div>' +
         '<div class="gop-score-modal-body">' +
-          '<div class="gop-score-summary">' + _esc(_t('panel.gearOptimizer.compareSummary', 'Total skin-out {ultra} (Ultralight) vs {rec} (Recommended) at {band} for {act}.')
+          '<div class="gop-score-summary">' + _esc(_t('panel.gearOptimizer.compareSummary', 'Skin-out: {ultra} (Ultralight) vs {rec} (Recommended) at {band}, {act}.')
             .replace('{ultra}', _formatSimWeight(ultra.totalWt))
             .replace('{rec}', _formatSimWeight(recommended.totalWt))
             .replace('{band}', model.bandLabel)
