@@ -15847,6 +15847,17 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'an unchecked start row is still to do, not history (got ' + startPointRow + ')');
     tester.assert(startPointRow.indexOf('is-past') === -1,
       'and it is never painted as a passed row (got ' + startPointRow + ')');
+    // …AND IT IS THE LOG'S OPEN ACTION, SO IT OFFERS THE CHECK-IN (user request
+    // 2026-11-29: "allow me to check this in, similar to [the water log pill]").
+    // The row stays a record; the action is the same hover pill every other
+    // context CTA uses, pointing at the trip's ONE check-in seam.
+    var spStart = startedPlaceHost.innerHTML.indexOf('data-at-tl-kind="startPoint"');
+    var spSlot = spStart === -1 ? '' : startedPlaceHost.innerHTML.slice(spStart, spStart + 700);
+    tester.assert(/<button type="button" class="at-tl-row-cta" data-at-tl-checkin="/.test(spSlot),
+      'an unchecked start row offers a check-in pill (got ' + spSlot.slice(0, 200) + ')');
+    tester.assert(/at\.timeline\.checkInStartCta/.test(atViewSrc)
+      && /at\.timeline\.checkInStartHint/.test(atViewSrc),
+      'and the pill\u2019s words are its own (a departure is not an arrival)');
     tester.assert(placeHost.innerHTML.indexOf('data-at-tl-kind="startPoint"') === -1,
       'while before departure the start stays a plan row, not an action');
     // A ROUTE-ONLY DRAFT STILL NAMES WHERE IT LEFT FROM (user report 2026-11-21:
