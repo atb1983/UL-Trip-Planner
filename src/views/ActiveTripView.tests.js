@@ -15824,6 +15824,16 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'a started trip states its start location but offers no check-in there (got ' + startPointRow + ')');
     tester.assert(!/^<button/.test(startPointRow),
       'and the row is a record, not a press');
+    // …BUT STARTING THE TRIP IS NOT CHECKING IN AT THE FIRST WAYPOINT (user report
+    // 2026-11-29: "here is showing as done when the user starts the trip … one is
+    // starting the trip, and another is really checking in the first waypoint").
+    // The row's slot passed when the trip began; the PLACE has not been recorded
+    // yet, so it is the day's open item, not history — until the check-in lands
+    // and the row gives way to its own record.
+    tester.assert(startPointRow.indexOf('is-pending') !== -1,
+      'an unchecked start row is still to do, not history (got ' + startPointRow + ')');
+    tester.assert(startPointRow.indexOf('is-past') === -1,
+      'and it is never painted as a passed row (got ' + startPointRow + ')');
     tester.assert(placeHost.innerHTML.indexOf('data-at-tl-kind="startPoint"') === -1,
       'while before departure the start stays a plan row, not an action');
     // A ROUTE-ONLY DRAFT STILL NAMES WHERE IT LEFT FROM (user report 2026-11-21:
