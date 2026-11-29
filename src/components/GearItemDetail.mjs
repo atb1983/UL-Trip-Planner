@@ -121,6 +121,12 @@
       // Tier badges row below the photo (user request): wraps so MUST + NOT
       // IN CLOSET + any stay on one line when they fit.
       '.gid-pop .dh-badges { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:8px; } ' +
+      // A badge that carries a CSS-DRAWN mark (NOT IN CLOSET's wardrobe + ✕)
+      // owns a box the text must clear. Left inline, the 7px mark and the label
+      // collided "⊠FUERA DEL ARMARIO" (user report 2026-11-29: the popover's
+      // elements were offset into each other). Flex + a real gap gives the mark
+      // its own column and centres it on the label's line.
+      '.gid-pop .dh-badges .gp-badge { display:inline-flex; align-items:center; gap:5px; line-height:1.3; } ' +
       '.gid-pop .dh-close:hover { background:rgba(239,68,68,0.25); border-color:rgba(239,68,68,0.45); color:#ff7675; } ' +
       '.gid-pop .dh-photo { width:100%; height:82px; border-radius:10px; background:linear-gradient(145deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.02) 100%); border:1px solid rgba(255,255,255,0.08); margin-bottom:8px; display:flex; align-items:center; justify-content:center; font-size:32px; color:var(--text-tertiary,#64748b); box-shadow:inset 0 1px 0 rgba(255,255,255,0.08); overflow:hidden; } ' +
       // A real photo (the item's saved image) fills the well; the caller's
@@ -174,12 +180,19 @@
       '.gid-pop .dh-reason { display:block; margin-top:5px; font-size:9.5px; font-weight:700; line-height:1.4; color:#fca5a5; } ' +
       '.gid-pop .dh-detail-btn { width:100%; padding:8px 10px; border-radius:7px; font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; cursor:pointer; margin-top:8px; background:rgba(96,165,250,0.10); border:1px solid rgba(96,165,250,0.25); color:#93c5fd; font-family:inherit; transition:all 0.15s ease; } ' +
       '.gid-pop .dh-detail-btn:hover { background:rgba(96,165,250,0.22); border-color:rgba(96,165,250,0.50); color:#fff; transform:translateY(-1px); } ' +
-      '.gid-pop .dla { display:flex; gap:6px; margin-top:8px; } ' +
-      '.gid-pop .dla button { flex:1; margin:0; padding:8px 10px; border-radius:8px; font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; cursor:pointer; border:none; transition:all 0.15s ease; font-family:inherit; } ' +
+      // THE ACTION ROW WRAPS INSTEAD OF RUNNING PAST THE PANEL (user report
+      // 2026-11-29: the third action was cut off at the popover's right edge and
+      // a long label stacked into a column). Three `flex:1` buttons can never
+      // shrink below their longest word, so "+ Añadir al armario" set the row's
+      // width and the last action was painted outside the panel. A wrapping row
+      // with shrinkable, breakable labels puts every action inside the box, on
+      // as many lines as the label needs.
+      '.gid-pop .dla { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } ' +
+      '.gid-pop .dla button { flex:1 1 84px; min-width:0; margin:0; padding:8px 10px; border-radius:8px; font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.2px; cursor:pointer; border:none; transition:all 0.15s ease; font-family:inherit; white-space:normal; overflow-wrap:anywhere; line-height:1.2; } ' +
       // A row the plan owns states WHERE it is edited instead of offering the
       // action (user request: plan rows are readonly in the checklist). It is a
       // note, not a disabled button: there is nothing here to press.
-      '.gid-pop .dla .gp-dpa-note { flex:1; display:flex; align-items:center; justify-content:center; gap:5px; padding:8px 10px; border-radius:8px; font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; text-align:center; line-height:1.25; color:#93c5fd; background:rgba(96,165,250,0.10); border:1px dashed rgba(96,165,250,0.40); } ' +
+      '.gid-pop .dla .gp-dpa-note { flex:1 1 84px; min-width:0; display:flex; align-items:center; justify-content:center; gap:5px; padding:8px 10px; border-radius:8px; font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px; text-align:center; line-height:1.25; overflow-wrap:anywhere; color:#93c5fd; background:rgba(96,165,250,0.10); border:1px dashed rgba(96,165,250,0.40); } ' +
       '.gid-pop .dla button:hover { transform:translateY(-1px); } ' +
       '.gid-pop .dla .swap { background:rgba(6,182,212,0.14); color:var(--accent,#06b6d4); border:1px solid rgba(6,182,212,0.3); } ' +
       '.gid-pop .dla .swap:hover { filter:brightness(1.25); background:rgba(6,182,212,0.25); border-color:var(--accent,#06b6d4); color:#fff; } ' +

@@ -834,6 +834,20 @@ async function runTests() {
     t.assert(/\.gid-pop \.dh-badges \{[^}]*/ .test(gidSrc) && /\.gid-pop \.dh-temp \{[^}]*/.test(gidSrc)
       && /\.gid-pop \.dm \{[^}]*/.test(gidSrc) && /\.gp-badge-missing \{[^}]*/.test(gidSrc),
       'shared css() carries the badges / temp / tags / meta rules');
+    // NOTHING IN THE DIALOG IS PAINTED OUTSIDE IT (user report 2026-11-29: the
+    // third action was clipped at the panel's right edge). Three flex:1 buttons
+    // cannot shrink below their longest word, so the row must wrap, the labels
+    // must break, and the panel is wide enough for the three actions on one
+    // line when they fit. A CSS-drawn badge mark gets its own column instead of
+    // colliding with the label ("⊠FUERA DEL ARMARIO").
+    t.assert(/\.gid-pop \.dla \{[^}]*flex-wrap:wrap/.test(gidSrc),
+      'the action row wraps instead of overflowing the panel');
+    t.assert(/\.gid-pop \.dla button \{[^}]*min-width:0[^}]*overflow-wrap:anywhere/.test(gidSrc),
+      'an action label shrinks and breaks inside its own button');
+    t.assert(/\.gid-pop \.dh-badges \.gp-badge \{[^}]*display:inline-flex[^}]*gap:5px/.test(gidSrc),
+      'a badge\u2019s drawn mark owns a column beside its label');
+    t.assert(/width:288px; max-width:min\(288px,calc\(100vw - 24px\)\)/.test(mjsSrc),
+      'the pack\u2019s detail panel is wide enough for its three actions');
     // Pack summary close button — canonical close treatment (bordered
     // centered ✕ like .gp-close/.dh-close) + margin:0/padding:0 to defeat
     // the legacy `button { margin-top:25px; width:100%; padding:20px }`
