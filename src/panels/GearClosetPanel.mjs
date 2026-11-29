@@ -4080,18 +4080,34 @@
 
   // `thrKey` is optional: a filter with no limit (No weight) has nothing to
   // compare against, so it renders the label + checkbox and no number input.
+  // Each quick filter carries ONE tint, so the menu reads as a set of lenses
+  // rather than six identical grey rows (`--f-c` drives the icon, the active
+  // wash and the check circle — see GearClosetPanel.css).
+  var _GC_FILTER_TINT = {
+    lightweight: '#34d399', // feather / light
+    heavy: '#fbbf24',       // weight
+    cold: '#38bdf8',        // cold
+    weightless: '#a78bfa',  // nothing recorded
+    noPhoto: '#f472b6'      // missing data
+  };
   function _gcFilterItemHtml(key, ico, label, cmp, thrKey, unit) {
     var on = !!_gcQuickFilters[key];
     var aria = _t('panel.gearFilters.thresholdAria', 'Quick-filter threshold') + ' · ' + label;
+    // The limit stays in the DOM (the panel reads `.gc-filter-thr` for the
+    // defaults and the persistence) but is only SHOWN while the filter is on:
+    // five number fields on a menu whose rows are mostly off is the clutter
+    // this menu is being simplified out of.
     var thrHtml = thrKey
       ? '<span class="gc-filter-thr-wrap"><span aria-hidden="true">' + cmp + '</span>'
         + '<input type="number" class="gc-filter-thr" data-thr="' + thrKey + '" value="' + _gcThresholds[thrKey] + '" min="' + (thrKey === 'coldMax' ? -30 : 0) + '" max="' + (thrKey === 'coldMax' ? 20 : 5000) + '" step="' + (thrKey === 'coldMax' ? 1 : 10) + '" inputmode="numeric" aria-label="' + _esc(aria) + '" />'
         + '<span class="gc-filter-unit">' + _esc(unit) + '</span></span>'
       : '';
-    return '<div class="gc-filter-item' + (on ? ' active' : '') + '" data-filter="' + key + '" role="checkbox" aria-checked="' + on + '" tabindex="0">'
+    return '<div class="gc-filter-item' + (on ? ' active' : '') + '" data-filter="' + key + '" role="checkbox" aria-checked="' + on + '" tabindex="0" style="--f-c:' + (_GC_FILTER_TINT[key] || '#22d3ee') + '">'
       + '<span class="gc-filter-name"><span class="gc-filter-ico" aria-hidden="true">' + ico + '</span><span>' + _esc(label) + '</span></span>'
       + thrHtml
-      + '<span class="gc-filter-chk" aria-hidden="true">' + (on ? '☑' : '◻') + '</span>'
+      // The state is drawn by CSS from `.active`, not by swapping a box glyph:
+      // one source for the row's look, and no `☑/◻` text to keep in step.
+      + '<span class="gc-filter-chk" aria-hidden="true"></span>'
       + '</div>';
   }
 
@@ -4152,8 +4168,6 @@
       for (var i = 0; i < filterItems.length; i++) {
         filterItems[i].classList.remove('active');
         filterItems[i].setAttribute('aria-checked', 'false');
-        var chk = filterItems[i].querySelector('.gc-filter-chk');
-        if (chk) chk.textContent = '◻';
       }
       var classBtns = slotEl.querySelectorAll('[data-weight-class-opt]');
       for (var c = 0; c < classBtns.length; c++) {
@@ -5705,8 +5719,6 @@
             _gcQuickFilters[key] = !_gcQuickFilters[key];
             item.classList.toggle('active', _gcQuickFilters[key]);
             item.setAttribute('aria-checked', String(_gcQuickFilters[key]));
-            var chk = item.querySelector('.gc-filter-chk');
-            if (chk) chk.textContent = _gcQuickFilters[key] ? '☑' : '◻';
             syncFilterBadge();
             _writePref('td_gc_quick_filters', JSON.stringify(_gcQuickFilters));
             _applyClosetBrowseFilters(slotEl);

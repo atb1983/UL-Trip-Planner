@@ -5244,6 +5244,31 @@ async function runTests() {
       'no sticky offset is needed (or effective) outside the scrollport');
   });
 
+  // ─── GearClosetPanel quick filters: the limit belongs to its row ─────
+  // User request 2026-11-29: "simplify and improve the ui ux and layout of
+  // this … use tint colors and remove unnecessary complexity". The menu was
+  // five label + [number] + ☐ rows over a set of floating buttons: the limit
+  // is now shown only while its filter is ON, each row carries its own tint,
+  // and the state is drawn from `.active` instead of swapping a box glyph from
+  // JS (which was a second copy of the row's own state).
+  await tester.group('GearClosetPanel: a quick filter limit appears only with its filter', (t) => {
+    const src = readSrc(path.join(__dirname, 'GearClosetPanel.mjs'), 'utf8');
+    const css = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    t.assert(/\.gc-filter-thr-wrap \{[^}]*display:\s*none/s.test(css)
+      && /\.gc-filter-item\.active \.gc-filter-thr-wrap \{\s*display:\s*inline-flex/.test(css),
+      'the number field is hidden until its row is on');
+    t.assert(/\.gc-filter-item\.active \.gc-filter-chk::before \{\s*content:/.test(css),
+      'the check mark is drawn from `.active` in CSS');
+    t.assert(!/chk\.textContent/.test(src),
+      'no box glyph is written from JS any more (the row has ONE state source)');
+    t.assert(/style="--f-c:' \+ \(_GC_FILTER_TINT\[key\]/.test(src),
+      'every row states its own tint, so the menu reads as a set of lenses');
+    // The limits themselves are still in the DOM for the three filters that
+    // have one — the behaviour the suite above pins is unchanged.
+    t.assert(/gc-filter-thr-wrap[\s\S]{0,200}data-thr=/.test(src),
+      'and the editable limit is still rendered for the filters that own one');
+  });
+
   // ─── GearClosetPanel bulk delete confirms itself (user request) ─────
   // A completed bulk delete re-mounts the closet and leaves no trace, so the
   // only evidence it worked is the confirmation toast. It must fire on the

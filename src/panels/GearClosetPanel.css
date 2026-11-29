@@ -647,35 +647,57 @@
   display: inline-flex; align-items: center; justify-content: center;
 }
 .gc-filter-badge[hidden] { display: none; }
+/* The menu: one compact column of tinted lenses. Every row owns ONE hue
+   (`--f-c`), and the limit field below is hidden until its row is on, so the
+   closed state of the menu is six short rows instead of six rows plus five
+   number inputs (user request 2026-11-29: "simplify and improve the ui ux and
+   layout of this … use tint colors and remove unnecessary complexity"). */
 .gc-filter-menu {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 700; min-width: 300px;
-  background: #1b2432; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 12px;
-  padding: 6px; box-shadow: 0 20px 48px rgba(0, 0, 0, 0.8);
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 700;
+  width: 252px;
+  background: #1b2432; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 14px;
+  padding: 7px; box-shadow: 0 20px 48px rgba(0, 0, 0, 0.8);
   display: flex; flex-direction: column; gap: 2px;
 }
 .gc-filter-menu[hidden] { display: none; }
 .gc-filter-item {
-  display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: 7px 9px; border-radius: 8px;
-  font-size: 11px; font-weight: 700; color: var(--text-secondary, #9aa7b8);
+  --f-c: var(--accent, #22d3ee);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center; column-gap: 8px;
+  min-height: 34px; padding: 6px 8px;
+  border: 1px solid transparent; border-radius: 9px;
+  font-size: 11.5px; font-weight: 700; line-height: 1.2;
+  color: var(--text-secondary, #9aa7b8);
   cursor: pointer; outline: none;
+  transition: background-color 0.13s, border-color 0.13s, color 0.13s;
 }
 .gc-filter-item:hover { background: rgba(255, 255, 255, 0.05); color: var(--text-primary, #f8fafc); }
-.gc-filter-item:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }
-.gc-filter-item.active { background: rgba(245, 158, 11, 0.14); color: #fbbf24; }
-/* Editable limit inside the row: label · ≤ [100] g · checkbox. Typing here
-   must not toggle the filter (wiring guards the events), so it reads as a
-   field, with a 28px hit area and no spinner noise. */
-.gc-filter-thr-wrap {
-  display: inline-flex; align-items: center; gap: 3px;
-  margin-left: auto; flex-shrink: 0;
-  font-size: 10px; color: var(--text-tertiary, #64748b);
+.gc-filter-item:focus-visible { outline: 2px solid color-mix(in srgb, var(--f-c) 70%, #fff); outline-offset: 1px; }
+/* ON = its own tint, softly: nothing here is a warning, it is a lens. */
+.gc-filter-item.active {
+  color: var(--f-c);
+  background: color-mix(in srgb, var(--f-c) 13%, transparent);
+  border-color: color-mix(in srgb, var(--f-c) 34%, transparent);
 }
+.gc-filter-name { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+.gc-filter-name > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.gc-filter-ico { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: color-mix(in srgb, var(--f-c) 75%, #94a3b8); }
+.gc-filter-item.active .gc-filter-ico { color: var(--f-c); }
+.gc-filter-ico .ul-ico-svg, .gc-filter-ico svg { width: 14px; height: 14px; display: block; }
+.gc-filter-txt { min-width: 0; overflow-wrap: anywhere; }
+.gc-filter-pill .gc-filter-ico .ul-ico-svg, .gc-filter-pill .gc-filter-ico svg { width: 13px; height: 13px; }
+/* The limit appears WITH the filter it belongs to. Typing here must not toggle
+   the row (wiring guards the events), so it reads as a field, not a word. */
+.gc-filter-thr-wrap {
+  display: none; align-items: center; gap: 3px; flex-shrink: 0;
+  font-size: 10px; color: color-mix(in srgb, var(--f-c) 55%, var(--text-tertiary, #64748b));
+}
+.gc-filter-item.active .gc-filter-thr-wrap { display: inline-flex; }
 .gc-filter-thr {
-  width: 46px; min-height: 28px; padding: 2px 4px;
-  border-radius: 6px; text-align: right;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
+  width: 44px; min-height: 26px; padding: 2px 4px;
+  border-radius: 7px; text-align: right;
+  border: 1px solid color-mix(in srgb, var(--f-c) 30%, rgba(255, 255, 255, 0.12));
+  background: rgba(5, 12, 20, 0.35);
   color: var(--text-primary, #f8fafc);
   font: inherit; font-size: 11px; font-weight: 700;
   -moz-appearance: textfield; appearance: textfield;
@@ -683,41 +705,52 @@
 .gc-filter-thr::-webkit-outer-spin-button,
 .gc-filter-thr::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .gc-filter-thr:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }
-.gc-filter-item .gc-filter-chk { margin-left: 2px; }
-.gc-filter-chk { font-size: 12px; color: var(--text-tertiary, #64748b); }
-.gc-filter-item.active .gc-filter-chk { color: #fbbf24; }
-.gc-filter-name { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.gc-filter-name > span:last-child { min-width: 0; overflow-wrap: anywhere; }
-.gc-filter-ico { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.gc-filter-ico .ul-ico-svg, .gc-filter-ico svg { width: 14px; height: 14px; display: block; }
-.gc-filter-txt { min-width: 0; overflow-wrap: anywhere; }
-.gc-filter-pill .gc-filter-ico .ul-ico-svg, .gc-filter-pill .gc-filter-ico svg { width: 13px; height: 13px; }
-/* Carry / Worn / Consumable: ONE filter with three mutually exclusive
-   choices, so it sits under its own divider and label instead of reading as
-   three unrelated toggles. */
-.gc-filter-sep { height: 1px; margin: 4px 3px; background: rgba(255, 255, 255, 0.09); }
-.gc-filter-class { display: flex; flex-direction: column; gap: 5px; padding: 2px 9px 4px; }
+/* The state, drawn once: an empty ring that fills with the row's tint. No
+   ☑/◻ glyph to keep in step with the click handler. */
+.gc-filter-chk {
+  width: 16px; height: 16px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 900; line-height: 1; color: #06121b;
+  border: 1.5px solid color-mix(in srgb, var(--text-tertiary, #64748b) 70%, transparent);
+  transition: background-color 0.13s, border-color 0.13s;
+}
+.gc-filter-item.active .gc-filter-chk { background: var(--f-c); border-color: var(--f-c); }
+.gc-filter-item.active .gc-filter-chk::before { content: '\2713'; }
+/* Carry / Worn / Consumable: ONE filter with three mutually exclusive choices,
+   so it is a segmented control (joined, one border) rather than three floating
+   buttons — and each choice keeps its own tint. */
+.gc-filter-sep { height: 1px; margin: 6px 4px; background: rgba(255, 255, 255, 0.08); }
+.gc-filter-class { display: flex; flex-direction: column; gap: 6px; padding: 0 2px 2px; }
 .gc-filter-class-label {
   font-size: 9px; font-weight: 800; letter-spacing: 0.06em;
   text-transform: uppercase; color: var(--text-tertiary, #64748b);
 }
-.gc-filter-class-opts { display: flex; flex-wrap: wrap; gap: 4px; }
+.gc-filter-class-opts {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 9px; overflow: hidden;
+}
 .gc-filter-class-btn {
-  flex: 1 1 0; min-width: 0; min-height: 30px;
-  margin: 0 !important; width: auto !important; /* legacy button leaks */
-  padding: 4px 6px; border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 7px; background: rgba(255, 255, 255, 0.03);
+  --c-c: #22d3ee;
+  min-width: 0; min-height: 32px; margin: 0 !important; width: auto !important; /* legacy button leaks */
+  padding: 4px 4px; border: 0; border-radius: 0; background: transparent;
   color: var(--text-secondary, #9aa7b8);
   font: inherit; font-size: 10px; font-weight: 800; white-space: normal; line-height: 1.2;
   display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-align: center;
-  cursor: pointer; transition: color 0.12s ease, background-color 0.12s ease, border-color 0.12s ease;
+  cursor: pointer; transition: color 0.12s ease, background-color 0.12s ease;
 }
-.gc-filter-class-btn:hover { color: var(--text-primary, #f8fafc); background: rgba(255, 255, 255, 0.07); }
-.gc-filter-class-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }
+.gc-filter-class-btn + .gc-filter-class-btn { border-left: 1px solid rgba(255, 255, 255, 0.08); }
+.gc-filter-class-btn[data-weight-class-opt="carry"] { --c-c: #38bdf8; }
+.gc-filter-class-btn[data-weight-class-opt="worn"] { --c-c: #a78bfa; }
+.gc-filter-class-btn[data-weight-class-opt="consumable"] { --c-c: #fbbf24; }
+.gc-filter-class-btn .gc-filter-ico { color: color-mix(in srgb, var(--c-c) 70%, #94a3b8); }
+.gc-filter-class-btn:hover { color: var(--text-primary, #f8fafc); background: rgba(255, 255, 255, 0.06); }
+.gc-filter-class-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: -2px; }
 .gc-filter-class-btn[aria-pressed="true"] {
-  color: #fbbf24; background: rgba(245, 158, 11, 0.14);
-  border-color: rgba(245, 158, 11, 0.38);
+  color: var(--c-c);
+  background: color-mix(in srgb, var(--c-c) 16%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-c) 40%, transparent);
 }
+.gc-filter-class-btn[aria-pressed="true"] .gc-filter-ico { color: var(--c-c); }
 .gc-filter-status {
   margin-left: auto;
   font-size: 12px;
