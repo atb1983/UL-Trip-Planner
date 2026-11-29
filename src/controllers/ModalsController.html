@@ -2822,6 +2822,18 @@
         };
       }
       const o = opts;
+      // `body` IS AN ACCEPTED ALIAS for the message (2026-11-29). The dialog renders
+      // `messageHtml || message` and nothing read `body`, so the three callers that
+      // pass `body:` — the gear pack's duplicate prompt, the pack's replace prompt
+      // and the closet's duplicate prompt — asked their question with NO
+      // explanation under it. `message`/`messageHtml` still win when both are given,
+      // so no caller changes meaning.
+      if (!o.message && !o.messageHtml && o.body) o.message = o.body;
+      // `danger: true` is the shape the gear dialogs use for a destructive answer
+      // (their siblings across the app pass `type: 'danger'`). The flag was never
+      // read, so "Replace my pack" — which throws away a packed checklist — wore
+      // the informational primary theme. An explicit `type` still wins.
+      if (o.danger === true && !o.type) o.type = 'danger';
       // The ✕'s accessible name — the same `common.close` key every other close
       // control in the app reads, so one word means one thing. Resolved HERE,
       // inside the function, because the dialog's own tests execute this

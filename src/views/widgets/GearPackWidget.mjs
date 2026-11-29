@@ -4123,7 +4123,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     try {
       window.globalShowConfirmDialogV2({
         title: _tGpFormat('widget.gearpack.dupe.title', 'You already have {name}', { name: name }),
-        body: _tGp('widget.gearpack.dupe.body',
+        message: _tGp('widget.gearpack.dupe.body',
           'Creating a second row with the same name makes the pack read the item oddly \u2014 packed and unpacked at once. Pack the one you own, or create a separate item.'),
         confirmLabel: _tGp('widget.gearpack.dupe.actions.pack', 'Pack the one I own'),
         cancelLabel: _tGp('widget.gearpack.dupe.actions.create', 'Create it anyway'),
@@ -8919,7 +8919,7 @@ function mountGearPackWidget(slotEl, props) {
           try {
             window.globalShowConfirmDialogV2({
               title: _tGp('widget.gearpack.autofill.replaceTitle', 'Replace your gear checklist?'),
-              body: afPacked === 1
+              message: afPacked === 1
                 ? _tGpFormat('widget.gearpack.autofill.replaceBodyOne',
                   'Autofill replaces your gear checklist with the {mode} list \u2014 the packed item you have now will be unpacked.',
                   { mode: afModeLbl })
