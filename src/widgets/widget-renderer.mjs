@@ -535,7 +535,7 @@
     function _buildScopesBlock(w, visState, locked) {
       return '<div class="wg-scopes">'
         + '<div class="wg-scope-grid">'
-        + '<div class="wg-scope wg-scope--dash"><span class="wg-scope-label"><span class="si" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="5" rx="1.5"></rect><rect x="13" y="10" width="8" height="11" rx="1.5"></rect><rect x="3" y="13" width="8" height="8" rx="1.5"></rect></svg></span> ' + S.t('widget.gallery.dash', 'Dashboard') + '</span>' + _surfaceSwitchHtml(w, visState, 'dash', locked) + '</div>'
+        + '<div class="wg-scope wg-scope--dash"><span class="wg-scope-label"><span class="si" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="3" width="8" height="8" rx="1.5"></rect><rect x="13" y="3" width="8" height="5" rx="1.5"></rect><rect x="13" y="10" width="8" height="11" rx="1.5"></rect><rect x="3" y="13" width="8" height="8" rx="1.5"></rect></svg></span> ' + S.t('widget.gallery.dash', 'Home') + '</span>' + _surfaceSwitchHtml(w, visState, 'dash', locked) + '</div>'
         + '<div class="wg-scope wg-scope--trip"><span class="wg-scope-label"><span class="si" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 3v18"></path><path d="M3 12h18"></path><path d="M12 7l3 5-3 5-3-5z"></path></svg></span> ' + S.t('widget.gallery.trip', 'Active Trip') + '</span>' + _surfaceSwitchHtml(w, visState, 'trip', locked) + '</div>'
         + '</div>'
         + '</div>';
@@ -551,7 +551,7 @@
       }
       var on = wg.isVisibleOnSurface(w, surface, visState);
       var attr = surface === 'trip' ? 'data-toggle-trip' : 'data-toggle-dash';
-      var label = surface === 'trip' ? S.t('widget.gallery.trip', 'Active Trip') : S.t('widget.gallery.dash', 'Dashboard');
+      var label = surface === 'trip' ? S.t('widget.gallery.trip', 'Active Trip') : S.t('widget.gallery.dash', 'Home');
       return '<button type="button" class="wg-scope-switch' + (on ? ' on' : '') + '" ' + attr + '="' + w.id + '" role="switch" aria-checked="' + on + '" aria-label="' + label + ' \u00b7 ' + _wLabel(w) + '" title="' + label + '"' + (locked ? ' disabled aria-disabled="true"' : '') + '><span class="wg-scope-switch-dot"></span></button>';
     }
 
