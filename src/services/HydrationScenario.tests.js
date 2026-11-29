@@ -2464,7 +2464,40 @@ function loadDashboardSandbox(store, extraWindow) {
   assert(resumed.humanWater < design.humanWater / 2,
     'and it is not the whole roster\u2019s (got ' + resumed.humanWater + ' vs ' + design.humanWater + ')');
 
+  // AFTER A RESTART the local deploy stamp may be missing: the Active Trip's
+  // mount writes it, and the gear pack can derive its rows first (user report
+  // 2026-11-29: "we still got the issue with the resuming a trip … adding crazy
+  // water amounts", 7.8 L beside a card stating 0.4 L). The trip's own confirm
+  // state is the app's other "this trip is running" marker, so it answers too.
+  store.removeItem('mission_deployed_at');
+  win.tdTripConfirmState = { tripState: 'active', startedAt: Date.now() };
+  const afterRestart = priced();
+  assert(afterRestart.humanWater > 0 && afterRestart.humanWater < design.humanWater / 2,
+    'a restart without the local stamp still reads the trip as running (got '
+      + afterRestart.humanWater + ' vs ' + design.humanWater + ')');
+
+  // THE TRIP'S OWN SNAPSHOT OUTRANKS A RE-DERIVATION: it records the stamp it
+  // was taken under, so a restart that lost the local stamp still states the
+  // plan the trip started with (user report 2026-11-29: "instead of respecting
+  // the previously shown and confirmed pack").
+  store.setItem(sb.FROZEN_PLAN_KEY, JSON.stringify({
+    v: sb.FROZEN_PLAN_VERSION, deployStamp: 111, result: { waterCarryL: 0.4, foodCarryKg: 0.3 }
+  }));
+  const snap = sb.frozenTripResult();
+  assert(snap && Number(snap.waterCarryL) === 0.4,
+    'a lost local stamp still reads the trip\u2019s own plan snapshot (got '
+      + (snap && snap.waterCarryL) + ')');
+  store.removeItem(sb.FROZEN_PLAN_KEY);
+
+  // …and with no evidence of a trip at all, the roster IS the party: a designer
+  // planning an outing is asking about the people on the roster.
+  win.tdTripConfirmState = null;
+  const designAgain = priced();
+  assert(Math.abs(designAgain.humanWater - design.humanWater) < 0.01,
+    'no trip evidence keeps the roster answer (got ' + designAgain.humanWater + ')');
+
   // A party the draft DOES state still wins.
+  store.setItem('mission_deployed_at', String(Date.now()));
   const chosen = sb.calculateScenario(sb.tripDraftScenario(Object.assign({}, draft, { crew: 'exp-1,prt-1' })));
   assert(chosen.humanWater > resumed.humanWater,
     'and a stated party is priced above the solo fallback (got ' + chosen.humanWater + ')');
