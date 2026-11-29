@@ -21701,6 +21701,56 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the section no longer renders recommendations-then-owned as two strings');
   });
 
+  await tester.group('dedupe: disp-collision replacement keeps seenKeys consistent', (t) => {
+    // Regression: a non-missing row that replaced a missing row via a
+    // display-name collision left _seenKeys stale (the replacement key was
+    // never recorded). A later row with that same key but a different display
+    // name then slipped past the k-dedup check and was rendered twice.
+    const sb = buildSandbox({ gear: [] });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    var prevGk = sb.sandbox.window.GearKit || {};
+    sb.sandbox.window.GearKit = Object.assign({}, prevGk, {
+      suggestNameKey: function (n) {
+        if (n === 'Tent Sack') return 'tent-sack-a';
+        if (n === 'tent sack') return 'tent-sack-b';
+        if (n === 'Bivy Sack') return 'bivy-sack';
+        return String(n).toLowerCase();
+      }
+    });
+    sb.sandbox.window.globalT = function (k, fb) {
+      if (k === 'tent-sack-a' || k === 'bivy-sack') return 'Shared Shelter';
+      if (k === 'tent-sack-b') return 'Other Label';
+      return fb;
+    };
+    const cat = sb.sandbox.LAYERS || {};
+    const rec = {
+      _name: 'Bivy Sack', _isMissing: true, _layer: cat.accessory,
+      category: 'Clothing', _displayCategory: 'Clothing',
+      _reason: 'test', _closetMatch: null,
+    };
+    const tentA = {
+      _name: 'Tent Sack', name: 'Tent Sack', category: 'Clothing',
+      subcategory: 'Clothing>Accessories', weight: 100, _layer: cat.accessory,
+    };
+    const tentB = {
+      _name: 'tent sack', name: 'tent sack', category: 'Clothing',
+      subcategory: 'Clothing>Accessories', weight: 120, _layer: cat.accessory,
+    };
+    const html = sb.sandbox._buildItems(
+      { Clothing: [tentA, tentB] }, [], {}, [rec], null, false, null,
+      { t: (_k, fb) => fb, canCreateCloset: true }
+    );
+    const countItem = (name) => {
+      const needle = 'data-gp-item="' + name + '"';
+      let i = 0, c = 0;
+      while ((i = html.indexOf(needle, i)) !== -1) { c++; i += needle.length; }
+      return c;
+    };
+    t.assert(countItem('Tent Sack') + countItem('tent sack') === 1,
+      'same-key rows must not be duplicated after disp-collision replacement (got Tent Sack='
+        + countItem('Tent Sack') + ', tent sack=' + countItem('tent sack') + ')');
+  });
+
   await tester.group('the plan section derives picked meals before the planner has synced', (t) => {
     // User report 2026-11-24: "meals are missing, only show when I open the
     // meal planner". The plan's meals used to reach the checklist only through
