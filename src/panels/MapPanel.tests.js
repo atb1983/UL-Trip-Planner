@@ -5889,8 +5889,20 @@ async function runTests() {
         clearRouteOverlays: function () { return 0; },
         createRoutePolyline: function () { return { addTo: function () { return this; }, getBounds: function () { return { _b: true }; } }; },
         makeWaypointMarker: function (Lg, lat, lon, num, color, icon) {
-          filterDrawn.push({ lat: lat, icon: icon });
-          return { on: function () {}, off: function () {}, _mpWpIdx: num - 1, getTooltip: function () { return null; } };
+          // The real marker is a Leaflet marker: it reports its handlers and, once
+          // on a map, carries `dragging`. The stub mirrors both so the drag path
+          // is drivable here exactly as Leaflet drives it.
+          var stub = {
+            on: function (name, fn) { stub._handlers[name] = fn; },
+            off: function () {},
+            _handlers: {},
+            _mpWpIdx: num - 1,
+            dragging: { enabled: false, enable: function () { this.enabled = true; } },
+            getLatLng: function () { return { lat: lat, lng: lon }; },
+            getTooltip: function () { return null; }
+          };
+          filterDrawn.push({ lat: lat, icon: icon, marker: stub });
+          return stub;
         },
         bootInlineMap: function (opts) {
           fwin.mapLeaflet.mapInstance = instance;
@@ -6022,6 +6034,42 @@ async function runTests() {
   t.assert(/data-poi-type-filter="shelter"[^>]*aria-pressed="true"/.test(String(filterRow.innerHTML)),
     're-adding a POI of that type comes back VISIBLE (no stale hidden bucket)');
   t.assert(drawnLats().indexOf('40.5') !== -1, '...and its pin is drawn');
+
+  // ── DRAG TO MOVE A STOP (user request 2026-11-29) ─────────────────────────
+  // The marker IS the stop, so dragging it changes that stop's coordinates and
+  // commits through the same path every other stop edit uses. A route-TAGGED
+  // POI is excluded: its position belongs to the saved place, which is keyed by
+  // id in the POI store and cannot be addressed by a waypoint index.
+  {
+    filterDrawn.length = 0;
+    var dragSetup = makeFilterWindow([], [
+      { lat: 41.1, lon: -4.1, name: 'Start', type: 'origin' },
+      { lat: 41.3, lon: -4.3, name: 'Tank', type: 'waypt', pointType: 'water' },
+      { lat: 41.5, lon: -4.5, name: 'End', type: 'dest' },
+    ]);
+    await flushMap();
+    var dragMarkers = {};
+    filterDrawn.forEach(function (m) { if (m.marker) dragMarkers[m.marker._mpWpIdx] = m.marker; });
+    var originMarker = dragMarkers[0];
+    var poiMarker = dragMarkers[1];
+    var destMarker = dragMarkers[2];
+    t.assert(originMarker && originMarker.dragging && originMarker.dragging.enabled === true,
+      'a routing stop\u2019s marker is draggable\u2026');
+    t.assert(destMarker && destMarker.dragging && destMarker.dragging.enabled === true,
+      '\u2026as is every routing stop, not just the first');
+    t.assert(poiMarker && !(poiMarker.dragging && poiMarker.dragging.enabled),
+      '\u2026while a route-tagged POI\u2019s marker stays put (its place is owned by the POI store)');
+    // Leaflet hands the marker as `this` and reads the final point off
+    // getLatLng(), so the drop is driven the same way here.
+    originMarker.getLatLng = function () { return { lat: 42.25, lng: -5.5 }; };
+    originMarker._handlers.dragend.call(originMarker);
+    var movedWps = dragSetup.win.MapPanel.getWaypoints();
+    t.equal(movedWps[0].lat, 42.25, 'the drop writes the stop\u2019s new latitude');
+    t.equal(movedWps[0].lon, -5.5, '\u2026and its new longitude');
+    t.equal(movedWps[1].lat, 41.3, 'the other stops keep their coordinates');
+    t.assert(!('elev' in movedWps[0]), 'the cached elevation is dropped for the new spot');
+    dragSetup.win.MapPanel.unmount();
+  }
 
   // A single bucket is not a filter, and the markers master switch owns the row.
   var oneTypeSetup = makeFilterWindow(

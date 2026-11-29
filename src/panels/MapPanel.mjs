@@ -4534,6 +4534,57 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   // Replaces the old external weathermap tab. The overlay module owns the
   // DOM; MapPanel supplies the translated labels through the flat-key dict.
   // ── Render numbered waypoint markers on the Leaflet map ──
+  /** Commit a DRAGGED stop's new position (user request 2026-11-29).
+   *
+   *  The marker IS the stop, so dragging it is the pointer's way of changing
+   *  that stop's coordinates — and it commits through the same path every other
+   *  stop edit uses: mutate the waypoint, re-derive the roles, repaint the list
+   *  and stats, and schedule the same quiet recalculation. The cached terrain
+   *  elevation is dropped because it describes the OLD spot (the elevation
+   *  filler only fills waypoints that are missing one). The marker repaint is
+   *  deferred a tick: `dragend` fires while Leaflet is still unwinding its own
+   *  drag handler, and removing the very marker being dragged mid-dispatch is
+   *  how a drag ends in an exception.
+   *
+   *  Read-only and condensed surfaces never enable dragging, so this refuses
+   *  them too rather than trusting the caller.
+   */
+  function _moveStopTo(marker, latlng) {
+    if (!marker || !latlng) return false;
+    if (_readOnlyMode || _panelState.view === 'condensed') return false;
+    var idx = marker._mpWpIdx;
+    var wp = _panelState.waypoints[idx];
+    if (!wp) return false;
+    var lat = Number(latlng.lat);
+    var lon = Number(latlng.lng);
+    if (!isFinite(lat) || !isFinite(lon)) return false;
+    if (Math.abs(lat - wp.lat) < 1e-9 && Math.abs(lon - wp.lon) < 1e-9) return true;
+    wp.lat = lat;
+    wp.lon = lon;
+    delete wp.elev;
+    _syncRouteRoles();
+    if (_slotEl) {
+      _renderWaypointList();
+      _updateStats();
+    }
+    if (typeof setTimeout === 'function') {
+      setTimeout(function () { if (_slotEl) _renderWaypointMarkers(); }, 0);
+    } else if (_slotEl) {
+      _renderWaypointMarkers();
+    }
+    if (_routingSlots(_panelState.waypoints).length >= 2) _scheduleAutoRoute();
+    // A drag is invisible to assistive tech: the same live region the keyboard
+    // reorder announces into says where this stop landed.
+    var live = _slotEl ? _slotEl.querySelector('#mp-stops-status') : null;
+    if (live) {
+      live.textContent = _t('panel.map.stopDragged', '{name} moved to {coords}')
+        .replace('{name}', String(wp.name || ('Waypoint ' + (idx + 1))))
+        .replace('{coords}', lat.toFixed(5) + ', ' + lon.toFixed(5));
+    }
+    _toast('📍 ' + lat.toFixed(5) + ', ' + lon.toFixed(5), 'info');
+    return true;
+  }
+
   function _renderWaypointMarkers() {
     if (typeof window === 'undefined' || !window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
     var L = window.L;
@@ -4674,6 +4725,28 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     }
     group.addTo(mi);
     mi._mpWpGroup = group;
+    // DRAG TO MOVE A STOP (user request 2026-11-29). Enabled after the group is
+    // on the map, because Leaflet only builds `marker.dragging` when the marker
+    // is added to one. Only ROUTING stops qualify: a route-tagged POI's position
+    // belongs to the saved place, whose owner is the POI store keyed by id — a
+    // list index cannot address that place, so dragging it would move the route
+    // and leave the place where it was. Read-only and condensed surfaces never
+    // enable it at all.
+    if (!_readOnlyMode && _panelState.view !== 'condensed') {
+      group.eachLayer(function (layer) {
+        var dragWp = _panelState.waypoints[layer._mpWpIdx];
+        if (!dragWp || !_isRoutingWaypoint(dragWp) || !layer.dragging) return;
+        layer.dragging.enable();
+        layer.on('dragstart', function () {
+          // A pinned label card and an open menu are positioned for the OLD
+          // spot; close them so nothing keeps pointing at a coordinate this
+          // stop no longer has.
+          _closeWaypointCards(null);
+          _closePoiTypePopover(false);
+        });
+        layer.on('dragend', function () { _moveStopTo(this, this.getLatLng()); });
+      });
+    }
     // A pinned card is dismissed by a click anywhere else (touch fires no
     // mouseout at all, so this is the only reliable way out there). Wired once
     // per map instance, like the route step label's dismissal.
