@@ -9526,8 +9526,12 @@ async function runTests() {
     // menu a user opens to change it can never disagree. The assertions below
     // therefore name the LONG labels — and they are the dict-RESOLVED ones,
     // which is why the ES cases still pass with an overridden dictionary.
-    t.assert(/<span class="gp-strat-chip-mode">Normal recommendations<\/span>/.test(slot._innerHTML),
-      'recommended mode names the MODE beside the Autofill CTA ("Normal recommendations")');
+    // The trigger is a `\u22EF` menu button now (user request 2026-11-29: "make this
+    // a (...) button, keep the style"); the mode it opens on is named in its
+    // accessible name rather than printed beside the CTA.
+    t.assert(/aria-label="Pack strategy: Normal recommendations"/.test(slot._innerHTML)
+      && /class="gp-strat-chip-dots"/.test(slot._innerHTML),
+      'the strategy trigger is an ellipsis button whose name states the mode ("Normal recommendations")');
     t.assert(slot._innerHTML.indexOf('gp-pc-chip--rec') === -1
       && slot._innerHTML.indexOf('gp-pc-chip--manual') === -1,
       'and row 2 no longer repeats the mode (the duplicate chip is gone)');
@@ -9550,9 +9554,9 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbU.sandbox);
     const slotU = buildMockSlot();
     sbU.sandbox.window.mountGearPackWidget(slotU);
-    t.assert(/<span class="gp-strat-chip-mode">Ultralight focus<\/span>/.test(slotU._innerHTML)
-      && slotU._innerHTML.indexOf('gp-strat-chip-mode">Normal recommendations<') === -1,
-      'ultralight mode names "Ultralight focus" in the chip, not the recommended label');
+    t.assert(/aria-label="Pack strategy: Ultralight focus"/.test(slotU._innerHTML)
+      && slotU._innerHTML.indexOf('Pack strategy: Normal recommendations') === -1,
+      'ultralight mode names "Ultralight focus" in the trigger\u2019s name, not the recommended label');
     const sbM = buildSandbox({ storage: {
       'td_gear_pack_strategy': 'manual',
       'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
@@ -9560,9 +9564,13 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbM.sandbox);
     const slotM = buildMockSlot();
     sbM.sandbox.window.mountGearPackWidget(slotM);
-    t.assert(/<span class="gp-strat-chip-mode">Manual<\/span>/.test(slotM._innerHTML)
-      && slotM._innerHTML.indexOf('weather is <b>advisory</b> only') !== -1,
-      'manual mode names "Manual" in the chip AND keeps its advisory sentence');
+    // The trigger's name is composed from the mode; once the trip is under way
+    // the SAME name states that the menu is locked, so both forms are accepted.
+    // The advisory sentence is plain text now (the `<b>` this used to look for
+    // was the stale half of an already-failing assertion).
+    t.assert(/aria-label="Pack strategy(?: locked)?: Manual"/.test(slotM._innerHTML)
+      && slotM._innerHTML.indexOf('weather is advisory only') !== -1,
+      'manual mode is named "Manual" by the trigger AND keeps its advisory sentence');
   });
 
   // The mode chip used to build its label from HARDCODED English literals, so it
@@ -9600,11 +9608,11 @@ async function runTests() {
   tester.assert(slotNoIco._innerHTML.indexOf('gp-strat-chip-ico') === -1,
     '...and it degrades to nothing before the registry loads (no empty icon span)');
 
-  tester.assert(/gp-strat-chip-mode">Tu mochila</.test(slotEs._innerHTML),
-    'the mode chip label comes from the dictionary, not a hardcoded literal '
-      + '(a Spanish locale renders the Spanish label)');
+  tester.assert(/class="gp-strat-chip-dots"/.test(slotEs._innerHTML),
+    'the strategy trigger is the ellipsis button, with no mode label to translate');
   tester.assert(/aria-label="Estrategia: Tu mochila"/.test(slotEs._innerHTML),
-    '...and the chip aria-label is composed from the same localised label');
+    'and its aria-label comes from the dictionary, not a hardcoded literal '
+      + '(a Spanish locale renders the Spanish mode name)');
 
   // ── PR-GP-1: the strategy control is a state CHIP + a card-local `⋯`
   //    popover whose modes are a real radiogroup. ────────────────────────────
@@ -9635,8 +9643,8 @@ async function runTests() {
 
     // 2. The mode is stated ONCE, in a chip that names it.
     t.assert(html.indexOf('gp-strat-chip') !== -1
-      && /gp-strat-chip-mode">Normal recommendations</.test(html),
-      'row 1 carries an Autofill CTA that names the active list');
+      && /aria-label="Pack strategy: Normal recommendations"/.test(html),
+      'row 1 carries an Autofill CTA whose menu trigger names the active list for assistive tech');
     t.assert(html.indexOf('gp-pc-chip--rec') === -1 && html.indexOf('gp-pc-chip--manual') === -1,
       'row 2 no longer repeats it — the mode is stated exactly once per card');
 
@@ -9685,9 +9693,9 @@ async function runTests() {
     sbNoWx.sandbox.window.mountGearPackWidget(slotNoWx);
     t.assert(slotNoWx._innerHTML.indexOf('Needs a forecast') !== -1,
       'with no forecast the row-2 warning survives (got chip: '
-        + ((/gp-strat-chip-mode">([^<]*)</.exec(slotNoWx._innerHTML)) || [])[1] + ')');
-    t.assert(/gp-strat-chip-mode">Manual</.test(slotNoWx._innerHTML),
-      'and the chip names the forced mode (Manual) — the mode is never hidden');
+        + ((/aria-label="Pack strategy: ([^"]*)"/.exec(slotNoWx._innerHTML)) || [])[1] + ')');
+    t.assert(/aria-label="Pack strategy: Manual"/.test(slotNoWx._innerHTML),
+      'and the trigger still names the forced mode (Manual) — the mode is never hidden');
 
     // 7. Switching a mode still WRITES NOTHING (engine doc §16.3) — the popover
     //    is a surface change, not a licence to tick.
@@ -16466,7 +16474,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = String(slot._innerHTML);
-    const chip = (html.match(/gp-strat-chip-mode">([^<]*)</) || ['', 'none'])[1];
+    const chip = (html.match(/aria-label="Pack strategy(?: locked)?: ([^"]*)"/) || ['', 'none'])[1];
     t.assert(chip === 'Ultralight focus',
       'the strategy the pack was built with stands (chip reads "' + chip + '")');
   });
@@ -16497,7 +16505,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     sb.sandbox.window.globalShellMode = { currentMode: 'deployed' };
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    const chip = (String(slot._innerHTML).match(/gp-strat-chip-mode">([^<]*)</) || ['', 'none'])[1];
+    const chip = (String(slot._innerHTML).match(/aria-label="Pack strategy(?: locked)?: ([^"]*)"/) || ['', 'none'])[1];
     t.assert(chip === 'Ultralight focus',
       'the picked mode is the one rendered (chip reads "' + chip + '")');
     t.assert(sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
@@ -16832,7 +16840,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(bridge.requestNewRecommendations() === true, 'the press is accepted');
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    const chip = (String(slot._innerHTML).match(/gp-strat-chip-mode">([^<]*)</) || ['', 'none'])[1];
+    const chip = (String(slot._innerHTML).match(/aria-label="Pack strategy(?: locked)?: ([^"]*)"/) || ['', 'none'])[1];
     t.assert(chip === 'Normal recommendations',
       'the card re-plans on the device-wide mode instead of the held basis (chip reads "' + chip + '")');
     t.assert(storage['td_gear_rec_bypass'] === undefined,

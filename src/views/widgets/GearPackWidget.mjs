@@ -8313,9 +8313,17 @@ function mountGearPackWidget(slotEl, props) {
       + (stratLocked ? ' disabled aria-disabled="true"' : '')
       + ' aria-label="' + _esc(stratAria) + '"'
       + ' title="' + _esc(stratAria) + '">'
+      // A MENU TRIGGER, NOT A LABEL (user request 2026-11-29: "make this a (...)
+      // button, keep the style and everything"). The chip used to print the
+      // applied mode beside the Autofill CTA — a second, longer copy of a state
+      // the menu already shows as its checked radio, and the widest string in
+      // the row (it wrapped and clipped in Spanish). It is a `\u22EF` trigger now,
+      // like the card's other `\u22EF` menus; the mode stays named in the accessible
+      // name and tooltip (`stratAria`) and in the checked radio once open. The
+      // locked state keeps its lock glyph alone: dots on a disabled trigger would
+      // promise a menu that cannot open.
       + (stratLocked ? stratLockIco : pcModeIco)
-      + '<span class="gp-strat-chip-mode">' + _esc(pcModeLbl) + '</span>'
-      + (stratLocked ? '' : '<span class="gp-strat-chev" aria-hidden="true">\u25BE</span>')
+      + (stratLocked ? '' : '<span class="gp-strat-chip-dots" aria-hidden="true">\u22EF</span>')
       + '</button>'
       + '<div class="gp-strat-pop" id="gp-strat-pop" role="group"'
       + ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.menu', 'Pack strategy options')) + '" hidden>'
@@ -11442,7 +11450,9 @@ function mountGearPackWidget(slotEl, props) {
       // than as the user's own typing.
       '.gp-strat-chip--cta { border-color:rgba(168,85,247,0.45); background:rgba(139,92,246,0.14); } ' +
       '.gp-strat-chip--cta:hover:not([disabled]) { border-color:rgba(192,132,252,0.7); background:rgba(139,92,246,0.22); } ' +
-      '.gp-strat-chip-mode { font-weight:700; opacity:0.82; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:130px; } ' +
+      // The `\u22EF` that replaced the mode label: sized like the chevron it sits
+      // where, so the chip keeps its height and its place in the row.
+      '.gp-strat-chip-dots { font-size:11px; font-weight:850; line-height:1; letter-spacing:0.5px; opacity:0.8; } ' +
       '.gp-plan-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:0 12px 10px; } ' +
       '.gp-plan-split { display:inline-flex; align-items:stretch; gap:0; position:relative; } ' +
       '.gp-plan-opts { position:relative; display:inline-flex; } ' +
@@ -11783,7 +11793,6 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-chip:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '.gp-strat-chip:disabled, .gp-strat-chip[aria-disabled="true"] { opacity:.55; cursor:not-allowed; } ' +
       '.gp-strat-chip-ico { font-size:11px; line-height:1; } ' +
-      '.gp-strat-chev { font-size:8px; opacity:0.6; } ' +
       // The popover is CARD-LOCAL and `hidden` by default (the [hidden]
       // contract in _preamble.css is what makes it authoritative); it is never
       // a second .gp-detail-pop, whose absolute row-relative geometry does not
