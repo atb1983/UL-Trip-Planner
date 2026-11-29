@@ -1499,6 +1499,34 @@ async function runTests() {
       'with the panel\u2019s tight padding');
   });
 
+  // User report 2026-11-29 (with a screenshot): on a stop row the state and the
+  // green Registrar block were squeezing onto the meta line — "the layout is
+  // not great at the moment" — because the foot was a shrinking flex item of
+  // the wrapping body. ONE line of its own, full width, state left / CTA right.
+  await tester.group('21. A stop\u2019s state and CTA own their line, under its numbers', (t) => {
+    t.assert(/\.trf-wp-foot\{[^}]*flex:1 1 100%/.test(mjsSrc),
+      'the foot claims a full line of the wrapping body');
+    t.assert(/\.trf-wp-foot\{[^}]*justify-content:space-between/.test(mjsSrc),
+      'and splits state (left) from the check-in (right)');
+    t.assert(/\.trf-pois--in-row\{[^}]*flex:1 1 100%/.test(mjsSrc),
+      'the nearby-places block takes the next full line, not the meta\u2019s slack');
+    // Concise, not cramped: the filled CTA was a 44px block in a 9px row. It is
+    // a 32px face with the 44px target behind it, the same trade the map\u2019s
+    // expand control makes.
+    t.assert(/\.trf-wp-checkin\{[^}]*min-height:32px/.test(mjsSrc),
+      'the check-in is a compact face');
+    t.assert(/\.trf-wp-checkin::after\{[^}]*inset:-6px/.test(mjsSrc),
+      'with the 44px hit area behind it');
+    t.assert(/\.trf-pois-row\{[^}]*min-height:36px/.test(mjsSrc)
+      && /\.trf-pois-row::after\{[^}]*inset:-4px/.test(mjsSrc),
+      'and so is the nearby-place row');
+    // Ground and time share a line when they fit; neither carries a separator
+    // glyph that a wrapped line could leave dangling.
+    t.assert(/\.trf-wp-meta\{[^}]*margin-top:0/.test(mjsSrc)
+      && mjsSrc.indexOf('.trf-wp-meta--geo:not(:last-child)::after') === -1,
+      'the two meta lines sit on one baseline, with no dangling separator');
+  });
+
   return tester.report();
 }
 
