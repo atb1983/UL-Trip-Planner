@@ -1830,11 +1830,12 @@ function globalOpenWidgetFullPanel(widgetName, extraProps) {
     shellMode = (window.globalShellMode && window.globalShellMode.currentMode) || '';
   } catch (_) {}
   var surfaceProp = shellMode === 'deployed' ? 'active' : 'dashboard';
-  // Trip Dialer is a DASHBOARD surface (user request 2026-11-22: "never show
-  // this if active trip mode (only on the dashboard)"). The Active Trip's slot
-  // carries its own gate; this is the other half, so a stale call, a hand-off
-  // or the card's ⛶ cannot open the panel over a live trip.
-  if (widgetName === 'TripDialer' && (shellMode === 'deployed' || shellMode === 'field')) return false;
+  // Trip Dialer opens from the canvas it is ON (user request 2026-11-29: the
+  // card is a live Active Trip surface again, so its tap has to reach the
+  // panel). The `surface` prop above already asks the panel for its active
+  // view, so this is one behaviour, not a second surface. The PHONE COMPANION
+  // still refuses it: that shell is the field card, not a planning surface.
+  if (widgetName === 'TripDialer' && shellMode === 'field') return false;
 
   // ── Step 1: known dedicated inspector panels ────────────────
   var panelId = PANEL_MAP[widgetName];
