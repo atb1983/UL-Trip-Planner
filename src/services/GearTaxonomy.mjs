@@ -120,7 +120,7 @@ const CATEGORIES = Object.freeze({
   // stays the DEFAULT answer for an unfiled pack row.
   'Backpack': {
     label: BACKPACK.label, icon: BACKPACK.icon, color: BACKPACK.color,
-    subs: Object.freeze(['Other', 'Pack', 'Pack Liner', 'Waterproof Cover']),
+    subs: Object.freeze(['Pack', 'Pack Liner', 'Waterproof Cover', 'Other']),
   },
   'Clothing': {
     label: 'Clothing', icon: '🧥', color: '#38bdf8',
@@ -1047,13 +1047,18 @@ function subColor(key, sub) {
   return _hslToHex(hue, sat, lig);
 }
 
-// Always A–Z. The arrays above are authored sorted, and this re-sorts the copy
-// so a category that gains a sub in the wrong place cannot render out of order
-// on any surface — the guarantee lives in the reader, not in the author's care.
+// Always A–Z, with "Other"/"Others" pinned last. The arrays above are authored
+// sorted, and this re-sorts the copy so a category that gains a sub in the wrong
+// place cannot render out of order on any surface — the guarantee lives in the
+// reader, not in the author's care. "Other" is a catch-all, not a primary pick,
+// so it sorts last (and never becomes the auto-selected default).
 function subs(key) {
   const m = meta(key);
   if (!m) return [];
   return m.subs.slice().sort(function (a, b) {
+    const aOther = /^others?$/i.test(String(a));
+    const bOther = /^others?$/i.test(String(b));
+    if (aOther !== bOther) return aOther ? 1 : -1;
     return String(a).localeCompare(String(b), 'en', { sensitivity: 'base' });
   });
 }
