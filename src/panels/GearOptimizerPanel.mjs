@@ -8561,6 +8561,9 @@
     _gpSwapUpdateSelected(ov);
     _gpSwapRenderRows(ov);
     ov.removeAttribute('hidden');
+    // The drawer is always modal: hold the page still behind it (same body
+    // class the Gear Pack's teleported drawer uses).
+    try { if (window.GearSwapDialog && window.GearSwapDialog.lockScroll) window.GearSwapDialog.lockScroll(true); } catch (_) {}
     _trapActivate('swap', ov.querySelector ? (ov.querySelector('.gp-swap-drawer') || ov) : ov);
     try {
       var search = _gpSwapFind(ov, '[data-gp-search]');
@@ -8576,6 +8579,7 @@
     _trapDeactivate('swap');
     var ov = _gpSwapOverlay();
     if (ov) ov.setAttribute('hidden', '');
+    try { if (window.GearSwapDialog && window.GearSwapDialog.lockScroll) window.GearSwapDialog.lockScroll(false); } catch (_) {}
     _gpSwapCur = null;
     _gpSwapPicked = null;
   }
@@ -9998,6 +10002,9 @@
     // A comparison opened from ANOTHER surface is not this mount's to outlive:
     // the panel going away must not leave an overlay on <body>.
     if (_sharedCompareOverlay) _sharedCompareClose(false);
+    // Same for the scroll lock the swap drawer owns: a panel that unmounts
+    // while its dialog is open must not leave the page frozen behind it.
+    _closeGpSwapDrawer();
     _trapReset();
   }
 
