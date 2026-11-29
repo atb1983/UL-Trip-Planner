@@ -2940,6 +2940,47 @@ async function runTests() {
       'a sun cap does not stand in for a warm hat (got ' + accRow(withCap, 'Head').length + ')');
   });
 
+  await tester.group('_tagItem: a catalogue pick named in the reader\u2019s language is still the pick', (t) => {
+    // User report 2026-11-29: "those items were added by the gear checklist
+    // recommendation engine but the recommended badge is missing" — the rows the
+    // engine itself had suggested (daypack, trash-bag liner, pack cover, bottle,
+    // water filter, repair kit, sunscreen, multi-tool) showed no ✨, while the
+    // four catalogue entries flagged `recommended: true` did. The rows were
+    // created under the reader's language; the “pick” test compared the
+    // catalogue's ENGLISH name with the row name, so no Spanish row could ever
+    // be the pick, and an `any`-rated row has no temperature evidence either.
+    const { api: win } = buildCore();
+    const ES = {
+      'gear.suggest.collapsible-bottle': 'Botella plegable',
+      'gear.suggest.daypack-20-25-l': 'Mochila de d\u00eda 20\u201325 L',
+      'gear.suggest.water-filter': 'Filtro de agua',
+      'gear.suggest.repair-kit-tape': 'Kit de reparaci\u00f3n / cinta',
+      'gear.suggest.sunscreen': 'Protector solar',
+      'gear.suggest.multi-tool': 'Herramienta multiusos',
+    };
+    win.window.globalT = (k) => ES[k] || '';
+    const cool = { tempHigh: 6, tempLow: 2, rain: 0, precip: '0%', nightTemp: '2\u00B0C', tripTempKnown: true };
+
+    const bottle = { name: 'Botella plegable', category: 'Cook & Hydration',
+      subcategory: 'Cook & Hydration>Bottle', bestForTemp: 'any' };
+    const tier = win._tagItem(bottle, cool);
+    t.assert(tier === 'optional', 'the catalogue\u2019s bottle is an OPTIONAL-tier pick (got ' + tier + ')');
+    t.assert(bottle._pick === true,
+      'and the Spanish row IS the pick, so the row wears the ✨ (got _pick=' + bottle._pick + ')');
+
+    const daypack = { name: 'Mochila de d\u00eda 20\u201325 L', category: 'Backpack',
+      subcategory: 'Backpack>Pack', bestForTemp: 'any' };
+    win._tagItem(daypack, cool);
+    t.assert(daypack._pick === true,
+      'a Spanish daypack is the carry pick too (got _pick=' + daypack._pick + ')');
+
+    // The alias index must not turn EVERY row into the pick: a name the
+    // catalogue does not know stays an unmarked alternative.
+    const own = { name: 'Bid\u00f3n viejo del garaje', category: 'Cook & Hydration', bestForTemp: 'any' };
+    win._tagItem(own, cool);
+    t.assert(own._pick !== true, 'an unknown row is not the pick (got _pick=' + own._pick + ')');
+  });
+
   await tester.group('gearPackOnePerSub: one unpresented recommendation per section', (t) => {
     const { api: win } = buildCore();
     const rows = [
