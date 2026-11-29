@@ -32,10 +32,10 @@
 
 // ─── Inline helpers (replaces undefined GAS-time globals) ─────────────
 
-import { FavoritePlacesRepository } from '../repositories/FavoritePlacesRepository.mjs';
+import { FavoritePlacesRepository } from '../../../src/repositories/FavoritePlacesRepository.mjs';
 // PR-R1.8: per-request user context (AsyncLocalStorage-backed on the
 // server). PR-A4 retired the ambient globalThis.currentUser mirror.
-import { getCurrentUser } from '../../Utils/UserContext.mjs';
+import { getCurrentUser } from '../../../Utils/UserContext.mjs';
 
 // Lazily-instantiated per-module cache of the FavoritePlacesRepository.
 // The class is also mirrored onto globalThis by server.js, but we
