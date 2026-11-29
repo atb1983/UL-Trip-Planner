@@ -391,6 +391,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     _panelState.waypoints = [];
     _routeFeature = null;
     _routeElevCoords = null;
+    _routeMovedSinceSave = false;   // no working route left to be stale against
     _routeLoadFromProps = false;
     _lastTransportMode = '';
     _pendingWaypoint = null;
@@ -537,6 +538,12 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   var _geocodedName = '';      // persists geocoded subtitle across re-renders
   var _pendingWaypoint = null; // { lat, lon } — draft waypoint placed by map clicks, not yet committed
   var _routeFeature = null;    // cached ORS GeoJSON feature with segments + steps for route-details panel
+  // Set when a stop is DRAGGED. The geometry, the ascents and the saved record
+  // then describe a route through positions that no longer exist (see
+  // _dropStaleRouteGeometry), so the saved record's numbers must not answer for
+  // the stops that are on the map now. Cleared the moment fresh geometry is
+  // committed (_drawRoutePolyline).
+  var _routeMovedSinceSave = false;
   var _stopHighlightLayer = null; // temporary polyline highlighting a clicked stop's route section
   var _lastTransportMode = '';  // transport mode used for the last calculated route ('walk'|'cycle'|'car'|'bus')
   var _routeLoadFromProps = false; // true when a saved route was loaded via mount(props)
@@ -4564,7 +4571,19 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     wp.lon = lon;
     delete wp.elev;
     _syncRouteRoles();
+    // THE LINE FOLLOWS THE STOP IMMEDIATELY (user request 2026-11-29: "when
+    // dragging waypoints, and we are showing a polyline for the route, we need
+    // to update the polyline … and the distances info, elevation etc"). The
+    // calculated geometry described the old position: left in place it kept
+    // claiming a road the stop had just left, with the old distance, ascent and
+    // turn list beside it, and the only thing that moved was a dashed line
+    // between endpoints. So the stale route is retired here and the map states
+    // what the stops state NOW — a straight line and a per-stop distance —
+    // while the quiet recalculation below replaces both with real path geometry
+    // and a measured profile once the router answers.
+    if (wasRouting) _dropStaleRouteGeometry();
     if (_slotEl) {
+      if (wasRouting) _drawWaypointPolyline(true);
       _renderWaypointList();
       _updateStats();
     }
@@ -8383,7 +8402,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   // Straight line through the current waypoints — the viewer's route when no
   // routed geometry exists. Mirrors _drawRoutePolyline's polyline creation
   // (shared builder + shared color) without the ORS step/elevation coupling.
-  function _drawWaypointPolyline() {
+  function _drawWaypointPolyline(routingOnly) {
     if (typeof window === 'undefined' || !window.L || !window.mapLeaflet
         || !window.mapLeaflet.mapInstance) return;
     if (typeof window.mapLeaflet.createRoutePolyline !== 'function') return;
@@ -8391,6 +8410,11 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     var wps = _panelState.waypoints || [];
     var latlngs = [];
     for (var i = 0; i < wps.length; i++) {
+      // `routingOnly` is the line the ROUTE runs along, so a tagged place (water,
+      // camp) the router skips cannot bend it out of the way. A viewer's line
+      // keeps every stop (its only caller passes nothing): those mounts have no
+      // calculation to disagree with.
+      if (routingOnly && !_isRoutingWaypoint(wps[i])) continue;
       if (wps[i] && typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') {
         latlngs.push([wps[i].lat, wps[i].lon]);
       }
@@ -8404,10 +8428,44 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     } catch (_) { mi._mpRoute = null; _clearRouteArrows(); }
   }
 
+  /** Retire every trace of the route that ran through a stop's OLD position.
+   *
+   *  A stop being dragged is the one edit that makes the calculated geometry a
+   *  claim about a place the route no longer touches. Everything that described
+   *  it goes together: the polyline, the kilometre dots, the turn markers and
+   *  tooltip, the direction arrows, the elevation series, and the saved record's
+   *  own numbers (`_routeMovedSinceSave`). What is left is the map's answer for
+   *  the stops that exist: a straight line between them and their own distance,
+   *  until the quiet recalculation that follows puts real path geometry, the
+   *  measured ascent and the new turn list back. */
+  function _dropStaleRouteGeometry() {
+    _routeFeature = null;
+    _routeElevCoords = null;
+    _lastNumericStats = null;
+    _routeMovedSinceSave = true;
+    var mi = (typeof window !== 'undefined' && window.mapLeaflet)
+      ? window.mapLeaflet.mapInstance : null;
+    if (mi) {
+      if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} mi._mpRoute = null; }
+      if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} mi._mpStepMarkers = null; }
+      if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
+      if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
+    }
+    _clearRouteArrows();
+    _clearFallbackRouteLine();
+    if (_slotEl) {
+      _renderElevationChart();   // the old series is gone; stops are the fallback
+      _renderRouteDetails();     // no feature → the step page closes itself
+      _updateFooterState();
+    }
+  }
+
   function _drawRoutePolyline(feature) {
     if (!window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
     var L = window.L;
     var mi = window.mapLeaflet.mapInstance;
+    // Fresh geometry answers for the stops on the map now.
+    _routeMovedSinceSave = false;
     // A real route supersedes the dashed missing-key preview (audit F19).
     _clearFallbackRouteLine();
     // Remove previous route + step markers + dist markers if any
@@ -9064,6 +9122,11 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   function _paintSavedRouteStats() {
     var savedStats = _savedRouteStats();
     if (!savedStats || !_slotEl) return false;
+    // A route whose stops have been DRAGGED is no longer the saved route: its
+    // stored kilometres and ascent were measured between positions the user has
+    // since moved. Report the stops on the map instead of the record until a
+    // fresh calculation lands (see _dropStaleRouteGeometry).
+    if (_routeMovedSinceSave) return false;
     var sDistNum = parseFloat(savedStats.distance) || 0;
     var sAscentNum = Math.round(parseFloat(savedStats.ascent) || 0);
     var sDurNum = Math.round(parseFloat(savedStats.duration) || 0);
