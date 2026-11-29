@@ -4721,8 +4721,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         L.DomEvent.preventDefault(e);
         L.DomEvent.stopPropagation(e);
         // The marker-stored index (not the loop var — closure bug) is the same
-        // one the label card's "more options" button passes.
-        _openWaypointCtxPopover(this._mpWpIdx, e.latlng);
+        // one the label card's "more options" button passes, and both open the
+        // panel-owned menu (see _openWaypointMenu on why not #map-ctx-popover).
+        _openWaypointMenu(this._mpWpIdx, typeof this.getElement === 'function' ? this.getElement() : null);
       });
       // The label card's footer button opens that SAME menu (user request), so a
       // touch user does not have to know the right-click gesture exists. Wired
@@ -4754,6 +4755,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           // stop no longer has.
           _closeWaypointCards(null);
           _closePoiTypePopover(false);
+          _closeWpMenu(false);
         });
         layer.on('dragend', function () { _moveStopTo(this, this.getLatLng()); });
       });
@@ -4927,6 +4929,145 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     });
   }
 
+  /* ── The waypoint ACTION MENU, owned by this panel ──────────────────────
+     The label card's "More options" button (and a marker right-click) used to
+     open `#map-ctx-popover` — markup that lives in MapView.html, which the
+     build serves as /fragments/map-view.html and only injects when the legacy
+     full-screen map modal opens. On the workspace shell that host is normally
+     absent, so the button closed the card and opened NOTHING (user report
+     2026-11-29: "more option shows nothing"). The panel now draws the menu
+     itself, at the marker, offering the actions it can execute on its own —
+     the same set the sidebar row offers. */
+  var _wpMenuEl = null;
+  var _wpMenuAnchorEl = null;
+
+  function _wpMenuDocClick(e) {
+    if (!_wpMenuEl) return;
+    var target = e && e.target;
+    if (!target) return;
+    if (_wpMenuEl.contains && _wpMenuEl.contains(target)) return;
+    if (_wpMenuAnchorEl && target === _wpMenuAnchorEl) return;
+    _closeWpMenu(false);
+  }
+
+  function _wpMenuDocKey(e) {
+    if (!e || e.key !== 'Escape') return;
+    if (typeof e.preventDefault === 'function') e.preventDefault();
+    _closeWpMenu(true);
+  }
+
+  /** Dismiss the menu, optionally handing focus back to what opened it. */
+  function _closeWpMenu(refocus) {
+    var el = _wpMenuEl;
+    var anchor = _wpMenuAnchorEl;
+    _wpMenuEl = null;
+    _wpMenuAnchorEl = null;
+    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+      document.removeEventListener('click', _wpMenuDocClick, true);
+      document.removeEventListener('keydown', _wpMenuDocKey);
+    }
+    if (el && el.parentNode) { try { el.parentNode.removeChild(el); } catch (_) { /* already gone */ } }
+    if (refocus && anchor && anchor.isConnected && typeof anchor.focus === 'function') {
+      try { anchor.focus({ preventScroll: true }); } catch (_) { /* detached */ }
+    }
+  }
+
+  /** Open the waypoint action menu next to the marker for `idx`. Returns true
+   *  when a menu is now on screen. `anchorEl` is only the element focus returns
+   *  to on Escape — the position always comes from the waypoint's coordinates,
+   *  because the label card that can open this menu is torn down first. */
+  function _openWaypointMenu(idx, anchorEl) {
+    if (_readOnlyMode || _panelState.view === 'condensed') return false;
+    var mi = typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance;
+    var wp = _panelState.waypoints[idx];
+    if (!mi || !wp || typeof document === 'undefined' || !document.body) return false;
+    _closeWpMenu(false);
+    var label = wp.name || (_t('panel.map.waypointLabel', 'Waypoint') + ' ' + (idx + 1));
+    var el = document.createElement('div');
+    el.className = 'mp-wp-ctx-popover mp-wp-menu';
+    el.setAttribute('role', 'menu');
+    el.setAttribute('aria-label', label);
+    el.innerHTML = '<div class="mp-wp-menu-head">' + _escM(label) + '</div>'
+      + '<button type="button" class="mp-wp-ctx-item" role="menuitem" data-mp-wp-menu="type">'
+      + _escM(_t('map.ctx.editType', 'Edit type')) + '</button>'
+      + '<button type="button" class="mp-wp-ctx-item" role="menuitem" data-mp-wp-menu="copy">'
+      + _escM(_t('map.ctx.copyCoords', 'Copy Coordinates')) + '</button>'
+      + '<button type="button" class="mp-wp-ctx-item" role="menuitem" data-mp-wp-menu="maps">'
+      + _escM(_t('map.ctx.googleMaps', 'See on Google Maps')) + '</button>'
+      + '<button type="button" class="mp-wp-ctx-item is-danger" role="menuitem" data-mp-wp-menu="remove">'
+      + _escM(_t('panel.map.removeWaypoint', 'Remove waypoint')) + '</button>';
+    // Measured off-screen first so the clamp below uses the real size.
+    el.style.left = '-9999px';
+    el.style.top = '-9999px';
+    document.body.appendChild(el);
+    _wpMenuEl = el;
+    _wpMenuAnchorEl = anchorEl || null;
+    var buttons = el.querySelectorAll('[data-mp-wp-menu]');
+    for (var b = 0; b < buttons.length; b++) {
+      buttons[b].addEventListener('click', function (ev) {
+        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var act = this.getAttribute('data-mp-wp-menu');
+        var coords = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
+        if (act === 'copy') {
+          var announce = function () {
+            _toast(_t('toast.map.coordsCopiedText', '{coords}').replace('{coords}', coords), 'success');
+          };
+          try {
+            if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(coords).then(announce, announce);
+            } else announce();
+          } catch (_) { announce(); }
+          _closeWpMenu(false);
+          return;
+        }
+        if (act === 'type') {
+          // The picker hangs off the pressed item's own rect (a point anchor),
+          // because the card this menu replaced is already closed.
+          var rect = typeof this.getBoundingClientRect === 'function' ? this.getBoundingClientRect() : null;
+          _closeWpMenu(false);
+          _openPoiTypePicker(null, _waypointTypeTarget(idx), rect ? { anchorRect: rect } : {});
+          return;
+        }
+        if (act === 'maps') {
+          _closeWpMenu(false);
+          if (typeof window !== 'undefined' && typeof window.open === 'function') {
+            window.open('https://www.google.com/maps?q=' + wp.lat + ',' + wp.lon, '_blank', 'noopener,noreferrer');
+          }
+          return;
+        }
+        if (act === 'remove') {
+          _closeWpMenu(false);
+          _requestDeleteWaypoint(idx);
+        }
+      });
+    }
+    // Position above/below the marker, clamped into the viewport like every
+    // other floating surface in this panel.
+    var container = typeof mi.getContainer === 'function' ? mi.getContainer() : null;
+    var hostRect = container && container.getBoundingClientRect ? container.getBoundingClientRect() : { left: 0, top: 0 };
+    var pt = mi.latLngToContainerPoint([wp.lat, wp.lon]);
+    var w = el.offsetWidth || 208;
+    var h = el.offsetHeight || 190;
+    var vw = (typeof window !== 'undefined' && window.innerWidth) || 0;
+    var vh = (typeof window !== 'undefined' && window.innerHeight) || 0;
+    var x = hostRect.left + pt.x - (w / 2);
+    var y = hostRect.top + pt.y + 16;
+    if (vw) x = Math.max(8, Math.min(x, vw - w - 8));
+    if (vh && y + h > vh - 8) y = Math.max(8, hostRect.top + pt.y - h - 16);
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    if (typeof document.addEventListener === 'function') {
+      document.addEventListener('click', _wpMenuDocClick, true);
+      document.addEventListener('keydown', _wpMenuDocKey);
+    }
+    var first = el.querySelector('[data-mp-wp-menu]');
+    if (first && typeof first.focus === 'function') {
+      try { first.focus({ preventScroll: true }); } catch (_) { /* focus is best-effort */ }
+    }
+    return true;
+  }
+
   /** Wire the waypoint label card's footer button to that context menu. Runs
    *  on every `tooltipopen` (Leaflet builds the tooltip DOM lazily and drops it
    *  on close) with a per-button guard so a re-opened card never stacks a
@@ -4956,7 +5097,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // The menu repeats the waypoint name in its own header, so the card steps
       // aside instead of sitting under the menu.
       if (typeof marker.closeTooltip === 'function') { try { marker.closeTooltip(); } catch (_) {} }
-      _openWaypointCtxPopover(idx, null);
+      // The panel draws this menu itself: #map-ctx-popover ships in
+      // /fragments/map-view.html, which the workspace shell never injects, so
+      // aiming at it left the button opening nothing.
+      _openWaypointMenu(idx, typeof marker.getElement === 'function' ? marker.getElement() : null);
     });
   }
 
@@ -6169,6 +6313,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     // reused, or the next panel inherits a ticking HUD.
     _teardownRouteLiveHud();
     _routeLiveProps = null;
+    // The waypoint menu is a body-level node with document listeners: a menu
+    // that outlived the panel would keep acting on a torn-down waypoint list.
+    _closeWpMenu(false);
     _clearPendingWaypoint();
     _clearStopHighlight();
     _clearWaypointMarkers();
