@@ -6094,9 +6094,14 @@ function _scanTripTemps(dayArr, draft) {
     // role). NAME-first and placed BEFORE the `accessor` subcategory rule
     // below: a phone filed under an Accessories sub must not keep the wrong
     // caption. Keywords mirror the engine's own list so the two stay in step.
-    if (rawName.indexOf('phone') >= 0 || rawName.indexOf('smartphone') >= 0 ||
-        rawName.indexOf('cellphone') >= 0 || rawName.indexOf('iphone') >= 0 ||
-        rawName.indexOf('mobile') >= 0) return LAYERS.phone;
+    // …in the reader's language too. The list was English-only, so a closet row
+    // called "Teléfono móvil" ("móvil" carries an accent, so the bare
+    // `indexOf('mobile')` missed it as well) fell through to the accessory
+    // fallback: the coverage scan could not see the phone it was looking at and
+    // still asked for one. Measured on the hero's debug list — "Mobile Phone"
+    // named as not packed beside a ticked "Teléfono móvil" (user report
+    // 2026-11-29: "but we do have").
+    if (/\b(?:phone|smartphone|cell ?phone|iphone|mobile|tel[eé]fonos?|celulares?|m[oó]vil(?:es)?)\b/.test(rawName)) return LAYERS.phone;
     // Eyewear has no role of its own: sunglasses, goggles and "eye protection"
     // are CLOTHING accessories, so they answer the Accessories requirement. The
     // rule still runs NAME-first (like the phone) because the taxonomy files a
@@ -6552,8 +6557,19 @@ function _scanTripTemps(dayArr, draft) {
       // packed "Camouflage Balaclava Hat" still collected a Warm Beanie gap
       // row beside it, two recommendations in one Accessories subcategory).
       var isWarmHat = nm.indexOf('beanie') >= 0 || nm.indexOf('bennie') >= 0 || nm.indexOf('balaclava') >= 0 || nm.indexOf('warm hat') >= 0 || nm.indexOf('toque') >= 0 || nm.indexOf('thermal hat') >= 0 || nm.indexOf('knit hat') >= 0 || nm.indexOf('winter hat') >= 0;
-      if (band == null || band <= 1) return isWarmHat;
-      return isWarmHat || nm.indexOf('sun hat') >= 0 || /\bhat\b/.test(nm) || nm.indexOf('cap') >= 0 || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0;
+      // A NECK WARMER IS AN ACCESSORY IN ANY LANGUAGE. The taxonomy's own
+      // classifier already answers 'Neck' for "Braga de cuello"
+      // (`_accessorySubForName`), but the words matched HERE were English, so an
+      // owned Spanish buff left the gap scan asking for one: the hero's debug
+      // list named "Buff / Neck Gaiter" as not packed beside the ticked
+      // "Braga de cuello" (user report 2026-11-29: "but we do have"). Kept as
+      // neck wear rather than "any accessory" so a cold trip's beanie ask is not
+      // answered by a pair of sunglasses.
+      var isNeckWear = nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0
+        || nm.indexOf('neck warmer') >= 0 || nm.indexOf('snood') >= 0
+        || nm.indexOf('scarf') >= 0 || /braga|cuello|bufanda|pa[ñn]uelo/.test(nm);
+      if (band == null || band <= 1) return isWarmHat || isNeckWear;
+      return isWarmHat || isNeckWear || nm.indexOf('sun hat') >= 0 || /\bhat\b/.test(nm) || nm.indexOf('cap') >= 0;
     }
     // Backpack-as-gear: an owned backpack (explicit flag or carry-layer
     // classification via _isCarryItem) satisfies the carry recommendation —
