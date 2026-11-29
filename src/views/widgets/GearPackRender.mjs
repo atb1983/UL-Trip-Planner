@@ -2843,14 +2843,30 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               if (_dr2.k && _seenKeys[_dr2.k]) {
                 // same key: prefer non-missing
                 if (!_dr2.missing) {
-                  for (var _dk = 0; _dk < _deduped.length; _dk++) { if (_deduped[_dk].k === _dr2.k) { _deduped[_dk] = _dr2; break; } }
+                  for (var _dk = 0; _dk < _deduped.length; _dk++) {
+                    if (_deduped[_dk].k === _dr2.k) {
+                      var _oldK = _deduped[_dk];
+                      if (_oldK.disp && _oldK.disp !== _dr2.disp) delete _seenDisps[_oldK.disp];
+                      _deduped[_dk] = _dr2;
+                      if (_dr2.disp) _seenDisps[_dr2.disp] = true;
+                      break;
+                    }
+                  }
                 }
                 continue;
               }
               if (_dr2.disp && _seenDisps[_dr2.disp]) {
                 // same display name: prefer non-missing
                 if (!_dr2.missing) {
-                  for (var _dk2 = 0; _dk2 < _deduped.length; _dk2++) { if (_deduped[_dk2].disp === _dr2.disp) { _deduped[_dk2] = _dr2; break; } }
+                  for (var _dk2 = 0; _dk2 < _deduped.length; _dk2++) {
+                    if (_deduped[_dk2].disp === _dr2.disp) {
+                      var _oldD = _deduped[_dk2];
+                      if (_oldD.k && _oldD.k !== _dr2.k) delete _seenKeys[_oldD.k];
+                      _deduped[_dk2] = _dr2;
+                      if (_dr2.k) _seenKeys[_dr2.k] = true;
+                      break;
+                    }
+                  }
                 }
                 continue;
               }
