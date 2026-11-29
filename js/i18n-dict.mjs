@@ -8145,6 +8145,17 @@ const TD_ATTR_BRIDGE_DICT = {
     'gear.edit.closeActivityPicker': 'Close activity picker',
     'gear.edit.multiSelectHelpActivity': 'Select all that apply. Choosing a specific activity clears Any.',
     'gear.edit.anyActivity': '🌟 Any activity',
+    // The gear-edit dialog's own pills + tag labels. The activity pills and the
+    // category/subcategory pill TEXT were hard-coded English literals (the
+    // stored tokens stay canonical English), and the visible they-read-English
+    // reports came from `window.resolveText` never being published — see the
+    // resolver note in src/components/GearEditDialog.html.
+    'gear.edit.pillAnyActivity': 'Any Activity',
+    'gear.edit.anyActivityTitle': 'Selecting this clears specific activity selections',
+    'gear.edit.customActivity': 'Custom',
+    'gear.edit.anyTempLabel': 'Any temp',
+    'gear.edit.addTagNamed': 'Add tag {tag}',
+    'gear.edit.removeTagNamed': 'Remove tag {tag}',
     'gear.edit.saveChanges': 'Save Changes',
     'gear.edit.createItem': 'Create Item',
     'gear.edit.editTitle': 'Edit Gear Item',
@@ -21067,6 +21078,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'gear.edit.closeActivityPicker': 'Cerrar selector de actividad',
     'gear.edit.multiSelectHelpActivity': 'Selecciona todos los que correspondan. Elegir una actividad específica borra Cualquiera.',
     'gear.edit.anyActivity': '🌟 Cualquier actividad',
+    'gear.edit.pillAnyActivity': 'Cualquier actividad',
+    'gear.edit.anyActivityTitle': 'Al seleccionarla se borran las actividades específicas',
+    'gear.edit.customActivity': 'Personalizada',
+    'gear.edit.anyTempLabel': 'Cualquier temp.',
+    'gear.edit.addTagNamed': 'Añadir etiqueta {tag}',
+    'gear.edit.removeTagNamed': 'Quitar etiqueta {tag}',
     'gear.edit.saveChanges': 'Guardar cambios',
     'gear.edit.createItem': 'Crear artículo',
     'gear.edit.editTitle': 'Editar artículo de equipo',

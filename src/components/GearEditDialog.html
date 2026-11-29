@@ -1386,6 +1386,45 @@
   const _setupGearModalFocusTrap = function (_overlay) {};
   const _releaseGearModalFocusTrap = function (_overlay) {};
 
+  /* ── The dialog's ONE text resolver ─────────────────────────────────────
+     An inlined include cannot `import` (index-shell.html: the build strips an
+     inlined include's import lines), and no module publishes
+     `window.resolveText` — yet every string in this dialog was resolved with
+     `typeof window.resolveText === 'function' ? … : fallback`. That guard was
+     never true, so the ENGLISH literal was returned on every render: with
+     `td_locale=es` the shared modal's chrome and the weight picker came out
+     Spanish while the whole form stayed English (user report 2026-11-29).
+     Resolution order — the canonical resolver when a host does publish one,
+     then `window.globalT` (the shell's lookup into js/i18n-dict.mjs keyed by
+     localStorage.td_locale), then the English literal. `globalT` echoes the
+     key back for a key it does not know, so that echo never reaches screen. */
+  const _gearEditT = (key, fallback) => {
+    try {
+      const viaResolve = (typeof window.resolveText === 'function') ? window.resolveText(key, fallback) : '';
+      if (typeof viaResolve === 'string' && viaResolve && viaResolve !== key) return viaResolve;
+      const viaGlobal = (typeof window.globalT === 'function') ? window.globalT(key) : '';
+      if (typeof viaGlobal === 'string' && viaGlobal && viaGlobal !== key) return viaGlobal;
+    } catch (_) { /* fall through to the English literal */ }
+    return fallback;
+  };
+  /* Taxonomy names for DISPLAY only. The stored tokens (`Clothing 🧥`,
+     `Clothing 🧥>Accessories`) are canonical English and must never change —
+     they are what the closet, the pack and the optimizer match on. The pill
+     TEXT is translated through the same flat-key conventions those surfaces
+     already use (`gear.category.*`, `panel.gearCloset.sub.*`,
+     `panel.gearCloset.act.*`); a label with no key falls back to itself. */
+  const _gearLabelSlug = (label) => String(label == null ? '' : label)
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  const _gearLabelCamel = (label) => String(label == null ? '' : label)
+    .replace(/[^\x20-\x7E]/g, ' ').trim()
+    .split(/[^A-Za-z0-9]+/).filter(Boolean)
+    .map((w, i) => (i === 0 ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
+    .join('');
+  const _gearCatLabel = (label) => _gearEditT('gear.category.' + _gearLabelSlug(label), label);
+  const _gearSubLabel = (label) => _gearEditT('panel.gearCloset.sub.' + _gearLabelCamel(label), label);
+  const _gearActLabel = (id, fallback) => _gearEditT('panel.gearCloset.act.' + id, fallback);
+
   // Internal dialog state — module-private (was window._*; zero external
   // consumers, so the window surface shrinks instead of growing).
   let _gearFieldsTouched = false;
@@ -1646,9 +1685,9 @@
       // The chip ALWAYS opens the URL editor popover (the ↗ open action now
       // lives on the popover's "Visit product page" button, shown only for
       // valid URLs), so it always carries the dialog affordances.
-      var _urlTitle = (typeof window.resolveText === 'function')
-        ? (valid ? window.resolveText('gear.edit.editProductLink', 'Edit product link') : window.resolveText('gear.edit.attachProductLink', 'Attach product link'))
-        : (valid ? 'Edit product link' : 'Attach product link');
+      var _urlTitle = valid
+        ? _gearEditT('gear.edit.editProductLink', 'Edit product link')
+        : _gearEditT('gear.edit.attachProductLink', 'Attach product link');
       chip.setAttribute('title', _urlTitle);
       chip.setAttribute('aria-label', _urlTitle);
       chip.setAttribute('aria-haspopup', 'dialog');
@@ -1670,7 +1709,7 @@
     // user-controlled value, AGENTS.md §5.3).
     tagDisplay.innerHTML = currentTags.map(tag => `
       <div class="tag-bubble">
-        ${globalEscapeEditGearTag(tag)} <button type="button" class="tag-remove-btn" data-tag="${globalEscapeEditGearTag(tag)}" aria-label="Remove tag ${globalEscapeEditGearTag(tag)}">✕</button>
+        ${globalEscapeEditGearTag(tag)} <button type="button" class="tag-remove-btn" data-tag="${globalEscapeEditGearTag(tag)}" aria-label="${globalEscapeEditGearTag(_gearEditT('gear.edit.removeTagNamed', 'Remove tag {tag}').replace('{tag}', String(tag))).replace(/"/g, '&quot;')}">✕</button>
       </div>
     `).join('');
   };
@@ -1914,7 +1953,7 @@
     if (!shown.length) { box.hidden = true; box.innerHTML = ''; return; }
     box.hidden = false;
     box.innerHTML = shown.map(tag =>
-      '<button type="button" class="tag-suggest-btn" data-suggest="' + globalEscapeEditGearTag(tag) + '" aria-label="Add tag ' + globalEscapeEditGearTag(tag) + '">+ ' + globalEscapeEditGearTag(tag) + '</button>'
+      '<button type="button" class="tag-suggest-btn" data-suggest="' + globalEscapeEditGearTag(tag) + '" aria-label="' + globalEscapeEditGearTag(_gearEditT('gear.edit.addTagNamed', 'Add tag {tag}').replace('{tag}', String(tag))) + '">+ ' + globalEscapeEditGearTag(tag) + '</button>'
     ).join('');
   };
 
@@ -2107,7 +2146,7 @@
     const map = { 0: ['gear.edit.weightTypeBase', 'Base Weight (Carry)'], 1: ['gear.edit.weightTypeWorn', 'Worn on Body'], 2: ['gear.edit.weightTypeConsumed', 'Consumed'] };
     const entry = map[Number(code)];
     if (!entry) return String(code);
-    return (typeof window.resolveText === 'function') ? window.resolveText(entry[0], entry[1]) : entry[1];
+    return _gearEditT(entry[0], entry[1]);
   };
   // ── ONE temperature table ───────────────────────────────────────────────
   // The picker's pills used to be nine hardcoded buttons here, so the form kept
@@ -2203,7 +2242,7 @@
         + (b.icon ? _tempEsc(b.icon) + ' ' : '') + _tempEsc(b.label || b.key) + '</button>';
     }
     const anyOn = has('any');
-    var _tempTxt = function(k,f){ return (typeof window.resolveText === 'function') ? window.resolveText(k,f) : f; };
+    var _tempTxt = function(k,f){ return _gearEditT(k,f); };
     out += '<button type="button" class="temp-pill ' + (anyOn ? 'active' : '') + '" data-temp="any"'
       + ' data-multi-val="any" aria-pressed="' + (anyOn ? 'true' : 'false') + '"'
       + ' title="' + _tempEsc(_tempTxt('gear.edit.anyTempTitle', 'Selecting this clears specific temperature selections')) + '">' + _tempEsc(_tempTxt('gear.edit.anyTemp', '🌡️ ANY TEMP')) + '</button>';
@@ -2212,7 +2251,7 @@
   /** A token's label, from the same table the pills are drawn from. */
   function _tempLabel(token) {
     if (!token) return '';
-    if (token === 'any') return 'Any temp';
+    if (token === 'any') return _gearEditT('gear.edit.anyTempLabel', 'Any temp');
     const bands = _tempBands();
     for (let i = 0; i < bands.length; i++) {
       const b = bands[i] || {};
@@ -2395,7 +2434,7 @@
       const wtOpt = topDoc.querySelector(`.wt-option[data-wt="${rec.weightType}"]`);
       if (wtOpt) {
         wtOpt.click();
-        filled.push((typeof window.resolveText === 'function' ? window.resolveText('gear.edit.countsAs', 'Counts As') : 'Counts As') + ': ' + wtLabelI18n(rec.weightType));
+        filled.push(_gearEditT('gear.edit.countsAs', 'Counts As') + ': ' + wtLabelI18n(rec.weightType));
       }
     }
     if (rec.bestForTemp && rec.bestForTemp !== 'any') {
@@ -2761,10 +2800,10 @@
     const _gearCustomActName = gearCustomActivityName();
     const _gearActValueTokens = window.globalSplitGearMultiValue(currentBestForActivity);
     const _gearActPills = [];
-    _gearActPills.push(gearActPillHtml('any', '🌟', 'Any Activity', _gearActValueTokens.includes('any'), 'Selecting this clears specific activity selections'));
+    _gearActPills.push(gearActPillHtml('any', '🌟', gearEscHtml(_gearEditT('gear.edit.pillAnyActivity', 'Any Activity')), _gearActValueTokens.includes('any'), gearEscHtml(_gearEditT('gear.edit.anyActivityTitle', 'Selecting this clears specific activity selections'))));
     GEAR_ACT_ORDER.forEach(id => {
       if (gearActEnabled(id)) {
-        _gearActPills.push(gearActPillHtml(id, GEAR_ACT_META[id].icon, GEAR_ACT_META[id].label, _gearActValueTokens.includes(id), ''));
+        _gearActPills.push(gearActPillHtml(id, GEAR_ACT_META[id].icon, gearEscHtml(_gearActLabel(id, GEAR_ACT_META[id].label)), _gearActValueTokens.includes(id), ''));
       }
     });
     if (_gearCustomActName) {
@@ -2845,8 +2884,7 @@
       const svg = (typeof window !== 'undefined' && window.UL_ICONS && window.UL_ICONS[key]) || '';
       return svg ? '<span class="emc-lbl-ico" aria-hidden="true">' + svg + '</span>' : '';
     };
-    const _uiText = (key, fallback) => (typeof window.resolveText === 'function'
-      ? window.resolveText(key, fallback) : fallback);
+    const _uiText = (key, fallback) => _gearEditT(key, fallback);
     const _fieldLabel = (iconKey, text, opts) => {
       const o = opts || {};
       return '<div class="field-label' + (o.required ? ' is-required' : '') + (o.sub ? ' emc-sub-label' : '') + '">'
@@ -3226,7 +3264,7 @@
     };
     const categoryPillsHtml = mainCats.map(c => {
       const isActive = currentCats.includes(c.id);
-      return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" style="--cat-tint:${_catTint(c.id)}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${_pillContent(c.label, _pillIconSvg(c.id))}</button>`;
+      return `<button type="button" class="cat-pill ${isActive ? 'active' : ''}" style="--cat-tint:${_catTint(c.id)}" data-cat="${c.id}" data-multi-val="${c.id}" aria-pressed="${isActive ? 'true' : 'false'}">${_pillContent(_gearCatLabel(c.label), _pillIconSvg(c.id))}</button>`;
     }).join('');
     const initialCategoryValue = currentCats.join(';');
     const subTokenOf = (parentId, subId) => parentId + '>' + subId;
@@ -3242,8 +3280,8 @@
       if (!mainCat || !mainCat.subs || !mainCat.subs.length) {
         return {
           html: mainCat
-            ? '<span class="sub-empty">No subcategories for this category.</span>'
-            : '<span class="sub-empty">Pick a category above to see its subcategories.</span>',
+            ? '<span class="sub-empty">' + _gearEditT('gear.edit.noSubcategories', 'No subcategories to choose') + '</span>'
+            : '<span class="sub-empty">' + _gearEditT('gear.edit.pickCategoryFirst', 'Pick a category first') + '</span>',
           autoToken: null,
         };
       }
@@ -3257,7 +3295,7 @@
       }
       const html = mainCat.subs.map(sub => {
         const isActive = parentTokens.includes(subTokenOf(mainCat.id, sub.id));
-        return `<button type="button" class="sub-pill${isActive ? ' active' : ''}" data-sub="${sub.id}" data-parent="${mainCat.id}" data-multi-val="${subTokenOf(mainCat.id, sub.id)}" aria-pressed="${isActive ? 'true' : 'false'}" style="--cat-tint:${_subTint(mainCat.id, sub.id)}">${_pillContent(sub.label, _pillIconSvg(mainCat.id, sub.id))}</button>`;
+        return `<button type="button" class="sub-pill${isActive ? ' active' : ''}" data-sub="${sub.id}" data-parent="${mainCat.id}" data-multi-val="${subTokenOf(mainCat.id, sub.id)}" aria-pressed="${isActive ? 'true' : 'false'}" style="--cat-tint:${_subTint(mainCat.id, sub.id)}">${_pillContent(_gearSubLabel(sub.label), _pillIconSvg(mainCat.id, sub.id))}</button>`;
       }).join('');
       return { html, autoToken };
     };
@@ -3277,16 +3315,16 @@
     const activeSubList = (activeMainCat && activeMainCat.subs) ? activeMainCat.subs : [];
     const subPickerDisabled = !activeMainCat || activeSubList.length === 0;
     const subSummaryLabel = (function () {
-      if (!activeMainCat) return 'Choose category first';
-      if (!activeSubList.length) return 'No subcategories';
+      if (!activeMainCat) return _gearEditT('gear.edit.pickCategoryFirst', 'Pick a category first');
+      if (!activeSubList.length) return _gearEditT('gear.edit.noSubcategories', 'No subcategories to choose');
       const tok = (initialSubTokens && initialSubTokens[0]) || (currentSubTokens && currentSubTokens[0]) || '';
       const subId = tok ? String(tok).split('>').pop() : '';
       const s = activeSubList.find(x => x.id === subId);
-      return s ? _pillContent(s.label, _pillIconSvg(activeMainCat.id, s.id)) : 'Choose subcategory';
+      return s ? _pillContent(_gearSubLabel(s.label), _pillIconSvg(activeMainCat.id, s.id)) : _gearEditT('gear.edit.chooseSubcategory', 'Choose subcategory');
     })();
     const catSummaryLabel = activeMainCat
-      ? _pillContent(activeMainCat.label, _pillIconSvg(activeMainCat.id))
-      : 'Choose category';
+      ? _pillContent(_gearCatLabel(activeMainCat.label), _pillIconSvg(activeMainCat.id))
+      : _gearEditT('gear.edit.chooseCategory', 'Choose category');
     // Weight-type icons (stroke SVG) for Counts As chip/options.
     const _wtSvg = (code) => {
       const c = String(code);
@@ -4094,20 +4132,14 @@
       const has = !isNaN(g) && g > 0;
       const line = has ? _bpZoneLine(_bpKgOfG(g)) : '';
       if (bpZonePopEl) {
-        var _bpHintTxt = (typeof window.resolveText === 'function')
-          ? window.resolveText('gear.edit.comfortWeightHint', 'Pick a comfort weight to see the ultralight / overweight thresholds.')
-          : 'Pick a comfort weight to see the ultralight / overweight thresholds.';
+        var _bpHintTxt = _gearEditT('gear.edit.comfortWeightHint', 'Pick a comfort weight to see the ultralight / overweight thresholds.');
         bpZonePopEl.innerHTML = has
           ? '<span class="bp-zone-hint-text">' + line + '</span>'
           : '<span class="bp-zone-hint-text bp-zone-muted">' + _bpHintTxt + '</span>';
       }
       if (bpZoneDrawerEl) {
-        var _bpAdvShort = (typeof window.resolveText === 'function')
-          ? window.resolveText('gear.edit.backpackSpecsHintShort', 'used for trip advisories')
-          : 'used for trip advisories';
-        var _bpAdvLong = (typeof window.resolveText === 'function')
-          ? window.resolveText('gear.edit.backpackSpecsHint', 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.')
-          : 'Used for trip advisories — ultralight / overweight thresholds appear once you set a comfort weight.';
+        var _bpAdvShort = _gearEditT('gear.edit.backpackSpecsHintShort', 'used for trip advisories');
+        var _bpAdvLong = _gearEditT('gear.edit.backpackSpecsHint', 'ℹ️ Used for trip advisories — e.g. whether your kit fits the pack or exceeds its recommended comfort load.');
         bpZoneDrawerEl.innerHTML = has
           ? line + ' · <span class="bp-zone-sub">' + _bpAdvShort + '</span>'
           : '<span class="bp-zone-sub">' + _bpAdvLong.replace(/^ℹ️\s*/, '') + '</span>';
@@ -4223,7 +4255,7 @@
     }
 
     const _subPickerEmptyHtml = (activeMain) => (
-      `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">${_uiIcon('svgLayers')}</span><span class="emc-picker-empty-title">${activeMain ? 'No subcategories to choose' : 'Pick a category first'}</span><span class="emc-picker-empty-hint">${activeMain ? 'This category files items directly — nothing to pick here.' : 'The subcategory list follows the category you choose.'}</span></div>`
+      `<div class="emc-picker-empty" role="note"><span class="emc-picker-empty-ico" aria-hidden="true">${_uiIcon('svgLayers')}</span><span class="emc-picker-empty-title">${activeMain ? _uiText('gear.edit.noSubcategories', 'No subcategories to choose') : _uiText('gear.edit.pickCategoryFirst', 'Pick a category first')}</span><span class="emc-picker-empty-hint">${activeMain ? _uiText('gear.edit.noSubcategoriesHint', 'This category files items directly — nothing to pick here.') : _uiText('gear.edit.pickCategoryFirstHint', 'The subcategory list follows the category you choose.')}</span></div>`
     );
 
     // Live rebuild of the subcategory picker contents for the active main
@@ -4273,21 +4305,21 @@
       const activeMain = mainCats.find(c => cats.includes(c.id)) || null;
       if (catSummary) {
         catSummary.innerHTML = activeMain
-          ? _pillContent(activeMain.label, _pillIconSvg(activeMain.id))
-          : 'Choose category';
+          ? _pillContent(_gearCatLabel(activeMain.label), _pillIconSvg(activeMain.id))
+          : _gearEditT('gear.edit.chooseCategory', 'Choose category');
       }
       const tokens = window.globalSplitGearMultiValue(subInput ? subInput.value : '');
-      let subLabel = activeMain ? 'Choose subcategory' : 'Choose category first';
+      let subLabel = activeMain ? _gearEditT('gear.edit.chooseSubcategory', 'Choose subcategory') : _gearEditT('gear.edit.pickCategoryFirst', 'Pick a category first');
       let subDisabled = !activeMain;
       if (activeMain && (!activeMain.subs || !activeMain.subs.length)) {
-        subLabel = 'No subcategories';
+        subLabel = _gearEditT('gear.edit.noSubcategories', 'No subcategories to choose');
         subDisabled = true;
         if (subInput && subInput.value) subInput.value = '';
       } else if (activeMain && activeMain.subs && tokens.length) {
         const tok = tokens[0];
         const subId = String(tok).split('>').pop();
         const s = activeMain.subs.find(x => x.id === subId);
-        if (s) subLabel = _pillContent(s.label, _pillIconSvg(activeMain.id, s.id));
+        if (s) subLabel = _pillContent(_gearSubLabel(s.label), _pillIconSvg(activeMain.id, s.id));
       }
       if (subSummary) subSummary.innerHTML = subLabel;
       if (subChip) subChip.disabled = subDisabled;
@@ -4303,7 +4335,7 @@
         const vals = window.globalSplitGearMultiValue(_tempCanonicalValue(tempInput ? tempInput.value : 'any'));
         const labels = vals.map(v => _tempLabel(v)).filter(Boolean);
         if (!labels.length || (labels.length === 1 && (vals[0] === 'any' || /any/i.test(labels[0])))) {
-          tempSummary.textContent = '🌡️ ' + _tempLabel('any');
+          tempSummary.textContent = _gearEditT('gear.edit.anyTempSummary', '🌡️ Any temp');
         } else {
           tempSummary.textContent = labels.slice(0, 2).join(', ') + (labels.length > 2 ? (' +' + (labels.length - 2)) : '');
         }
@@ -4312,14 +4344,21 @@
       const actSummary = topDoc.getElementById('best-activity-summary');
       if (actSummary) {
         const vals = window.globalSplitGearMultiValue(actInput ? actInput.value : 'any');
-        const ACTIVITY_LABELS = { any: 'Any activity', walk: 'Walking', hiking: 'Hiking', cycling: 'Cycling', running: 'Running', custom: 'Custom' };
+        const ACTIVITY_LABELS = {
+          any: _gearEditT('gear.edit.anyActivity', '🌟 Any activity'),
+          walk: _gearActLabel('walk', 'Walking'),
+          hiking: _gearActLabel('hiking', 'Hiking'),
+          cycling: _gearActLabel('cycling', 'Cycling'),
+          running: _gearActLabel('running', 'Running'),
+          custom: _gearEditT('gear.edit.customActivity', 'Custom')
+        };
         const customName = (() => {
           try { if (window.CustomActivity && typeof window.CustomActivity.read === 'function') { const c = window.CustomActivity.read(); return c ? String(c.name || '').trim() : ''; } } catch (_) {}
           return '';
         })();
-        const labels = vals.map(v => (v === 'custom' ? (customName || 'Custom') : (ACTIVITY_LABELS[v] || v)));
+        const labels = vals.map(v => (v === 'custom' ? (customName || ACTIVITY_LABELS.custom) : (ACTIVITY_LABELS[v] || v)));
         if (!labels.length || (labels.length === 1 && vals[0] === 'any')) {
-          actSummary.textContent = '🌟 Any activity';
+          actSummary.textContent = _gearEditT('gear.edit.anyActivity', '🌟 Any activity');
         } else {
           actSummary.textContent = labels.slice(0, 2).join(', ') + (labels.length > 2 ? (' +' + (labels.length - 2)) : '');
         }
@@ -4600,7 +4639,7 @@
     if (cancelBtnEl) {
       cancelBtnEl.addEventListener('click', () => {
         if (!_gearFieldsTouched) { globalCloseEditGearModal(); return; }
-        const _geT = (k, fb) => (typeof window.resolveText === 'function' ? window.resolveText(k, fb) : ((window.globalT && window.globalT(k, fb)) || fb));
+        const _geT = (k, fb) => _gearEditT(k, fb);
         if (typeof window.globalShowConfirmDialogV2 === 'function') {
           window.globalShowConfirmDialogV2({
             title: _geT('gear.edit.discardTitle', 'Discard changes?'),
@@ -5009,8 +5048,7 @@
         ));
         return;
       }
-      const resolveText = typeof window.resolveText === 'function'
-        ? window.resolveText : function (k, fb) { return fb; };
+      const resolveText = _gearEditT;
       try {
         window.globalShowConfirmDialogV2({
           title: resolveText('gear.closet.dupe.title', 'You already have “' + existing + '”'),

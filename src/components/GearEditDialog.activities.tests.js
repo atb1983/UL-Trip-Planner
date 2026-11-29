@@ -856,7 +856,11 @@ function hiddenActivityValue(bodyHtml) {
     'the subcategory chip state is driven by the subcategory list');
   assert.ok(/id="gear-subcategory-chip"[\s\S]{0,260}?\$\{subPickerDisabled \? 'disabled' : ''\}/.test(DIALOG_SRC),
     'and a category with no subcategories disables the trigger');
-  assert.ok(DIALOG_SRC.indexOf("return 'No subcategories'") !== -1,
+  // The answer resolves through the dialog's ONE text resolver now (it used to
+  // be an English literal), so the chip states the same thing in either locale
+  // instead of falling through to "Choose subcategory". The intent of the
+  // assertion is unchanged; only the literal it is written against is.
+  assert.ok(/return _gearEditT\('gear\.edit\.noSubcategories'/.test(DIALOG_SRC),
     'the summary states \u201cNo subcategories\u201d rather than \u201cChoose subcategory\u201d');
   assert.ok(/id="gear-subcategory-body"/.test(DIALOG_SRC)
     && DIALOG_SRC.indexOf('category-sub-row emc-picker-options') !== -1

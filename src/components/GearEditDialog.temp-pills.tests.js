@@ -32,7 +32,9 @@ function assert(cond, msg) {
 const SRC = fs.readFileSync(path.join(__dirname, 'GearEditDialog.html'), 'utf8');
 
 // The picker helpers are contiguous in the dialog: `_tempBands` … `_tempLabel`.
-const start = SRC.indexOf('function _tempBands()');
+// The slice starts at the dialog's ONE text resolver (`_gearEditT`): the pills
+// resolve their copy through it, so the extracted region has to carry it.
+const start = SRC.indexOf('const _gearEditT = ');
 const end = SRC.indexOf('function _tempLabel(');
 assert(start > 0 && end > start, 'the picker helpers live in the dialog');
 
