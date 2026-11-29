@@ -27,7 +27,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.widget.pitch-widget .w-h .w-title{color:var(--accent,#06b6d4)}'
     // Canonical demo capsule sits where the .w-meta chip sat (right edge).
     + '.widget.pitch-widget .w-h .plugin-demo-badge{margin-left:auto}'
-    + '.pw-hero{display:flex;align-items:center;gap:14px;margin:4px 0 10px}'
+    + '.pw-hero{display:flex;align-items:flex-start;gap:14px;margin:8px 0 0}'
     + '.pw-score-ring{position:relative;width:64px;height:64px;flex-shrink:0;display:flex;align-items:center;justify-content:center}'
     + '.pw-score-ring .hr-ring{--hr-size:64px}'
     + '.pw-score-ring svg{width:64px;height:64px;transform:rotate(-90deg)}'
@@ -37,8 +37,9 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.pw-score-num{font-family:Sora,sans-serif;font-weight:850;font-size:20px;line-height:1;letter-spacing:-0.3px}'
     + '.pw-score-label{font-size:7px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;opacity:0.7}'
     + '.pw-info{flex:1;min-width:0}'
-    + '.pw-pitch-line{display:flex;align-items:flex-start;gap:7px;margin:0;padding:0 2px;font-size:9.5px;line-height:1.35;color:var(--text-secondary,#94a3b8)}'
-    + '.pw-pitch-ico{display:inline-flex;align-items:center;flex:0 0 auto;color:var(--accent,#06b6d4);font-size:12px}'
+    // The orientation sentence sits with the conditions it describes: no glyph
+    // of its own (the card is already a tent) and no separate row to scan.
+    + '.pw-pitch-line{margin:7px 0 0;font-size:10px;line-height:1.4;color:var(--text-secondary,#94a3b8)}'
     + '.pw-pitch-txt{min-width:0}'
     + '.pw-cond-row{display:flex;gap:6px;flex-wrap:wrap}'
     + '.pw-cond-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06)}'
@@ -61,16 +62,14 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.pw-day-name{font-size:10px;font-weight:800}'
     + '.pw-day.active .pw-day-name{color:var(--accent,#06b6d4)}'
     + '.pw-day-score{font-size:9px;font-family:var(--font-mono,monospace);font-weight:700}'
-    + '.pw-mini-box{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:8px 0 10px;border-radius:8px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.06)}'
-    + '.pw-mini-svg{width:52px;height:52px;flex-shrink:0;background:#0a1120;border-radius:6px;border:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:center}'
-    + '.pw-mini-svg-lift{font-size:22px}'
-    + '.pw-mini-desc{flex:1;min-width:0}'
-    + '.pw-mini-title{font-size:10px;font-weight:700;color:var(--text-primary,#f8fafc);display:flex;align-items:center;gap:4px}'
-    + '.pw-mini-text{font-size:9px;color:var(--text-secondary,#94a3b8);line-height:1.3;margin-top:2px}'
-    + '.pw-actions{display:flex;gap:8px}'
-    + '.pw-btn{margin:0;flex:1;padding:8px 7px;min-height:34px;border-radius:8px;border:1px solid rgba(6,182,212,0.3);background:rgba(6,182,212,0.10);color:var(--accent,#06b6d4);font-size:10px;font-weight:700;cursor:pointer;font-family:inherit;transition:all 0.15s;display:flex;align-items:center;justify-content:center;gap:5px}'
-    + '.pw-btn-full{flex:1.4}'
-    + '.pw-btn:hover{background:rgba(6,182,212,0.18);border-color:rgba(6,182,212,0.5)}'
+    + '.pw-actions{display:flex;gap:8px;margin-top:10px}'
+    // ONE primary action per card, so the eye has somewhere to land: the guide
+    // is the accent, the checklist is a quiet ghost (and takes the accent on a
+    // break-camp day, when it is the only action there is).
+    + '.pw-btn{margin:0;flex:1;padding:9px 8px;min-height:36px;border-radius:9px;border:1px solid rgba(255,255,255,0.10);background:rgba(255,255,255,0.04);color:var(--text-secondary,#cbd5e1);font-size:10.5px;font-weight:700;cursor:pointer;font-family:inherit;transition:background 0.15s ease,border-color 0.15s ease,color 0.15s ease;display:flex;align-items:center;justify-content:center}'
+    + '.pw-btn:hover{background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc)}'
+    + '.pw-btn-full,.pw-btn-primary{flex:1.2;border-color:rgba(6,182,212,0.42);background:rgba(6,182,212,0.14);color:#67e8f9}'
+    + '.pw-btn-full:hover,.pw-btn-primary:hover{background:rgba(6,182,212,0.22);border-color:rgba(6,182,212,0.6);color:#a5f3fc}'
     + '.pw-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.pw-lift-info{margin:6px 0 2px;padding:8px 10px;border-radius:8px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.22);display:flex;flex-direction:column;gap:8px}'
     + '.pw-lift-row{display:flex;align-items:flex-start;gap:8px}'
@@ -82,15 +81,15 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.pw-lift-depart{align-items:center;padding-top:6px;border-top:1px solid rgba(255,255,255,0.06)}'
     + '.pw-lift-k{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8)}'
     + '.pw-lift-v{margin-left:auto;font-family:Sora,Inter,sans-serif;font-size:12px;font-weight:800;color:var(--warning,#f59e0b);font-variant-numeric:tabular-nums}'
-    + '@media (prefers-reduced-motion:reduce){.pw-ring-fg,.pw-day,.pw-btn,.pw-open-btn,.pw-mini-box{transition:none!important}}'
+    + '@media (prefers-reduced-motion:reduce){.pw-ring-fg,.pw-day,.pw-btn,.pw-open-btn{transition:none!important}}'
     + '.wt-mn-tabs{display:flex;gap:4px;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:8px;padding:4px}'
     + '.wt-mn-tab{margin:0;flex:1;padding:6px 4px;min-height:36px;justify-content:center;text-align:center;border-radius:6px;cursor:pointer;border:1px solid transparent;background:transparent;color:var(--text-secondary,#94a3b8);font-family:inherit;transition:all 0.15s;display:flex;flex-direction:column;align-items:center;gap:1px}'
     + '.wt-mn-tab:hover{background:rgba(255,255,255,0.05)}'
     + '.wt-mn-tab.active{background:rgba(6,182,212,0.12);border-color:rgba(6,182,212,0.4)}'
     + '.wt-mn-tab:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.pw-campnote{margin:6px 0 2px;padding:6px 8px;border-radius:7px;background:rgba(167,139,250,0.10);border:1px solid rgba(167,139,250,0.28);color:#c4b5fd;font-size:10px;font-weight:700;display:flex;align-items:center;gap:6px}'
+    // A status line, not a second card: it names the night and stops.
+    + '.pw-campnote{margin:7px 0 0;padding:5px 9px;border-radius:7px;background:rgba(6,182,212,0.07);border:1px solid rgba(6,182,212,0.16);color:#7dd3fc;font-size:9.5px;font-weight:600;line-height:1.35}'
     + '.pw-campnote--none{background:rgba(148,163,184,0.08);border-color:rgba(148,163,184,0.22);color:var(--text-secondary,#94a3b8)}'
-    + '.pw-campnote-ico{display:inline-flex;font-size:12px}'
     + '.pw-inline-ico{display:inline-flex;vertical-align:middle;line-height:1}'
     + '.pw-inline-ico svg{width:1em;height:1em;stroke:currentColor;fill:none}'
     + '@media (prefers-reduced-motion:reduce){.wt-mn-tab{transition:none!important}}';
@@ -547,9 +546,10 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     if (!set) return '';
     if (!set[dayIndex]) return _renderLiftInfo(dayIndex, draft);
     var n = (Number(dayIndex) || 0) + 1;
-    var tint = _pwTipTint('camp');
-    return '<div class="pw-campnote" role="status" data-pw-camp-note="1" style="background:' + tint.bg + ';border-color:' + tint.bd + ';color:' + tint.fg + ';">'
-      + '<span class="pw-campnote-ico" aria-hidden="true" style="color:' + tint.fg + ';">' + _pwIcon('svgCamp', '') + '</span> '
+    // No tent glyph and no per-night tint: the strip above already selects the
+    // night, and a third copy of the camp icon (header, buttons, note) was
+    // decoration, not information.
+    return '<div class="pw-campnote" role="status" data-pw-camp-note="1">'
       + _esc(_t('widget.pitch.campNightNote', 'Camp night {n} — pitch before sunset', { n: n }))
       + '</div>';
   }
@@ -579,19 +579,7 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     return html + '</div>';
   }
 
-  function _renderMiniCampsite(d, opts) {
-    opts = opts || {};
-    if (opts.lift) {
-      var dep = opts.departureLabel || _t('widget.pitch.departureStart.planned', 'Planned start');
-      return '' +
-        '<div class="pw-mini-box pw-mini-box-lift">' +
-          '<div class="pw-mini-svg pw-mini-svg-lift" aria-hidden="true" style="color:var(--warning,#f59e0b);font-size:22px;">' + _pwIcon('svgSunrise', _pwIcon('svgClock', '')) + '</div>' +
-          '<div class="pw-mini-desc">' +
-            '<div class="pw-mini-title"><span aria-hidden="true" style="color:var(--accent,#06b6d4);margin-right:4px;">' + _pwIcon('svgBox', '') + '</span><span>' + _esc(_t('widget.pitch.lift.miniTitle', 'Break camp')) + '</span></div>' +
-            '<div class="pw-mini-text">' + _esc(_t('widget.pitch.lift.miniDesc', 'Depart around {time}. Pack shelter, check the site, and start on time.', { time: dep })) + '</div>' +
-          '</div>' +
-        '</div>';
-    }
+  function _renderPitchLine(d) {
     var optimal = Math.round(((d.windDeg + 180) % 360 + 360) % 360);
     var optName = _windDirName(optimal);
     var tipVars = { dir: d.windDirName || '—', opt: optName, deg: optimal };
@@ -599,12 +587,10 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
       ? _t('widget.pitch.tip.highWind', 'High wind: align door to {opt} ({deg}°) and guy out the windward side.', tipVars)
       : _t('widget.pitch.tip.tail', 'Tail pegged into {dir} wind. Door sheltered facing {opt} ({deg}°).', tipVars);
     // ONE LINE, not a box (user request 2026-11-20: "simplify this surface,
-    // only show the important elements"). The 44px campsite diagram repeated
-    // the tent the header already wears, and the "Pitch Aerodynamics" heading
-    // repeated it again — while the sentence under them is the only part a
-    // reader acts on. It stays, the illustration goes.
+    // only show the important elements") — and now with no glyph either: the
+    // sentence is the part a reader acts on, and the tent it used to carry was
+    // the card's own icon a fourth time (user request 2026-11-29).
     return '<div class="pw-pitch-line">' +
-      '<span class="pw-pitch-ico" aria-hidden="true">' + _pwIcon('svgCamp', '') + '</span>' +
       '<span class="pw-pitch-txt">' + _esc(tip) + '</span>' +
     '</div>';
   }
@@ -1041,17 +1027,24 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     var checklistLabel = isCampDay
       ? _t('widget.pitch.campChecklist', 'Camp Checklist')
       : _t('widget.pitch.liftChecklist', 'Break Camp Checklist');
-    var checklistIco = isCampDay ? _pwIcon('svgCamp', '') : _pwIcon('svgBox', '');
     var checklistMode = isCampDay ? 'setup' : 'lift';
+    // Words only: both buttons wore the same tent glyph the header already
+    // shows, twice in one card. The secondary/primary split says which is
+    // which far more quietly.
     var actionsHtml = '<div class="pw-actions">' +
-      '<button type="button" class="pw-btn" id="pwBtnCampChecklist" data-cc-mode="' + checklistMode + '" data-cc-day="' + _pwActiveDay + '">' +
-        '<span aria-hidden="true" style="display:inline-flex;">' + checklistIco + '</span> ' + _esc(checklistLabel) +
+      '<button type="button" class="pw-btn' + (isCampDay ? '' : ' pw-btn-primary') + '" id="pwBtnCampChecklist" data-cc-mode="' + checklistMode + '" data-cc-day="' + _pwActiveDay + '">' +
+        _esc(checklistLabel) +
       '</button>' +
       (isCampDay
-        ? '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide"><span aria-hidden="true" style="display:inline-flex;">' + _pwIcon('svgCamp', '') + '</span> ' + _esc(_t('widget.pitch.fullGuide', 'Full Guide')) + '</button>'
+        ? '<button type="button" class="pw-btn pw-btn-full" id="pwBtnFullGuide">' + _esc(_t('widget.pitch.fullGuide', 'Full Guide')) + '</button>'
         : '') +
     '</div>';
 
+    // The card reads top to bottom as: which night → is there a camp → how good
+    // it is → what to do. The orientation sentence sits WITH the conditions it
+    // explains (it used to be a separate full-width row), and a break-camp day
+    // shows the lift box once — it used to render two boxes saying the same
+    // thing (`pw-lift-info` plus the old mini "Break camp" box).
     var bodyHtml = '' +
       _renderDayScrubber(days, _pwActiveDay, data.draft) +
       _renderCampNote(_pwActiveDay, data.draft) +
@@ -1060,10 +1053,10 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
             _renderScoreRing(score, demoReason) +
             '<div class="pw-info">' +
               _renderCondChips(data) +
+              _renderPitchLine(data) +
             '</div>' +
           '</div>'
         : '') +
-      _renderMiniCampsite(data, isCampDay ? {} : { lift: true, departureLabel: departureLabel }) +
       actionsHtml;
 
     slotEl.innerHTML = '<style>' + PITCH_CSS + '</style>' +
