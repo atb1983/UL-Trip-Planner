@@ -2598,7 +2598,13 @@ var AT_FOCUS_GRID_TEMPLATE = `
 var AT_SECONDARY_GRID_TEMPLATE = `
   <div class="ov-section" id="ov-secondary-section">
     <div class="ov-section-head" id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="true">
-      <span class="lbl"><span class="ic" aria-hidden="true">📋</span>Everything Else</span>
+      <!-- The label is TRANSLATED (user report 2026-11-29: the section head kept
+           reading "Everything Else" in the Spanish UI while its two controls
+           were already translated). Same key the dashboard's own section head
+           uses, so the two surfaces cannot name the section differently. The
+           icon rides BESIDE the data-i18n span, never inside it: the walker
+           writes that span's textContent and would erase a child icon. -->
+      <span class="lbl"><span class="ic" aria-hidden="true">📋</span> <span data-i18n="dashboard.section.everythingElse">Everything Else</span></span>
       <span class="rule" aria-hidden="true"></span>
       <span class="cnt" id="ov-secondary-count" data-bind="ov-secondary-count">0</span>
       <span class="dw-sec-tools">
