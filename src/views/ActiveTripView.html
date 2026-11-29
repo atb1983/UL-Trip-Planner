@@ -5944,6 +5944,11 @@
     text-transform: uppercase;
     color: var(--warning, #f59e0b);
   }
+  /* The per-row state tag: "packed" is the checklist's own tick, and it can
+     disagree with the ratio above (a ghost or a plan row is counted without
+     one), so the two facts must not wear the same colour. */
+  .at-gear-debug-tag--on { color: var(--success, #34d399); }
+  .at-gear-debug-tag--off { color: var(--critical, #f87171); }
   .at-gear-debug-w {
     flex: 0 0 auto;
     color: var(--text-secondary, #94a3b8);

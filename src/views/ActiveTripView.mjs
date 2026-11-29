@@ -22207,12 +22207,21 @@ function _atIsDevUser() {
  *    • `ghost`      — per row: present in `td_gear_packed_missing`, i.e. packed
  *                     with no closet record. Those are the rows that inflate a
  *                     pack nobody can see, so they are marked, not hidden.
+ *    • `ticked`     — per row: the row is TICKED in the checklist the pack
+ *                     paints (`packedKeys`). A ratio cannot answer "is this one
+ *                     row actually in the bag?" (user report 2026-11-29: "here
+ *                     it shows 26/26 correctly, but we are missing if the items
+ *                     were packed or not individually"), and the count has more
+ *                     than one way to be packed — a ghost placeholder and a
+ *                     plan row are counted without a tick. Printing the two
+ *                     facts side by side is what makes that visible instead of
+ *                     making the list a second, quieter opinion beside the chip.
  *
  *  Nothing here is computed a second way: `packedCount`/`total` are the
  *  bridge's own numbers, and the named rows sit beside them so a disagreement
  *  is visible instead of explained. */
 function atGearPackDebugModel() {
-  var out = { packedCount: 0, total: 0, ghosts: 0, packed: [], unpacked: [] };
+  var out = { packedCount: 0, total: 0, ghosts: 0, ticked: 0, packed: [], unpacked: [] };
   try {
     if (typeof window === 'undefined') return out;
     var bridge = window.gearPackChecklistProgress;
@@ -22235,21 +22244,32 @@ function atGearPackDebugModel() {
     try {
       if (bridge && typeof bridge.snapshotRows === 'function') rows = bridge.snapshotRows() || [];
     } catch (_) { rows = []; }
+    // THE CHECKLIST'S OWN TICKS, from the bridge (the pack's published seam —
+    // this view does not read the storage key itself, it is not the owner).
+    var tickedSet = {};
+    try {
+      tickedSet = (bridge && typeof bridge.packedKeys === 'function') ? (bridge.packedKeys() || {}) : {};
+    } catch (_) { tickedSet = {}; }
+    var isTicked = function (name) {
+      var nk = _atNormGearName(name);
+      return !!nk && !!tickedSet && tickedSet[nk] === true;
+    };
     var i;
     for (i = 0; i < rows.length; i++) {
       var r = rows[i] || {};
       var nm = String(r.name || '');
       if (!nm) continue;
-      out.packed.push({ name: nm, g: Number(r.g) || 0, ghost: !!ghosts[_atNormGearName(nm)] });
+      out.packed.push({ name: nm, g: Number(r.g) || 0, ghost: !!ghosts[_atNormGearName(nm)], ticked: isTicked(nm) });
     }
     if (!out.packed.length) {
       // No edit-modal view model yet: the KEY SET still names the count, only
-      // in normalized spelling — better than a list that says nothing.
+      // in normalized spelling — better than a list that says nothing. These
+      // rows come FROM the key set, so each one is ticked by construction.
       try {
         var keys = (bridge && typeof bridge.packedKeys === 'function') ? (bridge.packedKeys() || {}) : {};
         for (var k in keys) {
           if (!Object.prototype.hasOwnProperty.call(keys, k) || !keys[k]) continue;
-          out.packed.push({ name: String(k), g: 0, ghost: !!ghosts[k] });
+          out.packed.push({ name: String(k), g: 0, ghost: !!ghosts[k], ticked: true });
         }
       } catch (_) {}
     }
@@ -22257,8 +22277,20 @@ function atGearPackDebugModel() {
     for (i = 0; i < un.length; i++) {
       var n2 = String(un[i] || '');
       if (!n2) continue;
-      out.unpacked.push({ name: n2, g: 0, ghost: !!ghosts[_atNormGearName(n2)] });
+      out.unpacked.push({ name: n2, g: 0, ghost: !!ghosts[_atNormGearName(n2)], ticked: isTicked(n2) });
     }
+    // One tick per ROW, not per section: a row the bridge counts as packed
+    // through its ghost is still uncounted here, and that difference is the
+    // point of the line.
+    var counted = {};
+    var countTick = function (row) {
+      var rk = _atNormGearName(row && row.name);
+      if (!rk || counted[rk]) return;
+      counted[rk] = true;
+      if (row.ticked) out.ticked++;
+    };
+    for (i = 0; i < out.packed.length; i++) countTick(out.packed[i]);
+    for (i = 0; i < out.unpacked.length; i++) countTick(out.unpacked[i]);
     for (var gkey in ghosts) {
       if (Object.prototype.hasOwnProperty.call(ghosts, gkey) && ghosts[gkey]) out.ghosts++;
     }
@@ -22283,6 +22315,9 @@ function atOpenGearPackDebug() {
     + '</p>'
     + '<p class="at-gear-debug-note">'
     + esc(_atT('at.gearDebug.named', 'Rows named: {n} packed, {u} not packed', { n: m.packed.length, u: m.unpacked.length }))
+    + '</p>'
+    + '<p class="at-gear-debug-note">'
+    + esc(_atT('at.gearDebug.ticked', 'Checklist ticks: {n} of {t}', { n: m.ticked, t: m.total }))
     + '</p>';
   var section = function (title, rows, emptyKey, emptyFallback) {
     var out = '<h3 class="at-gear-debug-h">' + esc(title) + ' (' + rows.length + ')</h3>';
@@ -22295,6 +22330,9 @@ function atOpenGearPackDebug() {
       out += '<li class="at-gear-debug-row' + (r.ghost ? ' at-gear-debug-row--ghost' : '') + '">'
         + '<span class="at-gear-debug-name">' + esc(r.name) + '</span>'
         + (r.ghost ? '<span class="at-gear-debug-tag">' + esc(_atT('at.gearDebug.ghost', 'ghost')) + '</span>' : '')
+        + '<span class="at-gear-debug-tag ' + (r.ticked ? 'at-gear-debug-tag--on' : 'at-gear-debug-tag--off') + '">'
+        + esc(r.ticked ? _atT('at.gearDebug.rowPacked', 'packed') : _atT('at.gearDebug.rowNotPacked', 'not packed'))
+        + '</span>'
         + (r.g ? '<span class="at-gear-debug-w">' + esc(Math.round(r.g) + ' g') + '</span>' : '')
         + '</li>';
     }

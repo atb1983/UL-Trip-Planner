@@ -3850,6 +3850,19 @@ tester.group('Group 13-C2c — the hero gear chip opens a developer row list', f
     'the ghost row is flagged, so the extra can be pointed at');
   tester.assert(/2 packed · 3 total · ghosts: 1/.test(body),
     'the summary counts the ghosts it found (got "' + (body.match(/[^>]*ghosts:[^<]*/) || body.slice(0, 120)) + '")');
+  // PER-ROW STATE (user report 2026-11-29: "here it shows 26/26 correctly, but
+  // we are missing if the items were packed or not individually"). The ratio is
+  // one statement; each row's own tick is another, and the list must state both
+  // because a ghost or a plan row is counted without a tick.
+  const onTags = (body.match(/at-gear-debug-tag--on/g) || []).length;
+  const offTags = (body.match(/at-gear-debug-tag--off/g) || []).length;
+  tester.assert(onTags === 2,
+    'the two ticked rows carry their own "packed" tag (got ' + onTags + ')');
+  tester.assert(offTags === 1,
+    'and the row still to pack carries "not packed" (got ' + offTags + ')');
+  tester.assert(/Checklist ticks: 2 of 3/.test(body),
+    'the header line confronts the ratio with the checklist\u2019s own ticks (got '
+      + (body.match(/[^>]*Checklist ticks:[^<]*/) || '') + ')');
 
   // KEYBOARD → Enter and Space open the same list (a role=button must work).
   ctx.modals.length = 0;
