@@ -6080,6 +6080,64 @@ async function runTests() {
     dragSetup.win.MapPanel.unmount();
   }
 
+  // ── A DRAGGED STOP RE-DRAWS THE LINE IT SITS ON (user report 2026-11-29) ──
+  // "when dragging waypoints, and we are showing a polyline for the route, we
+  // need to update the polyline … and the distances info, elevation etc": the
+  // geometry that was calculated through the OLD position used to stay on the
+  // map, still claiming a road the stop had left, with its own distance, ascent
+  // and turn list beside it. A routing stop's drop now retires that route and
+  // draws the line through the stops as they are, while the quiet recalculation
+  // that follows replaces both with real path geometry and a measured profile.
+  {
+    filterDrawn.length = 0;
+    var lineSetup = makeFilterWindow([], [
+      { lat: 41.1, lon: -4.1, name: 'Start', type: 'origin' },
+      { lat: 41.3, lon: -4.3, name: 'Tank', type: 'waypt', pointType: 'water' },
+      { lat: 41.5, lon: -4.5, name: 'End', type: 'dest' },
+    ]);
+    await flushMap();
+    var lineMi = lineSetup.win.mapLeaflet.mapInstance;
+    var lines = [];
+    lineSetup.win.mapLeaflet.createRoutePolyline = function (latlngs) {
+      var layer = { _latlngs: latlngs, addTo: function () { return this; },
+        getBounds: function () { return { _b: true }; } };
+      lines.push(layer);
+      return layer;
+    };
+    var removed = [];
+    lineMi.removeLayer = function (layer) { removed.push(layer); };
+    var staleDist = { stale: 'dist' };
+    var staleSteps = { stale: 'steps' };
+    lineMi._mpDistMarkers = staleDist;
+    lineMi._mpStepMarkers = staleSteps;
+    var lineMarkers = {};
+    filterDrawn.forEach(function (m) { if (m.marker) lineMarkers[m.marker._mpWpIdx] = m.marker; });
+    lineMarkers[0].getLatLng = function () { return { lat: 42.25, lng: -5.5 }; };
+    lineMarkers[0]._handlers.dragend.call(lineMarkers[0]);
+
+    t.assert(lines.length === 1,
+      'a dragged routing stop draws the line again at once (got ' + lines.length + ')');
+    var drawnLine = lines[0] && lines[0]._latlngs;
+    t.assert(drawnLine && drawnLine.length === 2 && drawnLine[0][0] === 42.25,
+      '…from where it was dropped (got ' + JSON.stringify(drawnLine) + ')');
+    t.assert(drawnLine && drawnLine[1][0] === 41.5,
+      '…to the next ROUTING stop, not through the POI-tagged one the router skips');
+    t.assert(removed.indexOf(staleDist) !== -1 && removed.indexOf(staleSteps) !== -1,
+      'the kilometre dots and turn markers measured on the old line are removed with it');
+    t.assert(lineMi._mpDistMarkers === null && lineMi._mpStepMarkers === null,
+      '…and their slots are cleared, so an old marker cannot be re-attached');
+
+    // The saved record's numbers were measured between the OLD positions: they
+    // must not answer for the stops on the map until a fresh calculation lands.
+    var mpSrcForDrag = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+    t.assert(/function _paintSavedRouteStats\(\) \{[\s\S]{0,700}?if \(_routeMovedSinceSave\) return false;/.test(mpSrcForDrag),
+      'a dragged route stops quoting the saved record\u2019s statistics');
+    t.assert(/function _dropStaleRouteGeometry\(\)/.test(mpSrcForDrag)
+      && /_routeMovedSinceSave = false;/.test(mpSrcForDrag),
+      'and committing fresh geometry clears that state, so a recalculated route is quoted again');
+    lineSetup.win.MapPanel.unmount();
+  }
+
   // ── THE WAYPOINT ACTION MENU IS PANEL-OWNED (user report 2026-11-29) ──────
   // "more option shows nothing": the label card's button opened #map-ctx-popover,
   // markup that ships inside /fragments/map-view.html — fetched only when the
