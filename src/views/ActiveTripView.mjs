@@ -12580,6 +12580,22 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           ? _atT('at.timeline.checkInCtaAria', 'Check in at {name}', { name: prPlace })
           : ctaHint;
         ctaWide = true;
+      } else if (row.kind === 'startPoint') {
+        // THE DEPARTURE POINT'S OWN CHECK-IN (user request 2026-11-29: "allow me
+        // to check this in, similar to [the water block's Log pill]"). The row
+        // only exists on a started trip and only while the store holds no
+        // record for that place, so it is the log's one open action: confirm
+        // the walk began where the plan said it did. The pill carries
+        // `data-at-tl-checkin` — the trip's ONE check-in seam, the same door the
+        // destination, return and camp rows use — so this renderer opens that
+        // surface and never writes a record itself. It is not the row's own
+        // door: the sentence stays a record of the start, and the action sits
+        // in the hover slot every other context CTA uses.
+        ctaAttr = ' data-at-tl-checkin="' + escapeHtml(String((row.vars && row.vars.name) || '')) + '"';
+        ctaLabel = _atT('at.timeline.checkInStartCta', 'Check in');
+        ctaHint = _atT('at.timeline.checkInStartHint', 'Check in at your departure point');
+        ctaAria = ctaHint;
+        ctaWide = true;
       } else if ((row.kind === 'pitchCamp' || row.kind === 'camp') && tripHasStarted) {
         // A PITCH ROW NAMES A PLACE AND A TIME, so its context act is the
         // check-in there — the Pitch Guide only advises the best moment to

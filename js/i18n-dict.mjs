@@ -11558,6 +11558,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.onTrailCta': 'Log',
     'at.timeline.checkInCta': 'Check in',
     'at.timeline.checkInCtaAria': 'Check in at {name}',
+    // The departure point's own check-in (the log row's pill): "Check in" says
+    // arrival, and this row is where the walk LEFT from.
+    'at.timeline.checkInStartCta': 'Check in',
+    'at.timeline.checkInStartHint': 'Check in at your departure point',
     'at.timeline.logCampCta': 'Log camp',
     'at.timeline.logCampHint': 'Check in at camp',
     'at.timeline.logCampAria': 'Log camp at {name}',
@@ -23842,6 +23846,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.onTrailCta': 'Registrar',
     'at.timeline.checkInCta': 'Llegada',
     'at.timeline.checkInCtaAria': 'Registrar llegada en {name}',
+    'at.timeline.checkInStartCta': 'Registrar salida',
+    'at.timeline.checkInStartHint': 'Regístrate en el punto de salida',
     'at.timeline.logCampCta': 'Acampar',
     'at.timeline.logCampHint': 'Registrar llegada al campamento',
     'at.timeline.logCampAria': 'Registrar campamento en {name}',
