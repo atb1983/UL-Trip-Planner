@@ -2297,6 +2297,26 @@ async function runTests() {
     // so the category guard must not send it back to "missing".
     t.assert(api._satisfiesLayer({ name: 'iPhone 15', category: 'Accessories' }, 'phone', 3, 'Essentials'),
       'a phone filed under Accessories still satisfies the phone layer');
+    // …AND IN THE READER'S OWN LANGUAGE. The phone words were English-only, so
+    // a closet row called "Teléfono móvil" — accent on the ó, which also broke
+    // the bare `indexOf("mobile")` — satisfied nothing: the coverage scan went on
+    // asking for a phone it was looking at. Measured on the hero's debug list,
+    // which named "Mobile Phone" as not packed beside the ticked
+    // "Teléfono móvil" (user report 2026-11-29: "but we do have").
+    for (const spanishPhone of ['Teléfono móvil', 'Telefono celular', 'Móvil', 'Mi teléfono']) {
+      t.assert(api._satisfiesLayer({ name: spanishPhone, category: 'Essentials' }, 'phone', 3, 'Essentials'),
+        'an owned "' + spanishPhone + '" satisfies the phone layer');
+    }
+    // A neck warmer is an accessory in any language, and at a COLD band too: the
+    // taxonomy already answers 'Neck' for "Braga de cuello", but the words this
+    // scan matched were English, so an owned Spanish buff left the gap row
+    // "Buff / Neck Gaiter" standing beside it.
+    t.assert(api._satisfiesLayer({ name: 'Braga de cuello', category: 'Clothing', subcategory: 'Clothing>Neck' }, 'accessory', 1),
+      'a Spanish neck warmer answers the accessory ask at a cold band');
+    t.assert(api._satisfiesLayer({ name: 'Bufanda', category: 'Clothing' }, 'accessory', 1),
+      'and so does a scarf');
+    t.assert(!api._satisfiesLayer({ name: 'Gafas de sol', category: 'Clothing' }, 'accessory', 1),
+      'while eyewear still does not — the allowance is neck wear, not "any accessory"');
     // …while nothing that is not a phone may claim the layer.
     for (const notPhone of ['Sunglasses', 'Bandana', 'Nokia 3310', 'Multi-tool']) {
       t.assert(!api._satisfiesLayer({ name: notPhone, category: 'Essentials' }, 'phone', 3, 'Essentials')
