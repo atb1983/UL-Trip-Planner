@@ -1842,14 +1842,18 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
 
   // ── Autofill preferences ─────────────────────────────────────────────────
-  // ONE JSON key holds both switches the autofill menu offers. Defaults are
-  // applied on READ, so a session that has never opened the menu gets
-  // auto-apply on and the Pack advice card off (user request) without a write
-  // happening behind their back. An unparsable value falls back to the same
-  // defaults rather than throwing the card away.
+  // The autofill menu's one remaining preference: whether the Pack advice card
+  // is shown. (It used to also carry "apply autofill automatically".) THE CHOICE
+  // OF A LIST IS NEVER AN APPLY — tapping a strategy radio only STAGES it, and
+  // the Rellenar button is the one control that turns it into the pack (user
+  // request 2026-11-29: "we are applying the recommendations automatically, that
+  // is wrong, we need to do it when tapping Rellenar"). A menu that both selects
+  // and rewrites the checklist in one press made "let me compare the options"
+  // impossible. An unparsable value falls back to the default rather than
+  // throwing the card away.
   var GP_AUTOFILL_PREFS_KEY = 'td_gp_autofill_prefs';
   function _gpAutofillPrefs() {
-    var out = { auto: true, advice: false };
+    var out = { auto: false, advice: false };
     try {
       var raw = (window.localStorage && window.localStorage.getItem(GP_AUTOFILL_PREFS_KEY)) || '';
       if (raw) {
@@ -1864,7 +1868,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
   function _gpSetAutofillPref(key, value) {
     var prefs = _gpAutofillPrefs();
-    if (key !== 'auto' && key !== 'advice') return prefs;
+    if (key !== 'advice') return prefs;
     prefs[key] = !!value;
     try {
       if (window.localStorage) window.localStorage.setItem(GP_AUTOFILL_PREFS_KEY, JSON.stringify(prefs));
@@ -8335,8 +8339,6 @@ function mountGearPackWidget(slotEl, props) {
         ? '<p class="gp-strat-note">' + _esc(_tGp('widget.gearpack.strategy.heavierNote', 'Recommendations can weigh more \u2014 it is the safer, more comfortable list.')) + '</p>'
         : '')
       + '<div class="gp-strat-sep" role="separator"></div>'
-      + switchHtml('data-gp-autofill-auto="1"', afPrefs.auto,
-        _tGp('widget.gearpack.autofill.auto', 'Apply autofill automatically'))
       + switchHtml('data-gp-advice-show="1"', afPrefs.advice,
         _tGp('widget.gearpack.autofill.advice', 'Show Pack advice card'))
       + '</div>'
@@ -8849,17 +8851,9 @@ function mountGearPackWidget(slotEl, props) {
         _applyPackStrategy(slotEl, props, 'manual');
         return;
       }
-      var afAutoSw = e.target.closest('[data-gp-autofill-auto]');
-      if (afAutoSw) {
-        if (e.stopPropagation) e.stopPropagation();
-        var afNext = _gpSetAutofillPref('auto', !_gpAutofillPrefs().auto);
-        afAutoSw.setAttribute('aria-checked', afNext.auto ? 'true' : 'false');
-        if (afAutoSw.classList) {
-          if (afNext.auto) afAutoSw.classList.add('is-on');
-          else afAutoSw.classList.remove('is-on');
-        }
-        return;
-      }
+      // (The "apply autofill automatically" switch is gone with the behaviour it
+      // controlled: a radio press never writes the checklist. Nothing is left to
+      // toggle, and a switch that only re-enabled the bug would be a trap.)
       var afAdviceSw = e.target.closest('[data-gp-advice-show]');
       if (afAdviceSw) {
         if (e.stopPropagation) e.stopPropagation();
@@ -8920,29 +8914,27 @@ function mountGearPackWidget(slotEl, props) {
           return;
         }
         if (e.stopPropagation) e.stopPropagation();
-        // Auto-apply OFF: the pick is STAGED, not applied. The menu stays open
-        // so the choice is visible, and the bar's Autofill button is what turns
-        // it into the pack. The check mark moves with the pick without a
-        // re-mount, which would otherwise lose the click and close the menu.
-        if (!_gpAutofillPrefs().auto) {
-          _gpStagedStrategy = stratKey;
-          var afRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-strat-radio') : [];
-          for (var afr = 0; afr < afRows.length; afr++) {
-            var afRow = afRows[afr];
-            if (!afRow || typeof afRow.getAttribute !== 'function') continue;
-            var afOn = afRow.getAttribute('data-gp-strategy') === stratKey;
-            afRow.setAttribute('aria-checked', afOn ? 'true' : 'false');
-            afRow.setAttribute('tabindex', afOn ? '0' : '-1');
-            if (afRow.classList) {
-              if (afOn) afRow.classList.add('is-active');
-              else afRow.classList.remove('is-active');
-            }
+        // A PICK IS A PICK, NEVER AN APPLY (user request 2026-11-29: "we are
+        // applying the recommendations automatically, that is wrong, we need to
+        // do it when tapping Rellenar"). The menu used to consult an
+        // "apply automatically" switch and, with it on by default, tapping a
+        // radio rewrote the checklist and closed the point of comparison in the
+        // same press. The pick is STAGED: the menu stays open so the three
+        // options stay comparable, the check mark moves without a re-mount, and
+        // the Rellenar button is the one control that turns it into a pack.
+        _gpStagedStrategy = stratKey;
+        var afRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-strat-radio') : [];
+        for (var afr = 0; afr < afRows.length; afr++) {
+          var afRow = afRows[afr];
+          if (!afRow || typeof afRow.getAttribute !== 'function') continue;
+          var afOn = afRow.getAttribute('data-gp-strategy') === stratKey;
+          afRow.setAttribute('aria-checked', afOn ? 'true' : 'false');
+          afRow.setAttribute('tabindex', afOn ? '0' : '-1');
+          if (afRow.classList) {
+            if (afOn) afRow.classList.add('is-active');
+            else afRow.classList.remove('is-active');
           }
-          return;
         }
-        _gpStagedStrategy = null;
-        try { _setGearMode(stratKey); } catch (_) {}
-        _applyPackStrategy(slotEl, props, stratKey, strategySource, strategySource, strategyMissing, wxCtx);
         _refocusStrategyTrigger(slotEl);
         return;
       }

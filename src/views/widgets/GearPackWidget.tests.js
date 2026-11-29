@@ -3081,6 +3081,14 @@ async function runTests() {
       target: { closest: (sel) => (sel === '[data-gp-strategy]' ? radio : null) },
       stopPropagation() {}, preventDefault() {},
     });
+    // A PICK IS NOT AN APPLY (user request 2026-11-29: "we are applying the
+    // recommendations automatically, that is wrong, we need to do it when tapping
+    // Rellenar"). The radio only STAGES the choice; the Rellenar press is what
+    // writes the mode and lists its rows.
+    mainEl.querySelector('.at-card').fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-autofill]' ? { disabled: false } : null) },
+      stopPropagation() {}, preventDefault() {},
+    });
     t.assert(sb.storage['td_gear_pack_strategy'] === 'recommended',
       'the switch happened (the mode seam owns it)');
     t.assert(mainEl._innerHTML.indexOf('data-gp-missing') !== -1,
@@ -3187,6 +3195,12 @@ async function runTests() {
       'precondition: with an empty universe the footer opens on the empty-checklist line, all actions disabled');
     mainEmpty.querySelector('.at-card').fire('click', {
       target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'recommended' } : null) },
+      stopPropagation() {}, preventDefault() {},
+    });
+    // …then the press that applies the staged pick (a radio tap alone is only a
+    // selection — see the staging group).
+    mainEmpty.querySelector('.at-card').fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-autofill]' ? { disabled: false } : null) },
       stopPropagation() {}, preventDefault() {},
     });
     const rowsEmpty = (mainEmpty._innerHTML.match(/data-gp-(?:item|missing)="/g) || []).length;
@@ -5267,8 +5281,11 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const card = slot._card;
+    const checklistBeforeTap = sb.storage['td_gear_checklist'];
+    const htmlBeforeTap = slot._innerHTML;
 
-    // 1. Pick Ultralight while auto-apply is OFF: the pick is only STAGED.
+    // 1. Pick Ultralight: the pick is only STAGED — always, with no switch to
+    //    turn the automatic apply back on.
     card.fire('click', {
       stopPropagation: function () {},
       target: {
@@ -5281,6 +5298,15 @@ async function runTests() {
     });
     t.assert(String(sb.storage['td_gear_pack_strategy'] || '') === 'recommended',
       'staging alone does not write the mode key (got ' + sb.storage['td_gear_pack_strategy'] + ')');
+    // The rule the user stated on 2026-11-29: picking a list is not applying it.
+    // The tap must leave the CHECKLIST and the rendered rows exactly as they
+    // were, or "let me compare the three options" is impossible to do.
+    t.assert(String(sb.storage['td_gear_checklist'] || '{}') === String(checklistBeforeTap || '{}'),
+      'and it does not touch the checklist (got ' + sb.storage['td_gear_checklist'] + ')');
+    t.assert(slot._innerHTML === htmlBeforeTap,
+      'nor the rendered pack — the rows on screen are still the old mode\u2019s');
+    t.assert(slot._innerHTML.indexOf('data-gp-autofill-auto') === -1,
+      'the "apply automatically" switch is gone with the behaviour it controlled');
 
     // 2. The bar's press turns the staged pick into the pack — AND the mode.
     card.fire('click', {
@@ -5599,8 +5625,10 @@ async function runTests() {
       },
     };
     card.fire('click', { target: advTarget });
+    // Selecting is a STAGE; Rellenar applies it (user request 2026-11-29).
+    card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
     t.assert((sb2.storage['td_gear_pack_strategy'] || '') === 'recommended',
-      'strategy segment persists recommended strategy');
+      'strategy segment persists recommended strategy once Rellenar is pressed');
     t.assert(slot2._innerHTML.indexOf('NOT IN CLOSET') !== -1,
       'shortcut re-mounts in recommended mode → NOT IN CLOSET rows appear');
     t.assert(slot2._innerHTML.indexOf('data-gp-advisory-strategy=') === -1,
@@ -9310,6 +9338,8 @@ async function runTests() {
     };
     const beforeRecWorn = sb.storage['td_gear_worn_state'] || null;
     card.fire('click', { target: balanceBtn });
+    // The radio stages; Rellenar applies (user request 2026-11-29).
+    card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
     t.assert(sb.storage['td_gear_checklist'] === '{}',
       'recommended strategy unpacks the pack on the switch (got '
         + sb.storage['td_gear_checklist'] + ')');
@@ -10731,6 +10761,8 @@ async function runTests() {
       },
     };
     cardR.fire('click', { target: recTarget });
+    // The radio stages; Rellenar applies (user request 2026-11-29).
+    cardR.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
     // User rule: "recommended mode must not pack items automatically" — the
     // click is a LIST action: no checklist row, no ghost, no worn state. The
     // rows' own checkboxes (and a missing row's Pack CTA) are the only
@@ -10825,6 +10857,8 @@ async function runTests() {
     };
     const beforeUlWorn = sbU.storage['td_gear_worn_state'] || null;
     cardU.fire('click', { target: ulTarget });
+    // Rellenar applies the staged pick (user request 2026-11-29).
+    cardU.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
     t.assert(sbU.storage['td_gear_checklist'] === '{}',
       'ultralight unpacks the checklist on the switch (got ' + sbU.storage['td_gear_checklist'] + ')');
     t.assert(!sbU.storage['td_gear_packed_missing'] || sbU.storage['td_gear_packed_missing'] === '{}',
@@ -10861,6 +10895,7 @@ async function runTests() {
       },
     };
     cardM.fire('click', { target: manualTarget });
+    cardM.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
     const manualPack = JSON.parse(sbM.storage['td_gear_checklist']);
     t.assert(Object.keys(manualPack).length === 1 && manualPack['Rain Shell'] === true,
       'manual leaves the checklist exactly as the user left it');
@@ -10923,6 +10958,7 @@ async function runTests() {
     };
     const beforeSaveWorn = sbSave.storage['td_gear_worn_state'] || null;
     cardSave.fire('click', { target: ulTarget2 });
+    cardSave.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
     // THE SWITCH UNPACKS (user request): the seeded ticks — heavier
     // alternatives included — do not survive a list the mode did not carry.
     t.assert(sbSave.storage['td_gear_checklist'] === '{}',
@@ -10956,6 +10992,7 @@ async function runTests() {
       },
     };
     cardAdd.fire('click', { target: recTarget2 });
+    cardAdd.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
     const recPack2 = JSON.parse(sbAdd.storage['td_gear_checklist'] || '{}');
     t.assert(Object.keys(recPack2).length === 0,
       'recommended packs nothing — the tick from the old list is unpacked, not carried '
@@ -13247,6 +13284,8 @@ async function runTests() {
         },
       },
     });
+    // The radio stages; Rellenar applies (user request 2026-11-29).
+    card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
     const packedState = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     t.assert(Object.keys(packedState).length === 0,
       'recommended packs nothing — the switch unpacks the manual row rather than carrying it '
@@ -19905,6 +19944,8 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(triggerFocused === 0, 'nothing has moved focus yet (the probe can fail)');
     pop.hidden = false;
     click(radio('ultralight'));
+    // A radio STAGES the pick; Rellenar is the apply (user request 2026-11-29).
+    click(act('data-gp-autofill'));
     t.assert(storage['td_gear_pack_strategy'] === 'ultralight'
       || sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
     'choosing Ultralight WRITES the strategy (got "'
@@ -19915,6 +19956,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // The mode switch re-renders the card, so re-arm the chain.
     pop.hidden = false;
     click(radio('manual'));
+    click(act('data-gp-autofill'));
     t.assert(sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'manual',
       'choosing Manual writes it too (got "'
         + sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + '")');
@@ -21654,6 +21696,11 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // The switch, taken from the modal's own canvas (the path the user has open).
     mainEl.querySelector('.at-card').fire('click', {
       target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'manual' } : null) },
+      stopPropagation() {}, preventDefault() {},
+    });
+    // The radio stages; Rellenar applies (user request 2026-11-29).
+    mainEl.querySelector('.at-card').fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-autofill]' ? { disabled: false } : null) },
       stopPropagation() {}, preventDefault() {},
     });
     await gpNextTurn();
