@@ -6443,10 +6443,26 @@
       for (var w2 = 0; w2 < rItems.length; w2++) rWt += rItems[w2].wt;
       if (differs) swaps++;
       if (risk) risks++;
+      var rowCat = (uSide || rSide).catKey;
+      var rowLayer = (uSide || rSide).layer;
+      var rowLabel = _extraLayerLabel(rowLayer, rowCat);
+      // Split accessory layers (Clothing acc = Head/Neck/Accessories): show the
+      // actual filing sub(s) instead of the generic "Accessories" label.
+      if (rowCat === 'Clothing' && rowLayer === 'acc') {
+        var _subSet = {};
+        var _allRowItems = uItems.concat(rItems);
+        for (var _si = 0; _si < _allRowItems.length; _si++) {
+          var _fs = _filingSubFor(_allRowItems[_si].item, rowCat, rowLayer);
+          if (_fs) _subSet[_fs] = true;
+        }
+        var _subs = Object.keys(_subSet);
+        if (_subs.length === 1) rowLabel = _subs[0];
+        else if (_subs.length > 1) rowLabel = _subs.sort().join(' / ');
+      }
       rows.push({
-        catKey: (uSide || rSide).catKey,
-        layer: (uSide || rSide).layer,
-        label: _extraLayerLabel((uSide || rSide).layer, (uSide || rSide).catKey),
+        catKey: rowCat,
+        layer: rowLayer,
+        label: rowLabel,
         ultraItems: uItems, recItems: rItems,
         ultraWt: uWt, recWt: rWt, delta: uWt - rWt,
         differs: differs, risk: risk,
