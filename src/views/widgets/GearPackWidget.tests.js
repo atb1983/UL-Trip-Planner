@@ -10680,26 +10680,31 @@ async function runTests() {
       },
     };
     vm.runInContext(stripEsm(mjsSrc), sbWt.sandbox);
-    // The pack on screen, so the row has a NET figure to state (the comparison
-    // this badge exists for). Overrides the published seam before the mount.
+    // The pack on screen is deliberately NOT quoted any more (user request
+    // 2026-11-29: "don't mention the gear closet's total kg"); the seam is still
+    // stubbed so the test proves the rows ignore it rather than crashing on it.
     sbWt.sandbox.window.gearPackChecklistProgress.packWeightKg = function () { return 3.9; };
-    // The pack in this fixture covers the trip, so its weight is comparable.
     sbWt.sandbox.window.gearPackChecklistProgress.mandatoryGaps = function () { return 0; };
     const slotWt = buildMockSlot();
     sbWt.sandbox.window.mountGearPackWidget(slotWt);
     const wtHtml = slotWt._innerHTML;
     t.assert((wtHtml.match(/class="gp-strat-radio-wt"/g) || []).length === 2,
       'the two engine rows quote a weight and "Your pack" does not');
-    // User request: "perhaps highlight the net weight" — the comparison against
-    // the pack on screen is a tinted badge of its own, not the last clause of a
-    // run-on sentence.
-    t.assert((wtHtml.match(/class="gp-strat-net/g) || []).length === 2
-      && /gp-strat-net--(up|down)/.test(wtHtml),
-      'each row highlights its net delta vs the pack on screen (got '
+    // Each engine row states its OWN carried weight in the badge, and nothing
+    // is measured against the pack the reader is holding (user request
+    // 2026-11-29: "don't mention the gear closet's total kg, it is not relevant").
+    t.assert((wtHtml.match(/class="gp-strat-net"/g) || []).length === 2,
+      'each engine row states its own carried weight in the badge (got '
         + (wtHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
-    t.assert(/≈ [\d.]+ kg carried · [\d.]+ kg consumables/.test(wtHtml)
-      || /≈ [\d.]+ g carried · [\d.]+ g consumables/.test(wtHtml),
-      'each quote is carry + consumables, not carry alone');
+    t.assert(wtHtml.indexOf('lighter than your pack') === -1
+      && wtHtml.indexOf('heavier than your pack') === -1,
+      'and no row is weighed against the pack on screen');
+    // The badge is the list's own carried weight (≈, because it is an estimate)
+    // and the consumables sit beside it — never carry alone, and no delta.
+    t.assert(/≈ [\d.]+ (?:kg|g) carried/.test(wtHtml)
+      && /[\d.]+ (?:kg|g) consumables/.test(wtHtml),
+      'each row states ≈ carried + consumables, not carry alone (got '
+        + (wtHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
     t.assert(wtHtml.indexOf('lighter than Recommendations') !== -1,
       'the Ultralight row states the saving at a glance (a cold trip trims the kitchen)');
     t.assert(wtHtml.indexOf('safer, more comfortable list') !== -1,
@@ -10721,7 +10726,7 @@ async function runTests() {
     const gapHtml = slotGap._innerHTML;
     t.assert(gapHtml.indexOf('lighter than your pack') === -1
       && gapHtml.indexOf('heavier than your pack') === -1,
-      'a pack that does not cover the trip is not weighed against the plans (got '
+      'a pack that does not cover the trip is not weighed against the plans either (got '
         + (gapHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
     t.assert(gapHtml.indexOf('lighter than Recommendations') !== -1,
       'but the two complete plans are still compared with each other');
