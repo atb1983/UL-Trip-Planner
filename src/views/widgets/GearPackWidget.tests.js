@@ -9573,6 +9573,36 @@ async function runTests() {
       'manual mode is named "Manual" by the trigger AND keeps its advisory sentence');
   });
 
+  await tester.group('the Autofill CTA names the list it will fill — and greys out in Manual', (t) => {
+    // User request 2026-11-29: "if the recommendation option is selected we need
+    // to say Autofill (recommendations) … or if manual the autofill becomes
+    // gray". "Autofill" alone named no list, and Manual has nothing to fill.
+    const mount = (mode) => {
+      const sb = buildSandbox({ storage: {
+        'td_gear_pack_strategy': mode,
+        'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
+      } });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return String(slot._innerHTML);
+    };
+    const btn = (html) => (/<button[^>]*data-gp-autofill="1"[^>]*>[\s\S]*?<\/button>/.exec(html) || [''])[0];
+    const rec = btn(mount('recommended'));
+    t.assert(rec.indexOf('Autofill (recommendations)') !== -1,
+      'recommended states the list the press will apply (got: ' + rec + ')');
+    t.assert(rec.indexOf('disabled') === -1 && rec.indexOf('is-off') === -1,
+      'and it stays pressable and in colour');
+    const ul = btn(mount('ultralight'));
+    t.assert(ul.indexOf('Autofill (ultralight focus)') !== -1,
+      'ultralight states its own list (got: ' + ul + ')');
+    const man = btn(mount('manual'));
+    t.assert(man.indexOf('is-off') !== -1 && /\sdisabled/.test(man),
+      'manual greys the CTA out and disables it — there is no list to fill (got: ' + man + ')');
+    t.assert(man.indexOf('Nothing to autofill') !== -1,
+      'and its accessible name says why (got: ' + man + ')');
+  });
+
   // The mode chip used to build its label from HARDCODED English literals, so it
   // rendered untranslated on a Spanish boot even though
   // `widget.gearpack.strategy.*` carries both locales. The existing assertions

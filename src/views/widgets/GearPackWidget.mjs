@@ -1879,6 +1879,36 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // rather than persisted: it is a choice waiting for the CTA press, and a
   // reload should not silently apply a list the user never confirmed.
   var _gpStagedStrategy = null;
+  // The CTA states WHICH list it fills, so a staged pick restates it in place:
+  // the menu deliberately does not re-render the card (that would close the only
+  // place the three options can be compared), and a button still naming the old
+  // list would describe a press it is not about to make. Manual has nothing to
+  // fill, so its CTA greys out and disables — including when the pack is staged
+  // back to Manual (user request 2026-11-29).
+  function _gpSyncAutofillCta(slotEl, mode) {
+    try {
+      var btn = (slotEl && slotEl.querySelector) ? slotEl.querySelector('[data-gp-autofill]') : null;
+      if (!btn) return;
+      var off = mode === 'manual';
+      var lbl = off ? _tGp('widget.gearpack.autofill.cta', 'Autofill')
+        : (mode === 'ultralight'
+          ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
+          : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)'));
+      var aria = off
+        ? _tGp('widget.gearpack.autofill.ctaManualHint', 'Nothing to autofill \u2014 Manual keeps your own list')
+        : lbl;
+      var lblEl = (btn.querySelector) ? btn.querySelector('.gp-autofill-btn-lbl') : null;
+      if (lblEl) lblEl.textContent = lbl;
+      btn.setAttribute('aria-label', aria);
+      btn.setAttribute('title', aria);
+      btn.disabled = off;
+      btn.setAttribute('aria-disabled', off ? 'true' : 'false');
+      if (btn.classList) {
+        if (off) btn.classList.add('is-off');
+        else btn.classList.remove('is-off');
+      }
+    } catch (_) { /* a harness without this node simply skips the restatement */ }
+  }
 
   function _applyPackStrategy(slotEl, props, stratKey) {
     if (stratKey === 'manual') {
@@ -8295,16 +8325,31 @@ function mountGearPackWidget(slotEl, props) {
         + '</button>';
     };
     var stratLockIco = '<span class="gp-strat-chip-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 1 1 8 0v3"></path></svg></span>';
+    // THE CTA NAMES THE LIST IT WILL FILL (user request 2026-11-29: "if the
+    // recommendation option is selected we need to say Autofill (recommendations)
+    // … or if manual the autofill becomes gray"). "Autofill" beside three
+    // selectable lists said nothing about which one the press would apply, and
+    // Manual has nothing to fill at all — so it states the list, and in Manual it
+    // greys out instead of promising a list it will not choose.
+    var afCtaOff = currentStrategy === 'manual';
+    var afCtaLbl = afCtaOff
+      ? _tGp('widget.gearpack.autofill.cta', 'Autofill')
+      : (currentStrategy === 'ultralight'
+        ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
+        : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)'));
+    var afCtaAria = afCtaOff
+      ? _tGp('widget.gearpack.autofill.ctaManualHint', 'Nothing to autofill \u2014 Manual keeps your own list')
+      : afCtaLbl;
     var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
     if (stratLocked) stratAria = _tGpFormat('widget.gearpack.strategy.chipLockedAria', 'Pack strategy locked: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1 gp-pc-row1--combined">' +
       '<div class="gp-pc-actions">'
       + '<div class="gp-plan-split">'
-      + '<button type="button" class="gp-autofill-btn" data-gp-autofill="1"'
-      + (stratLocked ? ' disabled aria-disabled="true"' : '')
-      + ' aria-label="' + _esc(_tGp('widget.gearpack.autofill.cta', 'Autofill')) + '">'
+      + '<button type="button" class="gp-autofill-btn' + (afCtaOff ? ' is-off' : '') + '" data-gp-autofill="1"'
+      + (stratLocked || afCtaOff ? ' disabled aria-disabled="true"' : '')
+      + ' aria-label="' + _esc(afCtaAria) + '" title="' + _esc(afCtaAria) + '">'
       + _gpModalIcon('svgLayers', 'gp-autofill-btn-ico')
-      + '<span>' + _esc(_tGp('widget.gearpack.autofill.cta', 'Autofill')) + '</span>'
+      + '<span class="gp-autofill-btn-lbl">' + _esc(afCtaLbl) + '</span>'
       + '</button>'
       + '<div class="gp-plan-opts">'
       + _gpStratHintHtml()
@@ -8931,6 +8976,7 @@ function mountGearPackWidget(slotEl, props) {
         // options stay comparable, the check mark moves without a re-mount, and
         // the Rellenar button is the one control that turns it into a pack.
         _gpStagedStrategy = stratKey;
+        _gpSyncAutofillCta(slotEl, stratKey);
         var afRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-strat-radio') : [];
         for (var afr = 0; afr < afRows.length; afr++) {
           var afRow = afRows[afr];
@@ -11463,6 +11509,9 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-autofill-btn:hover:not([disabled]) { border-color:rgba(192,132,252,0.85); background:rgba(168,85,247,0.34); color:#faf5ff; } ' +
       '.gp-autofill-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '.gp-autofill-btn[disabled] { opacity:0.45; cursor:not-allowed; } ' +
+      // Manual has no list to fill: the CTA greys out instead of applying the
+      // user\u2019s own pack to itself (user request 2026-11-29).
+      '.gp-autofill-btn.is-off { filter:grayscale(1); opacity:0.6; background:rgba(148,163,184,0.14); border-color:rgba(148,163,184,0.35); color:var(--text-tertiary,#94a3b8); } ' +
       '.gp-autofill-btn-ico { display:inline-flex; } ' +
       '.gp-autofill-reset { display:inline-flex; align-items:center; min-height:32px; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); color:var(--text-secondary,#94a3b8); font:800 11px/1 Inter,system-ui,sans-serif; cursor:pointer; position:relative; } ' +
       '.gp-autofill-reset--below-empty { display:flex; width:fit-content; margin:10px auto 0; } ' +
