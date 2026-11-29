@@ -99,7 +99,7 @@ function _tierWord(which) {
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
 import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
-import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA } from '/js/widgets/GearPackRender.mjs';
+import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
 import { mountGearPackAdvice, unmountGearPackAdvice } from '/js/widgets/GearAdviceWidget.mjs';
@@ -1977,11 +1977,16 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       ? parseFloat(wxCtx.nightTemp || wxCtx.tempLow || wxCtx.tempMin) : null;
     try {
       var curVal = ov.querySelector('[data-gp-cur-val]');
-      if (curVal) curVal.textContent = item._name || item.name || '';
+      if (curVal) curVal.textContent = item._displayName || item._name || item.name || '';
       var curIco = ov.querySelector('[data-gp-cur-ico]');
       if (curIco) curIco.textContent = _thumb(item);
       var curMeta = ov.querySelector('[data-gp-cur-meta]');
-      if (curMeta) curMeta.textContent = _fmtWt(_gpSourceWt) + ' \u00B7 ' + (_gpSourceSub || _gpSourceCat || 'Gear');
+      if (curMeta) {
+        var _wtLabel = (item._estWeight ? '~' : '') + _fmtWt(_gpSourceWt);
+        var _catLabelTxt = '';
+        try { _catLabelTxt = _catLabel(_gpSourceCat) || _gpSourceCat || ''; } catch (_) { _catLabelTxt = _gpSourceCat || ''; }
+        curMeta.textContent = _wtLabel + ' \u00B7 ' + (_gpSourceSub || _catLabelTxt || 'Gear');
+      }
       var selVal = ov.querySelector('[data-gp-sel-val]');
       if (selVal) { selVal.textContent = '\u2014'; selVal.className = 'gp-cc-val ph'; }
       var selMeta = ov.querySelector('[data-gp-sel-meta]');
@@ -9296,6 +9301,19 @@ function mountGearPackWidget(slotEl, props) {
       if (missSwapBtn) {
         var msName = missSwapBtn.getAttribute('data-gp-missing-swap') || '';
         var msItem = _resolveSwapSource(msName, filtered, missingItems);
+        // Enrich unmatched missing recommendations so the swap drawer shows
+        // translated name, estimated weight, and subcategory instead of raw
+        // internal data.
+        if (msItem && !msItem._closetMatch && (msItem._reason || msItem._layer)) {
+          var _msEst = Number(_typicalWeight(msItem)) || 0;
+          msItem = Object.assign({}, msItem, {
+            _displayName: _locSuggestName(msItem._name || msItem.name),
+            weight: (Number(msItem.weight) > 0 ? Number(msItem.weight) : _msEst),
+            _estWeight: !(Number(msItem.weight) > 0) && _msEst > 0,
+            category: _catOfItem(msItem) || msItem.category || 'Essentials',
+            subcategory: _subCaption(msItem) || msItem.subcategory || ''
+          });
+        }
         // The swap button lives INSIDE the item-details popover — close it
         // before the drawer opens (user: swap must hide the item details).
         _closeDetailPopovers(slotEl);
@@ -9603,6 +9621,16 @@ function mountGearPackWidget(slotEl, props) {
         if (msName) {
           var msItem = _resolveSwapSource(msName, filtered, missingItems)
             || { _name: msName, name: msName, category: 'Clothing' };
+          if (msItem && !msItem._closetMatch && (msItem._reason || msItem._layer)) {
+            var _msEst2 = Number(_typicalWeight(msItem)) || 0;
+            msItem = Object.assign({}, msItem, {
+              _displayName: _locSuggestName(msItem._name || msItem.name),
+              weight: (Number(msItem.weight) > 0 ? Number(msItem.weight) : _msEst2),
+              _estWeight: !(Number(msItem.weight) > 0) && _msEst2 > 0,
+              category: _catOfItem(msItem) || msItem.category || 'Essentials',
+              subcategory: _subCaption(msItem) || msItem.subcategory || ''
+            });
+          }
           // Swap inside the item-details popover — close it first (user).
           _closeDetailPopovers(slotEl);
           _openSwapDrawer(slotEl, msItem, filtered, wxCtx);
