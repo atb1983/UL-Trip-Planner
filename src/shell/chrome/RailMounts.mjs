@@ -1101,9 +1101,20 @@ function globalMountRail(container) {
       });
       groups.sort(function (a, b) { return a.firstPriority - b.firstPriority; });
       return groups.map(function (group) {
+        const slug = _railCatSlug(group.category);
         const label = escapeRailText(_railCatLabel(group.category));
-        const heading = '<li class="rail-section-label" role="presentation" aria-hidden="true"><span class="rail-section-label-text" data-i18n="sidebar.cat.' + _railCatSlug(group.category) + '">' + label + '</span></li>';
-        return heading + group.tabs.map(tabHtmlFor).join('');
+        const hasOverflow = group.tabs.some(function (t) { return !!(t && t.id && _overflowIds[t.id]); });
+        var heading;
+        if (hasOverflow) {
+          heading = '<li class="rail-section-label rail-section-label--collapsible" data-rail-group="' + escapeRailText(slug) + '">'
+            + '<button type="button" class="rail-section-toggle" aria-expanded="true">'
+            + '<span class="rail-section-label-text" data-i18n="sidebar.cat.' + escapeRailText(slug) + '">' + label + '</span>'
+            + '<span class="rail-section-chevron" aria-hidden="true"></span>'
+            + '</button></li>';
+        } else {
+          heading = '<li class="rail-section-label" role="presentation" aria-hidden="true"><span class="rail-section-label-text" data-i18n="sidebar.cat.' + escapeRailText(slug) + '">' + label + '</span></li>';
+        }
+        return heading + group.tabs.map(function (tab) { return tabHtmlFor(tab, { groupSlug: slug }); }).join('');
       }).join('');
     };
 
@@ -1210,6 +1221,7 @@ function globalMountRail(container) {
     // Preferences now carries a concise subtext like other footer tabs.
     const tabHtmlFor = (tab, opts) => {
       const footerSlot = !!(opts && opts.footerSlot);
+      const groupSlug = opts && opts.groupSlug ? String(opts.groupSlug) : '';
       const subtext = (footerSlot && tab.id !== 'preferences') ? '' : _railSubtext(tab.id, tab.subtext || railSubtextByTab.get(tab.id) || '');
       const labelHtml = escapeRailText(_railTabLabel(tab));
       const subtextHtml = escapeRailText(subtext);
@@ -1219,8 +1231,9 @@ function globalMountRail(container) {
       const sepHtml = tab.separator
         ? '<li class="rail-separator" role="separator" aria-orientation="horizontal"></li>'
         : '';
+      const groupAttr = groupSlug ? ' data-rail-group="' + escapeRailText(groupSlug) + '"' : '';
       return sepHtml + `
-    <li${_overflowAttr(tab.id)}>
+    <li${_overflowAttr(tab.id)}${groupAttr}>
       <button
         type="button"
         role="tab"
@@ -1452,6 +1465,22 @@ function globalMountRail(container) {
     // Do not allow stale markup from an older bundle or another rail helper
     // to reintroduce native title tooltips over compact-mode icons.
     removeRailTabTooltips(container);
+
+    // Collapsible rail section groups: toggle overflow items visibility.
+    container.querySelectorAll('.rail-section-toggle').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var li = btn.closest('.rail-section-label');
+        var slug = li && li.getAttribute('data-rail-group');
+        if (!slug) return;
+        var expanded = btn.getAttribute('aria-expanded') !== 'false';
+        var next = !expanded;
+        btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+        if (li) li.classList.toggle('is-collapsed', !next);
+        container.querySelectorAll('li[data-rail-group="' + slug + '"][data-rail-overflow="1"]').forEach(function (item) {
+          item.classList.toggle('rail-group-collapsed', !next);
+        });
+      });
+    });
 
     // Wire click handlers — different per mode.
     if (isDashboard) {
