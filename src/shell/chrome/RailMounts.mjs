@@ -1109,6 +1109,7 @@ function globalMountRail(container) {
           heading = '<li class="rail-section-label rail-section-label--collapsible" data-rail-group="' + escapeRailText(slug) + '">'
             + '<button type="button" class="rail-section-toggle" aria-expanded="true">'
             + '<span class="rail-section-label-text" data-i18n="sidebar.cat.' + escapeRailText(slug) + '">' + label + '</span>'
+            + '<span class="rail-section-line" aria-hidden="true"></span>'
             + '<span class="rail-section-chevron" aria-hidden="true"></span>'
             + '</button></li>';
         } else {

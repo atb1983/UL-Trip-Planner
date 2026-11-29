@@ -902,6 +902,11 @@
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='black' d='M6.7 8.7a1 1 0 0 1 1.4 0L12 12.6l3.9-3.9a1 1 0 1 1 1.4 1.4l-4.6 4.6a1 1 0 0 1-1.4 0L6.7 10.1a1 1 0 0 1 0-1.4Z'/%3E%3C/svg%3E") center / contain no-repeat;
     transition: transform 160ms ease;
   }
+  #shell-rail .rail-section-line {
+    height: 1px;
+    flex: 1 1 auto;
+    background: linear-gradient(90deg, rgba(85, 224, 177, .32), rgba(56, 189, 248, .08), transparent);
+  }
   #shell-rail .rail-section-label.is-collapsed .rail-section-chevron {
     transform: rotate(-90deg);
   }
@@ -921,7 +926,8 @@
     font-size: 9px;
     letter-spacing: 1.35px;
   }
-  #shell.sidebar-labels #shell-rail .rail-section-label::after {
+  #shell.sidebar-labels #shell-rail .rail-section-label::after,
+  #shell.sidebar-labels #shell-rail .rail-section-line {
     background: linear-gradient(90deg, rgba(148, 163, 184, .2), rgba(85, 224, 177, .18), transparent);
   }
   #shell.sidebar-labels #shell-rail .rail-section-divider {
