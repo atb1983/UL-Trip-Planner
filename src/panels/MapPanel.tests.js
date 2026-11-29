@@ -6035,11 +6035,11 @@ async function runTests() {
     're-adding a POI of that type comes back VISIBLE (no stale hidden bucket)');
   t.assert(drawnLats().indexOf('40.5') !== -1, '...and its pin is drawn');
 
-  // ── DRAG TO MOVE A STOP (user request 2026-11-29) ─────────────────────────
-  // The marker IS the stop, so dragging it changes that stop's coordinates and
-  // commits through the same path every other stop edit uses. A route-TAGGED
-  // POI is excluded: its position belongs to the saved place, which is keyed by
-  // id in the POI store and cannot be addressed by a waypoint index.
+  // ── DRAG TO MOVE A WAYPOINT (user request 2026-11-29) ─────────────────────
+  // The marker IS the waypoint, so dragging it changes that point's coordinates
+  // and commits through the same path every other stop edit uses. EVERY waypoint
+  // marker the group draws is draggable, including a POI-tagged one: its type is
+  // a category tag on this route's waypoint, not a saved-place record.
   {
     filterDrawn.length = 0;
     var dragSetup = makeFilterWindow([], [
@@ -6057,8 +6057,8 @@ async function runTests() {
       'a routing stop\u2019s marker is draggable\u2026');
     t.assert(destMarker && destMarker.dragging && destMarker.dragging.enabled === true,
       '\u2026as is every routing stop, not just the first');
-    t.assert(poiMarker && !(poiMarker.dragging && poiMarker.dragging.enabled),
-      '\u2026while a route-tagged POI\u2019s marker stays put (its place is owned by the POI store)');
+    t.assert(poiMarker && poiMarker.dragging && poiMarker.dragging.enabled === true,
+      '\u2026including a POI-tagged waypoint (the tag is a category on this stop, not a saved place)');
     // Leaflet hands the marker as `this` and reads the final point off
     // getLatLng(), so the drop is driven the same way here.
     originMarker.getLatLng = function () { return { lat: 42.25, lng: -5.5 }; };
@@ -6068,6 +6068,13 @@ async function runTests() {
     t.equal(movedWps[0].lon, -5.5, '\u2026and its new longitude');
     t.equal(movedWps[1].lat, 41.3, 'the other stops keep their coordinates');
     t.assert(!('elev' in movedWps[0]), 'the cached elevation is dropped for the new spot');
+    // The same drag path on a POI-tagged waypoint: the coordinates move, and no
+    // route recalculation is queued for a point outside the routing subset.
+    poiMarker.getLatLng = function () { return { lat: 43.5, lng: -6.5 }; };
+    poiMarker._handlers.dragend.call(poiMarker);
+    var afterPoiDrag = dragSetup.win.MapPanel.getWaypoints();
+    t.equal(afterPoiDrag[1].lat, 43.5, 'a POI-tagged waypoint drags to its new latitude too');
+    t.equal(afterPoiDrag[0].lat, 42.25, '...leaving the stop already moved where it was dropped');
     dragSetup.win.MapPanel.unmount();
   }
 
