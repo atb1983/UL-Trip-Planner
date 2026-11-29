@@ -1693,6 +1693,20 @@
   box-sizing: border-box; padding: 10px;
 }
 .mp-poi-type-popover .mp-wp-type-picker-label { padding: 0 2px 2px; }
+/* The floating hosts render the catalogue DIRECTLY and scroll it themselves
+   (user report 2026-11-29). They used to carry a second, absolutely-positioned
+   popover inside, and `.mp-wp-ctx-popover`'s `overflow: hidden` clipped it to
+   a sliver — the list showed a few pixels tall and the custom-type row was
+   invisible. The two-class selector outranks the `.mp-wp-ctx-popover` rule
+   above whatever order the two land in. */
+.mp-wp-ctx-popover.mp-poi-type-popover,
+.mp-wp-type-submenu {
+  min-width: 272px;
+  max-height: min(70vh, 460px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .mp-wp-type-back { color: var(--text-secondary, #cbd5e1); }
 
 /* DEV badge on dev-only menu items (e.g. 📍 GPS trail — user request):
