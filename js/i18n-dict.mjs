@@ -512,6 +512,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'sponsorSlideshow.empty': 'No active sponsors yet.',
     'sponsorSlideshow.prev': 'Previous slide',
     'sponsorSlideshow.next': 'Next slide',
+    'sponsor.item.hyperlite-ultamid-2.category': 'Shelter',
+    'sponsor.item.hyperlite-ultamid-2.why': 'Bombproof pyramid architecture designed to shrug off severe alpine winds and heavy snow loads while remaining sub-kilo.',
+    'sponsor.item.therm-a-rest-xlite.category': 'Sleep',
+    'sponsor.item.therm-a-rest-xlite.why': 'The gold standard in ultralight sleep systems: 83% quieter than previous iterations with a 4.5 R-value at just 354 grams.',
+    'sponsor.item.senchi-alpha-60-hoodie.category': 'Active Insulation',
+    'sponsor.item.senchi-alpha-60-hoodie.why': 'Maximum warmth-to-weight loft that dumps sweat instantly on uphill climbs and pairs under a wind shell for static warmth.',
+    'sponsor.item.msr-pocketrocket-deluxe.category': 'Cookware',
+    'sponsor.item.msr-pocketrocket-deluxe.why': 'Pressure-regulated burner maintains rapid boil times in cold weather and low fuel canisters with a push-start piezo igniter.',
+    'sponsor.item.zpacks-plex-sol.category': 'Shelter',
+    'sponsor.item.zpacks-plex-sol.why': 'Single-trekking-pole pitch shelter weighing barely half a kilogram. Uncompromising weather protection for thru-hikers.',
     // Phase 107 PR-N: shared FloatingWidget component (src/components/FloatingWidget.html).
     // Generic pin/unpin tooltip strings — reusable by any floating widget
     // that includes FloatingWidget. Mirrored in the `es` block below.
@@ -13917,6 +13927,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'sponsorSlideshow.empty': 'A\u00fan no hay patrocinadores activos.',
     'sponsorSlideshow.prev': 'Diapositiva anterior',
     'sponsorSlideshow.next': 'Diapositiva siguiente',
+    'sponsor.item.hyperlite-ultamid-2.category': 'Refugio',
+    'sponsor.item.hyperlite-ultamid-2.why': 'Arquitectura piramidal a prueba de todo, diseñada para resistir vientos alpinos severos y cargas de nieve intensa con menos de un kilo.',
+    'sponsor.item.therm-a-rest-xlite.category': 'Sueño',
+    'sponsor.item.therm-a-rest-xlite.why': 'El estándar de oro en sistemas de descanso ultraligeros: 83 % más silenciosa que las versiones anteriores, con R-valor 4.5 y solo 354 gramos.',
+    'sponsor.item.senchi-alpha-60-hoodie.category': 'Aislamiento activo',
+    'sponsor.item.senchi-alpha-60-hoodie.why': 'Máxima calidez por peso que expulsa el sudor al instante en subidas y se combina bajo una capa cortaviento para mantener calor en reposo.',
+    'sponsor.item.msr-pocketrocket-deluxe.category': 'Cocina',
+    'sponsor.item.msr-pocketrocket-deluxe.why': 'Quemador con presión regulada que mantiene tiempos de hervor rápidos con frío o cartuchos bajos, con encendido piezoeléctrico.',
+    'sponsor.item.zpacks-plex-sol.category': 'Refugio',
+    'sponsor.item.zpacks-plex-sol.why': 'Refugio que se monta con un solo bastón de trekking y pesa apenas medio kilo. Protección meteorológica sin concesiones para thru-hikers.',
     // Phase 107 PR-N: Spanish translations for the 2 floatingWidget
     // keys above. Calibrated against the existing sponsorSlideshow.*
     // es voice (informal tú, brief).
