@@ -8287,10 +8287,15 @@ function mountGearPackWidget(slotEl, props) {
     // selectable lists said nothing about which one the press would apply, and
     // Manual has nothing to fill at all — so it states the list, and in Manual it
     // greys out instead of promising a list it will not choose.
-    var afCtaOff = currentStrategy === 'manual';
+    // …and it names the STAGED pick when one is waiting: the press applies
+    // `_gpStagedStrategy || currentStrategy`, so a render that read only the
+    // applied mode would name a list the button is not about to use the moment a
+    // tick re-mounts the card mid-choice.
+    var afTargetMode = _gpStagedStrategy || currentStrategy;
+    var afCtaOff = afTargetMode === 'manual';
     var afCtaLbl = afCtaOff
       ? _tGp('widget.gearpack.autofill.cta', 'Autofill')
-      : (currentStrategy === 'ultralight'
+      : (afTargetMode === 'ultralight'
         ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
         : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)'));
     var afCtaAria = afCtaOff
@@ -9390,7 +9395,13 @@ function mountGearPackWidget(slotEl, props) {
         if (groupEl) {
           groupEl.classList.toggle('gp-collapsed');
           var chev = groupEl.querySelector('.gp-chevron');
-          if (chev) chev.classList.toggle('gp-chev-open', !groupEl.classList.contains('gp-collapsed'));
+          if (chev) {
+            var collapsedNow = groupEl.classList.contains('gp-collapsed');
+            chev.classList.toggle('gp-chev-open', !collapsedNow);
+            // The disclosure state goes to the button that owns it, so a screen
+            // reader hears "collapsed" instead of silence.
+            if (chev.setAttribute) chev.setAttribute('aria-expanded', collapsedNow ? 'false' : 'true');
+          }
         }
         return;
       }
@@ -12015,6 +12026,10 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-pack-btn { font-family:inherit; line-height:1.1; font-size:11px; font-weight:750; letter-spacing:0.3px; padding:5px 9px; min-height:28px; border-radius:6px; background:rgba(255,255,255,0.04); color:var(--text-secondary,#94a3b8); cursor:pointer; border:1px solid rgba(255,255,255,0.08); transition:all 0.15s ease; } ' +
       '.gp-pack-btn:hover { background:rgba(16,185,129,0.14); color:var(--success,#10b981); border-color:rgba(16,185,129,0.35); } ' +
       '.gp-chevron { font-size:8px; color:var(--text-tertiary,#64748b); transition:transform 0.2s ease; display:inline-block; } ' +
+      // The chevron is a real button now; it keeps the glyph's size and colour
+      // and adds the hit area a disclosure control needs.
+      '.gp-chevron-btn { background:none; border:0; padding:0; width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex:0 0 auto; } ' +
+      '.gp-chevron-btn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; border-radius:6px; } ' +
       '.gp-chevron.gp-chev-open { transform:rotate(90deg); } ' +
       '.gp-group.gp-collapsed .gp-chevron { transform:rotate(0deg); } ' +
       '.gp-group-body { padding:2px 0; } ' +
@@ -12266,7 +12281,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-worn-toggle:focus-visible, .gp-pack-btn:focus-visible, .gp-add-icon:focus-visible, .gp-weight:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       // Touch targets: the row is 44px tall, so the inline controls reach 44px
       // only on a coarse pointer instead of inflating every desktop row.
-      '@media (pointer:coarse) { .gp-worn-toggle, .gp-pack-btn, .gp-add-icon, .gp-weight { min-height:44px; } .gp-add-icon { width:44px; height:44px; } } ' +
+      '@media (pointer:coarse) { .gp-worn-toggle, .gp-pack-btn, .gp-add-icon, .gp-weight { min-height:44px; } .gp-add-icon, .gp-chevron-btn { width:44px; height:44px; } } ' +
       '.gp-ui-ico{display:inline-flex;align-items:center;justify-content:center;vertical-align:-0.125em;} .gp-ui-ico .ul-ico-svg,.gp-add-icon .ul-ico-svg,.gp-pack-btn .ul-ico-svg,.gp-qa-rel .ul-ico-svg,.gp-qa-panel .ul-ico-svg,.gp-qa-icon .ul-ico-svg,.gp-qa-clear .ul-ico-svg,.gp-worn-toggle .ul-ico-svg,.gp-bp-chip .ic .ul-ico-svg{width:1em;height:1em;} .gp-pack-btn,.gp-qa-rel,.gp-qa-panel{display:inline-flex;align-items:center;gap:6px;} .gp-worn-toggle{display:inline-flex;align-items:center;gap:4px;} .gp-bp-chip .ic{display:inline-flex;align-items:center;} ' +
       '.gp-add-icon:hover { color:var(--accent,#06b6d4); background:rgba(6,182,212,0.08); } ' +
       // Shared gear swap drawer styles (GearSwapDialog.mjs) — the SAME

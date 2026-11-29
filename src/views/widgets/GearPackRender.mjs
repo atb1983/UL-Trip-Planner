@@ -2197,7 +2197,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
             // A real button, not `span role="button"` with no tabindex: the audit
             // found the add control unreachable from the Tab key.
             '<button type="button" class="gp-add-icon" data-gp-focus-qa title="' + _esc(_gprT('widget.gearpack.addItem','Add item')) + '" aria-label="' + _esc(_gprT('widget.gearpack.addItemTo','Add item to {name}').replace('{name}', catLabel)) + '"><span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5v14"></path><path d="M5 12h14"></path></svg>' + '</span></button>' +
-            '<span class="gp-chevron gp-chev-open">&#9654;</span>' +
+            // A REAL DISCLOSURE CONTROL (user request 2026-11-29: "keep improving
+            // the gear checklist"). The header collapses a category on click, but
+            // only with a mouse: the chevron was a decorative span, so nothing was
+            // focusable and nothing announced the state. The chevron is the button
+            // now — the header keeps its click for the pointer path — and the
+            // handler mirrors the state into `aria-expanded`.
+            '<button type="button" class="gp-chevron gp-chevron-btn gp-chev-open" aria-expanded="true" aria-label="' + _esc(_gprT('widget.gearpack.toggleCatAria', 'Show or hide {name}').replace('{name}', catLabel)) + '">&#9654;</button>' +
           '</div>' +
         '</div>' +
         '<div class="gp-group-body">';
@@ -2679,7 +2685,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // `data-gp-cb-pack`): a `role="checkbox"` with no accessible name is an
           // unnamed control to a screen reader, and this row shipped one on
           // every pack item.
-          '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc(_gprT('widget.gearpack.packAria', 'Pack {name}').replace('{name}', String(gDispName == null ? '' : gDispName))) + '">' +
+          // THE NAME STATES THE ACTION THE PRESS TAKES (checked row → "Unpack"):
+          // a checkbox announced as "Pack X" while it is already ticked asked a
+          // screen-reader user for the opposite of what the press does.
+          '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc((isPacked
+            ? _gprT('widget.gearpack.unpackAria', 'Unpack {name}')
+            : _gprT('widget.gearpack.packAria', 'Pack {name}')).replace('{name}', String(gDispName == null ? '' : gDispName))) + '">' +
             (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
           '</div>' +
           '<div class="gp-info">' +
@@ -2695,7 +2706,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // names the planner as the place that changes it: no plan row carries a
           // stepper any more, so the cell must never promise one.
           (g._derivedHydration
-            ? '<span class="gp-weight gp-weight--plan" title="' + _esc(_tt('widget.gearpack.planWeightTipPlanner', 'Set by your Hydration & Nutrition plan — change the amount in the meal planner')) + '">' + wtStr + '</span>'
+            // …and it is FOCUSABLE: the sentence that names the owner was a
+            // `title` only, so touch and keyboard users were told the number was
+            // editable by them (or not at all). A plan figure is a statement, not
+            // a control, but its explanation has to be reachable.
+            ? '<span class="gp-weight gp-weight--plan" tabindex="0" title="' + _esc(_tt('widget.gearpack.planWeightTipPlanner', 'Set by your Hydration & Nutrition plan — change the amount in the meal planner')) + '" aria-label="' + _esc(_tt('widget.gearpack.planWeightTipPlanner', 'Set by your Hydration & Nutrition plan — change the amount in the meal planner')) + '">' + wtStr + '</span>'
             // A REAL BUTTON (user request 2026-11-29: the audit found the weight
             // picker was a `<span>` — mouse-only). Styled as the same dashed
             // figure, so the row looks unchanged.
