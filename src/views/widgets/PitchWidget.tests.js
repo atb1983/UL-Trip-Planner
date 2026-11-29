@@ -212,6 +212,14 @@ async function runTests() {
       'no schedule → no claim about which nights camp');
     t.assert(/class="pw-lift-info"/.test(derived) === false,
       'no schedule → no lift/departure claim');
+
+    // ONE LIFT BOX, NOT TWO (user request 2026-11-29: "remove unnecesary
+    // stuff"). A break-camp day used to render `pw-lift-info` AND the older
+    // mini "Break camp" box, both naming the same departure time.
+    t.assert((secondNight.match(/class="pw-lift-info"/g) || []).length === 1,
+      'a break-camp day states its departure once');
+    t.assert(secondNight.indexOf('pw-mini-box') === -1,
+      'and the duplicate mini box is gone');
   });
 
   await tester.group('mount renders pitch card markup', (t) => {
@@ -225,6 +233,20 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('class="widget pitch-widget"') !== -1, 'renders widget container');
     t.assert(slot._innerHTML.indexOf('Pitch Guide') !== -1, 'renders title');
     t.assert(slot._innerHTML.indexOf('pw-score-ring') !== -1, 'renders score ring');
+    // SIMPLER CARD (user request 2026-11-29: "make it simpler and more visually
+    // appealing, remove unnecesary stuff"): the tent glyph lives in the header
+    // and the mini preview only — not again beside the sentence, nor on both
+    // buttons — and the card carries ONE accent action.
+    t.assert(slot._innerHTML.indexOf('pw-pitch-ico') === -1,
+      'the orientation sentence carries no repeated tent glyph');
+    t.assert(/pw-actions[\s\S]{0,400}<\/div>/.test(slot._innerHTML)
+      && /pw-actions[\s\S]{0,300}<\/div>/.test(slot._innerHTML)
+      && !/pw-actions[\s\S]{0,300}<svg/.test(slot._innerHTML),
+      'the action row is words only');
+    t.assert(/class="pw-actions"/.test(slot._innerHTML)
+      && /id="pwBtnFullGuide"/.test(slot._innerHTML)
+      && /pw-btn-full/.test(slot._innerHTML),
+      'a camp day offers the guide as the single accent action');
   });
 
   await tester.group('clicking the widget opens the full Pitch Guide in a right-side subpanel overlay', (t) => {
