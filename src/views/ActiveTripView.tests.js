@@ -5329,6 +5329,14 @@ tester.group('Group 17-B — overview sections use the canonical hide/show toggl
   tester.assertContains(sg, 'id="ov-secondary-head" role="button" tabindex="0" aria-controls="ov-secondary-section" aria-expanded="true"', 'secondary head defaults to aria-expanded=true (expanded by default for new users)');
   tester.assertContains(sg, 'class="ov-chevron"', 'secondary head has chevron affordance');
   tester.assertContains(sg, 'class="ov-section"', 'secondary section has wrapper class');
+  // The section's NAME is translated (user report 2026-11-29: the Spanish UI
+  // kept reading "Everything Else" over two already-translated controls). The
+  // heading names itself through the shared key, and the icon rides BESIDE that
+  // span because the walker writes its textContent.
+  tester.assertContains(sg, 'data-i18n="dashboard.section.everythingElse"',
+    'the secondary section label is translated, not hardcoded English');
+  tester.assert(/class="ic" aria-hidden="true">\uD83D\uDCCB<\/span> <span data-i18n="dashboard\.section\.everythingElse"/.test(sg),
+    'and its icon is a sibling of the translated span, never inside it');
   tester.assertContains(ct, 'class="ov-section"', 'focus section has wrapper class');
 });
 
