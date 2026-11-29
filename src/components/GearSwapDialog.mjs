@@ -67,10 +67,10 @@
     var showPacked = o.chips !== false && o.packedChip !== false;
     var filterChips = '';
     if (showCat) {
-      filterChips += '<button type="button" class="gp-chip on" data-gp-chip-cat=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> ' + escHtml(t('widget.gearSwap.chipSameSubcategory', 'Same Subcategory')) + '</button>';
+      filterChips += '<button type="button" class="gp-chip on" data-gp-chip-cat=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="5"></circle><circle cx="12" cy="12" r="1.5"></circle></svg></span> <span class="gp-chip-lbl">' + escHtml(t('widget.gearSwap.chipSameSubcategory', 'Same Subcategory')) + '</span></button>';
     }
     if (showPacked) {
-      filterChips += '<button type="button" class="gp-chip" data-gp-chip-packed=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></span> ' + escHtml(t('widget.gearSwap.chipShowPacked', 'Show Already-Packed')) + '</button>';
+      filterChips += '<button type="button" class="gp-chip" data-gp-chip-packed=""><span class="gp-ui-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg></span> <span class="gp-chip-lbl">' + escHtml(t('widget.gearSwap.chipShowPacked', 'Show Already-Packed')) + '</span></button>';
     }
     var filtersRow = filterChips
       ? '<div class="gp-search-filters">' + filterChips + '</div>'
@@ -237,7 +237,25 @@
       '.gp-swap-overlay .gp-btn.cancel:hover { background:rgba(255,255,255,0.12); color:var(--text-primary,#f8fafc); } ' +
       '.gp-swap-overlay .gp-btn.primary { background:linear-gradient(135deg,#10b981,#059669); border-color:rgba(16,185,129,0.6); color:#fff; box-shadow:0 0 20px rgba(16,185,129,0.35); } ' +
       '.gp-swap-overlay .gp-btn.primary:hover { transform:translateY(-1px); box-shadow:0 0 26px rgba(16,185,129,0.5); } ' +
-      '.gp-swap-overlay .gp-btn.primary:disabled { opacity:0.4; cursor:not-allowed; transform:none; box-shadow:none; } ';
+      '.gp-swap-overlay .gp-btn.primary:disabled { opacity:0.4; cursor:not-allowed; transform:none; box-shadow:none; } ' +
+      // ── Search + pills read as ONE control ─────────────────────────────
+      // The chips were a second, free-floating row under the field (user
+      // report 2026-11-29: "the pills should be more integrated with the
+      // search"). They now sit at the field's right edge as one segmented
+      // group — same 42px height and 12px radius as the input — so the panel
+      // reads as a single search bar that also carries its two switches.
+      // Only a genuinely narrow dialog wraps them onto their own line, where
+      // they share the full width instead of shrinking into unreadable pills.
+      '.gp-swap-overlay .gp-search-row { flex-wrap:nowrap; gap:8px; align-items:center; } ' +
+      '.gp-swap-overlay .gp-search-wrap { flex:1 1 auto; min-width:0; } ' +
+      '.gp-swap-overlay .gp-search-filters { margin-left:0; flex:0 0 auto; flex-wrap:nowrap; gap:0; border:1px solid rgba(255,255,255,0.12); border-radius:12px; overflow:hidden; background:rgba(255,255,255,0.03); } ' +
+      '.gp-swap-overlay .gp-chip { height:42px; margin:0; border:0; border-radius:0; background:transparent; padding:0 14px; font-size:10.5px; justify-content:center; } ' +
+      '.gp-swap-overlay .gp-chip + .gp-chip { border-left:1px solid rgba(255,255,255,0.1); } ' +
+      '.gp-swap-overlay .gp-chip:hover { background:rgba(255,255,255,0.07); color:var(--text-primary,#f8fafc); } ' +
+      '.gp-swap-overlay .gp-chip.on { background:rgba(6,182,212,0.16); color:#22d3ee; box-shadow:inset 0 0 0 1px rgba(6,182,212,0.4); } ' +
+      '.gp-swap-overlay .gp-chip-lbl { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '@media (max-width:560px) { .gp-swap-overlay .gp-search-row { flex-wrap:wrap; } .gp-swap-overlay .gp-search-filters { flex:1 1 100%; } .gp-swap-overlay .gp-chip { flex:1 1 auto; } } ' +
+      '.gp-swap-overlay .gp-chip:focus-visible { outline:2px solid #06b6d4; outline-offset:-2px; } ';
   }
 
   /** Hold the page still while a modal drawer is open.

@@ -9993,6 +9993,23 @@ async function runTests() {
       'chip label is Same Subcategory');
   });
 
+  await tester.group('Search field and its pills read as ONE control', (t) => {
+    // User report (2026-11-29): the chips floated on a second row under the
+    // input and read as unrelated controls. They are now a segmented group at
+    // the field's right edge, same height as the input, and only a genuinely
+    // narrow dialog lets them wrap (where they take the full width).
+    const swapCss = fs.readFileSync(path.join(__dirname, '..', '..', 'components', 'GearSwapDialog.mjs'), 'utf8');
+    t.assert(/\.gp-search-row \{ flex-wrap:nowrap;/.test(swapCss),
+      'the search row holds one line instead of wrapping the chips below');
+    t.assert(/\.gp-search-filters \{ margin-left:0; flex:0 0 auto; flex-wrap:nowrap;/.test(swapCss)
+      && /\.gp-chip \{ height:42px;/.test(swapCss),
+      'the pills are a fixed segmented block matching the input\u2019s 42px height');
+    t.assert(/\@media \(max-width:560px\) \{ \.gp-swap-overlay \.gp-search-row \{ flex-wrap:wrap; \}/.test(swapCss),
+      'only a narrow dialog wraps them, and then across the full width');
+    t.assert(/<span class="gp-chip-lbl">/.test(swapCss),
+      'each pill keeps its label in its own span (ellipsis without losing the name)');
+  });
+
   await tester.group('Category sort orders the shelf AND the division inside it', (t) => {
     // User report (2026-11-29): clicking the Category header only compared the
     // category, so rows of one shelf were left in name order and the divisions
