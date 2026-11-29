@@ -8842,7 +8842,6 @@ function mountGearPackWidget(slotEl, props) {
         if (afBar.disabled) return;
         if (e.stopPropagation) e.stopPropagation();
         var afTarget = _gpStagedStrategy || currentStrategy;
-        _gpStagedStrategy = null;
         // THE PICK IS THE MODE FROM HERE ON. The radio is STAGED and this bar is
         // what turns it into the pack — but this path once never wrote the mode
         // key, so the list changed while the next mount read the old mode and
@@ -8850,6 +8849,10 @@ function mountGearPackWidget(slotEl, props) {
         // Same write the auto-apply path makes, so the chip, the menu and the
         // next mount agree on the option chosen.
         var afApply = function () {
+          // The staged pick is spent by APPLYING, not by asking: clearing it on the
+          // press meant a Cancel threw the stage away while the chip and CTA kept
+          // naming a list the next press would no longer use.
+          _gpStagedStrategy = null;
           try { _setGearMode(afTarget); } catch (_) {}
           _applyPackStrategy(slotEl, props, afTarget);
         };

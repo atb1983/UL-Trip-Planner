@@ -5342,6 +5342,23 @@ async function runTests() {
     t.assert(filled.sb.storage['td_gear_pack_strategy'] === 'recommended',
       'confirming applies the staged list');
 
+    // Cancel keeps the stage: the CTA still names the list it last named, so the
+    // next press must offer THAT list again rather than the applied one.
+    const staged = mount({ 'Puffy Jacket': true });
+    staged.slot._card.fire('click', {
+      stopPropagation() {},
+      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'ultralight' } : null) },
+    });
+    pressBar(staged.slot);
+    t.assert(staged.dialogs.length === 1, 'the staged pack still asks first');
+    (staged.dialogs[0].onCancel || function () {})();
+    t.assert(staged.sb.storage['td_gear_pack_strategy'] === 'manual',
+      'Cancel writes nothing');
+    pressBar(staged.slot);
+    t.assert(staged.dialogs.length === 2, 'a second press asks again rather than applying silently');
+    t.assert(String((staged.dialogs[1] || {}).body || '').indexOf('Ultralight focus') !== -1,
+      'and it still names the staged list the CTA shows (got: ' + (staged.dialogs[1] || {}).body + ')');
+
     // An EMPTY checklist has nothing to lose, so it never asks.
     const empty = mount({});
     pressBar(empty.slot);
