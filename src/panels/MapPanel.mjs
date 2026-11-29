@@ -4559,6 +4559,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     var lon = Number(latlng.lng);
     if (!isFinite(lat) || !isFinite(lon)) return false;
     if (Math.abs(lat - wp.lat) < 1e-9 && Math.abs(lon - wp.lon) < 1e-9) return true;
+    var wasRouting = _isRoutingWaypoint(wp);
     wp.lat = lat;
     wp.lon = lon;
     delete wp.elev;
@@ -4567,12 +4568,22 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _renderWaypointList();
       _updateStats();
     }
+    // Both marker groups: the waypoint chips, and the POI pins whose position
+    // is derived from these same coordinates (a typed stop appears in both
+    // lists). Deferred a tick so the marker being dragged is not torn out of
+    // the map while Leaflet is still unwinding its own drag handler.
     if (typeof setTimeout === 'function') {
-      setTimeout(function () { if (_slotEl) _renderWaypointMarkers(); }, 0);
+      setTimeout(function () {
+        if (_slotEl) { _renderWaypointMarkers(); _renderPoiMarkers(); }
+      }, 0);
     } else if (_slotEl) {
       _renderWaypointMarkers();
+      _renderPoiMarkers();
     }
-    if (_routingSlots(_panelState.waypoints).length >= 2) _scheduleAutoRoute();
+    // Only a stop INSIDE the routing subset changes the calculated route; a
+    // POI-tagged waypoint sits outside it (see _isRoutingWaypoint), so moving
+    // one must not fire a recalculation it cannot belong to.
+    if (wasRouting && _routingSlots(_panelState.waypoints).length >= 2) _scheduleAutoRoute();
     // A drag is invisible to assistive tech: the same live region the keyboard
     // reorder announces into says where this stop landed.
     var live = _slotEl ? _slotEl.querySelector('#mp-stops-status') : null;
@@ -4725,17 +4736,17 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     }
     group.addTo(mi);
     mi._mpWpGroup = group;
-    // DRAG TO MOVE A STOP (user request 2026-11-29). Enabled after the group is
-    // on the map, because Leaflet only builds `marker.dragging` when the marker
-    // is added to one. Only ROUTING stops qualify: a route-tagged POI's position
-    // belongs to the saved place, whose owner is the POI store keyed by id — a
-    // list index cannot address that place, so dragging it would move the route
-    // and leave the place where it was. Read-only and condensed surfaces never
-    // enable it at all.
+    // DRAG TO MOVE A WAYPOINT (user request 2026-11-29). Enabled after the group
+    // is on the map, because Leaflet only builds `marker.dragging` when the
+    // marker is added to one. EVERY marker this group draws is draggable — a
+    // typed stop's point type is a category tag on THIS route's waypoint, not a
+    // saved-place record (those are drawn by _renderPoiMarkers and stay put), so
+    // there is nothing here that a drag would move out of sync. Read-only and
+    // condensed surfaces never enable it at all.
     if (!_readOnlyMode && _panelState.view !== 'condensed') {
       group.eachLayer(function (layer) {
         var dragWp = _panelState.waypoints[layer._mpWpIdx];
-        if (!dragWp || !_isRoutingWaypoint(dragWp) || !layer.dragging) return;
+        if (!dragWp || !layer.dragging) return;
         layer.dragging.enable();
         layer.on('dragstart', function () {
           // A pinned label card and an open menu are positioned for the OLD
