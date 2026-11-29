@@ -1032,7 +1032,14 @@ globalThis.tdRefreshEnvironmentPreview = function tdRefreshEnvironmentPreview(ca
           try { moon = tdComputeMoonPhase(new Date(prevDate)); } catch (_) { moon = null; }
         }
         sunMarker.textContent = moon ? tdMoonPhaseGlyph(moon) : '🌙';
-        sunMarker.title = moon ? (moon.phaseName + ' · ' + moon.illumination + '%') : '';
+        // The phase NAME is data from the provider, not copy: it goes through
+        // the same lunar.phase.* keys the card below uses, so a Spanish
+        // tooltip cannot say "Waning Gibbous" over a card saying
+        // "Gibosa menguante" (user report 2026-11-29).
+        sunMarker.title = moon
+          ? (tdResolveBadgeText('lunar.phase.' + String(moon.phaseName || '').toLowerCase().replace(/\s+/g, '-'), moon.phaseName)
+            + ' · ' + moon.illumination + '%')
+          : '';
       } else {
         sunMarker.textContent = '☀️';
         sunMarker.title = '';

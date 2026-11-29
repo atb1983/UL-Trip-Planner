@@ -1410,7 +1410,7 @@ globalThis.LUNAR_PREVIEW_TEMPLATE = `  <div class="td-insp-card td-canvas-lunar-
          when the modal/widget path is unavailable the wiring falls back to
          the rail panel (globalShowPanel('lunar')). Wired once per element
          in tdRefreshEnvironmentPreview. -->
-    <button type="button" class="td-env-lunar-open" id="td-env-lunar-open" data-i18n="designer.env.lunar.open" aria-label="Open lunar forecast" aria-controls="td-lunar-modal">🔭 <span data-i18n="designer.env.lunar.open">Open lunar forecast</span></button>
+    <button type="button" class="td-env-lunar-open" id="td-env-lunar-open" data-i18n="designer.env.lunar.open" aria-label="Open lunar forecast" data-i18n-aria-label="designer.env.lunar.open" aria-controls="td-lunar-modal">🔭 <span data-i18n="designer.env.lunar.open">Open lunar forecast</span></button>
   </div>
 </div>
 `;
