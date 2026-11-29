@@ -8204,14 +8204,7 @@ function _scanTripTemps(dayArr, draft) {
     var severity = tier === _recTierValue('RECOMMENDED')
       ? _t('widget.gearpack.recReason.essential', 'Essential')
       : _t('widget.gearpack.recReason.recommended', 'Recommended');
-    var map = {
-      'Companion': ['Companion', 'Recommended gear for your dog'],
-      'Sleep': ['Overnight', 'Thermal sleep envelope for ' + ((wxCtx && wxCtx.nightTemp) || '--')],
-      'Shelter': ['Overnight', 'Wind, condensation & weather protection'],
-      'Cook & Hydration': ['Kit', 'Cooking & hydration for the trip'],
-      'Essentials': ['Safety', 'Basic safety & comfort kit'],
-      'Other': ['Kit', 'Useful item for the trip']
-    };
+    // Generic category reasons: i18n keys (widget.gearpack.recReason.*).
     // Backpack-as-gear: the carry row's reason carries the capacity hint so
     // the recommendation is actionable (docs/backpack-gear-feature.md §8).
     // Trip-style aware: a 2-day overnighter needs 20–40 L, a week-long trip
@@ -8271,8 +8264,13 @@ function _scanTripTemps(dayArr, draft) {
         }
       }
     }
-    var entry = map[catKey] || ['Kit', (pick.name || 'item') + ' for this trip'];
-    return entry[0] + ' ' + severity + ' · ' + entry[1];
+    if (catKey === 'Companion') return _tWith('widget.gearpack.recReason.companion', 'Companion {tier} · Recommended gear for your dog', { tier: severity });
+    if (catKey === 'Sleep') return _tWith('widget.gearpack.recReason.sleep', 'Overnight {tier} · Thermal sleep envelope for {temp}', { tier: severity, temp: String((wxCtx && wxCtx.nightTemp) != null ? wxCtx.nightTemp : '--') });
+    if (catKey === 'Shelter') return _tWith('widget.gearpack.recReason.shelter', 'Overnight {tier} · Wind, condensation & weather protection', { tier: severity });
+    if (catKey === 'Cook & Hydration') return _tWith('widget.gearpack.recReason.cook', 'Kit {tier} · Cooking & hydration for the trip', { tier: severity });
+    if (catKey === 'Essentials') return _tWith('widget.gearpack.recReason.essentials', 'Safety {tier} · Basic safety & comfort kit', { tier: severity });
+    if (catKey === 'Other') return _tWith('widget.gearpack.recReason.other', 'Kit {tier} · Useful item for the trip', { tier: severity });
+    return _tWith('widget.gearpack.recReason.otherItem', 'Kit {tier} · {item} for this trip', { tier: severity, item: String(pick && pick.name ? pick.name : 'item') });
   }
 
   function _detectMissingMandatory(allItems, wxCtx, draft) {
