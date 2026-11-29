@@ -1201,7 +1201,18 @@ function resolveTripParticipants(draft) {
   var members = readCrewMembers();
   var crew = '';
   try { crew = String((draft && draft.crew) || '').trim(); } catch (_) { crew = ''; }
-  if (!crew) return members;
+  // A STARTED TRIP'S PARTY IS THE ONE IT STARTED WITH.
+  // A draft that states none — a restore that has not landed yet, an older
+  // server copy — must not be answered with the WHOLE roster: the roster can have
+  // grown since the trip began, and the reader then gets four people's water in a
+  // solo trip's checklist while the plan they started with sits on the card (user
+  // report 2026-11-29: after starting the trip, restarting the app and resuming,
+  // the gear checklist read "Agua para llevar 7.8L" against the card's 1.5 L).
+  // Before the trip starts the roster IS the party the designer is asking about.
+  if (!crew) {
+    if (tripRunning()) return [];
+    return members;
+  }
   if (crew.toLowerCase() === 'solo') return [];
   var ids = crew.split(',').map(function (id) { return id.trim(); }).filter(Boolean);
   return members.filter(function (member) { return ids.indexOf(member.id) !== -1; });

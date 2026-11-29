@@ -2420,5 +2420,55 @@ function loadDashboardSandbox(store, extraWindow) {
       + (after && after.totalWater) + ' vs ' + first.totalWater + ')');
 })();
 
+// A STARTED TRIP PRICES THE PARTY IT STARTED WITH, NEVER THE WHOLE ROSTER.
+// (user report 2026-11-29: after starting a trip, restarting the app and
+// resuming, the gear checklist read "Agua para llevar 7.8L" while the plan card
+// beside it read 1.5 L.) A resumed draft that states no `crew` yet used to be
+// answered with EVERY roster member, so the crew list decided a solo walk's
+// water. Choosing a party explicitly must still win.
+(function startedTripDoesNotPriceTheWholeRoster() {
+  const mem = new Map();
+  const store = {
+    getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+    setItem: (k, v) => { mem.set(k, String(v)); },
+    removeItem: (k) => mem.delete(k),
+  };
+  store.setItem('crew_explorers_list', JSON.stringify([
+    { memberId: 'exp-1', name: 'Ana', weight: 65 },
+    { memberId: 'exp-2', name: 'Luis', weight: 80 },
+    { memberId: 'exp-3', name: 'Marta', weight: 58 },
+    { memberId: 'exp-4', name: 'Pau', weight: 72 },
+  ]));
+  store.setItem('crew_partners_list', JSON.stringify([
+    { memberId: 'prt-1', name: 'Sora', type: 'partner', weight: 25 },
+  ]));
+  const win = { NUTRITION_CONFIG, localStorage: store };
+  const sb = { window: win, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sb);
+  loadScenario(sb);
+
+  const draft = { origin: 'Sierra', activity: 'walk', intensity: 'suave', durationHours: 8,
+    startDate: '2026-11-30T08:00', tempLow: 6, tempHigh: 11 };
+  const priced = () => sb.calculateScenario(sb.tripDraftScenario(draft));
+
+  // Before the trip starts the roster IS the party the designer is asking about.
+  const design = priced();
+  assert(design.humanWater > 4,
+    'precondition: planning the four-person roster is a big carry (got ' + design.humanWater + ')');
+
+  // The trip starts; the resumed draft states no party (a restore that has not
+  // landed, an older server copy).
+  store.setItem('mission_deployed_at', String(Date.now()));
+  const resumed = priced();
+  assert(resumed.humanWater > 0, 'the resumed trip still states a plan (got ' + resumed.humanWater + ')');
+  assert(resumed.humanWater < design.humanWater / 2,
+    'and it is not the whole roster\u2019s (got ' + resumed.humanWater + ' vs ' + design.humanWater + ')');
+
+  // A party the draft DOES state still wins.
+  const chosen = sb.calculateScenario(sb.tripDraftScenario(Object.assign({}, draft, { crew: 'exp-1,prt-1' })));
+  assert(chosen.humanWater > resumed.humanWater,
+    'and a stated party is priced above the solo fallback (got ' + chosen.humanWater + ')');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
