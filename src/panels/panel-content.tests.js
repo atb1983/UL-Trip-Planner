@@ -18011,34 +18011,26 @@ async function runTests() {
       t.assert(rows > 0, 'the comparison reports at least one changed layer (got ' + rows + ' rows)');
     }
 
-    // 12. THE THIRD LIST. Both engine rows compare the two STRATEGIES, so on a
-    //     manual pack the dialog described a trade between two lists nobody was
-    //     carrying and the pack on screen had no number (user request: "manual
-    //     vs recommended vs ultralight"). The manual pack is stated through the
-    //     pack owner's published seam — never a private read of the checklist
-    //     keys — and it is silent (not "0 kg") when that seam is not up.
+    // 12. NO THIRD TOTAL. The dialog used to state what the pack on screen
+    //     weighs — "Your checklist: 31.73 kg — switching columns changes that
+    //     total" — between the headline and the table. That number is the whole
+    //     checklist (every closet row, ticked or not), so it read as a 31.73 kg
+    //     pack beside a 1.96 kg comparison of the same trip: the dialog argued
+    //     with itself (user report 2026-11-29: "the gear closet totals kgs are
+    //     irrelevant those 31.73kg"). The two columns ARE the comparison, and
+    //     the Δ column already says what changing them costs.
     {
       const src = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
-      t.assert(/panel\.gearOptimizer\.compareYourPack/.test(src),
-        'the dialog states the manual pack, keyed for i18n');
-      t.assert(/window\.gearPackChecklistProgress[\s\S]{0,120}?packWeightKg/.test(src),
-        'the number comes from the pack owner\u2019s published seam');
-      const model = src.slice(src.indexOf('function _strategyCompareModel'), src.indexOf('function _strategyCompareModalHtml'));
-      t.assert(!/localStorage|td_gear_checklist/.test(src.slice(src.indexOf('function _strategyCompareModalHtml'), src.indexOf('function _formatSimWeight'))),
-        'the modal never reads the checklist keys directly (GearPackCore owns them)',
-        'model slice length ' + model.length);
-      // The GRAM CONVERSION and its silence guard are pinned in SOURCE. The
-      // sandbox cannot stand in for the pack owner's live bridge (the panel
-      // reads `window.gearPackChecklistProgress`, which no fixture here
-      // publishes), and a rendered assertion invented a number the app would
-      // never produce. What must hold is the arithmetic and the guard.
-      t.assert(/if \(isFinite\(_pwKg\) && _pwKg > 0\) manualPackG = Math\.round\(_pwKg \* 1000\);/.test(src),
-        'the seam\u2019s kg becomes grams, and an absent or zero pack yields no line');
-      t.assert(/id="gop-compare-your-pack"/.test(src),
-        'the line carries a stable id (tests + the modal teardown sweep)');
-      const withoutPack = cmpRender();
-      t.assert(!/gop-compare-your-pack/.test(withoutPack.html),
-        'no seam → no line at all, never "0 kg carried" (which reads as an empty pack)');
+      const modal = src.slice(src.indexOf('function _strategyCompareModalHtml'), src.indexOf('function _formatSimWeight'));
+      t.assert(modal.indexOf('gop-compare-your-pack') === -1 && modal.indexOf('compareYourPack') === -1,
+        'the dialog states no third total beside the two strategies');
+      t.assert(!/gearPackChecklistProgress/.test(modal),
+        'and it no longer borrows a pack weight for a number it does not print');
+      t.assert(!/localStorage|td_gear_checklist/.test(modal),
+        'the modal never reads the checklist keys directly (GearPackCore owns them)');
+      const rendered = cmpRender();
+      t.assert(!/gop-compare-your-pack/.test(rendered.html),
+        'the rendered dialog carries no pack-total line');
     }
   });
 
