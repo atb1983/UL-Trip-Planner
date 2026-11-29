@@ -3704,7 +3704,11 @@ async function runTests() {
     // never show a different picture from the popover it opens.
     const renderSrc = fs.readFileSync(path.join(__dirname, 'GearPackRender.mjs'), 'utf8');
     const widgetSrc = fs.readFileSync(path.join(__dirname, 'GearPackWidget.mjs'), 'utf8');
-    t.assert(renderSrc.indexOf('photoHtml: _itemVisual(') !== -1
+    // The popover goes through `_popPhotoHtml`, which IS `_itemVisual` plus the
+    // category-glyph fallback — asserting the old literal would have passed on a
+    // second implementation instead of the shared one.
+    t.assert(/photoHtml: _popPhotoHtml\(/.test(renderSrc)
+      && /function _popPhotoHtml\([\s\S]{0,400}?_itemVisual\(/.test(renderSrc)
       && widgetSrc.indexOf('_itemVisual(m, _catOfItem(m)') !== -1,
       'both the popover and the quick-add row resolve the visual through the shared owner');
     t.assert(renderSrc.indexOf('photoHtml: _thumb(it)') === -1
