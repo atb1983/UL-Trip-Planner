@@ -7731,7 +7731,13 @@ function _packOpenHtml() {
         html: '<div class="hnp-sec" data-hnp-sec="pack">'
           + '<div class="hnp-sec-head">'
           + '<span class="hnp-sec-ico" aria-hidden="true">' + _hnpUiIcon('backpack', '🎒') + '</span>'
-          + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.packSecTripTitle', 'What this trip carries')) + '</span>'
+          // The heading names the surface these rows belong to. On the
+          // dashboard they are the SIMULATOR's (user instruction 2026-11-30: a
+          // simulation is never carried into a trip), so "What this trip
+          // carries" would label a what-if as the user's backpack.
+          + '<span class="hnp-sec-label">' + _esc(dashboard
+            ? _t('panel.hydrationNutrition.packSecSimTitle', 'What this scenario carries')
+            : _t('panel.hydrationNutrition.packSecTripTitle', 'What this trip carries')) + '</span>'
           + '<span class="hnp-sec-count">' + keepRows.length + '</span>'
           + '</div>'
           + _packRowsHtml(keepRows, !dashboard, false, false)
