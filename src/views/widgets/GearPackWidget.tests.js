@@ -5585,16 +5585,37 @@ async function runTests() {
     t.assert(String(createdSlot._innerHTML).indexOf('Autofill (ultralight focus)') !== -1,
       'and the card renders that list');
 
+    // 4b. WITH THE SWITCH OFF a created trip starts EMPTY and waits for
+    //     Rellenar — user report 2026-11-30: "I created a trip and it did
+    //     autofilled automatically even with that option disabled". The chosen
+    //     list is STAGED, so the CTA still names it.
+    const offSb = boot({
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify(check),
+      'td_gp_autofill_prefs': pref({ auto: false, mode: 'ultralight', advice: false }),
+    });
+    offSb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
+    const offSlot = mountOn(offSb);
+    t.assert(offSb.storage['td_gear_pack_strategy'] === 'manual',
+      'creation with autofill OFF starts on the empty Manual list (got '
+        + offSb.storage['td_gear_pack_strategy'] + ')');
+    t.assert(JSON.parse(offSb.storage['td_gp_staged_strategy'] || '{}').mode === 'ultralight',
+      'and the chosen list is staged, not applied');
+    t.assert(String(offSlot._innerHTML).indexOf('Autofill (ultralight focus)') !== -1,
+      'so Rellenar still names the list one press away');
+    t.assert(String(offSlot._innerHTML).indexOf('data-gp-autofill-auto="1"') !== -1,
+      'and the switch is still offered on the staged list (the user can turn it on)');
+
     // 5. …but the user's own Reset does not: nothing re-applies behind a press
     //    that means "start from my own list".
     const resetSb = boot({
-      'td_gear_pack_strategy': 'manual',
+      'td_gear_pack_strategy': 'recommended',
       'td_gear_checklist': JSON.stringify(check),
       'td_gp_autofill_prefs': pref({ auto: true, mode: 'ultralight' }),
     });
     resetSb.sandbox.window.gearPackChecklistProgress.resetTripPack();
     mountOn(resetSb);
-    t.assert(resetSb.storage['td_gear_pack_strategy'] === 'manual',
+    t.assert(resetSb.storage['td_gear_pack_strategy'] === 'recommended',
       'a checklist reset is not a trip creation (got ' + resetSb.storage['td_gear_pack_strategy'] + ')');
 
     // 6. A pack with ticks is the user's own work: creation never overwrites it.
