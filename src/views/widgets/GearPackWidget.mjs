@@ -8379,11 +8379,11 @@ function mountGearPackWidget(slotEl, props) {
       + ' aria-labelledby="gp-strat-pop-h" aria-orientation="vertical">'
       + stratRadio('manual',
           _tGp('widget.gearpack.strategy.manual', 'Manual'),
-          _tGp('widget.gearpack.strategy.manualHint', 'Starts empty, no suggestions \u2014 weather is advisory only.'),
+          _tGp('widget.gearpack.strategy.manualHint', 'Starts empty \u2014 no suggestions.'),
           'svgPencil')
       + stratRadio('recommended',
           _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations'),
-          _tGp('widget.gearpack.strategy.recommendedHint', "The trip's own list for this forecast, one best pick per layer."),
+          _tGp('widget.gearpack.strategy.recommendedHint', "This forecast's own list \u2014 one best pick per layer."),
           'svgLayers', _stratWeightHtml('recommended'))
       + stratRadio('ultralight',
           _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus'),
@@ -8391,7 +8391,7 @@ function mountGearPackWidget(slotEl, props) {
           'svgScale', _stratWeightHtml('ultralight'))
       + '</div>'
       + (stratWts
-        ? '<p class="gp-strat-note">' + _esc(_tGp('widget.gearpack.strategy.heavierNote', 'Recommendations can weigh more \u2014 it is the safer, more comfortable list.')) + '</p>'
+        ? '<p class="gp-strat-note">' + _esc(_tGp('widget.gearpack.strategy.heavierNote', 'Recommendations can weigh more \u2014 safer and more comfortable.')) + '</p>'
         : '')
       + '<div class="gp-strat-sep" role="separator"></div>'
       + switchHtml('data-gp-advice-show="1"', afPrefs.advice,
@@ -9021,10 +9021,16 @@ function mountGearPackWidget(slotEl, props) {
         // applying the recommendations automatically, that is wrong, we need to
         // do it when tapping Rellenar"). The menu used to consult an
         // "apply automatically" switch and, with it on by default, tapping a
-        // radio rewrote the checklist and closed the point of comparison in the
-        // same press. The pick is STAGED: the menu stays open so the three
-        // options stay comparable, the check mark moves without a re-mount, and
-        // the Rellenar button is the one control that turns it into a pack.
+        // radio rewrote the checklist. The pick is STAGED: the check mark moves
+        // without a re-mount and Rellenar is the one control that turns it into
+        // a pack.
+        //
+        // …AND THE MENU CLOSES ON THE PICK (user request 2026-11-30: "when
+        // tapping manual/recommend/ultralight hide the popover"). The open menu
+        // was the comparison surface; once one is chosen, the Rellenar button
+        // right beside the trigger names that list ("Autofill (recommendations)"),
+        // so the choice stays legible with the menu gone — and the menu no longer
+        // hides the thing it just changed.
         _gpStagedStrategy = stratKey;
         _gpSyncAutofillCta(slotEl, stratKey);
         var afRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-strat-radio') : [];
@@ -9039,6 +9045,9 @@ function mountGearPackWidget(slotEl, props) {
             else afRow.classList.remove('is-active');
           }
         }
+        // Close BEFORE returning focus: the trigger is where every exit from
+        // this popover lands, and it is what now shows the staged choice.
+        _closeStrategyPop(slotEl, false);
         _refocusStrategyTrigger(slotEl);
         return;
       }
@@ -12004,7 +12013,13 @@ function mountGearPackWidget(slotEl, props) {
       // two stops, still the first `linear-gradient` in the rule \u2014 because the AA
       // arithmetic in the suite reads it out of this string; the sheen is a radial
       // layer painted over it.
-      '.gp-strat-pop { --gp-strat-ico:22px; --gp-strat-pad:10px; --gp-strat-gap:8px; position:absolute; top:calc(100% + 8px); left:0; z-index:61; width:min(420px, calc(100vw - 48px)); max-height:min(72vh, 560px); overflow:auto; padding:var(--gp-strat-pad); border-radius:12px; background:radial-gradient(120% 90% at 10% 0%,rgba(125,211,252,0.10),transparent 58%),linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 24px 56px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.06); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
+      // SHORTER AND WIDER (user request 2026-11-30: "reduce height and perhaps make
+      // the popover wider … and simplify"). 480px lets each option's hint sit on
+      // ONE line instead of wrapping into three, and the tighter 8px/6px/3px
+      // rhythm plus a single-line weight row removes most of the leftover height:
+      // the whole menu is ~2/3 of what it was, with no copy dropped that a reader
+      // acts on.
+      '.gp-strat-pop { --gp-strat-ico:20px; --gp-strat-pad:8px; --gp-strat-gap:8px; position:absolute; top:calc(100% + 8px); left:0; z-index:61; width:min(480px, calc(100vw - 40px)); max-height:min(72vh, 560px); overflow:auto; padding:var(--gp-strat-pad); border-radius:12px; background:radial-gradient(120% 90% at 10% 0%,rgba(125,211,252,0.10),transparent 58%),linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 24px 56px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.06); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
       // The option rows transition their surface, so reduced motion turns that
       // off as well. Stated HERE and not at the end of the block on purpose: the
       // suite reads the LAST `.gp-strat-radio { … }` rule to prove the icon + body
@@ -12015,7 +12030,7 @@ function mountGearPackWidget(slotEl, props) {
       // <h2>, and the UA sheet gives every h2 a block margin. The global reset
       // zeroes form controls only, so without this the heading pushes the first
       // radio down by ~0.83em.
-      '.gp-strat-pop-h { margin:0; display:flex; align-items:center; gap:7px; font-size:10px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; color:var(--gp-strat-fg-dim); padding:0 2px 8px; } ' +
+      '.gp-strat-pop-h { margin:0; display:flex; align-items:center; gap:7px; font-size:10px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; color:var(--gp-strat-fg-dim); padding:0 2px 6px; } ' +
       // The accent tick beside the heading: the panel's one bit of chrome, and it
       // costs no copy (nothing to translate) while giving the three cards a
       // visible top edge to belong to.
@@ -12032,8 +12047,8 @@ function mountGearPackWidget(slotEl, props) {
       // content-sized container does not have \u2014 measured 64/64/50 with both.
       // `grid-auto-rows:1fr` is the property that actually states "same height",
       // and the 4px gap carries over unchanged, so the rhythm is untouched.
-      '.gp-strat-group { display:grid; grid-auto-rows:1fr; gap:4px; } ' +
-      '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:8px var(--gp-strat-pad); text-align:left; cursor:pointer; font-family:inherit; color:inherit; border-radius:10px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.07); transition:background .15s ease, border-color .15s ease, box-shadow .15s ease; } ' +
+      '.gp-strat-group { display:grid; grid-auto-rows:1fr; gap:3px; } ' +
+      '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:6px var(--gp-strat-pad); text-align:left; cursor:pointer; font-family:inherit; color:inherit; border-radius:10px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.07); transition:background .15s ease, border-color .15s ease, box-shadow .15s ease; } ' +
       '.gp-strat-radio:hover { background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.15); } ' +
       '.gp-strat-radio:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       // The checked row carries THREE cues, because one tint is not enough to
@@ -12048,7 +12063,7 @@ function mountGearPackWidget(slotEl, props) {
       // (overlapping it). A vertical gap between two inline spans is not a
       // thing `gap` can express, because they are not two flex items.
       '.gp-strat-radio-t { display:block; font-size:13px; font-weight:750; letter-spacing:0.1px; color:var(--gp-strat-fg); } ' +
-      '.gp-strat-radio-h { display:block; margin-top:2px; font-size:11px; line-height:1.35; color:var(--gp-strat-fg-dim); } ' +
+      '.gp-strat-radio-h { display:block; margin-top:1px; font-size:11px; line-height:1.3; color:var(--gp-strat-fg-dim); } ' +
       
       // Unavailable is a STATED reason, not a 0.4-opacity greyed button: the
       // old segments explained themselves only in a `title` hover. The dim is
@@ -12080,16 +12095,21 @@ function mountGearPackWidget(slotEl, props) {
       // hint. `display:block` for the same reason as the two above — a bare
       // <span> would run on from the hint text. Tabular figures so two rows'
       // numbers line up for a glance comparison.
-      '.gp-strat-radio-wt { display:block; margin-top:2px; font-size:10px; font-weight:750; line-height:1.3; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; font-feature-settings:\'tnum\' on; } ' +
+      // ONE LINE, NOT THREE. The net badge and the consumables/delta line were
+      // both block-level (each with its own top margin), which cost every engine
+      // row ~20px of height for two short numbers. They are flex items now, so
+      // they sit on a single row — the badge first, the rest beside it — and a
+      // row that still cannot fit wraps as one line rather than as three.
+      '.gp-strat-radio-wt { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:2px; font-size:10px; font-weight:750; line-height:1.3; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; font-feature-settings:\'tnum\' on; } ' +
       '.gp-strat-radio.is-active .gp-strat-radio-wt { color:#bae6fd; } ' +
       // The net delta is the row's headline number, so it is a tinted badge on
       // its own line: amber when the list is HEAVIER than the pack on screen,
       // green when it is lighter, neutral when there is nothing to compare.
-      '.gp-strat-net { display:inline-flex; align-items:center; gap:4px; width:auto; margin-top:4px; padding:1px 7px; border-radius:99px; font-size:10px; font-weight:800; line-height:1.5; color:var(--gp-strat-fg); background:rgba(255,255,255,0.07); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.10); font-variant-numeric:tabular-nums; } ' +
-      '.gp-strat-wt-rest { display:block; margin-top:3px; font-size:10px; font-weight:650; line-height:1.35; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; } ' +
+      '.gp-strat-net { display:inline-flex; align-items:center; gap:4px; width:auto; padding:1px 7px; border-radius:99px; font-size:10px; font-weight:800; line-height:1.5; color:var(--gp-strat-fg); background:rgba(255,255,255,0.07); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.10); font-variant-numeric:tabular-nums; } ' +
+      '.gp-strat-wt-rest { display:inline; font-size:10px; font-weight:650; line-height:1.35; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; } ' +
       // Separated by a hairline so the caveat reads as the panel's footer rather
       // than as a fourth, dimmer option.
-      '.gp-strat-note { margin:6px 2px 0; padding-top:6px; border-top:1px solid rgba(255,255,255,0.08); font-size:10px; line-height:1.4; color:var(--gp-strat-fg-dim); } ' +
+      '.gp-strat-note { margin:5px 2px 0; padding-top:5px; border-top:1px solid rgba(255,255,255,0.08); font-size:10px; line-height:1.4; color:var(--gp-strat-fg-dim); } ' +
       '@media (max-width:400px) { .gp-strat-pop { width:calc(100vw - 32px); } } ' +
       '@media (prefers-reduced-motion:reduce) { .gp-strat-pop { transition:none!important; } } ' +
       // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize
