@@ -5522,6 +5522,59 @@ async function runTests() {
       'the applied option is persisted for the next mount (got ' + stored + ')');
   });
 
+  await tester.group('a strategy pick survives a re-mount without applying a list', (t) => {
+    // User report 2026-11-30: "the selected option is not persisted". The menu
+    // closes on the pick now, so a stage held only in memory was lost on the
+    // next mount — the menu reopened on the APPLIED mode while the CTA named the
+    // picked list. The stage is persisted (`td_gp_staged_strategy`): an INTENT,
+    // never a pack.
+    const base = Object.assign({
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false }),
+    }, TRIP_WEATHER);
+    const mount = (extra) => {
+      const sb = buildSandbox({
+        gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+        storage: Object.assign({}, base, extra || {}),
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb: sb, slot: slot };
+    };
+    const first = mount();
+    first.slot._card.fire('click', {
+      stopPropagation: function () {},
+      target: {
+        closest: function (sel) {
+          return sel === '[data-gp-strategy]'
+            ? { getAttribute: function () { return 'ultralight'; } }
+            : null;
+        },
+      },
+    });
+    const staged = JSON.parse(first.sb.storage['td_gp_staged_strategy'] || '{}');
+    t.assert(staged.mode === 'ultralight',
+      'the pick is written down (got ' + JSON.stringify(staged) + ')');
+    t.assert(String(first.sb.storage['td_gear_pack_strategy']) === 'recommended',
+      'while the APPLIED mode is untouched — Rellenar is still the press that applies a list');
+    t.assert(JSON.parse(first.sb.storage['td_gear_checklist'])['Puffy Jacket'] === false,
+      'and nothing is packed by the pick');
+
+    // The case that used to lose it: a fresh mount with the same storage.
+    const again = mount({ 'td_gp_staged_strategy': first.sb.storage['td_gp_staged_strategy'] });
+    const html = String(again.slot._innerHTML);
+    t.assert(/aria-checked="true" tabindex="0" data-gp-strategy="ultralight"/.test(html),
+      'a re-mounted card reopens on the picked row');
+    t.assert(/data-gp-strategy="ultralight"[^>]*class="gp-strat-radio is-active"/.test(html)
+      || /class="gp-strat-radio is-active"[^>]*data-gp-strategy="ultralight"/.test(html),
+      'and draws it as the selected one');
+    t.assert(html.indexOf('Autofill (ultralight focus)') !== -1,
+      'the CTA still names the list the press would fill');
+    t.assert(String(again.sb.storage['td_gear_pack_strategy']) === 'recommended',
+      'and the applied mode still has not moved');
+  });
+
   // Recommended applies the SAME shelter projection as Ultralight, with the
   // band and the mode between them picking the system. This group used to pin
   // the opposite — "no hot-weather Bivy in Recommended" — which is the exact
