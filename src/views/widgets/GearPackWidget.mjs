@@ -6730,6 +6730,10 @@ function mountGearPackWidget(slotEl, props) {
     // chose last (kept across the re-mount every pack mutation triggers).
     var _mount = _gpMountEntry(slotEl, true);
     if (_mount) _mount.props = props;
+    // The newest press handler for this slot. The SLOT's delegation (bound once,
+    // below) calls through this field so it always runs the CURRENT mount's
+    // closure — its props, its rows, its filter — never a previous render's.
+    if (_mount) _mount.clickHandler = handleCardClick;
     var _slotFilter = _mount ? _mount.filter : 'all';
     // Current missing recommendations — per MOUNT so the checkbox toggle
     // handler resolves a ghost's closet match from the surface it was clicked
@@ -8836,6 +8840,13 @@ function mountGearPackWidget(slotEl, props) {
 
 
     function handleCardClick(e) {
+      // ONE PRESS, ONE RUN. This handler is delegated on the CARD and on the SLOT
+      // that contains it (see the slot binding below): a press bubbles through
+      // both, so the second must skip what the first already did.
+      if (e) {
+        if (e.__gpHcHandled) return;
+        try { e.__gpHcHandled = true; } catch (_) {}
+      }
       // Forecast strip expand/collapse. One attribute flip on the strip: every
       // pill is already in the DOM and the CSS decides what paints, so the
       // widget is NOT re-mounted and the strip keeps its state (and the card's
@@ -10486,6 +10497,25 @@ function mountGearPackWidget(slotEl, props) {
       }
     }
     card.addEventListener('click', handleCardClick);
+    // ── THE SLOT IS THE STABLE ROOT; THE CARD IS NOT ───────────────────────
+    // Every control in this list — the row Remove, the strategy menu and its
+    // "Reset checklist" CTA included — is served by `handleCardClick`. Binding
+    // that one handler to the card alone meant a host that repaints the card's
+    // container replaced the node and its listener with it: the markup stayed
+    // correct and every control inside it went dead (user report 2026-11-30,
+    // in the Edit Pack modal: rows could not be removed and Reset did nothing).
+    // The slot outlives those repaints and events bubble to it, so the press
+    // still finds a handler. The trampoline reads the LIVE mount record so a
+    // re-mount never leaves an old closure answering; bound once per slot.
+    try {
+      if (slotEl.addEventListener && !slotEl.__gpSlotClickWired) {
+        slotEl.__gpSlotClickWired = true;
+        slotEl.addEventListener('click', function (ev) {
+          var ent = _gpMountEntry(slotEl, false);
+          if (ent && typeof ent.clickHandler === 'function') ent.clickHandler(ev);
+        });
+      }
+    } catch (_) { /* a slot without delegation keeps the card binding */ }
     // The ghost summary modal is ALSO teleported to <body> — capture the
     // handler so the modal can bind it on itself at open time (same seam as
     // the swap drawer below; delegation from `card` never reaches <body>).
