@@ -9065,6 +9065,11 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // hero/route card cannot state different states for the same stop (user
   // request 2026-11-20).
   var checkedPlaces = {};
+  // …and by WAYPOINT ID, which is the identity the record is actually filed
+  // under. The name map is a convenience: a route whose stops carry only
+  // coordinates (or no name at all) files a record no name can match, so the
+  // start door below never learned it had been checked in.
+  var checkedWpIds = {};
   var checkedReturnAt = 0;
   try {
     var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
@@ -9077,6 +9082,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       liveSince = Number(s.startedAt) || (isFinite(startMs) ? startMs : 0);
     }
     var wpNames = {};
+    var startWpId = '';
     if (WC && typeof WC.waypointId === 'function') {
       try {
         var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
@@ -9086,6 +9092,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
           var wid = WC.waypointId(wps[wi], wi);
           var wnm = String((wps[wi] && wps[wi].name) || '').trim();
           if (wid && wnm) wpNames[wid] = wnm;
+          if (wi === 0 && wid) startWpId = String(wid);
         }
       } catch (_) { /* names are optional; the row still states the check-in */ }
     }
@@ -9117,6 +9124,7 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               return (isFinite(asNum) && asNum > 0) ? asNum : NaN;
             })();
         if (isFinite(kAt) && kAt > 0) {
+          if (kid) checkedWpIds[kid] = kAt;
           var kName = String(wpNames[kid] || '').trim().toLowerCase();
           if (kName && (!checkedPlaces[kName] || kAt < checkedPlaces[kName].at)) {
             checkedPlaces[kName] = { at: kAt };
@@ -9983,12 +9991,21 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // …and a START door that has been checked in goes: the record's own check-in
   // row already states "Checked in \u00B7 <place>", so keeping the door would
   // print the same fact twice and leave an action with nothing left to do.
+  // WHO CHECKED IN, NOT WHAT THE ROW IS CALLED (user report 2026-11-30: the
+  // departure row "should always be shown unless the user check it in" — and it
+  // stayed after the check-in). The row's label is the place's DISPLAY name
+  // (often just its coordinates), while the record is filed under the route's
+  // first waypoint id; matching only the name meant a check-in at an unnamed
+  // stop never closed the door. Either answer settles it: the trip's first
+  // waypoint has a record, or a record names this place.
   var startDoorChecked = {};
   for (var sd = 0; sd < out.length; sd++) {
     var sdr = out[sd];
     if (!sdr || sdr.kind !== 'startPoint') continue;
     var sdn = (sdr.vars && sdr.vars.name) ? String(sdr.vars.name).trim().toLowerCase() : '';
-    if (sdn && checkedPlaces && checkedPlaces[sdn]) startDoorChecked[sd] = true;
+    if ((sdn && checkedPlaces && checkedPlaces[sdn]) || (startWpId && checkedWpIds[startWpId])) {
+      startDoorChecked[sd] = true;
+    }
   }
   out = out.filter(function (r, i) { return !startDoorChecked[i]; });
   // The drinks and meals re-space themselves around what the reader has ACTUALLY
