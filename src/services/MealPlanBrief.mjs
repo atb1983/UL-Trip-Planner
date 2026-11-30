@@ -179,7 +179,7 @@ export function mealPlanBrief(draft, scenario) {
  * @param {Object} draft — the trip draft
  * @returns {Array<Object>} pack-shaped rows (empty without the seams)
  */
-export function mealPlanRows(draft) {
+export function mealPlanRows(draft, opts) {
   var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
   var P = (typeof window !== 'undefined') ? window.MealPlanner : null;
   if (!M || typeof M.getSelection !== 'function'
@@ -188,6 +188,24 @@ export function mealPlanRows(draft) {
   var key = '';
   try { key = M.surfaceTripKey(d); } catch (_) { return []; }
   if (!key) return [];
+  // A TRIP NEVER QUOTES THE SIMULATOR (user report 2026-11-30: "the gear
+  // checklist is pre filled with dashboard hydration and nutrition mock meals
+  // and water values … when we create a trip, never should the active trip
+  // contain any data related to MOCK dashboard data").
+  //
+  // `surfaceTripKey` decides "dashboard or trip" from the SHELL's mode, and that
+  // mode is written by the mount that paints the trip — so the FIRST paint of a
+  // created trip can still be told 'dashboard' and listed the simulator's demo
+  // meals in the bag. A caller that knows it is painting a trip asks for the
+  // trip's own identity (`opts.trip` → `mealTripKey`, the key the planner files
+  // the trip's picks under), and the simulator's bucket is then refused
+  // outright: picks filed under `sim:current` belong to a what-if, never to a
+  // backpack.
+  if (opts && opts.trip === true && typeof M.mealTripKey === 'function') {
+    try { key = M.mealTripKey(d) || key; } catch (_) { /* keep the surface's answer */ }
+  }
+  var simKey = (typeof M.DASHBOARD_TRIP_KEY === 'string') ? M.DASHBOARD_TRIP_KEY : '';
+  if (simKey && key === simKey) return [];
   var picked = {};
   try { picked = M.getSelection(key) || {}; } catch (_) { return []; }
   var lib = [];

@@ -466,7 +466,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       try { d = (typeof window !== 'undefined' && window.draftTripData) || null; } catch (_) { d = null; }
       if (!d || typeof d !== 'object') d = _gpPlanDraft();
       if (!d || typeof d !== 'object') d = draft;
-      return fn(d || {}) || [];
+      // `trip: true` = "this paint is a TRIP's": the rows come from the trip's
+      // own bucket, never the dashboard simulator's (user instruction
+      // 2026-11-30: a created trip must never carry the dashboard's mock H&N
+      // data). The shell's mode can lag the mount, so the pack states what it
+      // is painting instead of letting a mode decide.
+      return fn(d || {}, { trip: _gpInTrip() }) || [];
     } catch (_) { return []; }
   }
 
