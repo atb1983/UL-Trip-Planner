@@ -291,10 +291,11 @@ var _CSS = ''
   + '.rl-hud{will-change:transform}'
   + '.rl-top{display:flex;align-items:center;gap:8px}'
   + '.rl-collapse{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;'
-  + 'justify-content:center;border-radius:10px;cursor:pointer;font-family:inherit;font-size:14px;line-height:1;'
-  + 'border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:var(--text-tertiary,#64748b)}'
-  + '.rl-collapse:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  + '.rl-follow:hover,.rl-collapse:hover{color:var(--text-primary,#f8fafc)}'
+  + 'justify-content:center;border:0;border-radius:10px;background:transparent;cursor:pointer;'
+  + 'font-family:inherit;font-size:12px;line-height:1;color:var(--text-tertiary,#64748b);opacity:0.72}'
+  + '.rl-collapse:hover{opacity:1;color:var(--text-secondary,#94a3b8)}'
+  + '.rl-collapse:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;opacity:1}'
+  + '.rl-follow:hover{color:var(--text-primary,#f8fafc)}'
   // Collapsed: the four numbers stay; the list, the places and the status line go.
   + '.rl-hud[data-rl-collapsed="1"] .rl-stops,'
   + '.rl-hud[data-rl-collapsed="1"] .rl-pois,'
@@ -411,16 +412,16 @@ export function routeLiveHudHtml(t) {
     + '<span class="rl-stat"><span class="rl-k">' + _esc(tt('at.routeLive.remaining', 'Left')) + '</span>'
     + '<span class="rl-v" data-rl-remaining>--</span></span>'
     + '</div>'
-    // COLLAPSE / EXPAND: a live map on a phone is mostly map, and the numbers a
-    // walker checks mid-stride are the four at the top. Collapsed keeps that row
-    // (and the grip) and drops the list, the places and the status line.
-    + '<button type="button" class="rl-collapse" data-rl-collapse aria-expanded="true" aria-label="'
-    + _esc(tt('at.routeLive.collapse', 'Hide details')) + '">'
-    + '<span aria-hidden="true" data-rl-collapse-ico>\u25be</span></button>'
     + '<button type="button" class="rl-follow" data-rl-follow aria-pressed="false"'
     + ' aria-label="' + _esc(tt('at.routeLive.followAria', 'Follow my position on the map')) + '">'
     + '<span aria-hidden="true">◎</span> <span data-rl-follow-lbl>'
     + _esc(tt('at.routeLive.follow', 'Follow')) + '</span></button>'
+    // COLLAPSE / EXPAND: a live map on a phone is mostly map, and the numbers a
+    // walker checks mid-stride are the four at the top. Collapsed keeps that row
+    // and drops the list, the places and the status line.
+    + '<button type="button" class="rl-collapse" data-rl-collapse aria-expanded="true" aria-label="'
+    + _esc(tt('at.routeLive.collapse', 'Hide details')) + '">'
+    + '<span aria-hidden="true" data-rl-collapse-ico>\u25be</span></button>'
     + '</div>'
     // THE WALK'S ORDER, and the only place a stop is drawn. This HUD used to
     // repeat the current stop: a "next stop" card above the list said
