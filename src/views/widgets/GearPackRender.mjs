@@ -2671,7 +2671,8 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         var gCaptionClr = String(gSub || '').trim() ? gSubClr : ((lyr && lyr.color) || '');
         var gHasRealTags = (Array.isArray(g.tags) && g.tags.length > 0)
           || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
-        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + ' style="--gp-layer-color:' + lyr.color + ';--gp-sub-color:' + gCaptionClr + '">' +
+        var gSyncId = g._derivedPlanMeal ? ('meal:' + String(g._mealId || g._name || '')) : (g._derivedHydration ? ('hyd:' + String(g._hydKey || '')) : '');
+        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + (gSyncId ? ' data-sync-id="' + _esc(gSyncId) + '"' : '') + ' style="--gp-layer-color:' + lyr.color + ';--gp-sub-color:' + gCaptionClr + '">' +
           // Both colours travel as custom properties (see the missing-item row
           // above): the strip and the caption paint `--gp-sub-color`, the
           // derived / plan-added row borders read `--gp-layer-color` — no
