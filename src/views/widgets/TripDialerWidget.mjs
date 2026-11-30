@@ -4828,18 +4828,22 @@ function mountTripDialerWidget(slotEl, props) {
           + (_ieClock ? '<span class="tp-sug-line-time">' + _esc(_ieClock) + '</span>' : '')
           + '<span class="tp-sug-line-body">' + _esc(String(_ie.label || '')) + '</span></span>');
       }
-      sugs.push({
+      var _intakeSug = {
         cls: 'tp-tint-emerald', icon: _tpI('svgCloudRain', '\uD83D\uDCA7'), id: 'tp-sug-next-intake',
         title: _t(locale, 'dashboard.widget.tripDialer.titleNextIntake', 'Next on the Trail'),
         html: '<span class="tp-sug-lines">' + _intakeLines.join('') + '</span>',
-        actionCls: 'tp-btn-action',
-        actionLabel: _t(locale, 'dashboard.widget.tripDialer.actIntakeLog', 'Log it'),
-        actionId: 'tp-act-intake-log',
         action2Cls: 'tp-btn-action tp-btn-sec',
         action2Label: _t(locale, 'dashboard.widget.tripDialer.actIntakeTimeline', 'Timeline'),
         action2Id: 'tp-act-intake-timeline',
         dismissId: 'tp-dsm-next-intake', rule: 'next_intake', weight: 92
-      });
+      };
+      // Multiple intake lines: logging one is ambiguous, so hide the Log CTA.
+      if (_tlIntake.length < 3) {
+        _intakeSug.actionCls = 'tp-btn-action';
+        _intakeSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actIntakeLog', 'Log it');
+        _intakeSug.actionId = 'tp-act-intake-log';
+      }
+      sugs.push(_intakeSug);
     }
     // sunset_pitch: weather + pitch on AND a real sunset within the carry
     // window. Unknown sunset ⇒ no card: the old advisory fired at any hour
