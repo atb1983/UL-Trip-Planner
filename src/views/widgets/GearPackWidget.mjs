@@ -1890,7 +1890,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // throwing the card away.
   // JSON `{ auto, mode, advice }` — device-scoped, like the mode key it names.
   // `mode` is only ever `recommended` or `ultralight`; any other value falls
-  // back to "nothing armed" rather than throwing the preference away.
+  // back to "no list recorded". `mode` and `auto` are INDEPENDENT: the list the
+  // user picked is remembered whether or not a new trip applies it, because with
+  // the switch OFF that list is what `Rellenar` will fill (user report
+  // 2026-11-30: the CTA must keep naming the list the user last chose).
   var GP_AUTOFILL_PREFS_KEY = 'td_gp_autofill_prefs';
   function _gpListMode(value) {
     return (value === 'recommended' || value === 'ultralight') ? value : '';
@@ -1908,17 +1911,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         }
       }
     } catch (_) {}
-    if (out.auto && !out.mode) out.auto = false;
     return out;
   }
   function _gpSetAutofillPref(key, value) {
     var prefs = _gpAutofillPrefs();
     if (key === 'mode') {
       prefs.mode = _gpListMode(value);
-      if (!prefs.mode) prefs.auto = false;
     } else if (key === 'auto') {
       prefs.auto = !!value;
-      if (!prefs.auto) prefs.mode = '';
     } else if (key === 'advice') {
       prefs.advice = !!value;
     } else {
@@ -8627,9 +8627,12 @@ function mountGearPackWidget(slotEl, props) {
       // request 2026-11-30: "only available for recommendations or ultralight").
       // Manual has nothing to apply, so the row is not rendered at all rather
       // than shown disabled — a switch that can never do anything is a trap.
-      + (currentStrategy !== 'manual'
+      // The list it rules is the one PICKED — the same `afTargetMode` the CTA
+      // names — so a trip created with autofill OFF (empty list, chosen list
+      // staged) can still turn the switch back on without picking again.
+      + (afTargetMode !== 'manual'
         ? '<div class="gp-strat-sep" role="separator"></div>'
-          + switchHtml('data-gp-autofill-auto="1"', afPrefs.auto && !!afPrefs.mode,
+          + switchHtml('data-gp-autofill-auto="1"', afPrefs.auto,
             _tGp('widget.gearpack.autofill.autoCreate', 'Autofill this list when a trip is created'))
         : '')
       + '<div class="gp-strat-sep" role="separator"></div>'
@@ -9210,6 +9213,8 @@ function mountGearPackWidget(slotEl, props) {
       if (afAutoSw) {
         if (e.stopPropagation) e.stopPropagation();
         var afAutoOn = !_gpAutofillPrefs().auto;
+        // The list this switch rules is the one currently picked (staged first,
+        // then applied) — the same rule the OFF state's `Rellenar` follows.
         var afAutoMode = _gpListMode(_gpStagedStrategy || currentStrategy) || 'recommended';
         var afAutoPrefs;
         if (afAutoOn) {
@@ -9321,9 +9326,7 @@ function mountGearPackWidget(slotEl, props) {
         // should come up on. Manual is never armed — the switch disappears in
         // Manual, and a stale armed list would fill a pack the user just emptied
         // by hand.
-        try {
-          if (_gpAutofillPrefs().auto) _gpSetAutofillPref('mode', stratKey);
-        } catch (_) {}
+        try { _gpSetAutofillPref('mode', stratKey); } catch (_) {}
         _gpSyncAutofillCta(slotEl, stratKey);
         var afRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-strat-radio') : [];
         for (var afr = 0; afr < afRows.length; afr++) {
@@ -14002,13 +14005,29 @@ function mountGearPackWidget(slotEl, props) {
       try { _clearTripScopedPackState(); } catch (_) {}
       // …AND THE AUTO-APPLY PREFERENCE IS HONOURED HERE, because this IS the
       // fresh-trip path (the two creation call sites, never the user's checklist
-      // Reset, which goes through `_resetTripPack`). Arming the one-shot here
-      // rather than writing the mode now means the list is applied by the next
-      // pack MOUNT — the pack's own render is what draws rows, and a mode written
-      // here while no pack is open would change nothing visible.
+      // Reset, which goes through `_resetTripPack`). BOTH states are decisions:
+      //
+      //   ON  — the new trip comes up on the chosen list, automatically.
+      //   OFF — the new trip comes up EMPTY (Manual) and the chosen list is
+      //         STAGED, so `Rellenar` still names it and one press fills it.
+      //
+      // The OFF branch is the bug this fixes (user report 2026-11-30: "I created
+      // a trip and it did autofilled automatically even with that option
+      // disabled"): applying a list IS the remembered strategy here, so without
+      // this the pack inherited the last trip's mode and the switch changed
+      // nothing at all. Arming the one-shot rather than writing the list means
+      // the rows are drawn by the next pack MOUNT — its render is what paints
+      // them.
       try {
         var _autoPrefs = _gpAutofillPrefs();
-        if (_autoPrefs.auto && _autoPrefs.mode) _gpAutofillOnCreate = _autoPrefs.mode;
+        var _autoChosen = _autoPrefs.mode || 'recommended';
+        if (_autoPrefs.auto) {
+          _gpAutofillOnCreate = _autoChosen;
+        } else {
+          try { _setGearMode('manual'); } catch (_) { /* the stage below still names the list */ }
+          _gpStagedStrategy = _autoChosen;
+          _gpStagedWrite(_autoChosen);
+        }
       } catch (_) { /* a build without the preference simply does not arm */ }
     };
     // Locked-step surface (Active Trip): open the same full-screen Edit
