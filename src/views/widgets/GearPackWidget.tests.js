@@ -4763,6 +4763,11 @@ async function runTests() {
       if (count) tabCounts[m[1]] = Number(count[1]);
     }
     for (const cat of Object.keys(tabCounts)) {
+      // The plan pill names a PROVENANCE, not a category: there is no
+      // `data-gp-cat="__hydnp"` group to compare it against, and its own
+      // agreement with the band is asserted further down. Comparing it here read
+      // the missing group as "0 left" and failed on every trip with plan rows.
+      if (cat === '__hydnp') continue;
       const escCat = cat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const idx = html.indexOf('data-gp-cat="' + cat + '"');
       const slice = idx === -1 ? '' : html.slice(idx, idx + 800);
@@ -22260,6 +22265,43 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const occurrences = (syncedHtml.match(/data-gp-item="Oat porridge"/g) || []).length;
     t.assert(occurrences === 1,
       'a stored plan meal is listed once, not once per derivation (got ' + occurrences + ')');
+  });
+
+  // A PLAN ROW THAT CAME FROM STORAGE STILL KNOWS ITS FAMILY (user report
+  // 2026-11-30: "why the 2 last rows where added to the gear checklist if they
+  // don't show the badge recommended" — Electrolyte Tabs and Pet Water listed
+  // under the planner's MEALS block, drawing the category glyph (🍳) with no
+  // family mark of their own). The block split asked `_derivedHydration`, a mark
+  // only a row CALCULATED this paint carries; a stored plan row has its amount
+  // in its NAME and no marker, so both the block and the glyph now read the name
+  // family the plan's own band order already uses.
+  await tester.group('a stored plan row files under its own family, not under Meals', (t) => {
+    // Pet Water is the family this trip does NOT derive (there are no pets on
+    // it), so the row below can only have come from STORAGE — and a stored plan
+    // row carries no `_hydKey`: its amount lives in its name.
+    const PET = 'Pet Water 0.1L';
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ [PET]: false }),
+        'td_gear_packed_missing': JSON.stringify({
+          [PET]: { cat: 'Cook & Hydration', sub: 'Hydration', wt: 100, src: 'plan' },
+        }),
+        'td_gear_plan_rows': JSON.stringify([PET]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const band = html.slice(html.indexOf('data-gp-sub-plan="1"'));
+    const hydAt = band.indexOf('gp-plan-block-label\">Hydration &amp; essentials');
+    const petAt = band.indexOf('data-gp-item="' + PET + '"');
+    const bandRows = Array.from(band.matchAll(/data-gp-item="([^"]+)"/g)).map((m) => m[1]);
+    t.assert(hydAt !== -1 && petAt > hydAt,
+      'the stored hydration row sits in the Hydration & essentials block (pet ' + petAt
+        + ', block ' + hydAt + ', rows ' + JSON.stringify(bandRows) + ')');
+    t.assert(band.indexOf('\uD83D\uDC15') !== -1,
+      'and states its own family glyph (\uD83D\uDC15), not the category one');
   });
 
   // Backpack specs are CLOSET data: a pack row (the plan/API list) carries no

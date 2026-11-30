@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
+import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, gearPackHydrationKeyForName, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -2541,6 +2541,16 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         if (!planIco && !g.icon && g._derivedHydration) {
           planIco = _derivedHydrationGlyph(g._hydKey);
         }
+        // …AND A STORED PLAN ROW DRAWS ITS FAMILY GLYPH TOO. `_hydKey` is a mark
+        // only a row the pack CALCULATED this paint carries; a plan row read
+        // back from `td_gear_checklist` has its amount in its NAME and no key,
+        // so it fell through to the CATEGORY glyph — 🍳 on Electrolyte Tabs and
+        // on Pet Water, while the planner draws 🧂 and 🐕 for the same rows
+        // (user report 2026-11-30: the two rows added by the plan had no badge
+        // and no glyph of their own). The family is in the name.
+        if (!planIco && !g.icon && planOwned && !g._derivedHydration) {
+          planIco = _derivedHydrationGlyph(gearPackHydrationKeyForName(g._name || g.name || g.item));
+        }
         // …and HOW MANY of it the plan picked. A meal chosen twice is one row
         // weighing two servings, which the weight alone cannot say (user
         // request: "I was expecting to see Trail mix & jerky x 2"). The count
@@ -2834,7 +2844,16 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // Into the ONE plan section, never into this gear group. Derived rows
           // (Water Carry, tabs, the pets' rows) mirror the card's "Hydration &
           // essentials" block; every other plan row is a meal or a snack.
-          if (g._derivedHydration) { planHydRows += gRowHtml; planHydN++; }
+          //
+          // …WHICH BLOCK, though? This asked `_derivedHydration` alone — a mark
+          // only a row CALCULATED this paint carries — so a plan row that came
+          // from STORAGE (the planner's write, a ghost, a leftover) landed under
+          // "Meals" even when it was Electrolyte Tabs or Pet Water (user report
+          // 2026-11-30: "why the 2 last rows were added to the gear checklist"
+          // over two hydration rows listed as meals). `gearPackPlanSectionOrder`
+          // is the plan's OWN row order — 0 is a meal, 1..N are the hydration
+          // families — which is the split the planner card itself draws.
+          if (g._derivedHydration || gearPackPlanSectionOrder(g) > 0) { planHydRows += gRowHtml; planHydN++; }
           else { planFoodRows += gRowHtml; planFoodN++; }
           if (isPacked) planPackedN++;
         } else if (gSub) {
