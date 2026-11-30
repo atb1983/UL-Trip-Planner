@@ -17084,6 +17084,83 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // GearPackCore.tests, where the mutation seam is callable directly.
   });
 
+  await tester.group('the pack\u2019s controls survive a repaint of the slot that holds the card', (t) => {
+    // User report 2026-11-30: inside the Edit Pack modal the row Remove and the
+    // Reset checklist CTA both did nothing. Both are served by ONE delegated
+    // handler, and it was bound to the CARD — so a host that repaints the card's
+    // container (the modal owns this one) replaced the node and its listener,
+    // leaving correct markup over dead controls. The delegation now also lives
+    // on the SLOT, which outlives those repaints.
+    const gear = [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+    ];
+    const sb = buildSandbox({ gear: gear, storage: {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': false }),
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    // The press a repainted card would deliver: the node is fresh, so nothing is
+    // bound to it, and only the slot's own delegation can answer.
+    const pressAtSlot = (sel, attr, extra) => {
+      const clicks = slot._listeners.filter((l) => l.type === 'click');
+      t.assert(clicks.length === 1, 'the slot carries ONE delegated click handler (got '
+        + clicks.length + ')');
+      const ev = Object.assign({
+        stopPropagation() {},
+        preventDefault() {},
+        target: { closest: (s) => (s === sel ? { getAttribute: () => attr } : null) },
+      }, extra || {});
+      if (clicks[0]) clicks[0].fn(ev);
+    };
+    // A press the CARD already handled is not handled a second time.
+    pressAtSlot('[data-gp-delete]', 'Puffy Jacket', { __gpHcHandled: true });
+    t.assert(JSON.parse(sb.storage['td_gear_checklist'])['Puffy Jacket'] === true,
+      'a press already handled by the card is skipped at the slot');
+    pressAtSlot('[data-gp-delete]', 'Puffy Jacket');
+    t.assert(JSON.parse(sb.storage['td_gear_checklist'] || '{}')['Puffy Jacket'] === undefined,
+      'a Remove press that only reaches the slot still takes the row off the list');
+    pressAtSlot('[data-gp-reset-checklist]', '1');
+    t.assert(sb.storage['td_gear_checklist'] === '{}',
+      'and the Reset CTA that only reaches the slot empties the checklist (got '
+        + sb.storage['td_gear_checklist'] + ')');
+  });
+
+  await tester.group('the Edit Pack modal\u2019s canvas answers Remove and Reset', (t) => {
+    // The same user report, through the surface it was made on: the modal paints
+    // the widget INTO `[data-gp-em-main]`, so this asserts the controls still
+    // answer after that extra host — and the slot delegation keeps working when
+    // the canvas host repaints.
+    const sb = buildSandbox({ gear: [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+    ], storage: {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': false }),
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+    } });
+    const md = buildModalDoc();
+    sb.sandbox.document = md.document;
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot, { showConfirm: true });
+    sb.sandbox.window.gearPackOpenEditModal(slot, { showConfirm: true });
+    const ov = md.bodyChildren.find((el) => el.className.indexOf('gp-em') !== -1);
+    const main = ov && ov.querySelector('[data-gp-em-main]');
+    const card = main && main.querySelector('.at-card');
+    t.assert(!!card, 'the modal canvas mounts the pack card');
+    if (!card) return;
+    card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-delete]' ? { getAttribute: () => 'Rain Shell' } : null) } });
+    t.assert(JSON.parse(sb.storage['td_gear_checklist'] || '{}')['Rain Shell'] === undefined,
+      'Remove answers from the modal canvas');
+    card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-reset-checklist]' ? { getAttribute: () => '1' } : null) } });
+    t.assert(sb.storage['td_gear_checklist'] === '{}',
+      'and so does the Reset CTA (got ' + sb.storage['td_gear_checklist'] + ')');
+  });
+
   await tester.group('Hydration & Nutrition sync: hover highlight + scenario re-sync events', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
