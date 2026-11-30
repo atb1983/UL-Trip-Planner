@@ -12884,6 +12884,7 @@ function mountGearPackWidget(slotEl, props) {
             var r = _rowCountsAs(name, it);
             if (r === 'worn' || r === 'consumable') role = r;
           } catch (_r) { role = 'carry'; }
+          var syncId = it._derivedPlanMeal ? ('meal:' + String(it._mealId || it.name || '')) : (it._derivedHydration ? ('hyd:' + String(it._hydKey || '')) : '');
           out.push({
             name: name,
             cat: cat || String(it.category || 'Other'),
@@ -12901,7 +12902,8 @@ function mountGearPackWidget(slotEl, props) {
             // (that is where the live list's 🥣 for oats comes from), so reading
             // the field alone recorded nothing and the archived list fell back to
             // the category's 🍳 for every meal.
-            ico: String(it.emoji || it.icon || it._icon || _thumb(it) || '')
+            ico: String(it.emoji || it.icon || it._icon || _thumb(it) || ''),
+            syncId: syncId
           });
         }
         return out;
