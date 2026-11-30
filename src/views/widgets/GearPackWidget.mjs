@@ -310,6 +310,18 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * shell it is the only scenario there is.
    */
   function _gpInTrip() {
+    // ONE QUESTION, ONE ANSWER — ask the plan service (user report 2026-11-30,
+    // after restarting a trip: "the app is trying again to fill in data from the
+    // Dashboard hydration and nutrition simulator"). This function used to be a
+    // private, WEAKER copy of `tripRunning()`: it knew the frozen plan, the deploy
+    // stamp and the shell's mode, while the service also counts the trip's own
+    // CONFIRM STATE and the mission lock — the two markers that exist BEFORE (and
+    // survive without) the local deploy stamp, which the Active Trip's mount
+    // writes. In that gap a resumed trip read as "no trip" here, so the
+    // announcement guard below let an unmarked, dashboard-shaped result through
+    // and the pack drew the planner's what-if as the trip's rows. The pack cannot
+    // answer "is a trip running?" better than the service that owns the question.
+    try { if (tripRunning()) return true; } catch (_) { /* ask the stamp */ }
     try { if (frozenTripResult()) return true; } catch (_) { /* no seam → ask the stamp */ }
     try {
       if (typeof window !== 'undefined' && window.localStorage) {

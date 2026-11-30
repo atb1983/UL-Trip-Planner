@@ -17432,6 +17432,43 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'and never the dialled dashboard figure (' + dialled.toFixed(1) + ' L)');
   });
 
+  // …AND THE TRIP IS RECOGNISED BEFORE ITS DEPLOY STAMP LANDS (user report
+  // 2026-11-30, after restarting a trip: "the app is trying again to fill in data
+  // from the Dashboard hydratation and nutrition simulator"). A resumed trip is
+  // marked by its confirm state / mission lock FIRST — the deploy stamp is
+  // written by the Active Trip's mount — so the pack's "is a trip running?" must
+  // ask the plan service, not a private subset of its evidence. It did not, and
+  // in that gap it took an UNMARKED announcement (a dashboard-shaped plan) as the
+  // trip's own rows.
+  await tester.group('a resumed trip is a trip before its deploy stamp lands', (t) => {
+    const draft = {
+      startDate: '2026-11-30', origin: 'Sierra', durationDays: 1, nights: 0,
+      activity: 'hiking', tempLow: 8, tempHigh: 18,
+    };
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({}),
+        'td_shell_designer_draft': JSON.stringify(draft),
+        // The trip's own markers, and NO deploy stamp / shell mode yet.
+        'is_mission_locked': 'true',
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const planL = sb.sandbox.splitConsumables(
+      sb.sandbox.calculateScenario(sb.sandbox.readTripDraftScenario())
+    ).humanWaterL;
+    // An UNMARKED result — what a dashboard/shared surface announces.
+    sb.emitDoc('td:hydration-changed', { result: { totalWater: 9.9 } });
+    const drawn = (String(slot._innerHTML).match(/Water Carry [\d.]+L/) || ['none'])[0];
+    t.assert(drawn !== 'Water Carry 9.9L',
+      'a dashboard-shaped announcement cannot become the resumed trip\u2019s rows');
+    t.assert(drawn === 'Water Carry ' + planL.toFixed(1) + 'L',
+      'the checklist keeps stating the trip\u2019s own plan (got ' + drawn + ')');
+  });
+
   // PACK ALL COVERS THE SECTION IT DRAWS (user report 2026-11-22: "pack all
   // don't pack this section"). The bulk write is handed names; every row the
   // plan section shows is one of them, so a Pack All that leaves these
