@@ -4197,8 +4197,22 @@ function mountTripDialerWidget(slotEl, props) {
   // pill — the pill + tracker Readiness bar were removed per user request.
   var headTitle = 'Trip Dialer', headTitleKey = 'dashboard.widget.tripDialer.title';
   if (phase === 'active') {
-    headTitle = 'Trail Companion · Day 1 Live';
-    headTitleKey = 'dashboard.widget.tripDialer.activeTitle';
+    var _totalDays = Math.max(1, Math.round(Number(draft && (draft.durationDays != null ? draft.durationDays : draft.duration)) || 1));
+    var _dayNum = 1;
+    try {
+      var _sMs = Date.parse(String(draft && (draft.startDate || draft.start || draft.date || '')));
+      if (isFinite(_sMs)) {
+        var _dayDiff = Math.floor((Date.now() - _sMs) / 86400000) + 1;
+        _dayNum = Math.max(1, Math.min(_totalDays, _dayDiff));
+      }
+    } catch (_) { /* default day 1 */ }
+    if (_totalDays <= 1) {
+      headTitle = _t(locale, 'dashboard.widget.tripDialer.activeTitleSingle', 'Trail Companion · Live');
+      headTitleKey = 'dashboard.widget.tripDialer.activeTitleSingle';
+    } else {
+      headTitle = _t(locale, 'dashboard.widget.tripDialer.activeTitleDay', 'Trail Companion · Day {n} of {m} Live', { n: _dayNum, m: _totalDays });
+      headTitleKey = 'dashboard.widget.tripDialer.activeTitleDay';
+    }
   } else if (phase === 'wrap') {
     headTitle = 'Trip Debrief & Wrap-Up';
     headTitleKey = 'dashboard.widget.tripDialer.wrapTitle';
@@ -6134,10 +6148,13 @@ function mountTripDialerWidget(slotEl, props) {
     // The collapsed line follows the same reader, so a paused trip says so in
     // the one line the dashboard actually shows.
     var _breakNowMini = readTrailBreak(draft);
+    var _miniActiveTxt = (_totalDays <= 1)
+      ? _t(locale, 'dashboard.widget.tripDialer.miniActiveSingle', 'On trail · Live')
+      : _t(locale, 'dashboard.widget.tripDialer.miniActiveDay', 'On trail · Day {n} of {m} Live', { n: _dayNum, m: _totalDays });
     miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">' + _tpGlyphSvg(_breakNowMini ? '\u2615' : '\u{1F97E}') + '</span>'
       + (_breakNowMini
         ? _t(locale, 'dashboard.widget.tripDialer.miniBreak', 'On break · {n} min', { n: Math.max(0, _breakNowMini.mins) })
-        : _t(locale, 'dashboard.widget.tripDialer.miniActive', 'On trail · Day 1 Live'));
+        : _miniActiveTxt);
   } else { // wrap
     miniPreviewHtml = '<span class="tp-mp-ico" aria-hidden="true">' + _tpGlyphSvg('\u{1F3C6}') + '</span>'
       + _t(locale, 'dashboard.widget.tripDialer.miniWrap', 'Trip complete');
@@ -6175,7 +6192,11 @@ function mountTripDialerWidget(slotEl, props) {
     + '<div style="display:none;" data-bind="tp-trailhead">' + _esc(trailhead) + '</div>'
     + '<div style="display:none;" data-bind="tp-milestone">' + milestone + '</div>'
     + '<div style="display:none;" data-bind="tp-base">' + _esc(_t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' })) + '</div>'
-    + '<div style="display:none;" data-bind="tp-day">' + (phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase) + '</div>'
+    + '<div style="display:none;" data-bind="tp-day">' + (phase === 'active'
+      ? (_totalDays > 1
+        ? _t(locale, 'dashboard.widget.tripDialer.dayOf', 'Day {n} of {m}', { n: _dayNum, m: _totalDays })
+        : _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: _dayNum }))
+      : phase) + '</div>'
     + '</div>';
 
   slotEl.innerHTML = applyI18n(tmpl, locale);
@@ -6203,7 +6224,11 @@ function mountTripDialerWidget(slotEl, props) {
   if (isPluginEnabled('hydrationNutrition')) setBind(slotEl, 'tp-meals-g', (phase === 'active') ? mealsGramsTxt : '');
   setBind(slotEl, 'tp-elapsed', (phase === 'active') ? elapsedTxt : '—');
   setBind(slotEl, 'tp-base', _t(locale, 'dashboard.widget.tripDialer.base', 'Base: {name}', { name: baseName || '—' }));
-  setBind(slotEl, 'tp-day', phase === 'active' ? _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: 1 }) : phase);
+  setBind(slotEl, 'tp-day', phase === 'active'
+    ? (_totalDays > 1
+      ? _t(locale, 'dashboard.widget.tripDialer.dayOf', 'Day {n} of {m}', { n: _dayNum, m: _totalDays })
+      : _t(locale, 'dashboard.widget.tripDialer.day', 'Day {n}', { n: _dayNum }))
+    : phase);
 
   // ── Wire 1-tap actions ──
   function wireById(id, fn) {
