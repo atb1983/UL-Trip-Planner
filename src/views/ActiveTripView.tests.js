@@ -27594,6 +27594,7 @@ tester.group('Group 41-H — a stale row is patched by the clock, not by a re-re
       appendChild(n) { this.children.push(n); },
       querySelector(sel) { return sel === '.at-tl-check' ? null : null; },
     };
+    const time = { textContent: 'Nov 30 · 20:03' };
     const row = {
       className: 'at-tl-row is-pending',
       attrs: Object.assign({
@@ -27603,8 +27604,13 @@ tester.group('Group 41-H — a stale row is patched by the clock, not by a re-re
       }, overrides || {}),
       getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
       setAttribute(k, v) { this.attrs[k] = String(v); },
-      querySelector(sel) { return sel === '.at-tl-text' ? text : null; },
+      querySelector(sel) {
+        if (sel === '.at-tl-text') return text;
+        if (sel === '.at-tl-time') return time;
+        return null;
+      },
       text: text,
+      time: time,
     };
     return row;
   }
@@ -27621,7 +27627,7 @@ tester.group('Group 41-H — a stale row is patched by the clock, not by a re-re
     if (a < 0 || b < 0 || b < a) throw new Error('cannot extract ' + name);
     return viewSrc.slice(a, b);
   }
-  const patchFactory = new Function('document', '_atT', 'AT_TIMELINE_MISSED_MS',
+  const patchFactory = new Function('document', '_atT', 'AT_TIMELINE_MISSED_MS', 'atTimelineWhen',
     sliceFn('atTimelineAttr', 'atPatchTimelineClock')
       + '\n' + sliceFn('atPatchTimelineClock', 'atClearTimelineClock')
       + '\nreturn atPatchTimelineClock;');
@@ -27629,7 +27635,8 @@ tester.group('Group 41-H — a stale row is patched by the clock, not by a re-re
     hidden: false,
     querySelectorAll: function () { return rows; },
     createElement: function () { const n = { className: '', textContent: '' }; made.push(n); return n; },
-  }, function (key, fallback) { return fallback; }, 20 * 60000);
+  }, function (key, fallback) { return fallback; }, 20 * 60000,
+  function (ms) { return 'T' + Number(ms); });
 
   const seen = patch();
   tester.assert(seen === 1, 'the clock walks the rows it was given (got ' + seen + ')');
@@ -27660,6 +27667,28 @@ tester.group('Group 41-H — a stale row is patched by the clock, not by a re-re
     'a drink 5 minutes late is answered, not missed (got "' + fresh.className + '")');
   tester.assert(fresh.className.indexOf('is-pending') === -1, 'though it is no longer pending');
   tester.assert(logged.className.indexOf('is-missed') === -1, 'a logged row is never marked missed');
+
+  // THE DEPARTURE DOOR IS NOT AGED BY THE CLOCK (user request 2026-11-30: "if
+  // SALIDA hast not been checked in … it is always ahead of 'you are here'").
+  // The row was drawn ahead of now by the builder; a minute later the patch
+  // stripped `is-pending` from it, so a panel left open turned the log's one
+  // open action into a passed row without anyone touching it.
+  const door = makeRow({
+    'data-at-tl-kind': 'startPoint',
+    'data-at-tl-intake': '',
+    'data-at-tl-at': String(Date.now() - 90 * 60000),
+  });
+  rows.length = 0;
+  rows.push(door);
+  patch();
+  tester.assert(door.className.indexOf('is-pending') !== -1,
+    'an unchecked departure keeps its pending state (got "' + door.className + '")');
+  tester.assert(Number(door.attrs['data-at-tl-at']) > Date.now(),
+    'and is re-dated ahead of the clock (got ' + door.attrs['data-at-tl-at'] + ')');
+  tester.assert(/^T\d+$/.test(door.time.textContent),
+    'its visible stamp states the new time (got ' + door.time.textContent + ')');
+  tester.assert(door.className.indexOf('is-missed') === -1,
+    'and a departure is never a missed recommendation');
 });
 
 // Deferred one microtask so Group 44-B's async fill assertions register

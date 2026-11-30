@@ -11947,6 +11947,20 @@ function atPatchTimelineClock() {
       if (!row) continue;
       var at = Number(atTimelineAttr(row, 'data-at-tl-at'));
       if (!isFinite(at) || at <= 0 || at >= nowMs) continue;
+      // THE DEPARTURE DOOR IS NOT STALE, IT IS STILL TO DO. Its slot passed when
+      // the trip began, so the loop below would age the log's one open action
+      // into history a minute after the panel opened — undoing what the builder
+      // just did. The clock keeps it ahead of now instead (the same minute the
+      // builder applies), so a panel left open keeps stating the next thing.
+      if (atTimelineAttr(row, 'data-at-tl-kind') === 'startPoint') {
+        var aheadAt = nowMs + 60000;
+        try { row.setAttribute('data-at-tl-at', String(aheadAt)); } catch (_) {}
+        try {
+          var startTimeEl = row.querySelector ? row.querySelector('.at-tl-time') : null;
+          if (startTimeEl) startTimeEl.textContent = atTimelineWhen(aheadAt);
+        } catch (_) { /* the row keeps the stamp it was drawn with */ }
+        continue;
+      }
       var cls = String(row.className || '');
       // "Still to come" is a fact about the clock, not about the last paint.
       if (/(^|\s)is-pending(\s|$)/.test(cls)) {
