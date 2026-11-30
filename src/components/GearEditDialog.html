@@ -1607,6 +1607,31 @@
   };
 
   /**
+   * The glyph this avatar should show: the ITEM's, then its category's.
+   *
+   * The closet's rows and the detail hero answer with `_itemGlyph`, which asks
+   * `globalGetGearIcon(name, category)` — the app's one name detector — BEFORE
+   * falling back to the category. Reading only the category here made the dialog
+   * contradict the row the user clicked (user report 2026-11-30: "here it shows
+   * an emoji but when I open the edit gear item, shows a different" — 👖 on
+   * "Pantalón aislante ultraligero", 🧥 in this dialog because Clothing's own
+   * emoji is the jacket). Same detector, same order, so the two surfaces agree.
+   */
+  const _gearAvatarEmoji = function (doc) {
+    const nameEl = doc.getElementById('edit-gear-name');
+    const catEl = doc.getElementById('edit-gear-category');
+    const name = String((nameEl && nameEl.value) || '').trim();
+    const cat = String((catEl && catEl.value) || '').trim();
+    try {
+      if (name && typeof window.globalGetGearIcon === 'function') {
+        const detected = String(window.globalGetGearIcon(name, cat) || '').trim();
+        if (detected) return detected;
+      }
+    } catch (_) { /* no detector loaded → the category answers */ }
+    return _gearCategoryEmoji(cat);
+  };
+
+  /**
    * Reflect the current image URL on the avatar trigger: direct image URLs
    * show the <img> preview, photo-search pages / empty values keep the 📷
    * icon. Used by the Auto-Fill path and the photo popover input handler.
@@ -1634,10 +1659,10 @@
         // use the emoji the app already knows for its category). Derived from
         // the category at paint time, so it needs no field and it follows a
         // category change through the same call the popover repaint makes.
-        const catInput = topDoc.getElementById('edit-gear-category');
-        if (catInput) {
-          avatarIcon.textContent = _gearCategoryEmoji(String(catInput.value || '').trim());
-        }
+        // The item's OWN glyph first, the category second — the same order the
+        // closet row and the detail hero use, so opening the editor does not
+        // change the picture (see `_gearAvatarEmoji`).
+        avatarIcon.textContent = _gearAvatarEmoji(topDoc);
         if (avatarIcon.style) avatarIcon.style.display = 'inline';
       }
     }
