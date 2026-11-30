@@ -2453,6 +2453,30 @@ function _carriedScenario(scenario, adj) {
   } catch (_) { return scenario; }
 }
 
+/**
+ * Is this plan's PARTY a guess?
+ *
+ * `resolveTripParticipants` answers a draft that states no `crew` with the WHOLE
+ * roster — the right answer while a designer is asking about a trip, and the
+ * wrong one the moment a trip is running with its own (smaller) party. A
+ * resumed trip whose draft has not landed yet hits exactly that: the pack prices
+ * every crew member, and `tripPlanResult` RECORDS the result as the trip's plan
+ * (user report 2026-11-30: "after restarting … my packed and confirmed hydration
+ * and nutrition elements [were] replaced with … simulated … items from the
+ * dashboard", 7.8 L of water beside a card stating 1.5 L).
+ *
+ * A guess is never frozen: the plan stays live until the draft states who is
+ * coming, so the answer follows the restore instead of outliving it.
+ */
+function _planPartyIsGuessed(draft) {
+  try {
+    var d = _adjustDraft(draft);
+    var crew = String((d && d.crew) || '').trim();
+    if (crew) return false;                 // the draft states who is coming
+    return readCrewMembers().length > 0;    // no statement + a roster = the roster
+  } catch (_) { return false; }
+}
+
 function tripPlanResult(draft, store) {
   try {
     var adj = readPlanAdjust(draft, store);
@@ -2480,8 +2504,14 @@ function tripPlanResult(draft, store) {
     //
     // `freezeTripResult` refuses an unstarted trip (no deploy stamp) and a
     // simulation (`_sandbox`), so only a real trip is recorded.
+    // …AND A PLAN BUILT ON A GUESSED PARTY IS NOT RECORDED (see
+    // `_planPartyIsGuessed`): a resume whose draft still lacks its crew would
+    // otherwise freeze the roster's water into the trip for good, and every
+    // later read — the pack, the card, the dialer — would quote it.
     try {
-      if (!frozen && out && typeof out === 'object') freezeTripResult(out, store);
+      if (!frozen && out && typeof out === 'object' && !_planPartyIsGuessed(draft)) {
+        freezeTripResult(out, store);
+      }
     } catch (_) { /* the answer stands whether or not it could be recorded */ }
     return out;
   } catch (_) { return null; }
