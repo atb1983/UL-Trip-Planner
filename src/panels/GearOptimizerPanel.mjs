@@ -2950,9 +2950,20 @@
   }
 
   // ═══ Search + small helpers ═════════════════════════════════════════════
+  // Accent-/case-insensitive matching (user request 2026-11-30: "when filtering
+  // ignore accents … any search input"): "penon" finds "Peñón". The rule lives
+  // on `window._sharedPanel`; the inline copy keeps a harness without the shell
+  // bridge searching too, because a classic include cannot import it.
+  function _foldSearch(value) {
+    var S = (typeof window !== 'undefined') ? window._sharedPanel : null;
+    if (S && typeof S.foldSearch === 'function') return S.foldSearch(value);
+    var s = String(value == null ? '' : value);
+    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* raw */ }
+    return s.toLowerCase().trim();
+  }
   function _searchOk(item) {
     if (!_searchQ) return true;
-    return String(item.name || '').toLowerCase().indexOf(_searchQ.toLowerCase()) !== -1;
+    return _foldSearch(item.name || '').indexOf(_foldSearch(_searchQ)) !== -1;
   }
 
   function _searchFiltered(items) {
@@ -2971,7 +2982,7 @@
       // for a missing weight and for a stored 0 alike, which are the same fact
       // to every total.
       if (_activeFilters.weightless && _wtG(it) > 0) continue;
-      if (q && String(it.name || '').toLowerCase().indexOf(q) === -1) continue;
+      if (q && _foldSearch(it.name || '').indexOf(_foldSearch(q)) === -1) continue;
       out.push(it);
     }
     return out;
@@ -8400,7 +8411,7 @@
     for (var i = 0; i < source.length; i++) {
       var m = source[i];
       if (m.layer !== _gpSwapCur.layer || m.id === _gpSwapCur.id) continue;
-      if (q && String(m.name || '').toLowerCase().indexOf(q) < 0) continue;
+      if (q && _foldSearch(m.name || '').indexOf(_foldSearch(q)) < 0) continue;
       out.push(m);
     }
     var srcWt = _wtG(_gpSwapCur);

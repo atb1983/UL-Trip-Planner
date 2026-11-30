@@ -815,3 +815,52 @@ setTimeout(function () {
   assert.match(closetSrc, /refresh: function \(slotEl, props\) \{[\s\S]{0,220}?restoreScroll\(slotEl, keep\)/,
     'a shell refresh keeps the closet scroll too');
 }
+
+// ── The search fold: every search input ignores accents ─────────────────────
+// User request 2026-11-30: "when filtering ignore accents i.e. apply this to any
+// search input". One normaliser (`foldSearch`) is exported so a panel's own
+// filter and `wireSearch` cannot answer the same word differently; these
+// assertions pin the fold itself and the wiring that every `wireSearch` panel
+// (Discovery, History, …) inherits.
+(function () {
+  var S = loadSharedPanel()._sharedPanel;
+  assert.strictEqual(typeof S.foldSearch, 'function', 'the fold is on the shared bridge');
+  assert.strictEqual(S.foldSearch('Peñón'), 'penon', 'ñ folds to n');
+  assert.strictEqual(S.foldSearch('Mochila de día'), 'mochila de dia', 'á/í fold, case too');
+  assert.strictEqual(S.foldSearch('  ÜBER  '), 'uber', 'the outer space is trimmed with the case');
+  assert.strictEqual(S.foldSearch('Ça va — façade'), 'ca va — facade', 'ç folds and the dash survives');
+  assert.strictEqual(S.foldSearch(null), '', 'a missing value is the empty query');
+  assert.strictEqual(S.searchMatches('Peñón de Ifach', 'penon'), true, 'searchMatches compares folded forms');
+  assert.strictEqual(S.searchMatches('Sierra Nevada', 'penon'), false, '…and still refuses a real miss');
+
+  // The wiring: a query typed without accents finds the accented row.
+  function fakeInput() {
+    var handlers = {};
+    return {
+      value: '',
+      addEventListener: function (type, fn) { handlers[type] = fn; },
+      fire: function (v) { this.value = v; handlers.input(); },
+      focus: function () {},
+    };
+  }
+  function fakeItem(text) {
+    return { textContent: text, style: { display: '' } };
+  }
+  var input = fakeInput();
+  var rows = [fakeItem('Peñón de Ifach · Sella'), fakeItem('Sierra Nevada')];
+  var container = {
+    querySelector: function (sel) { return sel === '#probe-search' ? input : null; },
+    querySelectorAll: function () { return rows; },
+  };
+  S.wireSearch(container, 'probe-search', '.row');
+  input.fire('penon');
+  assert.strictEqual(rows[0].style.display, '', 'the accented row stays visible for an unaccented query');
+  assert.strictEqual(rows[1].style.display, 'none', 'and the row that does not match is hidden');
+  input.fire('sella');
+  assert.strictEqual(rows[0].style.display, '', 'a plain word still matches');
+  input.fire('PEÑON');
+  assert.strictEqual(rows[0].style.display, '', 'and an accented UPPER-CASE query matches too');
+  input.fire('');
+  assert.strictEqual(rows[1].style.display, '', 'an empty query restores every row');
+  console.log('search fold: all assertions passed');
+})();

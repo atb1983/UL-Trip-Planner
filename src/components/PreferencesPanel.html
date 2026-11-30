@@ -3981,9 +3981,19 @@
     const searchCount = root.querySelector('[data-pref-search-count]');
     const prefMain = root.querySelector('[data-pref-main]');
     let searchTimer = null;
+    // Accent- and case-insensitive search (user request 2026-11-30), through the
+    // app's ONE fold when the shell has loaded it; the inline copy keeps this
+    // panel working when it mounts without `_sharedPanel`.
+    const foldSearch = (value) => {
+      const S = (typeof window !== 'undefined') ? window._sharedPanel : null;
+      if (S && typeof S.foldSearch === 'function') return S.foldSearch(value);
+      let s = String(value == null ? '' : value);
+      try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* raw */ }
+      return s.toLowerCase().trim();
+    };
     const applySearch = (rawQuery) => {
       if (!prefMain) return;
-      const q = (rawQuery || '').trim().toLowerCase();
+      const q = foldSearch(rawQuery || '');
       const hasQuery = q.length > 0;
       root.classList.toggle('pref-searching', hasQuery);
       const clearBtn = root.querySelector('[data-pref-search-clear]');
@@ -3997,7 +4007,7 @@
         const secTitle = sec.querySelector('.pref-section-title, h3');
         const secText = (secTitle ? secTitle.textContent : '') +
           ' ' + (sec.getAttribute('data-section') || '');
-        const secMatches = secText.toLowerCase().indexOf(q) !== -1;
+        const secMatches = foldSearch(secText).indexOf(q) !== -1;
         let visibleChildren = 0;
         // Include every row shape the hub renders, not just grid tiles: the
         // API overview, extension table, support and developer rows are all
@@ -4012,7 +4022,7 @@
           // Rows without a dedicated name/desc pair still search their own
           // text, so a new row shape never silently escapes filtering.
           const haystack = (text.trim() || node.textContent || '');
-          const match = !hasQuery || secMatches || haystack.toLowerCase().indexOf(q) !== -1;
+          const match = !hasQuery || secMatches || foldSearch(haystack).indexOf(q) !== -1;
           if (match) {
             node.style.display = '';
             visibleChildren++;

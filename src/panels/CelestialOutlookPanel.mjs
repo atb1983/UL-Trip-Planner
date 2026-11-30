@@ -2904,6 +2904,16 @@ function celestialPanelMount(slotEl, props) {
   // module-level so it survives re-mounts (group/range changes).
   var searchInput = slotEl.querySelector('#cel-panel-search');
   var _celSearchQuery = '';
+  // Accent-insensitive search, through the shared fold so this field answers a
+  // typed "eclipse" the same way every other search does (user request
+  // 2026-11-30). Inline fallback for a harness without the shell bridge.
+  function _celFold(value) {
+    var S = (typeof window !== 'undefined') ? window._sharedPanel : null;
+    if (S && typeof S.foldSearch === 'function') return S.foldSearch(value);
+    var s = String(value == null ? '' : value);
+    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* raw */ }
+    return s.toLowerCase().trim();
+  }
 
   // The "Major Solar System Objects visibility" right-inspector sub-panel and
   // its "Show details" toggle were removed (user request): solar-system bodies
@@ -2942,7 +2952,7 @@ function celestialPanelMount(slotEl, props) {
     for (var i = 0; i < items.length; i++) {
       var icat = items[i].getAttribute('data-cat');
       var catHidden = !allCats && !selected[icat];
-      var searchHidden = !!(q && items[i].textContent.toLowerCase().indexOf(q) === -1);
+      var searchHidden = !!(q && _celFold(items[i].textContent).indexOf(q) === -1);
       var hidden = catHidden || searchHidden;
       items[i].classList.toggle('cel-filter-hidden', hidden);
       if (!hidden) {
@@ -2979,7 +2989,7 @@ function celestialPanelMount(slotEl, props) {
 
   if (searchInput) {
     searchInput.addEventListener('input', function () {
-      _celSearchQuery = searchInput.value.toLowerCase().trim();
+      _celSearchQuery = _celFold(searchInput.value);
       _applyCelFilters();
     });
   }

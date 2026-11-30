@@ -1814,12 +1814,23 @@
 
     // 2. Apply Search Filter
     if (query) {
-      const q = query.toLowerCase();
+      // Accent- and case-insensitive (user request 2026-11-30): "penon" finds
+      // "Peñón", "verano" finds "Verâno". The fold is the app's shared one
+      // (`window._sharedPanel.foldSearch`); the inline copy covers a mount where
+      // the shell has not loaded it yet.
+      const foldSearch = (value) => {
+        const S = (typeof window !== 'undefined') ? window._sharedPanel : null;
+        if (S && typeof S.foldSearch === 'function') return S.foldSearch(value);
+        let s = String(value == null ? '' : value);
+        try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* raw */ }
+        return s.toLowerCase().trim();
+      };
+      const q = foldSearch(query);
       logs = logs.filter(l =>
-        (l.title || "").toLowerCase().includes(q) ||
-        (l.missionParams?.locationLabel || "").toLowerCase().includes(q) ||
-        (l.notes || "").toLowerCase().includes(q) ||
-        (l.tags || []).some(t => t.toLowerCase().includes(q))
+        foldSearch(l.title || "").includes(q) ||
+        foldSearch(l.missionParams?.locationLabel || "").includes(q) ||
+        foldSearch(l.notes || "").includes(q) ||
+        (l.tags || []).some(t => foldSearch(t).includes(q))
       );
     }
 

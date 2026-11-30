@@ -2936,11 +2936,24 @@
     // ── Search filter + clear button ────────────────────────────────
     var searchInput = slotEl.querySelector('#fav-panel-search');
     var searchClear = slotEl.querySelector('#fav-search-clear');
+    // The fold is shared (`window._sharedPanel.foldSearch`); the inline copy
+    // keeps a harness mounted without the shell bridge accent-insensitive too.
+    // A classic include cannot import, which is the only reason it is here.
+    var foldSearch = function (value) {
+      var S = (typeof window !== 'undefined') ? window._sharedPanel : null;
+      if (S && typeof S.foldSearch === 'function') return S.foldSearch(value);
+      var s = String(value == null ? '' : value);
+      try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* raw */ }
+      return s.toLowerCase().trim();
+    };
     function _applySearchFilter() {
-      var q = (searchInput ? searchInput.value : '').toLowerCase().trim();
+      // Accent-, case- and outer-space-insensitive, through the shared fold
+      // (`_sharedPanel.foldSearch`): "penon" finds "Peñón" (user request
+      // 2026-11-30: "when filtering ignore accents … any search input").
+      var q = foldSearch(searchInput ? searchInput.value : '');
       var cards = slotEl.querySelectorAll('.fav-v2-card-item');
       for (var i = 0; i < cards.length; i++) {
-        var txt = cards[i].textContent.toLowerCase();
+        var txt = foldSearch(cards[i].textContent);
         cards[i].style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
       }
       _updateNoResults(slotEl);

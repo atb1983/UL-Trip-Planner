@@ -262,11 +262,22 @@
     } catch (_) { return ''; }
   }
 
+  // Accent-/case-insensitive search (user request 2026-11-30), through the app's
+  // ONE fold; the inline copy covers a mount without the shell bridge.
+  function _foldSearch(value) {
+    var S = (typeof window !== 'undefined') ? window._sharedPanel : null;
+    if (S && typeof S.foldSearch === 'function') return S.foldSearch(value);
+    var s = String(value == null ? '' : value);
+    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* raw */ }
+    return s.toLowerCase().trim();
+  }
+
   function _matches(n, filter, query) {
     if (filter === 'open' && n.done) return false;
     if (filter === 'done' && !n.done) return false;
     if (filter === 'high' && n.priority !== 'high') return false;
-    if (query && String(n.text || '').toLowerCase().indexOf(query) === -1) return false;
+    var q = _foldSearch(query);
+    if (q && _foldSearch(n.text || '').indexOf(q) === -1) return false;
     return true;
   }
 
