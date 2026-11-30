@@ -1881,10 +1881,43 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     } catch (_) {}
     return prefs;
   }
-  // The list picked while auto-apply is OFF. It is deliberately module-scoped
-  // rather than persisted: it is a choice waiting for the CTA press, and a
-  // reload should not silently apply a list the user never confirmed.
+  // The list picked while auto-apply is OFF — a choice WAITING for the CTA
+  // press.
+  //
+  // PERSISTED since 2026-11-30 (user report: "the selected option is not
+  // persisted"). It used to live in memory only, which was invisible while the
+  // menu stayed open over the pick; now that the menu closes on the pick, the
+  // stage has to outlive the mount or the next render reopens on the APPLIED
+  // mode while `Rellenar` still names the picked list. `td_gp_staged_strategy`
+  // (JSON `{ mode }`, device-scoped like `td_gear_pack_strategy`) holds an
+  // INTENT, never a pack: the checklist is untouched until the CTA press, and
+  // applying or resetting clears it. A stage equal to the applied mode is
+  // dropped on read — it has nothing left to apply.
+  var GP_STAGED_STRATEGY_KEY = 'td_gp_staged_strategy';
+  var _GP_STRATEGY_IDS = { manual: 1, recommended: 1, ultralight: 1 };
   var _gpStagedStrategy = null;
+
+  function _gpStagedRead(current) {
+    try {
+      var raw = (window.localStorage && window.localStorage.getItem(GP_STAGED_STRATEGY_KEY)) || '';
+      var data = raw ? JSON.parse(raw) : null;
+      var mode = (data && typeof data === 'object') ? String(data.mode || '') : '';
+      if (!_GP_STRATEGY_IDS[mode]) return null;
+      if (mode === current) return null;
+      return mode;
+    } catch (_) { return null; }
+  }
+
+  function _gpStagedWrite(mode) {
+    try {
+      if (!window.localStorage) return;
+      if (!mode || !_GP_STRATEGY_IDS[mode]) {
+        window.localStorage.removeItem(GP_STAGED_STRATEGY_KEY);
+        return;
+      }
+      window.localStorage.setItem(GP_STAGED_STRATEGY_KEY, JSON.stringify({ mode: mode, at: Date.now() }));
+    } catch (_) { /* storage is a nicety here — the in-memory stage still works */ }
+  }
   // The CTA states WHICH list it fills, so a staged pick restates it in place:
   // the menu deliberately does not re-render the card (that would close the only
   // place the three options can be compared), and a button still naming the old
@@ -3685,6 +3718,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // chip does, and then let the modal repaint its own list from the state
     // that write just made.
     if (!session || !session.slot) return false;
+    // A list that is being APPLIED is no longer a staged pick: leaving the stage
+    // behind would mark a row the pack is not about to fill (see
+    // `GP_STAGED_STRATEGY_KEY`).
+    _gpStagedStrategy = null;
+    _gpStagedWrite(null);
     try { _setGearMode(mode); } catch (_) {}
     try {
       _applyPackStrategy(session.slot, session.props || {}, mode);
@@ -3971,6 +4009,8 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
                 if (tripStarted) { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (_) {} return; }
                 try {
                   if (!_gpApplyStrategyFromAdvice('ultralight')) {
+                    _gpStagedStrategy = null;
+                    _gpStagedWrite(null);
                     _setGearMode('ultralight');
                     _gpRefreshEditModalCompanions();
                   }
@@ -6777,6 +6817,12 @@ function mountGearPackWidget(slotEl, props) {
     // pack not confirmed). A pre-deploy list is the user's to choose.
     else if (!_recBypass && _tripLive && _gpTripPhase() !== 'pre-deploy'
              && _recInputs && _recInputs.strategy) currentStrategy = _recInputs.strategy;
+    // A pick still waiting for `Rellenar` comes back with the card (see
+    // `GP_STAGED_STRATEGY_KEY`), so the menu reopens on it and the CTA keeps
+    // naming it. Seeded BEFORE the markup is built — and AFTER the applied mode
+    // is settled — so the checked radio and the CTA cannot disagree on a
+    // re-mounted card.
+    _gpStagedStrategy = _gpStagedRead(currentStrategy);
     // Unlocked: remember what this render is planning against, so the NEXT
     // confirmation freezes exactly what the user is looking at.
     try { gearPackRememberRecommendationInputs(wxCtx, currentStrategy, { freezeOnce: _tripLive }); } catch (_) {}
@@ -8284,15 +8330,19 @@ function mountGearPackWidget(slotEl, props) {
       return '<span class="gp-strat-net">' + _esc(net) + '</span>'
         + '<span class="gp-strat-wt-rest">' + _esc(rest) + '</span>';
     };
+    // The row the menu marks CHECKED: the staged pick when one is waiting, else
+    // the applied mode. One answer for `aria-checked`, the tab stop and the ✓,
+    // so a persisted stage reads as selected everywhere it is shown.
+    var checkedStrategy = _gpStagedStrategy || currentStrategy;
     var stratRadio = function (mode, label, hint, iconName, weightHtml) {
       var off = !hasWeather && mode !== 'manual';
       var titleId = 'gp-strat-t-' + mode;
       var hintId = 'gp-strat-h-' + mode;
       var noteId = 'gp-strat-note-' + mode;
       var wtId = 'gp-strat-wt-' + mode;
-      return '<button type="button" class="gp-strat-radio' + (currentStrategy === mode ? ' is-active' : '') + (off ? ' gp-strat-radio--off' : '') + '"'
-        + ' role="radio" aria-checked="' + (currentStrategy === mode ? 'true' : 'false') + '"'
-        + ' tabindex="' + (currentStrategy === mode ? '0' : '-1') + '"'
+      return '<button type="button" class="gp-strat-radio' + (checkedStrategy === mode ? ' is-active' : '') + (off ? ' gp-strat-radio--off' : '') + '"'
+        + ' role="radio" aria-checked="' + (checkedStrategy === mode ? 'true' : 'false') + '"'
+        + ' tabindex="' + (checkedStrategy === mode ? '0' : '-1') + '"'
         + ' data-gp-strategy="' + mode + '"'
         + (off ? ' aria-disabled="true"' : '')
         + ' aria-labelledby="' + titleId + '"'
@@ -8320,7 +8370,7 @@ function mountGearPackWidget(slotEl, props) {
         // the state carrier; this is the visual half of it. The slot is
         // `aria-hidden`, so no row's name changes.
         + '<span class="gp-strat-radio-chk" aria-hidden="true">'
-        + (currentStrategy === mode ? _gpModalIcon('svgCheck', 'gp-strat-radio-chk-ico') : '')
+        + (checkedStrategy === mode ? _gpModalIcon('svgCheck', 'gp-strat-radio-chk-ico') : '')
         + '</span>'
         + (off ? '<span class="gp-strat-radio-note" id="' + noteId + '">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</span>' : '')
         + '</button>';
@@ -8913,6 +8963,7 @@ function mountGearPackWidget(slotEl, props) {
           // press meant a Cancel threw the stage away while the chip and CTA kept
           // naming a list the next press would no longer use.
           _gpStagedStrategy = null;
+          _gpStagedWrite(null);
           try { _setGearMode(afTarget); } catch (_) {}
           _applyPackStrategy(slotEl, props, afTarget);
         };
@@ -8965,6 +9016,7 @@ function mountGearPackWidget(slotEl, props) {
         // checklist: resetting a filter is not the same request as throwing
         // away someone's packing.
         _gpStagedStrategy = null;
+        _gpStagedWrite(null);
         try { _setGearMode('manual'); } catch (_) {}
         _applyPackStrategy(slotEl, props, 'manual');
         return;
@@ -9047,6 +9099,9 @@ function mountGearPackWidget(slotEl, props) {
         // so the choice stays legible with the menu gone — and the menu no longer
         // hides the thing it just changed.
         _gpStagedStrategy = stratKey;
+        // …and the pick OUTLIVES this mount (user report 2026-11-30: "the
+        // selected option is not persisted").
+        _gpStagedWrite(stratKey);
         _gpSyncAutofillCta(slotEl, stratKey);
         var afRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-strat-radio') : [];
         for (var afr = 0; afr < afRows.length; afr++) {
