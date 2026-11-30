@@ -12512,13 +12512,14 @@ function mountGearPackWidget(slotEl, props) {
       // now DERIVED from the same padding/gap/icon the row uses — two literal
       // numbers agreeing by hand is exactly the kind of thing that drifts.
       '.gp-strat-pop-h { padding-left:calc(var(--gp-strat-pad) + var(--gp-strat-gap) - 2px); padding-right:calc(var(--gp-strat-pad) + 16px); } ' +
-      // GRID, not a column flex box, for equal row heights. Two earlier attempts
-      // could not do it: `align-items:stretch` is the CROSS axis in a column (so it is
-      // about width), and `flex:1 1 auto` only distributes SURPLUS space, which a
-      // content-sized container does not have \u2014 measured 64/64/50 with both.
-      // `grid-auto-rows:1fr` is the property that actually states "same height",
-      // and the 4px gap carries over unchanged, so the rhythm is untouched.
-      '.gp-strat-group { display:grid; grid-auto-rows:1fr; gap:3px; } ' +
+      // NO SHARED ROW HEIGHT (user request 2026-11-30: "remove unnecessary
+      // height", over the Manual option). `grid-auto-rows:1fr` stretched every
+      // row to the TALLEST one, so the option whose body is one line (Manual
+      // carries no weight line) reserved the space of rows it does not have \u2014
+      // empty card under its hint. Each option is now only as tall as what it
+      // says: `auto` still gives three aligned cards, and the popover loses the
+      // surplus it was carrying.
+      '.gp-strat-group { display:grid; grid-auto-rows:auto; gap:3px; } ' +
       '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:6px var(--gp-strat-pad); text-align:left; cursor:pointer; font-family:inherit; color:inherit; border-radius:10px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.07); transition:background .15s ease, border-color .15s ease, box-shadow .15s ease; } ' +
       '.gp-strat-radio:hover { background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.15); } ' +
       '.gp-strat-radio:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
@@ -12546,7 +12547,9 @@ function mountGearPackWidget(slotEl, props) {
       // mark were therefore stacking one per line instead of sharing one — the
       // row read as three stacked blocks (measured: 71.9 / 97.9 / 81.6px tall
       // instead of 50.6px).
-      '.gp-strat-radio { display:flex; flex-direction:row; align-items:flex-start; gap:var(--gp-strat-gap); } ' +
+      // …and its own vertical padding is the tighter 5px: the base rule's 6px
+      // was set when the rows shared one height and their padding never showed.
+      '.gp-strat-radio { display:flex; flex-direction:row; align-items:flex-start; gap:var(--gp-strat-gap); padding:5px var(--gp-strat-pad); } ' +
       // The glyph sits in its own tile: three bare 18px glyphs on a flat panel is
       // most of why the dialog read as dull, and a tile gives each option a
       // leading edge to scan by without changing any text.

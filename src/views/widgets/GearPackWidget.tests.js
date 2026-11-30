@@ -5389,6 +5389,25 @@ async function runTests() {
       'a pack with no ticks is filled without a question (got ' + empty.dialogs.length + ')');
   });
 
+  await tester.group('the autofill options carry no height they do not use (2026-11-30)', (t) => {
+    // User request 2026-11-30: "remove unnecessary height", over the Manual
+    // option row. `grid-auto-rows:1fr` gave every option the TALLEST one's
+    // height, so the row whose body is one line (Manual has no weight line)
+    // reserved empty card under its hint. Rows are content-sized now, and the
+    // option's own vertical padding is the tighter 5px.
+    const groupRule = (mjsSrc.match(/\.gp-strat-group \{[^}]*\}/) || [''])[0];
+    t.assert(!!groupRule && !/grid-auto-rows:1fr/.test(groupRule),
+      'the options no longer share one forced height (got: ' + groupRule.slice(0, 90) + ')');
+    const rows = mjsSrc.match(/\.gp-strat-radio \{[^}]*\}/g) || [];
+    const winning = rows[rows.length - 1] || '';
+    t.assert(/flex-direction:row/.test(winning),
+      'the option is still ONE row \u2014 icon, text and mark on a line (got: '
+        + (winning.match(/flex-direction:\s*\w+/) || ['none'])[0] + ')');
+    t.assert(/padding:5px var\(--gp-strat-pad\)/.test(winning),
+      'and its vertical padding is the tighter 5px (got: '
+        + (winning.match(/padding:[^;]+/) || ['none'])[0] + ')');
+  });
+
   await tester.group('Restablecer checklist clears the pack its own popover is rendered from', (t) => {
     // User report 2026-11-30: the button in the strategy popover did nothing.
     // The contract it states is the TRIP's pack, not the mode and not the
