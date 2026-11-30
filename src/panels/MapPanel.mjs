@@ -118,12 +118,14 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
    *  the row's own place TYPE in the canonical stroke set (a water stop is a
    *  droplet, an untyped one the neutral pin). No emoji reaches the list — a
    *  glyph that depends on a font is not a glyph (user report 2026-11-27). */
-  function _mpStopGlyphHtml(stopCls, wp) {
+  function _mpStopGlyphHtml(stopCls, wp, stopNum) {
+    var num = (typeof stopNum === 'number' && isFinite(stopNum)) ? stopNum : null;
+    var badge = num != null ? '<span class="mp-stop-num">' + num + '</span>' : '';
     if (stopCls === 'is-origin') {
-      return '<div class="mp-stop-icon mp-stop-icon--origin">' + _mpStartGlyph(16) + '</div>';
+      return '<div class="mp-stop-icon mp-stop-icon--origin">' + _mpStartGlyph(16) + badge + '</div>';
     }
     if (stopCls === 'is-dest') {
-      return '<div class="mp-stop-icon mp-stop-icon--dest">' + _mpDestGlyph(16) + '</div>';
+      return '<div class="mp-stop-icon mp-stop-icon--dest">' + _mpDestGlyph(16) + badge + '</div>';
     }
     var key = (wp && wp.pointType && wp.pointType !== 'location') ? wp.pointType : '';
     var tint = '';
@@ -131,7 +133,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     if (key && RU && typeof RU.pointTypeTint === 'function') tint = RU.pointTypeTint(key);
     return '<div class="mp-stop-icon mp-stop-icon--mid"'
       + (tint ? ' style="color:' + _escM(tint) + '"' : '') + '>'
-      + _mpTypeSvg(key, 15) + '</div>';
+      + _mpTypeSvg(key, 15) + badge + '</div>';
   }
 
   /** Legacy point-type text → catalog key (user report 2026-11-27: a water POI
@@ -3862,7 +3864,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           + ' role="button" tabindex="0"'
           + ' title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + '">'
           + '<div class="mp-stop-bar"></div>'
-          + _mpStopGlyphHtml(stopCls, rWp)
+          + _mpStopGlyphHtml(stopCls, rWp, rIdx + 1)
           + '<div class="mp-stop-body">'
           + '<div class="mp-stop-name">' + _escM(stopName) + '</div>'
           + meta
@@ -4214,7 +4216,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
             + ' title="' + _escM(_t('panel.map.reorderStopHint', 'Drag to reorder, or press ↑ / ↓')) + '"></button>';
         routeH += '<div class="mp-stop ' + stopCls + '" data-wp-idx="' + rIdx + '" data-wp-lat="' + rWp.lat + '" data-wp-lon="' + rWp.lon + '" role="button" tabindex="0" title="' + rWp.lat.toFixed(5) + ', ' + rWp.lon.toFixed(5) + ' — ' + _escM(_t('panel.map.stopCenterRenameHint', 'Click to center · Double-click name to edit')) + '">'
           + barHtml
-          + _mpStopGlyphHtml(stopCls, rWp)
+          + _mpStopGlyphHtml(stopCls, rWp, rIdx + 1)
           + '<div class="mp-stop-body">'
           + '<div class="mp-stop-name" data-wp-idx="' + rIdx + '" title="Double-click to rename" data-i18n-title="panel.map.doubleClickRename">' + _escM(stopName) + '</div>'
           + segDist
