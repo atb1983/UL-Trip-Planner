@@ -290,16 +290,12 @@ var _CSS = ''
   + 'font-family:inherit;display:flex;flex-direction:column;gap:8px}'
   + '.rl-hud{will-change:transform}'
   + '.rl-top{display:flex;align-items:center;gap:8px}'
-  + '.rl-grip,.rl-collapse{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;'
+  + '.rl-collapse{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;'
   + 'justify-content:center;border-radius:10px;cursor:pointer;font-family:inherit;font-size:14px;line-height:1;'
   + 'border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:var(--text-tertiary,#64748b)}'
-  // The grip drags, so the browser must not scroll the page instead.
-  + '.rl-grip{touch-action:none;cursor:grab;letter-spacing:0}'
-  + '.rl-grip:active{cursor:grabbing}'
-  + '.rl-grip:focus-visible,.rl-collapse:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-  + '.rl-follow:hover,.rl-grip:hover,.rl-collapse:hover{color:var(--text-primary,#f8fafc)}'
-  // Collapsed: the four numbers stay (and the grip, to move them); the list, the
-  // places and the status line go.
+  + '.rl-collapse:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.rl-follow:hover,.rl-collapse:hover{color:var(--text-primary,#f8fafc)}'
+  // Collapsed: the four numbers stay; the list, the places and the status line go.
   + '.rl-hud[data-rl-collapsed="1"] .rl-stops,'
   + '.rl-hud[data-rl-collapsed="1"] .rl-pois,'
   + '.rl-hud[data-rl-collapsed="1"] .rl-status,'
@@ -405,14 +401,6 @@ export function routeLiveHudHtml(t) {
   var tt = typeof t === 'function' ? t : function (_k, fb) { return fb == null ? '' : String(fb); };
   return '<div class="rl-hud" data-rl-hud data-rl-collapsed="0">'
     + '<div class="rl-top">'
-    // MOVE IT (user request: "draggable left and right so we can move the
-    // position of the HUD"): a grip that takes pointer drags and arrow keys,
-    // because dragging a thing with your finger is the easy half and a keyboard
-    // needs its own door to the same preference.
-    + '<button type="button" class="rl-grip" data-rl-grip aria-label="'
-    + _esc(tt('at.routeLive.move', 'Move panel')) + '" title="'
-    + _esc(tt('at.routeLive.move', 'Move panel')) + '">'
-    + '<span aria-hidden="true">\u28ff</span></button>'
     + '<div class="rl-stats">'
     + '<span class="rl-stat"><span class="rl-k">' + _esc(tt('at.routeLive.elapsed', 'Out for')) + '</span>'
     + '<span class="rl-v" data-rl-elapsed>--</span></span>'
@@ -520,7 +508,6 @@ export function attachRouteLiveHud(opts) {
   var elFollowLbl = q('[data-rl-follow-lbl]');
   var elUndo = q('[data-rl-undo]');
   var elHud = q('[data-rl-hud]') || root;
-  var elGrip = q('[data-rl-grip]');
   var elCollapse = q('[data-rl-collapse]');
   var elPois = q('[data-rl-pois]');
   var elStops = q('[data-rl-stops]');
@@ -548,7 +535,6 @@ export function attachRouteLiveHud(opts) {
   // phone, a tablet and a wide desktop all keep the same intent.
   var HUD_LAYOUT_KEY = 'routeHudLayout';
   var layout = { x: 0, collapsed: false };
-  var drag = null;
 
   function _layoutStore() {
     try {
@@ -607,11 +593,6 @@ export function attachRouteLiveHud(opts) {
       var ico = (typeof elCollapse.querySelector === 'function') ? elCollapse.querySelector('[data-rl-collapse-ico]') : null;
       setText(ico, layout.collapsed ? '\u25b8' : '\u25be');
     }
-  }
-  function _nudge(delta) {
-    layout.x = Math.max(-1, Math.min(1, layout.x + delta));
-    _applyLayout();
-    _saveLayout();
   }
   // When the last ACTION result ("✓ Checked in", a failed press) was put on the
   // status line. The line is also where the walk states its own condition —
@@ -869,50 +850,6 @@ export function attachRouteLiveHud(opts) {
       _saveLayout();
     });
   }
-  function _onGripDown(ev) {
-    if (!ev) return;
-    drag = {
-      startX: Number(ev.clientX) || 0,
-      baseX: layout.x,
-      max: _maxShift() || 1
-    };
-    try { if (elHud && elHud.classList) elHud.classList.add('rl-hud--drag'); } catch (_) {}
-    // A drag must not also scroll the map or select the label.
-    try { ev.preventDefault(); } catch (_) {}
-  }
-  function _onPointerMove(ev) {
-    if (!drag || !ev) return;
-    var dx = (Number(ev.clientX) || 0) - drag.startX;
-    layout.x = Math.max(-1, Math.min(1, drag.baseX + (dx / drag.max)));
-    _applyLayout();
-  }
-  function _onPointerUp() {
-    if (!drag) return;
-    drag = null;
-    try { if (elHud && elHud.classList) elHud.classList.remove('rl-hud--drag'); } catch (_) {}
-    _saveLayout();
-  }
-  function _onGripKey(ev) {
-    var k = ev && ev.key;
-    var step = (ev && ev.shiftKey) ? 0.25 : 0.05;
-    if (k === 'ArrowLeft') _nudge(-step);
-    else if (k === 'ArrowRight') _nudge(step);
-    else if (k === 'Home') { layout.x = 0; _applyLayout(); _saveLayout(); }
-    else return;
-    try { ev.preventDefault(); } catch (_) {}
-  }
-  if (elGrip && typeof elGrip.addEventListener === 'function') {
-    elGrip.addEventListener('pointerdown', _onGripDown);
-    elGrip.addEventListener('keydown', _onGripKey);
-  }
-  // The pointer leaves the grip as soon as the hand moves, so the move and the
-  // release are watched on the document for the length of the drag.
-  try {
-    if (doc && typeof doc.addEventListener === 'function') {
-      doc.addEventListener('pointermove', _onPointerMove);
-      doc.addEventListener('pointerup', _onPointerUp);
-    }
-  } catch (_) {}
   var _onResize = function () { _applyLayout(); };
   try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', _onResize); } catch (_) {}
 
@@ -1015,12 +952,6 @@ export function attachRouteLiveHud(opts) {
     if (timer) { try { clearInterval(timer); } catch (_) {} timer = null; }
     if (unsub) { try { unsub(); } catch (_) {} unsub = null; }
     try { if (doc && typeof doc.removeEventListener === 'function') doc.removeEventListener('visibilitychange', _onVisibility); } catch (_) {}
-    try {
-      if (doc && typeof doc.removeEventListener === 'function') {
-        doc.removeEventListener('pointermove', _onPointerMove);
-        doc.removeEventListener('pointerup', _onPointerUp);
-      }
-    } catch (_) {}
     try { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', _onResize); } catch (_) {}
     _releaseWake();
   }
