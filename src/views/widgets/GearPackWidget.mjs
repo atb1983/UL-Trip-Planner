@@ -7441,6 +7441,32 @@ function mountGearPackWidget(slotEl, props) {
             var _sharedSrc = _rowsByName[_sharedName];
             if (_sharedSrc) _sharedSections[_sectionKey(_sharedSrc)] = true;
           }
+          // …AND THE SELECTION IS THE PICK, EVEN WHERE THE CATALOGUE NAMES NONE.
+          // `_tagItem` sets `_pick` only inside a category the engine has a
+          // requirement ladder for; a category it does not plan (the pack's own
+          // Backpack rail) answered `OPTIONAL` with `_pick = false` for EVERY
+          // row — including the one `selectStrategyItems` had just chosen — so
+          // the trip's liner and pack cover listed bare beside the daypack's ✨
+          // (user report 2026-11-30: "the 2 last rows missed the recommendation
+          // badge … or they were recommended but the badge is missing?"). The
+          // selection IS the pick: same matcher, same policy, both surfaces.
+          for (var _pki = 0; _pki < filtered.length; _pki++) {
+            var _pkIt = filtered[_pki];
+            if (!_pkIt) continue;
+            var _pkName = _pkIt._name || _pkIt.name || _pkIt.item || '';
+            if (!_pkName || !_sharedSelected[_pkName]) continue;
+            if (_pkIt._badge !== _tierWord('OPTIONAL')) continue;
+            // ONLY THE PLAN-LESS RAIL. A planned category's OPTIONAL row can be
+            // an item the band matcher admitted because it states NO rating at
+            // all ("Any temp" fits every band) — that row must stay unmarked
+            // (user report: "I added a heavy and not for this trip down jacket …
+            // the app is marking it as recommended"). Backpack is the category
+            // the engine has no ladder for, which is exactly where the pick had
+            // no way to wear its own mark.
+            var _pkLayer = _layer(_pkIt).cls;
+            if (_pkLayer !== 'carry' && _pkLayer !== 'liner' && _pkLayer !== 'cover') continue;
+            _pkIt._pick = true;
+          }
         }
         var _carryRecommended = false;
         var _presentCarry = false;

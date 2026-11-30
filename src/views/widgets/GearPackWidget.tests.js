@@ -8269,7 +8269,48 @@ async function runTests() {
     // that vocabulary both are 'recommended'. The band edge is where the
     // engine still speaks — a shell is not an answer for a 26..34 trip, so the
     // tagger refuses it (null) instead of repeating the verdict.
-    const tagMust = sb.sandbox._tagItem
+    {
+    // User report 2026-11-30: the daypack carried ✨ while the pack liner and
+    // cover beside it listed bare — "or they were recommended but the badge is
+    // missing?". Backpack is the category the engine has no requirement ladder
+    // for, so `_tagItem` answered OPTIONAL with `_pick = false` for EVERY row,
+    // including the one the strategy selection had just chosen. The selection is
+    // the pick, so it is marked.
+    const sbRail = buildSandbox({
+      gear: [
+        { name: 'Mochila de día 20–25 L', category: 'Backpack', weight: 450, subcategory: 'Backpack>Pack' },
+        { name: 'Forro de bolsa de basura', category: 'Backpack', weight: 20, subcategory: 'Backpack>Pack Liner' },
+        { name: 'Funda impermeable de mochila', category: 'Backpack', weight: 90, subcategory: 'Backpack>Waterproof Cover' },
+      ],
+      storage: Object.assign({
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_checklist': JSON.stringify({
+          'Mochila de día 20–25 L': false,
+          'Forro de bolsa de basura': false,
+          'Funda impermeable de mochila': false,
+        }),
+      }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbRail.sandbox);
+    const railSlot = buildMockSlot();
+    sbRail.sandbox.window.mountGearPackWidget(railSlot);
+    const railHtml = railSlot._innerHTML;
+    const railRow = (name) => {
+      const at = railHtml.indexOf('data-gp-item="' + name + '"');
+      if (at === -1) return '';
+      // The row's CLASS is on the <div> that OPENS just before the item id.
+      const start = railHtml.lastIndexOf('<div class="gp-item', at);
+      const end = railHtml.indexOf('data-gp-worn', at);
+      return railHtml.slice(start === -1 ? at : start, end === -1 ? at + 1200 : end);
+    };
+    t.assert(railRow('Mochila de día 20–25 L').indexOf('gp-item-rec') !== -1,
+      'the daypack is still the marked pick');
+    t.assert(railRow('Forro de bolsa de basura').indexOf('gp-item-rec') !== -1,
+      'and the liner, which the same selection chose, is marked too (got: '
+        + railRow('Forro de bolsa de basura').slice(0, 120) + ')');
+  }
+
+  const tagMust = sb.sandbox._tagItem
       ? sb.sandbox._tagItem({ name: 'Rain Shell', category: 'Clothing', weight: 320 }, { tripTempKnown: true, tempLow: -2, tempHigh: 8 })
       : '(no seam)';
     const tagHot = sbMild.sandbox._tagItem
