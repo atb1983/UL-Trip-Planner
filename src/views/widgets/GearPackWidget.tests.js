@@ -5448,12 +5448,46 @@ async function runTests() {
     // and the trigger is where every exit from the popover returns focus.
     const pop = { hidden: false };
     let focused = 0;
+    // The mark lives on the row that was CHECKED WHEN THE MENU WAS DRAWN — here
+    // Manual — while the press below chooses Ultralight (user report 2026-11-30:
+    // "we miss the checkmark": the picked row had none and the one it was picked
+    // FROM kept the ✓).
+    const mark = { parentNode: null };
+    const makeChk = (child) => ({
+      child: child || null,
+      // `appendChild` RE-HOMES a node: the DOM detaches it from its old parent,
+      // which is what makes one mark movable instead of duplicated.
+      appendChild(node) {
+        if (node.parentNode && node.parentNode !== this) node.parentNode.removeChild(node);
+        node.parentNode = this;
+        this.child = node;
+      },
+      removeChild(node) { node.parentNode = null; if (this.child === node) this.child = null; },
+      querySelector(sel) { return sel === '.gp-strat-radio-chk-ico' ? (this.child || null) : null; },
+      innerHTML: '',
+    });
+    const chkManual = makeChk(mark);
+    const chkUltra = makeChk(null);
+    mark.parentNode = chkManual;
+    const makeRow = (key, chk) => ({
+      getAttribute: (a) => (a === 'data-gp-strategy' ? key : null),
+      setAttribute() {},
+      classList: { add() {}, remove() {} },
+      querySelector: (sel) => (sel === '.gp-strat-radio-chk' ? chk : null),
+    });
+    const rows = [makeRow('manual', chkManual), makeRow('ultralight', chkUltra)];
+    const marks = () => [chkManual.child, chkUltra.child].filter(Boolean);
     slot.querySelector = (sel) => {
       if (sel === '#gp-strat-pop') return pop;
       if (sel === '#gp-strat-trigger') return { focus() { focused++; } };
+      if (sel === '.gp-strat-radio-chk-ico') return marks()[0] || null;
       return null;
     };
-    slot.querySelectorAll = () => [];
+    slot.querySelectorAll = (sel) => {
+      if (sel === '.gp-strat-radio') return rows;
+      if (sel === '.gp-strat-radio-chk-ico') return marks();
+      return [];
+    };
     slot._card.fire('click', {
       stopPropagation() {},
       preventDefault() {},
@@ -5461,6 +5495,9 @@ async function runTests() {
     });
     t.assert(pop.hidden === true,
       'the press closes the menu (hidden=' + pop.hidden + ')');
+    t.assert(chkUltra.child === mark && chkManual.child === null,
+      'the check mark moves to the picked row (manual=' + !!chkManual.child
+        + ', ultralight=' + !!chkUltra.child + ')');
     t.assert(focused >= 1,
       'and focus lands back on the trigger, not on <body> (focus calls: ' + focused + ')');
     t.assert(sb.storage['td_gear_pack_strategy'] === 'manual',

@@ -5953,6 +5953,51 @@ function _gpRunPackAll(names, opts) {
     }
     return true;
   }
+  // THE CHECK MARK FOLLOWS THE CHOICE.
+  //
+  // The ✓ is BAKED into the row that was checked when the menu was DRAWN. The
+  // pick handler moves `aria-checked`, `tabindex` and `is-active` on the live
+  // rows — and without this the glyph stayed on the row the user picked FROM, so
+  // the chosen row showed no mark and an unchosen one kept it (user report
+  // 2026-11-30: "we miss the checkmark", with Manual selected and the ✓ still on
+  // Ultralight).
+  //
+  // One icon NODE is re-homed (`appendChild` moves it), so there is never a
+  // second ✓ and nothing is re-rendered while the popover closes. A row drawn
+  // without a mark (the menu opened before anything was checked) gets one built
+  // by the same icon builder the renderer uses.
+  function _gpMoveStrategyCheck(root, stratKey) {
+    try {
+      if (!root || !root.querySelectorAll) return;
+      var rows = root.querySelectorAll('.gp-strat-radio') || [];
+      var target = null;
+      for (var i = 0; i < rows.length; i++) {
+        if (!rows[i] || typeof rows[i].getAttribute !== 'function') continue;
+        if (rows[i].getAttribute('data-gp-strategy') !== stratKey) continue;
+        target = rows[i];
+        break;
+      }
+      if (!target || typeof target.querySelector !== 'function') return;
+      var chk = target.querySelector('.gp-strat-radio-chk');
+      if (!chk) return;
+      var ico = (typeof root.querySelector === 'function') ? root.querySelector('.gp-strat-radio-chk-ico') : null;
+      if (ico && ico.parentNode) {
+        if (ico.parentNode !== chk) chk.appendChild(ico);
+      } else {
+        chk.innerHTML = _gpModalIcon('svgCheck', 'gp-strat-radio-chk-ico');
+        ico = (typeof chk.querySelector === 'function') ? chk.querySelector('.gp-strat-radio-chk-ico') : null;
+      }
+      // Anything left behind in another row goes: a radiogroup has ONE selection.
+      var stray = root.querySelectorAll('.gp-strat-radio-chk-ico') || [];
+      for (var j = 0; j < stray.length; j++) {
+        var node = stray[j];
+        if (!node || node === ico || !node.parentNode) continue;
+        if (node.parentNode === chk) continue;
+        node.parentNode.removeChild(node);
+      }
+    } catch (_) { /* the state attributes already moved — the mark is paint */ }
+  }
+
   // A row's detail popover opening closes the strategy popover (one overlay).
   function _openRowDetailPop(slotEl, rowEl, rootOverride) {
     if (!slotEl || !rowEl) return false;
@@ -9120,6 +9165,8 @@ function mountGearPackWidget(slotEl, props) {
             else afRow.classList.remove('is-active');
           }
         }
+        // …and the ✓ moves to the row those attributes just chose.
+        _gpMoveStrategyCheck(slotEl, stratKey);
         // Close BEFORE returning focus: the trigger is where every exit from
         // this popover lands, and it is what now shows the staged choice.
         _closeStrategyPop(slotEl, false);
