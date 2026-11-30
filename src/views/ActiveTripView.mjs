@@ -22280,7 +22280,7 @@ function atGearPackDebugModel() {
       var r = rows[i] || {};
       var nm = String(r.name || '');
       if (!nm) continue;
-      out.packed.push({ name: nm, g: Number(r.g) || 0, ghost: !!ghosts[_atNormGearName(nm)], ticked: isTicked(nm) });
+      out.packed.push({ name: nm, g: Number(r.g) || 0, ghost: !!ghosts[_atNormGearName(nm)], ticked: isTicked(nm), syncId: String(r.syncId || '') });
     }
     if (!out.packed.length) {
       // No edit-modal view model yet: the KEY SET still names the count, only
@@ -22350,6 +22350,7 @@ function atOpenGearPackDebug() {
       var r = rows[i] || {};
       out += '<li class="at-gear-debug-row' + (r.ghost ? ' at-gear-debug-row--ghost' : '') + '">'
         + '<span class="at-gear-debug-name">' + esc(r.name) + '</span>'
+        + (r.syncId ? '<span class="at-gear-debug-tag at-gear-debug-tag--id">' + esc(r.syncId) + '</span>' : '')
         + (r.ghost ? '<span class="at-gear-debug-tag">' + esc(_atT('at.gearDebug.ghost', 'ghost')) + '</span>' : '')
         + '<span class="at-gear-debug-tag ' + (r.ticked ? 'at-gear-debug-tag--on' : 'at-gear-debug-tag--off') + '">'
         + esc(r.ticked ? _atT('at.gearDebug.rowPacked', 'packed') : _atT('at.gearDebug.rowNotPacked', 'not packed'))
