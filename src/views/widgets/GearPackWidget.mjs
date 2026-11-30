@@ -1962,6 +1962,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var data = raw ? JSON.parse(raw) : null;
       var mode = (data && typeof data === 'object') ? String(data.mode || '') : '';
       if (!_GP_STRATEGY_IDS[mode]) return null;
+      // A STAGE LEFT BY THE OLD MANUAL ROW IS NOT A PICK ANY MORE: the menu no
+      // longer offers it, so honouring it would apply a list the user can no
+      // longer see or clear there.
+      if (mode === 'manual') return null;
       if (mode === current) return null;
       return mode;
     } catch (_) { return null; }
@@ -1993,25 +1997,21 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       if (!btn) return;
       var applied = 'manual';
       try { applied = _gearMode(); } catch (_) { applied = mode; }
-      var off = mode === 'manual' && applied === 'manual';
-      var manualApply = mode === 'manual' && !off;
+      var off = mode === 'manual';
       var lbl = off ? _tGp('widget.gearpack.autofill.cta', 'Autofill')
-        : (manualApply
-          ? _tGp('widget.gearpack.autofill.ctaManualApply', 'Apply manual list')
-          : (mode === 'ultralight'
-            ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
-            : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)')));
+        : (mode === 'ultralight'
+          ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
+          : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)'));
       var aria = off
-        ? _tGp('widget.gearpack.autofill.ctaManualHint', 'Nothing to autofill \u2014 Manual keeps your own list')
-        : (manualApply
-          ? _tGp('widget.gearpack.autofill.ctaManualApplyHint', 'Apply the manual list \u2014 your own gear, no recommendations')
-          : lbl);
+        ? _tGp('widget.gearpack.autofill.ctaMenuHint', 'Autofill \u2014 opens the pack list menu')
+        : lbl;
       var lblEl = (btn.querySelector) ? btn.querySelector('.gp-autofill-btn-lbl') : null;
       if (lblEl) lblEl.textContent = lbl;
       btn.setAttribute('aria-label', aria);
       btn.setAttribute('title', aria);
-      btn.disabled = off;
-      btn.setAttribute('aria-disabled', off ? 'true' : 'false');
+      // Never disabled: in Manual this button OPENS the menu (see the render).
+      btn.disabled = false;
+      btn.setAttribute('aria-disabled', 'false');
       if (btn.classList) {
         if (off) btn.classList.add('is-off');
         else btn.classList.remove('is-off');
@@ -8745,29 +8745,36 @@ function mountGearPackWidget(slotEl, props) {
     // apply like any other — the press drops back to the user's own checklist —
     // so it keeps its button (see `_gpSyncAutofillCta` for the dead end this
     // fixes).
-    var afCtaOff = afTargetMode === 'manual' && currentStrategy === 'manual';
-    var afManualApply = afTargetMode === 'manual' && !afCtaOff;
+    // WITH MANUAL APPLIED THE CTA OPENS THE MENU, IT DOES NOT APPLY (user request
+    // 2026-11-30: "this now should say something like Autofill -> or something
+    // like that so the user knows that it will show a menu"). There is no list
+    // to fill, and the menu is the only place a list is chosen — so the press
+    // stops being a dead disabled button and becomes the way in. The bare list
+    // label plus a chevron says "opens something", and the accessible name says
+    // what.
+    var afCtaOff = afTargetMode === 'manual';
+    // The list the auto-apply switch RULES. Manual is not one of the menu's
+    // options, so with Manual applied and nothing staged the switch still has a
+    // list to name: the one last recorded for it, else the engine default.
+    var afRuleMode = _gpListMode(afTargetMode) || _gpListMode(afPrefs.mode) || 'recommended';
     var afCtaLbl = afCtaOff
       ? _tGp('widget.gearpack.autofill.cta', 'Autofill')
-      : (afManualApply
-        ? _tGp('widget.gearpack.autofill.ctaManualApply', 'Apply manual list')
-        : (afTargetMode === 'ultralight'
-          ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
-          : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)')));
+      : (afTargetMode === 'ultralight'
+        ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
+        : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)'));
     var afCtaAria = afCtaOff
-      ? _tGp('widget.gearpack.autofill.ctaManualHint', 'Nothing to autofill \u2014 Manual keeps your own list')
-      : (afManualApply
-        ? _tGp('widget.gearpack.autofill.ctaManualApplyHint', 'Apply the manual list \u2014 your own gear, no recommendations')
-        : afCtaLbl);
+      ? _tGp('widget.gearpack.autofill.ctaMenuHint', 'Autofill \u2014 opens the pack list menu')
+      : afCtaLbl;
     var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1 gp-pc-row1--combined">' +
       '<div class="gp-pc-actions">'
       + '<div class="gp-plan-split">'
       + '<button type="button" class="gp-autofill-btn' + (afCtaOff ? ' is-off' : '') + '" data-gp-autofill="1"'
-      + (afCtaOff ? ' disabled aria-disabled="true"' : '')
+      + (afCtaOff ? ' aria-haspopup="true" aria-controls="gp-strat-pop"' : '')
       + ' aria-label="' + _esc(afCtaAria) + '" title="' + _esc(afCtaAria) + '">'
       + _gpModalIcon('svgLayers', 'gp-autofill-btn-ico')
       + '<span class="gp-autofill-btn-lbl">' + _esc(afCtaLbl) + '</span>'
+      + (afCtaOff ? '<span class="gp-autofill-btn-go" aria-hidden="true">\u203A</span>' : '')
       + '</button>'
       + '<div class="gp-plan-opts">'
       + _gpStratHintHtml()
@@ -8789,10 +8796,13 @@ function mountGearPackWidget(slotEl, props) {
       + '<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Autofill options')) + '</h2>'
       + '<div class="gp-strat-group" role="radiogroup"'
       + ' aria-labelledby="gp-strat-pop-h" aria-orientation="vertical">'
-      + stratRadio('manual',
-          _tGp('widget.gearpack.strategy.manual', 'Manual'),
-          _tGp('widget.gearpack.strategy.manualHint', 'Starts empty \u2014 no suggestions.'),
-          'svgPencil')
+      // NO MANUAL ROW (user request 2026-11-30: "in this menu we just need to
+      // allow the user to toggle [autofill] and the option recommended or
+      // ultralight. and the see pack advice and the clear option"). The menu is
+      // now one decision — WHICH LIST Autofill fills — plus the two switches and
+      // the clear. Manual is still a mode (an empty pack, and what "Remove all
+      // items" leaves behind), but it is not a list to choose here: offering it
+      // beside the two lists read as a third list when it is the absence of one.
       + stratRadio('recommended',
           _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations'),
           _tGp('widget.gearpack.strategy.recommendedHint', "This forecast's own list \u2014 one best pick per layer."),
@@ -8812,7 +8822,10 @@ function mountGearPackWidget(slotEl, props) {
       // The list it rules is the one PICKED — the same `afTargetMode` the CTA
       // names — so a trip created with autofill OFF (empty list, chosen list
       // staged) can still turn the switch back on without picking again.
-      + (afTargetMode !== 'manual'
+      // …and it is offered WITH MANUAL APPLIED TOO now: Manual is no longer a
+      // menu row, so hiding the switch there left the empty-menu state with no
+      // way to say which list the NEXT trip starts from.
+      + (hasWeather
         ? '<div class="gp-strat-sep" role="separator"></div>'
           + switchHtml('data-gp-autofill-auto="1"', afPrefs.auto,
             _tGp('widget.gearpack.autofill.autoCreate', 'Autofill this list when a trip is created'))
@@ -9331,6 +9344,13 @@ function mountGearPackWidget(slotEl, props) {
         if (afBar.disabled) return;
         if (e.stopPropagation) e.stopPropagation();
         var afTarget = _gpStagedStrategy || currentStrategy;
+        // MANUAL MEANS "OPEN THE MENU": there is no list to fill, and the menu
+        // (the `\u22EF` beside this button) is where a list is chosen. The press
+        // used to be disabled outright, which read as a broken control.
+        if (afTarget === 'manual') {
+          _toggleStrategyPop(slotEl);
+          return;
+        }
         // THE PICK IS THE MODE FROM HERE ON. The radio is STAGED and this bar is
         // what turns it into the pack — but this path once never wrote the mode
         // key, so the list changed while the next mount read the old mode and
@@ -9398,7 +9418,8 @@ function mountGearPackWidget(slotEl, props) {
         var afAutoOn = !_gpAutofillPrefs().auto;
         // The list this switch rules is the one currently picked (staged first,
         // then applied) — the same rule the OFF state's `Rellenar` follows.
-        var afAutoMode = _gpListMode(_gpStagedStrategy || currentStrategy) || 'recommended';
+        var afAutoMode = _gpListMode(_gpStagedStrategy || currentStrategy)
+          || _gpListMode(_gpAutofillPrefs().mode) || 'recommended';
         var afAutoPrefs;
         if (afAutoOn) {
           _gpSetAutofillPref('mode', afAutoMode);
@@ -12296,6 +12317,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-reset { display:flex; align-items:center; width:100%; min-height:44px; margin:0; padding:2px 4px; border:0; border-radius:8px; background:transparent; color:var(--critical,#f87171); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
       '.gp-strat-reset:hover { background:rgba(248,113,113,0.08); } ' +
       '.gp-strat-reset:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-autofill-btn-go { margin-left:2px; font-size:13px; line-height:1; opacity:0.8; } ' +
       '.gp-strat-close { display:flex; align-items:center; justify-content:center; width:100%; min-height:44px; margin:0; padding:2px 4px; border:0; border-radius:8px; background:rgba(255,255,255,0.04); color:var(--gp-strat-fg-dim,#a3b2c6); font:700 11px/1.3 Inter,system-ui,sans-serif; cursor:pointer; } ' +
       '.gp-strat-close:hover { background:rgba(255,255,255,0.09); color:var(--gp-strat-fg,#f8fafc); } ' +
       '.gp-strat-close:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +

@@ -5791,8 +5791,8 @@ async function runTests() {
       'td_gear_checklist': JSON.stringify(check),
       'td_gp_autofill_prefs': pref({ auto: true, mode: 'ultralight' }),
     });
-    t.assert(String(mountOn(manualSb)._innerHTML).indexOf('data-gp-autofill-auto') === -1,
-      'Manual offers no auto-apply switch (and does not arm one)');
+    t.assert(String(mountOn(manualSb)._innerHTML).indexOf('data-gp-autofill-auto') !== -1,
+      'an empty Manual pack still offers the switch — it names the list a new trip starts from');
 
     // 2. The switch renders OFF for a list that can be applied…
     const recSb = boot({
@@ -10434,13 +10434,15 @@ async function runTests() {
     t.assert(ul.indexOf('Autofill (ultralight focus)') !== -1,
       'ultralight states its own list (got: ' + ul + ')');
     const man = btn(mount('manual'));
-    t.assert(man.indexOf('is-off') !== -1 && /\sdisabled/.test(man),
-      'manual greys the CTA out and disables it — there is no list to fill (got: ' + man + ')');
-    t.assert(man.indexOf('Nothing to autofill') !== -1,
-      'and its accessible name says why (got: ' + man + ')');
+    t.assert(man.indexOf('is-off') !== -1 && !/\sdisabled/.test(man),
+      'manual mutes the CTA but keeps it pressable — it opens the menu now (got: ' + man + ')');
+    t.assert(man.indexOf('opens the pack list menu') !== -1 && man.indexOf('aria-haspopup="true"') !== -1,
+      'and says it shows a menu rather than applying a list (got: ' + man + ')');
+    t.assert(man.indexOf('Apply manual list') === -1,
+      'the old "Apply manual list" wording is gone (got: ' + man + ')');
   });
 
-  await tester.group('a STAGED Manual still has an apply — it is not a dead end', (t) => {
+  await tester.group('a legacy staged Manual is ignored — the menu no longer offers it', (t) => {
     // User report 2026-11-30: "I'm using the manual mode, but you are still
     // apply autofill recommendations". The menu ticked Manual (a STAGE), the
     // checklist still held the applied ultralight list, and the CTA that turns
@@ -10457,22 +10459,10 @@ async function runTests() {
     sb.sandbox.window.mountGearPackWidget(slot);
     const btn = () => (/<button[^>]*data-gp-autofill="1"[^>]*>[\s\S]*?<\/button>/.exec(String(slot._innerHTML)) || [''])[0];
     const staged = btn();
-    t.assert(/\sdisabled/.test(staged) === false && staged.indexOf('is-off') === -1,
-      'the CTA stays pressable while Manual waits to be applied (got: ' + staged + ')');
-    t.assert(staged.indexOf('Apply manual list') !== -1,
-      'and it names the list the press will apply (got: ' + staged + ')');
-    t.assert(staged.indexOf('no recommendations') !== -1,
-      'its accessible name says what the press does (got: ' + staged + ')');
-    // The press is the ONLY apply: mode is written, the stage is spent and the
-    // card re-mounts on the user's own list with the CTA greyed again.
-    slot._card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
-    t.assert((sb.storage['td_gear_pack_strategy'] || '') === 'manual',
-      'pressing it applies Manual (strategy now manual, got ' + sb.storage['td_gear_pack_strategy'] + ')');
-    t.assert(!sb.storage['td_gp_staged_strategy'],
-      'and spends the stage (got ' + sb.storage['td_gp_staged_strategy'] + ')');
-    const after = btn();
-    t.assert(after.indexOf('is-off') !== -1 && /\sdisabled/.test(after),
-      'the next render greys the CTA out — Manual is now the applied list (got: ' + after + ')');
+    t.assert(staged.indexOf('Autofill (ultralight focus)') !== -1,
+      'the CTA names the applied list, not a pick the menu cannot show (got: ' + staged + ')');
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'ultralight',
+      'and nothing applies behind the mount (got ' + sb.storage['td_gear_pack_strategy'] + ')');
   });
 
   // The mode chip used to build its label from HARDCODED English literals, so it
@@ -10578,15 +10568,15 @@ async function runTests() {
 
     // 5. The modes are a radiogroup, with one checked radio and roving tabindex.
     t.assert(html.indexOf('role="radiogroup"') !== -1, 'the modes are a radiogroup');
-    t.assert((html.match(/role="radio"/g) || []).length === 3, 'with three radios');
+    t.assert((html.match(/role="radio"/g) || []).length === 2, 'with two radios (the lists Autofill fills)');
     t.assert((html.match(/class="gp-strat-radio[^"]*"[^>]*aria-checked="true"/g) || []).length === 1,
       'exactly one radio is checked (the switches carry their own aria-checked, so the count is scoped to the radios)');
     // Scoped to the popover: the card has other tab stops (the disclosure, the
     // search input), so a card-wide count would prove nothing about the group.
     const popHtml = html.slice(html.indexOf('id="gp-strat-pop"'), html.indexOf('gp-pc-right'));
     t.assert((popHtml.match(/tabindex="0"/g) || []).length === 1
-      && (popHtml.match(/tabindex="-1"/g) || []).length === 2,
-      'the GROUP is one tab stop (roving tabindex: 1×0, 2×-1)');
+      && (popHtml.match(/tabindex="-1"/g) || []).length === 1,
+      'the GROUP is one tab stop (roving tabindex: 1×0, 1×-1)');
 
     // 6. The `No forecast` chip SURVIVES in row 2 — the row that used to carry
     //    the mode is the one that must now carry the warning, and that swap is
@@ -11512,16 +11502,18 @@ async function runTests() {
     const slot0 = buildMockSlot();
     sb0.sandbox.window.mountGearPackWidget(slot0);
     const m0 = slot0._innerHTML;
-    t.assert(m0.indexOf('data-gp-strategy="manual"') !== -1 && m0.indexOf('data-gp-strategy="recommended"') !== -1 && m0.indexOf('data-gp-strategy="ultralight"') !== -1,
-      'strategy segment bar has Manual / Recommended / Ultralight (optimizer vocabulary)');
+    t.assert(m0.indexOf('data-gp-strategy="recommended"') !== -1 && m0.indexOf('data-gp-strategy="ultralight"') !== -1,
+      'the menu offers the two lists Autofill can fill');
+    t.assert(m0.indexOf('data-gp-strategy="manual"') === -1,
+      'and NOT Manual — emptying a pack is what Remove all items is for (2026-11-30)');
     t.assert(m0.indexOf('Balanced Pack') === -1 && m0.indexOf('Manual Checklist') === -1,
       'legacy Balanced / Manual Checklist labels removed');
     // PR-GP-1: the three modes are radios in the popover, each with a one-line
     // hint, and the ACTIVE one is carried by aria-checked (the old control had
     // no accessible state at all — a bare div of plain buttons).
     t.assert(m0.indexOf('role="radiogroup"') !== -1
-      && (m0.match(/role="radio"/g) || []).length === 3,
-      'the three modes are a radiogroup of three radios');
+      && (m0.match(/role="radio"/g) || []).length === 2,
+      'the two lists are a radiogroup of two radios');
     // The popover rows are ACTIONS, so they read as imperatives. The optimizer's
     // chip states the mode as a NOUN and still reads "Recommended" /
     // "Ultralight" via `panel.gearOptimizer.mode*` — a deliberate divergence for
@@ -11530,20 +11522,20 @@ async function runTests() {
     // surfaces still agree on WHICH mode is set; only the wording differs.
     // The class, not `class="…">`: the title span now carries the id its row
     // points at for its accessible name, so its tag has attributes after the class.
-    t.assert(/class="gp-strat-radio-t"[^>]*>Manual</.test(m0) && /class="gp-strat-radio-t"[^>]*>Normal recommendations</.test(m0)
+    t.assert(/class="gp-strat-radio-t"[^>]*>Normal recommendations</.test(m0)
       && /class="gp-strat-radio-t"[^>]*>Ultralight focus</.test(m0),
-      'popover rows are the autofill options: Manual / Normal recommendations / Ultralight focus');
+      'popover rows are the autofill options: Normal recommendations / Ultralight focus');
     // _gpModalIcon wraps as `<span class="..." aria-hidden="true"><svg …>`, so
     // the svg is not adjacent to the class name.
-    t.assert((m0.match(/gp-strat-radio-ico[^>]*><svg class="ul-ico-svg"/g) || []).length === 3,
-      'all three rows carry a UL_ICONS svg (not a glyph literal)');
+    t.assert((m0.match(/gp-strat-radio-ico[^>]*><svg class="ul-ico-svg"/g) || []).length === 2,
+      'both rows carry a UL_ICONS svg (not a glyph literal)');
     // The SELECTION MARK, not a switch pill. The pill sat on the two engine
     // rows as an "overlay" affordance and put no mark on the SELECTED row, so an
     // open menu in its default state showed two grey OFF switches and no sign
     // of what was chosen — the one thing a one-of-three menu must show without
     // hover. `aria-checked` was always the carrier; this is its visual half.
-    t.assert((m0.match(/class="gp-strat-radio-chk"/g) || []).length === 3,
-      'every row carries the selection SLOT (three slots — nothing reflows when the check moves)');
+    t.assert((m0.match(/class="gp-strat-radio-chk"/g) || []).length === 2,
+      'every row carries the selection SLOT (two slots — nothing reflows when the check moves)');
     t.assert((m0.match(/gp-strat-radio-chk-ico[^>]*><svg class="ul-ico-svg"/g) || []).length === 1,
       'exactly ONE row carries the mark, and it is a UL_ICONS check (not a glyph literal)');
     t.assert(m0.indexOf('gp-strat-radio-sw') === -1,
@@ -11551,32 +11543,32 @@ async function runTests() {
     const markedRow = /<button[^>]*aria-checked="true"[\s\S]*?<\/button>/.exec(m0);
     t.assert(!!markedRow && markedRow[0].indexOf('gp-strat-radio-chk-ico') !== -1,
       'the mark is ON the checked row, not merely somewhere in the menu');
-    const manualRow = /data-gp-strategy="manual"[\s\S]*?<\/button>/.exec(m0);
-    t.assert(!!manualRow && manualRow[0].indexOf('gp-strat-radio-chk-ico') === -1,
-      'the BASE row (Your pack) carries the empty slot while Recommended is checked');
+    const unselRow = /data-gp-strategy="ultralight"[\s\S]*?<\/button>/.exec(m0);
+    t.assert(!!unselRow && unselRow[0].indexOf('gp-strat-radio-chk-ico') === -1,
+      'the unselected row carries the empty slot while Recommended is checked');
     t.assert(m0.indexOf('data-gp-strat-apply') === -1 && m0.indexOf('data-gp-strat-undo') === -1,
       'the popover is a VIEW selector: no Apply, no Undo');
-    t.assert((m0.match(/class="gp-strat-radio-h"/g) || []).length === 3,
-      'and each mode states what it does to the list in one line');
+    t.assert((m0.match(/class="gp-strat-radio-h"/g) || []).length === 2,
+      'and each list states what it does to the pack in one line');
     // The hint is the row's DESCRIPTION, not part of its NAME: nested as plain
     // markup a screen reader read the name and the help text as one 80-character
     // string, and the role/checked state only arrived after it. Each row now
     // points at its own hint by id, and the no-forecast note rides along on the
     // rows that carry it — so nothing that used to be announced is dropped.
     const descFor = (mode) => new RegExp('data-gp-strategy="' + mode + '"[^>]*aria-describedby="gp-strat-h-' + mode + '(?: |")').exec(m0);
-    t.assert(['manual', 'recommended', 'ultralight'].every((m) => !!descFor(m)),
+    t.assert(['recommended', 'ultralight'].every((m) => !!descFor(m)),
       'every row describes itself with its OWN hint (aria-describedby → that row\'s id)');
-    t.assert((m0.match(/id="gp-strat-h-(manual|recommended|ultralight)"/g) || []).length === 3,
-      'each hint carries the id the row points at (three ids, no duplicates)');
+    t.assert((m0.match(/id="gp-strat-h-(manual|recommended|ultralight)"/g) || []).length === 2,
+      'each hint carries the id the row points at (two ids, no duplicates)');
     // …and the NAME has its own source. `role="radio"` takes its name from
     // CONTENTS, so `aria-describedby` alone leaves the hint in the name and then
     // announces it a second time as the description — measured in Chromium by
     // `.freebuff/gp-strat-a11y.cjs`, which reads the browser's accessibility tree
     // rather than re-implementing the accname algorithm.
     const nameFor = (mode) => new RegExp('data-gp-strategy="' + mode + '"[^>]*aria-labelledby="gp-strat-t-' + mode + '"').exec(m0);
-    t.assert(['manual', 'recommended', 'ultralight'].every((m) => !!nameFor(m)),
+    t.assert(['recommended', 'ultralight'].every((m) => !!nameFor(m)),
       'every row takes its NAME from its own title span (aria-labelledby → that row\'s title id)');
-    t.assert((m0.match(/id="gp-strat-t-(manual|recommended|ultralight)"/g) || []).length === 3,
+    t.assert((m0.match(/id="gp-strat-t-(manual|recommended|ultralight)"/g) || []).length === 2,
       'each title carries the id its row points at');
     // A row that is OFF still explains itself — the hint AND the reason. An
     // `aria-describedby` names an id, and an id that is not in the DOM is
@@ -20962,7 +20954,12 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       sb.sandbox.window.mountGearPackWidget(slot);
       const active = /<button[^>]*aria-checked="true"[^>]*>/.exec(slot._innerHTML);
       const m = active && /data-gp-strategy="([a-z]+)"/.exec(active[0]);
-      return m ? m[1] : null;
+      if (m) return m[1];
+      // Manual has no radio any more (user request 2026-11-30: the menu is the
+      // two lists + the switches + the clear), so the CTA states it instead: in
+      // Manual it is a menu opener rather than a list name.
+      const cta = /<button[^>]*data-gp-autofill="1"[^>]*>/.exec(slot._innerHTML);
+      return (cta && /aria-label="[^"]*opens the pack list menu/.test(cta[0])) ? 'manual' : null;
     }
 
     // 1. No key, but a real trip -> RECOMMENDED. This is the change: a first
@@ -21213,13 +21210,16 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(triggerFocused > 0,
       'and focus lands back on the chip that owns the menu — the card was re-rendered, so the radio it was on no longer exists');
 
-    // The mode switch re-renders the card, so re-arm the chain.
-    pop.hidden = false;
+    // MANUAL IS NOT A MENU ROW ANY MORE (user request 2026-11-30), so a manual
+    // press — the stale stage an older build could still hold — writes nothing
+    // and opens the menu instead of applying a list the menu cannot show.
+    pop.hidden = true;
     click(radio('manual'));
     click(act('data-gp-autofill'));
-    t.assert(sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'manual',
-      'choosing Manual writes it too (got "'
+    t.assert(sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
+      'a manual press no longer writes the mode (got "'
         + sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + '")');
+    t.assert(pop.hidden === false, 'it opens the list menu instead');
 
     // 4. …and the outside-click dismissal still works, which is what the
     //    reordering must NOT have broken.
@@ -23020,14 +23020,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const adviceEl = ov.querySelector('[data-gp-em-advice]');
     const chips = () => (adviceEl._innerHTML.match(/data-gpa-starter=/g) || []).length;
 
-    // The switch, taken from the modal's own canvas (the path the user has open).
+    // Manual is no longer a menu row (user request 2026-11-30): the mode is what
+    // "Remove all items" leaves behind, so that is the press this test takes.
     mainEl.querySelector('.at-card').fire('click', {
-      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'manual' } : null) },
-      stopPropagation() {}, preventDefault() {},
-    });
-    // The radio stages; Rellenar applies (user request 2026-11-29).
-    mainEl.querySelector('.at-card').fire('click', {
-      target: { closest: (sel) => (sel === '[data-gp-autofill]' ? { disabled: false } : null) },
+      target: { closest: (sel) => (sel === '[data-gp-reset-checklist]' ? { getAttribute: () => '1' } : null) },
       stopPropagation() {}, preventDefault() {},
     });
     await gpNextTurn();
