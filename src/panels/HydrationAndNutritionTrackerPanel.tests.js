@@ -5170,8 +5170,13 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // …but the ROWS are shown (user request: "this should be shown in the
     // dashboard mode as well (without the add to pack or in pack buttons)").
     const dash = mount('MANUAL', 'dashboard');
-    t.assert(dash.html.indexOf('data-hnp-sec="pack"') !== -1,
-      'the dashboard paints the carried section, read-only (got '
+    // AN UNTOUCHED SANDBOX CARRIES NOTHING (user report 2026-11-30: "restart
+    // doesn't work (dashboard simulator mode)"): the rows are the scenario's
+    // projection, so with no pick and no stepped amount Reset had nothing to
+    // clear and the card looked stuck. The empty card is the simulator's
+    // starting point.
+    t.assert(dash.html.indexOf('data-hnp-sec="pack"') === -1,
+      'an untouched simulator paints no carried rows (got '
         + (dash.html.match(/data-hnp-sec="pack"/) || ['none'])[0] + ')');
     t.assert(/class="hnp-plan-bar-mode"/.test(dash.html) === false && dash.html.indexOf('data-hnp-pack-mode') === -1,
       'and no pack-sync switch beside the plan bar');
@@ -5184,11 +5189,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const dashPicked = mount('MANUAL', 'dashboard', { oat: 1 });
     t.assert(dashPicked.html.indexOf('data-hnp-sel-key="chosen:oat"') !== -1,
       'precondition: the dashboard has a picked row to look at');
+    t.assert(dashPicked.html.indexOf('data-hnp-sec="pack"') !== -1,
+      'once a meal IS picked, the simulator paints the carried section, read-only (got '
+        + (dashPicked.html.match(/data-hnp-sec="pack"/) || ['none'])[0] + ')');
     t.assert(dashPicked.html.indexOf('data-hnp-pack="oat"') === -1,
       'the dashboard\u2019s picked row offers no pack toggle');
     t.assert(dashPicked.html.indexOf('data-hnp-inc="oat"') !== -1,
       'while its servings steppers stay (they are the plan\u2019s, not the pack\u2019s)');
-    const dashAuto = mount('AUTO', 'dashboard');
+    const dashAuto = mount('AUTO', 'dashboard', { oat: 1 });
     t.assert(dashAuto.html.indexOf('data-hnp-sec="pack"') !== -1 && dashAuto.html.indexOf('data-hnp-pack-mode') === -1,
       'AUTO states the same rows read-only: the switch is the pack\u2019s, and the pack is not here');
 

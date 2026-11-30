@@ -7704,6 +7704,32 @@ function _packOpenHtml() {
    * made "Add to pack" do nothing). The mode chip and the MANUAL steppers are
    * the two controls; both write through that bridge, never to a checklist key.
    */
+  /**
+   * Does the SANDBOX hold anything of the user's?
+   *
+   * The dashboard's carried rows are the SCENARIO's projection (the engine's
+   * water/food/tabs for those five inputs), so with nothing picked and no amount
+   * stepped they describe a bag the user never filled — and Reset had nothing to
+   * clear, which is exactly what made it look broken (user report 2026-11-30:
+   * "restart doesn't work (dashboard simulator mode)"). The simulator therefore
+   * lists what it carries only once there is a pick or a stepped amount; the
+   * empty card IS its starting point, and Reset returns to it.
+   */
+  function _sandboxHasInputs() {
+    try {
+      var picked = _chosenNow() || {};
+      for (var k in picked) {
+        if (Object.prototype.hasOwnProperty.call(picked, k) && Number(picked[k]) > 0) return true;
+      }
+    } catch (_) { /* no picks readable → the floor below decides */ }
+    try {
+      for (var a in _packAdjust) {
+        if (Object.prototype.hasOwnProperty.call(_packAdjust, a) && _packAdjust[a] != null) return true;
+      }
+    } catch (_) { /* no stepper state → nothing stepped */ }
+    return false;
+  }
+
   function _packSection() {
     // The DASHBOARD shows these rows too (user request: "this should be shown
     // in the dashboard mode as well (without the add to pack or in pack
@@ -7724,6 +7750,7 @@ function _packOpenHtml() {
     // buttons are missing"). What they do not carry is a pack toggle (there is
     // no checklist to write) or the "See My Gear Pack" door (nothing to open).
     if (!_packAvailable()) {
+      if (dashboard && !_sandboxHasInputs()) return null;
       var offRows = _adjustedDerivedRows();
       if (!offRows || !offRows.length) return null;
       var keepRows = offRows;
@@ -7770,6 +7797,9 @@ function _packOpenHtml() {
       // resolves every pack key per surface), so the card's action is a doorway
       // and the trip never inherits the rows.
       if (!_hasTrip()) {
+        // See `_sandboxHasInputs`: an untouched simulator carries nothing, so
+        // Reset visibly empties it instead of leaving the scenario's own rows.
+        if (dashboard && !_sandboxHasInputs()) return null;
         var simRows = rows;
         if (!simRows.length) return null;
         // The scenario's rows are READ-ONLY state on this surface: they are the
