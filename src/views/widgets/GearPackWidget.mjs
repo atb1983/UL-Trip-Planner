@@ -47,7 +47,7 @@ var _planMealFacts = {};
 
 // ── One item, two names ────────────────────────────────────────────────
 // The catalog files ONE physical item under two roles when each role needs its
-// own answer: `Sunglasses` (Clothing · Accessories) and `Sunglasses (Eye
+// own answer: `Sunglasses` (Clothing · Head) and `Sunglasses (Eye
 // Protection)` (Essentials · Eyewear) are the same pair of shades, offered
 // together because both are gated on the same stated UV reading. Two rows for
 // one item is what the user reported ("we have Sunglasses (Eye Protection) and
@@ -7503,7 +7503,7 @@ function mountGearPackWidget(slotEl, props) {
                 // exactly as `_sharedSections` already treats it for owned
                 // rows.
                 layer: (mciItem._layer.cls === 'acc' || mciItem._layer.cls === 'accessory')
-                  ? 'acc:' + (_rowSub(mciItem, true, ['Head', 'Neck', 'Accessories']) || 'Other')
+                  ? 'acc:' + (_rowSub(mciItem, true, ['Head', 'Neck']) || 'Other')
                   : mciItem._layer.cls,
                 weight: _typicalWeight(mciItem),
                 bestForTemp: 'any',
@@ -9813,6 +9813,21 @@ function mountGearPackWidget(slotEl, props) {
                 }
                 if (sug.act && sug.act.length) prefill.bestForActivity = sug.act.join(';');
                 var sub = GP_LAYER_SUB[sug.layer];
+                // The accessory layer is shared by Clothing (Head / Neck) and
+                // Sleep (Accessories), and the ROW's own name knows which
+                // filing it belongs to — the same `accessorySubForName` owner
+                // the pack sections by. Without this, "+ Add to Closet" on a
+                // buff opened the dialog on a general Accessories sub that
+                // Clothing no longer declares (2026-11-30).
+                if (sug.layer === 'acc') {
+                  var accSub = '';
+                  try {
+                    var accTax = (typeof window !== 'undefined') ? window.GearTaxonomy : null;
+                    if (accTax && typeof accTax.accessorySubForName === 'function') accSub = accTax.accessorySubForName(missingName) || '';
+                  } catch (_) { accSub = ''; }
+                  if (!accSub) accSub = String(missingCat || '').indexOf('Sleep') !== -1 ? 'Accessories' : 'Head';
+                  sub = accSub;
+                }
                 if (sub) prefill.subcategory = sub;
               }
               // Ghost context carry (user: chip → quick-add → ghost → closet):

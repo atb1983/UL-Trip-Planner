@@ -183,13 +183,13 @@ function run() {
     // Eyewear is a CLOTHING accessory, not an anonymous item: without this the
     // import left the row with no subcategory and the pack captioned it
     // "Accessory · Detail" (user report: Red Sunglasses).
-    assert.equal(det.detect('Red Sunglasses').subCategory, 'Accessories', 'sunglasses → Clothing>Accessories');
+    assert.equal(det.detect('Red Sunglasses').subCategory, 'Head', 'sunglasses → Clothing>Head (eyewear is headwear)');
     assert.equal(det.detect('Blue Hat Bennie - Merino').subCategory, 'Head', 'a beanie files as Clothing>Head');
     assert.equal(det.detect('Camouflage Balaclava Hat').subCategory, 'Head', 'a balaclava is headwear');
     assert.equal(det.detect('Merino Buff').subCategory, 'Neck', 'a buff files as Clothing>Neck');
     assert.equal(det.detect('Neck Gaiter').subCategory, 'Neck', 'a neck gaiter is neckwear, not footwear');
-    assert.equal(det.detect('Polarized Shades').subCategory, 'Accessories', 'shades are the same filing target');
-    assert.equal(det.detect('Ski Goggles').subCategory, 'Accessories', 'goggles are worn eyewear too');
+    assert.equal(det.detect('Polarized Shades').subCategory, 'Head', 'shades are the same filing target');
+    assert.equal(det.detect('Ski Goggles').subCategory, 'Head', 'goggles are worn eyewear too');
     assert.equal(det.detect('Sawyer Squeeze Water Filter').subCategory, 'Filter', 'filter → Cook & Hydration>Filter');
     assert.equal(det.detect('Nitecore NU25 Headlamp').subCategory, 'Headlamp', 'headlamp → Essentials>Headlamp');
     assert.equal(det.detect('Garmin inReach Mini 2').subCategory, 'Navigation', 'inReach → Essentials>Navigation');
@@ -312,7 +312,7 @@ function run() {
 
     const shades = det.detect('Red Sunglasses');
     assert.equal(shades.category, 'Clothing 🧥', 'sunglasses are a clothing accessory');
-    assert.equal(shades.subCategory, 'Accessories', '…under Accessories');
+    assert.equal(shades.subCategory, 'Head', '…under Head, beside the cap and the beanie');
 
     const buds = det.detect('White Bluetooh Earphones');
     assert.equal(buds.category, 'Other 📦', 'earphones are personal electronics');

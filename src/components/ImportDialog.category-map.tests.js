@@ -6,7 +6,7 @@
  * app's vocabulary ('pants', '1-layer', 'hat', 'electronics'). Asserts that:
  *   • each row lands on the canonical (category, subcategory) pair the Gear
  *     Closet groups by, in the stored 'Parent>Sub' shape;
- *   • 1-layer → Clothing>Active Layer and a hat → Clothing>Accessories;
+ *   • 1-layer → Clothing>Active Layer and a hat → Clothing>Head;
  *   • the original category is preserved as a tag, next to existing tags;
  *   • a value the classifier does not own reaches 'Other' instead of a guess.
  *

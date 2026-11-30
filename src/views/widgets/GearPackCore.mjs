@@ -6817,11 +6817,12 @@ function _scanTripTemps(dayArr, draft) {
   // first token that matches), then the layer-class mapping ('insulation' →
   // 'Static') so a row with no stored sub still lands under its layer
   // header instead of being orphaned.
-  // Which of Clothing's accessory FILING subs a row's own name answers. All
-  // three (Head / Neck / Accessories) are the engine's one `acc` role; this
-  // only decides the section the pack paints the row under, so a beanie lands
-  // in Head and a buff in Neck instead of every hat and scarf piling into the
-  // general Accessories bucket.
+  // Which of Clothing's accessory FILING subs a row's own name answers. Both
+  // (Head / Neck) are the engine's one `acc` role; this only decides the
+  // section the pack paints the row under, so a beanie (and every pair of
+  // glasses) lands in Head and a buff in Neck. There is no general bucket: it
+  // was retired because the catalog can only recommend headwear, neckwear and
+  // eyewear, so a third section could never be filled (2026-11-30).
   function _accessorySubForName(row) {
     var nm = String((row && (row._name || row.name || row.item)) || '').toLowerCase();
     if (!nm) return '';
@@ -6857,8 +6858,8 @@ function _scanTripTemps(dayArr, draft) {
     // multiple items for the same subcategory"). The stored filing is still
     // the FALLBACK when the role names no section of its category.
     var cls = (row._layer && row._layer.cls) || (isMissing ? '' : (_layer(row).cls || ''));
-    // The three accessory filing targets share one role, so the NAME decides
-    // between Head, Neck and the general bucket.
+    // The two accessory filing targets share one role, so the NAME decides
+    // between Head and Neck.
     if (cls === 'acc' || cls === 'accessory') {
       var accHit = match(_accessorySubForName(row));
       if (accHit) return accHit;
@@ -6868,6 +6869,16 @@ function _scanTripTemps(dayArr, draft) {
     var tagHit = match(_declaredSubFromTags(row, _catOfItem(row)));
     if (tagHit) return tagHit;
     var roleHit = match(LAYER_CLS_SUB[cls]);
+    // The acc/accessory class is shared by Clothing (Head / Neck) and Sleep
+    // (Accessories). `LAYER_CLS_SUB` names the Sleep target, so a Clothing row
+    // whose name answered neither lands on 'Accessories' — a label Clothing no
+    // longer declares, which would drop the row out of every section. Ask the
+    // CATEGORY's own list for the role instead: Clothing answers Head, Sleep
+    // answers Accessories, and a category that declares neither still falls
+    // through to the caption below.
+    if (!roleHit && (cls === 'acc' || cls === 'accessory')) {
+      roleHit = match('Head') || match('Accessories');
+    }
     if (roleHit) return roleHit;
     // Last: the item's own stored subcategory, for roles this category names
     // no section for (legacy rows, kit categories).

@@ -1684,7 +1684,7 @@ var HELPER_ITEMS = [
     title: { en: 'Hat and Neck Shade', es: 'Sombrero y sombra para el cuello' },
     emoji: '🧢',
     applies: { heat: { min: 25 } },
-    covers: ['Clothing>Accessories'],
+    covers: ['Clothing>Head'],
     tags: ['sun'],
     summary: { en: 'The cheapest shade you carry is the shade you wear.', es: 'La sombra más barata es la que llevas puesta.' },
     steps: [
@@ -1702,7 +1702,7 @@ var HELPER_ITEMS = [
     title: { en: 'Lost Hat or Sunglasses', es: 'Sombrero o gafas perdidos' },
     emoji: '🕶️',
     applies: {},
-    covers: ['Clothing>Accessories', 'Essentials>Sun Protection'],
+    covers: ['Clothing>Head', 'Essentials>Sun Protection'],
     tags: ['sun', 'repair'],
     summary: { en: 'Improvise shade instead of walking on without it.', es: 'Improvisa sombra en lugar de seguir sin ella.' },
     steps: [
@@ -4084,7 +4084,7 @@ var HELPER_ITEMS = [
     title: { en: 'Insects Without Thinking About It', es: 'Insectos sin pensar' },
     emoji: '🦟',
     applies: { activity: ['hike', 'walk'] },
-    covers: ['Clothing>Accessories'],
+    covers: ['Clothing>Head'],
     tags: ['wildlife', 'sleep', 'gear'],
     summary: { en: 'Repellent applied at the right moment beats any insect you meet.', es: 'El repelente aplicado en el momento justo vale más que cualquier insecto que encuentres.' },
     steps: [
@@ -5482,7 +5482,7 @@ var HELPER_ITEMS = [
     title: { en: 'Sunburn Treatment', es: 'Tratamiento de quemadura solar' },
     emoji: '🧴',
     applies: { heat: { min: 18 } },
-    covers: ['Essentials>Sun Protection', 'Clothing>Accessories'],
+    covers: ['Essentials>Sun Protection', 'Clothing>Head'],
     tags: ['sun', 'water', 'hydration'],
     summary: { en: 'Cool it, cover it, and keep drinking — sunburn is a burn, and the water part is easy to forget.', es: 'Enfríala, tápala y sigue bebiendo: una quemadura solar es una quemadura, y lo de beber se olvida fácil.' },
     steps: [

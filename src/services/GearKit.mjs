@@ -3555,8 +3555,9 @@ var SUGGEST = {
     { name: 'Camp Booties',         icon: '🧦', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] },
     // Eye protection for high-UV days — offered only when the forecast STATES
     // a UV index at or above the engine's sun-protection threshold (see the
-    // `sunOnly` gate in suggestFor). Filed under Accessories so it renders in
-    // the Clothing matrix column, not as a separate role column.
+    // `sunOnly` gate in suggestFor). It files as Clothing > Head — eyewear is
+    // worn on the head — so it renders in the Head column, not as a separate
+    // role column.
     { name: 'Sunglasses',          icon: '🕶️', layer: 'acc', wt: '30 g', temp: ['any'], act: ['any'], sunOnly: true }
   ],
   'Cook & Hydration': [

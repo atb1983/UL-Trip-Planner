@@ -134,17 +134,25 @@ const CATEGORIES = Object.freeze({
     // GearClosetPanel all render their Clothing subs from it.
     //
     // 'Head' and 'Neck' are the two filing targets the item's own name can
-    // answer (a beanie is headwear, a buff is neckwear). 'Accessories' stays as
-    // the general Clothing accessory target — eyewear, and every row filed
-    // before the split — so no saved subcategory is stranded. All three answer
-    // the engine's `acc` role: they are filing targets, not new requirements.
+    // answer (a beanie is headwear, a buff is neckwear), and they are the WHOLE
+    // split: both answer the engine's `acc` role. There is no general
+    // 'Accessories' sub — the engine never recommends a "general" accessory
+    // (every catalog `acc` row is headwear, neckwear or eyewear), so a third
+    // target was a column no requirement and no recommendation could ever fill
+    // (user report 2026-11-30: "we don't seem to recommend anything in the
+    // clothing->accessories subcategory"). Eyewear is HEAD here: it is worn on
+    // the head, which is also how the module already filed a sun cap and how the
+    // starter closet seeds its accessory rows. Rows saved as
+    // `Clothing 🧥>Accessories` are MIGRATED, not stranded — `normalizeSubcategory`
+    // reads them as Head and the one-pass heal rewrites them (a buff is
+    // retargeted to Neck by the name split before that).
     // 'Others' is the honest bucket for a Clothing row none of the body-part
     // names answer — the shipped case is underwear, filed by the user rather
     // than forced into Bottoms (which names a leg layer, not a base garment).
     // It is a FILING target, not a new requirement: the engine still classifies
     // the row's ROLE from its name (`layerFor` reads "underwear" as `bottom`),
     // so the optimizer keeps advising the layer it belongs to.
-    subs: Object.freeze(['Accessories', 'Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Others', 'Shell', 'Shoes', 'Socks', 'Static']),
+    subs: Object.freeze(['Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Others', 'Shell', 'Shoes', 'Socks', 'Static']),
   },
   'Companion': {
     label: 'Companion', icon: '🐕', color: '#52d399',
@@ -390,6 +398,22 @@ const SUBCATEGORY_ALIASES = Object.freeze({
   'phone': 'Mobile',
 });
 
+// A subcategory RETIRED FROM ONE CATEGORY, keyed by its canonical parent. It
+// cannot live in SUBCATEGORY_ALIASES above: 'Accessories' is still a Sleep sub
+// (the eye mask, the pillow), so a bare-token alias would refile every sleep
+// accessory into a Clothing sub. Scoping on the parent keeps the retirement to
+// the category that dropped it — and the parent is what the stored pair already
+// carries, so the read seam and the one-pass heal agree without a name lookup.
+const CATEGORY_SUBCATEGORY_ALIASES = Object.freeze({
+  // Clothing's general accessory bucket was retired once eyewear moved to Head
+  // (2026-11-30): the engine's `acc` role only ever recommends headwear,
+  // neckwear and eyewear, so the bucket was a column nothing could fill. An
+  // already-saved row reads (and is rewritten) as Head; a buff is retargeted to
+  // Neck by `accessorySubForName` BEFORE this runs — see
+  // `appDataStore.healGearSubcategories`.
+  clothing: Object.freeze({ accessories: 'Head' }),
+});
+
 /** Canonical subcategory for a stored sub name (single token, bare or
  *  'Parent>Sub'). Unknown names pass through unchanged — a value this taxonomy
  *  does not own must never be rewritten. */
@@ -400,7 +424,14 @@ function normalizeSubcategory(sub) {
   const parent = gt >= 0 ? raw.slice(0, gt + 1) : '';
   const last = (gt >= 0 ? raw.slice(gt + 1) : raw).trim();
   const canon = SUBCATEGORY_ALIASES[last.toLowerCase()];
-  return canon ? (parent + canon) : raw;
+  if (canon) return parent + canon;
+  // Category-scoped retirement (only Clothing dropped 'Accessories'). The parent
+  // segment carries the emoji suffix ('Clothing 🧥>'), so it is compared on its
+  // letters only — the same id every read seam stores.
+  const parentKey = parent.replace(/[^A-Za-z]/g, '').toLowerCase();
+  const scoped = CATEGORY_SUBCATEGORY_ALIASES[parentKey];
+  const scopedCanon = scoped ? scoped[last.toLowerCase()] : '';
+  return scopedCanon ? (parent + scopedCanon) : raw;
 }
 
 /** Normalize a whole stored subcategory field — a string ('A>B;C>D'), an
@@ -498,11 +529,16 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   // "Accessory · Detail", which used to match nothing and leave the row with no
   // subcategory (user report: "Red Sunglasses" should import as Clothing >
   // Accessories). Anchored so a genuine compound is still read by the rules
-  // below.
-  { re: /^\s*accessor(?:y|ies)\b/, category: 'Clothing', sub: 'Accessories' },
-  // Eyewear is the general accessory target — it is worn on the face, neither
-  // on the head nor around the neck.
-  { re: /\b(sunglasses|glasses|shades|goggles|eyewear)\b/, category: 'Clothing', sub: 'Accessories' },
+  // below. With the general bucket retired (2026-11-30) the group lands in Head:
+  // the cell names the group, and Head is the group's filing target now.
+  { re: /^\s*accessor(?:y|ies)\b/, category: 'Clothing', sub: 'Head' },
+  // Eyewear is headwear: it is worn on the head, beside the cap and the beanie
+  // (`accessorySubForName` applies the same rule to the pack's sections). It is
+  // NOT a "general accessory" — that bucket is gone, and filing sunglasses
+  // there is what left the optimizer's Accessories column permanently empty
+  // while the same pair of glasses sat in the Head column (user report
+  // 2026-11-30).
+  { re: /\b(sunglasses|glasses|shades|goggles|eyewear)\b/, category: 'Clothing', sub: 'Head' },
   // A bra is the layer worn against the skin — Active Layer. Underwear, briefs
   // and boxers sit BELOW the waist and belong to Bottoms (the rule above): they
   // used to match here, which filed "UL underwear" in the top-layer column
@@ -552,13 +588,13 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
 
 /** Lowercase a category cell for matching: emoji, underscores and repeated
  *  whitespace are separators, not part of the word. */
-// The three Clothing accessory filing targets share the engine's one `acc`
-// role, so the item's own NAME is what chooses between them: a beanie is
-// headwear, a buff is neckwear, and anything else (eyewear) keeps the general
-// bucket. ONE owner: the import rules below, the pack's sectioning and the
-// one-pass store heal all ask this function.
+// The Clothing accessory role's TWO filing targets share the engine's one `acc`
+// role, so the item's own NAME is what chooses between them: a beanie (and
+// every pair of glasses) is headwear, a buff is neckwear. ONE owner: the import
+// rules below, the pack's sectioning and the one-pass store heal all ask this
+// function.
 const ACCESSORY_NECK_RE = /\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?|bragas?(?:\s+de\s+cuello)?|cuellos?|pañuelos?)\b/i;
-const ACCESSORY_HEAD_RE = /\b(hats?|beanies?|bennies?|caps?|balaclavas?|headbands?|visors?|toques?|sombreros?|gorros?|cubreorejas|pasamonta\u00f1as|helmets?)\b/i;
+const ACCESSORY_HEAD_RE = /\b(hats?|beanies?|bennies?|caps?|balaclavas?|headbands?|visors?|toques?|sombreros?|gorros?|cubreorejas|pasamonta\u00f1as|helmets?|sunglass(?:es)?|goggles?|eyewear|shades?|gafas?(?:\s+de\s+sol)?)\b/i;
 function accessorySubForName(name) {
   const s = String(name == null ? '' : name);
   if (!s) return '';
@@ -835,7 +871,11 @@ function _tokenSegments(sub) {
         : []);
   const out = [];
   for (let i = 0; i < tokens.length; i++) {
-    const parts = String(tokens[i]).split('>');
+    // Normalize FIRST: a retired subcategory (Clothing's 'Accessories') must be
+    // read as the sub that replaced it here too, or `resolveCategory`'s
+    // unique-owner rule would see 'Accessories' inside a Clothing row, find it
+    // owned by Sleep, and relocate a pair of sunglasses into the Sleep group.
+    const parts = normalizeSubcategory(String(tokens[i])).split('>');
     const last = (parts[parts.length - 1] || '').trim();
     if (last) out.push(last);
   }
@@ -868,11 +908,20 @@ function _hasSub(catKey, segs) {
 /** The ONE canonical category other than `exceptKey` whose subs own a segment
  *  of `sub`, or null when none does — or when more than one does. Ambiguity is
  *  a real answer here and must stay one: 'Bottoms' is a sub of BOTH Clothing
- *  and Sleep and 'Accessories' of both Clothing and Sleep, so a guess would
- *  move items between groups on a coin flip. */
+ *  and Sleep, so a guess would move items between groups on a coin flip. */
 function _subOwnerExcept(sub, exceptKey) {
   const segs = _tokenSegments(sub);
   if (!segs.length) return null;
+  // A token one category RETIRED keeps its meaning in the category that still
+  // declares it ('Accessories' is Sleep's), so it cannot decide where a bare
+  // row belongs: seeing it would relocate a generic accessory row into Sleep.
+  // Declining is the same answer the old ambiguity gave, and it is why this is
+  // read from the retirement map rather than restated.
+  const retired = [];
+  Object.keys(CATEGORY_SUBCATEGORY_ALIASES).forEach((parent) => {
+    Object.keys(CATEGORY_SUBCATEGORY_ALIASES[parent]).forEach((token) => retired.push(token));
+  });
+  if (segs.some((seg) => retired.indexOf(String(seg).trim().toLowerCase()) !== -1)) return null;
   // 'Other' is the taxonomy's "nothing more specific" token, not a claim on a
   // category. Backpack publishes it as a sub (Pack / Pack Liner / Waterproof
   // Cover / Other), which made every `… > Other` row a Backpack row: the

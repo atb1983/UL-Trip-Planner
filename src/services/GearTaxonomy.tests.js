@@ -80,11 +80,11 @@ function run() {
   assert.equal(t.subIconName('Clothing', 'Shoes'), 'svgBoot', 'Shoes names the boot mark');
   assert.equal(t.subIconName('Clothing', 'Socks'), 'svgSock', 'Socks names the sock mark');
   assert.equal(t.subIconName('Clothing', 'Static'), 'svgPuffer', 'Static names the puffer mark');
-  assert.equal(t.subIconName('Clothing', 'Accessories'), 'svgCarabiner', 'Accessories names the carabiner mark');
+  assert.equal(t.subIconName('Sleep', 'Accessories'), 'svgCarabiner', 'Accessories names the carabiner mark');
   assert.equal(t.subIconName('Clothing', 'Active Layer'), 'svgBaseLayer', 'Active Layer names the base-layer mark');
   assert.equal(t.subIconName('Clothing', 'Others'), 'svgTag', 'Others keeps the neutral tag mark');
   {
-    const subs = ['Accessories', 'Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Others', 'Shell', 'Shoes', 'Socks', 'Static'];
+    const subs = ['Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Others', 'Shell', 'Shoes', 'Socks', 'Static'];
     const names = subs.map(function (s) { return t.subIconName('Clothing', s); });
     assert.equal(new Set(names).size, names.length,
       'every Clothing subcategory has its own canonical mark (got ' + names.join(', ') + ')');
@@ -152,9 +152,18 @@ function run() {
   // Clothing subcategories are A–Z with "Other/Others" pinned last — this is the
   // SINGLE source of truth that GearOptimizerPanel, the Gear edit dialog and
   // GearPackWidget mirror, so a drift here reorders every surface.
+  // NO general 'Accessories' sub (2026-11-30): every catalog `acc` row is
+  // headwear, neckwear or eyewear, so the bucket was a column no requirement
+  // and no recommendation could fill. Eyewear files as Head.
   assert.deepEqual(norm(t.subs('Clothing')),
-    ['Accessories', 'Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static', 'Others'],
+    ['Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static', 'Others'],
     'Clothing subcategories ordered A–Z with Other/Others pinned last');
+  assert.equal(t.subs('Clothing').indexOf('Accessories'), -1,
+    'the retired general accessory bucket is not a Clothing subcategory');
+  assert.equal(t.normalizeSubcategory('Clothing 🧥>Accessories'), 'Clothing 🧥>Head',
+    'a saved general accessory row reads as Head');
+  assert.equal(t.normalizeSubcategory('Sleep 🛌>Accessories'), 'Sleep 🛌>Accessories',
+    'the retirement is scoped to Clothing — Sleep still owns its own Accessories');
   // The renamed subcategory VALUE (user request: "rename it anywhere else we
   // still show Camp Layer"). The old token is DATA — it is on every item saved
   // before the rename — so it must keep normalizing, and the map that owns it
@@ -302,7 +311,7 @@ function run() {
   // Every canonical sub must be reachable by this rule EXCEPT the ones shared
   // between two categories — an anti-no-op floor. Without it, a resolver that
   // silently stopped matching reads exactly like a clean tree.
-  const SHARED = ['Bottoms', 'Accessories'];
+  const SHARED = ['Bottoms'];
   let reachable = 0;
   const unreachable = [];
   for (const cat of Object.keys(t.CATEGORIES)) {
@@ -331,7 +340,7 @@ function run() {
   assert.equal(t.resolveCategory({ name: 'Spare bottoms', category: 'Other', subcategory: 'Bottoms' }), 'Other',
     'Bottoms is owned by BOTH Clothing and Sleep, so the ambiguous case must decline, not pick one');
   assert.equal(t.resolveCategory({ name: 'Spare bottoms', category: 'Other', subcategory: 'Accessories' }), 'Other',
-    '…and Accessories is shared by Clothing and Sleep too');
+    '…and a RETIRED accessory token (Clothing dropped it; Sleep still owns it) must not decide a bare row');
   assert.equal(t.resolveCategory({ name: 'Odd extras', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Accessories' }), 'Shelter',
     '…for any storing category, not just Other');
   assert.equal(t.resolveCategory({ name: 'Sneaky Thing', category: 'Footwear', subcategory: 'Footwear>Shoes' }), 'Footwear',
@@ -501,10 +510,11 @@ function run() {
     // accessory group, not nothing. It used to match no rule, so the row kept
     // no subcategory and the pack captioned the item "Accessory · Detail"
     // (user report: Red Sunglasses should import as Clothing > Accessories).
-    assert.equal(pair('Accessory · Detail', 'Red Sunglasses'), CL + '|' + CL + '>Accessories',
-      'an "Accessory" list files its rows under Clothing>Accessories');
-    assert.equal(pair('Accessory'), CL + '|' + CL + '>Accessories', 'a bare "Accessory" category is the accessory group');
-    assert.equal(pair('', 'Red Sunglasses'), CL + '|' + CL + '>Accessories',
+    // The general bucket is retired, so the group and its eyewear file as Head.
+    assert.equal(pair('Accessory · Detail', 'Red Sunglasses'), CL + '|' + CL + '>Head',
+      'an "Accessory" list files its rows under Clothing>Head');
+    assert.equal(pair('Accessory'), CL + '|' + CL + '>Head', 'a bare "Accessory" category is the headwear group');
+    assert.equal(pair('', 'Red Sunglasses'), CL + '|' + CL + '>Head',
       'a row with no category still reads sunglasses from its own name');
     assert.equal(pair('socks'), CL + '|' + CL + '>Socks', 'socks → Clothing>Socks');
     assert.equal(pair('shoes'), CL + '|' + CL + '>Shoes', 'shoes → Clothing>Shoes');
