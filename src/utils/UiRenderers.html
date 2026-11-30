@@ -971,7 +971,7 @@ function globalRenderLocationDetailsHtml(locationInfo) {
     if (locDetails.img) fullLocationTooltip += `<img src="${locDetails.img}" style="max-width:150px; max-height:100px; margin-top:5px; margin-bottom:5px; border-radius:4px;"><br>`;
     if (locDetails.details) fullLocationTooltip += `${locDetails.details}<br>`;
     if (locDetails.lat && locDetails.lon) fullLocationTooltip += `Coords: ${locDetails.lat.toFixed(4)}, ${locDetails.lon.toFixed(4)}<br>`;
-    if (locDetails.wiki) fullLocationTooltip += `<a href="${locDetails.wiki}" target="_blank" style="color: var(--accent); text-decoration: underline;">Wikipedia</a>`;
+    if (locDetails.wiki) fullLocationTooltip += `<a href="${locDetails.wiki}" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">Wikipedia</a>`;
   }
 
   return fullLocationTooltip;
