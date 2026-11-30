@@ -5845,6 +5845,64 @@ async function runTests() {
     t.assert(String(armedSlot._innerHTML).indexOf('data-gp-missing=') === -1,
       'and no recommendation row is painted');
 
+    // 4d. EVERY CREATION PATH, not just a bare bridge call. The app has three
+    //     call sites and each does its own key work around the seam: the
+    //     designer's fresh create empties the checklist itself, the Active
+    //     Trip's fresh reset writes an empty checklist and drops the per-trip
+    //     keys, and the Active Trip's teardown drops the release keys. With the
+    //     switch OFF every one of them must leave the pack EMPTY.
+    const creationPaths = [
+      {
+        name: "designer fresh create",
+        run(w) {
+          w.localStorage.removeItem('td_gear_checklist');
+          w.localStorage.removeItem('td_gear_used_state');
+          w.gearPackChecklistProgress.clearTripScoped();
+        },
+      },
+      {
+        name: "Active Trip fresh reset",
+        run(w) {
+          w.localStorage.setItem('td_gear_checklist', '{}');
+          w.localStorage.removeItem('td_gear_used_state');
+          w.localStorage.removeItem('td_camp_checklist');
+          w.localStorage.removeItem('td_active_trip_dead_weight_audit');
+          w.localStorage.removeItem('td_active_trip_hnp_reviewed');
+          w.localStorage.removeItem('td_gear_packed_missing');
+          w.gearPackChecklistProgress.clearTripScoped();
+        },
+      },
+      {
+        name: "Active Trip teardown",
+        run(w) {
+          w.localStorage.removeItem('td_gear_checklist');
+          w.localStorage.removeItem('td_gear_used_state');
+          w.localStorage.removeItem('td_gear_packed_missing');
+          w.gearPackChecklistProgress.clearTripScoped();
+        },
+      },
+    ];
+    creationPaths.forEach((path) => {
+      const pathSb = boot({
+        // A list was APPLIED on the trip that just ended — that is what a new
+        // trip must not inherit while the switch says no.
+        'td_gear_pack_strategy': 'ultralight',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+        'td_gp_autofill_prefs': pref({ auto: false, mode: 'recommended' }),
+      });
+      path.run(pathSb.sandbox.window);
+      const pathSlot = mountOn(pathSb);
+      const pathHtml = String(pathSlot._innerHTML);
+      t.assert(pathSb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'manual',
+        path.name + ': starts on the empty Manual list (got '
+          + pathSb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + ')');
+      t.assert(pathHtml.indexOf('data-gp-missing=') === -1 && pathHtml.indexOf('gp-item-rec') === -1,
+        path.name + ': nothing is recommended into it');
+      t.assert(JSON.parse(pathSb.sandbox.window.localStorage.getItem('td_gp_staged_strategy') || '{}').mode
+        === 'recommended',
+        path.name + ': and the chosen list waits for Rellenar');
+    });
+
     // 5. …but the user's own Reset does not: nothing re-applies behind a press
     //    that means "start from my own list".
     const resetSb = boot({
