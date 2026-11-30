@@ -2410,6 +2410,29 @@ function _ghostRow(name, entry) {
     return String(n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   }
 
+  /** The canonical key with ACCENTS FOLDED — the matching twin of `_normGearName`.
+   *
+   *  `_normGearName` strips every non-ASCII character, so it does not fold the
+   *  accent away, it DELETES the letter: 'Pantalón' → 'pantaln' while 'Pantalon'
+   *  → 'pantalon'. The same garment spelled with and without its accent was two
+   *  keys, so `_packedKeyHas(packedKeys, 'Pantalon aislante ultraligero')`
+   *  answered "not packed" for the row the checklist had ticked as
+   *  'Pantalón aislante ultraligero' — a Spanish checklist (the reader's own
+   *  language) reading its own tick as absent, and a duplicate guard that could
+   *  not see the accented twin.
+   *
+   *  It is a SECOND function, not a change to the first: `_normGearName`'s output
+   *  is frozen because normalized keys are PERSISTED (`td_gear_plan_rows`, ghost
+   *  entries) and re-keying them would orphan every user's stored rows. The
+   *  indexes below therefore keep the exact key and ADD the folded twin, and the
+   *  readers ask exact FIRST, folded second — additive, so no stored key stops
+   *  matching and no direct `map[_normGearName(…)]` reader changes meaning. */
+  function _foldGearName(n) {
+    var raw = String(n == null ? '' : n);
+    try { raw = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* no normalize */ }
+    return _normGearName(raw);
+  }
+
   // Canonical "is this item packed?" query. The checklist is keyed by whatever
   // name the item was packed under, which can differ from the same item's name
   // on another surface by case, punctuation or a trailing emoji
@@ -2427,13 +2450,18 @@ function _ghostRow(name, entry) {
       if (map[k] !== true) continue;
       var key = _normGearName(k);
       if (key) set[key] = true;
+      var fk = _foldGearName(k);
+      if (fk && fk !== key) set[fk] = true;
     }
     return set;
   }
 
   function _packedKeyHas(packedKeys, name) {
     var key = _normGearName(name);
-    return !!key && !!packedKeys && packedKeys[key] === true;
+    if (!key || !packedKeys) return false;
+    if (packedKeys[key] === true) return true;
+    var folded = _foldGearName(name);
+    return !!folded && packedKeys[folded] === true;
   }
 
   // The USED/UNUSED decisions, re-keyed through the same normaliser the write
@@ -2457,6 +2485,8 @@ function _ghostRow(name, entry) {
       if (!key) continue;
       if (typeof map[k] !== 'boolean') continue;
       out[key] = map[k];
+      var fk = _foldGearName(k);
+      if (fk && fk !== key) out[fk] = map[k];
     }
     return out;
   }
@@ -2464,7 +2494,9 @@ function _ghostRow(name, entry) {
   function _usedKeyValue(usedMap, name) {
     var key = _normGearName(name);
     if (!key || !usedMap) return undefined;
-    return usedMap[key];
+    if (Object.prototype.hasOwnProperty.call(usedMap, key)) return usedMap[key];
+    var folded = _foldGearName(name);
+    return (folded && Object.prototype.hasOwnProperty.call(usedMap, folded)) ? usedMap[folded] : undefined;
   }
 
   // The checklist KEY a RECOMMENDATION row packs under — ONE rule for the row's
@@ -2487,9 +2519,17 @@ function _ghostRow(name, entry) {
   function _checklistKeyFor(map, name) {
     var wanted = _normGearName(name);
     if (!wanted) return name || '';
+    var wantedFold = _foldGearName(name);
     var candidate = map || {};
     for (var k in candidate) {
-      if (Object.prototype.hasOwnProperty.call(candidate, k) && _normGearName(k) === wanted) return k;
+      if (!Object.prototype.hasOwnProperty.call(candidate, k)) continue;
+      // ACCENT-EXACT FIRST, then the folded twin: the stored key is returned so
+      // the write keeps the user's own spelling.
+      if (_normGearName(k) === wanted) return k;
+    }
+    for (var k2 in candidate) {
+      if (!Object.prototype.hasOwnProperty.call(candidate, k2)) continue;
+      if (wantedFold && _foldGearName(k2) === wantedFold) return k2;
     }
     return name || '';
   }
@@ -2508,6 +2548,8 @@ function _ghostRow(name, entry) {
       if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
       var key = _normGearName(k);
       if (key) set[key] = true;
+      var fk = _foldGearName(k);
+      if (fk && fk !== key) set[fk] = true;
     }
     return set;
   }
@@ -2535,6 +2577,8 @@ function _ghostRow(name, entry) {
       if (Object.prototype.hasOwnProperty.call(m, k) && m[k] === false) {
         var key = _normGearName(k);
         if (key) out[key] = true;
+        var fk = _foldGearName(k);
+        if (fk && fk !== key) out[fk] = true;
       }
     }
     return out;
