@@ -8396,6 +8396,10 @@ function mountGearPackWidget(slotEl, props) {
       + '<div class="gp-strat-sep" role="separator"></div>'
       + switchHtml('data-gp-advice-show="1"', afPrefs.advice,
         _tGp('widget.gearpack.autofill.advice', 'Show Pack advice card'))
+      + '<div class="gp-strat-sep" role="separator"></div>'
+      + '<button type="button" class="gp-strat-reset" data-gp-reset-checklist="1">'
+      + _esc(_tGp('widget.gearpack.resetChecklist', 'Reset checklist'))
+      + '</button>'
       + '</div>'
       + '</div>'
       + '</div>'
@@ -9036,6 +9040,17 @@ function mountGearPackWidget(slotEl, props) {
           }
         }
         _refocusStrategyTrigger(slotEl);
+        return;
+      }
+
+      var resetChecklistBtn = e.target.closest('[data-gp-reset-checklist]');
+      if (resetChecklistBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        try { _resetTripPack(); } catch (_) {}
+        _closeStrategyPop(slotEl, false);
+        try { mountGearPackWidget(slotEl, props); } catch (_) {}
+        try { _refreshSideWidgets(); } catch (_) {}
+        try { _refreshEditModalForSlot(slotEl); } catch (_) {}
         return;
       }
 
@@ -11093,7 +11108,7 @@ function mountGearPackWidget(slotEl, props) {
       // The warn row is the dialog trigger now (user request 2026-11-20), so it
       // reads as pressable and keeps a visible focus ring — the ⚠ button and the
       // inline reason are gone.
-      '.gpa-row--warn { flex-wrap:wrap; border-left:2px solid rgba(251,191,36,0.55); background:rgba(251,191,36,0.06); cursor:pointer; } ' +
+      '.gpa-row.gpa-row--warn { flex-wrap:wrap; border-left:2px solid rgba(251,191,36,0.55); background:rgba(251,191,36,0.06); cursor:pointer; padding-left:8px; } ' +
       '.gpa-row--warn:hover { background:rgba(251,191,36,0.11); } ' +
       '.gpa-row--warn:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:1px; } ' +
       '.gpa-note { margin:0; font-size:11px; line-height:1.45; color:var(--text-tertiary,#94a3b8); } ' +
@@ -11584,6 +11599,9 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-switch.is-on .gp-strat-switch-track { background:rgba(168,85,247,0.75); border-color:rgba(192,132,252,0.9); } ' +
       '.gp-strat-switch.is-on .gp-strat-switch-knob { transform:translateX(16px); } ' +
       '@media (prefers-reduced-motion: reduce) { .gp-strat-switch-track, .gp-strat-switch-knob { transition:none; } } ' +
+      '.gp-strat-reset { display:flex; align-items:center; width:100%; min-height:44px; margin:0; padding:4px 4px; border:0; border-radius:8px; background:transparent; color:var(--critical,#f87171); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
+      '.gp-strat-reset:hover { background:rgba(248,113,113,0.08); } ' +
+      '.gp-strat-reset:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '[data-gp-em-advice][hidden] { display:none; } ' +
       // "Start here" badge (user request): onboarding chrome for a new user,
       // pointing at the strategy chip. Amber, like the unset home-base badge
