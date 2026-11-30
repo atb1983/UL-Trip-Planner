@@ -2522,6 +2522,55 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return out;
   }
 
+  /** Decode the handful of entities `_esc` writes, so a removed name and the
+   *  checklist's own spelling are the same key. */
+  function _gpUnescAttr(value) {
+    return String(value || '')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&amp;/g, '&');
+  }
+
+  /**
+   * The names of the pack rows a surface is drawing RIGHT NOW.
+   *
+   * `data-gp-item` is the row's published identity — the same attribute the
+   * remove/hover code reads — so the CARD is asked, not the checklist: after an
+   * autofill the list is what the user calls "the added rows", and the checklist
+   * may not name every one of them. A host with no real DOM (the Node harness, a
+   * partial boot) answers from the markup it just painted.
+   */
+  function _gpDrawnRowNames(slotEl) {
+    var out = [];
+    var seen = {};
+    var push = function (raw) {
+      var name = _gpUnescAttr(raw);
+      var key = _normGearName(name);
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      out.push(name);
+    };
+    try {
+      var nodes = (slotEl && typeof slotEl.querySelectorAll === 'function')
+        ? slotEl.querySelectorAll('[data-gp-item]') : [];
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        if (node && typeof node.getAttribute === 'function') push(node.getAttribute('data-gp-item'));
+      }
+    } catch (_) { out = []; seen = {}; }
+    if (!out.length) {
+      try {
+        var html = String((slotEl && slotEl.innerHTML) || '');
+        var re = /data-gp-item="([^"]+)"/g;
+        var m = re.exec(html);
+        while (m) { push(m[1]); m = re.exec(html); }
+      } catch (_) { /* no markup → nothing to remove */ }
+    }
+    return out;
+  }
+
   function _deleteItemFromPack(slotEl, props, name) {
     if (!name) return;
     var doDelete = function () {
@@ -8092,6 +8141,13 @@ function mountGearPackWidget(slotEl, props) {
     // filing, and the panel may have repaired it).
     try {
       var _mealRows = _gpMealRows(draft);
+      // MANUAL MEANS THE USER OWNS THE LIST — the same rule the derived hydration
+      // rows above already keep (`htfp_pack_mode`). The pack's Reset empties the
+      // list and hands the pack back to the user, so a plan-drawn meal nobody
+      // added must not re-appear as a row of the list it just cleared (user
+      // report 2026-11-30: "this should REMOVE the added gear checklist rows").
+      var _mealManualPack = _readHydrationPackMode() === 'MANUAL';
+      var _mealChecklistNow = _packedKeySet(_getPackedState() || {});
       if (_mealRows.length) {
         var _mealSeen = {};
         var _mealRemember = function (n) {
@@ -8115,6 +8171,7 @@ function mountGearPackWidget(slotEl, props) {
           var _mkey = _normGearName(_mname);
           if (!_mname || !_mkey || _mealSeen[_mkey]) continue;
           _mealSeen[_mkey] = true;
+          if (_mealManualPack && !_packedKeyHas(_mealChecklistNow, _mname)) continue;
           _mr._name = _mname;
           var _mcat = _catOfItem(_mr);
           if (!_isCategoryAllowed(_mcat, draft)) continue;
@@ -9405,8 +9462,22 @@ function mountGearPackWidget(slotEl, props) {
         // visible, and the outcome is now stated instead of assumed.
         _closeStrategyPop(slotEl, false);
         var resetScope = (typeof gearPackIsSimulatorSurface === 'function' && gearPackIsSimulatorSurface()) ? 'simulator' : 'trip';
+        // THE ROWS THE PRESS TAKES OFF THE LIST, read BEFORE the repaint replaces
+        // them (user report 2026-11-30: "Restablecer checklist … this should
+        // REMOVE the added gear checklist rows"). Unticking was not removing: the
+        // checklist went empty and the rows returned with the next paint — a plan
+        // in AUTO sync re-adds and packs its own rows, and the engine re-derives
+        // its picks — so the press read as inert.
+        var resetDrawn = _gpDrawnRowNames(slotEl);
         var resetOk = true;
-        try { _resetTripPack(resetScope); } catch (_) { resetOk = false; }
+        try { _resetTripPack(resetScope, { stopPlanSync: true }); } catch (_) { resetOk = false; }
+        // …and the removal is RECORDED, because the list is re-derived on every
+        // paint: a row the engine picks again would otherwise reappear. This is
+        // the same record the row's own ❌ Remove writes, and adding or packing a
+        // row includes it again — so nothing is lost for good.
+        for (var rdi = 0; rdi < resetDrawn.length; rdi++) {
+          try { _excludePackRow(resetDrawn[rdi]); } catch (_) { /* the clear above still stands */ }
+        }
         // Repaint from the keys that were just emptied. A failed mount must not
         // leave the OLD ticks on screen while storage is empty — that mismatch
         // is what reads as "the reset did nothing".
