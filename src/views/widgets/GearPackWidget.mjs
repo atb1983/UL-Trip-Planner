@@ -2582,6 +2582,51 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return out;
   }
 
+  /**
+   * The names of the rows the Hydration & Nutrition PLAN owns on this surface.
+   *
+   * Those rows are not this pack's to delete (user instruction 2026-11-30, over
+   * the plan block: "leave alone as this is sync with the hydration nutrition,
+   * only unpack it if reset but that is, do not remove items here"). A
+   * Remove-all unpacks them and leaves them on the list. Both markers the
+   * renderer draws travel on the row's own tag — `data-gp-derived-hydration` for
+   * the engine's rows, `data-gp-plan-meal` for the plan's meals — so the answer
+   * is read from the markup the reader sees, and the plan's own authorship list
+   * backs it up for a row whose marker an older build did not write.
+   */
+  function _gpPlanRowNames(slotEl) {
+    var out = [];
+    var seen = {};
+    var push = function (raw) {
+      var name = _gpUnescAttr(raw);
+      var key = _normGearName(name);
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      out.push(name);
+    };
+    try {
+      var nodes = (slotEl && typeof slotEl.querySelectorAll === 'function')
+        ? slotEl.querySelectorAll('[data-gp-derived-hydration], [data-gp-plan-meal]') : [];
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        if (node && typeof node.getAttribute === 'function') push(node.getAttribute('data-gp-item'));
+      }
+    } catch (_) { out = []; seen = {}; }
+    if (!out.length) {
+      try {
+        var html = String((slotEl && slotEl.innerHTML) || '');
+        var re = /data-gp-item="([^"]+)"[^>]*data-gp-(?:derived-hydration|plan-meal)="1"/g;
+        var m = re.exec(html);
+        while (m) { push(m[1]); m = re.exec(html); }
+      } catch (_) { /* no markup → no plan rows to protect */ }
+    }
+    try {
+      var authored = gearPackPlanRowNames() || [];
+      for (var a = 0; a < authored.length; a++) push(authored[a]);
+    } catch (_) { /* a build without the authorship list still protects the marked rows */ }
+    return out;
+  }
+
   function _deleteItemFromPack(slotEl, props, name) {
     if (!name) return;
     var doDelete = function () {
@@ -9479,14 +9524,27 @@ function mountGearPackWidget(slotEl, props) {
         // the card DRAWS, what the checklist CARRIES, and what the engine has
         // PUBLISHED as missing. A drawn row misses one a filter is hiding; a
         // checklist key misses a recommendation that is not on it yet.
-        var resetDrawn = _gpDrawnRowNames(slotEl);
+        // …EXCEPT THE PLAN'S OWN ROWS (user instruction 2026-11-30: "leave alone
+        // as this is sync with the hydration nutrition, only unpack it if reset
+        // but that is, do not remove items here"). Water Carry, the tabs and the
+        // plan's meals are the Hydration & Nutrition card's list; this press
+        // unpacks them with the checklist and leaves the section standing.
+        var planKeys = {};
+        var planNames = _gpPlanRowNames(slotEl);
+        for (var pn = 0; pn < planNames.length; pn++) planKeys[_normGearName(planNames[pn])] = true;
+        var resetDrawn = [];
+        var drawnAll = _gpDrawnRowNames(slotEl);
+        for (var dn = 0; dn < drawnAll.length; dn++) {
+          if (planKeys[_normGearName(drawnAll[dn])]) continue;
+          resetDrawn.push(drawnAll[dn]);
+        }
         (function () {
           var seen = {};
           for (var si = 0; si < resetDrawn.length; si++) seen[_normGearName(resetDrawn[si])] = true;
           var add = function (n) {
             var s = String(n || '').trim();
             var k = _normGearName(s);
-            if (!k || seen[k]) return;
+            if (!k || seen[k] || planKeys[k]) return;
             seen[k] = true;
             resetDrawn.push(s);
           };
@@ -9505,7 +9563,7 @@ function mountGearPackWidget(slotEl, props) {
         })();
         var doClearAll = function () {
           var clearedOk = true;
-          try { _resetTripPack(resetScope, { stopPlanSync: true }); } catch (_) { clearedOk = false; }
+          try { _resetTripPack(resetScope, { keepPlanRows: true }); } catch (_) { clearedOk = false; }
           // …and the removal is RECORDED, because the list is re-derived on every
           // paint: a row the engine picks again would otherwise reappear. This is
           // the same record the row's own ❌ Remove writes, and adding or packing
@@ -9529,7 +9587,7 @@ function mountGearPackWidget(slotEl, props) {
             if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
               if (clearedOk) {
                 window.globalShowToast(_tGp('widget.gearpack.resetDone', 'Checklist emptied'),
-                  _tGp('widget.gearpack.resetDoneMsg', 'Every row was removed — autofill or add the gear you need again.'));
+                  _tGp('widget.gearpack.resetDoneMsg', 'Every gear row was removed \u2014 your plan rows stay, unpacked.'));
               } else {
                 window.globalShowToast(_tGp('widget.gearpack.resetFailed', 'Could not remove the items'),
                   _tGp('widget.gearpack.resetFailedMsg', 'Reload the app and try again.'));
@@ -9546,7 +9604,7 @@ function mountGearPackWidget(slotEl, props) {
         // label states what it does.
         var clearTitle = _tGp('widget.gearpack.clearAllTitle', 'Remove every item?');
         var clearMsg = _tGp('widget.gearpack.clearAllMsg',
-          'Every row leaves this gear checklist, including the ones the plan or autofill added. The list starts empty — you can autofill or add gear again whenever you want.');
+          'Every gear row leaves this checklist. Your Hydration & Nutrition plan rows stay \u2014 they sync with the plan, and this only unpacks them.');
         var clearConfirm = _tGp('widget.gearpack.clearAllConfirm', 'Remove all items');
         var clearCancel = _tGp('widget.gearpack.clearAllCancel', 'Keep my list');
         try {

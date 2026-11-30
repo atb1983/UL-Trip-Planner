@@ -3275,12 +3275,17 @@ function _ghostRow(name, entry) {
   // resets (fresh trip, dashboard create) must not touch the sandbox. A
   // user-facing reset passes the current surface so the checklist they see is
   // the one that clears.
-  function _clearTripScopedPackState(surface) {
+  function _clearTripScopedPackState(surface, opts) {
     var scope = surface === 'simulator' ? 'simulator' : 'trip';
     _clearGhostPacked(scope);
     // The plan's authorship list is trip-scoped for the same reason the ghost
     // map is: the rows it names belong to the trip that packed them.
-    _setPlanRows([], scope);
+    // …EXCEPT when the caller is keeping the plan's rows (user instruction
+    // 2026-11-30: "leave alone as this is sync with the hydration nutrition,
+    // only unpack it if reset … do not remove items here"): the section those
+    // rows live in is the PLAN's, so the record of who wrote them outlives a
+    // checklist clear — only their ticks go with the empty checklist.
+    if (!(opts && opts.keepPlanRows)) _setPlanRows([], scope);
     // The frozen recommendation conditions belong to the trip that confirmed
     // them: a new trip plans live from its own forecast.
     _gearRemove(REC_LOCK_KEY, scope);
@@ -3324,18 +3329,14 @@ function _ghostRow(name, entry) {
     // An EMPTY checklist belongs to no trip yet: clearing the stamp is what lets
     // the next trip stamp it as its own instead of inheriting this one's id.
     _gearRemove(CHECKLIST_TRIP_KEY, scope);
-    _clearTripScopedPackState(scope);
-    // AN EMPTY CHECKLIST IS NOT AN EMPTY LIST (user report 2026-11-30:
-    // "Restablecer checklist … this should REMOVE the added gear checklist
-    // rows"). While the plan owns the pack (`htfp_pack_mode` AUTO) it re-adds
-    // and packs its rows on every refresh, so the press unticked the list and
-    // the same rows came straight back. `stopPlanSync` is the USER's reset
-    // asking the plan to stop owning this list — a lifecycle reset (fresh trip,
-    // dashboard create) must not flip the device's sync preference, so it is an
-    // opt-in and not part of the reset itself.
-    if (opts && opts.stopPlanSync) {
-      try { _writeHydrationPackMode('MANUAL', scope); } catch (_) {}
-    }
+    // THE PLAN'S SECTION IS NOT THIS PRESS'S TO REMOVE (user instruction
+    // 2026-11-30, over the Hydration & Nutrition block: "leave alone as this is
+    // sync with the hydration nutrition, only unpack it if reset but that is, do
+    // not remove items here"). The checklist write above UNPACKS the plan's
+    // rows; `keepPlanRows` keeps the plan owning them, and the plan's sync mode
+    // is deliberately untouched — AUTO is what puts those rows on the list, and
+    // flipping it to MANUAL would remove the section instead of unpacking it.
+    _clearTripScopedPackState(scope, { keepPlanRows: !!(opts && opts.keepPlanRows) });
   }
 
   // Weight overrides from the inline weight picker — name → grams. Applied
