@@ -1865,8 +1865,22 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
 
   // ── Autofill preferences ─────────────────────────────────────────────────
-  // The autofill menu's one remaining preference: whether the Pack advice card
-  // is shown. (It used to also carry "apply autofill automatically".) THE CHOICE
+  // Two preferences live here: whether the Pack advice card is shown, and
+  // whether a NEW trip starts on the chosen list (`auto` + `mode`).
+  //
+  // THE AUTO-APPLY SWITCH IS NOT THE OLD ONE. It used to mean "a radio press
+  // applies", which rewrote the checklist behind the user's back; that behaviour
+  // is gone and a radio press only STAGES (see below). The switch restored in
+  // its place answers a different question (user request 2026-11-30: "an option
+  // that allows me to apply the selected option (either recommendation or
+  // ultralight) when we create the trip, so the user doesn't need to"): when a
+  // trip is CREATED, should the pack come up on the list the user chose, instead
+  // of waiting for the Rellenar press? It records WHICH list (`mode`), because
+  // "the selected option" at creation time is the one the switch was set on, not
+  // whatever a later trip left behind. Manual never arms it: Manual has no list
+  // to apply, and the switch is not even offered in Manual.
+  //
+  // THE CHOICE
   // OF A LIST IS NEVER AN APPLY — tapping a strategy radio only STAGES it, and
   // the Rellenar button is the one control that turns it into the pack (user
   // request 2026-11-29: "we are applying the recommendations automatically, that
@@ -1874,29 +1888,57 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // and rewrites the checklist in one press made "let me compare the options"
   // impossible. An unparsable value falls back to the default rather than
   // throwing the card away.
+  // JSON `{ auto, mode, advice }` — device-scoped, like the mode key it names.
+  // `mode` is only ever `recommended` or `ultralight`; any other value falls
+  // back to "nothing armed" rather than throwing the preference away.
   var GP_AUTOFILL_PREFS_KEY = 'td_gp_autofill_prefs';
+  function _gpListMode(value) {
+    return (value === 'recommended' || value === 'ultralight') ? value : '';
+  }
   function _gpAutofillPrefs() {
-    var out = { auto: false, advice: false };
+    var out = { auto: false, mode: '', advice: false };
     try {
       var raw = (window.localStorage && window.localStorage.getItem(GP_AUTOFILL_PREFS_KEY)) || '';
       if (raw) {
         var parsed = JSON.parse(raw);
         if (parsed && typeof parsed === 'object') {
           if (typeof parsed.auto === 'boolean') out.auto = parsed.auto;
+          out.mode = _gpListMode(parsed.mode);
           if (typeof parsed.advice === 'boolean') out.advice = parsed.advice;
         }
       }
     } catch (_) {}
+    if (out.auto && !out.mode) out.auto = false;
     return out;
   }
   function _gpSetAutofillPref(key, value) {
     var prefs = _gpAutofillPrefs();
-    if (key !== 'advice') return prefs;
-    prefs[key] = !!value;
+    if (key === 'mode') {
+      prefs.mode = _gpListMode(value);
+      if (!prefs.mode) prefs.auto = false;
+    } else if (key === 'auto') {
+      prefs.auto = !!value;
+      if (!prefs.auto) prefs.mode = '';
+    } else if (key === 'advice') {
+      prefs.advice = !!value;
+    } else {
+      return prefs;
+    }
     try {
       if (window.localStorage) window.localStorage.setItem(GP_AUTOFILL_PREFS_KEY, JSON.stringify(prefs));
     } catch (_) {}
     return prefs;
+  }
+  // The one-shot a newly created trip arms and the next mount spends. In
+  // MEMORY on purpose: it is a request about the mount that is about to happen
+  // (the trip was just created in this session), not a data key with a lifecycle
+  // — a reload before any pack mounted simply means the pack never filled, which
+  // is the honest answer to "no pack was open when the trip was made".
+  var _gpAutofillOnCreate = '';
+  function _gpAutofillTakeOnCreate() {
+    var mode = _gpListMode(_gpAutofillOnCreate);
+    _gpAutofillOnCreate = '';
+    return mode;
   }
   // The list picked while auto-apply is OFF — a choice WAITING for the CTA
   // press.
@@ -6871,6 +6913,24 @@ function mountGearPackWidget(slotEl, props) {
     // ABSENT falls back to RECOMMENDED (user request: show recommendations by
     // default), matching GearPackCore._gearMode — the owner's read. A no-forecast
     // card still drops to manual below, because suggestions need weather.
+    // …AND A NEW TRIP CAN COME UP ON THE LIST THE USER CHOSE (see the autofill
+    // preferences above). The fresh-trip bridge ARMS a one-shot mode; this is
+    // where it is spent — BEFORE the applied mode is read, so the list painted
+    // is the armed one. One-shot on purpose: a later mount (a Reset, a pick, a
+    // relayout) must not re-apply a list the user has already moved away from.
+    // Manual is never armed, and a checklist that already has ticks is the
+    // user's own work — never overwritten.
+    try {
+      var _autoCreateMode = _gpAutofillTakeOnCreate();
+      if (_autoCreateMode) {
+        var _autoPackedState = _getPackedState() || {};
+        var _autoTicks = 0;
+        for (var _autoPk in _autoPackedState) {
+          if (Object.prototype.hasOwnProperty.call(_autoPackedState, _autoPk) && _autoPackedState[_autoPk]) _autoTicks++;
+        }
+        if (!_autoTicks) _setGearMode(_autoCreateMode);
+      }
+    } catch (_) { /* the pack renders from whatever mode is already stored */ }
     var currentStrategy = 'recommended';
     try {
       var rawStrat = (window.localStorage && window.localStorage.getItem('td_gear_pack_strategy')) || 'recommended';
@@ -8563,6 +8623,15 @@ function mountGearPackWidget(slotEl, props) {
       + (stratWts
         ? '<p class="gp-strat-note">' + _esc(_tGp('widget.gearpack.strategy.heavierNote', 'Recommendations can weigh more \u2014 safer and more comfortable.')) + '</p>'
         : '')
+      // THE AUTO-APPLY SWITCH, ONLY WHERE THERE IS A LIST TO APPLY (user
+      // request 2026-11-30: "only available for recommendations or ultralight").
+      // Manual has nothing to apply, so the row is not rendered at all rather
+      // than shown disabled — a switch that can never do anything is a trap.
+      + (currentStrategy !== 'manual'
+        ? '<div class="gp-strat-sep" role="separator"></div>'
+          + switchHtml('data-gp-autofill-auto="1"', afPrefs.auto && !!afPrefs.mode,
+            _tGp('widget.gearpack.autofill.autoCreate', 'Autofill this list when a trip is created'))
+        : '')
       + '<div class="gp-strat-sep" role="separator"></div>'
       + switchHtml('data-gp-advice-show="1"', afPrefs.advice,
         _tGp('widget.gearpack.autofill.advice', 'Show Pack advice card'))
@@ -9132,9 +9201,44 @@ function mountGearPackWidget(slotEl, props) {
         _applyPackStrategy(slotEl, props, 'manual');
         return;
       }
-      // (The "apply autofill automatically" switch is gone with the behaviour it
-      // controlled: a radio press never writes the checklist. Nothing is left to
-      // toggle, and a switch that only re-enabled the bug would be a trap.)
+      // The auto-apply switch (see GP_AUTOFILL_PREFS_KEY). It toggles a
+      // PREFERENCE, not the pack: nothing is applied or unpacked by this press,
+      // which is exactly why it is safe where the old "apply on pick" switch was
+      // not. Turning it ON records the list currently picked (staged first, then
+      // applied) so "apply this list" cannot quietly mean a different one.
+      var afAutoSw = e.target.closest('[data-gp-autofill-auto]');
+      if (afAutoSw) {
+        if (e.stopPropagation) e.stopPropagation();
+        var afAutoOn = !_gpAutofillPrefs().auto;
+        var afAutoMode = _gpListMode(_gpStagedStrategy || currentStrategy) || 'recommended';
+        var afAutoPrefs;
+        if (afAutoOn) {
+          _gpSetAutofillPref('mode', afAutoMode);
+          afAutoPrefs = _gpSetAutofillPref('auto', true);
+        } else {
+          afAutoPrefs = _gpSetAutofillPref('auto', false);
+        }
+        afAutoSw.setAttribute('aria-checked', afAutoPrefs.auto ? 'true' : 'false');
+        if (afAutoSw.classList) {
+          if (afAutoPrefs.auto) afAutoSw.classList.add('is-on');
+          else afAutoSw.classList.remove('is-on');
+        }
+        if (window.globalShowToast) {
+          window.globalShowToast(
+            afAutoPrefs.auto
+              ? '\u2728 ' + _tGp('widget.gearpack.autofill.autoOnTitle', 'Autofill on trip creation')
+              : '\u21BA ' + _tGp('widget.gearpack.autofill.autoOffTitle', 'Autofill off'),
+            afAutoPrefs.auto
+              ? _tGpFormat('widget.gearpack.autofill.autoOnBody',
+                'A new trip will start on the {mode} list \u2014 no need to press Autofill.',
+                { mode: afAutoMode === 'ultralight'
+                  ? _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus')
+                  : _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations') })
+              : _tGp('widget.gearpack.autofill.autoOffBody',
+                'A new trip waits for Autofill, as before.'));
+        }
+        return;
+      }
       var afAdviceSw = e.target.closest('[data-gp-advice-show]');
       if (afAdviceSw) {
         if (e.stopPropagation) e.stopPropagation();
@@ -9212,6 +9316,14 @@ function mountGearPackWidget(slotEl, props) {
         // …and the pick OUTLIVES this mount (user report 2026-11-30: "the
         // selected option is not persisted").
         _gpStagedWrite(stratKey);
+        // A PICK MOVES THE AUTO-APPLY LIST TOO: the switch names "this list", and
+        // a pick made while it is on is the user choosing which list a new trip
+        // should come up on. Manual is never armed — the switch disappears in
+        // Manual, and a stale armed list would fill a pack the user just emptied
+        // by hand.
+        try {
+          if (_gpAutofillPrefs().auto) _gpSetAutofillPref('mode', stratKey);
+        } catch (_) {}
         _gpSyncAutofillCta(slotEl, stratKey);
         var afRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-strat-radio') : [];
         for (var afr = 0; afr < afRows.length; afr++) {
@@ -13888,6 +14000,16 @@ function mountGearPackWidget(slotEl, props) {
     // already-packed rows on the next trip.
     window.gearPackChecklistProgress.clearTripScoped = function () {
       try { _clearTripScopedPackState(); } catch (_) {}
+      // …AND THE AUTO-APPLY PREFERENCE IS HONOURED HERE, because this IS the
+      // fresh-trip path (the two creation call sites, never the user's checklist
+      // Reset, which goes through `_resetTripPack`). Arming the one-shot here
+      // rather than writing the mode now means the list is applied by the next
+      // pack MOUNT — the pack's own render is what draws rows, and a mode written
+      // here while no pack is open would change nothing visible.
+      try {
+        var _autoPrefs = _gpAutofillPrefs();
+        if (_autoPrefs.auto && _autoPrefs.mode) _gpAutofillOnCreate = _autoPrefs.mode;
+      } catch (_) { /* a build without the preference simply does not arm */ }
     };
     // Locked-step surface (Active Trip): open the same full-screen Edit
     // Pack modal the summary card's ✏️ Edit Pack button opens. `slotEl`

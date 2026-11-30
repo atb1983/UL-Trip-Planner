@@ -5504,6 +5504,111 @@ async function runTests() {
       'while nothing is applied until Rellenar is pressed');
   });
 
+  await tester.group('autofill on trip creation is a switch, offered only where a list can be applied', (t) => {
+    // User request 2026-11-30: "an option that allows me to apply the selected
+    // option (either recommendation or ultralight) when we create the trip, so
+    // the user doesn't need to". Manual has nothing to apply, so it offers no
+    // switch at all; the press records WHICH list, and only a CREATED trip
+    // spends it — the user's own Reset does not.
+    const pref = (o) => JSON.stringify(o);
+    const boot = (storage) => {
+      const sb = buildSandbox({
+        gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+        storage: Object.assign({}, TRIP_WEATHER, storage),
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      return sb;
+    };
+    const mountOn = (sb) => {
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return slot;
+    };
+    const check = { 'Puffy Jacket': false };
+
+    // 1. MANUAL NEVER AUTOFILLS — no switch to turn on.
+    const manualSb = boot({
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify(check),
+      'td_gp_autofill_prefs': pref({ auto: true, mode: 'ultralight' }),
+    });
+    t.assert(String(mountOn(manualSb)._innerHTML).indexOf('data-gp-autofill-auto') === -1,
+      'Manual offers no auto-apply switch (and does not arm one)');
+
+    // 2. The switch renders OFF for a list that can be applied…
+    const recSb = boot({
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify(check),
+      'td_gp_autofill_prefs': pref({ auto: false, advice: false }),
+    });
+    const recSlot = mountOn(recSb);
+    const html = String(recSlot._innerHTML);
+    t.assert(html.indexOf('data-gp-autofill-auto="1"') !== -1,
+      'recommended offers it');
+    t.assert(/aria-checked="false" data-gp-autofill-auto="1"/.test(html),
+      'and it starts off (got '
+        + ((html.match(/aria-checked="[a-z]+" data-gp-autofill-auto="1"/) || [''])[0]) + ')');
+
+    // 3. …and the press writes the preference AND the list it names.
+    const sw = {
+      attrs: {},
+      classNames: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      classList: {
+        add(c) { sw.classNames[c] = true; },
+        remove(c) { delete sw.classNames[c]; },
+      },
+    };
+    recSlot._card.fire('click', {
+      stopPropagation() {},
+      target: { closest: (sel) => (sel === '[data-gp-autofill-auto]' ? sw : null) },
+    });
+    const storedPrefs = JSON.parse(recSb.storage['td_gp_autofill_prefs'] || '{}');
+    t.assert(storedPrefs.auto === true && storedPrefs.mode === 'recommended',
+      'turning it on records the list it rules (got ' + JSON.stringify(storedPrefs) + ')');
+    t.assert(sw.attrs['aria-checked'] === 'true' && sw.classNames['is-on'] === true,
+      'and the switch states itself on without a re-mount');
+    t.assert(String(recSb.storage['td_gear_pack_strategy']) === 'recommended'
+      && JSON.parse(recSb.storage['td_gear_checklist'] || '{}')['Puffy Jacket'] === false,
+      'it applies nothing by itself — the pack is untouched');
+
+    // 4. A CREATED trip comes up on the recorded list…
+    const createdSb = boot({
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify(check),
+      'td_gp_autofill_prefs': pref({ auto: true, mode: 'ultralight' }),
+    });
+    createdSb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
+    const createdSlot = mountOn(createdSb);
+    t.assert(createdSb.storage['td_gear_pack_strategy'] === 'ultralight',
+      'creation applies the recorded list (got ' + createdSb.storage['td_gear_pack_strategy'] + ')');
+    t.assert(String(createdSlot._innerHTML).indexOf('Autofill (ultralight focus)') !== -1,
+      'and the card renders that list');
+
+    // 5. …but the user's own Reset does not: nothing re-applies behind a press
+    //    that means "start from my own list".
+    const resetSb = boot({
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify(check),
+      'td_gp_autofill_prefs': pref({ auto: true, mode: 'ultralight' }),
+    });
+    resetSb.sandbox.window.gearPackChecklistProgress.resetTripPack();
+    mountOn(resetSb);
+    t.assert(resetSb.storage['td_gear_pack_strategy'] === 'manual',
+      'a checklist reset is not a trip creation (got ' + resetSb.storage['td_gear_pack_strategy'] + ')');
+
+    // 6. A pack with ticks is the user's own work: creation never overwrites it.
+    const packedSb = boot({
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+      'td_gp_autofill_prefs': pref({ auto: true, mode: 'ultralight' }),
+    });
+    packedSb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
+    mountOn(packedSb);
+    t.assert(packedSb.storage['td_gear_pack_strategy'] === 'manual',
+      'a pack with ticks is not replaced by the armed list');
+  });
+
   await tester.group('a staged strategy pick is persisted when the autofill bar applies it', (t) => {
     // User request 2026-11-25: "persist selected option". With auto-apply OFF
     // the radio is STAGED, and the bar's press applied the list without ever
@@ -5544,8 +5649,11 @@ async function runTests() {
       'and it does not touch the checklist (got ' + sb.storage['td_gear_checklist'] + ')');
     t.assert(slot._innerHTML === htmlBeforeTap,
       'nor the rendered pack — the rows on screen are still the old mode\u2019s');
-    t.assert(slot._innerHTML.indexOf('data-gp-autofill-auto') === -1,
-      'the "apply automatically" switch is gone with the behaviour it controlled');
+    // The switch is BACK (2026-11-30) with a different meaning: it says whether
+    // a NEW trip starts on the chosen list. It must never turn the pick above
+    // into an apply — that rule is what the next assertion re-states.
+    t.assert(String(sb.storage['td_gear_pack_strategy'] || '') === 'recommended',
+      'the switch existing changes nothing about a pick applying a list');
 
     // 2. The bar's press turns the staged pick into the pack — AND the mode.
     card.fire('click', {
