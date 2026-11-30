@@ -3207,18 +3207,20 @@ function _ghostRow(name, entry) {
   // and `td_gear_pack_strategy` (the device's mode preference, engine doc
   // §16.8). Neither is a decision about one trip.
   //
-  // It clears the TRIP's pack explicitly (`'trip'`), never "whichever pack this
-  // surface is on": a reset is about the trip's state, and the user may create
-  // the trip while the shell is showing the dashboard.
-  function _clearTripScopedPackState() {
-    _clearGhostPacked('trip');
+  // It clears the TRIP's pack explicitly (`'trip'`) by default — lifecycle
+  // resets (fresh trip, dashboard create) must not touch the sandbox. A
+  // user-facing reset passes the current surface so the checklist they see is
+  // the one that clears.
+  function _clearTripScopedPackState(surface) {
+    var scope = surface === 'simulator' ? 'simulator' : 'trip';
+    _clearGhostPacked(scope);
     // The plan's authorship list is trip-scoped for the same reason the ghost
     // map is: the rows it names belong to the trip that packed them.
-    _setPlanRows([], 'trip');
+    _setPlanRows([], scope);
     // The frozen recommendation conditions belong to the trip that confirmed
     // them: a new trip plans live from its own forecast.
-    _gearRemove(REC_LOCK_KEY, 'trip');
-    _writeGearMap('td_gear_worn_state', {}, 'trip');
+    _gearRemove(REC_LOCK_KEY, scope);
+    _writeGearMap('td_gear_worn_state', {}, scope);
     // The Undo SNAPSHOT is trip-scoped too: it lives in one device-local key
     // (`td_gear_pack_snapshot`), so without this it survived the trip that wrote
     // it and the advice card offered to "undo the last pack change" for a pack
@@ -3245,16 +3247,17 @@ function _ghostRow(name, entry) {
   // (`js/views/trip-designer/wiring.mjs`) and the Active Trip's — which is how
   // the same rule came to have two authors and how the WORN SPLIT slipped
   // through both of them for good.
-  // Explicitly the TRIP's pack (`'trip'`), for the same reason the clear above
-  // is: creating a trip from the dashboard must reset the trip it created, not
-  // the sandbox the user was exploring.
-  function _resetTripPack() {
-    _writeChecklist({}, 'trip');
-    _gearRemove('td_gear_used_state', 'trip');
+  // Defaults to the TRIP's pack (`'trip'`) so lifecycle resets (fresh trip,
+  // dashboard create) never touch the sandbox. User-facing reset passes the
+  // current surface so the checklist they see is the one that clears.
+  function _resetTripPack(surface) {
+    var scope = surface === 'simulator' ? 'simulator' : 'trip';
+    _writeChecklist({}, scope);
+    _gearRemove('td_gear_used_state', scope);
     // An EMPTY checklist belongs to no trip yet: clearing the stamp is what lets
     // the next trip stamp it as its own instead of inheriting this one's id.
-    _gearRemove(CHECKLIST_TRIP_KEY, 'trip');
-    _clearTripScopedPackState();
+    _gearRemove(CHECKLIST_TRIP_KEY, scope);
+    _clearTripScopedPackState(scope);
   }
 
   // Weight overrides from the inline weight picker — name → grams. Applied
