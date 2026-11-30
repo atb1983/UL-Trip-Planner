@@ -41,6 +41,21 @@ globalThis.window = {
   assert.strictEqual(M.adoptTrip(MOCK, ''), false, 'an empty target key is refused');
   assert.strictEqual(M.adoptTrip(MOCK, MOCK), false, 'a key cannot adopt itself');
 
+  // ── The simulator bucket is never a party to the move ───────────────────
+  // The dashboard's picks belong to a what-if. The panel refuses to hand them
+  // over, but the STORE is the one owner: a second caller must not be able to
+  // resurrect the leak the separate bucket exists to prevent (user instruction
+  // 2026-11-30: simulator data is never carried into a created trip).
+  M.setSelectionCount(M.DASHBOARD_TRIP_KEY, 'sim_meal', 2);
+  assert.strictEqual(M.adoptTrip(M.DASHBOARD_TRIP_KEY, TRIP), false,
+    'a trip never adopts the simulator bucket');
+  assert.deepStrictEqual(M.getSelection(TRIP), {}, 'and nothing reaches the trip');
+  assert.deepStrictEqual(M.getSelection(M.DASHBOARD_TRIP_KEY), { sim_meal: 2 },
+    'the sandbox keeps its own pick');
+  assert.strictEqual(M.adoptTrip(MOCK, M.DASHBOARD_TRIP_KEY), false,
+    'a trip-less bucket is never moved into the simulator either');
+  M.clearSelection(M.DASHBOARD_TRIP_KEY);
+
   // ── A full draft bucket moves ───────────────────────────────────────────
   M.setSelectionCount(MOCK, 'oat', 2);
   M.setSelectionCount(MOCK, 'bar', 1);

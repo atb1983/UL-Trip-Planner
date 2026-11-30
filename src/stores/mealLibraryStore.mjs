@@ -712,12 +712,22 @@ export function tripsUsingMeal(mealId) {
  * buckets write nothing, and a target that ALREADY owns meals is never merged
  * into or overwritten (a real trip's own choices are not the mock's to change).
  *
+ * The SIMULATOR's bucket is never a party to this move, in either direction:
+ * the dashboard's picks belong to a what-if, never to a backpack (user
+ * instruction 2026-11-30: "make sure that data is NEVER carried to a created
+ * trip"). That is refused HERE, at the one owner, not only in the panel's
+ * caller — a second surface calling `adoptTrip` must not be able to resurrect
+ * the leak the separate bucket exists to prevent.
+ *
  * @returns {boolean} whether anything moved
  */
 export function adoptTrip(fromKey, toKey) {
   var from = _str(fromKey, 96);
   var to = _str(toKey, 96);
   if (!from || !to || from === to) return false;
+  // A simulation is not a rehearsal: its bucket is neither adopted INTO a trip
+  // nor used as a destination for a trip's own work.
+  if (from === DASHBOARD_TRIP_KEY || to === DASHBOARD_TRIP_KEY) return false;
   var state = readState();
   var sel = state.selection[from] || {};
   var owned = Object.keys(sel).length > 0 || !!state.days[from] ||

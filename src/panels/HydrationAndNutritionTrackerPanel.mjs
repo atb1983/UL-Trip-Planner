@@ -6650,7 +6650,7 @@
     // to be PASSED here: this branch called `_cardHtml` without it, so a trip
     // with nothing picked (the state the pack section is most useful in —
     // nothing is in the pack yet) rendered no verdict at all.
-    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), '',
+    return _cardHtml('chosen', _chosenTitle(), '',
       planBar + _mealsSectionHtml('<div class="hnp-empty">' + _esc(empty) + '</div>', 0)
         + (pack ? pack.html : '') + carryLimits);
     }
@@ -6752,9 +6752,24 @@
     if (hasPlan && !plan.chosen.coversDay && _packAvailable()) {
       h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day — add another meal to cover the rest.')) + '</div>';
     }
-    return _cardHtml('chosen', _t('panel.hydrationNutrition.chosenTitle', 'On this trip'), '',
+    return _cardHtml('chosen', _chosenTitle(), '',
       planBar + _mealsSectionHtml(h, ids.length)
         + (pack ? pack.html : '') + carryLimits);
+  }
+
+  /**
+   * The card that holds the PICKS names the surface those picks belong to.
+   *
+   * Both states render the same card, but only one of them holds a trip's
+   * list: on the dashboard the picks are the sandbox's (`DASHBOARD_TRIP_KEY`),
+   * so a heading saying "On this trip" read a simulation as the trip's own
+   * food (user instruction 2026-11-30: simulator data is never carried into a
+   * trip — and it must not be labelled as the trip's either).
+   */
+  function _chosenTitle() {
+    return _dashboardSurface()
+      ? _t('panel.hydrationNutrition.chosenTitleSim', 'In this scenario')
+      : _t('panel.hydrationNutrition.chosenTitle', 'On this trip');
   }
 
   /**
@@ -8305,11 +8320,14 @@ function _packOpenHtml() {
     // scenario would be the same fact in two labels (user request: "remove
     // this"). The card is the dials, nothing else.
     var body = '<div class="hnp-sim">' +
-      // The fallback is the dictionary's own English line: a partial boot shows
-      // this string, and a stale one here ("nothing is saved") was a claim the
-      // store disagrees with — the picks travel to the real trip.
+      // The fallback is the dictionary's own English line, and it states the
+      // CONTRACT, not a convenience: this card is the simulator, whose bucket
+      // is never adopted by a created trip (`mealLibraryStore.adoptTrip`). Copy
+      // that promised the picks would travel was the promise this separation
+      // exists to break (user instruction 2026-11-30: "make sure that data is
+      // NEVER carried to a created trip").
       '<p class="hnp-sim-hint">' + _esc(_t('panel.hydrationNutrition.simHint',
-        'No trip yet? Change the scenario and the targets and the plan below follow it. Pick meals and they come with you when you plan the trip.')) + '</p>' +
+        'No trip yet? Change the scenario and the targets and the plan below follow it. What you pick here stays in the simulator — it is never added to a trip.')) + '</p>' +
       '<div class="sim-pills-row">' +
         simPill('days', _hnpUiIcon('calendar','📅'), _t('panel.hydrationNutrition.simLength', 'Length'), daysValue, dayOpts) +
         simPill('temp', tempIco, _t('panel.hydrationNutrition.simWeather', 'Weather'), tempValue, tempOpts) +
