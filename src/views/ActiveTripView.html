@@ -9824,9 +9824,13 @@
      tabbing onto the door keeps it, and leaving puts it back. */
   .at-tl-row-host:hover .at-tl-row-cta,
   .at-tl-row-host .at-tl-row-action:focus-visible ~ .at-tl-row-cta,
-  .at-tl-row-cta:focus-visible {
+  .at-tl-row-cta:focus-visible,
+  .at-tl-row-host--next .at-tl-row-cta {
     opacity: 1;
     pointer-events: auto;
+    color: #e6fbff;
+    border-color: rgba(56, 189, 248, 0.45);
+    background: rgba(56, 189, 248, 0.14);
   }
   .at-tl-row-cta:hover {
     background: rgba(56, 189, 248, 0.18);

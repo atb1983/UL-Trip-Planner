@@ -12289,7 +12289,10 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       var rowPast = !rowDone && !rowLate && !rowPending && row.at < nowMs;
       // The start row is the highlighted next action only when the checklist
       // is finished — otherwise the first outstanding check owns the mark.
-      var rowNext = waitingForStart && pendingChecks === 0 && !tripHasStarted && row.kind === 'plannedStart';
+      // On a started trip, an unchecked departure point is the NEXT check-in
+      // the user should do, so keep it visibly highlighted.
+      var rowNext = (waitingForStart && pendingChecks === 0 && !tripHasStarted && row.kind === 'plannedStart')
+        || (tripHasStarted && row.kind === 'startPoint' && !rowCheckedAt);
       // A RESUPPLY GETS ITS OWN ROW (user request 2026-11-22: "make this more
       // distinct"): the one advice that changes the trip's load is panel-tinted
       // and tagged instead of reading as one more sip in the log. The class is
@@ -12636,6 +12639,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           // A wider word needs its room back, or the row's sentence runs under
           // the pill: the host owns that padding, so the host says which.
           + (ctaWide ? ' at-tl-row-host--cta-wide' : '')
+          + (rowNext ? ' at-tl-row-host--next' : '')
           + '">' + rowHtml
           + '<button type="button" class="at-tl-row-cta"' + ctaAttr
           + ' title="' + escapeHtml(ctaHint) + '"'
