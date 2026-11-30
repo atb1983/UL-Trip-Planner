@@ -15910,6 +15910,19 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
         var before = w.atBuildTripTimelineRows(unnamedDraft, { startedAt: Date.parse('2026-11-16T08:05:00') });
         tester.assert(before.some(function (r) { return r.kind === 'startPoint'; }),
           'precondition: an unchecked departure is on the log');
+        // …AND IT STAYS AHEAD OF "YOU ARE HERE" (user request 2026-11-30: "if
+        // SALIDA hast not been checked in we need to update the time so it is
+        // always ahead of 'you are here'"). Ten minutes after the start the row
+        // used to sit above the now cursor and read as history; the open action
+        // keeps its place however long the reader waits.
+        var nowProbe = Date.parse('2026-11-16T08:20:00');
+        var ahead = w.atBuildTripTimelineRows(unnamedDraft, { startedAt: Date.parse('2026-11-16T08:05:00') }, nowProbe)
+          .filter(function (r) { return r.kind === 'startPoint'; })[0];
+        tester.assert(ahead && Number(ahead.at) > nowProbe,
+          'an unchecked departure is dated ahead of the now cursor (got '
+            + (ahead && new Date(ahead.at).toISOString()) + ' vs ' + new Date(nowProbe).toISOString() + ')');
+        tester.assert(ahead && Number(ahead.at) - nowProbe <= 2 * 60000,
+          'and only just ahead — it is the next thing, not a future plan row');
         w.WaypointCheckins.loadCheckins = function () {
           return [{ wpId: 'wp-0', routeKey: 'default', timestamp: Date.parse('2026-11-16T08:06:00Z') }];
         };

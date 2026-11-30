@@ -10008,6 +10008,21 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     }
   }
   out = out.filter(function (r, i) { return !startDoorChecked[i]; });
+  // AN UNCHECKED DEPARTURE STAYS AHEAD OF THE CLOCK (user request 2026-11-30:
+  // "if SALIDA hast not been checked in we need to update the time so it is
+  // always ahead of 'you are here'"). A started trip dates the row at
+  // `startedAt`, so a minute later it sits ABOVE the now cursor and the log's
+  // one open action reads as history — and past two hours it folds into
+  // "Anterior" with the day's context. The row is still TO DO, so it is dated
+  // just ahead of now instead; every render recomputes it, so it keeps its place
+  // however long the reader waits. Once checked in the row is dropped above and
+  // nothing here applies.
+  for (var spa = 0; spa < out.length; spa++) {
+    var spRow = out[spa];
+    if (!spRow || spRow.kind !== 'startPoint') continue;
+    var aheadMs = plannedNowMs + 60000;
+    if (!(Number(spRow.at) > aheadMs)) spRow.at = aheadMs;
+  }
   // The drinks and meals re-space themselves around what the reader has ACTUALLY
   // taken (user request 2026-11-26), before the list is ordered.
   out = atAdaptIntakeSpacing(out, plannedNowMs);
