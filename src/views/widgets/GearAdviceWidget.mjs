@@ -1430,65 +1430,6 @@ function _allAddedHtml(m, opts) {
   return '';
 }
 
-/**
- * The EMPTY-PACK state when the engine has nothing left to add.
- *
- * User report: "the pack advice is when it should start showing suggestions …
- * there is almost nothing in my gear checklist added." With nothing ticked the
- * card used to print a dead end ("Once you tick items off, this card will suggest
- * swaps that save weight") — advice that only arrives AFTER the user has already
- * done the work it was supposed to guide. The state it was describing has a
- * better answer: a checklist nobody has started is the one place the bulk write
- * is worth offering, so the card states that plainly (nothing ticked, N items
- * waiting) and offers the write that acts on it.
- *
- * The copy is deliberately MODE-NEUTRAL. `_allAddedHtml` may say the trip's list
- * is already covered because it is reached only in the auto modes; this block
- * also renders for a manual pack, where the engine never compared the checklist
- * with anything — so the sentence names only what is true either way
- * (`audit:pack-mode-copy` measures exactly that class of claim).
- *
- * Only a checklist with NO items at all falls through to the plain empty state:
- * there is no list to describe and nothing to pack, so the honest answer there is
- * where the gear comes from, not a bulk write over nothing.
- *
- * @param {object} m — the advice model.
- * @param {{primary?: boolean}} [opts] `primary:false` steps the write back to the
- *   ghost treatment when another control on the card is the primary move.
- * @returns {string} the markup, or '' when there is no list to pack.
- */
-function _emptyPackReadyHtml(m, opts) {
-  var o = opts || {};
-  var total = Number((m && m.progress ? m.progress.total : 0)) || 0;
-  // The number the sentence states is the one the button below it PACKS — the
-  // write's own subject — so "{n} items are on your checklist, pack them all"
-  // cannot promise a row the press will not touch. Falls back to the pack total
-  // when the surface does not publish the subject's count.
-  var packable = m && m.packable;
-  var packTotal = (packable && Number(packable.total) > 0) ? Number(packable.total) : total;
-  if (packTotal <= 0) return '';
-  return '<div class="gpa-block gpa-done">'
-    + '<div class="gpa-headline">' + _esc(_t('widget.gearPack.advice.emptyReadyTitle',
-      'Your checklist is ready to pack')) + '</div>'
-    // …and when the pack's own universe is LARGER than the bulk write's subject,
-    // the card stated one number beside a visibly longer list (user report: "5
-    // items are on your checklist" above a 36-row checklist). Both facts are now
-    // stated instead of one being picked: the write's subject first (it is what
-    // the button changes), then the listed rows when they differ. Neither number
-    // is invented — `progress.total` is the pack's own drawing, not a count
-    // computed here.
-    + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyReadyHint',
-      'Nothing is ticked off yet — {n} items are on your checklist. Pack them all at once, or tick them off one by one.',
-      { n: packTotal }))
-      + (Number(total) > packTotal
-        ? _esc(_t('widget.gearPack.advice.emptyReadyAlsoHint',
-          ' The trip’s list draws {rows} rows; the rest are the plan’s own picks.',
-          { rows: Number(total) }))
-        : '')
-      + '</p>'
-    + _packAllButtonHtml({ primary: o.primary !== false })
-    + '</div>';
-}
 
 /**
  * How many rows the card's bulk write would still change, or `null` when the
@@ -1847,17 +1788,13 @@ function _gpaBodyHtml(m) {
     // was the wrong answer for the state it actually describes (user report:
     // "the pack advice is when it should start showing suggestions … there is
     // almost nothing in my gear checklist added"): the engine has no rows to add
-    // because the checklist ALREADY answers this trip, and a checklist that is
-    // simply unticked is exactly where the bulk write is worth offering. So the
-    // ready-to-pack state is asked FIRST (`_emptyPackReadyHtml`), and the plain
-    // empty state is kept for the one case it is true of — a checklist that holds
-    // no items at all, where there is nothing to describe and nothing to pack.
-    var emptyReady = _emptyPackReadyHtml(m);
-    body = m.needsForecast ? _forecastNeededHtml() : (starters || (emptyReady || ('<div class="gpa-empty">'
+    // because the checklist ALREADY answers this trip. The plain empty state is
+    // kept when there is nothing to describe and nothing to pack.
+    body = m.needsForecast ? _forecastNeededHtml() : (starters || ('<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.emptyTitle', 'Nothing packed yet')) + '</div>'
       + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyHint',
         'The pack advice shows once you add gear to this trip.')) + '</p>'
-      + '</div>')));
+      + '</div>'));
     // …and the SWAPS. This branch rendered the starters and stopped, so a pack
     // whose rows are all still UNTICKED showed no swap at all — the advice
     // appeared only after the first tick (user report: "it should detect that I

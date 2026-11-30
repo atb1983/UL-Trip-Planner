@@ -1090,12 +1090,10 @@ async function runTests() {
     t.assert(!!row && row.getAttribute('tabindex') === '0', 'the row is reachable by keyboard');
   });
 
-  await tester.group('the empty pack states the count the button PACKS, not the pack universe', (t) => {
-    // User report: the card said "22 items are on your checklist" while the
-    // footer beside it offered to pack "21 remaining", and the press then packed
-    // 21 — a sentence promising a row the write does not touch. The number now
-    // comes from the WRITE's own subject (`packableCount` on the pack bridge),
-    // so the promise and the press describe one list.
+  await tester.group('the empty pack ready block is not shown', (t) => {
+    // User request: remove the "Your checklist is ready to pack / Pack them all"
+    // empty-ready block. With no starters and nothing ticked, the card falls
+    // through to the plain empty state instead of offering the bulk write.
     const rows = {};
     for (let i = 1; i <= 22; i++) rows['Item ' + i] = false;
     const dom = createDom();
@@ -1111,19 +1109,14 @@ async function runTests() {
     t.assert(m.packable && m.packable.total === 21 && m.packable.remaining === 21,
       'the model carries the bulk write\u2019s own subject counts');
     const html = sandbox.sb.buildGearPackAdviceHtml(m);
-    t.assert(html.indexOf('21 items are on your checklist') !== -1,
-      'and the sentence states THAT number (got ' + (html.match(/\d+ items are on your checklist/) || ['none'])[0] + ')');
-    t.assert(html.indexOf('22 items are on your checklist') === -1,
-      'never the universe total, which the button does not pack');
-    // …but it is not HIDDEN either: the card states it as the drawn list, so a
-    // reader looking at 22 rows can reconcile the two numbers (user report: the
-    // card said 5 while the checklist beside it showed 36).
-    t.assert(html.indexOf('draws 22 rows') !== -1,
-      'and the longer drawn list is stated beside it (got: '
-        + (html.match(/draws \d+ rows/) || ['none'])[0] + ')');
+    t.assert(html.indexOf('Your checklist is ready to pack') === -1,
+      'the ready-to-pack headline is gone');
+    t.assert(html.indexOf('data-gpa-pack-all') === -1 || html.indexOf('gpa-done') === -1,
+      'the ready-to-pack bulk-write block is not rendered');
+    t.assert(html.indexOf('gpa-empty') !== -1,
+      'the plain empty state renders instead');
 
-    // No bridge member: the sentence keeps the pack total rather than inventing
-    // a number, so a surface outside the pack is still unambiguous.
+    // No bridge member: the model still reports what it knows without guessing.
     delete sandbox.sb.window.gearPackChecklistProgress;
     const fallback = sandbox.sb.gearPackAdviceModel({ starters: [] });
     t.assert(fallback.packable === null && fallback.progress.total === 22,
