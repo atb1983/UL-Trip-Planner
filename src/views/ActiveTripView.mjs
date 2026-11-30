@@ -11857,9 +11857,7 @@ function atTimelineRowLabel(row) {
     label = row.kind === 'sunrise' ? _atT('at.timeline.sunrise', 'Sunrise')
       : _atT('at.timeline.sunset', 'Sunset');
   } else if (row.kind === 'started') {
-    var stName = String((row.vars && row.vars.name) || '').trim();
-    label = stName ? _atT('at.timeline.startedAt', 'Started at {name}', { name: stName })
-      : _atT('at.timeline.started', 'Trip started');
+    label = _atT('at.timeline.started', 'Trip started');
   } else {
     var copy = AT_TIMELINE_COPY[row.kind];
     if (copy) label = _atT(copy[0], copy[1], row.vars);
@@ -12221,9 +12219,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             ? _atT('at.timeline.dusk', 'Dusk')
             : _atT('at.timeline.sunset', 'Sunset'));
       } else if (row.kind === 'started') {
-        var stName = String((row.vars && row.vars.name) || '').trim();
-        label = stName ? _atT('at.timeline.startedAt', 'Started at {name}', { name: stName })
-          : _atT('at.timeline.started', 'Trip started');
+        label = _atT('at.timeline.started', 'Trip started');
       } else {
         var copy = AT_TIMELINE_COPY[row.kind];
         if (!copy) continue;
