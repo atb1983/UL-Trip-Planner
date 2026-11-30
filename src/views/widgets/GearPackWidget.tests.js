@@ -5724,6 +5724,45 @@ async function runTests() {
       'while nothing is applied until Rellenar is pressed');
   });
 
+  await tester.group('the autofill menu offers a Close that decides nothing (2026-11-30)', (t) => {
+    // User request 2026-11-30: "if tapping on those options we apply … we need a
+    // close or cancel button". The popover's exits were Escape and an outside
+    // press — invisible on a phone — so back out with nothing picked had no
+    // control to press.
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      storage: Object.assign({
+        'td_gear_pack_strategy': 'recommended',
+        'td_gp_autofill_prefs': JSON.stringify({ auto: false, advice: false }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+      }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(String(slot._innerHTML).indexOf('data-gp-strat-close="1"') !== -1,
+      'the menu carries the close control');
+    const before = sb.storage['td_gear_pack_strategy'];
+    const pop = { hidden: false };
+    let focused = 0;
+    slot.querySelector = (sel) => {
+      if (sel === '#gp-strat-pop') return pop;
+      if (sel === '#gp-strat-trigger') return { focus() { focused++; } };
+      return null;
+    };
+    slot._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-strat-close]' ? { getAttribute: () => '1' } : null) },
+    });
+    t.assert(pop.hidden === true, 'the press closes the menu (hidden=' + pop.hidden + ')');
+    t.assert(focused >= 1, 'and focus lands back on the trigger (focus calls: ' + focused + ')');
+    t.assert(sb.storage['td_gear_pack_strategy'] === before,
+      'nothing is applied by closing (mode still ' + sb.storage['td_gear_pack_strategy'] + ')');
+    t.assert(!sb.storage['td_gp_staged_strategy'],
+      'and no list is staged behind the user\u2019s back');
+  });
+
   await tester.group('autofill on trip creation is a switch, offered only where a list can be applied', (t) => {
     // User request 2026-11-30: "an option that allows me to apply the selected
     // option (either recommendation or ultralight) when we create the trip, so
