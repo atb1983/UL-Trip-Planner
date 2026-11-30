@@ -6698,7 +6698,7 @@
       // The row's icon + name is the DOOR to the right-hand details pane (the
       // recipe, per-serving numbers and pack action live there). The pack and
       // stepper controls are siblings, never nested in that button.
-      h += '<div class="hnp-row hnp-row--pick' + (_selectedMealId === id ? ' is-selected' : '') + '">' +
+      h += '<div class="hnp-row hnp-row--pick' + (_selectedMealId === id ? ' is-selected' : '') + '" data-sync-id="meal:' + _esc(id) + '">' +
         '<button type="button" class="hnp-row-main" data-hnp-select="' + _esc(id) + '"' +
           ' data-hnp-sel-key="chosen:' + _esc(id) + '"' +
           ' title="' + _esc(displayLabel) + '"' +
@@ -7495,6 +7495,7 @@
       // and the whole "Carried with the pack" block collapsed (user report:
       // "the layout seems broken"). The row's own frame is `.hnp-row--pack`.
       html += '<div class="hnp-row hnp-row--pack' + (planRec ? ' is-auto' : '') + '"'
+        + (hydKey ? ' data-sync-id="hyd:' + _esc(hydKey) + '"' : '')
         + (adjustable ? ' data-hnp-adj="' + stepKey + '"' : '') + '>'
         + '<span class="hnp-row-ico" aria-hidden="true">' + (icons[hydKey] || '🎒') + '</span>'
         // The wand rides INSIDE the name cell: `.hnp-row` is a three-column

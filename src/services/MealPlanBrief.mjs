@@ -225,6 +225,7 @@ export function mealPlanRows(draft) {
       _planQty: count,
       _planSource: true,
       _derivedPlanMeal: true,
+      _mealId: String(entry.id || ''),
       _badge: 'auto',
     });
   }
