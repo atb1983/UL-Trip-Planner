@@ -757,8 +757,19 @@ function lunarForecastPanelMount(slotEl, props) {
   // Wire search filter — with date format + phase-name synonym normalization
   var searchInput = slotEl.querySelector('#lunar-panel-search');
   if (searchInput) {
+    // One fold for the field and both views; see `window._sharedPanel.foldSearch`
+    // (the inline copy is for a harness mounted without the shell bridge).
+    var _lunarFold = function (value) {
+      var S = (typeof window !== 'undefined') ? window._sharedPanel : null;
+      if (S && typeof S.foldSearch === 'function') return S.foldSearch(value);
+      var s = String(value == null ? '' : value);
+      try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* raw */ }
+      return s.toLowerCase().trim();
+    };
     searchInput.addEventListener('input', function () {
-      var q = searchInput.value.toLowerCase().trim();
+      // Accent/case-insensitive (user request 2026-11-30): the fold is the
+      // shared one, so "luna llena" and "Luna Llena" and "fase" all match.
+      var q = _lunarFold(searchInput.value);
       // Normalize query: strip leading zeros from dates, map common synonyms
       var qNorm = q.replace(/\b0+(\d)/g, '$1')  // "08" → "8", "aug 03" → "aug 3"
         .replace(/\bnew\b/g, 'new moon')
@@ -777,12 +788,12 @@ function lunarForecastPanelMount(slotEl, props) {
         // phase name / stargazing text lives in aria-label + title. Include
         // both so phase-name + date searches match in grid view too (the
         // table rows already include the phase name in their text).
-        var txt = ((gEl.getAttribute('aria-label') || '') + ' ' + (gEl.getAttribute('title') || '') + ' ' + gEl.textContent).toLowerCase();
+        var txt = _lunarFold((gEl.getAttribute('aria-label') || '') + ' ' + (gEl.getAttribute('title') || '') + ' ' + gEl.textContent);
         var txtNorm = txt.replace(/\b0+(\d)/g, '$1');
         gEl.style.display = (!q || txt.indexOf(q) !== -1 || (qNorm !== q && txtNorm.indexOf(qNorm) !== -1)) ? '' : 'none';
       }
       for (var j = 0; j < tableRows.length; j++) {
-        var txt2 = tableRows[j].textContent.toLowerCase();
+        var txt2 = _lunarFold(tableRows[j].textContent);
         var txt2Norm = txt2.replace(/\b0+(\d)/g, '$1');
         tableRows[j].style.display = (!q || txt2.indexOf(q) !== -1 || (qNorm !== q && txt2Norm.indexOf(qNorm) !== -1)) ? '' : 'none';
       }

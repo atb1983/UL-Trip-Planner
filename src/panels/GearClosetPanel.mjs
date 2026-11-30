@@ -4196,10 +4196,30 @@
   // filters, applied to every row copy (card grid, table, photo cards) and
   // then to the group headers. Keeping all four in one place is what lets
   // them compose instead of the last control clicked winning.
+  //
+  // The search fold: the ONE implementation lives on `window._sharedPanel`
+  // (`foldSearch`), because every search input in the app has to answer
+  // "penon" the same way. A harness that mounts this panel without the shell
+  // has no bridge, so the rule is restated here — NFD + drop the combining
+  // marks + lowercase — rather than letting the field fall back to a raw
+  // comparison that only finds the accented spelling.
+  function foldSearch(value) {
+    var S = (typeof window !== 'undefined') ? window._sharedPanel : null;
+    if (S && typeof S.foldSearch === 'function') return S.foldSearch(value);
+    var s = String(value == null ? '' : value);
+    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* raw */ }
+    return s.toLowerCase().trim();
+  }
+
   function _applyClosetBrowseFilters(slotEl) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     var si = slotEl.querySelector('#gc-panel-search');
-    var q = si ? String(si.value || '').toLowerCase().trim() : '';
+    // Accent-insensitive search (user request 2026-11-30): "penon" finds
+    // "Peñón", "mochila de dia" finds "Mochila de día". The fold lives in ONE
+    // place (`_sharedPanel.foldSearch`) so this field and every other search
+    // answer the same word the same way; the inline fallback keeps a bare
+    // harness (no shared panel loaded) searching case-insensitively.
+    var q = foldSearch(si ? si.value : '');
     var catChip = slotEl.querySelector('.gc-chip.active[data-cat]');
     var cat = catChip ? String(catChip.getAttribute('data-cat') || 'all') : 'all';
     // Activity is part of the SAME predicate. The chip handler re-groups via
@@ -4216,7 +4236,7 @@
         var el = els[i];
         var ok = true;
         if (q) {
-          var hay = (typeof el.getAttribute === 'function') ? (el.getAttribute('data-search') || '').toLowerCase() : '';
+          var hay = foldSearch((typeof el.getAttribute === 'function') ? (el.getAttribute('data-search') || '') : '');
           if (hay.indexOf(q) === -1) ok = false;
         }
         if (ok && cat !== 'all' && el.getAttribute('data-cat') !== cat) ok = false;

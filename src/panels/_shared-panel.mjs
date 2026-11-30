@@ -28,6 +28,8 @@
     S.wireViewToggle(container, onChange)
     S.wireOpenFullBtn(slotEl, btnId, afterToggle)
     S.wireSearch(container, searchInputId, itemSelector, getSearchText)
+    S.foldSearch(value)               // accent/case-insensitive search form
+    S.searchMatches(haystack, query)  // the ONE comparison every filter uses
     S.wireCatChips(container, chipSelector, itemSelector, catAttr)
     S.wireSelectAll(container, checkboxId, chkClass, itemSelectorFn)
     S.wireCardClicks(container, itemSelector, buttonSelector, onClick)
@@ -53,6 +55,38 @@
 <script>
 (function () {
   'use strict';
+
+  // ═════════════════════════════════════════════════════════════════════
+  // SEARCH FOLD — one normaliser for every search input
+  // ═════════════════════════════════════════════════════════════════════
+  //
+  // A search field answers "does this text contain what I typed", and the
+  // text is full of accents ("Peñón", "Mochila de día", "Añadir"). Comparing
+  // raw strings made an accented row unfindable unless the reader typed the
+  // accent too — and on a phone keyboard they usually cannot (user request
+  // 2026-11-30: "when filtering ignore accents i.e. apply this to any search
+  // input").
+  //
+  // NFD splits an accented letter into base + combining mark, so dropping the
+  // `\u0300-\u036f` marks folds every Latin accent (á é í ó ú ü ñ ç). The
+  // handful of letters NFD does NOT decompose are mapped explicitly, and case
+  // is folded last so the two sides of a comparison are always the same form.
+  // One implementation, read by `wireSearch` and by each panel's own filter:
+  // a second copy is how two searches start disagreeing about the same word.
+  function foldSearch(value) {
+    var s = String(value == null ? '' : value);
+    try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* keep the raw form */ }
+    return s.replace(/[øØ]/g, 'o').replace(/[łŁ]/g, 'l').replace(/[đĐ]/g, 'd')
+      .replace(/ß/g, 'ss').replace(/[æÆ]/g, 'ae').replace(/[œŒ]/g, 'oe')
+      .toLowerCase().trim();
+  }
+
+  /** Does `haystack` contain `query`, ignoring accents, case and outer space? */
+  function searchMatches(haystack, query) {
+    var q = foldSearch(query);
+    if (!q) return true;
+    return foldSearch(haystack).indexOf(q) !== -1;
+  }
 
   // ═════════════════════════════════════════════════════════════════════
   // HTML escape helper (kept local, same pattern as panel-level _esc)
@@ -689,12 +723,14 @@
     }
 
     function filter() {
-      var q = input.value.toLowerCase().trim();
+      // Accent- and case-insensitive (see `foldSearch`): "penon" finds
+      // "Peñón" and "moCHila de dia" finds "Mochila de día".
+      var q = foldSearch(input.value);
       // Show/hide clear button
       if (clearBtn) { clearBtn.style.display = q ? '' : 'none'; }
       var items = container.querySelectorAll(itemSelector);
       for (var i = 0; i < items.length; i++) {
-        var txt = getSearchText(items[i]).toLowerCase();
+        var txt = foldSearch(getSearchText(items[i]));
         items[i].style.display = (!q || txt.indexOf(q) !== -1) ? '' : 'none';
       }
     }
@@ -2840,6 +2876,8 @@ function _tripDetailNum(trip, keys) {
   }
 
   window._sharedPanel = {
+    foldSearch: foldSearch,
+    searchMatches: searchMatches,
     // Scroll preservation around a repaint (see `keepScroll` above).
     captureScroll: captureScroll,
     restoreScroll: restoreScroll,

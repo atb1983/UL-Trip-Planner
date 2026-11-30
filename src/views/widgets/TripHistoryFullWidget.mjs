@@ -238,9 +238,20 @@ function _tripYear(t) {
   } catch (_) { return null; }
 }
 
+// Accent-/case-insensitive search (user request 2026-11-30: "when filtering
+// ignore accents … any search input"), through the app's ONE fold; the inline
+// copy covers a mount where the shell has not loaded `_sharedPanel` yet.
+function _foldSearch(value) {
+  var S = (typeof window !== 'undefined') ? window._sharedPanel : null;
+  if (S && typeof S.foldSearch === 'function') return S.foldSearch(value);
+  var s = String(value == null ? '' : value);
+  try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* raw */ }
+  return s.toLowerCase().trim();
+}
+
 function _tripMatchesQuery(t, q) {
   if (!q) return true;
-  var hay = String((t && (t.name || t.title || t.activity || t.locationName || t.location || t.region)) || '').toLowerCase();
+  var hay = _foldSearch((t && (t.name || t.title || t.activity || t.locationName || t.location || t.region)) || '');
   return hay.indexOf(q) !== -1;
 }
 
@@ -372,7 +383,7 @@ function _tableRowsHtml(logs) {
 // filtered results still open the right trip's details.
 function _renderTripHistoryList(listEl, logs, state) {
   if (!listEl) return;
-  var q = String(state.query || '').trim().toLowerCase();
+  var q = _foldSearch(state.query);
   var filtered = [];
   for (var i = 0; i < logs.length; i++) {
     var t = logs[i];

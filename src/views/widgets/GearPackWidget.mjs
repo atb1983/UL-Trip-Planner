@@ -10720,10 +10720,23 @@ function mountGearPackWidget(slotEl, props) {
       return '<button type="button" class="gp-qa-add-new" data-gp-qa-add-ghost="' + _esc(rawTerm) + '" title="Adds this item to your gear checklist, NOT packed — and it is not in your gear closet yet">Add "' + _esc(rawTerm) + '" to checklist (not in closet)</button>';
     }
 
+    // Accent- and case-insensitive search fold (user request 2026-11-30: "when
+    // filtering ignore accents … any search input"). The app's ONE rule lives
+    // on `window._sharedPanel`; this module keeps a local copy for a harness
+    // mounted without the shell bridge, because a classic include cannot
+    // import it.
+    function _foldSearch(value) {
+      var S = (typeof window !== 'undefined') ? window._sharedPanel : null;
+      if (S && typeof S.foldSearch === 'function') return S.foldSearch(value);
+      var s = String(value == null ? '' : value);
+      try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* raw */ }
+      return s.toLowerCase().trim();
+    }
+
     function renderQaResults(term) {
       if (!qaResults) return;
       var rawTerm = (term || '').trim();
-      term = rawTerm.toLowerCase();
+      term = _foldSearch(rawTerm);
       // Empty term only hides the dropdown when there is NO context pill —
       // with a pill (group ✚ / sub-chip) an empty term means "show everything
       // in this category".
@@ -10767,20 +10780,20 @@ function mountGearPackWidget(slotEl, props) {
             }
           }
         }
-        var nm = (it.name || it.item || '').toLowerCase();
+        var nm = _foldSearch(it.name || it.item || '');
         // Category match reads the RESOLVED label as well as the raw stored
         // value. The user types the category they SEE on the pack — "Cook &
         // Hydration" — while the closet may still store the pre-
         // reclassification form ("Cook"), so matching the raw field alone
         // made the canonical name find nothing. Same seam the pack groups by,
         // and a superset of the old match set, so no existing hit is lost.
-        var cat = (String(it.category || '') + ' ' + _catLabel(_catOfItem(it))).toLowerCase();
+        var cat = _foldSearch(String(it.category || '') + ' ' + _catLabel(_catOfItem(it)));
         // Subcategory match (user request: the empty-sub chip prefills the
         // search with the sub label, so results must match items by their
         // subcategory — the normalized caption ('Static', via _subCaption,
         // which folds the pre-rename 'Camp Layer' onto it) or the raw
         // display token).
-        var sub = (_subCaption(it) || (it.subcategory ? String(it.subcategory) : '')).toLowerCase();
+        var sub = _foldSearch(_subCaption(it) || (it.subcategory ? String(it.subcategory) : ''));
         return nm.indexOf(term) >= 0 || cat.indexOf(term) >= 0 || sub.indexOf(term) >= 0;
       });
       // Lightest first (user request: sort results by weight) — same default

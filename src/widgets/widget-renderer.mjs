@@ -87,7 +87,20 @@
       if (!container) return;
 
       var visState = _loadVis();
-      var filter = (opts.filter || '').toLowerCase();
+      var filterRaw = (opts.filter || '').trim();
+      // Accent- and case-insensitive matching (user request 2026-11-30: "when
+      // filtering ignore accents … any search input"). The fold is the app's
+      // ONE rule (`window._sharedPanel.foldSearch`); the inline copy covers a
+      // harness that mounts the gallery without the shell bridge. The RAW term
+      // is kept for the empty-state copy, which has to quote what was typed.
+      var _wgFold = function (value) {
+        var S0 = (typeof window !== 'undefined') ? window._sharedPanel : null;
+        if (S0 && typeof S0.foldSearch === 'function') return S0.foldSearch(value);
+        var s = String(value == null ? '' : value);
+        try { s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''); } catch (_) { /* raw */ }
+        return s.toLowerCase().trim();
+      };
+      var filter = _wgFold(filterRaw);
       var view = opts.view || persistedView || 'grid';
       var activeCat = opts.category || persistedCategory || 'all';
       var surface = opts.surface || 'all'; // 'all' | 'dash' | 'trip' | 'hidden'
@@ -109,7 +122,7 @@
       // per-surface scope filter (All / On Dashboard / In Active Trip /
       // Hidden everywhere).
       var filtered = available.filter(function (w) {
-        var matchSearch = !filter || w.label.toLowerCase().indexOf(filter) >= 0 || w.id.toLowerCase().indexOf(filter) >= 0 || (w.desc && w.desc.toLowerCase().indexOf(filter) >= 0) || (w.pluginId && w.pluginId.toLowerCase().indexOf(filter) >= 0);
+        var matchSearch = !filter || _wgFold(w.label).indexOf(filter) >= 0 || _wgFold(w.id).indexOf(filter) >= 0 || (w.desc && _wgFold(w.desc).indexOf(filter) >= 0) || (w.pluginId && _wgFold(w.pluginId).indexOf(filter) >= 0);
         var matchCat = activeCat === 'all' || (groupBy === 'plugin' ? (w.pluginId || 'standalone') === activeCat : w.category === activeCat);
         var matchSurface = _matchSurface(w, visState, surface);
         return matchSearch && matchCat && matchSurface;
@@ -141,7 +154,7 @@
       // ── Items ──
       var itemsHtml = '';
       if (filtered.length === 0) {
-        itemsHtml = _buildEmptyState(activeCat, filter, groupBy, surface);
+        itemsHtml = _buildEmptyState(activeCat, filterRaw, groupBy, surface);
       } else if (view === 'table') {
         itemsHtml = _buildTableView(filtered, visState, activeCat, groupBy);
       } else {
