@@ -4762,11 +4762,14 @@ async function runTests() {
       const count = /<span class="tab-count">(\d+)<\/span>/.exec(m[2]);
       if (count) tabCounts[m[1]] = Number(count[1]);
     }
-    for (const m of html.matchAll(/data-gp-cat="([^"]*)"[\s\S]*?<span class="gp-gcount[^"]*">(?:(\d+) left|all packed)</g)) {
-      const cat = m[1];
-      // The header states ONE number now (what is left), so a fully packed group
-      // reads "all packed" and contributes 0 — the tab still counts rows left.
-      const left = m[2] == null ? 0 : Number(m[2]);
+    for (const cat of Object.keys(tabCounts)) {
+      const escCat = cat.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const idx = html.indexOf('data-gp-cat="' + cat + '"');
+      const slice = idx === -1 ? '' : html.slice(idx, idx + 800);
+      const countM = /<span class="gp-gcount[^"]*">(\d+) left<\/span>/.exec(slice);
+      // The header states ONE number now (what is left). A fully packed group
+      // hides the pill; a zero-row group shows "0 items" — both contribute 0 left.
+      const left = countM ? Number(countM[1]) : 0;
       t.assert(tabCounts[cat] === left,
         `${cat}: tab (${tabCounts[cat]}) equals the group header's "left" (${left})`);
     }
@@ -7706,8 +7709,8 @@ async function runTests() {
         'Pack all packed the recommendation row "' + recName + '" (checklist or ghost)');
     }
     const recAfter = groupHtml(slot._innerHTML, 'Clothing');
-    t.assert(recAfter.indexOf('data-gp-missing=') === -1 && recAfter.indexOf('all packed') !== -1,
-      'no recommendation row is left unpacked after Pack all (counter reads "all packed")');
+    t.assert(recAfter.indexOf('data-gp-missing=') === -1 && !/\d+ left/.test(recAfter),
+      'no recommendation row is left unpacked after Pack all (no "left" count remains)');
     t.assert(recAfter.indexOf('Unpack all') !== -1,
       'the button now offers Unpack all, so its label and its counter agree');
   });
@@ -8130,10 +8133,10 @@ async function runTests() {
       'recommendation checkboxes are wired as pack checkboxes (data-gp-cb-pack)');
   });
 
-  await tester.group('gp-gcount badge: packed/left counts + red/green state (user request)', (t) => {
-    // User request: the category badge reads "N packed · M left", RED while
-    // required elements remain unpacked or nothing is packed, GREEN once a
-    // category is fully packed, neutral otherwise.
+  await tester.group('gp-gcount badge: left count, red state, hidden when all packed', (t) => {
+    // Category badge shows "N left" (RED while required elements remain
+    // unpacked or nothing is packed, neutral otherwise). When everything in the
+    // category is packed, the pill is hidden. Zero-row categories show "0 items".
     function catGcount(html, cat) {
       const at = html.indexOf('>' + cat + '<span');
       if (at === -1) return null;
@@ -8187,8 +8190,8 @@ async function runTests() {
     const slotPartial = buildMockSlot();
     sbPartial.sandbox.window.mountGearPackWidget(slotPartial);
     g = catGcount(slotPartial._innerHTML, 'Clothing');
-    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === 'all packed',
-      'the whole listed category packed → GREEN "all packed" (got ' + JSON.stringify(g) + ')');
+    t.assert(g === null,
+      'the whole listed category packed → count pill hidden (got ' + JSON.stringify(g) + ')');
     g = catGcount(slotPartial._innerHTML, 'Essentials');
     t.assert(g && g.cls === '' && g.text === '0 items',
       'a category with nothing in the pack keeps the zero-row badge (got ' + JSON.stringify(g) + ')');
@@ -8205,11 +8208,11 @@ async function runTests() {
     const slotFull = buildMockSlot();
     sbFull.sandbox.window.mountGearPackWidget(slotFull);
     g = catGcount(slotFull._innerHTML, 'Clothing');
-    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === 'all packed',
-      'fully packed category → GREEN "all packed" (got ' + JSON.stringify(g) + ')');
+    t.assert(g === null,
+      'fully packed category → count pill hidden (got ' + JSON.stringify(g) + ')');
     g = catGcount(slotFull._innerHTML, 'Essentials');
-    t.assert(g && g.cls.indexOf('is-green') !== -1 && g.text === 'all packed',
-      'fully packed Essentials → GREEN too (got ' + JSON.stringify(g) + ')');
+    t.assert(g === null,
+      'fully packed Essentials → count pill hidden too (got ' + JSON.stringify(g) + ')');
 
     // Recommended mode + cold draft: REQUIRED essentials stay missing → the
     // Clothing badge stays RED even when the owned items are packed (all
