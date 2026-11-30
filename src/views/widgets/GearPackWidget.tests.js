@@ -16606,7 +16606,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(storedChecklist['Water Carry 1.1L'] === true,
       'clicking a derived row writes it into td_gear_checklist (user-packed)');
 
-    // Pack all on the category includes derived rows too.
+    // PACK ALL IS THE GROUP'S ROWS, NOT THE PLAN'S (user report 2026-11-30:
+    // "pack all should pack ONLY the items added in this group"). The plan rows
+    // are drawn in their own band with its own Pack all, so the category press
+    // must leave them alone — it used to sweep them in.
     const packAllTarget = {
       closest(sel) {
         if (sel === '.gp-pack-btn[data-gp-pack-cat]') return { getAttribute: (a) => a === 'data-gp-pack-cat' ? 'Cook & Hydration' : null };
@@ -16615,14 +16618,20 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     };
     slot._card.fire('click', { target: packAllTarget });
     const storedChecklist2 = sb.storage['td_gear_checklist'] ? JSON.parse(sb.storage['td_gear_checklist']) : {};
-    t.assert(storedChecklist2['Water Carry 1.1L'] === true && storedChecklist2['Electrolyte Tabs x2'] === true,
-      'category Pack all includes the derived rows in persisted storage');
+    // (Water Carry is already true from the hand-packed press just above; the
+    // tabs row is the one the category press could have added.)
+    t.assert(storedChecklist2['Electrolyte Tabs x2'] !== true,
+      'category Pack all does NOT write the plan band\u2019s rows (got '
+        + JSON.stringify(Object.keys(storedChecklist2)) + ')');
+    t.assert(storedChecklist2['Water Carry 1.1L'] === true,
+      'and the row the user ticked by hand keeps its own tick');
 
     // Unpack-all clears the derived entries again.
     slot._card.fire('click', { target: packAllTarget });
     const storedChecklist3 = sb.storage['td_gear_checklist'] ? JSON.parse(sb.storage['td_gear_checklist']) : {};
-    t.assert(storedChecklist3['Water Carry 1.1L'] !== true,
-      'category Unpack all clears the derived rows from persisted storage');
+    t.assert(storedChecklist3['Water Carry 1.1L'] === true
+      && storedChecklist3['Electrolyte Tabs x2'] !== true,
+      'category Unpack all leaves the plan band\u2019s rows to its own button');
 
     // The derived rows re-derive from the live draft: a 6h draft grows the
     // water carry (active hours 5 → more water).
@@ -16791,6 +16800,45 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // One row per plan base still holds: no stale twin beside the packed one.
     t.assert((html.match(/data-gp-item="Water Carry [^"]*"/g) || []).length === 1,
       'and the plan does not draw a second water row beside it');
+  });
+
+  await tester.group('Pack all writes the rows its group shows, not the whole category', (t) => {
+    // User report 2026-11-30: "pack all should pack ONLY the items added in this
+    // group. in this case 2 items" — the header said "2 left" beside two rows
+    // while the press wrote every row the category's POOL held.
+    const gear = [
+      { name: 'Botella plegable', category: 'Cook & Hydration', subcategory: 'Bottle', weight: 60 },
+      { name: 'Filtro de agua', category: 'Cook & Hydration', subcategory: 'Filter', weight: 90 },
+      { name: 'Olla de titanio', category: 'Cook & Hydration', subcategory: 'Cookware', weight: 180 },
+      { name: 'Hornillo de alcohol', category: 'Cook & Hydration', subcategory: 'Stove', weight: 120 },
+      { name: 'Combustible', category: 'Cook & Hydration', subcategory: 'Fuel', weight: 200 },
+    ];
+    const sb = buildSandbox({ gear: gear, storage: {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'Botella plegable': false, 'Filtro de agua': false }),
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 8, tempHigh: 20, nights: 1, activity: 'Hike' }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(/data-gp-pack-cat="Cook &amp; Hydration"/.test(html),
+      'precondition: the group renders its Pack all');
+    slot._card.fire('click', {
+      target: {
+        closest: (sel) => (sel === '.gp-pack-btn[data-gp-pack-cat]'
+          ? { getAttribute: (a) => (a === 'data-gp-pack-cat' ? 'Cook & Hydration' : null) }
+          : null),
+      },
+    });
+    const stored = sb.storage['td_gear_checklist'] ? JSON.parse(sb.storage['td_gear_checklist']) : {};
+    const packed = Object.keys(stored).filter((k) => stored[k] === true);
+    t.assert(packed.length === 2
+      && stored['Botella plegable'] === true && stored['Filtro de agua'] === true,
+      'the press packs the two rows the group shows (got ' + JSON.stringify(packed) + ')');
+    t.assert(!('Olla de titanio' in stored) && !('Hornillo de alcohol' in stored)
+      && !('Combustible' in stored),
+      'and adds no row this group is not drawing');
   });
 
   await tester.group('Hydration & Nutrition sync: hover highlight + scenario re-sync events', (t) => {
