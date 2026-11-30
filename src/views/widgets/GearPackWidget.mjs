@@ -98,7 +98,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _getPackExcluded, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -2386,6 +2386,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     }
     // No dialog helper (test VM / pre-boot) → keep the override; the offer is
     // a UX nicety, never a blocker.
+  }
+
+  /** Is this row one the user removed from THIS trip? (`td_gear_pack_excluded`) */
+  function _gpIsPackExcluded(name) {
+    try {
+      var key = _normGearName(name);
+      if (!key) return false;
+      return !!_getPackExcluded()[key];
+    } catch (_) { return false; }
   }
 
   function _deleteItemFromPack(slotEl, props, name) {
@@ -7180,6 +7189,7 @@ function mountGearPackWidget(slotEl, props) {
     }
     missingItems = missingItems.filter(function (m) {
       var mt = m._closetMatch;
+      if (_gpIsPackExcluded((m && (m.name || m._name)) || (mt && (mt.name || mt.item)) || '')) return false;
       return !(mt && _packedKeyHas(_packedKeySet(packed), mt.name || mt.item || ''));
     });
     _publishMissing(missingItems);
@@ -7361,6 +7371,13 @@ function mountGearPackWidget(slotEl, props) {
           var lIt = filtered[lri];
           if (!lIt) continue;
           var lName = lIt._name || lIt.name || lIt.item || '';
+          // A ROW THE USER REMOVED STAYS OFF THE LIST (user report 2026-11-30:
+          // "I cannot remove the item from the gear checklist" — a ✨ daypack
+          // the engine picked stayed after every ❌ because the list is
+          // re-derived from the closet on each paint). The removal record is the
+          // trip's own (`td_gear_pack_excluded`); adding or packing the row
+          // clears it.
+          if (_gpIsPackExcluded(lName)) continue;
           var lPresent = _packedKeyHas(_listPresent, lName);
           var lIsBackpack = _isCarryItem(lIt);
           // A WEIGHTLESS ROW IS NOT A CHECKLIST ROW (user request 2026-11-24).

@@ -502,6 +502,37 @@ async function runTests() {
   // quilt a plan wrote while the trip crossed a night stayed in
   // `td_gear_checklist`, so every surface reading the stored pack still carried
   // it. Leaving it out of the count was the symptom; the row itself is the bug.
+  await tester.group('a removed row is recorded as removed, and adding it lifts that', (t) => {
+    // User report 2026-11-30: "I cannot remove the item from the gear
+    // checklist". The list is re-derived from the closet on every paint, so a
+    // Remove that only cleared the checklist put an engine-picked row straight
+    // back. The pack now records the trip's removal (`td_gear_pack_excluded`),
+    // and adding or packing the row is the press that lifts it.
+    const built = buildCore({ storage: {
+      'td_gear_closet': JSON.stringify([
+        { name: 'Test Hoody', category: 'Clothing', weight: 180 },
+      ]),
+    } });
+    const api = built.api;
+    api.gearPackChecklistMutation('remove', { name: 'Test Hoody' });
+    t.assert(api._getPackExcluded()[api._normGearName('Test Hoody')] === true,
+      'the removal is recorded (got ' + JSON.stringify(api._getPackExcluded()) + ')');
+    t.assert(JSON.parse(built.storage['td_gear_pack_excluded'] || '{}')[
+      api._normGearName('Test Hoody')] === true,
+      'and it is PERSISTED — a repaint must not forget it');
+
+    // Adding it back is the user saying they DO want it.
+    api.gearPackChecklistMutation('add', { name: 'Test Hoody', category: 'Clothing', weight: 180 });
+    t.assert(api._getPackExcluded()[api._normGearName('Test Hoody')] !== true,
+      'adding the row lifts the record');
+
+    // …and a trip reset starts from nothing removed.
+    api.gearPackChecklistMutation('remove', { name: 'Test Hoody' });
+    api._clearTripScopedPackState('trip');
+    t.assert(api._getPackExcluded()[api._normGearName('Test Hoody')] !== true,
+      'a new trip has nothing removed');
+  });
+
   await tester.group('a day trip drops the plan rows its shape excludes', (t) => {
     const day = { origin: 'Sierra', durationDays: 0.4, durationHours: 6, activity: 'Running' };
     const overnight = { origin: 'Sierra', durationDays: 2 };
