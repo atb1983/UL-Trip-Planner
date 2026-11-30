@@ -9835,8 +9835,11 @@ async function runTests() {
   // which is not an icon for "ultralight". A registry lookup is what makes this
   // assertable: a literal would render the same in every locale and could never
   // be told apart from the correct path.
-  tester.assert(/class="gp-strat-chip-ico"[^>]*>\s*<svg class="ul-ico-svg"/.test(slotEs._innerHTML),
-    'the mode chip icon is inline SVG from UL_ICONS, not a glyph literal');
+  // NO ICON ON THE TRIGGER (user request 2026-11-30: "remove the stroke svg and
+  // make the ... look like a button"). The mode glyph restated a state the menu
+  // already shows as its checked radio; the chip is one ellipsis on its plate.
+  tester.assert(slotEs._innerHTML.indexOf('gp-strat-chip-ico') === -1,
+    'the strategy trigger carries no mode icon beside the ellipsis');
   const sbNoIco = buildSandbox({ storage: {
     'td_gear_pack_strategy': 'manual',
     'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
@@ -9844,8 +9847,9 @@ async function runTests() {
   vm.runInContext(stripEsm(mjsSrc), sbNoIco.sandbox);
   const slotNoIco = buildMockSlot();
   sbNoIco.sandbox.window.mountGearPackWidget(slotNoIco);
-  tester.assert(slotNoIco._innerHTML.indexOf('gp-strat-chip-ico') === -1,
-    '...and it degrades to nothing before the registry loads (no empty icon span)');
+  tester.assert(slotNoIco._innerHTML.indexOf('gp-strat-chip-ico') === -1
+    && /class="gp-strat-chip-dots"/.test(slotNoIco._innerHTML),
+    '...and the trigger is still the ellipsis before the icon registry loads');
 
   tester.assert(/class="gp-strat-chip-dots"/.test(slotEs._innerHTML),
     'the strategy trigger is the ellipsis button, with no mode label to translate');

@@ -8173,15 +8173,13 @@ function mountGearPackWidget(slotEl, props) {
       : (currentStrategy === 'ultralight'
         ? _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus')
         : _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations'));
-    // Chrome icons are inline SVG from the shared UL_ICONS registry, never
-    // hand-inlined glyphs: a text-default pictograph asks the platform for an
-    // emoji no ordinary text font carries, and audit:emoji-presentation fails a
-    // migrated one sitting alone between > and <. These three were literals —
-    // and the ultralight glyph was U+1F6B8 (a pedestrian crossing sign), which
-    // is not an icon for "ultralight" at all. Same three names the strategy
-    // popover rows use, so the chip and the popover cannot disagree.
-    var pcModeIco = _gpModalIcon(currentStrategy === 'manual' ? 'svgPencil'
-      : (currentStrategy === 'ultralight' ? 'svgScale' : 'svgLayers'), 'gp-strat-chip-ico');
+    // NO MODE ICON ON THE TRIGGER (user request 2026-11-30: "remove the stroke
+    // svg and make the ... look like a button"). The pencil / layers / scale
+    // glyph restated a mode the menu already shows as its CHECKED radio, and on a
+    // two-glyph chip it read as a label glued to a stray ellipsis. The trigger is
+    // one `\u22EF` on its own plate now; the mode stays in its accessible name and
+    // tooltip. The locked (post-deploy) state keeps its lock glyph: that one
+    // states why the control will not open.
     // Row 2 keeps ONE chip, and it is the no-forecast warning: the mode is no
     // longer repeated there, and a warning is a different claim from a label.
     var pcChip = pcNoWx
@@ -8369,7 +8367,7 @@ function mountGearPackWidget(slotEl, props) {
       // name and tooltip (`stratAria`) and in the checked radio once open. The
       // locked state keeps its lock glyph alone: dots on a disabled trigger would
       // promise a menu that cannot open.
-      + (stratLocked ? stratLockIco : pcModeIco)
+      + (stratLocked ? stratLockIco : '')
       + (stratLocked ? '' : '<span class="gp-strat-chip-dots" aria-hidden="true">\u22EF</span>')
       + '</button>'
       + '<div class="gp-strat-pop" id="gp-strat-pop" role="group"'
@@ -11629,7 +11627,14 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-chip--cta:hover:not([disabled]) { border-color:rgba(192,132,252,0.7); background:rgba(139,92,246,0.22); } ' +
       // The `\u22EF` that replaced the mode label: sized like the chevron it sits
       // where, so the chip keeps its height and its place in the row.
-      '.gp-strat-chip-dots { font-size:11px; font-weight:850; line-height:1; letter-spacing:0.5px; opacity:0.8; } ' +
+      // THE ELLIPSIS IS THE CONTROL, AND IT LOOKS LIKE ONE (user request
+      // 2026-11-30: "make the ... look like a button"). It used to be 11px of
+      // 0.8-opacity text wedged against an icon, i.e. two marks inside one pill.
+      // It now sits on its own inset plate sized as a press (22px tall, same as
+      // the row's mini controls), so the chip reads as one button whose whole
+      // surface is the glyph.
+      '.gp-strat-chip-dots { display:inline-flex; align-items:center; justify-content:center; min-width:22px; height:22px; padding:0 4px; border-radius:7px; background:rgba(255,255,255,0.12); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.20); font-size:14px; font-weight:850; line-height:1; letter-spacing:1px; color:#faf5ff; } ' +
+      '.gp-strat-chip--cta:hover:not([disabled]) .gp-strat-chip-dots { background:rgba(255,255,255,0.20); } ' +
       '.gp-plan-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:0 12px 10px; } ' +
       '.gp-plan-split { display:inline-flex; align-items:stretch; gap:0; position:relative; } ' +
       '.gp-plan-opts { position:relative; display:inline-flex; } ' +
