@@ -10219,8 +10219,15 @@ function atBuildTripChecks(cs) {
       kind: 'packed', applicable: gearOn && (hasPack || !!s.packedComplete),
       done: packDone, at: s.packedConfirmedAt,
       key: withCount ? 'at.timeline.checkPackedCount' : 'at.timeline.checkPacked',
+      // A PENDING ROW NEVER SAYS "CONFIRMED". It exists only while the pack is
+      // outstanding, so opening with "Gear pack confirmed" told the user the app
+      // had their confirmation and was ignoring it (user report 2026-11-30: "if
+      // gear checklist is confirmed we need to mark this as done"). A
+      // confirmation that IS recorded settles the row whether or not every row
+      // was ticked — `packDone` above reads `packedComplete`, so the app never
+      // asks the user to pack what they chose to leave behind.
       fb: withCount
-        ? 'Gear pack confirmed \u00b7 {packed} of {total} packed'
+        ? 'Gear pack \u00b7 {packed} of {total} packed'
         : 'Gear pack confirmed',
       vars: withCount ? { packed: packedN, total: packTotal } : null
     });

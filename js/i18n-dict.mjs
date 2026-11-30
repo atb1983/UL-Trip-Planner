@@ -11368,8 +11368,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.checkMeals': 'Meals confirmed · {n} servings',
     'at.timeline.checkPacked': 'Gear pack confirmed',
     // Pending pack row: the count the gear card's confirm button shows, so the
-    // briefing and the pack never state two different numbers.
-    'at.timeline.checkPackedCount': 'Gear pack confirmed \u00b7 {packed} of {total} packed',
+    // briefing and the pack never state two different numbers. It does NOT say
+    // "confirmed": this row only exists while the pack is outstanding, and a
+    // pending row that opened with "Gear pack confirmed" read as the app
+    // ignoring a confirmation the user had already given (user report
+    // 2026-11-30: "if gear checklist is confirmed we need to mark this as
+    // done").
+    'at.timeline.checkPackedCount': 'Gear pack \u00b7 {packed} of {total} packed',
     // The pending gear row is a door: its accessible name says what a press does.
     'at.timeline.openPackHint': 'Open gear pack',
     'at.hint.liveRainNow': 'Rain {from}–{to} — now',
@@ -23724,7 +23729,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.timeline.checkMealsPlanned': 'Comidas confirmadas · {n} raciones planificadas',
     'at.timeline.checkMeals': 'Comidas confirmadas · {n} raciones',
     'at.timeline.checkPacked': 'Mochila confirmada',
-    'at.timeline.checkPackedCount': 'Mochila confirmada \u00b7 {packed} de {total} empaquetados',
+    'at.timeline.checkPackedCount': 'Mochila \u00b7 {packed} de {total} empaquetados',
     'at.timeline.openPackHint': 'Abrir la mochila',
     'at.hint.liveRainNow': 'Lluvia {from}–{to} — ahora',
     'at.hint.liveRainSoon': 'Lluvia en {n} h · {from}–{to}',

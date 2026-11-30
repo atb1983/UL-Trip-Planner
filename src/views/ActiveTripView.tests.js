@@ -16709,8 +16709,13 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(pendingHost.innerHTML.indexOf('5 of 9 packed') !== -1,
       'a pending pack row states the packed count (got ' +
       pendingHost.innerHTML.slice(0, 320) + ')');
-    tester.assert(pendingHost.innerHTML.indexOf('Gear pack confirmed \u00b7 5 of 9 packed') !== -1,
+    tester.assert(pendingHost.innerHTML.indexOf('Gear pack \u00b7 5 of 9 packed') !== -1,
       'the count rides on the gear check row itself');
+    // …and a PENDING row never claims the pack is confirmed (user report
+    // 2026-11-30: "Mochila confirmada · 29 de 31 empaquetados" read Pendiente).
+    tester.assert(pendingHost.innerHTML.indexOf('Gear pack confirmed \u00b7') === -1,
+      'the pending count row does not open with "Gear pack confirmed" (got '
+        + pendingHost.innerHTML.slice(0, 320) + ')');
     tester.assert(/data-at-tl-kind="check-packed"/.test(pendingHost.innerHTML),
       'and that row is still the gear check');
     // The row is a DOOR (user request 2026-11): a real button, so the platform
@@ -16786,6 +16791,35 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
         'and it is no longer a pending door');
     } finally {
       w.gearPackChecklistProgress = beforeFull;
+    }
+
+    // A CONFIRMED PACK IS DONE, UNPACKED ROWS AND ALL (user report 2026-11-30:
+    // "if gear checklist is confirmed we need to mark this as done. we dont
+    // force the user to pack everything if the user doesn't want to"). The
+    // reported row was "Mochila confirmada · 29 de 31 empaquetados" sitting on
+    // Pending: the confirmation is the user's decision about the two rows they
+    // left behind, so it settles the check even when the count is short.
+    var beforeShort = w.gearPackChecklistProgress;
+    try {
+      w.gearPackChecklistProgress = function () { return { packed: 29, total: 31, pct: 94 }; };
+      var confirmedShortCs = Object.assign({}, pendingCs, { packedComplete: true });
+      var confirmedShortHost = { innerHTML: '' };
+      w.atRenderBriefingTimeline(
+        { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? confirmedShortHost : null; } },
+        DRAFT, confirmedShortCs);
+      tester.assert(/at-tl-row is-done[^>]*data-at-tl-kind="check-packed"/.test(confirmedShortHost.innerHTML),
+        'a confirmed pack is done even with rows deliberately left unpacked (got '
+          + confirmedShortHost.innerHTML.slice(0, 600) + ')');
+      var shortAt = confirmedShortHost.innerHTML.indexOf('data-at-tl-kind="check-packed"');
+      var shortRow = confirmedShortHost.innerHTML.slice(Math.max(0, shortAt - 320), shortAt + 220);
+      tester.assert(shortAt !== -1 && shortRow.indexOf('Pending') === -1,
+        'so the gear row itself is not still pending (got ' + shortRow + ')');
+      tester.assert(!/data-at-tl-open="gear-pack"/.test(confirmedShortHost.innerHTML),
+        'and it is not offered as a door back into the pack');
+      tester.assert(confirmedShortHost.innerHTML.indexOf('Gear pack confirmed <span class="at-tl-check"') !== -1,
+        'the row states the confirmation it was given');
+    } finally {
+      w.gearPackChecklistProgress = beforeShort;
     }
 
     // The MEALS row gets the same treatment (user request 2026-11): a pending
