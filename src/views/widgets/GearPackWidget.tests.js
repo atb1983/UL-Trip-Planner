@@ -5517,6 +5517,57 @@ async function runTests() {
         + (sb.storage['td_gear_pack_excluded'] || '{}') + ')');
   });
 
+  await tester.group('Remove all takes the recommended CLOSET rows off the list too (2026-11-30)', (t) => {
+    // The rows the user still saw after the clear were the engine's badged picks
+    // over their OWN closet (`.gp-item.gp-item-rec` with `data-gp-item`), drawn
+    // from the closet list — the removal record covered only the NOT-IN-CLOSET
+    // rows, so those came straight back and the press read as "resetting and
+    // applying recommendations".
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Down Quilt', category: 'Sleep', weight: 540 },
+        { name: 'Light Sleeping Pad', category: 'Sleep', weight: 430 },
+        { name: 'UL Trekking Pole Tent', category: 'Shelter', weight: 900 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 10, tempHigh: 20 }),
+        'td_weather_current': JSON.stringify({ temp: 15, feels_like: 15, weather: [{ main: 'Clear' }], wind: { speed: 3 }, rain: { '1h': 0 } }),
+        'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 10, max: 20 } }], hourly: [] }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(/data-gp-item="(?:Down Quilt|Light Sleeping Pad)"/.test(String(slot._innerHTML)),
+      'precondition: closet rows the engine picked are on the list');
+    slot._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-reset-checklist]' ? { getAttribute: () => '1' } : null) },
+    });
+    const after = String(slot._innerHTML);
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'manual',
+      'the pack drops to the mode that has no suggestions (got '
+        + sb.storage['td_gear_pack_strategy'] + ')');
+    ['Down Quilt', 'Light Sleeping Pad', 'UL Trekking Pole Tent', 'Rain Shell'].forEach((n) => {
+      t.assert(after.indexOf('data-gp-item="' + n + '"') === -1,
+        'the recommended closet row ' + n + ' is gone');
+    });
+    const leftMissing = (after.match(/data-gp-missing="[^"]+"/g) || []);
+    t.assert(leftMissing.length === 0,
+      'and no NOT-IN-CLOSET pick is re-offered (left: ' + leftMissing.join(', ') + ')');
+    t.assert(after.indexOf('data-gp-derived-hydration') !== -1,
+      'while the plan\u2019s rows are still on the list');
+    // …and the empty state offers the search, not a second Reset (user request
+    // 2026-11-30: remove the `[data-gp-autofill-reset]` CTA).
+    t.assert(after.indexOf('data-gp-autofill-reset') === -1,
+      'the empty state carries no autofill-reset button any more');
+    t.assert(after.indexOf('data-gp-qa-empty="1"') !== -1,
+      'the empty sentence remains the action (search the closet)');
+  });
+
   await tester.group('the Remove-all press asks first, and only the confirm clears (2026-11-30)', (t) => {
     // User request 2026-11-30: "don't say reset, we need to remove all items in
     // the gear checklist if pressing this button (with a confirm dialog of

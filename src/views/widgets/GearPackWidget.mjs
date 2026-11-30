@@ -7957,6 +7957,27 @@ function mountGearPackWidget(slotEl, props) {
       });
     }
 
+    // A GEAR ROW THE USER REMOVED IS NOT DRAWN BACK — and THIS is where the
+    // recommendations actually live (user report 2026-11-30: the clear "is
+    // resetting and applying recommendations … we need to remove them all"). The
+    // rows that came back are the engine's BADGED picks over the CLOSET, drawn
+    // from this list — not the NOT-IN-CLOSET rows `_gpDropExcluded` already
+    // filtered — so the removal record was written and never asked. Presence
+    // wins over the record: a row on the checklist is this trip's list, because
+    // packing or adding it again includes it (`_includePackRow`).
+    if (filtered.length) {
+      try {
+        var _excludePresent = _checklistPresentSet(packed);
+        filtered = filtered.filter(function (row) {
+          if (!row) return false;
+          var xName = row._name || row.name || row.item || '';
+          if (!xName) return true;
+          if (_packedKeyHas(_excludePresent, xName)) return true;
+          return !_gpIsPackExcluded(xName);
+        });
+      } catch (_) { /* an unreadable removal record leaves the list as it was */ }
+    }
+
     // Categorize — normalize ONLY canonical categories so emoji-suffixed item
     // keys ('Clothing 🧥') and bare missing-item keys ('Clothing') land in the
     // SAME group (one header, canonical label).
@@ -8882,9 +8903,11 @@ function mountGearPackWidget(slotEl, props) {
         + '<span class="gp-empty-ico" aria-hidden="true">&#10010;</span>'
         + '<span class="gp-empty-txt">' + _esc(emptyTxt) + '</span>'
         + '<span class="gp-empty-go" aria-hidden="true">' + _esc(emptyCta) + ' \u2192</span>'
-        + '</button>'
-        + '<button type="button" class="gp-autofill-reset gp-autofill-reset--below-empty" data-gp-autofill-reset="1"'
-        + '>' + _esc(_tGp('widget.gearpack.autofill.reset', 'Reset')) + '</button>';
+        + '</button>';
+      // NO SECOND "Reset" BELOW IT (user request 2026-11-30: remove the
+      // `[data-gp-autofill-reset]` CTA). The empty-state sentence is already the
+      // action — search the closet — and the removal that empties a pack lives in
+      // the autofill menu, where it says what it does.
     }
 
     var confirmState = _readConfirmState();
@@ -9348,19 +9371,6 @@ function mountGearPackWidget(slotEl, props) {
         afApply();
         return;
       }
-      var afReset = e.target.closest('[data-gp-autofill-reset]');
-      if (afReset) {
-        if (afReset.disabled) return;
-        if (e.stopPropagation) e.stopPropagation();
-        // Reset returns the card to the user's own list. It does NOT clear the
-        // checklist: resetting a filter is not the same request as throwing
-        // away someone's packing.
-        _gpStagedStrategy = null;
-        _gpStagedWrite(null);
-        try { _setGearMode('manual'); } catch (_) {}
-        _applyPackStrategy(slotEl, props, 'manual');
-        return;
-      }
       // The auto-apply switch (see GP_AUTOFILL_PREFS_KEY). It toggles a
       // PREFERENCE, not the pack: nothing is applied or unpacked by this press,
       // which is exactly why it is safe where the old "apply on pick" switch was
@@ -9564,6 +9574,17 @@ function mountGearPackWidget(slotEl, props) {
         var doClearAll = function () {
           var clearedOk = true;
           try { _resetTripPack(resetScope, { keepPlanRows: true }); } catch (_) { clearedOk = false; }
+          // AN EMPTY LIST NEEDS THE MODE THAT HAS NO SUGGESTIONS (user report
+          // 2026-11-30: "it is resetting and applying recommendations … we need
+          // to remove them all (except hydration group)"). Emptying the
+          // checklist was not enough: in Recommended/Ultralight the engine picks
+          // again from the closet on the next paint — and a role the removed row
+          // used to cover comes back as a NOT-IN-CLOSET row — so the list filled
+          // itself in. Manual is the mode that means "my own list, no
+          // suggestions"; the plan section is untouched (its mode is
+          // `htfp_pack_mode`, a different key), and Autofill names a list to come
+          // back to.
+          try { _setGearMode('manual'); } catch (_) { /* the cleared list still stands */ }
           // …and the removal is RECORDED, because the list is re-derived on every
           // paint: a row the engine picks again would otherwise reappear. This is
           // the same record the row's own ❌ Remove writes, and adding or packing
@@ -12229,11 +12250,7 @@ function mountGearPackWidget(slotEl, props) {
       // user\u2019s own pack to itself (user request 2026-11-29).
       '.gp-autofill-btn.is-off { filter:grayscale(1); opacity:0.6; background:rgba(148,163,184,0.14); border-color:rgba(148,163,184,0.35); color:var(--text-tertiary,#94a3b8); } ' +
       '.gp-autofill-btn-ico { display:inline-flex; } ' +
-      '.gp-autofill-reset { display:inline-flex; align-items:center; min-height:32px; padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,0.14); background:rgba(255,255,255,0.05); color:var(--text-secondary,#94a3b8); font:800 11px/1 Inter,system-ui,sans-serif; cursor:pointer; position:relative; } ' +
-      '.gp-autofill-reset--below-empty { display:flex; width:fit-content; margin:10px auto 0; } ' +
-      '.gp-autofill-reset:hover:not([disabled]) { border-color:rgba(255,255,255,0.28); color:var(--text-primary,#f8fafc); } ' +
-      '.gp-autofill-reset[disabled] { opacity:0.45; cursor:not-allowed; } ' +
-      '.gp-autofill-btn::after, .gp-autofill-reset::after { content:""; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY(-50%); } ' +
+      '.gp-autofill-btn::after { content:""; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY(-50%); } ' +
       // The divider under the options and the two switches. A switch is a
       // BUTTON with role=switch (native semantics would be a checkbox, but the
       // popover has no form around it and the row is the label + the track).

@@ -2616,7 +2616,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategy.which': 'Autofill options',
     'widget.gearpack.resetChecklist': 'Remove all items',
     'widget.gearpack.clearAllTitle': 'Remove every item?',
-    'widget.gearpack.clearAllMsg': 'Every gear row leaves this checklist. Your Hydration & Nutrition plan rows stay — they sync with the plan, and this only unpacks them.',
+    'widget.gearpack.clearAllMsg': 'Every gear row leaves this checklist and the pack drops to Manual, so nothing new is suggested. Your Hydration & Nutrition plan rows stay — they sync with the plan, and this only unpacks them.',
     'widget.gearpack.clearAllConfirm': 'Remove all items',
     'widget.gearpack.clearAllCancel': 'Keep my list',
     'widget.gearpack.resetDone': 'Checklist emptied',
@@ -2641,7 +2641,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.autofill.replaceConfirm': 'Replace my pack',
     'widget.gearpack.autofill.replaceCancel': 'Keep my pack',
     'widget.gearpack.autofill.label': 'Autofill',
-    'widget.gearpack.autofill.reset': 'Reset',
     'widget.gearpack.autofill.advice': 'Show Pack advice card',
     // Auto-apply on trip creation (recommended/ultralight only — Manual has no
     // list to apply, so the switch is not rendered there). Records WHICH list.
@@ -16171,7 +16170,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategy.which': 'Opciones de relleno automático',
     'widget.gearpack.resetChecklist': 'Quitar todos los elementos',
     'widget.gearpack.clearAllTitle': '¿Quitar todos los elementos?',
-    'widget.gearpack.clearAllMsg': 'Todas las filas de equipo salen de esta checklist. Las filas de tu plan de Hidratación y Nutrición se quedan — están sincronizadas con el plan y solo se desempacan.',
+    'widget.gearpack.clearAllMsg': 'Todas las filas de equipo salen de esta checklist y la mochila pasa a Manual, así no se sugiere nada nuevo. Las filas de tu plan de Hidratación y Nutrición se quedan — están sincronizadas con el plan y solo se desempacan.',
     'widget.gearpack.clearAllConfirm': 'Quitar todos',
     'widget.gearpack.clearAllCancel': 'Mantener mi lista',
     'widget.gearpack.resetDone': 'Checklist vaciada',
@@ -16196,7 +16195,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.autofill.replaceConfirm': 'Reemplazar mi mochila',
     'widget.gearpack.autofill.replaceCancel': 'Mantener mi mochila',
     'widget.gearpack.autofill.label': 'Rellenar',
-    'widget.gearpack.autofill.reset': 'Restablecer',
     'widget.gearpack.autofill.advice': 'Mostrar la tarjeta de consejos de mochila',
     'widget.gearpack.autofill.autoCreate': 'Rellenar esta lista al crear un viaje',
     'widget.gearpack.autofill.autoOnTitle': 'Relleno automático al crear el viaje',
