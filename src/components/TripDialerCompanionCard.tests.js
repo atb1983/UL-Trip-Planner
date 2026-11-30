@@ -124,6 +124,39 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
     }),
   }, () => renderCompanionCardHtml({ ...base, onTrail: { clock: '\u23f1 01:02:03', returnLabel: 'Nov 17, 08:00', routeTab: true } }));
   assert.doesNotMatch(noEngine, /br-ot-back-proj/, 'no pace engine → no projection (never a guess)');
+
+  // A RETURN THAT HAS PASSED (user report 2026-11-30): the row keeps the plan's
+  // clock and gains the tint + the window-over note, so "Back by 13:33" is not
+  // read as an expectation a past hour can still meet.
+  const overdue = withWindow({
+    localStorage: mkLocalStorage({}),
+    atDeriveTripState: () => 'active',
+    atCurrentLocation: () => ({
+      waypoints: [{ name: 'Trailhead', distKm: 0 }, { name: 'Meadow', distKm: 8 }],
+      visitedIds: ['wp-0'],
+      current: null,
+    }),
+    atTripWindowEndInfo: () => ({
+      plannedEndMs: Date.now() - 2 * 3600000,
+      minsLeft: -120,
+      endingSoon: false,
+      overdue: { label: '2h', minsPast: 120 },
+    }),
+  }, () => renderCompanionCardHtml({ ...base, onTrail: { clock: '⏱ 08:28:13', returnLabel: 'Nov 30, 13:33' } }));
+  assert.match(overdue, /class="br-ot-back is-past"/, 'a passed return tints the row');
+  assert.match(overdue, /window over · 2h past/, 'and says the window is over');
+  assert.match(overdue, /<b>Nov 30, 13:33<\/b>/, 'the planned clock is still stated');
+
+  // Just past the planned end, INSIDE the app's 60-minute grace: the return
+  // clock is still passed, so the tint shows even though `overdue` has not
+  // fired yet (the grace delays the banner, it does not re-open the window).
+  const justPast = withWindow({
+    localStorage: mkLocalStorage({}),
+    atDeriveTripState: () => 'active',
+    atTripWindowEndInfo: () => ({ plannedEndMs: Date.now() - 10 * 60000, minsLeft: -10, endingSoon: false, overdue: null }),
+  }, () => renderCompanionCardHtml({ ...base, onTrail: { clock: '⏱ 13:43:00', returnLabel: 'Nov 30, 13:33' } }));
+  assert.match(justPast, /class="br-ot-back is-past"/, 'the tint starts at the planned end');
+  assert.match(justPast, /window over/, 'and says so without inventing an elapsed label');
 });
 
 test('TripDialerCompanionCard: gear counts the pack, not the stored checklist', () => {
