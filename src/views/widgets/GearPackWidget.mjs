@@ -9632,8 +9632,17 @@ function mountGearPackWidget(slotEl, props) {
             if ((pcrRow._displayCategory || _catOfItem(pcrRow)) !== packCat) continue;
             packCatRecs.push(pcrRow);
           }
+          // Use the full pack-row pool for this category, not only the
+          // currently rendered rows. A closet item hidden by the uncovered-role
+          // junk filter (because a missing rec covers the same role) becomes
+          // visible once the rec is packed, but it was never in categorized, so
+          // Pack all would leave it behind and it would pop in as a new
+          // unpacked item on remount.
+          var _packCatAll = (allItems || []).filter(function (pca) {
+            return pca && (pca._displayCategory || _catOfItem(pca)) === packCat;
+          });
           var categoryResult = gearPackChecklistMutation('category', {
-            items: categorized[packCat] || [],
+            items: _packCatAll.length ? _packCatAll : (categorized[packCat] || []),
             recs: packCatRecs,
             category: packCat
           });
