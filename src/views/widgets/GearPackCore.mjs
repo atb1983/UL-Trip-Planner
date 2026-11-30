@@ -319,8 +319,8 @@
     return 'AUTO';
   }
 
-  function _writeHydrationPackMode(mode) {
-    _gearSet(HYDRATION_PACK_MODE_KEY, mode === 'MANUAL' ? 'MANUAL' : 'AUTO');
+  function _writeHydrationPackMode(mode, surface) {
+    _gearSet(HYDRATION_PACK_MODE_KEY, mode === 'MANUAL' ? 'MANUAL' : 'AUTO', surface);
   }
 
   // The plan's own gear list (MissionPlanner / the server's last-mission
@@ -3317,7 +3317,7 @@ function _ghostRow(name, entry) {
   // Defaults to the TRIP's pack (`'trip'`) so lifecycle resets (fresh trip,
   // dashboard create) never touch the sandbox. User-facing reset passes the
   // current surface so the checklist they see is the one that clears.
-  function _resetTripPack(surface) {
+  function _resetTripPack(surface, opts) {
     var scope = surface === 'simulator' ? 'simulator' : 'trip';
     _writeChecklist({}, scope);
     _gearRemove('td_gear_used_state', scope);
@@ -3325,6 +3325,17 @@ function _ghostRow(name, entry) {
     // the next trip stamp it as its own instead of inheriting this one's id.
     _gearRemove(CHECKLIST_TRIP_KEY, scope);
     _clearTripScopedPackState(scope);
+    // AN EMPTY CHECKLIST IS NOT AN EMPTY LIST (user report 2026-11-30:
+    // "Restablecer checklist … this should REMOVE the added gear checklist
+    // rows"). While the plan owns the pack (`htfp_pack_mode` AUTO) it re-adds
+    // and packs its rows on every refresh, so the press unticked the list and
+    // the same rows came straight back. `stopPlanSync` is the USER's reset
+    // asking the plan to stop owning this list — a lifecycle reset (fresh trip,
+    // dashboard create) must not flip the device's sync preference, so it is an
+    // opt-in and not part of the reset itself.
+    if (opts && opts.stopPlanSync) {
+      try { _writeHydrationPackMode('MANUAL', scope); } catch (_) {}
+    }
   }
 
   // Weight overrides from the inline weight picker — name → grams. Applied

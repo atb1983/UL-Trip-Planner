@@ -5428,6 +5428,56 @@ async function runTests() {
       'and the re-render shows no ticked row');
   });
 
+  await tester.group('Restablecer checklist REMOVES the added rows, it does not only untick them (2026-11-30)', (t) => {
+    // User report 2026-11-30: "this should REMOVE the added gear checklist
+    // rows". Emptying the ticks left the LIST untouched: a plan in AUTO sync
+    // re-adds and packs its own rows on every refresh, and the engine re-derives
+    // its picks on every paint, so the same rows returned and the press read as
+    // inert. The press now hands the pack back to the user — the plan stops
+    // owning this list (MANUAL sync) and every row that was ON SCREEN is
+    // recorded as removed (`td_gear_pack_excluded`), the same record ❌ Remove
+    // writes.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'htfp_pack_mode': 'AUTO',
+        'td_gear_checklist': JSON.stringify({
+          'Puffy Jacket': true, 'Water Carry 1.0L': true, 'Electrolyte Tabs x2': true,
+        }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const names = (html) => (String(html).match(/data-gp-item="[^"]+"/g) || [])
+      .map((s) => s.replace(/^data-gp-item="/, '').replace(/"$/, ''));
+    const before = names(slot._innerHTML);
+    t.assert(before.indexOf('Puffy Jacket') !== -1 && before.indexOf('Water Carry 1.0L') !== -1,
+      'precondition: the ticked row and the plan row are on the list (' + before.join(', ') + ')');
+    slot._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-reset-checklist]' ? { getAttribute: () => '1' } : null) },
+    });
+    t.assert(sb.storage['td_gear_checklist'] === '{}',
+      'the checklist is empty (got ' + sb.storage['td_gear_checklist'] + ')');
+    t.assert(sb.storage['htfp_pack_mode'] === 'MANUAL',
+      'the plan stops owning the list, so it cannot re-add its rows (mode '
+        + sb.storage['htfp_pack_mode'] + ')');
+    const after = String(slot._innerHTML);
+    t.assert(after.indexOf('data-gp-derived-hydration') === -1,
+      'the plan\u2019s Water Carry / tabs rows are gone (drew '
+        + names(after).join(', ') + ')');
+    const back = names(after);
+    t.assert(back.length === 0,
+      'and no row the press removed is drawn back (still drawn: ' + back.join(', ') + ')');
+  });
+
   await tester.group('a strategy pick dismisses the menu it was picked in', (t) => {
     // User request 2026-11-30: "when tapping manual/recommend/ultralight hide
     // the popover". The pick is still STAGED (Rellenar applies it) — what
