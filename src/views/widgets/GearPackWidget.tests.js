@@ -5496,16 +5496,25 @@ async function runTests() {
     });
     t.assert(sb.storage['td_gear_checklist'] === '{}',
       'the checklist is empty (got ' + sb.storage['td_gear_checklist'] + ')');
-    t.assert(sb.storage['htfp_pack_mode'] === 'MANUAL',
-      'the plan stops owning the list, so it cannot re-add its rows (mode '
+    t.assert(sb.storage['htfp_pack_mode'] === 'AUTO',
+      'the plan keeps its own section \u2014 the press does not flip the sync mode (mode '
         + sb.storage['htfp_pack_mode'] + ')');
     const after = String(slot._innerHTML);
-    t.assert(after.indexOf('data-gp-derived-hydration') === -1,
-      'the plan\u2019s Water Carry / tabs rows are gone (drew '
+    // THE PLAN'S ROWS STAY (user instruction 2026-11-30: "leave alone as this is
+    // sync with the hydration nutrition, only unpack it if reset but that is, do
+    // not remove items here"). They are unpacked with the checklist and left on
+    // the list, because that section belongs to the Hydration & Nutrition card.
+    t.assert(after.indexOf('data-gp-derived-hydration') !== -1,
+      'the plan\u2019s Water Carry / tabs rows stay on the list (drew '
         + names(after).join(', ') + ')');
-    const back = names(after);
-    t.assert(back.length === 0,
-      'and no row the press removed is drawn back (still drawn: ' + back.join(', ') + ')');
+    t.assert(!/gp-item[^"]*gp-checked[^>]*data-gp-derived-hydration/.test(after),
+      'and they come back UNPACKED \u2014 nothing of the plan is removed');
+    t.assert(after.indexOf('data-gp-item="Puffy Jacket"') === -1,
+      'the gear row that was on the checklist is gone');
+    const excludedKeys = Object.keys(JSON.parse(sb.storage['td_gear_pack_excluded'] || '{}')).join(',');
+    t.assert(excludedKeys.length > 0 && excludedKeys.indexOf('watercarry') === -1,
+      'the removal is recorded for the gear, and never for a plan row (got '
+        + (sb.storage['td_gear_pack_excluded'] || '{}') + ')');
   });
 
   await tester.group('the Remove-all press asks first, and only the confirm clears (2026-11-30)', (t) => {
