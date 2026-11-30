@@ -2639,6 +2639,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.autofill.label': 'Autofill',
     'widget.gearpack.autofill.reset': 'Reset',
     'widget.gearpack.autofill.advice': 'Show Pack advice card',
+    // Auto-apply on trip creation (recommended/ultralight only — Manual has no
+    // list to apply, so the switch is not rendered there). Records WHICH list.
+    'widget.gearpack.autofill.autoCreate': 'Autofill this list when a trip is created',
+    'widget.gearpack.autofill.autoOnTitle': 'Autofill on trip creation',
+    'widget.gearpack.autofill.autoOnBody': 'A new trip will start on the {mode} list — no need to press Autofill.',
+    'widget.gearpack.autofill.autoOffTitle': 'Autofill off',
+    'widget.gearpack.autofill.autoOffBody': 'A new trip waits for Autofill, as before.',
     'widget.gearpack.strategy.needsForecast': 'Needs a forecast',
     // "Start here" badge beside the strategy chip — new-user only (capped),
     // same wording as the dashboard CTA hint.
@@ -16183,6 +16190,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.autofill.label': 'Rellenar',
     'widget.gearpack.autofill.reset': 'Restablecer',
     'widget.gearpack.autofill.advice': 'Mostrar la tarjeta de consejos de mochila',
+    'widget.gearpack.autofill.autoCreate': 'Rellenar esta lista al crear un viaje',
+    'widget.gearpack.autofill.autoOnTitle': 'Relleno automático al crear el viaje',
+    'widget.gearpack.autofill.autoOnBody': 'Un viaje nuevo empezará con la lista {mode} — sin pulsar Rellenar.',
+    'widget.gearpack.autofill.autoOffTitle': 'Relleno automático desactivado',
+    'widget.gearpack.autofill.autoOffBody': 'Un viaje nuevo espera a que pulses Rellenar, como antes.',
     'widget.gearpack.strategy.needsForecast': 'Necesita un pronóstico',
     'widget.gearpack.strategy.startHere': 'Empieza aquí',
     'widget.gearpack.strategy.lighterLine': ' · {delta} más ligero que Recomendaciones',
