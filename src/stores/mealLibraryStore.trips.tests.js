@@ -149,6 +149,14 @@ globalThis.window = {
   assert.strictEqual(M.surfaceTripKey(null), M.DASHBOARD_TRIP_KEY,
     'and with no draft at all — the sandbox is one bucket');
 
+  // THE SIMULATOR STARTS EMPTY (user instruction 2026-11-30: "if dashboard
+  // simulator start this empty. always! never remember the live simulator
+  // meals"): the first read that knows it is the dashboard drops the bucket a
+  // previous page load left behind. This read is what sets that once-per-load
+  // flag, so everything below is a pick made in THIS session and survives.
+  assert.deepStrictEqual(M.getSelection(M.DASHBOARD_TRIP_KEY), {},
+    'the simulator opens with no meals from a previous session');
+
   M.setSelectionCount(M.DASHBOARD_TRIP_KEY, 'u_9', 2);
   assert.strictEqual(M.adoptTrip('draft:current', 'id:42'), false,
     'a created trip adopts the PRE-TRIP bucket, which the sandbox no longer fills');
