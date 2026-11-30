@@ -5428,6 +5428,45 @@ async function runTests() {
       'and the re-render shows no ticked row');
   });
 
+  await tester.group('a strategy pick dismisses the menu it was picked in', (t) => {
+    // User request 2026-11-30: "when tapping manual/recommend/ultralight hide
+    // the popover". The pick is still STAGED (Rellenar applies it) — what
+    // changes is that the menu closes on the press instead of staying open
+    // over the list it just changed.
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({}),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    // A stub stand-in for the open menu: `hidden` is the app-wide state carrier,
+    // and the trigger is where every exit from the popover returns focus.
+    const pop = { hidden: false };
+    let focused = 0;
+    slot.querySelector = (sel) => {
+      if (sel === '#gp-strat-pop') return pop;
+      if (sel === '#gp-strat-trigger') return { focus() { focused++; } };
+      return null;
+    };
+    slot.querySelectorAll = () => [];
+    slot._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'ultralight' } : null) },
+    });
+    t.assert(pop.hidden === true,
+      'the press closes the menu (hidden=' + pop.hidden + ')');
+    t.assert(focused >= 1,
+      'and focus lands back on the trigger, not on <body> (focus calls: ' + focused + ')');
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'manual',
+      'while nothing is applied until Rellenar is pressed');
+  });
+
   await tester.group('a staged strategy pick is persisted when the autofill bar applies it', (t) => {
     // User request 2026-11-25: "persist selected option". With auto-apply OFF
     // the radio is STAGED, and the bar's press applied the list without ever
@@ -10928,7 +10967,7 @@ async function runTests() {
         + (wtHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
     t.assert(wtHtml.indexOf('lighter than Recommendations') !== -1,
       'the Ultralight row states the saving at a glance (a cold trip trims the kitchen)');
-    t.assert(wtHtml.indexOf('safer, more comfortable list') !== -1,
+    t.assert(wtHtml.indexOf('safer and more comfortable') !== -1,
       'and the heavier list says what the extra weight buys');
     t.assert(/data-gp-strategy="recommended"[^>]*aria-describedby="gp-strat-h-recommended gp-strat-wt-recommended"/.test(wtHtml),
       'the weight is part of the row\'s DESCRIPTION, so it is announced with the hint');

@@ -2618,9 +2618,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.resetFailed': 'Could not clear the checklist',
     'widget.gearpack.resetFailedMsg': 'Reload the app and try again.',
     'widget.gearpack.strategy.manual': 'Manual',
-    'widget.gearpack.strategy.manualHint': 'Starts empty, no suggestions — weather is advisory only.',
+    'widget.gearpack.strategy.manualHint': 'Starts empty — no suggestions.',
     'widget.gearpack.strategy.recommended': 'Normal recommendations',
-    'widget.gearpack.strategy.recommendedHint': 'The trip\'s own list for this forecast, one best pick per layer.',
+    'widget.gearpack.strategy.recommendedHint': 'This forecast\'s own list — one best pick per layer.',
     'widget.gearpack.strategy.ultralight': 'Ultralight focus',
     'widget.gearpack.strategy.ultralightHint': 'One lightest pick per layer, band-agnostic.',
     'widget.gearpack.autofill.cta': 'Autofill',
@@ -2646,7 +2646,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // choosing it would change about the pack the reader is holding.
     'widget.gearpack.strategy.netCarried': '≈ {wt} carried',
     'widget.gearpack.strategy.weightConsLine': '{cons} consumables',
-    'widget.gearpack.strategy.heavierNote': 'Recommendations can weigh more — it is the safer, more comfortable list.',
+    'widget.gearpack.strategy.heavierNote': 'Recommendations can weigh more — safer and more comfortable.',
     // The mode's name as a NOUN, for sentences that are ABOUT the mode rather
     // than offering it. The `strategy.*` labels above are what the strategy
     // popover's choices SAY ("Show Recommendations" — a verb aimed at a
@@ -16147,9 +16147,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.resetFailed': 'No se pudo restablecer la checklist',
     'widget.gearpack.resetFailedMsg': 'Recarga la app y vuelve a intentarlo.',
     'widget.gearpack.strategy.manual': 'Manual',
-    'widget.gearpack.strategy.manualHint': 'Empieza vacía, sin sugerencias — el tiempo es solo orientativo.',
+    'widget.gearpack.strategy.manualHint': 'Empieza vacía, sin sugerencias.',
     'widget.gearpack.strategy.recommended': 'Recomendaciones normales',
-    'widget.gearpack.strategy.recommendedHint': 'La lista propia del viaje para este pronóstico, la mejor opción por capa.',
+    'widget.gearpack.strategy.recommendedHint': 'La lista del pronóstico — la mejor opción por capa.',
     'widget.gearpack.strategy.ultralight': 'Enfoque ultraligero',
     'widget.gearpack.strategy.ultralightHint': 'La opción más ligera por capa, sin importar la banda.',
     'widget.gearpack.autofill.cta': 'Rellenar',
