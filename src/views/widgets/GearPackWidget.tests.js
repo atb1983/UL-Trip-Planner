@@ -5406,6 +5406,17 @@ async function runTests() {
     t.assert(/padding:5px var\(--gp-strat-pad\)/.test(winning),
       'and its vertical padding is the tighter 5px (got: '
         + (winning.match(/padding:[^;]+/) || ['none'])[0] + ')');
+    // …AND THE REST OF THE MENU WITH IT (same request: "tighten the whole
+    // menu"): the frame/gutters are 6px and the dividers 3px, so the sections
+    // stop stacking a frame's worth of air between them.
+    const popRule = (mjsSrc.match(/\.gp-strat-pop \{[^}]*\}/) || [''])[0];
+    t.assert(/--gp-strat-pad:6px/.test(popRule) && /--gp-strat-gap:6px/.test(popRule),
+      'the menu frame and gutters are 6px (got: '
+        + (popRule.match(/--gp-strat-(?:pad|gap):[\d.]+px/g) || []).join(' ') + ')');
+    const sepRule = (mjsSrc.match(/\.gp-strat-sep \{[^}]*\}/) || [''])[0];
+    t.assert(/margin:3px 2px/.test(sepRule),
+      'and its dividers take 3px, not a frame\u2019s worth of air (got: '
+        + (sepRule.match(/margin:[^;]+/) || ['none'])[0] + ')');
   });
 
   await tester.group('Restablecer checklist clears the pack its own popover is rendered from', (t) => {
@@ -5495,6 +5506,51 @@ async function runTests() {
     const back = names(after);
     t.assert(back.length === 0,
       'and no row the press removed is drawn back (still drawn: ' + back.join(', ') + ')');
+  });
+
+  await tester.group('the Remove-all press asks first, and only the confirm clears (2026-11-30)', (t) => {
+    // User request 2026-11-30: "don't say reset, we need to remove all items in
+    // the gear checklist if pressing this button (with a confirm dialog of
+    // course)". The CTA says what it does, and the list only empties once the
+    // dialog is confirmed — a press that clears everything on its own is not a
+    // control, it is an accident waiting for a thumb.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ],
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': false }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    let asked = null;
+    sb.sandbox.window.globalShowConfirmDialogV2 = (opts) => { asked = opts; };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(/data-gp-reset-checklist="1">Remove all items</.test(String(slot._innerHTML)),
+      'the control says what it does — Remove all items, not Reset (got: '
+        + (String(slot._innerHTML).match(/data-gp-reset-checklist="1">[^<]*/) || ['none'])[0] + ')');
+    slot._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-reset-checklist]' ? { getAttribute: () => '1' } : null) },
+    });
+    t.assert(!!asked, 'the press asks before it removes anything');
+    t.assert(sb.storage['td_gear_checklist'] !== '{}',
+      'and nothing is removed until the confirm (checklist still '
+        + sb.storage['td_gear_checklist'] + ')');
+    t.assert(!!asked && asked.danger === true && /Remove every item/.test(String(asked.title || '')),
+      'the dialog states the removal as destructive (got: ' + (asked && asked.title) + ')');
+    t.assert(!!asked && typeof asked.onConfirm === 'function',
+      'and carries the confirm the press runs');
+    if (asked && typeof asked.onConfirm === 'function') asked.onConfirm();
+    t.assert(sb.storage['td_gear_checklist'] === '{}',
+      'confirming removes every row (got ' + sb.storage['td_gear_checklist'] + ')');
+    t.assert(Object.keys(JSON.parse(sb.storage['td_gear_pack_excluded'] || '{}')).length > 0,
+      'and the removal is recorded, so the rows cannot be re-derived back');
   });
 
   await tester.group('a recommended row offers Remove, and the press takes it off the list (2026-11-30)', (t) => {

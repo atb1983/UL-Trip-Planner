@@ -8748,7 +8748,7 @@ function mountGearPackWidget(slotEl, props) {
         _tGp('widget.gearpack.autofill.advice', 'Show Pack advice card'))
       + '<div class="gp-strat-sep" role="separator"></div>'
       + '<button type="button" class="gp-strat-reset" data-gp-reset-checklist="1">'
-      + _esc(_tGp('widget.gearpack.resetChecklist', 'Reset checklist'))
+      + _esc(_tGp('widget.gearpack.resetChecklist', 'Remove all items'))
       + '</button>'
       + '</div>'
       + '</div>'
@@ -9473,45 +9473,101 @@ function mountGearPackWidget(slotEl, props) {
         // visible, and the outcome is now stated instead of assumed.
         _closeStrategyPop(slotEl, false);
         var resetScope = (typeof gearPackIsSimulatorSurface === 'function' && gearPackIsSimulatorSurface()) ? 'simulator' : 'trip';
-        // THE ROWS THE PRESS TAKES OFF THE LIST, read BEFORE the repaint replaces
-        // them (user report 2026-11-30: "Restablecer checklist … this should
-        // REMOVE the added gear checklist rows"). Unticking was not removing: the
-        // checklist went empty and the rows returned with the next paint — a plan
-        // in AUTO sync re-adds and packs its own rows, and the engine re-derives
-        // its picks — so the press read as inert.
+        // EVERY ROW THIS LIST IS HOLDING, read BEFORE the repaint replaces them
+        // (user request 2026-11-30: "this should REMOVE the added gear checklist
+        // rows"). Three answers, because no one of them is the whole list: what
+        // the card DRAWS, what the checklist CARRIES, and what the engine has
+        // PUBLISHED as missing. A drawn row misses one a filter is hiding; a
+        // checklist key misses a recommendation that is not on it yet.
         var resetDrawn = _gpDrawnRowNames(slotEl);
-        var resetOk = true;
-        try { _resetTripPack(resetScope, { stopPlanSync: true }); } catch (_) { resetOk = false; }
-        // …and the removal is RECORDED, because the list is re-derived on every
-        // paint: a row the engine picks again would otherwise reappear. This is
-        // the same record the row's own ❌ Remove writes, and adding or packing a
-        // row includes it again — so nothing is lost for good.
-        for (var rdi = 0; rdi < resetDrawn.length; rdi++) {
-          try { _excludePackRow(resetDrawn[rdi]); } catch (_) { /* the clear above still stands */ }
-        }
-        // Repaint from the keys that were just emptied. A failed mount must not
-        // leave the OLD ticks on screen while storage is empty — that mismatch
-        // is what reads as "the reset did nothing".
-        try { mountGearPackWidget(slotEl, props); } catch (_) {
+        (function () {
+          var seen = {};
+          for (var si = 0; si < resetDrawn.length; si++) seen[_normGearName(resetDrawn[si])] = true;
+          var add = function (n) {
+            var s = String(n || '').trim();
+            var k = _normGearName(s);
+            if (!k || seen[k]) return;
+            seen[k] = true;
+            resetDrawn.push(s);
+          };
           try {
-            if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function' && window.dispatchEvent) {
-              window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed'));
+            var stateNow = _getPackedState() || {};
+            for (var ck in stateNow) {
+              if (Object.prototype.hasOwnProperty.call(stateNow, ck)) add(ck);
             }
-          } catch (_e) {}
-        }
-        try { _refreshSideWidgets(); } catch (_) {}
-        try { _refreshEditModalForSlot(slotEl); } catch (_) {}
-        try {
-          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-            if (resetOk) {
-              window.globalShowToast(_tGp('widget.gearpack.resetDone', 'Checklist cleared'),
-                _tGp('widget.gearpack.resetDoneMsg', 'Every row comes back unpacked — pack what you need again.'));
-            } else {
-              window.globalShowToast(_tGp('widget.gearpack.resetFailed', 'Could not clear the checklist'),
-                _tGp('widget.gearpack.resetFailedMsg', 'Reload the app and try again.'));
+          } catch (_) { /* the drawn rows still go */ }
+          try {
+            for (var mi = 0; mi < (_currentMissing || []).length; mi++) {
+              var mr = _currentMissing[mi] || {};
+              add(mr.name || mr._name || '');
             }
+          } catch (_) { /* the published list is a best-effort addition */ }
+        })();
+        var doClearAll = function () {
+          var clearedOk = true;
+          try { _resetTripPack(resetScope, { stopPlanSync: true }); } catch (_) { clearedOk = false; }
+          // …and the removal is RECORDED, because the list is re-derived on every
+          // paint: a row the engine picks again would otherwise reappear. This is
+          // the same record the row's own ❌ Remove writes, and adding or packing
+          // a row includes it again — so nothing is lost for good.
+          for (var rdi = 0; rdi < resetDrawn.length; rdi++) {
+            try { _excludePackRow(resetDrawn[rdi]); } catch (_) { /* the clear above still stands */ }
           }
-        } catch (_) {}
+          // Repaint from the keys that were just emptied. A failed mount must not
+          // leave the OLD ticks on screen while storage is empty — that mismatch
+          // is what reads as "the press did nothing".
+          try { mountGearPackWidget(slotEl, props); } catch (_) {
+            try {
+              if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function' && window.dispatchEvent) {
+                window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed'));
+              }
+            } catch (_e) {}
+          }
+          try { _refreshSideWidgets(); } catch (_) {}
+          try { _refreshEditModalForSlot(slotEl); } catch (_) {}
+          try {
+            if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+              if (clearedOk) {
+                window.globalShowToast(_tGp('widget.gearpack.resetDone', 'Checklist emptied'),
+                  _tGp('widget.gearpack.resetDoneMsg', 'Every row was removed — autofill or add the gear you need again.'));
+              } else {
+                window.globalShowToast(_tGp('widget.gearpack.resetFailed', 'Could not remove the items'),
+                  _tGp('widget.gearpack.resetFailedMsg', 'Reload the app and try again.'));
+              }
+            }
+          } catch (_) {}
+        };
+        // IT ASKS FIRST (user request 2026-11-30: "don't say reset, we need to
+        // remove all items in the gear checklist if pressing this button (with a
+        // confirm dialog of course)"). Removing every row of a pack is not an
+        // undo-on-toast action — the dialog states the consequence and the press
+        // is the only thing that clears. No dialog helper (a test VM, a partial
+        // boot) still clears: the press is the answer there, and the button's own
+        // label states what it does.
+        var clearTitle = _tGp('widget.gearpack.clearAllTitle', 'Remove every item?');
+        var clearMsg = _tGp('widget.gearpack.clearAllMsg',
+          'Every row leaves this gear checklist, including the ones the plan or autofill added. The list starts empty — you can autofill or add gear again whenever you want.');
+        var clearConfirm = _tGp('widget.gearpack.clearAllConfirm', 'Remove all items');
+        var clearCancel = _tGp('widget.gearpack.clearAllCancel', 'Keep my list');
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialogV2 === 'function') {
+            window.globalShowConfirmDialogV2({
+              title: clearTitle,
+              message: clearMsg,
+              confirmLabel: clearConfirm,
+              cancelLabel: clearCancel,
+              danger: true,
+              onConfirm: doClearAll,
+              onCancel: function () {}
+            });
+            return;
+          }
+          if (typeof window !== 'undefined' && typeof window.globalShowConfirmDialog === 'function') {
+            window.globalShowConfirmDialog(clearTitle, clearMsg, clearConfirm, clearCancel, doClearAll);
+            return;
+          }
+        } catch (_) { /* a dialog that cannot open must not be a dead press */ }
+        doClearAll();
         return;
       }
 
@@ -12123,8 +12179,8 @@ function mountGearPackWidget(slotEl, props) {
       // The divider under the options and the two switches. A switch is a
       // BUTTON with role=switch (native semantics would be a checkbox, but the
       // popover has no form around it and the row is the label + the track).
-      '.gp-strat-sep { height:1px; margin:6px 2px; background:rgba(255,255,255,0.12); } ' +
-      '.gp-strat-switch { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; margin:0; padding:4px 4px; border:0; background:transparent; color:var(--text-primary,#f8fafc); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
+      '.gp-strat-sep { height:1px; margin:3px 2px; background:rgba(255,255,255,0.12); } ' +
+      '.gp-strat-switch { display:flex; align-items:center; justify-content:space-between; gap:10px; width:100%; min-height:44px; margin:0; padding:2px 4px; border:0; background:transparent; color:var(--text-primary,#f8fafc); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
       '.gp-strat-switch:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; border-radius:8px; } ' +
       '.gp-strat-switch-lbl { flex:1 1 auto; min-width:0; } ' +
       '.gp-strat-switch-track { position:relative; flex:0 0 auto; width:34px; height:20px; border-radius:999px; background:rgba(148,163,184,0.35); border:1px solid rgba(255,255,255,0.18); transition:background 0.15s ease, border-color 0.15s ease; } ' +
@@ -12132,7 +12188,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-switch.is-on .gp-strat-switch-track { background:rgba(168,85,247,0.75); border-color:rgba(192,132,252,0.9); } ' +
       '.gp-strat-switch.is-on .gp-strat-switch-knob { transform:translateX(16px); } ' +
       '@media (prefers-reduced-motion: reduce) { .gp-strat-switch-track, .gp-strat-switch-knob { transition:none; } } ' +
-      '.gp-strat-reset { display:flex; align-items:center; width:100%; min-height:44px; margin:0; padding:4px 4px; border:0; border-radius:8px; background:transparent; color:var(--critical,#f87171); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
+      '.gp-strat-reset { display:flex; align-items:center; width:100%; min-height:44px; margin:0; padding:2px 4px; border:0; border-radius:8px; background:transparent; color:var(--critical,#f87171); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
       '.gp-strat-reset:hover { background:rgba(248,113,113,0.08); } ' +
       '.gp-strat-reset:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '[data-gp-em-advice][hidden] { display:none; } ' +
@@ -12490,7 +12546,13 @@ function mountGearPackWidget(slotEl, props) {
       // rhythm plus a single-line weight row removes most of the leftover height:
       // the whole menu is ~2/3 of what it was, with no copy dropped that a reader
       // acts on.
-      '.gp-strat-pop { --gp-strat-ico:20px; --gp-strat-pad:8px; --gp-strat-gap:8px; position:absolute; top:calc(100% + 8px); left:0; z-index:61; width:min(480px, calc(100vw - 40px)); max-height:min(72vh, 560px); overflow:auto; padding:var(--gp-strat-pad); border-radius:12px; background:radial-gradient(120% 90% at 10% 0%,rgba(125,211,252,0.10),transparent 58%),linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 24px 56px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.06); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
+      // TIGHTENED AS ONE MENU (user request 2026-11-30: "tighten the whole
+      // menu"). The 8px frame/gutters and the 8px icon gap were sized for the
+      // old three-card layout; at 6px the frame, the dividers and the footnote
+      // stop stacking a frame's worth of air around every section, while the
+      // option rows keep their readable type scale and the 44px controls keep
+      // their target. Nothing is scaled down in type or punctuation.
+      '.gp-strat-pop { --gp-strat-ico:20px; --gp-strat-pad:6px; --gp-strat-gap:6px; position:absolute; top:calc(100% + 8px); left:0; z-index:61; width:min(480px, calc(100vw - 40px)); max-height:min(72vh, 560px); overflow:auto; padding:var(--gp-strat-pad); border-radius:12px; background:radial-gradient(120% 90% at 10% 0%,rgba(125,211,252,0.10),transparent 58%),linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 24px 56px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.06); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
       // The option rows transition their surface, so reduced motion turns that
       // off as well. Stated HERE and not at the end of the block on purpose: the
       // suite reads the LAST `.gp-strat-radio { … }` rule to prove the icon + body
@@ -12501,7 +12563,7 @@ function mountGearPackWidget(slotEl, props) {
       // <h2>, and the UA sheet gives every h2 a block margin. The global reset
       // zeroes form controls only, so without this the heading pushes the first
       // radio down by ~0.83em.
-      '.gp-strat-pop-h { margin:0; display:flex; align-items:center; gap:7px; font-size:10px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; color:var(--gp-strat-fg-dim); padding:0 2px 6px; } ' +
+      '.gp-strat-pop-h { margin:0; display:flex; align-items:center; gap:6px; font-size:10px; font-weight:800; letter-spacing:0.8px; text-transform:uppercase; color:var(--gp-strat-fg-dim); padding:0 2px 4px; } ' +
       // The accent tick beside the heading: the panel's one bit of chrome, and it
       // costs no copy (nothing to translate) while giving the three cards a
       // visible top edge to belong to.
@@ -12519,7 +12581,7 @@ function mountGearPackWidget(slotEl, props) {
       // empty card under its hint. Each option is now only as tall as what it
       // says: `auto` still gives three aligned cards, and the popover loses the
       // surplus it was carrying.
-      '.gp-strat-group { display:grid; grid-auto-rows:auto; gap:3px; } ' +
+      '.gp-strat-group { display:grid; grid-auto-rows:auto; gap:2px; } ' +
       '.gp-strat-radio { display:flex; flex-direction:column; align-items:flex-start; gap:2px; width:100%; margin:0; padding:6px var(--gp-strat-pad); text-align:left; cursor:pointer; font-family:inherit; color:inherit; border-radius:10px; background:rgba(255,255,255,0.035); border:1px solid rgba(255,255,255,0.07); transition:background .15s ease, border-color .15s ease, box-shadow .15s ease; } ' +
       '.gp-strat-radio:hover { background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.15); } ' +
       '.gp-strat-radio:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
@@ -12574,7 +12636,7 @@ function mountGearPackWidget(slotEl, props) {
       // row ~20px of height for two short numbers. They are flex items now, so
       // they sit on a single row — the badge first, the rest beside it — and a
       // row that still cannot fit wraps as one line rather than as three.
-      '.gp-strat-radio-wt { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:2px; font-size:10px; font-weight:750; line-height:1.3; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; font-feature-settings:\'tnum\' on; } ' +
+      '.gp-strat-radio-wt { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:1px; font-size:10px; font-weight:750; line-height:1.3; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; font-feature-settings:\'tnum\' on; } ' +
       '.gp-strat-radio.is-active .gp-strat-radio-wt { color:#bae6fd; } ' +
       // The net delta is the row's headline number, so it is a tinted badge on
       // its own line: amber when the list is HEAVIER than the pack on screen,
@@ -12583,7 +12645,7 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-wt-rest { display:inline; font-size:10px; font-weight:650; line-height:1.35; color:var(--gp-strat-fg-dim); font-variant-numeric:tabular-nums; } ' +
       // Separated by a hairline so the caveat reads as the panel's footer rather
       // than as a fourth, dimmer option.
-      '.gp-strat-note { margin:5px 2px 0; padding-top:5px; border-top:1px solid rgba(255,255,255,0.08); font-size:10px; line-height:1.4; color:var(--gp-strat-fg-dim); } ' +
+      '.gp-strat-note { margin:3px 2px 0; padding-top:3px; border-top:1px solid rgba(255,255,255,0.08); font-size:10px; line-height:1.35; color:var(--gp-strat-fg-dim); } ' +
       '@media (max-width:400px) { .gp-strat-pop { width:calc(100vw - 32px); } } ' +
       '@media (prefers-reduced-motion:reduce) { .gp-strat-pop { transition:none!important; } } ' +
       // width:auto + margin:0 + flex:0 0 auto + white-space:nowrap neutralize
