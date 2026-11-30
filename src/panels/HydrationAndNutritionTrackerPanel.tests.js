@@ -5052,6 +5052,77 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
   });
 
   // ── The carried section: its switch, its warnings, what "all" covers ─────
+  tester.group('a simulator’s plan rows never reach the gear checklist', (t) => {
+    // User report 2026-11-30: a real trip's checklist came back carrying the
+    // DASHBOARD's dialled what-if — Water Carry 7.8 L, Electrolyte Tabs x16, Pet
+    // Water 0.1 L — handed over by `syncPlanRows` while the pack was NOT locked.
+    // The simulator's plan is `_simScenario()`; the mount handed it over because
+    // `stepped` reads the SANDBOX adjust bucket on a surface with no trip, so a
+    // MERELY OPENING dashboard was enough. The pack's lock says nothing about
+    // where a figure came from, so it cannot be the guard.
+    const ROWS = [
+      { name: 'Water Carry 7.8L', item: 'Water Carry', weight: 7800, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Electrolyte Tabs x16', item: 'Electrolyte Tabs', weight: 80, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'electrolytes' },
+      { name: 'Pet Water 0.1L', item: 'Pet Water', weight: 100, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'petWater' },
+    ];
+    const synced = [];
+    const added = [];
+    const bridge = Object.assign(function packProgress() { return { total: 0, packed: 0 }; }, {
+      addMealRow(row) { added.push(row && row.name); return { changed: true }; },
+      hasRow() { return false; },
+      carriedRowFor() { return null; },
+      planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
+      setPlanMode(next) { return next; },
+      syncPlanRows(rows) { synced.push(rows); return { changed: true }; },
+    });
+    // The sandbox's OWN stepped bucket, seeded exactly as a dashboard step
+    // leaves it — this is what made the mount think it had amounts to hand over.
+    const { api } = loadPanel({
+      storage: withTrip({
+        td_hnp_plan_adjust: JSON.stringify({ 'sandbox:current': { water: 7.8, tabs: 16 } }),
+      }),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+        globalIsPluginEnabled() { return true; },
+        globalShellMode: { currentMode: 'dashboard' },
+        gearPackChecklistProgress: bridge,
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    t.assert(synced.length === 0,
+      'the dashboard hands the checklist no plan rows (got ' + synced.length + ' sync call(s): '
+        + JSON.stringify((synced[0] || []).map((r) => r && r.name)) + ')');
+    t.assert(added.length === 0,
+      'and adds none row by row (got ' + JSON.stringify(added) + ')');
+
+    // The rule is the SURFACE, not the write: a trip with the same rows still
+    // hands its own plan over (otherwise this fix would be "the sync is gone").
+    const tripSynced = [];
+    const trip = loadPanel({
+      storage: withTrip({ td_hnp_plan_adjust: JSON.stringify({ hike: { water: 1.2 } }) }),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return ROWS; } }),
+        globalIsPluginEnabled() { return true; },
+        globalShellMode: { currentMode: 'deployed' },
+        gearPackChecklistProgress: Object.assign(function packProgress() { return { total: 0, packed: 0 }; }, {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return false; },
+          carriedRowFor() { return null; },
+          planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
+          setPlanMode(next) { return next; },
+          syncPlanRows(rows) { tripSynced.push(rows); return { changed: true }; },
+        }),
+      },
+    });
+    const tripSlot = mkSlot();
+    trip.api.mount(tripSlot);
+    t.assert(tripSynced.length >= 1,
+      'while a trip still reconciles its plan rows (got ' + tripSynced.length + ' call(s))');
+  });
+
   tester.group('the pack switch and the carry warnings live with the rows they describe', (t) => {
     const ROWS = [
       { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
