@@ -9668,17 +9668,26 @@ function mountGearPackWidget(slotEl, props) {
             if ((pcrRow._displayCategory || _catOfItem(pcrRow)) !== packCat) continue;
             packCatRecs.push(pcrRow);
           }
-          // Use the full pack-row pool for this category, not only the
-          // currently rendered rows. A closet item hidden by the uncovered-role
-          // junk filter (because a missing rec covers the same role) becomes
-          // visible once the rec is packed, but it was never in categorized, so
-          // Pack all would leave it behind and it would pop in as a new
-          // unpacked item on remount.
-          var _packCatAll = (allItems || []).filter(function (pca) {
-            return pca && (pca._displayCategory || _catOfItem(pca)) === packCat;
+          // PACK WHAT THE GROUP SHOWS, AND NOTHING ELSE (user report
+          // 2026-11-30: "pack all should pack ONLY the items added in this
+          // group. in this case 2 items"). This used the category's whole
+          // pool — every trip/closet row filed under the category, including
+          // rows this group is not drawing — so a header reading "2 left"
+          // beside two rows could write a dozen entries into the checklist.
+          // The button sits in a header that counts RENDERED rows, so its
+          // subject is those rows; `categorized[packCat]` is exactly them, and
+          // the recommendation/missing rows the header also counts are
+          // `packCatRecs`.
+          // …and the PLAN's rows are not this group's either: Water Carry and
+          // the tabs are drawn in the plan band (its own "Pack all",
+          // `data-gp-plan-pack`), so a category press that swept them up packed
+          // rows the reader never saw under this header. `categorized` still
+          // holds them (the band reads from it), hence the filter.
+          var _packCatShown = (categorized[packCat] || []).filter(function (pcs) {
+            return pcs && !pcs._derivedHydration && pcs._planSource !== true;
           });
           var categoryResult = gearPackChecklistMutation('category', {
-            items: _packCatAll.length ? _packCatAll : (categorized[packCat] || []),
+            items: _packCatShown,
             recs: packCatRecs,
             category: packCat
           });
