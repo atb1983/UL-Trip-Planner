@@ -98,7 +98,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _getPackExcluded, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _getPackExcluded, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -1927,20 +1927,31 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // the menu deliberately does not re-render the card (that would close the only
   // place the three options can be compared), and a button still naming the old
   // list would describe a press it is not about to make. Manual has nothing to
-  // fill, so its CTA greys out and disables — including when the pack is staged
-  // back to Manual (user request 2026-11-29).
+  // FILL, so it greys out when it is ALREADY the applied list; a STAGED Manual
+  // is still an apply (it puts the card back on the user's own checklist) and
+  // disabling that press was a dead end: the menu showed Manual ticked, the list
+  // still held the applied ultralight recommendations, and the one control that
+  // turns a pick into the pack refused to run (user report 2026-11-30: "I'm using
+  // the manual mode, but you are still apply autofill recommendations").
   function _gpSyncAutofillCta(slotEl, mode) {
     try {
       var btn = (slotEl && slotEl.querySelector) ? slotEl.querySelector('[data-gp-autofill]') : null;
       if (!btn) return;
-      var off = mode === 'manual';
+      var applied = 'manual';
+      try { applied = _gearMode(); } catch (_) { applied = mode; }
+      var off = mode === 'manual' && applied === 'manual';
+      var manualApply = mode === 'manual' && !off;
       var lbl = off ? _tGp('widget.gearpack.autofill.cta', 'Autofill')
-        : (mode === 'ultralight'
-          ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
-          : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)'));
+        : (manualApply
+          ? _tGp('widget.gearpack.autofill.ctaManualApply', 'Apply manual list')
+          : (mode === 'ultralight'
+            ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
+            : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)')));
       var aria = off
         ? _tGp('widget.gearpack.autofill.ctaManualHint', 'Nothing to autofill \u2014 Manual keeps your own list')
-        : lbl;
+        : (manualApply
+          ? _tGp('widget.gearpack.autofill.ctaManualApplyHint', 'Apply the manual list \u2014 your own gear, no recommendations')
+          : lbl);
       var lblEl = (btn.querySelector) ? btn.querySelector('.gp-autofill-btn-lbl') : null;
       if (lblEl) lblEl.textContent = lbl;
       btn.setAttribute('aria-label', aria);
@@ -8474,15 +8485,24 @@ function mountGearPackWidget(slotEl, props) {
     // applied mode would name a list the button is not about to use the moment a
     // tick re-mounts the card mid-choice.
     var afTargetMode = _gpStagedStrategy || currentStrategy;
-    var afCtaOff = afTargetMode === 'manual';
+    // Manual ALREADY applied has no list to fill. Manual merely STAGED is an
+    // apply like any other — the press drops back to the user's own checklist —
+    // so it keeps its button (see `_gpSyncAutofillCta` for the dead end this
+    // fixes).
+    var afCtaOff = afTargetMode === 'manual' && currentStrategy === 'manual';
+    var afManualApply = afTargetMode === 'manual' && !afCtaOff;
     var afCtaLbl = afCtaOff
       ? _tGp('widget.gearpack.autofill.cta', 'Autofill')
-      : (afTargetMode === 'ultralight'
-        ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
-        : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)'));
+      : (afManualApply
+        ? _tGp('widget.gearpack.autofill.ctaManualApply', 'Apply manual list')
+        : (afTargetMode === 'ultralight'
+          ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
+          : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)')));
     var afCtaAria = afCtaOff
       ? _tGp('widget.gearpack.autofill.ctaManualHint', 'Nothing to autofill \u2014 Manual keeps your own list')
-      : afCtaLbl;
+      : (afManualApply
+        ? _tGp('widget.gearpack.autofill.ctaManualApplyHint', 'Apply the manual list \u2014 your own gear, no recommendations')
+        : afCtaLbl);
     var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
     if (stratLocked) stratAria = _tGpFormat('widget.gearpack.strategy.chipLockedAria', 'Pack strategy locked: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1 gp-pc-row1--combined">' +
