@@ -22348,9 +22348,17 @@ function atOpenGearPackDebug() {
     out += '<ul class="at-gear-debug-list">';
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i] || {};
+      var sid = String(r.syncId || '');
+      if (!sid) {
+        var nm = String(r.name || '').toLowerCase();
+        if (/agua para llevar|water carry/.test(nm)) sid = 'hyd:water';
+        else if (/pastillas de electrolitos|electrolyte tabs/.test(nm)) sid = 'hyd:electrolytes';
+        else if (/agua para la mascota|pet water/.test(nm)) sid = 'hyd:petWater';
+        else if (/comida para la mascota|pet food/.test(nm)) sid = 'hyd:petFood';
+      }
       out += '<li class="at-gear-debug-row' + (r.ghost ? ' at-gear-debug-row--ghost' : '') + '">'
         + '<span class="at-gear-debug-name">' + esc(r.name) + '</span>'
-        + (r.syncId ? '<span class="at-gear-debug-tag at-gear-debug-tag--id">' + esc(r.syncId) + '</span>' : '')
+        + (sid ? '<span class="at-gear-debug-tag at-gear-debug-tag--id">' + esc(sid) + '</span>' : '')
         + (r.ghost ? '<span class="at-gear-debug-tag">' + esc(_atT('at.gearDebug.ghost', 'ghost')) + '</span>' : '')
         + '<span class="at-gear-debug-tag ' + (r.ticked ? 'at-gear-debug-tag--on' : 'at-gear-debug-tag--off') + '">'
         + esc(r.ticked ? _atT('at.gearDebug.rowPacked', 'packed') : _atT('at.gearDebug.rowNotPacked', 'not packed'))
