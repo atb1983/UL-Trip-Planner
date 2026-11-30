@@ -2377,6 +2377,17 @@ async function runTests() {
       && late._innerHTML.indexOf('2h') !== -1
       && late._innerHTML.indexOf('tp-wn-warn') !== -1,
       'dialer shows the overdue warning with the elapsed label');
+    // A live reading past the window's end is tinted and says why (user report
+    // 2026-11-30): the sun countdown would otherwise describe today, not the
+    // trip whose planned window has passed.
+    t.assert(/id="tp-metric-sun" class="tp-metric-item is-stale"/.test(late._innerHTML),
+      'an overdue trip tints the sun reading as past the window');
+    t.assert(/id="tp-metric-sun" class="tp-metric-item is-stale"/.test(soon._innerHTML) === false,
+      'a window that is still open does not tint it');
+    // Inside the grace: still past the planned end, so still stale.
+    const justPast = mountActiveWin({ plannedEndMs: Date.now() - 10 * 60000, minsLeft: -10, endingSoon: false, overdue: null });
+    t.assert(/id="tp-metric-sun" class="tp-metric-item is-stale"/.test(justPast._innerHTML),
+      'the sun reading is tinted from the planned end, before the overdue grace');
     // Plenty of window left → the neutral check-in hint (no warning).
     const ok = mountActiveWin({ plannedEndMs: Date.now() + 6 * 3600000, minsLeft: 360, endingSoon: false, overdue: null });
     t.assert(ok._innerHTML.indexOf('Log route check-ins') !== -1,

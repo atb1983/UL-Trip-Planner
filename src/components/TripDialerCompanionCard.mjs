@@ -1249,6 +1249,38 @@ function _renderOnTrailCard(params, phase) {
   var clockTxt = (host && host.clock) ? String(host.clock)
     : (elapsed != null ? _trailDuration(elapsed) : '');
   var retTxt = (host && host.returnLabel) ? String(host.returnLabel) : '';
+  // A RETURN THAT HAS ALREADY HAPPENED IS NOT A PROMISE (user report
+  // 2026-11-30: "if NOW is now later than the trip window (so the return
+  // datetime has passed) we need to indicate it here, perhaps using some
+  // tint"). The planned return keeps its clock — it is the plan — but the row
+  // is tinted and says the window is over, from the ONE overdue seam
+  // (`atTripWindowEndInfo`: planned end + the app's fixed grace). No seam → no
+  // claim: a card that cannot date the window stays neutral rather than
+  // guessing from its own clock.
+  var windowPast = false;
+  var windowAgo = '';
+  try {
+    if (typeof window !== 'undefined') {
+      if (typeof window.atTripWindowEndInfo === 'function') {
+        var winEnd = window.atTripWindowEndInfo();
+        // PAST THE PLANNED END, not the app's 60-minute grace: the grace delays
+        // the "overdue" banner, it does not make a passed return clock true.
+        windowPast = !!(winEnd && (winEnd.overdue
+          || (typeof winEnd.minsLeft === 'number' && winEnd.minsLeft < 0)));
+        if (winEnd && winEnd.overdue && winEnd.overdue.label) windowAgo = String(winEnd.overdue.label);
+      } else if (typeof window.atDeriveTripOverdue === 'function') {
+        var od = window.atDeriveTripOverdue();
+        windowPast = !!od;
+        if (od && od.label) windowAgo = String(od.label);
+      }
+    }
+  } catch (_) { windowPast = false; windowAgo = ''; }
+  var windowOverHtml = windowPast
+    ? ' · <span class="br-ot-back-past">' + _tdccEsc(windowAgo
+      ? _tdccT('dashboard.widget.tripDialerCompanion.trailWindowOver',
+        'window over · {ago} past', { ago: windowAgo })
+      : _tdccT('dashboard.widget.tripDialerCompanion.trailWindowPast', 'window over')) + '</span>'
+    : '';
   // The projection rides the SAME row as the plan it is measured against:
   // "Back by 08:00 · proj. 15:34 (+24 min)". Under the dead band the delta is
   // omitted — schedule noise is not news (§3.9).
@@ -1284,7 +1316,7 @@ function _renderOnTrailCard(params, phase) {
     +   '<div class="br-ot-body">'
     +     '<div class="br-ot-top">'
     +       (clockTxt ? '<div class="br-ot-clock" id="atf-status-big"><span aria-hidden="true" style="color:#94a3b8">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgClock || '') + '</span> ' + _tdccEsc(clockTxt) + '</div>' : '')
-    +       (retTxt ? '<div class="br-ot-back"><span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailBackBy', 'Back by', {})) + '</span> <b>' + _tdccEsc(retTxt) + '</b>' + projHtml + '</div>' : '')
+    +       (retTxt ? '<div class="br-ot-back' + (windowPast ? ' is-past' : '') + '"><span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailBackBy', 'Back by', {})) + '</span> <b>' + _tdccEsc(retTxt) + '</b>' + projHtml + windowOverHtml + '</div>' : '')
     +     '</div>'
     +     progressHtml
     +     nextRowHtml

@@ -316,6 +316,10 @@ var TP_CSS = ''
   // Telemetry Metrics Strip
   + '.tp-metrics{display:flex;align-items:center;justify-content:space-between;gap:6px;background:rgba(255,255,255,0.02);border:1px solid var(--border-subtle,rgba(255,255,255,0.06));border-radius:var(--radius-sm,8px);padding:4px 8px}'
   + '.tp-metric-item{font-size:10.5px;color:var(--text-secondary,#cbd5e1);display:flex;align-items:center;gap:4px;min-width:0}'
+  // A reading the trip's window no longer covers (overdue): tinted like every
+  // other warning, so a live countdown past the planned end cannot read as a
+  // fact about the trip (user report 2026-11-30).
+  + '.tp-metric-item.is-stale,.tp-metric-item.is-stale strong{color:var(--warning,#f59e0b)}'
   + '.tp-metric-item > span[aria-hidden="true"]{display:inline-flex;align-items:center;justify-content:center;line-height:1;flex-shrink:0}'
   + '.tp-metric-item .ul-ico-svg{display:block}'
   + '.tp-metric-item strong{font-family:var(--font-display,"Sora",sans-serif);font-size:11.5px;font-weight:800;color:var(--text-primary,#f8fafc)}'
@@ -5852,6 +5856,30 @@ function mountTripDialerWidget(slotEl, props) {
     // a fabricated pace/sun/water reading).
     var sunState = readSunState(wData, locale);
     var sunTxt = sunState.txt;
+    // THE TRIP'S DAY IS OVER, SO IS THIS READING (user report 2026-11-30: the
+    // same "NOW is later than the trip window" indication as the on-trail
+    // card's return row). A countdown to the next sunrise is about today, not
+    // about a trip whose planned window has passed. The seam is the ONE overdue
+    // rule (planned end + grace); with no seam the cell makes no claim.
+    var sunWindowOver = false;
+    try {
+      if (typeof window !== 'undefined') {
+        if (typeof window.atTripWindowEndInfo === 'function') {
+          var _sunWin = window.atTripWindowEndInfo();
+          // PAST THE PLANNED END, not the grace: the reading stopped describing
+          // the trip the moment its window closed.
+          sunWindowOver = !!(_sunWin && (_sunWin.overdue
+            || (typeof _sunWin.minsLeft === 'number' && _sunWin.minsLeft < 0)));
+        } else if (typeof window.atDeriveTripOverdue === 'function') {
+          sunWindowOver = !!window.atDeriveTripOverdue();
+        }
+      }
+    } catch (_) { sunWindowOver = false; }
+    var sunTitle = sunState.title;
+    if (sunWindowOver) {
+      sunTitle += ' · ' + _t(locale, 'dashboard.widget.tripDialer.sunWindowOver',
+        'Trip window has passed — this reading is no longer the trip\u2019s day.');
+    }
     var scen = readHydrationResult(draft);
     var waterTxt = (!scen || typeof scen.totalWater !== 'number' || !(scen.totalWater > 0)) ? '—' : (Math.round(scen.totalWater * 10) / 10) + 'L';
     // THE LIVE ROW STATES THE HYDRATION PLAN (user request 2026-11-21): water as
@@ -5990,7 +6018,7 @@ function mountTripDialerWidget(slotEl, props) {
       // THE WEATHER CELL IS A DOOR TOO (user request 2026-11-21: "for the
       // weather do the same") — same affordance as water in the same row, and it
       // opens the Forecast surface through this widget's own conditions row.
-      + (isPluginEnabled('weather') ? '<button type="button" id="tp-metric-sun" class="tp-metric-item" title="' + _esc(sunState.title) + '" aria-label="' + _esc(sunState.title) + ' · ' + _esc(_t(locale, 'dashboard.widget.tripDialer.sunDoorAria', 'open the weather forecast')) + '"><span aria-hidden="true">' + _tpSunStateIconSvg(sunState) + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></button>' : '')
+      + (isPluginEnabled('weather') ? '<button type="button" id="tp-metric-sun" class="tp-metric-item' + (sunWindowOver ? ' is-stale' : '') + '" title="' + _esc(sunTitle) + '" aria-label="' + _esc(sunTitle) + ' · ' + _esc(_t(locale, 'dashboard.widget.tripDialer.sunDoorAria', 'open the weather forecast')) + '"><span aria-hidden="true">' + _tpSunStateIconSvg(sunState) + '</span> <strong data-bind="tp-sun">' + _esc(sunTxt) + '</strong></button>' : '')
       + '</div>'
       + resupplyRowHtml
       + breakBarHtml
