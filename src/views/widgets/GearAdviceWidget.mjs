@@ -1770,6 +1770,8 @@ function _gpaBodyHtml(m) {
   // scan yields no block there is nothing to contradict, and the completion is
   // the card's only remaining sentence.
   var allAdded = _allAddedHtml(m, { primary: !deltaApplies, haveSwaps: !!swaps });
+  // Set by the empty-pack branch below when it deliberately has nothing to say.
+  var silentEmpty = false;
   if (packed <= 0) {
     // The empty state is its OWN copy, not the hero's count restated: the card
     // must never repeat "1/16 packed" (plan §5). With starter chips the copy has
@@ -1790,11 +1792,15 @@ function _gpaBodyHtml(m) {
     // almost nothing in my gear checklist added"): the engine has no rows to add
     // because the checklist ALREADY answers this trip. The plain empty state is
     // kept when there is nothing to describe and nothing to pack.
-    body = m.needsForecast ? _forecastNeededHtml() : (starters || ('<div class="gpa-empty">'
-      + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.emptyTitle', 'Nothing packed yet')) + '</div>'
-      + '<p class="gpa-note">' + _esc(_t('widget.gearPack.advice.emptyHint',
-        'The pack advice shows once you add gear to this trip.')) + '</p>'
-      + '</div>'));
+    // NOTHING PACKED AND NOTHING TO ADD: THE CARD SAYS NOTHING (user request
+    // 2026-11-30: hide "Nothing packed yet — the pack advice shows once you add
+    // gear to this trip"). That sentence restated the state the reader is
+    // looking at and advertised a card they were already in, so the body is
+    // left empty in this one branch and the card renders as its head alone
+    // (see `buildGearPackAdviceHtml`). A GATED pack still names the missing
+    // forecast, because that IS something the reader can act on.
+    body = m.needsForecast ? _forecastNeededHtml() : (starters || '');
+    if (!body) silentEmpty = true;
     // …and the SWAPS. This branch rendered the starters and stopped, so a pack
     // whose rows are all still UNTICKED showed no swap at all — the advice
     // appeared only after the first tick (user report: "it should detect that I
@@ -1898,7 +1904,7 @@ function _gpaBodyHtml(m) {
   // head still painted "Pack advice", so the card rendered as a title over an
   // empty box (user report: "we need an empty state here"). The quiet state
   // says the one true thing instead: there is nothing to advise right now.
-  if (!out) {
+  if (!out && !silentEmpty) {
     out = '<div class="gpa-empty">'
       + '<div class="gpa-empty-t">' + _esc(_t('widget.gearPack.advice.quietTitle',
         'Nothing to advise right now')) + '</div>'
@@ -1911,8 +1917,12 @@ function _gpaBodyHtml(m) {
 
 function buildGearPackAdviceHtml(model) {
   var m = model || gearPackAdviceModel();
+  // No body markup when there is no body: the empty-pack branch deliberately
+  // says nothing, and an empty `.gpa-body` would only reintroduce the box the
+  // copy was removed from (user request 2026-11-30).
+  var body = _gpaBodyHtml(m);
   return '<div class="gc-card gpa-card" data-gp-advice-card>' + _gpaHeadHtml(m)
-    + '<div class="gpa-body">' + _gpaBodyHtml(m) + '</div></div>';
+    + (body ? '<div class="gpa-body">' + body + '</div>' : '') + '</div>';
 }
 
 /**
