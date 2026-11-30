@@ -60,6 +60,34 @@ globalThis.window = {
   memory.td_locale = 'es';
   assert.strictEqual(mealPlanRows({})[0].name, 'Avena', 'the row follows the one persisted locale');
 
+  // A TRIP NEVER QUOTES THE SIMULATOR (user report 2026-11-30: a created trip's
+  // checklist was "pre filled with dashboard hydration and nutrition mock meals
+  // and water values"). The shell's mode can still say 'dashboard' on the first
+  // paint of a created trip, and the pack then listed `sim:current`'s picks. A
+  // caller that knows it is painting a trip asks for the TRIP key.
+  memory.td_locale = 'en';
+  const asked = [];
+  window.MealLibrary = {
+    DASHBOARD_TRIP_KEY: 'sim:current',
+    surfaceTripKey() { return 'sim:current'; },
+    mealTripKey() { return 'fp:Sierra|Whitney|2026-08-01'; },
+    getSelection(key) {
+      asked.push(key);
+      return key === 'sim:current' ? { oats: 3 } : { bar: 2 };
+    },
+    listLibrary() { return library; },
+  };
+  assert.deepStrictEqual(mealPlanRows({}, { trip: true }).map((r) => r.name), ['Trail bar'],
+    'a trip\u2019s pack reads the trip\u2019s own picks');
+  assert.strictEqual(asked[asked.length - 1], 'fp:Sierra|Whitney|2026-08-01',
+    'and asks for the trip key, not the simulator\u2019s bucket');
+
+  // …and the simulator's bucket is refused even when the surface key is all it
+  // could answer (no trip identity to fall back to).
+  window.MealLibrary.mealTripKey = () => '';
+  assert.deepStrictEqual(mealPlanRows({}, { trip: true }), [],
+    'a trip\u2019s pack never lists the simulator\u2019s demo meals');
+
   console.log('MealPlanBrief meal rows: all assertions passed');
 })().catch((err) => {
   console.error(err);

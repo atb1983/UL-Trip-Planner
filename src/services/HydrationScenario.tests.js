@@ -2544,6 +2544,22 @@ function loadDashboardSandbox(store, extraWindow) {
   assert(Math.abs(designAgain.humanWater - design.humanWater) < 0.01,
     'no trip evidence keeps the roster answer (got ' + designAgain.humanWater + ')');
 
+  // A SHELL THAT STILL SAYS 'dashboard' DOES NOT UN-START THE TRIP (user report
+  // 2026-11-30: a freshly created trip's checklist was "pre filled with
+  // dashboard hydration and nutrition mock meals and water values", and opening
+  // the planner "fixed" it). The live mode is written by the mount that paints
+  // the trip, so the trip's first paint could read 'dashboard' while the deploy
+  // stamp already said otherwise — and the roster was priced into the bag.
+  store.setItem('mission_deployed_at', String(Date.now()));
+  win.globalShellMode = { currentMode: 'dashboard' };
+  assert(sb.tripRunning() === true,
+    'a live dashboard mode does not un-start a deployed trip');
+  const firstPaint = priced();
+  assert(firstPaint.humanWater < design.humanWater / 2,
+    'so a created trip\u2019s first paint is not priced with the roster (got '
+      + firstPaint.humanWater + ' vs ' + design.humanWater + ')');
+  win.globalShellMode = null;
+
   // A party the draft DOES state still wins.
   store.setItem('mission_deployed_at', String(Date.now()));
   const chosen = sb.calculateScenario(sb.tripDraftScenario(Object.assign({}, draft, { crew: 'exp-1,prt-1' })));

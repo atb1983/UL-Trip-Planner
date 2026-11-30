@@ -2168,9 +2168,17 @@ function tripRunning(store) {
   } catch (_) { /* no confirm state → the surface answers below */ }
   try {
     var w = (typeof window !== 'undefined') ? window : null;
-    if (w && w.globalShellMode && w.globalShellMode.currentMode) {
-      return w.globalShellMode.currentMode === 'deployed';
-    }
+    // A SHELL THAT STILL SAYS 'dashboard' DOES NOT UN-START THE TRIP (user
+    // report 2026-11-30: a freshly created trip's checklist was "pre filled
+    // with dashboard hydration and nutrition mock meals and water values", and
+    // opening the planner — which writes the shell's mode — "fixed" it). The
+    // live mode is written by the mount that paints the trip, so the trip's
+    // first paint could read 'dashboard' while the deploy stamp and the
+    // persisted mode already said otherwise; this branch then answered "no
+    // trip" and priced the ROSTER's water into a bag that was already packed.
+    // The durable evidence below outlives that gap, so the mode only SHORTENS
+    // the answer when it says a trip is running — it never overrules the stamp.
+    if (w && w.globalShellMode && w.globalShellMode.currentMode === 'deployed') return true;
     var st = store || (w && w.localStorage) || null;
     if (st) {
       var raw = st.getItem('mission_deployed_at');
