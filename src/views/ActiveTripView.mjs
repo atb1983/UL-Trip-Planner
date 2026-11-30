@@ -11937,7 +11937,29 @@ function atPatchTimelineClock() {
         if (lbl && lbl.indexOf(missedWord) !== 0) row.setAttribute('aria-label', missedWord + ' \u00B7 ' + lbl);
       } catch (_) {}
     }
-    return rows.length;
+    // Keep the "You are here" marker current without rebuilding the timeline.
+    var nowEl = (typeof document !== 'undefined' && document.getElementById)
+      ? document.getElementById('at-tl-now') : null;
+    var nowCount = 0;
+    if (nowEl) {
+      nowCount = 1;
+      try {
+        var nowStamp = atTimelineWhen(nowMs);
+        if (nowStamp) {
+          var timeEl = nowEl.querySelector ? nowEl.querySelector('.at-tl-now-time') : null;
+          if (timeEl) timeEl.textContent = nowStamp;
+          var aria = String(nowEl.getAttribute ? (nowEl.getAttribute('aria-label') || '') : '');
+          if (aria) {
+            var behindNow = /is-behind/.test(String(nowEl.className || ''));
+            var nextAria = behindNow
+              ? _atT('at.timeline.paceAriaBehind', 'Now · {when} — behind schedule', { when: nowStamp })
+              : _atT('at.timeline.paceAria', 'Now · {when} — pace check', { when: nowStamp });
+            nowEl.setAttribute('aria-label', nextAria);
+          }
+        }
+      } catch (_) { /* never throw out of a timer */ }
+    }
+    return rows.length + nowCount;
   } catch (_) { return 0; }
 }
 
