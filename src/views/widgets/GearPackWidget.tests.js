@@ -5389,6 +5389,45 @@ async function runTests() {
       'a pack with no ticks is filled without a question (got ' + empty.dialogs.length + ')');
   });
 
+  await tester.group('Restablecer checklist clears the pack its own popover is rendered from', (t) => {
+    // User report 2026-11-30: the button in the strategy popover did nothing.
+    // The contract it states is the TRIP's pack, not the mode and not the
+    // server copy: clearing the checklist, the used-state and the trip stamp
+    // is what makes the rows the popover sits beside come back unpacked.
+    const gear = [
+      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+    ];
+    const sb = buildSandbox({ gear: gear, storage: {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
+      'td_gear_used_state': JSON.stringify({ 'Puffy Jacket': true }),
+      'td_gear_checklist_trip': 'Sierra|2026-11-01',
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(/data-gp-reset-checklist/.test(String(slot._innerHTML)),
+      'precondition: the popover ships the reset control');
+    slot._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-reset-checklist]' ? { getAttribute: () => '1' } : null) },
+    });
+    t.assert(sb.storage['td_gear_checklist'] === '{}',
+      'the press empties the checklist (got ' + sb.storage['td_gear_checklist'] + ')');
+    t.assert(!('td_gear_used_state' in sb.storage),
+      'and the \u201cused on this trip\u201d claims go with an empty bag');
+    t.assert(!('td_gear_checklist_trip' in sb.storage),
+      'and the pack belongs to no trip any more, so the next one can stamp it');
+    const after = String(slot._innerHTML);
+    t.assert(/id="gp-strat-pop"[^>]*hidden/.test(after),
+      'and the press dismisses the menu it was pressed in');
+    t.assert(!/aria-checked="true"[^>]*data-gp-cb=""/.test(after),
+      'and the re-render shows no ticked row');
+  });
+
   await tester.group('a staged strategy pick is persisted when the autofill bar applies it', (t) => {
     // User request 2026-11-25: "persist selected option". With auto-apply OFF
     // the radio is STAGED, and the bar's press applied the list without ever

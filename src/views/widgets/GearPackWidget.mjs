@@ -9046,12 +9046,40 @@ function mountGearPackWidget(slotEl, props) {
       var resetChecklistBtn = e.target.closest('[data-gp-reset-checklist]');
       if (resetChecklistBtn) {
         if (e.stopPropagation) e.stopPropagation();
-        var resetScope = (typeof gearPackIsSimulatorSurface === 'function' && gearPackIsSimulatorSurface()) ? 'simulator' : 'trip';
-        try { _resetTripPack(resetScope); } catch (_) {}
+        if (e.preventDefault) e.preventDefault();
+        // CLOSE FIRST. The press used to reset and only then dismiss, so a
+        // failure inside the reset was both swallowed (the `try` had an empty
+        // catch) and invisible: the menu stayed open over an unchanged list and
+        // the button read as inert (user report 2026-11-30: "Restablecer
+        // checklist doesn't work"). Dismissing first means the answer is always
+        // visible, and the outcome is now stated instead of assumed.
         _closeStrategyPop(slotEl, false);
-        try { mountGearPackWidget(slotEl, props); } catch (_) {}
+        var resetScope = (typeof gearPackIsSimulatorSurface === 'function' && gearPackIsSimulatorSurface()) ? 'simulator' : 'trip';
+        var resetOk = true;
+        try { _resetTripPack(resetScope); } catch (_) { resetOk = false; }
+        // Repaint from the keys that were just emptied. A failed mount must not
+        // leave the OLD ticks on screen while storage is empty — that mismatch
+        // is what reads as "the reset did nothing".
+        try { mountGearPackWidget(slotEl, props); } catch (_) {
+          try {
+            if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function' && window.dispatchEvent) {
+              window.dispatchEvent(new window.CustomEvent('td:gear-closet-changed'));
+            }
+          } catch (_e) {}
+        }
         try { _refreshSideWidgets(); } catch (_) {}
         try { _refreshEditModalForSlot(slotEl); } catch (_) {}
+        try {
+          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+            if (resetOk) {
+              window.globalShowToast(_tGp('widget.gearpack.resetDone', 'Checklist cleared'),
+                _tGp('widget.gearpack.resetDoneMsg', 'Every row comes back unpacked — pack what you need again.'));
+            } else {
+              window.globalShowToast(_tGp('widget.gearpack.resetFailed', 'Could not clear the checklist'),
+                _tGp('widget.gearpack.resetFailedMsg', 'Reload the app and try again.'));
+            }
+          }
+        } catch (_) {}
         return;
       }
 
