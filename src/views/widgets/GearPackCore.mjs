@@ -131,6 +131,7 @@
     td_gear_packed_missing: 'td_gear_sim_packed_missing',
     td_gear_plan_rows: 'td_gear_sim_plan_rows',
     td_gear_pack_snapshot: 'td_gear_sim_pack_snapshot',
+    td_gear_pack_excluded: 'td_gear_sim_pack_excluded',
     htfp_pack_mode: 'td_gear_sim_pack_mode'
   };
 
@@ -1582,6 +1583,7 @@ function _ghostRow(name, entry) {
       'td_gear_plan_rows',
       'td_gear_pack_weight_overrides',
       'td_gear_pack_strategy',
+      'td_gear_pack_excluded',
       'htfp_pack_mode'
     ];
     var parts = [];
@@ -3238,6 +3240,9 @@ function _ghostRow(name, entry) {
     // The frozen recommendation conditions belong to the trip that confirmed
     // them: a new trip plans live from its own forecast.
     _gearRemove(REC_LOCK_KEY, scope);
+    // The rows removed from THIS trip go with it: a new trip's list is the
+    // engine's own again (`PACK_EXCLUDED_KEY` above).
+    try { _gearRemove(PACK_EXCLUDED_KEY, scope); _packExcludedCache = { raw: null, value: null }; } catch (_) {}
     _writeGearMap('td_gear_worn_state', {}, scope);
     // The Undo SNAPSHOT is trip-scoped too: it lives in one device-local key
     // (`td_gear_pack_snapshot`), so without this it survived the trip that wrote
@@ -3293,6 +3298,75 @@ function _ghostRow(name, entry) {
   }
   function _setWeightOverrides(map) {
     try { window.localStorage.setItem('td_gear_pack_weight_overrides', JSON.stringify(map)); } catch (_) {}
+  }
+
+  // ── Rows the user REMOVED from this trip's list ──────────────────────────
+  //
+  // `td_gear_pack_excluded` — JSON `{ [name]: true }` (keys are raw names, read
+  // through `_normGearName`).
+  //   Why it exists: the pack's list is RE-DERIVED on every paint from the
+  //   checklist plus the engine's picks over the closet, so a ❌ Remove that
+  //   only cleared the checklist was invisible for a row the engine re-picked
+  //   (user report 2026-11-30: "I cannot remove the item from the gear
+  //   checklist", a ✨ daypack that stayed after every press).
+  //   Owner: `gearPackChecklistMutation('remove')` — the pack's one Remove
+  //   press. Writes are undone by adding or packing the same row again.
+  //   Readers: the pack's row filter and its recommendation list.
+  //   Trip-scoped: `_clearTripScopedPackState` drops it, so a new trip starts
+  //   with nothing removed. Migration: none — the key did not exist before this
+  //   build, and an absent key means "nothing removed". Retiring the feature =
+  //   delete the key (a stale one only hides rows the user removed).
+  var PACK_EXCLUDED_KEY = 'td_gear_pack_excluded';
+  var _packExcludedCache = { raw: null, value: null };
+
+  function _getPackExcluded() {
+    try {
+      var raw = _gearGet(PACK_EXCLUDED_KEY);
+      if (_packExcludedCache.raw === raw && _packExcludedCache.value) {
+        return Object.assign({}, _packExcludedCache.value);
+      }
+      var out = {};
+      var data = raw ? JSON.parse(raw) : null;
+      if (data && typeof data === 'object' && !Array.isArray(data)) {
+        for (var k in data) {
+          if (!Object.prototype.hasOwnProperty.call(data, k)) continue;
+          if (data[k]) out[k] = true;
+        }
+      }
+      _packExcludedCache = { raw: raw, value: out };
+      return Object.assign({}, out);
+    } catch (_) { return {}; }
+  }
+
+  function _setPackExcluded(map) {
+    var out = {};
+    for (var k in (map || {})) {
+      if (Object.prototype.hasOwnProperty.call(map, k) && map[k]) out[k] = true;
+    }
+    _gearSet(PACK_EXCLUDED_KEY, JSON.stringify(out));
+    _packExcludedCache = { raw: JSON.stringify(out), value: out };
+  }
+
+  /** Mark this row as NOT part of this trip (the Remove press). */
+  function _excludePackRow(name) {
+    var key = _normGearName(name);
+    if (!key) return false;
+    var map = _getPackExcluded();
+    if (map[key] === true) return false;
+    map[key] = true;
+    _setPackExcluded(map);
+    return true;
+  }
+
+  /** The row is on the list again (added, packed or restored by Undo). */
+  function _includePackRow(name) {
+    var key = _normGearName(name);
+    if (!key) return false;
+    var map = _getPackExcluded();
+    if (map[key] !== true) return false;
+    delete map[key];
+    _setPackExcluded(map);
+    return true;
   }
 
   // ── Weight override → closet sync (user review: "weight override never
@@ -10087,6 +10161,8 @@ function _scanTripTemps(dayArr, draft) {
     var key = _checklistKeyFor(state, name);
     var setEntry = function (value) {
       if (key) state[key] = value;
+      // PACKING A REMOVED ROW PUTS IT BACK ON THE LIST (`PACK_EXCLUDED_KEY`).
+      if (value === true) { try { _includePackRow(name); } catch (_) {} }
       result.changed = true;
     };
     var removeEntry = function () {
@@ -10109,6 +10185,9 @@ function _scanTripTemps(dayArr, draft) {
 
     if (action === 'add') {
       if (!name) return result;
+      // Adding a row is the user saying they DO want it on this trip: the
+      // removal record goes with the press (`PACK_EXCLUDED_KEY`).
+      try { if (_includePackRow(name)) result.changed = true; } catch (_) {}
       // The caller's sub is reduced to the taxonomy's BARE token here, and the
       // `Category>Sub` pair is composed only where a stored FILING is written —
       // see `_subFull`. Two callers disagreed about the shape and both were
@@ -10697,6 +10776,10 @@ function _scanTripTemps(dayArr, draft) {
       for (var ui = 0; ui < plan.length; ui++) if (plan[ui]) plan[ui].packed = false;
     } else if (action === 'remove') {
       if (!name) return result;
+      // …AND IT STAYS REMOVED (see `PACK_EXCLUDED_KEY`): the list is re-derived
+      // from the closet on the next paint, so clearing the checklist alone put
+      // an engine-picked row straight back.
+      if (_excludePackRow(name)) result.changed = true;
       removeEntry();
       for (var ri = 0; ri < plan.length; ri++) {
         var rItem = plan[ri] || {};
@@ -10917,4 +11000,4 @@ try {
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
 export { packCapacityL, gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, gearPackListGeneration, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode,    gearPackPlanSyncState,
-    gearPackVisibleRecommendations, gearPackOnePerSub, gearPackChecklistProgress, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackRowFit, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };
+    gearPackVisibleRecommendations, gearPackOnePerSub, gearPackChecklistProgress, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getPackExcluded, _excludePackRow, _includePackRow, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackRowFit, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };

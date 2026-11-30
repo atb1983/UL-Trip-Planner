@@ -16841,6 +16841,51 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'and adds no row this group is not drawing');
   });
 
+  await tester.group('a row the engine picked can be removed, and stays removed', (t) => {
+    // User report 2026-11-30: "I cannot remove the item from the gear
+    // checklist" — a ✨ row (a daypack the engine picked out of the closet)
+    // came back after every ❌ because the list is re-derived from the closet on
+    // each paint and the press only cleared a checklist entry the row never had.
+    // The removal is a TRIP decision now (`td_gear_pack_excluded`), and adding or
+    // packing the row is what lifts it.
+    const CLOSET = [
+      { name: 'Test Hoody', category: 'Clothing', subcategory: 'Active Layer', weight: 180, bestForTemp: 'any', bestForActivity: 'any' },
+    ];
+    const mount = (storage) => {
+      const sb = buildSandbox({ gear: [], storage: Object.assign({
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_closet': JSON.stringify(CLOSET),
+        'td_gear_checklist': JSON.stringify({}),
+      }, TRIP_WEATHER, storage || {}) });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb: sb, slot: slot };
+    };
+    const first = mount();
+    t.assert(first.slot._innerHTML.indexOf('data-gp-item="Test Hoody"') !== -1,
+      'PRECONDITION: the engine lists the closet row it picked (rows: '
+        + (first.slot._innerHTML.match(/data-gp-item="[^"]*"/g) || []).join(',') + ')');
+    first.slot._card.fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-delete]' ? { getAttribute: () => 'Test Hoody' } : null) },
+    });
+    t.assert(first.slot._innerHTML.indexOf('data-gp-item="Test Hoody"') === -1,
+      'the press takes the row OFF the list (got '
+        + (first.slot._innerHTML.match(/data-gp-item="[^"]*"/g) || []).join(',') + ')');
+    const excluded = JSON.parse(first.sb.storage['td_gear_pack_excluded'] || '{}');
+    t.assert(excluded[Object.keys(excluded)[0]] === true,
+      'and the trip records the removal (got ' + JSON.stringify(excluded) + ')');
+    // A re-mount is the case that used to undo it.
+    const again = mount({ 'td_gear_pack_excluded': first.sb.storage['td_gear_pack_excluded'] });
+    t.assert(again.slot._innerHTML.indexOf('data-gp-item="Test Hoody"') === -1,
+      'a repaint does not re-derive the row from the closet');
+    // …and the checklist still holds nothing for it: the removal is not a tick.
+    t.assert(!JSON.parse(again.sb.storage['td_gear_checklist'] || '{}')['Test Hoody'],
+      'the removed row is not silently kept as an unticked checklist entry');
+    // The reverse direction (adding the row back lifts the record) is pinned in
+    // GearPackCore.tests, where the mutation seam is callable directly.
+  });
+
   await tester.group('Hydration & Nutrition sync: hover highlight + scenario re-sync events', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
