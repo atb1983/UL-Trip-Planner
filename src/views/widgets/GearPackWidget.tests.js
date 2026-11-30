@@ -5826,6 +5826,25 @@ async function runTests() {
     t.assert(String(offSlot._innerHTML).indexOf('data-gp-autofill-auto="1"') !== -1,
       'and the switch is still offered on the staged list (the user can turn it on)');
 
+    // 4c. TURNING THE SWITCH OFF DISARMS A LIST A CREATION ALREADY ARMED (user
+    //     report 2026-11-30: "I have this off and still you applied the
+    //     recommendations"). The arm is a one-shot spent by the next mount; if
+    //     the user flips the switch off before that mount, the mount must NOT
+    //     spend it.
+    const armedSb = boot({
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({}),
+      'td_gp_autofill_prefs': pref({ auto: true, mode: 'recommended' }),
+    });
+    armedSb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
+    armedSb.storage['td_gp_autofill_prefs'] = pref({ auto: false, mode: 'recommended' });
+    const armedSlot = mountOn(armedSb);
+    t.assert(armedSb.storage['td_gear_pack_strategy'] === 'manual',
+      'the arm is not spent while the switch is off (got '
+        + armedSb.storage['td_gear_pack_strategy'] + ')');
+    t.assert(String(armedSlot._innerHTML).indexOf('data-gp-missing=') === -1,
+      'and no recommendation row is painted');
+
     // 5. …but the user's own Reset does not: nothing re-applies behind a press
     //    that means "start from my own list".
     const resetSb = boot({
