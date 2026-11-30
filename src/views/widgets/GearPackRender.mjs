@@ -2189,9 +2189,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       try { var subTx = _tax(); if (subTx && typeof subTx.subs === 'function') canonSubs = subTx.subs(_catKey(cn)) || []; } catch (_) {}
       var subBuckets = {};
       var flatRows = '';
+      var gcountHtml = '';
+      if (totalDisplayCount === 0) {
+        gcountHtml = '<span class="gp-gcount">0 ' + _gprT('widget.gearpack.items', 'items') + '</span>';
+      } else if (leftCount > 0) {
+        gcountHtml = '<span class="gp-gcount' + ((reqUnpacked > 0 || catPacked === 0) ? ' is-red' : '') + '">' + _gprT('widget.gearpack.leftOnly', '{left} left').replace('{left}', String(leftCount)) + '</span>';
+      }
       html += '<div class="gp-group" data-gp-cat="' + _esc(cn) + '"' + (isCatVisible ? '' : ' style="display:none;"') + '>' +
         '<div class="gp-group-h" data-gp-toggle="' + _esc(cn) + '">' +            '<span class="gp-glabel"><span class="gp-gi">' + _catIcon(cn) + '</span>' + _esc(catLabel) +
-            '<span class="gp-gcount' + (totalDisplayCount > 0 ? (catPacked === totalDisplayCount ? ' is-green' : (reqUnpacked > 0 || catPacked === 0 ? ' is-red' : '')) : '') + '">' + (totalDisplayCount > 0 ? (leftCount > 0 ? _gprT('widget.gearpack.leftOnly','{left} left').replace('{left}', String(leftCount)) : _gprT('widget.gearpack.allPackedGroup','all packed')) : totalDisplayCount + ' ' + _gprT(totalDisplayCount === 1 ? 'widget.gearpack.item' : 'widget.gearpack.items', totalDisplayCount === 1 ? 'item' : 'items')) + '</span></span>' +
+            gcountHtml + '</span>' +
           '<div class="gp-gright">' +
             (totalDisplayCount > 0 ? '<button type="button" class="gp-pack-btn" data-gp-pack-cat="' + _esc(cn) + '">' + '<span aria-hidden="true">' + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path></svg>' + '</span> ' + _esc(_gprT(allDone ? 'widget.gearpack.unpackAll' : 'widget.gearpack.packAll', allDone ? 'Unpack all' : 'Pack all')) + '</button>' : '') +
             // A real button, not `span role="button"` with no tabindex: the audit
