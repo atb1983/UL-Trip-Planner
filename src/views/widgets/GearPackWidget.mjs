@@ -8824,6 +8824,14 @@ function mountGearPackWidget(slotEl, props) {
       + '<button type="button" class="gp-strat-reset" data-gp-reset-checklist="1">'
       + _esc(_tGp('widget.gearpack.resetChecklist', 'Remove all items'))
       + '</button>'
+      // A VISIBLE WAY OUT (user request 2026-11-30: "if tapping on those options
+      // we apply … we need a close or cancel button"). The menu's exits were
+      // Escape and an outside press — neither discoverable on a phone, and both
+      // easy to hit by accident. This button decides nothing.
+      + '<div class="gp-strat-sep" role="separator"></div>'
+      + '<button type="button" class="gp-strat-close" data-gp-strat-close="1">'
+      + _esc(_tGp('widget.gearpack.strategy.close', 'Close'))
+      + '</button>'
       + '</div>'
       + '</div>'
       + '</div>'
@@ -9443,6 +9451,17 @@ function mountGearPackWidget(slotEl, props) {
       var stratTrigger = e.target.closest('[data-gp-strat-menu]');
       if (stratTrigger) {
         _toggleStrategyPop(slotEl);
+        return;
+      }
+
+      // CLOSING IS NOT A CHOICE (see the button's note in the markup). It comes
+      // before the radios so no later branch can claim the press, and it leaves
+      // the applied mode and the staged pick exactly as they were.
+      var stratCloseBtn = e.target.closest('[data-gp-strat-close]');
+      if (stratCloseBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        _closeStrategyPop(slotEl, false);
+        _refocusStrategyTrigger(slotEl);
         return;
       }
 
@@ -12277,6 +12296,9 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-strat-reset { display:flex; align-items:center; width:100%; min-height:44px; margin:0; padding:2px 4px; border:0; border-radius:8px; background:transparent; color:var(--critical,#f87171); font:650 11px/1.3 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
       '.gp-strat-reset:hover { background:rgba(248,113,113,0.08); } ' +
       '.gp-strat-reset:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
+      '.gp-strat-close { display:flex; align-items:center; justify-content:center; width:100%; min-height:44px; margin:0; padding:2px 4px; border:0; border-radius:8px; background:rgba(255,255,255,0.04); color:var(--gp-strat-fg-dim,#a3b2c6); font:700 11px/1.3 Inter,system-ui,sans-serif; cursor:pointer; } ' +
+      '.gp-strat-close:hover { background:rgba(255,255,255,0.09); color:var(--gp-strat-fg,#f8fafc); } ' +
+      '.gp-strat-close:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +
       '[data-gp-em-advice][hidden] { display:none; } ' +
       // "Start here" badge (user request): onboarding chrome for a new user,
       // pointing at the strategy chip. Amber, like the unset home-base badge
