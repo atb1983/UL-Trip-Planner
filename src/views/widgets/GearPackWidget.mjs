@@ -12911,7 +12911,9 @@ function mountGearPackWidget(slotEl, props) {
             var r = _rowCountsAs(name, it);
             if (r === 'worn' || r === 'consumable') role = r;
           } catch (_r) { role = 'carry'; }
-          var syncId = it._derivedPlanMeal ? ('meal:' + String(it._mealId || it.name || '')) : (it._derivedHydration ? ('hyd:' + String(it._hydKey || '')) : '');
+          var syncId = (it._derivedPlanMeal || it._mealId)
+            ? ('meal:' + String(it._mealId || it.name || ''))
+            : ((it._derivedHydration || it._hydKey) ? ('hyd:' + String(it._hydKey || '')) : '');
           out.push({
             name: name,
             cat: cat || String(it.category || 'Other'),
