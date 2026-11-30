@@ -116,7 +116,7 @@ function globalGenerateMissionCardHtml(r, options = {}) {
           </h3>
           ${_renderCardLocation(r, isDashboard, s.isLocked, s.isFinished, isCompact)}
           ${isCompact ? '' : `<div id="${isDashboard ? 'active-mission-details' : ''}" class="mission-card-details">${_renderCardMeta(r, s.isMock, s.isLocked, s.isFinished)}</div>`}
-          ${isCompact ? '' : `<a id="${isDashboard ? 'active-mission-activity-link' : 'journal-header-activity-link'}" href="${r.activityLink || '#'}" target="_blank" class="mission-card-activity-link has-tooltip ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? '' : 'hidden'}" onclick="${s.isFinished ? 'event.preventDefault();' : 'globalToggleCustomTooltip(event, this)'}" style="${s.isFinished ? 'pointer-events: none; opacity: 0.6;' : ''}"><div class="custom-tooltip" style="width: 150px;">${(window.globalT && window.globalT('widget.tripCommon.activityLinkTip') !== 'widget.tripCommon.activityLinkTip') ? window.globalT('widget.tripCommon.activityLinkTip') : 'Link to external activity tracker (e.g., Strava).'}</div>🔗 ${(window.globalT && window.globalT('widget.tripCommon.activityLabel') !== 'widget.tripCommon.activityLabel') ? window.globalT('widget.tripCommon.activityLabel') : 'ACTIVITY'}</a>`}
+          ${isCompact ? '' : `<a id="${isDashboard ? 'active-mission-activity-link' : 'journal-header-activity-link'}" href="${(r.activityLink && window.globalIsValidUrl(r.activityLink)) ? window.globalEscapeHtml(r.activityLink) : '#'}" target="_blank" rel="noopener noreferrer" class="mission-card-activity-link has-tooltip ${r.activityLink && window.globalIsValidUrl(r.activityLink) ? '' : 'hidden'}" onclick="${s.isFinished ? 'event.preventDefault();' : 'globalToggleCustomTooltip(event, this)'}" style="${s.isFinished ? 'pointer-events: none; opacity: 0.6;' : ''}"><div class="custom-tooltip" style="width: 150px;">${(window.globalT && window.globalT('widget.tripCommon.activityLinkTip') !== 'widget.tripCommon.activityLinkTip') ? window.globalT('widget.tripCommon.activityLinkTip') : 'Link to external activity tracker (e.g., Strava).'}</div>🔗 ${(window.globalT && window.globalT('widget.tripCommon.activityLabel') !== 'widget.tripCommon.activityLabel') ? window.globalT('widget.tripCommon.activityLabel') : 'ACTIVITY'}</a>`}
           ${_renderCardSpecs(r, s.isLocked, s.isFinished, isDashboard, isCompact)}
         </div>
       </div>
@@ -199,7 +199,7 @@ function _renderCardLocation(r, isDashboard, isLocked = false, isFinished = fals
     if (locDetails.img) fullLocationTooltip += `<img src="${locDetails.img}" style="max-width:150px; max-height:100px; margin-top:5px; margin-bottom:5px; border-radius:4px;"><br>`;
     if (locDetails.details) fullLocationTooltip += `${locDetails.details}<br>`;
     if (locDetails.lat && locDetails.lon) fullLocationTooltip += `Coords: ${locDetails.lat.toFixed(4)}, ${locDetails.lon.toFixed(4)}<br>`;
-    if (locDetails.wiki) fullLocationTooltip += `<a href="${locDetails.wiki}" target="_blank" style="color: var(--accent); text-decoration: underline;">Wikipedia</a>`;
+    if (locDetails.wiki) fullLocationTooltip += `<a href="${locDetails.wiki}" target="_blank" rel="noopener noreferrer" style="color: var(--accent); text-decoration: underline;">Wikipedia</a>`;
   }
 
   return `

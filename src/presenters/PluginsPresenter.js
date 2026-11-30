@@ -166,7 +166,7 @@ const PluginsPresenter = {
         </div>
         <p class="plugin-description">${plugin.description}</p>
         <div class="plugin-card-footer">
-          <a href="${plugin.url || '#'}" target="_blank" class="plugin-link" style="${!plugin.url ? 'display:none;' : ''}">Learn More 🔗</a>
+          <a href="${plugin.url || '#'}" target="_blank" rel="noopener noreferrer" class="plugin-link" style="${!plugin.url ? 'display:none;' : ''}">Learn More 🔗</a>
           ${ctaButton}
         </div>
       </div>

@@ -3168,7 +3168,7 @@
       <h2 style="color: var(--sun); margin-bottom: 12px; font-weight: 900; text-transform: uppercase;">Permissions Needed</h2>
       <p style="margin-bottom: 25px; color: #eee; font-size: 14px;">${message || "Secure authorization required for Google Calendar sync."}</p>
       <div style="display: flex; flex-direction: column; gap: 14px; align-items: center;">
-        <a href="${authUrl}" target="_blank" onclick="globalCloseSharedModal('${id}')"
+        <a href="${authUrl}" target="_blank" rel="noopener noreferrer" onclick="globalCloseSharedModal('${id}')"
            style="background: var(--accent); color: #fff; text-decoration: none; padding: 18px 45px; border-radius: 14px; font-weight: 800; display: inline-block; width: 100%; max-width: 320px; text-transform: uppercase;">
           GRANT ACCESS & SYNC →
         </a>
