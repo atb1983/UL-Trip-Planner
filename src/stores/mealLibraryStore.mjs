@@ -245,6 +245,42 @@ export function normalizeItemKey(text) {
     .trim();
 }
 
+/**
+ * THE SIMULATOR STARTS EMPTY — every page load, always.
+ *
+ * User instruction 2026-11-30: "if dashboard simulator start this empty.
+ * always! never remember the live simulator meals". `DASHBOARD_TRIP_KEY` is a
+ * sandbox with the lifecycle of one visit: its picks, its shelf and its added
+ * lines answer "what would this scenario look like", and they are not a record
+ * the next visit should inherit. Persisting them made the dashboard open on the
+ * previous session's meal list — the store remembered a scenario the user had
+ * already left.
+ *
+ * Dropped from the DOCUMENT (not just hidden) the FIRST time it is read while
+ * the surface states the dashboard, which is once per page load: re-reads during
+ * the same session keep whatever the user picks (a repaint must never eat a
+ * pick), and a reload is a new simulator with nothing in it. Only an EXPLICIT
+ * dashboard mode purges (`isDashboardSurface`), so a trip-less panel, the
+ * Active Trip and every Node suite keep the bucket semantics they had, and a
+ * surface that merely fails to state a mode cannot wipe anything.
+ *
+ * The read still returns the EMPTY state even if the write fails: "starts
+ * empty" is the contract, losing the cleanup is only cosmetic.
+ */
+var _simSandboxPurged = false;
+var _SIM_BUCKET_FIELDS = ['selection', 'pantry', 'extras', 'days'];
+function _dropSimSandbox(state) {
+  var changed = false;
+  for (var i = 0; i < _SIM_BUCKET_FIELDS.length; i++) {
+    var field = state[_SIM_BUCKET_FIELDS[i]];
+    if (!field || typeof field !== 'object') continue;
+    if (!Object.prototype.hasOwnProperty.call(field, DASHBOARD_TRIP_KEY)) continue;
+    delete field[DASHBOARD_TRIP_KEY];
+    changed = true;
+  }
+  return changed;
+}
+
 function readState() {
   var raw = null;
   var store = _store();
@@ -375,6 +411,16 @@ function readState() {
       }
       if (anySplit) state.days[_str(dtrip, 96)] = byTrip;
     }
+  }
+  // See `_dropSimSandbox`: one purge per page load, on the first read that knows
+  // it is the simulator.
+  if (!_simSandboxPurged) {
+    try {
+      if (isDashboardSurface()) {
+        _simSandboxPurged = true;
+        if (_dropSimSandbox(state)) writeState(state);
+      }
+    } catch (_) { /* a read must never throw over housekeeping */ }
   }
   return state;
 }
