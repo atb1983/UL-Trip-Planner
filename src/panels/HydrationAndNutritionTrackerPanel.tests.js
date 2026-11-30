@@ -5123,6 +5123,46 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'while a trip still reconciles its plan rows (got ' + tripSynced.length + ' call(s))');
   });
 
+  tester.group('the simulator never stores what it is dialling', (t) => {
+    // User instruction 2026-11-30: "do not store anywhere any of those elements
+    // if dashboard live simulator". The sandbox's stepped amounts live in the
+    // page; a historical `sandbox:current` entry is only ever READ (and removed
+    // by the next write), never created again.
+    const storage = withTrip({
+      td_hnp_plan_adjust: JSON.stringify({ 'sandbox:current': { water: 7.8 }, 'trip:1': { water: 2 } }),
+    });
+    let asked = null;
+    const { win, api } = loadPanel({
+      storage,
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), { deriveHydrationRows() { return []; } }),
+        globalIsPluginEnabled() { return true; },
+        globalShellMode: { currentMode: 'dashboard' },
+        globalShowConfirmDialogV2(o) { asked = o; },
+        gearPackChecklistProgress: Object.assign(function () { return { total: 0, packed: 0 }; }, {
+          addMealRow() { return { changed: true }; }, hasRow() { return false; },
+          carriedRowFor() { return null; }, removeMealRow() {},
+          planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
+          setPlanMode(n) { return n; }, syncPlanRows() { return { changed: true }; },
+        }),
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({
+      target: { closest: (sel) => (sel === '[data-hnp-clear]' ? { disabled: false } : null) },
+    });
+    t.assert(asked && typeof asked.onConfirm === 'function',
+      'Reset asks first (got ' + (asked ? 'a dialog' : 'none') + ')');
+    if (asked && typeof asked.onConfirm === 'function') asked.onConfirm();
+    const written = JSON.parse(win.localStorage.getItem('td_hnp_plan_adjust') || '{}');
+    t.assert(!written['sandbox:current'],
+      'the simulator\u2019s stepped amounts are removed from the document, never written to it');
+    t.assert(written['trip:1'] && written['trip:1'].water === 2,
+      'while a real trip\u2019s own stepped amounts stay');
+  });
+
   tester.group('the pack switch and the carry warnings live with the rows they describe', (t) => {
     const ROWS = [
       { name: 'Water Carry 2.8L', item: 'Water Carry', weight: 2800, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
