@@ -98,7 +98,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _getPackExcluded, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _getPackExcluded, _excludePackRow, _includePackRow, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -2500,6 +2500,28 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     } catch (_) { return false; }
   }
 
+  /**
+   * The rows this TRIP has removed, taken out of a recommendation list.
+   *
+   * The engine re-derives its gap-fill rows on every paint (`_detectMissingMandatory`),
+   * so the removal record has to be applied where a list is HANDED TO THE
+   * RENDERER — filtering one build only lets the ✨ row come back on the next
+   * one, which is what read as "Remove does nothing" (user report 2026-11-30:
+   * "I cannot remove this … allow me to remove recommendations").
+   */
+  function _gpDropExcluded(list) {
+    if (!Array.isArray(list)) return [];
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var row = list[i];
+      var match = row && row._closetMatch;
+      var nm = (row && (row.name || row._name)) || (match && (match.name || match.item)) || '';
+      if (_gpIsPackExcluded(nm)) continue;
+      out.push(row);
+    }
+    return out;
+  }
+
   function _deleteItemFromPack(slotEl, props, name) {
     if (!name) return;
     var doDelete = function () {
@@ -2541,10 +2563,20 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       try {
         gearPackChecklistMutation('remove', { name: name });
       } catch (_) {}
+      // …AND A RECOMMENDED ROW STAYS REMOVED (user report 2026-11-30: "I cannot
+      // remove this … allow me to remove recommendations"). The checklist entry
+      // is only half the removal: a NOT-IN-CLOSET row has none, so the engine
+      // re-offers it on every paint unless the press also records the trip's
+      // decision. `gearPackChecklistMutation('remove')` does this for rows it
+      // owns; stating it here makes the press true for a row the checklist
+      // never held, on every pack surface.
+      try { _excludePackRow(name); } catch (_) {}
       mountGearPackWidget(slotEl, props);
       _refreshSideWidgets();
 
       var undoRemove = function () {
+        // Undo is the removal's exact inverse, exclusion included.
+        try { _includePackRow(name); } catch (_) {}
         try {
           gearPackChecklistMutation('add', {
             name: name,
@@ -6799,8 +6831,16 @@ function mountGearPackWidget(slotEl, props) {
     // step with every `_currentMissing` assignment below.
     if (_mount) _mount.missingItems = _currentMissing;
     var _publishMissing = function (list) {
-      _currentMissing = list;
-      if (_mount) _mount.missingItems = list;
+      // A ROW THE USER REMOVED IS NOT PUBLISHED AGAIN (user report 2026-11-30:
+      // "I cannot remove this … the recommendations are applied once! allow me
+      // to remove recommendations"). The gap-fill scan is REBUILT on every
+      // paint — `_detectMissingMandatory` answers from the trip again — so the
+      // removal record has to hold at the ONE place every missing list is
+      // published. Filtering the first build only let the ✨ row come straight
+      // back on the next render, which read as "Remove does nothing".
+      var kept = _gpDropExcluded(list);
+      _currentMissing = kept;
+      if (_mount) _mount.missingItems = kept;
     };
     // The advice card's STARTERS, published on the same per-mount record for the
     // same reason (`missingItems`): the companion refresh is module-scoped and
@@ -8702,6 +8742,10 @@ function mountGearPackWidget(slotEl, props) {
     // Built AFTER the list on purpose: the list's builder is what counts the
     // plan's own band, and its pill states that same number (`_lastPlanCount`)
     // instead of a second tally that could disagree with the band beside it.
+    // …and the SAME removal record holds for the rows the card draws. The list
+    // above was re-derived from the engine, so this is where a ✕ actually
+    // becomes visible in the pack.
+    missingItems = _gpDropExcluded(missingItems);
     var _itemsHtml = _buildItems(categorized, packed, wxCtx, missingItems, draft,
       currentStrategy === 'manual', _slotFilter,
       { t: _tGp, canCreateCloset: _gpCanCreateCloset() });

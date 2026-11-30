@@ -22513,6 +22513,55 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'while the CLOSET still owns the item (Remove is a trip decision, never a delete)');
   });
 
+  await tester.group('a recommended row the user removes stays off the list', (t) => {
+    // User report 2026-11-30: "I cannot remove this … the recommendations are
+    // applied once! allow me to remove recommendations". The gap-fill scan is
+    // REBUILT on every paint, so ✕ Remove took the row off the checklist and the
+    // very next render drew the same ✨ row again from the engine.
+    const CLOSET = [
+      { name: 'Sun Hoody', category: 'Clothing', subcategory: 'Active Layer', weight: 180, bestForTemp: 'any', bestForActivity: 'any' },
+    ];
+    const sb = buildSandbox({
+      gear: CLOSET,
+      storage: Object.assign({
+        'td_gear_pack_strategy': 'recommended',
+        'td_gear_closet': JSON.stringify(CLOSET),
+        'td_gear_checklist': '{}',
+      }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    // Take any recommended row the trip offers — the reported one was a ✕ on a
+    // ✨ recommendation, and every one of them goes through the same press.
+    const names = [];
+    const re = /data-gp-missing="([^"]+)"/g;
+    let hit;
+    while ((hit = re.exec(slot._innerHTML))) {
+      if (names.indexOf(hit[1]) === -1) names.push(hit[1]);
+    }
+    t.assert(names.length > 0,
+      'PRECONDITION: the trip offers a recommended (not-in-closet) row to remove; got none in '
+        + slot._innerHTML.slice(0, 300));
+    const target = names[0];
+
+    slot._card.fire('click', {
+      target: {
+        closest: (sel) => (sel === '[data-gp-delete]' ? { getAttribute: () => target } : null),
+      },
+    });
+
+    const excluded = JSON.parse(sb.storage['td_gear_pack_excluded'] || '{}');
+    t.assert(Object.keys(excluded).length > 0 && Object.keys(excluded).some((k) => excluded[k] === true),
+      'the trip records that it is off the list (got ' + JSON.stringify(excluded) + ')'
+        + ' after removing ' + JSON.stringify(target));
+    t.assert(slot._innerHTML.indexOf('data-gp-missing="' + target + '"') === -1,
+      'the removed recommendation is gone after the re-render (it must not be re-derived '
+        + 'from the engine on the next paint); exclusion=' + JSON.stringify(excluded)
+        + ' target=' + JSON.stringify(target));
+  });
+
   await tester.group('an item already carried on the checklist is not offered as a starter', (t) => {
     // User report: the Pack advice card recommended "Headlamp" (✨ RECOMMENDED +
     // NOT IN CLOSET) while the checklist already drew a ticked Headlamp row \u2014
