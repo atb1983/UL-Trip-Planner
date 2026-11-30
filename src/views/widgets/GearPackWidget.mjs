@@ -5897,7 +5897,6 @@ function _gpRunPackAll(names, opts) {
     return true;
   }
   function _toggleStrategyPop(slotEl) {
-    if (_gpTripPhase() !== 'pre-deploy') return false;
     var els = _strategyPopEls(slotEl);
     if (!els.pop) return false;
     if (!els.pop.hidden) return _closeStrategyPop(slotEl, true);
@@ -6868,16 +6867,12 @@ function mountGearPackWidget(slotEl, props) {
     // mode key is device-wide and can be re-written elsewhere, which used to
     // flip a confirmed pack's list underneath it on the next mount.
     if (!_recBypass && _recLock && _recLock.locked && _recLock.strategy) currentStrategy = _recLock.strategy;
-    // The strategy is part of the basis: a STARTED trip keeps the list it was
-    // packed from even if the device-wide mode key moved elsewhere — but only
-    // then. `_tripLive` also answers for a shell that reports 'deployed' before
-    // departure (and for a frozen plan), while the phase is still pre-deploy:
-    // the chip is ENABLED there (the lock is phase-based), so the recorded
-    // mode silently overrode every pick and the chip snapped back to it on
-    // each re-mount (user report 2026-11-24: "I cannot change it", with the
-    // pack not confirmed). A pre-deploy list is the user's to choose.
-    else if (!_recBypass && _tripLive && _gpTripPhase() !== 'pre-deploy'
-             && _recInputs && _recInputs.strategy) currentStrategy = _recInputs.strategy;
+    // …but the STRATEGY is not part of that freeze (user request 2026-11-30:
+    // "dont lock this anymore"). The chip is live at every phase, so a started
+    // trip that snapped back to its recorded mode on every mount would be the
+    // same lock wearing an enabled control — the recorded inputs hold the
+    // CONDITIONS (weather, duration, activity), never the user's list choice.
+    // The confirmed-pack freeze below is separate: it says the list is settled.
     // A pick still waiting for `Rellenar` comes back with the card (see
     // `GP_STAGED_STRATEGY_KEY`), so the menu reopens on it and the CTA keeps
     // naming it. Seeded BEFORE the markup is built — and AFTER the applied mode
@@ -8462,7 +8457,11 @@ function mountGearPackWidget(slotEl, props) {
         + (off ? '<span class="gp-strat-radio-note" id="' + noteId + '">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</span>' : '')
         + '</button>';
     };
-    var stratLocked = _gpTripPhase() !== 'pre-deploy';
+    // NO PHASE LOCK ON THE STRATEGY (user request 2026-11-30: "dont lock this
+    // anymore"). The chip and the Autofill CTA used to go disabled the moment a
+    // trip started — `_gpTripPhase() !== 'pre-deploy'` — which left a started
+    // trip unable to change the list it was packed from. The trip's BASES still
+    // freeze (conditions, recorded inputs); the choice of list does not.
     // The autofill switches, read once per render so the popover and the CTA
     // cannot disagree about which state is on.
     var afPrefs = _gpAutofillPrefs();
@@ -8473,7 +8472,6 @@ function mountGearPackWidget(slotEl, props) {
         + '<span class="gp-strat-switch-track" aria-hidden="true"><span class="gp-strat-switch-knob"></span></span>'
         + '</button>';
     };
-    var stratLockIco = '<span class="gp-strat-chip-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 1 1 8 0v3"></path></svg></span>';
     // THE CTA NAMES THE LIST IT WILL FILL (user request 2026-11-29: "if the
     // recommendation option is selected we need to say Autofill (recommendations)
     // … or if manual the autofill becomes gray"). "Autofill" beside three
@@ -8504,12 +8502,11 @@ function mountGearPackWidget(slotEl, props) {
         ? _tGp('widget.gearpack.autofill.ctaManualApplyHint', 'Apply the manual list \u2014 your own gear, no recommendations')
         : afCtaLbl);
     var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
-    if (stratLocked) stratAria = _tGpFormat('widget.gearpack.strategy.chipLockedAria', 'Pack strategy locked: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1 gp-pc-row1--combined">' +
       '<div class="gp-pc-actions">'
       + '<div class="gp-plan-split">'
       + '<button type="button" class="gp-autofill-btn' + (afCtaOff ? ' is-off' : '') + '" data-gp-autofill="1"'
-      + (stratLocked || afCtaOff ? ' disabled aria-disabled="true"' : '')
+      + (afCtaOff ? ' disabled aria-disabled="true"' : '')
       + ' aria-label="' + _esc(afCtaAria) + '" title="' + _esc(afCtaAria) + '">'
       + _gpModalIcon('svgLayers', 'gp-autofill-btn-ico')
       + '<span class="gp-autofill-btn-lbl">' + _esc(afCtaLbl) + '</span>'
@@ -8517,8 +8514,7 @@ function mountGearPackWidget(slotEl, props) {
       + '<div class="gp-plan-opts">'
       + _gpStratHintHtml()
       + '<button type="button" class="gp-strat-chip gp-strat-chip--cta gp-autofill-opts" id="gp-strat-trigger"'
-      + (stratLocked ? '' : ' data-gp-strat-menu="1" aria-expanded="false" aria-controls="gp-strat-pop"')
-      + (stratLocked ? ' disabled aria-disabled="true"' : '')
+      + ' data-gp-strat-menu="1" aria-expanded="false" aria-controls="gp-strat-pop"'
       + ' aria-label="' + _esc(stratAria) + '"'
       + ' title="' + _esc(stratAria) + '">'
       // A MENU TRIGGER, NOT A LABEL (user request 2026-11-29: "make this a (...)
@@ -8527,11 +8523,8 @@ function mountGearPackWidget(slotEl, props) {
       // the menu already shows as its checked radio, and the widest string in
       // the row (it wrapped and clipped in Spanish). It is a `\u22EF` trigger now,
       // like the card's other `\u22EF` menus; the mode stays named in the accessible
-      // name and tooltip (`stratAria`) and in the checked radio once open. The
-      // locked state keeps its lock glyph alone: dots on a disabled trigger would
-      // promise a menu that cannot open.
-      + (stratLocked ? stratLockIco : '')
-      + (stratLocked ? '' : '<span class="gp-strat-chip-dots" aria-hidden="true">\u22EF</span>')
+      // name and tooltip (`stratAria`) and in the checked radio once open.
+      + '<span class="gp-strat-chip-dots" aria-hidden="true">\u22EF</span>'
       + '</button>'
       + '<div class="gp-strat-pop" id="gp-strat-pop" role="group"'
       + ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.menu', 'Pack strategy options')) + '" hidden>'
@@ -8646,7 +8639,6 @@ function mountGearPackWidget(slotEl, props) {
         + '<span class="gp-empty-go" aria-hidden="true">' + _esc(emptyCta) + ' \u2192</span>'
         + '</button>'
         + '<button type="button" class="gp-autofill-reset gp-autofill-reset--below-empty" data-gp-autofill-reset="1"'
-        + (stratLocked ? ' disabled aria-disabled="true"' : '')
         + '>' + _esc(_tGp('widget.gearpack.autofill.reset', 'Reset')) + '</button>';
     }
 
@@ -9140,7 +9132,6 @@ function mountGearPackWidget(slotEl, props) {
 
       var stratTrigger = e.target.closest('[data-gp-strat-menu]');
       if (stratTrigger) {
-        if (_gpTripPhase() !== 'pre-deploy') return;
         _toggleStrategyPop(slotEl);
         return;
       }
