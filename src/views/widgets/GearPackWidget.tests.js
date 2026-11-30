@@ -9943,6 +9943,41 @@ async function runTests() {
       'and its accessible name says why (got: ' + man + ')');
   });
 
+  await tester.group('a STAGED Manual still has an apply — it is not a dead end', (t) => {
+    // User report 2026-11-30: "I'm using the manual mode, but you are still
+    // apply autofill recommendations". The menu ticked Manual (a STAGE), the
+    // checklist still held the applied ultralight list, and the CTA that turns
+    // the pick into the pack had disabled itself because the PICK was manual —
+    // so the choice could never be applied. Only an ALREADY-APPLIED Manual has
+    // nothing to fill; a staged one applies the user's own list.
+    const sb = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'ultralight',
+      'td_gp_staged_strategy': '{"mode":"manual"}',
+      'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const btn = () => (/<button[^>]*data-gp-autofill="1"[^>]*>[\s\S]*?<\/button>/.exec(String(slot._innerHTML)) || [''])[0];
+    const staged = btn();
+    t.assert(/\sdisabled/.test(staged) === false && staged.indexOf('is-off') === -1,
+      'the CTA stays pressable while Manual waits to be applied (got: ' + staged + ')');
+    t.assert(staged.indexOf('Apply manual list') !== -1,
+      'and it names the list the press will apply (got: ' + staged + ')');
+    t.assert(staged.indexOf('no recommendations') !== -1,
+      'its accessible name says what the press does (got: ' + staged + ')');
+    // The press is the ONLY apply: mode is written, the stage is spent and the
+    // card re-mounts on the user's own list with the CTA greyed again.
+    slot._card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
+    t.assert((sb.storage['td_gear_pack_strategy'] || '') === 'manual',
+      'pressing it applies Manual (strategy now manual, got ' + sb.storage['td_gear_pack_strategy'] + ')');
+    t.assert(!sb.storage['td_gp_staged_strategy'],
+      'and spends the stage (got ' + sb.storage['td_gp_staged_strategy'] + ')');
+    const after = btn();
+    t.assert(after.indexOf('is-off') !== -1 && /\sdisabled/.test(after),
+      'the next render greys the CTA out — Manual is now the applied list (got: ' + after + ')');
+  });
+
   // The mode chip used to build its label from HARDCODED English literals, so it
   // rendered untranslated on a Spanish boot even though
   // `widget.gearpack.strategy.*` carries both locales. The existing assertions
