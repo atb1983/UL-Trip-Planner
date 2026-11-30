@@ -7067,6 +7067,14 @@ function mountGearPackWidget(slotEl, props) {
     // user's own work — never overwritten.
     try {
       var _autoCreateMode = _gpAutofillTakeOnCreate();
+      // THE SWITCH IS THE AUTHORITY AT SPEND TIME, not only at the moment the
+      // trip was made (user report 2026-11-30: "I have this off and still you
+      // applied the recommendations"). A creation while the switch was ON arms
+      // the list; if that arm is still standing when the user turns the switch
+      // OFF — no pack mounted in between, or the mount had ticks and declined
+      // it — the next mount spent it and painted recommendations the switch
+      // said no to. The one-shot is spent either way; OFF just discards it.
+      if (!_gpAutofillPrefs().auto) _autoCreateMode = '';
       if (_autoCreateMode) {
         var _autoPackedState = _getPackedState() || {};
         var _autoTicks = 0;
@@ -9389,6 +9397,9 @@ function mountGearPackWidget(slotEl, props) {
           afAutoPrefs = _gpSetAutofillPref('auto', true);
         } else {
           afAutoPrefs = _gpSetAutofillPref('auto', false);
+          // …and a list an earlier creation armed is disarmed with it: the
+          // switch governs every later spend, not just future creations.
+          _gpAutofillOnCreate = '';
         }
         afAutoSw.setAttribute('aria-checked', afAutoPrefs.auto ? 'true' : 'false');
         if (afAutoSw.classList) {
@@ -14290,6 +14301,9 @@ function mountGearPackWidget(slotEl, props) {
         if (_autoPrefs.auto) {
           _gpAutofillOnCreate = _autoChosen;
         } else {
+          // OFF means this trip comes up empty — including the one-shot a
+          // previous, differently-configured creation left armed.
+          _gpAutofillOnCreate = '';
           try { _setGearMode('manual'); } catch (_) { /* the stage below still names the list */ }
           _gpStagedStrategy = _autoChosen;
           _gpStagedWrite(_autoChosen);
