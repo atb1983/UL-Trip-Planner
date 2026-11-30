@@ -281,6 +281,58 @@ function _dropSimSandbox(state) {
   return changed;
 }
 
+/**
+ * THE SIMULATOR'S BUCKET IS NEVER WRITTEN DOWN.
+ *
+ * User instruction 2026-11-30: "do not store anywhere any of those elements if
+ * dashboard live simulator". The sandbox's picks, shelf, hand-added lines and
+ * day split are a question being asked in the moment — not a record — so they
+ * live in THIS MODULE'S MEMORY for the length of the page and reach the stored
+ * document only as an absence:
+ *
+ *   `_simMemoryFrom(state)` (before every write) — take the bucket out of the
+ *   state and keep it in memory. The document is written without it, so a reload
+ *   is a new simulator with nothing in it.
+ *
+ *   `_simMemoryInto(state)` (after every read) — put the in-memory bucket back,
+ *   so every reader (panel, compact card, full widget, rail badge) sees the
+ *   picks the user just made on this page, and the store's OWN read/write cycle
+ *   (read → edit → write) is lossless.
+ *
+ * A read only ever overlays `DASHBOARD_TRIP_KEY`, and a write only ever strips
+ * it: no other bucket can be created, moved or lost by this rule. Historical
+ * documents that still carry the bucket are cleaned by `_dropSimSandbox`.
+ */
+var _simMemory = null;
+function _simMem() {
+  if (!_simMemory) _simMemory = { selection: {}, pantry: {}, extras: {}, days: {} };
+  return _simMemory;
+}
+function _simMemoryFrom(state) {
+  var mem = _simMem();
+  for (var i = 0; i < _SIM_BUCKET_FIELDS.length; i++) {
+    var name = _SIM_BUCKET_FIELDS[i];
+    var field = state[name];
+    if (field && typeof field === 'object' && Object.prototype.hasOwnProperty.call(field, DASHBOARD_TRIP_KEY)) {
+      mem[name][DASHBOARD_TRIP_KEY] = field[DASHBOARD_TRIP_KEY];
+      delete field[DASHBOARD_TRIP_KEY];
+    } else {
+      // The state is the authority (a reset removed it): the memory follows.
+      delete mem[name][DASHBOARD_TRIP_KEY];
+    }
+  }
+}
+function _simMemoryInto(state) {
+  var mem = _simMem();
+  for (var i = 0; i < _SIM_BUCKET_FIELDS.length; i++) {
+    var name = _SIM_BUCKET_FIELDS[i];
+    var held = mem[name][DASHBOARD_TRIP_KEY];
+    if (held === undefined) continue;
+    if (!state[name] || typeof state[name] !== 'object') state[name] = {};
+    state[name][DASHBOARD_TRIP_KEY] = held;
+  }
+}
+
 function readState() {
   var raw = null;
   var store = _store();
@@ -422,12 +474,16 @@ function readState() {
       }
     } catch (_) { /* a read must never throw over housekeeping */ }
   }
+  // …and the sandbox the user is dialling right now lives only in memory.
+  _simMemoryInto(state);
   return state;
 }
 
 /** The single write. Everything else in this module goes through it. */
 function writeState(state) {
   var store = _store();
+  // The simulator's bucket is never part of the document (see `_simMemoryFrom`).
+  _simMemoryFrom(state);
   if (!store) return false;
   try {
     store.setItem(MEAL_LIBRARY_KEY, JSON.stringify({

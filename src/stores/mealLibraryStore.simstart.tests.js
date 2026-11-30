@@ -81,18 +81,37 @@ globalThis.window = {
   assert.deepStrictEqual(M.getPantry('draft:current'), { rice: true },
     'and so does its shelf');
 
-  // A pick made in THIS session is kept: the purge is once per page load, so a
-  // repaint (a fresh read) must not eat what the user just chose.
+  // A pick made in THIS session is kept — in MEMORY (user instruction
+  // 2026-11-30: "do not store anywhere any of those elements if dashboard live
+  // simulator"). A repaint (a fresh read) must not eat what the user just chose,
+  // and the document must never learn about it.
   M.setSelectionCount(M.DASHBOARD_TRIP_KEY, 'u_3', 1);
   assert.deepStrictEqual(M.getSelection(M.DASHBOARD_TRIP_KEY), { u_3: 1 },
     'a pick made during the session survives every later read');
+  assert.deepStrictEqual(Object.keys(JSON.parse(memory['td_meal_library']).selection), ['draft:current'],
+    'and the simulator\u2019s pick is NEVER written to the document');
+  M.setPantryItem(M.DASHBOARD_TRIP_KEY, 'oats', true);
+  assert.deepStrictEqual(M.getPantry(M.DASHBOARD_TRIP_KEY), { oats: true },
+    'the sandbox shelf is readable while the page is open');
+  assert.deepStrictEqual(Object.keys(JSON.parse(memory['td_meal_library']).pantry), ['draft:current'],
+    'and it is never stored either');
 
-  // A surface that is NOT the dashboard leaves the bucket alone — the purge is
-  // keyed to the stated mode, never to "no mode".
+  // A reset empties the memory too, so the next read is genuinely empty.
+  M.clearTrip(M.DASHBOARD_TRIP_KEY);
+  assert.deepStrictEqual(M.getSelection(M.DASHBOARD_TRIP_KEY), {},
+    'Reset empties the sandbox the user was dialling');
+  assert.deepStrictEqual(M.getSelection('draft:current'), { u_2: 1 },
+    'without touching the pre-trip bucket');
+
+  // The rule is not the surface: a write from anywhere still keeps the sandbox
+  // bucket in memory and out of the document, so the Active Trip's own save can
+  // never turn a sandbox pick into stored data.
   globalThis.window.globalShellMode = { currentMode: 'deployed' };
   M.setSelectionCount(M.DASHBOARD_TRIP_KEY, 'u_4', 3);
-  assert.deepStrictEqual(M.getSelection(M.DASHBOARD_TRIP_KEY), { u_3: 1, u_4: 3 },
+  assert.deepStrictEqual(M.getSelection(M.DASHBOARD_TRIP_KEY), { u_4: 3 },
     'the Active Trip reads the same store without purging it');
+  assert.deepStrictEqual(Object.keys(JSON.parse(memory['td_meal_library']).selection), ['draft:current'],
+    'and that write did not put the simulator bucket in the document');
 
   console.log('mealLibraryStore.simstart: all assertions passed');
 })().catch((err) => {

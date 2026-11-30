@@ -6975,6 +6975,18 @@
    * Keep in step with `SANDBOX_ADJUST_BUCKET` in `src/services/HydrationScenario.mjs`.
    */
   var _SANDBOX_ADJUST_KEY = 'sandbox:current';
+  /**
+   * The SANDBOX's stepped amounts are never stored either (user instruction
+   * 2026-11-30: "do not store anywhere any of those elements if dashboard live
+   * simulator"). A handed amount is a figure dialled in the moment, so it lives
+   * here for the length of the page and the stored document never names the
+   * sandbox bucket — a reload is a fresh scenario, not yesterday's taps.
+   *
+   * A historical `sandbox:current` entry is still READ ONCE (migration), so a
+   * figure dialled under the old rule is not silently dropped; the next write
+   * removes it from the document.
+   */
+  var _sandboxAdjust = null;
 
   /** This surface's stepped-amount bucket: the trip's, or the sandbox's. */
   function _adjustBucket() {
@@ -6996,6 +7008,28 @@
     var out = { water: null, tabs: null, petWater: null, petFood: null };
     var key = '';
     try { key = _adjustBucket(); } catch (_) { key = ''; }
+    // The simulator's own bucket: memory first (see `_sandboxAdjust`), adopting
+    // a stored entry once as its migration source.
+    if (key === _SANDBOX_ADJUST_KEY) {
+      if (!_sandboxAdjust) {
+        var adopted = {};
+        try {
+          var legacy = _adjustStore()[_SANDBOX_ADJUST_KEY];
+          if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
+            Object.keys(_ADJUST_KEYS).forEach(function (k) {
+              var n = Number(legacy[k]);
+              if (isFinite(n) && n > 0) adopted[k] = n;
+            });
+          }
+        } catch (_) { /* unreadable history → nothing adopted */ }
+        _sandboxAdjust = adopted;
+      }
+      Object.keys(_ADJUST_KEYS).forEach(function (k) {
+        var n = Number(_sandboxAdjust[k]);
+        if (isFinite(n) && n > 0) out[k] = n;
+      });
+      return out;
+    }
     var store = _adjustStore();
     var mine = (key && store[key] && typeof store[key] === 'object' && !Array.isArray(store[key]))
       ? store[key] : null;
@@ -7021,7 +7055,11 @@
         var n = Number(_packAdjust[k]);
         if (isFinite(n) && n > 0) mine[k] = n;
       });
-      if (Object.keys(mine).length) all[key] = mine;
+      if (key === _SANDBOX_ADJUST_KEY) {
+        // Never written: the memory takes it, and a legacy entry goes away.
+        _sandboxAdjust = mine;
+        delete all[key];
+      } else if (Object.keys(mine).length) all[key] = mine;
       else delete all[key];
       // Bounded: four numbers a trip, the newest trips kept. A key that can only
       // ever hold amounts cannot grow into a second copy of the plan.
