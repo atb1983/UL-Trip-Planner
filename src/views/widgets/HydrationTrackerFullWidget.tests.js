@@ -335,7 +335,8 @@ function assert(condition, message) {
 // regression here is a dashboard mount that quietly brings the simulator back
 // (two scenario surfaces again, which is what Part E removed).
 (function theModeBranchPicksTheSurface() {
-  assert(source.indexOf('return _inActiveTrip() ? _mountTripBody(slotEl, props) : _mountDashboardBody(slotEl, props);') !== -1,
+  assert(source.indexOf('_inActiveTrip() ? _mountTripBody(slotEl, props) : _mountDashboardBody(slotEl, props)') !== -1
+    || source.indexOf('_mountTripBody(slotEl, props) : _mountDashboardBody(slotEl, props)') !== -1,
     'one explicit mode branch picks the body');
   assert(source.indexOf('_scenarioControls') === -1 && source.indexOf('_membersControls') === -1,
     'the widget carries no private scenario/crew editor (the panel owns both)');
@@ -442,6 +443,65 @@ function assert(condition, message) {
     'dashboard: no scenario card and no crew editor (the panel owns the scenario)');
   assert(dashSlot.innerHTML.indexOf('data-results="true"') === -1,
     'dashboard: no hydration estimate — the panel hero is the one place it exists');
+})();
+
+// ── A resume re-inits the card in the ACTIVE TRIP body (user request
+// 2026-11-30: "when we resume the trip we initiate correctly the hydration and
+// simulator active trip mode"). The body is chosen from the shell's mode at
+// mount, and the dashboard's own mount normalises the workspace to 'dashboard'
+// — so a card composed during that first paint kept the SIMULATOR's meal plan
+// inside a running trip until something unrelated re-mounted it. The card now
+// follows the shell's mode flip instead of freezing the one it first saw.
+(function resumeRecomposesTheActiveTripBody() {
+  const listeners = [];
+  const shell = {
+    currentMode: 'dashboard',
+    onChange(cb) { listeners.push(cb); return function () { const i = listeners.indexOf(cb); if (i !== -1) listeners.splice(i, 1); }; },
+    flip(mode) { shell.currentMode = mode; listeners.slice().forEach(function (cb) { cb(mode); }); },
+  };
+  const w = Object.assign({}, window, {
+    globalShellMode: shell,
+    globalIsPluginEnabled: () => true,
+    globalShowToast: function () {},
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  });
+  const sb = { window: w, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sb);
+  vm.runInContext(source, sb);
+  let html = '';
+  const slot = {
+    set innerHTML(v) { html = String(v); },
+    get innerHTML() { return html; },
+    addEventListener() {}, removeEventListener() {},
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    __htfpCleanup: null,
+  };
+  sb.window.mountHydrationTrackerFull(slot, {});
+  assert(html.indexOf('data-htfp-meals-panel') !== -1,
+    'precondition: the dashboard paint composes the simulator body (the meal planner door)');
+  assert(html.indexOf('data-results="true"') === -1,
+    'precondition: and not the active-trip body');
+  assert(listeners.length === 1, 'the card follows the shell mode (one subscription, got ' + listeners.length + ')');
+
+  shell.flip('deployed');
+  assert(html.indexOf('data-results="true"') !== -1,
+    'a resume re-composes the ACTIVE TRIP body without an unrelated remount');
+  assert(html.indexOf('data-htfp-meals-panel') === -1,
+    'and the simulator body is gone');
+  assert(listeners.length === 1,
+    'the re-composition re-arms ONE subscription instead of accumulating them (got ' + listeners.length + ')');
+
+  shell.flip('dashboard');
+  assert(html.indexOf('data-htfp-meals-panel') !== -1,
+    'returning to the dashboard brings the meal plan back');
+
+  // A torn-down card ignores the flip: the rail reuses one element for every
+  // panel, so re-mounting a dead slot would paint over whoever owns it now.
+  sb.window.unmountHydrationTrackerFull(slot);
+  assert(html === '', 'precondition: unmount cleared the slot');
+  assert(listeners.length === 0, 'and released the mode subscription');
+  shell.flip('deployed');
+  assert(html === '', 'a mode flip after unmount never repaints the slot');
 })();
 
 // ── Dashboard mode: the meal plan (E-1) ─────────────────────────────────────
