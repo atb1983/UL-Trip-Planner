@@ -2605,7 +2605,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.subtitle': 'What you carry on this trip \u2014 packed, worn and weighed.',
 
     'widget.gearpack.strategy.chipAria': 'Pack strategy: {mode}',
-    'widget.gearpack.strategy.chipLockedAria': 'Pack strategy locked: {mode}',
     'widget.gearpack.strategy.label': 'Autofill',
     'widget.gearpack.strategy.weatherOff': 'Weather off',
     'widget.gearpack.strategy.noWeatherKey': 'No weather key',
@@ -16145,7 +16144,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.modal.subtitle': 'Lo que llevas en este viaje \u2014 preparado, puesto y pesado.',
 
     'widget.gearpack.strategy.chipAria': 'Estrategia de mochila: {mode}',
-    'widget.gearpack.strategy.chipLockedAria': 'Estrategia de mochila bloqueada: {mode}',
     'widget.gearpack.strategy.label': 'Rellenar',
     'widget.gearpack.strategy.weatherOff': 'Clima desactivado',
     'widget.gearpack.strategy.noWeatherKey': 'Sin clave de clima',

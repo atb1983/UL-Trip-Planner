@@ -5612,6 +5612,38 @@ async function runTests() {
       'and the applied mode still has not moved');
   });
 
+  await tester.group('a started trip no longer locks the pack strategy (user request 2026-11-30)', (t) => {
+    // The chip and the Autofill CTA used to be disabled for the whole trip
+    // (`_gpTripPhase() !== 'pre-deploy'`), and the trip's recorded basis then
+    // overwrote a pick on the next mount — an enabled-looking lock is just a
+    // lock. The pack's CONDITIONS stay frozen; the list is the user's to choose
+    // while the trip runs.
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      storage: Object.assign({
+        mission_deployed_at: new Date().toISOString(),
+        'td_gear_pack_strategy': 'ultralight',
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false }),
+      }, TRIP_WEATHER),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const trig = /<button[^>]*id="gp-strat-trigger"[^>]*>/.exec(html);
+    t.assert(!!trig, 'the strategy trigger renders on a started trip');
+    t.assert(!!trig && trig[0].indexOf('disabled') === -1,
+      'and is enabled \u2014 the trip phase no longer disables it');
+    t.assert(!!trig && /data-gp-strat-menu="1"/.test(trig[0]), 'it still opens its menu');
+    t.assert(html.indexOf('Pack strategy locked') === -1, 'the lock wording is gone');
+    t.assert(!/class="gp-autofill-btn[^"]*"[^>]*\sdisabled/.test(html),
+      'Autofill is not disabled by the trip phase either');
+    t.assert(mjsSrc.indexOf("_toggleStrategyPop(slotEl) {\n    if (_gpTripPhase() !== 'pre-deploy')") === -1,
+      'the popover toggle no longer refuses outside pre-deploy');
+    t.assert(mjsSrc.indexOf('_recInputs.strategy) currentStrategy') === -1,
+      'and the trip no longer overwrites the pick from its recorded basis');
+  });
+
   // Recommended applies the SAME shelter projection as Ultralight, with the
   // band and the mode between them picking the system. This group used to pin
   // the opposite — "no hot-weather Bivy in Recommended" — which is the exact
@@ -17082,9 +17114,12 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
   // calculations of the same trip are two answers; the pack now states the plan's.
   // MID-TRIP IS A FROZEN BASIS TOO (user report 2026-11-22: a refresh replaced
   // the list with beanie, five-finger socks and a dog fleece). A started trip's
-  // plan is frozen, so the conditions and strategy it was packed for are what it
-  // keeps — no gear confirmation required.
-  await tester.group('a started trip keeps the recommendation basis it was packed against', (t) => {
+  // plan is frozen, so the CONDITIONS it was packed for are what it keeps — no
+  // gear confirmation required. The STRATEGY is deliberately not part of that
+  // freeze any more (user request 2026-11-30: "dont lock this anymore"): the
+  // recorded mode used to outrank the user's key on every mount, which made an
+  // enabled chip snap back to a list the side column no longer wanted.
+  await tester.group('a started trip keeps the recommendation basis, but the strategy follows the user (2026-11-30)', (t) => {
     const sb = buildSandbox({
       storage: {
         'td_gear_pack_strategy': 'recommended',
@@ -17112,8 +17147,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     sb.sandbox.window.mountGearPackWidget(slot);
     const html = String(slot._innerHTML);
     const chip = (html.match(/aria-label="Pack strategy(?: locked)?: ([^"]*)"/) || ['', 'none'])[1];
-    t.assert(chip === 'Ultralight focus',
-      'the strategy the pack was built with stands (chip reads "' + chip + '")');
+    t.assert(chip === 'Normal recommendations',
+      'the recorded mode does not outrank the mode key (chip reads "' + chip + '")');
   });
 
   // A PRE-DEPLOY PACK OBEYS THE USER (user report 2026-11-24: "I cannot change
