@@ -2455,7 +2455,16 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
                 // swap"). An unmatched recommendation still names the catalog
                 // pick, which is exactly what its row says.
                 '<button type="button" class="swap gp-dpa gp-dpa-swap" data-gp-missing-swap="' + _esc(match ? (match.name || match.item) : m._name) + '">' + _giIco('swap') + ' ' + _esc(_gprT('widget.gearpack.swap', 'Swap')) + '</button>' +
-                (match ? '<button type="button" class="pack gp-dpa gp-dpa-pack" data-gp-pack="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : (opts.canCreateCloset === false ? '' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>'))
+                (match ? '<button type="button" class="pack gp-dpa gp-dpa-pack" data-gp-pack="' + _esc(match.name || match.item) + '" data-gp-pack-cat="' + _esc(match.category || 'Clothing') + '" data-gp-pack-wt="' + (Number(match.weight || 0)) + '">&#128229; Pack</button>' : (opts.canCreateCloset === false ? '' : '<button type="button" class="add gp-dpa gp-dpa-add" data-gp-action="open-gear-closet">' + _esc(_tt('widget.gearpack.addToCloset', '+ Add to Closet')) + '</button>')) +
+                // A RECOMMENDATION IS REMOVABLE TOO (user request 2026-11-30,
+                // with the DOM of a recommended Backpack row: "allow me to remove
+                // recommended items … from the gear checklist"). Its details
+                // offered Swap and Pack only, so a row the engine keeps choosing
+                // had no way off the list. The name is the RECOMMENDATION's own
+                // (`m._name`, the key the row was drawn from and the one the pack
+                // filters removed rows by) — never the closet match the row may be
+                // displaying, or the removal would record a different item.
+                '<button type="button" class="unpin gp-dpa gp-dpa-remove" data-gp-delete="' + _esc(m._name) + '">' + _giIco('trash') + ' ' + _esc(_gprT('widget.gearpack.remove', 'Remove')) + '</button>'
             }) +
           '</div>' +
         '</div>';

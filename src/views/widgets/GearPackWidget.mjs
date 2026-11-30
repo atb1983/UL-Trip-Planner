@@ -2515,8 +2515,19 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     for (var i = 0; i < list.length; i++) {
       var row = list[i];
       var match = row && row._closetMatch;
-      var nm = (row && (row.name || row._name)) || (match && (match.name || match.item)) || '';
-      if (_gpIsPackExcluded(nm)) continue;
+      // EVERY NAME THE ROW ANSWERS TO. The Remove press records the name the
+      // row was DRAWN from (`data-gp-missing`, i.e. `_name`), while a display
+      // name (`name`) can be a localized spelling of the same row — checking
+      // one field only would let the exact row the user removed come back.
+      var names = [
+        row && row.name, row && row._name,
+        match && match.name, match && match.item
+      ];
+      var dropped = false;
+      for (var n = 0; n < names.length; n++) {
+        if (names[n] && _gpIsPackExcluded(names[n])) { dropped = true; break; }
+      }
+      if (dropped) continue;
       out.push(row);
     }
     return out;

@@ -5478,6 +5478,41 @@ async function runTests() {
       'and no row the press removed is drawn back (still drawn: ' + back.join(', ') + ')');
   });
 
+  await tester.group('a recommended row offers Remove, and the press takes it off the list (2026-11-30)', (t) => {
+    // User report 2026-11-30, with the DOM of a recommended Backpack row
+    // (`.gp-item-rec[data-gp-missing]`): "allow me to remove recommended items
+    // … from the gear checklist". The row's details offered Swap and Pack only,
+    // so a recommendation the engine keeps picking had no way off the list.
+    const sb = buildSandbox({
+      gear: [],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 10, tempHigh: 20 }),
+        'td_weather_current': JSON.stringify({ temp: 15, feels_like: 15, weather: [{ main: 'Clear' }], wind: { speed: 3 }, rain: { '1h': 0 } }),
+        'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 10, max: 20 } }], hourly: [] }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const name = (String(slot._innerHTML).match(/data-gp-missing="([^"]+)"/) || [])[1];
+    t.assert(!!name, 'precondition: a recommendation row is drawn');
+    t.assert(!!name && slot._innerHTML.indexOf('data-gp-delete="' + name + '"') !== -1,
+      'its details offer Remove for that recommendation (got '
+        + JSON.stringify((String(slot._innerHTML).match(/data-gp-delete="[^"]+"/g) || []).slice(0, 3)) + ')');
+    slot._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-delete]' ? { getAttribute: () => name } : null) },
+    });
+    const excluded = JSON.parse(sb.storage['td_gear_pack_excluded'] || '{}');
+    t.assert(Object.keys(excluded).length > 0,
+      'the press records the removal, so the engine cannot re-offer the row (got '
+        + sb.storage['td_gear_pack_excluded'] + ')');
+    t.assert(slot._innerHTML.indexOf('data-gp-missing="' + name + '"') === -1,
+      'and the row is gone from the list it was removed from');
+  });
+
   await tester.group('a strategy pick dismisses the menu it was picked in', (t) => {
     // User request 2026-11-30: "when tapping manual/recommend/ultralight hide
     // the popover". The pick is still STAGED (Rellenar applies it) — what
