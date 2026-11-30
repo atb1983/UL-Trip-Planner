@@ -16751,6 +16751,48 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'MANUAL: the identical tickable checkbox (got ' + cbM.slice(0, 200) + ')');
   });
 
+  await tester.group('a packed plan row keeps its amount and its tick when the plan quotes more', (t) => {
+    // User report 2026-11-30 (after a restart): "my packed and confirmed
+    // hydration and nutrition elements … replaced with … simulated items from the
+    // dashboard". The pack re-derives its plan rows on every paint, and a resumed
+    // trip can quote a bigger figure than the bag was packed with (a longer
+    // draft, a party that moved, a forecast that warmed up). The row that is IN
+    // the bag is the durable statement: it keeps the amount it was packed with
+    // and stays ticked, instead of drawing the plan's new figure as unpacked.
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': true, 'Electrolyte Tabs x2': true }),
+        'td_gear_plan_rows': JSON.stringify(['water carry 1.0l', 'electrolyte tabs x2']),
+
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const slice = (marker) => {
+      const i = html.indexOf(marker);
+      if (i === -1) return '';
+      const end = html.indexOf('<div class="gp-item', i);
+      return html.slice(Math.max(0, i - 300), end === -1 ? i + 1600 : end);
+    };
+    const water = (html.match(/data-gp-item="(Water Carry [\d.]+L)"/) || [])[1] || '';
+    t.assert(water === 'Water Carry 1.0L',
+      'the packed water row keeps the amount it was packed with (got ' + (water || 'none') + '; rows: '
+        + ((html.match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'none') + ')');
+    t.assert(/data-gp-derived-hydration="1"/.test(slice('data-gp-item="Water Carry 1.0L"'))
+      && /aria-checked="true"[^>]*data-gp-cb/.test(slice('data-gp-item="Water Carry 1.0L"')),
+      'and it is still ticked — the plan did not unpack what the user packed');
+    const tabs = (html.match(/data-gp-item="(Electrolyte Tabs x\d+)"/) || [])[1] || '';
+    t.assert(tabs === 'Electrolyte Tabs x2',
+      'the packed tabs row keeps its count too (got ' + (tabs || 'none') + ')');
+    t.assert(/aria-checked="true"[^>]*data-gp-cb/.test(slice('data-gp-item="Electrolyte Tabs x2"')),
+      'and its tick');
+    // One row per plan base still holds: no stale twin beside the packed one.
+    t.assert((html.match(/data-gp-item="Water Carry [^"]*"/g) || []).length === 1,
+      'and the plan does not draw a second water row beside it');
+  });
+
   await tester.group('Hydration & Nutrition sync: hover highlight + scenario re-sync events', (t) => {
     const sb = buildSandbox({});
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);

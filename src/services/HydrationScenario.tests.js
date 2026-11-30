@@ -660,6 +660,54 @@ function assert(condition, message) {
     'a new deploy still ignores the recalculated snapshot');
 })();
 
+// A GUESSED PARTY IS NEVER RECORDED AS THE TRIP'S PLAN (user report 2026-11-30:
+// "after restarting … my packed and confirmed hydration and nutrition elements
+// [were] replaced with … simulated … items"). A resumed trip whose draft has
+// not landed yet states no crew, so the resolver prices the WHOLE roster — and
+// the first `tripPlanResult` used to freeze that figure into the trip.
+(function aGuessedPartyIsNeverFrozen() {
+  const memory = new Map([
+    ['mission_deployed_at', String(Date.now())],
+    ['td_shell_designer_draft', JSON.stringify({
+      origin: 'Sierra', activity: 'hike', durationDays: 1, durationHours: 4, distance: 6, ascent: 200,
+    })],
+    ['crew_explorers_list', JSON.stringify([
+      { memberId: 'm1', name: 'Ana', weight: 70 },
+      { memberId: 'm2', name: 'Bo', weight: 75 },
+      { memberId: 'm3', name: 'Cy', weight: 68 },
+    ])],
+  ]);
+  const store = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  const window = { NUTRITION_CONFIG, localStorage: store };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  assert(sandbox.tripRunning() === true, 'precondition: the trip is running');
+
+  const guessed = sandbox.tripPlanResult();
+  assert(guessed && guessed.totalWater > 0,
+    'the trip still states a plan (got ' + JSON.stringify(guessed && guessed.totalWater) + ')');
+  assert(store.getItem('td_hnp_frozen_plan') == null,
+    'but a plan whose party the draft never stated is NOT recorded as the trip\'s');
+
+  // The draft states its party → the plan it answers IS the trip's, and it is
+  // the party's figure rather than the whole roster's.
+  memory.set('td_shell_designer_draft', JSON.stringify({
+    origin: 'Sierra', activity: 'hike', durationDays: 1, durationHours: 4, distance: 6, ascent: 200, crew: 'solo',
+  }));
+  const solo = sandbox.tripPlanResult();
+  assert(solo && solo.totalWater > 0, 'a stated party still answers a plan');
+  const frozen = sandbox.frozenTripResult();
+  assert(frozen && frozen.totalWater === solo.totalWater,
+    'and THAT is the figure the trip records ('
+      + JSON.stringify(frozen && frozen.totalWater) + ' L vs the guessed party of '
+      + JSON.stringify(guessed && guessed.totalWater) + ' L)');
+})();
+
 // A SIMULATION IS NEVER A TRIP'S PLAN (user instruction 2026-11-22: "never carry
 // the dashboard hydration simulation data into the active trip"). The dialled
 // dashboard scenario has ONE home — `sandboxPlanResult` — which refuses while a
