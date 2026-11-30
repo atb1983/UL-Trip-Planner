@@ -718,6 +718,24 @@
   background: color-mix(in srgb, currentColor 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 26%, transparent);
   color: var(--text-secondary, #94a3b8);
+  position: relative;
+}
+.mp-stop-num {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 2px;
+  border-radius: 999px;
+  background: var(--surface-2, #1e293b);
+  color: var(--text-primary, #f8fafc);
+  font-size: 8px;
+  font-weight: 700;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
+  pointer-events: none;
 }
 .mp-stop.is-origin .mp-stop-icon,
 .mp-stop.is-dest .mp-stop-icon {
