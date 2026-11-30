@@ -630,7 +630,7 @@
         // 'Others' is a FILING sub, not a body-region column. A row filed there
         // still paints in the column its NAME classifies into (`layerFor`), so
         // underwear filed Others shows in Bottoms rather than vanishing.
-        subs: _taxSubs('Clothing', ['Accessories', 'Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static'])
+        subs: _taxSubs('Clothing', ['Active Layer', 'Bottoms', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static'])
           .filter(function (s) { return s !== 'Others'; }) },
       'Companion': { label: 'Companion', icon: '🐕', color: '#52d399',
         subs: _taxSubs('Companion', ['Dog Gear', 'Dog Sleep']) },
@@ -701,13 +701,19 @@
     'Socks':            { key: 'socks',  ico: '🧦', label: 'Socks' },
     'Shoes':            { key: 'shoes',  ico: '🥾', label: 'Shoes' },
     'Gloves':           { key: 'gloves', ico: '🧤', label: 'Gloves' },
-    // The accessory role has THREE filing subs in the taxonomy. They share the
+    // The accessory role has TWO filing subs in the taxonomy. They share the
     // engine's one `acc` role (so the requirement, the ladder and the pack are
     // unchanged), and the column carries the SUB so the matrix shows headwear
     // and neckwear apart; `_chipInColumn` is what stops one beanie painting in
-    // all three columns.
+    // both columns. Sunglasses and goggles are Head — the general 'Accessories'
+    // bucket was retired because nothing in the catalog could fill it
+    // (2026-11-30).
     'Head':             { key: 'acc',    ico: '🧢', label: 'Head' },
     'Neck':             { key: 'acc',    ico: '🧣', label: 'Neck' },
+    // SLEEP's accessory column only. Clothing used to share it; the sub is
+    // retired there (2026-11-30) but this map is keyed by SUB, not by category,
+    // so removing it here would also delete the Sleep column — which is why the
+    // Clothing column list comes from `subs` (the taxonomy) instead.
     'Accessories':      { key: 'acc',    ico: '🧣', label: 'Accessories' },
     'Dog Gear':         { key: 'dog',    ico: '🦴', label: 'Dog Gear' },
     'Dog Sleep':        { key: 'dog-sleep', ico: '🐾', label: 'Dog Sleep' },
@@ -739,7 +745,7 @@
     'Poles':            { key: 'poles',  ico: '🥾', label: 'Poles' },
     'Repair':           { key: 'repair', ico: '🩹', label: 'Repair' },
     // Sun Protection carries the sunscreen icon. Sunglasses are now filed
-    // under Clothing > Accessories (layer 'acc'), not as a separate column.
+    // under Clothing > Head (layer 'acc'), not as a separate column.
     'Sun Protection':   { key: 'sun',    ico: '🧴', label: 'Sun' }
   };
 
@@ -747,9 +753,9 @@
   // The matrix draws one column per taxonomy sub; the engine's ladder has no
   // role without a sub today. It used to: `eyewear` was an Essentials role
   // added by a stated UV index, and this map carried a column for it. The role
-  // is RETIRED — sunglasses, goggles and eye protection are Clothing >
-  // Accessories (`acc`), the column they belong to, and the high-UV answer is
-  // the sun-gated `Sunglasses` catalog row on that same column. The empty seam
+  // is RETIRED — sunglasses, goggles and eye protection are Clothing > Head
+  // (`acc`), the column they belong to, and the high-UV answer is the
+  // sun-gated `Sunglasses` catalog row on that same column. The empty seam
   // stays so a future role has ONE declared home instead of a second map.
   //
   // Kept OUT of LAYER_COLS on purpose. That map is the taxonomy's reverse index
@@ -793,8 +799,8 @@
         else cols.splice(at + 1, 0, extras[x]);
       }
       // A role with more than one FILING column (Clothing's accessory role is
-      // Head / Neck / Accessories) splits its chips by sub, or the same beanie
-      // would be drawn in all three. Every other column owns its whole layer,
+      // Head / Neck) splits its chips by sub, or the same beanie would be
+      // drawn in both. Every other column owns its whole layer,
       // so nothing else is filtered — this is the one place the split is
       // decided, and `_chipInColumn` reads the flag rather than restating it.
       var keyCount = {};
@@ -1126,15 +1132,17 @@
   }
 
   // ═══ Filing sub within a shared role ════════════
-  // The taxonomy files Clothing accessories under THREE subs (Head, Neck,
-  // Accessories) that all answer the engine's one `acc` role. A column shows
-  // the sub it is labelled with, so this answers "which of those three is this
-  // row filed under":
+  // The taxonomy files Clothing accessories under TWO subs (Head, Neck) that
+  // both answer the engine's one `acc` role. A column shows the sub it is
+  // labelled with, so this answers "which of those two is this row filed
+  // under":
   //   • the taxonomy's own accessory split, read from the item's NAME
   //     (`accessorySubForName` — the same owner the import table and the
   //     panel's channel use), then
   //   • the stored subcategory token (a row saved under Head/Neck directly),
-  //   • and 'Accessories' when neither names one.
+  //   • and 'Head' when neither names one — the accessory role has no general
+  //     column any more, and Head is where an unclassifiable accessory (the
+  //     eyewear the rule already knows, a saved pre-split row) belongs.
   // Everything else (every role with a single column) never asks.
   function _filingSubFor(raw, catKey, layer) {
     if (catKey !== 'Clothing' || layer !== 'acc') return '';
@@ -1152,10 +1160,10 @@
       if (tail === 'head') return 'Head';
       if (tail === 'neck') return 'Neck';
     }
-    return 'Accessories';
+    return 'Head';
   }
 
-  // The cell-key suffix a split column needs: three accessory columns share
+  // The cell-key suffix a split column needs: the two accessory columns share
   // one layer key, and `data-gop-cell` / the "+N more" expansion state are
   // keyed by that string, so without the sub they would collapse into one.
   function _colKeySuffix(col) {
@@ -1536,7 +1544,7 @@
       // catalog is handed below, so the requirement and the advice cannot
       // disagree about how bad the weather is. The UV reading is its own axis
       // and travels to the CATALOG (the sun-gated sunglasses row) — it adds no
-      // required layer, because eyewear is Clothing > Accessories.
+      // required layer, because eyewear is Clothing > Head.
       return GK.requiredLayersForMode(catKey, tempKey, _simWeatherInput(), _mode,
         _simShape(), act);
     }
@@ -2317,7 +2325,7 @@
         var roleKey = (sugs[srole].severeOnly ? 'severe' : 'ordinary')
           + (sugs[srole].replaceOnSevere ? '+retiring' : '');
         // A role split across FILING SUBS asks one question per sub. Clothing's
-        // accessory role has three columns (Head / Neck / Accessories), and
+        // accessory role has two columns (Head / Neck), and
         // collapsing them as one role kept the beanie and silently dropped the
         // buff — so the required Neck column sat empty on every cold band even
         // though the catalog had a neck answer (user report 2026-11-25). The sub
@@ -3235,8 +3243,8 @@
     // (a wildcard lives in the pinned Any row, except the promoted sock),
     // while `resolved.covered` still counts it. Drawing and covering are
     // separate questions, and the badge below now asks the covering one.
-    // …and the SUB the column files: a role split across Head / Neck /
-    // Accessories shows each chip once, in the column it is filed under. The
+    // …and the SUB the column files: a role split across Head / Neck
+    // shows each chip once, in the column it is filed under. The
     // resolver's verdict (`covered`, `isReq`) stays per LAYER on purpose — the
     // beanie still covers the accessory requirement wherever it is drawn.
     var inColumn = function (it) { return _chipInColumn(it, col); };
@@ -6372,10 +6380,10 @@
           var it = items[i];
           if (!it || !it.layer) continue;
           var gk = catKey + '::' + it.layer;
-          // Clothing accessories split into Head/Neck/Accessories filing subs —
-          // compare and swap within the same subcategory, never across them.
+          // Clothing accessories split into Head/Neck filing subs — compare
+          // and swap within the same subcategory, never across them.
           if (catKey === 'Clothing' && it.layer === 'acc') {
-            var _accSubKey = _filingSubFor(it, catKey, it.layer) || 'Accessories';
+            var _accSubKey = _filingSubFor(it, catKey, it.layer) || 'Head';
             gk += '::' + _accSubKey;
           }
           if (!map[gk]) {
@@ -6452,8 +6460,8 @@
       var rowCat = (uSide || rSide).catKey;
       var rowLayer = (uSide || rSide).layer;
       var rowLabel = _extraLayerLabel(rowLayer, rowCat);
-      // Split accessory layers (Clothing acc = Head/Neck/Accessories): show the
-      // actual filing sub(s) instead of the generic "Accessories" label.
+      // Split accessory layers (Clothing acc = Head/Neck): show the actual
+      // filing sub(s) instead of the generic role label.
       if (rowCat === 'Clothing' && rowLayer === 'acc') {
         var _subSet = {};
         var _allRowItems = uItems.concat(rItems);

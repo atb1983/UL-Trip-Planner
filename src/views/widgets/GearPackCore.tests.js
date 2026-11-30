@@ -2805,13 +2805,15 @@ async function runTests() {
 
     // The new filing subs: all three are the ONE `acc` role, but the pack
     // paints each row under the section its name names.
-    const CLOTHING_SUBS = ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'];
+    const CLOTHING_SUBS = ['Head', 'Neck', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes'];
     t.assert(win._rowSub({ name: 'Warm Beanie / Thermal Toque', _layer: { cls: 'accessory' } }, true, CLOTHING_SUBS) === 'Head',
       'a headwear recommendation buckets under Clothing › Head');
     t.assert(win._rowSub({ name: 'Buff / Neck Gaiter', _layer: { cls: 'accessory' } }, true, CLOTHING_SUBS) === 'Neck',
       'a neckwear recommendation buckets under Clothing › Neck');
-    t.assert(win._rowSub({ name: 'Sunglasses', _layer: { cls: 'accessory' } }, true, CLOTHING_SUBS) === 'Accessories',
-      'eyewear keeps the general Accessories section');
+    t.assert(win._rowSub({ name: 'Sunglasses', _layer: { cls: 'accessory' } }, true, CLOTHING_SUBS) === 'Head',
+      'eyewear sections under Head — the general bucket is retired');
+    t.assert(win._rowSub({ name: 'Sunglasses', _layer: { cls: 'accessory' } }, true, ['Accessories', 'Bag']) === 'Accessories',
+      'the same role still answers Sleep › Accessories, which declares it');
     // ROLE FIRST: a garment filed in another sub still sections by the role the
     // trip asked for, so a fleece filed Active Layer is the Static row.
     t.assert(win._rowSub({ name: 'Polar Fleece', subcategory: 'Clothing \uD83E\uDDE5>Active Layer', _layer: { cls: 'insulation' } }, false, CLOTHING_SUBS) === 'Static',
@@ -2834,8 +2836,8 @@ async function runTests() {
       'a headwear row captions Clothing › Head, not the accessory role');
     t.assert(win._roleCaption({ name: 'Buff / Neck Gaiter', category: 'Clothing' }, { cls: 'accessory', label: 'Accessory · Detail' }, 'Neck') === 'Neck',
       'a neckwear row captions Clothing › Neck');
-    t.assert(win._roleCaption({ name: 'Red Sunglasses', category: 'Clothing' }, { cls: 'accessory', label: 'Accessory · Detail' }, 'Accessories') === 'Accessories',
-      'eyewear states the declared Accessories sub, never the role label');
+    t.assert(win._roleCaption({ name: 'Red Sunglasses', category: 'Clothing' }, { cls: 'accessory', label: 'Accessory · Detail' }, 'Head') === 'Head',
+      'eyewear states Head, the sub it is filed under, never the role label');
     t.assert(win._roleCaption({ name: 'Navigation Bag', category: 'Essentials' }, { cls: 'accessory', label: 'Accessory · Detail' }, '') === 'Essentials',
       'a non-Clothing category still states its own name, never a Clothing sub');
     // A CATEGORY NAME IS DISPLAY, NOT THE STORAGE KEY (user report 2026-11-27:

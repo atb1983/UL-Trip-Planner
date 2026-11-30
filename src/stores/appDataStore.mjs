@@ -354,18 +354,15 @@ var appDataStore = (function () {
       var item = items[i];
       if (!item) continue;
       if (item.subcategory != null) {
-        var before = item.subcategory;
-        var after = tax.normalizeSubcategoryValue(before);
-        if (JSON.stringify(before) !== JSON.stringify(after)) {
-          item.subcategory = after;
-          changed = true;
-        }
-        // The Head/Neck split: a hat or buff filed in the general Clothing
-        // accessory bucket is retargeted to the sibling sub its NAME names
-        // (user request: the new Head/Neck subcategories must be used, not
-        // left empty beside a closet full of Accessories rows). Only rows that
-        // are still in the GENERAL bucket move, and only in Clothing — a
-        // deliberate Head/Neck filing is never second-guessed.
+        // The Head/Neck split runs BEFORE normalization, and the order is the
+        // rule: 'Clothing 🧥>Accessories' is a retired bucket that normalizes
+        // into Head, so normalizing first would make a Buff stored in that
+        // bucket read as Head and the name split below would never see the
+        // value it is meant to move. The NAME answers first (a hat is Head, a
+        // buff is Neck); only rows the name cannot answer fall through to the
+        // scoped retirement (Head). Only rows still in the GENERAL bucket move,
+        // and only in Clothing — a deliberate Head/Neck filing is never
+        // second-guessed.
         if (typeof tax.accessorySubForName === 'function'
           && typeof tax.retargetSubcategoryValue === 'function') {
           var accSub = tax.accessorySubForName(item.name || item.item || '');
@@ -385,6 +382,12 @@ var appDataStore = (function () {
               }
             }
           }
+        }
+        var before = item.subcategory;
+        var after = tax.normalizeSubcategoryValue(before);
+        if (JSON.stringify(before) !== JSON.stringify(after)) {
+          item.subcategory = after;
+          changed = true;
         }
       }
       // Backpack-as-gear: the second half of the same vocabulary pass. A

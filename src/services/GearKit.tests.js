@@ -1233,10 +1233,10 @@ function run() {
   // ── The UV threshold: the sun-gated CATALOG half ────────────────────────
   // The engine used to turn a stated UV index into an `eyewear` REQUIREMENT.
   // Eyewear is not an Essentials role — sunglasses, goggles and eye protection
-  // are Clothing > Accessories, where the user files them, and that accessory
-  // is required on every trip anyway — so the role is retired. The reading now
+  // are Clothing > Head, where the user files them, and that accessory is
+  // required on every trip anyway — so the role is retired. The reading now
   // feeds the catalog only: a UVI-6+ trip is offered the sun-gated `Sunglasses`
-  // row on the Accessories column and no requirement set moves.
+  // row on the Head column and no requirement set moves.
   assert.equal(DISPOSITIONS['uv.sunscreenMinUvi'].feeds, 'catalog',
     'uv.sunscreenMinUvi is declared as a catalog feed');
   const UV = THRESHOLDS.uv.sunscreenMinUvi;
@@ -1249,7 +1249,7 @@ function run() {
       assert.equal(
         JSON.stringify(reqOf(cat, band, uvForecast)),
         JSON.stringify(reqOf(cat, band, 'clear')),
-        `${cat} ${band}: a UV index adds no required layer (eyewear is Clothing > Accessories)`);
+        `${cat} ${band}: a UV index adds no required layer (eyewear is Clothing > Head)`);
     }
   }
   assert.equal(k.strategyPlan('recommended', { tempLow: 6, tempHigh: 12, activity: 'hiking', uvi: UV })
@@ -1257,8 +1257,8 @@ function run() {
   'a UVI-index trip plans no eye-protection role — the reading adds advice, not a layer');
   // The catalog half. The row is band-independent, so without the gate it would
   // be offered on every trip; it must appear exactly when the reading does.
-  // Sunglasses are filed under Clothing > Accessories (layer 'acc'), so the
-  // catalog check looks at Clothing, not Essentials.
+  // Sunglasses are filed under Clothing > Head (layer 'acc'), so the catalog
+  // check looks at Clothing, not Essentials.
   const sunRows = (band, forecast) => fx.suggestFor('Clothing', band, 'hiking', 'recommended', 'day', forecast)
     .filter((s) => s.layer === 'acc' && s.name.toLowerCase().indexOf('sunglass') !== -1).map((s) => s.name);
   assert.ok(sunRows('range5_8', uvForecast).length === 1,
@@ -1270,8 +1270,8 @@ function run() {
   // ONE sunglasses row in the whole catalog. The retired Essentials role used
   // to ship a second `Sunglasses (Eye Protection)` row, so a high-UV trip drew
   // the same physical item twice in adjacent columns (user report: "this is a
-  // duplicate, we have already this"). The item is Clothing > Accessories and
-  // it is offered once; no row may claim the retired `eyewear` role either.
+  // duplicate, we have already this"). The item is Clothing > Head and it is
+  // offered once; no row may claim the retired `eyewear` role either.
   const allSunglassRows = [];
   const eyewearRows = [];
   for (const cat of Object.keys(ENGINE_FIXTURE.coverageModel)) {
@@ -2022,7 +2022,7 @@ function run() {
       ['Softshell', 'Clothing \U0001F9E5>Shell', 'shell', 'the guard: "softshell" is a shell word'],
       ['Waterproof Smock', 'Clothing \U0001F9E5>Shell', 'shell', '...and so is "waterproof"'],
       ['Softshell Pants', 'Clothing \U0001F9E5>Bottoms', 'bottom', 'NOT reclassified to static'],
-      ['Camp Booties', 'Clothing \U0001F9E5>Accessories', 'acc', 'NOT reclassified: "camp" is a role word'],
+      ['Camp Booties', 'Clothing \U0001F9E5>Head', 'acc', 'NOT reclassified: "camp" is a role word'],
       ['Camp Hoodie', 'Clothing \U0001F9E5>Active Layer', 'active', 'NOT reclassified either'],
       ['Merino Base Layer', 'Clothing \U0001F9E5>Active Layer', 'active', 'unchanged'],
       ['Insulated Pants', 'Clothing \U0001F9E5>Bottoms', 'bottom', 'unchanged'],

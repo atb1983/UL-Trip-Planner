@@ -6866,8 +6866,8 @@ async function runTests() {
     // recommended, because it IS what the app recommended.
     t.assert(captured && captured.bestForActivity === 'walk;hiking',
       'prefill carries the rated activity — the row\'s own, and running now has its own cap (got ' + (captured && captured.bestForActivity) + ')');
-    t.assert(captured && captured.subcategory === 'Accessories',
-      'prefill carries the layer subcategory (got ' + (captured && captured.subcategory) + ')');
+    t.assert(captured && captured.subcategory === 'Head',
+      'prefill carries the layer subcategory — a sun hat is Head (got ' + (captured && captured.subcategory) + ')');
   });
 
   await tester.group('A recommended backpack files under the Backpack sub “Pack”, not the layer description', (t) => {
@@ -12894,20 +12894,21 @@ async function runTests() {
     t.assert(clothing.indexOf('gp-sub-empty-txt') === -1 && clothing.indexOf('gp-sub-empty-add') === -1,
       'no per-sub empty-section rows (no duplicates / vertical stacking)');
     const chipRow = clothing.slice(emptyRow);
-    for (const sub of ['Static', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Gloves', 'Accessories']) {
+    for (const sub of ['Static', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Gloves', 'Head', 'Neck']) {
       t.assert(chipRow.indexOf('data-gp-add-sub="' + sub + '"') !== -1,
         'empty subcategory renders as a chip: ' + sub);
     }
     t.assert(chipRow.indexOf('gp-sub-empty-lbl') === -1 && chipRow.indexOf('Nothing here yet') === -1,
       'chip row has NO leading label (just the chips, user request)');
     // Subcategory ORDER follows the canonical GearTaxonomy (1 source of
-    // truth): Clothing chips render head → torso → legs → bottom/feet, so
-    // the Accessories chip comes before the Static chip (user request).
+    // truth): the chips render in the taxonomy's A–Z order, so the Head chip
+    // comes before the Static chip — and there is no general Accessories chip
+    // to come first any more (it was retired 2026-11-30).
     // (Active Layer is owned here and renders as a section, not a chip.)
-    const accChip = chipRow.indexOf('data-gp-add-sub="Accessories"');
+    const accChip = chipRow.indexOf('data-gp-add-sub="Head"');
     const campChip = chipRow.indexOf('data-gp-add-sub="Static"');
     t.assert(accChip !== -1 && campChip !== -1 && accChip < campChip,
-      'empty-sub chip row orders Clothing subs head → torso (Accessories before Static)');
+      'empty-sub chip row orders Clothing subs A–Z (Head before Static)');
     // The chip row is still rendered at the bottom when empty subs exist,
     // but populated subcategories are omitted because their rows are already
     // visible above (no duplicate category index).
@@ -17026,12 +17027,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(row.indexOf('Accessory · Detail') === -1,
       'and the generic accessory caption is gone from it');
     // The rule is narrow: a CLOTHING item whose role really is an accessory
-    // keeps the role label, and Clothing is the category that owns it.
+    // captions the SUB it files under, never the generic role description —
+    // eyewear is Head now that the general bucket is gone.
     const cloth = sb.sandbox._roleCaption(
       { name: 'Red Sunglasses', category: 'Clothing' },
       sb.sandbox._layer({ name: 'Red Sunglasses', category: 'Clothing' }));
-    t.assert(String(cloth).indexOf('Accessory') !== -1,
-      'a Clothing accessory still captions its role (got "' + cloth + '")');
+    t.assert(String(cloth) === 'Head',
+      'a Clothing accessory captions its own sub, Head (got "' + cloth + '")');
 
     // …and a row the taxonomy files under Other states the sub its OWN tag
     // names, not another category's role (user report 2026-11-22: "White

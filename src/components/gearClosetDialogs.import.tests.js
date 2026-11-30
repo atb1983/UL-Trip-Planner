@@ -65,7 +65,7 @@ async function main() {
     // A file's own activity word that is not canonical: dropped, not stored.
     ['—', '', '', 'Camp Stove', '90', '', 'camping', '', 'Shelter'],
     // A Notion list titled "Accessory · Detail": the title is the accessory
-    // group, so its rows file as Clothing > Accessories (user report).
+    // group, so its rows file as Clothing > Head (the general bucket is gone).
     ['—', 'Accessory · Detail', '', 'Red Sunglasses', '25', '', '', '', 'Shelter'],
     // A pack named with its size must import WITH that size (user report
     // 2026-11-23: empty Capacity / Comfort chips after importing this one).
@@ -137,8 +137,8 @@ async function main() {
   assert.ok(shadesRow, 'the accessory-list row is uploaded');
   assert.equal(shadesRow[col('category')], 'Clothing 🧥',
     'an "Accessory · Detail" list files sunglasses under Clothing');
-  assert.equal(shadesRow[col('subcategory')], 'Clothing 🧥>Accessories',
-    'and under the canonical Accessories sub (got ' + shadesRow[col('subcategory')] + ')');
+  assert.equal(shadesRow[col('subcategory')], 'Clothing 🧥>Head',
+    'and under Head — eyewear is headwear (got ' + shadesRow[col('subcategory')] + ')');
 
   // The pack's stated size rides the row: a thumb-sized pack opens with its
   // capacity and the comfort load derived from it, not with empty chips (user

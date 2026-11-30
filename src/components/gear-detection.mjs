@@ -235,12 +235,15 @@
       regex: /\bbuffs?\b|neck gaiter|neck warmer|bandana|scarves?|scarfs?|snood/i
     },
     {
-      category: 'Clothing 🧥', subCategory: 'Accessories', weightType: 1, bestForTemp: 'range8_12',
+      category: 'Clothing 🧥', subCategory: 'Head', weightType: 1, bestForTemp: 'range8_12',
       tags: ['clothing', 'insulation'],
-      // Eyewear is a clothing accessory (the same filing GearKit's `acc` layer
-      // and the sun-gated Sunglasses row use), so sunglasses must not fall
-      // through to 'Other' and render the pack's "Accessory · Detail" caption
-      // (user report: "Red Sunglasses" should be Clothing > Accessories).
+      // Eyewear is HEAD: it is worn on the head beside the cap and the beanie,
+      // which is the same filing GearKit's `acc` layer and the sun-gated
+      // Sunglasses row use. It must not fall through to 'Other' and render the
+      // pack's "Accessory · Detail" caption, and it must not sit in a general
+      // accessory bucket either — that bucket is retired, and sunglasses there
+      // left the optimizer's Accessories column empty while the same pair sat
+      // in Head (user report 2026-11-30).
       regex: /sunglass|shades?|goggles?|eyewear|\bglasses\b/i
     },
     {

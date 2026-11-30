@@ -11795,7 +11795,7 @@ async function runTests() {
       // Head and Neck come from the taxonomy's own subs list (one source of
       // truth for the matrix columns), so the sequence is the owner's order —
       // A–Z.
-      const seq = ['Accessories', 'Active', 'Bottom', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static'];
+      const seq = ['Active', 'Bottom', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static'];
       let prev = -1;
       let ordered = thead.length > 0;
       for (let si = 0; si < seq.length; si++) {
@@ -11804,7 +11804,7 @@ async function runTests() {
         prev = pos;
       }
       t.assert(ordered,
-        'Clothing matrix columns ordered A–Z (Accessories, Active, Bottom, Gloves, Head, Neck, Shell, Shoes, Socks, Static)');
+        'Clothing matrix columns ordered A–Z (Active, Bottom, Gloves, Head, Neck, Shell, Shoes, Socks, Static)');
     }
 
     // 1. The FULL matrix always renders — all 8 temperature groups × the 4
@@ -12635,10 +12635,11 @@ async function runTests() {
         const end = html.indexOf('</tr>', at);
         return (start === -1 || end === -1) ? '' : html.slice(start, end);
       };
-      // Head / Neck / Accessories share the engine's `acc` role but are three
-      // columns now, so each one is sliced by its own position here.
-      const LAYER_ORDER = ['acc', 'active', 'bottom', 'gloves', 'head', 'neck', 'shell', 'shoes', 'socks', 'static'];
-      const LAYER_LABEL = ['Accessories', 'Active', 'Bottom', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static'];
+      // Head / Neck share the engine's `acc` role but are two columns, so each
+      // one is sliced by its own position here (A–Z, as the taxonomy orders
+      // them; the general Accessories bucket was retired 2026-11-30).
+      const LAYER_ORDER = ['active', 'bottom', 'gloves', 'head', 'neck', 'shell', 'shoes', 'socks', 'static'];
+      const LAYER_LABEL = ['Active', 'Bottom', 'Gloves', 'Head', 'Neck', 'Shell', 'Shoes', 'Socks', 'Static'];
       const layerOffset = (row) => (/gop-cell-combo--act/.test(row.split('</td>')[1] || '') ? 2 : 1);
       const layerTd = (row, layer) => {
         const i = LAYER_ORDER.indexOf(layer);
@@ -18925,11 +18926,12 @@ async function runTests() {
           + pctOfGauge(reuseGauge) + '% vs ' + pctOfGauge(withoutReuseGauge) + '% without it)');
       const reuseHeaderCounts = (reuseSlot.innerHTML.match(/<th[^>]*>.*?<span class="gop-col-count">(\d+)<\/span><\/th>/g) || [])
         .map((header) => Number((header.match(/gop-col-count">(\d+)/) || [])[1]));
-      // Ten columns: the accessory role is split into Head / Neck / Accessories,
-      // and this closet's Buff is filed Neck — so its one chip is counted in
-      // exactly one of those three columns, never in all of them.
-      t.assert(reuseHeaderCounts.length === 10
-        && reuseHeaderCounts.filter((count) => count === 0).length === 2
+      // Nine columns: the accessory role is split into Head / Neck, and this
+      // closet's Buff is filed Neck — so its one chip is counted in Neck,
+      // never in Head as well. Head is honestly empty: at 4 °C the catalog's
+      // only accessory answer is that same buff.
+      t.assert(reuseHeaderCounts.length === 9
+        && reuseHeaderCounts.filter((count) => count === 0).length === 1
         && reuseHeaderCounts.filter((count) => count === 1).length === 8,
         'matrix column badges count the one visible chip per layer, including the reuse chip (got '
           + reuseHeaderCounts.join(',') + ')');
@@ -20905,9 +20907,9 @@ async function runTests() {
         'no saved view → compact is the default (4 compact cards, matrix hidden)');
       // Mockup parity: one layer-row per Clothing column, "System" activity
       // tag, and ⚠️ missing-gear label on empty rows without a trailing +.
-      // 4 activities × the taxonomy's 10 Clothing subs (Head and Neck are
-      // columns now, not folded into Accessories).
-      t.assert(slot2.querySelectorAll('.gop-compact-layer-row').length === 40,
+      // 4 activities × the taxonomy's 9 Clothing subs (Head and Neck are
+      // columns; the general Accessories bucket was retired 2026-11-30).
+      t.assert(slot2.querySelectorAll('.gop-compact-layer-row').length === 36,
         'compact renders one mockup layer-row per activity × Clothing column (got ' + slot2.querySelectorAll('.gop-compact-layer-row').length + ')');
       t.assert(/System/.test(allText(slot2.querySelector('.gop-compact-act-id'))),
         'activity tag reads "{icon} {label} System" like the mockup');
@@ -22857,7 +22859,8 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
       const at = html.indexOf(anchor);
       if (at === -1) return '';
       const row = html.slice(html.lastIndexOf('<tr', at), html.indexOf('</tr>', at));
-      const order = ['head', 'neck', 'acc', 'gloves', 'active', 'static', 'shell', 'bottom', 'socks', 'shoes'];
+      // A–Z, the order the taxonomy publishes and the header renders.
+      const order = ['active', 'bottom', 'gloves', 'head', 'neck', 'shell', 'shoes', 'socks', 'static'];
       const off = /gop-cell-combo--act/.test(row.split('</td>')[1] || '') ? 2 : 1;
       return row.split('</td>')[order.indexOf('shell') + off] || '';
     };
@@ -23059,8 +23062,8 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
     // The OTHER accessories are untouched: the gate is one name rule, not a
     // blanket drop of the accessory column.
     const own = render(undefined);
-    t.assert(own.indexOf('Accessories') !== -1,
-      'the Accessories column is still drawn — only the sun-only item was gated out');
+    t.assert(own.indexOf('Head') !== -1,
+      'the Head column is still drawn — only the sun-only item was gated out');
   });
 
   // ─── Calendar panel: the condensed digest + the full sheet ───────────────

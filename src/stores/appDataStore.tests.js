@@ -415,7 +415,8 @@ function loadStore(storage, returnSandbox) {
       { name: 'Other Sub', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Tent' },
       { name: 'No Sub', category: 'Other' },
       // The Head/Neck split: rows still in the general Clothing accessory
-      // bucket move to the sibling their name names; eyewear keeps Accessories.
+      // bucket move to the sibling their name names — and eyewear, the bucket's
+      // only natural member, is Head now that the bucket is retired.
       { name: 'Blue Hat Bennie - Merino', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories' },
       { name: 'Merino Buff', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories' },
       { name: 'Red Sunglasses', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Accessories' },
@@ -431,8 +432,8 @@ function loadStore(storage, returnSandbox) {
     t.assert(!('subcategory' in items[5]), 'an item with no subcategory gains none');
     t.assert(items[6].subcategory === 'Clothing 🧥>Head', 'a beanie leaves the general bucket for Head');
     t.assert(items[7].subcategory === 'Clothing 🧥>Neck', 'a buff leaves it for Neck');
-    t.assert(items[8].subcategory === 'Clothing 🧥>Accessories',
-      'eyewear keeps the general accessory filing (it is neither head nor neck)');
+    t.assert(items[8].subcategory === 'Clothing 🧥>Head',
+      'eyewear moves to Head — the retired general bucket reads as Head');
     t.assert(store.healGearSubcategories(items) === false,
       'a second pass reports no change (clean loads never rewrite storage)');
     t.assert(store.healGearSubcategories(null) === false && store.healGearSubcategories('nope') === false,

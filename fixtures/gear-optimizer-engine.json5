@@ -679,7 +679,7 @@
       },
       "uv.sunscreenMinUvi": {
         feeds: "catalog",
-        why: "UVI 6+ offers the sun-gated `Sunglasses` catalog row (Clothing > Accessories, layer `acc`) through GearKit.suggestFor. It adds NO required layer: eyewear is a clothing accessory, not an Essentials role, and the accessory requirement is unconditional at every band. It fires only on a STATED UV index — heat alone adds nothing, which is what keeps thermal.hotTempC advisory.",
+        why: "UVI 6+ offers the sun-gated `Sunglasses` catalog row (Clothing > Head, layer `acc`) through GearKit.suggestFor. It adds NO required layer: eyewear is headwear, not an Essentials role, and the accessory requirement is unconditional at every band. It fires only on a STATED UV index — heat alone adds nothing, which is what keeps thermal.hotTempC advisory.",
       },
       "insects.bugs.tempMinC": {
         feeds: "advisory",
