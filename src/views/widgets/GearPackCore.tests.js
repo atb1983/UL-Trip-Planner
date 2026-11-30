@@ -4732,6 +4732,30 @@ async function runTests() {
       'an owned item the closet set to Carry keeps Carry \u2014 an explicit weightType is never inferred away');
     t.assert(a.api._countsAs('Stove', { name: 'Ul Canister Stove', category: 'Cook & Hydration' }) === 'carry',
       'an owned non-worn, non-food item still reads Carry');
+    // THE CATEGORY IS PART OF THE CLASSIFIER'S QUESTION (user's checklist DOM
+    // 2026-11-30: "Herramienta multiusos" wore "Puesto"). The probe used to drop
+    // `category`, so `_layer` could not classify a name/sub it does not know and
+    // answered its generic `accessory` default — which the worn-layer table
+    // reads as "on your body". Every unclassifiable row counted as WORN and its
+    // grams left the bag.
+    t.assert(a.api._countsAs('Herramienta multiusos',
+      { name: 'Herramienta multiusos', category: 'Other', subcategory: 'Other' }) === 'carry',
+      'a Multi-tool filed Other>Other reads Carry, not Worn');
+    t.assert(a.api._countsAs('Teléfono móvil',
+      { name: 'Teléfono móvil', category: 'Essentials', subcategory: 'Essentials 🧭>Mobile' }) === 'carry',
+      'a phone reads Carry');
+    t.assert(a.api._countsAs('Protector solar',
+      { name: 'Protector solar', category: 'Essentials', subcategory: 'Essentials 🧭>Sun Protection' }) === 'carry',
+      'sunscreen reads Carry');
+    // …and a general CLOTHING accessory is carried while a body-part one is
+    // worn: the pack and the Gear Optimizer now count the same item the same
+    // way (the optimizer's worn-layers suite pins its half).
+    t.assert(a.api._countsAs('Packing Towel',
+      { name: 'Packing Towel', category: 'Clothing', subcategory: 'Clothing 🧥>Accessories' }) === 'carry',
+      'a general Clothing accessory (Packing Towel) reads Carry');
+    t.assert(a.api._countsAs('Gafas de sol',
+      { name: 'Gafas de sol', category: 'Clothing', subcategory: 'Clothing 🧥>Head' }) === 'worn',
+      'body-worn eyewear (Clothing › Head) still reads Worn');
     // The weight implication: the SAME owned row now feeds the WORN bucket of
     // the summary, not the base one, so the change is not pill-only.
     t.assert(a.api._countsAs('Full Technical Shell', owned('Full Technical Shell')) === 'worn'

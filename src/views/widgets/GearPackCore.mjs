@@ -7364,7 +7364,41 @@ function _scanTripTemps(dayArr, draft) {
       // Tent worn.
       var probeName = item.name || item.item || name;
       var probeSub = item.subcategory || item.subCategory || item.sub_category || item.layer || '';
-      var layerCls = (item._layer && item._layer.cls) || _layer({ name: probeName, subcategory: probeSub }).cls;
+      // THE CATEGORY IS PART OF THE QUESTION. Without it `_layer` cannot
+      // classify a row whose name and sub say nothing — a Multi-tool filed
+      // `Other > Other` — and answers its generic `accessory` default, which
+      // `WORN_LAYER_CLS` reads as "on your body". A multitool then counted as
+      // WORN and its grams left the bag (user's own checklist DOM, 2026-11-30:
+      // "Herramienta multiusos" wearing "Puesto" in the Other group). Passing
+      // the category makes the probe the same call every other surface makes.
+      var layerCls = (item._layer && item._layer.cls) || _layer({
+        name: probeName,
+        subcategory: probeSub,
+        category: item.category || item.categoryType || ''
+      }).cls;
+      // A GENERAL ACCESSORY IS CARRIED; only one the filing puts ON THE BODY
+      // (Clothing › Head / Neck) is worn (user report pin 2026-11-25, and the
+      // Gear Optimizer's summary makes the same call). `accessory` is the
+      // classifier's catch-all — a towel, a pillow, a pouch and a pair of
+      // sunglasses all land there — so the layer alone cannot say "on your
+      // body": the FILING does. This is the pack half of the rule the optimizer
+      // answers in `_accWornOnBody`, so the two surfaces count one item the
+      // same way.
+      if (layerCls === 'accessory') {
+        var accSub = String(_subBare(probeSub) || '').trim().toLowerCase();
+        var onBody = (accSub === 'head' || accSub === 'neck');
+        // …the NAME answers too: an owned "Sun Hat / Cap" is filed under the
+        // general Accessories sub but IS body-worn, and the same taxonomy split
+        // the columns read (`_accessorySubForName`) is the one owner of that
+        // answer (headwear, neckwear, eyewear — in both languages).
+        if (!onBody) {
+          try {
+            var byNameAcc = _accessorySubForName({ _name: probeName, name: probeName });
+            onBody = (byNameAcc === 'Head' || byNameAcc === 'Neck');
+          } catch (_) { onBody = false; }
+        }
+        return onBody ? 'worn' : 'carry';
+      }
       if (_isWornLayer(layerCls, name)) return 'worn';
     }
     return 'carry';

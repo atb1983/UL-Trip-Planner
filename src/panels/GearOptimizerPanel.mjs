@@ -4974,16 +4974,42 @@
   // body nowhere (user report 2026-11-25: "the shell category should be
   // counted as worn in body, head and neck, gloves, bottom, socks, and
   // shoes").
+  // Is this accessory ON THE BODY for these conditions?
+  //
+  // Only a filing that NAMES Head or Neck is. `filingSub` cannot answer: it is
+  // `_filingSubFor`, whose 'Head' fallback is a LAYOUT answer (the accessory
+  // role has no general column, so every unclassifiable accessory is painted in
+  // Head) — reading it as a wear question put a Packing Towel on the user's
+  // body and moved its grams into "Worn" (user report pin, worn-layers suite).
+  // The stored filing is the user's own statement, so it is read first: a row
+  // filed under a general accessory sub is CARRIED even though the matrix
+  // paints it in Head. A catalog suggestion has no stored filing, so its NAME
+  // answers through the taxonomy's own accessory split.
+  function _accWornOnBody(it) {
+    var raw = (it && it.raw) || it || {};
+    var sub = raw.subcategory;
+    var tokens = Array.isArray(sub) ? sub : String(sub == null ? '' : sub).split(';');
+    for (var t = 0; t < tokens.length; t++) {
+      var tail = String(tokens[t] == null ? '' : tokens[t]).split('>').pop().trim().toLowerCase();
+      if (!tail) continue;
+      return tail === 'head' || tail === 'neck';
+    }
+    try {
+      if (GTX && typeof GTX.accessorySubForName === 'function') {
+        var byName = String(GTX.accessorySubForName(raw.name || raw.item || it.name) || '').trim();
+        return byName === 'Head' || byName === 'Neck';
+      }
+    } catch (_) { /* no taxonomy bridge → nothing names the body */ }
+    return false;
+  }
+
   function _simRole(it, catKey) {
     if (catKey === 'Clothing') {
       /* Head and Neck share the engine's one `acc` role and are told apart by
          their filing sub — the same question `_chipInColumn` asks to decide
          which column a chip is painted in. Catalog picks carry no stored sub,
          so they are resolved from their name by the same taxonomy rule. */
-      if (it.layer === 'acc') {
-        var accSub = it.filingSub || _filingSubFor(it, catKey, 'acc');
-        return (accSub === 'Head' || accSub === 'Neck') ? 'worn' : 'packed';
-      }
+      if (it.layer === 'acc') return _accWornOnBody(it) ? 'worn' : 'packed';
       if (['gloves', 'active', 'shell', 'bottom', 'socks', 'shoes'].indexOf(it.layer) !== -1) return 'worn';
       return 'packed';
     }
