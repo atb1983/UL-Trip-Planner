@@ -15882,6 +15882,48 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       && routeOnlyHost.innerHTML.indexOf('Ciudad Real, ES') !== -1,
       'a route-only draft gets its start row from the route itself (got '
         + String(routeOnlyHost.innerHTML).slice(0, 400) + ')');
+    // THE START ROW IS SHOWN UNTIL THE USER CHECKS IN — AND GONE AFTER (user
+    // report 2026-11-30: "this should always shown unless the user check it
+    // in"). The row's label is the place's DISPLAY name (a coordinate pair on a
+    // route whose stops are unnamed), while the record is filed under the
+    // route's first WAYPOINT ID — so matching only the name never closed the
+    // door and the departure stayed the log's open action after check-in.
+    (function startRowGivesWayToItsRecord() {
+      var prevWC2 = w.WaypointCheckins;
+      var prevRu2 = w.RouteUiHelpers;
+      var unnamedRoute = { waypoints: [{ id: 'wp-0' }, { id: 'wp-1', name: 'Pozuelo' }] };
+      try {
+        w.RouteUiHelpers = Object.assign({}, prevRu2 || {}, {
+          resolveActiveRoute: function () { return unnamedRoute; }
+        });
+        w.WaypointCheckins = {
+          waypointId: function (wp, i) { return (wp && wp.id) || ('wp-' + i); },
+          tripStartMs: function () { return Date.parse('2026-11-16T08:00:00Z'); },
+          loadCheckins: function () { return []; },
+          RETURN_WP_ID: 'wp-return'
+        };
+        // The reported shape: a coordinate origin ("Salida · 38.9838, -3.9307")
+        // and a route whose first stop carries only an id.
+        var unnamedDraft = { startDate: '2026-11-16T08:00:00', durationDays: 1, roundTrip: false,
+          origin: '38.9838, -3.9307', originName: '38.9838, -3.9307',
+          destinationName: 'Pozuelo', createdAt: '2026-11-15T10:00:00Z' };
+        var before = w.atBuildTripTimelineRows(unnamedDraft, { startedAt: Date.parse('2026-11-16T08:05:00') });
+        tester.assert(before.some(function (r) { return r.kind === 'startPoint'; }),
+          'precondition: an unchecked departure is on the log');
+        w.WaypointCheckins.loadCheckins = function () {
+          return [{ wpId: 'wp-0', routeKey: 'default', timestamp: Date.parse('2026-11-16T08:06:00Z') }];
+        };
+        var after = w.atBuildTripTimelineRows(unnamedDraft, { startedAt: Date.parse('2026-11-16T08:05:00') });
+        tester.assert(!after.some(function (r) { return r.kind === 'startPoint'; }),
+          'a check-in at the first waypoint gives the departure row way to its own record (got '
+            + JSON.stringify(after.filter(function (r) { return r.kind === 'startPoint' || r.kind === 'checkin'; })) + ')');
+        tester.assert(after.some(function (r) { return r.kind === 'checkin'; }),
+          'and the record row now states it');
+      } finally {
+        w.WaypointCheckins = prevWC2;
+        w.RouteUiHelpers = prevRu2;
+      }
+    })();
     // A PLANNED START AHEAD OF THE CLOCK IS STILL THE PLAN (user report
     // 2026-11-21): deploying the evening before an 08:00 plan dropped the
     // planned start with the started flag, so the log named no departure.
