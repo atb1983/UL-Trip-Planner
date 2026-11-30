@@ -205,11 +205,14 @@ window._renderCrewModalContent = function() {
             <span class="panel-title" id="active-member-panel-title">${activeMember.name.toUpperCase()}</span>
           </div>
           <div style="display: flex; align-items: center; gap: 15px;">
-            <div class="panel-large-icon has-tooltip" onclick="window._promptForMemberImageUrl()"
+            <div class="panel-large-icon has-tooltip" role="button" tabindex="0"
+                 aria-label="${(window.globalT && window.globalT('panel.crew.editImageUrl', 'Edit Image URL')) || 'Edit Image URL'}"
+                 onclick="window._promptForMemberImageUrl()"
+                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window._promptForMemberImageUrl();}"
                  style="background-image: url('${activeMember.imgUrl || (isPartner ? window._DOG_IMAGES[parseInt(activeIdx.split('_')[1]) % window._DOG_IMAGES.length] : window._EXPLORER_IMAGES[activeIdx % window._EXPLORER_IMAGES.length])}'); cursor: pointer;">
                <div class="avatar-emoji-overlay" style="width: 30px; height: 30px; font-size: 18px; bottom: 0; right: 0;">${activeMember.icon}</div>
                <div class="image-edit-overlay">📸</div>
-               <div class="custom-tooltip">${(window.globalT && window.globalT('crew.editImageUrl') !== 'crew.editImageUrl') ? window.globalT('crew.editImageUrl') : 'Edit Image URL'}</div>
+               <div class="custom-tooltip">${(window.globalT && window.globalT('panel.crew.editImageUrl') !== 'panel.crew.editImageUrl') ? window.globalT('panel.crew.editImageUrl') : 'Edit Image URL'}</div>
             </div>
             <!-- PR-R4.2: Inline URL input replacing native prompt() -->
             <input type="text" id="crew-img-url-input" hidden
@@ -219,7 +222,10 @@ window._renderCrewModalContent = function() {
                    onblur="window._promptForMemberImageUrl()"
                    style="flex:1; min-width:0; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.12); border-radius:6px; padding:6px 8px; color:#fff; font-size:11px; outline:none;"
                    aria-label="${(window.globalT&&window.globalT('crew.imageUrlAria','Image URL'))||'Image URL'}">
-            <div class="panel-close-btn" onclick="window._setActiveMember(-1)" title="${(window.globalT&&window.globalT('crewQuick.unselectMember','Unselect Member'))||'Unselect Member'}">×</div>
+            <div class="panel-close-btn" role="button" tabindex="0" onclick="window._setActiveMember(-1)"
+                 aria-label="${(window.globalT&&window.globalT('crewQuick.unselectMember','Unselect Member'))||'Unselect Member'}"
+                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();window._setActiveMember(-1);}"
+                 title="${(window.globalT&&window.globalT('crewQuick.unselectMember','Unselect Member'))||'Unselect Member'}">×</div>
           </div>
         </div>
 

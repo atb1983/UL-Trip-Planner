@@ -36,6 +36,17 @@ const SKIP_FILES = new Set([
   path.join('js', 'i18n-dict.mjs'),
 ]);
 
+/**
+ * A literal that is CONCATENATED (`'panel.map.pointType' + label`) is a key
+ * PREFIX, not a key: the complete key is only known at runtime. Reporting the
+ * prefix is a false positive and, worse, it teaches people to ignore the gate.
+ * Skipping it cannot hide a fully-missing key — the prefix is never used as a
+ * complete key at that site.
+ */
+function isConcatPrefix(line, end) {
+  return /^\s*\+/.test(line.slice(end));
+}
+
 function walk(dir, out) {
   let entries;
   try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { return; }
@@ -103,6 +114,7 @@ function scanFile(file, refs) {
     let m;
     attrRe.lastIndex = 0;
     while ((m = attrRe.exec(line))) {
+      if (isConcatPrefix(line, m.index + m[0].length)) continue;
       addRef(refs, m[2].trim(), file.rel, i + 1, 'attr');
     }
   }
@@ -113,6 +125,7 @@ function scanFile(file, refs) {
     let m;
     callRe.lastIndex = 0;
     while ((m = callRe.exec(line))) {
+      if (isConcatPrefix(line, m.index + m[0].length)) continue;
       addRef(refs, m[2].trim(), file.rel, i + 1, 'call');
     }
   }
@@ -125,6 +138,7 @@ function scanFile(file, refs) {
     let m;
     helperRe.lastIndex = 0;
     while ((m = helperRe.exec(line))) {
+      if (isConcatPrefix(line, m.index + m[0].length)) continue;
       addRef(refs, m[2].trim(), file.rel, i + 1, 'call');
     }
   }
