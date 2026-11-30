@@ -1582,7 +1582,43 @@
     props = props || {};
     _htfpSlot = slotEl;
     _htfpProps = props;
-    return _inActiveTrip() ? _mountTripBody(slotEl, props) : _mountDashboardBody(slotEl, props);
+    // THE BODY IS CHOSEN FROM THE SHELL'S MODE AT MOUNT (E-4), so a RESUME that
+    // lands on the dashboard first — the dashboard's own mount normalises the
+    // workspace to 'dashboard' — composed this card as the DASHBOARD body, and
+    // it kept the simulator's meal plan until something unrelated re-mounted
+    // it (user request 2026-11-30: "when we resume the trip we initiate
+    // correctly the hydration and simulator active trip mode"). The Active
+    // Trip's mount flips the mode to 'deployed' right after, so the card now
+    // follows the flip: the body it was composed for is recorded here and the
+    // shell's own mode change re-composes it in the right one.
+    var wantsTrip = _inActiveTrip();
+    slotEl.__htfpBody = wantsTrip ? 'trip' : 'dashboard';
+    _htfpFollowShellMode(slotEl);
+    return wantsTrip ? _mountTripBody(slotEl, props) : _mountDashboardBody(slotEl, props);
+  }
+
+  /**
+   * Re-compose this card when the workspace crosses dashboard ⇄ deploy.
+   *
+   * ONE subscription per slot, re-armed by every mount (the previous one is
+   * released first), so a card that is re-mounted for any other reason does
+   * not accumulate listeners. The body tag is the guard: a torn-down slot has
+   * none, so a mode flip after unmount cannot paint into a dead node.
+   */
+  function _htfpFollowShellMode(slotEl) {
+    if (typeof slotEl.__htfpModeOff === 'function') {
+      try { slotEl.__htfpModeOff(); } catch (_) { /* already unsubscribed */ }
+    }
+    slotEl.__htfpModeOff = null;
+    try {
+      var sm = (typeof window !== 'undefined') ? window.globalShellMode : null;
+      if (!sm || typeof sm.onChange !== 'function') return;
+      slotEl.__htfpModeOff = sm.onChange(function () {
+        if (!slotEl.__htfpBody) return;
+        if ((_inActiveTrip() ? 'trip' : 'dashboard') === slotEl.__htfpBody) return;
+        try { mountHydrationTrackerFull(slotEl, slotEl.__htfpProps || {}); } catch (_) { /* the next paint still states the trip */ }
+      });
+    } catch (_) { slotEl.__htfpModeOff = null; }
   }
 
   /**
@@ -1783,6 +1819,12 @@
 
   function unmountHydrationTrackerFull(slotEl) {
     if (!slotEl) return;
+    if (typeof slotEl.__htfpModeOff === 'function') {
+      try { slotEl.__htfpModeOff(); } catch (_) { /* already unsubscribed */ }
+    }
+    slotEl.__htfpModeOff = null;
+    // No body: a later mode flip must not re-mount what the host has torn down.
+    slotEl.__htfpBody = null;
     if (typeof slotEl.__htfpCleanup === 'function') slotEl.__htfpCleanup();
     slotEl.innerHTML = '';
   }

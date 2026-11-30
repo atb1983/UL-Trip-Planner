@@ -1244,10 +1244,16 @@ function globalArrangeDashboardWidgets() {
     'at-dashboard-returning': ['slot-trip-dialer', 'slot-forecast', 'slot-inspiration']
   };
 
+  // EVERYTHING ELSE, IN PRIORITY ORDER — and the ROUTE leads it before a trip
+  // exists (user request 2026-11-30: "Route widget should be higher priority
+  // than right now … when the user still hasn't started the trip yet"). Before
+  // departure the route is the decision every other planning card follows
+  // (weather along it, the pack for it, the mileage estimate), so it sits first
+  // in the planning section instead of behind notes and the calendar.
   var DW_SCENARIO_SECONDARY_ORDER = {
     'at-dashboard-welcome': [
-      'slot-notes', 'slot-stats', 'slot-calendar',
-      'slot-gear-closet', 'slot-saved-routes', 'slot-skyline', 'slot-achievements',
+      'slot-saved-routes', 'slot-notes', 'slot-stats', 'slot-calendar',
+      'slot-gear-closet', 'slot-skyline', 'slot-achievements',
       'slot-lunar-phase', 'slot-tips', 'slot-celestial-outlook', 'slot-support', 'slot-sponsor'
     ],
     'at-dashboard-active': [

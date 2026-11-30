@@ -2954,6 +2954,25 @@ async function runTests() {
       'and the canonical TripSummaryChips row is what the hero hydrates instead');
   });
 
+  // THE ROUTE LEADS "EVERYTHING ELSE" BEFORE A TRIP EXISTS (user request
+  // 2026-11-30: "Route widget should be higher priority than right now … when
+  // the user still hasn't started the trip yet"). The pre-trip profile's
+  // default order is what a reader without a saved drag order sees, so it is
+  // pinned: the route is the decision every other planning card follows.
+  await tester.group('the pre-trip Everything-else order leads with the route', (t) => {
+    const block = (mjsSrc.match(/DW_SCENARIO_SECONDARY_ORDER\s*=\s*\{[\s\S]*?'at-dashboard-welcome':\s*\[([\s\S]*?)\]/) || [])[1] || '';
+    const first = (block.match(/'slot-[a-z-]+'/) || [''])[0];
+    t.assert(first === "'slot-saved-routes'",
+      'the welcome profile lists the route first (got ' + (first || 'no list') + ')');
+    t.assert(block.indexOf("'slot-calendar'") !== -1 && block.indexOf("'slot-skyline'") !== -1,
+      'and the rest of the planning cards keep their place in the list');
+    // The ACTIVE-trip profile is untouched: mid-trip the pack and the map lead.
+    const secondary = (mjsSrc.match(/DW_SCENARIO_SECONDARY_ORDER\s*=\s*\{([\s\S]*?)\n  \};/) || [])[1] || '';
+    const active = (secondary.match(/'at-dashboard-active':\s*\[([\s\S]*?)\]/) || [])[1] || '';
+    t.assert((active.match(/'slot-[a-z-]+'/) || [''])[0] === "'slot-gear-closet'",
+      'a running trip keeps its own order (gear pack first)');
+  });
+
   await tester.group('_applyWidgetOrderToGrid reorders slot children by persisted order', (t) => {
     const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
