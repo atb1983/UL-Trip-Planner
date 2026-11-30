@@ -7267,6 +7267,22 @@
    * click on add to pack").
    */
   function _syncDerivedRowsToPack(sourceRows) {
+    // A SIMULATOR'S ROWS NEVER LEAVE THE SIMULATOR (user instruction 2026-11-30:
+    // "those dashboard hydration live simulator values … never!!! should be
+    // carried anywhere else but the dashboard. never on a real trip").
+    //
+    // `_hasTrip()` is the exact predicate these rows were DERIVED under —
+    // `_computeDerivedPackRows` answers `_scenario()` (the trip's plan) when it
+    // is true and `_simScenario()` (the dialled what-if) when it is false — so
+    // when it is false there is nothing here to hand over but a simulation.
+    // Writing one into `td_gear_checklist` is how a dashboard what-if became a
+    // real trip's packing list: Water Carry 7.8 L, Electrolyte Tabs x16, Pet
+    // Water 0.1 L (report 2026-11-30), carried into the next trip's pack. The
+    // old guard was the PACK's lock alone, which says nothing about where the
+    // numbers came from — an unlocked checklist took them, and a MOUNT did the
+    // writing (`stepped` reads the SANDBOX adjust bucket on this surface), so no
+    // press was involved.
+    if (!_hasTrip()) return;
     // THE BRIDGE IS THE TEST, not `_packAvailable()`. That predicate answers
     // "does this panel DRAW the pack strip" — and it answers false on the
     // dashboard, where the gear checklist is a WIDGET beside the card rather
@@ -9522,6 +9538,10 @@ function _packOpenHtml() {
     var alsoPack = !!(opts && opts.packed);
     var bridge = _packBridge();
     if (!bridge || typeof bridge.addMealRow !== 'function') return 0;
+    // Same rule as `_syncDerivedRowsToPack`: with no trip of its own this
+    // surface's derived rows are the sandbox's, and a bulk press must not be a
+    // second road for them into the checklist.
+    if (!_hasTrip()) return 0;
     // DERIVED ROWS RECONCILE BY BASE FIRST. Their amount lives in the NAME
     // ("Water Carry 2.8L"), so handing the new spelling to `addMealRow` — which
     // adds by exact name — left the previous amount on the checklist and grew
@@ -9762,6 +9782,12 @@ function _packOpenHtml() {
    * unconditional now (there is no MANUAL list for the planner to stay out of).
    */
   function _syncPackWeight(id) {
+    // THE DASHBOARD IS A SIMULATOR (same rule as `_syncDerivedRowsToPack`, and
+    // the same reason the dashboard hides every pack control): its picks live
+    // under `MOCK_TRIP_KEY`, so a servings change here is a what-if. Writing the
+    // row — with the simulated party's grams — into `td_gear_checklist` is one
+    // more way a dashboard figure becomes a real trip's packing list.
+    if (_dashboardSurface()) return;
     try {
       var bridge = _packBridge();
       if (!bridge) return;
