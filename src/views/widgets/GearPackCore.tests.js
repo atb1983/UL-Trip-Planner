@@ -714,6 +714,28 @@ async function runTests() {
     t.assert(api._packedKeyHas(set, '') === false && api._packedKeyHas(null, 'Tent') === false,
       'empty name / missing index are false, never a throw');
 
+    // ACCENTS ARE SPELLING, NOT IDENTITY (user is a Spanish reader). The
+    // normaliser DELETES non-ASCII characters instead of folding them, so
+    // 'Pantalón' → 'pantaln' and 'Pantalon' → 'pantalon' were two keys: the
+    // checklist's own tick read as absent when the row's spelling lost its
+    // accent, and the duplicate guard could not see the twin. The fold is
+    // additive (stored keys are unchanged), so ask through the same helpers.
+    const accented = api._packedKeySet({ 'Pantalón aislante ultraligero': true });
+    t.assert(api._packedKeyHas(accented, 'Pantalon aislante ultraligero') === true,
+      'an unaccented lookup finds the accented checklist tick');
+    t.assert(api._packedKeyHas(accented, 'Pantalón aislante ultraligero') === true,
+      'and the accented spelling still matches itself');
+    t.assert(api._packedKeyHas(accented, 'Guantes') === false,
+      'folding does not over-match a different item');
+    t.assert(api._checklistKeyFor({ 'Pantalón aislante': false }, 'Pantalon aislante') === 'Pantalón aislante',
+      'the stored spelling is returned, so a write keeps the user\u2019s accent');
+    const accPresent = api._checklistPresentSet({ 'Pantalón aislante': false });
+    t.assert(api._packedKeyHas(accPresent, 'Pantalon aislante') === true,
+      'presence follows the same fold');
+    const accUsed = api._usedKeyMap({ 'Pantalón aislante': false });
+    t.assert(api._usedKeyValue(accUsed, 'Pantalon aislante') === false,
+      'and a Dead Weight decision survives the accent');
+
     // PRESENCE is the other question, and it is answered by the other helper:
     // a checklist ENTRY exists whether or not it is ticked, which is what puts
     // a row on the manual pack list (user report: "show added items but
