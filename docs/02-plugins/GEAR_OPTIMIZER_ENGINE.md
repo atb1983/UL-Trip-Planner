@@ -1451,6 +1451,33 @@ removed — an empty closet showing four suggestions beside a sheet offering
 nineteen (2026-12-01). **"Remove all items" writes no veto at all**: it switches
 the pack to `manual`, and that mode is what keeps an empty list empty.
 
+### 16.2b Every filter between the engine's answer and the drawn row
+
+One question — "what does this trip recommend?" — is answered by the engine, and
+then narrowed by seven seams. Each exists because of a real report, and each is a
+candidate for removal once the condition it guards disappears:
+
+| # | filter (seam) | what it drops | why it exists | removal target |
+|---|---|---|---|---|
+| 1 | mode gate (`currentStrategy === 'manual'`) | every suggestion | `manual` is "my list only" (§16.2) | never — that is the definition |
+| 2 | `_gpDropOnList` | a gap row whose name is already on the checklist | drew the same slot twice: an applied row plus its ✨ twin (2026-12-01) | when rows carry an identity the renderer can compare instead of names |
+| 3 | `gearPackVisibleRecommendations` | all of them while the pack is CONFIRMED | a signed-off pack must not gain ✨ rows after a forecast refresh (2026-11-23) | when confirmation stops being a snapshot of the conditions |
+| 4 | `_gpRecScope` | rows the closet cannot answer, when "Recommend gear outside my closet" is OFF | the user's own preference (2026-12-01) | never — it is a setting |
+| 5 | `selectStrategyItems` projection (`_missingPicks`) | every candidate but one per category+layer | the simulator's own pick policy (§7, §8) | never — that is one source of truth |
+| 6 | `gearPackOnePerSub` | a second row for a rendered subcategory section | duplicated subcategory rows (2026-12-01) | when a section can carry an explicit "recommended alternative" row |
+| 7 | `_gpDropExcluded` | rows the user ✕'d, while the basis matches | "allow me to remove recommendations" (2026-11-30) | never — a user statement, now basis-scoped (§16.2a) |
+
+**The applied list is a different question from the gap rows.** `_gpStrategyRows`
+(`strategyPickRows` + the ownership mapping + the closet-limit preference) is what
+the Autofill rows count and what their press writes; the drawn gap rows are the
+gap SCAN's answer ("what does this closet lack for these conditions"). They
+legitimately differ — the scan covers every required layer, the pick list only the
+plan's slots — so they are not asserted equal. What IS asserted, by
+`npm run audit:gear-pack-offer-parity` (blocking gate), is that **each Apply row
+adds exactly the rows it names**, measured by pressing it in a VM. Before that
+seam the count came from the weight model (`_strategyModeWeights().items`) while
+the press wrote `strategyPickRows`, and the two could differ by the whole list.
+
 ### 16.3 Switching the mode UNPACKS the pack, and writes nothing else
 
 `_applyPackStrategy` (`GearPackWidget.mjs`) does the same three things for all
