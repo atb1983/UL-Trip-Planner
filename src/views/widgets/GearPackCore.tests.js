@@ -6996,6 +6996,64 @@ async function runTests() {
       'the rebuilt placeholder keeps its author (got ' + JSON.stringify(ghost.src) + ')');
   });
 
+  // ── The second autofill REPLACES the first list — one layer, one row ──────
+  // User report 2026-12-01: "I used autofill → recommendations and it is giving
+  // me duplicated category items the live simulator (gear optimizer) shows it
+  // correctly … we should have 1 source of truth". Both surfaces ask the same
+  // engine (`GearKit.pickLayerItem`), so the pack's list is the engine's answer
+  // only if the list REPLACES the previous one. It did not: dropping a pick's
+  // placeholder was the whole replacement, and an OWNED pick has no placeholder —
+  // its row on the list IS the checklist entry — so the next press added the new
+  // list's row for the same layer beside it.
+  await tester.group('a second list replaces the first: one layer, one row', (t) => {
+    const storage = { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running' }) };
+    const api = buildCore({ storage }).api;
+    const meta = function (tier) {
+      return {
+        'Insulated Pants': { category: 'Clothing', weight: 280, layer: 'bottom', tier: tier },
+        'UL Insulated Pants': { category: 'Clothing', weight: 170, layer: 'bottom', tier: tier },
+        'Trail Running Shoes': { category: 'Clothing', weight: 520, layer: 'shoes', tier: tier },
+        'Down Jacket': { category: 'Clothing', weight: 450, layer: 'insulation', tier: tier },
+      };
+    };
+    const checklist = function () { return JSON.parse(storage['td_gear_checklist'] || '{}'); };
+
+    // The first list lands unpacked, as every autofill does.
+    api.gearPackChecklistMutation('listApply', {
+      names: ['Insulated Pants', 'Trail Running Shoes'], replaced: [], ghostMeta: meta('recommended'),
+    });
+    t.assert(checklist()['Insulated Pants'] === false,
+      'precondition: the first list\u2019s row is on the checklist, unpacked');
+
+    // A SECOND list that answers the same layer differently, with exactly the
+    // `replaced` set the widget computes (the first list's picks it does not name).
+    api.gearPackChecklistMutation('listApply', {
+      names: ['UL Insulated Pants', 'Trail Running Shoes'],
+      replaced: ['insulatedpants'],
+      ghostMeta: meta('optional'),
+    });
+    const after = checklist();
+    t.assert(!Object.prototype.hasOwnProperty.call(after, 'Insulated Pants'),
+      'the row only the first list named leaves the checklist (still there: '
+        + Object.keys(after).join(', ') + ')');
+    t.assert(after['UL Insulated Pants'] === false,
+      'and the new list\u2019s row for that layer is the one on it, unpacked');
+    t.assert(after['Trail Running Shoes'] === false,
+      'a row both lists name is untouched, not duplicated');
+
+    // A TICKED row is the user's decision: the list stops claiming it, but an
+    // autofill never removes a row the user packed.
+    api.gearPackChecklistMutation('listApply', {
+      names: ['Down Jacket'], replaced: [], ghostMeta: meta('recommended'),
+    });
+    api.gearPackChecklistMutation('set', { name: 'Down Jacket', packed: true });
+    api.gearPackChecklistMutation('listApply', {
+      names: ['UL Insulated Pants'], replaced: ['downjacket'], ghostMeta: meta('optional'),
+    });
+    t.assert(checklist()['Down Jacket'] === true,
+      'a packed row the new list drops stays packed (' + JSON.stringify(checklist()['Down Jacket']) + ')');
+  });
+
   const ok = tester.report();
   process.exit(ok ? 0 : 1);
 }

@@ -11192,10 +11192,9 @@ function _scanTripTemps(dayArr, draft) {
       for (var li = 0; li < lReplaced.length; li++) {
         var rName = lReplaced[li];
         if (!rName) continue;
-        // NOTHING OF THE ROW'S OWN STATE IS WRITTEN HERE. A tick on a row is the
-        // user's (this press never packs anything), so "replaced" means the row
-        // stops being THIS LIST'S pick — its record and its placeholder go, and
-        // the row itself stays exactly as the user left it.
+        // A REPLACED ROW LOSES ITS LIST MEMBERSHIP: its pick record and its
+        // placeholder go. Its TICK is never touched (this press never packs or
+        // unpacks anything the user decided).
         var rGhostKey = _checklistKeyFor(ghosts, rName);
         if (!Object.prototype.hasOwnProperty.call(ghosts, rGhostKey)) {
           for (var rg in ghosts) {
@@ -11208,6 +11207,30 @@ function _scanTripTemps(dayArr, draft) {
           delete ghosts[rGhostKey];
         }
         _forgetPackPick(rName);
+        // …AND AN UNPACKED ROW LEAVES THE CHECKLIST (user report 2026-12-01:
+        // "I used autofill → recommendations and it is giving me duplicated
+        // category items … we should have 1 source of truth").
+        //
+        // Dropping the placeholder was the whole replacement while a pick was an
+        // UNOWNED catalogue name: its ghost was the only thing drawing it. An
+        // OWNED pick has no ghost — its row on the list IS this checklist entry —
+        // so step 2 wrote the new list's row for the same layer BESIDE it, and
+        // every press (a mode switch, or the same list after a forecast change)
+        // left one more row per layer: Insulated Pants + UL Insulated Pants,
+        // Trail Running Shoes + UL Storm Boots, Down Jacket + Fleece. The pack
+        // read as two answers per layer while the optimizer showed one, because
+        // the optimizer asks the engine and the pack was showing its history.
+        // "Replace the recommendation rows" is exactly this: the previous list
+        // goes with them.
+        //
+        // A PACKED row is still not the list's to remove — a tick is the user's
+        // decision (step 2 never unpacks one either), so only a row nobody has
+        // packed leaves. A row the user added by hand is never in `replaced`: it
+        // carries no pick record.
+        var rStateKey = _checklistKeyFor(state, rName);
+        if (Object.prototype.hasOwnProperty.call(state, rStateKey) && state[rStateKey] !== true) {
+          delete state[rStateKey];
+        }
         result.changed = true;
       }
       // 2. The new list lands UNPACKED: present rows, no ticks, tier kept so the
