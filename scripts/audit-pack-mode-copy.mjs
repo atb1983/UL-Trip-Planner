@@ -339,11 +339,6 @@ export const PACK_SOURCES = [
  */
 export const LEGACY_LITERALS = [
   {
-    match: '· add a key for live gear logic. Manual mode.',
-    reason: 'the no-forecast status line is one untranslated legacy sentence (the whole row, '
-      + 'not just the mode word); migrating it is its own i18n task and is recorded there',
-  },
-  {
     match: '<span class="gp-txt-missing">Manual mode.</span>',
     reason: 'legacy static markup in Core with no dictionary entry at all; tracked with the '
       + 'same i18n migration rather than half-translated here',
