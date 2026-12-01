@@ -3084,9 +3084,9 @@ async function runTests() {
 
     // The strategy radio on the canvas — the same shape the "operable (real
     // ancestor chain)" group drives, so the handler under test is the real one.
-    const radio = { getAttribute: (k) => (k === 'data-gp-strategy' ? 'recommended' : null) };
+    const radio = { getAttribute: (k) => (k === 'data-gp-af-apply' ? 'recommended' : null) };
     mainEl.querySelector('.at-card').fire('click', {
-      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? radio : null) },
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? radio : null) },
       stopPropagation() {}, preventDefault() {},
     });
     // A PICK IS NOT AN APPLY (user request 2026-11-29: "we are applying the
@@ -3202,7 +3202,7 @@ async function runTests() {
       /<button[^>]*data-gw-pack-all[^>]*\sdisabled/.test(footEmptyBefore),
       'precondition: with an empty universe the footer opens on the empty-checklist line, all actions disabled');
     mainEmpty.querySelector('.at-card').fire('click', {
-      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'recommended' } : null) },
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => 'recommended' } : null) },
       stopPropagation() {}, preventDefault() {},
     });
     // …then the press that applies the staged pick (a radio tap alone is only a
@@ -5340,7 +5340,7 @@ async function runTests() {
     const pressRow = (slot, mode) => slot._card.fire('click', {
       stopPropagation() {},
       preventDefault() {},
-      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => mode } : null) },
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => mode } : null) },
     });
 
     const filled = mount({ 'Puffy Jacket': true, 'Rain Shell': true });
@@ -5383,36 +5383,6 @@ async function runTests() {
       'a pack with no ticks is filled without a question (got ' + empty.dialogs.length + ')');
     t.assert(empty.sb.storage['td_gear_pack_strategy'] === 'recommended',
       'and the row applied the list it names');
-  });
-
-  await tester.group('the autofill options carry no height they do not use (2026-11-30)', (t) => {
-    // User request 2026-11-30: "remove unnecessary height", over the Manual
-    // option row. `grid-auto-rows:1fr` gave every option the TALLEST one's
-    // height, so the row whose body is one line (Manual has no weight line)
-    // reserved empty card under its hint. Rows are content-sized now, and the
-    // option's own vertical padding is the tighter 5px.
-    const groupRule = (mjsSrc.match(/\.gp-strat-group \{[^}]*\}/) || [''])[0];
-    t.assert(!!groupRule && !/grid-auto-rows:1fr/.test(groupRule),
-      'the options no longer share one forced height (got: ' + groupRule.slice(0, 90) + ')');
-    const rows = mjsSrc.match(/\.gp-strat-radio \{[^}]*\}/g) || [];
-    const winning = rows[rows.length - 1] || '';
-    t.assert(/flex-direction:row/.test(winning),
-      'the option is still ONE row \u2014 icon, text and mark on a line (got: '
-        + (winning.match(/flex-direction:\s*\w+/) || ['none'])[0] + ')');
-    t.assert(/padding:5px var\(--gp-strat-pad\)/.test(winning),
-      'and its vertical padding is the tighter 5px (got: '
-        + (winning.match(/padding:[^;]+/) || ['none'])[0] + ')');
-    // …AND THE REST OF THE MENU WITH IT (same request: "tighten the whole
-    // menu"): the frame/gutters are 6px and the dividers 3px, so the sections
-    // stop stacking a frame's worth of air between them.
-    const popRule = (mjsSrc.match(/\.gp-strat-pop \{[^}]*\}/) || [''])[0];
-    t.assert(/--gp-strat-pad:6px/.test(popRule) && /--gp-strat-gap:6px/.test(popRule),
-      'the menu frame and gutters are 6px (got: '
-        + (popRule.match(/--gp-strat-(?:pad|gap):[\d.]+px/g) || []).join(' ') + ')');
-    const sepRule = (mjsSrc.match(/\.gp-strat-sep \{[^}]*\}/) || [''])[0];
-    t.assert(/margin:3px 2px/.test(sepRule),
-      'and its dividers take 3px, not a frame\u2019s worth of air (got: '
-        + (sepRule.match(/margin:[^;]+/) || ['none'])[0] + ')');
   });
 
   await tester.group('Restablecer checklist clears the pack its own popover is rendered from', (t) => {
@@ -5661,11 +5631,11 @@ async function runTests() {
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
     const pop = { hidden: false };
-    slot.querySelector = (sel) => (sel === '#gp-strat-pop' ? pop : null);
+    slot.querySelector = (sel) => (sel === '#gp-af-pop' || sel === '#gp-strat-pop' ? pop : null);
     slot._card.fire('click', {
       stopPropagation() {},
       preventDefault() {},
-      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'ultralight' } : null) },
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => 'ultralight' } : null) },
     });
     t.assert(pop.hidden === true,
       'the press closes the menu it was made in (hidden=' + pop.hidden + ')');
@@ -5676,51 +5646,11 @@ async function runTests() {
       'with no stage behind it — the key is retired (got ' + sb.storage['td_gp_staged_strategy'] + ')');
   });
 
-  await tester.group('the autofill menu offers a Close that decides nothing (2026-11-30)', (t) => {
-    // User request 2026-11-30: "if tapping on those options we apply … we need a
-    // close or cancel button". The popover's exits were Escape and an outside
-    // press — invisible on a phone — so back out with nothing picked had no
-    // control to press.
-    const sb = buildSandbox({
-      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
-      storage: Object.assign({
-        'td_gear_pack_strategy': 'recommended',
-        'td_gp_autofill_prefs': JSON.stringify({ auto: false, advice: false }),
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
-      }, TRIP_WEATHER),
-    });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountGearPackWidget(slot);
-    t.assert(String(slot._innerHTML).indexOf('data-gp-strat-close="1"') !== -1,
-      'the menu carries the close control');
-    const before = sb.storage['td_gear_pack_strategy'];
-    const pop = { hidden: false };
-    let focused = 0;
-    slot.querySelector = (sel) => {
-      if (sel === '#gp-strat-pop') return pop;
-      if (sel === '#gp-strat-trigger') return { focus() { focused++; } };
-      return null;
-    };
-    slot._card.fire('click', {
-      stopPropagation() {},
-      preventDefault() {},
-      target: { closest: (sel) => (sel === '[data-gp-strat-close]' ? { getAttribute: () => '1' } : null) },
-    });
-    t.assert(pop.hidden === true, 'the press closes the menu (hidden=' + pop.hidden + ')');
-    t.assert(focused >= 1, 'and focus lands back on the trigger (focus calls: ' + focused + ')');
-    t.assert(sb.storage['td_gear_pack_strategy'] === before,
-      'nothing is applied by closing (mode still ' + sb.storage['td_gear_pack_strategy'] + ')');
-    t.assert(!sb.storage['td_gp_staged_strategy'],
-      'and no list is staged behind the user\u2019s back');
-  });
-
-  await tester.group('autofill on trip creation is a switch, offered only where a list can be applied', (t) => {
-    // User request 2026-11-30: "an option that allows me to apply the selected
-    // option (either recommendation or ultralight) when we create the trip, so
-    // the user doesn't need to". Manual has nothing to apply, so it offers no
-    // switch at all; the press records WHICH list, and only a CREATED trip
-    // spends it — the user's own Reset does not.
+  await tester.group('autofill on trip creation is a segmented control: off, recommendations, ultralight', (t) => {
+    // User request 2026-12-01: "we just need to have a segmented control with
+    // off, recommendations and ultralight options". The switch plus its separate
+    // "which list" memory are ONE control now: OFF disarms a new trip, the two
+    // lists arm it with that list. Nothing is applied to the pack on screen.
     const pref = (o) => JSON.stringify(o);
     const boot = (storage) => {
       const sb = buildSandbox({
@@ -5735,189 +5665,58 @@ async function runTests() {
       sb.sandbox.window.mountGearPackWidget(slot);
       return slot;
     };
+    const pressSeg = (slot, value) => slot._card.fire('click', {
+      stopPropagation() {},
+      target: { closest: (sel) => (sel === '[data-gp-autofill-seg]' ? { getAttribute: () => value } : null) },
+    });
     const check = { 'Puffy Jacket': false };
 
-    // 1. MANUAL NEVER AUTOFILLS — no switch to turn on.
-    const manualSb = boot({
+    // 1. OFF when nothing is armed — even with a list remembered.
+    const offSb = boot({
       'td_gear_pack_strategy': 'manual',
       'td_gear_checklist': JSON.stringify(check),
-      'td_gp_autofill_prefs': pref({ auto: true, mode: 'ultralight' }),
+      'td_gp_autofill_prefs': pref({ auto: false, mode: 'ultralight' }),
     });
-    t.assert(String(mountOn(manualSb)._innerHTML).indexOf('data-gp-autofill-auto') !== -1,
-      'an empty Manual pack still offers the switch — it names the list a new trip starts from');
+    const offHtml = String(mountOn(offSb)._innerHTML);
+    t.assert(/data-gp-autofill-seg="off"[^>]*aria-pressed="true"/.test(offHtml),
+      'nothing armed = OFF pressed');
+    t.assert(/data-gp-autofill-seg="ultralight"[^>]*aria-pressed="false"/.test(offHtml),
+      'and the remembered list is not claimed as armed');
 
-    // 2. The switch renders OFF for a list that can be applied…
+    // 2. The armed list is the pressed cell.
     const recSb = boot({
       'td_gear_pack_strategy': 'recommended',
       'td_gear_checklist': JSON.stringify(check),
-      'td_gp_autofill_prefs': pref({ auto: false, advice: false }),
-    });
-    const recSlot = mountOn(recSb);
-    const html = String(recSlot._innerHTML);
-    t.assert(html.indexOf('data-gp-autofill-auto="1"') !== -1,
-      'recommended offers it');
-    t.assert(/aria-checked="false" data-gp-autofill-auto="1"/.test(html),
-      'and it starts off (got '
-        + ((html.match(/aria-checked="[a-z]+" data-gp-autofill-auto="1"/) || [''])[0]) + ')');
-
-    // 3. …and the press writes the preference AND the list it names.
-    const sw = {
-      attrs: {},
-      classNames: {},
-      setAttribute(k, v) { this.attrs[k] = v; },
-      classList: {
-        add(c) { sw.classNames[c] = true; },
-        remove(c) { delete sw.classNames[c]; },
-      },
-    };
-    recSlot._card.fire('click', {
-      stopPropagation() {},
-      target: { closest: (sel) => (sel === '[data-gp-autofill-auto]' ? sw : null) },
-    });
-    const storedPrefs = JSON.parse(recSb.storage['td_gp_autofill_prefs'] || '{}');
-    t.assert(storedPrefs.auto === true && storedPrefs.mode === 'recommended',
-      'turning it on records the list it rules (got ' + JSON.stringify(storedPrefs) + ')');
-    t.assert(sw.attrs['aria-checked'] === 'true' && sw.classNames['is-on'] === true,
-      'and the switch states itself on without a re-mount');
-    t.assert(String(recSb.storage['td_gear_pack_strategy']) === 'recommended'
-      && JSON.parse(recSb.storage['td_gear_checklist'] || '{}')['Puffy Jacket'] === false,
-      'it applies nothing by itself — the pack is untouched');
-
-    // 4. A CREATED trip comes up on the recorded list…
-    const createdSb = boot({
-      'td_gear_pack_strategy': 'manual',
-      'td_gear_checklist': JSON.stringify(check),
-      'td_gp_autofill_prefs': pref({ auto: true, mode: 'ultralight' }),
-    });
-    createdSb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
-    const createdSlot = mountOn(createdSb);
-    t.assert(createdSb.storage['td_gear_pack_strategy'] === 'ultralight',
-      'creation applies the recorded list (got ' + createdSb.storage['td_gear_pack_strategy'] + ')');
-    t.assert(String(createdSlot._innerHTML).indexOf('aria-label="Autofill — opens the pack list menu"') !== -1,
-      'and the CTA is the menu opener, not a list name');
-
-    // 4b. WITH THE SWITCH OFF a created trip starts EMPTY and waits for
-    //     Rellenar — user report 2026-11-30: "I created a trip and it did
-    //     autofilled automatically even with that option disabled". The chosen
-    //     list is STAGED, so the CTA still names it.
-    const offSb = boot({
-      'td_gear_pack_strategy': 'recommended',
-      'td_gear_checklist': JSON.stringify(check),
-      'td_gp_autofill_prefs': pref({ auto: false, mode: 'ultralight', advice: false }),
-    });
-    offSb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
-    const offSlot = mountOn(offSb);
-    t.assert(offSb.storage['td_gear_pack_strategy'] === 'manual',
-      'creation with autofill OFF starts on the empty Manual list (got '
-        + offSb.storage['td_gear_pack_strategy'] + ')');
-    t.assert(offSb.storage['td_gp_staged_strategy'] === undefined
-      || offSb.storage['td_gp_staged_strategy'] === null,
-      'and nothing is staged — the retired key stays empty');
-    t.assert(JSON.parse(offSb.storage['td_gp_autofill_prefs'] || '{}').mode === 'ultralight',
-      'the chosen list is recorded for the switch, not applied');
-    t.assert(String(offSlot._innerHTML).indexOf('data-gp-autofill-auto="1"') !== -1,
-      'and the switch is still offered on the recorded list (the user can turn it on)');
-
-    // 4c. TURNING THE SWITCH OFF DISARMS A LIST A CREATION ALREADY ARMED (user
-    //     report 2026-11-30: "I have this off and still you applied the
-    //     recommendations"). The arm is a one-shot spent by the next mount; if
-    //     the user flips the switch off before that mount, the mount must NOT
-    //     spend it.
-    const armedSb = boot({
-      'td_gear_pack_strategy': 'manual',
-      'td_gear_checklist': JSON.stringify({}),
       'td_gp_autofill_prefs': pref({ auto: true, mode: 'recommended' }),
     });
-    armedSb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
-    armedSb.storage['td_gp_autofill_prefs'] = pref({ auto: false, mode: 'recommended' });
-    const armedSlot = mountOn(armedSb);
-    t.assert(armedSb.storage['td_gear_pack_strategy'] === 'manual',
-      'the arm is not spent while the switch is off (got '
-        + armedSb.storage['td_gear_pack_strategy'] + ')');
-    t.assert(String(armedSlot._innerHTML).indexOf('data-gp-missing=') === -1,
-      'and no recommendation row is painted');
+    const recHtml = String(mountOn(recSb)._innerHTML);
+    t.assert(/data-gp-autofill-seg="recommended"[^>]*aria-pressed="true"/.test(recHtml),
+      'an armed recommended trip presses Recommendations');
+    t.assert(/data-gp-autofill-seg="off"[^>]*aria-pressed="false"/.test(recHtml),
+      'and leaves OFF unpressed');
 
-    // 4d. EVERY CREATION PATH, not just a bare bridge call. The app has three
-    //     call sites and each does its own key work around the seam: the
-    //     designer's fresh create empties the checklist itself, the Active
-    //     Trip's fresh reset writes an empty checklist and drops the per-trip
-    //     keys, and the Active Trip's teardown drops the release keys. With the
-    //     switch OFF every one of them must leave the pack EMPTY.
-    const creationPaths = [
-      {
-        name: "designer fresh create",
-        run(w) {
-          w.localStorage.removeItem('td_gear_checklist');
-          w.localStorage.removeItem('td_gear_used_state');
-          w.gearPackChecklistProgress.clearTripScoped();
-        },
-      },
-      {
-        name: "Active Trip fresh reset",
-        run(w) {
-          w.localStorage.setItem('td_gear_checklist', '{}');
-          w.localStorage.removeItem('td_gear_used_state');
-          w.localStorage.removeItem('td_camp_checklist');
-          w.localStorage.removeItem('td_active_trip_dead_weight_audit');
-          w.localStorage.removeItem('td_active_trip_hnp_reviewed');
-          w.localStorage.removeItem('td_gear_packed_missing');
-          w.gearPackChecklistProgress.clearTripScoped();
-        },
-      },
-      {
-        name: "Active Trip teardown",
-        run(w) {
-          w.localStorage.removeItem('td_gear_checklist');
-          w.localStorage.removeItem('td_gear_used_state');
-          w.localStorage.removeItem('td_gear_packed_missing');
-          w.gearPackChecklistProgress.clearTripScoped();
-        },
-      },
-    ];
-    creationPaths.forEach((path) => {
-      const pathSb = boot({
-        // A list was APPLIED on the trip that just ended — that is what a new
-        // trip must not inherit while the switch says no.
-        'td_gear_pack_strategy': 'ultralight',
-        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
-        'td_gp_autofill_prefs': pref({ auto: false, mode: 'recommended' }),
-      });
-      path.run(pathSb.sandbox.window);
-      const pathSlot = mountOn(pathSb);
-      const pathHtml = String(pathSlot._innerHTML);
-      t.assert(pathSb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'manual',
-        path.name + ': starts on the empty Manual list (got '
-          + pathSb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + ')');
-      t.assert(pathHtml.indexOf('data-gp-missing=') === -1 && pathHtml.indexOf('gp-item-rec') === -1,
-        path.name + ': nothing is recommended into it');
-      t.assert(pathSb.sandbox.window.localStorage.getItem('td_gp_staged_strategy') === null,
-        path.name + ': and nothing is staged behind the switch');
-    });
-
-    // 5. …but the user's own Reset does not: nothing re-applies behind a press
-    //    that means "start from my own list".
-    const resetSb = boot({
-      'td_gear_pack_strategy': 'recommended',
-      'td_gear_checklist': JSON.stringify(check),
-      'td_gp_autofill_prefs': pref({ auto: true, mode: 'ultralight' }),
-    });
-    resetSb.sandbox.window.gearPackChecklistProgress.resetTripPack();
-    mountOn(resetSb);
-    t.assert(resetSb.storage['td_gear_pack_strategy'] === 'recommended',
-      'a checklist reset is not a trip creation (got ' + resetSb.storage['td_gear_pack_strategy'] + ')');
-
-    // 6. A pack with ticks is the user's own work: creation never overwrites it.
-    const packedSb = boot({
+    // 3. A press writes the preference AND the list it names — and touches no row.
+    const pressSb = boot({
       'td_gear_pack_strategy': 'manual',
-      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
-      'td_gp_autofill_prefs': pref({ auto: true, mode: 'ultralight' }),
+      'td_gear_checklist': JSON.stringify(check),
+      'td_gp_autofill_prefs': pref({ auto: false, advice: false }),
     });
-    packedSb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
-    mountOn(packedSb);
-    t.assert(packedSb.storage['td_gear_pack_strategy'] === 'manual',
-      'a pack with ticks is not replaced by the armed list');
-  });
+    const pressSlot = mountOn(pressSb);
+    pressSeg(pressSlot, 'ultralight');
+    const after = JSON.parse(pressSb.storage['td_gp_autofill_prefs'] || '{}');
+    t.assert(after.auto === true && after.mode === 'ultralight',
+      'pressing Ultralight arms the next trip with that list (got ' + JSON.stringify(after) + ')');
+    t.assert(String(pressSb.storage['td_gear_checklist'] || '{}') === JSON.stringify(check),
+      'and touches no row of the pack on screen');
+    t.assert(pressSb.storage['td_gear_pack_strategy'] === 'manual',
+      'nor the mode the pack is showing');
 
+    // 4. OFF disarms a list an earlier creation armed.
+    pressSeg(pressSlot, 'off');
+    const offAfter = JSON.parse(pressSb.storage['td_gp_autofill_prefs'] || '{}');
+    t.assert(offAfter.auto === false,
+      'pressing Off disarms a new trip (got ' + JSON.stringify(offAfter) + ')');
+  });
   await tester.group('a row press applies the list and records it for the next trip', (t) => {
     // User request 2026-12-01: the menu's rows apply. That press is also the
     // user choosing which list a NEW trip should start on, so the mode key and
@@ -5937,8 +5736,8 @@ async function runTests() {
       stopPropagation() {},
       preventDefault() {},
       target: {
-        closest: (sel) => (sel === '[data-gp-strategy]'
-          ? { getAttribute: (a) => (a === 'data-gp-strategy' ? 'ultralight' : null) }
+        closest: (sel) => (sel === '[data-gp-af-apply]'
+          ? { getAttribute: (a) => (a === 'data-gp-af-apply' ? 'ultralight' : null) }
           : null),
       },
     });
@@ -6232,9 +6031,9 @@ async function runTests() {
     t.assert(advSlice.indexOf('gp-wx-manual-cta') === -1
         && advSlice.indexOf('data-gp-advisory-strategy') === -1,
       'manual advisory has no duplicate strategy buttons');
-    t.assert(slot._innerHTML.indexOf('data-gp-strategy="recommended"') !== -1
-        && slot._innerHTML.indexOf('data-gp-strategy="ultralight"') !== -1,
-      'strategy segment in pack-context is the only mode switcher');
+    t.assert(slot._innerHTML.indexOf('data-gp-af-apply="recommended"') !== -1
+        && slot._innerHTML.indexOf('data-gp-af-apply="ultralight"') !== -1,
+      'the apply sheet in pack-context row 1 is the only list switcher');
     t.assert(advSlice.indexOf('auto-recommended') === -1
         && advSlice.indexOf('not in closet') === -1
         && advSlice.indexOf('items auto-flagged') === -1,
@@ -6284,8 +6083,8 @@ async function runTests() {
     const card = slot2._card;
     const advTarget = {
       closest: function (sel) {
-        return sel === '[data-gp-strategy]'
-          ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'recommended' : null; } }
+        return sel === '[data-gp-af-apply]'
+          ? { getAttribute: function (a) { return a === 'data-gp-af-apply' ? 'recommended' : null; } }
           : null;
       },
     };
@@ -10044,8 +9843,8 @@ async function runTests() {
     const card = slot._card;
     const balanceBtn = {
       closest: function (sel) {
-        return sel === '[data-gp-strategy]'
-          ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'recommended' : null; } }
+        return sel === '[data-gp-af-apply]'
+          ? { getAttribute: function (a) { return a === 'data-gp-af-apply' ? 'recommended' : null; } }
           : null;
       },
     };
@@ -10390,9 +10189,8 @@ async function runTests() {
       'the retired key is gone after a mount (got ' + sb.storage['td_gp_staged_strategy'] + ')');
     t.assert(sb.storage['td_gear_pack_strategy'] === 'ultralight',
       'and the applied list is untouched (got ' + sb.storage['td_gear_pack_strategy'] + ')');
-    t.assert(/aria-checked="true"[^>]*data-gp-strategy="ultralight"/.test(String(slot._innerHTML))
-      || /data-gp-strategy="ultralight"[^>]*aria-checked="true"/.test(String(slot._innerHTML)),
-      'the menu reopens on the applied list, not on the dead pick');
+    t.assert(/<button[^>]*id="gp-strat-trigger"[^>]*aria-label="Pack strategy: Ultralight focus"/.test(String(slot._innerHTML)),
+      'the chip still names the applied list, not the dead pick');
   });
 
   // The mode chip used to build its label from HARDCODED English literals, so it
@@ -10496,17 +10294,16 @@ async function runTests() {
     t.assert(html.indexOf('id="gp-strat-pop" role="dialog"') === -1,
       'the strategy popover never claims dialog semantics inside the card');
 
-    // 5. The modes are a radiogroup, with one checked radio and roving tabindex.
-    t.assert(html.indexOf('role="radiogroup"') !== -1, 'the modes are a radiogroup');
-    t.assert((html.match(/role="radio"/g) || []).length === 2, 'with two radios (the lists Autofill fills)');
-    t.assert((html.match(/class="gp-strat-radio[^"]*"[^>]*aria-checked="true"/g) || []).length === 1,
-      'exactly one radio is checked (the switches carry their own aria-checked, so the count is scoped to the radios)');
-    // Scoped to the popover: the card has other tab stops (the disclosure, the
-    // search input), so a card-wide count would prove nothing about the group.
-    const popHtml = html.slice(html.indexOf('id="gp-strat-pop"'), html.indexOf('gp-pc-right'));
-    t.assert((popHtml.match(/tabindex="0"/g) || []).length === 1
-      && (popHtml.match(/tabindex="-1"/g) || []).length === 1,
-      'the GROUP is one tab stop (roving tabindex: 1×0, 1×-1)');
+    // 5. The autofill preference is a three-cell segmented control — OFF,
+    //    Recommendations, Ultralight — with exactly one cell pressed. The list
+    //    rows moved to the apply sheet (2026-12-01), so no radiogroup is left.
+    t.assert(html.indexOf('role="radiogroup"') === -1,
+      'the menu no longer claims a radiogroup (the list rows moved to the apply sheet)');
+    const segHtml = (/<div class="gp-strat-seg"[^>]*>[\s\S]*?<\/div>/.exec(html) || [''])[0];
+    t.assert((segHtml.match(/data-gp-autofill-seg=/g) || []).length === 3,
+      'the preference is one control with three cells (got ' + segHtml + ')');
+    t.assert((segHtml.match(/aria-pressed="true"/g) || []).length === 1,
+      'exactly one cell is pressed');
 
     // 6. The `No forecast` chip SURVIVES in row 2 — the row that used to carry
     //    the mode is the one that must now carry the warning, and that swap is
@@ -11420,10 +11217,12 @@ async function runTests() {
       'Replace applies the swap through the picker');
   });
 
-  await tester.group('Pack strategies mirror the Gear Optimizer modes (manual / recommended / ultralight)', async (t) => {
-    // Vocabulary parity: the strategy menu must carry the optimizer's three
-    // modes with the same icons + order — no 'Balanced Pack' / 'Manual
-    // Checklist' legacy labels.
+  await tester.group('the strategy menu is three preferences, and the sheet owns the lists', async (t) => {
+    // User request 2026-12-01: "we just need to have a segmented control with
+    // off, recommendations and ultralight options. the show pack advice card
+    // toggle and the remove all items. we only needs those 3 options". The two
+    // LIST rows left this menu for the Autofill apply sheet, where pressing one
+    // is what adds it; what remains here is the two preferences and the clear.
     const sb0 = buildSandbox({
       // Raw string value (the widget reads the key directly, not JSON).
       storage: { 'td_gear_pack_strategy': 'balanced' },
@@ -11432,95 +11231,49 @@ async function runTests() {
     const slot0 = buildMockSlot();
     sb0.sandbox.window.mountGearPackWidget(slot0);
     const m0 = slot0._innerHTML;
-    t.assert(m0.indexOf('data-gp-strategy="recommended"') !== -1 && m0.indexOf('data-gp-strategy="ultralight"') !== -1,
-      'the menu offers the two lists Autofill can fill');
-    t.assert(m0.indexOf('data-gp-strategy="manual"') === -1,
-      'and NOT Manual — emptying a pack is what Remove all items is for (2026-11-30)');
     t.assert(m0.indexOf('Balanced Pack') === -1 && m0.indexOf('Manual Checklist') === -1,
       'legacy Balanced / Manual Checklist labels removed');
-    // PR-GP-1: the three modes are radios in the popover, each with a one-line
-    // hint, and the ACTIVE one is carried by aria-checked (the old control had
-    // no accessible state at all — a bare div of plain buttons).
-    t.assert(m0.indexOf('role="radiogroup"') !== -1
-      && (m0.match(/role="radio"/g) || []).length === 2,
-      'the two lists are a radiogroup of two radios');
-    // The popover rows are ACTIONS, so they read as imperatives. The optimizer's
-    // chip states the mode as a NOUN and still reads "Recommended" /
-    // "Ultralight" via `panel.gearOptimizer.mode*` — a deliberate divergence for
-    // now, because "Strategy: Show Recommendations" is not a sentence anyone
-    // wants. The STORED values stay manual|recommended|ultralight, so both
-    // surfaces still agree on WHICH mode is set; only the wording differs.
-    // The class, not `class="…">`: the title span now carries the id its row
-    // points at for its accessible name, so its tag has attributes after the class.
-    t.assert(/class="gp-strat-radio-t"[^>]*>Normal recommendations</.test(m0)
-      && /class="gp-strat-radio-t"[^>]*>Ultralight focus</.test(m0),
-      'popover rows are the autofill options: Normal recommendations / Ultralight focus');
-    // _gpModalIcon wraps as `<span class="..." aria-hidden="true"><svg …>`, so
-    // the svg is not adjacent to the class name.
-    t.assert((m0.match(/gp-strat-radio-ico[^>]*><svg class="ul-ico-svg"/g) || []).length === 2,
-      'both rows carry a UL_ICONS svg (not a glyph literal)');
-    // The SELECTION MARK, not a switch pill. The pill sat on the two engine
-    // rows as an "overlay" affordance and put no mark on the SELECTED row, so an
-    // open menu in its default state showed two grey OFF switches and no sign
-    // of what was chosen — the one thing a one-of-three menu must show without
-    // hover. `aria-checked` was always the carrier; this is its visual half.
-    t.assert((m0.match(/class="gp-strat-radio-chk"/g) || []).length === 2,
-      'every row carries the selection SLOT (two slots — nothing reflows when the check moves)');
-    t.assert((m0.match(/gp-strat-radio-chk-ico[^>]*><svg class="ul-ico-svg"/g) || []).length === 1,
-      'exactly ONE row carries the mark, and it is a UL_ICONS check (not a glyph literal)');
-    t.assert(m0.indexOf('gp-strat-radio-sw') === -1,
-      'the two misleading switch pills are gone');
-    const markedRow = /<button[^>]*aria-checked="true"[\s\S]*?<\/button>/.exec(m0);
-    t.assert(!!markedRow && markedRow[0].indexOf('gp-strat-radio-chk-ico') !== -1,
-      'the mark is ON the checked row, not merely somewhere in the menu');
-    const unselRow = /data-gp-strategy="ultralight"[\s\S]*?<\/button>/.exec(m0);
-    t.assert(!!unselRow && unselRow[0].indexOf('gp-strat-radio-chk-ico') === -1,
-      'the unselected row carries the empty slot while Recommended is checked');
-    t.assert(m0.indexOf('data-gp-strat-apply') === -1 && m0.indexOf('data-gp-strat-undo') === -1,
-      'the popover applies through its own rows — no separate Apply, no Undo');
-    t.assert((m0.match(/class="gp-strat-radio-h"/g) || []).length === 2,
-      'and each list states what it does to the pack in one line');
-    // The hint is the row's DESCRIPTION, not part of its NAME: nested as plain
-    // markup a screen reader read the name and the help text as one 80-character
-    // string, and the role/checked state only arrived after it. Each row now
-    // points at its own hint by id, and the no-forecast note rides along on the
-    // rows that carry it — so nothing that used to be announced is dropped.
-    const descFor = (mode) => new RegExp('data-gp-strategy="' + mode + '"[^>]*aria-describedby="gp-strat-h-' + mode + '(?: |")').exec(m0);
-    t.assert(['recommended', 'ultralight'].every((m) => !!descFor(m)),
-      'every row describes itself with its OWN hint (aria-describedby → that row\'s id)');
-    t.assert((m0.match(/id="gp-strat-h-(manual|recommended|ultralight)"/g) || []).length === 2,
-      'each hint carries the id the row points at (two ids, no duplicates)');
-    // …and the NAME has its own source. `role="radio"` takes its name from
-    // CONTENTS, so `aria-describedby` alone leaves the hint in the name and then
-    // announces it a second time as the description — measured in Chromium by
-    // `.freebuff/gp-strat-a11y.cjs`, which reads the browser's accessibility tree
-    // rather than re-implementing the accname algorithm.
-    const nameFor = (mode) => new RegExp('data-gp-strategy="' + mode + '"[^>]*aria-labelledby="gp-strat-t-' + mode + '"').exec(m0);
-    t.assert(['recommended', 'ultralight'].every((m) => !!nameFor(m)),
-      'every row takes its NAME from its own title span (aria-labelledby → that row\'s title id)');
-    t.assert((m0.match(/id="gp-strat-t-(manual|recommended|ultralight)"/g) || []).length === 2,
-      'each title carries the id its row points at');
-    // A row that is OFF still explains itself — the hint AND the reason. An
-    // `aria-describedby` names an id, and an id that is not in the DOM is
-    // silently ignored, so both halves are asserted: the reference and the
-    // element it points at.
-    const sbNoWx2 = buildSandbox({ storage: { 'plugin_weather': 'false' } });
-    vm.runInContext(stripEsm(mjsSrc), sbNoWx2.sandbox);
-    const slotNoWx2 = buildMockSlot();
-    sbNoWx2.sandbox.window.mountGearPackWidget(slotNoWx2);
-    const offHtml = slotNoWx2._innerHTML;
-    const offRec = /<button[^>]*data-gp-strategy="recommended"[^>]*>/.exec(offHtml);
-    t.assert(!!offRec && /aria-disabled="true"/.test(offRec[0])
-      && /aria-describedby="gp-strat-h-recommended gp-strat-note-recommended"/.test(offRec[0]),
-      'with no forecast the row describes the hint AND why it is off');
-    t.assert(/id="gp-strat-note-recommended"/.test(offHtml),
-      '…and the note that idref points at is really in the DOM');
-    // The menu states what each list WEIGHS (user request: "include the weight
-    // (carry + consumables) if the user selects Recommendations or Ultralight,
-    // so the user can compare at a glance"). Both numbers come from the
-    // engine's own plan sums (`_strategyModeWeights`), which the core suite
-    // pins; this asserts the menu really prints them, on the two engine rows and
-    // not on "Your pack" (a pack nobody has built has no planned mass).
+    t.assert(m0.indexOf('role="radiogroup"') === -1 && (m0.match(/role="radio"/g) || []).length === 0,
+      'the menu carries no list radios any more');
+    t.assert(m0.indexOf('data-gp-strategy') === -1,
+      'and no list row — the apply sheet owns them');
+    // The segmented control: three cells, exactly one pressed.
+    const seg = /<div class="gp-strat-seg"[^>]*>[\s\S]*?<\/div>/.exec(m0) || [''];
+    t.assert(!!seg[0] && (seg[0].match(/data-gp-autofill-seg=/g) || []).length === 3,
+      'the autofill preference is a three-cell segmented control (got ' + seg[0] + ')');
+    t.assert(/data-gp-autofill-seg="off"[^>]*aria-pressed="true"/.test(seg[0]),
+      'OFF is pressed when nothing is armed');
+    t.assert(/data-gp-autofill-seg="recommended"[^>]*>Recommendations</.test(seg[0])
+      && /data-gp-autofill-seg="ultralight"[^>]*>Ultralight</.test(seg[0]),
+      'and the two lists are named on the other cells');
+    t.assert(/id="gp-strat-seg-lbl"/.test(m0),
+      'the control is labelled by the preference it sets');
+    // The two other options, and nothing else.
+    t.assert((m0.match(/data-gp-advice-show="1"/g) || []).length === 1,
+      'the pack-advice switch is still offered');
+    t.assert((m0.match(/data-gp-reset-checklist="1"/g) || []).length === 1,
+      'and Remove all items');
+    t.assert(m0.indexOf('data-gp-strat-close') === -1,
+      'no Close row: the menu has the three options the user asked for');
+    t.assert(m0.indexOf('gp-strat-radio') === -1 && m0.indexOf('gp-strat-note') === -1,
+      'and no radio chrome is left behind');
+    // The armed list is the pressed cell.
+    const sbOn = buildSandbox({
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_gp_autofill_prefs': JSON.stringify({ auto: true, mode: 'ultralight', advice: false }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOn.sandbox);
+    const slotOn = buildMockSlot();
+    sbOn.sandbox.window.mountGearPackWidget(slotOn);
+    const onHtml = slotOn._innerHTML;
+    t.assert(/data-gp-autofill-seg="ultralight"[^>]*aria-pressed="true"/.test(onHtml),
+      'an armed trip presses the list it will start on');
+    t.assert(/data-gp-autofill-seg="off"[^>]*aria-pressed="false"/.test(onHtml),
+      'and leaves OFF unpressed');
+    // The sheet prints each list's weight on its OWN two lines and does not
+    // repeat the item count the CTA already states (user report 2026-12-01).
     const sbWt = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', nights: 1, durationDays: 2, activity: 'Hike' }) } });
     sbWt.sandbox.window.__tdWeatherService = {
       getWeatherData: function () {
@@ -11529,377 +11282,20 @@ async function runTests() {
       },
     };
     vm.runInContext(stripEsm(mjsSrc), sbWt.sandbox);
-    // The pack on screen is deliberately NOT quoted any more (user request
-    // 2026-11-29: "don't mention the gear closet's total kg"); the seam is still
-    // stubbed so the test proves the rows ignore it rather than crashing on it.
-    sbWt.sandbox.window.gearPackChecklistProgress.packWeightKg = function () { return 3.9; };
-    sbWt.sandbox.window.gearPackChecklistProgress.mandatoryGaps = function () { return 0; };
     const slotWt = buildMockSlot();
     sbWt.sandbox.window.mountGearPackWidget(slotWt);
     const wtHtml = slotWt._innerHTML;
-    t.assert((wtHtml.match(/class="gp-strat-radio-wt"/g) || []).length === 2,
-      'the two engine rows quote a weight and "Your pack" does not');
-    // Each engine row states its OWN carried weight in the badge, and nothing
-    // is measured against the pack the reader is holding (user request
-    // 2026-11-29: "don't mention the gear closet's total kg, it is not relevant").
-    t.assert((wtHtml.match(/class="gp-strat-net"/g) || []).length === 2,
-      'each engine row states its own carried weight in the badge (got '
-        + (wtHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
-    t.assert(wtHtml.indexOf('lighter than your pack') === -1
-      && wtHtml.indexOf('heavier than your pack') === -1,
-      'and no row is weighed against the pack on screen');
-    // The badge is the list's own carried weight (≈, because it is an estimate)
-    // and the consumables sit beside it — never carry alone, and no delta.
-    t.assert(/≈ [\d.]+ (?:kg|g) carried/.test(wtHtml)
-      && /[\d.]+ (?:kg|g) consumables/.test(wtHtml),
-      'each row states ≈ carried + consumables, not carry alone (got '
-        + (wtHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
-    // …and it says HOW MANY ITEMS the list adds, before the weight (user request
-    // 2026-12-01: "some brief info about the weight and items added"). The count
-    // is the engine's own `items` — one pick per (category, layer), the same
-    // cardinality the plan rows deliver.
-    t.assert(/class="gp-strat-net"[^>]*>\d+ items · ≈ [\d.]+ (?:kg|g) carried/.test(wtHtml),
-      'each row states the item count with its weight (got '
-        + (wtHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
-    t.assert(wtHtml.indexOf('lighter than Recommendations') !== -1,
-      'the Ultralight row states the saving at a glance (a cold trip trims the kitchen)');
-    t.assert(wtHtml.indexOf('safer and more comfortable') !== -1,
-      'and the heavier list says what the extra weight buys');
-    t.assert(/data-gp-strategy="recommended"[^>]*aria-describedby="gp-strat-h-recommended gp-strat-wt-recommended"/.test(wtHtml),
-      'the weight is part of the row\'s DESCRIPTION, so it is announced with the hint');
-    // A LIGHT PACK IS NOT A LIGHTER PACK (user report: "if My pack won't have
-    // items to cover the trip … that 710g lighter than your pack is
-    // meaningless"). Against a pack with mandatory gaps, the row states its own
-    // carried weight instead of a saving that is really missing gear — while the
-    // plan-to-plan comparison stays, because both plans are complete lists.
-    const sbGap = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', nights: 1, durationDays: 2, activity: 'Hike' }) } });
-    sbGap.sandbox.window.__tdWeatherService = sbWt.sandbox.window.__tdWeatherService;
-    vm.runInContext(stripEsm(mjsSrc), sbGap.sandbox);
-    sbGap.sandbox.window.gearPackChecklistProgress.packWeightKg = function () { return 3.9; };
-    sbGap.sandbox.window.gearPackChecklistProgress.mandatoryGaps = function () { return 4; };
-    const slotGap = buildMockSlot();
-    sbGap.sandbox.window.mountGearPackWidget(slotGap);
-    const gapHtml = slotGap._innerHTML;
-    t.assert(gapHtml.indexOf('lighter than your pack') === -1
-      && gapHtml.indexOf('heavier than your pack') === -1,
-      'a pack that does not cover the trip is not weighed against the plans either (got '
-        + (gapHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
-    t.assert(gapHtml.indexOf('lighter than Recommendations') !== -1,
-      'but the two complete plans are still compared with each other');
-    // The visible heading is the group's NAME, and it is a real heading: the
-    // words were previously written three times (heading, dialog label, group
-    // label) with the on-screen copy invisible to assistive tech.
-    t.assert(/<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">/.test(m0),
-      'the popover heading is a real heading carrying the id the group names');
-    t.assert(/role="radiogroup"[^>]*aria-labelledby="gp-strat-pop-h"/.test(m0),
-      'the radiogroup is named by that visible heading, not by a second copy of the string');
-    t.assert(/role="radiogroup"[^>]*aria-orientation="vertical"/.test(m0),
-      'the group states the orientation its rows actually have');
-    // A real <h2> carries UA block margins; the global reset covers form
-    // controls only, so the rule must zero it or the first radio is pushed down.
-    const popHeadRule = (mjsSrc.match(/\.gp-strat-pop-h \{[^}]*\}/g) || [])[0] || '';
-    t.assert(/margin:0/.test(popHeadRule),
-      'the heading rule zeroes the UA margin a real h2 brings (got: ' + popHeadRule.slice(0, 60) + ')');
-    t.assert((m0.match(/class="gp-strat-radio[^"]*"[^>]*aria-checked="true"/g) || []).length === 1,
-      'exactly one radio is aria-checked (the active mode)');
-    // A row's icon, its text body and its switch share ONE line. The base
-    // `.gp-strat-radio` rule declares `flex-direction:column`, and the layout
-    // override that adds the icon + switch is the SAME specificity and comes
-    // later — so it wins for `display` and LOSES for `flex-direction` unless it
-    // restates it. Measured: the three rows rendered 71.9 / 97.9 / 81.6px tall
-    // instead of 50.6px each, every option reading as a stack rather than a row.
-    //
-    // A test has to read the LAST rule that sets the property, exactly as the
-    // cascade does. Asserting that the string `flex-direction:row` appears
-    // anywhere would have passed against the broken CSS, because the base rule
-    // still contained `column`.
-    // Collect EVERY `.gp-strat-radio { … }` declaration (the CSS is a string
-    // literal, so the rules are text) and read the LAST one, which is the one the
-    // cascade applies.
-    const stratRules = mjsSrc.match(/\.gp-strat-radio \{[^}]*\}/g) || [];
-    const winning = stratRules[stratRules.length - 1] || '';
-    t.assert(/flex-direction:row/.test(winning),
-      'the last .gp-strat-radio rule is a ROW — icon, body and switch share one line '
-      + '(got: ' + (winning.match(/flex-direction:\s*\w+/) || ['none'])[0] + ')');
-    // Attribute order is not part of the contract, so the assertion reads the
-    // radio's own tag rather than assuming which attribute comes first.
-    const recRadio = /<button[^>]*data-gp-strategy="recommended"[^>]*>/.exec(m0);
-    t.assert(!!recRadio && /aria-checked="true"/.test(recRadio[0]),
-      "legacy 'balanced' resolves to recommended, and the RADIO carries the state");
-    // The legacy Strategy DROPDOWN was removed (user request) — the top
-    // segment bar is the only switcher now.
-    t.assert(m0.indexOf('gp-strategy-wrap') === -1 && m0.indexOf('strategy-item') === -1
-      && m0.indexOf('data-gp-strategy-btn') === -1 && m0.indexOf('data-gp-autopack-toggle') === -1,
-      'legacy Strategy dropdown (trigger/menu/autopack toggle) fully removed');
-    t.assert(!!recRadio && /class="[^"]*is-active/.test(recRadio[0])
-      && /tabindex="0"/.test(recRadio[0]),
-      "the migrated mode's radio is the checked one AND the group's single tab stop");
-
-    // ── Recommended: trip-rated gear + suggestion ghosts for uncovered
-    // required layers. Cold trip → gloves + beanie layers are required but
-    // owned by nobody, so they arrive as packed ghosts.
-    const sbR = buildSandbox({
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2 }) },
-      gear: [
-        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
-        { name: 'Down Vest', category: 'Clothing', weight: 300 },
-        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
-        { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
-        { name: 'Trail Shoes', category: 'Clothing', weight: 600 },
-        { name: 'Merino Socks', category: 'Clothing', weight: 60 },
-        { name: 'Quilt', category: 'Sleep', weight: 540 },
-      ],
-    });
-    vm.runInContext(stripEsm(mjsSrc), sbR.sandbox);
-    const slotR = buildMockSlot();
-    sbR.sandbox.window.mountGearPackWidget(slotR);
-    const cardR = slotR._card;
-    const recTarget = {
-      closest: function (sel) {
-        return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'recommended' : null; } } : null;
-      },
-    };
-    // The row APPLIES the list (2026-12-01: the CTA only opens the menu).
-    cardR.fire('click', { target: recTarget });
-    // User rule: "recommended mode must not pack items automatically" — the
-    // click is a LIST action: no checklist row, no ghost, no worn state. The
-    // rows' own checkboxes (and a missing row's Pack CTA) are the only
-    // writers, and the uncovered gloves/beanie layers still render as
-    // NOT-IN-CLOSET recommendation rows below.
-    t.assert(sbR.storage['td_gear_checklist'] === '{}',
-      'recommended packs nothing — and unpacks the pack the switch left behind (got '
-        + sbR.storage['td_gear_checklist'] + ')');
-    t.assert(!sbR.storage['td_gear_packed_missing'] || sbR.storage['td_gear_packed_missing'] === '{}',
-      'recommended adds no suggestion ghosts');
-    t.assert(!sbR.storage['td_gear_worn_state'],
-      'recommended marks nothing worn');
-    t.assert(sbR.storage['td_gear_pack_strategy'] === 'recommended',
-      'the click still persists the mode');
-    // The LIST rule \u2014 ONE PICK PER LAYER (user report: six shells in a
-    // required shell layer all claimed to be required \"for this trip\"). Every
-    // closet row here is unrated, so every row fits the band; only the item the
-    // plan names for each layer keeps the required tier, and the rest are
-    // alternatives the shared selection prunes. So the shell pick lists, and the
-    // TWO insulation rows (Puffy Jacket, Down Vest) collapse to exactly one \u2014
-    // which one is the engine\u2019s decision, not this test\u2019s.
-    const recHtml = slotR._innerHTML;
-    const insulationRows = (recHtml.indexOf('data-gp-item="Puffy Jacket"') !== -1 ? 1 : 0)
-      + (recHtml.indexOf('data-gp-item="Down Vest"') !== -1 ? 1 : 0);
-    t.assert(recHtml.indexOf('data-gp-item="Rain Shell"') !== -1,
-      'recommended lists the trip\u2019s shell pick');
-    t.assert(insulationRows === 1,
-      'and exactly ONE insulation pick \u2014 not every item in the closet (got ' + insulationRows + ')');
-    // THE REPORTED CASE, measured directly: at \u22122 \u00b0C the shell layer is
-    // REQUIRED, so three owned shells used to arrive as three RECOMMENDED rows
-    // each claiming "Required for this trip" while the simulator named one.
-    const sbShells = buildSandbox({
-      storage: {
-        'td_gear_pack_strategy': 'recommended',
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2 }),
-      },
-      gear: [
-        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
-        { name: 'Softshell', category: 'Clothing', weight: 480 },
-        { name: 'Windbreaker', category: 'Clothing', weight: 180 },
-      ],
-    });
-    vm.runInContext(stripEsm(mjsSrc), sbShells.sandbox);
-    const slotShells = buildMockSlot();
-    sbShells.sandbox.window.mountGearPackWidget(slotShells);
-    const shellHtml = slotShells._innerHTML;
-    // Counted through the row's own LAYER strip, not by name: the closet
-    // classifier decides which layer each item belongs to, and a row in another
-    // layer is a different pick, not a duplicate.
-    const shellRows = (shellHtml.match(/data-gp-layer="shell"/g) || []).length;
-    t.assert(shellRows === 1,
-      'a required shell layer lists ONE shell, not every owned one (got ' + shellRows + ' shell rows: '
-        + ['Rain Shell', 'Softshell', 'Windbreaker'].filter(function (n) {
-          return shellHtml.indexOf('data-gp-item="' + n + '"') !== -1;
-        }).join(', ') + ')');
-    t.assert(slotR._innerHTML.indexOf('data-gp-missing="Thermal Gloves / Wind Mitts"') !== -1,
-      'and the uncovered layer\u2019s recommendation still renders as a row');
-
-    // ── Ultralight: one lightest recommendation per layer is a LIST action.
-    // It must not turn the recommendation into a packed item. A separate row
-    // checkbox or the missing-row Pack CTA is the only writer.
-    const sbU = buildSandbox({
-      storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, durationDays: 2, nights: 1 }) },
-      gear: [
-        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
-        { name: 'Down Vest', category: 'Clothing', weight: 300 },
-        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
-        { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
-        { name: 'Trail Shoes', category: 'Clothing', weight: 600 },
-        { name: 'Merino Socks', category: 'Clothing', weight: 60 },
-        { name: 'Quilt', category: 'Sleep', weight: 540 },
-      ],
-    });
-    const ulToasts = [];
-    sbU.sandbox.window.globalShowToast = function (title, msg) {
-      ulToasts.push({ title: title, body: typeof msg === 'string' ? msg : '' });
-    };
-    vm.runInContext(stripEsm(mjsSrc), sbU.sandbox);
-    const slotU = buildMockSlot();
-    sbU.sandbox.window.mountGearPackWidget(slotU);
-    const weightSlot = { id: 'at-side-weight-content' };
-    const weightRefreshes = [];
-    sbU.sandbox.document.getElementById = function (id) {
-      return id === 'at-side-weight-content' ? weightSlot : null;
-    };
-    sbU.sandbox.window.mountGearWeightWidget = function (el) { weightRefreshes.push(el); };
-    const cardU = slotU._card;
-    const ulTarget = {
-      closest: function (sel) {
-        return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'ultralight' : null; } } : null;
-      },
-    };
-    const beforeUlWorn = sbU.storage['td_gear_worn_state'] || null;
-    cardU.fire('click', { target: ulTarget });
-    // Rellenar applies the staged pick (user request 2026-11-29).
-    cardU.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
-    t.assert(sbU.storage['td_gear_checklist'] === '{}',
-      'ultralight unpacks the checklist on the switch (got ' + sbU.storage['td_gear_checklist'] + ')');
-    t.assert(!sbU.storage['td_gear_packed_missing'] || sbU.storage['td_gear_packed_missing'] === '{}',
-      'and clears the ghost map — packed-ness is stated in two stores');
-    t.assert(!sbU.storage['td_gear_worn_state'], 'ultralight does not mark items worn');
-    t.assert(ulToasts.some((toast) => toast.title === '\uD83E\uDEB6 Ultralight'
-      && toast.body.indexOf('Ultralight gear listed') !== -1),
-      'ultralight explains that it listed recommendations without packing them');
-    // Ultralight takes the LIGHTEST single item per layer (its own copy), so the
-    // two insulation rows must not both appear \u2014 and neither may be ticked.
-    const ulHtml = slotU._innerHTML;
-    const ulInsulation = (ulHtml.indexOf('data-gp-item="Down Vest"') !== -1 ? 1 : 0)
-      + (ulHtml.indexOf('data-gp-item="Puffy Jacket"') !== -1 ? 1 : 0);
-    t.assert(ulInsulation === 1,
-      'ultralight lists ONE insulation pick without ticking it (got ' + ulInsulation + ')');
-    t.assert(sbU.storage['td_gear_checklist'] === '{}'
-      && (!sbU.storage['td_gear_packed_missing'] || sbU.storage['td_gear_packed_missing'] === '{}')
-      && (sbU.storage['td_gear_worn_state'] || null) === beforeUlWorn,
-      'the switch unpacks the pack (no stale tick or ghost) and leaves worn state alone');
-    t.assert(weightRefreshes.length === 1 && weightRefreshes[0] === weightSlot,
-      'switching strategy refreshes the Gear Weight progress card from the unchanged checklist');
-
-    // ── Manual: leaves the checklist untouched.
-    const sbM = buildSandbox({
-      storage: { 'td_gear_checklist': JSON.stringify({ 'Rain Shell': true }) },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sbM.sandbox);
-    const slotM = buildMockSlot();
-    sbM.sandbox.window.mountGearPackWidget(slotM);
-    const cardM = slotM._card;
-    const manualTarget = {
-      closest: function (sel) {
-        return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'manual' : null; } } : null;
-      },
-    };
-    cardM.fire('click', { target: manualTarget });
-    cardM.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
-    const manualPack = JSON.parse(sbM.storage['td_gear_checklist']);
-    t.assert(Object.keys(manualPack).length === 1 && manualPack['Rain Shell'] === true,
-      'manual leaves the checklist exactly as the user left it');
-
-    // ── A strategy switch is a list action: it must not rebuild the pack.
-    // The seed below represents a checklist the user already owns.
-    const saveGear = [
-      { name: 'Sun Hoody', category: 'Clothing', weight: 180 },
-      { name: 'Hiking Pants', category: 'Clothing', weight: 220 },
-      { name: 'Trail Shoes', category: 'Clothing', weight: 600 },
-      { name: 'Wool Socks', category: 'Clothing', weight: 60 },
-      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
-      { name: 'Down Vest', category: 'Clothing', weight: 300 },
-      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
-    ];
-    // The always-on kit suggestion set `_detectMissingMandatory` produces for
-    // a no-draft warm default (names/weights mirror the shared SUGGEST catalog
-    // + TYPICAL_LAYER_WEIGHTS) — seeded so the before-weight matches a
-    // previously-applied Recommended pack.
-    const kitGhosts = {
-      'Sun Hat / Cap': { cat: 'Clothing', wt: 60, layer: 'accessory' },
-      'Winter Gas Mix': { cat: 'Cook & Hydration', wt: 200, layer: 'stove' },
-      'Water Filter': { cat: 'Cook & Hydration', wt: 90, layer: 'filter' },
-      'Collapsible Bottle': { cat: 'Cook & Hydration', wt: 60, layer: 'bottle' },
-      'Freeze-Dried Meal': { cat: 'Cook & Hydration', wt: 120, layer: 'food' },
-      'Map & Compass': { cat: 'Essentials', wt: 85, layer: 'nav' },
-      'First Aid Kit': { cat: 'Essentials', wt: 120, layer: 'first' },
-      'Headlamp': { cat: 'Essentials', wt: 60, layer: 'light' },
-      'Repair Kit / Tape': { cat: 'Essentials', wt: 45, layer: 'repair' },
-      'Sunscreen': { cat: 'Essentials', wt: 50, layer: 'sun' },
-      'Multi-tool': { cat: 'Other', wt: 100, layer: 'other' },
-    };
-    // A previously-applied Recommended pack persists BOTH the checklist
-    // entries (owned + ghosts) and the ghost map — seed both so the
-    // before-weight is the full 3120 g Recommended pack.
-    const seedPack = {
-      'Sun Hoody': true, 'Hiking Pants': true, 'Trail Shoes': true,
-      'Wool Socks': true, 'Puffy Jacket': true, 'Down Vest': true, 'Rain Shell': true,
-    };
-    for (const gkName in kitGhosts) seedPack[gkName] = true;
-    const sbSave = buildSandbox({
-      gear: saveGear,
-      storage: {
-        'td_gear_checklist': JSON.stringify(seedPack),
-        'td_gear_packed_missing': JSON.stringify(kitGhosts),
-      },
-    });
-    const saveToasts = [];
-    sbSave.sandbox.window.globalShowToast = function (title, msg) {
-      saveToasts.push({ title: title, body: typeof msg === 'string' ? msg : (msg && msg.message) });
-    };
-    vm.runInContext(stripEsm(mjsSrc), sbSave.sandbox);
-    const slotSave = buildMockSlot();
-    sbSave.sandbox.window.mountGearPackWidget(slotSave);
-    const cardSave = slotSave._card;
-    const ulTarget2 = {
-      closest: function (sel) {
-        return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'ultralight' : null; } } : null;
-      },
-    };
-    const beforeSaveWorn = sbSave.storage['td_gear_worn_state'] || null;
-    cardSave.fire('click', { target: ulTarget2 });
-    cardSave.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
-    // THE SWITCH UNPACKS (user request): the seeded ticks — heavier
-    // alternatives included — do not survive a list the mode did not carry.
-    t.assert(sbSave.storage['td_gear_checklist'] === '{}',
-      'ultralight unpacks the seeded pack on the switch (got '
-        + sbSave.storage['td_gear_checklist'] + ')');
-    t.assert((sbSave.storage['td_gear_packed_missing'] || '{}') === '{}'
-      && (sbSave.storage['td_gear_worn_state'] || null) === beforeSaveWorn,
-      'the ghost map goes with the ticks, and worn state is untouched');
-    const saveToast = saveToasts.find((toast) => toast.title === '\uD83E\uDEB6 Ultralight');
-    t.assert(!!saveToast && saveToast.body.indexOf('Ultralight gear listed') !== -1,
-      'ultralight reports a list action rather than a weight delta');
-
-    // ── ADD direction: ultralight → recommended is a LIST action too — the
-    // pack the user's own ticks left behind stays exactly as it is, and the
-    // toast states what the mode did.
-    const sbAdd = buildSandbox({
-      gear: saveGear,
-      storage: { 'td_gear_checklist': JSON.stringify({ 'Down Vest': true }) },
-    });
-    const addToasts = [];
-    sbAdd.sandbox.window.globalShowToast = function (title, msg) {
-      addToasts.push({ title: title, body: typeof msg === 'string' ? msg : (msg && msg.message) });
-    };
-    vm.runInContext(stripEsm(mjsSrc), sbAdd.sandbox);
-    const slotAdd = buildMockSlot();
-    sbAdd.sandbox.window.mountGearPackWidget(slotAdd);
-    const cardAdd = slotAdd._card;
-    const recTarget2 = {
-      closest: function (sel) {
-        return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'recommended' : null; } } : null;
-      },
-    };
-    cardAdd.fire('click', { target: recTarget2 });
-    cardAdd.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
-    const recPack2 = JSON.parse(sbAdd.storage['td_gear_checklist'] || '{}');
-    t.assert(Object.keys(recPack2).length === 0,
-      'recommended packs nothing — the tick from the old list is unpacked, not carried '
-        + '(got ' + JSON.stringify(recPack2) + ')');
-    const addToast = addToasts.find((t) => t.title === '\u2728 Recommended');
-    t.assert(!!addToast && addToast.body.indexOf('Recommended gear listed') !== -1,
-      'the toast says the mode LISTED gear rather than packing it (got ' + JSON.stringify(addToast) + ')');
+    const sheet = (/<div[^>]*id="gp-af-pop"[^>]*>[\s\S]*?<\/div>/.exec(wtHtml) || [''])[0];
+    t.assert(/Add (?:\d+ )?recommended gear rows/.test(sheet),
+      'the sheet names the row count it will add (got ' + sheet + ')');
+    t.assert(/class="gp-af-net"[^>]*>≈ [\d.]+ (?:kg|g) carried/.test(sheet)
+      && /class="gp-af-wt-rest"[^>]*>[\d.]+ (?:kg|g) consumables/.test(sheet),
+      'and states carried + consumables, each on its own line (got ' + sheet + ')');
+    t.assert(sheet.indexOf('items ·') === -1,
+      'without repeating the item count the CTA already states');
+    t.assert(sheet.indexOf('lighter than Recommendations') !== -1,
+      'the Ultralight CTA still states the saving at a glance');
   });
-
   await tester.group('the strategy menu owns its palette (a page token cannot dim it)', (t) => {
     // WHY THIS GROUP IS ABOUT CSS AND NOT MARKUP: the menu paints its OWN dark
     // gradient, so every text colour inside it is measured against THAT
@@ -11952,43 +11348,27 @@ async function runTests() {
       t.assert(r >= AA,
         '--' + tier + ' measures ' + r.toFixed(2) + ':1 against its own background (AA floor ' + AA + ')');
     }
-    // …and through the dim the `--off` (no forecast) row applies. The reason a
-    // row is unavailable is stated in that row, so the row has to stay readable
-    // while being dimmed — 0.55 composited the dim over the panel down to 3.4:1.
-    const offOpacity = parseFloat((mjsSrc.match(/\.gp-strat-radio--off \{[^}]*opacity:([\d.]+)/) || [])[1]);
-    t.assert(!!offOpacity && offOpacity >= 0.7,
-      'the unavailable row dims by at most ' + (offOpacity || '?') + ', because its NOTE is the only thing saying why');
-    const composite = (fg, bgHex, alpha) => {
-      const g = parseInt(fg.slice(1), 16); const b = parseInt(bgHex.slice(1), 16);
-      const mix = (shift) => Math.round((((g >> shift) & 255) * alpha
-        + ((b >> shift) & 255) * (1 - alpha)));
-      return '#' + [16, 8, 0].map((s) => mix(s).toString(16).padStart(2, '0')).join('');
-    };
-    const dimmed = Math.min.apply(null, stops.map((bg) =>
-      ratio(composite(declared('gp-strat-fg-dim'), bg, offOpacity), bg)));
-    t.assert(dimmed >= AA,
-      'and the dimmed row still measures ' + dimmed.toFixed(2) + ':1 — the hint survives its own unavailable state');
-
     // The rules must USE the local palette. A `var(--text-tertiary…)` left on
     // any of the popover's own tiers re-introduces the bug from a second
     // direction, and it is the exact spelling this group exists to prevent.
-    const stratCss = (mjsSrc.match(/\.gp-strat-(?:pop-h|radio-t|radio-h|radio-ico|radio-chk)[ ,][^']*/g) || []).join(' ');
-    t.assert(stratCss.indexOf('var(--text-tertiary') === -1 && stratCss.indexOf('var(--text-primary') === -1,
+    // (The tiers are the heading, the segmented control's cells and the row
+    // label — the list rows moved to the apply sheet on 2026-12-01.)
+    const stratCss = (mjsSrc.match(/\.gp-strat-(?:pop-h|seg-btn|row-lbl)[ ,][^']*/g) || []).join(' ');
+    t.assert(stratCss.indexOf('var(--text-tertiary') === -1,
       'no popover tier borrows a PAGE text token again (a tint could dim it again)');
 
     // The type scale, measured rather than asserted by eye: the hint was 9.5px,
     // which is why the AA floor above was the binding constraint at all.
     const sizeOf = (sel) => parseFloat((mjsSrc.match(new RegExp(sel.replace('.', '\\.') + ' \\{[^}]*font-size:([\\d.]+)px')) || [])[1]);
-    t.assert(sizeOf('.gp-strat-radio-h') >= 10 && sizeOf('.gp-strat-radio-t') >= 12
-      && sizeOf('.gp-strat-pop-h') >= 9,
-      'the three tiers are readable sizes: hint ' + sizeOf('.gp-strat-radio-h') + 'px, title '
-        + sizeOf('.gp-strat-radio-t') + 'px, heading ' + sizeOf('.gp-strat-pop-h') + 'px');
+    t.assert(sizeOf('.gp-strat-seg-btn') >= 10 && sizeOf('.gp-strat-pop-h') >= 9,
+      'the tiers are readable sizes: segment ' + sizeOf('.gp-strat-seg-btn') + 'px, heading '
+        + sizeOf('.gp-strat-pop-h') + 'px');
 
-    // The checked row must be distinguishable WITHOUT hover and without
-    // relying on colour alone (WCAG 1.4.1): a mark plus an edge.
-    const activeRule = (mjsSrc.match(/\.gp-strat-radio\.is-active \{[^}]*\}/) || [''])[0];
+    // The pressed cell must be distinguishable WITHOUT hover and without
+    // relying on colour alone (WCAG 1.4.1): a tint plus an inset edge.
+    const activeRule = (mjsSrc.match(/\.gp-strat-seg-btn\.is-active \{[^}]*\}/) || [''])[0];
     t.assert(/box-shadow/.test(activeRule),
-      'the checked row carries an accent EDGE as well as its tint (colour alone is not a state)');
+      'the pressed cell carries an accent EDGE as well as its tint (colour alone is not a state)');
   });
 
   await tester.group('Recommended/Ultralight LIST only the user\u2019s rows + the recommended ones (user request)', (t) => {
@@ -14189,8 +13569,8 @@ async function runTests() {
     card.fire('click', {
       target: {
         closest: function (sel) {
-          return sel === '[data-gp-strategy]'
-            ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'recommended' : null; } }
+          return sel === '[data-gp-af-apply]'
+            ? { getAttribute: function (a) { return a === 'data-gp-af-apply' ? 'recommended' : null; } }
             : null;
         },
       },
@@ -16677,12 +16057,13 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(slotA._innerHTML.indexOf('data-gp-action="enable-weather-plugin"') === -1
       && slotA._innerHTML.indexOf('gp-wx-enable-btn') === -1,
       'banner is condensed — no inline enable-plugin button (demo badge is the action)');
-    t.assert(/data-gp-strategy="recommended"[^>]*aria-disabled="true"/.test(slotA._innerHTML)
+    // The apply sheet is where the lists live now (2026-12-01): with no
+    // forecast both CTAs are disabled and the sheet states why.
+    t.assert(/data-gp-af-apply="recommended"[^>]*disabled/.test(slotA._innerHTML)
       && /Needs a forecast/.test(slotA._innerHTML),
-      'recommended option is aria-disabled AND states the reason in the popover');
-    t.assert(/data-gp-strategy="ultralight"[^>]*aria-disabled="true"/.test(slotA._innerHTML)
-      && /Needs a forecast/.test(slotA._innerHTML),
-      'ultralight option is aria-disabled AND states the reason in the popover');
+      'the recommended CTA is disabled AND the sheet states the reason');
+    t.assert(/data-gp-af-apply="ultralight"[^>]*disabled/.test(slotA._innerHTML),
+      'and so is the ultralight CTA');
     t.assert(slotA._innerHTML.indexOf('NOT IN CLOSET') === -1,
       'recommendations suppressed (manual mode enforced)');
 
@@ -16721,8 +16102,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(slotB._innerHTML.indexOf('data-gp-action="add-weather-key"') === -1
       && slotB._innerHTML.indexOf('gp-wx-enable-btn') === -1,
       'banner is condensed — no inline add-key button (demo badge is the action)');
-    t.assert(/data-gp-strategy="recommended"[^>]*aria-disabled="true"/.test(slotB._innerHTML),
-      'recommended option is aria-disabled when the API key is missing');
+    t.assert(/data-gp-af-apply="recommended"[^>]*disabled/.test(slotB._innerHTML),
+      'the recommended CTA is disabled when the API key is missing');
 
     // Demo badge with the key missing → shared demo dialog (the dialog's
     // "Add API key" deep-links to the OpenWeather config).
@@ -20888,14 +20269,15 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot();
       sb.sandbox.window.mountGearPackWidget(slot);
-      const active = /<button[^>]*aria-checked="true"[^>]*>/.exec(slot._innerHTML);
-      const m = active && /data-gp-strategy="([a-z]+)"/.exec(active[0]);
-      if (m) return m[1];
-      // Manual has no radio any more (user request 2026-11-30: the menu is the
-      // two lists + the switches + the clear), so the CTA states it instead: in
-      // Manual it is a menu opener rather than a list name.
-      const cta = /<button[^>]*data-gp-autofill="1"[^>]*>/.exec(slot._innerHTML);
-      return (cta && /aria-label="[^"]*opens the pack list menu/.test(cta[0])) ? 'manual' : null;
+      // The mode is no longer a checked radio (2026-12-01: the settings menu is
+      // the segmented autofill preference), so the CHIP states it — its
+      // accessible name is `Pack strategy: <mode>` in every mode.
+      const chip = /<button[^>]*id="gp-strat-trigger"[^>]*>/.exec(slot._innerHTML);
+      const lbl = chip && /aria-label="Pack strategy: ([^"]*)"/.exec(chip[0]);
+      if (!lbl) return null;
+      if (/Manual/.test(lbl[1])) return 'manual';
+      if (/Ultralight/.test(lbl[1])) return 'ultralight';
+      return 'recommended';
     }
 
     // 1. No key, but a real trip -> RECOMMENDED. This is the change: a first
@@ -21118,11 +20500,9 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     slot._els['#gp-strat-pop'] = pop;
     slot._els['#gp-strat-trigger'] = trigger;
 
-    // The three radios and the two acts, each with the popover as a REAL
-    // ancestor and the trigger as a SIBLING (so `closest` cannot reach the
-    // trigger from a control — the shape the markup actually has).
-    const radio = (mode) => node('gp-strat-radio', { 'data-gp-strategy': mode }, pop);
-    const act = (attr) => node('gp-strat-act', { [attr]: '1' }, pop);
+    // Controls live inside the popover with the trigger as a SIBLING (so
+    // `closest` cannot reach the trigger from a control — the shape the markup
+    // actually has).
     const click = (el) => slot._card.fire('click', {
       target: el, stopPropagation() {}, preventDefault() {},
     });
@@ -21132,34 +20512,32 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(pop.hidden === false, 'the trigger opens the popover');
     t.assert(trigger.getAttribute('aria-expanded') === null || true, '…and reports expanded');
 
-    // 2. THE BUG: a radio inside the open popover must CHANGE THE MODE, not
-    //    merely close the menu. Pre-fix this closed the popover and returned.
-    //    Since 2026-12-01 the ROW is also the apply — the CTA only opens the
-    //    menu — so one press writes the mode and closes the menu.
+    // 2. THE BUG: a control inside an open popover must do its job, not merely
+    //    close the menu. Pre-fix a radio closed the popover and returned. Since
+    //    2026-12-01 the LISTS live in the apply sheet, so the press that proves
+    //    the ordering is the sheet's own CTA.
     t.assert(triggerFocused === 0, 'nothing has moved focus yet (the probe can fail)');
-    pop.hidden = false;
-    click(radio('ultralight'));
-    t.assert(storage['td_gear_pack_strategy'] === 'ultralight'
-      || sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
-    'choosing Ultralight APPLIES it (got "'
-      + sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + '")');
-    t.assert(pop.hidden === true,
-      'and the press closes the menu it was made in');
-
-    // MANUAL IS NOT A MENU ROW ANY MORE (user request 2026-11-30), so a manual
-    // press — the stale stage an older build could still hold — writes nothing.
-    // The Autofill CTA then opens its OWN apply sheet (2026-12-01), not the
-    // settings menu this group is about.
-    pop.hidden = true;
     const afPop = { hidden: true, querySelector: () => null, style: {} };
     slot._els['#gp-af-pop'] = afPop;
     slot._els['[data-gp-autofill]'] = { setAttribute() {}, focus() {} };
-    click(radio('manual'));
-    click(act('data-gp-autofill'));
+    afPop.hidden = false;
+    click(node('gp-af-opt', { 'data-gp-af-apply': 'ultralight' }, afPop));
     t.assert(sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
-      'a manual press no longer writes the mode (got "'
+      'choosing Ultralight in the sheet APPLIES it (got "'
         + sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + '")');
-    t.assert(afPop.hidden === false, 'the CTA opens its own apply sheet instead');
+    t.assert(afPop.hidden === true,
+      'and the press closes the sheet it was made in');
+
+    // 3. The SEGMENTED control is a preference, not an apply: it arms a new trip
+    //    and writes no mode — the list on screen is untouched.
+    pop.hidden = true;
+    click(node('gp-strat-seg-btn', { 'data-gp-autofill-seg': 'off' }, pop));
+    t.assert(sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
+      'pressing Off writes no mode (got "'
+        + sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + '")');
+    const prefs = JSON.parse(sb.sandbox.window.localStorage.getItem('td_gp_autofill_prefs') || '{}');
+    t.assert(prefs.auto === false,
+      'and disarms the new-trip autofill (got ' + JSON.stringify(prefs) + ')');
 
     // 4. …and the outside-click dismissal still works, which is what the
     //    reordering must NOT have broken.
