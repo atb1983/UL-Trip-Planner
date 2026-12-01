@@ -23080,6 +23080,42 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         + JSON.stringify(tabsRow.trim()) + ')');
   });
 
+  await tester.group('a row the autofill wrote is not recommended again beside itself', (t) => {
+    // User report 2026-12-01: "I tried to apply autofill → recommendations but it
+    // shows some duplicated subcategories and weird recommendations". The gap
+    // scan answers "what does this CLOSET lack?", so a row the press just WROTE
+    // onto the checklist (still absent from the closet) came back as a ✨ row
+    // beside the checklist row — the same slot twice, which is what reads as a
+    // duplicated subcategory.
+    const sb = buildSandbox({
+      gear: [],
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'running', isOvernight: false, nights: 0, tempLow: 2, tempHigh: 8 }),
+        'td_weather_current': JSON.stringify({ temp: 4, feels_like: 2, weather: [{ main: 'Clear' }], wind: { speed: 1.4 }, rain: { '1h': 0 } }),
+        'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 2, max: 8 } }], hourly: [] }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => 'recommended' } : null) },
+    });
+    const state = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    const onList = Object.keys(state);
+    t.assert(onList.length > 0, 'precondition: the press wrote rows (checklist ' + JSON.stringify(onList) + ')');
+    const recNames = (String(slot._innerHTML).match(/data-gp-missing="([^"]+)"/g) || [])
+      .map((m) => m.slice(17, -1));
+    const norm = (n) => String(n || '').toLowerCase().replace(/&amp;/g, '&').replace(/[^a-z0-9]/g, '');
+    const listKeys = {};
+    for (let i = 0; i < onList.length; i++) listKeys[norm(onList[i])] = true;
+    const twins = recNames.filter((n) => listKeys[norm(n)]);
+    t.assert(twins.length === 0,
+      'no recommended row repeats a row the list already carries (twins ' + JSON.stringify(twins) + ')');
+  });
+
   return tester.report();
 }
 

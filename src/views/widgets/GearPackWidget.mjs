@@ -7047,6 +7047,36 @@ function mountGearPackWidget(slotEl, props) {
       _currentMissing = kept;
       if (_mount) _mount.missingItems = kept;
     };
+    // A ROW THE LIST ALREADY CARRIES IS NOT A RECOMMENDATION TO ADD (user report
+    // 2026-12-01: "I tried to apply autofill → recommendations but it shows some
+    // duplicated subcategories and weird recommendations"). The gap scan answers
+    // "what does this CLOSET lack for these conditions?", and a row the autofill
+    // just WROTE onto the checklist is still absent from the closet — so the pack
+    // drew the same slot twice: the checklist row, and a ✨ row beside it for a
+    // name already sitting on the list. Two rows for one slot read as a
+    // duplicated subcategory, and the ticket beside them counts both.
+    // The filter is by NAME on the checklist (the list's own key space), so it
+    // cannot hide a row the user does not already have on the list.
+    var _gpDropOnList = function (list) {
+      if (!list || !list.length) return list || [];
+      var keys = {};
+      try {
+        var st = _getPackedState() || {};
+        for (var k in st) {
+          if (!Object.prototype.hasOwnProperty.call(st, k)) continue;
+          var nk = _normGearName(k);
+          if (nk) keys[nk] = true;
+        }
+      } catch (_) { return list; }
+      var out = [];
+      for (var ri = 0; ri < list.length; ri++) {
+        var row = list[ri] || {};
+        var nm = String(row.name || row._name || row.item || '');
+        if (keys[_normGearName(nm)]) continue;
+        out.push(list[ri]);
+      }
+      return out;
+    };
     // The advice card's STARTERS, published on the same per-mount record for the
     // same reason (`missingItems`): the companion refresh is module-scoped and
     // cannot close over a per-mount local. The ROWS are the pack's own — see the
@@ -7288,7 +7318,7 @@ function mountGearPackWidget(slotEl, props) {
     // user already answered. Unpacking any row releases the confirmation
     // (`_invalidateGearConfirmation`), and the suggestions come back with it.
     var missingItems = gearPackVisibleRecommendations(
-      currentStrategy === 'manual' ? [] : _detectMissingMandatory(allItems, wxCtx, draft),
+      currentStrategy === 'manual' ? [] : _gpDropOnList(_detectMissingMandatory(allItems, wxCtx, draft) || []),
       { allowNew: _recBypass }
     );
     // Same reasoning as strategySource: a switch OUT of manual needs the
@@ -7935,7 +7965,7 @@ function mountGearPackWidget(slotEl, props) {
         // recommendation — a required Sleep role disappeared entirely.
         if (currentStrategy !== 'manual') {
           // Frozen (confirmed) → no gap-fill rows, same rule as the scan above.
-          missingItems = gearPackVisibleRecommendations(_detectMissingMandatory(filtered, wxCtx, draft), { allowNew: _recBypass });
+          missingItems = gearPackVisibleRecommendations(_gpDropOnList(_detectMissingMandatory(filtered, wxCtx, draft) || []), { allowNew: _recBypass });
 
           // The gap-fill rows are the same strategy projection as the owned
           // rows above. Before this pass the missing scan kept every catalog
