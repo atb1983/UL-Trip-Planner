@@ -11408,6 +11408,48 @@ function _scanTripTemps(dayArr, draft) {
         if (lMetaRow.tier) _rememberPackPick(lName, lMetaRow.tier);
         lSeen[lNorm] = true;
       }
+      // 2b. A SLOT THE LIST ANSWERS HOLDS ONE ROW - the one it names.
+      // Any OTHER CATALOGUE row for that slot is a leftover from the build
+      // that wrote two, and it is unpacked (a tick is the user decision,
+      // never a leftover). "Catalogue row" is the guard that makes this safe:
+      // the user's own gear is a closet row of their own naming, so their
+      // rows are untouchable here - only the catalogue twin the one-row rule
+      // stopped writing goes (user report 2026-12-01, after the dedupe
+      // shipped: "still showing extra rows" - Gloves held Thermal Gloves /
+      // Wind Mitts AND Warm Gloves, Static held Fleece / Grid Jacket AND UL
+      // Down Jacket).
+      try {
+        // Which slots this list answers, from its own rows.
+        var lAnswered = {};
+        for (var lan = 0; lan < lNames.length; lan++) {
+          var lanName = lNames[lan];
+          if (!lanName) continue;
+          var lanMeta = lMeta[lanName] || lMeta[_normGearName(lanName)] || {};
+          var lanSlot = String(lanMeta.layer || '');
+          if (!lanSlot) {
+            try { lanSlot = String((_layer({ name: lanName, category: lanMeta.category }) || {}).cls || ''); }
+            catch (_) { lanSlot = ''; }
+          }
+          if (lanSlot) lAnswered[lanSlot] = true;
+        }
+        for (var lst in state) {
+          if (!Object.prototype.hasOwnProperty.call(state, lst)) continue;
+          if (state[lst] === true) continue;              // a tick is the user's
+          if (lSeen[_normGearName(lst)]) continue;        // the list names it
+          var lstSlot = '';
+          try { lstSlot = String((_layer({ name: lst, category: '' }) || {}).cls || ''); }
+          catch (_) { lstSlot = ''; }
+          if (!lstSlot || !lAnswered[lstSlot]) continue;
+          // …AND IT MUST BE THE CATALOGUE'S ROW, not a name the user made up:
+          // `_suggestForName` answers the catalogue entry for a name, and a
+          // null is the user's own gear.
+          var lstCat = null;
+          try { lstCat = _suggestForName(lst); } catch (_) { lstCat = null; }
+          if (!lstCat) continue;
+          delete state[lst];
+          result.changed = true;
+        }
+      } catch (_) { /* no catalogue -> nothing to compare */ }
       if (Object.keys(lSeen).length) result.changed = true;
       result.count = Object.keys(lSeen).length;
       result.unpacked = result.count;

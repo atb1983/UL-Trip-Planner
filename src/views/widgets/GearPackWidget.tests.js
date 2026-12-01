@@ -5895,6 +5895,30 @@ async function runTests() {
       && reuseRow.reuse === true,
       'a required layer takes the user\'s off-activity item, marked risky (got '
         + JSON.stringify(reuseRow && { name: reuseRow.item && reuseRow.item.name, reuse: reuseRow.reuse }) + ')');
+    // THE LEFTOVER FROM THE BUILD THAT WROTE TWO: an unpacked catalogue row
+    // whose slot the list answers is not a second opinion, it is a stray.
+    const sbs = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Warm Gloves': false }),
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0,
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbs.sandbox);
+    const slotS = buildMockSlot();
+    sbs.sandbox.window.mountGearPackWidget(slotS);
+    slotS._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => 'recommended' } : null) },
+    });
+    const mapS = JSON.parse(sbs.storage['td_gear_checklist'] || '{}');
+    t.assert(Object.keys(mapS).length > 0, 'the press still writes its list');
+    t.assert(!Object.prototype.hasOwnProperty.call(mapS, 'Warm Gloves'),
+      'an unpacked catalogue twin in an answered slot is removed (got '
+        + JSON.stringify(Object.keys(mapS)) + ')');
+
     // ...AND ONLY A REQUIRED LAYER: an optional column is inventory, not advice
     // (the simulator gates its reuse on the requirement scope).
     const optionalRow = sbr.sandbox._ownedRowForSlot('Clothing', 'shell', planR,
