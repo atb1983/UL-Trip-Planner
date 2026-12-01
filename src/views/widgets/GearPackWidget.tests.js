@@ -5336,17 +5336,15 @@ async function runTests() {
       sb.sandbox.window.mountGearPackWidget(slot);
       return { sb, slot, dialogs };
     };
-    const pressBar = (slot) => slot._card.fire('click', {
+    // The ROW is the press that applies (2026-12-01): the CTA opens the menu.
+    const pressRow = (slot, mode) => slot._card.fire('click', {
       stopPropagation() {},
-      target: { closest: (sel) => (sel === '[data-gp-autofill]' ? { disabled: false } : null) },
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => mode } : null) },
     });
 
     const filled = mount({ 'Puffy Jacket': true, 'Rain Shell': true });
-    filled.slot._card.fire('click', {
-      stopPropagation() {},
-      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'recommended' } : null) },
-    });
-    pressBar(filled.slot);
+    pressRow(filled.slot, 'recommended');
     t.assert(filled.dialogs.length === 1,
       'the press asks instead of applying (got ' + filled.dialogs.length + ' dialog(s))');
     const d0 = filled.dialogs[0] || {};
@@ -5363,30 +5361,28 @@ async function runTests() {
       'and nothing is written until the answer comes');
     d0.onConfirm();
     t.assert(filled.sb.storage['td_gear_pack_strategy'] === 'recommended',
-      'confirming applies the staged list');
+      'confirming applies the list the row named');
 
-    // Cancel keeps the stage: the CTA still names the list it last named, so the
-    // next press must offer THAT list again rather than the applied one.
-    const staged = mount({ 'Puffy Jacket': true });
-    staged.slot._card.fire('click', {
-      stopPropagation() {},
-      target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'ultralight' } : null) },
-    });
-    pressBar(staged.slot);
-    t.assert(staged.dialogs.length === 1, 'the staged pack still asks first');
-    (staged.dialogs[0].onCancel || function () {})();
-    t.assert(staged.sb.storage['td_gear_pack_strategy'] === 'manual',
+    // Cancel writes nothing, and pressing the same row again asks again rather
+    // than applying silently.
+    const cancelled = mount({ 'Puffy Jacket': true });
+    pressRow(cancelled.slot, 'ultralight');
+    t.assert(cancelled.dialogs.length === 1, 'the packed checklist still asks first');
+    (cancelled.dialogs[0].onCancel || function () {})();
+    t.assert(cancelled.sb.storage['td_gear_pack_strategy'] === 'manual',
       'Cancel writes nothing');
-    pressBar(staged.slot);
-    t.assert(staged.dialogs.length === 2, 'a second press asks again rather than applying silently');
-    t.assert(String((staged.dialogs[1] || {}).message || '').indexOf('Ultralight focus') !== -1,
-      'and it still names the staged list the CTA shows (got: ' + (staged.dialogs[1] || {}).message + ')');
+    pressRow(cancelled.slot, 'ultralight');
+    t.assert(cancelled.dialogs.length === 2, 'a second press asks again rather than applying silently');
+    t.assert(String((cancelled.dialogs[1] || {}).message || '').indexOf('Ultralight focus') !== -1,
+      'and it names the list the row offers (got: ' + (cancelled.dialogs[1] || {}).message + ')');
 
     // An EMPTY checklist has nothing to lose, so it never asks.
     const empty = mount({});
-    pressBar(empty.slot);
+    pressRow(empty.slot, 'recommended');
     t.assert(empty.dialogs.length === 0,
       'a pack with no ticks is filled without a question (got ' + empty.dialogs.length + ')');
+    t.assert(empty.sb.storage['td_gear_pack_strategy'] === 'recommended',
+      'and the row applied the list it names');
   });
 
   await tester.group('the autofill options carry no height they do not use (2026-11-30)', (t) => {
@@ -5648,11 +5644,11 @@ async function runTests() {
       'and the row is gone from the list it was removed from');
   });
 
-  await tester.group('a strategy pick dismisses the menu it was picked in', (t) => {
-    // User request 2026-11-30: "when tapping manual/recommend/ultralight hide
-    // the popover". The pick is still STAGED (Rellenar applies it) — what
-    // changes is that the menu closes on the press instead of staying open
-    // over the list it just changed.
+  await tester.group('a list row applies that list and dismisses the menu', (t) => {
+    // User request 2026-12-01: the CTA opens the menu and the ROWS apply it —
+    // the popover offers "apply recommendations or apply ultralight", with the
+    // weight and item count beside each name. The old contract (a pick was
+    // staged for a second press on the CTA) went with the staging key.
     const sb = buildSandbox({
       gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
       storage: {
@@ -5664,64 +5660,20 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    // A stub stand-in for the open menu: `hidden` is the app-wide state carrier,
-    // and the trigger is where every exit from the popover returns focus.
     const pop = { hidden: false };
-    let focused = 0;
-    // The mark lives on the row that was CHECKED WHEN THE MENU WAS DRAWN — here
-    // Manual — while the press below chooses Ultralight (user report 2026-11-30:
-    // "we miss the checkmark": the picked row had none and the one it was picked
-    // FROM kept the ✓).
-    const mark = { parentNode: null };
-    const makeChk = (child) => ({
-      child: child || null,
-      // `appendChild` RE-HOMES a node: the DOM detaches it from its old parent,
-      // which is what makes one mark movable instead of duplicated.
-      appendChild(node) {
-        if (node.parentNode && node.parentNode !== this) node.parentNode.removeChild(node);
-        node.parentNode = this;
-        this.child = node;
-      },
-      removeChild(node) { node.parentNode = null; if (this.child === node) this.child = null; },
-      querySelector(sel) { return sel === '.gp-strat-radio-chk-ico' ? (this.child || null) : null; },
-      innerHTML: '',
-    });
-    const chkManual = makeChk(mark);
-    const chkUltra = makeChk(null);
-    mark.parentNode = chkManual;
-    const makeRow = (key, chk) => ({
-      getAttribute: (a) => (a === 'data-gp-strategy' ? key : null),
-      setAttribute() {},
-      classList: { add() {}, remove() {} },
-      querySelector: (sel) => (sel === '.gp-strat-radio-chk' ? chk : null),
-    });
-    const rows = [makeRow('manual', chkManual), makeRow('ultralight', chkUltra)];
-    const marks = () => [chkManual.child, chkUltra.child].filter(Boolean);
-    slot.querySelector = (sel) => {
-      if (sel === '#gp-strat-pop') return pop;
-      if (sel === '#gp-strat-trigger') return { focus() { focused++; } };
-      if (sel === '.gp-strat-radio-chk-ico') return marks()[0] || null;
-      return null;
-    };
-    slot.querySelectorAll = (sel) => {
-      if (sel === '.gp-strat-radio') return rows;
-      if (sel === '.gp-strat-radio-chk-ico') return marks();
-      return [];
-    };
+    slot.querySelector = (sel) => (sel === '#gp-strat-pop' ? pop : null);
     slot._card.fire('click', {
       stopPropagation() {},
       preventDefault() {},
       target: { closest: (sel) => (sel === '[data-gp-strategy]' ? { getAttribute: () => 'ultralight' } : null) },
     });
     t.assert(pop.hidden === true,
-      'the press closes the menu (hidden=' + pop.hidden + ')');
-    t.assert(chkUltra.child === mark && chkManual.child === null,
-      'the check mark moves to the picked row (manual=' + !!chkManual.child
-        + ', ultralight=' + !!chkUltra.child + ')');
-    t.assert(focused >= 1,
-      'and focus lands back on the trigger, not on <body> (focus calls: ' + focused + ')');
-    t.assert(sb.storage['td_gear_pack_strategy'] === 'manual',
-      'while nothing is applied until Rellenar is pressed');
+      'the press closes the menu it was made in (hidden=' + pop.hidden + ')');
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'ultralight',
+      'and applies the list the row names (got ' + sb.storage['td_gear_pack_strategy'] + ')');
+    t.assert(sb.storage['td_gp_staged_strategy'] === undefined
+      || sb.storage['td_gp_staged_strategy'] === null,
+      'with no stage behind it — the key is retired (got ' + sb.storage['td_gp_staged_strategy'] + ')');
   });
 
   await tester.group('the autofill menu offers a Close that decides nothing (2026-11-30)', (t) => {
@@ -5841,8 +5793,8 @@ async function runTests() {
     const createdSlot = mountOn(createdSb);
     t.assert(createdSb.storage['td_gear_pack_strategy'] === 'ultralight',
       'creation applies the recorded list (got ' + createdSb.storage['td_gear_pack_strategy'] + ')');
-    t.assert(String(createdSlot._innerHTML).indexOf('Autofill (ultralight focus)') !== -1,
-      'and the card renders that list');
+    t.assert(String(createdSlot._innerHTML).indexOf('aria-label="Autofill — opens the pack list menu"') !== -1,
+      'and the CTA is the menu opener, not a list name');
 
     // 4b. WITH THE SWITCH OFF a created trip starts EMPTY and waits for
     //     Rellenar — user report 2026-11-30: "I created a trip and it did
@@ -5858,12 +5810,13 @@ async function runTests() {
     t.assert(offSb.storage['td_gear_pack_strategy'] === 'manual',
       'creation with autofill OFF starts on the empty Manual list (got '
         + offSb.storage['td_gear_pack_strategy'] + ')');
-    t.assert(JSON.parse(offSb.storage['td_gp_staged_strategy'] || '{}').mode === 'ultralight',
-      'and the chosen list is staged, not applied');
-    t.assert(String(offSlot._innerHTML).indexOf('Autofill (ultralight focus)') !== -1,
-      'so Rellenar still names the list one press away');
+    t.assert(offSb.storage['td_gp_staged_strategy'] === undefined
+      || offSb.storage['td_gp_staged_strategy'] === null,
+      'and nothing is staged — the retired key stays empty');
+    t.assert(JSON.parse(offSb.storage['td_gp_autofill_prefs'] || '{}').mode === 'ultralight',
+      'the chosen list is recorded for the switch, not applied');
     t.assert(String(offSlot._innerHTML).indexOf('data-gp-autofill-auto="1"') !== -1,
-      'and the switch is still offered on the staged list (the user can turn it on)');
+      'and the switch is still offered on the recorded list (the user can turn it on)');
 
     // 4c. TURNING THE SWITCH OFF DISARMS A LIST A CREATION ALREADY ARMED (user
     //     report 2026-11-30: "I have this off and still you applied the
@@ -5937,9 +5890,8 @@ async function runTests() {
           + pathSb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + ')');
       t.assert(pathHtml.indexOf('data-gp-missing=') === -1 && pathHtml.indexOf('gp-item-rec') === -1,
         path.name + ': nothing is recommended into it');
-      t.assert(JSON.parse(pathSb.sandbox.window.localStorage.getItem('td_gp_staged_strategy') || '{}').mode
-        === 'recommended',
-        path.name + ': and the chosen list waits for Rellenar');
+      t.assert(pathSb.sandbox.window.localStorage.getItem('td_gp_staged_strategy') === null,
+        path.name + ': and nothing is staged behind the switch');
     });
 
     // 5. …but the user's own Reset does not: nothing re-applies behind a press
@@ -5966,11 +5918,11 @@ async function runTests() {
       'a pack with ticks is not replaced by the armed list');
   });
 
-  await tester.group('a staged strategy pick is persisted when the autofill bar applies it', (t) => {
-    // User request 2026-11-25: "persist selected option". With auto-apply OFF
-    // the radio is STAGED, and the bar's press applied the list without ever
-    // writing the mode key — the next mount read the old mode and the choice
-    // was gone.
+  await tester.group('a row press applies the list and records it for the next trip', (t) => {
+    // User request 2026-12-01: the menu's rows apply. That press is also the
+    // user choosing which list a NEW trip should start on, so the mode key and
+    // `td_gp_autofill_prefs.mode` are written together — the switch reads the
+    // second one.
     const sb = buildSandbox({
       gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
       storage: Object.assign({
@@ -5981,100 +5933,24 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    const card = slot._card;
-    const checklistBeforeTap = sb.storage['td_gear_checklist'];
-    const htmlBeforeTap = slot._innerHTML;
-
-    // 1. Pick Ultralight: the pick is only STAGED — always, with no switch to
-    //    turn the automatic apply back on.
-    card.fire('click', {
-      stopPropagation: function () {},
+    slot._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
       target: {
-        closest: function (sel) {
-          return sel === '[data-gp-strategy]'
-            ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'ultralight' : null; } }
-            : null;
-        },
-      },
-    });
-    t.assert(String(sb.storage['td_gear_pack_strategy'] || '') === 'recommended',
-      'staging alone does not write the mode key (got ' + sb.storage['td_gear_pack_strategy'] + ')');
-    // The rule the user stated on 2026-11-29: picking a list is not applying it.
-    // The tap must leave the CHECKLIST and the rendered rows exactly as they
-    // were, or "let me compare the three options" is impossible to do.
-    t.assert(String(sb.storage['td_gear_checklist'] || '{}') === String(checklistBeforeTap || '{}'),
-      'and it does not touch the checklist (got ' + sb.storage['td_gear_checklist'] + ')');
-    t.assert(slot._innerHTML === htmlBeforeTap,
-      'nor the rendered pack — the rows on screen are still the old mode\u2019s');
-    // The switch is BACK (2026-11-30) with a different meaning: it says whether
-    // a NEW trip starts on the chosen list. It must never turn the pick above
-    // into an apply — that rule is what the next assertion re-states.
-    t.assert(String(sb.storage['td_gear_pack_strategy'] || '') === 'recommended',
-      'the switch existing changes nothing about a pick applying a list');
-
-    // 2. The bar's press turns the staged pick into the pack — AND the mode.
-    card.fire('click', {
-      stopPropagation: function () {},
-      target: {
-        closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; },
+        closest: (sel) => (sel === '[data-gp-strategy]'
+          ? { getAttribute: (a) => (a === 'data-gp-strategy' ? 'ultralight' : null) }
+          : null),
       },
     });
     const stored = String(sb.storage['td_gear_pack_strategy'] || '');
     t.assert(stored === 'ultralight',
       'the applied option is persisted for the next mount (got ' + stored + ')');
-  });
-
-  await tester.group('a strategy pick survives a re-mount without applying a list', (t) => {
-    // User report 2026-11-30: "the selected option is not persisted". The menu
-    // closes on the pick now, so a stage held only in memory was lost on the
-    // next mount — the menu reopened on the APPLIED mode while the CTA named the
-    // picked list. The stage is persisted (`td_gp_staged_strategy`): an INTENT,
-    // never a pack.
-    const base = Object.assign({
-      'td_gear_pack_strategy': 'recommended',
-      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': false }),
-    }, TRIP_WEATHER);
-    const mount = (extra) => {
-      const sb = buildSandbox({
-        gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
-        storage: Object.assign({}, base, extra || {}),
-      });
-      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-      const slot = buildMockSlot();
-      sb.sandbox.window.mountGearPackWidget(slot);
-      return { sb: sb, slot: slot };
-    };
-    const first = mount();
-    first.slot._card.fire('click', {
-      stopPropagation: function () {},
-      target: {
-        closest: function (sel) {
-          return sel === '[data-gp-strategy]'
-            ? { getAttribute: function () { return 'ultralight'; } }
-            : null;
-        },
-      },
-    });
-    const staged = JSON.parse(first.sb.storage['td_gp_staged_strategy'] || '{}');
-    t.assert(staged.mode === 'ultralight',
-      'the pick is written down (got ' + JSON.stringify(staged) + ')');
-    t.assert(String(first.sb.storage['td_gear_pack_strategy']) === 'recommended',
-      'while the APPLIED mode is untouched — Rellenar is still the press that applies a list');
-    t.assert(JSON.parse(first.sb.storage['td_gear_checklist'])['Puffy Jacket'] === false,
-      'and nothing is packed by the pick');
-
-    // The case that used to lose it: a fresh mount with the same storage.
-    const again = mount({ 'td_gp_staged_strategy': first.sb.storage['td_gp_staged_strategy'] });
-    const html = String(again.slot._innerHTML);
-    t.assert(/aria-checked="true" tabindex="0" data-gp-strategy="ultralight"/.test(html),
-      'a re-mounted card reopens on the picked row');
-    t.assert(/data-gp-strategy="ultralight"[^>]*class="gp-strat-radio is-active"/.test(html)
-      || /class="gp-strat-radio is-active"[^>]*data-gp-strategy="ultralight"/.test(html),
-      'and draws it as the selected one');
-    t.assert(html.indexOf('Autofill (ultralight focus)') !== -1,
-      'the CTA still names the list the press would fill');
-    t.assert(String(again.sb.storage['td_gear_pack_strategy']) === 'recommended',
-      'and the applied mode still has not moved');
+    const prefs = JSON.parse(sb.storage['td_gp_autofill_prefs'] || '{}');
+    t.assert(prefs.mode === 'ultralight',
+      'and the switch now names the list it applied (got ' + JSON.stringify(prefs) + ')');
+    t.assert(sb.storage['td_gp_staged_strategy'] === undefined
+      || sb.storage['td_gp_staged_strategy'] === null,
+      'nothing is left waiting for a second press (got ' + sb.storage['td_gp_staged_strategy'] + ')');
   });
 
   await tester.group('a started trip no longer locks the pack strategy (user request 2026-11-30)', (t) => {
@@ -10429,47 +10305,46 @@ async function runTests() {
     const rec = btn(mount('recommended'));
     t.assert(rec.indexOf('class="gp-autofill-btn-lbl">Autofill</span>') !== -1,
       'the visible label is the bare word "Autofill" (got: ' + rec + ')');
-    t.assert(rec.indexOf('aria-label="Autofill (recommendations)"') !== -1,
-      'and the accessible name still states which list the press applies (got: ' + rec + ')');
+    t.assert(rec.indexOf('aria-label="Autofill — opens the pack list menu"') !== -1,
+      'and the accessible name says it OPENS A MENU — the CTA applies nothing itself (got: ' + rec + ')');
     t.assert(rec.indexOf('gp-autofill-btn-go') !== -1,
       'the chevron says the control leads somewhere (got: ' + rec + ')');
-    t.assert(rec.indexOf('disabled') === -1 && rec.indexOf('is-off') === -1,
-      'and it stays pressable and in colour');
+    t.assert(rec.indexOf('aria-haspopup="true"') !== -1 && rec.indexOf('disabled') === -1,
+      'it claims the menu it opens and stays pressable (got: ' + rec + ')');
     const ul = btn(mount('ultralight'));
     t.assert(ul.indexOf('class="gp-autofill-btn-lbl">Autofill</span>') !== -1,
       'ultralight prints the same one word (got: ' + ul + ')');
-    t.assert(ul.indexOf('aria-label="Autofill (ultralight focus)"') !== -1,
-      'and names its own list in the accessible name (got: ' + ul + ')');
+    t.assert(ul.indexOf('aria-label="Autofill — opens the pack list menu"') !== -1,
+      'with the same one job — opening the menu, not naming a list (got: ' + ul + ')');
     const man = btn(mount('manual'));
-    t.assert(man.indexOf('is-off') !== -1 && !/\sdisabled/.test(man),
-      'manual mutes the CTA but keeps it pressable — it opens the menu now (got: ' + man + ')');
+    t.assert(man.indexOf('is-off') === -1 && !/\sdisabled/.test(man),
+      'manual renders the CTA exactly like the others — it is the same door (got: ' + man + ')');
     t.assert(man.indexOf('opens the pack list menu') !== -1 && man.indexOf('aria-haspopup="true"') !== -1,
       'and says it shows a menu rather than applying a list (got: ' + man + ')');
     t.assert(man.indexOf('Apply manual list') === -1,
       'the old "Apply manual list" wording is gone (got: ' + man + ')');
   });
 
-  await tester.group('a legacy staged Manual is ignored — the menu no longer offers it', (t) => {
-    // User report 2026-11-30: "I'm using the manual mode, but you are still
-    // apply autofill recommendations". The menu ticked Manual (a STAGE), the
-    // checklist still held the applied ultralight list, and the CTA that turns
-    // the pick into the pack had disabled itself because the PICK was manual —
-    // so the choice could never be applied. Only an ALREADY-APPLIED Manual has
-    // nothing to fill; a staged one applies the user's own list.
+  await tester.group('a retired stage key is cleared and applies nothing', (t) => {
+    // `td_gp_staged_strategy` held a pick waiting for a second press. The menu's
+    // rows apply now (2026-12-01), so the key is retired: a mount removes it
+    // rather than honouring it, and the menu reopens on the APPLIED list.
     const sb = buildSandbox({ storage: {
       'td_gear_pack_strategy': 'ultralight',
-      'td_gp_staged_strategy': '{"mode":"manual"}',
+      'td_gp_staged_strategy': '{"mode":"recommended"}',
       'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
     } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
     const slot = buildMockSlot();
     sb.sandbox.window.mountGearPackWidget(slot);
-    const btn = () => (/<button[^>]*data-gp-autofill="1"[^>]*>[\s\S]*?<\/button>/.exec(String(slot._innerHTML)) || [''])[0];
-    const staged = btn();
-    t.assert(staged.indexOf('Autofill (ultralight focus)') !== -1,
-      'the CTA names the applied list, not a pick the menu cannot show (got: ' + staged + ')');
+    t.assert(sb.storage['td_gp_staged_strategy'] === undefined
+      || sb.storage['td_gp_staged_strategy'] === null,
+      'the retired key is gone after a mount (got ' + sb.storage['td_gp_staged_strategy'] + ')');
     t.assert(sb.storage['td_gear_pack_strategy'] === 'ultralight',
-      'and nothing applies behind the mount (got ' + sb.storage['td_gear_pack_strategy'] + ')');
+      'and the applied list is untouched (got ' + sb.storage['td_gear_pack_strategy'] + ')');
+    t.assert(/aria-checked="true"[^>]*data-gp-strategy="ultralight"/.test(String(slot._innerHTML))
+      || /data-gp-strategy="ultralight"[^>]*aria-checked="true"/.test(String(slot._innerHTML)),
+      'the menu reopens on the applied list, not on the dead pick');
   });
 
   // The mode chip used to build its label from HARDCODED English literals, so it
@@ -11554,7 +11429,7 @@ async function runTests() {
     t.assert(!!unselRow && unselRow[0].indexOf('gp-strat-radio-chk-ico') === -1,
       'the unselected row carries the empty slot while Recommended is checked');
     t.assert(m0.indexOf('data-gp-strat-apply') === -1 && m0.indexOf('data-gp-strat-undo') === -1,
-      'the popover is a VIEW selector: no Apply, no Undo');
+      'the popover applies through its own rows — no separate Apply, no Undo');
     t.assert((m0.match(/class="gp-strat-radio-h"/g) || []).length === 2,
       'and each list states what it does to the pack in one line');
     // The hint is the row's DESCRIPTION, not part of its NAME: nested as plain
@@ -11630,6 +11505,13 @@ async function runTests() {
     t.assert(/≈ [\d.]+ (?:kg|g) carried/.test(wtHtml)
       && /[\d.]+ (?:kg|g) consumables/.test(wtHtml),
       'each row states ≈ carried + consumables, not carry alone (got '
+        + (wtHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
+    // …and it says HOW MANY ITEMS the list adds, before the weight (user request
+    // 2026-12-01: "some brief info about the weight and items added"). The count
+    // is the engine's own `items` — one pick per (category, layer), the same
+    // cardinality the plan rows deliver.
+    t.assert(/class="gp-strat-net"[^>]*>\d+ items · ≈ [\d.]+ (?:kg|g) carried/.test(wtHtml),
+      'each row states the item count with its weight (got '
         + (wtHtml.match(/class="gp-strat-net[^"]*"[^>]*>[^<]*/g) || []).join(' | ') + ')');
     t.assert(wtHtml.indexOf('lighter than Recommendations') !== -1,
       'the Ultralight row states the saving at a glance (a cold trip trims the kitchen)');
@@ -11729,9 +11611,8 @@ async function runTests() {
         return sel === '[data-gp-strategy]' ? { getAttribute: function (a) { return a === 'data-gp-strategy' ? 'recommended' : null; } } : null;
       },
     };
+    // The row APPLIES the list (2026-12-01: the CTA only opens the menu).
     cardR.fire('click', { target: recTarget });
-    // The radio stages; Rellenar applies (user request 2026-11-29).
-    cardR.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
     // User rule: "recommended mode must not pack items automatically" — the
     // click is a LIST action: no checklist row, no ghost, no worn state. The
     // rows' own checkboxes (and a missing row's Pack CTA) are the only
@@ -21205,17 +21086,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     // 2. THE BUG: a radio inside the open popover must CHANGE THE MODE, not
     //    merely close the menu. Pre-fix this closed the popover and returned.
+    //    Since 2026-12-01 the ROW is also the apply — the CTA only opens the
+    //    menu — so one press writes the mode and closes the menu.
     t.assert(triggerFocused === 0, 'nothing has moved focus yet (the probe can fail)');
     pop.hidden = false;
     click(radio('ultralight'));
-    // A radio STAGES the pick; Rellenar is the apply (user request 2026-11-29).
-    click(act('data-gp-autofill'));
     t.assert(storage['td_gear_pack_strategy'] === 'ultralight'
       || sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
-    'choosing Ultralight WRITES the strategy (got "'
+    'choosing Ultralight APPLIES it (got "'
       + sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + '")');
-    t.assert(triggerFocused > 0,
-      'and focus lands back on the chip that owns the menu — the card was re-rendered, so the radio it was on no longer exists');
+    t.assert(pop.hidden === true,
+      'and the press closes the menu it was made in');
 
     // MANUAL IS NOT A MENU ROW ANY MORE (user request 2026-11-30), so a manual
     // press — the stale stage an older build could still hold — writes nothing
