@@ -98,7 +98,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _getPackExcluded, _excludePackRow, _includePackRow, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPickTier, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _getPackExcluded, _excludePackRow, _includePackRow, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -1974,51 +1974,22 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * Apply a list from the autofill menu, asking first when the pack already
    * holds ticks.
    *
-   * The confirm lived on the CTA press until 2026-12-01, when the CTA became the
-   * menu's opener and the ROWS became the press that applies. The rule is the
-   * same one: an autofill over a packed checklist is a replacement — applying a
-   * list unpacks what the previous one left behind ("when switching modes we
-   * need to unpack all") — so a pack with ticks asks first, and the sentence
-   * names the list and the number of ticks it will clear (user request
-   * 2026-11-29). A dialog that cannot be shown falls through to the apply rather
-   * than swallowing the press.
+   * There is NO CONFIRM any more (user direction 2026-12-01): the press stopped
+   * being destructive. It replaces the rows a previous autofill wrote and
+   * leaves every row the user owns alone — a tick the user set survives, so
+   * there is nothing to warn about before applying a list.
    */
   function _gpApplyStrategyConfirmed(slotEl, props, mode) {
     var apply = function () {
-      try { _setGearMode(mode); } catch (_) {}
+      // `keepTicks`: an autofill never unpacks a row the user packed.
+      try { _setGearMode(mode, { keepTicks: true }); } catch (_) {}
       var added = _gpWriteStrategyList(mode);
       _applyPackStrategy(slotEl, props, mode, added);
     };
-    var packed = 0;
-    try {
-      var st = _getPackedState() || {};
-      for (var k in st) {
-        if (Object.prototype.hasOwnProperty.call(st, k) && st[k]) packed++;
-      }
-    } catch (_) { packed = 0; }
-    if (packed > 0 && mode !== 'manual' && typeof window.globalShowConfirmDialogV2 === 'function') {
-      var modeLbl = mode === 'ultralight'
-        ? _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus')
-        : _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations');
-      try {
-        window.globalShowConfirmDialogV2({
-          title: _tGp('widget.gearpack.autofill.replaceTitle', 'Replace your gear checklist?'),
-          message: packed === 1
-            ? _tGpFormat('widget.gearpack.autofill.replaceBodyOne',
-              'Autofill replaces your gear checklist with the {mode} list \u2014 the packed item you have now will be unpacked.',
-              { mode: modeLbl })
-            : _tGpFormat('widget.gearpack.autofill.replaceBodyMany',
-              'Autofill replaces your gear checklist with the {mode} list \u2014 the {n} packed items you have now will be unpacked.',
-              { mode: modeLbl, n: String(packed) }),
-          confirmLabel: _tGp('widget.gearpack.autofill.replaceConfirm', 'Replace my pack'),
-          cancelLabel: _tGp('widget.gearpack.autofill.replaceCancel', 'Keep my pack'),
-          danger: true,
-          onConfirm: apply,
-          onCancel: function () {}
-        });
-        return;
-      } catch (_) { /* no dialog available: the press proceeds, as before */ }
-    }
+    // NO CONFIRM (user direction 2026-12-01). The dialog existed because the
+    // press UNPACKED the whole checklist — a destructive act worth a question.
+    // It now replaces the previous autofill's rows and leaves the user's own
+    // rows exactly as they are, so there is nothing to warn about.
     apply();
   }
 
@@ -2037,9 +2008,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * for this trip, from the same seam the count and the weight come from
    * (`strategyPickRows`) — through the pack's bulk seam, so the ✨, the
    * NOT-IN-CLOSET placeholders and the trip scoping are the ones every other
-   * pack write produces. Unpacking first makes the result the LIST rather than
-   * the list on top of whatever the previous one left ticked; plan rows keep
-   * their place at `false`, the same rule a mode switch follows.
+   * pack write produces — and lands them UNPACKED: the list states what the
+   * trip should carry, the tick stays the user's decision (user direction
+   * 2026-12-01). The user's own rows are not touched at all.
    *
    * Returns the number of rows written (0 when the engine has no plan for this
    * trip — the sheet disables the rows without a forecast, so this is the
@@ -2124,10 +2095,28 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       };
     }
     if (!names.length) return 0;
-    try { gearPackChecklistMutation('unpackAll', { keepPlanRows: true }); } catch (_) {}
+    // WHAT A PREVIOUS AUTOFILL WROTE IS THE ONLY THING THIS PRESS REPLACES
+    // (user direction 2026-12-01: "leave all the non recommended items as they
+    // are, do not touch them, those are user's rows … replace the recommendation
+    // rows with the new apply recommendations or ultralight suggestions and
+    // place them unpacked"). The press used to unpack the WHOLE checklist and
+    // then pack its own picks — the user's ticked rows came back unticked and
+    // the new rows arrived already in the bag. `td_gear_pack_picks` is the
+    // record of "this row came from an autofill" (a row packed by hand never
+    // gets one), so it is exactly the set to clear.
+    var replaced = [];
+    try {
+      var prevPicks = _getPackPicks() || {};
+      for (var pk in prevPicks) {
+        if (!Object.prototype.hasOwnProperty.call(prevPicks, pk)) continue;
+        if (!seenRow[pk]) replaced.push(pk);
+      }
+    } catch (_) { replaced = []; }
     var res = null;
     try {
-      res = gearPackChecklistMutation('packAll', { names: names, ghostMeta: ghostMeta });
+      res = gearPackChecklistMutation('listApply', {
+        names: names, replaced: replaced, ghostMeta: ghostMeta
+      });
     } catch (_) { res = null; }
     return (res && res.count) || 0;
   }
@@ -2170,9 +2159,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var toastBody = added > 0
         ? (stratKey === 'recommended'
           ? _tGpFormat('widget.gearPack.strategyRecAdded',
-            '{n} recommended rows added to your pack.', { n: String(added) })
+            '{n} recommended rows added to your list \u2014 tick the ones you pack.', { n: String(added) })
           : _tGpFormat('widget.gearPack.strategyUlAdded',
-            '{n} ultralight rows added to your pack.', { n: String(added) }))
+            '{n} ultralight rows added to your list \u2014 tick the ones you pack.', { n: String(added) }))
         : (stratKey === 'recommended'
           ? _tGp('widget.gearPack.strategyRecListed',
             'Recommended gear listed \u2014 tick the rows you want to pack.')

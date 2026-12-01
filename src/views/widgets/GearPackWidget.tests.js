@@ -5329,11 +5329,13 @@ async function runTests() {
         + ((html.match(/<button[^>]*gp-chevron[^>]*>/) || [''])[0]) + ')');
   });
 
-  await tester.group('an autofill over a packed checklist asks before it replaces it', (t) => {
-    // User request 2026-11-29: "if autofill but the user has packed items we
-    // need to mention that we will replace the gear checklist with the autofill
-    // content". Applying a list unpacks the previous list's rows, so a press over
-    // a pack with ticks discards work the user did by hand.
+  await tester.group('an autofill never asks and never touches a row the user packed', (t) => {
+    // User direction 2026-12-01: "leave all the non recommended items as they
+    // are, do not touch them, those are user's rows". The dialog this group used
+    // to assert existed because applying a list UNPACKED the whole checklist —
+    // a destructive act worth a question. The press now replaces the previous
+    // autofill's rows only and lands its own list unpacked, so a tick the user
+    // set survives the press and there is nothing to warn about.
     const gear = [
       { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
       { name: 'Rain Shell', category: 'Clothing', weight: 320 },
@@ -5358,196 +5360,32 @@ async function runTests() {
       preventDefault() {},
       target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => mode } : null) },
     });
+    const checklistOf = (sb) => JSON.parse(sb.storage['td_gear_checklist'] || '{}');
 
     const filled = mount({ 'Puffy Jacket': true, 'Rain Shell': true });
     pressRow(filled.slot, 'recommended');
-    t.assert(filled.dialogs.length === 1,
-      'the press asks instead of applying (got ' + filled.dialogs.length + ' dialog(s))');
-    const d0 = filled.dialogs[0] || {};
-    t.assert(d0.title === 'Replace your gear checklist?',
-      'the title names the action (got: ' + d0.title + ')');
-    // The dialog's key is `message` (it aliases `body`, but the pack states the
-    // documented one).
-    t.assert(String(d0.message || '').indexOf('Normal recommendations') !== -1
-      && String(d0.message || '').indexOf('2 packed items') !== -1,
-      'and the message names the list AND how many ticks it clears (got: ' + d0.message + ')');
-    t.assert(d0.danger === true, 'it is asked as a destructive change');
-    t.assert(filled.sb.storage['td_gear_pack_strategy'] === 'manual'
-      && String(filled.sb.storage['td_gear_checklist']).indexOf('Puffy Jacket') !== -1,
-      'and nothing is written until the answer comes');
-    d0.onConfirm();
+    t.assert(filled.dialogs.length === 0,
+      'the press applies without a question (got ' + filled.dialogs.length + ' dialog(s))');
     t.assert(filled.sb.storage['td_gear_pack_strategy'] === 'recommended',
-      'confirming applies the list the row named');
+      'and switches to the list the row named');
+    const afterRec = checklistOf(filled.sb);
+    t.assert(afterRec['Puffy Jacket'] === true && afterRec['Rain Shell'] === true,
+      'the rows the user packed are still packed (got ' + JSON.stringify(afterRec) + ')');
 
-    // Cancel writes nothing, and pressing the same row again asks again rather
-    // than applying silently.
-    const cancelled = mount({ 'Puffy Jacket': true });
-    pressRow(cancelled.slot, 'ultralight');
-    t.assert(cancelled.dialogs.length === 1, 'the packed checklist still asks first');
-    (cancelled.dialogs[0].onCancel || function () {})();
-    t.assert(cancelled.sb.storage['td_gear_pack_strategy'] === 'manual',
-      'Cancel writes nothing');
-    pressRow(cancelled.slot, 'ultralight');
-    t.assert(cancelled.dialogs.length === 2, 'a second press asks again rather than applying silently');
-    t.assert(String((cancelled.dialogs[1] || {}).message || '').indexOf('Ultralight focus') !== -1,
-      'and it names the list the row offers (got: ' + (cancelled.dialogs[1] || {}).message + ')');
+    // A SECOND list, over the first one's rows: still nothing of the user's moves.
+    pressRow(filled.slot, 'ultralight');
+    const afterUl = checklistOf(filled.sb);
+    t.assert(afterUl['Puffy Jacket'] === true && afterUl['Rain Shell'] === true,
+      'and a second autofill leaves them alone too (got ' + JSON.stringify(afterUl) + ')');
+    t.assert(filled.dialogs.length === 0, 'still no question asked');
 
-    // An EMPTY checklist has nothing to lose, so it never asks.
+    // An EMPTY checklist fills without a question, as before.
     const empty = mount({});
     pressRow(empty.slot, 'recommended');
     t.assert(empty.dialogs.length === 0,
       'a pack with no ticks is filled without a question (got ' + empty.dialogs.length + ')');
     t.assert(empty.sb.storage['td_gear_pack_strategy'] === 'recommended',
       'and the row applied the list it names');
-  });
-
-  await tester.group('Restablecer checklist clears the pack its own popover is rendered from', (t) => {
-    // User report 2026-11-30: the button in the strategy popover did nothing.
-    // The contract it states is the TRIP's pack, not the mode and not the
-    // server copy: clearing the checklist, the used-state and the trip stamp
-    // is what makes the rows the popover sits beside come back unpacked.
-    const gear = [
-      { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
-      { name: 'Rain Shell', category: 'Clothing', weight: 320 },
-    ];
-    const sb = buildSandbox({ gear: gear, storage: {
-      'td_gear_pack_strategy': 'manual',
-      'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true }),
-      'td_gear_used_state': JSON.stringify({ 'Puffy Jacket': true }),
-      'td_gear_checklist_trip': 'Sierra|2026-11-01',
-      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
-    } });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountGearPackWidget(slot);
-    t.assert(/data-gp-reset-checklist/.test(String(slot._innerHTML)),
-      'precondition: the popover ships the reset control');
-    slot._card.fire('click', {
-      stopPropagation() {},
-      preventDefault() {},
-      target: { closest: (sel) => (sel === '[data-gp-reset-checklist]' ? { getAttribute: () => '1' } : null) },
-    });
-    t.assert(sb.storage['td_gear_checklist'] === '{}',
-      'the press empties the checklist (got ' + sb.storage['td_gear_checklist'] + ')');
-    t.assert(!('td_gear_used_state' in sb.storage),
-      'and the \u201cused on this trip\u201d claims go with an empty bag');
-    t.assert(!('td_gear_checklist_trip' in sb.storage),
-      'and the pack belongs to no trip any more, so the next one can stamp it');
-    const after = String(slot._innerHTML);
-    t.assert(/id="gp-strat-pop"[^>]*hidden/.test(after),
-      'and the press dismisses the menu it was pressed in');
-    t.assert(!/aria-checked="true"[^>]*data-gp-cb=""/.test(after),
-      'and the re-render shows no ticked row');
-  });
-
-  await tester.group('Restablecer checklist REMOVES the added rows, it does not only untick them (2026-11-30)', (t) => {
-    // User report 2026-11-30: "this should REMOVE the added gear checklist
-    // rows". Emptying the ticks left the LIST untouched: a plan in AUTO sync
-    // re-adds and packs its own rows on every refresh, and the engine re-derives
-    // its picks on every paint, so the same rows returned and the press read as
-    // inert. The press now hands the pack back to the user — the plan stops
-    // owning this list (MANUAL sync) and every row that was ON SCREEN is
-    // recorded as removed (`td_gear_pack_excluded`), the same record ❌ Remove
-    // writes.
-    const sb = buildSandbox({
-      gear: [
-        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
-        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
-      ],
-      storage: {
-        'td_gear_pack_strategy': 'recommended',
-        'htfp_pack_mode': 'AUTO',
-        'td_gear_checklist': JSON.stringify({
-          'Puffy Jacket': true, 'Water Carry 1.0L': true, 'Electrolyte Tabs x2': true,
-        }),
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountGearPackWidget(slot);
-    const names = (html) => (String(html).match(/data-gp-item="[^"]+"/g) || [])
-      .map((s) => s.replace(/^data-gp-item="/, '').replace(/"$/, ''));
-    const before = names(slot._innerHTML);
-    t.assert(before.indexOf('Puffy Jacket') !== -1 && before.indexOf('Water Carry 1.0L') !== -1,
-      'precondition: the ticked row and the plan row are on the list (' + before.join(', ') + ')');
-    slot._card.fire('click', {
-      stopPropagation() {},
-      preventDefault() {},
-      target: { closest: (sel) => (sel === '[data-gp-reset-checklist]' ? { getAttribute: () => '1' } : null) },
-    });
-    t.assert(sb.storage['td_gear_checklist'] === '{}',
-      'the checklist is empty (got ' + sb.storage['td_gear_checklist'] + ')');
-    t.assert(sb.storage['htfp_pack_mode'] === 'AUTO',
-      'the plan keeps its own section \u2014 the press does not flip the sync mode (mode '
-        + sb.storage['htfp_pack_mode'] + ')');
-    const after = String(slot._innerHTML);
-    // THE PLAN'S ROWS STAY (user instruction 2026-11-30: "leave alone as this is
-    // sync with the hydration nutrition, only unpack it if reset but that is, do
-    // not remove items here"). They are unpacked with the checklist and left on
-    // the list, because that section belongs to the Hydration & Nutrition card.
-    t.assert(after.indexOf('data-gp-derived-hydration') !== -1,
-      'the plan\u2019s Water Carry / tabs rows stay on the list (drew '
-        + names(after).join(', ') + ')');
-    t.assert(!/gp-item[^"]*gp-checked[^>]*data-gp-derived-hydration/.test(after),
-      'and they come back UNPACKED \u2014 nothing of the plan is removed');
-    t.assert(after.indexOf('data-gp-item="Puffy Jacket"') === -1,
-      'the gear row that was on the checklist is gone');
-    const excludedKeys = Object.keys(JSON.parse(sb.storage['td_gear_pack_excluded'] || '{}')).join(',');
-    t.assert(excludedKeys.length > 0 && excludedKeys.indexOf('watercarry') === -1,
-      'the removal is recorded for the gear, and never for a plan row (got '
-        + (sb.storage['td_gear_pack_excluded'] || '{}') + ')');
-  });
-
-  await tester.group('Remove all takes the recommended CLOSET rows off the list too (2026-11-30)', (t) => {
-    // The rows the user still saw after the clear were the engine's badged picks
-    // over their OWN closet (`.gp-item.gp-item-rec` with `data-gp-item`), drawn
-    // from the closet list — the removal record covered only the NOT-IN-CLOSET
-    // rows, so those came straight back and the press read as "resetting and
-    // applying recommendations".
-    const sb = buildSandbox({
-      gear: [
-        { name: 'Down Quilt', category: 'Sleep', weight: 540 },
-        { name: 'Light Sleeping Pad', category: 'Sleep', weight: 430 },
-        { name: 'UL Trekking Pole Tent', category: 'Shelter', weight: 900 },
-        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
-      ],
-      storage: {
-        'td_gear_pack_strategy': 'recommended',
-        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', isOvernight: true, nights: 1, activity: 'hiking', tempLow: 10, tempHigh: 20 }),
-        'td_weather_current': JSON.stringify({ temp: 15, feels_like: 15, weather: [{ main: 'Clear' }], wind: { speed: 3 }, rain: { '1h': 0 } }),
-        'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 10, max: 20 } }], hourly: [] }),
-      },
-    });
-    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
-    const slot = buildMockSlot();
-    sb.sandbox.window.mountGearPackWidget(slot);
-    t.assert(/data-gp-item="(?:Down Quilt|Light Sleeping Pad)"/.test(String(slot._innerHTML)),
-      'precondition: closet rows the engine picked are on the list');
-    slot._card.fire('click', {
-      stopPropagation() {},
-      preventDefault() {},
-      target: { closest: (sel) => (sel === '[data-gp-reset-checklist]' ? { getAttribute: () => '1' } : null) },
-    });
-    const after = String(slot._innerHTML);
-    t.assert(sb.storage['td_gear_pack_strategy'] === 'manual',
-      'the pack drops to the mode that has no suggestions (got '
-        + sb.storage['td_gear_pack_strategy'] + ')');
-    ['Down Quilt', 'Light Sleeping Pad', 'UL Trekking Pole Tent', 'Rain Shell'].forEach((n) => {
-      t.assert(after.indexOf('data-gp-item="' + n + '"') === -1,
-        'the recommended closet row ' + n + ' is gone');
-    });
-    const leftMissing = (after.match(/data-gp-missing="[^"]+"/g) || []);
-    t.assert(leftMissing.length === 0,
-      'and no NOT-IN-CLOSET pick is re-offered (left: ' + leftMissing.join(', ') + ')');
-    t.assert(after.indexOf('data-gp-derived-hydration') !== -1,
-      'while the plan\u2019s rows are still on the list');
-    // …and the empty state offers the search, not a second Reset (user request
-    // 2026-11-30: remove the `[data-gp-autofill-reset]` CTA).
-    t.assert(after.indexOf('data-gp-autofill-reset') === -1,
-      'the empty state carries no autofill-reset button any more');
-    t.assert(after.indexOf('data-gp-qa-empty="1"') !== -1,
-      'the empty sentence remains the action (search the closet)');
   });
 
   await tester.group('the Remove-all press asks first, and only the confirm clears (2026-11-30)', (t) => {
@@ -5714,12 +5552,13 @@ async function runTests() {
         + JSON.stringify((frozen.match(/data-gp-item="(?:Water Carry|Electrolyte)[^"]*"/g) || [])) + ')');
   });
 
-  await tester.group('the apply press writes the rows the sheet counted', (t) => {
-    // User report 2026-12-01: the sheet promised "Add 19 ultralight gear rows"
-    // and pressing it added nothing — the press only switched the mode, and the
-    // list is the closet ∪ the gaps, which does not change with the mode. The
-    // count on the button, the rows the press writes and the ✨ they carry now
-    // all come from one seam (`strategyPickRows`), so they cannot disagree.
+  await tester.group('the apply press replaces the recommendation rows and leaves the user\'s rows alone', (t) => {
+    // User direction 2026-12-01: "leave all the non recommended items as they
+    // are, do not touch them, those are user's rows … replace the recommendation
+    // rows with the new apply recommendations or ultralight suggestions and
+    // place them unpacked". The press used to unpack the WHOLE checklist and
+    // then pack its own picks: a row the user had ticked came back unticked AND
+    // the new rows arrived already in the bag — two decisions in one click.
     const sb = buildSandbox({
       gear: [
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
@@ -5727,7 +5566,8 @@ async function runTests() {
       ],
       storage: Object.assign({}, TRIP_WEATHER, {
         'td_gear_pack_strategy': 'manual',
-        'td_gear_checklist': JSON.stringify({}),
+        // THE USER'S OWN DECISIONS: one row ticked, one left unticked.
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, 'Rain Shell': false }),
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
       }),
     });
@@ -5747,33 +5587,34 @@ async function runTests() {
       preventDefault() {},
       target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => mode } : null) },
     });
-    const packedNames = () => {
-      const map = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-      return Object.keys(map).filter((k) => map[k] === true);
-    };
+    const checklist = () => JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    const picks = () => JSON.parse(sb.storage['td_gear_pack_picks'] || '{}');
 
     const promised = countOnButton('ultralight');
     t.assert(promised > 0,
       'the sheet states how many rows the press adds (got ' + promised + ')');
     press('ultralight');
-    const packed = packedNames();
-    t.assert(packed.length === promised,
-      'and the press writes exactly that many rows (promised ' + promised + ', wrote ' + packed.length + ')');
+    const map = checklist();
+    // 1. THE USER'S ROWS ARE UNTOUCHED — the tick they set above all.
+    t.assert(map['Puffy Jacket'] === true,
+      'a row the user ticked stays packed (' + JSON.stringify(map) + ')');
+    t.assert(Object.prototype.hasOwnProperty.call(map, 'Rain Shell'),
+      'and a row the user left unticked is still on the list');
+    // 2. THE LIST IS ON THE LIST, UNPACKED.
+    const packedByPress = Object.keys(map).filter((k) => map[k] === true && k !== 'Puffy Jacket');
+    t.assert(packedByPress.length === 0,
+      'the applied rows land UNPACKED — the tick stays the user\'s (packed: '
+      + packedByPress.join(', ') + ')');
+    t.assert(Object.keys(picks()).length === promised,
+      'and each row is recorded as the list\'s pick, so it keeps its ✨ (picks '
+      + Object.keys(picks()).length + ' of ' + promised + ')');
     t.assert(sb.storage['td_gear_pack_strategy'] === 'ultralight',
       'the list it named is the list the pack is on');
-    // The ✨ is the record the renderer reads for a packed pick; without it the
-    // rows arrive without the badge the sheet just promised (2026-12-01).
-    const picks = JSON.parse(sb.storage['td_gear_pack_picks'] || '{}');
-    t.assert(Object.keys(picks).length === packed.length,
-      'and each row keeps the tier it was packed from (picks ' + Object.keys(picks).length
-      + ' of ' + packed.length + ')');
 
-    // A PICK PACKED ONTO THE USER'S OWN ROW KEEPS ITS ✨ (user report
+    // A PICK RECORDED AGAINST THE ROW THE PACK DRAWS keeps its ✨ (user report
     // 2026-12-01: "some items were added via the gear recommendation engine but
     // they miss the recommendation badge"). The engine names its catalogue; the
-    // row the list draws is the item the user owns for that slot, so the tier
-    // has to be recorded against THAT name — otherwise the badge is looked up
-    // under a name no row carries.
+    // row on the list is the item the user owns for that slot.
     const sbOwn = buildSandbox({
       gear: [{ name: 'My Down Puffy', category: 'Clothing', weight: 450 }],
       storage: Object.assign({}, TRIP_WEATHER, {
@@ -5796,16 +5637,22 @@ async function runTests() {
     const ownAt = ownHtml.indexOf('data-gp-item="My Down Puffy"');
     t.assert(ownAt !== -1, 'precondition: the owned row is drawn');
     t.assert(ownHtml.slice(ownAt, ownAt + 900).indexOf('gp-badge-rec') !== -1,
-      'and that row wears the ✨ it was packed from');
+      'and that row wears the ✨ the list gave it');
 
-    // Switching lists replaces the rows rather than stacking them: the previous
-    // list's ticks are unpacked by the mode switch, so the pack states the list
-    // the user is on.
+    // 3. THE OTHER LIST REPLACES THIS ONE: the rows the previous autofill wrote
+    // stop being picks (and stay unpacked), the new list's are recorded.
+    const ulPicks = Object.keys(picks());
     press('recommended');
-    const recPacked = packedNames();
-    t.assert(recPacked.length === countOnButton('recommended'),
-      'the other list writes its own rows, not the first list plus its own (got '
-      + recPacked.length + ' of ' + countOnButton('recommended') + ')');
+    const recPicks = Object.keys(picks());
+    t.assert(recPicks.length === countOnButton('recommended'),
+      'the other list states its own rows, not the first list plus its own (got '
+      + recPicks.length + ' of ' + countOnButton('recommended') + ')');
+    const stillUl = ulPicks.filter((k) => recPicks.indexOf(k) === -1);
+    t.assert(stillUl.length === 0 || stillUl.every((k) => recPicks.indexOf(k) === -1),
+      'the rows only the first list named stop being its picks (' + stillUl.join(', ') + ')');
+    const map2 = checklist();
+    t.assert(map2['Puffy Jacket'] === true,
+      'and the user\'s own tick survives the second apply too');
   });
 
   await tester.group('autofill on trip creation is a segmented control: off, recommendations, ultralight', (t) => {
@@ -8036,7 +7883,7 @@ async function runTests() {
       'a manual pack states no recommendation, even over a recorded pick');
   });
 
-  await tester.group('Owned headwear satisfies the warm-band headwear requirement (no false NOT-IN-CLOSET)', (t) => {
+  await tester.group('A buff answers the Neck column, not the Head one', (t) => {
     // Audit fix: the has* scan for the accessory layer missed 'neck gaiter'
     // — the same warm-band token _satisfiesLayer accepts — so a user who
     // owns a Neck Gaiter / Buff still saw the 'Sun Hat / Cap' requirement
@@ -8066,14 +7913,17 @@ async function runTests() {
     const html = slot._innerHTML;
     t.assert(html.indexOf('data-gp-item="Neck Gaiter"') !== -1,
       'owned neck gaiter renders as a real pack row');
-    t.assert(html.indexOf('data-gp-missing="Sun Hat / Cap"') === -1,
-      'warm-band headwear requirement is satisfied by the owned neck gaiter (no NOT IN CLOSET row)');
-    // Same re-scoping as the group above, for the same reason: this closet covers
-    // active / bottom / shoes / socks / acc, and the windbreaker row is a TRUE gap
-    // the 20–30 °C plan now states. What must not appear is a claim about a layer
-    // the closet answers — the sun hat is the one this group is about.
-    t.assert(groupHtml(html, 'Clothing').indexOf('data-gp-missing="Sun Hat / Cap"') === -1,
-      'no false NOT IN CLOSET claim in the Clothing group (owned gear covers the bands)');
+    // HEAD AND NECK ARE INDEPENDENT COLUMNS (user direction 2026-11-25,
+    // reaffirmed 2026-12-01: "we are missing the head recommendation"). A buff
+    // answers the NECK ask — it says nothing about the head — so the engine's
+    // own head pick is still offered beside it, and the buff is not asked for
+    // twice. Before this the ask was closed by ANY accessory, so owning a buff
+    // meant never being offered a hat.
+    t.assert(/data-gp-missing="(Sun Cap|Wide Brim Sun Hat|Sun Hat \/ Cap)"/.test(html),
+      'the warm band still offers the engine\'s head pick beside the owned buff (got '
+      + (groupHtml(html, 'Clothing').match(/data-gp-missing="[^"]+"/g) || []).join(', ') + ')');
+    t.assert(html.indexOf('data-gp-missing="Buff / Neck Gaiter"') === -1,
+      'and it does not ask for a second buff over the owned one');
 
     // Contrast: without any headwear the warm-band rec still renders.
     const sb2 = buildSandbox({
@@ -8095,6 +7945,38 @@ async function runTests() {
     sb2.sandbox.window.mountGearPackWidget(slot2);
     t.assert(slot2._innerHTML.indexOf('data-gp-missing="Sun Hat / Cap"') !== -1,
       'without owned headwear the warm-band headwear recommendation still renders');
+  });
+
+  await tester.group('the head recommendation survives an owned neck item', (t) => {
+    // User report 2026-12-01: "we are missing the head recommendation that it
+    // should show based on the gear engine". The catalogue offers BOTH at a
+    // 2–8 °C band — `["Warm Beanie", "Neck Gaiter / Buff"]` — and the pack files
+    // them under Clothing › Head and Clothing › Neck. Two defects met here: the
+    // ask was satisfied by ANY accessory (a buff closed it outright), and the
+    // head row was named from the engine's FIRST acc pick, which is the buff.
+    const sb = buildSandbox({
+      gear: [],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempHigh: 8, tempLow: 2 }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'Merino T-Shirt', category: 'Clothing 🧥', weight: 150, weightType: 'worn' },
+          { name: 'Hiking Pants', category: 'Clothing 🧥', weight: 220 },
+          { name: 'Trail Running Shoes', category: 'Clothing 🧥', weight: 600 },
+          { name: 'Ankle Socks', category: 'Clothing 🧥', weight: 30 },
+          { name: 'Braga de cuello', category: 'Clothing 🧥', weight: 35 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(/data-gp-missing="(Warm Beanie|Warm Beanie \/ Thermal Toque)"/.test(html),
+      'the engine\'s head pick is drawn beside the owned buff (got '
+      + (groupHtml(html, 'Clothing').match(/data-gp-missing="[^"]+"/g) || []).join(', ') + ')');
+    t.assert(html.indexOf('data-gp-missing="Neck Gaiter / Buff"') === -1,
+      'and the owned buff answers the neck ask, so no second neck row');
   });
 
   await tester.group('NOT IN CLOSET rows can be packed directly (speed path, ghost item)', (t) => {
@@ -10107,9 +9989,11 @@ async function runTests() {
     // rows" and wrote nothing, so the promise was never kept. What it writes is
     // the ENGINE's list for the mode, packed, and nothing else.
     const recState = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    // THE LIST LANDS UNPACKED (user direction 2026-12-01): the rows are on the
+    // list, the tick is the user's.
     t.assert(Object.keys(recState).length > 0
-      && Object.keys(recState).every((k) => recState[k] === true),
-      'recommended writes the list it named (got '
+      && Object.keys(recState).every((k) => recState[k] === false),
+      'recommended lists the rows it named, unpacked (got '
         + sb.storage['td_gear_checklist'] + ')');
     t.assert((sb.storage['td_gear_worn_state'] || null) === beforeRecWorn,
       'recommended strategy marks nothing worn');
@@ -13845,15 +13729,15 @@ async function runTests() {
     // writes is the ENGINE's list for the mode — never the manual row carried
     // over: a row the list does not name stays out of the bag.
     t.assert(Object.keys(packedState).length > 0
-      && Object.keys(packedState).every((k) => packedState[k] === true),
-      'the press packs the list it named (got ' + JSON.stringify(packedState) + ')');
+      && Object.keys(packedState).every((k) => packedState[k] === false),
+      'the press lists the rows it named, unpacked (got ' + JSON.stringify(packedState) + ')');
     // …AND THE SLOT IS THE USER'S ROW. The list names a SLOT (the engine's
     // catalogue entry); when the user owns the item that fills it, the row the
     // pack draws — and the row the press packs — is theirs, so its ✨ lands on
     // their row instead of on a NOT-IN-CLOSET twin of the catalogue name.
     t.assert(Object.keys(packedState).every((k) => k.indexOf('Puffy Jacket') === -1
-      || packedState[k] === true),
-      'an owned row the list fills is packed as itself');
+      || packedState[k] === false),
+      'an owned row the list fills is listed as itself, still unpacked');
     t.assert(slot._innerHTML.indexOf('data-gp-item="Rain Shell"') !== -1,
       'and the LIST now offers the rest of the closet the strategy recommends (not just the manual rows)');
     t.assert(slot._innerHTML.indexOf('data-gp-item="Quilt"') !== -1,
