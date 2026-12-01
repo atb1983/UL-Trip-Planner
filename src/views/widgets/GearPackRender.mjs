@@ -9,7 +9,7 @@
 
 'use strict';
 
-import { _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, gearPackHydrationKeyForName, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
+import { gearPackPickTier, _gearMode, _gk, _catColor, _catIcon, _catKey, _catLabel, _catOfItem, _catOrder, _checklistSubRank, _countsAs, _rowCountsAs, _derivedHydrationGlyph, _detailPopover, _subDisplayLabel, _esc, _fmtWt, _getGhostPacked, _getUsedState, _getWeightOverrides, _getWornState, _isCarryItem, _isCategoryAllowed, packCapacityL, _itemTempKeys, _itemVisual, _layer, _mustReason, _normGearName, _recChecklistName, _roleCaption, _rowSub, _safeUrl, _strategyModeDelta, _subCaption, _tagChips, _tax, _tempRangeLabel, _thumb, _typicalWeight, _checklistKeyFor, _checklistPresentSet, _packedKeyHas, _packedKeySet, _toggleUsedState, gearPackCheckClosetDrift, gearRowWeight, gearPackRowFit, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, gearPackHydrationKeyForName, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG } from '/js/widgets/GearPackCore.mjs';
 // The collapsible-card switch has ONE owner. This card's ▾ is the same
 // `.br-card-toggle` the Briefing and Active Trip cards use — same markup, same
 // wiring, same CSS rule — not a third pattern.
@@ -261,7 +261,11 @@ function _wearsRecMark(row) {
   // (`td_gear_pack_picks`, read into `_recPick` by the pack's row builder).
   // Manual recommends nothing, so it prints no mark — the same rule that keeps
   // the RECOMMENDED tint off a manual pack.
+  // …UNLESS IT WAS PACKED FROM AN OPTIONAL ROW: the list OFFERED that
+  // alternative, it did not choose it, so the row wears the Optional chip
+  // instead (see `_optionalBadgeHtml`).
   if (r._recPick === true) {
+    if (r._recTier === _tierWord('OPTIONAL')) return false;
     try { return _gearMode() !== 'manual'; } catch (_) { return true; }
   }
   return false;
@@ -288,6 +292,27 @@ function _rowFitBadgeHtml(g, wxCtx, draft) {
       : _tR('panel.gearOptimizer.riskWhyBoth', 'rated for different conditions than this trip'));
   var riskTitle = _esc(_tR('panel.gearOptimizer.riskBadgeTitle', 'Risky here — {why}').replace('{why}', why));
   return reuse + '<span class="gp-badge gp-badge-risk" title="' + riskTitle + '">&#9888;&#65039;</span>';
+}
+
+/** The tier a ROW was applied from, read from the pick record by the row's
+ *  own name. The record is the only writer of that fact (`gearPackPickTier`),
+ *  so the card cannot paint a tier the pack does not hold — reading a copy of
+ *  it on the row object is how the drawn row of an owned pick kept saying
+ *  "Optional" while the list had answered the slot with the user's gear. */
+function _rowPickTier(g) {
+  var nm = (g && (g._name || g.name || g.item)) || '';
+  if (!nm) return '';
+  try { return String(gearPackPickTier(nm) || ''); } catch (_) { return ''; }
+}
+
+/** The OPTIONAL chip: a compatible alternative, not the list's pick.
+ *  Its own word and its own muted treatment, because the ✨ means "the list
+ *  chose this row" and an alternative is exactly what it did not choose. */
+function _optionalBadgeHtml() {
+  var tip = _tR('widget.gearPack.badge.optionalTip',
+    'Optional \u2014 a compatible alternative for this layer, not the list\u2019s pick');
+  return '<span class="gp-badge gp-badge-optional" title="' + _esc(tip) + '">'
+    + _esc(_tR('widget.gearPack.badge.optional', 'Optional')) + '</span>';
 }
 
 function _packedRowBadges(g) {
@@ -365,6 +390,14 @@ function _packedRowBadges(g) {
   // different claims look identical — an item the reader added that is not the
   // pick read as the recommendation (user: "I added a not fit for this trip item
   // so it shouldn't show that emoji at all"). No tier → no badge, unchanged.
+  // AN OPTIONAL ROW IS AN ALTERNATIVE: its own chip and its own tint, so the
+  // two tiers never read the same — in this summary or in the checklist.
+  // The tier is the PICK RECORD's (`_recTier`, set by the pack's row builder):
+  // a `_badge` of OPTIONAL is the catalogue's severity for a row the plan does
+  // not require, which is a different statement.
+  if (_rowPickTier(row) === _tierWord('OPTIONAL')) {
+    return { html: _optionalBadgeHtml(), cls: ' gp-item-optional' };
+  }
   if (_wearsRecMark(row)) {
     return { html: _recBadge(), cls: ' gp-item-rec' };
   }
@@ -2638,6 +2671,12 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // OPTIONAL row is the compatible alternative for a layer, so it reaches
         // this chain and leaves it bare: the reader put it there, the engine did
         // not pick it, and the same ✨ on both made one glyph say two things.
+        // AN OPTIONAL ROW IS AN ALTERNATIVE, NOT THE PICK — its own chip, and
+        // its own tint, so the two tiers cannot read the same.
+        else if (_rowPickTier(g) === _tierWord('OPTIONAL')) {
+          badgeHtml = _optionalBadgeHtml();
+          tierCls = ' gp-item-optional';
+        }
         else if (_wearsRecMark(g)) {
           var recBadges = _packedRowBadges(g);
           badgeHtml = recBadges.html;

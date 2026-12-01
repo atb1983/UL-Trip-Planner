@@ -2098,8 +2098,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         layer: row.layerCls,
         must: row.must,
         // The pick's own tier, so the packed row keeps its ✨ (the ghost's
-        // `rec` flag alone can only say "optional").
-        tier: row.tier,
+        // `rec` flag alone can only say "optional") — EXCEPT WHEN THIS ROW IS
+        // THE USER'S OWN ITEM: then the list answered the slot with gear the
+        // reader owns, which is its pick for the trip, not an alternative it
+        // merely offered. Reading the catalogue's flag there labelled the row
+        // "Optional" while the pack carried it as the answer.
+        tier: (owned[drawKey] || drawnIndex[drawKey]) ? 'recommended' : row.tier,
         // A row the pack already draws needs no placeholder: the ghost map means
         // "packed and not in the closet", and writing one for a drawn row is how
         // the twin appeared.
@@ -3309,6 +3313,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var pTier = '';
       try { pTier = gearPackPickTier(pIt.name || pIt.item || ''); } catch (_) { pTier = ''; }
       if (pTier) pIt._recPick = true;
+      // …AND WHICH TIER it was packed from, because the ✨ is only the list's
+      // PICK: a row packed from an OPTIONAL alternative wears the Optional
+      // chip and the muted tint instead (see the renderer's `_recTier` reads).
+      if (pTier) pIt._recTier = pTier;
     }
     return items;
   }
@@ -12880,6 +12888,13 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-name-txt { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
       '.gp-badge-reuse { background:rgba(16,185,129,0.14); color:#6ee7b7; border:1px dashed rgba(16,185,129,0.5); } ' +
       '.gp-badge-risk { background:rgba(245,158,11,0.14); color:#fbbf24; border:1px solid rgba(245,158,11,0.45); } ' +
+      // THE OPTIONAL TIER HAS ITS OWN WORD AND ITS OWN TINT (user request):
+      // the ✨ means "the list chose this row", so an alternative the list
+      // only OFFERED must not wear it. A muted slate chip and a soft row
+      // surface say the same thing the simulator's optional column says.
+      '.gp-badge-optional { background:rgba(148,163,184,0.20); color:#cbd5e1; border:1px solid rgba(148,163,184,0.5); } ' +
+      '.gp-item.gp-item-optional { background:rgba(148,163,184,0.09); } ' +
+      '.gp-item.gp-item-optional .gp-name-txt { color:var(--text-secondary); } ' +
       '.gp-item.gp-checked { color:var(--text-secondary); } ' +
       // Packed row treatment (user request): strike the ROW itself (one line
       // across the whole row via ::after) instead of strikethrough on each

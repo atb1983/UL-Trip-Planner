@@ -3369,6 +3369,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.badge.recommended': 'Recommended',
     'widget.gearPack.badge.ultralightPick': 'Ultralight pick',
     'widget.gearPack.badge.recGhost': 'Packed as a placeholder. Add it to the closet to make it real.',
+    'widget.gearPack.badge.optional': 'Optional',
+    'widget.gearPack.badge.optionalTip': 'Optional — a compatible alternative for this layer, not the list’s pick',
     // The derived hydration row's badge. It NAMES the plan the amounts come from
     // (it used to say AUTO, which named the mechanism): one builder prints it on
     // the checklist row and on the summary row.
@@ -16917,6 +16919,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearPack.badge.recommended': 'Recomendado',
     'widget.gearPack.badge.ultralightPick': 'Elección ultraligera',
     'widget.gearPack.badge.recGhost': 'Empacado como marcador de posición. Añádelo al armario para que sea real.',
+    'widget.gearPack.badge.optional': 'Opcional',
+    'widget.gearPack.badge.optionalTip': 'Opcional — una alternativa compatible para esta capa, no la elección de la lista',
     'widget.gearpack.badge.hydration': 'Hidratación / Nutrición',
     'widget.gearpack.badge.hydrationTip': 'Calculado con tu plan de Hidratación y Nutrición — las cantidades siguen la tarjeta lateral; marca la fila para empacar el artículo',
     'widget.gearpack.badge.planAddedTip': 'Añadido por tu plan de Hidratación y Nutrición — todavía no está en tu armario de equipo',
