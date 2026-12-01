@@ -2027,6 +2027,37 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
 
   /**
+   * THE SHEET COUNTS THE ROWS THE PRESS WRITES — one list, one answer.
+   *
+   * The count used to come from the engine's weight model (`_strategyModeWeights`
+   * → `items`), the press wrote `strategyPickRows`, and the card drew a third
+   * list (the gap scan plus five filters). Three numbers for one question: an
+   * overnight snow trip drew 32 gap rows beside a 30-row CTA, and with the
+   * closet-limit switch off the card showed 0 beside a CTA offering 17.
+   *
+   * The count is now `_gpStrategyRows(mode)` — exactly the names the press hands
+   * the pack — so the number on the button is the number of rows it adds, and the
+   * render narrows its gap rows to the same list (`_gpOfferOnly`). A list the
+   * preference narrowed to nothing states no number (and no weight) instead of
+   * quoting a total for rows it will not write.
+   */
+  function _gpOfferCounts(base) {
+    if (!base || typeof base !== 'object') return base;
+    var modes = ['recommended', 'ultralight'];
+    for (var i = 0; i < modes.length; i++) {
+      var mode = modes[i];
+      var raw = null;
+      try { raw = strategyPickRows(mode); } catch (_) { raw = null; }
+      if (!raw || !raw.length) continue;
+      var built = null;
+      try { built = _gpStrategyRows(mode); } catch (_) { built = null; }
+      if (!base[mode]) base[mode] = {};
+      base[mode].items = built && built.names ? built.names.length : 0;
+    }
+    return base;
+  }
+
+  /**
    * Apply a list from the autofill menu, asking first when the pack already
    * holds ticks.
    *
@@ -2127,6 +2158,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       }
       return row.name;
     };
+    // THE CLOSET-LIMIT PREFERENCE IS A STATEMENT ABOUT THE LIST, not only about
+    // the rows the card paints. OFF means "only gear I own", so a catalogue pick
+    // the closet cannot answer must not be promised by the sheet or written by
+    // the press either — otherwise the switch showed 0 rows on the card beside a
+    // CTA offering to add 17 (2026-12-01).
+    var offerOutside = true;
+    try { offerOutside = _gpAutofillPrefs().outside !== false; } catch (_) { offerOutside = true; }
     var names = [];
     var ghostMeta = {};
     var seenRow = {};
@@ -2138,6 +2176,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // Two picks can answer the same slot (one catalogue entry per layer, one
       // owned item filling two of them): one drawn row, one write.
       if (!drawKey || seenRow[drawKey]) continue;
+      if (!offerOutside && !owned[drawKey] && !drawnIndex[drawKey]) continue;
       seenRow[drawKey] = true;
       names.push(drawName);
       ghostMeta[drawName] = {
@@ -8914,13 +8953,18 @@ function mountGearPackWidget(slotEl, props) {
     var stratWts = null;
     if (!pcNoWx) {
       try { stratWts = _strategyModeWeights(); } catch (_) { stratWts = null; }
+      // …and the COUNT on each row is the list its press writes (`_gpOfferCounts`),
+      // not the weight model's own tally: one list, one number.
+      try { stratWts = _gpOfferCounts(stratWts); } catch (_) {}
     }
     // `cls` lets the apply sheet print the SAME sentence in its own span
     // classes, so the settings menu's `.gp-strat-net` count stays one per row.
     var _stratWeightHtml = function (mode, cls, noItems) {
       var pre = cls || 'gp-strat';
       var w = stratWts && stratWts[mode];
-      if (!w) return '';
+      // A list narrowed to nothing states no weight: the figure describes rows
+      // the press will not write (see `_gpOfferCounts`).
+      if (!w || !(w.items > 0)) return '';
       var carried = _fmtWt(w.carryG);
       // EACH LIST STATES ITS OWN GEAR WEIGHT (user request 2026-11-29: "don't
       // mention the gear closet's total kg, it is not relevant"). The badge used
