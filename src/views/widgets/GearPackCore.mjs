@@ -3330,7 +3330,25 @@ function _ghostRow(name, entry) {
   // current surface so the checklist they see is the one that clears.
   function _resetTripPack(surface, opts) {
     var scope = surface === 'simulator' ? 'simulator' : 'trip';
-    _writeChecklist({}, scope);
+    // THE PLAN'S ROWS ARE UNPACKED, NOT DELETED (user instruction 2026-11-30:
+    // "leave alone as this is sync with the hydration nutrition, only unpack it
+    // if reset … do not remove items here"). Writing `{}` dropped their checklist
+    // entries too, and the planner's MANUAL pack-sync renders a derived row only
+    // while it is IN the checklist — so the press emptied the Hydration &
+    // Nutrition section along with the gear (user report 2026-12-01: "we are
+    // missing the hydration and nutrition section"). Their names are kept at
+    // `false`: present on the list, unpacked, still the plan's.
+    var nextChecklist = {};
+    if (opts && opts.keepPlanRows) {
+      try {
+        var prevChecklist = _getPackedState() || {};
+        for (var pk in prevChecklist) {
+          if (!Object.prototype.hasOwnProperty.call(prevChecklist, pk)) continue;
+          if (gearPackIsPlanRow(pk) || gearPackIsHydrationPlanName(pk)) nextChecklist[pk] = false;
+        }
+      } catch (_) { nextChecklist = {}; }
+    }
+    _writeChecklist(nextChecklist, scope);
     _gearRemove('td_gear_used_state', scope);
     // An EMPTY checklist belongs to no trip yet: clearing the stamp is what lets
     // the next trip stamp it as its own instead of inheriting this one's id.
