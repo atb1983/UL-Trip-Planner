@@ -10410,10 +10410,11 @@ async function runTests() {
       'manual mode is named "Manual" by the trigger AND keeps its advisory sentence');
   });
 
-  await tester.group('the Autofill CTA names the list it will fill — and greys out in Manual', (t) => {
-    // User request 2026-11-29: "if the recommendation option is selected we need
-    // to say Autofill (recommendations) … or if manual the autofill becomes
-    // gray". "Autofill" alone named no list, and Manual has nothing to fill.
+  await tester.group('the Autofill CTA is one word and a chevron — the list lives in its name', (t) => {
+    // User request 2026-12-01: "should only say AUTO-FILL -> or similar". The
+    // label no longer prints the list (the widest string in the row, and a second
+    // copy of the menu's checked radio); the list moved into the accessible name
+    // and the chevron now appears in every mode.
     const mount = (mode) => {
       const sb = buildSandbox({ storage: {
         'td_gear_pack_strategy': mode,
@@ -10426,13 +10427,19 @@ async function runTests() {
     };
     const btn = (html) => (/<button[^>]*data-gp-autofill="1"[^>]*>[\s\S]*?<\/button>/.exec(html) || [''])[0];
     const rec = btn(mount('recommended'));
-    t.assert(rec.indexOf('Autofill (recommendations)') !== -1,
-      'recommended states the list the press will apply (got: ' + rec + ')');
+    t.assert(rec.indexOf('class="gp-autofill-btn-lbl">Autofill</span>') !== -1,
+      'the visible label is the bare word "Autofill" (got: ' + rec + ')');
+    t.assert(rec.indexOf('aria-label="Autofill (recommendations)"') !== -1,
+      'and the accessible name still states which list the press applies (got: ' + rec + ')');
+    t.assert(rec.indexOf('gp-autofill-btn-go') !== -1,
+      'the chevron says the control leads somewhere (got: ' + rec + ')');
     t.assert(rec.indexOf('disabled') === -1 && rec.indexOf('is-off') === -1,
       'and it stays pressable and in colour');
     const ul = btn(mount('ultralight'));
-    t.assert(ul.indexOf('Autofill (ultralight focus)') !== -1,
-      'ultralight states its own list (got: ' + ul + ')');
+    t.assert(ul.indexOf('class="gp-autofill-btn-lbl">Autofill</span>') !== -1,
+      'ultralight prints the same one word (got: ' + ul + ')');
+    t.assert(ul.indexOf('aria-label="Autofill (ultralight focus)"') !== -1,
+      'and names its own list in the accessible name (got: ' + ul + ')');
     const man = btn(mount('manual'));
     t.assert(man.indexOf('is-off') !== -1 && !/\sdisabled/.test(man),
       'manual mutes the CTA but keeps it pressable — it opens the menu now (got: ' + man + ')');
