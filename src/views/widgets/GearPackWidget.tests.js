@@ -18097,6 +18097,50 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the pack never restates the mode key — it asks GearPackCore');
   });
 
+  await tester.group('Remove all items unpacks the plan rows and leaves the section standing', (t) => {
+    // User report 2026-12-01: "we are missing the hydration and nutrition
+    // section!". The press emptied the CHECKLIST, and the planner's MANUAL
+    // pack-sync renders a derived row only while it is IN the checklist — so the
+    // section went with the gear. The instruction it was written under says the
+    // opposite (2026-11-30: "leave alone … only unpack it if reset … do not
+    // remove items here").
+    const sb = buildSandbox({
+      gear: [{ name: 'Headlamp', category: 'Essentials', weight: 90 }],
+      storage: {
+        'htfp_pack_mode': 'MANUAL',
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({
+          Headlamp: true,
+          'Water Carry 1.0L': true,
+          'Electrolyte Tabs x2': true,
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    t.assert(String(slot._innerHTML).indexOf('data-gp-sub-plan="1"') !== -1,
+      'precondition: the plan section renders while its rows are on the checklist');
+
+    slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-reset-checklist]' ? { getAttribute: () => '1' } : null) },
+    });
+    const after = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(after.Headlamp === undefined,
+      'the gear row is gone (checklist: ' + JSON.stringify(after) + ')');
+    t.assert(after['Water Carry 1.0L'] === false && after['Electrolyte Tabs x2'] === false,
+      'the plan\u2019s rows are UNPACKED, not deleted (checklist: ' + JSON.stringify(after) + ')');
+    const html = String(slot._innerHTML);
+    t.assert(html.indexOf('data-gp-sub-plan="1"') !== -1,
+      'and the Hydration & Nutrition section still stands after the press');
+    const band = html.slice(html.indexOf('data-gp-sub-plan="1"'));
+    t.assert(band.indexOf('2 from the plan') !== -1 && band.indexOf('data-gp-item=') !== -1,
+      'with its two rows still drawn (band head: ' + band.slice(0, 120) + ')');
+    t.assert(band.indexOf('gp-checked') === -1,
+      'and every one of them unpacked');
+  });
+
   await tester.group('weight picker: confirm re-renders the surface it was opened on', (t) => {
     // PR-GP-3: the AT confirm gate needs a pack with rows to confirm, which the
     // closet-UNION list provides - so the mode is stated.
