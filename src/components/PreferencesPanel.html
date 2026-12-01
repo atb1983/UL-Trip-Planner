@@ -123,9 +123,9 @@
 
   /* ── Sidebar settings (configurable sidebar) ──────────────────────
      Rows inside the Sidebar config sub-panel: label + desc on the left,
-     the canonical .pref-switch on the right. The surface chips below
-     reuse the existing .pref-surface-* chrome from the plugin-detail
-     sub-panel so the sidebar buttons list reads consistently. */
+     the canonical .pref-switch on the right. The sidebar buttons list below
+     uses the shared .pref-surface-chip chrome (the same pill the plugin tiles
+     use) so the rail items read as one family of controls. */
   .pref-sidebar-setting {
     display: flex;
     align-items: center;
@@ -3175,223 +3175,19 @@
     }
   }
 
-  /** Open a right inspector sub-panel showing a plugin's full dependency map.
+  /** Open a right inspector sub-panel showing a plugin's settings.
    *  Called when the user clicks a plugin card in the Extensions section.
-   *  Shows: widgets, sidebar entries, topbar badges, inspector panels,
-   *  active-trip panels, and trip designer slots — all with icons and counts. */
+   *  Shows: tier, description, offline status and the plugin's config cards.
+   *  The per-surface status list was removed on user request (it repeated the
+   *  same "Visible/Hidden" readout for every plugin and said nothing the
+   *  plugin card did not already say). */
   function _openPluginDetailSubpanel(p) {
     if (!p) return;
     var title = _pluginName(p) || p.id || '';
     var ico = p.icon || '🧩';
-    var s = p.surfaces || {};
     var tier = p.tier || 'basic';
     var tierColor = tier === 'pro' ? '#f59e0b' : '#10b981';
     var tierLabel = tier.toUpperCase();
-
-    // Count helper
-    function _cnt(arr) { return (arr && arr.length) || 0; }
-
-    // Resolve the real app icon for a surface item based on its type and content.
-    function _resolveItemIcon(it, type) {
-      // Brand-SVG helper (user request 2026-08): matched plugins render the
-      // SVG, otherwise fall back to the canonical emoji for that surface.
-      function _svgFor(pid) {
-        if (!pid) return null;
-        var wmap = (typeof window.__WIDGET_PLUGIN_SVG !== 'undefined') ? window.__WIDGET_PLUGIN_SVG : null;
-        var pmap = (typeof window.__PANEL_ICON_SVG !== 'undefined') ? window.__PANEL_ICON_SVG : null;
-        var s = (wmap && wmap[pid]) || (pmap && pmap[pid]) || null;
-        return s ? '<img class="pref-plugin-icon-img" src="' + s.replace(/ /g, '%20') + '" alt="" aria-hidden="true" draggable="false">' : null;
-      }
-      // Widgets: look up from the widget catalogue by slot id.
-      if (type === 'widget' && it.slot) {
-        var wc = (typeof window.__WIDGETS_CATALOGUE !== 'undefined') ? window.__WIDGETS_CATALOGUE : [];
-        for (var wi = 0; wi < wc.length; wi++) {
-          if (wc[wi].id === it.slot) {
-            var wSvg = _svgFor(wc[wi].pluginId);
-            if (wSvg) return wSvg;
-            if (wc[wi].icon) return wc[wi].icon;
-          }
-        }
-      }
-      // Sidebar, active-trip, inspector: look up from the rail tab icon map.
-      if ((type === 'sidebar' || type === 'active' || type === 'inspector') && (it.tab || it.panel || it.panelId)) {
-        var key = it.tab || it.panel || it.panelId;
-        var sSvg = _svgFor(key);
-        if (sSvg) return sSvg;
-        var iconMap = (typeof window._ICON_FOR_TAB !== 'undefined') ? window._ICON_FOR_TAB : {};
-        if (iconMap[key]) return iconMap[key];
-      }
-      // Badges: use the app's plugin-level icon map.
-      if (type === 'badge') {
-        var bSvg = _svgFor(it.id);
-        if (bSvg) return bSvg;
-        var plIcons = (typeof window.__WIDGET_PLUGIN_ICONS !== 'undefined') ? window.__WIDGET_PLUGIN_ICONS : {};
-        if (plIcons[it.id]) return plIcons[it.id];
-      }
-      // Fall back to the surface-type icon (passed as `icon` param).
-      return '';
-    }
-
-    // Resolve a human-readable label for a surface item. Catalog labels win;
-    // internal panel/slot IDs are only a fallback and are title-cased before
-    // they reach the output boundary (never expose raw IDs in the UI).
-    function _resolveItemLabel(it, type) {
-      if (it && it.label) return it.label;
-      if (type === 'widget' && it && it.slot) {
-        // Try to get the widget's friendly label from the catalogue.
-        var wc = (typeof window.__WIDGETS_CATALOGUE !== 'undefined') ? window.__WIDGETS_CATALOGUE : [];
-        for (var wi = 0; wi < wc.length; wi++) {
-          if (wc[wi].id === it.slot && wc[wi].label) return wc[wi].label;
-        }
-      }
-      var raw = it && (it.dataPanelName || it.panel || it.tab || it.panelId || it.id || it.slot);
-      if (!raw) return 'Extension surface';
-      var known = {
-        'inspiration-config': ['preferences.surface.inspirationSettings', 'Inspiration settings'],
-        'celestial-outlook-config': ['preferences.surface.celestialOutlookSettings', 'Celestial Outlook settings'],
-        'discovery': ['preferences.surface.discovery', 'Discovery'],
-        'activities-config': ['preferences.surface.activitiesSettings', 'Activities Customisation'],
-        'notifications-config': ['preferences.surface.notificationSettings', 'Notification settings'],
-        'network-config': ['preferences.surface.networkSettings', 'Network settings']
-      };
-      var key = String(raw);
-      if (known[key]) return (typeof window.globalT === 'function') ? window.globalT(known[key][0], known[key][1]) : known[key][1];
-      return key.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[-_]+/g, ' ')
-        .replace(/\b\w/g, function (ch) { return ch.toUpperCase(); });
-    }
-
-    function _surfaceHeading(type) {
-      var labels = {
-        widget: ['preferences.surface.dashboard', 'Home'],
-        sidebar: ['preferences.surface.sidebar', 'Sidebar'],
-        badge: ['preferences.surface.badges', 'Status badges'],
-        active: ['preferences.surface.activeTrip', 'Active Trip'],
-        inspector: ['preferences.surface.rightPanel', 'Right panel'],
-        designer: ['preferences.surface.tripDesigner', 'Trip Designer']
-      };
-      var entry = labels[type] || ['preferences.surface.other', 'Other surfaces'];
-      return (typeof window.globalT === 'function') ? window.globalT(entry[0], entry[1]) : entry[1];
-    }
-
-    // Unified read-only status: EVERY surface reports "<Heading>: Visible /
-    // Hidden". Widgets, sidebar buttons and badges read their real
-    // visibility contract; panels and tools follow the owning extension's
-    // enabled state (no independent per-item visibility key).
-    function _surfaceStatus(type, item, plugin) {
-      var heading = _surfaceHeading(type);
-      var t = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
-      var visibleLabel = t('preferences.surface.visible', 'Visible');
-      var hiddenLabel = t('preferences.surface.hidden', 'Hidden');
-      var visible;
-      if (type === 'widget' || type === 'sidebar' || type === 'badge') {
-        visible = _surfaceIsVisible(item, type);
-      } else {
-        var enabled = true;
-        try { enabled = !plugin || localStorage.getItem('plugin_' + plugin.id) !== 'false'; } catch (_) {}
-        visible = enabled;
-      }
-      return { text: heading + ': ' + (visible ? visibleLabel : hiddenLabel), state: visible ? 'visible' : 'hidden' };
-    }
-
-    // Resolve the persisted visibility key for a toggleable surface item
-    // (sidebar → tab, widget → slot, badge → id). Read-only surface types
-    // (active / inspector / designer) return '' — their chips stay static.
-    function _surfaceVisKey(it, type) {
-      if (type === 'sidebar') return it.tab || '';
-      if (type === 'widget') return it.slot || '';
-      if (type === 'badge') return it.id || '';
-      return '';
-    }
-
-    // Resolve the CURRENT visibility state (true = visible) for a toggleable
-    // item, reading the same localStorage contracts the live consumers use:
-    //   - sidebar → sidebar_hide_<tab>   (RailMounts buildDashboardTabs)
-    //   - widget  → td_widget_visibility (WidgetsPanel / DashboardView)
-    //   - badge   → badge_hide_<id>      (DashboardController status badges)
-    function _surfaceIsVisible(it, type) {
-      var key = _surfaceVisKey(it, type);
-      if (!key) return true;
-      try {
-        if (type === 'sidebar') {
-          return localStorage.getItem('sidebar_hide_' + key) !== 'true';
-        }
-        if (type === 'badge') {
-          return localStorage.getItem('badge_hide_' + key) !== 'true';
-        }
-        if (type === 'widget') {
-          // PR-R3.1: prefer the canonical WidgetPersistence adapter.
-          try {
-            if (typeof window.WidgetPersistence === 'object' && window.WidgetPersistence &&
-              typeof window.WidgetPersistence.load === 'function') {
-              var visFull = window.WidgetPersistence.load();
-              if (Object.prototype.hasOwnProperty.call(visFull, key)) return !!visFull[key];
-            }
-          } catch (_) { }
-          var raw = localStorage.getItem('td_widget_visibility');
-          var vis = raw ? JSON.parse(raw) : {};
-          if (Object.prototype.hasOwnProperty.call(vis, key)) return !!vis[key];
-          // No explicit override — fall back to the catalogue default.
-          var wc = (typeof window.__WIDGETS_CATALOGUE !== 'undefined') ? window.__WIDGETS_CATALOGUE : [];
-          for (var wi = 0; wi < wc.length; wi++) {
-            if (wc[wi].id === key) return !wc[wi].hideDefault;
-          }
-          return true;
-        }
-      } catch (_) { }
-      return true;
-    }
-
-    // Human noun that describes what a surface item IS, e.g. "Skyline
-    // widget", "Skytime button", "Skytime panel" (the bare label alone was
-    // ambiguous across surfaces).
-    function _surfaceItemSuffix(type) {
-      var t = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
-      var map = {
-        widget: ['preferences.surface.suffix.widget', 'widget'],
-        sidebar: ['preferences.surface.suffix.button', 'button'],
-        badge: ['preferences.surface.suffix.badge', 'badge'],
-        active: ['preferences.surface.suffix.panel', 'panel'],
-        inspector: ['preferences.surface.suffix.panel', 'panel'],
-        designer: ['preferences.surface.suffix.tool', 'tool']
-      };
-      var entry = map[type];
-      return entry ? t(entry[0], entry[1]) : '';
-    }
-
-    // Surface card builder: every chip is a READ-ONLY status entry (the
-    // extension detail is a status readout, not a control surface). Each
-    // entry pairs an ownership chip (label + widget/button/panel noun) with
-    // a "<Surface>: Visible / Hidden" status badge — no eye toggles here.
-    function _surfRow(typeIcon, label, items, type) {
-      var n = _cnt(items);
-      if (!n) return '';
-      var readOnlyStatus = true;
-      var suffix = _surfaceItemSuffix(type);
-      var list = items.slice(0, 6).map(function (it) {
-        var itemIcon = _resolveItemIcon(it, type);
-        var itemLabel = _resolveItemLabel(it, type);
-        var safeLabel = String(itemLabel || 'Extension surface')
-          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        var safeLabelWithSuffix = safeLabel + (suffix ? ' ' + suffix : '');
-        var iconHtml = itemIcon ? '<span class="pref-surface-item-icon">' + itemIcon + '</span>' : '';
-        var status = _surfaceStatus(type, it, p);
-        var safeStatus = status.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        return '<div class="pref-surface-entry pref-surface-entry--readonly">'
-          + '<span class="pref-surface-chip">' + iconHtml + safeLabelWithSuffix + '</span>'
-          + '<span class="pref-surface-status is-' + status.state + '">' + safeStatus + '</span>'
-          + '</div>';
-      }).join('');
-      var more = '';
-      if (n > 6) more = '<span class="pref-surface-more">+' + (n - 6) + ' more</span>';
-      return '<section class="pref-surface-card" data-surface-group="' + type + '" aria-label="' + label + '">'
-        + '<div class="pref-surface-card-heading">'
-        + '<span class="pref-surface-type-icon" aria-hidden="true">' + typeIcon + '</span>'
-        + '<span class="pref-surface-title">' + label + '</span>'
-        + '<span class="pref-surface-count">' + n + '</span>'
-        + '</div>'
-        + '<div class="pref-surface-entries">' + list + more + '</div>'
-        + '</section>';
-    }
 
     // Extension config card — one per CONFIG_PANEL_FOR entry (discovery →
     // Inspiration settings, celestial → Celestial Outlook settings). The CTA opens
@@ -3526,22 +3322,7 @@
       + '<div class="pref-detail-offline-status">' + capabilityText + '</div>'
       + _renderConfigCard()
       + _renderCarryLimitsCard()
-      + _renderGearBandsCard()
-      // Every surface chip is read-only: the legend explains the status
-      // badges and where the extension appears (widget/button/panel).
-      + '<p class="pref-surface-legend">' + translate('preferences.surface.legend', 'Status badges show where this extension appears and whether each surface is currently visible.') + '</p>'
-      + _surfRow(_prefIcon('grid', '📊'), _surfaceHeading('widget'), s.widget, 'widget')
-      + _surfRow(_prefIcon('pin', '📌'), _surfaceHeading('sidebar'), _sidebarModeItems(s.sidebar), 'sidebar')
-      + _surfRow(_prefIcon('bell', '🔔'), _surfaceHeading('badge'), s.badge, 'badge')
-      + _surfRow(_prefIcon('pin', '📍'), _surfaceHeading('active'), s.active, 'active')
-      + _surfRow(_prefIcon('inspect', '🔍'), _surfaceHeading('inspector'), s.inspector, 'inspector')
-      + _surfRow(_prefIcon('edit', '✏️'), _surfaceHeading('designer'), s.designer, 'designer');
-
-    // Check if any surface rows actually rendered; show fallback if none.
-    var hasSurfaces = bodyHtml.indexOf('wg-detail') === -1 && bodyHtml.replace(/<[^>]*>/g, '').trim().length > 60;
-    if (!hasSurfaces) {
-      bodyHtml += '<p class="pref-detail-empty">This extension has no UI surfaces — it runs in the background.</p>';
-    }
+      + _renderGearBandsCard();
 
     var detailHtml = '<div class="wg-detail-root">'
       + '<div class="wg-detail-header">'
@@ -7827,82 +7608,15 @@
         .pref-search-count[hidden],
         .pref-autosave-chip[hidden] { display: none !important; }
 
-        /* Detail inspector presentation: grouped cards make ownership and
-           read-only visibility status distinct from real controls. */
+        /* Detail inspector presentation: grouped config cards. */
         .pref-surface-row {
           display: block;
           margin: 10px 0;
         }
-        .pref-surface-card {
-          padding: 10px;
-          border: 1px solid rgba(148,163,184,0.16);
-          border-radius: 12px;
-          background: linear-gradient(135deg, rgba(255,255,255,0.045), rgba(15,23,42,0.32));
-        }
-        .pref-surface-card-heading {
-          display: flex;
-          align-items: center;
-          gap: 7px;
-          min-height: 24px;
-          margin-bottom: 8px;
-        }
-        .pref-surface-type-icon {
-          flex: 0 0 22px;
-          width: 22px;
-          font-size: 15px;
-          text-align: center;
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          color: var(--text-secondary, #94a3b8);
-        }
-        .pref-surface-type-icon svg { width: 1em; height: 1em; display: block; }
-        .pref-surface-title {
-          margin: 0;
-          color: var(--text-primary, #f8fafc);
-          font-size: 11px;
-          font-weight: 800;
-        }
-        .pref-surface-count {
-          min-width: 18px;
-          margin-left: auto;
-          padding: 2px 6px;
-          border: 1px solid rgba(6,182,212,0.25);
-          border-radius: 999px;
-          color: var(--accent, #06b6d4);
-          font-family: 'Sora', sans-serif;
-          font-size: 10px;
-          font-weight: 800;
-          text-align: center;
-        }
-        .pref-surface-entries {
-          display: flex;
-          flex-direction: column;
-          align-items: stretch;
-          gap: 6px;
-        }
-        .pref-surface-entry {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
-          min-width: 0;
-        }
-        .pref-surface-entry .pref-surface-chip { flex: 1 1 auto; min-width: 0; }
         .pref-surface-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
         /* One-line legend explaining the ownership/status relationship.
            Generous top/bottom breathing room so it reads as its own block
            between the description and the surface cards. */
-        .pref-surface-legend {
-          margin: 16px 2px 14px;
-          padding: 9px 10px;
-          border: 1px dashed rgba(148, 163, 184, 0.25);
-          border-radius: 8px;
-          color: var(--text-tertiary, #64748b);
-          font-size: 10px;
-          line-height: 1.45;
-          background: rgba(255, 255, 255, 0.02);
-        }
         /* Ownership chips are neutral labels. Only .is-toggle gets button
            affordances and eye styling. */
         .pref-surface-chip {
@@ -7963,25 +7677,6 @@
           transform: rotate(-45deg);
         }
         .pref-surface-item-icon { margin-right: 2px; font-size: 10px; }
-        .pref-surface-more { color: var(--text-tertiary, #64748b); font-size: 9px; }
-        .pref-surface-status {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          flex: 0 0 auto;
-          min-height: 26px;
-          padding: 4px 8px;
-          border: 1px solid rgba(148,163,184,0.22);
-          border-radius: 999px;
-          color: var(--text-secondary, #cbd5e1);
-          background: rgba(148,163,184,0.08);
-          font-size: 9.5px;
-          font-weight: 750;
-          white-space: nowrap;
-        }
-        .pref-surface-status.is-visible,
-        .pref-surface-status.is-available { border-color: rgba(16,185,129,0.35); color: var(--success, #10b981); background: rgba(16,185,129,0.10); }
-        .pref-surface-status.is-hidden { border-color: rgba(239,68,68,0.30); color: #f87171; background: rgba(239,68,68,0.08); }
         .pref-detail-limits {
           display: grid;
           gap: 10px;
