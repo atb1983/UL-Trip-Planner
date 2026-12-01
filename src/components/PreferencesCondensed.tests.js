@@ -421,18 +421,8 @@ checkAbsent(component, 'style="', 'static Preferences inline style attributes');
   ['pref-tier-segmented', 'extracted tier switcher class'],
   ['pref-search-input-wrap', 'extracted search input wrapper class'],
   ['pref-surface-row', 'extracted detail surface row class'],
-  ['pref-surface-card', 'grouped extension detail surface cards'],
-  ['pref-surface-card-heading', 'surface card heading with icon and count'],
-  ['pref-surface-entries', 'left-aligned surface card rows'],
-  ['pref-surface-status', 'read-only surface status badges'],
-  ['function _surfaceStatus', 'detail surface status data model'],
-  ['var readOnlyStatus = true;', 'every extension-detail surface is a read-only status row'],
-  ['function _surfaceItemSuffix', 'surface item noun suffix resolver (widget/button/panel)'],
-  ['preferences.surface.suffix.widget', 'surface item noun suffix i18n hook'],
-  ['preferences.surface.dashboard', 'human-readable Dashboard surface label'],
   ['preferences.surface.inspirationSettings', 'human-readable Inspiration settings label'],
   ['preferences.surface.celestialOutlookSettings', 'human-readable Celestial Outlook settings label'],
-  ['preferences.surface.discovery', 'human-readable Discovery surface label'],
   ['pref-detail-config-card', 'extension configuration CTA block'],
   ['data-pref-config="', 'config CTA carries the target config panel id'],
   ['celestial-outlook-config', 'celestial config card targets the Celestial Outlook config panel'],
@@ -511,8 +501,8 @@ checkAbsent(component, 'currentSettingsUnit', 'obsolete inline unit state read')
 checkAbsent(component, 'id="ext-view-toggle"', 'Extensions-only view toggle');
 checkAbsent(component, 'id="ext-view-toggle"', 'duplicate local view toggle');
 checkPresent(component, '.pref-switch::before {', 'compact switch visual track');
-checkPresent(component, 'Status badges show where this extension appears', 'ownership versus visibility legend copy');
-checkPresent(component, 'justify-content: flex-start; }', 'surface lists are left aligned');
+checkAbsent(component, 'Status badges show where this extension appears', 'ownership versus visibility legend copy');
+checkPresent(component, '.pref-surface-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; }', 'sidebar surface chips are left aligned');
 checkPresent(component, 'window.__prefDiscoveryConfigInit', 'delegated Discovery configuration CTA wiring');
 // Gear Manager's configuration section: the extension detail shows the one
 // canonical temperature-range table with its enabled state, and the switches
@@ -535,18 +525,12 @@ checkPresent(englishDictionary, 'preferences.surface.activitiesSettings', 'Activ
 checkPresent(englishDictionary, 'preferences.surface.openActivitiesSettings', 'Activities Customisation CTA i18n key (en)');
 checkPresent(spanishDictionary, 'preferences.surface.activitiesSettings', 'Activities Customisation title i18n key (es)');
 checkPresent(spanishDictionary, 'preferences.surface.openActivitiesSettings', 'Activities Customisation CTA i18n key (es)');
-// The whole _surfRow builder (+ its suffix resolver) must be read-only:
-// ownership chips + status badges only, never a toggle hook or eye glyph.
-const surfaceRowStart = component.indexOf('function _surfRow(');
-const surfaceRowEnd = component.indexOf('function _renderConfigCard', surfaceRowStart);
-if (surfaceRowStart < 0 || surfaceRowEnd < 0) throw new Error('Could not isolate surface row builder');
-const surfaceRowBranch = component.slice(surfaceRowStart, surfaceRowEnd);
-checkPresent(surfaceRowBranch, 'pref-surface-status', 'surface rows render read-only status badges');
-checkAbsent(surfaceRowBranch, 'data-surface-vis', 'surface rows have no visibility toggle hook (all read-only)');
-checkAbsent(surfaceRowBranch, 'pref-surface-eye', 'surface rows have no eye-glyph toggles');
-checkPresent(surfaceRowBranch, 'pref-surface-chip', 'surface rows retain ownership chips');
-checkPresent(component, "heading + ': '", 'status badges include the translated surface heading');
-checkPresent(component, "preferences.surface.activeTrip", 'Active Trip status badge uses the translated surface label');
+// The extension detail no longer lists per-surface status cards or their
+// legend (user request: remove the block for every plugin). The detail body is
+// the tier, the description, the offline status and the config cards.
+checkAbsent(component, 'pref-surface-card', 'extension detail surface cards removed');
+checkAbsent(component, 'pref-surface-legend', 'extension detail surface legend removed');
+checkAbsent(component, 'function _surfRow', 'surface card builder removed with the block');
 checkPresent(component, 'width: 44px; height: 44px;', '44px switch hit area');
 checkPresent(component, 'top: 10px; left: 0;', 'centered compact switch track');
 checkPresent(shell, "include('src/panels/UnitsPanel.css')", 'Units inspector stylesheet include');
