@@ -23116,6 +23116,83 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'no recommended row repeats a row the list already carries (twins ' + JSON.stringify(twins) + ')');
   });
 
+  // ONE PLAN, ONE LIST (user report 2026-12-01: the plan band drew the card's
+  // water and tabs and NOT its meal — "is not matching . we need 1 source of
+  // truth"). The pack derives the picks through `mealPlanRows`, which refused
+  // the simulator's bucket outright; on a surface with no trip of its own that
+  // bucket IS the card's, so the band stated two rows of a three-row plan.
+  // The band now mirrors the surface's own bucket — and a mirrored row carries
+  // no tick, because a simulation must never become a checklist row.
+  await tester.group('the plan band mirrors the card\u2019s rows on a scenario surface', (t) => {
+    const mealBriefSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8');
+    const library = [
+      { id: 'fruitcake', grams: 100, icon: '\uD83C\uDF70', en: { name: 'Dense fruit cake' }, es: { name: 'Pastel' } },
+    ];
+    const planner = { mealText(meal, locale, field) { return (meal[locale] && meal[locale][field]) || ''; } };
+    const mountWith = (opts) => {
+      const sb = buildSandbox({ gear: [], storage: opts.storage });
+      vm.runInContext(stripEsm(mealBriefSrc), sb.sandbox);
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      sb.sandbox.window.MealLibrary = {
+        DASHBOARD_TRIP_KEY: 'sim:current',
+        surfaceTripKey() { return opts.surfaceKey; },
+        mealTripKey() { return opts.tripKey; },
+        getSelection(key) { return key === opts.picksUnder ? { fruitcake: 1 } : {}; },
+        listLibrary() { return library; },
+      };
+      sb.sandbox.window.MealPlanner = planner;
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      const html = String(slot._innerHTML);
+      const at = html.indexOf('data-gp-sub-plan="1"');
+      return { html, band: at === -1 ? '' : html.slice(at), storage: sb.storage };
+    };
+    const bandRow = (band, name) => {
+      const at = band.indexOf('data-gp-item="' + name + '"');
+      if (at === -1) return '';
+      const start = band.lastIndexOf('<div class="gp-item', at);
+      const end = band.indexOf('class="gp-info"', at);
+      return band.slice(start, end === -1 ? band.length : end);
+    };
+
+    // A SCENARIO surface: the card's bucket is the simulator's, and the band
+    // states its picks. Three rows, one list.
+    const dash = mountWith({ storage: {}, surfaceKey: 'sim:current', tripKey: 'fp:Sierra|Whitney|2026-08-01', picksUnder: 'sim:current' });
+    t.assert(dash.band.indexOf('gp-plan-block-label">Meals') !== -1,
+      'the band draws the Meals block the card draws');
+    t.assert(dash.band.indexOf('data-gp-item="Dense fruit cake"') !== -1,
+      'and lists the picked meal (band ' + dash.band.slice(0, 220) + ')');
+    const dashNames = Array.from(dash.band.matchAll(/data-gp-item="([^"]+)"/g)).map((m) => m[1]);
+    t.assert(new RegExp('>' + dashNames.length + ' from the plan<').test(dash.band),
+      'the pill counts every row the band draws (' + dashNames.length
+        + ', pill ' + (dash.band.match(/gp-plan-count[^>]*>([^<]*)/) || [])[1] + ')');
+    const mirrorRow = bandRow(dash.band, 'Dense fruit cake');
+    t.assert(mirrorRow.indexOf('data-gp-plan-sim="1"') !== -1,
+      'the meal row is marked as the scenario\u2019s mirror');
+    t.assert(mirrorRow.indexOf('data-gp-cb') === -1,
+      'and carries no tick — a simulation never becomes a checklist row');
+    t.assert(dash.storage['td_gear_checklist'] === undefined,
+      'mounting it writes no checklist row (got ' + String(dash.storage['td_gear_checklist']) + ')');
+
+    // A TRIP never quotes the simulator: the same picks stay out of its band.
+    const trip = mountWith({
+      storage: { mission_deployed_at: '1700000000000' },
+      surfaceKey: 'fp:Sierra|Whitney|2026-08-01', tripKey: 'fp:Sierra|Whitney|2026-08-01', picksUnder: 'sim:current',
+    });
+    t.assert(trip.band.indexOf('data-gp-item="Dense fruit cake"') === -1,
+      'a trip\u2019s band does not list the simulator\u2019s picks');
+
+    // …and the trip's OWN picks are listed, with the tick a real row has.
+    const own = mountWith({
+      storage: { mission_deployed_at: '1700000000000' },
+      surfaceKey: 'fp:Sierra|Whitney|2026-08-01', tripKey: 'fp:Sierra|Whitney|2026-08-01', picksUnder: 'fp:Sierra|Whitney|2026-08-01',
+    });
+    const ownRow = bandRow(own.band, 'Dense fruit cake');
+    t.assert(ownRow !== '', 'a trip\u2019s own picked meal is a row of its band');
+    t.assert(ownRow.indexOf('data-gp-cb') !== -1 && ownRow.indexOf('data-gp-plan-sim') === -1,
+      'and it is a real packable row, not a mirror');
+  });
+
   return tester.report();
 }
 

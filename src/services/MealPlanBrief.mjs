@@ -205,7 +205,22 @@ export function mealPlanRows(draft, opts) {
     try { key = M.mealTripKey(d) || key; } catch (_) { /* keep the surface's answer */ }
   }
   var simKey = (typeof M.DASHBOARD_TRIP_KEY === 'string') ? M.DASHBOARD_TRIP_KEY : '';
-  if (simKey && key === simKey) return [];
+  // THE SIMULATOR IS REFUSED AS A PACKING LIST AND MIRRORED AS A SURFACE.
+  //
+  // A trip's pack must never read `sim:current` (user report 2026-11-30), and a
+  // `trip` caller overrides the key so that holds even on the first paint of a
+  // created trip, when the shell's mode still says 'dashboard'. But a caller may
+  // BE the simulator's own surface: the Hydration & Nutrition card lists the
+  // scenario's picks there, so a checklist that refused them stated a plan of
+  // two rows (water + tabs) beside a card of three — water, tabs and the meal
+  // (user report 2026-12-01: "is not matching . we need 1 source of truth").
+  //
+  // `opts.sandbox` is that caller saying which surface it is painting. The rows
+  // it yields carry `_sandboxRow`, and the checklist draws them WITHOUT a tick:
+  // the band mirrors the scenario, and a simulation never becomes a packed row
+  // (AGENTS.md §8 — the dashboard is the simulator, its plan is not a checklist).
+  var isSim = !!(simKey && key === simKey);
+  if (isSim && !(opts && opts.sandbox === true)) return [];
   var picked = {};
   try { picked = M.getSelection(key) || {}; } catch (_) { return []; }
   var lib = [];
@@ -230,7 +245,7 @@ export function mealPlanRows(draft, opts) {
     } catch (_) { name = ''; }
     if (!name) name = (entry[locale] && entry[locale].name) || (entry.en && entry.en.name) || '';
     if (!name) continue;
-    rows.push({
+    var row = {
       name: name,
       item: name,
       weight: Math.round((Number(entry.grams) || 0) * count),
@@ -245,7 +260,11 @@ export function mealPlanRows(draft, opts) {
       _derivedPlanMeal: true,
       _mealId: String(entry.id || ''),
       _badge: 'auto',
-    });
+    };
+    // Read from the SCENARIO's bucket: a mirror of the card, not a packing
+    // instruction. The marker is what tells the checklist to draw it untickable.
+    if (isSim) row._sandboxRow = true;
+    rows.push(row);
   }
   return rows;
 }

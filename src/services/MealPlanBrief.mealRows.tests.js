@@ -88,6 +88,27 @@ globalThis.window = {
   assert.deepStrictEqual(mealPlanRows({}, { trip: true }), [],
     'a trip\u2019s pack never lists the simulator\u2019s demo meals');
 
+  // A SURFACE WITH NO TRIP MIRRORS THE SCENARIO IT PAINTS (user report
+  // 2026-12-01: the pack's plan band listed the card's water and tabs and not
+  // its meal — "is not matching . we need 1 source of truth"). The pack asks
+  // for the bucket of the surface it is drawing; the rows answer marked, so the
+  // checklist draws them without a tick.
+  window.MealLibrary = {
+    DASHBOARD_TRIP_KEY: 'sim:current',
+    surfaceTripKey() { return 'sim:current'; },
+    mealTripKey() { return 'fp:Sierra|Whitney|2026-08-01'; },
+    getSelection(key) { return key === 'sim:current' ? { oats: 3 } : {}; },
+    listLibrary() { return library; },
+  };
+  const mirror = mealPlanRows({}, { sandbox: true });
+  assert.deepStrictEqual(mirror.map((r) => r.name), ['Oat porridge'],
+    'a scenario surface lists the scenario\u2019s own picks');
+  assert.strictEqual(mirror[0]._sandboxRow, true,
+    'and marks them as a mirror the checklist must never write');
+  assert.strictEqual(mirror[0]._planSource, true, 'the row is still the plan\u2019s');
+  assert.deepStrictEqual(mealPlanRows({}), [],
+    'without the flag the simulator\u2019s bucket is still refused outright');
+
   console.log('MealPlanBrief meal rows: all assertions passed');
 })().catch((err) => {
   console.error(err);

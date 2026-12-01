@@ -501,7 +501,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // 2026-11-30: a created trip must never carry the dashboard's mock H&N
       // data). The shell's mode can lag the mount, so the pack states what it
       // is painting instead of letting a mode decide.
-      return fn(d || {}, { trip: _gpInTrip() }) || [];
+      // THE SURFACE'S OWN BUCKET, NOT ONLY A TRIP'S. A trip asks for its own
+      // key (the simulator's bucket belongs to a what-if, never a backpack). On
+      // a surface with no trip of its own the card lists the SCENARIO's picks,
+      // so the band states them too — marked `_sandboxRow`, which is what stops
+      // the row being tickable into the checklist. Without this the band showed
+      // the scenario's water and tabs and dropped its meal (user report
+      // 2026-12-01: "is not matching . we need 1 source of truth").
+      var inTrip = _gpInTrip();
+      return fn(d || {}, { trip: inTrip, sandbox: !inTrip }) || [];
     } catch (_) { return []; }
   }
 
@@ -10043,6 +10051,11 @@ function mountGearPackWidget(slotEl, props) {
               if (!drawnEl || typeof drawnEl.getAttribute !== 'function') continue;
               var drawnNm = String(drawnEl.getAttribute('data-gp-item') || '');
               if (!drawnNm) continue;
+              // A MIRRORED SCENARIO ROW IS NOT PACKED BY THIS PRESS. The band
+              // shows the plan the card shows, but a row read from the
+              // simulator's bucket is a what-if: writing it here would put a
+              // simulation in the bag (AGENTS.md §8).
+              if (typeof drawnEl.hasAttribute === 'function' && drawnEl.hasAttribute('data-gp-plan-sim')) continue;
               // A derived row's Counts-As is a fact about the row (~the hydration
               // engine's water/electrolyte/pet rows), so the drawn element says
               // so; a bulk write that guessed would file it as Carry.

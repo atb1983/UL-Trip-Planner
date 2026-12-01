@@ -2703,7 +2703,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         var gHasRealTags = (Array.isArray(g.tags) && g.tags.length > 0)
           || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
         var gSyncId = g._derivedPlanMeal ? ('meal:' + String(g._mealId || g._name || '')) : (g._derivedHydration ? ('hyd:' + String(g._hydKey || '')) : '');
-        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + (gSyncId ? ' data-sync-id="' + _esc(gSyncId) + '"' : '') + ' style="--gp-layer-color:' + lyr.color + ';--gp-sub-color:' + gCaptionClr + '">' +
+        var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._sandboxRow ? ' data-gp-plan-sim="1"' : '') + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + (gSyncId ? ' data-sync-id="' + _esc(gSyncId) + '"' : '') + ' style="--gp-layer-color:' + lyr.color + ';--gp-sub-color:' + gCaptionClr + '">' +
           // Both colours travel as custom properties (see the missing-item row
           // above): the strip and the caption paint `--gp-sub-color`, the
           // derived / plan-added row borders read `--gp-layer-color` — no
@@ -2726,11 +2726,19 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // THE NAME STATES THE ACTION THE PRESS TAKES (checked row → "Unpack"):
           // a checkbox announced as "Pack X" while it is already ticked asked a
           // screen-reader user for the opposite of what the press does.
-          '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc((isPacked
-            ? _gprT('widget.gearpack.unpackAria', 'Unpack {name}')
-            : _gprT('widget.gearpack.packAria', 'Pack {name}')).replace('{name}', String(gDispName == null ? '' : gDispName))) + '">' +
-            (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
-          '</div>' +
+          // A MIRRORED ROW HAS NO TICK. `_sandboxRow` marks a plan row read from
+          // the SCENARIO's own bucket (the dashboard's picks), so the band states
+          // the same plan the Hydration & Nutrition card does. It is a mirror,
+          // not a packing instruction — a simulation never becomes a checklist
+          // row (AGENTS.md §8) — so the control a tick would write through is not
+          // drawn at all, and the row says where its amount comes from.
+          (g._sandboxRow
+            ? '<span class="gp-cb gp-cb--mirror" aria-hidden="true" title="' + _esc(_gprT('widget.gearpack.planMirrorRow', 'From your plan for this scenario — not on the checklist')) + '"></span>'
+            : '<div class="gp-cb" role="checkbox" aria-checked="' + (isPacked ? 'true' : 'false') + '" tabindex="0" data-gp-cb="" aria-label="' + _esc((isPacked
+              ? _gprT('widget.gearpack.unpackAria', 'Unpack {name}')
+              : _gprT('widget.gearpack.packAria', 'Pack {name}')).replace('{name}', String(gDispName == null ? '' : gDispName))) + '">' +
+              (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
+            '</div>') +
           '<div class="gp-info">' +
             '<span class="gp-name"><span class="gp-name-txt">' + _esc(gDispName) + '</span> ' + ((planOwned || g._derivedHydration) ? '' : badgeHtml) + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + '</span>' +
             '<span class="gp-sub">' + _esc(_subDisplayLabel(subTxt)) + '</span>' +
