@@ -1989,9 +1989,13 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    */
   function _gpApplyStrategyConfirmed(slotEl, props, mode) {
     var apply = function () {
+      // The list the pack is LEAVING, read before the switch writes the new
+      // mode: its rows are what this press replaces (see `_gpWriteStrategyList`).
+      var prevMode = '';
+      try { prevMode = _gearMode(); } catch (_) { prevMode = ''; }
       // `keepTicks`: an autofill never unpacks a row the user packed.
       try { _setGearMode(mode, { keepTicks: true }); } catch (_) {}
-      var added = _gpWriteStrategyList(mode);
+      var added = _gpWriteStrategyList(mode, prevMode);
       _applyPackStrategy(slotEl, props, mode, added);
     };
     // NO CONFIRM (user direction 2026-12-01). The dialog existed because the
@@ -2024,10 +2028,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * trip — the sheet disables the rows without a forecast, so this is the
    * no-engine path, not a silent failure).
    */
-  function _gpWriteStrategyList(mode) {
+  function _gpStrategyRows(mode) {
     var rows = null;
     try { rows = strategyPickRows(mode); } catch (_) { rows = null; }
-    if (!rows || !rows.length) return 0;
+    if (!rows || !rows.length) return null;
     // OWNERSHIP is what decides between a checklist entry and a placeholder: an
     // owned pick is a row the closet already draws (a ghost for it would badge
     // the user's own gear "not in closet").
@@ -2102,8 +2106,38 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         owned: !!(owned[drawKey] || drawnIndex[drawKey])
       };
     }
-    if (!names.length) return 0;
-    // WHAT A PREVIOUS AUTOFILL WROTE IS THE ONLY THING THIS PRESS REPLACES
+    if (!names.length) return null;
+    return { names: names, ghostMeta: ghostMeta };
+  }
+
+  /**
+   * Write one list into the pack, replacing the list the pack was on.
+   *
+   * THE REPLACEMENT SET IS THE ENGINE'S ANSWER, NOT ONLY A RECORD.
+   * `td_gear_pack_picks` says which rows an autofill wrote — but it is
+   * DEVICE-LOCAL while the checklist belongs to the trip (saved with the draft,
+   * restored with it). A pack whose rows came back from the server, from
+   * another tab or device, or from a build older than the record holds its list
+   * with no picks at all; the press then had nothing to replace and could only
+   * ADD, so Recommendations applied over an Ultralight pack left two rows in
+   * every layer (Merino Base Layer + Windshirt, Insulated Pants + UL Insulated
+   * Pants, Trail Running Shoes + UL Storm Boots — the reported "duplicated
+   * subcategories … we should have 1 source of truth", 2026-12-01).
+   *
+   * So the rows of the list the pack is LEAVING are derived from the engine for
+   * `prevMode`, through the same ownership mapping this write uses: a pick that
+   * is not on the new list is the previous list's row, whatever bookkeeping
+   * survived. The pick record is still unioned in, because it also covers rows
+   * written under conditions (a forecast) the engine no longer answers.
+   */
+  function _gpWriteStrategyList(mode, prevMode) {
+    var built = _gpStrategyRows(mode);
+    if (!built) return 0;
+    var names = built.names;
+    var ghostMeta = built.ghostMeta;
+    var seenRow = {};
+    for (var sn = 0; sn < names.length; sn++) seenRow[_normGearName(names[sn])] = true;
+    // WHAT THE PREVIOUS LIST NAMED IS THE FIRST THING THIS PRESS REPLACES
     // (user direction 2026-12-01: "leave all the non recommended items as they
     // are, do not touch them, those are user's rows … replace the recommendation
     // rows with the new apply recommendations or ultralight suggestions and
@@ -2113,13 +2147,29 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // record of "this row came from an autofill" (a row packed by hand never
     // gets one), so it is exactly the set to clear.
     var replaced = [];
+    var pushReplaced = function (name) {
+      var n = _normGearName(name);
+      if (!n || seenRow[n]) return;
+      for (var ri = 0; ri < replaced.length; ri++) {
+        if (_normGearName(replaced[ri]) === n) return;
+      }
+      replaced.push(name);
+    };
+    try {
+      var prevModeRows = (prevMode && prevMode !== mode && prevMode !== 'manual')
+        ? _gpStrategyRows(prevMode)
+        : null;
+      if (prevModeRows) {
+        for (var pr = 0; pr < prevModeRows.names.length; pr++) pushReplaced(prevModeRows.names[pr]);
+      }
+    } catch (_) {}
     try {
       var prevPicks = _getPackPicks() || {};
       for (var pk in prevPicks) {
         if (!Object.prototype.hasOwnProperty.call(prevPicks, pk)) continue;
-        if (!seenRow[pk]) replaced.push(pk);
+        pushReplaced(pk);
       }
-    } catch (_) { replaced = []; }
+    } catch (_) {}
     var res = null;
     try {
       res = gearPackChecklistMutation('listApply', {
