@@ -8041,14 +8041,7 @@ function mountGearPackWidget(slotEl, props) {
       // question with no subject left. Stored rations entries an OLDER build wrote
       // are still taken off the checklist by `_prunePlanFoodRations` — a stored
       // row is not re-derived, so removing it needs that separate pass.
-      var _hydManualPack = _readHydrationPackMode() === 'MANUAL';
       var _hydChecklist = _getPackedState() || {};
-      var _hydChecklistNorm = {};
-      for (var _hck in _hydChecklist) {
-        if (Object.prototype.hasOwnProperty.call(_hydChecklist, _hck)) {
-          _hydChecklistNorm[_normGearName(_hck)] = true;
-        }
-      }
       // THE PLAN'S OWN ROWS, BY BASE. A step WRITES the pack (it renames the
       // stored row); the derived row is the engine's re-computation from a
       // scenario a step never updates. When both name the same base they are
@@ -8147,14 +8140,15 @@ function mountGearPackWidget(slotEl, props) {
           if (_hydCarried.grams > 0) hr.weight = _hydCarried.grams;
         }
         var _hrBase = _planBaseKeyOf(String(hr.name || ''));
-        if (_hydManualPack && !_hydCarried && !_hydChecklistNorm[_normGearName(hr.name)]) {
-          // In MANUAL mode the user owns the list, so a derived row renders only
-          // once it is IN the checklist. Check the normalized name so a row packed
-          // under a different spelling (stale keys, user-edited amount) still
-          // renders — the row the list drew and the row the checklist carries are
-          // the same thing even when their spellings diverged.
-          continue;
-        }
+        // MANUAL PACK-SYNC STILL SHOWS THE PLAN (user request 2026-12-01: "even
+        // in manual the hydration and nutrition section should be shown"). The
+        // mode says who WRITES the checklist — the planner's own sync — not
+        // whether the plan may be read: a derived row is never written by this
+        // mount, so drawing it unpacked adds nothing to the user's list. It used
+        // to `continue` here, which is why the whole band vanished with its
+        // rows on a MANUAL pack (the section is drawn from the rows it holds).
+        // The pack-sync mode is asked where it belongs: the planner's own write
+        // path (`htfp_pack_mode`), never as a reason to hide the plan here.
         hr._name = hr.name;
         // NO layer forcing here. It used to pin every derived row to
         // LAYERS.food purely so all three shared ONE section, and that one
@@ -8200,8 +8194,10 @@ function mountGearPackWidget(slotEl, props) {
       // list and hands the pack back to the user, so a plan-drawn meal nobody
       // added must not re-appear as a row of the list it just cleared (user
       // report 2026-11-30: "this should REMOVE the added gear checklist rows").
-      var _mealManualPack = _readHydrationPackMode() === 'MANUAL';
-      var _mealChecklistNow = _packedKeySet(_getPackedState() || {});
+      // …AND MANUAL PACK-SYNC SHOWS THE MEALS TOO, for the same reason the
+      // hydration rows above do: the mode governs the planner's WRITES, never
+      // what the pack may read. A meal nobody added renders unpacked and enters
+      // no checklist.
       if (_mealRows.length) {
         var _mealSeen = {};
         var _mealRemember = function (n) {
@@ -8225,7 +8221,6 @@ function mountGearPackWidget(slotEl, props) {
           var _mkey = _normGearName(_mname);
           if (!_mname || !_mkey || _mealSeen[_mkey]) continue;
           _mealSeen[_mkey] = true;
-          if (_mealManualPack && !_packedKeyHas(_mealChecklistNow, _mname)) continue;
           _mr._name = _mname;
           var _mcat = _catOfItem(_mr);
           if (!_isCategoryAllowed(_mcat, draft)) continue;
