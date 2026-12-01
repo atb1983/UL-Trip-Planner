@@ -7557,13 +7557,16 @@ async function runTests() {
     t.assert(pressedStart === 1,
       'exactly one start chip pressed after Recommended (got ' + pressedStart + ')');
     // The 🪄 Recommended start chip carries the concrete safest-departure
-    // date/time on its label (smart format: Today/Tomorrow/weekday) with the
-    // icon-only base — the word is not repeated (the why-tooltip explains it).
+    // date/time on its label (smart format: Today/Tomorrow/weekday). The chip
+    // states the RECOMMENDATION IN WORDS and the time follows it, which is the
+    // markup's own contract ("Recommended start:" + the value) — the rename to
+    // Recommended Start is the word the user reads, and the why-tooltip explains
+    // the reason beside it.
     const recStartFmt = sb.sandbox.tdFormatDateSmart(recStartIso);
     t.assert(recStart.textContent.indexOf(recStartFmt) !== -1,
       'Recommended start chip shows the smart start date/time (' + recStart.textContent + ')');
-    t.assert(recStart.textContent.indexOf('Recommended') === -1,
-      'Recommended start chip does not repeat the word — icon + concrete value only (' + recStart.textContent + ')');
+    t.assert(recStart.textContent.indexOf('Recommended start:') !== -1,
+      'and it names the recommendation before that value (' + recStart.textContent + ')');
 
     // Activity-aware start (TODO follow-up): high-effort activities
     // (cycle/high custom, run/veryHigh custom) start AT sunrise (buffer 0) to beat the
@@ -7611,13 +7614,12 @@ async function runTests() {
     t.assert(pressedDur === 1,
       'exactly one duration chip pressed after Recommended (got ' + pressedDur + ')');
     // The 🛡️ Recommended duration chip carries the safest window's trip
-    // label (e.g. 'Day Trip') on its label with the icon-only base — the
-    // word is not repeated (the why-tooltip explains it), mirroring the
-    // start chip.
+    // label (e.g. 'Day Trip') after the recommendation's own words — the same
+    // contract as the start chip ("Recommended return:" + the value).
     t.assert(recDur.textContent.indexOf(recDurInfo.label) !== -1,
       'Recommended duration chip shows the recommended duration label (' + recDur.textContent + ')');
-    t.assert(recDur.textContent.indexOf('Recommended') === -1,
-      'Recommended duration chip does not repeat the word — icon + value only (' + recDur.textContent + ')');
+    t.assert(recDur.textContent.indexOf('Recommended return:') !== -1,
+      'and it names the recommendation before that value (' + recDur.textContent + ')');
 
     // (c) Tooltip: hover/focus reveals the why, mouseleave/blur hides it.
     fire(recStart, 'mouseenter');
@@ -22305,23 +22307,23 @@ async function runTests() {
     t.assert(startChipTag.indexOf('title=') === -1 && durChipTag.indexOf('title=') === -1,
       'neither chip ships a title attribute (the rich tooltip is the hover/focus story)');
     const startChipLabel = (mjsSrc.match(/<button[^>]*data-start-segment="recommended"[^>]*>([^<]*)</) || ['', ''])[1];
-    t.assert(startChipLabel === 'Best start:',
+    t.assert(startChipLabel === 'Recommended start:',
       'the chip is labelled in words, not a glyph (got "' + startChipLabel + '")');
     const recDictSrc = fs.readFileSync(path.join(REPO_ROOT, 'js', 'i18n-dict.mjs'), 'utf8');
     for (const key of ['designer.when.rec.startAria', 'designer.when.rec.durationAria']) {
       const hits = recDictSrc.split("'" + key + "'").length - 1;
       t.assert(hits === 2, key + ' has an EN and an ES entry (got ' + hits + ')');
     }
-    t.assert(/'designer\.when\.rec\.startAria': 'Best Start'/.test(recDictSrc)
+    t.assert(/'designer\.when\.rec\.startAria': 'Recommended Start'/.test(recDictSrc)
       && /'designer\.when\.rec\.startAria': 'Mejor inicio'/.test(recDictSrc),
       'the name is TEXT in both locales, not the glyph again');
-    t.assert(/'designer\.when\.rec\.start': 'Best start:'/.test(recDictSrc)
+    t.assert(/'designer\.when\.rec\.start': 'Recommended start:'/.test(recDictSrc)
       && /'designer\.when\.rec\.start': 'Mejor inicio:'/.test(recDictSrc),
       'the start chip reads as a label ending in a colon (EN + ES)');
-    t.assert(/'designer\.when\.rec\.duration': 'Best return:'/.test(recDictSrc)
+    t.assert(/'designer\.when\.rec\.duration': 'Recommended return:'/.test(recDictSrc)
       && /'designer\.when\.rec\.duration': 'Mejor regreso:'/.test(recDictSrc),
       'the duration chip reads as the best return, also ending in a colon (EN + ES)');
-    t.assert(/'designer\.when\.rec\.durationAria': 'Best return'/.test(recDictSrc)
+    t.assert(/'designer\.when\.rec\.durationAria': 'Recommended return'/.test(recDictSrc)
       && /'designer\.when\.rec\.durationAria': 'Mejor regreso'/.test(recDictSrc),
       'its accessible name matches the visible words (label in name)');
 

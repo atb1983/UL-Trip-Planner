@@ -364,8 +364,8 @@ globalThis.tdRefreshRecommendedChipLabels = function tdRefreshRecommendedChipLab
   var recDur = canvasEl.querySelector('.td-when-chip[data-duration-days="recommended"]');
   if (!recStart && !recDur) return;
   var state = tdGetState();
-  var startBase = tdResolveBadgeText('designer.when.rec.start', 'Best start:');
-  var durBase = tdResolveBadgeText('designer.when.rec.duration', 'Best return:');
+  var startBase = tdResolveBadgeText('designer.when.rec.start', 'Recommended start:');
+  var durBase = tdResolveBadgeText('designer.when.rec.duration', 'Recommended return:');
   if (recStart) {
     var iso = tdRecommendedStartInfo(state).iso;
     if (iso) recStart.textContent = startBase + ' ' + tdFormatDateSmart(iso);

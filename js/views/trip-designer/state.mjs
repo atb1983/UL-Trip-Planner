@@ -536,12 +536,12 @@ globalThis.WHEN_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label" data-i18n="designer.when.group.start">Trip Start</div>
         <div class="td-when-segments" role="group" aria-label="Quick start" data-i18n-aria-label="designer.when.seg.startAria">
-          <!-- The chip states its recommendation in words — "Best start:" —
+          <!-- The chip states its recommendation in words — "Recommended start:" —
                and the computed time follows it. The label lives in the dict
                value because the i18n walker rewrites this node's text; the
                accessible name matches those words, and the hover/focus tooltip
                adds the why. No title attribute: the chip shows the rich tip. -->
-          <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n-aria-label="designer.when.rec.startAria" data-i18n="designer.when.rec.start">Best start:</button>
+          <button type="button" class="td-when-chip td-when-chip-rec" data-start-segment="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n-aria-label="designer.when.rec.startAria" data-i18n="designer.when.rec.start">Recommended start:</button>
           <!-- Chip labels are i18n'd (user report: Spanish users saw English
                chips). The icon belongs in the DICT VALUE, not the markup —
                a [data-i18n] node is rewritten to textContent, so an icon
@@ -556,7 +556,7 @@ globalThis.WHEN_TEMPLATE = `
       <div class="td-when-group">
         <div class="td-when-group-label" data-i18n="designer.when.group.duration">Trip Duration</div>
         <div class="td-when-segments" role="group" aria-label="Quick duration" data-i18n-aria-label="designer.when.seg.durationAria">
-          <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n-aria-label="designer.when.rec.durationAria" data-i18n="designer.when.rec.duration">Best return:</button>
+          <button type="button" class="td-when-chip td-when-chip-rec" data-duration-days="recommended" aria-pressed="false" aria-describedby="td-when-rec-tip" data-i18n-aria-label="designer.when.rec.durationAria" data-i18n="designer.when.rec.duration">Recommended return:</button>
           <button type="button" class="td-when-chip" data-duration-days="0.1" aria-pressed="false" data-i18n="designer.when.chip.quick">Quick (2-3h)</button>
           <button type="button" class="td-when-chip" data-duration-days="1" aria-pressed="false" data-i18n="designer.when.chip.daytrip">Day Trip</button>
           <!-- Overnight (user request): back as soon as the NEXT day's sun is
@@ -594,7 +594,7 @@ globalThis.WHEN_TEMPLATE = `
       <!-- Pace sanity note (user request 2026-11-18): the WHEN section is where
            the departure and the return are chosen, so it is where "this window
            may be unrealistic for this route" belongs — stated beside the Best
-           start / Best return chips the user is comparing against. Reads the
+           start / Recommended return chips the user is comparing against. Reads the
            ONE feasibility verdict the Trip Score charges (atRouteFeasibility);
            hidden when there is nothing to grade. role=status: it is announced
            when it appears, without stealing focus from the chips. -->
@@ -605,7 +605,7 @@ globalThis.WHEN_TEMPLATE = `
            window has an answer on the spot. Shown only when that recommendation
            actually lands a feasible window (todRefreshWhenPaceNote decides). -->
       <button type="button" class="td-when-pace-apply" id="td-when-pace-apply" hidden
-        data-i18n="designer.when.paceApply">Use Best return</button>
+        data-i18n="designer.when.paceApply">Use Recommended return</button>
       <!-- Recommended-start/duration tooltip: explains the safest-departure
            reasoning (sunrise/sunset + weather) for the 🛡️ chips. Positioned
            via JS near the hovered/focused chip (position: fixed). -->
@@ -956,17 +956,17 @@ globalThis.ENVIRONMENT_PREVIEW_TEMPLATE = `
          comparison instead of two blocks. Buttons, not tiles: the 44px touch
          target is kept, the card chrome is not. -->
     <div class="td-env-actions" id="td-env-actions" hidden>
-      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply Best Start" data-i18n-aria-label="designer.env.applyRecStart">
+      <button type="button" class="td-env-pill td-env-pill-depart" id="td-env-pill-depart" aria-label="Apply Recommended Start" data-i18n-aria-label="designer.env.applyRecStart">
         <span class="td-env-pill-ico" aria-hidden="true">🕘</span>
         <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Best Start</span>
+          <span class="td-env-pill-label" data-i18n="designer.env.recDepartLabel">Recommended Start</span>
           <span class="td-env-pill-val" data-bind="env-best-depart">—</span>
         </span>
       </button>
-      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply Best Return" data-i18n-aria-label="designer.env.applyRecReturn">
+      <button type="button" class="td-env-pill td-env-pill-arrive" id="td-env-pill-arrive" aria-label="Apply Recommended Return" data-i18n-aria-label="designer.env.applyRecReturn">
         <span class="td-env-pill-ico" aria-hidden="true">🕕</span>
         <span class="td-env-pill-copy">
-          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Best Return</span>
+          <span class="td-env-pill-label" data-i18n="designer.env.recArriveLabel">Recommended Return</span>
           <span class="td-env-pill-val" data-bind="env-best-arrive">—</span>
         </span>
       </button>

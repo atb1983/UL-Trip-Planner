@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "76ae786ab861db6f",
+      "dest": "1501a5d39f517f61",
       "inputs": {
         "DEPRECATED/src/legacy/ApiKeyManager.mjs": "9b4c2bdfef8ae6b7",
         "Utils/Cache.mjs": "bebda78a3564dbf2",
@@ -234,16 +234,16 @@
         "src/utils/UiKit.html": "e26bc3d707c72688",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "a8979cff61c3d300",
+        "src/utils/ver.html": "080879465d1e9bac",
         "src/views/ActiveTripView.html": "7c4dd42229d5b3d7",
-        "src/views/ActiveTripView.mjs": "d970db70cfebbf5b",
+        "src/views/ActiveTripView.mjs": "7e0ed479bcd56162",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
         "src/views/DashboardView.html": "3d967b16c14df378",
         "src/views/DashboardView.mjs": "2a233098ce8c95af",
         "src/views/EnvironmentView.html": "dbb643fa5ac1012a",
         "src/views/JournalView.html": "0ff491c7e691fe70",
         "src/views/PackingView.html": "441112ead5402d17",
-        "src/views/TripDesignerView.html": "94b31618f1afe5d9",
+        "src/views/TripDesignerView.html": "e4221e6661bc6806",
         "src/views/active-trip/calculations.mjs": "a4379e1259a4e161",
         "src/views/active-trip/state.mjs": "57f39c96a5f6362c",
         "src/views/index-shell.html": "b8cf494dbbf99933",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "65c4af861f73b7f4",
+      "dest": "3732069eb419b855",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "48dae0d6a2ddea61",
+      "dest": "b58005fa7f089016",
       "inputs": {
         "scripts/build-theme-css.mjs": "7ff5acf95712262a",
         "src/utils/Theme.mjs": "6e852df271749c76"
