@@ -12496,10 +12496,6 @@ function mountGearPackWidget(slotEl, props) {
       // text above it (user request).
       '.gp-fc-strip { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; padding-top:6px; } ' +
       // The basis note ("advice uses the effective temperature") takes its own
-      // full-width line under the pills, so it explains them without joining
-      // the reading budget. Quiet, because it is an explanation, not a reading.
-      '.gp-fc-basis { flex:1 0 100%; display:flex; align-items:center; gap:6px; margin-top:2px; font-size:10.5px; line-height:1.35; color:var(--text-tertiary,#64748b); } ' +
-      '.gp-fc-basis-ico { font-size:11px; } ' +
       // The mini strip lives INSIDE the pack-context row, where the base rule's
       // bottom margin sat inside the centred box and pushed the pills ~4px above
       // the chip they sit beside (measured 32.5 vs 36.5 centre). This rule is the
@@ -12523,8 +12519,6 @@ function mountGearPackWidget(slotEl, props) {
       // The "advice uses the effective temperature" sentence is one of the held-back
       // readings: collapsed keeps the bare minimum (the overnight low), expanded
       // states how the advice was graded.
-      '.gp-fc-basis { flex:1 1 100%; font:600 9.5px/1.35 Inter,sans-serif; color:var(--text-tertiary,#64748b); letter-spacing:0.2px; } ' +
-      '.gp-fc-strip[data-gp-fc-collapsed="1"] > .gp-fc-basis { display:none; } ' +
       '.gp-fc-toggle { order:99; flex:0 0 auto; display:inline-flex; align-items:center; gap:4px; padding:4px 8px; background:rgba(255,255,255,0.035); border:1px dashed rgba(255,255,255,0.18); border-radius:8px; color:var(--text-secondary,#94a3b8); font:750 9px/1.1 Inter,sans-serif; letter-spacing:0.4px; text-transform:uppercase; cursor:pointer; transition:border-color 0.2s ease,color 0.2s ease,background 0.2s ease,transform 0.2s ease; } ' +
       '.gp-fc-toggle:hover { border-color:rgba(6,182,212,0.45); color:var(--text-primary,#f8fafc); background:rgba(6,182,212,0.08); } ' +
       '.gp-fc-toggle:focus-visible { outline:2px solid var(--accent,#06b6d4); outline-offset:2px; } ' +

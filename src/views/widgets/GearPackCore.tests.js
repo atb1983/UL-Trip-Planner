@@ -4171,21 +4171,20 @@ async function runTests() {
     t.assert(/data-gp-fc-more="\d+"/.test(mini1),
       'and says how many readings are held back');
 
-    // The strip must SAY when the advice is graded on the effective reading
-    // (user request: "if we are using the new effective weather feature … we
-    // need to specify here that we are using that"). Only a ctx that actually
-    // carried one may make that claim.
+    // The strip carries READINGS, not an explanation (user request 2026-12-01:
+    // "remove <div class="gp-fc-basis">Advice uses the effective temperature,
+    // not raw air.</div>"). The sentence restated the pills, so it is gone
+    // whatever the payload says about the effective temperature.
     const effMini = a.api._triggerStrip({
       tempHigh: 17, tempLow: 11, wind: '22 km/h', rain: 20,
       activeLow: 9, activeHigh: 19,
     }, { origin: 'Sierra', activity: 'walk' }, true, true);
-    t.assert(effMini.indexOf('gp-fc-basis') !== -1
-      && effMini.indexOf('effective temperature') !== -1,
-      'a payload with an effective reading states that the advice uses it');
+    t.assert(effMini.indexOf('gp-fc-basis') === -1 && effMini.indexOf('effective temperature') === -1,
+      'the strip explains nothing — no basis sentence under the pills');
     const rawMini = a.api._triggerStrip({ tempHigh: 17, tempLow: 11, wind: '22 km/h', rain: 20 },
       { origin: 'Sierra', activity: 'walk' }, true, true);
     t.assert(rawMini.indexOf('gp-fc-basis') === -1,
-      'no effective reading → no claim about the effective temperature');
+      'and it is absent for a raw reading too');
     t.assert(mini1.indexOf('>Very Cold<') !== -1
       && mini1.indexOf('>Very Cold<') < mini1.indexOf('data-gp-fc-toggle'),
       'the other pills stay in the DOM before the toggle — CSS alone hides them');
