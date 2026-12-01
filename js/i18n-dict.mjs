@@ -2649,6 +2649,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.autofill.replaceCancel': 'Keep my pack',
     'widget.gearpack.autofill.label': 'Autofill',
     'widget.gearpack.autofill.advice': 'Show Pack advice card',
+    // The closet limit (user request 2026-12-01): may the trip's
+    // recommendations name gear the reader does not own yet? ON by default.
+    'widget.gearpack.autofill.outside': 'Recommend gear outside my closet',
+    'widget.gearpack.autofill.outsideTip':
+      'On \u2014 the trip can recommend gear you have not added to your closet yet. Off \u2014 only gear in your closet is recommended.',
     // Auto-apply on trip creation (recommended/ultralight only — Manual has no
     // list to apply, so the switch is not rendered there). Records WHICH list.
     'widget.gearpack.autofill.autoCreate': 'Autofill this list when a trip is created',
@@ -16225,6 +16230,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.autofill.replaceCancel': 'Mantener mi mochila',
     'widget.gearpack.autofill.label': 'Rellenar',
     'widget.gearpack.autofill.advice': 'Mostrar la tarjeta de consejos de mochila',
+    'widget.gearpack.autofill.outside': 'Recomendar equipo fuera de mi armario',
+    'widget.gearpack.autofill.outsideTip':
+      'Activado: el viaje puede recomendar equipo que a\u00FAn no has a\u00F1adido a tu armario. Desactivado: solo se recomienda el equipo que ya tienes.',
     'widget.gearpack.autofill.autoCreate': 'Rellenar esta lista al crear un viaje',
     'widget.gearpack.autofill.autoOnTitle': 'Relleno automático al crear el viaje',
     'widget.gearpack.autofill.autoOnBody': 'Un viaje nuevo empezará con la lista {mode} — sin volver a elegirla.',
