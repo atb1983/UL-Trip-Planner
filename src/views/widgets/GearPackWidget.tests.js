@@ -5919,6 +5919,38 @@ async function runTests() {
       'an unpacked catalogue twin in an answered slot is removed (got '
         + JSON.stringify(Object.keys(mapS)) + ')');
 
+    // THE OPTIONAL TIER HAS ITS OWN WORD AND ITS OWN TINT (user request): the
+    // ✨ means "the list chose this row", so an alternative the list only
+    // OFFERED must not wear it — it wears the Optional chip and the muted row
+    // surface instead.
+    const sbO = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'Warm Gloves': false }),
+        // The record is keyed by the NORMALISED name (the map's own keys),
+        // which is what `gearPackPickTier` looks up.
+        'td_gear_pack_picks': JSON.stringify({ warmgloves: 'optional' }),
+      },
+      // The row must be a REAL closet row, or the closet-drift purge removes
+      // the checklist entry before it can be drawn.
+      gear: [{ name: 'Warm Gloves', category: 'Clothing', weight: 65 }],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbO.sandbox);
+    const slotO = buildMockSlot();
+    sbO.sandbox.window.mountGearPackWidget(slotO);
+    const optAt = String(slotO._innerHTML).indexOf('data-gp-item="Warm Gloves"');
+    t.assert(optAt !== -1, 'precondition: the optional row is drawn');
+    // The row's class attribute comes BEFORE `data-gp-item`, so the window
+    // starts at the row element, not at its name.
+    const optStart = String(slotO._innerHTML).lastIndexOf('<div class="gp-item', optAt);
+    const optRow = String(slotO._innerHTML).slice(optStart === -1 ? optAt : optStart, optAt + 1200);
+    t.assert(optRow.indexOf('gp-badge-optional') !== -1,
+      'an optional row states its tier (got '
+        + (optRow.match(/gp-badge-[a-z]+/g) || []).join(',') + ')');
+    t.assert(optRow.indexOf('gp-item-optional') !== -1,
+      'and carries the distinct row tint');
+    t.assert(optRow.indexOf('gp-badge-rec') === -1,
+      'and does not claim to be the list\'s pick');
+
     // ...AND ONLY A REQUIRED LAYER: an optional column is inventory, not advice
     // (the simulator gates its reuse on the requirement scope).
     const optionalRow = sbr.sandbox._ownedRowForSlot('Clothing', 'shell', planR,

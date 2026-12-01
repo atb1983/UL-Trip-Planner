@@ -1195,7 +1195,30 @@ function _ghostRow(name, entry) {
         _layer: (gd && gd.layer && LAYERS[gd.layer]) || null
       }, gCat);
     }
+    // THE TIER THE PICK RECORD HOLDS, on EVERY row this list hands out.
+    // `td_gear_pack_picks` says which tier a row was applied from, and the
+    // renderer paints the ✨ or the Optional chip from it — so a row whose
+    // record lives here must carry it, or the card states a tier the record
+    // contradicts (the rendered row of an owned pick read "Optional" while the
+    // list had answered the slot with the user's own gear).
+    for (var pr = 0; pr < list.length; pr++) {
+      var prRow = list[pr];
+      if (!prRow) continue;
+      var prName = prRow.name || prRow.item || '';
+      if (!prName) continue;
+      var prTier = nodeTierFor(prName);
+      if (prTier) {
+        prRow._recPick = true;
+        prRow._recTier = prTier;
+      }
+    }
     return list;
+  }
+
+  // One read of the pick record, so the three row builders cannot disagree
+  // about which tier a row was applied from.
+  function nodeTierFor(name) {
+    try { return String(gearPackPickTier(name) || ''); } catch (_) { return ''; }
   }
 
   // Checklist progress: packed / TOTAL of the gear universe.
