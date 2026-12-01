@@ -74,7 +74,12 @@
 // plain emoji per place while the source had already fixed both (user report).
 // 2026-11-28h — a press that waited for storage keeps the moment it was pressed,
 // and replacing the whole consumption document forgets the act times with it.
-var CACHE_VERSION = '2026-11-28h';    // bump: publish the press-clock fix
+// 2026-12-01a — the Gear Pack's tier work (one row per slot, the Optional chip,
+// the ultralight gate on the recommended list). An installed worker kept
+// answering the old widget module, so a rebuilt `public/` still drew the rows
+// the source had already stopped writing (user report: "still showing
+// duplicated subcategories's rows" straight after a rebuild).
+var CACHE_VERSION = '2026-12-01a';    // bump: publish the pack's one-row-per-slot fix
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches
