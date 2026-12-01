@@ -3091,6 +3091,54 @@ async function runTests() {
     t.assert(withPresence.some((r) => r.name === 'Sun Hoody'), "a packed row is the user's statement and is never dropped");
   });
 
+  await tester.group('gearPackOnePerSub: a row already on the list closes its SECTION', (t) => {
+    // The WRITE side answers a slot once (`strategyPickRows`), but the pack
+    // still drew two rows per subcategory after one autofill press, because
+    // presence short-circuited this vote without claiming the section: the
+    // list's row and the closet's own copy of the same role both won it. User
+    // report 2026-12-01, one press on an EMPTY checklist: "still a similar
+    // issue" over Running Tights + UL Insulated Pants, Insulated Running
+    // Jacket + UL Windbreaker, Trail Running Shoes + UL Storm Boots.
+    const { api: win } = buildCore();
+    const subs = ['Head', 'Neck', 'Accessories', 'Gloves', 'Active Layer', 'Static', 'Shell', 'Bottoms', 'Socks', 'Shoes', 'Repair'];
+    const opts = (present, extra) => Object.assign({
+      subOf: (r) => win._rowSub(r, false, subs),
+      isPresent: (r) => present.indexOf(r.name) !== -1,
+      isPick: () => false,
+    }, extra || {});
+    const bottoms = [
+      { name: 'Running Tights', category: 'Clothing', _layer: { cls: 'bottom' }, _badge: 'recommended' },
+      { name: 'UL Insulated Pants', category: 'Clothing', _layer: { cls: 'bottom' }, _badge: 'recommended' },
+    ];
+    const one = win.gearPackOnePerSub(bottoms, opts(['Running Tights']));
+    t.assert(one.length === 1,
+      'a subcategory holding a row of the list draws ONE row (got ' + JSON.stringify(one.map((r) => r.name)) + ')');
+    t.assert(one.length === 1 && one[0].name === 'Running Tights',
+      "and the row drawn is the list's, not the closet's alternative");
+
+    // …AND THE LIST'S ROW WINS EVEN WHEN THE CLOSET'S COPY IS THE ENGINE'S
+    // PICK: a tick is the user's statement, and an autofill never overrules it.
+    const pickWins = win.gearPackOnePerSub(bottoms, opts(['Running Tights'], { isPick: (r) => r.name === 'UL Insulated Pants' }));
+    t.assert(pickWins.length === 1 && pickWins[0].name === 'Running Tights',
+      'a pick in a closed section is not drawn beside the row that closes it');
+
+    // TWO OF THE USER'S OWN ROWS IN ONE SECTION STAY TWO — only an ANSWER
+    // closes a section, not the count.
+    const both = win.gearPackOnePerSub(bottoms, opts(['Running Tights', 'UL Insulated Pants']));
+    t.assert(both.length === 2, 'a pack carrying two ticked items in one section still draws both');
+
+    // …and a section the list does NOT answer keeps its own vote.
+    const crossSection = win.gearPackOnePerSub(bottoms.concat([
+      { name: 'Insulated Running Jacket', category: 'Clothing', _layer: { cls: 'shell' }, _badge: 'recommended' },
+      { name: 'UL Windbreaker', category: 'Clothing', _layer: { cls: 'shell' }, _badge: 'recommended' },
+    ]), opts(['Running Tights', 'Insulated Running Jacket']));
+    t.assert(crossSection.length === 2
+      && crossSection.some((r) => r.name === 'Insulated Running Jacket')
+      && !crossSection.some((r) => r.name === 'UL Windbreaker'),
+      'each answered subcategory keeps one row and an unanswered one is untouched (got '
+        + JSON.stringify(crossSection.map((r) => r.name)) + ')');
+  });
+
   await tester.group('_detectMissingMandatory: an owned pack cover answers the waterproofing role', (t) => {
     const { api, sandbox } = buildCore();
     const realPlan = sandbox.window.GearKit.strategyPlan;

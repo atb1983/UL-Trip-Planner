@@ -7271,15 +7271,43 @@ function _scanTripTemps(dayArr, draft) {
     if (typeof o.subOf !== 'function') return rows;
     var isPresent = typeof o.isPresent === 'function' ? o.isPresent : function () { return false; };
     var isPick = typeof o.isPick === 'function' ? o.isPick : function () { return false; };
+    // A ROW THAT IS ALREADY ON THE LIST CLOSES ITS SECTION — it is not only
+    // exempt from the vote, it IS the answer, so nothing else may be drawn
+    // beside it.
+    //
+    // Presence short-circuited the loop (`push(r); continue;`) WITHOUT
+    // recording the section it filled, so every badged closet row in that
+    // section was still free to win it: after ONE autofill press an empty
+    // pack drew two rows per subcategory — Running Tights + UL Insulated
+    // Pants, Thermal Gloves / Wind Mitts + Warm Gloves, Insulated Running
+    // Jacket + UL Windbreaker, Trail Running Shoes + UL Storm Boots, Down
+    // Jacket + Fleece / Grid Jacket, Multi-tool + Repair Kit / Tape (user
+    // report 2026-12-01: "still a similar issue", after the write-side dedupe
+    // had already made the LIST one row per slot — the extra row was the
+    // closet's own copy of a role the list had answered). The section is the
+    // unit the reader sees (`data-gp-sub`), so it is the unit that holds one
+    // answer.
+    var subOfRow = [];
+    var heldSub = {};
+    for (var s = 0; s < rows.length; s++) {
+      var sr = rows[s];
+      var sSub = sr ? (o.subOf(sr) || '') : '';
+      subOfRow.push(sSub);
+      if (!sr || !sSub || !isPresent(sr)) continue;
+      heldSub[_catOfItem(sr) + '::' + sSub] = true;
+    }
     var best = {};
     var out = [];
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       if (!r) continue;
+      // The user's own rows are never dropped, and they may be several: a
+      // pack can legitimately carry two ticked items filed together.
       if (isPresent(r)) { out.push(r); continue; }
-      var sub = o.subOf(r);
+      var sub = subOfRow[i] || '';
       if (!sub) { out.push(r); continue; }
       var key = _catOfItem(r) + '::' + sub;
+      if (heldSub[key]) continue;   // this section is already answered
       var score = (isPick(r) ? 2 : 0) + (r._badge ? 1 : 0);
       if (!Object.prototype.hasOwnProperty.call(best, key)) {
         best[key] = { score: score, at: out.length };

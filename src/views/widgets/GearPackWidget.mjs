@@ -1905,6 +1905,39 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // "the selected option" at creation time is the one the switch was set on, not
   // whatever a later trip left behind. Manual never arms it: Manual has no list
   // to apply, and the switch is not even offered in Manual.
+  /**
+   * THE CLOSET LIMIT, APPLIED TO EVERY RECOMMENDATION LIST.
+   *
+   * `_gpAutofillPrefs().outside` is ON by default, in which case this is the
+   * identity — the gap-fill scan's catalogue rows are exactly the gear the
+   * trip wants and the closet lacks. Turned OFF, the suggestion lists are
+   * narrowed to gear the reader OWNS: the pack stops offering names it cannot
+   * draw from their closet.
+   *
+   * WHAT IT DOES NOT NARROW: a row already on the checklist. That is the user's
+   * own statement — applied by hand or by an autofill they pressed — and a
+   * display preference never deletes a row.
+   */
+  function _gpRecScope(rows) {
+    var list = Array.isArray(rows) ? rows : [];
+    if (_gpAutofillPrefs().outside !== false) return list;
+    var owned = {};
+    try {
+      var items = _getOwnedClosetItems() || [];
+      for (var i = 0; i < items.length; i++) {
+        var nm = items[i] && (items[i].name || items[i].item || items[i]._name);
+        if (nm) owned[_normGearName(nm)] = true;
+      }
+    } catch (_) { owned = {}; }
+    return list.filter(function (r) {
+      if (!r) return false;
+      // A row the scan matched to a closet item names the OWNED spelling.
+      var own = r._closetMatch && (r._closetMatch.name || r._closetMatch.item);
+      var n = own || r._name || r.name || r.item || '';
+      return !!owned[_normGearName(n)];
+    });
+  }
+
   //
   // THE CHOICE
   // OF A LIST IS NEVER AN APPLY — tapping a strategy radio only STAGES it, and
@@ -1925,7 +1958,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     return (value === 'recommended' || value === 'ultralight') ? value : '';
   }
   function _gpAutofillPrefs() {
-    var out = { auto: false, mode: '', advice: false };
+    // `outside` — MAY A RECOMMENDATION NAME GEAR THE READER DOES NOT OWN (user
+    // request 2026-12-01: "Show recommendations even if the item is not in my
+    // closet, which is enabled by default. use a better name"). ON by default:
+    // the trip's own answer is the catalogue pick, and a pack that could only
+    // recommend what the closet already holds could never tell the reader what
+    // to buy, borrow or upgrade. It is a PREFERENCE, not a mode: the mode picks
+    // WHICH list (recommended / ultralight), this decides how far that list may
+    // reach outside the closet.
+    var out = { auto: false, mode: '', advice: false, outside: true };
     try {
       var raw = (window.localStorage && window.localStorage.getItem(GP_AUTOFILL_PREFS_KEY)) || '';
       if (raw) {
@@ -1934,6 +1975,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
           if (typeof parsed.auto === 'boolean') out.auto = parsed.auto;
           out.mode = _gpListMode(parsed.mode);
           if (typeof parsed.advice === 'boolean') out.advice = parsed.advice;
+          // Absent = the default (on). Only an explicit `false` narrows the
+          // list to the closet, so an older stored record keeps today's
+          // behaviour instead of silently changing it.
+          if (typeof parsed.outside === 'boolean') out.outside = parsed.outside;
         }
       }
     } catch (_) {}
@@ -1947,6 +1992,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       prefs.auto = !!value;
     } else if (key === 'advice') {
       prefs.advice = !!value;
+    } else if (key === 'outside') {
+      // Stored as a boolean, read as "not false" — one spelling of on.
+      prefs.outside = value !== false;
     } else {
       return prefs;
     }
@@ -7383,10 +7431,10 @@ function mountGearPackWidget(slotEl, props) {
     // new ✨ rows beside a signed-off pack (30/30 → 30/33) and re-ask a review the
     // user already answered. Unpacking any row releases the confirmation
     // (`_invalidateGearConfirmation`), and the suggestions come back with it.
-    var missingItems = gearPackVisibleRecommendations(
+    var missingItems = _gpRecScope(gearPackVisibleRecommendations(
       currentStrategy === 'manual' ? [] : _gpDropOnList(_detectMissingMandatory(allItems, wxCtx, draft) || []),
       { allowNew: _recBypass }
-    );
+    ));
     // Same reasoning as strategySource: a switch OUT of manual needs the
     // closet universe's missing recommendations (the manual list owns no
     // suggestions), so the auto row that says "still need" exists to be
@@ -8031,7 +8079,7 @@ function mountGearPackWidget(slotEl, props) {
         // recommendation — a required Sleep role disappeared entirely.
         if (currentStrategy !== 'manual') {
           // Frozen (confirmed) → no gap-fill rows, same rule as the scan above.
-          missingItems = gearPackVisibleRecommendations(_gpDropOnList(_detectMissingMandatory(filtered, wxCtx, draft) || []), { allowNew: _recBypass });
+          missingItems = _gpRecScope(gearPackVisibleRecommendations(_gpDropOnList(_detectMissingMandatory(filtered, wxCtx, draft) || []), { allowNew: _recBypass }));
 
           // The gap-fill rows are the same strategy projection as the owned
           // rows above. Before this pass the missing scan kept every catalog
@@ -8884,9 +8932,13 @@ function mountGearPackWidget(slotEl, props) {
     // The autofill switches, read once per render so the popover and the CTA
     // cannot disagree about which state is on.
     var afPrefs = _gpAutofillPrefs();
-    var switchHtml = function (attr, on, label) {
+    var switchHtml = function (attr, on, label, tip) {
+      // A switch whose OFF state changes what the LIST holds has to say the rule,
+      // not only its name: the label names it, the tip states it (a `title` is
+      // TEXT — never a markup fragment).
       return '<button type="button" class="gp-strat-switch' + (on ? ' is-on' : '') + '" role="switch"'
-        + ' aria-checked="' + (on ? 'true' : 'false') + '" ' + attr + '>'
+        + ' aria-checked="' + (on ? 'true' : 'false') + '"'
+        + (tip ? ' title="' + _esc(tip) + '"' : '') + ' ' + attr + '>'
         + '<span class="gp-strat-switch-lbl">' + _esc(label) + '</span>'
         + '<span class="gp-strat-switch-track" aria-hidden="true"><span class="gp-strat-switch-knob"></span></span>'
         + '</button>';
@@ -8996,6 +9048,15 @@ function mountGearPackWidget(slotEl, props) {
       + '</div>'
       + switchHtml('data-gp-advice-show="1"', afPrefs.advice,
         _tGp('widget.gearpack.autofill.advice', 'Show Pack advice card'))
+      // THE CLOSET LIMIT IS THE THIRD PREFERENCE (user request 2026-12-01). It
+      // sits with the other two device-scoped switches because it is about what
+      // the pack MAY OFFER, not about this trip's conditions: "Recommend gear
+      // outside my closet" (on by default) — off keeps every suggestion to gear
+      // the reader already owns.
+      + switchHtml('data-gp-outside-show="1"', afPrefs.outside !== false,
+        _tGp('widget.gearpack.autofill.outside', 'Recommend gear outside my closet'),
+        _tGp('widget.gearpack.autofill.outsideTip',
+          'On \u2014 the trip can recommend gear you have not added to your closet yet. Off \u2014 only gear in your closet is recommended.'))
       + '<button type="button" class="gp-strat-reset" data-gp-reset-checklist="1">'
       + _esc(_tGp('widget.gearpack.resetChecklist', 'Remove all items'))
       + '</button>'
@@ -9588,6 +9649,27 @@ function mountGearPackWidget(slotEl, props) {
         for (var afi = 0; afi < afDocks.length; afi++) {
           if (afDocks[afi]) afDocks[afi].hidden = !afShow.advice;
         }
+        return;
+      }
+
+      var afOutsideSw = e.target.closest('[data-gp-outside-show]');
+      if (afOutsideSw) {
+        if (e.stopPropagation) e.stopPropagation();
+        // The switch states the pref it lands on, so the press is a toggle of
+        // the STORED value rather than of the painted attribute (which a
+        // re-render may have replaced).
+        var afOut = _gpSetAutofillPref('outside', _gpAutofillPrefs().outside === false);
+        if (afOutsideSw.setAttribute) afOutsideSw.setAttribute('aria-checked', afOut.outside ? 'true' : 'false');
+        if (afOutsideSw.classList) {
+          if (afOut.outside) afOutsideSw.classList.add('is-on');
+          else afOutsideSw.classList.remove('is-on');
+        }
+        // THE ROWS CHANGE, so the card repaints: a switch that left the list
+        // untouched would read as inert. The menu closes with the repaint,
+        // because the list underneath it is now a different list.
+        try { _closeStrategyPop(slotEl, false); } catch (_) {}
+        mountGearPackWidget(slotEl);
+        _refreshSideWidgets();
         return;
       }
 

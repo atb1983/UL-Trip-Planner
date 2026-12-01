@@ -11899,16 +11899,21 @@ async function runTests() {
         // PR-GP-3: stated, like case 1 - this case is about recommended listing.
         'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': warmDraft,
-        'td_gear_checklist': JSON.stringify({ 'Merino Beanie': false }),
+        // The user's OWN row is a different SECTION from the recommended one
+        // (Head vs Active Layer), because one section now holds one answer:
+        // seeding a beanie here would also close Active Layer, and the point of
+        // this case is the row that survives beside a user's row, not a second
+        // answer to that row's own section.
+        'td_gear_checklist': JSON.stringify({ 'Balaclava': false }),
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sbOwn.sandbox);
     const slotOwn = buildMockSlot();
     sbOwn.sandbox.window.mountGearPackWidget(slotOwn);
-    t.assert(slotOwn._innerHTML.indexOf('data-gp-item="Merino Beanie"') !== -1,
+    t.assert(slotOwn._innerHTML.indexOf('data-gp-item="Balaclava"') !== -1,
       'a checklist row is always listed (it is the user\u2019s own gear, unpacked or not)');
     t.assert(slotOwn._innerHTML.indexOf('data-gp-item="Sun Hoody"') !== -1
-      && slotOwn._innerHTML.indexOf('data-gp-item="Balaclava"') === -1,
+      && slotOwn._innerHTML.indexOf('data-gp-item="Merino Beanie"') === -1,
       'while a row that is neither the user\u2019s nor recommended stays withheld');
 
     // 3. Ultralight reads the SAME rule (persisted mode at mount — no click,
@@ -13265,7 +13270,6 @@ async function runTests() {
     const sb = buildSandbox({
       gear: [
         { name: 'adidas t shirt blue', category: 'Clothing 🧥', weight: 150, subcategory: 'Clothing 🧥>Active Layer' },
-        { name: 'Sun Hoody', category: 'Clothing', weight: 180, subcategory: ['Clothing>Active Layer', 'Clothing>Sun Protection'] },
         // No subcategory: keeps the layer-label fallback (not empty).
         { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
       ],
@@ -13273,7 +13277,7 @@ async function runTests() {
       // PR-GP-3: stated, not inherited from the default.
       'td_gear_pack_strategy': 'recommended',
         'td_shell_designer_draft': '{"origin":"Sierra"}',
-        'td_gear_checklist': JSON.stringify({ 'Sun Hoody': true })
+        'td_gear_checklist': JSON.stringify({})
       },
     });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -13341,7 +13345,22 @@ async function runTests() {
       'caption tint is the canonical GearTaxonomy.subColor shade for the row subcategory');
     t.assert(tintRow.indexOf('--gp-layer-color:#fdba74') !== -1,
       'the row still carries the LAYERS role colour its borders read');
-    t.assert(rowOf('Sun Hoody').indexOf('Active Layer · Sun Protection') !== -1 && rowOf('Sun Hoody').indexOf('Clothing · Active Layer') === -1,
+    // A MULTI-TOKEN FILING JOINS WITH ·, measured on its own mount: the hoody
+    // shares Active Layer with the shirt above, and one section holds one answer
+    // now, so the two rows cannot be read off the same list any more.
+    const sbJoin = buildSandbox({
+      gear: [{ name: 'Sun Hoody', category: 'Clothing', weight: 180, subcategory: ['Clothing>Active Layer', 'Clothing>Sun Protection'] }],
+      storage: {
+        'td_gear_pack_strategy': 'recommended',
+        'td_shell_designer_draft': '{"origin":"Sierra"}',
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbJoin.sandbox);
+    const joinSlot = buildMockSlot();
+    sbJoin.sandbox.window.mountGearPackWidget(joinSlot);
+    const joinAt = joinSlot._innerHTML.indexOf('data-gp-item="Sun Hoody"');
+    const joinRow = joinAt === -1 ? '' : joinSlot._innerHTML.slice(joinAt, joinAt + 2600);
+    t.assert(joinRow.indexOf('Active Layer · Sun Protection') !== -1 && joinRow.indexOf('Clothing · Active Layer') === -1,
       'multiple subcategory tokens join with · (no category prefix)');
     // The layer's caption is the ENGINE's label (GearKit.layerLabel('static'))
     // — the same words the optimizer's matrix header renders, and the same
@@ -23500,6 +23519,71 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(ownRow !== '', 'a trip\u2019s own picked meal is a row of its band');
     t.assert(ownRow.indexOf('data-gp-cb') !== -1 && ownRow.indexOf('data-gp-plan-sim') === -1,
       'and it is a real packable row, not a mirror');
+  });
+
+  await tester.group('the closet limit is a preference: recommend gear outside my closet', (t) => {
+    // User request 2026-12-01: "add to the gear manager a config option, Show
+    // recommendations even if the item is not in my closet, which is enabled by
+    // default. use a better name" — named for what it DOES rather than for the
+    // rule it relaxes: "Recommend gear outside my closet".
+    const COLD = {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'hiking', nights: 0 }),
+      'td_weather_current': JSON.stringify({ temp: 4, feels_like: 4, weather: [{ main: 'Clear' }], wind: { speed: 4 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 3, max: 4 } }], hourly: [] }),
+      'td_gear_pack_strategy': 'recommended',
+    };
+    // A closet that answers ONE role and not the rest: the trip still asks for
+    // shoes, a shell, gloves and so on, so the gap scan has rows to offer.
+    const gear = [{ name: 'Sun Hoody', category: 'Clothing', weight: 180 }];
+    const mountWith = (prefs) => {
+      const storage = Object.assign({}, COLD);
+      if (prefs !== undefined) storage['td_gp_autofill_prefs'] = JSON.stringify(prefs);
+      const sb = buildSandbox({ gear: gear, storage: storage });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb: sb, slot: slot, html: String(slot._innerHTML) };
+    };
+
+    // ON BY DEFAULT — the trip's own answer is the catalogue's pick.
+    const dflt = mountWith(undefined);
+    t.assert(dflt.html.indexOf('data-gp-outside-show="1"') !== -1,
+      'the pack settings offer the closet-limit switch');
+    // The switch renders `aria-checked` BEFORE the marker attribute, so both
+    // live in the same opening tag — read them in the order they are written.
+    t.assert(/aria-checked="true"[^>]*data-gp-outside-show="1"/.test(dflt.html),
+      'and it reads ON when no preference was ever stored (the default)');
+    t.assert(dflt.html.indexOf('Recommend gear outside my closet') !== -1,
+      'it is named for what it does, not for the rule it relaxes');
+    t.assert((dflt.html.match(/data-gp-missing="/g) || []).length > 0,
+      'so the pack recommends gear outside the closet');
+
+    // OFF — the same trip, narrowed to gear the reader owns.
+    const off = mountWith({ outside: false });
+    t.assert(/aria-checked="false"[^>]*data-gp-outside-show="1"/.test(off.html),
+      'a stored OFF is what the switch reports');
+    t.assert((off.html.match(/data-gp-missing="/g) || []).length === 0,
+      'and the pack stops recommending gear the closet does not hold (got '
+        + JSON.stringify((off.html.match(/data-gp-missing="[^"]+"/g) || []).slice(0, 4)) + ')');
+    t.assert(off.html.indexOf('data-gp-item="Sun Hoody"') !== -1,
+      'while a recommendation the closet CAN answer is still listed');
+
+    // …AND THE PRESS STORES IT: the switch is the pref's only writer, so a press
+    // has to land in the same record the mount reads.
+    const before = JSON.parse(dflt.sb.storage['td_gp_autofill_prefs'] || '{}');
+    t.assert(before.outside === undefined,
+      'precondition: the default is not a write (nothing stored yet)');
+    dflt.slot._card.fire('click', {
+      stopPropagation() {},
+      target: {
+        closest: (sel) => (sel === '[data-gp-outside-show]'
+          ? { setAttribute(k, v) { this[k] = v; }, classList: { add() {}, remove() {} } }
+          : null),
+      },
+    });
+    const stored = JSON.parse(dflt.sb.storage['td_gp_autofill_prefs'] || '{}');
+    t.assert(stored.outside === false,
+      'a press turns it off and stores the answer (got ' + JSON.stringify(stored) + ')');
   });
 
   return tester.report();
