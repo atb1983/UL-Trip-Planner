@@ -365,8 +365,8 @@ globalThis.tdRefreshWhenPaceNote = function tdRefreshWhenPaceNote(canvasEl) {
     applyBtn.hidden = !(recDays > 0);
     if (recDays > 0) {
       txt += ' ' + (recDays === 1
-        ? tdI18nFmt('designer.when.paceSuggestOne', 'Best return fits this route in one day.', {})
-        : tdI18nFmt('designer.when.paceSuggestMany', 'Best return fits this route in {d} days.', { d: recDays }));
+        ? tdI18nFmt('designer.when.paceSuggestOne', 'Recommended return fits this route in one day.', {})
+        : tdI18nFmt('designer.when.paceSuggestMany', 'Recommended return fits this route in {d} days.', { d: recDays }));
       if (!applyBtn.__tdPaceWired && typeof applyBtn.addEventListener === 'function') {
         applyBtn.__tdPaceWired = true;
         applyBtn.addEventListener('click', _tdApplyPaceFix);

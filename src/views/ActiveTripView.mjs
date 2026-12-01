@@ -11246,9 +11246,9 @@ var AT_TIMELINE_COPY = {
   plannedStart: ['at.timeline.plannedStart', 'Planned start'],
   plannedReturn: ['at.timeline.plannedReturn', 'Planned return'],
   // The weather timeline's advice, stated as log rows.
-  bestStart: ['at.timeline.bestStart', 'Best start'],
+  bestStart: ['at.timeline.bestStart', 'Recommended start'],
   bestCamp: ['at.timeline.bestCamp', 'Best camp'],
-  bestReturn: ['at.timeline.bestReturn', 'Best return'],
+  bestReturn: ['at.timeline.bestReturn', 'Recommended return'],
 
   started: ['at.timeline.started', 'Trip started']
 };

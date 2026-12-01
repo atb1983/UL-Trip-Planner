@@ -15206,8 +15206,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     w.TripTimeAdvisor = prevDuskTa;
     return host.innerHTML.indexOf('Destination · Pozuelo de Calatrava, ES') !== -1
       && host.innerHTML.indexOf('>Dusk<') !== -1
-      && host.innerHTML.indexOf('Best start') !== -1
-      && host.innerHTML.indexOf('Best return') !== -1;
+      && host.innerHTML.indexOf('Recommended start') !== -1
+      && host.innerHTML.indexOf('Recommended return') !== -1;
   })(), 'the rendered log states destination, dusk, best start and best return');
   // NO ADVICE BEFORE THE TRIP'S OWN START (user request 2026-11-17): a 20:06
   // evening plan showed Best start 08:33, Best return 08:38 and Dusk 18:47
