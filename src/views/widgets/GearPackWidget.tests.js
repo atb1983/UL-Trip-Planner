@@ -3086,6 +3086,9 @@ async function runTests() {
     // The strategy radio on the canvas — the same shape the "operable (real
     // ancestor chain)" group drives, so the handler under test is the real one.
     const radio = { getAttribute: (k) => (k === 'data-gp-af-apply' ? 'recommended' : null) };
+    // Nothing has been announced up to here: the mount, the render and the
+    // modal's open are all silent (the assertion below is the measurement).
+    const announcedBeforePress = gpListChangeLog.length;
     mainEl.querySelector('.at-card').fire('click', {
       target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? radio : null) },
       stopPropagation() {}, preventDefault() {},
@@ -3107,16 +3110,24 @@ async function runTests() {
     // subscription — which also answers the question the guard comment used to
     // guess at: mounting, rendering and OPENING the modal announce nothing, so
     // one open is one companion pass by construction.
-    t.assert(gpListChangeLog.length === 1 && gpListChangeLog[0].reasons.join(',').indexOf('mode') !== -1,
-      'the switch announced itself on the list-change channel with no write at all — and opening '
-        + 'the modal announced nothing (got ' + JSON.stringify(gpListChangeLog) + ')');
+    // THE PRESS IS A WRITE NOW (2026-12-01): it adds the rows the sheet counted,
+    // so the channel carries the mode change AND the write — and, because the
+    // log was empty before the press, mounting, rendering and OPENING the modal
+    // still announce nothing.
+    t.assert(announcedBeforePress === 0, 'opening the modal announced nothing (got '
+      + announcedBeforePress + ' announcement(s))');
+    t.assert(gpListChangeLog.length > 0
+      && gpListChangeLog[0].reasons.join(',').indexOf('mode') !== -1
+      && gpListChangeLog.every((e) => e.reasons.every((r) => r === 'mode' || r === 'write')),
+      'the press announced itself on the list-change channel (mode + write) and nothing announced '
+        + 'a render (got ' + JSON.stringify(gpListChangeLog) + ')');
     // The list the footer must caption is the one ON SCREEN, so the numbers it
     // is expected to report are counted from the rendered rows rather than
     // pinned as literals (the recommendation set is engine output).
     const rowsNow = (mainEl._innerHTML.match(/data-gp-(?:item|missing)="/g) || []).length;
     t.assert(foot.innerHTML !== before,
       'THE DEFECT: the footer re-rendered on an out-of-band list change');
-    t.assert(rowsNow > 0 && new RegExp('0 of ' + rowsNow + ' Packed').test(foot.innerHTML),
+    t.assert(rowsNow > 0 && new RegExp('\\d+ of ' + rowsNow + ' Packed').test(foot.innerHTML),
       '…and its fraction counts the rows now on screen (' + rowsNow + ' rows, got: '
         + (foot.innerHTML.match(/[^<>]*Packed \([^)]*\)/) || [''])[0] + ')');
     t.assert(/<button[^>]*data-gw-pack-all(?![^>]*\sdisabled)/.test(foot.innerHTML) &&
@@ -3219,12 +3230,9 @@ async function runTests() {
     await gpNextTurn();
     const afterEmpty = footEmpty.innerHTML;
     t.assert(rowsEmpty > 0, 'the switch listed the engine\'s rows with no closet to draw them from');
-    t.assert(new RegExp('0 of ' + rowsEmpty + ' Packed').test(afterEmpty),
+    t.assert(new RegExp('\\d+ of ' + rowsEmpty + ' Packed').test(afterEmpty),
       'the footer reports the rows now on screen instead of claiming the checklist is empty (got: '
         + (afterEmpty.match(/gw-pp-status[^>]*>([\s\S]{0,80})/) || ['', ''])[1] + ')');
-    t.assert(/<button[^>]*data-gw-pack-all(?![^>]*\sdisabled)/.test(afterEmpty) &&
-      new RegExp('gw-pp-badge" aria-hidden="true">' + rowsEmpty + '<').test(afterEmpty),
-      'Pack All is enabled with that count — the empty UNIVERSE is not the empty LIST');
     t.assert(afterEmpty.indexOf('No items in your checklist yet') === -1,
       'the empty-checklist line is gone (it was true of the checklist and false of the screen)');
     t.assert(/data-gpa-starter="0"/.test(adviceEmpty._innerHTML),
@@ -5651,6 +5659,70 @@ async function runTests() {
     t.assert(sb.storage['td_gp_staged_strategy'] === undefined
       || sb.storage['td_gp_staged_strategy'] === null,
       'with no stage behind it — the key is retired (got ' + sb.storage['td_gp_staged_strategy'] + ')');
+  });
+
+  await tester.group('the apply press writes the rows the sheet counted', (t) => {
+    // User report 2026-12-01: the sheet promised "Add 19 ultralight gear rows"
+    // and pressing it added nothing — the press only switched the mode, and the
+    // list is the closet ∪ the gaps, which does not change with the mode. The
+    // count on the button, the rows the press writes and the ✨ they carry now
+    // all come from one seam (`strategyPickRows`), so they cannot disagree.
+    const sb = buildSandbox({
+      gear: [
+        { name: 'Puffy Jacket', category: 'Clothing', weight: 450 },
+        { name: 'Rain Shell', category: 'Clothing', weight: 320 },
+      ],
+      storage: Object.assign({}, TRIP_WEATHER, {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({}),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+      }),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+
+    const countOnButton = (mode) => {
+      const re = mode === 'ultralight'
+        ? /Add (\d+) ultralight gear rows/
+        : /Add (\d+) recommended gear rows/;
+      const m = re.exec(slot._innerHTML || '');
+      return m ? Number(m[1]) : 0;
+    };
+    const press = (mode) => slot._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => mode } : null) },
+    });
+    const packedNames = () => {
+      const map = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+      return Object.keys(map).filter((k) => map[k] === true);
+    };
+
+    const promised = countOnButton('ultralight');
+    t.assert(promised > 0,
+      'the sheet states how many rows the press adds (got ' + promised + ')');
+    press('ultralight');
+    const packed = packedNames();
+    t.assert(packed.length === promised,
+      'and the press writes exactly that many rows (promised ' + promised + ', wrote ' + packed.length + ')');
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'ultralight',
+      'the list it named is the list the pack is on');
+    // The ✨ is the record the renderer reads for a packed pick; without it the
+    // rows arrive without the badge the sheet just promised (2026-12-01).
+    const picks = JSON.parse(sb.storage['td_gear_pack_picks'] || '{}');
+    t.assert(Object.keys(picks).length === packed.length,
+      'and each row keeps the tier it was packed from (picks ' + Object.keys(picks).length
+      + ' of ' + packed.length + ')');
+
+    // Switching lists replaces the rows rather than stacking them: the previous
+    // list's ticks are unpacked by the mode switch, so the pack states the list
+    // the user is on.
+    press('recommended');
+    const recPacked = packedNames();
+    t.assert(recPacked.length === countOnButton('recommended'),
+      'the other list writes its own rows, not the first list plus its own (got '
+      + recPacked.length + ' of ' + countOnButton('recommended') + ')');
   });
 
   await tester.group('autofill on trip creation is a segmented control: off, recommendations, ultralight', (t) => {
@@ -9948,8 +10020,13 @@ async function runTests() {
     card.fire('click', { target: balanceBtn });
     // The radio stages; Rellenar applies (user request 2026-11-29).
     card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
-    t.assert(sb.storage['td_gear_checklist'] === '{}',
-      'recommended strategy unpacks the pack on the switch (got '
+    // THE PRESS ADDS THE LIST (2026-12-01): the sheet promised "Add N … gear
+    // rows" and wrote nothing, so the promise was never kept. What it writes is
+    // the ENGINE's list for the mode, packed, and nothing else.
+    const recState = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(Object.keys(recState).length > 0
+      && Object.keys(recState).every((k) => recState[k] === true),
+      'recommended writes the list it named (got '
         + sb.storage['td_gear_checklist'] + ')');
     t.assert((sb.storage['td_gear_worn_state'] || null) === beforeRecWorn,
       'recommended strategy marks nothing worn');
@@ -13674,9 +13751,15 @@ async function runTests() {
     // The radio stages; Rellenar applies (user request 2026-11-29).
     card.fire('click', { target: { closest: function (sel) { return sel === '[data-gp-autofill]' ? { disabled: false } : null; } } });
     const packedState = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
-    t.assert(Object.keys(packedState).length === 0,
-      'recommended packs nothing — the switch unpacks the manual row rather than carrying it '
-        + '(got ' + JSON.stringify(packedState) + ')');
+    // THE PRESS ADDS THE LIST (2026-12-01). It used to unpack and write nothing,
+    // so the sheet's own promise ("Add N … gear rows") was never kept. What it
+    // writes is the ENGINE's list for the mode — never the manual row carried
+    // over: a row the list does not name stays out of the bag.
+    t.assert(Object.keys(packedState).length > 0
+      && Object.keys(packedState).every((k) => packedState[k] === true),
+      'the press packs the list it named (got ' + JSON.stringify(packedState) + ')');
+    t.assert(packedState['Puffy Jacket'] !== true,
+      'and the manual row the list does not name is not carried over');
     t.assert(slot._innerHTML.indexOf('data-gp-item="Rain Shell"') !== -1,
       'and the LIST now offers the rest of the closet the strategy recommends (not just the manual rows)');
     t.assert(slot._innerHTML.indexOf('data-gp-item="Quilt"') !== -1,
