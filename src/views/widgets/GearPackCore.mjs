@@ -8293,15 +8293,7 @@ function _scanTripTemps(dayArr, draft) {
   // Strip shell: the FIRST pill is the lead (the collapse state paints only
   // that one) and a toggle states how many readings are held back. `more` is
   // the reading budget, so a strip with a single pill grows no control at all.
-  /** The strip's one-line statement of WHAT the advice is graded on. Only when
-   *  the payload actually carried an effective reading (`ctx.activeLow/High`),
-   *  so a forecast without one never claims the engine ran. */
-  function _effectiveBasisMini(ctx) {
-    if (!ctx || (ctx.activeLow == null && ctx.activeHigh == null)) return '';
-    return _t('widget.gearpack.effectiveBasisMini', 'Advice uses the effective temperature, not raw air.');
-  }
-
-  function _fcStripHtml(cls, pills, basisText) {
+  function _fcStripHtml(cls, pills) {
     var first = String(pills[0] || '');
     var leadHtml = first;
     if (first.indexOf('gp-fc-pill--lead') === -1) {
@@ -8322,16 +8314,13 @@ function _scanTripTemps(dayArr, draft) {
         + '<span class="gp-fc-chev" aria-hidden="true">\u25BE</span>'
         + '</button>';
     }
-    // THE BASIS LINE IS PART OF THE STRIP (user request: "if we are using the new
-    // effective weather feature … we need to specify here that we are using
-    // that"). `basisText` was accepted and never rendered, and the caller passed
-    // '' — so the sentence explaining what the advice was graded on vanished with
-    // the strip's last rework while `_effectiveBasisMini` stayed behind as dead
-    // code. It sits INSIDE the strip so the collapsed state can hold it back with
-    // the rest of the readings (CSS: `.gp-fc-basis` is hidden while collapsed).
+    // NO BASIS SENTENCE (user request 2026-12-01: "remove <div class=
+    // "gp-fc-basis">Advice uses the effective temperature, not raw air.</div>").
+    // The strip states the readings; it does not explain which temperature the
+    // advice was graded on, because that is the engine's business and the line
+    // only restated the pills.
     return '<div class="' + cls + '"' + (more > 0 ? ' data-gp-fc-collapsed="1"' : '') + '>'
       + leadHtml + rest.join('') + toggle
-      + (basisText ? '<div class="gp-fc-basis">' + basisText + '</div>' : '')
       + '</div>';
   }
 
@@ -8463,10 +8452,10 @@ function _scanTripTemps(dayArr, draft) {
         miniPills.push(lead[mp]);
       }
       if (!miniPills.length) return '';
-      return _fcStripHtml('gp-fc-strip gp-fc-strip--mini', miniPills, _effectiveBasisMini(ctx));
+      return _fcStripHtml('gp-fc-strip gp-fc-strip--mini', miniPills);
     }
     if (!lead.length) return '';
-    return _fcStripHtml('gp-fc-strip', lead, _effectiveBasisMini(ctx));
+    return _fcStripHtml('gp-fc-strip', lead);
   }
 
   // Missing-mandatory detection — band-scaled, shared GearKit model.
