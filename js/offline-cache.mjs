@@ -79,7 +79,7 @@
 // answering the old widget module, so a rebuilt `public/` still drew the rows
 // the source had already stopped writing (user report: "still showing
 // duplicated subcategories's rows" straight after a rebuild).
-var CACHE_VERSION = '2026-12-01b';    // bump: publish the pack's one-row-per-SECTION fix
+  var CACHE_VERSION = '2026-12-01c';    // bump: publish the pack's one-row-per-SECTION fix
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches
