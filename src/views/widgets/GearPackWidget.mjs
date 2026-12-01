@@ -443,7 +443,25 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    */
   function _gpHydRows() {
     if (!_isPluginEnabled('hydrationNutrition')) return [];
-    try { return deriveHydrationRows(_gpHydResult(), _tGp) || []; } catch (_) { return []; }
+    var rows = [];
+    try { rows = deriveHydrationRows(_gpHydResult(), _tGp) || []; } catch (_) { rows = []; }
+    if (rows.length) return rows;
+    // THE ENGINE ON THIS TRIP'S OWN SCENARIO IS THE LAST WORD (user report
+    // 2026-12-01: "the water and electrolytes rows are missing … we should be
+    // able to sync with hydration and nutrition without opening the meal
+    // planner"). The chain above prefers a FROZEN or ANNOUNCED result, and
+    // either can be a plan this render cannot turn into rows — a snapshot taken
+    // while the engine had no figures, or one whose carry the envelope refuses.
+    // The planner, opened later, computes from the scenario and shows water, so
+    // the pack stated nothing beside a card stating litres; and because the plan
+    // band is drawn from the ROWS, the whole section was missing until the
+    // planner's own write put a meal on the list. Asking the scenario directly
+    // makes the pack's answer the engine's — the same one the panel states.
+    try {
+      var scenRows = deriveHydrationRows(calculateScenario(readTripDraftScenario()), _tGp) || [];
+      if (scenRows.length) return scenRows;
+    } catch (_) { /* no engine → no rows, exactly as before */ }
+    return rows;
   }
 
   /**

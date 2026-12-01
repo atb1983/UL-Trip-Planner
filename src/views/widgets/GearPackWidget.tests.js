@@ -5661,6 +5661,58 @@ async function runTests() {
       'with no stage behind it — the key is retired (got ' + sb.storage['td_gp_staged_strategy'] + ')');
   });
 
+  await tester.group('the plan section needs no planner mount: water and electrolytes come from the engine', (t) => {
+    // User report 2026-12-01: "this only shows if I open the meal planner first,
+    // and also the water and electrolytes rows are missing … we should be able to
+    // sync with hydration and nutrition without opening the meal planner".
+    //
+    // Two things had to hold for that. The first is that the pack derives the
+    // plan's rows itself (it does, from the shared HydrationScenario service).
+    // The second is that the derivation still answers when the trip's own
+    // FROZEN snapshot is a plan with no figures in it — a started trip whose
+    // snapshot was taken while the engine had none. That snapshot used to be the
+    // end of the road: no water rows, no electrolyte rows, and — because the band
+    // is drawn from the ROWS — no plan section at all until the planner's own
+    // write put a meal on the list.
+    const DRAFT = JSON.stringify({ activity: 'walk', tempLow: 2, tempHigh: 8, durationDays: 1 });
+    const mountWith = (storage) => {
+      const sb = buildSandbox({ strategy: 'recommended', storage: Object.assign({
+        'td_shell_designer_draft': DRAFT,
+      }, storage) });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return slot._innerHTML;
+    };
+
+    const plain = mountWith({});
+    t.assert(plain.indexOf('data-gp-sub-plan="1"') !== -1
+      && plain.indexOf('data-gp-derived-hydration="1"') !== -1,
+      'with no planner mounted the section still states the plan\'s rows');
+    t.assert(/data-gp-item="Water Carry [\d.]+L"/.test(plain),
+      'including Water Carry (got: ' + ((plain.match(/data-gp-item="Water Carry[^"]*"/) || ['none'])[0]) + ')');
+    t.assert(/data-gp-item="Electrolyte Tabs[^"]*"/.test(plain),
+      'and Electrolyte Tabs (got: ' + ((plain.match(/data-gp-item="Electrolyte[^"]*"/) || ['none'])[0]) + ')');
+
+    // …and the same pack over a STARTED trip whose frozen plan carries no
+    // figures: the engine's answer on this trip's own scenario still stands, so
+    // the section is not empty and the rows are not missing.
+    const STAMP = '1764547200000';
+    const frozen = mountWith({
+      'mission_deployed_at': STAMP,
+      'td_hnp_frozen_plan': JSON.stringify({
+        v: 5, deployStamp: Number(STAMP), at: 1,
+        result: { scenario: { duration: 4, activity: 'walk' }, people: [], pets: [], humanWater: 0, electrolytes: 0, tripDays: 1 },
+      }),
+    });
+    t.assert(frozen.indexOf('data-gp-sub-plan="1"') !== -1,
+      'a waterless frozen snapshot does not empty the plan section');
+    t.assert(/data-gp-item="Water Carry [\d.]+L"/.test(frozen)
+      && /data-gp-item="Electrolyte Tabs[^"]*"/.test(frozen),
+      'and the rows the engine can still answer for are drawn (got: '
+        + JSON.stringify((frozen.match(/data-gp-item="(?:Water Carry|Electrolyte)[^"]*"/g) || [])) + ')');
+  });
+
   await tester.group('the apply press writes the rows the sheet counted', (t) => {
     // User report 2026-12-01: the sheet promised "Add 19 ultralight gear rows"
     // and pressing it added nothing — the press only switched the mode, and the
