@@ -6861,6 +6861,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.matrixGuides': 'Matrix Guides',
     'panel.gearOptimizer.showGaps': 'Show Gaps',
     'panel.gearOptimizer.closetInsights': 'Closet Insights',
+    // The optimizer's one config option (user request 2026-12-01). Named for
+    // what it does — the matrix suggests gear the closet does not have — rather
+    // than for the sentence it replaces.
+    'panel.gearOptimizer.recommendations': 'Recommendations',
+    'panel.gearOptimizer.suggestUnowned': 'Suggest gear I don’t own',
+    'panel.gearOptimizer.suggestUnownedHint': 'Offer catalog gear that is not in your closet. Turn off to see only the gear you already own.',
+    'panel.gearOptimizer.toastSuggestOn': '✨ Suggestions on — the matrix offers catalog gear you don’t own yet.',
+    'panel.gearOptimizer.toastSuggestOff': '✨ Suggestions off — the matrix now shows only the gear in your closet.',
     'panel.gearOptimizer.closetRecs': 'Closet Recommendations',
     'panel.gearOptimizer.collapseSim': 'Collapse simulator',
     'panel.gearOptimizer.expandSim': 'Expand simulator',
@@ -19937,6 +19945,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.gearOptimizer.matrixGuides': 'Guías de matriz',
     'panel.gearOptimizer.showGaps': 'Mostrar huecos',
     'panel.gearOptimizer.closetInsights': 'Perspectivas del armario',
+    'panel.gearOptimizer.recommendations': 'Recomendaciones',
+    'panel.gearOptimizer.suggestUnowned': 'Sugerir equipo que no tengo',
+    'panel.gearOptimizer.suggestUnownedHint': 'Ofrece equipo del catálogo que no está en tu armario. Desactívalo para ver solo el equipo que ya tienes.',
+    'panel.gearOptimizer.toastSuggestOn': '✨ Sugerencias activadas: la matriz ofrece equipo del catálogo que aún no tienes.',
+    'panel.gearOptimizer.toastSuggestOff': '✨ Sugerencias desactivadas: la matriz ahora muestra solo el equipo de tu armario.',
     'panel.gearOptimizer.closetRecs': 'Recomendaciones del armario',
     'panel.gearOptimizer.collapseSim': 'Contraer el simulador',
     'panel.gearOptimizer.expandSim': 'Expandir el simulador',

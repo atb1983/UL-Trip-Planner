@@ -191,6 +191,16 @@
   // (user request 2026-11): the matrix opens clean and the gap indicators are
   // asked for, rather than every empty required slot shouting on first paint.
   var _showGaps = false;
+  // SUGGEST GEAR I DON'T OWN — ON by default (user request 2026-12-01: a
+  // config option "show recommendations even if the item is not in my closet").
+  // ON is what makes the matrix a PLANNING surface: a gap cell names the
+  // catalogue row that answers it, badged NOT IN CLOSET. OFF is the "only my
+  // gear" lens — every catalogue suggestion list comes back empty, so a cell
+  // states what the closet lacks instead of what to buy. Coverage follows, on
+  // purpose: a purchase is not an answer to "what can I pack", and a cell that
+  // counted a suggestion it refuses to draw is the "no gear assigned beside
+  // covered 7/7" contradiction this panel already fixed once.
+  var _suggestUnowned = true;
   // REUSE IS REQUIREMENT-SCOPED, and it is not a preference any more. A
   // reusable item answers a question the trip actually asks — a REQUIRED
   // layer that would otherwise be uncovered — so the off-band fill never
@@ -344,6 +354,10 @@
       // Show Gaps defaults OFF, so only an explicit ON is restored.
       var gp = ls.getItem(STORAGE_PREFIX + 'gaps');
       if (gp === '1' || gp === 'true') _showGaps = true;
+      // "Suggest gear I don't own" defaults ON, so only an explicit OFF is
+      // restored — a missing or unreadable key keeps the planning surface.
+      var sugUnowned = ls.getItem(STORAGE_PREFIX + 'suggest_unowned');
+      if (sugUnowned === '0' || sugUnowned === 'false') _suggestUnowned = false;
       // `td_gop_reuse` is RETIRED: reuse is now unconditionally offered, so
       // there is no preference left to restore. A stored value is ignored,
       // never reinterpreted.
@@ -379,6 +393,7 @@
       ls.setItem(STORAGE_PREFIX + 'style', _simTripStyle);
       ls.setItem(STORAGE_PREFIX + 'companion', _companionComing ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'gaps', _showGaps ? '1' : '0');
+      ls.setItem(STORAGE_PREFIX + 'suggest_unowned', _suggestUnowned ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'noted', _modeNoteDismissed ? '1' : '0');
       ls.setItem(STORAGE_PREFIX + 'filters', JSON.stringify(_activeFilters));
       ls.setItem(STORAGE_PREFIX + 'sorttemp', _sortTempDir);
@@ -1328,6 +1343,15 @@
     var out = [];
     for (var i = 0; i < list.length; i++) if (owned[_nameKey(list[i].name)] !== true) out.push(list[i]);
     return out;
+  }
+
+  // The ONE gate for catalogue suggestions (`_suggestUnowned`, the "Suggest
+  // gear I don't own" option). Every list that offers gear the closet does not
+  // have asks it here, so the option cannot be honoured on one surface and
+  // ignored on another — the matrix cells, the kit cards, the swap drawer and
+  // the auto-optimize action all answer from this one function.
+  function _sugsFor(list) {
+    return _suggestUnowned ? (list || []) : [];
   }
 
   // ═══ Cross-category reuse: Clothing → Sleep ═════════════════════════════
@@ -2298,6 +2322,10 @@
         sugs.push(Object.assign({}, catalog[s], { required: isReq }));
       }
     }
+    // …and only while the reader asked for unowned suggestions (see
+    // `_suggestUnowned`). Coverage is computed below from this list, so a cell
+    // stops claiming a purchase answers it.
+    sugs = _sugsFor(sugs);
     // ONE PICK PER WEATHER ROLE (user report, 2026-11-23: the 2-5 C Running
     // carry cell recommended TWO items from the same category — "Daypack
     // 20-25 L" AND "Running Belt 1 L"). A cell asks one question ("what
@@ -4027,7 +4055,7 @@
     if (!simFiltersActive && catKey === 'Shelter') ss = SUGGEST[catKey] || [];
     for (var s = 0; s < ss.length; s++) if (ss[s].layer === layer && _searchOk(ss[s])) suggs.push(ss[s]);
     // Kit cards follow the same owned-name contract as the matrix cells.
-    suggs = _dropOwnedSugs(catKey, suggs);
+    suggs = _sugsFor(_dropOwnedSugs(catKey, suggs));
     if (!items.length && (_mode === 'manual' || !suggs.length)) return null;
     if (_mode !== 'manual' && GK && typeof GK.selectStrategyItems === 'function') {
       // The optimizer does not own a second recommendation policy. Every kit
@@ -7571,6 +7599,17 @@
       '<div class="gop-overflow-popover" id="gop-overflow-popover" role="group" aria-label="' + _escAttr(_t('panel.gearOptimizer.viewOptions', 'View options')) + '" hidden>' +
         '<div class="gop-overflow-title">' + _t('panel.gearOptimizer.viewOptions', 'View options') + '</div>' +
         scenarioSectionsHtml +
+        // Recommendations — the panel's ONE config option (user request
+        // 2026-12-01: "add to the gear manager a config option … enabled by
+        // default"). Named for what it DOES rather than for the sentence it
+        // replaces: the matrix suggests gear you don't own yet, and this turns
+        // that off so the cells answer from the closet alone.
+        '<div class="gop-ov-section">' +
+          '<div class="gop-ov-section-label">' + _t('panel.gearOptimizer.recommendations', 'Recommendations') + '</div>' +
+          '<div class="gop-ov-row">' +
+            '<button type="button" class="gop-ov-chk' + (_suggestUnowned ? ' active' : '') + '" id="gop-suggest-toggle" aria-pressed="' + (_suggestUnowned ? 'true' : 'false') + '" title="' + _escAttr(_t('panel.gearOptimizer.suggestUnownedHint', 'Offer catalog gear that is not in your closet. Turn off to see only the gear you already own.')) + '"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('sparkles','✨') + '</span> ' + _esc(_t('panel.gearOptimizer.suggestUnowned', 'Suggest gear I don’t own')) + ' (' + (_suggestUnowned ? _t('panel.gearOptimizer.on', 'ON') : _t('panel.gearOptimizer.off', 'OFF')) + ')</button>' +
+          '</div>' +
+        '</div>' +
         // Analysis tools share one intent: understand what the closet is
         // missing before changing the matrix.
         '<div class="gop-ov-section">' +
@@ -8700,7 +8739,7 @@
     for (var s = 0; s < sugs.length; s++) if (sugs[s].layer === layer && _shapeOk(sugs[s]) && _searchOk(sugs[s])) sugArr.push(sugs[s]);
     // Swap options list the closet candidates above; re-offering an owned item
     // here as a NOT-IN-CLOSET catalog pick would be the same contradiction.
-    sugArr = _dropOwnedSugs(_activeCat, sugArr);
+    sugArr = _sugsFor(_dropOwnedSugs(_activeCat, sugArr));
     var list = '';
     for (var c = 0; c < cands.length; c++) {
       list += '<button type="button" class="gop-compact-pick" data-gop-swap-id="' + cands[c].id + '">' +
@@ -9158,6 +9197,23 @@
             window.globalShowToast(_showGaps
               ? _t('panel.gearOptimizer.toastGapsOn', '👁️ Gap indicators shown — coverage bar, gap states, missing-gear labels and the ✓/⚠️ required-slot badges are visible again.')
               : _t('panel.gearOptimizer.toastGapsOff', '👁️ Gap indicators hidden — the optimizer now shows only what you have.'));
+          }
+          _saveState();
+          ovPop.setAttribute('hidden', '');
+          ovBtn.setAttribute('aria-expanded', 'false');
+          _softRefreshAll();
+        });
+      }
+      // Suggest gear I don't own — the option the matrix's suggestion lists
+      // all read through `_sugsFor`.
+      var suggestToggleBtn = ovPop.querySelector('#gop-suggest-toggle');
+      if (suggestToggleBtn) {
+        suggestToggleBtn.addEventListener('click', function () {
+          _suggestUnowned = !_suggestUnowned;
+          if (typeof window.globalShowToast === 'function') {
+            window.globalShowToast(_suggestUnowned
+              ? _t('panel.gearOptimizer.toastSuggestOn', '✨ Suggestions on — the matrix offers catalog gear you don’t own yet.')
+              : _t('panel.gearOptimizer.toastSuggestOff', '✨ Suggestions off — the matrix now shows only the gear in your closet.'));
           }
           _saveState();
           ovPop.setAttribute('hidden', '');
