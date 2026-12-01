@@ -5895,6 +5895,47 @@ async function runTests() {
       && reuseRow.reuse === true,
       'a required layer takes the user\'s off-activity item, marked risky (got '
         + JSON.stringify(reuseRow && { name: reuseRow.item && reuseRow.item.name, reuse: reuseRow.reuse }) + ')');
+    // AN ULTRA-ONLY ROW IS NOT THE RECOMMENDED ANSWER (user direction
+    // 2026-12-01: "apply recommendations autofill should trigger the
+    // recommendations (normal ones). but don't add the ultralight
+    // recommendations! that is a different autofill→ultralight option").
+    // `UL Insulated Pants` gates itself to the ultralight list in the
+    // CATALOGUE, so the recommended list never answers the bottoms slot with
+    // it — and the user's own copy of it must not stand in for that pick
+    // either. The closet lookup ignored the gate, so the recommended press
+    // wrote the ultralight row.
+    const sbg = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'hiking', nights: 0,
+        }),
+        'td_gear_closet': JSON.stringify([
+          { name: 'UL Insulated Pants', category: 'Clothing', weight: 170,
+            temp: ['range2_5'], act: ['hiking'] },
+        ]),
+      },
+      gear: [{ name: 'UL Insulated Pants', category: 'Clothing', weight: 170 }],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbg.sandbox);
+    sbg.sandbox.window.mountGearPackWidget(buildMockSlot());
+    // The draft is passed explicitly: the list's own read of it is the same
+    // one, and an explicit trip keeps this test about the SLOT rather than
+    // about how the draft is stored.
+    const tripDraft = { origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'hiking', nights: 0 };
+    const recRows = sbg.sandbox.strategyPickRows('recommended',
+      { precipitation: 0, wind: 4, tempLow: 3, tempHigh: 4 }, tripDraft) || [];
+    const recNames = recRows.map((r) => String((r && r.name) || ''));
+    const bottoms = recRows.filter((r) => r && r.layerCls === 'bottom');
+    t.assert(bottoms.length === 1,
+      'the recommended list still answers the bottoms slot once (got ' + JSON.stringify(recNames) + ')');
+    t.assert(recNames.indexOf('UL Insulated Pants') === -1,
+      'and not with the ultralight row the catalogue gates away (got ' + JSON.stringify(recNames) + ')');
+    // …WHILE THE ULTRALIGHT PRESS STILL MAY: the gate is the MODE's, so the
+    // same row stays answerable there (that list is a different autofill).
+    const ultraOpen = sbg.sandbox._ownsMode({ name: 'UL Insulated Pants' }, 'ultralight');
+    t.assert(ultraOpen === true,
+      'and the ultralight mode still answers with it, because there it is the pick');
+
     // THE LEFTOVER FROM THE BUILD THAT WROTE TWO: an unpacked catalogue row
     // whose slot the list answers is not a second opinion, it is a stray.
     const sbs = buildSandbox({

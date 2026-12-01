@@ -5224,6 +5224,37 @@ function _scanTripTemps(dayArr, draft) {
    * `GearKit.pickLayerItem` ranks the candidates. A second answer here would
    * be the very drift this function exists to prevent.
    */
+  // IS THIS THE USER'S OWN COPY OF A ROW THIS MODE'S LIST ANSWERS?
+  // `strategies` gates a CATALOGUE row to one strategy (`UL Insulated Pants`
+  // is `strategies: ['ultralight']`), so that row is not this mode's answer —
+  // and neither is the user's own copy of it. The closet lookup used to ignore
+  // the gate, which is how a press of "Apply recommendations" wrote the
+  // ultralight list: the bottom slot's pick was answered by the user's
+  // `UL Insulated Pants` because they own it (user direction 2026-12-01:
+  // "apply recommendations autofill should trigger the recommendations
+  // (normal ones). but don't add the ultralight recommendations! that is a
+  // different autofill→ultralight option"). A row with no gate belongs to
+  // every mode; a name the catalogue does not know (the user's own naming, or
+  // a row an import wrote) is not gated either.
+  function _ownsMode(item, mode) {
+    var nm = item && (item.name || item.item);
+    if (!nm) return true;
+    var gk = _gk();
+    if (!gk || typeof gk.catalogEntryForName !== 'function') return true;
+    var hit = null;
+    try { hit = gk.catalogEntryForName(String(nm)); } catch (_) { hit = null; }
+    // The lookup answers `{ catKey, entry }`, because a name can be shared by
+    // two categories — the CATALOGUE row is the `entry` inside it.
+    var entry = hit && (hit.entry || hit);
+    var gate = entry && entry.strategies;
+    if (!Array.isArray(gate) || !gate.length) return true;
+    var want = String(mode == null ? '' : mode).trim().toLowerCase() || 'recommended';
+    for (var gi = 0; gi < gate.length; gi++) {
+      if (String(gate[gi]).trim().toLowerCase() === want) return true;
+    }
+    return false;
+  }
+
   function _ownedRowForSlot(category, slotCls, plan, mode, slotLayer, slotRequired) {
     var gk = _gk();
     if (!gk || typeof gk.matchAxes !== 'function') return null;
@@ -5237,6 +5268,10 @@ function _scanTripTemps(dayArr, draft) {
       var it = items[i];
       if (!it) continue;
       if (!_satisfiesLayer(it, slotCls, plan.bandKey, category)) continue;
+      // …AND IT MUST BE A ROW THIS MODE'S LIST CAN ANSWER AT ALL (see
+      // `_ownsMode`): the user's copy of an ultralight-only row does not
+      // stand in for the recommended pick.
+      if (!_ownsMode(it, mode)) continue;
       // A pack and a phone are filed wherever the user put them —
       // `_satisfiesLayer` already carries those two category exceptions.
       if (slotCls !== 'carry' && slotCls !== 'phone'
