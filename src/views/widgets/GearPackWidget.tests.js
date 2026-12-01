@@ -1643,7 +1643,7 @@ async function runTests() {
       'the advisory is built from the pack rows, not from `lastApiResult.totalList` directly');
     t.assert(/var packedBp = _getPackedState\(\) \|\| \{\};[\s\S]{0,400}?var listBp = _gpPackRows\(\);/.test(mjsSrc),
       'and it is the list handed to `_buildBackpackAdvisory` (not a third collection)');
-    const packRowsSrc = (mjsSrc.match(/function _gpPackRows\(\)[\s\S]{0,1600}?\n  \}/) || [''])[0];
+    const packRowsSrc = (mjsSrc.match(/function _gpPackRows\(\)[\s\S]{0,2600}?\n  \}/) || [''])[0];
     t.assert(/_mergeGhostRows\(items\)/.test(packRowsSrc)
       && /_getWeightOverrides\(\)/.test(packRowsSrc),
       'the builder merges the packed placeholders and applies the inline weight overrides');
@@ -7783,6 +7783,95 @@ async function runTests() {
       'the owned Any-temperature mask appears as a real Sleep row');
     t.assert(html.indexOf('data-gp-missing="Sleep Mask / Earplugs"') === -1,
       'the owned Any-temperature mask suppresses the false missing recommendation');
+  });
+
+  await tester.group('a row packed from the recommendation list keeps its ✨ (user request 2026-12-01)', (t) => {
+    // User report: "those were added by the recommendation autofill option but
+    // the recommendation badge is missing". The gap scan only names the layers
+    // the list does NOT satisfy, so packing an OWNED pick removed its
+    // recommendation row — and the ✨ with it. The tier is recorded at packing
+    // (`td_gear_pack_picks`) and read back onto the packed row.
+    const boot = () => {
+      const sb = buildSandbox({
+        gear: [],
+        storage: {
+          'td_gear_pack_strategy': 'recommended',
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 8, tempHigh: 18 }),
+          'td_gear_closet': JSON.stringify([
+            { name: 'Merino Base Layer', category: 'Clothing 🧥', weight: 180 },
+          ]),
+        },
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb, slot };
+    };
+    // The recommendation row's own checkbox, on the owned name: `data-gp-cb`
+    // finds nothing, so the handler falls to `[data-gp-cb-pack]` → the row.
+    const recCheckbox = (name) => ({
+      closest: function (sel) {
+        if (sel === '[data-gp-cb]') return null;
+        if (sel !== '[data-gp-cb-pack]') return null;
+        return {
+          getAttribute: function () { return null; },
+          closest: function (s2) {
+            if (s2 === '[data-gp-missing]') return { getAttribute: function () { return name; } };
+            return null;
+          },
+          click: function () {},
+        };
+      },
+    });
+    // The row element from its own opening tag (the class attribute is what
+    // carries the tier tint), to the next row's tag.
+    const rowOf = (html, name) => {
+      const at = html.indexOf('data-gp-item="' + name + '"');
+      if (at === -1) return '';
+      const start = html.lastIndexOf('<div class="gp-item', at);
+      const next = html.indexOf('<div class="gp-item', at + 10);
+      return html.slice(start === -1 ? at : start, next === -1 ? at + 3000 : next);
+    };
+
+    const { sb, slot } = boot();
+    slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: recCheckbox('Merino Base Layer'),
+    });
+    t.assert(String(sb.storage['td_gear_checklist'] || '').indexOf('Merino Base Layer') !== -1,
+      'precondition: the press packed the row (checklist: ' + sb.storage['td_gear_checklist'] + ')');
+    const picks = JSON.parse(sb.storage['td_gear_pack_picks'] || '{}');
+    const pickKeys = Object.keys(picks);
+    t.assert(pickKeys.length === 1 && picks[pickKeys[0]] === 'recommended',
+      'the press records the list the row was packed from (got ' + sb.storage['td_gear_pack_picks'] + ')');
+    const packedRow = rowOf(String(slot._innerHTML), 'Merino Base Layer');
+    t.assert(!!packedRow, 'precondition: the packed row is drawn');
+    t.assert(packedRow.indexOf('gp-badge-rec') !== -1,
+      'and it wears the recommendation badge (row: ' + packedRow.slice(0, 300) + ')');
+    t.assert(packedRow.indexOf('gp-item-rec') !== -1,
+      '…with the tier tint the badge belongs to');
+
+    // UNTICKING IS THE USER SAYING IT IS NOT THEIR PACK: the record goes, and the
+    // row stops claiming the engine picked it.
+    slot._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: recCheckbox('Merino Base Layer'),
+    });
+    const afterUnpack = JSON.parse(sb.storage['td_gear_pack_picks'] || '{}');
+    t.assert(Object.keys(afterUnpack).length === 0,
+      'unpacking forgets the pick (got ' + sb.storage['td_gear_pack_picks'] + ')');
+    // (The row itself keeps its ✨ — unpacked, it IS the recommendation again,
+    // which the gap scan paints on its own. Only the record had to go.)
+
+    // A MANUAL PACK PRINTS NO MARK: the badge is the engine's claim, and manual
+    // mode recommends nothing (the same rule the row tint follows).
+    const manual = boot();
+    manual.sb.storage['td_gear_pack_picks'] = JSON.stringify({ 'merino base layer': 'recommended' });
+    manual.sb.storage['td_gear_pack_strategy'] = 'manual';
+    manual.sb.storage['td_gear_checklist'] = JSON.stringify({ 'Merino Base Layer': true });
+    manual.sb.sandbox.window.mountGearPackWidget(manual.slot);
+    t.assert(rowOf(String(manual.slot._innerHTML), 'Merino Base Layer').indexOf('gp-badge-rec') === -1,
+      'a manual pack states no recommendation, even over a recorded pick');
   });
 
   await tester.group('Owned headwear satisfies the warm-band headwear requirement (no false NOT-IN-CLOSET)', (t) => {

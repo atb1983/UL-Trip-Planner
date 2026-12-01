@@ -252,7 +252,19 @@ function _planAddedBadgeHtml() {
 function _wearsRecMark(row) {
   var r = row || {};
   if (r._badge === _tierWord('RECOMMENDED')) return true;
-  return r._badge === _tierWord('OPTIONAL') && r._pick === true;
+  if (r._badge === _tierWord('OPTIONAL') && r._pick === true) return true;
+  // A ROW THE USER PACKED FROM A RECOMMENDATION KEEPS THE ✨ IT WAS PACKED FROM.
+  // The gap scan stops naming a layer once the list satisfies it, so an owned
+  // pick's recommendation row disappears on the tick and the packed row had no
+  // mark at all (user report 2026-12-01: rows added by the autofill carried no
+  // badge). The mark now comes from the record written at packing
+  // (`td_gear_pack_picks`, read into `_recPick` by the pack's row builder).
+  // Manual recommends nothing, so it prints no mark — the same rule that keeps
+  // the RECOMMENDED tint off a manual pack.
+  if (r._recPick === true) {
+    try { return _gearMode() !== 'manual'; } catch (_) { return true; }
+  }
+  return false;
 }
 
 /** Reuse / ⚠ fit badges for a CHECKLIST row (optimizer parity).
