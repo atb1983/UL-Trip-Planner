@@ -6039,24 +6039,30 @@ function _gpRunPackAll(names, opts) {
       try { els.trigger.focus(); } catch (_) {}
     }
   }
-  function _closeStrategyPop(slotEl, restoreFocus) {
-    var els = _strategyPopEls(slotEl);
-    if (!els.pop || els.pop.hidden) return false;
-    els.pop.hidden = true;
+  function _afPopEls(slotEl) {
+    if (!slotEl || !slotEl.querySelector) return { trigger: null, pop: null };
+    return {
+      trigger: slotEl.querySelector('[data-gp-autofill]'),
+      pop: slotEl.querySelector('#gp-af-pop')
+    };
+  }
+  function _gpClosePop(slotEl, pop, trigger, restoreFocus) {
+    if (!pop || pop.hidden) return false;
+    pop.hidden = true;
     // Drop the open-time placement. The flip writes inline `top`/`bottom`, and
     // a stale `bottom` would survive into the next open — where the measure
     // step sets `top` and `bottom:auto` anyway, but only if the trigger can be
     // measured. Clearing here means the resting state is the stylesheet's, and
     // a menu that never gets measured (no layout, detached) is not left
     // half-positioned from the previous time it was open.
-    if (els.pop.style) {
-      els.pop.style.top = '';
-      els.pop.style.bottom = '';
-      els.pop.style.visibility = '';
+    if (pop.style) {
+      pop.style.top = '';
+      pop.style.bottom = '';
+      pop.style.visibility = '';
     }
-    if (els.trigger && els.trigger.setAttribute) els.trigger.setAttribute('aria-expanded', 'false');
-    if (restoreFocus && els.trigger && typeof els.trigger.focus === 'function') {
-      try { els.trigger.focus(); } catch (_) {}
+    if (trigger && trigger.setAttribute) trigger.setAttribute('aria-expanded', 'false');
+    if (restoreFocus && trigger && typeof trigger.focus === 'function') {
+      try { trigger.focus(); } catch (_) {}
     }
     // Nothing is open any more, so the lifted shells go back to clipping.
     // Without this the panel stayed `overflow:visible` for the rest of the
@@ -6064,10 +6070,16 @@ function _gpRunPackAll(names, opts) {
     _syncGpPopCardClass(slotEl);
     return true;
   }
-  function _toggleStrategyPop(slotEl) {
+  function _closeStrategyPop(slotEl, restoreFocus) {
     var els = _strategyPopEls(slotEl);
-    if (!els.pop) return false;
-    if (!els.pop.hidden) return _closeStrategyPop(slotEl, true);
+    return _gpClosePop(slotEl, els.pop, els.trigger, restoreFocus);
+  }
+  function _closeAfPop(slotEl, restoreFocus) {
+    var els = _afPopEls(slotEl);
+    return _gpClosePop(slotEl, els.pop, els.trigger, restoreFocus);
+  }
+  function _gpOpenPop(slotEl, pop, trigger, focusSel) {
+    if (!pop || !pop.hidden) return false;
     // Mutually exclusive with the row detail popovers, which are the pack's
     // other overlay.
     var rows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.popover-open') : [];
@@ -6078,8 +6090,8 @@ function _gpRunPackAll(names, opts) {
     for (var p = 0; p < rowPops.length; p++) {
       if (rowPops[p] && rowPops[p].hidden === false) rowPops[p].hidden = true;
     }
-    els.pop.hidden = false;
-    if (els.trigger && els.trigger.setAttribute) els.trigger.setAttribute('aria-expanded', 'true');
+    pop.hidden = false;
+    if (trigger && trigger.setAttribute) trigger.setAttribute('aria-expanded', 'true');
     // Lift the shells BEFORE measuring, so nothing between the row and the
     // viewport clips or stacks over the menu (same `gp-pop-open` contract the
     // row popovers use) — and so the measurement reads the state the user
@@ -6098,9 +6110,9 @@ function _gpRunPackAll(names, opts) {
     // The ruler is the clip box, never the viewport: the panel is a scroller,
     // so a row can have 300px of screen below it and almost none inside the
     // body. Same rule, same helper, same reason.
-    if (els.pop.hidden === false && els.pop.getBoundingClientRect) {
+    if (pop.hidden === false && pop.getBoundingClientRect) {
       try {
-        var anchor = els.trigger;
+        var anchor = trigger;
         var anchorRect = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
         if (anchorRect) {
           var clipEl = _gpPopClipBox(anchor);
@@ -6110,26 +6122,45 @@ function _gpRunPackAll(names, opts) {
           // Hidden from paint for the one measurement read, so nothing flashes
           // at the wrong place. `hidden` is already false, so `visibility` is
           // the only thing that changes and it is restored immediately.
-          els.pop.style.visibility = 'hidden';
-          els.pop.style.top = 'calc(100% + 6px)';
-          els.pop.style.bottom = 'auto';
-          var popH = els.pop.offsetHeight || 0;
-          if (!popH && els.pop.getBoundingClientRect) popH = els.pop.getBoundingClientRect().height || 0;
+          pop.style.visibility = 'hidden';
+          pop.style.top = 'calc(100% + 6px)';
+          pop.style.bottom = 'auto';
+          var popH = pop.offsetHeight || 0;
+          if (!popH && pop.getBoundingClientRect) popH = pop.getBoundingClientRect().height || 0;
           if (popH && roomBelow < popH && roomAbove > roomBelow) {
-            els.pop.style.top = 'auto';
-            els.pop.style.bottom = 'calc(100% + 6px)';
+            pop.style.top = 'auto';
+            pop.style.bottom = 'calc(100% + 6px)';
           }
-          els.pop.style.visibility = '';
+          pop.style.visibility = '';
         }
-      } catch (_) { try { els.pop.style.visibility = ''; } catch (_e) {} }
+      } catch (_) { try { pop.style.visibility = ''; } catch (_e) {} }
     }
-    // Focus the checked radio, not the dialog: it is the element a keyboard
+    // Focus the first control, not the popover: it is the element a keyboard
     // user is choosing between.
-    var checked = els.pop.querySelector ? els.pop.querySelector('.gp-strat-radio[aria-checked="true"]') : null;
-    if (checked && typeof checked.focus === 'function') {
-      try { checked.focus(); } catch (_) {}
+    var first = (focusSel && pop.querySelector) ? pop.querySelector(focusSel) : null;
+    if (first && typeof first.focus === 'function') {
+      try { first.focus(); } catch (_) {}
     }
     return true;
+  }
+  function _toggleStrategyPop(slotEl) {
+    var els = _strategyPopEls(slotEl);
+    if (!els.pop) return false;
+    if (!els.pop.hidden) return _closeStrategyPop(slotEl, true);
+    _closeAfPop(slotEl, false);
+    return _gpOpenPop(slotEl, els.pop, els.trigger, '.gp-strat-radio[aria-checked="true"]');
+  }
+  // THE AUTOFILL SHEET IS ITS OWN POPOVER (user request 2026-12-01: "the autofill
+  // menu is different than the other (...) menu. in the autofill menu we only
+  // need 2 CTAs … and a cancel"). The strategy menu beside it is the settings
+  // menu (the lists, the switches, the clear); this one is the decision — add
+  // one of the two lists — and nothing else. Two popovers, one open at a time.
+  function _toggleAfPop(slotEl) {
+    var els = _afPopEls(slotEl);
+    if (!els.pop) return false;
+    if (!els.pop.hidden) return _closeAfPop(slotEl, true);
+    _closeStrategyPop(slotEl, false);
+    return _gpOpenPop(slotEl, els.pop, els.trigger, '[data-gp-af-apply]');
   }
   // A row's detail popover opening closes the strategy popover (one overlay).
   function _openRowDetailPop(slotEl, rowEl, rootOverride) {
@@ -8573,7 +8604,10 @@ function mountGearPackWidget(slotEl, props) {
     if (!pcNoWx) {
       try { stratWts = _strategyModeWeights(); } catch (_) { stratWts = null; }
     }
-    var _stratWeightHtml = function (mode) {
+    // `cls` lets the apply sheet print the SAME sentence in its own span
+    // classes, so the settings menu's `.gp-strat-net` count stays one per row.
+    var _stratWeightHtml = function (mode, cls) {
+      var pre = cls || 'gp-strat';
       var w = stratWts && stratWts[mode];
       if (!w) return '';
       var carried = _fmtWt(w.carryG);
@@ -8605,8 +8639,8 @@ function mountGearPackWidget(slotEl, props) {
           ' \u00b7 {delta} lighter than Recommendations',
           { delta: _fmtWt(stratWts.recommended.carryG - w.carryG) });
       }
-      return '<span class="gp-strat-net">' + _esc(net) + '</span>'
-        + '<span class="gp-strat-wt-rest">' + _esc(rest) + '</span>';
+      return '<span class="' + pre + '-net">' + _esc(net) + '</span>'
+        + '<span class="' + pre + '-wt-rest">' + _esc(rest) + '</span>';
     };
     // The row the menu marks CHECKED: the staged pick when one is waiting, else
     // the applied mode. One answer for `aria-checked`, the tab stop and the ✓,
@@ -8683,17 +8717,52 @@ function mountGearPackWidget(slotEl, props) {
     var afRuleMode = _gpListMode(afTargetMode) || _gpListMode(afPrefs.mode) || 'recommended';
     var afCtaLbl = _tGp('widget.gearpack.autofill.cta', 'Autofill');
     var afCtaAria = _tGp('widget.gearpack.autofill.ctaMenuHint', 'Autofill \u2014 opens the pack list menu');
+    // THE APPLY SHEET: two CTAs and a cancel, nothing else (user request
+    // 2026-12-01). The count is the engine's own `items` for that list, so the
+    // button promises the number of rows the press will add; the weight line
+    // under it is the same badge the settings menu shows.
+    var afAddLabel = function (mode) {
+      var n = (stratWts && stratWts[mode] && stratWts[mode].items) || 0;
+      if (n > 0) {
+        return mode === 'ultralight'
+          ? _tGpFormat('widget.gearpack.autofill.addUltralight', 'Add {n} ultralight gear rows', { n: String(n) })
+          : _tGpFormat('widget.gearpack.autofill.addRecommended', 'Add {n} recommended gear rows', { n: String(n) });
+      }
+      return mode === 'ultralight'
+        ? _tGp('widget.gearpack.autofill.addUltralightNoCount', 'Add ultralight gear rows')
+        : _tGp('widget.gearpack.autofill.addRecommendedNoCount', 'Add recommended gear rows');
+    };
+    var afSheetOpt = function (mode) {
+      var w = _stratWeightHtml(mode, 'gp-af');
+      return '<button type="button" class="gp-af-opt" data-gp-af-apply="' + mode + '"'
+        + (hasWeather ? '' : ' disabled aria-disabled="true"') + '>'
+        + '<span class="gp-af-opt-t">' + _esc(afAddLabel(mode)) + '</span>'
+        + (w ? '<span class="gp-af-opt-w">' + w + '</span>' : '')
+        + '</button>';
+    };
+    var afSheetHtml = '<div class="gp-strat-pop gp-af-pop" id="gp-af-pop" role="group"'
+      + ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.which', 'Autofill options')) + '" hidden>'
+      + afSheetOpt('recommended')
+      + afSheetOpt('ultralight')
+      + (hasWeather
+        ? ''
+        : '<p class="gp-af-note">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</p>')
+      + '<button type="button" class="gp-af-cancel" data-gp-af-cancel="1">'
+      + _esc(_tGp('widget.gearpack.autofill.cancel', 'Cancel'))
+      + '</button>'
+      + '</div>';
     var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1 gp-pc-row1--combined">' +
       '<div class="gp-pc-actions">'
       + '<div class="gp-plan-split">'
       + '<button type="button" class="gp-autofill-btn" data-gp-autofill="1"'
-      + ' aria-haspopup="true" aria-controls="gp-strat-pop"'
+      + ' aria-haspopup="true" aria-controls="gp-af-pop" aria-expanded="false"'
       + ' aria-label="' + _esc(afCtaAria) + '" title="' + _esc(afCtaAria) + '">'
       + _gpModalIcon('svgLayers', 'gp-autofill-btn-ico')
       + '<span class="gp-autofill-btn-lbl">' + _esc(afCtaLbl) + '</span>'
       + '<span class="gp-autofill-btn-go" aria-hidden="true">\u203A</span>'
       + '</button>'
+      + afSheetHtml
       + '<div class="gp-plan-opts">'
       + _gpStratHintHtml()
       + '<button type="button" class="gp-strat-chip gp-strat-chip--cta gp-autofill-opts" id="gp-strat-trigger"'
@@ -9257,17 +9326,36 @@ function mountGearPackWidget(slotEl, props) {
       // outside-click dismissal for the same reason the radios are: the
       // switches live INSIDE the popover, so a click on one is never an outside
       // click.
+      // THE APPLY SHEET'S TWO CTAS, and its cancel. One press adds that list;
+      // the confirm the settings menu's rows use asks first when the pack already
+      // holds ticks.
+      var afSheetApply = e.target.closest('[data-gp-af-apply]');
+      if (afSheetApply) {
+        if (e.stopPropagation) e.stopPropagation();
+        var afSheetMode = afSheetApply.getAttribute('data-gp-af-apply');
+        if ((afSheetMode === 'recommended' || afSheetMode === 'ultralight') && hasWeather) {
+          try { _gpSetAutofillPref('mode', afSheetMode); } catch (_) {}
+          _closeAfPop(slotEl, false);
+          _gpApplyStrategyConfirmed(slotEl, props, afSheetMode);
+        }
+        return;
+      }
+      var afSheetCancel = e.target.closest('[data-gp-af-cancel]');
+      if (afSheetCancel) {
+        if (e.stopPropagation) e.stopPropagation();
+        _closeAfPop(slotEl, true);
+        return;
+      }
       var afBar = e.target.closest('[data-gp-autofill]');
       if (afBar) {
         if (afBar.disabled) return;
         if (e.stopPropagation) e.stopPropagation();
-        // THE CTA OPENS THE MENU, IT DOES NOT APPLY (user request 2026-12-01:
-        // "when tapping on that CTA we show a popover with the apply
-        // recommendations or apply ultralight mode"). The press used to apply a
-        // list outright outside Manual, which answered a question the user had
-        // not been asked — the two lists and what each weighs ARE the question,
-        // and this menu is where it is put. One door in every mode.
-        _toggleStrategyPop(slotEl);
+        // THE CTA OPENS THE APPLY SHEET, IT DOES NOT APPLY (user request
+        // 2026-12-01: "we only need 2 CTAs … and a cancel"). The press used to
+        // apply a list outright outside Manual, which answered a question the
+        // user had not been asked — the two lists and what each weighs ARE the
+        // question, and the sheet is where it is put. One door in every mode.
+        _toggleAfPop(slotEl);
         return;
       }
       // The auto-apply switch (see GP_AUTOFILL_PREFS_KEY). It toggles a
@@ -9549,7 +9637,14 @@ function mountGearPackWidget(slotEl, props) {
       if (e.target.closest && e.target.closest('.gp-strat-pop')) return;
 
       // Outside click: closes it. Only now, with every control handled.
-      if (_closeStrategyPop(slotEl)) return;
+      // ONE outside-click owner for BOTH menus in this row: whichever is open is
+      // dismissed, and the press does not fall through to the card's other
+      // handlers. Closing both (rather than short-circuiting on the first) is
+      // what keeps the apply sheet from surviving a click that dismissed the
+      // settings menu beside it.
+      var _gpClosedStrat = _closeStrategyPop(slotEl);
+      var _gpClosedAf = _closeAfPop(slotEl);
+      if (_gpClosedStrat || _gpClosedAf) return;
 
       // Weather shortcut actions: Enable Weather Plugin / Add API Key / Weather Settings
       var enableWxBtn = e.target.closest('[data-gp-action="enable-weather-plugin"]');
@@ -10827,6 +10922,8 @@ function mountGearPackWidget(slotEl, props) {
         if (popOpen) {
           if (e.stopPropagation) e.stopPropagation();
           _closeStrategyPop(slotEl, true);
+        } else if (_closeAfPop(slotEl, true)) {
+          if (e.stopPropagation) e.stopPropagation();
         }
         return;
       }
@@ -12525,6 +12622,20 @@ function mountGearPackWidget(slotEl, props) {
       // option rows keep their readable type scale and the 44px controls keep
       // their target. Nothing is scaled down in type or punctuation.
       '.gp-strat-pop { --gp-strat-ico:20px; --gp-strat-pad:6px; --gp-strat-gap:6px; position:absolute; top:calc(100% + 8px); left:0; z-index:61; width:min(480px, calc(100vw - 40px)); max-height:min(72vh, 560px); overflow:auto; padding:var(--gp-strat-pad); border-radius:12px; background:radial-gradient(120% 90% at 10% 0%,rgba(125,211,252,0.10),transparent 58%),linear-gradient(180deg,#16203a,#101827); border:1px solid rgba(255,255,255,0.16); box-shadow:0 24px 56px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.06); --gp-strat-fg:#f8fafc; --gp-strat-fg-dim:#a3b2c6; --gp-strat-accent:#7dd3fc; } ' +
+      // THE APPLY SHEET: two full-width CTAs and a cancel. Same plate as the
+      // settings menu it shares `.gp-strat-pop` with, narrower because it holds
+      // two lines of copy per option instead of a whole form.
+      '.gp-af-pop { display:grid; gap:6px; width:min(340px, calc(100vw - 40px)); } ' +
+      '.gp-af-opt { display:grid; gap:3px; width:100%; min-height:44px; text-align:left; padding:9px 11px; border-radius:9px; border:1px solid rgba(125,211,252,0.28); background:rgba(125,211,252,0.10); color:#f8fafc; font:700 12px/1.25 Sora,Inter,sans-serif; cursor:pointer; } ' +
+      '.gp-af-opt:hover:not([disabled]) { border-color:rgba(125,211,252,0.6); background:rgba(125,211,252,0.18); } ' +
+      '.gp-af-opt:focus-visible { outline:2px solid var(--accent,#7dd3fc); outline-offset:2px; } ' +
+      '.gp-af-opt[disabled] { opacity:0.45; cursor:not-allowed; } ' +
+      '.gp-af-opt-t { display:block; } ' +
+      '.gp-af-opt-w { display:block; color:#a3b2c6; font:600 11px/1.3 Inter,system-ui,sans-serif; } ' +
+      '.gp-af-opt-w .gp-af-net, .gp-af-opt-w .gp-af-wt-rest { display:inline; } ' +
+      '.gp-af-cancel { width:100%; min-height:44px; padding:8px 11px; border-radius:9px; border:1px solid rgba(255,255,255,0.16); background:transparent; color:#a3b2c6; font:700 11px/1 Inter,system-ui,sans-serif; cursor:pointer; } ' +
+      '.gp-af-cancel:hover { color:#f8fafc; border-color:rgba(255,255,255,0.3); } ' +
+      '.gp-af-note { margin:0; color:#a3b2c6; font:600 11px/1.3 Inter,system-ui,sans-serif; } ' +
       // The option rows transition their surface, so reduced motion turns that
       // off as well. Stated HERE and not at the end of the block on purpose: the
       // suite reads the LAST `.gp-strat-radio { … }` rule to prove the icon + body
