@@ -11187,6 +11187,15 @@ function _scanTripTemps(dayArr, draft) {
       // forgets it: it is what tells "a row this press may replace" apart from
       // "a row the user ticked themselves".
       var lPrevPicks = _getPackPicks();
+      // APPLYING A LIST LIFTS THE REMOVALS (user report 2026-12-01: "if I apply
+      // recommendations → clear all gear checklist and apply recommendations
+      // again, I get only some rows shown"). Remove-all records every row it
+      // emptied in `PACK_EXCLUDED_KEY` so the engine cannot re-derive them, and
+      // this press never lifted those records — so the list it applied was
+      // filtered back out by its own removal history on the very next paint,
+      // while the category tabs (read from the checklist) still counted 19.
+      // Applying a list IS the user re-stating the list, so the removals go.
+      try { _gearRemove(PACK_EXCLUDED_KEY); _packExcludedCache = { raw: null, value: null }; } catch (_) {}
       // 1. The previous list's rows go back to being the user's rows: unpacked,
       //    with no pick and no placeholder. An unowned pick has no closet twin —
       //    its ghost is the only thing that drew it — so dropping that ghost IS

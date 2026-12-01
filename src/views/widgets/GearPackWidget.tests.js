@@ -5639,6 +5639,43 @@ async function runTests() {
     t.assert(ownHtml.slice(ownAt, ownAt + 900).indexOf('gp-badge-rec') !== -1,
       'and that row wears the ✨ the list gave it');
 
+    // 4. APPLYING AFTER A REMOVE-ALL DRAWS THE LIST (user report 2026-12-01:
+    // "if I apply recommendations -> clear all gear checklist and apply
+    // recommendations again, only some rows are shown"). Remove all items
+    // records every row it emptied in `td_gear_pack_excluded` so the engine
+    // cannot re-derive them — the press has to lift those records, or the list
+    // it applies is filtered out by its own removal history while the category
+    // tabs still count it.
+    const sbReset = buildSandbox({
+      gear: [],
+      storage: Object.assign({}, TRIP_WEATHER, {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({}),
+        // …what Remove all items leaves behind for an empty closet: every
+        // recommendation the list had drawn, remembered as removed.
+        'td_gear_pack_excluded': JSON.stringify({
+          'water filter': true, 'headlamp': true, 'first aid kit': true,
+          'map & compass': true, 'multi-tool': true, 'sunscreen': true
+        }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+      }),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbReset.sandbox);
+    const slotReset = buildMockSlot();
+    sbReset.sandbox.window.mountGearPackWidget(slotReset);
+    const drawnRecs = (html) => (String(html).match(/data-gp-missing="/g) || []).length;
+    const beforeRecs = drawnRecs(slotReset._innerHTML);
+    slotReset._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => 'recommended' } : null) },
+    });
+    const resetExcluded = JSON.parse(sbReset.storage['td_gear_pack_excluded'] || '{}');
+    t.assert(Object.keys(resetExcluded).length === 0,
+      'the press lifts the removals it replaces (excluded: ' + JSON.stringify(resetExcluded) + ')');
+    t.assert(drawnRecs(slotReset._innerHTML) > beforeRecs,
+      'and the recommendations it names are drawn again (' + beforeRecs + ' → '
+      + drawnRecs(slotReset._innerHTML) + ')');
+
     // 3. THE OTHER LIST REPLACES THIS ONE: the rows the previous autofill wrote
     // stop being picks (and stay unpacked), the new list's are recorded.
     const ulPicks = Object.keys(picks());
