@@ -1998,13 +1998,15 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       var applied = 'manual';
       try { applied = _gearMode(); } catch (_) { applied = mode; }
       var off = mode === 'manual';
-      var lbl = off ? _tGp('widget.gearpack.autofill.cta', 'Autofill')
+      // The VISIBLE label is one word in every mode (user request 2026-12-01:
+      // "should only say AUTO-FILL -> or similar"); which list a press applies is
+      // stated by the accessible name, not printed a second time on the plate.
+      var lbl = _tGp('widget.gearpack.autofill.cta', 'Autofill');
+      var aria = off
+        ? _tGp('widget.gearpack.autofill.ctaMenuHint', 'Autofill \u2014 opens the pack list menu')
         : (mode === 'ultralight'
           ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
           : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)'));
-      var aria = off
-        ? _tGp('widget.gearpack.autofill.ctaMenuHint', 'Autofill \u2014 opens the pack list menu')
-        : lbl;
       var lblEl = (btn.querySelector) ? btn.querySelector('.gp-autofill-btn-lbl') : null;
       if (lblEl) lblEl.textContent = lbl;
       btn.setAttribute('aria-label', aria);
@@ -8730,16 +8732,16 @@ function mountGearPackWidget(slotEl, props) {
         + '<span class="gp-strat-switch-track" aria-hidden="true"><span class="gp-strat-switch-knob"></span></span>'
         + '</button>';
     };
-    // THE CTA NAMES THE LIST IT WILL FILL (user request 2026-11-29: "if the
-    // recommendation option is selected we need to say Autofill (recommendations)
-    // … or if manual the autofill becomes gray"). "Autofill" beside three
-    // selectable lists said nothing about which one the press would apply, and
-    // Manual has nothing to fill at all — so it states the list, and in Manual it
-    // greys out instead of promising a list it will not choose.
-    // …and it names the STAGED pick when one is waiting: the press applies
-    // `_gpStagedStrategy || currentStrategy`, so a render that read only the
-    // applied mode would name a list the button is not about to use the moment a
-    // tick re-mounts the card mid-choice.
+    // THE CTA IS ONE WORD AND A CHEVRON (user request 2026-12-01: "should only
+    // say AUTO-FILL -> or similar"). It used to print the list it would fill
+    // ("Autofill (recommendations)"), the widest string in the row and a second
+    // copy of a state the menu's checked radio already shows. The list is named
+    // in the ACCESSIBLE name instead (`afCtaAria`), and the chevron says the
+    // control leads somewhere — a menu in Manual, an apply otherwise.
+    // The list the accessible name states is the STAGED pick when one is
+    // waiting: the press applies `_gpStagedStrategy || currentStrategy`, so a
+    // render that read only the applied mode would name a list the button is not
+    // about to use the moment a tick re-mounts the card mid-choice.
     var afTargetMode = _gpStagedStrategy || currentStrategy;
     // Manual ALREADY applied has no list to fill. Manual merely STAGED is an
     // apply like any other — the press drops back to the user's own checklist —
@@ -8757,14 +8759,12 @@ function mountGearPackWidget(slotEl, props) {
     // options, so with Manual applied and nothing staged the switch still has a
     // list to name: the one last recorded for it, else the engine default.
     var afRuleMode = _gpListMode(afTargetMode) || _gpListMode(afPrefs.mode) || 'recommended';
-    var afCtaLbl = afCtaOff
-      ? _tGp('widget.gearpack.autofill.cta', 'Autofill')
+    var afCtaLbl = _tGp('widget.gearpack.autofill.cta', 'Autofill');
+    var afCtaAria = afCtaOff
+      ? _tGp('widget.gearpack.autofill.ctaMenuHint', 'Autofill \u2014 opens the pack list menu')
       : (afTargetMode === 'ultralight'
         ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
         : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)'));
-    var afCtaAria = afCtaOff
-      ? _tGp('widget.gearpack.autofill.ctaMenuHint', 'Autofill \u2014 opens the pack list menu')
-      : afCtaLbl;
     var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1 gp-pc-row1--combined">' +
       '<div class="gp-pc-actions">'
@@ -8774,7 +8774,7 @@ function mountGearPackWidget(slotEl, props) {
       + ' aria-label="' + _esc(afCtaAria) + '" title="' + _esc(afCtaAria) + '">'
       + _gpModalIcon('svgLayers', 'gp-autofill-btn-ico')
       + '<span class="gp-autofill-btn-lbl">' + _esc(afCtaLbl) + '</span>'
-      + (afCtaOff ? '<span class="gp-autofill-btn-go" aria-hidden="true">\u203A</span>' : '')
+      + '<span class="gp-autofill-btn-go" aria-hidden="true">\u203A</span>'
       + '</button>'
       + '<div class="gp-plan-opts">'
       + _gpStratHintHtml()
@@ -9531,10 +9531,10 @@ function mountGearPackWidget(slotEl, props) {
         //
         // …AND THE MENU CLOSES ON THE PICK (user request 2026-11-30: "when
         // tapping manual/recommend/ultralight hide the popover"). The open menu
-        // was the comparison surface; once one is chosen, the Rellenar button
-        // right beside the trigger names that list ("Autofill (recommendations)"),
-        // so the choice stays legible with the menu gone — and the menu no longer
-        // hides the thing it just changed.
+        // was the comparison surface; once one is chosen the Rellenar button
+        // beside the trigger APPLIES that list on its next press (its accessible
+        // name says which), so the choice stays legible with the menu gone — and
+        // the menu no longer hides the thing it just changed.
         _gpStagedStrategy = stratKey;
         // …and the pick OUTLIVES this mount (user report 2026-11-30: "the
         // selected option is not persisted").
