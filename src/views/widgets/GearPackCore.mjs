@@ -5201,14 +5201,15 @@ function _scanTripTemps(dayArr, draft) {
    * `GearKit.pickLayerItem` ranks the candidates. A second answer here would
    * be the very drift this function exists to prevent.
    */
-  function _ownedRowForSlot(category, slotCls, plan, mode) {
+  function _ownedRowForSlot(category, slotCls, plan, mode, slotLayer, slotRequired) {
     var gk = _gk();
-    if (!gk || typeof gk.matchForBandActivity !== 'function') return null;
+    if (!gk || typeof gk.matchAxes !== 'function') return null;
     var items = [];
     try { items = _getOwnedClosetItems() || []; } catch (_) { return null; }
     if (!items.length) return null;
     var wantedCat = _catKey(category);
-    var cands = [];
+    var hits = [];
+    var reuse = [];
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (!it) continue;
@@ -5217,17 +5218,24 @@ function _scanTripTemps(dayArr, draft) {
       // `_satisfiesLayer` already carries those two category exceptions.
       if (slotCls !== 'carry' && slotCls !== 'phone'
           && _catKey(_catOfItem(it)) !== wantedCat) continue;
-      try {
-        if (!gk.matchForBandActivity(it, plan.bandKey, plan.actKey)) continue;
-      } catch (_) { continue; }
-      cands.push(it);
+      var ax = null;
+      try { ax = gk.matchAxes(it, plan.bandKey, plan.actKey); } catch (_) { ax = null; }
+      if (ax && ax.covers) { hits.push(it); continue; }
+      // THE DASHED CHIP IS A ROW TOO. The simulator answers a REQUIRED layer
+      // with the user's own item rated for the SAME band and another activity —
+      // its reuse pick, drawn dashed with the ⚠️ — and only falls through to
+      // the catalogue when the closet has neither. The pack stopped at the
+      // in-band hit, so the same slot came out as the catalogue buy while the
+      // simulator named the gear the user owns (user direction 2026-12-01:
+      // "match reuse, live simulator and real, having the same conditions
+      // should match what gear items are added, always!").
+      if (slotRequired && ax && ax.temp && !ax.act) reuse.push(it);
     }
-    if (!cands.length) return null;
-    if (typeof gk.pickLayerItem === 'function') {
-      var picked = gk.pickLayerItem(cands, mode);
-      if (picked) return picked;
-    }
-    return cands[0];
+    var pool = hits.length ? hits : reuse;
+    if (!pool.length) return null;
+    var picked = null;
+    if (typeof gk.pickLayerItem === 'function') picked = gk.pickLayerItem(pool, mode);
+    return { item: picked || pool[0], reuse: hits.length === 0 };
   }
 
   function strategyPickRows(mode, wxCtx, draft) {
@@ -5312,16 +5320,28 @@ function _scanTripTemps(dayArr, draft) {
       var pSlot = pLayerCls || (String(layerCat[layerKey] || '') + '::' + String(pick.layer || ''));
       if (seenSlot[pSlot]) continue;
       // …AND THE ANSWER IS THE SIMULATOR'S: the user's own item for this slot
-      // when the closet has one that fits the band and activity, else the
-      // catalogue row. See `_ownedRowForSlot`.
-      var ownedRow = _ownedRowForSlot(layerCat[layerKey], pLayerCls, plan, mode);
-      var ownedName = ownedRow ? String(ownedRow.name || ownedRow.item || '') : '';
+      // — in band first, then the simulator's off-activity reuse for a required
+      // layer — else the catalogue row. See `_ownedRowForSlot`.
+      var slotCatKey = layerCat[layerKey] || '';
+      var slotReq = false;
+      try {
+        var slotPlan = plan.categories[slotCatKey] || null;
+        // The plan's `required` is the requirement SPEC (`{ req, anyOf, … }`),
+        // not a bare list — reading it as an array silently answered "not
+        // required" for every layer, so no reuse could ever be admitted.
+        var slotReqList = slotPlan ? slotPlan.required : null;
+        if (slotReqList && !Array.isArray(slotReqList)) slotReqList = slotReqList.req || [];
+        slotReq = Array.isArray(slotReqList) && slotReqList.indexOf(pick.layer) !== -1;
+      } catch (_) { slotReq = false; }
+      var ownedRow = _ownedRowForSlot(slotCatKey, pLayerCls, plan, mode, pick.layer, slotReq);
+      var ownedIt = ownedRow ? ownedRow.item : null;
+      var ownedName = ownedIt ? String(ownedIt.name || ownedIt.item || '') : '';
       if (ownedName && seen[ownedName]) continue;
       seenSlot[pSlot] = true;
       seen[ownedName || pnm] = true;
       var rowWt = _parseGrams(pick.wt);
-      if (ownedRow) {
-        var ownedWt = ownedRow.wt != null ? ownedRow.wt : ownedRow.weight;
+      if (ownedIt) {
+        var ownedWt = ownedIt.wt != null ? ownedIt.wt : ownedIt.weight;
         if (ownedWt != null && ownedWt !== '') rowWt = _parseGrams(ownedWt);
       }
       rows.push({
@@ -5340,8 +5360,12 @@ function _scanTripTemps(dayArr, draft) {
         // The ✨ vocabulary (`_wearsRecMark`), not a third word: a pick the
         // engine flags as the recommendation keeps RECOMMENDED, and one it
         // chose only for being the lightest is the list's OPTIONAL tier.
-        tier: (ownedRow || pick.recommended === true) ? 'recommended' : 'optional',
-        owned: !!ownedRow
+        tier: (ownedIt || pick.recommended === true) ? 'recommended' : 'optional',
+        // The simulator's reuse is a pick that may underperform, so the row is
+        // marked: the ⚠️ the card paints is read from this (`gearPackRowFit`
+        // re-derives the axes from the item the row names).
+        reuse: !!(ownedRow && ownedRow.reuse),
+        owned: !!ownedIt
       });
     }
     return rows;

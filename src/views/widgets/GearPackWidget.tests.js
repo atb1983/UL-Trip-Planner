@@ -5859,6 +5859,49 @@ async function runTests() {
     t.assert(names.indexOf('Down Jacket') === -1
       && names.indexOf('Fleece / Grid Jacket') === -1,
       'so neither catalogue puffy is listed beside it (got ' + JSON.stringify(names) + ')');
+
+    // THE DASHED CHIP TOO: the same band, another activity. The simulator
+    // answers a required layer with the user's own HIKING puffy on a RUNNING
+    // trip — drawn dashed, badged ⚠️ — and the pack listed the catalogue buy
+    // for that slot instead (user direction 2026-12-01: "match reuse, live
+    // simulator and real, having the same conditions should match what gear
+    // items are added, always!").
+    const sbr = buildSandbox({
+      storage: {
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0,
+        }),
+        // The shell IS a required layer at 3–4 °C for a run, so this is the
+        // simulator's reuse answer: the band fits, the activity does not.
+        'td_gear_closet': JSON.stringify([
+          { name: 'My Hiking Shell', category: 'Clothing', weight: 300,
+            temp: ['range2_5', 'range5_8'], act: ['hiking'] },
+        ]),
+      },
+      gear: [{ name: 'My Hiking Shell', category: 'Clothing', weight: 300 }],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbr.sandbox);
+    sbr.sandbox.window.mountGearPackWidget(buildMockSlot());
+    // The slot rule itself, against the engine's own plan for 3-4 C, running:
+    // the shell is a REQUIRED layer, this item covers the band and not the
+    // activity, so the simulator draws it dashed and the slot must take it
+    // rather than the catalogue's "Insulated Running Jacket".
+    const planR = sbr.sandbox.GearKit.strategyPlan('recommended', {
+      tempLow: 3, tempHigh: 4, activity: 'running', shape: 'day',
+    });
+    const reuseRow = sbr.sandbox._ownedRowForSlot('Clothing', 'shell', planR,
+      'recommended', 'shell', true);
+    t.assert(reuseRow && reuseRow.item && reuseRow.item.name === 'My Hiking Shell'
+      && reuseRow.reuse === true,
+      'a required layer takes the user\'s off-activity item, marked risky (got '
+        + JSON.stringify(reuseRow && { name: reuseRow.item && reuseRow.item.name, reuse: reuseRow.reuse }) + ')');
+    // ...AND ONLY A REQUIRED LAYER: an optional column is inventory, not advice
+    // (the simulator gates its reuse on the requirement scope).
+    const optionalRow = sbr.sandbox._ownedRowForSlot('Clothing', 'shell', planR,
+      'recommended', 'shell', false);
+    t.assert(optionalRow === null,
+      'an optional layer stays inventory - no reuse pick (got '
+        + JSON.stringify(optionalRow && optionalRow.item && optionalRow.item.name) + ')');
   });
 
   await tester.group('autofill on trip creation is a segmented control: off, recommendations, ultralight', (t) => {
