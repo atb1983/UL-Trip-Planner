@@ -8754,16 +8754,20 @@ function mountGearPackWidget(slotEl, props) {
       var w = stratWts && stratWts[mode];
       if (!w) return '';
       var carried = _fmtWt(w.carryG);
-      var cons = _fmtWt(w.consumG);
-      // EACH LIST STATES ITS OWN WEIGHT (user request 2026-11-29: "don't mention
-      // the gear closet's total kg, it is not relevant"). The badge used to be a
-      // DELTA against the pack currently on screen — "{delta} lighter than your
-      // pack" — which made a row that offers a list answer a question about the
-      // reader's closet, and against an empty, partial or unconfirmed pack it was
-      // a comparison with something nobody had built. The figure the row exists
-      // to state is what choosing it puts on your back, with its consumables
-      // beside it; the plan-to-plan line below (Ultralight vs Recommendations)
-      // stays, because those are two complete lists.
+      // EACH LIST STATES ITS OWN GEAR WEIGHT (user request 2026-11-29: "don't
+      // mention the gear closet's total kg, it is not relevant"). The badge used
+      // to be a DELTA against the pack currently on screen — "{delta} lighter
+      // than your pack" — which made a row that offers a list answer a question
+      // about the reader's closet, and against an empty, partial or unconfirmed
+      // pack it was a comparison with something nobody had built.
+      //
+      // NO CONSUMABLES LINE (user request 2026-12-01: "don't mention here
+      // hydration and nutrition consumables items"). The row offers GEAR rows;
+      // the food and water the trip eats are the Hydration & Nutrition plan's
+      // figures, and quoting them beside a gear list read as if choosing the list
+      // chose them too. The plan-to-plan line below (Ultralight vs
+      // Recommendations) stays: those are two complete gear lists, and the
+      // difference between them is what the row is asking the reader to weigh.
       // ITEMS + WEIGHT IN ONE LINE (user request 2026-12-01: "with some brief
       // info about the weight and items added"). `items` is the engine's own
       // count — one pick per (category, layer), the same cardinality the plan
@@ -8777,16 +8781,15 @@ function mountGearPackWidget(slotEl, props) {
           '{n} items \u00b7 \u2248 {wt} carried', { n: String(w.items), wt: carried })
         : _tGpFormat('widget.gearpack.strategy.netCarried',
           '\u2248 {wt} carried', { wt: carried });
-      var rest = _tGpFormat('widget.gearpack.strategy.weightConsLine',
-        '{cons} consumables', { cons: cons });
+      var rest = '';
       if (mode === 'ultralight' && stratWts.recommended &&
           stratWts.recommended.carryG > w.carryG) {
-        rest += _tGpFormat('widget.gearpack.strategy.lighterLine',
-          ' \u00b7 {delta} lighter than Recommendations',
+        rest = _tGpFormat('widget.gearpack.strategy.lighterLine',
+          '{delta} lighter than Recommendations',
           { delta: _fmtWt(stratWts.recommended.carryG - w.carryG) });
       }
       return '<span class="' + pre + '-net">' + _esc(net) + '</span>'
-        + '<span class="' + pre + '-wt-rest">' + _esc(rest) + '</span>';
+        + (rest ? '<span class="' + pre + '-wt-rest">' + _esc(rest) + '</span>' : '');
     };
     // NO PHASE LOCK ON THE STRATEGY (user request 2026-11-30: "dont lock this
     // anymore"). The chip and the Autofill CTA used to go disabled the moment a

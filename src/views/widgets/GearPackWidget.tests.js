@@ -11528,8 +11528,11 @@ async function runTests() {
       'an armed trip presses the list it will start on');
     t.assert(/data-gp-autofill-seg="off"[^>]*aria-pressed="false"/.test(onHtml),
       'and leaves OFF unpressed');
-    // The sheet prints each list's weight on its OWN two lines and does not
-    // repeat the item count the CTA already states (user report 2026-12-01).
+    // The sheet prints each list's GEAR weight and does not repeat the item
+    // count the CTA already states (user report 2026-12-01) — and it does not
+    // quote the Hydration & Nutrition plan's consumables beside a gear list
+    // (user request 2026-12-01: "don't mention here hydration and nutrition
+    // consumables items"): what the row offers is gear rows.
     const sbWt = buildSandbox({ storage: { 'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', nights: 1, durationDays: 2, activity: 'Hike' }) } });
     sbWt.sandbox.window.__tdWeatherService = {
       getWeatherData: function () {
@@ -11544,9 +11547,12 @@ async function runTests() {
     const sheet = (/<div[^>]*id="gp-af-pop"[^>]*>[\s\S]*?<\/div>/.exec(wtHtml) || [''])[0];
     t.assert(/Add (?:\d+ )?recommended gear rows/.test(sheet),
       'the sheet names the row count it will add (got ' + sheet + ')');
-    t.assert(/class="gp-af-net"[^>]*>≈ [\d.]+ (?:kg|g) carried/.test(sheet)
-      && /class="gp-af-wt-rest"[^>]*>[\d.]+ (?:kg|g) consumables/.test(sheet),
-      'and states carried + consumables, each on its own line (got ' + sheet + ')');
+    t.assert(/class="gp-af-net"[^>]*>≈ [\d.]+ (?:kg|g) carried/.test(sheet),
+      'and states the gear weight the list carries (got ' + sheet + ')');
+    t.assert(sheet.indexOf('consumables') === -1,
+      'and never quotes the plan\'s consumables beside it (got ' + sheet + ')');
+    t.assert(/class="gp-af-wt-rest"[^>]*>[\d.]+ (?:kg|g) lighter than Recommendations/.test(sheet),
+      'the two lists are still compared gear-to-gear, on its own line (got ' + sheet + ')');
     t.assert(sheet.indexOf('items ·') === -1,
       'without repeating the item count the CTA already states');
     t.assert(sheet.indexOf('lighter than Recommendations') !== -1,
