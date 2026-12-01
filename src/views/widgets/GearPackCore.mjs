@@ -5239,19 +5239,40 @@ function _scanTripTemps(dayArr, draft) {
     };
     var seen = {};
     var rows = [];
+    // ONE LIST ANSWERS A SLOT ONCE — the SLOT is the layer class the pack draws
+    // a row for, not the engine's finer (category, layer) key.
+    //
+    // The engine splits one worn slot into several layer names — `active` and
+    // `wind` both render under "Active Layer", `bottom` and `bottomUL` under
+    // "Bottoms" — so keying the dedupe on `k + '::' + layer` still returned
+    // TWO picks for one slot whenever the closet offered both (Merino Base Layer
+    // + Windshirt, Insulated Pants + UL Insulated Pants, Trail Running Shoes +
+    // UL Storm Boots), and the autofill press wrote both (user report
+    // 2026-12-01, against an EMPTY checklist: "in the live simulator it is
+    // correct … still happening").
+    //
+    // The engine ranks the alternatives within a layer class, so the FIRST pick
+    // for a slot is the one the simulator draws and the rest are the candidates
+    // it weighed. Keeping them all is what made the sheet's count, the drawn
+    // rows and the rows the press wrote three different numbers.
+    var seenSlot = {};
     for (var li = 0; li < layerOrder.length; li++) {
       var layerKey = layerOrder[li];
       var pick = pickFor(byLayer[layerKey]);
       if (!pick) continue;
       var pnm = String(pick.name || '');
       if (!pnm || seen[pnm]) continue;
+      var pLayerCls = ((SUG_LAYER_MAP[pick.layer] || {}).cls) || '';
+      var pSlot = pLayerCls || (String(layerCat[layerKey] || '') + '::' + String(pick.layer || ''));
+      if (seenSlot[pSlot]) continue;
+      seenSlot[pSlot] = true;
       seen[pnm] = true;
       rows.push({
         name: pnm,
         // The category the pick was suggested under, which is the row's home.
         cat: layerCat[layerKey] || '',
         layer: pick.layer || '',
-        layerCls: ((SUG_LAYER_MAP[pick.layer] || {}).cls) || '',
+        layerCls: pLayerCls,
         wt: _parseGrams(pick.wt),
         must: pick.must === true || pick.required === true,
         // The ✨ vocabulary (`_wearsRecMark`), not a third word: a pick the
@@ -11255,12 +11276,39 @@ function _scanTripTemps(dayArr, draft) {
       //    unpacked by an autofill — it is not a recommendation row any more,
       //    it is the user's decision, and the press leaves it exactly as it is.
       var lSeen = {};
+      // ONE LIST ANSWERS A LAYER ONCE (user report 2026-12-01, against an
+      // EMPTY checklist: "in the live simulator it is correct … what happened
+      // to 1 source of truth?" — the sheet promised 19 rows and the pack drew
+      // TWO in every layer their closet fills twice: Merino Base Layer +
+      // Windshirt, Insulated Pants + UL Insulated Pants, Thermal Gloves +
+      // Warm Gloves, Insulated Running Jacket + UL Windbreaker, Trail Running
+      // Shoes + UL Storm Boots, Down Jacket + Fleece).
+      //
+      // A layer is ONE slot on a pack — the live simulator draws one row for
+      // it — so a list that names two candidates for the same layer has
+      // answered that slot twice, and the second answer is not a second row.
+      // The engine's own pick is the first, which is the order `strategyPlan`
+      // ranks the alternatives in. The row count then equals the count the
+      // button and the sheet quote, which is why the press and its own promise
+      // could disagree by six rows.
+      var lUsedLayers = {};
       for (var lj = 0; lj < lNames.length; lj++) {
         var lName = lNames[lj];
         if (!lName) continue;
         var lKey = _checklistKeyFor(state, lName);
         var lNorm = _normGearName(lName);
         var lMetaRow = lMeta[lName] || lMeta[lNorm] || {};
+        var lLayerCls = String(lMetaRow.layer || '');
+        if (!lLayerCls) {
+          try {
+            var lLayerObj = _layer({ name: lName, category: lMetaRow.category });
+            lLayerCls = String((lLayerObj && lLayerObj.cls) || '');
+          } catch (_) { lLayerCls = ''; }
+        }
+        if (lLayerCls) {
+          if (lUsedLayers[lLayerCls]) continue;   // this slot is already answered
+          lUsedLayers[lLayerCls] = true;
+        }
         // A ROW THAT IS ALREADY ON THE LIST IS NOT TOUCHED — not its tick, not
         // its weight, not its Counts-As. The press adds what is missing and
         // states the list; a tick on a row it names is the user's decision (they

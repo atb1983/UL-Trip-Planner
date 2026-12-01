@@ -5494,6 +5494,24 @@ async function runTests() {
     // it — the reported pack. The press must still replace the previous list,
     // because the replacement is the ENGINE's answer, not bookkeeping that may
     // not have travelled with the rows.
+    // A LIST THAT NAMES TWO CANDIDATES FOR ONE SLOT IS NOT TWO ROWS. The live
+    // simulator draws one row per layer, so the pack must too — this is the
+    // press's own promise ("Add 19 recommended gear rows") against the 25 rows
+    // the reported card drew.
+    const oneLayerBefore = Object.keys(checklist()).length;
+    sb.sandbox.gearPackChecklistMutation('listApply', {
+      names: ['Probe Pants Warm', 'Probe Pants Light'],
+      replaced: [],
+      ghostMeta: {
+        'Probe Pants Warm': { category: 'Clothing', layer: 'bottom', tier: 'recommended', owned: false },
+        'Probe Pants Light': { category: 'Clothing', layer: 'bottom', tier: 'optional', owned: false },
+      },
+    });
+    const oneLayerAfter = Object.keys(checklist()).length;
+    t.assert(oneLayerAfter - oneLayerBefore === 1,
+      'a list naming two candidates for one layer writes ONE row (wrote '
+        + (oneLayerAfter - oneLayerBefore) + ': ' + JSON.stringify(Object.keys(checklist())) + ')');
+
     press('recommended');
     t.assert(Object.keys(checklist()).length > 0, 'precondition: a list is on the checklist');
     delete sb.storage['td_gear_pack_picks'];
