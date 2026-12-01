@@ -3045,11 +3045,12 @@ async function runTests() {
     const sb = buildSandbox({
       storage: {
         'td_gear_pack_strategy': 'manual',
-        // The derived hydration rows (Water Carry / Food Rations / Electrolytes)
-        // are the ONE thing that puts rows on a manual list whose checklist is
-        // empty, and they are plan rows rather than checklist entries. The
-        // planner's MANUAL pack-sync mode states exactly "the user owns the
-        // list", which is the reported state, so the fixture asks for it.
+        // An EMPTY list, for real: the plan's derived rows (Water Carry /
+        // Electrolytes / meals) are drawn on a manual pack too now (user request
+        // 2026-12-01: "even in manual the hydration and nutrition section should
+        // be shown"), so the only way to a list with no rows is no plan — the
+        // plugin off.
+        'plugin_hydrationNutrition': 'false',
         'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
@@ -3176,6 +3177,9 @@ async function runTests() {
     const sbEmpty = buildSandbox({
       storage: {
         'td_gear_pack_strategy': 'manual',
+        // No plan → no derived rows → a genuinely empty list (MANUAL pack-sync
+        // no longer hides them; see the group above).
+        'plugin_hydrationNutrition': 'false',
         'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6 }),
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }),
@@ -5243,6 +5247,9 @@ async function runTests() {
       packedItems: { Tent: true, 'Stove + Pot': true },
       storage: Object.assign({
         'td_gear_pack_strategy': 'manual',
+        // The plan's rows would be drawn on this manual pack too; the subject here
+        // is the checklist plus its ghost, so the plan is switched off.
+        'plugin_hydrationNutrition': 'false',
         'htfp_pack_mode': 'MANUAL',
         'td_gear_packed_missing': JSON.stringify({ 'Stove + Pot': { wt: 300 } }),
       }, TRIP_WEATHER),
@@ -14198,6 +14205,7 @@ async function runTests() {
       noLastApiResult: true,
       storage: {
         'plugin_weather': 'false',
+        'plugin_hydrationNutrition': 'false',
         'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': '{"origin":"Sierra"}',
         'td_active_trip_confirm_state': JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }),
@@ -15998,6 +16006,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       // screen — they are simply not this fixture's subject.
       storage: {
         'plugin_weather': 'false',
+        'plugin_hydrationNutrition': 'false',
         'htfp_pack_mode': 'MANUAL',
         'td_gear_checklist': JSON.stringify({ 'Tent': true, 'Quilt': false }),
       },
@@ -16034,7 +16043,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const sbNoPair = buildSandbox({
       gear: [],
       noLastApiResult: true,
-      storage: { 'plugin_weather': 'false', 'htfp_pack_mode': 'MANUAL' },
+      storage: { 'plugin_weather': 'false', 'plugin_hydrationNutrition': 'false', 'htfp_pack_mode': 'MANUAL' },
     });
     vm.runInContext(stripEsm(mjsSrc), sbNoPair.sandbox);
     const noPairSlot = buildMockSlot();
@@ -18040,56 +18049,51 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
   });
 
   await tester.group('Hydration & Nutrition sync: MANUAL pack sync never auto-adds the plan rows', (t) => {
-    // User request: "if htfp-pack-sync is manual, do not add automatically the
-    // nutrition or hydration to the gear pack". The hydration planner's chip
-    // (HydrationTrackerFullWidget, .htfp-pack-sync) owns `htfp_pack_mode`:
-    //   AUTO   — the plan owns the rows; the pack lists them (as before).
-    //   MANUAL — the user owns the list, so a derived row appears only once it
-    //            is IN the checklist, which is exactly what the planner's
-    //            "Add to gear checklist" writes. Presence, not packed state:
-    //            the planner writes added rows unpacked (false).
-    function cookHtml(storage) {
+    // User request 2026-12-01: "even in manual the hydration and nutrition
+    // section should be shown". The planner's chip (HydrationTrackerFullWidget,
+    // .htfp-pack-sync) owns `htfp_pack_mode`, and it says who WRITES the
+    // checklist — the planner's own sync — never whether the pack may READ the
+    // plan. This mount derives the rows and writes nothing, so a MANUAL pack
+    // shows the same section as an AUTO one and its checklist stays untouched.
+    const boot = (storage) => {
       const sb = buildSandbox({ storage: storage });
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       const slot = buildMockSlot();
       sb.sandbox.window.mountGearPackWidget(slot);
-      return slot._innerHTML;
-    }
+      return { sb, html: String(slot._innerHTML) };
+    };
+    const bandOf = (html) => {
+      const at = html.indexOf('data-gp-sub-plan="1"');
+      return at === -1 ? '' : html.slice(at);
+    };
+    const namesPlanRows = (html) => {
+      const band = bandOf(html);
+      return /data-gp-item="Water Carry/.test(band) && /data-gp-item="Electrolyte Tabs/.test(band);
+    };
 
-    const autoHtml = cookHtml({ 'htfp_pack_mode': 'AUTO' });
-    t.assert(autoHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && autoHtml.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
-      'AUTO: the plan rows are part of the pack list');
-    t.assert(autoHtml.indexOf('Food Rations') === -1,
+    const auto = boot({ 'htfp_pack_mode': 'AUTO' });
+    t.assert(namesPlanRows(auto.html),
+      'AUTO: the plan section carries its rows (band: ' + bandOf(auto.html).slice(0, 100) + ')');
+    t.assert(auto.html.indexOf('Food Rations') === -1,
       'AUTO: no aggregate food row — the plan\u2019s meals are its food');
 
-    const manualHtml = cookHtml({ 'htfp_pack_mode': 'MANUAL' });
-    t.assert(manualHtml.indexOf('Water Carry') === -1
-      && manualHtml.indexOf('Electrolyte Tabs') === -1
-      && manualHtml.indexOf('data-gp-derived-hydration') === -1,
-      'MANUAL (nothing added yet): the pack adds none of them (got '
-        + JSON.stringify((manualHtml.match(/data-gp-item="[^"]+"/g) || []).slice(0, 8)) + ')');
+    const manual = boot({ 'htfp_pack_mode': 'MANUAL' });
+    t.assert(manual.html.indexOf('data-gp-sub-plan="1"') !== -1,
+      'MANUAL: the Hydration & Nutrition section is shown too');
+    t.assert(namesPlanRows(manual.html),
+      'MANUAL: with the same rows the plan states (band: ' + bandOf(manual.html).slice(0, 100) + ')');
+    t.assert(manual.sb.storage['td_gear_checklist'] === undefined,
+      'MANUAL: drawing them writes no checklist entry (got ' + manual.sb.storage['td_gear_checklist'] + ')');
 
-    // The planner's explicit Add writes the rows as UNPACKED checklist entries
-    // — the pack must show them again from that moment on.
-    const addedHtml = cookHtml({
-      'htfp_pack_mode': 'MANUAL',
-      'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': false, 'Electrolyte Tabs x2': false }),
-    });
-    t.assert(addedHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && addedHtml.indexOf('data-gp-item="Electrolyte Tabs x2"') !== -1,
-      'MANUAL + explicit Add: the rows render (they are in the checklist, still unpacked)');
-    t.assert(addedHtml.indexOf('data-gp-derived-hydration') !== -1,
-      'MANUAL + explicit Add: they keep the shared derived-row marker/handling');
-
-    // One added row is not the others: the gate is per row, never all-or-none.
-    const partialHtml = cookHtml({
+    // …and a row the planner DID add reads packed/unpacked from the checklist,
+    // not from the drawing rule.
+    const added = boot({
       'htfp_pack_mode': 'MANUAL',
       'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': false }),
     });
-    t.assert(partialHtml.indexOf('data-gp-item="Water Carry 1.0L"') !== -1
-      && partialHtml.indexOf('Electrolyte Tabs') === -1,
-      'MANUAL: only the row the user actually added renders');
+    t.assert(namesPlanRows(added.html), 'MANUAL + explicit Add: both rows still render');
+    t.assert(added.html.indexOf('data-gp-derived-hydration') !== -1,
+      'MANUAL + explicit Add: they keep the shared derived-row marker/handling');
 
     // The key is read through its owner (GearPackCore), so a private copy of
     // the literal cannot creep back into either widget.
@@ -19169,15 +19173,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
     // ── State A: fully packed → ok pill, ✓ Packed badge, Edit Pack ──
     // plugin_weather off ⇒ manual strategy ⇒ no injected recommendation rows,
-    // and the planner's MANUAL hydration sync ⇒ no derived Water/Food/Electrolyte
-    // rows, so "everything packed" really is the packed state. Both are rows of
-    // the list when they ARE on screen; here the fixture is about the closet.
+    // and the plan OFF ⇒ no derived Water/Electrolyte/meal rows (pack-sync mode
+    // no longer hides them — see the MANUAL group), so "everything packed"
+    // really is the packed state. Both are rows of the list when they ARE on
+    // screen; here the fixture is about the closet.
     const sbPacked = buildSandbox({
       gear: FULL_CLOSET,
       storage: {
       // PR-GP-3: stated, not inherited from the default.
       'td_gear_pack_strategy': 'recommended',
         'plugin_weather': 'false',
+        'plugin_hydrationNutrition': 'false',
         'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
         'td_active_trip_confirm_state': liveState,
@@ -19270,6 +19276,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       // PR-GP-3: stated, not inherited from the default.
       'td_gear_pack_strategy': 'recommended',
         'plugin_weather': 'false',
+        'plugin_hydrationNutrition': 'false',
         'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
         'td_active_trip_confirm_state': liveState,
@@ -19298,6 +19305,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       // PR-GP-3: stated, not inherited from the default.
       'td_gear_pack_strategy': 'recommended',
         'plugin_weather': 'false',
+        'plugin_hydrationNutrition': 'false',
         'htfp_pack_mode': 'MANUAL',
         'td_shell_designer_draft': '{"origin":"Sierra","isOvernight":true}',
         'td_active_trip_confirm_state': liveState,
