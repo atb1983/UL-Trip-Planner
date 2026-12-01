@@ -104,7 +104,11 @@ test('the strategy popover PLACES itself, like the row popovers already do', () 
   // The "cut off" fix alone leaves a menu that renders downward into a panel
   // whose top strip has almost no room under it. The row popovers solve this
   // by measuring and flipping; the strategy popover had no such step at all.
-  const toggle = blockAfter(CODE, 'function _toggleStrategyPop(slotEl)');
+  //
+  // The placement moved into `_gpOpenPop` on 2026-12-01, when the Autofill CTA
+  // gained its own apply sheet and both menus needed the same measure-then-flip.
+  // The rule is unchanged; only its home is shared.
+  const toggle = blockAfter(CODE, 'function _gpOpenPop(slotEl, pop, trigger, focusSel)');
   assert.match(toggle, /_gpPopClipBox\(/,
     'the strategy popover never consults the clip box, so it cannot know it does not fit below');
   assert.match(toggle, /roomBelow/,
@@ -123,7 +127,8 @@ test('the menu is re-hidden and un-placed on close, not left lifted', () => {
   // that outlives the menu unless the close path clears them — a panel left
   // `overflow:visible` for the rest of the session, or a stale `bottom` that
   // survives into the next open.
-  const close = blockAfter(CODE, 'function _closeStrategyPop(slotEl, restoreFocus)');
+  // Shared by both menus since 2026-12-01 (see `_gpOpenPop` above).
+  const close = blockAfter(CODE, 'function _gpClosePop(slotEl, pop, trigger, restoreFocus)');
   assert.match(close, /style\.top\s*=\s*''/,
     'close does not clear the inline `top` the placement step wrote');
   assert.match(close, /style\.bottom\s*=\s*''/,
@@ -138,7 +143,7 @@ test('the placement is driven by the CLIP BOX, never the viewport', () => {
   // almost none inside the body. Measuring against the viewport is the mistake
   // the row popover's own comment records, and re-introducing it here would
   // make the menu open downward into the real clip again.
-  const toggle = blockAfter(CODE, 'function _toggleStrategyPop(slotEl)');
+  const toggle = blockAfter(CODE, 'function _gpOpenPop(slotEl, pop, trigger, focusSel)');
   assert.match(toggle, /clipRect\s*\?\s*clipRect\.bottom\s*:\s*window\.innerHeight/,
     'the strategy popover does not fall back to the clip box boundary');
   assert.doesNotMatch(toggle, /roomBelow\s*=\s*window\.innerHeight/,

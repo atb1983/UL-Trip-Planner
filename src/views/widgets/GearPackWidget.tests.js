@@ -10325,6 +10325,54 @@ async function runTests() {
       'the old "Apply manual list" wording is gone (got: ' + man + ')');
   });
 
+  await tester.group('the Autofill CTA opens an apply sheet of two CTAs and a cancel', (t) => {
+    // User request 2026-12-01: "in the autofill menu we only need 2 CTAS … and a
+    // cancel button or dismiss". The settings menu (the `⋯` beside it) keeps the
+    // switches and the clear; this sheet is the decision and nothing else.
+    const sb = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'manual',
+      'td_shell_designer_draft': '{"origin":"Sierra","tempLow":-2,"tempHigh":6}',
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const sheet = (/<div[^>]*id="gp-af-pop"[^>]*>[\s\S]*?<\/div>/.exec(html) || [''])[0];
+    t.assert(!!sheet && sheet.indexOf('hidden') !== -1,
+      'the sheet ships hidden and belongs to the CTA (got ' + sheet.slice(0, 80) + ')');
+    t.assert((sheet.match(/data-gp-af-apply=/g) || []).length === 2,
+      'two apply CTAs — one per list (got ' + sheet + ')');
+    t.assert(/data-gp-af-apply="recommended"[^>]*>[\s\S]{0,220}?Add (?:\d+ )?recommended gear rows/.test(sheet),
+      'the first says how many recommended rows it adds (got ' + sheet + ')');
+    t.assert(/data-gp-af-apply="ultralight"[^>]*>[\s\S]{0,220}?Add (?:\d+ )?ultralight gear rows/.test(sheet),
+      'the second says the same for ultralight (got ' + sheet + ')');
+    t.assert(sheet.indexOf('data-gp-af-cancel') !== -1 && sheet.indexOf('>Cancel<') !== -1,
+      'and a Cancel that decides nothing (got ' + sheet + ')');
+    t.assert(sheet.indexOf('data-gp-autofill-auto') === -1
+      && sheet.indexOf('data-gp-advice-show') === -1
+      && sheet.indexOf('data-gp-reset-checklist') === -1,
+      'and nothing else — the switches and the clear stay in the settings menu');
+    t.assert(sheet.indexOf('gp-af-opt-w') !== -1,
+      'each CTA carries the weight line under its name');
+    // The CTA opens it, and a press applies the list through the same confirmed
+    // path the settings menu's rows use.
+    const afPop = { hidden: true, querySelector: () => null, style: {} };
+    slot._els['#gp-af-pop'] = afPop;
+    slot._els['[data-gp-autofill]'] = { setAttribute() {}, focus() {} };
+    slot._card.fire('click', {
+      stopPropagation() {},
+      target: { closest: (sel) => (sel === '[data-gp-autofill]' ? { disabled: false } : null) },
+    });
+    t.assert(afPop.hidden === false, 'the CTA opens the sheet');
+    slot._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => 'ultralight' } : null) },
+    });
+    t.assert(sb.storage['td_gear_pack_strategy'] === 'ultralight',
+      'and a CTA press applies that list (got ' + sb.storage['td_gear_pack_strategy'] + ')');
+  });
+
   await tester.group('a retired stage key is cleared and applies nothing', (t) => {
     // `td_gp_staged_strategy` held a pick waiting for a second press. The menu's
     // rows apply now (2026-12-01), so the key is retired: a mount removes it
@@ -21099,21 +21147,26 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the press closes the menu it was made in');
 
     // MANUAL IS NOT A MENU ROW ANY MORE (user request 2026-11-30), so a manual
-    // press — the stale stage an older build could still hold — writes nothing
-    // and opens the menu instead of applying a list the menu cannot show.
+    // press — the stale stage an older build could still hold — writes nothing.
+    // The Autofill CTA then opens its OWN apply sheet (2026-12-01), not the
+    // settings menu this group is about.
     pop.hidden = true;
+    const afPop = { hidden: true, querySelector: () => null, style: {} };
+    slot._els['#gp-af-pop'] = afPop;
+    slot._els['[data-gp-autofill]'] = { setAttribute() {}, focus() {} };
     click(radio('manual'));
     click(act('data-gp-autofill'));
     t.assert(sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') === 'ultralight',
       'a manual press no longer writes the mode (got "'
         + sb.sandbox.window.localStorage.getItem('td_gear_pack_strategy') + '")');
-    t.assert(pop.hidden === false, 'it opens the list menu instead');
+    t.assert(afPop.hidden === false, 'the CTA opens its own apply sheet instead');
 
     // 4. …and the outside-click dismissal still works, which is what the
     //    reordering must NOT have broken.
     pop.hidden = false;
     click(node('gp-item', { 'data-gp-item': 'Tent' }, card));   // outside the popover
-    t.assert(pop.hidden === true, 'a click OUTSIDE the popover still closes it');
+    t.assert(pop.hidden === true && afPop.hidden === true,
+      'a click OUTSIDE the popover closes whichever menu was open');
 
     // 5. A click on the popover's own chrome (the header, a gap) is not an
     //    outside click and must not close it either.
