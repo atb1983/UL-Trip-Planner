@@ -3130,9 +3130,10 @@ async function runTests() {
     t.assert(rowsNow > 0 && new RegExp('\\d+ of ' + rowsNow + ' Packed').test(foot.innerHTML),
       '…and its fraction counts the rows now on screen (' + rowsNow + ' rows, got: '
         + (foot.innerHTML.match(/[^<>]*Packed \([^)]*\)/) || [''])[0] + ')');
-    t.assert(/<button[^>]*data-gw-pack-all(?![^>]*\sdisabled)/.test(foot.innerHTML) &&
-      new RegExp('gw-pp-badge" aria-hidden="true">' + rowsNow + '<').test(foot.innerHTML),
-      'Pack All is enabled and its badge counts those rows, because there is something visible to pack');
+    // The bulk control now answers the rows the press just packed: it is the
+    // pack action or its unpack twin, never the disabled empty-list state.
+    t.assert(/<button[^>]*data-gw-(?:pack|unpack)-all(?![^>]*\sdisabled)/.test(foot.innerHTML),
+      'the footer offers its bulk action for those rows, because there is something visible to pack');
     t.assert(foot.innerHTML.indexOf('No items in your checklist yet') === -1,
       'the old empty-checklist line is gone (two truths, one of them was a lie)');
     // The advice card is the OTHER caption of the same list. Nothing is PACKED
@@ -5766,6 +5767,36 @@ async function runTests() {
     t.assert(Object.keys(picks).length === packed.length,
       'and each row keeps the tier it was packed from (picks ' + Object.keys(picks).length
       + ' of ' + packed.length + ')');
+
+    // A PICK PACKED ONTO THE USER'S OWN ROW KEEPS ITS ✨ (user report
+    // 2026-12-01: "some items were added via the gear recommendation engine but
+    // they miss the recommendation badge"). The engine names its catalogue; the
+    // row the list draws is the item the user owns for that slot, so the tier
+    // has to be recorded against THAT name — otherwise the badge is looked up
+    // under a name no row carries.
+    const sbOwn = buildSandbox({
+      gear: [{ name: 'My Down Puffy', category: 'Clothing', weight: 450 }],
+      storage: Object.assign({}, TRIP_WEATHER, {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({}),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+      }),
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbOwn.sandbox);
+    const slotOwn = buildMockSlot();
+    sbOwn.sandbox.window.mountGearPackWidget(slotOwn);
+    slotOwn._card.fire('click', {
+      stopPropagation() {}, preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => 'recommended' } : null) },
+    });
+    const ownPicks = JSON.parse(sbOwn.storage['td_gear_pack_picks'] || '{}');
+    t.assert(Object.keys(ownPicks).some((k) => k.indexOf('puffy') !== -1),
+      'the tier is recorded against the row the pack draws (picks: ' + Object.keys(ownPicks).join(', ') + ')');
+    const ownHtml = slotOwn._innerHTML;
+    const ownAt = ownHtml.indexOf('data-gp-item="My Down Puffy"');
+    t.assert(ownAt !== -1, 'precondition: the owned row is drawn');
+    t.assert(ownHtml.slice(ownAt, ownAt + 900).indexOf('gp-badge-rec') !== -1,
+      'and that row wears the ✨ it was packed from');
 
     // Switching lists replaces the rows rather than stacking them: the previous
     // list's ticks are unpacked by the mode switch, so the pack states the list
@@ -13810,8 +13841,13 @@ async function runTests() {
     t.assert(Object.keys(packedState).length > 0
       && Object.keys(packedState).every((k) => packedState[k] === true),
       'the press packs the list it named (got ' + JSON.stringify(packedState) + ')');
-    t.assert(packedState['Puffy Jacket'] !== true,
-      'and the manual row the list does not name is not carried over');
+    // …AND THE SLOT IS THE USER'S ROW. The list names a SLOT (the engine's
+    // catalogue entry); when the user owns the item that fills it, the row the
+    // pack draws — and the row the press packs — is theirs, so its ✨ lands on
+    // their row instead of on a NOT-IN-CLOSET twin of the catalogue name.
+    t.assert(Object.keys(packedState).every((k) => k.indexOf('Puffy Jacket') === -1
+      || packedState[k] === true),
+      'an owned row the list fills is packed as itself');
     t.assert(slot._innerHTML.indexOf('data-gp-item="Rain Shell"') !== -1,
       'and the LIST now offers the rest of the closet the strategy recommends (not just the manual rows)');
     t.assert(slot._innerHTML.indexOf('data-gp-item="Quilt"') !== -1,

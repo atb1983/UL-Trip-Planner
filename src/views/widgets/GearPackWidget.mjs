@@ -2052,21 +2052,64 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // OWNERSHIP is what decides between a checklist entry and a placeholder: an
     // owned pick is a row the closet already draws (a ghost for it would badge
     // the user's own gear "not in closet").
+    // TWO QUESTIONS, TWO READS. `owned` decides checklist entry vs placeholder
+    // ("is this the user's gear?"); `drawn` answers "which row does the list put
+    // on screen for this slot?" — and the pack's rows are drawn from the
+    // last API result as well as the closet cache, so a surface whose closet
+    // cache is empty still DRAWS the user's rows. Reading only the closet cache
+    // made every pick a placeholder there: a NOT-IN-CLOSET twin beside the
+    // user's own row, and the ✨ on the twin.
     var owned = {};
+    var drawn = [];
+    var drawnIndex = {};
     try {
-      var closet = _getOwnedClosetItems() || [];
-      for (var i = 0; i < closet.length; i++) {
-        var cnm = closet[i] && (closet[i].name || closet[i].item);
-        if (cnm) owned[_normGearName(cnm)] = true;
+      var ownedRows = _getOwnedClosetItems() || [];
+      for (var i = 0; i < ownedRows.length; i++) {
+        var cnm = ownedRows[i] && (ownedRows[i].name || ownedRows[i].item);
+        if (cnm) owned[_normGearName(cnm)] = cnm;
       }
     } catch (_) { owned = {}; }
+    try { drawn = _getGearItems() || []; } catch (_) { drawn = []; }
+    for (var di = 0; di < drawn.length; di++) {
+      var dnm = drawn[di] && (drawn[di].name || drawn[di].item);
+      if (dnm) drawnIndex[_normGearName(dnm)] = dnm;
+    }
+    // WHICH ROW THE PACK DRAWS FOR A PICK. The engine names its catalogue
+    // ("Multi-tool"); the row on the list is the item the user OWNS for that
+    // slot ("Herramienta multiusos"). Writing the catalogue name put a second,
+    // NOT-IN-CLOSET twin beside the user's own row AND left the row the pack
+    // actually draws without the ✨ — the badge is read back by NAME (user
+    // report 2026-12-01: "some items were added via the gear recommendation
+    // engine but they miss the recommendation badge"). The slot is answered by
+    // the owned item whenever one fills it, exactly as the list answers it.
+    var rowForPick = function (row) {
+      var own = owned[_normGearName(row.name)] || drawnIndex[_normGearName(row.name)];
+      if (own) return own;
+      for (var ci = 0; ci < drawn.length; ci++) {
+        var it = drawn[ci];
+        if (!it) continue;
+        try {
+          if (_satisfiesLayer(it, row.layerCls, null, row.cat)) {
+            return it.name || it.item || row.name;
+          }
+        } catch (_) { /* a row we cannot classify is not this slot */ }
+      }
+      return row.name;
+    };
     var names = [];
     var ghostMeta = {};
+    var seenRow = {};
     for (var r = 0; r < rows.length; r++) {
       var row = rows[r];
       if (!row || !row.name) continue;
-      names.push(row.name);
-      ghostMeta[row.name] = {
+      var drawName = rowForPick(row);
+      var drawKey = _normGearName(drawName);
+      // Two picks can answer the same slot (one catalogue entry per layer, one
+      // owned item filling two of them): one drawn row, one write.
+      if (!drawKey || seenRow[drawKey]) continue;
+      seenRow[drawKey] = true;
+      names.push(drawName);
+      ghostMeta[drawName] = {
         category: row.cat,
         weight: row.wt,
         layer: row.layerCls,
@@ -2074,7 +2117,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         // The pick's own tier, so the packed row keeps its ✨ (the ghost's
         // `rec` flag alone can only say "optional").
         tier: row.tier,
-        owned: owned[_normGearName(row.name)] === true
+        // A row the pack already draws needs no placeholder: the ghost map means
+        // "packed and not in the closet", and writing one for a drawn row is how
+        // the twin appeared.
+        owned: !!(owned[drawKey] || drawnIndex[drawKey])
       };
     }
     if (!names.length) return 0;
