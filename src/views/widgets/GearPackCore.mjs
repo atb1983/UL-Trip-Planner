@@ -11189,6 +11189,23 @@ function _scanTripTemps(dayArr, draft) {
       //    with no pick and no placeholder. An unowned pick has no closet twin —
       //    its ghost is the only thing that drew it — so dropping that ghost IS
       //    the replacement.
+      //
+      //    AND `replaced` DOES NOT REST ON THAT RECORD ALONE.
+      //    `td_gear_pack_picks` is DEVICE-LOCAL while the checklist is the
+      //    TRIP's (it is saved with the draft and restored with it), so a pack
+      //    whose rows came back from the server, from another tab/device, or
+      //    from a build that wrote the checklist before picks existed holds the
+      //    list with no record of who wrote it. A press with nothing to replace
+      //    could only ADD, and applying Recommendations over an Ultralight pack
+      //    produced TWO rows per layer — Merino Base Layer + Windshirt,
+      //    Insulated Pants + UL Insulated Pants, Trail Running Shoes + UL Storm
+      //    Boots — the reported "duplicated subcategories that don't match the
+      //    gear optimizer … we should have 1 source of truth" (2026-12-01).
+      //    The press therefore also names the rows of the list it is replacing
+      //    (`_gpWriteStrategyList` derives them from the ENGINE for the mode the
+      //    pack was on, through the same ownership mapping), so the replacement
+      //    is the engine's answer and not bookkeeping that may not have
+      //    travelled with the rows.
       for (var li = 0; li < lReplaced.length; li++) {
         var rName = lReplaced[li];
         if (!rName) continue;

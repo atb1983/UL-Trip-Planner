@@ -5388,6 +5388,121 @@ async function runTests() {
       'and the row applied the list it names');
   });
 
+  await tester.group('an autofill press leaves ONE row per layer, and a second list replaces the first', (t) => {
+    // User report 2026-12-01: "I did apply the autofill → recommendations, and
+    // it is giving me this. duplicated subcategories that don't match the gear
+    // engine from the gear optimizer live simulator … what happened to 1 source
+    // of truth?" — with a pack holding Merino Base Layer + Windshirt, Insulated
+    // Pants + UL Insulated Pants, Trail Running Shoes + UL Storm Boots.
+    //
+    // Two rows in one layer is two LISTS' answers in one checklist: the press
+    // that applies a list must also take the previous list's rows away. The
+    // engine is the source of truth (`strategyPickRows` — one pick per layer),
+    // so the pack may never hold two rows that answer the same layer.
+    const closet = [
+      { name: 'Merino Base Layer', category: 'Clothing', weight: 150 },
+      { name: 'Windshirt', category: 'Clothing', weight: 56 },
+      { name: 'Insulated Pants', category: 'Clothing', weight: 280 },
+      { name: 'UL Insulated Pants', category: 'Clothing', weight: 170 },
+      { name: 'Thermal Gloves / Wind Mitts', category: 'Clothing', weight: 80 },
+      { name: 'Warm Gloves', category: 'Clothing', weight: 65 },
+      { name: 'Warm Beanie', category: 'Clothing', weight: 45 },
+      { name: 'Buff / Neck Gaiter', category: 'Clothing', weight: 35 },
+      { name: 'Insulated Running Jacket', category: 'Clothing', weight: 230 },
+      { name: 'UL Windbreaker', category: 'Clothing', weight: 85 },
+      { name: 'Trail Running Shoes', category: 'Clothing', weight: 520 },
+      { name: 'UL Storm Boots', category: 'Clothing', weight: 300 },
+      { name: 'Merino Wool Hiking Socks', category: 'Clothing', weight: 60 },
+      { name: 'Down Jacket', category: 'Clothing', weight: 450 },
+      { name: 'Fleece / Grid Jacket', category: 'Clothing', weight: 250 },
+      { name: 'Running Belt 1 L', category: 'Backpack', weight: 150 },
+      { name: 'Collapsible Bottle', category: 'Cook & Hydration', weight: 60 },
+      { name: 'Water Filter', category: 'Cook & Hydration', weight: 90 },
+      { name: 'First Aid Kit', category: 'Essentials', weight: 120 },
+      { name: 'Headlamp', category: 'Essentials', weight: 60 },
+      { name: 'Mobile Phone', category: 'Essentials', weight: 220 },
+      { name: 'Map & Compass', category: 'Essentials', weight: 85 },
+      { name: 'Multi-tool', category: 'Essentials', weight: 110 },
+      { name: 'Repair Kit / Tape', category: 'Essentials', weight: 45 },
+      { name: 'Sunscreen', category: 'Essentials', weight: 50 },
+    ];
+    const sb = buildSandbox({ gear: closet, storage: {
+      'td_gear_pack_strategy': 'manual',
+      'td_gear_checklist': JSON.stringify({}),
+      'td_gear_worn_state': JSON.stringify({}),
+      'td_shell_designer_draft': JSON.stringify({
+        origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0,
+      }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const press = (mode) => slot._card.fire('click', {
+      stopPropagation() {},
+      preventDefault() {},
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => mode } : null) },
+    });
+    const checklist = () => JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    // EVERY row on the checklist must be one the press that just ran wrote.
+    // A press records each row it names in `td_gear_pack_picks`, so a checklist
+    // row that is NOT in that record came from a different list (the planner's
+    // own rows excepted). That is the "one source of truth" contract in a single
+    // assertion, and it holds whether or not an earlier record survived.
+    const norm = (n) => sb.sandbox._normGearName(n);
+    const pickKeys = () => Object.keys(JSON.parse(sb.storage['td_gear_pack_picks'] || '{}'));
+    const strays = () => {
+      const wrote = pickKeys();
+      return Object.keys(checklist()).filter((k) => {
+        if (sb.sandbox.gearPackIsPlanRow(k)) return false;   // the planner's rows
+        const n = norm(k);
+        return !wrote.some((p) => norm(p) === n);
+      });
+    };
+
+    press('recommended');
+    const recKeys = Object.keys(checklist());
+    t.assert(recKeys.length > 0,
+      'the press put the recommended list on the checklist (got ' + JSON.stringify(recKeys) + ')');
+    // The engine's own cardinality is the contract: the sheet's count and the
+    // pack's rows are the same answer.
+    let engineRows = null;
+    try { engineRows = sb.sandbox.strategyPickRows('recommended'); } catch (_) { engineRows = null; }
+    if (engineRows && engineRows.length) {
+      t.assert(recKeys.length === engineRows.length,
+        'one press writes the engine\'s ' + engineRows.length + ' rows, not '
+          + recKeys.length + ': ' + JSON.stringify(recKeys));
+    }
+    t.assert(strays().length === 0,
+      'and every one of them is a row that press wrote (strays: '
+        + JSON.stringify(strays()) + ')');
+
+    // …and a second list replaces the first one's rows instead of stacking on
+    // top of them (the accumulating press that produced the reported pack).
+    press('ultralight');
+    const ulKeys = Object.keys(checklist());
+    t.assert(ulKeys.length > 0, 'the second press wrote its own list');
+    const leftOver = recKeys.filter((k) => !ulKeys.some((u) => norm(u) === norm(k)));
+    t.assert(leftOver.length === 0,
+      'the second list takes the first list\'s rows away (left: ' + JSON.stringify(leftOver)
+        + '; checklist: ' + JSON.stringify(ulKeys) + ')');
+    t.assert(strays().length === 0,
+      'and the checklist is the new list only (strays: ' + JSON.stringify(strays()) + ')');
+
+    // THE RECORD IS DEVICE-LOCAL, THE CHECKLIST IS THE TRIP'S. A pack restored
+    // from the server, opened in another tab, or written by a build that
+    // predates `td_gear_pack_picks` holds the list with NO record of who wrote
+    // it — the reported pack. The press must still replace the previous list,
+    // because the replacement is the ENGINE's answer, not bookkeeping that may
+    // not have travelled with the rows.
+    press('recommended');
+    t.assert(Object.keys(checklist()).length > 0, 'precondition: a list is on the checklist');
+    delete sb.storage['td_gear_pack_picks'];
+    press('ultralight');
+    t.assert(strays().length === 0,
+      'a list replaces the previous one even with no pick record (strays: '
+        + JSON.stringify(strays()) + ')');
+  });
+
   await tester.group('the Remove-all press asks first, and only the confirm clears (2026-11-30)', (t) => {
     // User request 2026-11-30: "don't say reset, we need to remove all items in
     // the gear checklist if pressing this button (with a confirm dialog of
