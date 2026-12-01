@@ -1940,85 +1940,67 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     _gpAutofillOnCreate = '';
     return mode;
   }
-  // The list picked while auto-apply is OFF — a choice WAITING for the CTA
-  // press.
-  //
-  // PERSISTED since 2026-11-30 (user report: "the selected option is not
-  // persisted"). It used to live in memory only, which was invisible while the
-  // menu stayed open over the pick; now that the menu closes on the pick, the
-  // stage has to outlive the mount or the next render reopens on the APPLIED
-  // mode while `Rellenar` still names the picked list. `td_gp_staged_strategy`
-  // (JSON `{ mode }`, device-scoped like `td_gear_pack_strategy`) holds an
-  // INTENT, never a pack: the checklist is untouched until the CTA press, and
-  // applying or resetting clears it. A stage equal to the applied mode is
-  // dropped on read — it has nothing left to apply.
-  var GP_STAGED_STRATEGY_KEY = 'td_gp_staged_strategy';
-  var _GP_STRATEGY_IDS = { manual: 1, recommended: 1, ultralight: 1 };
-  var _gpStagedStrategy = null;
-
-  function _gpStagedRead(current) {
-    try {
-      var raw = (window.localStorage && window.localStorage.getItem(GP_STAGED_STRATEGY_KEY)) || '';
-      var data = raw ? JSON.parse(raw) : null;
-      var mode = (data && typeof data === 'object') ? String(data.mode || '') : '';
-      if (!_GP_STRATEGY_IDS[mode]) return null;
-      // A STAGE LEFT BY THE OLD MANUAL ROW IS NOT A PICK ANY MORE: the menu no
-      // longer offers it, so honouring it would apply a list the user can no
-      // longer see or clear there.
-      if (mode === 'manual') return null;
-      if (mode === current) return null;
-      return mode;
-    } catch (_) { return null; }
+  // A RETIRED KEY IS REMOVED, NOT IGNORED (2026-12-01). `td_gp_staged_strategy`
+  // held a pick WAITING for a second press on the CTA. The menu's rows APPLY the
+  // list now (user request: "when tapping on that CTA we show a popover with the
+  // apply recommendations or apply ultralight mode"), so nothing writes or reads
+  // a stage — and a leftover key that still parses is a dead intent wearing the
+  // shape of live state. It is cleared on every mount rather than migrated: the
+  // list a user last chose already lives in `td_gp_autofill_prefs.mode`.
+  var GP_RETIRED_STAGED_KEY = 'td_gp_staged_strategy';
+  function _gpRetireStagedKey() {
+    try { if (window.localStorage) window.localStorage.removeItem(GP_RETIRED_STAGED_KEY); } catch (_) {}
   }
 
-  function _gpStagedWrite(mode) {
+  /**
+   * Apply a list from the autofill menu, asking first when the pack already
+   * holds ticks.
+   *
+   * The confirm lived on the CTA press until 2026-12-01, when the CTA became the
+   * menu's opener and the ROWS became the press that applies. The rule is the
+   * same one: an autofill over a packed checklist is a replacement — applying a
+   * list unpacks what the previous one left behind ("when switching modes we
+   * need to unpack all") — so a pack with ticks asks first, and the sentence
+   * names the list and the number of ticks it will clear (user request
+   * 2026-11-29). A dialog that cannot be shown falls through to the apply rather
+   * than swallowing the press.
+   */
+  function _gpApplyStrategyConfirmed(slotEl, props, mode) {
+    var apply = function () {
+      try { _setGearMode(mode); } catch (_) {}
+      _applyPackStrategy(slotEl, props, mode);
+    };
+    var packed = 0;
     try {
-      if (!window.localStorage) return;
-      if (!mode || !_GP_STRATEGY_IDS[mode]) {
-        window.localStorage.removeItem(GP_STAGED_STRATEGY_KEY);
+      var st = _getPackedState() || {};
+      for (var k in st) {
+        if (Object.prototype.hasOwnProperty.call(st, k) && st[k]) packed++;
+      }
+    } catch (_) { packed = 0; }
+    if (packed > 0 && mode !== 'manual' && typeof window.globalShowConfirmDialogV2 === 'function') {
+      var modeLbl = mode === 'ultralight'
+        ? _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus')
+        : _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations');
+      try {
+        window.globalShowConfirmDialogV2({
+          title: _tGp('widget.gearpack.autofill.replaceTitle', 'Replace your gear checklist?'),
+          message: packed === 1
+            ? _tGpFormat('widget.gearpack.autofill.replaceBodyOne',
+              'Autofill replaces your gear checklist with the {mode} list \u2014 the packed item you have now will be unpacked.',
+              { mode: modeLbl })
+            : _tGpFormat('widget.gearpack.autofill.replaceBodyMany',
+              'Autofill replaces your gear checklist with the {mode} list \u2014 the {n} packed items you have now will be unpacked.',
+              { mode: modeLbl, n: String(packed) }),
+          confirmLabel: _tGp('widget.gearpack.autofill.replaceConfirm', 'Replace my pack'),
+          cancelLabel: _tGp('widget.gearpack.autofill.replaceCancel', 'Keep my pack'),
+          danger: true,
+          onConfirm: apply,
+          onCancel: function () {}
+        });
         return;
-      }
-      window.localStorage.setItem(GP_STAGED_STRATEGY_KEY, JSON.stringify({ mode: mode, at: Date.now() }));
-    } catch (_) { /* storage is a nicety here — the in-memory stage still works */ }
-  }
-  // The CTA states WHICH list it fills, so a staged pick restates it in place:
-  // the menu deliberately does not re-render the card (that would close the only
-  // place the three options can be compared), and a button still naming the old
-  // list would describe a press it is not about to make. Manual has nothing to
-  // FILL, so it greys out when it is ALREADY the applied list; a STAGED Manual
-  // is still an apply (it puts the card back on the user's own checklist) and
-  // disabling that press was a dead end: the menu showed Manual ticked, the list
-  // still held the applied ultralight recommendations, and the one control that
-  // turns a pick into the pack refused to run (user report 2026-11-30: "I'm using
-  // the manual mode, but you are still apply autofill recommendations").
-  function _gpSyncAutofillCta(slotEl, mode) {
-    try {
-      var btn = (slotEl && slotEl.querySelector) ? slotEl.querySelector('[data-gp-autofill]') : null;
-      if (!btn) return;
-      var applied = 'manual';
-      try { applied = _gearMode(); } catch (_) { applied = mode; }
-      var off = mode === 'manual';
-      // The VISIBLE label is one word in every mode (user request 2026-12-01:
-      // "should only say AUTO-FILL -> or similar"); which list a press applies is
-      // stated by the accessible name, not printed a second time on the plate.
-      var lbl = _tGp('widget.gearpack.autofill.cta', 'Autofill');
-      var aria = off
-        ? _tGp('widget.gearpack.autofill.ctaMenuHint', 'Autofill \u2014 opens the pack list menu')
-        : (mode === 'ultralight'
-          ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
-          : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)'));
-      var lblEl = (btn.querySelector) ? btn.querySelector('.gp-autofill-btn-lbl') : null;
-      if (lblEl) lblEl.textContent = lbl;
-      btn.setAttribute('aria-label', aria);
-      btn.setAttribute('title', aria);
-      // Never disabled: in Manual this button OPENS the menu (see the render).
-      btn.disabled = false;
-      btn.setAttribute('aria-disabled', 'false');
-      if (btn.classList) {
-        if (off) btn.classList.add('is-off');
-        else btn.classList.remove('is-off');
-      }
-    } catch (_) { /* a harness without this node simply skips the restatement */ }
+      } catch (_) { /* no dialog available: the press proceeds, as before */ }
+    }
+    apply();
   }
 
   function _applyPackStrategy(slotEl, props, stratKey) {
@@ -3927,11 +3909,6 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // chip does, and then let the modal repaint its own list from the state
     // that write just made.
     if (!session || !session.slot) return false;
-    // A list that is being APPLIED is no longer a staged pick: leaving the stage
-    // behind would mark a row the pack is not about to fill (see
-    // `GP_STAGED_STRATEGY_KEY`).
-    _gpStagedStrategy = null;
-    _gpStagedWrite(null);
     try { _setGearMode(mode); } catch (_) {}
     try {
       _applyPackStrategy(session.slot, session.props || {}, mode);
@@ -4218,8 +4195,6 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
                 if (tripStarted) { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (_) {} return; }
                 try {
                   if (!_gpApplyStrategyFromAdvice('ultralight')) {
-                    _gpStagedStrategy = null;
-                    _gpStagedWrite(null);
                     _setGearMode('ultralight');
                     _gpRefreshEditModalCompanions();
                   }
@@ -6156,51 +6131,6 @@ function _gpRunPackAll(names, opts) {
     }
     return true;
   }
-  // THE CHECK MARK FOLLOWS THE CHOICE.
-  //
-  // The ✓ is BAKED into the row that was checked when the menu was DRAWN. The
-  // pick handler moves `aria-checked`, `tabindex` and `is-active` on the live
-  // rows — and without this the glyph stayed on the row the user picked FROM, so
-  // the chosen row showed no mark and an unchosen one kept it (user report
-  // 2026-11-30: "we miss the checkmark", with Manual selected and the ✓ still on
-  // Ultralight).
-  //
-  // One icon NODE is re-homed (`appendChild` moves it), so there is never a
-  // second ✓ and nothing is re-rendered while the popover closes. A row drawn
-  // without a mark (the menu opened before anything was checked) gets one built
-  // by the same icon builder the renderer uses.
-  function _gpMoveStrategyCheck(root, stratKey) {
-    try {
-      if (!root || !root.querySelectorAll) return;
-      var rows = root.querySelectorAll('.gp-strat-radio') || [];
-      var target = null;
-      for (var i = 0; i < rows.length; i++) {
-        if (!rows[i] || typeof rows[i].getAttribute !== 'function') continue;
-        if (rows[i].getAttribute('data-gp-strategy') !== stratKey) continue;
-        target = rows[i];
-        break;
-      }
-      if (!target || typeof target.querySelector !== 'function') return;
-      var chk = target.querySelector('.gp-strat-radio-chk');
-      if (!chk) return;
-      var ico = (typeof root.querySelector === 'function') ? root.querySelector('.gp-strat-radio-chk-ico') : null;
-      if (ico && ico.parentNode) {
-        if (ico.parentNode !== chk) chk.appendChild(ico);
-      } else {
-        chk.innerHTML = _gpModalIcon('svgCheck', 'gp-strat-radio-chk-ico');
-        ico = (typeof chk.querySelector === 'function') ? chk.querySelector('.gp-strat-radio-chk-ico') : null;
-      }
-      // Anything left behind in another row goes: a radiogroup has ONE selection.
-      var stray = root.querySelectorAll('.gp-strat-radio-chk-ico') || [];
-      for (var j = 0; j < stray.length; j++) {
-        var node = stray[j];
-        if (!node || node === ico || !node.parentNode) continue;
-        if (node.parentNode === chk) continue;
-        node.parentNode.removeChild(node);
-      }
-    } catch (_) { /* the state attributes already moved — the mark is paint */ }
-  }
-
   // A row's detail popover opening closes the strategy popover (one overlay).
   function _openRowDetailPop(slotEl, rowEl, rootOverride) {
     if (!slotEl || !rowEl) return false;
@@ -7104,12 +7034,10 @@ function mountGearPackWidget(slotEl, props) {
     // same lock wearing an enabled control — the recorded inputs hold the
     // CONDITIONS (weather, duration, activity), never the user's list choice.
     // The confirmed-pack freeze below is separate: it says the list is settled.
-    // A pick still waiting for `Rellenar` comes back with the card (see
-    // `GP_STAGED_STRATEGY_KEY`), so the menu reopens on it and the CTA keeps
-    // naming it. Seeded BEFORE the markup is built — and AFTER the applied mode
-    // is settled — so the checked radio and the CTA cannot disagree on a
-    // re-mounted card.
-    _gpStagedStrategy = _gpStagedRead(currentStrategy);
+    // The retired stage key is cleared here (see `_gpRetireStagedKey`): a mount
+    // is the one place every surface passes through, so a key left by the old
+    // two-press flow cannot survive a card that no longer reads it.
+    _gpRetireStagedKey();
     // Unlocked: remember what this render is planning against, so the NEXT
     // confirmation freezes exactly what the user is looking at.
     try { gearPackRememberRecommendationInputs(wxCtx, currentStrategy, { freezeOnce: _tripLive }); } catch (_) {}
@@ -8659,8 +8587,16 @@ function mountGearPackWidget(slotEl, props) {
       // to state is what choosing it puts on your back, with its consumables
       // beside it; the plan-to-plan line below (Ultralight vs Recommendations)
       // stays, because those are two complete lists.
-      var net = _tGpFormat('widget.gearpack.strategy.netCarried',
-        '\u2248 {wt} carried', { wt: carried });
+      // ITEMS + WEIGHT IN ONE LINE (user request 2026-12-01: "with some brief
+      // info about the weight and items added"). `items` is the engine's own
+      // count — one pick per (category, layer), the same cardinality the plan
+      // rows deliver — so the row states how many rows the list puts in the
+      // pack, not how many candidates it considered.
+      var net = w.items > 0
+        ? _tGpFormat('widget.gearpack.strategy.itemsNetCarried',
+          '{n} items \u00b7 \u2248 {wt} carried', { n: String(w.items), wt: carried })
+        : _tGpFormat('widget.gearpack.strategy.netCarried',
+          '\u2248 {wt} carried', { wt: carried });
       var rest = _tGpFormat('widget.gearpack.strategy.weightConsLine',
         '{cons} consumables', { cons: cons });
       if (mode === 'ultralight' && stratWts.recommended &&
@@ -8675,7 +8611,7 @@ function mountGearPackWidget(slotEl, props) {
     // The row the menu marks CHECKED: the staged pick when one is waiting, else
     // the applied mode. One answer for `aria-checked`, the tab stop and the ✓,
     // so a persisted stage reads as selected everywhere it is shown.
-    var checkedStrategy = _gpStagedStrategy || currentStrategy;
+    var checkedStrategy = currentStrategy;
     var stratRadio = function (mode, label, hint, iconName, weightHtml) {
       var off = !hasWeather && mode !== 'manual';
       var titleId = 'gp-strat-t-' + mode;
@@ -8732,45 +8668,27 @@ function mountGearPackWidget(slotEl, props) {
         + '<span class="gp-strat-switch-track" aria-hidden="true"><span class="gp-strat-switch-knob"></span></span>'
         + '</button>';
     };
-    // THE CTA IS ONE WORD AND A CHEVRON (user request 2026-12-01: "should only
-    // say AUTO-FILL -> or similar"). It used to print the list it would fill
-    // ("Autofill (recommendations)"), the widest string in the row and a second
-    // copy of a state the menu's checked radio already shows. The list is named
-    // in the ACCESSIBLE name instead (`afCtaAria`), and the chevron says the
-    // control leads somewhere — a menu in Manual, an apply otherwise.
-    // The list the accessible name states is the STAGED pick when one is
-    // waiting: the press applies `_gpStagedStrategy || currentStrategy`, so a
-    // render that read only the applied mode would name a list the button is not
-    // about to use the moment a tick re-mounts the card mid-choice.
-    var afTargetMode = _gpStagedStrategy || currentStrategy;
-    // Manual ALREADY applied has no list to fill. Manual merely STAGED is an
-    // apply like any other — the press drops back to the user's own checklist —
-    // so it keeps its button (see `_gpSyncAutofillCta` for the dead end this
-    // fixes).
-    // WITH MANUAL APPLIED THE CTA OPENS THE MENU, IT DOES NOT APPLY (user request
-    // 2026-11-30: "this now should say something like Autofill -> or something
-    // like that so the user knows that it will show a menu"). There is no list
-    // to fill, and the menu is the only place a list is chosen — so the press
-    // stops being a dead disabled button and becomes the way in. The bare list
-    // label plus a chevron says "opens something", and the accessible name says
-    // what.
-    var afCtaOff = afTargetMode === 'manual';
+    // THE CTA IS ONE WORD, A CHEVRON, AND ONE JOB: IT OPENS THE MENU (user
+    // request 2026-12-01: "should only say AUTO-FILL -> or similar" and "when
+    // tapping on that CTA we show a popover with the apply recommendations or
+    // apply ultralight mode"). It used to print the list it would fill and apply
+    // it outright outside Manual, so the two lists could not be compared before
+    // one of them rewrote the pack — and the plate carried the widest string in
+    // the row. The press now always opens the same menu; the chevron says so and
+    // the accessible name says what.
+    var afTargetMode = currentStrategy;
     // The list the auto-apply switch RULES. Manual is not one of the menu's
-    // options, so with Manual applied and nothing staged the switch still has a
-    // list to name: the one last recorded for it, else the engine default.
+    // options, so with Manual applied the switch still has a list to name: the
+    // one last recorded, else the engine default.
     var afRuleMode = _gpListMode(afTargetMode) || _gpListMode(afPrefs.mode) || 'recommended';
     var afCtaLbl = _tGp('widget.gearpack.autofill.cta', 'Autofill');
-    var afCtaAria = afCtaOff
-      ? _tGp('widget.gearpack.autofill.ctaMenuHint', 'Autofill \u2014 opens the pack list menu')
-      : (afTargetMode === 'ultralight'
-        ? _tGp('widget.gearpack.autofill.ctaUltralight', 'Autofill (ultralight focus)')
-        : _tGp('widget.gearpack.autofill.ctaRecommended', 'Autofill (recommendations)'));
+    var afCtaAria = _tGp('widget.gearpack.autofill.ctaMenuHint', 'Autofill \u2014 opens the pack list menu');
     var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1 gp-pc-row1--combined">' +
       '<div class="gp-pc-actions">'
       + '<div class="gp-plan-split">'
-      + '<button type="button" class="gp-autofill-btn' + (afCtaOff ? ' is-off' : '') + '" data-gp-autofill="1"'
-      + (afCtaOff ? ' aria-haspopup="true" aria-controls="gp-strat-pop"' : '')
+      + '<button type="button" class="gp-autofill-btn" data-gp-autofill="1"'
+      + ' aria-haspopup="true" aria-controls="gp-strat-pop"'
       + ' aria-label="' + _esc(afCtaAria) + '" title="' + _esc(afCtaAria) + '">'
       + _gpModalIcon('svgLayers', 'gp-autofill-btn-ico')
       + '<span class="gp-autofill-btn-lbl">' + _esc(afCtaLbl) + '</span>'
@@ -9343,68 +9261,13 @@ function mountGearPackWidget(slotEl, props) {
       if (afBar) {
         if (afBar.disabled) return;
         if (e.stopPropagation) e.stopPropagation();
-        var afTarget = _gpStagedStrategy || currentStrategy;
-        // MANUAL MEANS "OPEN THE MENU": there is no list to fill, and the menu
-        // (the `\u22EF` beside this button) is where a list is chosen. The press
-        // used to be disabled outright, which read as a broken control.
-        if (afTarget === 'manual') {
-          _toggleStrategyPop(slotEl);
-          return;
-        }
-        // THE PICK IS THE MODE FROM HERE ON. The radio is STAGED and this bar is
-        // what turns it into the pack — but this path once never wrote the mode
-        // key, so the list changed while the next mount read the old mode and
-        // the choice was gone (user report 2026-11-25: "persist selected option").
-        // Same write the auto-apply path makes, so the chip, the menu and the
-        // next mount agree on the option chosen.
-        var afApply = function () {
-          // The staged pick is spent by APPLYING, not by asking: clearing it on the
-          // press meant a Cancel threw the stage away while the chip and CTA kept
-          // naming a list the next press would no longer use.
-          _gpStagedStrategy = null;
-          _gpStagedWrite(null);
-          try { _setGearMode(afTarget); } catch (_) {}
-          _applyPackStrategy(slotEl, props, afTarget);
-        };
-        // AN AUTOFILL OVER A PACKED CHECKLIST IS A REPLACEMENT, AND IT IS SAID
-        // (user request 2026-11-29: "if autofill but the user has packed items we
-        // need to mention that we will replace the gear checklist with the
-        // autofill content"). Applying a list unpacks what the previous list left
-        // behind — that is the documented behaviour ("when switching modes we
-        // need to unpack all") — so over a pack with ticks it silently discards
-        // work the user did by hand. The press is the same; the sentence is new,
-        // and it names the list and the number of ticks it will clear.
-        var afPacked = 0;
-        try {
-          var _afState = _getPackedState() || {};
-          for (var _afk in _afState) {
-            if (Object.prototype.hasOwnProperty.call(_afState, _afk) && _afState[_afk]) afPacked++;
-          }
-        } catch (_) { afPacked = 0; }
-        if (afPacked > 0 && afTarget !== 'manual' && typeof window.globalShowConfirmDialogV2 === 'function') {
-          var afModeLbl = afTarget === 'ultralight'
-            ? _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus')
-            : _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations');
-          try {
-            window.globalShowConfirmDialogV2({
-              title: _tGp('widget.gearpack.autofill.replaceTitle', 'Replace your gear checklist?'),
-              message: afPacked === 1
-                ? _tGpFormat('widget.gearpack.autofill.replaceBodyOne',
-                  'Autofill replaces your gear checklist with the {mode} list \u2014 the packed item you have now will be unpacked.',
-                  { mode: afModeLbl })
-                : _tGpFormat('widget.gearpack.autofill.replaceBodyMany',
-                  'Autofill replaces your gear checklist with the {mode} list \u2014 the {n} packed items you have now will be unpacked.',
-                  { mode: afModeLbl, n: String(afPacked) }),
-              confirmLabel: _tGp('widget.gearpack.autofill.replaceConfirm', 'Replace my pack'),
-              cancelLabel: _tGp('widget.gearpack.autofill.replaceCancel', 'Keep my pack'),
-              danger: true,
-              onConfirm: afApply,
-              onCancel: function () {}
-            });
-            return;
-          } catch (_) { /* no dialog available: the press proceeds, as before */ }
-        }
-        afApply();
+        // THE CTA OPENS THE MENU, IT DOES NOT APPLY (user request 2026-12-01:
+        // "when tapping on that CTA we show a popover with the apply
+        // recommendations or apply ultralight mode"). The press used to apply a
+        // list outright outside Manual, which answered a question the user had
+        // not been asked — the two lists and what each weighs ARE the question,
+        // and this menu is where it is put. One door in every mode.
+        _toggleStrategyPop(slotEl);
         return;
       }
       // The auto-apply switch (see GP_AUTOFILL_PREFS_KEY). It toggles a
@@ -9416,9 +9279,8 @@ function mountGearPackWidget(slotEl, props) {
       if (afAutoSw) {
         if (e.stopPropagation) e.stopPropagation();
         var afAutoOn = !_gpAutofillPrefs().auto;
-        // The list this switch rules is the one currently picked (staged first,
-        // then applied) — the same rule the OFF state's `Rellenar` follows.
-        var afAutoMode = _gpListMode(_gpStagedStrategy || currentStrategy)
+        // The list this switch rules is the one APPLIED, else the last recorded.
+        var afAutoMode = _gpListMode(currentStrategy)
           || _gpListMode(_gpAutofillPrefs().mode) || 'recommended';
         var afAutoPrefs;
         if (afAutoOn) {
@@ -9442,7 +9304,7 @@ function mountGearPackWidget(slotEl, props) {
               : '\u21BA ' + _tGp('widget.gearpack.autofill.autoOffTitle', 'Autofill off'),
             afAutoPrefs.auto
               ? _tGpFormat('widget.gearpack.autofill.autoOnBody',
-                'A new trip will start on the {mode} list \u2014 no need to press Autofill.',
+                'A new trip will start on the {mode} list \u2014 no need to choose it again.',
                 { mode: afAutoMode === 'ultralight'
                   ? _tGp('widget.gearpack.strategy.ultralight', 'Ultralight focus')
                   : _tGp('widget.gearpack.strategy.recommended', 'Normal recommendations') })
@@ -9513,57 +9375,38 @@ function mountGearPackWidget(slotEl, props) {
       var stratItem = e.target.closest('[data-gp-strategy]');
       if (stratItem) {
         var stratKey = stratItem.getAttribute('data-gp-strategy') || 'recommended';
+        // ONLY THE TWO LISTS THE MENU OFFERS. Manual is not a row (emptying a
+        // pack is "Remove all items"), so a `manual` key can only arrive from a
+        // stale build's markup — and applying it would write a mode this menu
+        // cannot show.
+        if (stratKey !== 'recommended' && stratKey !== 'ultralight') {
+          if (e.stopPropagation) e.stopPropagation();
+          return;
+        }
         // Without a forecast the two engine-driven modes are already rendered
         // `aria-disabled` with a "Needs a forecast" note, so this only
         // re-states that guard for a click that arrives some other way.
-        if (!hasWeather && stratKey !== 'manual') {
+        if (!hasWeather) {
           if (e.stopPropagation) e.stopPropagation();
           return;
         }
         if (e.stopPropagation) e.stopPropagation();
-        // A PICK IS A PICK, NEVER AN APPLY (user request 2026-11-29: "we are
+        // THE ROW APPLIES THE LIST (user request 2026-12-01: the popover offers
+        // "apply recommendations or apply ultralight mode"). The pick used to be
+        // STAGED for a second press on the CTA (user request 2026-11-29: "we are
         // applying the recommendations automatically, that is wrong, we need to
-        // do it when tapping Rellenar"). The menu used to consult an
-        // "apply automatically" switch and, with it on by default, tapping a
-        // radio rewrote the checklist. The pick is STAGED: the check mark moves
-        // without a re-mount and Rellenar is the one control that turns it into
-        // a pack.
+        // do it when tapping Rellenar") — now that the CTA opens THIS menu, this
+        // row is the press that applies, and the weight + item count beside the
+        // name is the comparison it used to be missing. Nothing is written until
+        // that press: opening the menu still changes no pack.
         //
-        // …AND THE MENU CLOSES ON THE PICK (user request 2026-11-30: "when
-        // tapping manual/recommend/ultralight hide the popover"). The open menu
-        // was the comparison surface; once one is chosen the Rellenar button
-        // beside the trigger APPLIES that list on its next press (its accessible
-        // name says which), so the choice stays legible with the menu gone — and
-        // the menu no longer hides the thing it just changed.
-        _gpStagedStrategy = stratKey;
-        // …and the pick OUTLIVES this mount (user report 2026-11-30: "the
-        // selected option is not persisted").
-        _gpStagedWrite(stratKey);
-        // A PICK MOVES THE AUTO-APPLY LIST TOO: the switch names "this list", and
-        // a pick made while it is on is the user choosing which list a new trip
-        // should come up on. Manual is never armed — the switch disappears in
-        // Manual, and a stale armed list would fill a pack the user just emptied
-        // by hand.
+        // The auto-apply list moves with it: a row pressed while the switch is on
+        // is the user choosing which list a NEW trip should come up on, and the
+        // stored mode is what that switch reads.
         try { _gpSetAutofillPref('mode', stratKey); } catch (_) {}
-        _gpSyncAutofillCta(slotEl, stratKey);
-        var afRows = slotEl.querySelectorAll ? slotEl.querySelectorAll('.gp-strat-radio') : [];
-        for (var afr = 0; afr < afRows.length; afr++) {
-          var afRow = afRows[afr];
-          if (!afRow || typeof afRow.getAttribute !== 'function') continue;
-          var afOn = afRow.getAttribute('data-gp-strategy') === stratKey;
-          afRow.setAttribute('aria-checked', afOn ? 'true' : 'false');
-          afRow.setAttribute('tabindex', afOn ? '0' : '-1');
-          if (afRow.classList) {
-            if (afOn) afRow.classList.add('is-active');
-            else afRow.classList.remove('is-active');
-          }
-        }
-        // …and the ✓ moves to the row those attributes just chose.
-        _gpMoveStrategyCheck(slotEl, stratKey);
-        // Close BEFORE returning focus: the trigger is where every exit from
-        // this popover lands, and it is what now shows the staged choice.
+        // Close first: the replace dialog must not open behind an open menu.
         _closeStrategyPop(slotEl, false);
-        _refocusStrategyTrigger(slotEl);
+        _gpApplyStrategyConfirmed(slotEl, props, stratKey);
         return;
       }
 
@@ -12299,7 +12142,6 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-autofill-btn[disabled] { opacity:0.45; cursor:not-allowed; } ' +
       // Manual has no list to fill: the CTA greys out instead of applying the
       // user\u2019s own pack to itself (user request 2026-11-29).
-      '.gp-autofill-btn.is-off { filter:grayscale(1); opacity:0.6; background:rgba(148,163,184,0.14); border-color:rgba(148,163,184,0.35); color:var(--text-tertiary,#94a3b8); } ' +
       '.gp-autofill-btn-ico { display:inline-flex; } ' +
       '.gp-autofill-btn::after { content:""; position:absolute; left:0; right:0; top:50%; height:44px; transform:translateY(-50%); } ' +
       // The divider under the options and the two switches. A switch is a
@@ -14348,9 +14190,10 @@ function mountGearPackWidget(slotEl, props) {
           // OFF means this trip comes up empty — including the one-shot a
           // previous, differently-configured creation left armed.
           _gpAutofillOnCreate = '';
-          try { _setGearMode('manual'); } catch (_) { /* the stage below still names the list */ }
-          _gpStagedStrategy = _autoChosen;
-          _gpStagedWrite(_autoChosen);
+          try { _setGearMode('manual'); } catch (_) {}
+          // The list the switch names is RECORDED, not staged: the menu applies
+          // on its own press now, and `prefs.mode` is what the switch reads.
+          try { _gpSetAutofillPref('mode', _autoChosen); } catch (_) {}
         }
       } catch (_) { /* a build without the preference simply does not arm */ }
     };
