@@ -1438,6 +1438,19 @@ A day-1 consequence worth stating because it is easy to mistake for a bug: a
 manual pack legitimately shows NO missing rows and NO suggestion rows. That is the
 mode working, not the scan failing.
 
+### 16.2a A removal is a statement about ONE row on ONE list
+
+`td_gear_pack_excluded` holds the rows a user ✕'d and is applied where a list is
+handed to the renderer (`_gpDropExcluded`, `_publishMissing`). It now carries a
+companion record, `td_gear_pack_excluded_basis` — the scan's universe plus the
+conditions — written at mount by `gearPackSyncPackExclusions`. When the basis has
+moved (closet edited, forecast changed) the record is dropped: that is a different
+list, and a veto from the old one must not narrow it. Without the pair a removal
+outlived the closet it was made in and the pack could only draw rows it had never
+removed — an empty closet showing four suggestions beside a sheet offering
+nineteen (2026-12-01). **"Remove all items" writes no veto at all**: it switches
+the pack to `manual`, and that mode is what keeps an empty list empty.
+
 ### 16.3 Switching the mode UNPACKS the pack, and writes nothing else
 
 `_applyPackStrategy` (`GearPackWidget.mjs`) does the same three things for all

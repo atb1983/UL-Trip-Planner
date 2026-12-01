@@ -98,7 +98,7 @@ function _tierWord(which) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _getPackExcluded, _excludePackRow, _includePackRow, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -2712,6 +2712,37 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     }
     // No dialog helper (test VM / pre-boot) → keep the override; the offer is
     // a UX nicety, never a blocker.
+  }
+
+  /**
+   * The inputs a removal was made under — closet coverage + the conditions the
+   * recommendation reads.
+   *
+   * A pack row exists because of a closet and a forecast, and the ✕ that removed
+   * it was a statement about THAT list. Re-planning the trip (a closet edit, a
+   * new forecast) makes a new list, and a row removed from the old one must not
+   * silently narrow it — the reported "4 items with an empty closet" was sixteen
+   * rows removed under a closet that no longer exists (see
+   * `gearPackSyncPackExclusions` in GearPackCore).
+   */
+  function _gpPackExclusionBasis(draft, wxCtx) {
+    // THE SCAN'S OWN UNIVERSE (`_getGearItems`: the trip's items + the closet),
+    // not just the closet — the gap scan is fed exactly this list, so a row the
+    // engine no longer has in front of it is a row that came from another basis.
+    var names = [];
+    try {
+      var universe = _getGearItems() || [];
+      for (var i = 0; i < universe.length; i++) {
+        var it = universe[i] || {};
+        var k = _normGearName(it.name || it.item || it._name || '');
+        if (k) names.push(k);
+      }
+    } catch (_) { /* no universe read — the conditions below still state the basis */ }
+    names.sort();
+    var d = draft || {};
+    var w = wxCtx || {};
+    return [names.join(','), d.tempLow, d.tempHigh, d.activity, d.nights, d.durationDays,
+      w.tempLow, w.tempHigh, w.rain, w.windKmh];
   }
 
   /** Is this row one the user removed from THIS trip? (`td_gear_pack_excluded`) */
@@ -7244,6 +7275,10 @@ function mountGearPackWidget(slotEl, props) {
 
     var draft = _readDraft();
     var wxCtx = _getWeather(draft);
+    // A REMOVAL HOLDS FOR THE LIST IT WAS MADE ON, not for every list afterwards
+    // (see `_gpPackExclusionBasis`). Runs before anything reads the record, so a
+    // re-planned pack draws its whole recommendation on THIS paint.
+    try { gearPackSyncPackExclusions(_gpPackExclusionBasis(draft, wxCtx)); } catch (_) {}
     // A CONFIRMED PACK IS FROZEN (user request 2026-11-18): the recommendations
     // and the advisory read the conditions the pack was CONFIRMED against, not
     // today's forecast — a reading that moved while the user was away must not
@@ -9691,49 +9726,13 @@ function mountGearPackWidget(slotEl, props) {
         // visible, and the outcome is now stated instead of assumed.
         _closeStrategyPop(slotEl, false);
         var resetScope = (typeof gearPackIsSimulatorSurface === 'function' && gearPackIsSimulatorSurface()) ? 'simulator' : 'trip';
-        // EVERY ROW THIS LIST IS HOLDING, read BEFORE the repaint replaces them
-        // (user request 2026-11-30: "this should REMOVE the added gear checklist
-        // rows"). Three answers, because no one of them is the whole list: what
-        // the card DRAWS, what the checklist CARRIES, and what the engine has
-        // PUBLISHED as missing. A drawn row misses one a filter is hiding; a
-        // checklist key misses a recommendation that is not on it yet.
-        // …EXCEPT THE PLAN'S OWN ROWS (user instruction 2026-11-30: "leave alone
-        // as this is sync with the hydration nutrition, only unpack it if reset
-        // but that is, do not remove items here"). Water Carry, the tabs and the
-        // plan's meals are the Hydration & Nutrition card's list; this press
-        // unpacks them with the checklist and leaves the section standing.
-        var planKeys = {};
-        var planNames = _gpPlanRowNames(slotEl);
-        for (var pn = 0; pn < planNames.length; pn++) planKeys[_normGearName(planNames[pn])] = true;
-        var resetDrawn = [];
-        var drawnAll = _gpDrawnRowNames(slotEl);
-        for (var dn = 0; dn < drawnAll.length; dn++) {
-          if (planKeys[_normGearName(drawnAll[dn])]) continue;
-          resetDrawn.push(drawnAll[dn]);
-        }
-        (function () {
-          var seen = {};
-          for (var si = 0; si < resetDrawn.length; si++) seen[_normGearName(resetDrawn[si])] = true;
-          var add = function (n) {
-            var s = String(n || '').trim();
-            var k = _normGearName(s);
-            if (!k || seen[k] || planKeys[k]) return;
-            seen[k] = true;
-            resetDrawn.push(s);
-          };
-          try {
-            var stateNow = _getPackedState() || {};
-            for (var ck in stateNow) {
-              if (Object.prototype.hasOwnProperty.call(stateNow, ck)) add(ck);
-            }
-          } catch (_) { /* the drawn rows still go */ }
-          try {
-            for (var mi = 0; mi < (_currentMissing || []).length; mi++) {
-              var mr = _currentMissing[mi] || {};
-              add(mr.name || mr._name || '');
-            }
-          } catch (_) { /* the published list is a best-effort addition */ }
-        })();
+        // NOTHING IS READ OFF THE CARD BEFORE THE REPAINT. This press used to
+        // collect every row the list was holding (drawn · checklist · published)
+        // so it could record a per-row veto for each — see the veto note in
+        // `doClearAll`. The plan's rows are the Hydration & Nutrition card's and
+        // stay put (user instruction 2026-11-30: "leave alone as this is sync
+        // with the hydration nutrition, only unpack it if reset but that is, do
+        // not remove items here"), which `keepPlanRows` already states.
         var doClearAll = function () {
           var clearedOk = true;
           try { _resetTripPack(resetScope, { keepPlanRows: true }); } catch (_) { clearedOk = false; }
@@ -9748,13 +9747,17 @@ function mountGearPackWidget(slotEl, props) {
           // `htfp_pack_mode`, a different key), and Autofill names a list to come
           // back to.
           try { _setGearMode('manual'); } catch (_) { /* the cleared list still stands */ }
-          // …and the removal is RECORDED, because the list is re-derived on every
-          // paint: a row the engine picks again would otherwise reappear. This is
-          // the same record the row's own ❌ Remove writes, and adding or packing
-          // a row includes it again — so nothing is lost for good.
-          for (var rdi = 0; rdi < resetDrawn.length; rdi++) {
-            try { _excludePackRow(resetDrawn[rdi]); } catch (_) { /* the clear above still stands */ }
-          }
+          // …AND NO PER-ROW VETO IS WRITTEN. This press recorded every row it
+          // emptied in `PACK_EXCLUDED_KEY`, turning ONE list decision into N
+          // "never suggest this again" decisions — and they outlived the press:
+          // the mode switch above is what keeps an empty list empty (manual draws
+          // no suggestions), so the vetoes bought nothing here and silently
+          // truncated the NEXT Recommended/Ultralight list. That is how an empty
+          // closet drew four rows beside a sheet offering nineteen (user report
+          // 2026-12-01: "the gear engine is not adding the right recommendations
+          // … it adds just 4 items"). A row's own ✕ still records: that IS a
+          // statement about one row.
+          try { gearPackClearPackExclusions(); } catch (_) { /* the clear above still stands */ }
           // Repaint from the keys that were just emptied. A failed mount must not
           // leave the OLD ticks on screen while storage is empty — that mismatch
           // is what reads as "the press did nothing".

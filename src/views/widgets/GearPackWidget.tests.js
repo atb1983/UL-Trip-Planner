@@ -5562,8 +5562,16 @@ async function runTests() {
     if (asked && typeof asked.onConfirm === 'function') asked.onConfirm();
     t.assert(sb.storage['td_gear_checklist'] === '{}',
       'confirming removes every row (got ' + sb.storage['td_gear_checklist'] + ')');
-    t.assert(Object.keys(JSON.parse(sb.storage['td_gear_pack_excluded'] || '{}')).length > 0,
-      'and the removal is recorded, so the rows cannot be re-derived back');
+    // NOT a per-row veto (2026-12-01). This press switches the pack to manual —
+    // the mode that draws no suggestions — so an empty list stands on its own;
+    // recording every emptied row as "never suggest this" turned one list
+    // decision into N row decisions, and those outlived the press: with a fresh
+    // closet the engine could only re-derive the rows this press had never drawn
+    // (user report 2026-12-01: "when I have 0 items in the gear closet … it adds
+    // just 4 items" while the autofill sheet offered 19).
+    t.assert(Object.keys(JSON.parse(sb.storage['td_gear_pack_excluded'] || '{}')).length === 0,
+      'and no per-row veto is written — manual mode is what keeps the list empty (got '
+        + (sb.storage['td_gear_pack_excluded'] || 'none') + ')');
   });
 
   await tester.group('a recommended row offers Remove, and the press takes it off the list (2026-11-30)', (t) => {
@@ -17371,8 +17379,20 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const excluded = JSON.parse(first.sb.storage['td_gear_pack_excluded'] || '{}');
     t.assert(excluded[Object.keys(excluded)[0]] === true,
       'and the trip records the removal (got ' + JSON.stringify(excluded) + ')');
-    // A re-mount is the case that used to undo it.
-    const again = mount({ 'td_gear_pack_excluded': first.sb.storage['td_gear_pack_excluded'] });
+    // A re-mount is the case that used to undo it. The record travels with the
+    // BASIS it was made under (2026-12-01): a removal states something about one
+    // row on ONE list — this closet, this forecast — so a re-plan (an edited
+    // closet) lets it go rather than vetoing the row forever. Real storage holds
+    // both keys (the mount writes the pair), so the guarantee below is what a
+    // repaint actually sees.
+    const again = mount({
+      'td_gear_pack_excluded': first.sb.storage['td_gear_pack_excluded'],
+      'td_gear_pack_excluded_basis': first.sb.storage['td_gear_pack_excluded_basis'],
+    });
+    t.assert(typeof first.sb.storage['td_gear_pack_excluded_basis'] === 'string'
+      && first.sb.storage['td_gear_pack_excluded_basis'].length > 0,
+      'the removal is recorded against the basis it was made under (got '
+        + first.sb.storage['td_gear_pack_excluded_basis'] + ')');
     t.assert(again.slot._innerHTML.indexOf('data-gp-item="Test Hoody"') === -1,
       'a repaint does not re-derive the row from the closet');
     // …and the checklist still holds nothing for it: the removal is not a tick.
@@ -23584,6 +23604,89 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const stored = JSON.parse(dflt.sb.storage['td_gp_autofill_prefs'] || '{}');
     t.assert(stored.outside === false,
       'a press turns it off and stores the answer (got ' + JSON.stringify(stored) + ')');
+  });
+
+  await tester.group('an emptied closet draws the list the autofill sheet offers (2026-12-01)', (t) => {
+    // User report 2026-12-01, with the DOM of a 3–4 °C running day trip and NO
+    // gear in the closet: the card drew four rows (Daypack, Running Tights, Warm
+    // Gloves, Buff) while its own autofill sheet offered nineteen. The gap scan
+    // and `selectStrategyItems` both answered nineteen — the missing rows were
+    // `td_gear_pack_excluded`, a removal record written by an EARLIER pack and
+    // applied to every pack afterwards, with no record of the closet/forecast it
+    // was made under. A removal is a statement about one row on one list.
+    const COLD = {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0 }),
+      'td_weather_current': JSON.stringify({ temp: 4, feels_like: 4, weather: [{ main: 'Clear' }], wind: { speed: 4 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 3, max: 4 } }], hourly: [] }),
+      'td_gear_pack_strategy': 'recommended',
+    };
+    const mountWith = (extra) => {
+      const sb = buildSandbox({ gear: [], storage: Object.assign({}, COLD, extra || {}) });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      const html = String(slot._innerHTML);
+      const missing = (html.match(/data-gp-missing="([^"]+)"/g) || [])
+        .map((s) => s.slice(17, -1));
+      const sheet = (html.match(/Add (\d+) recommended gear rows/) || [])[1];
+      return { sb: sb, slot: slot, html: html, missing: missing, sheet: sheet };
+    };
+
+    const clean = mountWith();
+    t.assert(clean.missing.length > 4,
+      'precondition: an empty closet has more than four gaps (got ' + clean.missing.length + ')');
+    t.assert(String(clean.missing.length) === String(clean.sheet),
+      'the card draws exactly the rows its sheet offers (drew ' + clean.missing.length
+        + ', sheet ' + clean.sheet + ')');
+
+    // The record an earlier pack leaves behind. Keys are `_normGearName` output.
+    const stale = {};
+    for (const n of clean.missing.slice(4)) stale[n.toLowerCase().replace(/[^a-z0-9]/g, '')] = true;
+    const staleMount = mountWith({ 'td_gear_pack_excluded': JSON.stringify(stale) });
+    t.assert(staleMount.missing.length === clean.missing.length,
+      'a record from a pack that no longer exists does not narrow the new list (drew '
+        + staleMount.missing.length + ' of ' + clean.missing.length + ')');
+
+    // …BUT A REMOVAL MADE UNDER THESE CONDITIONS HOLDS: the mount states its
+    // basis, so the ✕ the user presses now is honoured while the closet and the
+    // forecast stay put.
+    t.assert(typeof clean.sb.storage['td_gear_pack_excluded_basis'] === 'string'
+      && clean.sb.storage['td_gear_pack_excluded_basis'].length > 0,
+      'the mount states the basis a removal is made under (got '
+        + clean.sb.storage['td_gear_pack_excluded_basis'] + ')');
+    const basis = clean.sb.storage['td_gear_pack_excluded_basis'];
+    const removed = clean.missing[0];
+    const one = {};
+    one[removed.toLowerCase().replace(/[^a-z0-9]/g, '')] = true;
+    const kept = mountWith({
+      'td_gear_pack_excluded': JSON.stringify(one),
+      'td_gear_pack_excluded_basis': basis,
+    });
+    t.assert(kept.missing.indexOf(removed) === -1,
+      'a row removed under these conditions stays removed (got '
+        + JSON.stringify(kept.missing.slice(0, 4)) + ')');
+    t.assert(kept.missing.length === clean.missing.length - 1,
+      'and it is the only row the record takes (drew ' + kept.missing.length
+        + ' of ' + clean.missing.length + ')');
+
+    // …AND IT LETS GO WHEN THE CLOSET IS EDITED: adding gear re-plans the list,
+    // so the row comes back rather than being vetoed for a closet it was not
+    // removed from.
+    const rePlanned = (() => {
+      const sb = buildSandbox({ gear: [{ name: 'Warm Gloves', category: 'Clothing', weight: 65 }], storage: Object.assign({}, COLD, {
+        'td_gear_pack_excluded': JSON.stringify(one),
+        'td_gear_pack_excluded_basis': basis,
+      }) });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb: sb, html: String(slot._innerHTML) };
+    })();
+    t.assert(Object.keys(JSON.parse(rePlanned.sb.storage['td_gear_pack_excluded'] || '{}')).length === 0,
+      'editing the closet lifts a record made for the old one (got '
+        + (rePlanned.sb.storage['td_gear_pack_excluded'] || 'none') + ')');
+    t.assert(/data-gp-missing="Warm Gloves"|data-gp-item="Warm Gloves"/.test(rePlanned.html),
+      'and the row is offered again for the new closet');
   });
 
   return tester.report();
