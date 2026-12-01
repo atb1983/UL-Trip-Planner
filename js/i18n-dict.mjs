@@ -2717,6 +2717,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.closetMiss.typical': 'typical',
     'widget.gearpack.planWeightTip': 'Set by your Hydration & Nutrition plan — use the step buttons on the row to change it',
     'widget.gearpack.planWeightTipPlanner': 'Set by your Hydration & Nutrition plan — change the amount in the meal planner',
+    // A plan row mirrored from the SCENARIO on a surface with no trip of its
+    // own: the band states the card's rows, and this row is not on the list.
+    'widget.gearpack.planMirrorRow': 'From your plan for this scenario — not on the checklist',
     'widget.gearpack.ghost.title': 'Not in your gear closet',
     'widget.gearpack.ghost.sub': 'These items were packed for speed and exist only in this pack — add them to your gear closet when you get a chance.',
     'widget.gearpack.ghost.warnOne': '1 packed item not in your gear closet yet.',
@@ -16283,6 +16286,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.closetMiss.typical': 'típico',
     'widget.gearpack.planWeightTip': 'La fija tu plan de Hidratación y Nutrición: usa los botones de paso de la fila para cambiarla',
     'widget.gearpack.planWeightTipPlanner': 'La fija tu plan de Hidratación y Nutrición: cambia la cantidad en el planificador de comidas',
+    'widget.gearpack.planMirrorRow': 'Es de tu plan para este escenario: no está en la lista',
     'widget.gearpack.ghost.title': 'No está en tu armario',
     'widget.gearpack.ghost.sub': 'Estos artículos se añadieron rápido y solo existen en esta mochila — añádelos a tu armario cuando puedas.',
     'widget.gearpack.ghost.warnOne': '1 artículo empacado aún no está en tu armario.',
