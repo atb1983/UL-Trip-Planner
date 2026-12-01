@@ -4841,7 +4841,7 @@ function _scanTripTemps(dayArr, draft) {
   // for the same reason the read above does: one owner decides what a stored
   // value means. An unrecognized value is ignored rather than written through,
   // so a typo cannot persist a fourth mode the engine has never heard of.
-  function _setGearMode(mode) {
+  function _setGearMode(mode, opts) {
     var m = String(mode || '').trim().toLowerCase();
     if (m === 'balanced') m = 'recommended';
     if (m !== 'manual' && m !== 'recommended' && m !== 'ultralight') return _gearMode();
@@ -4866,7 +4866,14 @@ function _scanTripTemps(dayArr, draft) {
       // `keepPlanRows`: a strategy switch unpacks the bag, it does not delete
       // the meals the Hydration & Nutrition plan put on the list (user report:
       // the cheese meal vanished on switching to Ultralight).
-      try { gearPackChecklistMutation('unpackAll', { keepPlanRows: true }); } catch (_) {}
+      // …EXCEPT WHEN THE PRESS THAT CHOSE THE MODE IS AN AUTOFILL (user
+      // direction 2026-12-01: "leave all the non recommended items as they are,
+      // do not touch them, those are user's rows"). Applying a list writes the
+      // rows it names and leaves every other row — and every tick — alone, so it
+      // passes `keepTicks`. The chip's own switch keeps the documented rule.
+      if (!(opts && opts.keepTicks === true)) {
+        try { gearPackChecklistMutation('unpackAll', { keepPlanRows: true }); } catch (_) {}
+      }
       _emitPackListChanged('mode');
     }
     return m;
@@ -8601,7 +8608,7 @@ function _scanTripTemps(dayArr, draft) {
     var hasSocks = false;
     var hasGloves = false;
     var hasWarmHat = false; // beanie/toque/knit hat — required at sub-freezing
-    var hasAcc = false;     // any headwear incl. sun cap/buff — counts when milder
+    var hasHead = false;    // a HEAD item (beanie / hat / cap) — a buff is NECK
     var hasNeck = false;    // buff / neck gaiter / neck warmer — the acc role's OTHER half
     var hasInsulation = false;
     var hasShell = false;
@@ -8660,8 +8667,17 @@ function _scanTripTemps(dayArr, draft) {
       // missed the 'neck gaiter' token that the stricter match accepts
       // (audit fix). Sub-freezing bands are unaffected: they require
       // hasWarmHat, not hasAcc.
-      if (accRole === 'Head' || accRole === 'Neck'
-          || warmHat || nm.indexOf('sun hat') >= 0 || /\bhat\b/.test(nm) || nm.indexOf('buff') >= 0 || nm.indexOf('neck gaiter') >= 0 || /\bcap\b/.test(nm)) hasAcc = true;
+      // …AND ONLY A HEAD ITEM ANSWERS THE HEAD ASK (user report 2026-12-01: the
+      // pack showed a Neck row and no Head row at all, with "✚ Head" offered as
+      // an empty sub). The catalogue names a head pick AND a neck pick at the
+      // cold/mild bands — `["Neck Gaiter / Buff", "Warm Beanie", "Sunglasses"]`
+      // — and the optimizer's acc column draws both. The pack's one acc row was
+      // satisfied by EITHER, so owning a buff meant never being offered a hat,
+      // and the engine's own head pick was never drawn.
+      if (accRole === 'Head' || warmHat
+          || nm.indexOf('sun hat') >= 0 || nm.indexOf('wide brim') >= 0
+          || /\bhat\b/.test(nm) || /\bcap\b/.test(nm)
+          || nm.indexOf('headband') >= 0 || nm.indexOf('visor') >= 0) hasHead = true;
       // The acc role has TWO filing targets and the cold bands ask for both:
       // a beanie alone satisfies `acc` but leaves the Neck column empty.
       if (accRole === 'Neck'
@@ -8736,7 +8752,7 @@ function _scanTripTemps(dayArr, draft) {
       if (layerKey === 'gloves' && hasGloves) return;
       // Band-aware headwear: sub-freezing needs a WARM hat (a sun cap won't
       // do at -2°C); milder bands accept any headwear (sun cap / buff).
-      if (layerKey === 'acc' && (rank <= 1 ? hasWarmHat : hasAcc)) return;
+      if (layerKey === 'acc' && (rank <= 1 ? hasWarmHat : hasHead)) return;
       if (layerKey === 'static' && hasInsulation) return;
       if (layerKey === 'shell' && hasShell) return;
       if (row && row._trigger == null) row._trigger = layerTrigger(plan && plan.required, layerKey);
@@ -9013,7 +9029,41 @@ function _scanTripTemps(dayArr, draft) {
     applyTier(glovesRow, 'gloves');
     pushIfMissing('gloves', glovesRow);
     var accRow = { category: 'Clothing', _isMissing: true, _thumb: '🧢', _layer: LAYERS.accessory };
-    if (!nameRow(accRow, 'acc')) {
+    // ONE ENGINE LAYER, TWO SUBCATEGORIES — and the HEAD row is the HEAD pick
+    // (user report 2026-12-01: "we are missing the head recommendation that it
+    // should show based on the gear engine"). The catalogue names a head pick
+    // AND a neck pick at these bands (`["Neck Gaiter / Buff", "Warm Beanie",
+    // "Sunglasses"]`), and the pack files them under Clothing › Head and
+    // Clothing › Neck. Naming the head row from the engine's FIRST acc pick put
+    // the buff in the HEAD slot whenever it was listed first, so the engine's
+    // head pick was never drawn at all — and, with the ask satisfied by any
+    // accessory, a buff in the closet closed it outright.
+    var accSugs = [];
+    try {
+      if (gk && typeof gk.suggestFor === 'function' && plan && plan.bandKey) {
+        accSugs = gk.suggestFor('Clothing', plan.bandKey, sugAct, gearMode, tripShape,
+          { rainPercent: (wxCtx && wxCtx.rain) || 0,
+            windKmh: (wxCtx && wxCtx.windKmh != null) ? wxCtx.windKmh : null,
+            precipMm: (wxCtx && wxCtx.precipMm != null) ? wxCtx.precipMm : null,
+            snowMm: (wxCtx && wxCtx.snowMm != null) ? wxCtx.snowMm : null }) || [];
+      }
+    } catch (_) { accSugs = []; }
+    var headPick = null;
+    var neckPick = null;
+    for (var asi = 0; asi < accSugs.length; asi++) {
+      var asug = accSugs[asi];
+      if (!asug || asug.layer !== 'acc') continue;
+      if (_accessorySubForName(asug) === 'Neck') { if (!neckPick) neckPick = asug; }
+      else if (!headPick) headPick = asug;
+    }
+    if (headPick && headPick.name) {
+      accRow._name = headPick.name;
+      accRow.name = headPick.name;
+      if (headPick.icon) accRow._thumb = headPick.icon;
+    } else if (!nameRow(accRow, 'acc')) {
+      // NO HEAD PICK AT THIS BAND — the engine's acc offer IS the neck one (a
+      // mild 5–8 °C trip asks for a buff, not a beanie), so the row keeps the
+      // band's own name and files under Neck.
       if (cycling && rank >= 5) {
         accRow._name = 'Cycling Cap';
         accRow.name = accRow._name;
@@ -9033,7 +9083,17 @@ function _scanTripTemps(dayArr, draft) {
       : (rank >= 5 ? 'Sun Protection · UV protection for head & eyes'
         : (rank >= 3 ? 'Head Protection · wind & sun coverage'
           : 'Cold Weather Safety · Head heat loss prevention for ' + (wxCtx.nightTemp || '--')));
-    applyTier(accRow, 'acc');
+    // THE HEAD ROW WEARS THE HEAD PICK'S TIER, not the first acc entry's: the
+    // catalogue marks the buff OPTIONAL and the beanie RECOMMENDED, so taking
+    // the first acc pick stamped the head row with the buff's tier (cross-
+    // surface parity: "row Warm Beanie tier optional ≠ engine recommended").
+    if (headPick) {
+      var headTier = _recTier(plan && plan.required, 'acc', headPick);
+      accRow._badge = headTier;
+      accRow._must = headTier === _recTierValue('RECOMMENDED');
+    } else {
+      applyTier(accRow, 'acc');
+    }
     pushIfMissing('acc', accRow);
     // HEAD AND NECK ARE INDEPENDENT SUBCATEGORIES (user direction 2026-11-25).
     // The engine's accessory layer is ONE role, but the pack sections it under
@@ -9045,39 +9105,21 @@ function _scanTripTemps(dayArr, draft) {
     // carries no neck item (so a 3 °C beanie trip stops showing an empty Neck
     // section — user report 2026-11-25: "no neck recommendations when it is 3
     // degrees").
-    if (!hasNeck && gk && typeof gk.suggestFor === 'function' && plan && plan.bandKey) {
-      var neckPick = null;
-      try {
-        var neckSugs = gk.suggestFor('Clothing', plan.bandKey, sugAct, gearMode, tripShape,
-          { rainPercent: (wxCtx && wxCtx.rain) || 0,
-            windKmh: (wxCtx && wxCtx.windKmh != null) ? wxCtx.windKmh : null,
-            precipMm: (wxCtx && wxCtx.precipMm != null) ? wxCtx.precipMm : null,
-            snowMm: (wxCtx && wxCtx.snowMm != null) ? wxCtx.snowMm : null }) || [];
-        for (var nsi = 0; nsi < neckSugs.length; nsi++) {
-          var nSug = neckSugs[nsi];
-          if (!nSug || nSug.layer !== 'acc') continue;
-          if (_accessorySubForName(nSug) !== 'Neck') continue;
-          // The head row above may itself BE the neck pick (its name is chosen
-          // by band); asking for it twice would draw the same item twice.
-          if (_normGearName(nSug.name) === _normGearName(accRow._name || accRow.name)) continue;
-          neckPick = nSug;
-          break;
-        }
-      } catch (_) { neckPick = null; }
-      if (neckPick) {
-        var neckRow = {
-          category: 'Clothing', _isMissing: true, _thumb: neckPick.icon || '🧣',
-          _layer: LAYERS.accessory, _name: neckPick.name, name: neckPick.name
-        };
-        // The tier is the catalogue row's own, not the headwear row's: the
-        // engine marks the buff OPTIONAL beside the recommended beanie.
-        var neckTier = _recTier(plan && plan.required, 'acc', neckPick);
-        neckRow._badge = neckTier;
-        neckRow._must = neckTier === _recTierValue('RECOMMENDED');
-        neckRow._reason = 'Neck Protection · wind & cold coverage';
-        missing.push(neckRow);
-      }
+    if (!hasNeck && neckPick
+        && _normGearName(neckPick.name) !== _normGearName(accRow._name || accRow.name)) {
+      var neckRow = {
+        category: 'Clothing', _isMissing: true, _thumb: neckPick.icon || '🧣',
+        _layer: LAYERS.accessory, _name: neckPick.name, name: neckPick.name
+      };
+      // The tier is the catalogue row's own, not the headwear row's: the
+      // engine marks the buff OPTIONAL beside the recommended beanie.
+      var neckTier = _recTier(plan && plan.required, 'acc', neckPick);
+      neckRow._badge = neckTier;
+      neckRow._must = neckTier === _recTierValue('RECOMMENDED');
+      neckRow._reason = 'Neck Protection · wind & cold coverage';
+      missing.push(neckRow);
     }
+
 
     // ── NON-CLOTHING CATEGORIES: SAME SUGGEST catalog as the optimizer ──
     // Companion, Sleep, Shelter, Cook & Hydration, Essentials and Other all
@@ -11129,6 +11171,73 @@ function _scanTripTemps(dayArr, draft) {
         break;
       }
       if (!result.changed && !result.wornChanged && !result.usedChanged && !result.overridesChanged) return result;
+    } else if (action === 'listApply') {
+      // AUTOFILL REPLACES THE RECOMMENDATION ROWS AND NOTHING ELSE (user
+      // direction 2026-12-01: "leave all the non recommended items as they are,
+      // do not touch them, those are user's rows … replace the recommendation
+      // rows with the new apply recommendations or ultralight suggestions and
+      // place them unpacked"). The press used to unpack the WHOLE checklist and
+      // then pack its own picks, so a row the user had ticked came back unticked
+      // AND the new rows arrived already in the bag — two decisions taken from
+      // the user in one click.
+      var lNames = Array.isArray(opts.names) ? opts.names : [];
+      var lReplaced = Array.isArray(opts.replaced) ? opts.replaced : [];
+      var lMeta = opts.ghostMeta && typeof opts.ghostMeta === 'object' ? opts.ghostMeta : {};
+      // The record of what the PREVIOUS autofill wrote, read before step 1
+      // forgets it: it is what tells "a row this press may replace" apart from
+      // "a row the user ticked themselves".
+      var lPrevPicks = _getPackPicks();
+      // 1. The previous list's rows go back to being the user's rows: unpacked,
+      //    with no pick and no placeholder. An unowned pick has no closet twin —
+      //    its ghost is the only thing that drew it — so dropping that ghost IS
+      //    the replacement.
+      for (var li = 0; li < lReplaced.length; li++) {
+        var rName = lReplaced[li];
+        if (!rName) continue;
+        // NOTHING OF THE ROW'S OWN STATE IS WRITTEN HERE. A tick on a row is the
+        // user's (this press never packs anything), so "replaced" means the row
+        // stops being THIS LIST'S pick — its record and its placeholder go, and
+        // the row itself stays exactly as the user left it.
+        var rGhostKey = _checklistKeyFor(ghosts, rName);
+        if (!Object.prototype.hasOwnProperty.call(ghosts, rGhostKey)) {
+          for (var rg in ghosts) {
+            if (Object.prototype.hasOwnProperty.call(ghosts, rg)
+                && _normGearName(rg) === _normGearName(rName)) { rGhostKey = rg; break; }
+          }
+        }
+        if (Object.prototype.hasOwnProperty.call(ghosts, rGhostKey)
+            && !_planOwnedRow(rGhostKey, ghosts[rGhostKey])) {
+          delete ghosts[rGhostKey];
+        }
+        _forgetPackPick(rName);
+        result.changed = true;
+      }
+      // 2. The new list lands UNPACKED: present rows, no ticks, tier kept so the
+      //    row still wears the ✨ the list gave it. A row the USER packed is not
+      //    unpacked by an autofill — it is not a recommendation row any more,
+      //    it is the user's decision, and the press leaves it exactly as it is.
+      var lSeen = {};
+      for (var lj = 0; lj < lNames.length; lj++) {
+        var lName = lNames[lj];
+        if (!lName) continue;
+        var lKey = _checklistKeyFor(state, lName);
+        var lNorm = _normGearName(lName);
+        var lMetaRow = lMeta[lName] || lMeta[lNorm] || {};
+        // A ROW THAT IS ALREADY ON THE LIST IS NOT TOUCHED — not its tick, not
+        // its weight, not its Counts-As. The press adds what is missing and
+        // states the list; a tick on a row it names is the user's decision (they
+        // may have packed the puffy by hand before applying), and an autofill
+        // that unticked it is the reported defect in reverse.
+        if (!Object.prototype.hasOwnProperty.call(state, lKey)) {
+          state[lKey] = false;
+          result.changed = true;
+        }
+        if (lMetaRow.tier) _rememberPackPick(lName, lMetaRow.tier);
+        lSeen[lNorm] = true;
+      }
+      if (Object.keys(lSeen).length) result.changed = true;
+      result.count = Object.keys(lSeen).length;
+      result.unpacked = result.count;
     } else if (action === 'autoPack') {
       if (!name) return result;
       setEntry(true);
@@ -11155,7 +11264,7 @@ function _scanTripTemps(dayArr, draft) {
     if (action === 'add' || action === 'toggle' || action === 'set' || action === 'remove'
       || action === 'swap' || action === 'autoPack' || action === 'category'
       || action === 'packAll' || action === 'unpackAll' || action === 'clear'
-      || action === 'rename') _setGhostPacked(ghosts);
+      || action === 'listApply' || action === 'rename') _setGhostPacked(ghosts);
     // A REAL mutation reopens the review even when the checklist text did not
     // change: adopting a ghost moves the row from the ghost map into the
     // closet, and the ghost map is written after `_writeChecklist`. Forced,
@@ -11228,4 +11337,4 @@ try {
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
 export { packCapacityL, gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, gearPackListGeneration, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode,    gearPackPlanSyncState,
-    gearPackVisibleRecommendations, gearPackOnePerSub, gearPackChecklistProgress, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getPackExcluded, _excludePackRow, _includePackRow, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackRowFit, gearPackPickTier, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };
+    gearPackVisibleRecommendations, gearPackOnePerSub, gearPackChecklistProgress, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getPackExcluded, _excludePackRow, _includePackRow, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackRowFit, gearPackPickTier, _getPackPicks, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };
