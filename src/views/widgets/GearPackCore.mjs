@@ -5184,6 +5184,52 @@ function _scanTripTemps(dayArr, draft) {
    * `layerCls` is the layer's CSS class — what a ghost payload stores as
    * `layer` — and `tier` is the word a packed row's ✨ is read from.
    */
+  /* THE SLOT'S ANSWER IS THE SIMULATOR'S ANSWER.
+   *
+   * The Gear Optimizer's live simulator answers a role with the user's OWN item
+   * first — `hits`, the closet rows its band and activity admit — and reaches
+   * for the catalogue only when the closet has nothing. The Gear Pack read
+   * `strategyPlan().categories[c].suggestions`, which is the CATALOGUE. So the
+   * pack listed "Down Jacket" for the role the simulator filled with the
+   * user's own puffy: one trip, two answers, two projections of one plan
+   * (user report 2026-12-01: "why is it showing something different than in
+   * the gear optimizer live simulator … that is the root issue").
+   *
+   * The rule is the ENGINE's own three calls, the same ones the simulator's
+   * cells make: `_satisfiesLayer` says the owned item does the layer's job,
+   * `GearKit.matchForBandActivity` says this band and activity admit it, and
+   * `GearKit.pickLayerItem` ranks the candidates. A second answer here would
+   * be the very drift this function exists to prevent.
+   */
+  function _ownedRowForSlot(category, slotCls, plan, mode) {
+    var gk = _gk();
+    if (!gk || typeof gk.matchForBandActivity !== 'function') return null;
+    var items = [];
+    try { items = _getOwnedClosetItems() || []; } catch (_) { return null; }
+    if (!items.length) return null;
+    var wantedCat = _catKey(category);
+    var cands = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it) continue;
+      if (!_satisfiesLayer(it, slotCls, plan.bandKey, category)) continue;
+      // A pack and a phone are filed wherever the user put them —
+      // `_satisfiesLayer` already carries those two category exceptions.
+      if (slotCls !== 'carry' && slotCls !== 'phone'
+          && _catKey(_catOfItem(it)) !== wantedCat) continue;
+      try {
+        if (!gk.matchForBandActivity(it, plan.bandKey, plan.actKey)) continue;
+      } catch (_) { continue; }
+      cands.push(it);
+    }
+    if (!cands.length) return null;
+    if (typeof gk.pickLayerItem === 'function') {
+      var picked = gk.pickLayerItem(cands, mode);
+      if (picked) return picked;
+    }
+    return cands[0];
+  }
+
   function strategyPickRows(mode, wxCtx, draft) {
     // The caller that only has a mode (the Autofill press) reads the same
     // conditions the sheet it was pressed in read — a pick made from a null
@@ -5265,20 +5311,37 @@ function _scanTripTemps(dayArr, draft) {
       var pLayerCls = ((SUG_LAYER_MAP[pick.layer] || {}).cls) || '';
       var pSlot = pLayerCls || (String(layerCat[layerKey] || '') + '::' + String(pick.layer || ''));
       if (seenSlot[pSlot]) continue;
+      // …AND THE ANSWER IS THE SIMULATOR'S: the user's own item for this slot
+      // when the closet has one that fits the band and activity, else the
+      // catalogue row. See `_ownedRowForSlot`.
+      var ownedRow = _ownedRowForSlot(layerCat[layerKey], pLayerCls, plan, mode);
+      var ownedName = ownedRow ? String(ownedRow.name || ownedRow.item || '') : '';
+      if (ownedName && seen[ownedName]) continue;
       seenSlot[pSlot] = true;
-      seen[pnm] = true;
+      seen[ownedName || pnm] = true;
+      var rowWt = _parseGrams(pick.wt);
+      if (ownedRow) {
+        var ownedWt = ownedRow.wt != null ? ownedRow.wt : ownedRow.weight;
+        if (ownedWt != null && ownedWt !== '') rowWt = _parseGrams(ownedWt);
+      }
       rows.push({
-        name: pnm,
+        name: ownedName || pnm,
         // The category the pick was suggested under, which is the row's home.
         cat: layerCat[layerKey] || '',
+        // The SLOT's layer, even when the user's own row answers it: the item
+        // is doing this layer's job, so the ghost it writes belongs here.
         layer: pick.layer || '',
         layerCls: pLayerCls,
-        wt: _parseGrams(pick.wt),
+        wt: rowWt,
+        // The slot is the LIST's slot, not the catalogue's: whether this trip
+        // requires the role is the plan's answer, so an owned answer keeps the
+        // same requirement statement the catalogue answer would have had.
         must: pick.must === true || pick.required === true,
         // The ✨ vocabulary (`_wearsRecMark`), not a third word: a pick the
         // engine flags as the recommendation keeps RECOMMENDED, and one it
         // chose only for being the lightest is the list's OPTIONAL tier.
-        tier: pick.recommended === true ? 'recommended' : 'optional'
+        tier: (ownedRow || pick.recommended === true) ? 'recommended' : 'optional',
+        owned: !!ownedRow
       });
     }
     return rows;

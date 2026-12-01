@@ -5825,6 +5825,42 @@ async function runTests() {
       'and the user\'s own tick survives the second apply too');
   });
 
+  await tester.group('an autofill answers a slot with the row the simulator draws: the user\'s own', (t) => {
+    // The Gear Optimizer's live simulator answers a role with the user's own
+    // item first and reaches for the catalogue only when the closet has
+    // nothing. The pack read the catalogue alone, so it listed "Down Jacket"
+    // for the role the simulator filled with the puffy the user actually owns.
+    const storage = {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: -2, tempHigh: 6, nights: 1 }),
+      // The user's own puffy, a wildcard on both axes so the trip's band and
+      // activity admit it — the simulator's `hits` row, not a stretch.
+      'td_gear_closet': JSON.stringify([
+        { name: 'My Down Puffy', category: 'Clothing', weight: 450, temp: ['any'], act: ['any'] },
+      ]),
+    };
+    const sb = buildSandbox({
+      storage: storage,
+      gear: [{ name: 'My Down Puffy', category: 'Clothing', weight: 450 }],
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    // The LIST itself, which is what the pack draws and the press writes —
+    // the checklist may also carry the planner's own rows, so the list is the
+    // seam that answers "which item does this slot get".
+    const rows = sb.sandbox.strategyPickRows('recommended') || [];
+    const names = rows.map((r) => String((r && r.name) || ''));
+    const insulated = rows.filter((r) => r && r.layerCls === 'insulation');
+    t.assert(insulated.length === 1,
+      'the list answers the insulation slot once (got ' + JSON.stringify(names) + ')');
+    t.assert(insulated.length === 1 && insulated[0].name === 'My Down Puffy',
+      'and with the user\'s own puffy, not the catalogue row the simulator replaced (got '
+        + JSON.stringify(names) + ')');
+    t.assert(names.indexOf('Down Jacket') === -1
+      && names.indexOf('Fleece / Grid Jacket') === -1,
+      'so neither catalogue puffy is listed beside it (got ' + JSON.stringify(names) + ')');
+  });
+
   await tester.group('autofill on trip creation is a segmented control: off, recommendations, ultralight', (t) => {
     // User request 2026-12-01: "we just need to have a segmented control with
     // off, recommendations and ultralight options". The switch plus its separate
