@@ -871,6 +871,39 @@
     window.__prefGearBandsInit();
   }
 
+  window.__prefSurfacesToggleInit = function () {
+    if (window.__prefSurfacesToggleBound) return;
+    window.__prefSurfacesToggleBound = true;
+    function tr(key, fallback) {
+      return (typeof window.globalT === 'function') ? window.globalT(key, fallback) : fallback;
+    }
+    document.addEventListener('click', function (e) {
+      var btn = (e.target && e.target.closest) ? e.target.closest('[data-pref-surfaces-toggle]') : null;
+      if (!btn) return;
+      e.preventDefault();
+      var expanded = btn.getAttribute('aria-expanded') === 'true';
+      var next = !expanded;
+      var bodyId = btn.getAttribute('aria-controls') || '';
+      var body = bodyId && document.getElementById ? document.getElementById(bodyId) : null;
+      btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+      var label = btn.querySelector ? btn.querySelector('.pref-surfaces-toggle-label') : null;
+      if (label) label.textContent = next
+        ? tr('preferences.surface.hideDetails', 'Hide visibility details')
+        : tr('preferences.surface.showDetails', 'Show visibility details');
+      var chev = btn.querySelector ? btn.querySelector('.pref-surfaces-toggle-chevron') : null;
+      if (chev) chev.textContent = next ? '▾' : '▸';
+      if (body) {
+        if (next) body.removeAttribute('hidden'); else body.setAttribute('hidden', '');
+      }
+      try { localStorage.setItem('pref_plugin_detail_surfaces_open', next ? '1' : '0'); } catch (_) {}
+    });
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', window.__prefSurfacesToggleInit);
+  } else {
+    window.__prefSurfacesToggleInit();
+  }
+
   /* ── Sidebar settings (configurable sidebar) ──────────────────────
      The Preferences → Sidebar tile + its right-panel config sub-panel
      drive the same persisted state as the rail ⋯ menu. Switches carry
@@ -3518,12 +3551,11 @@
     // the id allowlist, so the two views could disagree about one plugin.
     var detailOfflineCapability = resolveOfflineCapability(p);
     var capabilityText = offlineCapabilityBadge(detailOfflineCapability);
-    var bodyHtml = ''
-      + '<div class="pref-detail-tier-wrap">'
-      + '<span class="pref-detail-tier pref-detail-tier--' + (tier === 'pro' ? 'pro' : 'basic') + '">' + tierLabel + '</span>'
-      + '</div>'
-      + '<p class="pref-detail-description">' + safeDescription + '</p>'
-      + '<div class="pref-detail-offline-status">' + capabilityText + '</div>'
+    var _pid = String(p.id || '');
+    var _surfacesOpen = false;
+    try { _surfacesOpen = localStorage.getItem('pref_plugin_detail_surfaces_open') === '1'; } catch (_) { _surfacesOpen = false; }
+    var _surfacesBodyId = 'pref-surfaces-body-' + _pid.replace(/[^a-zA-Z0-9_-]/g, '');
+    var _postOfflineHtml = ''
       + _renderConfigCard()
       + _renderCarryLimitsCard()
       + _renderGearBandsCard()
@@ -3536,12 +3568,26 @@
       + _surfRow(_prefIcon('pin', '📍'), _surfaceHeading('active'), s.active, 'active')
       + _surfRow(_prefIcon('inspect', '🔍'), _surfaceHeading('inspector'), s.inspector, 'inspector')
       + _surfRow(_prefIcon('edit', '✏️'), _surfaceHeading('designer'), s.designer, 'designer');
-
-    // Check if any surface rows actually rendered; show fallback if none.
-    var hasSurfaces = bodyHtml.indexOf('wg-detail') === -1 && bodyHtml.replace(/<[^>]*>/g, '').trim().length > 60;
-    if (!hasSurfaces) {
-      bodyHtml += '<p class="pref-detail-empty">This extension has no UI surfaces — it runs in the background.</p>';
+    var _hasSurfaces = _postOfflineHtml.indexOf('pref-surface-card') !== -1;
+    if (!_hasSurfaces) {
+      _postOfflineHtml += '<p class="pref-detail-empty">This extension has no UI surfaces — it runs in the background.</p>';
     }
+    var _surfacesToggleLabel = _surfacesOpen
+      ? translate('preferences.surface.hideDetails', 'Hide visibility details')
+      : translate('preferences.surface.showDetails', 'Show visibility details');
+    var bodyHtml = ''
+      + '<div class="pref-detail-tier-wrap">'
+      + '<span class="pref-detail-tier pref-detail-tier--' + (tier === 'pro' ? 'pro' : 'basic') + '">' + tierLabel + '</span>'
+      + '</div>'
+      + '<p class="pref-detail-description">' + safeDescription + '</p>'
+      + '<div class="pref-detail-offline-status">' + capabilityText + '</div>'
+      + '<button type="button" class="pref-surfaces-toggle" data-pref-surfaces-toggle="1" aria-expanded="' + (_surfacesOpen ? 'true' : 'false') + '" aria-controls="' + _surfacesBodyId + '">'
+      + '<span class="pref-surfaces-toggle-label">' + _surfacesToggleLabel + '</span>'
+      + '<span class="pref-surfaces-toggle-chevron" aria-hidden="true">' + (_surfacesOpen ? '▾' : '▸') + '</span>'
+      + '</button>'
+      + '<div id="' + _surfacesBodyId + '" class="pref-surfaces-body"' + (_surfacesOpen ? '' : ' hidden') + '>'
+      + _postOfflineHtml
+      + '</div>';
 
     var detailHtml = '<div class="wg-detail-root">'
       + '<div class="wg-detail-header">'
@@ -7890,6 +7936,32 @@
         }
         .pref-surface-entry .pref-surface-chip { flex: 1 1 auto; min-width: 0; }
         .pref-surface-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
+        .pref-surfaces-toggle {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          width: 100%;
+          min-height: 44px;
+          margin: 4px 0 0;
+          padding: 10px 12px;
+          border: 1px solid rgba(148,163,184,0.22);
+          border-radius: 10px;
+          background: rgba(255,255,255,0.03);
+          color: var(--text-primary, #f8fafc);
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+          text-align: left;
+        }
+        .pref-surfaces-toggle:hover,
+        .pref-surfaces-toggle:focus-visible {
+          background: rgba(255,255,255,0.06);
+          border-color: rgba(148,163,184,0.35);
+        }
+        .pref-surfaces-toggle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+        .pref-surfaces-toggle-chevron { color: var(--text-secondary, #94a3b8); font-size: 12px; line-height: 1; flex: 0 0 auto; }
+        .pref-surfaces-body[hidden] { display: none; }
         /* One-line legend explaining the ownership/status relationship.
            Generous top/bottom breathing room so it reads as its own block
            between the description and the surface cards. */
