@@ -1501,6 +1501,16 @@ the press wrote counts: a user's own closet row on the checklist never silences
 a gap, because that row may not meet this trip's rating and the gap is exactly
 that warning.
 
+**A written row keeps the tier it was written with.** The ghost stores the pick's
+tier (`recommended`/`optional`), and `_tagItem` deliberately answers no tier for a
+placeholder — it cannot be judged against the trip's band. The list's re-badge
+pass used to overwrite the stored tier with that answer anyway, so an autofill's
+OPTIONAL picks drew bare while its RECOMMENDED picks kept their ✨ (user report
+2026-12-02: "those items were added by the recommendation engine. why some are
+missing the recommendation badge?" — Sunscreen, Repair Kit / Tape). A ghost now
+keeps its stored tier unless the live matcher has an answer; manual mode still
+clears every engine tier.
+
 ### 16.3 Switching the mode UNPACKS the pack, and writes nothing else
 
 `_applyPackStrategy` (`GearPackWidget.mjs`) does the same three things for all
