@@ -3231,6 +3231,12 @@ run();
     'and the neck role beside it (got ' + JSON.stringify(at58) + ')');
   assert.equal(accNames('range8_12').indexOf('Warm Beanie'), -1,
     '9–12 °C keeps the neck answer and drops the beanie — the ask covers 5–8, not 8–12');
+  // Cycling has its own beanie/buff pair; the buff must cover every band its
+  // beanie does, or the coldest rows get a hat with no neck answer.
+  const cycCold = kit.suggestFor('Clothing', 'lt0', 'cycling', 'recommended', 'day', {})
+    .filter((row) => row.layer === 'acc').map((row) => row.name);
+  assert.ok(cycCold.indexOf('Cycling Beanie') !== -1 && cycCold.indexOf('Cycling Buff') !== -1,
+    'a sub-zero cycling trip gets both (got ' + JSON.stringify(cycCold) + ')');
 
   // The projection the optimizer and the pack both read keeps one row per ROLE:
   // with the taxonomy bridge, Head and Neck are two roles and both survive.

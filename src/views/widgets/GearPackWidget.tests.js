@@ -23802,6 +23802,26 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and so is the buff');
     t.assert(after.html.indexOf('data-gp-missing="Buff / Neck Gaiter"') === -1,
       'the neck is not ALSO left as a gap beside its own applied row');
+
+    // …and ULTRALIGHT writes the same two roles: the mode changes the RANKING,
+    // not which roles the trip has (user direction: check ultralight too).
+    const ulStorage = Object.assign({}, STORAGE, {
+      'td_gear_pack_strategy': 'ultralight',
+      'td_gear_checklist': JSON.stringify({}),
+    });
+    const sbU = buildSandbox({ gear: [], storage: ulStorage });
+    vm.runInContext(stripEsm(mjsSrc), sbU.sandbox);
+    const slotU = buildMockSlot();
+    sbU.sandbox.window.mountGearPackWidget(slotU);
+    slotU._card.fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => 'ultralight' } : null) },
+      stopPropagation() {},
+    });
+    const writtenU = Object.keys(JSON.parse(ulStorage['td_gear_checklist'] || '{}'));
+    t.assert(writtenU.indexOf('Warm Beanie') !== -1,
+      'the ultralight press writes the head row');
+    t.assert(writtenU.indexOf('Buff / Neck Gaiter') !== -1,
+      'and the neck row');
   });
 
   await tester.group('the autofill sheet previews the rows it will add — developers only (2026-12-02)', (t) => {
