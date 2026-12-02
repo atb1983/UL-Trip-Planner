@@ -921,7 +921,10 @@
     // — see `_weatherForecastHtml`. One section, because they answer one
     // question (what was the weather), and the trip's own data must not stop at
     // "now" when it carries the days.
-    var weatherHtml = _weatherRow(m) + _weatherForecastHtml(m);
+    // The current reading stays in the summary; the DAY-BY-DAY forecast is a
+    // page of its own (see `_pluginPages`), so a trip's document carries one
+    // forecast section instead of two half-forecasts.
+    var weatherHtml = _weatherRow(m);
     var narrativeHtml = hasJournal ? _renderNarrative(m) : '';
 
     var heroPhoto = '';
@@ -2166,6 +2169,119 @@
    * payload (`{ scenario, meals }`), and each becomes a page of its own.
    * Returns true when a print window/iframe opened.
    */
+  // ── Plugin pages: one document per plugin, composed into the trip ──────
+  //
+  // User request 2026-12-02: "make sure that each plugin (shown in the active
+  // trip) has its own exportable to PDF method … and the trip can combine them
+  // all when we export to PDF a trip". This is the seam that makes the second
+  // half mechanical: a plugin registers ONE builder, the builder is what its own
+  // export prints, and the combined trip pack prints the same builder's output
+  // as a page. Nothing about a plugin's page lives in the composer.
+  var _pluginPages = [];
+
+  /**
+   * Register a plugin's printable page.
+   *
+   * spec = { id, title, build(mission) → { title?, html, css? } | null, order? }
+   * `build` returns null when the trip has nothing for this plugin (no days, no
+   * route) — the composer then omits the page instead of printing an empty one.
+   * Re-registering an id REPLACES it, so a module that hot-swaps its builder
+   * cannot leave two pages claiming the same plugin.
+   */
+  function registerPluginPage(spec) {
+    if (!spec || typeof spec.id !== 'string' || !spec.id || typeof spec.build !== 'function') return false;
+    var entry = {
+      id: spec.id,
+      title: spec.title || '',
+      build: spec.build,
+      order: (typeof spec.order === 'number') ? spec.order : 100
+    };
+    for (var i = 0; i < _pluginPages.length; i++) {
+      if (_pluginPages[i].id === entry.id) { _pluginPages[i] = entry; return true; }
+    }
+    _pluginPages.push(entry);
+    _pluginPages.sort(function (a, b) { return a.order - b.order; });
+    return true;
+  }
+
+  /** The pages registered today, in composition order (ids only — no HTML). */
+  function registeredPluginPages() {
+    var out = [];
+    for (var i = 0; i < _pluginPages.length; i++) out.push(_pluginPages[i].id);
+    return out;
+  }
+
+  /** Ask every registered plugin whether the trip gives it a page. */
+  function pluginPagePayloads(mission) {
+    var out = [];
+    for (var i = 0; i < _pluginPages.length; i++) {
+      var p = _pluginPages[i];
+      var body = null;
+      try { body = p.build(mission); } catch (_) { body = null; }
+      if (body && body.html) {
+        out.push({ id: p.id, title: body.title || p.title || p.id, html: body.html, css: body.css });
+      }
+    }
+    return out;
+  }
+
+  /** The document one plugin's own export prints. */
+  function buildPluginPageDocument(page) {
+    var p = page || {};
+    var title = _esc(String(p.title || 'Trip page'));
+    var sheet = _safeSheet(p.css);
+    return [
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
+      '<title>' + title + '</title>',
+      '<style>' + _buildStyles() + (sheet ? '\n' + sheet : '') + '</style>',
+      '<\/head><body>',
+      '<div class="report">',
+      '<div class="notice no-print">🖨️ This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      '<div class="hero"><div class="hero-activity">Trip Dialer</div><h1>' + title + '</h1></div>',
+      '<div class="section">' + String(p.html || '') + '</div>',
+      '<div class="report-footer"><span class="footer-brand">Trip Dialer</span> • ' + title + '</div>',
+      '</div><\/body><\/html>'
+    ].join('');
+  }
+
+  function openPluginPagePdf(page) {
+    if (!page || !page.html) return false;
+    try {
+      if (typeof window === 'undefined' || typeof window.open !== 'function') return false;
+      var html = buildPluginPageDocument(page);
+      var w = null;
+      try { w = window.open('', '_blank', 'width=860,height=1100'); } catch (_) { w = null; }
+      if (w) { _writeAndPrint(w, html); return true; }
+      return _printInHiddenIframe(html);
+    } catch (e) {
+      try { if (typeof console !== 'undefined') console.error('[print-export] openPluginPagePdf failed:', e && e.message); } catch (_) {}
+      return false;
+    }
+  }
+
+  /* The WEATHER plugin's own page: the days the trip is packed for. Registered
+     here because the payload is the trip's own `weather` — no widget has to be
+     mounted for a trip to print its forecast. */
+  registerPluginPage({
+    id: 'weather',
+    title: _gt('print.pack.weather', 'Forecast'),
+    order: 20,
+    build: function (mission) {
+      var m = _resolve(mission);
+      var html = _weatherForecastHtml(m);
+      return html ? { title: _gt('print.pack.weather', 'Forecast'), html: html } : null;
+    }
+  });
+
+  /** The weather plugin's own export — the same page the trip pack composes. */
+  function openWeatherPdf(mission) {
+    var pages = pluginPagePayloads(mission);
+    for (var i = 0; i < pages.length; i++) {
+      if (pages[i].id === 'weather') return openPluginPagePdf(pages[i]);
+    }
+    return false;
+  }
+
   function openTripPackPdf(mission, pack) {
     pack = pack || {};
     try {
@@ -2221,6 +2337,20 @@
          document (user request: "the Gear care section should be last"). */
       var careBody = _carePageBody(pack.care);
       if (careBody) pluginSections.push({ title: _gt('print.pack.care', 'Gear Care'), html: careBody });
+      /* …and every OTHER plugin that has something to say about this trip, in
+         the registry's order. A plugin the caller already embedded (journal,
+         gear, pitch, hydration, meals, load map, care) is skipped by id, so a
+         page cannot appear twice. */
+      var covered = {
+        journal: !!pack.journal, gear: !!pack.gear, pitch: !!pack.pitch,
+        hydration: !!(pack.meals || pack.hydration), loadMap: !!pack.loadMap, care: !!pack.care
+      };
+      var extraPages = pluginPagePayloads(mission);
+      for (var ep = 0; ep < extraPages.length; ep++) {
+        var page = extraPages[ep];
+        if (covered[page.id]) continue;
+        pluginSections.push({ title: page.title, html: page.html, css: page.css });
+      }
       return openTripReport(mission, pluginSections);
     } catch (e) {
       try { if (typeof console !== 'undefined') console.error('[print-export] openTripPackPdf failed:', e && e.message); } catch (_) {}
@@ -2317,6 +2447,15 @@
     openPitchPdf: openPitchPdf,
     openCalendarPdf: openCalendarPdf,
     openTripPackPdf: openTripPackPdf,
+    // Per-plugin export: register a page, print it alone, or let the trip pack
+    // compose it (user request 2026-12-02: "each plugin (shown in the active
+    // trip) has its own exportable to PDF method … and the trip can combine
+    // them all").
+    registerPluginPage: registerPluginPage,
+    registeredPluginPages: registeredPluginPages,
+    pluginPagePayloads: pluginPagePayloads,
+    openPluginPagePdf: openPluginPagePdf,
+    openWeatherPdf: openWeatherPdf,
     /* The trip's food & water sheet: the ONE renderer behind the hydration
        panel's print and the composed trip PDF's nutrition + consumption pages. */
     buildTripMealsPageHtml: buildTripMealsPageHtml,

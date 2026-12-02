@@ -1070,8 +1070,18 @@ group('buildReportHtml: the planned forecast travels with the report', (t) => {
       ],
     },
   };
-  const html = PE.buildReportHtml(mission);
-  assert(t, html.indexOf('Daily forecast') !== -1, 'the Conditions section carries a daily forecast');
+  // The day-by-day forecast is the WEATHER PLUGIN's own page now (user request
+  // 2026-12-02), composed into the trip by the registry; the summary keeps the
+  // current reading and does not repeat the table.
+  assert(t, PE.registeredPluginPages().indexOf('weather') !== -1,
+    'the weather plugin registers a page of its own');
+  const summaryHtml = PE.buildReportHtml(mission);
+  assert(t, summaryHtml.indexOf('Daily forecast') === -1,
+    'the summary states the current reading, not a second copy of the days');
+  const wxPage = PE.pluginPagePayloads(mission).filter((p) => p.id === 'weather')[0];
+  assert(t, !!wxPage, 'the trip asks the weather plugin for its page');
+  const html = wxPage ? wxPage.html : '';
+  assert(t, html.indexOf('Daily forecast') !== -1, 'the weather page carries a daily forecast');
   assert(t, html.indexOf('-4°C') !== -1 && html.indexOf('2°C') !== -1,
     'the cold night the trip was packed for is printed');
   assert(t, html.indexOf('30 km/h') !== -1 && html.indexOf('80%') !== -1,
@@ -1082,30 +1092,49 @@ group('buildReportHtml: the planned forecast travels with the report', (t) => {
   assert(t, html.indexOf('&lt;script&gt;') !== -1, 'and prints as text');
   // Epoch SECONDS (the provider shape) must not date the trip to 1970.
   assert(t, html.indexOf('1970') === -1, 'a seconds timestamp is converted, not read as milliseconds');
-  assert(t, PE.buildReportHtml({ title: 'x', weather: { current: { temp: 3 } } }).indexOf('Daily forecast') === -1,
-    'no days → no forecast table (never an empty shell)');
+  assert(t, PE.pluginPagePayloads({ title: 'x', weather: { current: { temp: 3 } } }).length === 0,
+    'no days → no page at all (never an empty shell)');
 
   // The PROVIDER day shape (`temp:{min,max}`, `weather:[{main}]`, `wind:{speed}`)
   // is what a cached or archived forecast actually carries — it must print the
   // same readings, not three dashes beside a real date.
-  const providerHtml = PE.buildReportHtml({
-    title: 'Provider days',
-    weather: {
-      current: { temp: 9 },
-      days: [{
-        dt: 1780000000, pop: 55,
-        temp: { min: -6, max: 3 },
-        wind: { speed: 22 },
-        weather: [{ main: 'Snow' }],
-      }],
-    },
-  });
+  const providerWeather = {
+    current: { temp: 9 },
+    days: [{
+      dt: 1780000000, pop: 55,
+      temp: { min: -6, max: 3 },
+      wind: { speed: 22 },
+      weather: [{ main: 'Snow' }],
+    }],
+  };
+  const providerPage = PE.pluginPagePayloads({ title: 'Provider days', weather: providerWeather })[0];
+  const providerHtml = providerPage ? providerPage.html : '';
   assert(t, providerHtml.indexOf('-6°C') !== -1 && providerHtml.indexOf('3°C') !== -1,
     'a provider day states its low and high');
   assert(t, providerHtml.indexOf('22 km/h') !== -1 && providerHtml.indexOf('55%') !== -1,
     'and its wind and rain chance');
   assert(t, providerHtml.indexOf('Snow') !== -1, 'with the condition from weather[0].main');
   assert(t, providerHtml.indexOf('[object Object]') === -1, 'never printing an object as a number');
+
+  // …and the page is printable on its own (the plugin's own export) as well as
+  // composed into the trip's document (user request: "each plugin … has its own
+  // exportable to PDF method … and the trip can combine them all").
+  const standalone = makeOpenStub();
+  let standaloneHtml = '';
+  standalone.fakeWin.document.write = (s) => { standaloneHtml = s; };
+  const PEO = loadPrintExport({ open: standalone.open });
+  assert(t, PEO.openWeatherPdf(mission) === true, 'the weather plugin prints on its own');
+  assert(t, standaloneHtml.indexOf('-4°C') !== -1 && standaloneHtml.indexOf('Daily forecast') !== -1,
+    'and its own document carries the days');
+
+  const composed = makeOpenStub();
+  let composedHtml = '';
+  composed.fakeWin.document.write = (s) => { composedHtml = s; };
+  const PEC = loadPrintExport({ open: composed.open });
+  assert(t, PEC.openTripPackPdf(mission, {}) === true, 'the trip pack prints');
+  assert(t, composedHtml.indexOf('Daily forecast') !== -1,
+    'and composes the weather plugin\u2019s page into the trip document');
+  assert(t, composedHtml.indexOf('-4°C') !== -1, 'with that page\u2019s own content, not a second builder');
 });
 
 // ── Exposure contract ─────────────────────────────────────────────
