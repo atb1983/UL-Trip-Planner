@@ -297,7 +297,13 @@ function loadPanel(opts) {
     'the pill announces its popover');
 
   assert.strictEqual(panel.win.WeatherConfigPanel.getMockScenario(), 'clear', 'the default scenario is clear');
+  // A cache invalidation is invisible to a widget that has already painted: the
+  // pick used to change nothing on screen until a reload (user report
+  // 2026-12-02). The shell's one refresh seam must be asked.
+  let repaints = 0;
+  panel.win.globalRefreshWeatherSurfaces = function () { repaints++; };
   assert.strictEqual(panel.win.WeatherConfigPanel.setMockScenario('verycold'), true, 'a scenario is saved');
+  assert.strictEqual(repaints, 1, 'and the open weather surfaces are asked to repaint');
   assert.strictEqual(panel.store.td_weather_mock_scenario, 'verycold',
     'persisted under td_weather_mock_scenario — the key WeatherDemoState reads first');
   assert.strictEqual(panel.win.WeatherConfigPanel.setMockScenario('nonsense'), false,

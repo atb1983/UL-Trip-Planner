@@ -449,11 +449,20 @@
       // Epoch SECONDS (the provider shape) vs milliseconds (the client's day
       // objects) — reading a seconds value as ms dates a 2026 trip to 1970.
       if (typeof when === 'number' && when > 0 && when < 1e12) when = when * 1000;
-      var hi = (d.tempMax != null) ? d.tempMax : ((d.hi != null) ? d.hi : d.max);
-      var lo = (d.tempMin != null) ? d.tempMin : ((d.lo != null) ? d.lo : d.min);
-      var wind = (d.wind != null) ? d.wind : ((d.windSpeed != null) ? d.windSpeed : null);
-      var rain = (d.rain != null) ? d.rain : ((d.pop != null) ? d.pop : null);
-      var cond = d.condition || d.sky || '';
+      // Both shapes reach this table: the app's own day objects (tempMin/…) and
+      // the PROVIDER payload (`temp:{min,max}`, `weather:[{main}]`) that an
+      // archived or cached forecast carries. Reading only the first made the
+      // provider rows print three em dashes beside a real date.
+      var tPair = (d.temp && typeof d.temp === 'object') ? d.temp : {};
+      var hi = (d.tempMax != null) ? d.tempMax : ((d.hi != null) ? d.hi : ((d.max != null) ? d.max : tPair.max));
+      var lo = (d.tempMin != null) ? d.tempMin : ((d.lo != null) ? d.lo : ((d.min != null) ? d.min : tPair.min));
+      var wind = null;
+      if (d.wind != null && typeof d.wind !== 'object') wind = d.wind;
+      else if (d.windSpeed != null) wind = d.windSpeed;
+      else if (d.wind && typeof d.wind === 'object') wind = d.wind.speed;
+      var rain = (d.rain != null) ? d.rain : ((d.pop != null) ? d.pop
+        : ((d.precipitationProbability != null) ? d.precipitationProbability : null));
+      var cond = d.condition || d.sky || (Array.isArray(d.weather) && d.weather[0] && d.weather[0].main) || '';
       rows.push('<tr>'
         + '<td>' + _esc(_dateLabel(when)) + '</td>'
         + '<td>' + (cond ? _esc(_weatherIcon(cond)) + ' ' + _esc(cond) : '\u2014') + '</td>'

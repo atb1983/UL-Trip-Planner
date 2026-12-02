@@ -1084,6 +1084,28 @@ group('buildReportHtml: the planned forecast travels with the report', (t) => {
   assert(t, html.indexOf('1970') === -1, 'a seconds timestamp is converted, not read as milliseconds');
   assert(t, PE.buildReportHtml({ title: 'x', weather: { current: { temp: 3 } } }).indexOf('Daily forecast') === -1,
     'no days → no forecast table (never an empty shell)');
+
+  // The PROVIDER day shape (`temp:{min,max}`, `weather:[{main}]`, `wind:{speed}`)
+  // is what a cached or archived forecast actually carries — it must print the
+  // same readings, not three dashes beside a real date.
+  const providerHtml = PE.buildReportHtml({
+    title: 'Provider days',
+    weather: {
+      current: { temp: 9 },
+      days: [{
+        dt: 1780000000, pop: 55,
+        temp: { min: -6, max: 3 },
+        wind: { speed: 22 },
+        weather: [{ main: 'Snow' }],
+      }],
+    },
+  });
+  assert(t, providerHtml.indexOf('-6°C') !== -1 && providerHtml.indexOf('3°C') !== -1,
+    'a provider day states its low and high');
+  assert(t, providerHtml.indexOf('22 km/h') !== -1 && providerHtml.indexOf('55%') !== -1,
+    'and its wind and rain chance');
+  assert(t, providerHtml.indexOf('Snow') !== -1, 'with the condition from weather[0].main');
+  assert(t, providerHtml.indexOf('[object Object]') === -1, 'never printing an object as a number');
 });
 
 // ── Exposure contract ─────────────────────────────────────────────

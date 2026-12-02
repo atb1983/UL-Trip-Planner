@@ -1690,21 +1690,6 @@ function renderGearPackConfirm(mainEl, context) {
 }
 
 /**
- * UI-kit icon lookup for the footer's own controls. The helper was dropped when
- * the footer moved into this module, so every `_ico(...)` call threw
- * `TypeError: _ico is not a function` before any control could render. The
- * emoji is the boot-without-UL_ICONS fallback only.
- */
-function _ico(name, fallback) {
-  try {
-    var kit = (typeof window !== 'undefined' && window.UL_ICONS) || {};
-    return kit[name] || fallback || '';
-  } catch (_) {
-    return fallback || '';
-  }
-}
-
-/**
  * THE PACK'S COUNTS, AS THE EDIT LIST SHOWS THEM — one answer for every
  * caption about the pack.
  *
@@ -1941,10 +1926,10 @@ function renderGearPackEditFooter(footEl, context) {
       '<div class="gp-em-dw-acts">' +
         '<button type="button" class="gw-pack-btn' + (dwFilterOn ? ' gw-pack-btn--write' : '') + '" data-gp-dw-filter' +
           ' aria-pressed="' + (dwFilterOn ? 'true' : 'false') + '" title="' + esc(dwFilterLbl) + '">' +
-          '<span class="gp-em-foot-ico" aria-hidden="true">' + (_ico('svgSearch', '') || '🔍') + '</span><span class="gw-pack-lbl">' + esc(dwFilterLbl) + '</span></button>' +
+          '<span class="gp-em-foot-ico" aria-hidden="true">🔍</span><span class="gw-pack-lbl">' + esc(dwFilterLbl) + '</span></button>' +
         '<button type="button" class="gw-pack-btn gw-pack-btn--reverse" data-gp-dw-mark-all' +
           ' title="' + esc(dwMarkAllLbl) + '">' +
-          '<span class="gp-em-foot-ico" aria-hidden="true">' + (_ico('svgCheck', '') || '✓') + '</span><span class="gw-pack-lbl">' + esc(dwMarkAllLbl) + '</span></button>' +
+          '<span class="gp-em-foot-ico" aria-hidden="true">✓</span><span class="gw-pack-lbl">' + esc(dwMarkAllLbl) + '</span></button>' +
       '</div>' +
       exportControlHtml(!dwHasUnused, { deadWeight: true }) +
       '<div class="gw-confirm-wrap">' +
@@ -2021,13 +2006,17 @@ function renderGearPackEditFooter(footEl, context) {
     wireExportControl();
     return true;
   }
-  // Footer control glyphs: prefer stroke SVG icons (UI chrome) with fallbacks.
-  var _ico = (context && typeof context.icon === 'function') ? context.icon : function () { return ''; };
-  var ICO_STATUS = _ico('svgBox', '') || '🎒';    // the pack itself
-  var ICO_PACK = _ico('svgImport', '') || '📥';    // put everything in
-  var ICO_UNPACK = _ico('svgExport', '') || '📤';  // take everything out
-  var ICO_OK = _ico('svgCheck', '') || '✓';
-  var ICO_LOCK = _ico('svgLock', '') || '🔒';
+  // Footer control glyphs are EMOJI (user request: "the footer now speaks in
+  // EMOJI rather than the UL_ICONS stroke set"). When the footer moved into this
+  // module the stroke set came back through the host's `icon()` seam, which put
+  // six <svg> in a dialog whose stages own four and made Pack All wear the same
+  // backpack as the status line above it. The emoji are the design here, not a
+  // fallback — `context.icon` remains the modal's chrome elsewhere.
+  var ICO_STATUS = '🎒';    // the pack itself
+  var ICO_PACK = '📥';      // put everything in
+  var ICO_UNPACK = '📤';    // take everything out
+  var ICO_OK = '✓';
+  var ICO_LOCK = '🔒';
   // Every footer glyph gets the SAME wrapper, so the sizing class, the colour
   // and the decorative hiding are one decision rather than five. `aria-hidden`
   // because the label beside it already says what the control does; a glyph
@@ -2146,6 +2135,11 @@ function renderGearPackEditFooter(footEl, context) {
     exportControlHtml(shownTotal <= 0) +
     '<div class="gw-confirm-wrap">' +
       '<button type="button" class="gw-confirm-btn' + ctaCls + '" data-gw-confirm>' +
+        // `ctaIco` was computed (✓ / 🔒) and then dropped when this button was
+        // rebuilt, so the confirm CTA was the one footer control with no glyph —
+        // the strip of four read three icons and a gap (found 2026-12-02 while
+        // auditing the footer's emoji set).
+        footIco(ctaIco) +
         '<span class="gw-confirm-lbl">' + ctaLbl + '</span>' +
       '</button>' +
       '<div class="gw-confirm-subtext">' + esc(t('widget.gearpack.modal.confirmHint', 'Locks in your checklist and unlocks Start Trip.')) + '</div>' +
