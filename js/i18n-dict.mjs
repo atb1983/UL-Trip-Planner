@@ -2616,7 +2616,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategy.yourListAdvisoryOnly': 'Your list · weather is advisory only',
     'widget.gearpack.strategy.tripRules': 'Trip rules',
     'widget.gearpack.strategy.menu': 'Pack strategy options',
-    'widget.gearpack.strategy.which': 'Autofill options',
+    'widget.gearpack.strategy.which': 'Autofill',
     'widget.gearpack.autofill.segOff': 'Off',
     'widget.gearpack.autofill.segRecommended': 'Recommendations',
     'widget.gearpack.autofill.segUltralight': 'Ultralight',
@@ -2653,15 +2653,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.autofill.replaceConfirm': 'Replace my pack',
     'widget.gearpack.autofill.replaceCancel': 'Keep my pack',
     'widget.gearpack.autofill.label': 'Autofill',
-    'widget.gearpack.autofill.advice': 'Show Pack advice card',
+    'widget.gearpack.autofill.advice': 'Pack advice card',
     // The closet limit (user request 2026-12-01): may the trip's
     // recommendations name gear the reader does not own yet? ON by default.
-    'widget.gearpack.autofill.outside': 'Recommend gear outside my closet',
+    'widget.gearpack.autofill.outside': 'Gear outside my closet',
     'widget.gearpack.autofill.outsideTip':
       'On \u2014 the trip can recommend gear you have not added to your closet yet. Off \u2014 only gear in your closet is recommended.',
     // Auto-apply on trip creation (recommended/ultralight only — Manual has no
     // list to apply, so the switch is not rendered there). Records WHICH list.
-    'widget.gearpack.autofill.autoCreate': 'Autofill this list when a trip is created',
+    'widget.gearpack.autofill.autoCreate': 'Fill new trips',
     'widget.gearpack.autofill.autoOnTitle': 'Autofill on trip creation',
     'widget.gearpack.autofill.autoOnBody': 'A new trip will start on the {mode} list — no need to choose it again.',
     'widget.gearpack.autofill.autoOffTitle': 'Autofill off',
@@ -8846,6 +8846,13 @@ const TD_ATTR_BRIDGE_DICT = {
     // report 2026-10: the Active Trip's Export PDF "does not include the
     // hydration and nutrition").
     'print.pack.hydration': 'Hydration & Nutrition',
+    'print.weather.dailyForecast': 'Daily forecast',
+    'print.weather.day': 'Day',
+    'print.weather.cond': 'Conditions',
+    'print.weather.hi': 'High',
+    'print.weather.lo': 'Low',
+    'print.weather.wind': 'Wind',
+    'print.weather.rain': 'Rain',
     'print.pack.pitch': 'Campsite Pitch Guide',
     // The Pack Load Map's own PDF page (user request 2026-10). `title` is the
     // page's heading AND the composed pack's section heading; `badge`/`sub` are
@@ -16230,7 +16237,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.strategy.yourListAdvisoryOnly': 'Tu lista · el clima es solo orientativo',
     'widget.gearpack.strategy.tripRules': 'Reglas del viaje',
     'widget.gearpack.strategy.menu': 'Opciones de estrategia de mochila',
-    'widget.gearpack.strategy.which': 'Opciones de relleno automático',
+    'widget.gearpack.strategy.which': 'Relleno automático',
     'widget.gearpack.autofill.segOff': 'Desactivado',
     'widget.gearpack.autofill.segRecommended': 'Recomendaciones',
     'widget.gearpack.autofill.segUltralight': 'Ultraligero',
@@ -16267,11 +16274,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.autofill.replaceConfirm': 'Reemplazar mi mochila',
     'widget.gearpack.autofill.replaceCancel': 'Mantener mi mochila',
     'widget.gearpack.autofill.label': 'Rellenar',
-    'widget.gearpack.autofill.advice': 'Mostrar la tarjeta de consejos de mochila',
-    'widget.gearpack.autofill.outside': 'Recomendar equipo fuera de mi armario',
+    'widget.gearpack.autofill.advice': 'Tarjeta de consejos',
+    'widget.gearpack.autofill.outside': 'Equipo fuera de mi armario',
     'widget.gearpack.autofill.outsideTip':
       'Activado: el viaje puede recomendar equipo que a\u00FAn no has a\u00F1adido a tu armario. Desactivado: solo se recomienda el equipo que ya tienes.',
-    'widget.gearpack.autofill.autoCreate': 'Rellenar esta lista al crear un viaje',
+    'widget.gearpack.autofill.autoCreate': 'Rellenar viajes nuevos',
     'widget.gearpack.autofill.autoOnTitle': 'Relleno automático al crear el viaje',
     'widget.gearpack.autofill.autoOnBody': 'Un viaje nuevo empezará con la lista {mode} — sin volver a elegirla.',
     'widget.gearpack.autofill.autoOffTitle': 'Relleno automático desactivado',
@@ -21828,6 +21835,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'print.tripSummary.progress': '{packed} de {total} empacados ({pct}%)',
     'print.tripSummary.empty': 'No hay equipo empacado para resumir.',
     'print.pack.hydration': 'Hidratación y nutrición',
+    'print.weather.dailyForecast': 'Previsión diaria',
+    'print.weather.day': 'Día',
+    'print.weather.cond': 'Condiciones',
+    'print.weather.hi': 'Máx.',
+    'print.weather.lo': 'Mín.',
+    'print.weather.wind': 'Viento',
+    'print.weather.rain': 'Lluvia',
     'print.pack.pitch': 'Guía de zonas de acampada',
     // Página PDF del mapa de carga (petición del usuario 2026-10).
     'print.loadmap.title': 'Mapa de carga',

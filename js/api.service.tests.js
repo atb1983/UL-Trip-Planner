@@ -46,6 +46,7 @@ let rpc;
 let apiGet;
 let API_BASE_URL;
 let resolveApiBaseUrl;
+let resolveWeatherRpcArgs;
 
 // ─────────────────────────────────────────────────────────────────────────
 // SimpleTester — minimal no-deps test runner. Mirrors the style of
@@ -339,6 +340,62 @@ async function runTests() {
   });
 
   // 8. Empty / invalid method name ──────────────────────────────────────
+  // The ONE weather-provider seam (user direction 2026-12-02: "current selected
+  // provider should only be read from 1 single place, so the rest of the code is
+  // agnostic about the providers"). Every weather read goes through it, so a
+  // caller that says 'auto' (or nothing) cannot pin a provider, and a mock read
+  // always carries the scenario the panel picked.
+  await tester.group('resolveWeatherRpcArgs — one owner for the weather provider', (t) => {
+    const originalWindow = globalThis.window;
+    const setWin = (src, scenario) => {
+      globalThis.window = {
+        getWeatherSource: () => src,
+        WeatherDemoState: { getDemoScenario: () => scenario },
+      };
+    };
+    try {
+      setWin('mock', 'verycold');
+      const auto = resolveWeatherRpcArgs('getWeatherForecast', [{ lat: 1, lon: 2 }, 'auto', false]);
+      t.assert(auto[1] === 'mock', "an 'auto' sentinel follows the pick (got " + auto[1] + ')');
+      t.assert(auto[0] && auto[0].mockScenario === 'verycold',
+        'and the picked scenario travels inside locationInfo (got '
+          + JSON.stringify(auto[0] && auto[0].mockScenario) + ')');
+      t.assert(auto[0].lat === 1 && auto[0].lon === 2, 'without losing the place');
+
+      // The caller's array is never mutated: a caller that reuses it for its own
+      // cache key must not suddenly hold a different provider's args.
+      const callerArgs = [{ name: 'Sierra' }, 'auto'];
+      resolveWeatherRpcArgs('getCurrentWeather', callerArgs);
+      t.assert(callerArgs[1] === 'auto' && callerArgs[0].mockScenario === undefined,
+        'the caller\u2019s own args stay untouched');
+
+      // forceRefresh in the mode slot (no mode given) → the pick is inserted.
+      const forced = resolveWeatherRpcArgs('getCurrentWeather', [{ lat: 1, lon: 2 }, false]);
+      t.assert(forced[1] === 'mock' && forced[2] === false,
+        'a bare forceRefresh flag gets the picked source inserted before it');
+
+      // An explicitly named provider is honored — the escape hatch tests/probes use.
+      setWin('weathernext', 'clear');
+      const explicit = resolveWeatherRpcArgs('getWeatherForecast', [{ name: 'x' }, 'live', true]);
+      t.assert(explicit[1] === 'live', 'an explicit source is not overridden by the pick');
+      t.assert(explicit[0].mockScenario === undefined,
+        'and no mock scenario is attached to a live/weathernext call');
+
+      // A bare name still carries the scenario in mock mode.
+      setWin('mock', 'heat');
+      const named = resolveWeatherRpcArgs('getWeatherForecast', ['Sierra', 'mock']);
+      t.assert(named[0] && named[0].name === 'Sierra' && named[0].mockScenario === 'heat',
+        'a string location is wrapped so the scenario can travel');
+
+      // Non-weather methods are untouched.
+      const other = resolveWeatherRpcArgs('trip.save', [{ a: 1 }]);
+      t.assert(other.length === 1, 'a non-weather method is passed through unchanged');
+    } finally {
+      if (originalWindow === undefined) delete globalThis.window;
+      else globalThis.window = originalWindow;
+    }
+  });
+
   await tester.group('API.rpc — argument validation', (t) => {
     setMockFetch(() => okJson({ result: null }));
     return Promise.all([
@@ -2113,6 +2170,7 @@ async function runTests() {
     apiGet = mod.apiGet;
     API_BASE_URL = mod.API_BASE_URL;
     resolveApiBaseUrl = mod.resolveApiBaseUrl;
+    resolveWeatherRpcArgs = mod.resolveWeatherRpcArgs;
   } catch (err) {
     console.error('Failed to import api.service.mjs:', err);
     process.exit(2);

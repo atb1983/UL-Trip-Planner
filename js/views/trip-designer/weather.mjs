@@ -227,7 +227,10 @@ globalThis.tdPrefillForecastForLocation = function tdPrefillForecastForLocation(
   //    for, or name nothing at all.
   try {
     if (window.__tdWeatherService && typeof window.__tdWeatherService.getWeatherData === 'function') {
-      var clientData = window.__tdWeatherService.getWeatherData(cacheArgs, false, 'live');
+      // 'auto' — the service asks the picked source (the AT bridge forwards
+      // this to the RPC seam, which resolves it). Hardcoding 'live' here made
+      // the warm-cache prefill answer from the real provider under a mock pick.
+      var clientData = window.__tdWeatherService.getWeatherData(cacheArgs, false, 'auto');
       if (_tdPayloadIsForPlace(clientData, locName)) {
         var shaped = tdMapWeatherToPreviewShape(clientData, locName);
         if (shaped) return shaped;

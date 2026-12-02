@@ -490,6 +490,79 @@ async function _rpcResume(method, args, firstError) {
   throw lastError;
 }
 
+// ── The ONE weather-provider seam ─────────────────────────────────────
+// User direction 2026-12-02: "we should have 1 source of truth, meaning that
+// current selected provider should only be read from 1 single place, so the
+// rest of the code is agnostic about the providers … but currently it doesn't
+// seem to be the case".
+//
+// Two things were NOT uniform:
+//   · callers that passed an explicit source ('live' in the designer's preview,
+//     the place fetch and the forecast-place refresh) overrode the pick, so
+//     choosing Mock left those surfaces on the real provider; and
+//   · the mock SCENARIO never left the browser at all. `server/rpc/weather.js`
+//     reads `locationInfo.mockScenario`, no call site wrote it, so every mock
+//     read rehearsed the default `clear` no matter which scenario was picked.
+// Resolving here — in `rpc()`, which every weather read goes through, cached or
+// raw — is what makes the pick reach every surface without each of them
+// knowing which provider answered.
+const WEATHER_RPC_METHODS = { getCurrentWeather: true, getWeatherForecast: true };
+
+function _selectedWeatherSource() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.getWeatherSource === 'function') {
+      return window.getWeatherSource() || 'live';
+    }
+  } catch (_) { /* fall through to the safe default */ }
+  return 'live';
+}
+
+function _selectedMockScenario() {
+  try {
+    const DS = (typeof window !== 'undefined') ? window.WeatherDemoState : null;
+    if (DS && typeof DS.getDemoScenario === 'function') {
+      const key = DS.getDemoScenario();
+      if (typeof key === 'string' && key) return key;
+    }
+  } catch (_) { /* the mock provider defaults to 'clear' */ }
+  return 'clear';
+}
+
+/**
+ * Resolve a weather call's source (and, for the developer mock, its scenario)
+ * onto the args the server handler takes: `(locationInfo, mode, forceRefresh)`.
+ *
+ * An explicit source other than the 'auto' sentinel is honored verbatim — that
+ * escape hatch is how a test or a probe asks for one named provider — and every
+ * other shape follows the pick. The caller's array is never mutated.
+ */
+export function resolveWeatherRpcArgs(method, args) {
+  const src = Array.isArray(args) ? args : [];
+  if (!WEATHER_RPC_METHODS[method]) return src;
+  const next = src.slice();
+  const picked = _selectedWeatherSource();
+  // extraArgs[0] is the locationInfo; extraArgs[1] is the mode.
+  if (next.length >= 2) {
+    if (next[1] === 'auto') next[1] = picked;
+    else if (typeof next[1] === 'boolean') next.splice(1, 0, picked);
+  } else {
+    next.push(picked);
+  }
+  const mode = next[1];
+  if (mode === 'mock') {
+    // The synthetic provider needs the chosen scenario; the live providers
+    // ignore it. Carried INSIDE locationInfo because that is the object the
+    // handler already receives (a bare name/coordinate string is wrapped, so
+    // the scenario still travels).
+    const loc = next[0];
+    const base = (loc && typeof loc === 'object' && !Array.isArray(loc))
+      ? loc
+      : (typeof loc === 'string' && loc.trim() ? { name: loc.trim() } : {});
+    next[0] = Object.assign({}, base, { mockScenario: _selectedMockScenario() });
+  }
+  return next;
+}
+
 /**
  * Public entry point. Resolves with the RPC result, or rejects with the
  * original error when the failure is not a resumable database outage.
@@ -498,11 +571,12 @@ export async function rpc(method, ...args) {
   if (typeof method !== 'string' || method.length === 0) {
     throw new Error('API.rpc: method name must be a non-empty string');
   }
+  const resolvedArgs = resolveWeatherRpcArgs(method, args);
   try {
-    return await _rpcOnce(method, args);
+    return await _rpcOnce(method, resolvedArgs);
   } catch (err) {
     if (!isResumableRead(method) || !isDatabaseUnavailableError(err)) throw err;
-    return _rpcResume(method, args, err);
+    return _rpcResume(method, resolvedArgs, err);
   }
 }
 
@@ -892,6 +966,9 @@ if (typeof window !== 'undefined') {
     TripLogsAPI,
     ImportAPI,
     rpc,
+    // The weather-source seam, published so the classic `cachedRpc` wrapper
+    // resolves through the SAME rule instead of keeping a second copy of it.
+    resolveWeatherRpcArgs,
     apiRequest,
     // The declared-endpoint GET (js/api-endpoint-policy.mjs). Same published
     // façade as apiRequest — the boot reads in ModalsController / Dashboard

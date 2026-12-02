@@ -1054,6 +1054,38 @@ group('openCalendarPdf: shared open/wait/fallback mechanics', (t) => {
     'a blocked popup with no iframe reports false rather than pretending it printed');
 });
 
+// ── The trip's own planned forecast ──────────────────────
+group('buildReportHtml: the planned forecast travels with the report', (t) => {
+  // User request 2026-12-02: "the data we have available about the trip is all
+  // exported correctly and consistently". The Conditions section stated only the
+  // CURRENT reading, so the −4 °C night the pack was built for never appeared.
+  const mission = {
+    title: 'Ridge overnighter', activity: 'hiking',
+    weather: {
+      location: 'Sierra', tempUnit: '°C',
+      current: { temp: 12, condition: 'Clear' },
+      days: [
+        { dt: 1780000000, condition: 'Snow', tempMin: -4, tempMax: 2, wind: 30, rain: 80 },
+        { dt: 1780086400, condition: '<script>alert(1)</script>', hi: 5, lo: -1 },
+      ],
+    },
+  };
+  const html = PE.buildReportHtml(mission);
+  assert(t, html.indexOf('Daily forecast') !== -1, 'the Conditions section carries a daily forecast');
+  assert(t, html.indexOf('-4°C') !== -1 && html.indexOf('2°C') !== -1,
+    'the cold night the trip was packed for is printed');
+  assert(t, html.indexOf('30 km/h') !== -1 && html.indexOf('80%') !== -1,
+    'wind and rain come from the same day row');
+  assert(t, html.indexOf('❄️') !== -1, 'the day condition keeps its icon');
+  assert(t, html.indexOf('<script>alert(1)</script>') === -1,
+    'a condition string is escaped, not injected');
+  assert(t, html.indexOf('&lt;script&gt;') !== -1, 'and prints as text');
+  // Epoch SECONDS (the provider shape) must not date the trip to 1970.
+  assert(t, html.indexOf('1970') === -1, 'a seconds timestamp is converted, not read as milliseconds');
+  assert(t, PE.buildReportHtml({ title: 'x', weather: { current: { temp: 3 } } }).indexOf('Daily forecast') === -1,
+    'no days → no forecast table (never an empty shell)');
+});
+
 // ── Exposure contract ─────────────────────────────────────────────
 group('exposure contract: window attach + GAS-include safe', (t) => {
   assert(t, typeof PE.buildReportHtml === 'function', 'buildReportHtml exported');

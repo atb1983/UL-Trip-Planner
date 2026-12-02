@@ -198,7 +198,8 @@ var ForecastPlace = (function () {
   function refresh(place) {
     var args = cacheArgs(place);
     if (!args || typeof window === 'undefined' || typeof window.cachedRpc !== 'function') return null;
-    return window.cachedRpc('getWeatherForecast', args, 'live', false, { forceRefresh: true });
+    // 'auto' — the picked source answers (see API.resolveWeatherRpcArgs).
+    return window.cachedRpc('getWeatherForecast', args, 'auto', false, { forceRefresh: true });
   }
 
   function findNearby(place, places, radiusKm) {

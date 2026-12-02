@@ -807,7 +807,8 @@ globalThis.tdEnvFetchPlaceForecast = function tdEnvFetchPlaceForecast(state, key
   if (!window.API || typeof window.API.rpc !== 'function' || typeof window.cachedRpc !== 'function') {
     return Promise.resolve(false);
   }
-  return window.cachedRpc('getWeatherForecast', params, 'live', false, { forceRefresh: true })
+  // 'auto' — the picked source answers (see API.resolveWeatherRpcArgs).
+  return window.cachedRpc('getWeatherForecast', params, 'auto', false, { forceRefresh: true })
     .then(function (res) { return !!(res && !res.error && Array.isArray(res.days)); })
     .catch(function () { return false; });
 };;

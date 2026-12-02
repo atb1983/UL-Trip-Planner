@@ -421,6 +421,61 @@
   }
 
   /**
+   * THE TRIP'S PLANNED FORECAST, day by day.
+   *
+   * The Conditions card states the CURRENT reading, but the data a trip is
+   * PACKED for is `weather.days` — the same per-day payload the Forecast widget,
+   * the Trip Route card and the gear engine read. It never reached the document,
+   * so a printed trip stated today's 12 °C and nothing about the −4 °C night the
+   * packing was for (user request 2026-12-02: "the data we have available about
+   * the trip is all exported correctly and consistently").
+   *
+   * Every reading comes straight from the payload — no averaging, no second
+   * derivation — and a missing value prints an em dash rather than `undefined`
+   * or a fabricated zero. The table is capped at ten days (longer trips are
+   * planned day-by-day on screen, and a printed appendix is not the place to
+   * guess) and reuses the gear table's chrome so it reads as the same document.
+   */
+  function _weatherForecastHtml(m) {
+    var w = m.weather || {};
+    var days = Array.isArray(w.days) ? w.days : (Array.isArray(w.daily) ? w.daily : []);
+    if (!days.length) return '';
+    var unit = w.tempUnit || '\u00b0C';
+    var rows = [];
+    var cap = Math.min(days.length, 10);
+    for (var i = 0; i < cap; i++) {
+      var d = days[i] || {};
+      var when = (d.dt != null) ? d.dt : d.date;
+      // Epoch SECONDS (the provider shape) vs milliseconds (the client's day
+      // objects) — reading a seconds value as ms dates a 2026 trip to 1970.
+      if (typeof when === 'number' && when > 0 && when < 1e12) when = when * 1000;
+      var hi = (d.tempMax != null) ? d.tempMax : ((d.hi != null) ? d.hi : d.max);
+      var lo = (d.tempMin != null) ? d.tempMin : ((d.lo != null) ? d.lo : d.min);
+      var wind = (d.wind != null) ? d.wind : ((d.windSpeed != null) ? d.windSpeed : null);
+      var rain = (d.rain != null) ? d.rain : ((d.pop != null) ? d.pop : null);
+      var cond = d.condition || d.sky || '';
+      rows.push('<tr>'
+        + '<td>' + _esc(_dateLabel(when)) + '</td>'
+        + '<td>' + (cond ? _esc(_weatherIcon(cond)) + ' ' + _esc(cond) : '\u2014') + '</td>'
+        + '<td>' + (hi != null ? _esc(hi + unit) : '\u2014') + '</td>'
+        + '<td>' + (lo != null ? _esc(lo + unit) : '\u2014') + '</td>'
+        + '<td>' + (wind != null ? _esc(wind + ' km/h') : '\u2014') + '</td>'
+        + '<td>' + (rain != null ? _esc(rain + '%') : '\u2014') + '</td>'
+        + '</tr>');
+    }
+    return '<div class="wx-days"><div class="wx-days-title">'
+      + _esc(_gt('print.weather.dailyForecast', 'Daily forecast')) + '</div>'
+      + '<table class="wx-days-tbl"><thead><tr>'
+      + '<th>' + _esc(_gt('print.weather.day', 'Day')) + '</th>'
+      + '<th>' + _esc(_gt('print.weather.cond', 'Conditions')) + '</th>'
+      + '<th>' + _esc(_gt('print.weather.hi', 'High')) + '</th>'
+      + '<th>' + _esc(_gt('print.weather.lo', 'Low')) + '</th>'
+      + '<th>' + _esc(_gt('print.weather.wind', 'Wind')) + '</th>'
+      + '<th>' + _esc(_gt('print.weather.rain', 'Rain')) + '</th>'
+      + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+  }
+
+  /**
    * The servings a plan row stands for, as a document tag (\u00d7 2), or ''.
    *
    * Asked from the PACK's bridge — this module imports no pack module, and the
@@ -737,6 +792,13 @@
       '.wx-item .wx-info { display: flex; flex-direction: column; }',
       '.wx-item .wx-val { font-size: 14px; font-weight: 700; color: #0c4a6e; }',
       '.wx-item .wx-lbl { font-size: 10px; color: #0369a1; }',
+      /* The per-day forecast under the current reading (same card chrome). */
+      '.wx-days { margin-top: 12px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }',
+      '.wx-days-title { font-weight: 800; font-size: 10px; letter-spacing: 0.7px; text-transform: uppercase; color: #0369a1; padding: 8px 12px; border-bottom: 1px solid #f1f5f9; }',
+      'table.wx-days-tbl { width: 100%; border-collapse: collapse; }',
+      'table.wx-days-tbl th { text-align: left; font-size: 9px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; padding: 6px 12px; border-bottom: 1px solid #f1f5f9; }',
+      'table.wx-days-tbl td { font-size: 11.5px; color: #0f172a; padding: 6px 12px; border-bottom: 1px solid #f1f5f9; }',
+      'table.wx-days-tbl tr:last-child td { border-bottom: none; }',
 
       /* ── Key-value table ── */
       'table.kv { width: 100%; border-collapse: collapse; }',
@@ -846,7 +908,11 @@
     metaParts.push(_dateLabel(m.startDate));
 
     var gearHtml = _renderGear(m.gear);
-    var weatherHtml = _weatherRow(m);
+    // The CURRENT reading AND the per-day forecast the trip was planned against
+    // — see `_weatherForecastHtml`. One section, because they answer one
+    // question (what was the weather), and the trip's own data must not stop at
+    // "now" when it carries the days.
+    var weatherHtml = _weatherRow(m) + _weatherForecastHtml(m);
     var narrativeHtml = hasJournal ? _renderNarrative(m) : '';
 
     var heroPhoto = '';

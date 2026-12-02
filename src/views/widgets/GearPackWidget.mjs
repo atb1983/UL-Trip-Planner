@@ -9340,7 +9340,12 @@ function mountGearPackWidget(slotEl, props) {
       + '</button>'
       + '<div class="gp-strat-pop" id="gp-strat-pop" role="group"'
       + ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.menu', 'Pack strategy options')) + '" hidden>'
-      + '<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Autofill options')) + '</h2>'
+      // ONE WORD, because the pop's own aria-label already names it and the
+      // three controls below say what they do (user request 2026-12-02:
+      // "try to make it more concise"). The old heading repeated "options" over
+      // a list of options; every word in this pop now costs a line of Spanish
+      // in the narrow card popover.
+      + '<h2 class="gp-strat-pop-h" id="gp-strat-pop-h">' + _esc(_tGp('widget.gearpack.strategy.which', 'Autofill')) + '</h2>'
       // THREE OPTIONS, NOT A FORM (user request 2026-12-01: "we just need to have
       // a segmented control with off, recommendations and ultralight options.
       // the show pack advice card toggle and the remove all items. we only needs
@@ -9352,7 +9357,7 @@ function mountGearPackWidget(slotEl, props) {
       // says about the NEXT trip.
       + '<div class="gp-strat-row">'
       + '<span class="gp-strat-row-lbl" id="gp-strat-seg-lbl">'
-      + _esc(_tGp('widget.gearpack.autofill.autoCreate', 'Autofill this list when a trip is created'))
+      + _esc(_tGp('widget.gearpack.autofill.autoCreate', 'Fill new trips'))
       + '</span>'
       + '<div class="gp-strat-seg" role="group" aria-labelledby="gp-strat-seg-lbl">'
       + afSeg('off', _tGp('widget.gearpack.autofill.segOff', 'Off'))
@@ -9361,14 +9366,14 @@ function mountGearPackWidget(slotEl, props) {
       + '</div>'
       + '</div>'
       + switchHtml('data-gp-advice-show="1"', afPrefs.advice,
-        _tGp('widget.gearpack.autofill.advice', 'Show Pack advice card'))
+        _tGp('widget.gearpack.autofill.advice', 'Pack advice card'))
       // THE CLOSET LIMIT IS THE THIRD PREFERENCE (user request 2026-12-01). It
       // sits with the other two device-scoped switches because it is about what
       // the pack MAY OFFER, not about this trip's conditions: "Recommend gear
       // outside my closet" (on by default) — off keeps every suggestion to gear
       // the reader already owns.
       + switchHtml('data-gp-outside-show="1"', afPrefs.outside !== false,
-        _tGp('widget.gearpack.autofill.outside', 'Recommend gear outside my closet'),
+        _tGp('widget.gearpack.autofill.outside', 'Gear outside my closet'),
         _tGp('widget.gearpack.autofill.outsideTip',
           'On \u2014 the trip can recommend gear you have not added to your closet yet. Off \u2014 only gear in your closet is recommended.'))
       + '<button type="button" class="gp-strat-reset" data-gp-reset-checklist="1">'

@@ -3323,7 +3323,10 @@ function atExportTripPdf(ev, trip) {
       return true;
     }
     if (typeof window.Global_PDF_Service !== 'undefined' && typeof window.Global_PDF_Service.exportPdf === 'function') {
-      window.Global_PDF_Service.exportPdf();
+      // The trip, not nothing: `exportPdf(r)` reads `r.journal` / `r.missionParams`
+      // and a no-arg call threw on the first read — a dead CTA that reported
+      // nothing about which trip it could not print.
+      window.Global_PDF_Service.exportPdf(subject || atReadTripDraft() || null);
       return true;
     }
   } catch (_) { /* a throwing legacy helper must not break the CTA */ }

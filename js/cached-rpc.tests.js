@@ -191,6 +191,11 @@ function loadCachedRpcInSandbox(opts) {
   if (typeof opts.getWeatherSource === 'function') {
     windowObj.getWeatherSource = opts.getWeatherSource;
   }
+  // The weather-source seam is published by js/api.service.mjs on `API`; the
+  // app always has it, so a sandbox that exercises the weather path supplies it.
+  if (typeof opts.resolveWeatherRpcArgs === 'function') {
+    windowObj.API.resolveWeatherRpcArgs = opts.resolveWeatherRpcArgs;
+  }
   var ctx = require('vm').createContext({
     window: windowObj,
     Date: Date,
@@ -738,46 +743,54 @@ async function runTests() {
       });
   });
 
-  // 21b. Weather source resolution — the 'auto' sentinel and the absent-mode
-  // insertion both resolve from window.getWeatherSource(); an explicit mode is
-  // honored verbatim.
-  await tester.group('cachedRpc — weather source resolution (auto sentinel + absent mode)', function (t) {
+  // 21b. The provider rule has ONE owner — `API.resolveWeatherRpcArgs` in
+  // js/api.service.mjs (user direction 2026-12-02: "current selected provider
+  // should only be read from 1 single place, so the rest of the code is agnostic
+  // about the providers"). cachedRpc asks that seam instead of keeping a second
+  // copy, and forwards whatever it answers.
+  await tester.group('cachedRpc — weather args resolve through the transport seam', function (t) {
+    var calls = [];
     var apiRpc = makeMockApiRpc(function () { return { temp: 22 }; });
     var cachedRpc = loadCachedRpcInSandbox({
       apiRpc: apiRpc,
-      getWeatherSource: function () { return 'weathernext'; }
+      resolveWeatherRpcArgs: function (method, args) {
+        calls.push({ method: method, args: args });
+        var out = args.slice();
+        if (out[1] === 'auto') out[1] = 'weathernext';
+        return out;
+      }
     });
     var args = { lat: 40, lon: -3 };
 
     return cachedRpc('getCurrentWeather', args, 'auto', false)
       .then(function () {
+        t.assert(calls.length === 1 && calls[0].method === 'getCurrentWeather',
+          'the one seam is asked once, with the method');
         var last = apiRpc._callLog[apiRpc._callLog.length - 1];
         t.assert(last.method === 'getCurrentWeather', 'method forwarded');
-        t.assert(last.args[1] === 'weathernext', "'auto' resolved to the user's source");
+        t.assert(last.args[1] === 'weathernext', "the seam's answer is what reaches the server");
         t.assert(last.args[2] === false, 'forceRefresh position preserved');
-        // Absent mode → inserted at index 1 (caller passed locationInfo, false).
+        // Absent mode → the seam sees `(locationInfo, false)` and answers.
         return cachedRpc('getWeatherForecast', args, false, { forceRefresh: true });
       })
       .then(function () {
         var last = apiRpc._callLog[apiRpc._callLog.length - 1];
-        t.assert(last.args[1] === 'weathernext', 'absent mode inserted from the user source');
-        t.assert(last.args[2] === true, 'forceRefresh preserved after insertion');
-        // Explicit mode is honored verbatim.
-        return cachedRpc('getWeatherForecast', args, 'live', false, { forceRefresh: true });
-      })
-      .then(function () {
-        var last = apiRpc._callLog[apiRpc._callLog.length - 1];
-        t.assert(last.args[1] === 'live', 'explicit live is honored, not overridden');
+        t.assert(calls.length === 2 && calls[1].args[1] === false,
+          'a bare forceRefresh flag is handed to the seam as-is (the seam inserts the mode)');
+        t.assert(last.args[2] === true, 'forceRefresh still flipped to true after resolution');
       });
   });
 
-  // 21c. Resolution falls back to 'live' when no source bridge is present.
-  await tester.group('cachedRpc — weather source falls back to live without the bridge', function (t) {
+  // 21c. No seam (a sandbox / pre-load boot): forward untouched. `API.rpc`
+  // resolves the same pick on its own, so the wrapper must not invent a
+  // provider here — that is what would be a second copy of the rule.
+  await tester.group('cachedRpc — without the seam the args are forwarded untouched', function (t) {
     var apiRpc = makeMockApiRpc(function () { return { temp: 20 }; });
     var cachedRpc = loadCachedRpcInSandbox({ apiRpc: apiRpc });
     return cachedRpc('getCurrentWeather', { lat: 1, lon: 2 }).then(function () {
       var last = apiRpc._callLog[apiRpc._callLog.length - 1];
-      t.assert(last.args[1] === 'live', "no getWeatherSource bridge → 'live'");
+      t.assert(last.args.length === 1,
+        'no mode is invented by the wrapper (got ' + JSON.stringify(last.args) + ')');
     });
   });
 

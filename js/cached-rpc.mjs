@@ -157,32 +157,18 @@ import { CACHE_POLICIES as METHOD_POLICIES, DEFAULT_TTL } from './rpc-cache-poli
       }
     }
 
-    // ── Weather source resolution (ONE seam) ────────────────────────────
-    // The user picks the app's weather source — OpenWeatherMap ('live') or
-    // Google WeatherNext ('weathernext') — in the Weather settings panel,
-    // which owns `td_weather_source` and publishes `window.getWeatherSource()`.
-    // Weather callers pass the 'auto' sentinel (or omit the mode entirely) to
-    // follow that pick; an explicit 'live' / 'mock' / 'weathernext' is honored
-    // verbatim. Resolving in this wrapper — the one function every weather
-    // fetch goes through — keeps a SINGLE owner for the rule instead of a copy
-    // per surface. A stray 'auto' that reached the server would normalize to
-    // 'live' (WeatherInteractor.getProvider treats anything unknown as live),
-    // so the sentinel fails safe rather than 400-ing.
-    if (method === 'getCurrentWeather' || method === 'getWeatherForecast') {
-      var preferredWeatherSource = (typeof window !== 'undefined' && typeof window.getWeatherSource === 'function')
-        ? (window.getWeatherSource() || 'live')
-        : 'live';
-      // extraArgs[0] is the locationInfo; extraArgs[1] is the mode.
-      if (extraArgs.length >= 2) {
-        if (extraArgs[1] === 'auto') {
-          extraArgs[1] = preferredWeatherSource;
-        } else if (typeof extraArgs[1] === 'boolean') {
-          // Caller passed forceRefresh with no mode (locationInfo, false).
-          extraArgs.splice(1, 0, preferredWeatherSource);
-        }
-      } else {
-        extraArgs.push(preferredWeatherSource);
-      }
+    // ── Weather source resolution (the transport owns the rule) ─────────
+    // The pick (and the developer mock's scenario) is resolved by
+    // `API.resolveWeatherRpcArgs` — the single seam published by
+    // js/api.service.mjs, which `API.rpc` itself applies to every call. It is
+    // resolved HERE as well only so the mode/scenario are part of this
+    // wrapper's cache and dedup keys; the args that finally reach the server
+    // are the same ones the raw path sends. A caller that names a provider
+    // explicitly still gets it; the 'auto' sentinel (or no mode at all) follows
+    // the pick.
+    if (typeof window !== 'undefined' && window.API &&
+        typeof window.API.resolveWeatherRpcArgs === 'function') {
+      extraArgs = window.API.resolveWeatherRpcArgs(method, extraArgs);
     }
 
     var forceRefresh = opts.forceRefresh === true;
