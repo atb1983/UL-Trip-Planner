@@ -2110,6 +2110,19 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       try { built = _gpStrategyRows(mode); } catch (_) { built = null; }
       if (!base[mode]) base[mode] = {};
       base[mode].items = built && built.names ? built.names.length : 0;
+      // …AND THE WEIGHT IS THE WEIGHT OF THOSE ROWS. The engine model sums every
+      // pick; the card refuses some categories (Companion without a pet, and
+      // the trip-shape rules) and those rows are not promised, so they must not
+      // be weighed into the line under the promise either.
+      if (built && built.names) {
+        var carry = 0;
+        for (var wi = 0; wi < built.names.length; wi++) {
+          var wmeta = built.ghostMeta[built.names[wi]];
+          if (wmeta) carry += Number(wmeta.weight) || 0;
+        }
+        base[mode].carryG = carry;
+        base[mode].totalG = carry + (Number(base[mode].consumG) || 0);
+      }
     }
     return base;
   }
@@ -2225,9 +2238,17 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var names = [];
     var ghostMeta = {};
     var seenRow = {};
+    var gpDraft = null;
+    try { gpDraft = _readDraft(); } catch (_) { gpDraft = null; }
     for (var r = 0; r < rows.length; r++) {
       var row = rows[r];
       if (!row || !row.name) continue;
+      // A LIST MUST NOT PROMISE A ROW THE CARD WILL REFUSE TO DRAW. Companion
+      // gear is filtered out of a trip with no pet (and the trip-shape rules
+      // filter others), so promising it put a row in the sheet the press wrote
+      // and the render hid — the count, the weight and the card could not agree
+      // (user report 2026-12-02: a dog bowl in the 19 on a running day trip).
+      if (!_isCategoryAllowed(row.cat, gpDraft)) continue;
       var drawName = rowForPick(row);
       var drawKey = _normGearName(drawName);
       // Two picks can answer the same slot (one catalogue entry per layer, one

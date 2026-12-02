@@ -1098,12 +1098,23 @@ function _ghostRow(name, entry) {
     var checklistUnpacked = _untickedKeySet();
     for (var gk in ghosts) {
       if (!Object.prototype.hasOwnProperty.call(ghosts, gk) || !ghosts[gk]) continue;
+      // A LIST PLACEHOLDER IS DRAWN UNTICKED, NOT HIDDEN. An autofill writes the
+      // rows of its list that the closet cannot answer as placeholders — with
+      // the checklist explicitly `false` — because a row with no closet record
+      // and no placeholder is a row the pack cannot draw at all (user report
+      // 2026-12-02: "I apply autofill and only this is added (3 rows)" against a
+      // sheet promising 19). The tick is read from the checklist (the renderer's
+      // `ghostCkStated`), so keeping the row cannot paint it packed; the marker
+      // `list` is what tells a LIST row apart from a stale packed ghost, whose
+      // untick still drops it from the list.
       // …but a PLAN row is drawn whether or not it is ticked: unticking it is
       // the user saying "not in the bag yet", and dropping the row would leave
       // no checkbox to tick again (user request: plan rows must be packable and
       // unpackable BY HAND). Its tick comes from the checklist (see the
       // renderer), never from the placeholder's presence.
-      if (checklistUnpacked[_normGearName(gk)] === true && !_planOwnedRow(gk, ghosts[gk])) continue;
+      var gUnpacked = checklistUnpacked[_normGearName(gk)] === true;
+      if (gUnpacked && !_planOwnedRow(gk, ghosts[gk])
+          && !(ghosts[gk] && ghosts[gk].list === true)) continue;
       var dup = false;
       for (var i = 0; i < list.length; i++) {
         if (list[i] && (list[i].name || list[i].item || '') === gk) { dup = true; break; }
@@ -1169,7 +1180,7 @@ function _ghostRow(name, entry) {
         // made a placeholder written without a `wt` read 0 g here and the engine's
         // estimate elsewhere (_ghostRow / _ghostWeight), so the same NOT-IN-CLOSET
         // row weighed two different amounts depending on which path merged it.
-        weight: _ghostWeight(gd, gk, gSubKept), _name: gk, _ghost: true, packed: true,
+        weight: _ghostWeight(gd, gk, gSubKept), _name: gk, _ghost: true, packed: !gUnpacked,
         // The glyph the row was drawn with, so the packed row keeps the meal's
         // own emoji instead of the category fallback.
         icon: (gd && gd.icon) || undefined,
@@ -3212,6 +3223,21 @@ function _ghostRow(name, entry) {
       } catch (_) { g = null; }
     }
     return !!(g && typeof g === 'object' && g.src === 'plan');
+  }
+
+  /** Is this row a PLACEHOLDER the applied LIST owns (not a plan row)?
+   *
+   *  A list placeholder is written by `listApply` for a pick the closet cannot
+   *  answer. It is DRAWN from its ghost and its tick is the checklist's, so an
+   *  untick must keep the placeholder — deleting it removes the row and the
+   *  checkbox needed to put it back. `list` is the marker that tells it apart
+   *  from a ghost a pack press wrote, whose untick does drop it. */
+  function _isListPlaceholder(name, ghosts) {
+    try {
+      var map = ghosts || _getGhostPacked() || {};
+      var g = map[_checklistKeyFor(map, name)];
+      return !!(g && typeof g === 'object' && g.list === true);
+    } catch (_) { return false; }
   }
 
   /** Remember that a plan wrote this row (called only by the mutation below).
@@ -10911,7 +10937,7 @@ function _scanTripTemps(dayArr, draft) {
         // back (user request: "also allow me to pack and unpack manualy"). The
         // checklist's `false` is what paints it unpacked; the renderer reads
         // the tick from the checklist alone for a plan row.
-        if (!_planOwnedRow(name)) removeGhost();
+        if (!_planOwnedRow(name) && !_isListPlaceholder(name, ghosts)) removeGhost();
       }
       _setPlanPacked(plan, name, state[key] === true);
     } else if (action === 'set') {
@@ -10944,8 +10970,10 @@ function _scanTripTemps(dayArr, draft) {
         delete used[name];
         _forgetPackPick(name);
         // Same rule as `toggle`: a plan row is drawn FROM its ghost, so an
-        // unpack keeps the placeholder and drops only the tick.
-        if (!_planOwnedRow(name)) removeGhost();
+        // unpack keeps the placeholder and drops only the tick. A LIST
+        // placeholder (an applied row the closet cannot answer) is drawn the
+        // same way, so unticking it leaves the row on the list, unticked.
+        if (!_planOwnedRow(name) && !_isListPlaceholder(name, ghosts)) removeGhost();
       }
       _setPlanPacked(plan, name, wantPacked);
       // A no-op set must not invalidate the gear confirmation: a "check all"
@@ -11564,6 +11592,31 @@ function _scanTripTemps(dayArr, draft) {
           result.changed = true;
         }
         if (lMetaRow.tier) _rememberPackPick(lName, lMetaRow.tier);
+        // A LIST ROW THE CLOSET CANNOT ANSWER OWNS NO DRAWN ROW BETWEEN PRESSES.
+        // The checklist is the list; the ROW on the card is built from the
+        // closet, the plan, or a ghost — so an unowned pick with no ghost is a
+        // checklist entry nobody can see: the sheet promised 19 rows and the
+        // card still drew its 3 mandatory gaps (user report 2026-12-02: "then I
+        // apply autofill and only this is added (3 rows)"). Writing the
+        // placeholder is what makes the promise true; `list` marks it as the
+        // list's row, so an UNTICK keeps it drawn (see `_isListPlaceholder`).
+        if (lMetaRow.owned !== true) {
+          var lGhostKey = _checklistKeyFor(ghosts, lName);
+          if (!Object.prototype.hasOwnProperty.call(ghosts, lGhostKey)) {
+            var lGhost = _ghostPayload({
+              name: lName,
+              category: lMetaRow.category,
+              layer: lMetaRow.layer,
+              must: lMetaRow.must,
+              tier: lMetaRow.tier
+            });
+            lGhost.wt = Number(lMetaRow.weight)
+              || _ghostWeight({ name: lName, sub: _ghostSub({ layer: lMetaRow.layer }) }, lName);
+            lGhost.list = true;
+            ghosts[lName] = lGhost;
+            result.changed = true;
+          }
+        }
         lSeen[lNorm] = true;
       }
       // 2b. A SLOT THE LIST ANSWERS HOLDS ONE ROW - the one it names.
