@@ -2136,15 +2136,36 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * leaves every row the user owns alone — a tick the user set survives, so
    * there is nothing to warn about before applying a list.
    */
+  /** Switch the mode AND write the list it names — the ONE path every "apply a
+   *  list" control takes.
+   *
+   *  The Autofill press and the advice card's "Switch to Ultralight" shortcut
+   *  are the same act: they answer the pack with the engine's list for a mode.
+   *  The shortcut used to write the MODE alone, leaving the pack on the old
+   *  rows — so the CTA said "switch to Ultralight and save 519 g" while the
+   *  list still held Recommended's picks, with no ✨ on any row (user direction
+   *  2026-12-02: the shortcut must follow the same path as Autofill → Apply
+   *  Ultralight). Reading `prevMode` BEFORE the switch is what lets the write
+   *  replace the list being left; `keepTicks` is the autofill promise that a row
+   *  the user packed is never unpacks.
+   *
+   *  Returns the number of rows written (0 when the engine has no plan for this
+   *  trip — the caller's toast then states the list-only wording). */
+  function _gpSwitchModeWithList(mode) {
+    // The list the pack is LEAVING, read before the switch writes the new
+    // mode: its rows are what this press replaces (see `_gpWriteStrategyList`).
+    var prevMode = '';
+    try { prevMode = _gearMode(); } catch (_) { prevMode = ''; }
+    // `keepTicks`: an autofill never unpacks a row the user packed.
+    try { _setGearMode(mode, { keepTicks: true }); } catch (_) {}
+    var added = 0;
+    try { added = _gpWriteStrategyList(mode, prevMode); } catch (_) { added = 0; }
+    return added;
+  }
+
   function _gpApplyStrategyConfirmed(slotEl, props, mode) {
     var apply = function () {
-      // The list the pack is LEAVING, read before the switch writes the new
-      // mode: its rows are what this press replaces (see `_gpWriteStrategyList`).
-      var prevMode = '';
-      try { prevMode = _gearMode(); } catch (_) { prevMode = ''; }
-      // `keepTicks`: an autofill never unpacks a row the user packed.
-      try { _setGearMode(mode, { keepTicks: true }); } catch (_) {}
-      var added = _gpWriteStrategyList(mode, prevMode);
+      var added = _gpSwitchModeWithList(mode);
       _applyPackStrategy(slotEl, props, mode, added);
     };
     // NO CONFIRM (user direction 2026-12-01). The dialog existed because the
@@ -4313,9 +4334,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // chip does, and then let the modal repaint its own list from the state
     // that write just made.
     if (!session || !session.slot) return false;
-    try { _setGearMode(mode); } catch (_) {}
+    // THE SAME PATH AS THE AUTOFILL PRESS (user direction 2026-12-02): switch
+    // the mode AND write the list it names. Writing the mode alone left the
+    // pack on Recommended's rows while the card said it had saved the weight.
+    var added = _gpSwitchModeWithList(mode);
     try {
-      _applyPackStrategy(session.slot, session.props || {}, mode);
+      _applyPackStrategy(session.slot, session.props || {}, mode, added);
     } catch (_) {
       return false;
     }
@@ -4599,11 +4623,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
                 if (tripStarted) { try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (_) {} return; }
                 try {
                   if (!_gpApplyStrategyFromAdvice('ultralight')) {
-                    _setGearMode('ultralight');
+                    // No modal session to re-render through (a stale or stub
+                    // card), but the ACT is the same one: switch and write the
+                    // list — never the mode alone (user direction 2026-12-02).
+                    _gpSwitchModeWithList('ultralight');
                     _gpRefreshEditModalCompanions();
                   }
                 } catch (_) {
-                  try { _setGearMode('ultralight'); } catch (_) {}
+                  try { _gpSwitchModeWithList('ultralight'); } catch (_) {}
                 }
               });
             }

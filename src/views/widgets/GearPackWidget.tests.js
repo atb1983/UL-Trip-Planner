@@ -23707,6 +23707,49 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the row is offered again for the new closet');
   });
 
+  await tester.group('the advice card\u2019s Ultralight shortcut applies the list, like Autofill (2026-12-02)', (t) => {
+    // User direction 2026-12-02: "make sure [Switch to Ultralight] follows the
+    // same path as autofill->apply ultralight mode". The shortcut wrote the MODE
+    // alone, so the pack stayed on the list it was leaving: the CTA promised a
+    // saving the rows did not deliver and none of them wore ✨.
+    const STORAGE = {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0 }),
+      'td_weather_current': JSON.stringify({ temp: 4, feels_like: 4, weather: [{ main: 'Clear' }], wind: { speed: 4 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 3, max: 4 } }], hourly: [] }),
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+    };
+    const sb = buildSandbox({ gear: [], storage: STORAGE });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const list = sb.sandbox._gpStrategyRows('ultralight');
+    t.assert(!!(list && list.names && list.names.length),
+      'precondition: this trip has an Ultralight list');
+    // The modal session the advice card writes through (its own seam).
+    sb.sandbox._gearPackEditModalController = {
+      isOpen: () => true,
+      session: () => ({ slot: slot, props: {} }),
+    };
+    t.assert(sb.sandbox._gpApplyStrategyFromAdvice('ultralight') !== false,
+      'the shortcut applies');
+    t.assert(STORAGE['td_gear_pack_strategy'] === 'ultralight', 'the mode switched');
+    const written = Object.keys(JSON.parse(STORAGE['td_gear_checklist'] || '{}'));
+    t.assert(written.length === list.names.length,
+      'and the press wrote the list the mode names (wrote ' + written.length
+        + ' of ' + list.names.length + ')');
+    const ghosts = JSON.parse(STORAGE['td_gear_packed_missing'] || '{}');
+    t.assert(Object.keys(ghosts).length === list.names.length,
+      'with the same placeholders the Autofill press writes (got '
+        + Object.keys(ghosts).length + ')');
+    const first = list.names[0].replace(/&/g, '&amp;');
+    t.assert(String(slot._innerHTML).indexOf('data-gp-item="' + first + '"') !== -1,
+      'and the card draws the applied row');
+    const picks = JSON.parse(STORAGE['td_gear_pack_picks'] || '{}');
+    t.assert(picks[list.names[0].toLowerCase().replace(/[^a-z0-9]/g, '')] !== undefined,
+      'and every row is a pick, exactly as an Autofill press records it');
+  });
+
   await tester.group('the autofill sheet previews the rows it will add — developers only (2026-12-02)', (t) => {
     // User request 2026-12-02: a little dev-only CTA beside the Apply row whose
     // tooltip names every row the press will write — category, subcategory,
