@@ -71,7 +71,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // `.widget-mini-preview{display:none!important}` is what keeps it off the
     // expanded card), so the mini rule below only has to show it.
     + '.ht-mini-preview{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:8px}'
-    + '.ht-mini-preview .mp-ico{display:inline-flex;align-items:center;justify-content:center;font-size:15px;line-height:1;color:var(--accent,#06b6d4)}'
+    + '.ht-mini-preview .mp-ico{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:rgba(6,182,212,0.14);box-shadow:inset 0 0 0 1px rgba(125,211,252,0.18);font-size:14px;line-height:1;color:var(--accent,#06b6d4)}'
     // Dashboard "Your scenario" badge — same right-aligned slot as the demo
     // pill (mirrors .plugin-demo-badge chrome) but informational (no click).
     + '.hydration-tracker-widget .w-h .ht-scenario-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;background:rgba(34,197,94,0.14);border:1px solid rgba(34,197,94,0.38);color:#6ee7b7;font-size:8.5px;font-weight:800;letter-spacing:0.4px;text-transform:uppercase;margin-left:auto;line-height:1.5;white-space:nowrap}'
@@ -83,7 +83,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // number on the collapsed card measured nothing while reading as progress
     // against the plan (a 0.13 L/h pace showed "20%"). One real figure now,
     // and the line beside it says the pace it came from.
-    + '.ht-mini-fig{display:inline-flex;align-items:baseline;gap:2px;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:19px;letter-spacing:-0.5px;color:var(--accent,#06b6d4);line-height:1;min-width:56px}'
+    + '.ht-mini-fig{display:inline-flex;align-items:baseline;gap:3px;font-family:var(--font-display,Sora,sans-serif);font-weight:850;font-size:20px;letter-spacing:-0.5px;color:var(--accent,#06b6d4);line-height:1;min-width:56px;font-variant-numeric:tabular-nums}'
     + '.ht-mini-fig-unit{font-size:11px;font-weight:800;color:var(--text-secondary,#94a3b8);letter-spacing:0}'
     + '.ht-mini-info{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}'
     + '.ht-mini-label{font-family:Sora,sans-serif;font-weight:800;font-size:12px;color:var(--text-primary,#f8fafc);line-height:1.3}'
@@ -124,10 +124,10 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // squeezed beside a big orb, which made the calorie figure look secondary
     // to the water even though both are what you carry.
     + '.ht-visual{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}'
-    + '.ht-stat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:13px 9px 11px;border-radius:14px;border:1px solid rgba(96,165,250,0.24);background:linear-gradient(165deg,rgba(56,189,248,0.12),rgba(15,23,42,0.02));min-width:0}'
-    + '.ht-stat--fuel{border-color:rgba(16,185,129,0.26);background:linear-gradient(165deg,rgba(16,185,129,0.12),rgba(15,23,42,0.02))}'
-    + '.ht-stat-lbl{font-size:9px;font-weight:850;letter-spacing:0.7px;text-transform:uppercase;color:var(--text-tertiary,#64748b);text-align:center;line-height:1.2}'
-    + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:76px;height:76px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:default;background:radial-gradient(circle at 34% 26%,rgba(255,255,255,0.28),transparent 17%),linear-gradient(145deg,rgba(96,165,250,0.22),rgba(14,116,144,0.18));border:1px solid rgba(96,165,250,0.42);box-shadow:inset 0 0 22px rgba(14,165,233,0.16),0 8px 24px rgba(14,116,144,0.18);isolation:isolate;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}'
+    + '.ht-stat{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:15px 10px 12px;border-radius:16px;border:1px solid rgba(96,165,250,0.26);background:radial-gradient(120% 90% at 18% 0%,rgba(125,211,252,0.16),transparent 62%),linear-gradient(170deg,rgba(56,189,248,0.13),rgba(15,23,42,0.5) 70%);box-shadow:inset 0 1px 0 rgba(255,255,255,0.07),0 10px 24px rgba(2,8,23,0.28);min-width:0;overflow:hidden}'
+    + '.ht-stat--fuel{border-color:rgba(16,185,129,0.28);background:radial-gradient(120% 90% at 18% 0%,rgba(110,231,183,0.15),transparent 62%),linear-gradient(170deg,rgba(16,185,129,0.13),rgba(15,23,42,0.5) 70%)}'
+    + '.ht-stat-lbl{font-size:9px;font-weight:850;letter-spacing:0.85px;text-transform:uppercase;color:var(--text-secondary,#94a3b8);text-align:center;line-height:1.2}'
+    + '.ht-water-orb{--ht-water-pct:85%;position:relative;width:84px;height:84px;border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:default;background:radial-gradient(circle at 32% 22%,rgba(255,255,255,0.32),transparent 18%),linear-gradient(145deg,rgba(96,165,250,0.26),rgba(14,116,144,0.22));border:1px solid rgba(125,211,252,0.5);box-shadow:inset 0 0 24px rgba(14,165,233,0.2),inset 0 -12px 22px rgba(2,8,23,0.35),0 12px 28px rgba(8,47,73,0.42);isolation:isolate;transition:transform .35s cubic-bezier(.22,1,.36,1),box-shadow .35s ease,border-color .35s ease}'
     + '.ht-water-orb::before{content:"";position:absolute;inset:6px;border-radius:50%;border:1px solid rgba(186,230,253,0.18);z-index:2;pointer-events:none;transition:border-color .35s ease}'
     + '.ht-water-fill{position:absolute;left:-12%;right:-12%;bottom:-22%;height:var(--ht-water-pct);border-radius:46% 54% 0 0/18% 18% 0 0;background:linear-gradient(180deg,rgba(56,189,248,0.82),rgba(14,116,144,0.94));box-shadow:0 -5px 18px rgba(56,189,248,0.25);z-index:1;animation:ht-water-rise 1.1s cubic-bezier(0.22,1,0.36,1) both;transition:height .5s cubic-bezier(.22,1,.36,1),transform .5s cubic-bezier(.22,1,.36,1)}'
     // Hover still makes the orb feel alive — gentle scale-up, the water rises,
@@ -139,17 +139,17 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-water-orb:hover .ht-water-content{transform:translateY(-2px);text-shadow:0 2px 10px rgba(7,10,19,0.6)}'
     + '.ht-water-fill::before{content:"";position:absolute;top:-7px;left:0;width:100%;height:14px;border-radius:50%;background:rgba(186,230,253,0.4);animation:ht-wave 2.8s ease-in-out infinite;transition:height .35s ease,background .35s ease}'
     + '.ht-water-content{position:relative;z-index:3;display:flex;flex-direction:column;align-items:center;color:#f0f9ff;text-shadow:0 2px 8px rgba(7,10,19,0.45);transition:transform .35s cubic-bezier(.22,1,.36,1),text-shadow .35s ease}'
-    + '.ht-amt{font-family:Sora,sans-serif;font-weight:850;font-size:20px;line-height:0.95;letter-spacing:-0.6px}'
-    + '.ht-unit{font-size:9px;font-weight:800;letter-spacing:0.6px;text-transform:uppercase;opacity:0.82}'
+    + '.ht-amt{font-family:Sora,sans-serif;font-weight:850;font-size:22px;line-height:0.95;letter-spacing:-0.7px;font-variant-numeric:tabular-nums}'
+    + '.ht-unit{font-size:9px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;opacity:0.86}'
     // FUEL: the number, its unit and the word that places it (total vs per day).
     // No bar and no gauge — the figure is stated, not measured against a scale
     // the plan never modelled.
     + '.ht-fuel{display:flex;flex-direction:column;align-items:center;gap:1px;min-width:0}'
     + '.ht-fuel-icon{display:inline-flex;align-items:center;font-size:17px;line-height:1;color:var(--success,#10b981)}'
-    + '.ht-fuel-value{font-family:Sora,sans-serif;font-size:20px;line-height:1.05;color:var(--text-primary,#f8fafc);letter-spacing:-0.4px;white-space:nowrap}'
-    + '.ht-fuel-unit{font-family:Inter,system-ui,sans-serif;font-size:9px;font-weight:800;color:var(--text-tertiary,#64748b);letter-spacing:0;margin-left:2px}'
-    + '.ht-fuel-caption{font-size:8.5px;color:var(--text-tertiary,#64748b);font-weight:800;letter-spacing:0.6px;text-transform:uppercase}'
-    + '.ht-fuel-kg{font-family:Inter,system-ui,sans-serif;font-size:10px;font-weight:700;color:var(--text-secondary,#cbd5e1);letter-spacing:0.2px;white-space:nowrap}'
+    + '.ht-fuel-value{font-family:Sora,sans-serif;font-size:23px;line-height:1.05;color:var(--text-primary,#f8fafc);letter-spacing:-0.5px;white-space:nowrap;font-variant-numeric:tabular-nums}'
+    + '.ht-fuel-unit{font-family:Inter,system-ui,sans-serif;font-size:9px;font-weight:800;color:var(--text-secondary,#94a3b8);letter-spacing:0.6px;text-transform:uppercase;margin-left:3px}'
+    + '.ht-fuel-caption{font-size:8.5px;color:var(--text-tertiary,#64748b);font-weight:850;letter-spacing:0.85px;text-transform:uppercase}'
+    + '.ht-fuel-kg{align-self:center;margin-top:1px;padding:2px 9px;border-radius:999px;background:rgba(16,185,129,0.13);border:1px solid rgba(16,185,129,0.3);font-family:Inter,system-ui,sans-serif;font-size:10px;font-weight:800;color:#a7f3d0;letter-spacing:0.2px;white-space:nowrap;font-variant-numeric:tabular-nums}'
     // The scenario line is a CAPTION, not a control: it names the activity,
     // duration and pace the two numbers were computed from.
     // THE TWO DOORWAYS, SIDE BY SIDE. They were four full-width rows sharing a
@@ -158,18 +158,23 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // means a card on its own (the dashboard has no pack line) still spans the
     // row instead of sitting in half of it.
     + '.ht-actions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}'
-    + '.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex;align-items:center;gap:7px;width:100%;margin-top:0;padding:9px 10px;border-radius:11px;border:1px solid rgba(255,255,255,0.07);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font:700 10px/1.35 Inter,system-ui,sans-serif;text-align:left}'
-    + '.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 16px;font-size:13px;line-height:1}'
-    + '.ht-actions .ht-meals,.ht-actions .ht-pack-status{min-height:46px;align-items:center}'
+    + '.ht-meals,.ht-pack-status,.htw-consumption-row{display:flex;align-items:center;gap:9px;width:100%;margin-top:0;padding:10px 11px;border-radius:13px;border:1px solid rgba(255,255,255,0.08);background:linear-gradient(180deg,rgba(255,255,255,0.055),rgba(255,255,255,0.015));color:var(--text-secondary,#94a3b8);font:750 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
+    + '.ht-meals-ico,.ht-pack-ico,.htw-consume-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 26px;width:26px;height:26px;border-radius:9px;background:rgba(255,255,255,0.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.06);font-size:14px;line-height:1}'
+    + '.ht-actions .ht-meals,.ht-actions .ht-pack-status{min-height:52px;align-items:center}'
     + '.ht-meals-txt,.ht-pack-status-txt{min-width:0;flex:1;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
     + '.ht-meals,.ht-pack-status{cursor:pointer;transition:background .15s ease,border-color .15s ease,transform .15s ease}'
     + '.ht-meals:hover,.ht-pack-status:hover{transform:translateY(-1px)}'
-    + '.ht-meals-chev,.ht-pack-chev{flex:0 0 auto;align-self:center;font-size:13px;line-height:1;opacity:.7;transition:transform .15s ease,opacity .15s ease}'
+    + '.ht-meals-chev,.ht-pack-chev{flex:0 0 auto;align-self:center;font-size:14px;line-height:1;opacity:.55;transition:transform .15s ease,opacity .15s ease}'
     + '.ht-meals:hover .ht-meals-chev,.ht-pack-status:hover .ht-pack-chev{transform:translateX(2px);opacity:1}'
     + '.ht-meals:hover{background:rgba(251,146,60,0.1);border-color:rgba(251,146,60,0.36)}'
     + '.ht-meals:focus-visible,.ht-pack-status:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.ht-pack-status:hover{background:rgba(56,189,248,0.1);border-color:rgba(56,189,248,0.35)}'
-    + '.ht-pack-status.is-added{background:rgba(16,185,129,0.09);border-color:rgba(16,185,129,0.34);color:#6ee7b7}'
+    + '.ht-pack-ico{background:rgba(56,189,248,0.15);box-shadow:inset 0 0 0 1px rgba(125,211,252,0.2);color:#7dd3fc}'
+    + '.ht-meals-ico{background:rgba(251,146,60,0.15);box-shadow:inset 0 0 0 1px rgba(253,186,116,0.22);color:#fdba74}'
+    + '.ht-pack-status.is-added{background:linear-gradient(180deg,rgba(16,185,129,0.14),rgba(16,185,129,0.05));border-color:rgba(16,185,129,0.36);color:#6ee7b7}'
+    + '.ht-pack-status.is-added .ht-pack-ico{background:rgba(16,185,129,0.2);box-shadow:inset 0 0 0 1px rgba(110,231,183,0.28);color:#a7f3d0}'
+    + '.ht-meals.is-planned .ht-meals-ico{background:rgba(16,185,129,0.2);box-shadow:inset 0 0 0 1px rgba(110,231,183,0.28);color:#a7f3d0}'
+    + '.ht-meals.is-shopping .ht-meals-ico,.ht-meals.is-empty .ht-meals-ico{background:rgba(245,158,11,0.2);box-shadow:inset 0 0 0 1px rgba(252,211,77,0.28);color:#fcd34d}'
     // The packed/total counter beside the label: a pill, not a second sentence.
     + '.ht-pack-count{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:34px;padding:1px 7px;border-radius:999px;font:800 10px/1.5 Inter,system-ui,sans-serif;background:rgba(255,255,255,0.10);border:1px solid rgba(255,255,255,0.16);color:inherit}'
     + '.ht-pack-status.is-added .ht-pack-count{background:rgba(16,185,129,0.18);border-color:rgba(16,185,129,0.42);color:#a7f3d0}'
@@ -229,7 +234,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '@media (max-width:360px){.ht-next-steps-txt{display:none}}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
-    + '@media (max-width:360px){.ht-visual{gap:8px}.ht-stat{padding:11px 7px 9px}.ht-water-orb{width:68px;height:68px}.ht-amt{font-size:18px}.ht-fuel-value{font-size:18px}}'
+    + '@media (max-width:360px){.ht-visual{gap:8px}.ht-stat{padding:12px 7px 10px}.ht-water-orb{width:72px;height:72px}.ht-amt{font-size:19px}.ht-fuel-value{font-size:20px}.ht-meals,.ht-pack-status{font-size:10px;padding:9px 9px}.ht-meals-ico,.ht-pack-ico{flex:0 0 22px;width:22px;height:22px;border-radius:8px}}'
     + '@media (prefers-reduced-motion:reduce){.ht-water-fill,.ht-water-fill::before{animation:none!important}.ht-water-fill{height:var(--ht-water-pct)}.ht-meals-chev,.ht-pack-chev,.ht-meals:hover,.ht-pack-status:hover{transition:none;transform:none}}';
 
   // Canonical escape helper (matches the sibling widgets' module-scope
