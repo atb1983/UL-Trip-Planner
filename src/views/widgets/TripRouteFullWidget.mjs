@@ -132,25 +132,28 @@
     + '.trf-map .tr-poi-tip{font:800 10px/1.3 Inter,system-ui,sans-serif;padding:3px 6px}'
     + '.trf-map-empty{display:none;align-items:center;justify-content:center;height:105px;border:1px dashed rgba(255,255,255,0.12);border-radius:var(--radius-sm,8px);color:var(--text-tertiary,#64748b);font-size:10px}'
     // Waypoint rows — the card's pills, given the room to be a real list.
-    + '.trf-wps{display:flex;flex-direction:column;gap:6px}'
+    + '.trf-wps{display:flex;flex-direction:column;gap:4px}'
     // A stop is a ROW of text on the panel, not a card inside the card (user
     // report 2026-11-27: the list read as boxes stacked in a box). No outline:
     // the current stop is stated by its tint and a 2px accent rule on the left.
     // Stop row: index + body. State/check-in live inside the body footer so they
     // sit above nearby places and stay grouped with the row content.
-    + '.trf-wp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"idx body";align-items:start;column-gap:8px;row-gap:0;padding:4px 8px;border:0;border-radius:10px;background:rgba(255,255,255,0.025)}'
+    + '.trf-wp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"idx body";align-items:start;column-gap:7px;row-gap:0;padding:3px 8px;border:0;border-radius:10px;background:rgba(255,255,255,0.025)}'
     + '.trf-wp--current{background:rgba(6,182,212,0.08);box-shadow:inset 2px 0 0 rgba(6,182,212,0.75)}'
     + '.trf-wp--done{background:rgba(16,185,129,0.07)}'
-    + '.trf-wp-idx{flex:0 0 auto;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:9px;font-weight:850;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.07);border:0}'
+    + '.trf-wp-idx{flex:0 0 auto;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:9px;font-weight:850;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.07);border:0}'
     + '.trf-wp--done .trf-wp-idx{color:#d1fae5;background:rgba(16,185,129,0.22)}'
     + '.trf-wp--current .trf-wp-idx{color:#cffafe;background:rgba(6,182,212,0.24)}'
     // Two lines, not three (user request 2026-11-27: "more compact, especially
     // height wise"): the name takes the full first line, and the distance and
     // the departure time share the second, baseline-aligned.
-    + '.trf-wp-body{grid-area:body;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:1px 8px}'
+    + '.trf-wp-body{grid-area:body;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px}'
     + '.trf-wp-name{flex:1 1 100%}'
     + '.trf-wp-name{font-size:12px;font-weight:750;color:var(--text-primary,#f8fafc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
-    + '.trf-wp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:0;font-size:9px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:0;line-height:1.3}'
+    + '.trf-wp-meta{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:9px;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;margin-top:0;line-height:1.3}'
+    // The two halves of the meta line (ground, time) are items of ONE row, so a
+    // narrow panel wraps them as a pair instead of stacking them by default.
+    + '.trf-wp-meta-seg{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0}'
     // Ground and time SHARE a line when they fit (user report 2026-11-29: the
     // row read as four stacked statements); the body's 8px column gap keeps the
     // two facts apart, and no separator glyph is added because a wrapped line
@@ -165,12 +168,12 @@
     + '.trf-meta-sep{display:inline-flex;align-items:center;color:var(--text-tertiary,#64748b)}'
     // Sentence case, no tracking (user report 2026-11-27): shouted uppercase
     // beside the button made the row look like two competing controls.
-    + '.trf-wp-idx{grid-area:idx;align-self:start;margin-top:1px}'
+    + '.trf-wp-idx{grid-area:idx;align-self:start;margin-top:0}'
     // THE FOOT IS A LINE OF ITS OWN (user report 2026-11-29, with a screenshot:
     // "Estás aquí" and the green Registrar block were squeezing onto the meta
     // line, pushing both out of the row's reading order). Full-bleed basis so
     // it wraps under the meta no matter how short the stop's numbers are.
-    + '.trf-wp-foot{flex:1 1 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px;min-width:0}'
+    + '.trf-wp-foot{flex:1 1 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:1px;min-width:0}'
     + '.trf-wp-state{font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap;line-height:1.2}'
     + '.trf-wp--done .trf-wp-state{color:var(--success,#10b981)}'
     + '.trf-wp--current .trf-wp-state{color:var(--accent,#06b6d4)}'
@@ -196,11 +199,11 @@
     // A pin alone is not enough — a place that sits exactly on a stop is
     // deliberately NOT re-pinned on the map, so without this list it would only
     // exist inside that stop's meta line.
-    + '.trf-pois{margin-top:2px}'
+    + '.trf-pois{margin-top:1px}'
     // INDENTED under the stop it belongs to: a left rule and an inset carry the
     // nesting, so the list reads as part of row 1 rather than a section that
     // happens to follow it.
-    + '.trf-pois--in-row{flex:1 1 100%;margin-left:2px;padding:0 0 2px 8px;border-top:0;border-left:2px solid rgba(167,139,250,0.28)}'
+    + '.trf-pois--in-row{flex:1 1 100%;margin-left:0;padding:0 0 2px 8px;border-top:0;border-left:2px solid rgba(167,139,250,0.28)}'
     // The section is toggled by the [hidden] attribute, and a bare rule must not
     // outrank it (same trap the demo badge fixed globally).
     + '.trf-pois[hidden]{display:none!important}'

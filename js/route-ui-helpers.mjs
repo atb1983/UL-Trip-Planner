@@ -2709,12 +2709,18 @@ export function routeStopRows(opts) {
     var stateTxt = isCurrent
       ? (inTransitToCurrent ? t('widget.tripRoute.headingTo', 'Heading to') : t('widget.tripRoute.here', 'You are here'))
       : (doneMark ? '\u2713 ' + t('widget.tripRoute.checkedIn', 'Checked in') : '');
-    // THREE lines per stop: the NAME, the GROUND the stop sits on (distance ·
-    // elevation), and the TIME it is reached (leg time · schedule).
+    // TWO lines per stop (user request 2026-12-02: "do a better use of the
+    // space … it could have less height"): the NAME, then ONE meta line that
+    // carries both the GROUND the stop sits on (distance · elevation) and the
+    // TIME it is reached (leg time · schedule). They are one sentence about one
+    // place, and splitting them cost a full row of height per stop.
     var geoParts = [];
     var metaParts = [];
     var extraParts = [];
-    if (typeof legs[i] === 'number') geoParts.push(fmtDist(legs[i]));
+    // Stop 0 is where the walk begins: its distance from the start is 0 by
+    // construction, and "0,0 km" beside "You are here" is a row spending a
+    // line on nothing.
+    if (typeof legs[i] === 'number' && !(i === 0 && !(legs[i] > 0))) geoParts.push(fmtDist(legs[i]));
     var elevSelf = elevOf(wps[i]);
     if (elevSelf == null && i > 0 && i === wps.length - 1) {
       var retWp = wps[i], startWp0 = wps[0];
@@ -2817,6 +2823,15 @@ export function routeStopRows(opts) {
     var geoLine = routeStopMetaLine(geoParts, escFn);
     var timeLine = routeStopMetaLine(metaParts.concat(extraParts), escFn);
     if (!geoLine && !timeLine) geoLine = hasCoords(wps[i]) ? '' : escFn(t('widget.tripRouteFull.noCoords', 'No coordinates'));
+    // ONE row for both halves. They wrap as a pair when the panel is narrow —
+    // each half keeps its own `trf-meta-sep` inside, so a wrap never leaves a
+    // separator dangling at either end.
+    var metaLine = (geoLine || timeLine)
+      ? '<div class="trf-wp-meta">'
+        + (geoLine ? '<span class="trf-wp-meta-seg trf-wp-meta--geo">' + geoLine + '</span>' : '')
+        + (timeLine ? '<span class="trf-wp-meta-seg trf-wp-meta--time">' + timeLine + '</span>' : '')
+        + '</div>'
+      : '';
     var wpName = (wps[i] && wps[i].name) || t('widget.tripRoute.stop', 'Stop');
     // A LOOP CLOSES WHERE IT OPENED: the closing stop IS the origin again, so
     // the row states its ROLE instead of repeating the start's name.
@@ -2878,8 +2893,7 @@ export function routeStopRows(opts) {
       + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'
       + '<div class="trf-wp-body">'
         + '<div class="trf-wp-name">' + escFn(wpLabel) + '</div>'
-        + (geoLine ? '<div class="trf-wp-meta trf-wp-meta--geo">' + geoLine + '</div>' : '')
-        + (timeLine ? '<div class="trf-wp-meta trf-wp-meta--time">' + timeLine + '</div>' : '')
+        + metaLine
         + poiHtml
         + footHtml
         + currentExtraHtml
