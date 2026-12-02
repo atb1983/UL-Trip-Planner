@@ -3686,7 +3686,14 @@ var SUGGEST = {
     // cycling rows with a hat and no neck (user direction 2026-12-02: head AND
     // neck through 5–8, which is only the top of this range).
     { name: 'Cycling Buff',         icon: '🧣', layer: 'acc',    wt: '32 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['cycling'] },
-    { name: 'Camp Booties',         icon: '🧦', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] },
+    // CAMP BOOTIES ARE A FOOT LAYER, IN THE SOCKS COLUMN. They were declared
+    // `acc`, and the accessory role files by NAME into Head/Neck — so an item
+    // worn on the feet rendered as a headwear chip in the HEAD column (user
+    // report 2026-12-02: "Camp Booties shows in the HEAD subcategories"). The
+    // `acc` role is headwear, neckwear and eyewear, full stop; a swap for the
+    // socks you walk in is a `socks` answer, and it is shape-gated to the trip
+    // that has a camp to wear it in.
+    { name: 'Camp Booties',         icon: '🧦', layer: 'socks',  wt: '45 g',  temp: ['lt0'], act: ['any'], shapes: ['overnight'] },
     // Eye protection for high-UV days — offered only when the forecast STATES
     // a UV index at or above the engine's sun-protection threshold (see the
     // `sunOnly` gate in suggestFor). It files as Clothing > Head — eyewear is

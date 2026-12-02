@@ -186,9 +186,9 @@ restoreWindow();
 // ── getScenarioCatalog ──────────────────────────────────────────────────
 
 // Test 14: catalog has all 7 scenarios
-assert(DEMO_SCENARIOS.length === 7,
-  'DEMO_SCENARIOS has 7 entries');
-assert(WeatherDemoState.getScenarioCatalog().length === 7,
+assert(DEMO_SCENARIOS.length === 8,
+  'DEMO_SCENARIOS has 8 entries (verycold added for the dev mock source)');
+assert(WeatherDemoState.getScenarioCatalog().length === 8,
   'getScenarioCatalog returns 7 scenarios');
 assert(DEMO_SCENARIOS.some(function (s) { return s.key === 'clear'; }) &&
        DEMO_SCENARIOS.some(function (s) { return s.key === 'extreme'; }),

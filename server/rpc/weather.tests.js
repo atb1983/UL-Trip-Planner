@@ -120,5 +120,51 @@ const { createWeatherHandler, WEATHER_METHODS } = require('./weather.js');
     'every provider-backed weather method receives the user key', absent.join(', '));
 }
 
+// ── 4. the MOCK source is a DEVELOPER tool, decided by the server ──
+{
+  const mk = (tag) => ({
+    getWeatherData: (loc, refresh, mode, duration, startIdx, manual, scenario) => ({
+      mock: tag === 'mock', mode, scenario: scenario || null,
+    }),
+  });
+  const handler = createWeatherHandler({
+    getWeatherService: () => mk('live'),
+    getWeatherNextProvider: () => null,
+    getMockWeatherService: () => mk('mock'),
+    isDeveloperUser: async (id) => id === 'dev',
+    logger: { warn() {}, error() {} },
+  });
+
+  const devSources = await handler.execute('getWeatherSources', [], 'dev');
+  ok((devSources.sources.find((s) => s.id === 'mock') || {}).available === true,
+    'a developer is offered the mock source');
+  const userSources = await handler.execute('getWeatherSources', [], 'user');
+  ok((userSources.sources.find((s) => s.id === 'mock') || {}).available === false,
+    'and a normal user is not');
+
+  const args = [{ name: 'X', lat: 1, lon: 2, mockScenario: 'verycold' }, 'mock', false];
+  const devForecast = await handler.execute('getWeatherForecast', args, 'dev');
+  ok(devForecast && devForecast.mock === true && devForecast.scenario === 'verycold',
+    'a developer asking for mock is served the synthetic service + their scenario',
+    JSON.stringify(devForecast));
+  const userForecast = await handler.execute('getWeatherForecast', args, 'user');
+  ok(userForecast && userForecast.mock === false && userForecast.mode === 'live',
+    'a NON-DEVELOPER asking for mock is served live \u2014 the request cannot pick its data',
+    JSON.stringify(userForecast));
+
+  /* Fails closed: no mock wiring, or a resolver that throws, means live. */
+  const bare = createWeatherHandler({ getWeatherService: () => mk('live'), getWeatherNextProvider: () => null });
+  const bareDev = await bare.execute('getWeatherForecast', args, 'dev');
+  ok(bareDev && bareDev.mock === false, 'no mock wiring \u21d2 live, never a crash or synthetic data');
+  const throwing = createWeatherHandler({
+    getWeatherService: () => mk('live'),
+    getWeatherNextProvider: () => null,
+    getMockWeatherService: () => mk('mock'),
+    isDeveloperUser: async () => { throw new Error('db down'); },
+  });
+  const failClosed = await throwing.execute('getWeatherForecast', args, 'dev');
+  ok(failClosed && failClosed.mock === false, 'a failing identity lookup also fails closed to live');
+}
+
 done('server/rpc/weather.tests.js');
 })().catch((e) => { console.error(e); process.exit(1); });

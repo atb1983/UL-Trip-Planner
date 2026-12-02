@@ -133,9 +133,15 @@ function loadPanel(opts) {
   assert.strictEqual(c.win.getWeatherSource(), 'live',
     'a corrupt value falls back to live — never to a provider that may be disabled');
 
+  // `mock` IS a selectable source now, but only for a developer account (user
+  // request 2026-12-02). A non-dev browser that still holds the value reads
+  // live — the server refuses mock from a non-dev regardless.
   const d = loadPanel({ storage: { td_weather_source: 'mock' } });
   assert.strictEqual(d.win.getWeatherSource(), 'live',
-    "'mock' is a demo scenario, not a selectable source — it must not route the app");
+    "a non-developer is never routed to the mock source");
+  const dev = loadPanel({ storage: { td_weather_source: 'mock' }, isDeveloper: true });
+  assert.strictEqual(dev.win.getWeatherSource(), 'mock',
+    'a developer can select the mock source');
 }
 
 // ─── 2. Refresh interval contract is unchanged ─────────────────────────────
@@ -158,8 +164,8 @@ function loadPanel(opts) {
   panel.win.WeatherConfigPanel.mount(slot);
 
   const srcInputs = slot._inputs('weathcfg-src');
-  assert.strictEqual(srcInputs.length, 2, 'dev: both sources are offered');
-  assert.deepStrictEqual(srcInputs.map((i) => i.value), ['live', 'weathernext'], 'source order is live then weathernext');
+  assert.strictEqual(srcInputs.length, 3, 'dev: all three sources are offered (mock included)');
+  assert.deepStrictEqual(srcInputs.map((i) => i.value), ['live', 'weathernext', 'mock'], 'source order is live, weathernext, mock');
   assert.strictEqual(srcInputs[0].checked, false, 'live is not checked when weathernext is stored');
   assert.strictEqual(srcInputs[1].checked, true, 'the persisted source is the checked radio');
 
@@ -271,6 +277,47 @@ function loadPanel(opts) {
   assert.strictEqual(nonDevSrc[0].checked, true, 'non-dev source picker selects live');
 }
 
+// ─── 6b. Mock source: dev-only, and its scenario pill persists app-wide ────
+
+{
+  const panel = loadPanel({ storage: { td_weather_source: 'mock' }, isDeveloper: true });
+  assert.strictEqual(panel.win.getWeatherSource(), 'mock', 'a developer can select the mock source');
+  const slot = makeSlot();
+  panel.win.WeatherConfigPanel.mount(slot);
+  assert.ok(slot.innerHTML.includes('data-weathcfg-scenario-btn'),
+    'selecting mock renders the scenario pill');
+  assert.ok(slot.innerHTML.includes('data-weathcfg-scenario="verycold"'),
+    'the \u221210 \u00b0C rehearsal is offered');
+  assert.ok(slot.innerHTML.includes('data-weathcfg-scenario="windy"')
+    && slot.innerHTML.includes('data-weathcfg-scenario="bad"'),
+    '...beside wind and rain');
+  assert.ok(/data-weathcfg-scenario-pop[^>]*hidden/.test(slot.innerHTML),
+    'the popover starts closed');
+  assert.ok(slot.innerHTML.includes('aria-haspopup="menu"'),
+    'the pill announces its popover');
+
+  assert.strictEqual(panel.win.WeatherConfigPanel.getMockScenario(), 'clear', 'the default scenario is clear');
+  assert.strictEqual(panel.win.WeatherConfigPanel.setMockScenario('verycold'), true, 'a scenario is saved');
+  assert.strictEqual(panel.store.td_weather_mock_scenario, 'verycold',
+    'persisted under td_weather_mock_scenario — the key WeatherDemoState reads first');
+  assert.strictEqual(panel.win.WeatherConfigPanel.setMockScenario('nonsense'), false,
+    'an unknown scenario is rejected');
+  assert.strictEqual(panel.win.WeatherConfigPanel.getMockScenario(), 'verycold',
+    'and the reader sees the stored pick');
+  assert.ok(panel.emitted.some((e) => e.evt === 'weather:mock-scenario' && e.payload.scenario === 'verycold'),
+    'the change is announced so live surfaces re-read');
+  assert.deepStrictEqual(panel.invalidated, ['getCurrentWeather', 'getWeatherForecast'],
+    'and the source-blind client cache is dropped');
+
+  // Non-dev users: neither the source nor the scenario control, ever.
+  const nonDev = loadPanel({ storage: { td_weather_source: 'mock', td_weather_mock_scenario: 'verycold' } });
+  const ndSlot = makeSlot();
+  nonDev.win.WeatherConfigPanel.mount(ndSlot);
+  assert.strictEqual(ndSlot.innerHTML.includes('data-weathcfg-scenario-btn'), false,
+    'a non-developer never sees the mock controls');
+  assert.ok(!/value="mock"/.test(ndSlot.innerHTML), 'nor the mock source option');
+}
+
 // ─── 7. Every new key exists in BOTH locales ───────────────────────────────
 
 {
@@ -283,6 +330,27 @@ function loadPanel(opts) {
     'panel.weather.source.available',
     'panel.weather.source.notConfigured',
     'panel.weather.source.changed',
+    'panel.weather.source.mock',
+    'panel.weather.mock.title',
+    'panel.weather.mock.desc',
+    'panel.weather.mock.open',
+    'panel.weather.mock.changed',
+    'panel.weather.mock.scenario.clear',
+    'panel.weather.mock.scenario.clear.desc',
+    'panel.weather.mock.scenario.bad',
+    'panel.weather.mock.scenario.bad.desc',
+    'panel.weather.mock.scenario.cold',
+    'panel.weather.mock.scenario.cold.desc',
+    'panel.weather.mock.scenario.verycold',
+    'panel.weather.mock.scenario.verycold.desc',
+    'panel.weather.mock.scenario.windy',
+    'panel.weather.mock.scenario.windy.desc',
+    'panel.weather.mock.scenario.heat',
+    'panel.weather.mock.scenario.heat.desc',
+    'panel.weather.mock.scenario.extreme',
+    'panel.weather.mock.scenario.extreme.desc',
+    'panel.weather.mock.scenario.night',
+    'panel.weather.mock.scenario.night.desc',
     'panel.weather.feel.title',
     'panel.weather.feel.desc',
     'panel.weather.feel.group',

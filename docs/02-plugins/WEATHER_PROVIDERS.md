@@ -139,12 +139,15 @@ No operator-level env vars are required — OWM is the default and works as soon
 
 **File:** `src/services/weather-providers/MockWeatherProvider.mjs`
 
-Generates deterministic synthetic weather data for five scenarios:
+Generates deterministic synthetic weather data for eight scenarios:
 
 | Scenario | Description |
 |---|---|
 | `clear` | Baseline, passing clouds |
 | `bad` | Intermittent rain cells |
+| `cold` | Freezing (−7…−1 °C), snow showers |
+| `verycold` | Alpine night (−13…−7 °C), light snow + wind |
+| `windy` | Strong sustained winds |
 | `extreme` | Storm cells + survival windows |
 | `night` | Cold + clear, starts at night |
 | `heat` | Extreme heatwave (peak ~38°C) |
@@ -158,6 +161,18 @@ Generates deterministic synthetic weather data for five scenarios:
 - Scenario selection is per-location deterministic (same place always gets the same scenario until the user overrides it via the topbar dropdown).
 
 **Configuration:** No configuration. The demo scenario can be overridden by setting `td_weather_mock_scenario` in localStorage, or by passing `mockScenario` in the RPC call.
+
+**Selecting it as a source (developer only, 2026-12-02).** The Weather settings
+panel offers `mock` beside the two live providers **to developer accounts only**,
+and picking it renders a scenario pill whose popover lists the table above. The
+choice is persisted under `td_weather_mock_scenario` — the key
+`WeatherDemoState` reads first — so every weather surface rehearses the same
+scenario, and the client cache is invalidated for both weather methods.
+Enforcement is server-side: `server/rpc/weather.js` resolves `mode: 'mock'`
+against the account (`isDeveloperUser`), and a non-developer, a missing mock
+service, or a failing identity lookup all fall back to `live`. The synthetic
+service is built lazily in `server/server.js` (`getMockWeatherService`) and never
+receives a provider key.
 
 ---
 

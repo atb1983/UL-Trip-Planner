@@ -40,6 +40,10 @@ export const DEMO_SCENARIOS = [
   { key: 'clear',   label: 'Clear',      icon: '☀️',  desc: 'Baseline with passing clouds' },
   { key: 'bad',     label: 'Rainy',      icon: '🚨',  desc: 'Intermittent rain cells' },
   { key: 'cold',    label: 'Cold/Snow',  icon: '❄️',  desc: 'Freezing temps, snow showers' },
+  // The alpine night the Weather settings panel rehearses (user request
+  // 2026-12-02: "very cold (-10º)"). `cold` is −7…−1 °C; this is the deep-cold
+  // tier every gear category answers differently, so it needs its own entry.
+  { key: 'verycold', label: 'Very cold (−10 °C)', icon: '🥶', desc: '−13…−7 °C, light snow and wind' },
   { key: 'windy',   label: 'Windy',      icon: '💨',  desc: 'Strong sustained winds' },
   { key: 'heat',    label: 'Heatwave',   icon: '🔥',  desc: 'Extreme heat (38°C peak)' },
   { key: 'extreme', label: 'Storm',      icon: '⛈️',  desc: 'Severe thunderstorm' },
