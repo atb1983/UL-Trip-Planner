@@ -58,6 +58,28 @@ test('the bars count only what is stated and only what is logged', () => {
   assert.equal(none.logged, 0);
 });
 
+// User request 2026-12-02: on trail the card states the kcals still available,
+// and that figure moves when a meal is logged. The energy rides the row's own
+// serving kcal × its unit count, so two servings eaten cost two servings.
+test('the totals carry energy, and a logged meal spends it', () => {
+  const items = [
+    { name: 'Muesli', category: 'meals', isMeal: true, kcal: 620, qty: 2 },
+    { name: 'Oats', category: 'meals', isMeal: true, kcal: 400, qty: 1 },
+    { name: 'Water Carry 0.4L', category: 'water', isMeal: false }
+  ];
+  const plan = onTrailTotals(items, {});
+  assert.equal(plan.kcalTotal, 1640, 'the plan states every picked serving');
+  assert.equal(plan.kcalLogged, 0, 'nothing eaten yet');
+  const eaten = onTrailTotals(items, { Muesli: true });
+  assert.equal(eaten.kcalLogged, 1240, 'a ticked two-serving meal spends both servings');
+  assert.equal(eaten.mealsLogged, 1, 'and counts as one meal');
+  // A row with no kcal figure (a pack line) contributes none — unknown is not
+  // zero energy, and the card falls back to the plan's own total for those.
+  const plain = onTrailTotals([{ name: 'Trail mix', category: 'meals', isMeal: true }], {});
+  assert.equal(plain.kcalTotal, 0);
+  assert.equal(plain.kcalLogged, 0);
+});
+
 test('every row is one press, and a state is spoken, not coloured', () => {
   const html = onTrailBodyHtml(ITEMS, { 'Water Carry 0.4L': true });
   assert.equal((html.match(/data-htot-log="/g) || []).length, 4, 'one log button per row');

@@ -119,6 +119,10 @@
     var totals = {
       waterLoggedL: 0, waterTotalL: 0,
       mealsLogged: 0, mealsTotal: 0,
+      // Energy, carried beside the row counts: the on-trail card states the kcal
+      // still in the pack, not only how many rows are unticked (user request
+      // 2026-12-02). Only meals carry a figure (a pack row does not).
+      kcalLogged: 0, kcalTotal: 0,
       logged: 0, total: list.length
     };
     for (var i = 0; i < list.length; i++) {
@@ -134,6 +138,12 @@
         totals.waterLoggedL += done ? litres : Math.min(partly, litres);
       } else if (cat === 'meals') {
         totals.mealsTotal++;
+        var qty = Number(it.qty) > 0 ? Number(it.qty) : 1;
+        var perKcal = Math.round(Number(it.kcal) || 0);
+        if (perKcal > 0) {
+          totals.kcalTotal += perKcal * qty;
+          if (done) totals.kcalLogged += perKcal * qty;
+        }
         if (done) totals.mealsLogged++;
       }
     }
@@ -287,6 +297,10 @@
       mealsLeft: Math.max(0, totals.mealsTotal - totals.mealsLogged),
       mealsTotal: totals.mealsTotal,
       mealsLogged: totals.mealsLogged,
+      // What has been EATEN, in energy: the card subtracts it from the plan's
+      // total, so a logged meal moves the figure it states.
+      kcalLogged: totals.kcalLogged,
+      kcalTotal: totals.kcalTotal,
       logged: totals.logged,
       total: totals.total
     };
