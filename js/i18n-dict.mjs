@@ -8853,6 +8853,12 @@ const TD_ATTR_BRIDGE_DICT = {
     'print.weather.lo': 'Low',
     'print.weather.wind': 'Wind',
     'print.weather.rain': 'Rain',
+    // The designer forecast card's source pill. The key was referenced in
+    // js/views/trip-designer/misc-utils.mjs but never defined, so the card
+    // printed English in every locale; the Mock pick also needed its own line
+    // ("Live" over synthetic data is a false claim about the source).
+    'designer.insp.forecast.refreshed': 'Live · Refreshed',
+    'designer.insp.forecast.mockRefreshed': 'Mock · Refreshed',
     'print.pack.pitch': 'Campsite Pitch Guide',
     // The Pack Load Map's own PDF page (user request 2026-10). `title` is the
     // page's heading AND the composed pack's section heading; `badge`/`sub` are
@@ -21842,6 +21848,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'print.weather.lo': 'Mín.',
     'print.weather.wind': 'Viento',
     'print.weather.rain': 'Lluvia',
+    'designer.insp.forecast.refreshed': 'Real · Actualizado',
+    'designer.insp.forecast.mockRefreshed': 'Simulado · Actualizado',
     'print.pack.pitch': 'Guía de zonas de acampada',
     // Página PDF del mapa de carga (petición del usuario 2026-10).
     'print.loadmap.title': 'Mapa de carga',

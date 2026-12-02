@@ -54,6 +54,18 @@ mockWindow(null);
 assert(WeatherDemoState.isWeatherDemo() === false,
   'isWeatherDemo() false when PKA is missing');
 
+// Test 3b: the DEV Mock source is a demo by definition — the key status says
+// live (a real key is configured), but every read is synthetic, so a surface
+// that badges demo data must not call it Live (reported 2026-12-02 with the
+// scenario picker: the forecast stayed "Live · Refreshed").
+mockWindow({ available: true, demo: false, keyName: 'openweather', reason: 'server-status' });
+globalThis.window.getWeatherSource = function () { return 'mock'; };
+assert(WeatherDemoState.isWeatherDemo() === true,
+  'isWeatherDemo() true when the picked source is mock');
+globalThis.window.getWeatherSource = function () { return 'live'; };
+assert(WeatherDemoState.isWeatherDemo() === false,
+  'isWeatherDemo() false again for the live pick (the pick is read, not assumed)');
+
 restoreWindow();
 
 // ── getDemoScenario: resolution order ───────────────────────────────────
