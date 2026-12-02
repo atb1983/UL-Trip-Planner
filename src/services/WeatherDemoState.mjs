@@ -127,6 +127,18 @@ export const WeatherDemoState = {
    * @returns {boolean}
    */
   isWeatherDemo() {
+    // THE PICKED SOURCE IS ASKED FIRST (2026-12-02). A developer who selected
+    // the Mock source in Weather settings is rehearsing a synthetic forecast by
+    // definition, but this predicate only looked at missing-key status — so the
+    // surfaces that badge demo data called it Live while the numbers were
+    // invented. The pick is read through its owner (`getWeatherSource`, published
+    // by WeatherConfigPanel, which also dev-gates the value), never localStorage.
+    try {
+      if (typeof window !== 'undefined' && typeof window.getWeatherSource === 'function' &&
+          window.getWeatherSource() === 'mock') {
+        return true;
+      }
+    } catch (_) { /* no source bridge — fall through to the key status */ }
     try {
       if (typeof window !== 'undefined' && window.PluginKeyAvailability &&
           typeof window.PluginKeyAvailability.computeStatus === 'function') {

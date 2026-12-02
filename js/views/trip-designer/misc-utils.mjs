@@ -618,6 +618,26 @@ var TD_FORECAST_SETTLE_TIMEOUT_MS = 20000;
 // is bookkeeping private to the fetch, not a bridge any other surface reads.
 var _tdForecastFetchSeq = 0;
 
+/**
+ * The source pill's text for the forecast card.
+ *
+ * One reader for both places this card stamps the pill (the throttle path and
+ * the fetch path). It said "Live · Refreshed" unconditionally, so a developer
+ * rehearsing the Mock source read Live over synthetic data — a claim about where
+ * the numbers came from, stated wrongly. The source itself is read through its
+ * owner (`getWeatherSource`); only the badge copy differs here.
+ */
+function _tdForecastBadgeText() {
+  var mock = false;
+  try {
+    mock = typeof window !== 'undefined' && typeof window.getWeatherSource === 'function'
+      && window.getWeatherSource() === 'mock';
+  } catch (_) { /* no source bridge — the live wording is the safe default */ }
+  return mock
+    ? tdResolveBadgeText('designer.insp.forecast.mockRefreshed', 'Mock · Refreshed')
+    : tdResolveBadgeText('designer.insp.forecast.refreshed', 'Live · Refreshed');
+}
+
 globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, forceRefresh, cacheOnly) {
   if (typeof window === 'undefined') return;
   if (!state.origin) return;
@@ -656,7 +676,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
     // Still update the source pill to show data was previously fetched.
     if (window.__tdLastWeatherData) {
       var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
-      if (fcSource) fcSource.textContent = tdResolveBadgeText('designer.insp.forecast.refreshed', 'Live · Refreshed');
+      if (fcSource) fcSource.textContent = _tdForecastBadgeText();
     }
     window.__tdForecastFetched = true;
     return;
@@ -853,7 +873,7 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
             if (typeof tdSetRealForecastCells === 'function') tdSetRealForecastCells(inspRoot, flat);
             // Update source pill to show it's real data.
             var fcSource = (inspRoot && inspRoot.querySelector) ? inspRoot.querySelector('[data-bind="insp-fc-source"]') : null;
-            if (fcSource) fcSource.textContent = tdResolveBadgeText('designer.insp.forecast.refreshed', 'Live · Refreshed');
+            if (fcSource) fcSource.textContent = _tdForecastBadgeText();
             // Honest age: a cache hit or the offline fallback resolves through this
             // same handler, and stamping the wall clock made a 5h-old payload read
             // "Updated just now" (user request: the card must be able to say the
