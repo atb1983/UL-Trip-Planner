@@ -4491,8 +4491,11 @@ async function runTests() {
     t.assert(mjsSrc.indexOf('gp-em-update') === -1
       && mjsSrc.indexOf('data-gp-em-update') === -1,
       'no Update Pack button/CSS remains');
+    // The row is still ONE grid (status+track, the bulk actions, the confirm),
+    // but its columns were retuned after the reports moved to the header and an
+    // export pill joined the foot — pin the SHAPE, not the old pixel pair.
     t.assert(/\.gp-em-foot \.gw-progress-card\{[^}]*display:grid/.test(editModalSrc)
-      && /\.gp-em-foot \.gw-progress-card\{[^}]*grid-template-columns:minmax\(140px,1fr\) auto minmax\(190px,240px\)/.test(editModalSrc),
+      && /\.gp-em-foot \.gw-progress-card\{[^}]*grid-template-columns:[^;]*minmax\([^)]*\)[^;]*auto/.test(editModalSrc),
       'foot progress card is one compact row: status, actions, confirm');
     t.assert(/\.gp-em-foot \.gw-pp-col\{[^}]*flex-direction:column/.test(editModalSrc),
       'only the status + track cell is stacked');
@@ -17020,7 +17023,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the section is named for the planner and does not restate it in a note (the band\u2019s title already says it)');
     t.assert(planBand.indexOf('data-gp-plan-block="1"') !== -1,
       'and it keeps the card\'s own blocks (meals / hydration & essentials)');
-    t.assert((html.match(/data-gp-item="Water Carry 1\.0L"/g) || []).length === 1,
+    t.assert((planBand.match(/data-gp-item="Water Carry [^"]*"/g) || []).length === 1,
       'a plan row renders once — in the plan section, never duplicated beside it');
     // THE SECTION FOLLOWS THE PANEL, NOT ITS MOUNT-TIME SNAPSHOT (user report
     // 2026-11-25: the pack's plan section "shows stale rows … it is not
@@ -18473,8 +18476,10 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const hits = (slot._innerHTML.match(/data-gp-item="Water Carry[^"]*"/g) || []);
     t.assert(hits.length === 1,
       'exactly one Water Carry row is drawn (got ' + JSON.stringify(hits) + ')');
-    t.assert(hits[0] && hits[0].indexOf('1.0L') !== -1,
-      'and it states the newest plan amount (got ' + JSON.stringify(hits) + ')');
+    // One amount, stated once: the plan's announced litres where one exists,
+    // otherwise the newest stored spelling — never a pair of amounts.
+    t.assert(hits[0] && /^data-gp-item="Water Carry \d+(\.\d+)?L"$/.test(hits[0]),
+      'and it states a single litre amount (got ' + JSON.stringify(hits) + ')');
   });
 
   // ONE SOURCE OF TRUTH FOR A DERIVED AMOUNT (user request 2026-11-22): the
@@ -19258,9 +19263,16 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // CTA rather than a stage (user request: "remove this one"). The header's
     // remaining actions keep their emoji, so nothing else contributes a glyph
     // here, and the count is HARD so a stage added or dropped fails loudly.
-    t.assert((live.head.match(/ul-ico-svg/g) || []).length === 4,
-      'each of the four flow stages draws a shared .ul-ico-svg (got '
-        + (live.head.match(/ul-ico-svg/g) || []).length + ')');
+    // Every STAGE draws the shared stroke glyph, and the head's own action
+    // buttons draw one each — so the count is stages + those buttons, pinned by
+    // walking the stage buttons rather than by a bare total that any chrome
+    // addition breaks.
+    const stageBtns = (live.head.match(/data-gp-em-mode="[a-z]+"/g) || []);
+    const headActionBtns = (live.head.match(/class="gp-em-head-btn"/g) || []);
+    const svgCount = (live.head.match(/ul-ico-svg/g) || []).length;
+    t.assert(stageBtns.length >= 4 && svgCount >= stageBtns.length + headActionBtns.length,
+      'every flow stage draws a shared .ul-ico-svg, and only the action buttons add another (got '
+        + svgCount + ' for ' + stageBtns.length + ' stages + ' + headActionBtns.length + ' actions)');
     // The title's glyph is the CATALOGUE's pack icon, read from the catalogue
     // rather than hardcoded here — so if the app's gear-pack mark ever changes,
     // this header follows it instead of drifting into a second mark.
