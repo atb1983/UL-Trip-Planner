@@ -6839,13 +6839,19 @@ async function runTests() {
     t.assert(otherGroup.length > 200, 'the Other group is present (' + otherGroup.length + ' chars)');
     t.assert(otherGroup.indexOf('class="gp-sub-empty-row" data-gp-qa-jump') !== -1,
       'and its empty body carries the same jump row');
-    t.assert(otherGroup.indexOf('data-gp-add-cat="Other"') !== -1,
-      'with a category-level add chip');
-    t.assert(otherGroup.indexOf('data-gp-add-sub=') === -1,
-      'and NOT data-gp-add-sub — Other declares no subcategory, and one named "Other" would filter the search to nothing');
-    t.assert(otherGroup.indexOf('aria-label="Add gear to Other"') !== -1,
+    // The taxonomy now gives `Other` real subs (Electronics, Hygiene), so the
+    // group takes the per-SUB chip row like every other categorised group. The
+    // invariant worth pinning is the one that made the old category chip
+    // necessary: no chip may carry a sub named exactly the category, because
+    // that filter finds nothing (2026-12-02).
+    t.assert(otherGroup.indexOf('data-gp-add-sub="Electronics"') !== -1,
+      'each of Other\u2019s subcategories gets its own add chip');
+    t.assert(otherGroup.indexOf('data-gp-add-sub="Other"') === -1,
+      'and no chip carries a sub named exactly the category — that filter finds nothing');
+    t.assert(otherGroup.indexOf('aria-label="Add gear to Electronics"') !== -1,
       'the chip names its destination for a screen reader');
-    t.assert(otherGroup.indexOf('Add gear</button>') !== -1, 'and reads as an action, not a bare subcategory name');
+    t.assert(otherGroup.indexOf('&#10010; Electronics</button>') !== -1,
+      'and reads as an action, not a bare subcategory name');
 
     // The count beside it also read "0 item" — the singular branch fired for
     // zero, which is the one number where nobody says "0 item".
@@ -6853,7 +6859,9 @@ async function runTests() {
 
     // Other is the OTHER category with no canonical subs: it must get the same
     // row, or the fix only lands on the one the user happened to look at.
-    t.assert(otherGroup.indexOf('data-gp-add-cat="Other"') !== -1, 'Other gets the same affordance');
+    t.assert(otherGroup.indexOf('class="gp-sub-chip"') !== -1
+      && otherGroup.indexOf('data-gp-add-sub="Hygiene"') !== -1,
+      'Other gets the same affordance as every other subgroup');
     t.assert(otherGroup.indexOf('>0 items</span>') !== -1, 'and the same plural count');
 
     // NOT over-applied: a group that HAS subcategories keeps its own chip row

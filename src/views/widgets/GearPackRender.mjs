@@ -2307,6 +2307,19 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       // legacy groups) the body renders flat unchanged.
       var canonSubs = [];
       try { var subTx = _tax(); if (subTx && typeof subTx.subs === 'function') canonSubs = subTx.subs(_catKey(cn)) || []; } catch (_) {}
+      // A sub that merely REPEATS the category is not a subcategory: an add-chip
+      // carrying it filters the quick-add to a target nothing else lists and
+      // finds nothing (the "Other" group did exactly that — `subs('Other')`
+      // answers ['Other']). With no real sub left the group falls through to the
+      // CATEGORY chip, which filters by category and finds rows.
+      if (canonSubs.length) {
+        var _realSubs = canonSubs.filter(function (s) {
+          var k = String(s == null ? '' : s).trim().toLowerCase();
+          return k && k !== String(cn == null ? '' : cn).trim().toLowerCase();
+        });
+        if (!_realSubs.length) canonSubs = [];
+        else canonSubs = _realSubs;
+      }
       var subBuckets = {};
       var flatRows = '';
       var gcountHtml = '';
