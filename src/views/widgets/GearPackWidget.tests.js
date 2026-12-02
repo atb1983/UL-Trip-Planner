@@ -23564,7 +23564,9 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // User request 2026-12-01: "add to the gear manager a config option, Show
     // recommendations even if the item is not in my closet, which is enabled by
     // default. use a better name" — named for what it DOES rather than for the
-    // rule it relaxes: "Recommend gear outside my closet".
+    // rule it relaxes: "Gear outside my closet" (shortened from "Recommend gear
+    // outside my closet" with the rest of the menu copy, user request
+    // 2026-12-02: "try to make it more concise").
     const COLD = {
       'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'hiking', nights: 0 }),
       'td_weather_current': JSON.stringify({ temp: 4, feels_like: 4, weather: [{ main: 'Clear' }], wind: { speed: 4 }, rain: { '1h': 0 } }),
@@ -23592,7 +23594,7 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     // live in the same opening tag — read them in the order they are written.
     t.assert(/aria-checked="true"[^>]*data-gp-outside-show="1"/.test(dflt.html),
       'and it reads ON when no preference was ever stored (the default)');
-    t.assert(dflt.html.indexOf('Recommend gear outside my closet') !== -1,
+    t.assert(dflt.html.indexOf('Gear outside my closet') !== -1,
       'it is named for what it does, not for the rule it relaxes');
     t.assert((dflt.html.match(/data-gp-missing="/g) || []).length > 0,
       'so the pack recommends gear outside the closet');

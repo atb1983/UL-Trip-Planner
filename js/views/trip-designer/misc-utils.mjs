@@ -832,7 +832,10 @@ globalThis.tdFetchRealForecast = function tdFetchRealForecast(inspRoot, state, f
       // (6h, js/rpc-cache-policy.mjs) is what keeps the forecast available offline.
       var FC_METHOD = 'getWeatherForecast';
       try {
-        return window.cachedRpc(FC_METHOD, args, 'live', false, { forceRefresh: !!forceRefresh })
+        // 'auto', not 'live': the app's picked source answers (a developer
+        // rehearsing the Mock provider must see the scenario they chose here
+        // too — this card hardcoding 'live' kept it on the real forecast).
+        return window.cachedRpc(FC_METHOD, args, 'auto', false, { forceRefresh: !!forceRefresh })
           .then(function (res) {
           var flat = null;
           if (res && typeof res === 'object' && !res.error) {
