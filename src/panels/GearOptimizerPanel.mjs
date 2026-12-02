@@ -8034,6 +8034,14 @@
       if (extra.weight) prefill.weight = extra.weight;
       if (extra.bestForTemp) prefill.bestForTemp = extra.bestForTemp;
       if (extra.bestForActivity) prefill.bestForActivity = extra.bestForActivity;
+      // …and a PACK recommendation's capacity + comfort weight, so the dialog
+      // opens on the Backpack Specs drawer with both figures already stated
+      // (user request 2026-12-02). The dialog reads these three keys on a
+      // prefill (`GearEditDialog` newItemData), which is why they travel as a
+      // whitelist entry here rather than being dropped with the rest of `extra`.
+      if (extra.isBackpack) prefill.isBackpack = true;
+      if (extra.capacityL != null) prefill.capacityL = extra.capacityL;
+      if (extra.comfortWeightG != null) prefill.comfortWeightG = extra.comfortWeightG;
     }
     // Prefill the layer column too (e.g. create a Socks item right from the
     // Socks column) — the dialog opens with category + subcategory + rated
@@ -8066,6 +8074,16 @@
       p.bestForTemp = t.join(';');
     }
     if (sug.act && sug.act.length) p.bestForActivity = sug.act.join(';');
+    // A PACK recommendation also states what it holds (liters + comfort load),
+    // through the engine's one reader — see `GearKit.packSpecFor`. Without it
+    // "Add to Closet" on a recommended pack opened the dialog with an empty
+    // Capacity and an empty Comfort weight (user report 2026-12-02).
+    var packSpec = (GK && typeof GK.packSpecFor === 'function') ? GK.packSpecFor(sug) : null;
+    if (packSpec) {
+      if (packSpec.isBackpack) p.isBackpack = true;
+      if (packSpec.capacityL != null) p.capacityL = packSpec.capacityL;
+      if (packSpec.comfortWeightG != null) p.comfortWeightG = packSpec.comfortWeightG;
+    }
     return p;
   }
 
