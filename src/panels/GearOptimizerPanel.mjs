@@ -314,6 +314,12 @@
       var comp = ls.getItem(STORAGE_PREFIX + 'companion');
       if (comp === '0' || comp === 'false') _companionComing = false;
       else if (comp === '1' || comp === 'true') _companionComing = true;
+      // A PARKED SIMULATOR IS AN OVERNIGHT TRIP WITH THE COMPANION COMING.
+      // `_resetSimScenario` states that when the drawer closes; this normalizes
+      // a state filed before that rule existed (a stored "solo" sitting beside
+      // `td_gop_sim=0`), so a reload cannot reopen the parked panel on a
+      // scenario the closed simulator is no longer displaying.
+      if (!_simEnabled) _companionComing = true;
       // `td_gop_pack` (the simulator's selected backpack) is RETIRED and no
       // longer read: the reference pack is now DERIVED from the closet and the
       // current load, so there is no user choice left to persist. Any value
@@ -1062,7 +1068,11 @@
     };
   }
 
-  function _activityCounts() {
+  // The CLOSET's own figure — every owned row in the active category, counted
+  // by the activities it is tagged for. This is Manual mode's answer, because
+  // Manual draws nothing but the closet (and it keeps the ribbon's count equal
+  // to the Gear Closet's).
+  function _closetActivityCounts() {
     var items = _readClosetItems();
     var buckets = {};
     for (var i = 0; i < items.length; i++) {
@@ -1076,6 +1086,85 @@
       }
     }
     return { total: items.length, buckets: buckets };
+  }
+
+  // Per-activity counts for the ribbon — WHAT THE CURRENT VIEW WOULD LIST for
+  // that activity, not merely what the closet is tagged with. Recommended and
+  // Ultralight draw catalog answers beside (or instead of) owned rows, so a
+  // badge that counted the closet alone read `0` above a column of
+  // recommendations, which made the activity filter look inert (user request
+  // 2026-12-02: "make those badge work with the recommendations or ultralight
+  // mode too"). The catalog rows come from the SAME seam the cells ask (`the
+  // complete answer` with the simulator off, the live band/activity with it
+  // on), and a row's own activity pins decide which chip can reach it — an
+  // any-activity row is reachable from All Activities only, exactly as the
+  // closet's untagged rows are.
+  function _activityCounts() {
+    if (_mode === 'manual' || !_suggestUnowned) return _closetActivityCounts();
+    var catKey = _activeCat;
+    var cat = CATS[catKey] || NO_ENTRY;
+    var pool = _searchFiltered(cat.items || []);
+    var owned = _ownedNames(catKey);
+    var names = {};
+    var chipActs = [];
+    function mark(name, acts) {
+      if (!name) return;
+      var rec = names[name] || (names[name] = {});
+      // AN ANY-ACTIVITY ROW IS DRAWN FOR EVERY CHIP, so it is counted for every
+      // chip: `_itemFitsAct` and `matchForBandActivity` both admit `any` under a
+      // specific activity, and a badge that read 0 above a list of six rows would
+      // be the same "the filter looks inert" report the recommendations fix.
+      var list = acts;
+      var anyAct = false;
+      for (var a0 = 0; a0 < acts.length; a0++) if (_normActivityId(acts[a0]) === 'any') anyAct = true;
+      if (anyAct && chipActs.length) list = chipActs;
+      for (var i = 0; i < list.length; i++) {
+        var key = _normActivityId(list[i]);
+        if (!key || key === 'any' || rec[key]) continue;
+        rec[key] = true;
+      }
+    }
+    // A mapped closet row carries its activities already normalized on `act`
+    // (see `_mapCloset`), so the badge and the matrix read one vocabulary.
+    for (var i = 0; i < pool.length; i++) {
+      mark(pool[i].name, (pool[i].act && pool[i].act.length) ? pool[i].act : ['any']);
+    }
+    if (GK && typeof GK.suggestFor === 'function') {
+      var order = (Array.isArray(GK.ACT_DISPLAY_ORDER) && GK.ACT_DISPLAY_ORDER.length)
+        ? GK.ACT_DISPLAY_ORDER
+        : ['walk', 'hiking', 'cycling', 'running'];
+      for (var oi = 0; oi < order.length; oi++) {
+        var ok = _normActivityId(order[oi]);
+        if (ok && ok !== 'any' && chipActs.indexOf(ok) === -1) chipActs.push(ok);
+      }
+      var everyShape = !_simActive() && typeof GK.suggestForComplete === 'function';
+      var liveBand = _bandForTemp(_simTemp);
+      for (var a = 0; a < order.length; a++) {
+        var actKey = _normActivityId(order[a]);
+        if (!actKey || actKey === 'any') continue;
+        var rows = everyShape
+          ? GK.suggestForComplete(catKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts())
+          : GK.suggestFor(catKey, liveBand, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts());
+        for (var r = 0; r < rows.length; r++) {
+          var row = rows[r];
+          if (!row || !row.name) continue;
+          if (owned[_nameKey(row.name)] === true) continue;
+          if (!_searchOk(row)) continue;
+          mark(row.name, (row.act && row.act.length) ? row.act : ['any']);
+        }
+      }
+    }
+    var buckets = {};
+    var total = 0;
+    for (var nm in names) {
+      if (!Object.prototype.hasOwnProperty.call(names, nm)) continue;
+      total++;
+      for (var b in names[nm]) {
+        if (!Object.prototype.hasOwnProperty.call(names[nm], b)) continue;
+        buckets[b] = (buckets[b] || 0) + 1;
+      }
+    }
+    return { total: total, buckets: buckets };
   }
 
   // Backpack-as-gear detection — mirrors GearClosetPanel's _isBackpackCat +
@@ -1464,45 +1553,56 @@
   function _simActive() { return _simEnabled && !_simCollapsed; }
 
   // Trip SHAPE for the strategy seam. The simulator's own trip style is the
-  // only place the panel can know it (a planning tool has no trip), so the
-  // style applies WHILE the simulator is on — that control lives inside the
-  // simulator drawer, and with the simulator off the table is a pure
-  // temperature projection (every band, no scenario), so it keeps the plain
-  // day-hike answer. 'multi' spends nights too, so it is the overnight shape.
+  // only place the panel can know it (a planning tool has no trip), and it is
+  // ALSO the answer with the drawer parked: closing the simulator resets the
+  // scenario to an OVERNIGHT trip (`_resetSimScenario`), so the closed table is
+  // no longer a day hike by default — it projects the night out the panel
+  // simulates, which is what puts the 45–65 L pack, the headlamp, the static
+  // layer and the pet's bed in front of a user who has the simulator off (user
+  // request 2026-12-02: "when the live simulator is off we simulate overnight
+  // and companion coming"). 'multi' spends nights too, so it is the overnight
+  // shape.
   function _simShape() {
-    if (!_simActive()) return 'day';
     return _simTripStyle === 'day' ? 'day' : 'overnight';
   }
 
-  // The trip style the panel is actually REASONING ABOUT — the raw
-  // `_simTripStyle` is only a stored preference, and the control that sets it
-  // lives inside the simulator drawer. With the simulator OFF there is no trip
-  // being simulated and no way to change it, so the effective style is a DAY
-  // FASTPACK. Reading the stored value directly (whose default is 'overnight')
-  // meant the requirement path said 'day' (see `_simShape`) while the capacity
-  // estimate, the pack summary, the weight totals and the checklist export all
-  // said 'overnight' — one trip, two answers, with Shelter and Sleep
-  // appearing in a pack the matrix had already decided needed neither.
-  // Every surface that DERIVES a pack reads this; only the drawer control that
-  // SETS the style reads the raw one.
+  // The trip style the panel is actually REASONING ABOUT. It used to answer a
+  // DAY FASTPACK whenever the simulator was off, on the argument that a tool
+  // with no live scenario has no trip — which made the state the panel spends
+  // most of its life in the NARROWEST answer in the app: the ladder dropped the
+  // headlamp and the kitchen, the pack rollup dropped every overnight role, and
+  // the tables beside them were simultaneously being asked to list the whole
+  // catalogue. Closing the simulator now leaves an OVERNIGHT scenario with the
+  // companion coming (`_resetSimScenario`), so the parked panel plans the night
+  // out it simulates. Every surface that DERIVES a pack reads this; only the
+  // drawer control that SETS the style reads the raw value.
   function _tripStyle() {
-    return _simActive() ? _simTripStyle : 'day';
+    return _simTripStyle;
   }
 
   // CLOSING THE SIMULATOR LEAVES NO SCENARIO BEHIND (user request). The
-  // weather, sun, trip-style and activity controls all live inside the drawer,
-  // and the drawer only opens while the simulator is on — so a stored scenario
-  // could only ever reappear as a surprise on the next open (reopen the
-  // optimizer tomorrow and it was still raining, still high-UV, still on a
-  // trip style nobody re-chose). Closing ends that scenario, so those four
-  // inputs return to the panel's own defaults; the temperature is NOT reset,
-  // because it is the band the closed table still projects. Callers must
-  // `_saveState()` after this so the reset survives a reload.
+  // weather, sun, trip-style, activity and companion controls all live inside
+  // the drawer, and the drawer only opens while the simulator is on — so a
+  // stored scenario could only ever reappear as a surprise on the next open
+  // (reopen the optimizer tomorrow and it was still raining, still high-UV,
+  // still on a trip style nobody re-chose). Closing ends that scenario, so
+  // those inputs return to the panel's own defaults; the temperature is NOT
+  // reset, because it is the band the closed table still projects. THE DEFAULTS
+  // ARE THE OVERNIGHT TRIP WITH THE COMPANION COMING: that is what the parked
+  // panel simulates, so the closed tables keep listing the overnight roles
+  // (user request 2026-12-02). Callers must `_saveState()` after this so the
+  // reset survives a reload.
   function _resetSimScenario() {
     _simWeather = 'clear';
     _simUvi = null;
     _simTripStyle = 'overnight';
     _activeAct = 'all';
+    // The COMPANION axis is part of the scenario too: a parked simulator
+    // simulates the overnight trip WITH the companion (`_catInShape(_, true)`
+    // reads this for the pack, its weight and its gaps), so "solo" cannot be
+    // the answer a closed drawer keeps handing to the tables (user request
+    // 2026-12-02).
+    _companionComing = true;
   }
 
   // Does this catalog entry belong to the simulated trip at all? A `shapes`
@@ -1522,14 +1622,15 @@
   // them and a rail that hid a category its own matrix still renders would be
   // the one surface lying.
   //
-  // What this opt-out is NOT is an exemption from the shape's per-ROLE trim,
-  // and that used to be the bug. The panel calls the simulator-off trip a day
-  // fastpack in every other respect — `_tripStyle()` says so, the style card
-  // says "No sleep/shelter or kitchen", and the weight rollup plans a day trip
-  // — while the checklist beside it carried the stove and the pot the ladder
-  // had already dropped. One trip, two answers (user: "if its a day fastpac
-  // we don't really need to cook"). "There is no trip" was only ever true of
-  // the CATEGORY list; the roles a fastpacker drops are still dropped.
+  // What this opt-out is NOT is an exemption from the shape's per-ROLE trim.
+  // The parked panel is an overnight trip now (`_tripStyle()`), and overnight
+  // declares no trim — but the opt-out still has to be stated, because a user
+  // can park the simulator on a DAY style and the catalogue must then keep
+  // listing the categories the matrix still draws while the day trim keeps
+  // dropping the roles that trip does not carry (user: "if its a day fastpac
+  // we don't really need to cook"). The engine's `completeCatalog` escape
+  // hatch is per-LAYER, not per-category, so "every category, the shape's own
+  // roles" has to be asked for here, by name.
   function _catalogOpts() {
     return _simActive() ? null : { completeCatalog: true };
   }
@@ -1610,10 +1711,10 @@
   // requirements it explains.
   //
   // Deliberately NOT gated on `_simEnabled`: the engine still applies the
-  // stored weather when the simulator is off (only the SHAPE collapses to
-  // 'day'), so a checklist view over a stored rain scenario needs the same
-  // explanation the live drawer does. Gating on the simulator would hide a
-  // real requirement the matrix is already drawing.
+  // stored weather when the simulator is off, and the parked shape is the
+  // overnight trip the closed drawer simulates, so a checklist view over that
+  // scenario needs the same explanation the live drawer does. Gating on the
+  // simulator would hide a real requirement the matrix is already drawing.
   //
   // The glyphs are the panel's OWN weather/trip-style icons (see the pill maps
   // in `_renderSimulatorDrawer`) — the note must not invent a second icon set
@@ -1633,9 +1734,10 @@
   }
 
   function _extraShapeMeta() {
-    // The shape trigger only exists for a night out, and `_simShape()` already
-    // answers 'day' with the simulator off, so there is nothing to claim here
-    // for a day trip. (Ultralight is exempt in the engine itself — see
+    // The shape trigger only exists for a night out — a day trip claims
+    // nothing. The PARKED panel is an overnight trip too (`_resetSimScenario`),
+    // so a layer the shape asked for is explained with the simulator off as
+    // well. (Ultralight is exempt in the engine itself — see
     // requiredLayersForMode — so a mode that drops the layer drops the note.)
     if (_simShape() !== 'overnight') return null;
     return { ico: '⛺', key: 'panel.gearOptimizer.extraTriggerOvernight', fallback: 'Overnight' };
@@ -3534,8 +3636,8 @@
   //    Filtering here would make the rail the one surface hiding a category its
   //    own matrix still renders in full.
   //  - the PACK question (the weight rollup, the pack summary): with the
-  //    simulator off the effective trip IS a day fastpack, which is exactly
-  //    what `_tripStyle()` already answered that way.
+  //    simulator off the effective trip IS the overnight one the parked panel
+  //    simulates, which is exactly what `_tripStyle()` answers there.
   // The engine's two tier words, read from the engine. A panel-local literal
   // here is how 'must' and 'auto' ended up as a second vocabulary in the first
   // place; every tier comparison below goes through this.
