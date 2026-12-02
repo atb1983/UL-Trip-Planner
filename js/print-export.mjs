@@ -948,21 +948,13 @@
       : '';
 
     var statCards = _statCardsHtml(m);
-    var scoreHtml = _renderScoreBreakdown(m);
-    var advisoryHtml = _renderAdvisories(m.advisories);
+    // Score + advisories and the route + its points of interest are PLUGIN pages
+    // now (see the registry above), composed into the trip after this summary:
+    // printing them here too would put the same numbers on two pages of one
+    // document (user request 2026-12-02).
     var timelineHtml = _renderTimeline(m);
-    var waypointsHtml = _renderWaypoints(m.waypoints);
-    // The saved places the shared proximity rule counts for this route. Rendered
-    // from the SAME rule the map's Near route pill filters by, so the report
-    // cannot include a place the app calls far away, nor omit one it calls near.
-    var nearbyPois = _nearbyRoutePois(_routePointsForPois(m.waypoints));
-    var nearbyPoisHtml = nearbyPois.length ? _renderNearbyPois(_routePointsForPois(m.waypoints)) : '';
     var sections = mapHtml;
-    if (scoreHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📊</span><h2>Trip Score</h2></div>' + scoreHtml + '</div>';
     if (timelineHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🕒</span><h2>Timeline</h2></div>' + timelineHtml + '</div>';
-    if (advisoryHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🚩</span><h2>Advisories</h2></div>' + advisoryHtml + '</div>';
-    if (waypointsHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📍</span><h2>Route</h2></div>' + waypointsHtml + '</div>';
-    if (nearbyPoisHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📌</span><h2>Points of interest</h2><span class="sec-count">' + nearbyPois.length + ' near the route</span></div>' + nearbyPoisHtml + '</div>';
     if (weatherHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span><h2>Conditions</h2></div>' + weatherHtml + '</div>';
     if (narrativeHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📝</span><h2>Journal</h2></div>' + narrativeHtml + '</div>';
     if (gearHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🎒</span><h2>Gear Checklist</h2><span class="sec-count">' + m.gear.length + ' items</span></div>' + gearHtml + '</div>';
@@ -2282,6 +2274,52 @@
     return false;
   }
 
+  /* The ROUTE plugin's page: the stops the trip actually passes, plus the saved
+     places the shared proximity rule counts for them (user request 2026-12-02:
+     each plugin prints its own page, and the trip composes them). Null when the
+     trip has no route, so a place-less trip prints no empty map page. */
+  registerPluginPage({
+    id: 'route',
+    title: _gt('print.pack.route', 'Route'),
+    order: 40,
+    build: function (mission) {
+      var m = _resolve(mission);
+      var stops = _renderWaypoints(m.waypoints);
+      if (!stops) return null;
+      // The saved places the SHARED proximity rule counts for this route — the
+      // same rule the map's Near-route pill filters by, so the page cannot list
+      // a place the app calls far away nor omit one it calls near. The heading
+      // and its count travel with the page (they used to be the summary's).
+      var near = _nearbyRoutePois(_routePointsForPois(m.waypoints));
+      var poiHtml = '';
+      if (near.length) {
+        poiHtml = '<div class="section-head"><h2>' + _esc(_gt('print.route.pois', 'Points of interest')) + '</h2>'
+          + '<span class="sec-count">' + near.length + ' ' + _esc(_gt('print.route.nearby', 'near the route')) + '</span></div>'
+          + _renderNearbyPois(_routePointsForPois(m.waypoints));
+      }
+      return { title: _gt('print.pack.route', 'Route'), html: stops + poiHtml };
+    }
+  });
+
+  /* The SCORE plugin's page: the dialled trip score with its deductions, and the
+     advisories the same conditions raised. They answer one question (how did
+     this trip grade), so they are one page rather than two summaries. */
+  registerPluginPage({
+    id: 'score',
+    title: _gt('print.pack.score', 'Trip Score'),
+    order: 30,
+    build: function (mission) {
+      var m = _resolve(mission);
+      var score = _renderScoreBreakdown(m);
+      var advisories = _renderAdvisories(m.advisories);
+      if (!score && !advisories) return null;
+      var adv = advisories
+        ? '<div class="section-head"><h2>' + _esc(_gt('print.score.advisories', 'Advisories')) + '</h2></div>' + advisories
+        : '';
+      return { title: _gt('print.pack.score', 'Trip Score'), html: (score || '') + adv };
+    }
+  });
+
   function openTripPackPdf(mission, pack) {
     pack = pack || {};
     try {
@@ -2348,7 +2386,7 @@
       var extraPages = pluginPagePayloads(mission);
       for (var ep = 0; ep < extraPages.length; ep++) {
         var page = extraPages[ep];
-        if (covered[page.id]) continue;
+        if (covered[page.id] || covered[page.id + 'Page']) continue;
         pluginSections.push({ title: page.title, html: page.html, css: page.css });
       }
       return openTripReport(mission, pluginSections);
