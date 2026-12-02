@@ -12775,10 +12775,22 @@ function _packOpenHtml() {
         for (var i = 0; i < list.length; i++) {
           var it = list[i];
           if (!it || !it.name) continue;
+          // The serving's energy travels with the row (user request 2026-12-02:
+          // on trail the card must state how many KCAL are still available, and
+          // only the planner knows a meal's kcal). A pack row carries no figure
+          // of its own → 0, so a caller can tell "unknown" from "zero".
+          var kcalPer = 0;
+          if (it.isMeal && it.id) {
+            try {
+              var mealRec = _mealById(it.id);
+              if (mealRec) kcalPer = Math.round(Number(mealRec.kcal) || 0);
+            } catch (_) { kcalPer = 0; }
+          }
           out.push({
             name: String(it.name),
             icon: String(it.icon || ''),
             isMeal: !!it.isMeal,
+            kcal: kcalPer,
             // The row's own unit count (servings picked, or a count its name
             // states). Carried through so the on-trail log can take a meal one
             // serving at a time instead of all or nothing.

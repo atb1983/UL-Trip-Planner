@@ -1031,14 +1031,27 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     return out;
   }
 
-  function _onTrailRemainingHtml() {
+  function _onTrailRemainingHtml(nData) {
     var s = null;
     try { s = (typeof onTrailCardSummary === 'function') ? onTrailCardSummary() : null; } catch (_) { s = null; }
     if (!s) return '';
     var parts = [];
     if (Number(s.waterCarryL) > 0) {
-      parts.push(_t('widget.hydration.onTrailWaterLeft', '{n} left')
+      parts.push(_t('widget.hydration.onTrailWaterLeft', '{n} water left')
         .replace('{n}', _volumeText(s.waterLeftL)));
+    }
+    // WHAT IS STILL EATABLE, in energy (user request 2026-12-02: on trail, "it
+    // would be nice to know what is the available water and kcals and it is
+    // updated when we log or resupply"). The plan's own total minus what today's
+    // log records as eaten — the same scenario figure and the same consumption
+    // store the rest of the card reads, so the line cannot disagree with them.
+    // Refilling and logging both fire `td:hnp-consumption-changed`, which
+    // re-mounts this card, so the number moves with the press.
+    var kcalTotal = Number(nData && nData.cals) || 0;
+    if (kcalTotal > 0) {
+      var kcalLeft = Math.max(0, Math.round(kcalTotal - (Number(s.kcalLogged) || 0)));
+      parts.push(_t('widget.hydration.onTrailKcalLeft', '{n} kcal left')
+        .replace('{n}', kcalLeft.toLocaleString()));
     }
     if (Number(s.mealsTotal) > 0) {
       parts.push(_t('widget.hydration.onTrailMealsLeft', '{n} of {total} meals left')
@@ -1048,12 +1061,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     return '<div class="ht-trail-left" role="status">' + _esc(parts.join(' · ')) + '</div>';
   }
 
-  function _onTrailHtml() {
+  function _onTrailHtml(nData) {
     var water = _nextAdvice('water');
     var food = _nextAdvice('food');
     var moreAria = _t('widget.hydration.onTrailMoreAria', 'Open the full hydration planner');
     return '<div class="ht-trail">'
-      + _onTrailRemainingHtml()
+      + _onTrailRemainingHtml(nData)
       + ((water || food)
         ? '<div class="ht-next-stack">'
             + (water ? _nextAdviceCardHtml('water', water) : '')
@@ -1365,7 +1378,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // 2026-11-25). The log row and the resupply warning are shared by both.
     var onTrail = _inActiveTrip() && _tripHasStarted();
     var bodyHtml = onTrail
-      ? ('<div class="ht-body">' + _onTrailHtml() + logRowHtml
+      ? ('<div class="ht-body">' + _onTrailHtml(nData) + logRowHtml
           + _buildResupplyWarningHtml(scen) + '</div>')
       : '<div class="ht-body">'
       // ── THE TWO NUMBERS, AS PEERS ───────────────────────────────────────

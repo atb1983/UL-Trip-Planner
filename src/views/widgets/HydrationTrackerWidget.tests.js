@@ -976,6 +976,20 @@ async function runTests() {
     t.assert(html.indexOf('data-ht-trail-more="1"') !== -1,
       'and the full planner stays one press away');
     t.assert(html.indexOf('data-ht-on-trail') !== -1, 'the log door is still there');
+    // User request 2026-12-02: on trail the card states what is LEFT in water
+    // AND kcals, and the number follows a log or a refill. The kcal figure is
+    // the card's own scenario total minus the dialog's eaten energy — one
+    // subtraction over two seams, never a second plan. (The sandbox strips the
+    // dialog's import, so the runtime line is asserted by its source seam.)
+    t.assert(mjsSrc.indexOf("_t('widget.hydration.onTrailKcalLeft', '{n} kcal left')") !== -1,
+      'the on-trail line states the kcals left');
+    t.assert(/kcalTotal - \(Number\(s\.kcalLogged\) \|\| 0\)/.test(mjsSrc),
+      'subtracting what the consumption store records as eaten');
+    t.assert(mjsSrc.indexOf('_onTrailHtml(nData)') !== -1
+      && mjsSrc.indexOf('_onTrailRemainingHtml(nData)') !== -1,
+      'from the scenario figure the card already shows (one kcal reading)');
+    t.assert(mjsSrc.indexOf("document.addEventListener('td:hnp-consumption-changed'") !== -1,
+      'and a log or a refill re-mounts the card, so the figure moves with the press');
 
     // A meal with NO steps must not offer a dead Steps door.
     sb.sandbox.window.HydrationAndNutritionTrackerPanel.mealStepsFor = function () { return 0; };
