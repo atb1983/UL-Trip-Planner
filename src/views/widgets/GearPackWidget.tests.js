@@ -2053,8 +2053,10 @@ async function runTests() {
     // Always-on Max/Min pills are graded through the canonical WeatherGrades
     // palette (15°C → white mid-band, 5°C → cool cyan) — not a private
     // orange/sky pair. Severity trigger colors stay off a neutral trip.
+    // The cold pill is the REAL-FEEL pill now (🌡️, not a snowflake) and keeps the
+    // cool cyan; the day's high keeps the white mid-band.
     t.assert(stripN.indexOf('&#9728;&#65039;') !== -1 && stripN.indexOf('color:#ffffff') !== -1
-      && stripN.indexOf('&#10052;&#65039;') !== -1 && stripN.indexOf('color:#67e8f9') !== -1,
+      && stripN.indexOf('COLDEST REAL FEEL') !== -1 && stripN.indexOf('color:#67e8f9') !== -1,
       'neutral trip grades Max/Min through WeatherGrades.tempColor');
     t.assert(stripN.indexOf('#fcd34d') === -1 && stripN.indexOf('#fca5a5') === -1,
       'neutral trip shows no severity-tinted trigger pills');
@@ -6615,14 +6617,16 @@ async function runTests() {
     // The Day Peak chip's own line, so a stray badge elsewhere cannot satisfy
     // the assertion (and so the wind/rain chips, which this fixture leaves at
     // their '--' reading, cannot leak into a temperature check).
-    function dayPeak(grid) {
-      const at = grid.indexOf('Day Peak');
-      return at === -1 ? '' : grid.slice(at, at + 260);
-    }
-    function dawnLow(grid) {
-      const at = grid.indexOf('Dawn Low');
-      return at === -1 ? '' : grid.slice(at, at + 260);
-    }
+    // The chip's own icon is an inline SVG whose `<path>` data alone runs past
+    // the old 260-character window, which pushed the rule's ACTION text out of
+    // view and made the copy assertions fail on markup rather than wording. Drop
+    // the icons, keep the text and the badges, and widen the window.
+    const chipWindow = (grid, label) => {
+      const at = grid.indexOf(label);
+      return at === -1 ? '' : grid.slice(at, at + 900).replace(/<svg[\s\S]*?<\/svg>/g, '');
+    };
+    function dayPeak(grid) { return chipWindow(grid, 'Day Peak'); }
+    function dawnLow(grid) { return chipWindow(grid, 'Dawn Low'); }
 
     const hot = chipsFor(21, 35);
     t.assert(hot.length > 500, 'the 35 °C advisory rendered its chip grid (' + hot.length + ' chars)');
