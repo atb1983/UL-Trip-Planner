@@ -5463,15 +5463,17 @@ async function runTests() {
     const recKeys = Object.keys(checklist());
     t.assert(recKeys.length > 0,
       'the press put the recommended list on the checklist (got ' + JSON.stringify(recKeys) + ')');
-    // The engine's own cardinality is the contract: the sheet's count and the
-    // pack's rows are the same answer.
-    let engineRows = null;
-    try { engineRows = sb.sandbox.strategyPickRows('recommended'); } catch (_) { engineRows = null; }
-    if (engineRows && engineRows.length) {
-      t.assert(recKeys.length === engineRows.length,
-        'one press writes the engine\'s ' + engineRows.length + ' rows, not '
-          + recKeys.length + ': ' + JSON.stringify(recKeys));
-    }
+    // The SHEET'S OWN LIST is the contract — not the engine's raw answer.
+    // `strategyPickRows` names every pick the engine makes; the pack drops the
+    // categories it refuses to draw (Companion without a pet, and the trip-shape
+    // rules), so `_gpStrategyRows` is the list the sheet promises and the press
+    // writes (2026-12-02: the dog bowl was promised on a trip with no dog).
+    let listRows = null;
+    try { listRows = sb.sandbox._gpStrategyRows('recommended'); } catch (_) { listRows = null; }
+    t.assert(!!(listRows && listRows.names), 'the recommended list resolves');
+    t.assert(recKeys.length === listRows.names.length,
+      'one press writes the sheet\'s ' + listRows.names.length + ' rows, not '
+        + recKeys.length + ': ' + JSON.stringify(recKeys));
     t.assert(strays().length === 0,
       'and every one of them is a row that press wrote (strays: '
         + JSON.stringify(strays()) + ')');
@@ -9323,8 +9325,8 @@ async function runTests() {
     t.assert(/function _ghostPayload\(opts\)/.test(coreSrc),
       'ONE _ghostPayload builder owns what a ghost stores');
     const payloadWriters = (coreSrc.match(/= _ghostPayload\(/g) || []).length;
-    t.assert(payloadWriters === 5,
-      'all FIVE ghost writers store through it (add / toggle / set / packAll / category) — found ' + payloadWriters);
+    t.assert(payloadWriters === 6,
+      'all SIX ghost writers store through it (add / toggle / set / packAll / category / listApply) — found ' + payloadWriters);
     /* A COUNT alone cannot see a SIXTH writer added beside the five, and it
        cannot see one of the five hand-assembling a payload: the `category`
        writer (the per-category group-header "Pack all") sat at four-for-four
@@ -23635,9 +23637,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const clean = mountWith();
     t.assert(clean.missing.length > 4,
       'precondition: an empty closet has more than four gaps (got ' + clean.missing.length + ')');
-    t.assert(String(clean.missing.length) === String(clean.sheet),
-      'the card draws exactly the rows its sheet offers (drew ' + clean.missing.length
-        + ', sheet ' + clean.sheet + ')');
+    // The CARD's gap rows answer the trip's mandatory roles; the SHEET's list is
+    // the engine's plan, so the two legitimately name different roles — an
+    // equality of COUNTS was a coincidence, not a contract. What must hold is
+    // that the promise is one list (the sheet's count is the list the press
+    // writes) and that the press's rows are all drawn: the second half is
+    // owned by the "an autofill press writes rows the card can draw" group and
+    // `audit:gear-pack-offer-parity` (2026-12-02).
+    const offered = clean.sb.sandbox._gpStrategyRows ? clean.sb.sandbox._gpStrategyRows('recommended') : null;
+    t.assert(!!(offered && offered.names) && offered.names.length === Number(clean.sheet),
+      'the sheet promises the list the press writes (sheet ' + clean.sheet
+        + ', list ' + (offered && offered.names ? offered.names.length : 'none') + ')');
 
     // The record an earlier pack leaves behind. Keys are `_normGearName` output.
     const stale = {};
@@ -23766,6 +23776,69 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     press();
     t.assert(listEl.hidden === true && btn._attrs['aria-expanded'] === 'false',
       'the second press hides it again');
+  });
+
+  await tester.group('an autofill press writes rows the card can draw (2026-12-02)', (t) => {
+    // User report 2026-12-02: the sheet promised 19 rows, the preview named
+    // them, the press wrote 19 checklist entries — and the card still drew its
+    // 3 mandatory gaps. An unowned pick has no closet record, so without a
+    // placeholder (ghost) the checklist entry had no row to draw. This test
+    // presses the real Apply row and re-mounts on the resulting storage: every
+    // written row must appear on the card, unpacked.
+    const draft = { origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0 };
+    const storage = {
+      'td_shell_designer_draft': JSON.stringify(draft),
+      'td_weather_current': JSON.stringify({ temp: 4, feels_like: 4, weather: [{ main: 'Clear' }], wind: { speed: 4 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 3, max: 4 } }], hourly: [] }),
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+    };
+    const mount = () => {
+      const sb = buildSandbox({ gear: [], storage: storage });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb: sb, slot: slot, html: String(slot._innerHTML) };
+    };
+    const pressRecommended = (slot) => slot._card.fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => 'recommended' } : null) },
+      stopPropagation() {},
+    });
+
+    const before = mount();
+    const promised = Number((before.html.match(/Add (\d+) recommended gear rows/) || [])[1]);
+    t.assert(promised > 0, 'precondition: the sheet offers a list (got ' + promised + ')');
+    pressRecommended(before.slot);
+
+    const state = JSON.parse(storage['td_gear_checklist'] || '{}');
+    const written = Object.keys(state);
+    t.assert(written.length === promised,
+      'the press writes the rows the sheet promises (promised ' + promised + ', wrote ' + written.length + ')');
+    t.assert(written.every((n) => state[n] === false),
+      'and lands every one of them UNPACKED');
+
+    // The card on the next paint — the state the user actually judges.
+    const after = mount();
+    const drawn = new Set([...after.html.matchAll(/data-gp-(?:item|missing)="([^"]*)"/g)]
+      .map((m) => m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"')));
+    const undrawn = written.filter((n) => !drawn.has(n));
+    t.assert(undrawn.length === 0,
+      'every written row is drawn on the card (undrawn: ' + JSON.stringify(undrawn) + ')');
+
+    // …and the row it draws is a NOT-IN-CLOSET placeholder, which is what makes
+    // it drawable at all: an unowned checklist name with no ghost has no row.
+    const ghosts = JSON.parse(storage['td_gear_packed_missing'] || '{}');
+    t.assert(written.every((n) => ghosts[n] && ghosts[n].list === true),
+      'every written row has a list placeholder (got ' + Object.keys(ghosts).length + ')');
+
+    // Ticking one keeps it drawn; unticking it keeps the ROW (unticked), which
+    // is the difference between a list row and a packed ghost.
+    before.sb.sandbox.gearPackChecklistMutation('set', { name: written[0], packed: true, missing: true, inCloset: false });
+    const packed = mount();
+    t.assert(packed.html.indexOf('data-gp-item="' + written[0] + '"') !== -1 || packed.html.indexOf('data-gp-item="' + written[0].replace(/&/g, '&amp;') + '"') !== -1,
+      'a ticked list row is still drawn');
+    t.assert((JSON.parse(storage['td_gear_checklist'])[written[0]]) === true,
+      'and the tick is the row\u2019s own');
   });
 
   return tester.report();

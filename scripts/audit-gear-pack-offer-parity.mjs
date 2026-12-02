@@ -15,10 +15,14 @@
  * checklist. It fails on the first disagreement, scenario by scenario, so the
  * promise and the action cannot drift apart again.
  *
- * Scope: the promise vs the press. The card's own gap rows answer a different
- * question ("what does this closet lack for these conditions") and are NOT
- * asserted equal to the offer — they legitimately differ (see
- * docs/02-plugins/GEAR_OPTIMIZER_ENGINE.md §16.2b).
+ * Scope: the promise, the press, and the DRAW. A row the press writes but the
+ * card cannot render is not added in any sense the user can see (user report
+ * 2026-12-02: a sheet promising 19 rows, a press writing them, and the card
+ * still drawing its 3 mandatory gaps). So after the press the gate re-mounts on
+ * the resulting storage and requires every added row to appear on the card. The
+ * card's own gap rows answer a different question ("what does this closet lack
+ * for these conditions") and are NOT asserted equal to the offer — they
+ * legitimately differ (see docs/02-plugins/GEAR_OPTIMIZER_ENGINE.md §16.2b).
  *
  * Exit 1 on any disagreement; exit 0 (with the measured table) otherwise.
  */
@@ -74,25 +78,20 @@ const STORAGE_STUB = (low, high, wind) => {
 };
 
 /**
- * Boot one card.
+ * Boot one card on an existing storage object.
  *
- * @param {object} spec — { draft, wx: [low, high, wind], gear, storage, strategy }
- * @returns {{ html: string, storage: object, press: Function }}
+ * @param {object} storage — the pack's localStorage mirror
+ * @param {Array} gear — the closet/trip list the card reads
+ * @returns {{ html: Function, press: Function }}
  */
-function mountCard(spec) {
-  const storage = Object.assign({
-    td_gear_pack_strategy: spec.strategy || 'recommended',
-    td_gear_checklist: JSON.stringify({}),
-    td_shell_designer_draft: JSON.stringify(spec.draft),
-  }, STORAGE_STUB(spec.wx[0], spec.wx[1], spec.wx[2]), spec.storage || {});
-
+function bootCard(storage, gear) {
   const win = {
     localStorage: {
       getItem: (k) => (Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null),
       setItem: (k, v) => { storage[k] = String(v); },
       removeItem: (k) => { delete storage[k]; },
     },
-    lastApiResult: { totalList: spec.gear || [], packedItems: {} },
+    lastApiResult: { totalList: gear || [], packedItems: {} },
     navigator: { language: 'en-XX' },
     addEventListener() {},
     globalShowToast() {},
@@ -173,7 +172,6 @@ function mountCard(spec) {
   win.mountGearPackWidget(slot);
 
   return {
-    storage,
     html: () => String(slot._innerHTML || cardStub._innerHTML),
     press(mode) {
       const clicks = slotClicks.length ? slotClicks : cardClicks;
@@ -190,6 +188,33 @@ function mountCard(spec) {
     },
   };
 }
+
+/** Boot one card on a storage object — the same boot the mount uses. */
+function mountCard(spec) {
+  const storage = Object.assign({
+    td_gear_pack_strategy: spec.strategy || 'recommended',
+    td_gear_checklist: JSON.stringify({}),
+    td_shell_designer_draft: JSON.stringify(spec.draft),
+  }, STORAGE_STUB(spec.wx[0], spec.wx[1], spec.wx[2]), spec.storage || {});
+  return Object.assign({ storage: storage }, bootCard(storage, spec.gear || []));
+}
+
+/** Attribute text as the DOM would read it (the row attributes are escaped). */
+const decodeAttr = (s) => String(s)
+  .replace(/&quot;/g, '"')
+  .replace(/&#39;/g, "'")
+  .replace(/&lt;/g, '<')
+  .replace(/&gt;/g, '>')
+  .replace(/&amp;/g, '&');
+
+/** The names the card actually DREW (its rows carry the key they tick). */
+const drawnNames = (html) => {
+  const out = new Set();
+  const re = /data-gp-(?:item|missing)="([^"]*)"/g;
+  let m = re.exec(html);
+  while (m) { out.add(decodeAttr(m[1])); m = re.exec(html); }
+  return out;
+};
 
 /** The Apply row's own words: the count it promises, or null when it states none. */
 function offerFor(html, mode) {
@@ -269,13 +294,30 @@ for (const scenario of SCENARIOS) {
     continue;
   }
   const after = checklistKeys(card.storage);
-  const added = after.filter((k) => before.indexOf(k) === -1).length;
+  const addedNames = after.filter((k) => before.indexOf(k) === -1);
+  const added = addedNames.length;
+  // WHAT THE CARD DRAWS ON THE NEXT PAINT. A written row the card cannot render
+  // is a row the user never got (2026-12-02: sheet 19, press wrote 19, card
+  // still drew its 3 mandatory gaps), so the gate re-mounts on the resulting
+  // storage and requires every added name to be on the card.
+  let undrawn = [];
+  try {
+    const redrawn = drawnNames(bootCard(card.storage, scenario.spec.gear || []).html());
+    undrawn = addedNames.filter((n) => !redrawn.has(n));
+  } catch (err) {
+    failures.push(scenario.name + ' — the card could not be re-mounted after the press: ' + err.message);
+  }
   rows.push({
     scenario: scenario.name,
     promise: offer.count === null ? '(none)' : String(offer.count),
     wrote: String(added),
+    drawn: String(added - undrawn.length),
     label: offer.label,
   });
+  if (undrawn.length) {
+    failures.push(scenario.name + ' — the press wrote ' + undrawn.length
+      + ' row(s) the card cannot draw: ' + JSON.stringify(undrawn));
+  }
   if (offer.count === null) {
     if (added !== 0) {
       failures.push(scenario.name + ' — the row states no count ("' + offer.label + '") yet the press wrote '
@@ -291,9 +333,9 @@ for (const scenario of SCENARIOS) {
 }
 
 const pad = (s, n) => (s + ' '.repeat(n)).slice(0, n);
-console.log('[gear-pack-offer-parity] what the Apply row promises vs what its press writes');
+console.log('[gear-pack-offer-parity] what the Apply row promises vs what its press writes and the card draws');
 for (const r of rows) {
-  console.log('  ' + pad(r.scenario, 52) + ' promise ' + pad(r.promise, 6) + ' wrote ' + r.wrote);
+  console.log('  ' + pad(r.scenario, 52) + ' promise ' + pad(r.promise, 6) + ' wrote ' + pad(r.wrote, 4) + ' drawn ' + r.drawn);
 }
 
 if (failures.length) {
@@ -301,5 +343,5 @@ if (failures.length) {
   for (const f of failures) console.error('  - ' + f);
   process.exit(1);
 }
-console.log('\n✓ audit-gear-pack-offer-parity: every Apply row adds exactly the rows it names ('
+console.log('\n✓ audit-gear-pack-offer-parity: every Apply row adds exactly the rows it names, and the card draws them ('
   + rows.length + ' scenario(s))');

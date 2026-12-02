@@ -1478,6 +1478,20 @@ adds exactly the rows it names**, measured by pressing it in a VM. Before that
 seam the count came from the weight model (`_strategyModeWeights().items`) while
 the press wrote `strategyPickRows`, and the two could differ by the whole list.
 
+**A written row the card cannot draw is not an added row.** The press writes
+checklist entries; the card draws a row only from the closet, the plan, or a ghost
+— so an unowned pick with no placeholder was written and never seen (user report
+2026-12-02: the sheet promised 19 rows, the press wrote them, the card still drew
+its 3 mandatory gaps). `listApply` now writes a LIST PLACEHOLDER for every row the
+closet cannot answer (`_ghostPayload` + `list: true`), and `_mergeGhostRows` draws
+a `list` ghost even when the checklist says `false`, taking its `packed` flag from
+the checklist. An untick keeps that placeholder (`_isListPlaceholder`), so the row
+stays on the list unticked; a packed ghost's untick still drops it. The offer also
+excludes categories the card refuses to render (Companion without a pet), so the
+count, the weight line and the drawn rows name one list. `npm run
+audit:gear-pack-offer-parity` now presses each Apply row, re-mounts on the
+resulting storage, and requires every added name to appear on the card.
+
 ### 16.3 Switching the mode UNPACKS the pack, and writes nothing else
 
 `_applyPackStrategy` (`GearPackWidget.mjs`) does the same three things for all
