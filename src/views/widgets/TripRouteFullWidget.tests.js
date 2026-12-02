@@ -1562,6 +1562,39 @@ async function runTests() {
       'the two meta lines sit on one baseline, with no dangling separator');
   });
 
+  // User request 2026-12-02 (with the rendered row): "try to do a better use of
+  // the space … it could have less height". A stop is the NAME plus ONE meta
+  // row — the ground and the time are segments of the same line, not two
+  // stacked divs — and the departure does not state the 0,0 km it walked to get
+  // where it already was.
+  await tester.group('22. A stop spends two lines: its name, then one meta row', (t) => {
+    const LEGS = Object.assign({}, ROUTE, {
+      routeId: 'meta-row-fixture',
+      distance: 12,
+      duration: 4 * 3600,
+      waypoints: [
+        { lat: 40.00, lon: -3.00, name: 'Trailhead', elevation: 1200 },
+        { lat: 40.10, lon: -3.10, name: 'Saddle', elevation: 1350 }
+      ]
+    });
+    const win = runSandbox();
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: LEGS });
+    const rows = slot.querySelector('[data-bind="trf-wps"]').innerHTML;
+    const firstRow = (rows.split('role="listitem"')[1] || '').split('role="listitem"')[0];
+    t.assert((firstRow.match(/class="trf-wp-meta"/g) || []).length === 1,
+      'the first stop has exactly one meta row (got ' + firstRow.slice(0, 500) + ')');
+    t.assert(firstRow.indexOf('trf-wp-meta-seg') !== -1
+      && firstRow.indexOf('trf-wp-meta--geo') !== -1
+      && firstRow.indexOf('trf-wp-meta--time') !== -1,
+      'with the ground and the time as its two segments');
+    t.assert(rows.indexOf('0,0 km') === -1,
+      'and a departure states no zero distance (got ' + rows.slice(0, 500) + ')');
+    t.assert(/\.trf-wps\{[^}]*gap:4px/.test(mjsSrc)
+      && /\.trf-wp\{[^}]*padding:3px 8px/.test(mjsSrc),
+      'the list and its rows are tightened to match');
+  });
+
   return tester.report();
 }
 
