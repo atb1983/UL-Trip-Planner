@@ -136,7 +136,12 @@ var _GI_ICONS = {
   thermometer: '<path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"></path>',
   tag: '<path d="M20.6 13.4 12 22l-9-9V4h9l8.6 8.6a1.4 1.4 0 0 1 0 2z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle>',
   alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path>',
-  box: '<path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path>'
+  box: '<path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path>',
+  // The two PACK FACTS (see `_packSpecHtml`): a pack body for the capacity, a
+  // balance scale for the comfort load — the same subject the shell's weight
+  // glyph draws, so the dialog does not invent a third vocabulary for grams.
+  pack: '<path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"></path><path d="M3 8l9 5 9-5"></path><path d="M12 13v8"></path>',
+  scale: '<path d="M12 3v18"></path><path d="M5 6h14"></path><path d="m5 6-3 6a3 3 0 0 0 6 0L5 6z"></path><path d="m19 6-3 6a3 3 0 0 0 6 0l-3-6z"></path><path d="M8 21h8"></path>'
 };
 function _giIco(name) {
   var p = _GI_ICONS[name];
@@ -154,6 +159,52 @@ function _giIco(name) {
  * the same `GearTaxonomy` registry the badge below it reads, so the two cannot
  * describe different subjects.
  */
+/**
+ * A PACK'S OWN FACTS for the item dialog — capacity (L) and comfort load (kg).
+ *
+ * The pack's row states grams and its editor states liters; the dialog sat
+ * between them saying neither, so a reader could not tell what the pack they
+ * were being told to buy actually holds or carries comfortably (user request
+ * 2026-12-02: "include the capacity and confort weight if PACK").
+ *
+ * `GearKit.packSpecFor` is the ONE owner of the numbers: it reads the item's own
+ * closet fields when they exist, and falls back to the catalogue row the name
+ * came from for a ghost or an unowned recommendation — so a packed placeholder
+ * shows the same figures its "+ Add to Closet" dialog would be prefilled with.
+ * This function only formats; it derives nothing. Returns '' for a non-pack, so
+ * every call site can pass it unconditionally.
+ *
+ * @param {object} item  the row's item (closet record, ghost or merged row)
+ * @param {string} [fallbackName] the display name when `item` is the engine's
+ *   recommendation object (which carries `_name`, not `name`)
+ * @returns {string} the wrapped `.gid-spec` block, or '' for a non-pack
+ */
+function _packSpecHtml(item, fallbackName) {
+  var gk = (typeof window !== 'undefined') ? window.GearKit : null;
+  if (!gk || typeof gk.packSpecFor !== 'function') return '';
+  var subject = (item && (item.name || item.item))
+    ? item
+    : { name: String((item && item._name) || fallbackName || '') };
+  var spec = null;
+  try { spec = gk.packSpecFor(subject); } catch (_) { spec = null; }
+  if (!spec) return '';
+  var cells = '';
+  if (spec.capacityL != null) {
+    cells += '<div class="gid-spec-cell">' +
+      '<span class="gid-spec-lbl">' + _giIco('pack') + ' ' + _esc(_gprT('panel.gearCloset.capacityLabel', 'Capacity')) + '</span>' +
+      '<span class="gid-spec-val">' + _esc(String(spec.capacityL)) + '<span class="gid-spec-unit"> L</span></span>' +
+      '</div>';
+  }
+  if (spec.comfortWeightG != null && Number(spec.comfortWeightG) > 0) {
+    var kg = Math.round((Number(spec.comfortWeightG) / 1000) * 10) / 10;
+    cells += '<div class="gid-spec-cell">' +
+      '<span class="gid-spec-lbl">' + _giIco('scale') + ' ' + _esc(_gprT('gear.edit.comfortWeight', 'Comfort weight')) + '</span>' +
+      '<span class="gid-spec-val">' + _esc(String(kg)) + '<span class="gid-spec-unit"> kg</span></span>' +
+      '</div>';
+  }
+  return cells ? '<div class="gid-spec">' + cells + '</div>' : '';
+}
+
 function _popPhotoHtml(item, catKey, opts) {
   var visual = '';
   try { visual = _itemVisual(item, catKey, opts) || ''; } catch (_) { visual = ''; }
@@ -1343,6 +1394,7 @@ function _tierWord(which) {
         url: it.url,
         tagsHtml: gHasRealTags ? _tagChips(it, mSub) : '',
         tempHtml: _tempChipHtml(it),
+        specHtml: _packSpecHtml(it, mName),
         metaHtml:
           '<div class="gid-tax">' +
             '<span class="gid-badge gid-badge-cat" style="color:' + _esc(mCatClr) + ';background:' + _hexA(mCatClr, 0.12) + ';border-color:' + _hexA(mCatClr, 0.35) + ';">' + mCatIco + ' ' + _esc(mCatLbl) + '</span>' +
@@ -2483,6 +2535,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               // + meta, user: "item details repeats the subcategory").
               tagsHtml: match ? _tagChips(match, _gprT('widget.gearpack.inCloset', 'In closet')) : '<span class="dh-tag">' + _esc(_gprT('widget.gearpack.recommendation', 'Recommendation')) + '</span>',
               tempHtml: _tempChipHtml(match ? match : m),
+              // A PACK states what it holds (liters + comfort load), read from
+              // the engine's one owner so the row, the ghost and the create
+              // dialog cannot disagree about it.
+              specHtml: _packSpecHtml(match || m, mDispName),
               // Category + subcategory BADGES (user: "the ACTIVE could be a
               // badge with an icon (subcategory) we need the category
               // (clothing) as well before the active") — same gid-badge
@@ -2836,6 +2892,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               url: g.url,
               tagsHtml: gHasRealTags ? _tagChips(g, subTxt) : '',
               tempHtml: _tempChipHtml(g),
+              // A ghost (packed, not in the closet) resolves its pack spec from
+              // the catalogue row the name came from — the same figures its
+              // "+ Add to Closet" dialog is prefilled with.
+              specHtml: _packSpecHtml(g, gDispName),
               // Category + subcategory BADGES (same treatment as the
               // optimizer popover): category in the canonical category
               // color, sub in the layer strip color + its icon. Weight

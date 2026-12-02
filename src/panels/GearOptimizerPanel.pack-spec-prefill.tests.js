@@ -60,6 +60,53 @@ function prefillFor(name) {
   return captured[0];
 }
 
+/** The rendered HTML of one suggestion chip's item popover. */
+function popoverFor(name) {
+  const map = {
+    td_gop_cat: 'Backpack',
+    td_gop_view: 'table',
+    td_gop_mode: 'recommended',
+    td_gop_sim: '0',
+    td_gop_temp: '5',
+    td_gop_weather: 'clear',
+    td_gop_style: 'overnight',
+    td_gop_act: 'all',
+  };
+  const win = H.loadPanel('GearOptimizerPanel.mjs', {
+    localStorage: {
+      getItem: (k) => (k in map ? map[k] : null),
+      setItem() {}, removeItem() {},
+    },
+    cachedGearItems: [],
+    globalShowToast() {}, globalShowConfirmDialogV2() {},
+    globalShowAddGearModalWithPrefilledItem() {}, API: null,
+  });
+  const slot = H.createMockElement('div');
+  win.GearOptimizerPanel.mount(slot, {});
+  let chip = null;
+  for (const c of slot.querySelectorAll('[data-chip-sug]')) {
+    if (c.getAttribute('data-chip-sug') === name) chip = c;
+  }
+  assert.ok(chip, name + ': the suggestion chip is drawn');
+  chip.dispatchEvent(evt(chip));
+  const pop = slot.querySelector('.gop-chip-pop');
+  assert.ok(pop, name + ': the item popover renders');
+  return String(pop.innerHTML || '');
+}
+
+test('the pack popover shows capacity and comfort weight (the same dialog the pack card opens)', () => {
+  const html = popoverFor('Running Belt 1 L');
+  const at = html.indexOf('class="gid-spec"');
+  assert.ok(at !== -1, 'the popover carries the pack-facts block');
+  // The two cells carry inline stroke icons, so the block is long — read it to
+  // the end of the second cell rather than a fixed guess.
+  const spec = html.slice(at, at + 2000);
+  assert.ok(spec.indexOf('Capacity') !== -1 && spec.indexOf('1') !== -1,
+    'capacity is stated (got ' + JSON.stringify(spec.slice(0, 200)) + ')');
+  assert.ok(spec.indexOf('Comfort') !== -1 && spec.indexOf('1.5') !== -1,
+    'and the comfort load (got ' + JSON.stringify(spec.slice(0, 200)) + ')');
+});
+
 test('a recommended pack prefills its capacity, comfort weight and pack flag', () => {
   const belt = prefillFor('Running Belt 1 L');
   assert.equal(belt.isBackpack, true, 'the dialog opens on the Backpack Specs drawer');

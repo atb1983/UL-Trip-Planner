@@ -1553,6 +1553,20 @@ instead of two empty boxes. A new pack row only has to state its own numbers.
 `src/panels/GearOptimizerPanel.pack-spec-prefill.tests.js` presses the chip's Add
 to Closet and pins the prefill, and`GearKit.tests.js` pins every carry row.
 
+The same figures are shown where the pack is READ, not only where it is created:
+the shared item-details dialog (`GearItemDetail.render`) gained a `specHtml`
+block under the weight row, and `GearPackRender._packSpecHtml` fills it from
+`packSpecFor` — so the pack card's row popover, the recommendation rows, the
+quick-add results and the optimizer's chip popover all state Capacity (L) and
+Comfort weight (kg) for a pack, and nothing for a non-pack. The block is a
+wrapping two-cell grid (`.gid-spec`) rather than another sentence, and the
+dialog's action row is now separated from the facts by a hairline, so "what this
+item is" and "what I can do with it" read as two bands. A ghost pack (packed,
+never added to the closet) resolves the same numbers from the catalogue row it
+was recommended from — the figures it would be created with.
+`GearPackWidget.tests.js` mounts a pack row and a ghost pack and pins both, and
+the optimizer test pins its own popover.
+
 **The press reads the weather WITH the trip.** The sheet is drawn from
 `_getWeather(draft)`, but the press's `strategyPickRows` read `_getWeather()` with
 no draft — and a weather context without the draft has `tripTempKnown === false`,

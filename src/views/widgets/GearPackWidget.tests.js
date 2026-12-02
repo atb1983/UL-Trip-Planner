@@ -24007,6 +24007,62 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the tick is the row\u2019s own');
   });
 
+  // ── A PACK SAYS WHAT IT HOLDS (user request 2026-12-02) ─────────────────
+  // "include the capacity and confort weight if PACK". The detail dialog stated
+  // the grams and nothing else, so a pack read exactly like a T-shirt in the
+  // one card a reader opens before buying or packing it. Capacity and comfort
+  // load come from `GearKit.packSpecFor` — the item's own closet fields when it
+  // has them, the catalogue row when it is a ghost — and a non-pack gets no
+  // block at all.
+  await tester.group('a pack row details its capacity and comfort load (2026-12-02)', (t) => {
+    const sb = buildSandbox({
+      gear: [{ name: 'Kestrel 48', category: 'Backpack', weight: 1100, isBackpack: true, capacityL: 48, comfortWeightG: 14000 }],
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Kestrel 48': true }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML || '');
+    t.assert(html.indexOf('data-gp-item="Kestrel 48"') !== -1, 'precondition: the pack row renders');
+    const at = html.indexOf('class="gid-spec"');
+    t.assert(at !== -1, 'the pack\u2019s detail dialog carries a pack-facts block');
+    // The two cells carry inline stroke icons, so the block is long — read a
+    // window big enough to reach the second cell rather than a tight guess.
+    const spec = html.slice(at, at + 2000);
+    t.assert(spec.indexOf('Capacity') !== -1 && spec.indexOf('48') !== -1,
+      'capacity is stated in liters from the item\u2019s own fields (got ' + JSON.stringify(spec.slice(0, 220)) + ')');
+    t.assert(spec.indexOf('Comfort') !== -1 && spec.indexOf('14') !== -1,
+      'and the comfort load in kg (got ' + JSON.stringify(spec.slice(0, 220)) + ')');
+    t.assert((html.match(/class="gid-spec"/g) || []).length === 1,
+      'only the pack gets the block — a non-pack dialog is unchanged');
+
+    // A GHOST has no closet record: its numbers come from the catalogue row the
+    // name came from, which is the same spec its "+ Add to Closet" prefill uses.
+    const ghostSb = buildSandbox({
+      gear: [],
+      packedItems: { 'Running Belt 1 L': true },
+      storage: {
+        'td_gear_pack_strategy': 'manual',
+        'td_gear_checklist': JSON.stringify({ 'Running Belt 1 L': true }),
+        'td_gear_packed_missing': JSON.stringify({ 'Running Belt 1 L': { cat: 'Backpack', wt: 150 } }),
+        'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 5, tempHigh: 15, nights: 1, tripType: 'overnight' }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), ghostSb.sandbox);
+    const ghostSlot = buildMockSlot();
+    ghostSb.sandbox.window.mountGearPackWidget(ghostSlot);
+    const ghostHtml = String(ghostSlot._innerHTML || '');
+    const ghostAt = ghostHtml.indexOf('class="gid-spec"');
+    t.assert(ghostAt !== -1, 'a packed placeholder pack still details itself');
+    const ghostSpec = ghostHtml.slice(ghostAt, ghostAt + 2000);
+    t.assert(/Capacity[\s\S]*?1[\s\S]*?Comfort[\s\S]*?1\.5/.test(ghostSpec),
+      'its capacity and comfort load come from the catalogue row (got ' + JSON.stringify(ghostSpec.slice(0, 220)) + ')');
+  });
+
   return tester.report();
 }
 

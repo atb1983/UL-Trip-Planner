@@ -8293,6 +8293,35 @@
       // the mirror of the purple NOT-IN-CLOSET wardrobe ✕.
       metaHtml += '<span class="gid-closet"><span class="gid-closet-ico" aria-hidden="true"></span> ' + _t('panel.gearOptimizer.inYourCloset', 'In your closet') + '</span>';
     }
+    // A PACK states what it HOLDS, in the same dialog the Gear Pack shows:
+    // capacity (liters) and comfort load (kg) sit under the weight row, read
+    // from the engine's one owner (`GearKit.packSpecFor`) — the item's own
+    // closet fields when it has them, the catalogue row otherwise, so a
+    // suggestion and the same item once owned describe themselves identically
+    // (user request 2026-12-02: "include the capacity and confort weight if
+    // PACK"). A non-pack gets no block at all.
+    var specHtml = '';
+    if (GK && typeof GK.packSpecFor === 'function') {
+      var packSpec = null;
+      try { packSpec = GK.packSpecFor(cur.raw || { name: name }); } catch (_) { packSpec = null; }
+      if (packSpec) {
+        var specCells = '';
+        if (packSpec.capacityL != null) {
+          specCells += '<div class="gid-spec-cell">' +
+            '<span class="gid-spec-lbl"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('backpack', '🎒') + '</span> ' + _esc(_t('panel.gearCloset.capacityLabel', 'Capacity')) + '</span>' +
+            '<span class="gid-spec-val">' + _esc(String(packSpec.capacityL)) + '<span class="gid-spec-unit"> L</span></span>' +
+            '</div>';
+        }
+        if (packSpec.comfortWeightG != null && Number(packSpec.comfortWeightG) > 0) {
+          var comfortKg = Math.round((Number(packSpec.comfortWeightG) / 1000) * 10) / 10;
+          specCells += '<div class="gid-spec-cell">' +
+            '<span class="gid-spec-lbl"><span class="gop-ui-ico" aria-hidden="true">' + _gopSvg('scale', '🏋️') + '</span> ' + _esc(_t('gear.edit.comfortWeight', 'Comfort weight')) + '</span>' +
+            '<span class="gid-spec-val">' + _esc(String(comfortKg)) + '<span class="gid-spec-unit"> kg</span></span>' +
+            '</div>';
+        }
+        if (specCells) specHtml = '<div class="gid-spec">' + specCells + '</div>';
+      }
+    }
     // Swap is a Full Matrix power action — the compact/condensed view is a
     // glanceable packing surface and must NOT open the Swap Item dialog
     // (user request). Edit/Remove stay available in both views. Buttons use
@@ -8316,6 +8345,7 @@
           tagsHtml: tagsHtml,
           tempHtml: _tempChipHtml(isSug ? ['any'] : cur.temp),
           metaHtml: metaHtml,
+          specHtml: specHtml,
           fullHtml: fullHtml,
           actionsHtml: actions,
         })
@@ -8326,6 +8356,7 @@
         '</div>' +
         '<div class="gop-mcp-tags">' + badgeHtml + '</div>' +
         '<div class="gop-mcp-meta">' + metaHtml.replace(/<br>/g, ' ') + '</div>' +
+        (specHtml ? '<div class="gop-mcp-spec">' + specHtml + '</div>' : '') +
         (fullHtml ? '<div class="gop-mcp-full">' + fullHtml + '</div>' : '') +
         '<div class="gop-mcp-actions">' + actions + '</div>';
     pop.innerHTML = body;
