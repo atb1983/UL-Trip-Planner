@@ -189,7 +189,24 @@ function _weathcfgWriteScenario(key) {
       window.globalAppEventBus.emit('weather:mock-scenario', { scenario: key });
     }
   } catch (_) {}
+  // …and the surfaces already on screen repaint now (2026-12-02). Invalidating
+  // the cache is not enough: a mounted widget has already painted and only
+  // re-fetches when something asks it to, so the pick read as "nothing happened"
+  // until a reload. `globalRefreshWeatherSurfaces` is the shell's one refresh
+  // seam for the weather widgets, the topbar pill and the same cache.
+  _weathcfgRepaintWeatherSurfaces();
   return true;
+}
+
+/** Ask every open weather surface to re-read the forecast (best-effort). */
+function _weathcfgRepaintWeatherSurfaces() {
+  try {
+    if (typeof window !== 'undefined' && typeof window.globalRefreshWeatherSurfaces === 'function') {
+      window.globalRefreshWeatherSurfaces();
+      return true;
+    }
+  } catch (_) { /* a surface that throws must not block the panel */ }
+  return false;
 }
 
 // Display preference: "tripdialer" = Trip Dialer Real Feel (default), "openweather" = provider feels-like.
@@ -333,6 +350,10 @@ function _weathcfgWireSource(slotEl) {
           && typeof window.globalAppEventBus.emit === 'function') {
         try { window.globalAppEventBus.emit('weather:source', { source: sourceId }); } catch (_) {}
       }
+      // The OPEN surfaces follow the new source in this tick too — the cache is
+      // cleared above, but a mounted card holds a painted answer and would keep
+      // showing the previous provider's weather until it happened to re-fetch.
+      _weathcfgRepaintWeatherSurfaces();
       // The scenario pill belongs to the mock source; re-render so it appears
       // (or goes away) in the same tick, without a reload.
       var isMock = _weathcfgReadSource() === 'mock';

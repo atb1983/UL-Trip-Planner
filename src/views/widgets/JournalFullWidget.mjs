@@ -4299,6 +4299,22 @@ function _jfPackMission(state, trip) {
     ? trip.totalList
     : (Array.isArray(mp.totalList) && mp.totalList.length ? mp.totalList : null);
   var weather = (trip && trip.weather) || mp.weather || null;
+  /* …AND THE FORECAST THE APP IS ACTUALLY SHOWING, when the trip record has the
+     current reading but no day list (user request 2026-12-02: the exported PDF
+     stated today's temperature and nothing about the days the trip runs
+     through). The live draft carries the current slot; the per-day payload is
+     the one the forecast surfaces painted from, so it is copied onto the
+     mission instead of a second provider call being invented at print time.
+     Only filled when the record has NO days, so a finished trip's own archive
+     always wins. */
+  if (weather && !(Array.isArray(weather.days) && weather.days.length)) {
+    try {
+      var liveWx = (typeof window !== 'undefined') ? window.__tdLastWeatherData : null;
+      if (liveWx && Array.isArray(liveWx.days) && liveWx.days.length) {
+        weather = Object.assign({}, weather, { days: liveWx.days });
+      }
+    } catch (_) { /* no cache on this boot → the record's own weather */ }
+  }
   var pitchSnap = (trip && trip.pitch && typeof trip.pitch === 'object') ? trip.pitch
     : (mp.pitch && typeof mp.pitch === 'object' ? mp.pitch : null);
   // Hazards/advisories + score deductions ride into the composed PDF so the

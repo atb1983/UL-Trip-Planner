@@ -1926,7 +1926,10 @@ async function runTests() {
     // 5. The strip's ORDER: the pill follows the Activity (both are trip facts,
     // not weather) and precedes WARMEST — read from the dog-on-trip render.
     const stripHtml = html;
-    const order = ['>Activity<', '>Companion<', '>COLDEST<'];
+    // The coldest extreme is stated by the REAL FEEL pill now (it names the
+    // number the gear rules actually use), so the label is longer than the old
+    // COLDEST — the ORDER this test pins is unchanged.
+    const order = ['>Activity<', '>Companion<', '>COLDEST REAL FEEL<'];
     const positions = order.map((needle) => stripHtml.indexOf(needle));
     t.assert(positions.every((p) => p !== -1), 'precondition: the activity + companion pills render');
     t.assert(positions[1] > positions[0], 'the companion pill follows the activity pill');
@@ -1987,7 +1990,7 @@ async function runTests() {
     // raw-forecast EXTRA pills (Wind / Precip as standalone forecast rows)
     // are what's gone; WARMEST/COLDEST are back as always-on data pills.
     t.assert(html.indexOf('>WARMEST<') !== -1 && html.indexOf('21°C') !== -1
-      && html.indexOf('>COLDEST<') !== -1 && html.indexOf('1°C') !== -1,
+      && html.indexOf('>COLDEST REAL FEEL<') !== -1 && html.indexOf('1°C') !== -1,
       'briefing always carries the trip max/min temps (21°C / 1°C)');
     t.assert(html.indexOf('>Precip<') === -1 && html.indexOf('>Wind<') === -1,
       'raw forecast extra labels (Wind / Precip) stay gone — triggers only');
@@ -2040,7 +2043,7 @@ async function runTests() {
     const stripN = htmlN.substring(htmlN.indexOf('gp-fc-strip'), htmlN.indexOf('gp-fc-strip') + 1400);
     t.assert(stripN.indexOf('Conditions Nominal') !== -1,
       'neutral conditions render the Conditions Nominal pill');
-    t.assert(stripN.indexOf('>WARMEST<') !== -1 && stripN.indexOf('>COLDEST<') !== -1,
+    t.assert(stripN.indexOf('>WARMEST<') !== -1 && stripN.indexOf('>COLDEST REAL FEEL<') !== -1,
       'neutral (not-hot) trip still states both COLDEST and WARMEST temps');
     // Always-on Max/Min pills are graded through the canonical WeatherGrades
     // palette (15°C → white mid-band, 5°C → cool cyan) — not a private
