@@ -12426,8 +12426,16 @@ async function runTests() {
       const variant = matrixHtml([ownedMask('sleep mask - earplugs')]);
       t.assert(variant.indexOf('data-chip-sug="Sleep Mask / Earplugs"') === -1,
         'name identity folds case and punctuation, so an owned variant is not re-recommended');
-      t.assert(owned.indexOf('gop-cell-empty" data-heat="0" data-gop-cell="gt18|any|acc"') !== -1,
-        'the Accessories cell for a normal band is left as an honest empty slot, not a false purchase');
+      // The catalogue still offers nothing for this cell — but it is no longer
+      // EMPTY: the parked simulator plans an overnight trip (2026-12-02), and
+      // Sleep's accessory is part of that shape's kit (GearKit
+      // STRATEGY_SHAPE_POLICY.overnight → Sleep addLayers acc). What the old
+      // empty-slot assertion was really pinning still holds: the cell does not
+      // offer the OWNED mask back as a purchase, so a required-but-owned role
+      // is satisfied by the closet and never by a NOT-IN-CLOSET chip.
+      const accCell = (owned.match(/data-gop-cell="gt18\|any\|acc"[\s\S]*?<\/td>/) || [''])[0];
+      t.assert(accCell !== '' && accCell.indexOf('data-chip-sug=') === -1,
+        'the Accessories cell for a normal band offers no purchase while the owned mask answers it');
     }
     // 10c-2. THE FIVE SURFACES AGREE. Every surface that states coverage for a
     //        (layer × band × activity) cell now reads ONE resolver
@@ -13317,15 +13325,13 @@ async function runTests() {
     //         keeps the whole kitchen on either. The panel is a renderer here;
     //         the rule is the engine's (`STRATEGY_SHAPE_POLICY.day`), so this
     //         asserts the wiring, not a second copy of the policy.
-    //      2. With the simulator OFF every CATEGORY is still listed — that is
-    //         what `_catalogOpts()` asks for — but the roles a day fastpack
-    //         drops are dropped there too. It was not: the panel passed
-    //         `_simShape()` (which is `day` precisely BECAUSE the simulator
-    //         is off) AND `completeCatalog`, and the opt-out reached the role
-    //         trim, so the plain checklist kept a stove the ladder had
-    //         already dropped. Pinned here so it is not luck in either
-    //         direction: a sim-off Cook kit must lose the kitchen AND keep
-    //         the water kit.
+    //      2. With the simulator OFF the parked panel plans the OVERNIGHT trip
+    //         it simulates (user request 2026-12-02: "when the live simulator
+    //         is off we simulate overnight and companion coming") — so every
+    //         CATEGORY is still listed AND the kitchen stays. The DAY trim is
+    //         pinned ABOVE, where the simulator itself states a day style, and
+    //         `_catalogOpts()` still opts out per-category so parking a day
+    //         trip cannot hide a whole tab.
     //      3. The water kit is never the casualty. "No cook" must not read as
     //         "no water" in the rendered card.
     {
@@ -13362,14 +13368,12 @@ async function runTests() {
       const nightRun = cookCards({ td_gop_sim: '1', td_gop_temp: '15', td_gop_style: 'overnight', td_gop_act: 'running' });
       t.assert(nightRun.indexOf('Stove') !== -1 && nightRun.indexOf('Cookware') !== -1,
         'an overnight keeps the whole kitchen on every activity — the trip that cooks is a night out');
-      // The simulator-OFF view used to be exempt from the role trim, which is
-      // how a panel that calls this trip a "Day Fastpack" — and whose style
-      // card reads "No sleep/shelter or kitchen" — listed a stove and a pot.
-      // It is still a whole-CATALOG view in the sense that matters: every
-      // category stays listed, and the rail does not hide one.
+      // The simulator-OFF view is the overnight trip the parked panel
+      // simulates, so the kitchen is part of the kit. This used to assert the
+      // opposite when the parked panel called itself a day fastpack.
       const simOff = cookCards({ td_gop_temp: '15' });
-      t.assert(simOff.indexOf('Stove') === -1 && simOff.indexOf('Cookware') === -1,
-        'with the simulator OFF the checklist drops the kitchen too — "no trip" is true of the CATEGORY list, not the roles');
+      t.assert(simOff.indexOf('Stove') !== -1 && simOff.indexOf('Cookware') !== -1,
+        'with the simulator OFF the parked overnight trip keeps the kitchen (cards: ' + simOff.join(', ') + ')');
       t.assert(simOff.indexOf('Filter') !== -1 && simOff.indexOf('Bottle') !== -1,
         '...and still keeps the water kit (cards: ' + simOff.join(', ') + ')');
       //      4. WHAT THESE CHIPS ARE, precisely — and it is worth stating,
@@ -16239,11 +16243,12 @@ async function runTests() {
       { id: 's1', name: 'Down Sleeping Bag', weight: 1200, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Bag', bestForTemp: 'range0_2', bestForActivity: 'any' },
       { id: 's2', name: 'Xtherm Pad', weight: 420, category: 'Sleep 🛌', subcategory: 'Sleep 🛌>Pad', bestForTemp: 'lt0', bestForActivity: 'any' },
     ];
-    const mountCat = (cat, list) => {
+    const mountCat = (cat, list, extra) => {
       const slot = createMockElement('div');
+      const map = Object.assign({ td_gop_view: 'table', td_gop_cat: cat, td_gop_act: 'all', td_gop_gaps: '1' }, extra || {});
       const win = loadPanel('GearOptimizerPanel.mjs', {
         localStorage: {
-          getItem: (k) => ({ td_gop_view: 'table', td_gop_cat: cat, td_gop_act: 'all', td_gop_gaps: '1' }[k] || null),
+          getItem: (k) => (k in map ? map[k] : null),
           setItem() {}, removeItem() {},
         },
         cachedGearItems: list || items,
@@ -16275,8 +16280,16 @@ async function runTests() {
 
     const sleepSlot = mountCat('Sleep');
     const sleepHero = sleepSlot.querySelector('#gop-hero-cov');
-    t.assert(sleepHero.querySelectorAll('.gop-heat-seg').length === 8,
-      'Sleep keeps all eight bands — a bag and a pad ARE rated by temperature');
+    // The parked simulator plans an OVERNIGHT trip, and the overnight shape
+    // adds Sleep's clothing layers at EVERY band — so the required set is the
+    // same eight times and a heat strip would paint one fact eight times. It
+    // takes the band-invariant kit sentence instead, the same answer Companion
+    // gets. The band-varying case is pinned immediately below with a DAY shape.
+    t.assert(sleepHero.querySelectorAll('.gop-heat-seg').length === 0,
+      'a parked overnight Sleep card is band-invariant, so it states the kit sentence');
+    const daySleep = mountCat('Sleep', null, { 'td_gop_sim': '1', 'td_gop_style': 'day' });
+    t.assert(daySleep.querySelector('#gop-hero-cov').querySelectorAll('.gop-heat-seg').length === 8,
+      'a DAY-shaped Sleep trip still draws all eight bands — a bag and a pad ARE rated by temperature');
     t.assert(sleepSlot._innerHTML.indexOf('activities dialed') === -1,
       'but its marks read as layers present, not as activities it never had');
   });
@@ -18111,15 +18124,22 @@ async function runTests() {
       const names = sugNames(slot);
       t.assert(names.indexOf('Dog Booties') !== -1 && names.indexOf('Dog Fleece Jacket') !== -1,
         'Companion cold suggests dog gear (got: ' + names + ')');
-      // INVERTED DELIBERATELY. With the simulator OFF the panel reasons about a
-      // DAY fastpack (`_simShape()`), and the day shape trims the `dog-sleep`
-      // role out of Companion — a pet comes on a day hike, but nothing sleeps
-      // out (user report: "we recommend sleep pad for a pet companion even if
-      // the trip is not overnight"). This assertion used to demand the pad; the
-      // night case is pinned below, where the simulator makes the trip a night
-      // out and the pad must come back.
-      t.assert(names.indexOf('Dog Sleeping Pad') === -1 && names.indexOf('Dog Blanket') === -1,
-        'Companion in the day projection suggests no dog-sleep gear (got: ' + names + ')');
+      // INVERTED AGAIN, deliberately. The parked simulator now plans an
+      // OVERNIGHT trip with the companion coming (user request 2026-12-02), so
+      // the pet's bed is part of the projected kit. The DAY trim is pinned
+      // below with a live day-style run, which is where "a pet comes on a day
+      // hike, but nothing sleeps out" still holds (user report: "we recommend
+      // sleep pad for a pet companion even if the trip is not overnight").
+      t.assert(names.indexOf('Dog Sleeping Pad') !== -1 && names.indexOf('Dog Blanket') !== -1,
+        'Companion with the parked simulator plans the night out, so the pet bed is suggested (got: ' + names + ')');
+      const dayWin = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {
+        localStorage: { getItem: (k) => ({ 'td_gop_view': 'table', 'td_gop_cat': 'Companion', 'td_gop_sim': '1', 'td_gop_style': 'day' }[k] || null), setItem() {}, removeItem() {} },
+      }));
+      const daySlot = mount(dayWin);
+      toRecommended(daySlot);
+      const dayNames = sugNames(daySlot);
+      t.assert(dayNames.indexOf('Dog Sleeping Pad') === -1 && dayNames.indexOf('Dog Blanket') === -1,
+        'while a live DAY trip still trims the pet bed (got: ' + dayNames + ')');
       t.assert(names.indexOf('Dog Booties') !== -1 && names.indexOf('Dog Fleece Jacket') !== -1,
         '…and the rest of the pet kit survives the trim (got: ' + names + ')');
       // The night-out half of this rule is pinned where the rule lives —
@@ -18187,11 +18207,12 @@ async function runTests() {
       t.assert(night.indexOf('Freeze-Dried Meal') === -1,
         'the Cook kit does not suggest a food row; food is derived from trip length (got: ' + night + ')');
       // The simulator-off view: every category is still listed (this is not the
-      // category gate) but the day fastpack carries no kitchen, so the same
-      // list loses the stove and the pot and keeps the water kit.
+      // category gate) and the parked trip is an OVERNIGHT one, so the same
+      // list keeps the stove and the pot beside the water kit. The day trim is
+      // pinned where the simulator states a day style.
       const simOff = cookNames({});
-      t.assert(simOff.indexOf('UL Canister Stove') === -1 && simOff.indexOf('UL Cook Pot + Pan') === -1,
-        'the simulator-off Cook kit is a DAY fastpack, so it carries no kitchen (got: ' + simOff + ')');
+      t.assert(simOff.indexOf('UL Canister Stove') !== -1 && simOff.indexOf('UL Cook Pot + Pan') !== -1,
+        'the simulator-off Cook kit is the parked overnight trip, so it carries the kitchen (got: ' + simOff + ')');
       t.assert(simOff.indexOf('Water Filter') !== -1 && simOff.indexOf('Collapsible Bottle') !== -1,
         '...while the water kit is still filled — no cook is not no water');
     }
@@ -18239,8 +18260,10 @@ async function runTests() {
       for (const layer of ['Map &amp; Compass', 'First Aid Kit', 'Repair Kit / Tape', 'Sunscreen']) {
         t.assert(names.indexOf(layer) !== -1, 'Essentials kit suggests ' + layer + ' (got: ' + names + ')');
       }
-      t.assert(names.indexOf('Headlamp') === -1,
-        'and offers NO headlamp (got: ' + names + ')');
+      // The parked simulator plans an OVERNIGHT trip (2026-12-02), so the
+      // lamp is part of its kit. 4b pins the day half of the same rule.
+      t.assert(names.indexOf('Headlamp') !== -1,
+        'and the parked overnight trip recommends the Headlamp (got: ' + names + ')');
     }
 
     // 4b. The other half of the same rule: an OVERNIGHT kit recommends it, a
@@ -18289,8 +18312,9 @@ async function runTests() {
     //    chip is a PURCHASE suggestion and follows the same requirement
     //    scope as the reuse fill: a day-shaped checklist gets the pad + bag
     //    it needs and is not advised to buy sleep clothes for a warm night
-    //    it is not planning; the 25 °C night out below is still advised the
-    //    full warm set.
+    //    it is not planning (GearKit.tests pins that day trim); the parked
+    //    simulator is an overnight trip now, so its warm bands ARE advised the
+    //    warm set, and 6b pins the same answer with a live 25 °C night out.
     {
       const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, emptyBase, {}));
       const slot = mount(win);
@@ -18305,8 +18329,8 @@ async function runTests() {
         'Sleep advises the clothing the cold bands require: merino top + leggings (got: ' + names + ')');
       t.assert(names.indexOf('Sleep Mask / Earplugs') !== -1,
         'and the sleep accessory the sub-zero band requires (got: ' + names + ')');
-      t.assert(names.indexOf('Light Sleep Tee') === -1 && names.indexOf('Sleep Shorts') === -1,
-        'while the warm bands a DAY-shaped checklist requires nothing at carry no purchase suggestion (got: ' + names + ')');
+      t.assert(names.indexOf('Light Sleep Tee') !== -1 && names.indexOf('Sleep Shorts') !== -1,
+        'and the warm-band sleep clothing is advised too — the parked trip is an overnight one (got: ' + names + ')');
     }
     // 6b. The other half of the same rule: a 25 °C OVERNIGHT trip asks for the
     //    sleep clothing at every band, so the very same warm-band chips appear.
@@ -20351,17 +20375,17 @@ async function runTests() {
   // User: "make the summary modal body shareable and the Print/PDF button
   // too — so I can call it from other places." The SAME builders the modal
   // uses; the print action injects a temporary overlay when the panel is
-  // 3c. SIM-OFF IS A DAY FASTPACK. The trip-style control lives inside the
-  //     simulator drawer, so with the simulator OFF there is no trip to
-  //     simulate and no way to change it: the effective style is a Day
-  //     Fastpack. The stored preference defaults to 'overnight', and reading
-  //     it directly made ONE trip answer two ways — `_simShape()` said 'day'
-  //     (so the matrix asked for no static layer and no sleep catalog) while
-  //     the capacity estimate, the pack summary, the weight totals and the
-  //     checklist export all said 'overnight' and pulled Shelter + Sleep into
-  //     a pack the matrix had already decided needed neither.
-  //     Every pack-deriving surface must read the EFFECTIVE style.
-  await tester.group('GearOptimizerPanel: trip style follows the simulator being on', async (t) => {
+  // 3c. SIM-OFF IS THE OVERNIGHT TRIP THE PARKED PANEL SIMULATES. The style
+  //     control lives inside the simulator drawer, and closing the drawer
+  //     resets the scenario to Overnight with the companion coming (user
+  //     request 2026-12-02: "when the live simulator is off we simulate
+  //     overnight and companion coming"). Every pack-deriving surface reads
+  //     that ONE effective style, so the capacity estimate, the pack summary,
+  //     the weight totals and the checklist export cannot disagree with the
+  //     requirement ladder the matrix draws.
+  //     A LIVE day style still plans a day fastpack — pinned below — so the
+  //     exclusion is scoped to the shape, never to "simulator off".
+  await tester.group('GearOptimizerPanel: trip style follows the shape the simulator states', async (t) => {
     // Same closet either way — one item per category, all any-temp/any-act so
     // they match at any band. ONLY the sim flag differs between the two runs.
     const TRIP_CLOSET = [
@@ -20393,27 +20417,30 @@ async function runTests() {
     };
     const simOff = summaryBody();                       // no td_gop_sim
     const simOnOvernight = summaryBody({ 'td_gop_sim': '1' });
+    const simOnDay = summaryBody({ 'td_gop_sim': '1', 'td_gop_style': 'day' });
     // Preconditions: the two runs really do differ, so the assertions below
     // are about a real contrast rather than a fixture that renders nothing.
     t.assert(simOff.indexOf('T-Shirt') !== -1 && simOnOvernight.indexOf('T-Shirt') !== -1,
       'both runs render the Clothing pack (precondition)');
     t.assert(simOnOvernight.indexOf('Quilt') !== -1,
       'sim-on (overnight) includes the Sleep Quilt in the pack (precondition)');
-    // The actual contract: the sleep/shelter half of an overnight pack is not
-    // part of a Day Fastpack, and with the sim off that is what this is.
-    t.assert(simOff.indexOf('Quilt') === -1,
-      'sim-off is a Day Fastpack: the pack summary carries no Sleep gear');
-    t.assert(simOff.indexOf('Shelter') === -1 && simOff.indexOf('Duplex') === -1,
-      'sim-off is a Day Fastpack: the pack summary carries no Shelter gear');
-    // And the control: turning the sim on must bring them back, so the fix is
-    // not "never include Shelter/Sleep".
-    t.assert(simOnOvernight.indexOf('Quilt') !== -1,
-      'sim-on restores the overnight pack — the exclusion is scoped to sim-off');
+    // The actual contract: the parked simulator plans the OVERNIGHT trip, so
+    // its pack summary carries the sleep and shelter halves.
+    t.assert(simOff.indexOf('Quilt') !== -1,
+      'sim-off is the parked overnight trip: the pack summary carries Sleep gear');
+    t.assert(simOff.indexOf('Duplex') !== -1,
+      'sim-off is the parked overnight trip: the pack summary carries Shelter gear');
+    // And the DAY shape still excludes them, so the rule is the SHAPE's and not
+    // "include everything whenever the simulator is off".
+    t.assert(simOnDay.indexOf('T-Shirt') !== -1,
+      'a live day trip still renders the Clothing pack (precondition)');
+    t.assert(simOnDay.indexOf('Quilt') === -1 && simOnDay.indexOf('Duplex') === -1,
+      'a live DAY trip carries neither Sleep nor Shelter — the exclusion is the day shape\u2019s');
     // The structural half: every pack-deriving read goes through the one
     // accessor, so a future surface cannot pick up the raw stored value again.
     const src = readSrc(path.join(__dirname, 'GearOptimizerPanel.mjs'), 'utf8');
-    t.assert(/function _tripStyle\(\)\s*\{\s*return _simActive\(\) \? _simTripStyle : 'day';/.test(src),
-      'there is one effective trip-style accessor that folds in the sim-off (parked) case');
+    t.assert(/function _tripStyle\(\)\s*\{\s*return _simTripStyle;\s*\}/.test(src),
+      'there is one effective trip-style accessor — the stored style, which closing the drawer resets to overnight');
     // The reads that used to bypass it — the capacity estimate, the two
     // Shelter/Sleep skips, and the exported conditions line. The DRAWER's own
     // style buttons are exempt: that control is what SETS the style, and it
@@ -20441,7 +20468,7 @@ async function runTests() {
       'the weight rollup, the pack table, the pack summary and the checklist export all read the one gate'
         + ' (' + (src.match(/_catInShape\(\w+, true\)/g) || []).length + ' callers)');
     t.assert(/forPack \? _tripStyle\(\) : _simTripStyle/.test(src),
-      'the gate folds in the sim-off case for the pack question, by reading the effective style');
+      'the gate reads the effective style for the pack question');
     // No pack-deriving path may re-derive the skip beside the gate.
     t.assert(!/(===\s*'Shelter'\s*\|\||\|\|\s*\w+\s*===\s*'Sleep')/.test(src),
       'no hand-rolled Shelter/Sleep skip survives anywhere in the panel');

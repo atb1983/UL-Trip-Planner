@@ -18,7 +18,10 @@
  *
  * The SHAPE is NOT the simulator: a day fastpack still carries no kitchen
  * (user: "if its a day fastpac we don't really need to cook"), so the stove and
- * the cookware stay out of the complete answer too.
+ * the cookware stay out of a DAY answer. Closing the drawer resets the scenario
+ * to an OVERNIGHT trip with the companion coming (user request 2026-12-02), so
+ * the parked tables are the night-out ones — kitchen, sleep, shelter and the
+ * pet's bed included.
  */
 'use strict';
 
@@ -151,9 +154,64 @@ test('with the simulator on the live scenario is still the filter', () => {
     'the 5 °C running scenario answers with the belt alone (got ' + JSON.stringify(carry) + ')');
 });
 
+/** The activity ribbon's badge figures, per chip key ('all' + activities). */
+function actCounts(cat, state) {
+  const map = Object.assign({
+    td_gop_cat: cat, td_gop_view: 'table', td_gop_mode: 'recommended', td_gop_sim: '0',
+    td_gop_temp: '5', td_gop_weather: 'clear', td_gop_style: 'overnight', td_gop_act: 'all',
+  }, state || {});
+  const panel = H.loadPanel('GearOptimizerPanel.mjs', {
+    localStorage: { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} },
+    cachedGearItems: [], globalShowToast() {}, globalShowConfirmDialogV2() {},
+    globalShowAddGearModalWithPrefilledItem() {}, API: null,
+  });
+  const html = panel.GearOptimizerPanel.getContent({});
+  const out = {};
+  const re = /data-gop-act="([^"]+)"["\s\S]*?<span class="gc-chip-cnt">(\d+)<\/span>/g;
+  let m;
+  while ((m = re.exec(html)) !== null) out[m[1]] = Number(m[2]);
+  return out;
+}
+
+// THE BADGES COUNT WHAT THE MODE IS SHOWING. They used to count only the
+// closet's own activity tags, so Recommended / Ultralight read 0 above a column
+// full of catalog recommendations (user request 2026-12-02: "make those badge
+// work with the recommendations or ultralight mode too"). An any-activity row
+// is drawn under every chip (`_itemFitsAct` admits `any`), so it is counted for
+// every chip — a 0 beside six drawn rows would be the same lie.
+test('the activity badges count the recommendations the mode is showing', () => {
+  const rec = actCounts('Backpack');
+  assert.ok(rec.all > 0, 'the parked Pack view draws recommendations (got ' + JSON.stringify(rec) + ')');
+  assert.ok(rec.hiking > 0 && rec.walk > 0,
+    'and the activity chips count them (got ' + JSON.stringify(rec) + ')');
+  const ul = actCounts('Backpack', { td_gop_mode: 'ultralight' });
+  assert.ok(ul.hiking > 0, 'Ultralight counts its own list too (got ' + JSON.stringify(ul) + ')');
+  // A category whose catalog rows are all any-activity must read the same under
+  // every chip as under All, because every chip draws the same rows.
+  const shelter = actCounts('Shelter');
+  assert.ok(shelter.all > 0 && shelter.hiking === shelter.all && shelter.running === shelter.all,
+    'any-activity rows are counted for every chip, not only All (got ' + JSON.stringify(shelter) + ')');
+  // Manual is still the closet's own figure.
+  const manual = actCounts('Backpack', { td_gop_mode: 'manual' });
+  assert.equal(manual.all, 0, 'Manual with an empty closet counts nothing (got ' + JSON.stringify(manual) + ')');
+});
+
 test('the trip shape is not a simulator filter: a day fastpack still has no kitchen', () => {
-  const day = kitRoles('Cook & Hydration');
+  const day = kitRoles('Cook & Hydration', { td_gop_sim: '1', td_gop_style: 'day' });
   assert.equal((day.stove || []).length, 0, 'no stove on the day shape (got ' + JSON.stringify(day) + ')');
   assert.equal((day.cookware || []).length, 0, 'and no cookware (got ' + JSON.stringify(day) + ')');
   assert.ok((day.filter || []).length > 0, 'the water filter a day trip does carry is still advised');
+});
+
+// The PARKED panel is not a day trip: it simulates an overnight with the
+// companion coming (user request 2026-12-02), so the whole kitchen is listed
+// and the pet's bed is part of the Companion kit.
+test('with the simulator off the parked trip is an overnight with the companion coming', () => {
+  const cook = kitRoles('Cook & Hydration');
+  assert.ok((cook.stove || []).indexOf('UL Canister Stove') !== -1
+    && (cook.cookware || []).indexOf('UL Cook Pot + Pan') !== -1,
+    'the parked night out carries its kitchen (got ' + JSON.stringify(cook) + ')');
+  const companion = chipNames('Companion');
+  assert.ok(companion.indexOf('Dog Sleeping Pad') !== -1,
+    'and the companion coming means the pet bed is recommended (got ' + JSON.stringify(companion) + ')');
 });
