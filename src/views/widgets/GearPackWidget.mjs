@@ -9257,7 +9257,12 @@ function mountGearPackWidget(slotEl, props) {
       + '<button type="button" class="gp-autofill-btn" data-gp-autofill="1"'
       + ' aria-haspopup="true" aria-controls="gp-af-pop" aria-expanded="false"'
       + ' aria-label="' + _esc(afCtaAria) + '" title="' + _esc(afCtaAria) + '">'
-      + _gpModalIcon('svgLayers', 'gp-autofill-btn-ico')
+      // THE RECOMMENDATION MARK ITSELF, so the control and the rows it writes
+      // state the same thing: ✨ is what an applied row wears (user direction
+      // 2026-12-02: "the rule is that if something is added by the autofill
+      // option, it should have the recommendation badge … replace the emoji
+      // here"). Decorative — the button already has its own accessible name.
+      + '<span class="gp-autofill-btn-ico" aria-hidden="true">\u2728</span>'
       + '<span class="gp-autofill-btn-lbl">' + _esc(afCtaLbl) + '</span>'
       + '<span class="gp-autofill-btn-go" aria-hidden="true">\u203A</span>'
       + '</button>'

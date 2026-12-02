@@ -1501,15 +1501,19 @@ the press wrote counts: a user's own closet row on the checklist never silences
 a gap, because that row may not meet this trip's rating and the gap is exactly
 that warning.
 
-**A written row keeps the tier it was written with.** The ghost stores the pick's
-tier (`recommended`/`optional`), and `_tagItem` deliberately answers no tier for a
-placeholder — it cannot be judged against the trip's band. The list's re-badge
-pass used to overwrite the stored tier with that answer anyway, so an autofill's
-OPTIONAL picks drew bare while its RECOMMENDED picks kept their ✨ (user report
-2026-12-02: "those items were added by the recommendation engine. why some are
-missing the recommendation badge?" — Sunscreen, Repair Kit / Tape). A ghost now
-keeps its stored tier unless the live matcher has an answer; manual mode still
-clears every engine tier.
+**The marks state two independent facts.** ✨ means the AUTOFILL wrote the row
+(the pick record, `td_gear_pack_picks`, or the ghost's `list` marker); the
+OPTIONAL chip means the catalogue tier is optional. A row can wear both, and an
+autofill row always wears ✨ whatever its tier (user direction 2026-12-02: "the
+rule is that if something is added by the autofill option, it should have the
+recommendation badge … if optional we need a new optional badge. but it is
+independent from the recommendation badge"). The list's re-badge pass used to
+overwrite a ghost's stored tier with `_tagItem`'s "no tier for a placeholder"
+answer, which is why the OPTIONAL picks (Sunscreen, Repair Kit / Tape) drew bare
+while the RECOMMENDED ones kept their mark; a ghost now keeps its stored tier
+unless the live matcher has an answer, and manual mode still clears engine
+tiers. The Autofill control itself carries ✨ rather than a layers glyph, so the
+button and the rows it writes state the same thing.
 
 ### 16.3 Switching the mode UNPACKS the pack, and writes nothing else
 

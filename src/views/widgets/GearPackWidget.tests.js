@@ -6000,10 +6000,12 @@ async function runTests() {
     t.assert(optRow.indexOf('gp-badge-optional') !== -1,
       'an optional row states its tier (got '
         + (optRow.match(/gp-badge-[a-z]+/g) || []).join(',') + ')');
-    t.assert(optRow.indexOf('gp-item-optional') !== -1,
-      'and carries the distinct row tint');
-    t.assert(optRow.indexOf('gp-badge-rec') === -1,
-      'and does not claim to be the list\'s pick');
+    // …AND THE TIER IS INDEPENDENT OF THE RECOMMENDATION MARK: the pick record
+    // says the autofill wrote this row, so it wears ✨ too and its OPTIONAL tier
+    // rides beside it (user direction 2026-12-02).
+    t.assert(optRow.indexOf('gp-badge-rec') !== -1 && optRow.indexOf('gp-item-rec') !== -1,
+      'an autofill pick wears the recommendation mark (got '
+        + (optRow.match(/gp-badge-[a-z]+/g) || []).join(',') + ')');
 
     // ...AND ONLY A REQUIRED LAYER: an optional column is inventory, not advice
     // (the simulator gates its reuse on the requirement scope).
@@ -10605,6 +10607,8 @@ async function runTests() {
       'the visible label is the bare word "Autofill" (got: ' + rec + ')');
     t.assert(rec.indexOf('aria-label="Autofill — opens the pack list menu"') !== -1,
       'and the accessible name says it OPENS A MENU — the CTA applies nothing itself (got: ' + rec + ')');
+    t.assert(rec.indexOf('gp-autofill-btn-ico" aria-hidden="true">\u2728</span>') !== -1,
+      'the button leads with the recommendation mark its rows wear (got: ' + rec + ')');
     t.assert(rec.indexOf('gp-autofill-btn-go') !== -1,
       'the chevron says the control leads somewhere (got: ' + rec + ')');
     t.assert(rec.indexOf('aria-haspopup="true"') !== -1 && rec.indexOf('disabled') === -1,
@@ -22568,12 +22572,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     t.assert(typeof badges === 'function', 'the one badge owner is reachable');
 
     const alt = badges({ _badge: 'optional' });
-    t.assert(alt.html === '' && alt.cls === '',
-      'a compatible alternative carries no mark and no recommendation tint (got '
+    t.assert(alt.html.indexOf('gp-badge-optional') !== -1 && alt.html.indexOf('gp-badge-rec') === -1,
+      'a tier-only optional row states OPTIONAL and claims no recommendation (got '
         + JSON.stringify(alt) + ')');
     const pickOpt = badges({ _badge: 'optional', _pick: true });
-    t.assert(pickOpt.html.indexOf('gp-badge-rec') !== -1 && pickOpt.cls.indexOf('gp-item-rec') !== -1,
-      'while the PICK of a just-in-case layer still wears it — severity and pick are different '
+    t.assert(pickOpt.html.indexOf('gp-badge-rec') !== -1 && pickOpt.cls.indexOf('gp-item-rec') !== -1
+      && pickOpt.html.indexOf('gp-badge-optional') !== -1,
+      'the PICK of a just-in-case layer wears BOTH marks — severity and authorship are independent '
         + 'questions (got ' + JSON.stringify(pickOpt) + ')');
     const pick = badges({ _badge: 'recommended' });
     t.assert(pick.html.indexOf('gp-badge-rec') !== -1 && pick.cls.indexOf('gp-item-rec') !== -1,
@@ -23836,10 +23841,21 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       if (!nm) return false;
       const at = after.html.indexOf('data-gp-item="' + nm.replace(/&/g, '&amp;') + '"');
       if (at === -1) return false;
-      return !/gp-badge-(?:rec|optional)/.test(after.html.slice(at, at + 700));
+      return !/gp-badge-rec/.test(after.html.slice(at, at + 700));
     });
     t.assert(bare.length === 0,
-      'every row the list wrote wears the tier it was written with (bare: ' + JSON.stringify(bare) + ')');
+      'every row the list wrote wears the RECOMMENDATION mark (bare: ' + JSON.stringify(bare) + ')');
+    // …and the OPTIONAL tier is its OWN badge, beside it, not instead of it.
+    const optionalWritten = Object.keys(writtenPicks).filter((k) => writtenPicks[k] === 'optional');
+    const optionalBare = optionalWritten.filter((k) => {
+      const nm = written.find((w) => w.toLowerCase().replace(/[^a-z0-9]/g, '') === k);
+      if (!nm) return false;
+      const at = after.html.indexOf('data-gp-item="' + nm.replace(/&/g, '&amp;') + '"');
+      if (at === -1) return false;
+      return !/gp-badge-optional/.test(after.html.slice(at, at + 700));
+    });
+    t.assert(optionalWritten.length > 0 && optionalBare.length === 0,
+      'an OPTIONAL pick keeps both marks (bare: ' + JSON.stringify(optionalBare) + ')');
     const undrawn = written.filter((n) => !drawn.has(n));
     t.assert(undrawn.length === 0,
       'every written row is drawn on the card (undrawn: ' + JSON.stringify(undrawn) + ')');
