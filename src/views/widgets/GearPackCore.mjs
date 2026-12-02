@@ -72,8 +72,11 @@
     var head = '<div class="dh-head"><div class="dt">' + _esc(o.name || '') + '</div>' + (o.closeHtml || '') + '</div>';
     var badges = o.badgeHtml ? '<div class="dh-badges">' + o.badgeHtml + '</div>' : '';
     var meta = o.metaHtml ? '<div class="dh-meta dm gp-dp-meta">' + o.metaHtml + '</div>' : '';
+    // The caller's pack facts block is already wrapped (`_packSpecHtml`), so the
+    // fallback and the shared renderer place the same markup in the same spot.
+    var spec = o.specHtml || '';
     var actions = o.actionsHtml ? '<div class="dla gp-dp-actions">' + o.actionsHtml + '</div>' : '';
-    return head + badges + meta + actions;
+    return head + badges + meta + spec + actions;
   }
 
   // ── Data access ──────────────────────────────────────────────────────

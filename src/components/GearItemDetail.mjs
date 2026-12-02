@@ -78,6 +78,11 @@
     var tags = o.tagsHtml || '';
     var temp = o.tempHtml || '';
     var meta = o.metaHtml || '';
+    // A PACK says what it holds (capacity + comfort load) in its own block
+    // under the weight row — see GearKit.packSpecFor. Callers pass the whole
+    // wrapped block, so this component owns no pack knowledge at all; a
+    // non-pack simply passes nothing and the dialog is unchanged.
+    var spec = o.specHtml || '';
     var full = o.fullHtml || '';
     var actions = o.actionsHtml || '';
     // Tier badges live in their own row BELOW the photo (user request) — the
@@ -98,6 +103,7 @@
       // the canonical gradient strip + label read at a glance.
       (temp ? '<div class="dh-temp">' + temp + '</div>' : '') +
       (meta ? '<div class="dh-meta dm gp-dp-meta">' + meta + '</div>' : '') +
+      spec +
       full +
       (actions ? '<div class="dla gp-dp-actions">' + actions + '</div>' : '');
     return html;
@@ -167,6 +173,18 @@
       '.gid-pop .gid-meta-row { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; min-width:0; padding:6px 8px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); } ' +
       '.gid-pop .gid-meta-left { flex:1; min-width:0; } ' +
       '.gid-pop .gid-wt { font-family:Sora,sans-serif; font-weight:850; font-size:16px; color:var(--text-primary,#f8fafc); line-height:1; white-space:nowrap; flex-shrink:0; text-shadow:0 1px 4px rgba(0,0,0,0.5); } ' +
+      // PACK FACTS — capacity + comfort load, directly under the weight row so
+      // the three physical figures read as one answer (user request
+      // 2026-12-02: "include the capacity and confort weight if PACK"). The
+      // grid wraps to one column on a narrow popover instead of clipping, and
+      // the label is small caps with the value in the display face — the same
+      // hierarchy the weight row already uses, one step quieter.
+      '.gid-pop .gid-spec { display:grid; grid-template-columns:repeat(auto-fit,minmax(104px,1fr)); gap:6px; margin:-2px 0 8px; } ' +
+      '.gid-pop .gid-spec-cell { display:flex; flex-direction:column; gap:3px; min-width:0; padding:7px 9px; border-radius:8px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.07); } ' +
+      '.gid-pop .gid-spec-lbl { display:inline-flex; align-items:center; gap:4px; font-size:8px; font-weight:800; letter-spacing:0.5px; text-transform:uppercase; color:var(--text-tertiary,#64748b); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } ' +
+      '.gid-pop .gid-spec-lbl .ul-ico-svg { width:9px; height:9px; } ' +
+      '.gid-pop .gid-spec-val { font-family:Sora,sans-serif; font-weight:800; font-size:13px; color:var(--text-primary,#f8fafc); line-height:1.15; white-space:nowrap; } ' +
+      '.gid-pop .gid-spec-unit { font-family:inherit; font-size:9.5px; font-weight:700; color:var(--text-secondary,#94a3b8); margin-left:1px; } ' +
       // In-your-closet badge — green with a CSS-drawn wardrobe + ✓ (the
       // purple NOT-IN-CLOSET badge draws its wardrobe + ✕; emoji glyphs
       // ignore CSS color, so the icon is drawn like its sibling).
@@ -187,7 +205,10 @@
       // width and the last action was painted outside the panel. A wrapping row
       // with shrinkable, breakable labels puts every action inside the box, on
       // as many lines as the label needs.
-      '.gid-pop .dla { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; } ' +
+      // …and the action row is a SEPARATE band from the facts above it: a
+      // hairline + breathing room, so "what this item is" and "what you can do
+      // with it" stop reading as one undifferentiated column.
+      '.gid-pop .dla { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.08); } ' +
       '.gid-pop .dla button { flex:1 1 84px; min-width:0; margin:0; padding:8px 10px; border-radius:8px; font-size:9.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.2px; cursor:pointer; border:none; transition:all 0.15s ease; font-family:inherit; white-space:normal; overflow-wrap:anywhere; line-height:1.2; } ' +
       // A row the plan owns states WHERE it is edited instead of offering the
       // action (user request: plan rows are readonly in the checklist). It is a
