@@ -11229,6 +11229,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // (user report). Both states are stated — picks are not a confirmation.
     'at.hint.mealsPending': 'Review your meals & water — {n} serving{s} planned, not confirmed.',
     'at.hint.mealsEmpty': 'Review your meals & water — nothing planned yet.',
+    'at.hint.next': 'Next · {label} · {time}',
+    'at.hint.nextAria': 'Next: {label} at {time} — open check-in',
     'at.hint.acknowledged': 'Acknowledged {parts} advisories detected on route',
     'at.hint.done': 'Done',
     'at.trail.title': 'Trail',
@@ -23652,6 +23654,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'at.hint.gearAria': 'Abrir la lista de equipo — {hint}',
     'at.hint.mealsPending': 'Revisa tus comidas y agua — {n} ración(es) planificada(s), sin confirmar.',
     'at.hint.mealsEmpty': 'Revisa tus comidas y agua — nada planificado todavía.',
+    'at.hint.next': 'Siguiente · {label} · {time}',
+    'at.hint.nextAria': 'Siguiente: {label} a las {time} — abrir registro',
     'at.hint.acknowledged': 'Avisos {parts} reconocidos detectados en la ruta',
     'at.hint.done': 'Hecho',
     'at.trail.title': 'Sendero',
