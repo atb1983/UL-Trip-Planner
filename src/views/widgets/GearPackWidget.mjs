@@ -2027,6 +2027,63 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   }
 
   /**
+   * DEVELOPER IDENTITY, FAIL CLOSED.
+   *
+   * The same seam the other dev-only surfaces use (CalendarPanel._isDevUser,
+   * MapPanel, ProfilePanel): `globalIsUserDeveloper` preferred,
+   * `__userIdentity.isDeveloper` fallback, and missing or throwing proof means
+   * NOT a developer. A diagnostic that leaks into an ordinary pack is worse
+   * than no diagnostic.
+   */
+  function _gpIsDevUser() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.globalIsUserDeveloper === 'function'
+          && window.globalIsUserDeveloper()) return true;
+    } catch (_) { /* fall through to the identity */ }
+    try {
+      return !!(typeof window !== 'undefined' && window.__userIdentity
+        && window.__userIdentity.isDeveloper);
+    } catch (_) {}
+    return false;
+  }
+
+  /**
+   * THE ROWS THE APPLY SHEET'S PRESS WILL ADD, NAMED (dev-only, user request
+   * 2026-12-02: "a little cta … with a tooltip with all the items we will add
+   * to the gear pack, the category, subcategory, weight etc").
+   *
+   * The source is `_gpStrategyRows(mode)` — the SAME list `_gpOfferCounts`
+   * counts and `_gpWriteStrategyList` writes — so the preview can never
+   * describe a different pack from the one the Apply row promises. The
+   * category is the engine pick's own home, the subcategory the layer class's
+   * canonical filing (`GP_LAYER_SUB`), and the weight the figure the ghost
+   * will store.
+   *
+   * Returns `{ items: [{ name, meta }], title }` or null (not a developer, or
+   * no list for these conditions).
+   */
+  function _gpStrategyDevPreview(mode) {
+    if (!_gpIsDevUser()) return null;
+    var built = null;
+    try { built = _gpStrategyRows(mode); } catch (_) { built = null; }
+    if (!built || !built.names || !built.names.length) return null;
+    var items = [];
+    var lines = [];
+    for (var i = 0; i < built.names.length; i++) {
+      var name = String(built.names[i]);
+      var meta = built.ghostMeta[name] || {};
+      var cat = meta.category ? String(meta.category) : '';
+      var sub = meta.layer ? (GP_LAYER_SUB[meta.layer] || '') : '';
+      var where = (cat && sub) ? (cat + ' \u203A ' + sub) : (cat || sub);
+      var wt = (meta.weight == null || meta.weight === '') ? '--' : _fmtWt(meta.weight);
+      var filed = where ? (where + ' \u00B7 ' + wt) : wt;
+      items.push({ name: name, meta: filed });
+      lines.push((i + 1) + '. ' + name + ' \u2014 ' + filed);
+    }
+    return { items: items, title: lines.join('\n') };
+  }
+
+  /**
    * THE SHEET COUNTS THE ROWS THE PRESS WRITES — one list, one answer.
    *
    * The count used to come from the engine's weight model (`_strategyModeWeights`
@@ -6396,6 +6453,18 @@ function _gpRunPackAll(names, opts) {
     return _gpClosePop(slotEl, els.pop, els.trigger, restoreFocus);
   }
   function _closeAfPop(slotEl, restoreFocus) {
+    // The dev-only list previews collapse with the sheet they belong to, so a
+    // reopened menu never inherits an expanded diagnostic from the last open.
+    try {
+      var devLists = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-af-dev-list]') : [];
+      for (var dl = 0; dl < devLists.length; dl++) {
+        if (devLists[dl]) devLists[dl].hidden = true;
+      }
+      var devBtns = slotEl.querySelectorAll ? slotEl.querySelectorAll('[data-gp-af-dev]') : [];
+      for (var db = 0; db < devBtns.length; db++) {
+        if (devBtns[db] && devBtns[db].setAttribute) devBtns[db].setAttribute('aria-expanded', 'false');
+      }
+    } catch (_) {}
     var els = _afPopEls(slotEl);
     return _gpClosePop(slotEl, els.pop, els.trigger, restoreFocus);
   }
@@ -9065,10 +9134,43 @@ function mountGearPackWidget(slotEl, props) {
         + (w ? '<span class="gp-af-opt-w">' + w + '</span>' : '')
         + '</button>';
     };
+    // DEV-ONLY PREVIEW OF THE LIST THE PRESS WILL WRITE (user request
+    // 2026-12-02). The Apply row says "Add 19 recommended gear rows"; a
+    // developer reviewing the engine needs to see WHICH nineteen, filed where,
+    // at what weight. It is a DISCLOSURE, not an action — the press still
+    // happens on the Apply row above it — and it reads the same list that row
+    // counts, so the two cannot describe different packs.
+    var afDevPreview = function (mode) {
+      var preview = null;
+      try { preview = _gpStrategyDevPreview(mode); } catch (_) { preview = null; }
+      if (!preview) return '';
+      var n = preview.items.length;
+      var rowsHtml = '';
+      for (var pi = 0; pi < n; pi++) {
+        rowsHtml += '<li class="gp-af-dev-row">'
+          + '<span class="gp-af-dev-n">' + _esc(String(pi + 1)) + '</span>'
+          + '<span class="gp-af-dev-name">' + _esc(preview.items[pi].name) + '</span>'
+          + '<span class="gp-af-dev-meta">' + _esc(preview.items[pi].meta) + '</span>'
+          + '</li>';
+      }
+      return '<button type="button" class="gp-af-dev" data-gp-af-dev="' + mode + '"'
+        + ' aria-expanded="false" aria-controls="gp-af-dev-list-' + mode + '"'
+        + ' aria-label="' + _esc(_tGpFormat('widget.gearpack.autofill.devPreviewAria',
+          'Preview the {n} gear rows this list will add', { n: String(n) })) + '"'
+        + ' title="' + _esc(preview.title) + '">'
+        + '<span class="gp-af-dev-tag" aria-hidden="true">DEV</span>'
+        + '<span class="gp-af-dev-lbl">'
+        + _esc(_tGpFormat('widget.gearpack.autofill.devPreview', 'Preview {n} items', { n: String(n) }))
+        + '</span></button>'
+        + '<ol class="gp-af-dev-list" id="gp-af-dev-list-' + mode + '"'
+        + ' data-gp-af-dev-list="' + mode + '" hidden>' + rowsHtml + '</ol>';
+    };
     var afSheetHtml = '<div class="gp-strat-pop gp-af-pop" id="gp-af-pop" role="group"'
       + ' aria-label="' + _esc(_tGp('widget.gearpack.strategy.which', 'Autofill options')) + '" hidden>'
       + afSheetOpt('recommended')
+      + afDevPreview('recommended')
       + afSheetOpt('ultralight')
+      + afDevPreview('ultralight')
       + (hasWeather
         ? ''
         : '<p class="gp-af-note">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</p>')
@@ -9636,6 +9738,24 @@ function mountGearPackWidget(slotEl, props) {
       // THE APPLY SHEET'S TWO CTAS, and its cancel. One press adds that list;
       // the confirm the settings menu's rows use asks first when the pack already
       // holds ticks.
+      // THE DEV PREVIEW IS NOT AN ACTION ON THE PACK (user request
+      // 2026-12-02): it discloses the list the Apply row above writes. Handled
+      // before the Apply row for the same reason the switches are — it lives
+      // INSIDE the sheet, so its press must never be read as an outside click.
+      var afDevBtn = e.target.closest('[data-gp-af-dev]');
+      if (afDevBtn) {
+        if (e.stopPropagation) e.stopPropagation();
+        var afDevMode = afDevBtn.getAttribute('data-gp-af-dev');
+        var afDevList = (slotEl.querySelector && afDevMode)
+          ? slotEl.querySelector('[data-gp-af-dev-list="' + afDevMode + '"]')
+          : null;
+        if (afDevList) {
+          var afDevWasOpen = !afDevList.hidden;
+          afDevList.hidden = afDevWasOpen;
+          if (afDevBtn.setAttribute) afDevBtn.setAttribute('aria-expanded', afDevWasOpen ? 'false' : 'true');
+        }
+        return;
+      }
       var afSheetApply = e.target.closest('[data-gp-af-apply]');
       if (afSheetApply) {
         if (e.stopPropagation) e.stopPropagation();
@@ -12840,6 +12960,20 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-af-cancel { width:100%; min-height:44px; padding:8px 11px; border-radius:9px; border:1px solid rgba(255,255,255,0.16); background:transparent; color:#a3b2c6; font:700 11px/1 Inter,system-ui,sans-serif; cursor:pointer; } ' +
       '.gp-af-cancel:hover { color:#f8fafc; border-color:rgba(255,255,255,0.3); } ' +
       '.gp-af-note { margin:0; color:#a3b2c6; font:600 11px/1.3 Inter,system-ui,sans-serif; } ' +
+      // The DEV preview: a quiet chip under each Apply row that names how many
+      // rows the list holds, and the list itself once pressed. Deliberately
+      // outside the Apply plate — it is a diagnostic, not one of the choices.
+      '.gp-af-dev { display:flex; align-items:center; gap:6px; width:100%; min-height:30px; padding:4px 9px; border-radius:7px; border:1px dashed rgba(148,163,184,0.45); background:transparent; color:#a3b2c6; font:700 10px/1.2 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
+      '.gp-af-dev:hover { color:#f8fafc; border-color:rgba(148,163,184,0.8); } ' +
+      '.gp-af-dev:focus-visible { outline:2px solid var(--accent,#7dd3fc); outline-offset:2px; } ' +
+      '.gp-af-dev-tag { flex:none; padding:1px 5px; border-radius:999px; background:rgba(148,163,184,0.22); color:#e2e8f0; font-size:9px; letter-spacing:0.6px; } ' +
+      '.gp-af-dev-lbl { flex:1 1 auto; } ' +
+      '.gp-af-dev-list { display:grid; gap:2px; margin:0; padding:6px 9px; list-style:none; border-radius:8px; background:rgba(15,23,42,0.6); border:1px solid rgba(148,163,184,0.24); } ' +
+      '.gp-af-dev-list[hidden] { display:none; } ' +
+      '.gp-af-dev-row { display:grid; grid-template-columns:18px 1fr; gap:0 6px; font:600 10px/1.35 Inter,system-ui,sans-serif; color:#cbd5e1; } ' +
+      '.gp-af-dev-n { color:#64748b; font-variant-numeric:tabular-nums; } ' +
+      '.gp-af-dev-name { color:#f1f5f9; } ' +
+      '.gp-af-dev-meta { grid-column:2; color:#94a3b8; } ' +
       // The option rows transition their surface, so reduced motion turns that
       // off as well. Stated HERE and not at the end of the block on purpose: the
       // + badge share one line, and a trailing rule keyed on this selector would

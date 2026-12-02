@@ -23689,6 +23689,85 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the row is offered again for the new closet');
   });
 
+  await tester.group('the autofill sheet previews the rows it will add — developers only (2026-12-02)', (t) => {
+    // User request 2026-12-02: a little dev-only CTA beside the Apply row whose
+    // tooltip names every row the press will write — category, subcategory,
+    // weight. The preview reads `_gpStrategyRows`, the SAME list the Apply row
+    // counts, so the two can never describe different packs; and a non-developer
+    // never sees it (the seam fails closed, like the other dev-only surfaces).
+    const COLD = {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0 }),
+      'td_weather_current': JSON.stringify({ temp: 4, feels_like: 4, weather: [{ main: 'Clear' }], wind: { speed: 4 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 3, max: 4 } }], hourly: [] }),
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+    };
+    const mount = (dev) => {
+      const sb = buildSandbox({ gear: [], storage: Object.assign({}, COLD) });
+      if (dev) sb.sandbox.window.__userIdentity = { isDeveloper: true };
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb: sb, slot: slot, html: String(slot._innerHTML) };
+    };
+
+    const plain = mount(false);
+    t.assert(plain.html.indexOf('data-gp-af-dev=') === -1
+      && plain.html.indexOf('gp-af-dev-list') === -1,
+      'a non-developer never sees the preview or its list');
+
+    // The identity seam is fail-closed on a throwing check too.
+    const throwing = buildSandbox({ gear: [], storage: Object.assign({}, COLD) });
+    throwing.sandbox.window.globalIsUserDeveloper = () => { throw new Error('no identity'); };
+    vm.runInContext(stripEsm(mjsSrc), throwing.sandbox);
+    const throwingSlot = buildMockSlot();
+    throwing.sandbox.window.mountGearPackWidget(throwingSlot);
+    t.assert(String(throwingSlot._innerHTML).indexOf('data-gp-af-dev=') === -1,
+      'a throwing developer check hides the preview rather than showing it');
+
+    const dev = mount(true);
+    const btnAt = dev.html.indexOf('data-gp-af-dev="recommended"');
+    t.assert(btnAt !== -1, 'a developer sees the recommended preview');
+    t.assert(dev.html.indexOf('aria-controls="gp-af-dev-list-recommended"') !== -1,
+      'the chip owns the list it discloses');
+    t.assert(dev.html.indexOf('title="1. ') !== -1,
+      'the tooltip enumerates the rows instead of restating the count');
+
+    // The list holds EXACTLY the rows the Apply row promises: same source, one
+    // number. Slice the recommended <ol> so the ultralight list cannot inflate it.
+    const promised = Number((dev.html.match(/Add (\d+) recommended gear rows/) || [])[1]);
+    const listAt = dev.html.indexOf('id="gp-af-dev-list-recommended"');
+    const listEnd = dev.html.indexOf('</ol>', listAt);
+    const block = dev.html.slice(listAt, listEnd);
+    const listed = (block.match(/class="gp-af-dev-row"/g) || []).length;
+    t.assert(promised > 0, 'precondition: the sheet offers a non-empty recommended list (got ' + promised + ')');
+    t.assert(listed === promised,
+      'the preview names exactly the rows the Apply row promises (promised ' + promised + ', listed ' + listed + ')');
+    t.assert(block.indexOf(' › ') !== -1 && block.indexOf(' · ') !== -1,
+      'each row states its filing (category \u203A subcategory) and its weight');
+    t.assert(/Clothing|Backpack|Essentials|Cook|Sleep/.test(block),
+      'the list carries the engine\u2019s own categories');
+
+    // The chip is a real disclosure: first press opens the list, second closes it.
+    const listEl = { hidden: true };
+    dev.slot._els['[data-gp-af-dev-list="recommended"]'] = listEl;
+    const btn = {
+      _attrs: {},
+      getAttribute(k) { return k === 'data-gp-af-dev' ? 'recommended' : null; },
+      setAttribute(k, v) { this._attrs[k] = v; },
+    };
+    const press = () => dev.slot._card.fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-af-dev]' ? btn : null) },
+      stopPropagation() {},
+    });
+    press();
+    t.assert(listEl.hidden === false && btn._attrs['aria-expanded'] === 'true',
+      'the press discloses the list and says so');
+    press();
+    t.assert(listEl.hidden === true && btn._attrs['aria-expanded'] === 'false',
+      'the second press hides it again');
+  });
+
   return tester.report();
 }
 
