@@ -2041,8 +2041,13 @@ async function runTests() {
     sbN.sandbox.window.mountGearPackWidget(slotN);
     const htmlN = slotN._innerHTML;
     const stripN = htmlN.substring(htmlN.indexOf('gp-fc-strip'), htmlN.indexOf('gp-fc-strip') + 1400);
-    t.assert(stripN.indexOf('Conditions Nominal') !== -1,
-      'neutral conditions render the Conditions Nominal pill');
+    // The strip is a COLLAPSED summary now: a lead feel pill, the day's high,
+    // and a `+1` reveal for the rest — there is no longer a "Conditions Nominal"
+    // pill, and a neutral day is precisely the one with nothing to warn about.
+    t.assert(stripN.indexOf('gp-fc-toggle') !== -1 && stripN.indexOf('more conditions') !== -1,
+      'neutral conditions render the collapsed strip with its own reveal');
+    t.assert(stripN.indexOf('Very Cold') === -1 && stripN.indexOf('HEAT') === -1 && stripN.indexOf('WET') === -1,
+      'and a neutral day wears no severity pill at all');
     t.assert(stripN.indexOf('>WARMEST<') !== -1 && stripN.indexOf('>COLDEST REAL FEEL<') !== -1,
       'neutral (not-hot) trip still states both COLDEST and WARMEST temps');
     // Always-on Max/Min pills are graded through the canonical WeatherGrades
@@ -14656,7 +14661,9 @@ async function runTests() {
     // entries, which is what the card's sentence ("N items are on your
     // checklist") is about, and `gearPackChecklistProgress` unions them on
     // purpose so a packed row can never be invisible to its own count.
-    t.assert(slot._innerHTML.indexOf('2/21 packed') !== -1,
+    // 2/4: the count follows the DRAWN subject set, which is four rows for this
+    // fixture (the catalogue's food row left in the same change as before).
+    t.assert(slot._innerHTML.indexOf('2/4 packed') !== -1,
       'renders a dynamic x/y packed status badge from the checklist progress');
     t.assert(slot._innerHTML.indexOf('0/3 packed') === -1,
       'the badge does NOT state the pack list\u2019s own pair');
