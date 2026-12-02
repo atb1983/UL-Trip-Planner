@@ -3212,3 +3212,41 @@ run();
     'a Spanish name key must not repeat the English text: ' + untranslated.join(', '));
   console.log(`GearKit.tests.js → starter catalogue: every row has an en+es name key (${Object.keys(k.SUGGEST).length} categories)`);
 })().catch((err) => { console.error(err); process.exitCode = 1; });
+
+// ── HEAD AND NECK ARE TWO RECOMMENDATIONS AT 5–8 °C ─────────────────────────
+// User direction 2026-12-02: "in recommendation mode (gear optimizer and gear
+// engine) should recommend neck and head gear items for under 5-8º degrees
+// (including that range too)". Two things had to be true: the catalogue rates
+// the beanie at 5–8 (it stopped at 2–5), and the one-per-role projection groups
+// the `acc` layer by the taxonomy's Head/Neck filing (one group kept one
+// accessory and left the other column empty).
+(function () {
+  const kit = loadKit();
+  const accNames = (band) => kit.suggestFor('Clothing', band, 'hiking', 'recommended', 'day', {})
+    .filter((row) => row.layer === 'acc').map((row) => row.name);
+  const at58 = accNames('range5_8');
+  assert.ok(at58.indexOf('Warm Beanie') !== -1,
+    'the head role is recommended at 5–8 °C (got ' + JSON.stringify(at58) + ')');
+  assert.ok(at58.indexOf('Buff / Neck Gaiter') !== -1,
+    'and the neck role beside it (got ' + JSON.stringify(at58) + ')');
+  assert.equal(accNames('range8_12').indexOf('Warm Beanie'), -1,
+    '9–12 °C keeps the neck answer and drops the beanie — the ask covers 5–8, not 8–12');
+
+  // The projection the optimizer and the pack both read keeps one row per ROLE:
+  // with the taxonomy bridge, Head and Neck are two roles and both survive.
+  const txSource = fs.readFileSync(path.join(__dirname, 'GearTaxonomy.mjs'), 'utf8')
+    .replace(/^\s*export\s+[^;]+;\s*$/gm, '');
+  const txWindow = { window: null, console };
+  txWindow.window = txWindow;
+  const txSandbox = { window: txWindow, console };
+  vm.createContext(txSandbox);
+  vm.runInContext(txSource, txSandbox, { filename: 'GearTaxonomy.mjs' });
+  const bridged = loadKit({ GearTaxonomy: txWindow.GearTaxonomy });
+  const picked = bridged.selectStrategyItems({
+    mode: 'recommended', tempKey: 'range5_8', activity: 'hiking', shape: 'day',
+    closetItems: bridged.suggestFor('Clothing', 'range5_8', 'hiking', 'recommended', 'day', {}),
+  }).filter((row) => row.layer === 'acc').map((row) => row.name).sort();
+  assert.equal(JSON.stringify(picked), JSON.stringify(['Buff / Neck Gaiter', 'Warm Beanie']),
+    'the one-per-role projection keeps BOTH accessories (got ' + JSON.stringify(picked) + ')');
+  console.log('GearKit.tests.js → 5–8 °C recommends a head AND a neck item, and the projection keeps both');
+})();

@@ -5486,7 +5486,11 @@ async function runTests() {
     press('ultralight');
     const ulKeys = Object.keys(checklist());
     t.assert(ulKeys.length > 0, 'the second press wrote its own list');
-    const leftOver = recKeys.filter((k) => !ulKeys.some((u) => norm(u) === norm(k)));
+    // The checklist is the NEW list only: a row still on it that the ultralight
+    // list does not name is a row the first press left behind.
+    const ulNames = (sb.sandbox._gpStrategyRows('ultralight').names || []).map(norm);
+    const leftOver = ulKeys.filter((k) => !sb.sandbox.gearPackIsPlanRow(k)
+      && ulNames.indexOf(norm(k)) === -1);
     t.assert(leftOver.length === 0,
       'the second list takes the first list\'s rows away (left: ' + JSON.stringify(leftOver)
         + '; checklist: ' + JSON.stringify(ulKeys) + ')');
@@ -5809,7 +5813,10 @@ async function runTests() {
     vm.runInContext(stripEsm(mjsSrc), sbReset.sandbox);
     const slotReset = buildMockSlot();
     sbReset.sandbox.window.mountGearPackWidget(slotReset);
-    const drawnRecs = (html) => (String(html).match(/data-gp-missing="/g) || []).length;
+    // "Drawn again" is a ROW on the card (the list wrote it), not a gap: a
+    // recommendation the press names is drawn from the list, and a missing
+    // marker for the same name would be the duplicate the card must not show.
+    const drawnRecs = (html) => (String(html).match(/data-gp-item="/g) || []).length;
     const beforeRecs = drawnRecs(slotReset._innerHTML);
     slotReset._card.fire('click', {
       stopPropagation() {}, preventDefault() {},
@@ -5951,9 +5958,11 @@ async function runTests() {
 
     // THE LEFTOVER FROM THE BUILD THAT WROTE TWO: an unpacked catalogue row
     // whose slot the list answers is not a second opinion, it is a stray.
+    // The gloves slot's OTHER catalogue row: the list names Warm Gloves at this
+    // band, so the leftover is its colder twin.
     const sbs = buildSandbox({
       storage: {
-        'td_gear_checklist': JSON.stringify({ 'Warm Gloves': false }),
+        'td_gear_checklist': JSON.stringify({ 'Thermal Gloves / Wind Mitts': false }),
         'td_shell_designer_draft': JSON.stringify({
           origin: 'Sierra', tempLow: 3, tempHigh: 4, activity: 'running', nights: 0,
         }),
@@ -5969,7 +5978,7 @@ async function runTests() {
     });
     const mapS = JSON.parse(sbs.storage['td_gear_checklist'] || '{}');
     t.assert(Object.keys(mapS).length > 0, 'the press still writes its list');
-    t.assert(!Object.prototype.hasOwnProperty.call(mapS, 'Warm Gloves'),
+    t.assert(!Object.prototype.hasOwnProperty.call(mapS, 'Thermal Gloves / Wind Mitts'),
       'an unpacked catalogue twin in an answered slot is removed (got '
         + JSON.stringify(Object.keys(mapS)) + ')');
 
@@ -23748,6 +23757,51 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const picks = JSON.parse(STORAGE['td_gear_pack_picks'] || '{}');
     t.assert(picks[list.names[0].toLowerCase().replace(/[^a-z0-9]/g, '')] !== undefined,
       'and every row is a pick, exactly as an Autofill press records it');
+  });
+
+  await tester.group('a 5–8 °C trip recommends head AND neck gear (2026-12-02)', (t) => {
+    // User direction 2026-12-02: "in recommendation mode (gear optimizer and
+    // gear engine) should recommend neck and head gear items for under 5-8º
+    // degrees (including that range too)". The beanie's catalogue rating stopped
+    // at 2–5, so 5–8 answered the neck only — an empty Head column on the band
+    // that asks for a light hat.
+    const STORAGE = {
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', tempLow: 6, tempHigh: 7, activity: 'hiking', nights: 0 }),
+      'td_weather_current': JSON.stringify({ temp: 6, feels_like: 6, weather: [{ main: 'Clear' }], wind: { speed: 3 }, rain: { '1h': 0 } }),
+      'td_weather_forecast': JSON.stringify({ daily: [{ dt: 1760000000, temp: { min: 6, max: 7 } }], hourly: [] }),
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+    };
+    const mount = () => {
+      const sb = buildSandbox({ gear: [], storage: STORAGE });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return { sb: sb, slot: slot, html: String(slot._innerHTML) };
+    };
+    const first = mount();
+    const rows5 = first.sb.sandbox._gpStrategyRows('recommended');
+    t.assert(first.html.indexOf('data-gp-missing="Warm Beanie"') !== -1,
+      'the head role is recommended at 5–8 °C');
+    t.assert(first.html.indexOf('data-gp-missing="Buff / Neck Gaiter"') !== -1,
+      'and the neck role is recommended beside it');
+
+    first.slot._card.fire('click', {
+      target: { closest: (sel) => (sel === '[data-gp-af-apply]' ? { getAttribute: () => 'recommended' } : null) },
+      stopPropagation() {},
+    });
+    const written = Object.keys(JSON.parse(STORAGE['td_gear_checklist'] || '{}'));
+    t.assert(written.indexOf('Warm Beanie') !== -1, 'the press writes the head row');
+    t.assert(written.indexOf('Buff / Neck Gaiter') !== -1,
+      'and the neck row — one does not stand in for the other');
+
+    const after = mount();
+    t.assert(after.html.indexOf('data-gp-item="Warm Beanie"') !== -1,
+      'the beanie is drawn after the press');
+    t.assert(after.html.indexOf('data-gp-item="Buff / Neck Gaiter"') !== -1,
+      'and so is the buff');
+    t.assert(after.html.indexOf('data-gp-missing="Buff / Neck Gaiter"') === -1,
+      'the neck is not ALSO left as a gap beside its own applied row');
   });
 
   await tester.group('the autofill sheet previews the rows it will add — developers only (2026-12-02)', (t) => {

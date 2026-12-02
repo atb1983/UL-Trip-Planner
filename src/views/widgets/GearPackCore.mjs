@@ -5398,8 +5398,15 @@ function _scanTripTemps(dayArr, draft) {
     // The caller that only has a mode (the Autofill press) reads the same
     // conditions the sheet it was pressed in read — a pick made from a null
     // forecast would be a different list from the one the button counted.
-    if (!wxCtx) { try { wxCtx = _getWeather(); } catch (_) {} }
     if (!draft) { try { draft = _readDraft(); } catch (_) {} }
+    // …AND THE WEATHER IS RESOLVED WITH THAT DRAFT. `_getWeather()` alone
+    // returned a context whose `tripTempKnown` is false (the trip's design
+    // temps live on the draft), so `_tripPlan` fell back to its default band:
+    // a 6 °C trip's press planned the 12–15 °C list — Sun Hoody and Sun Hat —
+    // while the card's gap scan, which does pass the draft, asked for the
+    // beanie and the buff (user direction 2026-12-02: head and neck gear
+    // through 5–8 °C).
+    if (!wxCtx) { try { wxCtx = _getWeather(draft); } catch (_) { try { wxCtx = _getWeather(); } catch (_) {} } }
     var plan = _tripPlan(wxCtx, draft, mode);
     if (!plan || !plan.categories) return null;
     var cats = plan.categories;
@@ -5429,6 +5436,14 @@ function _scanTripTemps(dayArr, draft) {
         var nm = String(s.name || '');
         if (!nm) continue;
         var lk = k + '::' + (s.layer || nm);
+        // HEAD AND NECK ARE SEPARATE GROUPS, not one `acc` bucket: the pick is
+        // made PER GROUP, so a shared bucket chose one accessory and dropped the
+        // other — a 5–8 °C trip got the beanie and no buff (user direction
+        // 2026-12-02, which asks for both).
+        if (s.layer === 'acc') {
+          var lSub = _accessorySubForName(s);
+          if (lSub) lk += ':' + lSub;
+        }
         if (!byLayer[lk]) { byLayer[lk] = []; layerOrder.push(lk); layerCat[lk] = k; }
         byLayer[lk].push(s);
       }
@@ -5474,6 +5489,18 @@ function _scanTripTemps(dayArr, draft) {
       if (!pnm || seen[pnm]) continue;
       var pLayerCls = ((SUG_LAYER_MAP[pick.layer] || {}).cls) || '';
       var pSlot = pLayerCls || (String(layerCat[layerKey] || '') + '::' + String(pick.layer || ''));
+      // HEAD AND NECK ARE TWO ROLES, not one `acc` slot. The pack files them
+      // under Clothing › Head and Clothing › Neck, and the catalogue names one
+      // item for each at the cold bands — so a single slot answered the layer
+      // once and dropped the other row: a 5–8 °C trip listed the beanie with no
+      // buff beside it, while the gap scan drew both (user direction
+      // 2026-12-02: "recommend neck and head gear items for under 5-8º degrees
+      // (including that range too)"). The slot is the SECTION when the row names
+      // one, exactly as `selectStrategyItems` already keys accessories.
+      if (pLayerCls === 'acc' || pLayerCls === 'accessory') {
+        var pAccSub = _accessorySubForName(pick);
+        if (pAccSub) pSlot = pLayerCls + ':' + pAccSub;
+      }
       if (seenSlot[pSlot]) continue;
       // …AND THE ANSWER IS THE SIMULATOR'S: the user's own item for this slot
       // — in band first, then the simulator's off-activity reuse for a required
@@ -11578,9 +11605,19 @@ function _scanTripTemps(dayArr, draft) {
             lLayerCls = String((lLayerObj && lLayerObj.cls) || '');
           } catch (_) { lLayerCls = ''; }
         }
-        if (lLayerCls) {
-          if (lUsedLayers[lLayerCls]) continue;   // this slot is already answered
-          lUsedLayers[lLayerCls] = true;
+        // THE SLOT IS THE HEAD/NECK SECTION for accessories: the engine has one
+        // `acc` layer, but a beanie and a buff answer different roles and both
+        // are in a 5–8 °C list. Keying on the raw layer wrote the first one and
+        // silently skipped the other (user direction 2026-12-02).
+        var lSlotKey = lLayerCls;
+        if (lLayerCls === 'acc' || lLayerCls === 'accessory') {
+          var lAccSub = '';
+          try { lAccSub = _accessorySubForName({ _name: lName, name: lName }) || ''; } catch (_) { lAccSub = ''; }
+          if (lAccSub) lSlotKey = lLayerCls + ':' + lAccSub;
+        }
+        if (lSlotKey) {
+          if (lUsedLayers[lSlotKey]) continue;   // this slot is already answered
+          lUsedLayers[lSlotKey] = true;
         }
         // A ROW THAT IS ALREADY ON THE LIST IS NOT TOUCHED — not its tick, not
         // its weight, not its Counts-As. The press adds what is missing and
@@ -11763,4 +11800,4 @@ try {
   }
 } catch (_) { /* no window — ESM consumers import _tripShapeFacts directly */ }
 export { packCapacityL, gearPackIsSimulatorSurface, gearPackStorageKey, _catRank, _checklistSubRank, _esc, _safeUrl, onPackListChanged, gearPackListGeneration, _itemVisual, _derivedHydrationGlyph, _tagChips, _fmtWt, _detailPopover, gearTriggerBadges, gearTriggerBadgesHtml, _fcHexToRgba, _gradeTempColor, _readDraft, _recTier, _tripShapeFacts, _tripShape, _gearMode, _setGearMode, _strategyModeDelta, _strategyModeWeights, _parseGrams, _readConfirmState, _persistConfirm, _writeChecklist, _readHydrationPackMode, _writeHydrationPackMode,    gearPackPlanSyncState,
-    gearPackVisibleRecommendations, gearPackOnePerSub, gearPackChecklistProgress, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackRowFit, gearPackPickTier, _getPackPicks, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };
+    gearPackVisibleRecommendations, gearPackOnePerSub, _accessorySubForName, gearPackChecklistProgress, gearPackChecklistSignature, gearPackChecklistUniverseSet, gearPackPublishedExtraRows, gearPackPackedExtraRows, _isBackpackItem, _catOrder, _checklistPresentSet, _gearPackFrozen, _invalidateGearConfirmation, _isPluginEnabled, _hasCompanionPet, _isOvernightTrip, _isQuickTrip, _isCookHydrationPluginEnabled, _isCategoryAllowed, _normGearName, _planBaseKeyOf, _usedKeyMap, _usedKeyValue, _checklistKeyFor, _recChecklistName, _getGearItems, _packedKeySet, _packedKeyHas, _getGhostPacked, _setGhostPacked, _ghostWeight, gearRowWeight, _clearGhostPacked, _clearTripScopedPackState, _resetTripPack, _getWeightOverrides, _setWeightOverrides, GP_SNAPSHOT_KEY, _readPackSnapshot, _writePackSnapshot, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _closetByName, _bestAltForLayer, _packedNameSet, _capturePackSnapshot, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackSurfaceDriftToasts, _getPackedState, _getUsedState, _setUsedState, _toggleUsedState, _setWornState, _countsAs, _setCountsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, gearPackChecklistMutation, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, gearPackDropOutOfShapePlanRows, gearPackPackedKeySet, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackHydrationKeyForName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackSimulatedRow, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackRowFit, gearPackPickTier, _getPackPicks, strategyPickRows, gearPackLighterSwaps, gearResolvedWeight, _getWeather, _tagItem, THUMBS, _thumb, LAYERS, _layer, WORN_LAYER_CLS, _typicalWeight, _satisfiesLayer, _isAnyTempSleepAccessory, _tax, _gk, GP_LAYER_SUB, LAYER_CLS_SUB, _rowSub, _roleCaption, _subDisplayLabel, _suggestForName, _tripActivityKey, _getWornState, _catKey, _CATEGORY_TYPE_MAP, _catOfItem, _statedCategory, _catalogCategory, _insertAtCategoryStart, _insertAtCategorySub, _catLabel, _catIcon, _catColor, _subCaption, _wtType, _forecastSummary, _fcTempBand, _activityPill, _triggerStrip, _nightsTxt, SUG_LAYER_MAP, _kitRecReason, _detectMissingMandatory, _weatherDemoBadge, _weatherContext, _mustReason, _itemTempKeys, _tempRangeLabel, _getOwnedClosetItems, _getAllClosetItems, _isCarryItem, _gradeRainColor, _gradeWindColor, _gradeStyle, _mergeGhostRows, _ghostRow, _setRenderedExtraRows, _setRenderedSubjectRows, gearPackDrawnSubjectRows, gearPackDrawnSubjectSet, _ghostPayload, _ghostSub, _ghostCategory, _ghostWeightType, gearTagLowUtilization, _readGearPackTemplate, _writeGearPackTemplate, _templateNamesFromChecklist, _readGearPackTemplateAutoload, _writeGearPackTemplateAutoload, _applyGearPackTemplate, gearItemNote, gearSetItemNote, gearPackRecommendationLock, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackRememberRecommendationInputs };

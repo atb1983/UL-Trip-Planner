@@ -1463,7 +1463,7 @@ candidate for removal once the condition it guards disappears:
 | 2 | `_gpDropOnList` | a gap row whose name is already on the checklist | drew the same slot twice: an applied row plus its ✨ twin (2026-12-01) | when rows carry an identity the renderer can compare instead of names |
 | 3 | `gearPackVisibleRecommendations` | all of them while the pack is CONFIRMED | a signed-off pack must not gain ✨ rows after a forecast refresh (2026-11-23) | when confirmation stops being a snapshot of the conditions |
 | 4 | `_gpRecScope` | rows the closet cannot answer, when "Recommend gear outside my closet" is OFF | the user's own preference (2026-12-01) | never — it is a setting |
-| 5 | `selectStrategyItems` projection (`_missingPicks`) | every candidate but one per category+layer | the simulator's own pick policy (§7, §8) | never — that is one source of truth |
+| 5 | `selectStrategyItems` projection (`_missingPicks`) | every candidate but one per category+layer (per category+layer+**filing sub** for accessories — see below) | the simulator's own pick policy (§7, §8) | never — that is one source of truth |
 | 6 | `gearPackOnePerSub` | a second row for a rendered subcategory section | duplicated subcategory rows (2026-12-01) | when a section can carry an explicit "recommended alternative" row |
 | 7 | `_gpDropExcluded` | rows the user ✕'d, while the basis matches | "allow me to remove recommendations" (2026-11-30) | never — a user statement, now basis-scoped (§16.2a) |
 
@@ -1500,6 +1500,28 @@ trip holds drops the catalogue gap for that role. That is what stops the scan's
 the press wrote counts: a user's own closet row on the checklist never silences
 a gap, because that row may not meet this trip's rating and the gap is exactly
 that warning.
+
+**Head and neck are two roles, and both are answered at 5–8 °C.** The engine has
+one `acc` layer, but the taxonomy files it under two subs (Head, Neck) and the
+pack and the optimizer both draw two columns. Grouping the layer once therefore
+answered "accessories" with one item and left the other column empty, and the
+beanie's catalogue rating stopped at 2–5 °C, so a 5–8 °C trip got a buff and no
+hat. Both were fixed at the owner (user direction 2026-12-02: "in recommendation
+mode (gear optimizer and gear engine) should recommend neck and head gear items
+for under 5-8º degrees (including that range too)"): `Warm Beanie` / `Cycling
+Beanie` now rate `range5_8`, and every projection groups `acc` by the taxonomy's
+`accessorySubForName` (`selectStrategyItems`, `strategyPickRows`, the pack's
+`listApply` slot guard and its held-role key). 9–12 °C keeps the neck answer and
+drops the beanie — the ask is 5–8, not 8–12.
+
+**The press reads the weather WITH the trip.** The sheet is drawn from
+`_getWeather(draft)`, but the press's `strategyPickRows` read `_getWeather()` with
+no draft — and a weather context without the draft has `tripTempKnown === false`,
+so `_tripPlan` fell back to its default band. A 6 °C trip's press planned the
+default 12–15 °C list (Sun Hoody, Sun Hat) while the card's gap scan, which does
+pass the draft, asked for the beanie and the buff. `strategyPickRows` now reads
+the draft first and resolves the weather with it, so the list the button counted
+is the list it writes.
 
 **The marks state two independent facts.** ✨ means the AUTOFILL wrote the row
 (the pick record, `td_gear_pack_picks`, or the ghost's `list` marker); the

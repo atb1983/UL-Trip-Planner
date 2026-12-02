@@ -3110,6 +3110,25 @@ function pickLayerItem(items, mode, opts) {
   }, null);
 }
 
+// The accessory role's FILING SUB (Head / Neck). The engine has ONE `acc` layer
+// for "what you put on your head and neck", but a beanie and a buff are two
+// ANSWERS, not two candidates for one answer — the taxonomy owns that split
+// (`accessorySubForName`), and a projection that groups them together selects
+// one and leaves the other column empty (user direction 2026-12-02: recommend
+// head AND neck gear through 5–8 °C, that band included). Read through the
+// sanctioned taxonomy bridge; with no bridge (a node harness) the layer keeps
+// its single-group meaning.
+function accessoryFilingSub(row) {
+  var nm = String((row && (row.name || row.item || row._name)) || '').trim();
+  if (!nm) return '';
+  var root = (typeof window !== 'undefined' && window) || (typeof globalThis !== 'undefined' ? globalThis : null);
+  var gt = root && root.GearTaxonomy;
+  if (gt && typeof gt.accessorySubForName === 'function') {
+    try { return String(gt.accessorySubForName(nm) || ''); } catch (_) { return ''; }
+  }
+  return '';
+}
+
 function selectStrategyItems(opts) {
   opts = opts || {};
   var mode = String(opts.mode || 'recommended').toLowerCase().trim();
@@ -3141,6 +3160,13 @@ function selectStrategyItems(opts) {
     // for legacy non-canonical categories: Footwear and Backpack can both
     // map to a carry-like role but must remain independently selectable.
     var groupKey = catKey + '::' + layer;
+    // …and the accessory role's HEAD and NECK filings are two roles too: a
+    // beanie and a buff answer different body parts, so the one-per-role
+    // cardinality below must admit one of EACH.
+    if (layer === 'acc') {
+      var filingSub = (item && item.filingSub) || accessoryFilingSub(item);
+      if (filingSub) groupKey += ':' + filingSub;
+    }
     if (!groups[groupKey]) {
       groups[groupKey] = { catKey: catKey, layer: layer, items: [] };
       order.push(groupKey);
@@ -3537,7 +3563,12 @@ var SUGGEST = {
     // empty on exactly the bands that ask for it (user report 2026-11-25:
     // "some neck items could be recommend if those cold temperatures").
     { name: 'Buff / Neck Gaiter',   icon: '🧣', layer: 'acc',    wt: '35 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['walk', 'hiking', 'running'] },
-    { name: 'Warm Beanie',          icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['walk', 'hiking', 'running'], recommended: true },
+    // HEAD COVER IS ALSO A 5–8 °C ANSWER (user direction 2026-12-02: "recommend
+    // neck and head gear items for under 5-8º degrees (including that range
+    // too)"). Stopping at 2–5 left the required `acc` role with only the buff
+    // at 5–8: the neck was answered and the head was not, so the optimizer's
+    // Head column read empty on exactly the band that asks for a light beanie.
+    { name: 'Warm Beanie',          icon: '🧢', layer: 'acc',    wt: '45 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['walk', 'hiking', 'running'], recommended: true },
     // A run's sun answer is a visor, not a wide-brim hat: a brim flaps on foot
     // and a cap is what the sport actually wears. Same layer, same requirement,
     // the sport's own row.
@@ -3550,7 +3581,7 @@ var SUGGEST = {
     // scenarios (the parity sweep could not see it — it runs ONE activity; see
     // `activityCoverageHoles` in scripts/audit-gear-parity.mjs, which is why
     // that sweep exists).
-    { name: 'Cycling Beanie',       icon: '🧢', layer: 'acc',    wt: '35 g',  temp: ['lt0', 'range0_2', 'range2_5'], act: ['cycling'] },
+    { name: 'Cycling Beanie',       icon: '🧢', layer: 'acc',    wt: '35 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['cycling'] },
     { name: 'Cycling Buff',         icon: '🧣', layer: 'acc',    wt: '32 g',  temp: ['range2_5', 'range5_8', 'range8_12'], act: ['cycling'] },
     { name: 'Camp Booties',         icon: '🧦', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] },
     // Eye protection for high-UV days — offered only when the forecast STATES
