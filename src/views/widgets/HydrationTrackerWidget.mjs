@@ -211,14 +211,27 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // needs what is NEXT, what is LEFT, and when to restock (user request
     // 2026-11-25). Same data owners as the timeline and the On-trail dialog.
     + '.ht-trail{display:flex;flex-direction:column;gap:9px}'
-    + '.ht-trail-left{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;font-weight:750;color:var(--text-secondary,#94a3b8);line-height:1.4}'
-    + '.ht-trail-left b{font-family:Sora,sans-serif;font-variant-numeric:tabular-nums;color:var(--text-primary,#f8fafc);font-weight:850}'
+    // THE SUPPLY METER (user request 2026-12-02): the card used to state "what
+    // is left" in a line beside the advice and send the walker to a separate
+    // planner for the portion. The bar IS the pack — the track is what is
+    // carried, the fill is what is left, the hatched slice is the part the press
+    // would take — so the question and its supply are one object.
+    + '.ht-next-meter{display:block;margin:4px 0 1px}'
+    + '.ht-meter{position:relative;display:block;height:7px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.10);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}'
+    + '.ht-meter-fill{position:absolute;top:0;bottom:0;left:0;border-radius:inherit;background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(34,211,238,.95));transition:width .25s ease}'
+    + '.ht-next--food .ht-meter-fill{background:linear-gradient(90deg,rgba(245,158,11,.9),rgba(251,191,36,.95))}'
+    + '.ht-meter-ask{position:absolute;top:0;bottom:0;border-radius:inherit;background:repeating-linear-gradient(135deg,rgba(248,250,252,.92) 0 3px,rgba(248,250,252,.35) 3px 6px)}'
+    + '.ht-meter--low .ht-meter-fill{background:linear-gradient(90deg,rgba(248,113,113,.9),rgba(252,165,165,.95))}'
+    + '.ht-meter-cap{display:flex;justify-content:space-between;gap:8px;font-size:9.5px;font-weight:750;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums}'
+    + '.ht-next-low{display:block;margin-top:3px;font-size:9.5px;font-weight:800;line-height:1.35;color:#fca5a5}'
+    + '.ht-next-low--stop{color:#fcd34d}'
+    + '@media (prefers-reduced-motion:reduce){.ht-meter-fill{transition:none}}'
     + '.ht-next-stack{display:flex;flex-direction:column;gap:8px}'
     + '.ht-next{display:flex;align-items:stretch;gap:6px;border-radius:12px;border:1px solid rgba(6,182,212,.32);background:linear-gradient(135deg,rgba(6,182,212,.14),rgba(15,23,42,.35));overflow:hidden}'
     + '.ht-next--food{border-color:rgba(245,158,11,.32);background:linear-gradient(135deg,rgba(245,158,11,.13),rgba(15,23,42,.35))}'
     + '.ht-next-main{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;min-height:56px;padding:9px 11px;margin:0;border:0;background:none;color:var(--text-primary,#f8fafc);font-family:inherit;text-align:left;cursor:pointer}'
     + '.ht-next-main:hover{background:rgba(255,255,255,.05)}'
-    + '.ht-next-main:focus-visible,.ht-next-steps:focus-visible,.ht-trail-more:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}'
+    + '.ht-next-main:focus-visible,.ht-next-steps:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}'
     + '.ht-next-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:9px;background:rgba(6,182,212,.18);font-size:15px;line-height:1}'
     + '.ht-next--food .ht-next-ico{background:rgba(245,158,11,.18)}'
     + '.ht-next-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}'
@@ -229,8 +242,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-next--food .ht-next-act{background:rgba(245,158,11,.2);color:#fde68a}'
     + '.ht-next-steps{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;min-width:44px;min-height:44px;margin:0 6px 0 0;align-self:center;padding:4px 8px;border-radius:9px;border:1px solid rgba(251,146,60,.32);background:rgba(251,146,60,.1);color:#fdba74;font:800 9px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
     + '.ht-next-steps:hover{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.55)}'
-    + '.ht-trail-more{align-self:flex-start;min-height:30px;padding:4px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.03);color:var(--accent,#06b6d4);font:800 9.5px/1.3 Inter,system-ui,sans-serif;cursor:pointer}'
-    + '.ht-trail-more:hover{background:rgba(56,189,248,.1);border-color:rgba(56,189,248,.35)}'
+
     + '@media (max-width:360px){.ht-next-steps-txt{display:none}}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
@@ -997,7 +1009,80 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     return '';
   }
 
-  function _nextAdviceCardHtml(kind, row) {
+  /** The litres an advice title asks for ("Drink 400 ml …"), or 0. Both units a
+   *  plan writes are read; a title that states none gets no asked slice. */
+  function _askedLitres(title) {
+    var s = String(title || '');
+    var ml = s.match(/(\d+(?:[.,]\d+)?)\s*ml\b/i);
+    if (ml) return (parseFloat(String(ml[1]).replace(',', '.')) || 0) / 1000;
+    var l = s.match(/(\d+(?:[.,]\d+)?)\s*l\b/i);
+    if (l) return parseFloat(String(l[1]).replace(',', '.')) || 0;
+    return 0;
+  }
+
+  /**
+   * THE SUPPLY METER: the track is what the pack carries, the fill is what is
+   * left, and the hatched slice is the part the press would take. It replaces the
+   * standalone "what is left" line — the question and its supply are one object
+   * (user request 2026-12-02). Purely visual: the figures ride the caption and
+   * the button's own accessible name, so nothing is colour-only.
+   */
+  function _supplyMeterHtml(left, total, ask, low) {
+    if (!(Number(total) > 0)) return '';
+    var t = Number(total);
+    var l = Math.max(0, Number(left) || 0);
+    var a = Math.max(0, Math.min(Number(ask) || 0, l));
+    var pct = Math.max(0, Math.min(100, (l / t) * 100));
+    var askPct = Math.max(0, Math.min(pct, (a / t) * 100));
+    return '<span class="ht-next-meter" aria-hidden="true">'
+      + '<span class="ht-meter' + (low ? ' ht-meter--low' : '') + '">'
+        + '<span class="ht-meter-fill" style="width:' + pct.toFixed(1) + '%"></span>'
+        + (askPct > 0
+          ? '<span class="ht-meter-ask" style="left:' + (pct - askPct).toFixed(1) + '%;width:' + askPct.toFixed(1) + '%"></span>'
+          : '')
+      + '</span>'
+    + '</span>';
+  }
+
+  /** The next tagged resupply stop AFTER the stop the walker is standing at, by
+   *  name, or '' when the plan tags none. The store resolves the route and the
+   *  stops; this only chooses the one ahead. */
+  function _nextResupplyLabel() {
+    try {
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      if (!WC || typeof WC.resupplyPlanFor !== 'function') return '';
+      var plan = WC.resupplyPlanFor(readTripDraft());
+      var stops = (plan && plan.stops) || [];
+      if (!stops.length) return '';
+      var cur = 0;
+      try {
+        var cks = (window.localStorage && typeof WC.loadCheckins === 'function')
+          ? (WC.loadCheckins(window.localStorage, plan.routeKey) || []) : [];
+        var curWp = (typeof WC.currentWaypoint === 'function') ? WC.currentWaypoint(plan.waypoints, cks) : null;
+        var at = (curWp && Array.isArray(plan.waypoints)) ? plan.waypoints.indexOf(curWp) : -1;
+        if (at > 0) cur = at;
+      } catch (_) { cur = 0; }
+      for (var i = 0; i < stops.length; i++) {
+        if (Number(stops[i].index) > cur) return String(stops[i].label || '');
+      }
+    } catch (_) { /* no route → no claim */ }
+    return '';
+  }
+
+  /** The line a running-low card states: the resupply that will fix it, or the
+   *  honest admission that none is tagged (the route card owns the tagging). */
+  function _lowLineHtml(low, resupplyName) {
+    if (!low) return '';
+    if (resupplyName) {
+      return '<span class="ht-next-low ht-next-low--stop">'
+        + _esc(_t('widget.hydration.lowResupply', 'Running low · resupply at {stop}')
+          .replace('{stop}', resupplyName)) + '</span>';
+    }
+    return '<span class="ht-next-low">'
+      + _esc(_t('widget.hydration.lowNoResupply', 'Running low · tag a resupply stop on the route')) + '</span>';
+  }
+
+  function _nextAdviceCardHtml(kind, row, s, resupplyName) {
     var isWater = kind === 'water';
     var title = _adviceTitle(row);
     var when = _adviceWhen(row);
@@ -1007,6 +1092,45 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var aria = _t(isWater ? 'widget.hydration.onTrailNextWaterAria' : 'widget.hydration.onTrailNextFoodAria',
       'Log {what} as taken').replace('{what}', title);
     var stepsTxt = _t('widget.hydration.onTrailStepsShort', 'Steps');
+    // ── The supply, in the card that asks for it ───────────────────────
+    var meter = '';
+    var capLeft = '';
+    var capRight = '';
+    var low = false;
+    if (isWater) {
+      var carry = Number(s && s.waterCarryL) || 0;
+      var leftL = Number(s && s.waterLeftL) || 0;
+      var ask = _askedLitres(title);
+      low = carry > 0 && (leftL / carry) <= 0.25;
+      meter = _supplyMeterHtml(leftL, carry, ask, low);
+      capLeft = _t('widget.hydration.meterWaterLeft', '{left} of {total} left')
+        .replace('{left}', _volumeText(leftL)).replace('{total}', _volumeText(carry));
+      capRight = ask > 0
+        ? _t('widget.hydration.meterAsk', '{n} next').replace('{n}', _volumeText(ask)) : '';
+    } else {
+      var mealsTotal = Number(s && s.mealsTotal) || 0;
+      var mealsLeft = Number(s && s.mealsLeft) || 0;
+      low = mealsTotal > 0 && mealsLeft === 0;
+      meter = _supplyMeterHtml(mealsLeft, mealsTotal, 1, low);
+      capLeft = _t('widget.hydration.meterMeals', '{n} of {total} meals left')
+        .replace('{n}', String(mealsLeft)).replace('{total}', String(mealsTotal));
+      // The energy the old left-hand line stated ("1.300 kcal left") rides here
+      // now: it is the food card's own figure, so it belongs in its caption.
+      var kcalTotal = Number(s && s.kcalTotal) || 0;
+      if (kcalTotal > 0) {
+        var kcalLeft = Math.max(0, Math.round(kcalTotal - (Number(s && s.kcalLogged) || 0)));
+        capRight = _t('widget.hydration.meterKcal', '{n} kcal left')
+          .replace('{n}', kcalLeft.toLocaleString());
+      }
+    }
+    var caption = (capLeft || capRight)
+      ? '<span class="ht-meter-cap">'
+          + '<span>' + _esc(capLeft) + '</span>'
+          + (capRight ? '<span>' + _esc(capRight) + '</span>' : '')
+        + '</span>'
+      : '';
+    // The button's own name carries the supply too: a bar is not read aloud.
+    if (capLeft) aria += ' \u00b7 ' + capLeft;
     var out = '<div class="ht-next ht-next--' + kind + '">'
       + '<button type="button" class="ht-next-main" data-ht-next="' + kind + '"'
         + ' data-ht-next-group="' + (isWater ? 'water' : 'meals') + '"'
@@ -1016,6 +1140,9 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           + '<span class="ht-next-kicker">' + _esc(kicker) + '</span>'
           + '<span class="ht-next-title">' + _esc(title) + '</span>'
           + (when ? '<span class="ht-next-sub">' + _esc(when) + '</span>' : '')
+          + meter
+          + caption
+          + _lowLineHtml(low, resupplyName)
         + '</span>'
         + '<span class="ht-next-act">' + _esc(_t('widget.hydration.onTrailLog', 'Log')) + '</span>'
       + '</button>'
@@ -1031,51 +1158,24 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     return out;
   }
 
-  function _onTrailRemainingHtml(nData) {
-    var s = null;
-    try { s = (typeof onTrailCardSummary === 'function') ? onTrailCardSummary() : null; } catch (_) { s = null; }
-    if (!s) return '';
-    var parts = [];
-    if (Number(s.waterCarryL) > 0) {
-      parts.push(_t('widget.hydration.onTrailWaterLeft', '{n} water left')
-        .replace('{n}', _volumeText(s.waterLeftL)));
-    }
-    // WHAT IS STILL EATABLE, in energy (user request 2026-12-02: on trail, "it
-    // would be nice to know what is the available water and kcals and it is
-    // updated when we log or resupply"). The plan's own total minus what today's
-    // log records as eaten — the same scenario figure and the same consumption
-    // store the rest of the card reads, so the line cannot disagree with them.
-    // Refilling and logging both fire `td:hnp-consumption-changed`, which
-    // re-mounts this card, so the number moves with the press.
-    var kcalTotal = Number(nData && nData.cals) || 0;
-    if (kcalTotal > 0) {
-      var kcalLeft = Math.max(0, Math.round(kcalTotal - (Number(s.kcalLogged) || 0)));
-      parts.push(_t('widget.hydration.onTrailKcalLeft', '{n} kcal left')
-        .replace('{n}', kcalLeft.toLocaleString()));
-    }
-    if (Number(s.mealsTotal) > 0) {
-      parts.push(_t('widget.hydration.onTrailMealsLeft', '{n} of {total} meals left')
-        .replace('{n}', String(s.mealsLeft)).replace('{total}', String(s.mealsTotal)));
-    }
-    if (!parts.length) return '';
-    return '<div class="ht-trail-left" role="status">' + _esc(parts.join(' · ')) + '</div>';
-  }
-
   function _onTrailHtml(nData) {
     var water = _nextAdvice('water');
     var food = _nextAdvice('food');
-    var moreAria = _t('widget.hydration.onTrailMoreAria', 'Open the full hydration planner');
+    var s = null;
+    try { s = (typeof onTrailCardSummary === 'function') ? onTrailCardSummary() : null; } catch (_) { s = null; }
+    // One resupply answer for both cards: it is one route and one next stop.
+    var resupplyName = (water || food) ? _nextResupplyLabel() : '';
+    // The cards ARE the log and the supply now, so the standalone "what is left"
+    // line, the "Plan & portions" pill and the day's log row are gone from this
+    // layout (user request 2026-12-02). The planner is still one press away on
+    // the widget's own expand control, and the full view still prints it.
     return '<div class="ht-trail">'
-      + _onTrailRemainingHtml(nData)
       + ((water || food)
         ? '<div class="ht-next-stack">'
-            + (water ? _nextAdviceCardHtml('water', water) : '')
-            + (food ? _nextAdviceCardHtml('food', food) : '')
+            + (water ? _nextAdviceCardHtml('water', water, s, resupplyName) : '')
+            + (food ? _nextAdviceCardHtml('food', food, s, resupplyName) : '')
           + '</div>'
         : '')
-      + '<button type="button" class="ht-trail-more" data-ht-trail-more="1"'
-        + ' aria-label="' + _esc(moreAria) + '" title="' + _esc(moreAria) + '">'
-        + _esc(_t('widget.hydration.onTrailMore', 'Plan & portions')) + '</button>'
       + '</div>';
   }
 
@@ -1096,13 +1196,6 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         if (e.preventDefault) e.preventDefault();
         if (e.stopPropagation) e.stopPropagation();
         try { openOnTrailDialog({ guide: meal }); } catch (_) { /* no dialog seam */ }
-        return;
-      }
-      var more = target.closest('[data-ht-trail-more]');
-      if (more) {
-        if (e.preventDefault) e.preventDefault();
-        if (e.stopPropagation) e.stopPropagation();
-        _openTrackerFullPanel();
         return;
       }
       var next = target.closest('[data-ht-next]');
@@ -1378,7 +1471,10 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // 2026-11-25). The log row and the resupply warning are shared by both.
     var onTrail = _inActiveTrip() && _tripHasStarted();
     var bodyHtml = onTrail
-      ? ('<div class="ht-body">' + _onTrailHtml(nData) + logRowHtml
+      // On trail the CARDS are the log: the day's log row that used to sit beside
+      // them repeated the press the water and food cards already offer (user
+      // request 2026-12-02). The plan's own resupply warning still follows.
+      ? ('<div class="ht-body">' + _onTrailHtml(nData)
           + _buildResupplyWarningHtml(scen) + '</div>')
       : '<div class="ht-body">'
       // ── THE TWO NUMBERS, AS PEERS ───────────────────────────────────────

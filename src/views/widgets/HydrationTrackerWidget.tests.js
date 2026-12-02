@@ -919,8 +919,8 @@ async function runTests() {
     loadWidget(sbPre.sandbox);
     const slotPre = buildMockSlot();
     sbPre.sandbox.window.mountHydrationTrackerWidget(slotPre, { draft: { activity: 'hike', durationDays: 1 } });
-    t.assert(slotPre._innerHTML.indexOf('data-ht-on-trail') === -1,
-      'no log row before the trip starts (got ' + slotPre._innerHTML.slice(0, 160) + ')');
+    t.assert(slotPre._innerHTML.indexOf('class="ht-trail"') === -1,
+      'no on-trail block before the trip starts (got ' + slotPre._innerHTML.slice(0, 160) + ')');
     const sbLive = buildSandbox({ storage: {
       'td_shell_mode': 'deployed',
       'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' }),
@@ -928,7 +928,7 @@ async function runTests() {
     loadWidget(sbLive.sandbox);
     const slotLive = buildMockSlot();
     sbLive.sandbox.window.mountHydrationTrackerWidget(slotLive, { draft: { activity: 'hike', durationDays: 1 } });
-    t.assert(slotLive._innerHTML.indexOf('data-ht-on-trail') !== -1,
+    t.assert(slotLive._innerHTML.indexOf('class="ht-trail"') !== -1,
       'and it appears once the trip is active');
     // The row asks when today's plan has nothing logged (user request
     // 2026-11-21: "mention something about, do you want to log something?").
@@ -973,21 +973,50 @@ async function runTests() {
     t.assert(/in \d+ min · /.test(html), 'and when each is due');
     t.assert(/data-ht-steps="Muesli, cold-soak"/.test(html),
       'a meal recommendation with a guide offers Steps');
-    t.assert(html.indexOf('data-ht-trail-more="1"') !== -1,
-      'and the full planner stays one press away');
-    t.assert(html.indexOf('data-ht-on-trail') !== -1, 'the log door is still there');
-    // User request 2026-12-02: on trail the card states what is LEFT in water
-    // AND kcals, and the number follows a log or a refill. The kcal figure is
+    // User request 2026-12-02: the advice cards carry the supply, so the loose
+    // "what is left" line, the "Plan & portions" pill and the day's log row are
+    // gone from this layout. The planner is still the widget's own expand
+    // control, and the card IS the log door.
+    t.assert(html.indexOf('data-ht-trail-more="1"') === -1 && html.indexOf('class="ht-trail-left"') === -1,
+      'the planner pill and the separate left line are gone (the cards own both)');
+    t.assert(/function _openTrackerFullPanel\(/.test(mjsSrc)
+      && /globalOpenWidgetFullPanel\(/.test(mjsSrc),
+      'while the full planner stays one press away on the widget chrome');
+    t.assert(html.indexOf('data-ht-on-trail') === -1
+      && html.indexOf('data-ht-next-group="water"') !== -1
+      && html.indexOf('data-ht-next-group="meals"') !== -1,
+      'the log door is the advice card itself, not a second row');
+    // The kcal figure the left line used to state rides the food card's caption:
     // the card's own scenario total minus the dialog's eaten energy — one
     // subtraction over two seams, never a second plan. (The sandbox strips the
     // dialog's import, so the runtime line is asserted by its source seam.)
-    t.assert(mjsSrc.indexOf("_t('widget.hydration.onTrailKcalLeft', '{n} kcal left')") !== -1,
-      'the on-trail line states the kcals left');
-    t.assert(/kcalTotal - \(Number\(s\.kcalLogged\) \|\| 0\)/.test(mjsSrc),
+    t.assert(mjsSrc.indexOf("_t('widget.hydration.meterKcal', '{n} kcal left')") !== -1,
+      'the food card states the kcals left in its caption');
+    t.assert(/kcalTotal - \(Number\(s && s\.kcalLogged\) \|\| 0\)/.test(mjsSrc),
       'subtracting what the consumption store records as eaten');
     t.assert(mjsSrc.indexOf('_onTrailHtml(nData)') !== -1
-      && mjsSrc.indexOf('_onTrailRemainingHtml(nData)') !== -1,
+      && mjsSrc.indexOf('_supplyMeterHtml(leftL, carry, ask, low)') !== -1,
       'from the scenario figure the card already shows (one kcal reading)');
+    // ── THE SUPPLY METER (user request 2026-12-02) ──
+    // The track is the carried supply, the fill is what is left and the hatched
+    // slice is the portion the press would take — the bar answers "this is your
+    // water, drink this part" without a planner trip.
+    t.assert(/function _supplyMeterHtml\(left, total, ask, low\)/.test(mjsSrc)
+      && /\.ht-meter-fill\{position:absolute/.test(mjsSrc)
+      && /\.ht-meter-ask\{position:absolute/.test(mjsSrc),
+      'each card draws a fill for what is left and an ask slice for the portion');
+    t.assert(/function _askedLitres\(title\)/.test(mjsSrc)
+      && /ml\b/.test(mjsSrc.slice(mjsSrc.indexOf('function _askedLitres'), mjsSrc.indexOf('function _askedLitres') + 400)),
+      'the asked portion is read from the advice wording ("Drink 400 ml")');
+    t.assert(html.indexOf('aria-label="Log Drink 400 ml and take a 10 min break as taken') !== -1,
+      'and the meter\u2019s figures ride the button\u2019s accessible name');
+    // Running low names the resupply that fixes it, from the user's own tagged
+    // stops (the store resolves the route; this only picks the one ahead).
+    t.assert(/function _nextResupplyLabel\(\)/.test(mjsSrc)
+      && /WC\.resupplyPlanFor\(readTripDraft\(\)\)/.test(mjsSrc)
+      && /widget\.hydration\.lowResupply/.test(mjsSrc)
+      && /widget\.hydration\.lowNoResupply/.test(mjsSrc),
+      'a low card names the next planned resupply, or says none is tagged');
     t.assert(mjsSrc.indexOf("document.addEventListener('td:hnp-consumption-changed'") !== -1,
       'and a log or a refill re-mounts the card, so the figure moves with the press');
 
