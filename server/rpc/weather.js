@@ -32,18 +32,55 @@ const WEATHER_METHODS = new Set([
   'getWeatherSources',
 ]);
 
-function createWeatherHandler({ getWeatherService, getWeatherNextProvider, logger = console }) {
+function createWeatherHandler({
+  getWeatherService,
+  getWeatherNextProvider,
+  getMockWeatherService,
+  isDeveloperUser,
+  logger = console,
+}) {
   if (typeof getWeatherService !== 'function') {
     throw new Error('createWeatherHandler requires getWeatherService().');
   }
 
-  function getCurrentWeather(locationInfo, mode, forceRefresh) {
+  /** Developer identity, from the account the session names. Only a boolean
+   *  leaves this resolver, and every failure reads as "not a developer". */
+  async function isDeveloper(userId) {
+    if (typeof isDeveloperUser !== 'function' || !userId) return false;
+    try { return (await isDeveloperUser(userId)) === true; } catch (_) { return false; }
+  }
+
+  /**
+   * Which service answers this call — and it is a DECISION, not a passthrough.
+   *
+   * `mock` is a DEVELOPER tool: the Weather settings panel offers it to dev
+   * accounts so a scenario (rain, −10 °C, wind…) can be rehearsed without a
+   * provider. Fails CLOSED in three ways — no resolver, no mock service, or a
+   * non-developer — because the value arrives from the browser: a non-dev must
+   * simply get the live forecast, never synthetic data reported as real.
+   */
+  async function resolveMock(mode, userId) {
+    if (mode !== 'mock') return { mode: mode || 'live', service: null };
+    if (!(await isDeveloper(userId))) return { mode: 'live', service: null };
+    let service = null;
+    try {
+      service = (typeof getMockWeatherService === 'function') ? getMockWeatherService() : null;
+    } catch (_) { service = null; }
+    return service ? { mode: 'mock', service } : { mode: 'live', service: null };
+  }
+
+  function getCurrentWeather(locationInfo, mode, forceRefresh, service) {
     try {
       const effectiveMode = mode || 'live';
       const refresh = forceRefresh === true;
-      const weatherService = getWeatherService();
+      const weatherService = service || getWeatherService();
+      // The scenario is a presentation choice the mock provider needs; the
+      // live provider ignores it. Passed for the CURRENT card too, or the
+      // dashboard's conditions and the forecast card would rehearse two
+      // different scenarios.
+      const mockScenario = (locationInfo && typeof locationInfo.mockScenario === 'string') ? locationInfo.mockScenario : 'clear';
       const data = weatherService.getWeatherData(
-        locationInfo, refresh, effectiveMode, 'day', 0
+        locationInfo, refresh, effectiveMode, 'day', 0, 'gt18', mockScenario
       );
       if (!data) return null;
       const current = data.current || {};
@@ -79,11 +116,11 @@ function createWeatherHandler({ getWeatherService, getWeatherNextProvider, logge
     }
   }
 
-  function getWeatherForecast(locationInfo, mode, forceRefresh) {
+  function getWeatherForecast(locationInfo, mode, forceRefresh, service) {
     try {
       const effectiveMode = mode || 'live';
       const refresh = forceRefresh === true;
-      const weatherService = getWeatherService();
+      const weatherService = service || getWeatherService();
       const mockScenario = (locationInfo && typeof locationInfo.mockScenario === 'string') ? locationInfo.mockScenario : 'clear';
       const data = weatherService.getWeatherData(
         locationInfo, refresh, effectiveMode, 'day', 0, 'gt18', mockScenario
@@ -130,7 +167,7 @@ function createWeatherHandler({ getWeatherService, getWeatherNextProvider, logge
    * empty there by design. Fails closed: an unresolvable source reports
    * `available: false`.
    */
-  function getWeatherSources() {
+  async function getWeatherSources(userId) {
     let live = false;
     try {
       const weatherService = getWeatherService();
@@ -145,10 +182,16 @@ function createWeatherHandler({ getWeatherService, getWeatherNextProvider, logge
       if (typeof Provider === 'function') weathernext = !(new Provider()).disabled;
     } catch (_) { weathernext = false; }
 
+    // MOCK IS DEV-ONLY, and the panel is told so by the same probe that tells
+    // it about the providers: a non-developer never sees the option, and the
+    // server-side decision in `resolveMock` is what actually enforces it.
+    const mock = await isDeveloper(userId);
+
     return {
       sources: [
         { id: 'live', available: live },
         { id: 'weathernext', available: weathernext },
+        { id: 'mock', available: mock },
       ],
     };
   }
@@ -158,16 +201,16 @@ function createWeatherHandler({ getWeatherService, getWeatherNextProvider, logge
       return WEATHER_METHODS.has(method);
     },
 
-    async execute(method, args, _userId) {
+    async execute(method, args, userId) {
       if (!WEATHER_METHODS.has(method)) {
         throw new Error(`Unsupported weather RPC method: ${method}`);
       }
       const [locationInfo, mode, forceRefresh] = args;
-      if (method === 'getCurrentWeather') {
-        return getCurrentWeather(locationInfo, mode, forceRefresh);
-      }
-      if (method === 'getWeatherForecast') {
-        return getWeatherForecast(locationInfo, mode, forceRefresh);
+      if (method === 'getCurrentWeather' || method === 'getWeatherForecast') {
+        const resolved = await resolveMock(mode, userId);
+        return (method === 'getCurrentWeather')
+          ? getCurrentWeather(locationInfo, resolved.mode, forceRefresh, resolved.service)
+          : getWeatherForecast(locationInfo, resolved.mode, forceRefresh, resolved.service);
       }
       if (method === 'getAirPollution') {
         return getAirPollution(args[0], args[1]);
@@ -176,7 +219,7 @@ function createWeatherHandler({ getWeatherService, getWeatherNextProvider, logge
         return getDailyForecast16(args[0], args[1]);
       }
       if (method === 'getWeatherSources') {
-        return getWeatherSources();
+        return getWeatherSources(userId);
       }
       throw new Error(`Unsupported weather RPC method: ${method}`);
     },

@@ -21,6 +21,10 @@
 var WEATHER_CONFIG_PANEL_ID = 'weather-config';
 var WEATHER_CACHE_TTL_KEY = 'td_weather_cache_ttl';
 var WEATHER_SOURCE_KEY = 'td_weather_source';
+// The mock source's scenario. This is the same key `WeatherDemoState` reads
+// FIRST (its topbar override), so the choice reaches every weather surface —
+// dashboard card, forecast widget, trip score — not only this panel.
+var WEATHER_MOCK_SCENARIO_KEY = 'td_weather_mock_scenario';
 var WEATHER_FEEL_MODE_KEY = 'td_weather_feel_mode';
 var WEATHCFG_DEFAULT_TTL = 21600; // 6 hours — matches APP_CONSTANTS.WEATHER.CACHE_TTL
 var WEATHCFG_DEFAULT_FEEL_MODE = 'tripdialer'; // Trip Dialer Real Feel enabled by default
@@ -39,7 +43,30 @@ var _WEATHCFG_SOURCES = [
     id: 'weathernext',
     labelKey: 'panel.weather.source.weathernext',
     labelFallback: 'WeatherNext (Google)'
+  },
+  // The synthetic provider, offered to DEVELOPER accounts only (user request
+  // 2026-12-02: "add the MOCK weather source for DEV users only"). `devOnly`
+  // hides it from the picker; the server refuses `mock` from a non-developer
+  // regardless (server/rpc/weather.js `resolveMock`).
+  {
+    id: 'mock',
+    labelKey: 'panel.weather.source.mock',
+    labelFallback: 'Mock (developer)',
+    devOnly: true
   }
+];
+
+// Fallback catalogue only: `WeatherDemoState.getScenarioCatalog()` (the mock
+// provider's own list) is the owner whenever it is loaded.
+var _WEATHCFG_SCENARIOS = [
+  { key: 'clear',    label: 'Clear',            icon: '☀️', desc: 'Baseline with passing clouds' },
+  { key: 'bad',      label: 'Rainy',            icon: '🚨', desc: 'Intermittent rain cells' },
+  { key: 'cold',     label: 'Cold / snow',      icon: '❄️', desc: 'Freezing temps, snow showers' },
+  { key: 'verycold', label: 'Very cold (−10 °C)', icon: '🥶', desc: '−13…−7 °C, light snow and wind' },
+  { key: 'windy',    label: 'Windy',            icon: '💨', desc: 'Strong sustained winds' },
+  { key: 'heat',     label: 'Heatwave',         icon: '🔥', desc: 'Extreme heat (38 °C peak)' },
+  { key: 'extreme',  label: 'Storm',            icon: '⛈️', desc: 'Severe thunderstorm' },
+  { key: 'night',    label: 'Night',            icon: '🌙', desc: 'Cold and clear, starts at night' }
 ];
 
 // Refresh intervals offered in the picker (label, seconds). Default is the
@@ -108,8 +135,61 @@ function _weathcfgReadSource() {
   try {
     var raw = localStorage.getItem(WEATHER_SOURCE_KEY);
     if (raw === 'weathernext') return 'weathernext';
+    // `mock` is a DEVELOPER source, so the value is honored only for a dev
+    // account: a pick left behind by a dev session on a shared browser must
+    // not route a normal user to synthetic weather.
+    if (raw === 'mock' && _weathcfgIsDevUser()) return 'mock';
   } catch (_) {}
   return 'live';
+}
+
+// ── Mock scenario (developer source) ─────────────────────────────────────
+
+function _weathcfgScenarioCatalog() {
+  try {
+    var DS = (typeof window !== 'undefined') ? window.WeatherDemoState : null;
+    var list = DS && typeof DS.getScenarioCatalog === 'function' ? DS.getScenarioCatalog() : null;
+    if (list && list.length) return list;
+  } catch (_) {}
+  return _WEATHCFG_SCENARIOS;
+}
+
+function _weathcfgScenarioKey() {
+  var catalog = _weathcfgScenarioCatalog();
+  try {
+    var raw = localStorage.getItem(WEATHER_MOCK_SCENARIO_KEY);
+    if (raw) {
+      for (var i = 0; i < catalog.length; i++) if (catalog[i].key === raw) return raw;
+    }
+  } catch (_) {}
+  return catalog[0] ? catalog[0].key : 'clear';
+}
+
+function _weathcfgWriteScenario(key) {
+  var catalog = _weathcfgScenarioCatalog();
+  var valid = false;
+  for (var i = 0; i < catalog.length; i++) if (catalog[i].key === key) valid = true;
+  if (!valid) return false;
+  try { localStorage.setItem(WEATHER_MOCK_SCENARIO_KEY, key); } catch (_) {}
+  // The demo store keeps its own canonical copy; writing both keeps the
+  // surfaces that read either key in agreement.
+  try {
+    if (window.WeatherDemoState && typeof window.WeatherDemoState.setDemoScenario === 'function') {
+      window.WeatherDemoState.setDemoScenario(key);
+    }
+  } catch (_) {}
+  try {
+    if (window.AppCache && typeof window.AppCache.invalidateMethod === 'function') {
+      window.AppCache.invalidateMethod('getCurrentWeather');
+      window.AppCache.invalidateMethod('getWeatherForecast');
+    }
+  } catch (_) {}
+  try {
+    if (window.globalAppEventBus && typeof window.globalAppEventBus.emit === 'function') {
+      window.globalAppEventBus.emit('weather:mock-scenario', { scenario: key });
+    }
+  } catch (_) {}
+  return true;
 }
 
 // Display preference: "tripdialer" = Trip Dialer Real Feel (default), "openweather" = provider feels-like.
@@ -142,8 +222,8 @@ function _weathcfgFetchSourceAvailability(cb) {
 
 function _weathcfgSourceOptionsHtml(current, availability) {
   var dev = _weathcfgIsDevUser();
-  var sources = dev ? _WEATHCFG_SOURCES : _WEATHCFG_SOURCES.filter(function (s) { return s.id === 'live'; });
-  var effectiveCurrent = (current === 'weathernext' && !dev) ? 'live' : current;
+  var sources = _WEATHCFG_SOURCES.filter(function (s) { return dev ? true : s.id === 'live'; });
+  var effectiveCurrent = ((current === 'weathernext' || current === 'mock') && !dev) ? 'live' : current;
   return sources.map(function (s) {
     var checked = s.id === effectiveCurrent ? ' checked' : '';
     var avail = availability && Object.prototype.hasOwnProperty.call(availability, s.id)
@@ -167,6 +247,44 @@ function _weathcfgSourceOptionsHtml(current, availability) {
       + '</span>'
       + '</label>';
   }).join('');
+}
+
+/** The mock scenario pill + its popover. One control, rendered only for the
+ *  developer source: which synthetic forecast the whole app should rehearse. */
+function _weathcfgScenarioHtml() {
+  var catalog = _weathcfgScenarioCatalog();
+  var current = _weathcfgScenarioKey();
+  var pick = catalog[0];
+  for (var i = 0; i < catalog.length; i++) if (catalog[i].key === current) pick = catalog[i];
+  var opts = catalog.map(function (s) {
+    var on = s.key === pick.key;
+    return '<button type="button" class="weathcfg-scenario-opt' + (on ? ' is-active' : '') + '"'
+      + ' role="menuitemradio" aria-checked="' + (on ? 'true' : 'false') + '"'
+      + ' data-weathcfg-scenario="' + _weathcfgEsc(s.key) + '">'
+      + '<span class="weathcfg-scenario-ico" aria-hidden="true">' + _weathcfgEsc(s.icon || '') + '</span>'
+      + '<span class="weathcfg-scenario-main">'
+      +   '<span class="weathcfg-scenario-name">' + _weathcfgEsc(_weathcfgT('panel.weather.mock.scenario.' + s.key, s.label)) + '</span>'
+      +   '<span class="weathcfg-scenario-desc">' + _weathcfgEsc(_weathcfgT('panel.weather.mock.scenario.' + s.key + '.desc', s.desc || '')) + '</span>'
+      + '</span>'
+      + '</button>';
+  }).join('');
+  return '<div class="weathcfg-scenario" data-weathcfg-scenario-wrap>'
+    + '<div class="weathcfg-scenario-head">'
+    +   '<span class="weathcfg-scenario-label">' + _weathcfgEsc(_weathcfgT('panel.weather.mock.title', 'Mock scenario')) + '</span>'
+    +   '<span class="weathcfg-scenario-hint">' + _weathcfgEsc(_weathcfgT('panel.weather.mock.desc', 'Developer tool — rehearses a synthetic forecast with no provider call.')) + '</span>'
+    + '</div>'
+    + '<button type="button" class="weathcfg-scenario-pill" data-weathcfg-scenario-btn'
+    +   ' aria-haspopup="menu" aria-expanded="false"'
+    +   ' aria-label="' + _weathcfgEsc(_weathcfgT('panel.weather.mock.open', 'Choose mock scenario')) + '">'
+    +   '<span class="weathcfg-scenario-ico" aria-hidden="true">' + _weathcfgEsc(pick.icon || '') + '</span>'
+    +   '<span class="weathcfg-scenario-pill-label" data-weathcfg-scenario-current>' + _weathcfgEsc(_weathcfgT('panel.weather.mock.scenario.' + pick.key, pick.label)) + '</span>'
+    +   '<span class="weathcfg-scenario-caret" aria-hidden="true">▾</span>'
+    + '</button>'
+    + '<div class="weathcfg-scenario-pop" data-weathcfg-scenario-pop role="menu" hidden>'
+    +   '<div class="weathcfg-scenario-pop-title">' + _weathcfgEsc(_weathcfgT('panel.weather.mock.title', 'Mock scenario')) + '</div>'
+    +   opts
+    + '</div>'
+    + '</div>';
 }
 
 function _weathcfgFeelOptionsHtml(current) {
@@ -198,7 +316,9 @@ function _weathcfgFlashSave(slotEl, message) {
 function _weathcfgWireSource(slotEl) {
   slotEl.querySelectorAll('input[name="weathcfg-src"]').forEach(function (input) {
     input.addEventListener('change', function () {
-      var sourceId = input.value === 'weathernext' ? 'weathernext' : 'live';
+      var sourceId = input.value === 'weathernext' ? 'weathernext'
+        : (input.value === 'mock' ? 'mock' : 'live');
+      var wasMock = _weathcfgReadSource() === 'mock';
       try { localStorage.setItem(WEATHER_SOURCE_KEY, sourceId); } catch (_) {}
       // The client cache is keyed by method + place, NOT by source, so an entry
       // fetched under the previous source would otherwise keep being served for
@@ -213,7 +333,76 @@ function _weathcfgWireSource(slotEl) {
           && typeof window.globalAppEventBus.emit === 'function') {
         try { window.globalAppEventBus.emit('weather:source', { source: sourceId }); } catch (_) {}
       }
+      // The scenario pill belongs to the mock source; re-render so it appears
+      // (or goes away) in the same tick, without a reload.
+      var isMock = _weathcfgReadSource() === 'mock';
+      if (wasMock !== isMock) weatherConfigPanelMount(slotEl);
       _weathcfgFlashSave(slotEl, _weathcfgT('panel.weather.source.changed', 'Source updated'));
+    });
+  });
+}
+
+// Wire the mock scenario pill: click to open the popover, pick a scenario to
+// persist it everywhere, Escape / outside click to close (focus returns to the
+// pill). Native buttons, so Enter and Space already work.
+function _weathcfgWireScenario(slotEl) {
+  var wrap = slotEl.querySelector('[data-weathcfg-scenario-wrap]');
+  if (!wrap) return;
+  var btn = wrap.querySelector('[data-weathcfg-scenario-btn]');
+  var pop = wrap.querySelector('[data-weathcfg-scenario-pop]');
+  if (!btn || !pop) return;
+  var doc = (typeof document !== 'undefined') ? document : null;
+
+  function teardown() {
+    if (!doc) return;
+    if (wrap._weathcfgDocClick) { doc.removeEventListener('click', wrap._weathcfgDocClick, true); wrap._weathcfgDocClick = null; }
+    if (wrap._weathcfgDocKey) { doc.removeEventListener('keydown', wrap._weathcfgDocKey); wrap._weathcfgDocKey = null; }
+  }
+  function close(refocus) {
+    pop.hidden = true;
+    btn.setAttribute('aria-expanded', 'false');
+    teardown();
+    if (refocus) { try { btn.focus(); } catch (_) {} }
+  }
+  function open() {
+    pop.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+    if (!doc) return;
+    wrap._weathcfgDocClick = function (ev) {
+      var t = ev && ev.target;
+      if (t && typeof wrap.contains === 'function' && wrap.contains(t)) return;
+      close(false);
+    };
+    wrap._weathcfgDocKey = function (ev) {
+      if (ev && ev.key === 'Escape') { close(true); }
+    };
+    doc.addEventListener('click', wrap._weathcfgDocClick, true);
+    doc.addEventListener('keydown', wrap._weathcfgDocKey);
+  }
+
+  btn.addEventListener('click', function (ev) {
+    if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+    if (pop.hidden) open(); else close(false);
+  });
+
+  var opts = wrap.querySelectorAll('[data-weathcfg-scenario]');
+  opts.forEach(function (opt) {
+    if (!opt || typeof opt.getAttribute !== 'function') return;
+    opt.addEventListener('click', function () {
+      var key = opt.getAttribute('data-weathcfg-scenario');
+      if (!_weathcfgWriteScenario(key)) return;
+      var catalog = _weathcfgScenarioCatalog();
+      var pick = catalog[0];
+      for (var i = 0; i < catalog.length; i++) if (catalog[i].key === key) pick = catalog[i];
+      opts.forEach(function (other) {
+        var on = other === opt;
+        if (other.classList) other.classList.toggle('is-active', on);
+        other.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+      var cur = wrap.querySelector('[data-weathcfg-scenario-current]');
+      if (cur) cur.textContent = _weathcfgT('panel.weather.mock.scenario.' + pick.key, pick.label);
+      close(true);
+      _weathcfgFlashSave(slotEl, _weathcfgT('panel.weather.mock.changed', 'Mock scenario updated'));
     });
   });
 }
@@ -279,6 +468,7 @@ function weatherConfigPanelMount(slotEl) {
     +     '<div class="weathcfg-options" data-weathcfg-src-options role="radiogroup" data-weathcfg-src-group>'
     +       _weathcfgSourceOptionsHtml(currentSource, null)
     +     '</div>'
+    +     (_weathcfgIsDevUser() && currentSource === 'mock' ? _weathcfgScenarioHtml() : '')
     +   '</div>'
     +   '<div class="weathcfg-card" style="margin-top:12px">'
     +     '<div class="weathcfg-card-title">' + _weathcfgEsc(_weathcfgT('panel.weather.feel.title', 'Temperature feel')) + '</div>'
@@ -301,6 +491,7 @@ function weatherConfigPanelMount(slotEl) {
   _weathcfgWireTtl(slotEl);
   _weathcfgWireSource(slotEl);
   _weathcfgWireFeel(slotEl);
+  _weathcfgWireScenario(slotEl);
 
   // Probe the server, then re-render ONLY the source options so availability
   // notes appear without rebuilding the panel (and without losing focus on
@@ -325,7 +516,13 @@ var WeatherConfigPanel = {
   mount: weatherConfigPanelMount,
   unmount: weatherConfigPanelUnmount,
   refresh: weatherConfigPanelRefresh,
-  getContent: weatherConfigPanelMount
+  getContent: weatherConfigPanelMount,
+  // The mock scenario the developer source rehearses. It is persisted under
+  // `td_weather_mock_scenario` — the key WeatherDemoState reads FIRST — so the
+  // choice reaches every weather surface, not only this panel. Kept on the
+  // panel's own object rather than as a new `window.*` global (AGENTS §4.6).
+  getMockScenario: _weathcfgScenarioKey,
+  setMockScenario: function (key) { return _weathcfgWriteScenario(key); }
 };
 
 (function () {

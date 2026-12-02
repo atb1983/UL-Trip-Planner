@@ -39,6 +39,11 @@ export class MockWeatherProvider extends BaseWeatherProvider {
     if (sc === 'sunny') sc = 'clear';
     else if (sc === 'rain' || sc === 'rainy' || sc === 'wet') sc = 'bad';
     else if (sc === 'freeze' || sc === 'freezing' || sc === 'snow') sc = 'cold';
+    // The −10 °C rehearsal the Weather settings panel offers (user request
+    // 2026-12-02: "very cold (-10º)"). `cold` stops at −7…−1 °C, which is the
+    // freezing-but-survivable band; a genuine alpine night is a different
+    // answer from every engine axis, so it is its own scenario.
+    else if (sc === 'very cold' || sc === 'verycold' || sc === 'arctic' || sc === 'minus10') sc = 'verycold';
     else if (sc === 'wind' || sc === 'gale') sc = 'windy';
     else if (sc === 'hot' || sc === 'very hot' || sc === 'heatwave') sc = 'heat';
     else if (sc === 'storm' || sc === 'thunderstorm') sc = 'extreme';
@@ -134,6 +139,19 @@ export class MockWeatherProvider extends BaseWeatherProvider {
         clouds = 75;
         windSpeed = 22 + (i % 8);
         humidity = 85;
+        uvi = 1;
+      }
+
+      // 3b. "VERY COLD" scenario: an alpine −10 °C night (−13…−7 °C), light
+      //     snow and a steady wind — the band the gear engine answers with the
+      //     deep-cold tier at every category.
+      if (sc === 'verycold') {
+        temp = -10 + 3 * Math.sin((hour - 6) * Math.PI / 12); // -13°C to -7°C
+        pop = (i % 8 < 2) ? 0.35 : 0.05;
+        cond = (pop > 0.2) ? "Snow" : "Clear";
+        clouds = 40;
+        windSpeed = 26 + (i % 10);
+        humidity = 70;
         uvi = 1;
       }
 

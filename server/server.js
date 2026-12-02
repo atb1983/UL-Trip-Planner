@@ -289,6 +289,21 @@ const weatherHandler = createWeatherHandler({
   // config; the browser cannot see it). Lets the Weather settings panel
   // offer 'weathernext' only when this server can actually serve it.
   getWeatherNextProvider: () => context.WeatherNextProvider,
+  // The MOCK weather source (Weather settings → “Mock (developer)”), backed by
+  // the synthetic provider. Built lazily and never for a non-developer: the
+  // handler decides that from the account, not from what the browser asked for.
+  getMockWeatherService: () => {
+    if (!context._mockWeatherServiceInstance) {
+      if (!context.WeatherService || !context.MockWeatherProvider) return null;
+      context._mockWeatherServiceInstance = new context.WeatherService(new context.MockWeatherProvider());
+    }
+    return context._mockWeatherServiceInstance;
+  },
+  isDeveloperUser: async (userId) => {
+    if (!userId) return false;
+    const doc = await User.findById(userId).select('isDeveloper').lean();
+    return !!(doc && doc.isDeveloper === true);
+  },
 });
 const renderHandler = createRenderHandler({
   renderTemplate,
