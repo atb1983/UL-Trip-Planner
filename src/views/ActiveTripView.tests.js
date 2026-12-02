@@ -27677,6 +27677,77 @@ tester.group('intake advice re-times around the last break actually taken', func
     'a skipped drink never leaves the next suggestion behind the clock');
 });
 
+// ─── Group 41-I: a logged recommendation takes its ANSWERED time ────────────
+// User request 2026-12-02: "when we log something we update the time, we need to
+// make sure we keep the correct order in the timeline … the correct order is
+// that we sort by time". The printed stamp moved to the act time while the row
+// kept its suggested slot, so a drink answered at 22:55 sat above one suggested
+// for 22:52.
+tester.group('Group 41-I — a logged recommendation sorts at the time it was answered', function () {
+  const w = makeDefaultSandboxWindow();
+  w.globalIsPluginEnabled = function () { return true; };
+  w.isPluginEnabled = function () { return true; };
+  w.HydrationScenarioCalculator = {
+    tripDraftScenario: function (d) { return d; },
+    calculate: function () { return { totalWater: 2, humanWater: 2, perPersonWaterRate: 0.5, electrolytes: 2 }; }
+  };
+  w.MealLibrary = {
+    surfaceTripKey: function () { return 'trip'; },
+    getSelection: function () { return {}; },
+    listLibrary: function () { return []; }
+  };
+  const started = Date.now() - 3600000;
+  const draft = { startDate: new Date(started).toISOString(), durationDays: 1, createdAt: new Date(started - 86400000).toISOString() };
+  w.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+  w.localStorage.setItem('mission_deployed_at', String(started));
+  const sb = runOrchestratorInSandbox(w);
+  const cs = { startedAt: started, tripState: 'active' };
+  const now = Date.now();
+  const drinks = sb.window.atBuildTripTimelineRows(draft, cs, now, null)
+    .filter(function (r) { return r.kind === 'intakeAdvice' && r.vars && r.vars.kind === 'water'; });
+  tester.assert(drinks.length >= 2, 'the fixture plans several drinks (got ' + drinks.length + ')');
+  const first = drinks[0];
+  const second = drinks[1];
+  const iso = (function () {
+    const d = new Date(first.at);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  })();
+  const key = 'advice-water-' + first.at + '-' + Math.round(Number(first.vars.amountMl) || 0);
+  // The first drink is answered AFTER the second one's suggested time — the
+  // reported case: "we update the time" and the row has to move with it.
+  const actAt = second.at + 60000;
+  sb.window.hnpConsumptionStore = {
+    getConsumption: function (day) {
+      if (day !== iso) return {};
+      const out = {};
+      out[key] = true;
+      return out;
+    },
+    getConsumedAt: function (day, item) { return (day === iso && item === key) ? actAt : 0; },
+    getConsumptionState: function () { return {}; }
+  };
+  const host = { innerHTML: '', querySelector: function () { return null; }, addEventListener: function () {} };
+  const rendered = sb.window.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? host : null; } }, draft, cs);
+  tester.assert(rendered === true, 'the timeline renders');
+  const html = String(host.innerHTML || '');
+  const firstPos = html.indexOf('data-at-tl-at="' + first.at + '"');
+  const secondPos = html.indexOf('data-at-tl-at="' + second.at + '"');
+  tester.assert(firstPos !== -1 && secondPos !== -1,
+    'both drinks are on the log (' + firstPos + ', ' + secondPos + ')');
+  tester.assert(firstPos > secondPos,
+    'the drink answered later is drawn BELOW the one whose slot it passed (got '
+      + firstPos + ' vs ' + secondPos + ')');
+  // The answered row is still a dated line (its stamp now comes from the log,
+  // not from the suggestion), and it is not left as a pending "still to come".
+  const rowHtml = html.slice(html.indexOf('data-at-tl-at="' + first.at + '"') - 120,
+    html.indexOf('data-at-tl-at="' + first.at + '"') + 400);
+  tester.assert(rowHtml.indexOf('class="at-tl-time"') !== -1,
+    'and it still states a time beside the tick (got ' + rowHtml.slice(0, 200) + ')');
+  tester.assert(rowHtml.indexOf('is-pending') === -1 && rowHtml.indexOf('is-done') !== -1,
+    'as a completed line, not an upcoming one');
+});
+
 // ─── Group 41-H: the log's clock patches a stale row in place ────────────────
 // Rows are drawn once and left alone, so a recommendation due at 18:00 kept
 // wearing "still to come" at 18:30 and the Missed mark never appeared until the

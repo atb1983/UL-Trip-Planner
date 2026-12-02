@@ -10070,6 +10070,10 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // taken (user request 2026-11-26), before the list is ordered.
   out = atAdaptIntakeSpacing(out, plannedNowMs);
   out.sort(function (a, b) { return a.at - b.at; });
+  // …and an ANSWERED recommendation belongs at the time it was answered, so the
+  // order every reader gets (the rendered log, the printed summary, the marks)
+  // is the one the printed stamps state. Same rule as the renderer's, one owner.
+  out = atTimelineSortByLoggedTime(out);
   return out;
 }
 
@@ -12143,6 +12147,45 @@ function atEnsureTimelineClock() {
   } catch (_) {}
 }
 
+// A LOGGED RECOMMENDATION SORTS AT THE TIME IT WAS ANSWERED (user request
+// 2026-12-02: "when we log something we update the time, we need to make sure we
+// keep the correct order in the timeline … the correct order is that we sort by
+// time"). The printed stamp has always moved to the act time, but the ROW kept
+// its suggested slot — so a drink answered at 22:55 stayed above one suggested
+// for 22:52 and the column of times no longer read top to bottom. The row's
+// identity key carries its SUGGESTED stamp, so that stamp must not move; only
+// the ordering does. Rows are otherwise exactly the builder's order, and the
+// sort is stable, so equal times keep the plan's own sequence.
+function atTimelineSortByLoggedTime(rows) {
+  if (!Array.isArray(rows) || rows.length < 2) return rows;
+  var store = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
+  if (!store || typeof store.getConsumedAt !== 'function') return rows;
+  var dayCache = {};
+  var keyed = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    var at = Number(r && r.at) || 0;
+    var eff = at;
+    if (r && r.kind === 'intakeAdvice' && at > 0) {
+      var av = r.vars || {};
+      var day = atTimelineDayISO(at);
+      var key = 'advice-' + String(av.kind || 'intake') + '-' + String(at)
+        + '-' + String(Math.round(Number(av.amountMl) || 0));
+      var loggedAt = 0;
+      try {
+        var dayMap = dayCache[day] || (dayCache[day] = store.getConsumption(day) || {});
+        if (dayMap[key] === true) loggedAt = Number(store.getConsumedAt(day, key)) || 0;
+      } catch (_) { loggedAt = 0; }
+      if (loggedAt > 0) eff = loggedAt;
+    }
+    keyed.push({ at: eff, i: i, row: r });
+  }
+  keyed.sort(function (a, b) { return (a.at - b.at) || (a.i - b.i); });
+  var out = [];
+  for (var k = 0; k < keyed.length; k++) out.push(keyed[k].row);
+  return out;
+}
+
 function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
   try {
     var host = (optsIn && optsIn.host) ? optsIn.host
@@ -12155,6 +12198,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     var draftNow = draftIn || atReadRawTripDraft() || {};
     var csNow = csIn || atLoadConfirmState() || {};
     var rows = atBuildTripTimelineRows(draftNow, csNow, 0, (optsIn && optsIn.sources) || null);
+    // …and a row that was ANSWERED takes the place its act time earns, so the
+    // printed stamps always climb down the column.
+    rows = atTimelineSortByLoggedTime(rows);
     var filtersHtml = atTimelineFiltersHtml(draftNow, rows);
     var showStructure = !(optsIn && optsIn.hideChecks === true);
     // A FINISHED trip's log is a record, so nothing in it is "earlier" — the
