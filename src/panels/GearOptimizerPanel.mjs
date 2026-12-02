@@ -2305,8 +2305,20 @@
     // the SAME requirement scope the reuse fill above reads.
     var sugs = [];
     if (scopeAdmits && (_mode === 'recommended' || _mode === 'ultralight')) {
+      // With the simulator OFF the cell still asks for ITS band × activity, but
+      // across the shape axis too: a row that names the trip needing it (the
+      // 45–65 L pack, the overnight fleece, the UL sleeping bag's cold bands)
+      // is a recommendation this surface has no trip to rule out, and the closed
+      // drawer's day default used to hide every one of them from the tables
+      // (user request 2026-12-02: "if recommended or ultralight but no live
+      // simulator, we do show alllll the recommended items for all categories and
+      // activities in the tables"). A live scenario keeps the single-shape,
+      // single-band, single-activity question — that is what it asks.
+      var everyShape = !_simActive() && GK && typeof GK.suggestForEveryShape === 'function';
       var catalog = (GK && typeof GK.suggestFor === 'function')
-        ? GK.suggestFor(catKey, tempKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts())
+        ? (everyShape
+          ? GK.suggestForEveryShape(catKey, tempKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts())
+          : GK.suggestFor(catKey, tempKey, actKey, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts()))
         : (SUGGEST[catKey] || []);
       for (var s = 0; s < catalog.length; s++) {
         if (catalog[s].layer !== layer) continue;
@@ -2346,7 +2358,13 @@
     // activity, else the lighter pick) — so the running_cell names the belt,
     // while hiking keeps the daypack — and no candidate is lost: the chip's
     // dialog is the picker that still lists every row for the layer.
-    if (sugs.length > 1) {
+    // …and the collapse is a SCENARIO projection. With the simulator off a cell
+    // is an inventory row, not "what do I pack at this condition", so every
+    // recommendation for the layer is listed rather than one per weather role —
+    // that single pick is what hid `UL Sleeping Bag` behind `Down Sleeping Bag`
+    // on the cold bands (user request 2026-12-02: with no live simulator the
+    // tables show ALL the recommended items).
+    if (sugs.length > 1 && _simActive()) {
       var byRole = {};
       var keptSugs = [];
       for (var srole = 0; srole < sugs.length; srole++) {
@@ -3339,6 +3357,22 @@
       // rated for warmer temps and we're "risking" it, warn on the cell —
       // not just the tiny ⚠ chip badge).
       var whyIconUl = _cellWhyIcon(resolved.reqReason);
+      // NOTHING OWNED AND NO SCENARIO TO PROJECT = LIST THE CATALOGUE. Ultralight
+      // picks the lightest ROLE answer for a live trip; with the simulator off
+      // there is no condition to pick one from, so a layer with nothing owned
+      // names every ultralight row the cell offers instead of silently dropping
+      // all but the lightest (user request 2026-12-02: with no live simulator the
+      // tables show ALL the recommended items — "if ultralight is selected we do
+      // the same but ultralight focus"). Owned gear keeps the single pick: that
+      // is the strategy acting on a real closet, not a catalogue.
+      if (!_simActive() && !closetCands.length && !reuseCands.length && !xReuse.length && sugArr.length > 1) {
+        var allUlChips = '';
+        for (var sAll = 0; sAll < sugArr.length; sAll++) {
+          allUlChips += _ultraChipHtml(sugArr[sAll], cat.icon, true, '', false, false);
+        }
+        return '<div class="gop-cell"' + (whyIconUl ? ' data-why="' + _escAttr(resolved.reqReason) + '"' : '') + ' data-heat="1">' +
+          whyIconUl + reqBadgeUl + '<div class="gop-cell-chips">' + allUlChips + '</div></div>';
+      }
       return '<div class="gop-cell' + (risk ? ' gop-cell-risk' : '') + '"' + (whyIconUl ? ' data-why="' + _escAttr(resolved.reqReason) + '"' : '') + ' data-heat="1"' + (risk ? ' title="' + _riskTitleEsc(_t('panel.gearOptimizer.riskCell', 'Ultralight pick — the lightest option is {why}, so it may underperform here'), riskAxes) + '"' : '') + '>' +
         whyIconUl + reqBadgeUl + '<div class="gop-cell-chips">' +
         _ultraChipHtml(best, cat.icon, isSug, riskAxes, xPick, reusePick) + '</div></div>';
@@ -4096,10 +4130,22 @@
         suggs = suggs.filter(function (item) { return selectedSuggestionNames[item.name]; });
       }
     }
-    if (_mode === 'ultralight') {
+    // Ultralight is a WEIGHT-FIRST strategy, and with a live scenario that is a
+    // single pick per role. With the simulator OFF it is a FILTER on the
+    // catalogue, not a pick: the card lists every ultralight recommendation the
+    // engine answers with (its own mode policy already chose the UL rows —
+    // Trash Bag Liner, UL Sleeping Bag, UL Insulated Pants), instead of
+    // collapsing them to the lightest one and dropping the rest (user request
+    // 2026-12-02: "or if ultralight is selected we do the same but ultralight
+    // focus"). The lightest pick is still what a live trip projects.
+    if (_mode === 'ultralight' && simFiltersActive) {
       var best = _lightestOf(items) || _lightestOf(suggs);
       if (!best) return null;
       return { items: [], suggs: [], pick: best, pickIsSug: items.indexOf(best) === -1 };
+    }
+    if (_mode === 'ultralight') {
+      if (!items.length && !suggs.length) return null;
+      return { items: items, suggs: items.length ? [] : suggs, pick: null, pickIsSug: false };
     }
     return {
       items: items,
