@@ -1492,6 +1492,15 @@ count, the weight line and the drawn rows name one list. `npm run
 audit:gear-pack-offer-parity` now presses each Apply row, re-mounts on the
 resulting storage, and requires every added name to appear on the card.
 
+The gap rows obey the same one-answer-per-role rule: a `list` placeholder whose
+**category + layer** (the pack's own role key, `_uncoveredRoles`) is what the
+trip holds drops the catalogue gap for that role. That is what stops the scan's
+"Daypack 20–25 L" from rendering beside the "Running Belt 1 L" the list answered
+`carry` with (user report 2026-12-02) — the same layer, so one row. Only a row
+the press wrote counts: a user's own closet row on the checklist never silences
+a gap, because that row may not meet this trip's rating and the gap is exactly
+that warning.
+
 ### 16.3 Switching the mode UNPACKS the pack, and writes nothing else
 
 `_applyPackStrategy` (`GearPackWidget.mjs`) does the same three things for all
