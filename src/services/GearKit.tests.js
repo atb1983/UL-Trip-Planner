@@ -3280,6 +3280,17 @@ run();
   const clothing = names(kit.suggestForComplete('Clothing', 'hiking', 'recommended', 'day', '', { completeCatalog: true }));
   assert.ok(clothing.indexOf('Warm Beanie') !== -1 && clothing.indexOf('Trail Pants') !== -1,
     'band-rated rows survive the union (got ' + JSON.stringify(clothing) + ')');
+  // …and the SHAPE axis is walked for the ROW gate: a catalog row that names
+  // the trip needing it (`Backpack 45–65 L` is `shapes: ['overnight']`) is a
+  // recommendation this surface has no trip to rule out, so it is in the
+  // complete answer beside the daypack. One band + one activity still answers
+  // with the daypack alone (pinned above), and the ROLE trim below stays the
+  // trip's — the two halves are different questions.
+  assert.ok(all.indexOf('Backpack 45–65 L') !== -1,
+    'the overnight pack is in the complete answer (got ' + JSON.stringify(all) + ')');
+  assert.equal(names(kit.suggestForComplete('Clothing', 'hiking', 'recommended', 'day', '', { completeCatalog: true }))
+    .indexOf('Light Fleece / Grid Layer') !== -1, true,
+    'and so is the overnight-only fleece, in the category that carries it');
   // …and the SHAPE is not a simulator filter, so it keeps trimming: a day
   // fastpack still carries no kitchen, and its stove/cookware stay out.
   const dayKitchen = kit.suggestForComplete('Cook & Hydration', 'hiking', 'recommended', 'day', '', { completeCatalog: true });

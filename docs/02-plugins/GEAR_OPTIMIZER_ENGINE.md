@@ -427,6 +427,24 @@ trims all still apply, so a day fastpack's complete answer still has no stove.
 `src/panels/GearOptimizerPanel.sim-off-catalog.tests.js` pins the rendered rows
 in both simulator states (plus the day-shape kitchen trim).
 
+**…and the shape axis is a filter too, for the ROW gate only (2026-12-02).**
+The union walked bands and activities but not shapes, so a catalogue row whose
+`shapes` gate names the trip that needs it was missing from the complete answer
+whenever the closed drawer's default (`day`) was not that trip — the Pack row
+lost `Backpack 45–65 L` (`shapes: ['overnight']`) while the live hiking scenario
+showed it (user report: "here it shows a PACK (hiking) that it is not shown when
+the live simulator is disabled. we do need to show alllllll the recommendations
+if the live simulator is off, for any category and subcategory").
+`suggestForComplete` now walks every declared shape as well, keeping only rows
+whose LAYER the primary shape does not trim: the row gate answers "which trip
+needs this row", which a surface with no trip has not answered, while the role
+trim answers "what this trip can carry" and must not be bought back — that is
+the day-fastpack stove. `suggestFor` itself is unchanged (one band × one
+activity × one shape), and `scripts/gear-axis-profile.tests.js` still pins that
+`completeCatalog` reaches the category gate and nothing else there.
+`GearKit.tests.js` and the sim-off panel test pin the overnight pack, the
+overnight-only fleece, and the kitchen that stays out.
+
 ---
 
 ## 6. Step 5 — hazard triggers
