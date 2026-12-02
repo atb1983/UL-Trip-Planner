@@ -1567,6 +1567,50 @@ async function runTests() {
   // row — the ground and the time are segments of the same line, not two
   // stacked divs — and the departure does not state the 0,0 km it walked to get
   // where it already was.
+  // User request 2026-12-02: "if route is not loaded we need to use the
+  // duration based on the trip's window". The tile answered `--` whenever the
+  // track could not be timed — which reads as "this trip has no length" rather
+  // than "this trip has no route".
+  await tester.group('23. The duration tile falls back to the trip\u2019s planned window', (t) => {
+    const draft = { origin: 'Sierra', activity: 'hike', startDate: '2026-12-02T08:00:00',
+      durationDays: 0.25 };
+    const ls = {
+      getItem: (k) => (k === 'td_shell_designer_draft' ? JSON.stringify(draft) : null),
+      setItem() {}, removeItem() {}
+    };
+    // (a) No route at all: the panel is in its empty state, and the tile still
+    // answers with the plan's own window.
+    const win = runSandbox({ localStorage: ls });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: { routeId: 'solo', waypoints: [{ lat: 40, lon: -3, name: 'Trailhead' }] } });
+    const durEl = slot.querySelector('[data-bind="trf-dur"]');
+    const lblEl = slot.querySelector('[data-bind="trf-dur-lbl"]');
+    t.assert(durEl && /6h/.test(String(durEl.textContent || '')),
+      'with no route the tile states the planned window (got ' + (durEl && durEl.textContent) + ')');
+    t.assert(lblEl && /Plan window/.test(String(lblEl.textContent || '')),
+      'and says it is the window, not a route duration (got ' + (lblEl && lblEl.textContent) + ')');
+
+    // (b) A zero-length chain (both stops on one coordinate) is the same
+    // answer: there is a route, there is just nothing to time.
+    const win2 = runSandbox({ localStorage: ls });
+    const slot2 = makeNode();
+    win2.mountTripRouteFull(slot2, { routeData: { routeId: 'zero', waypoints: [
+      { lat: 40, lon: -3, name: 'Trailhead' },
+      { lat: 40, lon: -3, name: 'Back' }
+    ] } });
+    const dur2 = slot2.querySelector('[data-bind="trf-dur"]');
+    t.assert(dur2 && /6h/.test(String(dur2.textContent || '')),
+      'a route with no measurable length takes the window too (got ' + (dur2 && dur2.textContent) + ')');
+
+    // (c) No draft, no window: the dash stands rather than inventing a length.
+    const win3 = runSandbox();
+    const slot3 = makeNode();
+    win3.mountTripRouteFull(slot3, { routeData: { routeId: 'solo2', waypoints: [{ lat: 40, lon: -3, name: 'Trailhead' }] } });
+    const dur3 = slot3.querySelector('[data-bind="trf-dur"]');
+    t.assert(dur3 && String(dur3.textContent || '') === '--',
+      'with neither route nor plan the tile keeps its dash (got ' + (dur3 && dur3.textContent) + ')');
+  });
+
   await tester.group('22. A stop spends two lines: its name, then one meta row', (t) => {
     const LEGS = Object.assign({}, ROUTE, {
       routeId: 'meta-row-fixture',
