@@ -352,8 +352,19 @@ function _packedRowBadges(g) {
     // the summary listed the same item bare (user report: "if it is showing that
     // badge in the gear checklist we need to show it here too"). Both surfaces
     // call this one helper, so the rule cannot differ between them again.
-    var tiered = row._must === true
-      || row._badge === _tierWord('OPTIONAL')
+    // A PLACEHOLDER THE AUTOFILL WROTE WEARS THE RECOMMENDATION MARK, whatever
+    // tier the catalogue flagged it with (user rule 2026-12-02: "if something is
+    // added by the autofill option, it should have the recommendation badge").
+    // `_recPick` is set from the pick record on every row the list press wrote;
+    // the tier itself is still read from the catalogue for other surfaces.
+    // OPTIONAL IS ITS OWN BADGE, INDEPENDENT OF THE RECOMMENDATION MARK (user
+    // direction 2026-12-02). ✨ says WHO added the row (the autofill list); the
+    // OPTIONAL chip says WHAT the catalogue tier is. A row can carry both.
+    var optional = row._badge === _tierWord('OPTIONAL')
+      || String(row._recTier || '') === _tierWord('OPTIONAL');
+    var tiered = row._recPick === true
+      || row._must === true
+      || optional
       || _wearsRecMark(row);
     // The plan's own rows name their author (user request: "those elements were
     // added by the hydration and nutrition so it should say so instead of Not
@@ -364,7 +375,7 @@ function _packedRowBadges(g) {
     // report, twice). `_isPlanOwnedRow` is the one answer both surfaces use.
     if (row._planSource || _isPlanOwnedRow(row)) {
       return {
-        html: (tiered ? _recBadge(ghostReason) : '') + _planAddedBadgeHtml(),
+        html: (tiered ? _recBadge(ghostReason) : '') + (optional ? _optionalBadgeHtml() : '') + _planAddedBadgeHtml(),
         // The purple identity class STAYS (handlers resolve the row through
         // `closest('.gp-item-missing')`), but `gp-item-planadded` replaces its
         // dashed purple frame with the plan's solid one — the same treatment a
@@ -375,7 +386,7 @@ function _packedRowBadges(g) {
       };
     }
     return {
-      html: (tiered ? _recBadge(ghostReason) : '') + notInCloset,
+      html: (tiered ? _recBadge(ghostReason) : '') + (optional ? _optionalBadgeHtml() : '') + notInCloset,
       cls: ' gp-item-missing'
     };
   }
@@ -395,11 +406,23 @@ function _packedRowBadges(g) {
   // The tier is the PICK RECORD's (`_recTier`, set by the pack's row builder):
   // a `_badge` of OPTIONAL is the catalogue's severity for a row the plan does
   // not require, which is a different statement.
-  if (_rowPickTier(row) === _tierWord('OPTIONAL')) {
-    return { html: _optionalBadgeHtml(), cls: ' gp-item-optional' };
+  if (_rowPickTier(row)) {
+    // The pick record says the AUTOFILL wrote this row, and a row the autofill
+    // wrote wears the recommendation mark whatever its catalogue tier (user
+    // rule 2026-12-02). Its OPTIONAL tier rides BESIDE that mark, as its own
+    // statement — the two are independent (user direction same day).
+    var pickOptional = _rowPickTier(row) === _tierWord('OPTIONAL');
+    return { html: _recBadge() + (pickOptional ? _optionalBadgeHtml() : ''), cls: ' gp-item-rec' };
   }
+  var nonPickOptional = row._badge === _tierWord('OPTIONAL');
   if (_wearsRecMark(row)) {
-    return { html: _recBadge(), cls: ' gp-item-rec' };
+    return {
+      html: _recBadge() + (nonPickOptional ? _optionalBadgeHtml() : ''),
+      cls: ' gp-item-rec'
+    };
+  }
+  if (nonPickOptional) {
+    return { html: _optionalBadgeHtml(), cls: ' gp-item-optional' };
   }
   return { html: '', cls: '' };
 }
@@ -2673,9 +2696,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // not pick it, and the same ✨ on both made one glyph say two things.
         // AN OPTIONAL ROW IS AN ALTERNATIVE, NOT THE PICK — its own chip, and
         // its own tint, so the two tiers cannot read the same.
-        else if (_rowPickTier(g) === _tierWord('OPTIONAL')) {
-          badgeHtml = _optionalBadgeHtml();
-          tierCls = ' gp-item-optional';
+        else if (_rowPickTier(g)) {
+          // ✨ says the AUTOFILL wrote the row; OPTIONAL says what its catalogue
+          // tier is. Two statements, so an optional pick wears both (user
+          // direction 2026-12-02).
+          badgeHtml = _recBadge()
+            + (_rowPickTier(g) === _tierWord('OPTIONAL') ? _optionalBadgeHtml() : '');
+          tierCls = ' gp-item-rec';
         }
         else if (_wearsRecMark(g)) {
           var recBadges = _packedRowBadges(g);
