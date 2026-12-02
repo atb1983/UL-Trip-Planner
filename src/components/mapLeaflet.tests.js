@@ -1097,6 +1097,14 @@ function run() {
         'F11: mapLeaflet exposes activeTileId + createBaseLayer for the previews');
       t.assert(typeof ml.activeTileId() === 'string' && ml.activeTileId().length > 0,
         'F11: activeTileId resolves a basemap id');
+      // A map measures its box once; a card that grows afterwards keeps the old
+      // viewport and leaves a tile-less strip. The seam that re-measures has to
+      // exist for the widget that owns its own map (the previews observe their
+      // hosts already), and it must fail CLOSED where ResizeObserver is absent.
+      t.assert(typeof ml.watchResize === 'function',
+        'mapLeaflet exposes watchResize for maps that own their own L.map');
+      t.assert(ml.watchResize({}, {}) === false && ml.watchResize(null, null) === false,
+        'watchResize refuses a missing map/host rather than throwing');
 
       // The configured basemap list reaches the public surface intact — this is
       // what the tile pickers render from (MapPanel), so a tile added to the

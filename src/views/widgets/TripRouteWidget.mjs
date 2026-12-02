@@ -1945,6 +1945,15 @@
       // away from its stops must still be fully in view.
       var bounds = window.L.latLngBounds(lineLatLngs.length >= 2 ? lineLatLngs : latlngs);
       host._trMap = map;
+      // The card grows when the widget expands or the inspector widens; the
+      // one-shot invalidate below only covers the first paint, so the grid would
+      // keep the size it measured while the card was small and leave a tile-less
+      // strip (a black band) where it later grew.
+      try {
+        if (window.mapLeaflet && typeof window.mapLeaflet.watchResize === 'function') {
+          window.mapLeaflet.watchResize(map, host);
+        }
+      } catch (_) {}
       host._trPolyline = poly;
       host._trTrack = track;
       host._trMarkers = markers;
