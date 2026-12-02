@@ -92,6 +92,56 @@ test('the overnight pack is listed with the simulator off, and only then', () =>
     'a live DAY trip is still offered the daypack alone (got ' + JSON.stringify(liveDay) + ')');
 });
 
+/** Every distinct catalog chip a category renders, kit view or matrix. */
+function chipNames(cat, state) {
+  const map = Object.assign({
+    td_gop_cat: cat, td_gop_view: 'table', td_gop_mode: 'recommended', td_gop_sim: '0',
+    td_gop_temp: '5', td_gop_weather: 'clear', td_gop_style: 'overnight', td_gop_act: 'all',
+  }, state || {});
+  const panel = H.loadPanel('GearOptimizerPanel.mjs', {
+    localStorage: { getItem: (k) => (k in map ? map[k] : null), setItem() {}, removeItem() {} },
+    cachedGearItems: [], globalShowToast() {}, globalShowConfirmDialogV2() {},
+    globalShowAddGearModalWithPrefilledItem() {}, API: null,
+  });
+  const html = panel.GearOptimizerPanel.getContent({});
+  const out = [];
+  let m;
+  const re = /data-chip-sug="([^"]+)"/g;
+  while ((m = re.exec(html)) !== null) if (out.indexOf(m[1]) === -1) out.push(m[1]);
+  return out;
+}
+
+// The TABLES answer the same question as the kit cards. A matrix category asks
+// its own band × activity per cell, so the sim-off cell has to walk the shape
+// axis too — otherwise the overnight-only rows are missing from the very grid
+// that lists every band (user request 2026-12-02: "if recommended or ultralight
+// but no live simulator, we do show alllll the recommended items for all
+// categories and activities in the tables").
+test('with the simulator off a matrix category lists its shape-gated rows too', () => {
+  const clothing = chipNames('Clothing');
+  assert.ok(clothing.indexOf('Light Fleece / Grid Layer') !== -1,
+    'the overnight-only static layer is in the table (got ' + JSON.stringify(clothing) + ')');
+  assert.ok(chipNames('Clothing', { td_gop_sim: '1', td_gop_temp: '25', td_gop_style: 'day' })
+    .indexOf('Light Fleece / Grid Layer') === -1,
+    'while a live DAY trip still leaves it out — the shape control only speaks with the simulator on');
+});
+
+// Ultralight with no simulator is a FOCUS on the catalogue, not a single pick:
+// its own rows (UL Sleeping Bag / UL Sleeping Pad, the trash-bag liner) are all
+// listed instead of being collapsed away by the lightest-first projection.
+test('with the simulator off Ultralight lists all its own recommendations', () => {
+  const sleep = chipNames('Sleep', { td_gop_mode: 'ultralight' });
+  assert.ok(sleep.indexOf('UL Sleeping Bag') !== -1 && sleep.indexOf('UL Sleeping Pad') !== -1,
+    'the ultralight rows are listed beside the ordinary ones (got ' + JSON.stringify(sleep) + ')');
+  const carry = chipNames('Backpack', { td_gop_mode: 'ultralight' });
+  ['Running Belt 1 L', 'Trash Bag Liner', 'Daypack 20–25 L', 'Backpack 45–65 L'].forEach((name) => {
+    assert.ok(carry.indexOf(name) !== -1,
+      name + ' is in the ultralight catalogue (got ' + JSON.stringify(carry) + ')');
+  });
+  assert.ok(carry.indexOf('Waterproof Pack Cover') === -1,
+    'and the mode\u2019s own policy still decides the answers — no cover in Ultralight');
+});
+
 test('with the simulator on the live scenario is still the filter', () => {
   const roles = kitRoles('Backpack', {
     td_gop_sim: '1', td_gop_temp: '5', td_gop_act: 'running', td_gop_style: 'overnight',

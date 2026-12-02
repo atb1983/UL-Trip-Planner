@@ -13122,9 +13122,12 @@ async function runTests() {
     //      kit (cap + hoody + pants + socks + sandals) and stops there; the
     //      simulator's OVERNIGHT / MULTI-DAY style adds the one static layer a
     //      cool evening needs, whatever the daytime band says (user request).
-    //      Ultralight is exempt, and with the simulator OFF the table stays a
-    //      pure temperature projection — the style control lives inside the
-    //      simulator drawer, so it only speaks while the simulator is on.
+    //      Ultralight is exempt, and with the simulator OFF the table is the
+    //      COMPLETE catalogue answer — the style control lives inside the
+    //      simulator drawer, so it only speaks while the simulator is on, and
+    //      the sim-off table lists every row instead of the day projection
+    //      (user request 2026-12-02: no live simulator ⇒ ALL the
+    //      recommendations, for any category and activity).
     {
       const warmHtml = (state) => {
         const win = loadPanel('GearOptimizerPanel.mjs', Object.assign({}, base, {
@@ -13150,8 +13153,8 @@ async function runTests() {
       t.assert(ultraNight.indexOf(FLEECE) === -1,
         'Ultralight keeps its own answer — a night out adds no warmth to the mode');
       const noSim = warmHtml({ td_gop_style: 'overnight' });
-      t.assert(noSim.indexOf(FLEECE) === -1,
-        'with the simulator off the table is a pure temperature projection and keeps the day-hike answer');
+      t.assert(noSim.indexOf(FLEECE) !== -1,
+        'with the simulator off the table shows every catalogue row — the overnight-only static layer included');
     }
 
     // 10f. The CATEGORY RAIL answers to the selected trip style (user

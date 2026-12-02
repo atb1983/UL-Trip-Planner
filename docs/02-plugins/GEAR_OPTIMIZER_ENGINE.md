@@ -435,11 +435,22 @@ lost `Backpack 45–65 L` (`shapes: ['overnight']`) while the live hiking scenar
 showed it (user report: "here it shows a PACK (hiking) that it is not shown when
 the live simulator is disabled. we do need to show alllllll the recommendations
 if the live simulator is off, for any category and subcategory").
-`suggestForComplete` now walks every declared shape as well, keeping only rows
-whose LAYER the primary shape does not trim: the row gate answers "which trip
-needs this row", which a surface with no trip has not answered, while the role
-trim answers "what this trip can carry" and must not be bought back — that is
-the day-fastpack stove. `suggestFor` itself is unchanged (one band × one
+`suggestForEveryShape(catKey, tempKey, actKey, mode, shape, weather, opts)` is
+that walk on its own — one band × one activity, unioned over every declared
+shape, keeping only rows whose LAYER the primary shape does not trim: the row
+gate answers "which trip needs this row", which a surface with no trip has not
+answered, while the role trim answers "what this trip can carry" and must not be
+bought back — that is the day-fastpack stove. `suggestForComplete` is
+`suggestForEveryShape` over all eight bands and every catalogue activity, and the
+optimizer's MATRIX cells call `suggestForEveryShape` per cell when the simulator
+is off, so a table lists its shape-gated rows too (`Light Fleece / Grid Layer`
+on the warm Clothing bands, the overnight pack in the Pack row). Two
+projections that exist only to name ONE answer are skipped with the simulator
+off, since there is no scenario to project: the per-cell one-pick-per-weather-role
+collapse, and Ultralight's lightest-first pick — with no live trip, Ultralight is
+a FOCUS on the catalogue (its mode policy still chooses the UL rows — Trash Bag
+Liner, UL Sleeping Bag, UL Insulated Pants), not a single pick per layer. Owned
+gear keeps the one-pick behaviour in both cases. `suggestFor` itself is unchanged (one band × one
 activity × one shape), and `scripts/gear-axis-profile.tests.js` still pins that
 `completeCatalog` reaches the category gate and nothing else there.
 `GearKit.tests.js` and the sim-off panel test pin the overnight pack, the
