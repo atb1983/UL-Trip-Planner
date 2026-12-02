@@ -3293,3 +3293,27 @@ run();
   all.forEach((name) => { assert.ok(!seen[name], 'no duplicate row for ' + name); seen[name] = true; });
   console.log('GearKit.tests.js → the simulator-off catalogue is the complete answer, shape trim included');
 })();
+
+// ── A RECOMMENDED PACK STATES WHAT IT HOLDS ───────────────────────────────
+// User request 2026-12-02: "make sure that those suggestions got filled in the
+// liters and capacity and confort weight. this should be applicable to any PACK
+// item recommended by the engine." The carry rows carry the closet's own pack
+// columns, and `packSpecFor` is the ONE reader every create-dialog prefill uses
+// (the optimizer's chip popover and the pack's "+ Add to Closet").
+(function () {
+  const kit = loadKit();
+  const packs = kit.SUGGEST.Backpack.filter((row) => row.layer === 'carry');
+  assert.ok(packs.length >= 3, 'the catalogue still offers the pack answers (got ' + packs.length + ')');
+  packs.forEach((row) => {
+    assert.equal(row.isBackpack, true, row.name + ' is filed as a pack');
+    assert.ok(row.capacityL != null && row.capacityL > 0, row.name + ' states its capacity');
+    assert.ok(row.comfortWeightG != null && row.comfortWeightG > 0, row.name + ' states its comfort load');
+  });
+  assert.equal(JSON.stringify(kit.packSpecFor('Running Belt 1 L')),
+    JSON.stringify({ isBackpack: true, capacityL: 1, comfortWeightG: 1500 }),
+    'a name resolves to the row it came from (the pack\'s ghost paths only have the name)');
+  assert.equal(kit.packSpecFor('Sunscreen'), null,
+    'a non-pack recommends no pack spec — nothing is invented for it');
+  assert.equal(kit.packSpecFor(null), null, 'an absent row is safe');
+  console.log('GearKit.tests.js → every recommended pack states its capacity and comfort load');
+})();

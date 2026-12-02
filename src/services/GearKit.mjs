@@ -3805,15 +3805,27 @@ var SUGGEST = {
     // The open half — the ladder REQUIRES `carry` while the row reads as optional
     // — is a copy/tier question about the severity vocabulary itself, and
     // "never recommend what you own" is the more valuable half to keep intact.
-    { name: 'Daypack 20–25 L', icon: '🎒', layer: 'carry', wt: '450 g',  temp: ['any'], act: ['any'], shapes: ['day'] },
+    // A PACK RECOMMENDATION STATES WHAT IT HOLDS (user request 2026-12-02:
+    // "make sure that those suggestions got filled in the liters and capacity
+    // and comfort weight … applicable to any PACK item recommended by the
+    // engine"). `isBackpack` / `capacityL` / `comfortWeightG` are the closet's
+    // own pack columns, so the recommendation carries them the same way it
+    // carries `wt` — every "add this" dialog opens on a fully described pack
+    // instead of two empty Capacity / Comfort-weight boxes, and the Load Map
+    // can weigh the pack the trip was told to buy. Read them through
+    // `packSpecFor`, never re-derived per surface.
+    { name: 'Daypack 20–25 L', icon: '🎒', layer: 'carry', wt: '450 g',  temp: ['any'], act: ['any'], shapes: ['day'],
+      isBackpack: true, capacityL: 22, comfortWeightG: 7000 },
     // Running's own carry answer (user request): a 1 L waist belt, 150 g, any
     // temperature — the pack a runner can actually wear. It rides the same
     // `carry` layer as the packs, so the one-pick-per-layer rule still admits
     // exactly one carry row per trip; the running-only activity scope keeps
     // hiking/cycling packs untouched. Every SUGGEST entry also seeds the
     // starter closet, so it lands in the defaults without a second list.
-    { name: 'Running Belt 1 L', icon: '🎽', layer: 'carry', wt: '150 g', temp: ['any'], act: ['running'] },
-    { name: 'Backpack 45–65 L', icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'] },
+    { name: 'Running Belt 1 L', icon: '🎽', layer: 'carry', wt: '150 g', temp: ['any'], act: ['running'],
+      isBackpack: true, capacityL: 1, comfortWeightG: 1500 },
+    { name: 'Backpack 45–65 L', icon: '🎒', layer: 'carry', wt: '1100 g', temp: ['any'], act: ['any'], shapes: ['overnight'],
+      isBackpack: true, capacityL: 55, comfortWeightG: 16000 },
     // The pack's waterproofing lives with the pack (user request: the Backpack
     // category owns Pack / Pack Liner / Waterproof Cover). It is HIKING kit
     // (user request): offered on every hike, and on a walk only when the
@@ -3955,10 +3967,49 @@ function catalogEntryForName(name, opts) {
   return null;
 }
 
+// ─── The PACK SPEC a recommendation states about itself ────────────────────
+// `isBackpack` / `capacityL` / `comfortWeightG` are the closet's pack columns
+// (GearRepository, `gear-items`), so a pack the ENGINE recommends has to carry
+// them the same way it carries its weight — otherwise every "add this" dialog
+// opened on two empty boxes and the trip bought a pack nobody had described
+// (user request 2026-12-02). ONE reader, because the seams that create a closet
+// row from a suggestion are several (the optimizer's chip popover, the pack's
+// "+ Add to Closet" and its duplicate-confirm path) and a per-surface copy of
+// this shape is how the fields would drift apart.
+//
+// Accepts the catalogue row, or just a NAME (a pack already in the trip, whose
+// row was rebuilt from a ghost). Returns a prefill fragment — `null` when the
+// row is not a pack, so a caller merges it unconditionally and nothing is
+// invented for a non-pack.
+function packSpecFor(rowOrName) {
+  var row = rowOrName;
+  if (typeof row === 'string') {
+    var hit = catalogEntryForName(row);
+    row = hit && hit.entry;
+  } else if (row && row.name && row.isBackpack !== true
+      && row.capacityL == null && row.comfortWeightG == null) {
+    // A rebuilt row (a ghost, a plan row) carries only the name: read the spec
+    // from the catalogue entry it came from rather than guessing from it.
+    var named = catalogEntryForName(row.name);
+    if (named && named.entry) row = named.entry;
+  }
+  if (!row) return null;
+  var cap = row.capacityL != null && row.capacityL !== '' && !isNaN(Number(row.capacityL)) ? Number(row.capacityL) : null;
+  var comfort = row.comfortWeightG != null && row.comfortWeightG !== '' && !isNaN(Number(row.comfortWeightG)) ? Number(row.comfortWeightG) : null;
+  if (row.isBackpack !== true && cap == null && comfort == null) return null;
+  var spec = { isBackpack: true };
+  if (cap != null) spec.capacityL = cap;
+  if (comfort != null) spec.comfortWeightG = comfort;
+  return spec;
+}
+
 var GearKit = {
   // Name→catalogue lookup that survives a localized import (see above).
   suggestNameKey: suggestNameKey,
   catalogEntryForName: catalogEntryForName,
+  // The pack columns a recommended pack states (see above) — merged into every
+  // create-dialog prefill built from a suggestion.
+  packSpecFor: packSpecFor,
   esc: esc,
   escAttr: escAttr,
   TEMPS: TEMPS,

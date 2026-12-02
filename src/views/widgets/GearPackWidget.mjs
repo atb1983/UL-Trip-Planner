@@ -4833,6 +4833,20 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     if (!missingName) return;
     var prefill = { name: missingName, category: missingCat || 'Essentials \uD83C\uDFED' };
     if (Number(wtHint) > 0) prefill.weight = Number(wtHint) || 0;
+    // A PACK recommendation states what it holds (liters + comfort load): the
+    // create dialog opens on the Backpack Specs drawer with both filled, not on
+    // two empty boxes (user request 2026-12-02: "applicable to any PACK item
+    // recommended by the engine"). `packSpecFor` reads the catalogue entry by
+    // name, which is all this path has — the ghost/row may carry no spec.
+    try {
+      var packSpec = (typeof window !== 'undefined' && window.GearKit
+        && typeof window.GearKit.packSpecFor === 'function') ? window.GearKit.packSpecFor(missingName) : null;
+      if (packSpec) {
+        if (packSpec.isBackpack) prefill.isBackpack = true;
+        if (packSpec.capacityL != null) prefill.capacityL = packSpec.capacityL;
+        if (packSpec.comfortWeightG != null) prefill.comfortWeightG = packSpec.comfortWeightG;
+      }
+    } catch (_) { /* a spec lookup must never block the create dialog */ }
     // Carried on the prefill, which the dialog keeps whole as
     // `_editingGearItemData` — the same route `_forceCreate` takes, because
     // `updatedItem` is rebuilt from DOM fields and would drop it.
@@ -10894,6 +10908,18 @@ function mountGearPackWidget(slotEl, props) {
                   sub = accSub;
                 }
                 if (sub) prefill.subcategory = sub;
+                // The pack's own spec travels with the recommendation: liters
+                // and comfort load are the closet's pack columns, and the
+                // dialog opens with the Backpack Specs drawer filled instead
+                // of two empty boxes (user request 2026-12-02).
+                if (gk2 && typeof gk2.packSpecFor === 'function') {
+                  var packSpec = gk2.packSpecFor(sug);
+                  if (packSpec) {
+                    if (packSpec.isBackpack) prefill.isBackpack = true;
+                    if (packSpec.capacityL != null) prefill.capacityL = packSpec.capacityL;
+                    if (packSpec.comfortWeightG != null) prefill.comfortWeightG = packSpec.comfortWeightG;
+                  }
+                }
               }
               // Ghost context carry (user: chip → quick-add → ghost → closet):
               // a ghost created from a chip-prefilled search stored its sub

@@ -1536,6 +1536,23 @@ coldest cycling rows no longer draw a hat with no neck answer.
 modes and pins the drawn chips: a 5–8 °C row has a Head chip AND a Neck chip,
 9–12 °C only the Neck one.
 
+**A recommended pack states what it holds.** `isBackpack` / `capacityL` /
+`comfortWeightG` are the closet's pack columns, so the catalogue's carry rows
+(`Daypack 20–25 L`, `Running Belt 1 L`, `Backpack 45–65 L`) carry them the same
+way they carry `wt` (user request 2026-12-02: "make sure that those suggestions
+got filled in the liters and capacity and confort weight … applicable to any PACK
+item recommended by the engine"). `GearKit.packSpecFor(rowOrName)` is the one
+reader: it takes the row, or just the NAME a rebuilt row (a ghost, a plan row)
+still carries, and returns `{ isBackpack, capacityL, comfortWeightG }` — `null`
+for a non-pack, so a caller merges it unconditionally and nothing is invented.
+Every create-dialog prefill built from a recommendation merges it (the
+optimizer's chip popover via `_suggestPrefill` → `_openNewItemFlow`, and the
+pack's `+ Add to Closet` plus its duplicate-confirm path), which is what makes
+the Add Gear dialog open on the Backpack Specs drawer with both figures filled
+instead of two empty boxes. A new pack row only has to state its own numbers.
+`src/panels/GearOptimizerPanel.pack-spec-prefill.tests.js` presses the chip's Add
+to Closet and pins the prefill, and`GearKit.tests.js` pins every carry row.
+
 **The press reads the weather WITH the trip.** The sheet is drawn from
 `_getWeather(draft)`, but the press's `strategyPickRows` read `_getWeather()` with
 no draft — and a weather context without the draft has `tripTempKnown === false`,
