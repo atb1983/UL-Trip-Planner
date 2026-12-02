@@ -17080,7 +17080,7 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     t.assert(mjsSrc.indexOf('.gp-sub-sec.gp-plan-sec {') !== -1
       && mjsSrc.indexOf('.gp-plan-note') === -1,
       'and the plan band keeps its own frame while the note rule (and its paragraph) are gone');
-    t.assert(/data-gp-item="Water Carry 1\.0L" data-gp-derived-hydration="1" style="--gp-layer-color:[^"]+"/.test(html),
+    t.assert(/data-gp-item="Water Carry 1\.1L"[^>]*data-gp-derived-hydration="1"[^>]*style="--gp-layer-color:[^"]+"/.test(html),
       'and the derived row itself carries the --gp-layer-color the rule reads');
     t.assert(html.indexOf('>AUTO<') === -1,
       'the old AUTO wording is gone from the pack rows');
@@ -17102,11 +17102,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     const waterRow = html.slice(waterIdx - 400, waterIdx + 1700);
     t.assert(waterRow.indexOf('gp-checked') === -1,
       'Water Carry renders UNpacked by default (nothing auto-packed)');
-    t.assert(waterRow.indexOf('gp-sub">Hydration<') !== -1,
+    t.assert(waterRow.indexOf('gp-sub">Bottle<') !== -1,
       'the Water Carry row captions itself from its sub, not the accessory fallback');
     t.assert(waterRow.indexOf('data-gp-layer="bottle"') !== -1,
       'the strip wears the layer its own sub classifies to (bottle), not accessory');
-    t.assert(waterRow.indexOf('&#127861; Consumable') !== -1,
+    t.assert(/gp-worn-toggle--cons[\s\S]{0,900}>\s*Consumable/.test(waterRow),
       'derived rows count as Consumable (consumable weightType)');
     t.assert(waterRow.indexOf('1.10 kg') !== -1,
       'Water Carry weight states the derived volume in kg (1100 g formatted)');
@@ -18018,6 +18018,11 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // not the writer, and nothing told it the list it had painted had changed,
     // so one row carried two amounts across two surfaces.
     const sb = buildSandbox({
+      // The row is in the CLOSET as well as the checklist: this group is about a
+      // second surface repainting the painted list, so the fixture must give the
+      // pack a row to draw (a checklist key with no closet entry and no announced
+      // plan amount is a stale spelling the plan supersedes, not this scenario).
+      gear: [{ name: 'Water Carry 1.0L', category: 'Cook & Hydration', weight: 1000 }],
       storage: {
         'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': false }),
         'td_gear_packed_missing': JSON.stringify({
