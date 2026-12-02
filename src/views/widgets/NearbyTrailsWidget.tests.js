@@ -853,6 +853,36 @@ const tester = new SimpleTester();
       '...labelled as the pre-departure summary');
   });
 
+  // User report 2026-12-02: on a STARTED trip the summary still said "Before you
+  // leave" — the sub was a literal, so nothing could change it. It now reads the
+  // same pre-departure seam the CTAs use.
+  await tester.group('15b. The summary says which summary it is', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ totalWater: 0.2, electrolytes: 1, foodKg: 0.06, people: [] }),
+    };
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (30 * 60 * 1000),
+      atDeriveTripState: function () { return 'active'; },
+    });
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.036, lon: -3.036, name: 'Village store', type: 'waypt', pointType: 'food' },
+    ] });
+    const html = slot.innerHTML;
+    t.assert(html.indexOf('class="wr-fuel-sub"') !== -1,
+      'the sub is its own node beside the title');
+    t.assert(/wr-fuel-sub"[^>]*>(On the trail|En ruta)</.test(html),
+      'a started trip states the summary is the one in hand (got '
+        + (html.match(/wr-fuel-sub"[^>]*>[^<]*/) || [''])[0] + ')');
+    t.assert(/wr-fuel-sub"[^>]*>(Before you leave|Antes de salir)</.test(html) === false,
+      'and it no longer claims the walk has not begun');
+  });
+
   // The card read only the draft's INLINE waypoints, so a trip whose route is a
   // saved route (`draft.routeId`, which the map draws) looked empty to it (user
   // request 2026-11-26: "follow the route drawn on the map, not only the deployed

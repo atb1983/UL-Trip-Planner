@@ -1127,9 +1127,17 @@ function _renderFuelSummary(props) {
     : (s.hasPlan ? _t('widget.nearbyTrails.fuelNone', 'Not needed') : dash);
   var resupplyLabel = _t('widget.nearbyTrails.fuelResupply', 'Resupply')
     + (s.resupplyShortfall ? ' · ' + s.resupplyShortfall : '');
+  // WHICH SUMMARY THIS IS (user report 2026-12-02: on a started trip the block
+  // still read "Before you leave"). The sub was a literal, so no amount of
+  // state could change it — it now asks the same pre-departure seam the card's
+  // next-intake CTAs use, so the label and the CTAs can never disagree about
+  // whether the walk has begun.
+  var fuelSub = _tripPreStart()
+    ? _t('widget.nearbyTrails.fuelBeforeLeave', 'Before you leave')
+    : _t('widget.nearbyTrails.fuelOnTrail', 'On the trail');
   return '<div class="wr-fuel" role="group" aria-label="' + _esc(title) + '">'
     + '<div class="wr-fuel-head"><span class="wr-fuel-title">' + _esc(title) + '</span>'
-    + '<span class="wr-fuel-sub">' + _esc(_t('widget.nearbyTrails.fuelBeforeLeave', 'Before you leave')) + '</span></div>'
+    + '<span class="wr-fuel-sub">' + _esc(fuelSub) + '</span></div>'
     + '<div class="wr-fuel-grid">'
     // FOOD FIRST, WATER LAST (user request 2026-11-26: "swap the meal cell for
     // the water cell and viceversa") — food, electrolytes, water, resupply.
@@ -1952,11 +1960,35 @@ function mountNearbyTrailsWidget(slotEl, props) {
 
   slotEl.innerHTML = fullHtml;
   _wireBodyControls(slotEl, props, cat);
+  // The card can be on screen when the trip STARTS, so a label written before
+  // departure must not survive it (user report 2026-12-02: the summary kept
+  // saying "Before you leave" on a running trip). Same re-render seam the Trip
+  // Dialer uses for this event, so both cards flip together.
+  _wrLiveSlot = slotEl;
+  _wrLiveProps = props;
+  _wireStateSync();
 }
 
 function unmountNearbyTrailsWidget(slotEl) {
   if (!slotEl) return;
+  if (_wrLiveSlot === slotEl) { _wrLiveSlot = null; _wrLiveProps = null; }
   slotEl.innerHTML = '';
+}
+
+// One listener per load, targeting whichever slot mounted last (the pattern the
+// Gear Pack and Trip Dialer use); re-mounting re-reads the trip state the sub
+// and the CTAs both answer from.
+var _wrLiveSlot = null;
+var _wrLiveProps = null;
+var _wrStateSyncWired = false;
+function _wireStateSync() {
+  if (_wrStateSyncWired) return;
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+  _wrStateSyncWired = true;
+  window.addEventListener('at:confirm-state-changed', function () {
+    if (!_wrLiveSlot) return;
+    try { mountNearbyTrailsWidget(_wrLiveSlot, _wrLiveProps || {}); } catch (_) { /* a repaint never breaks the card */ }
+  });
 }
 
 function refreshNearbyTrailsWidget(slotEl, data) {
