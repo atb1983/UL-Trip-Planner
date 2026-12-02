@@ -8846,6 +8846,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // report 2026-10: the Active Trip's Export PDF "does not include the
     // hydration and nutrition").
     'print.pack.hydration': 'Hydration & Nutrition',
+    'print.pack.weather': 'Forecast',
     'print.weather.dailyForecast': 'Daily forecast',
     'print.weather.day': 'Day',
     'print.weather.cond': 'Conditions',
@@ -21841,6 +21842,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'print.tripSummary.progress': '{packed} de {total} empacados ({pct}%)',
     'print.tripSummary.empty': 'No hay equipo empacado para resumir.',
     'print.pack.hydration': 'Hidratación y nutrición',
+    'print.pack.weather': 'Pronóstico',
     'print.weather.dailyForecast': 'Previsión diaria',
     'print.weather.day': 'Día',
     'print.weather.cond': 'Condiciones',
