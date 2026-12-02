@@ -2654,14 +2654,50 @@ function suggestForComplete(catKey, actKey, mode, shape, weather, opts) {
   if (!acts.length) acts.push(CATALOG_BASE_ACTIVITY);
   var out = [];
   var names = {};
+  function addRows(rows) {
+    for (var r = 0; r < rows.length; r++) {
+      var name = rows[r] && rows[r].name;
+      if (name && names[name]) continue;
+      if (name) names[name] = true;
+      out.push(rows[r]);
+    }
+  }
   for (var a = 0; a < acts.length; a++) {
     for (var t = 0; t < TEMPS.length; t++) {
-      var rows = suggestFor(catKey, TEMPS[t].key, acts[a], mode, shape, weather, opts);
-      for (var r = 0; r < rows.length; r++) {
-        var name = rows[r] && rows[r].name;
-        if (name && names[name]) continue;
-        if (name) names[name] = true;
-        out.push(rows[r]);
+      addRows(suggestFor(catKey, TEMPS[t].key, acts[a], mode, shape, weather, opts));
+    }
+  }
+  // …and the SHAPE axis, for the ROW-level gate only. A row's `shapes` gate
+  // names the trip that NEEDS it — the 45–65 L pack, the headlamp — and a
+  // surface with no trip to project has not chosen one, so it must see every
+  // such answer rather than the day trip the closed drawer defaults to. That is
+  // how the Pack row lost its `Backpack 45–65 L` (`shapes: ['overnight']`) while
+  // the live hiking scenario showed it (user report 2026-12-02: "here it shows a
+  // PACK (hiking) that it is not shown when the live simulator is disabled. we
+  // do need to show alllllll the recommendations if the live simulator is off,
+  // for any category and subcategory").
+  //
+  // The ROLE trim is deliberately NOT part of this walk: it answers a different
+  // question — what this trip can carry — so the primary shape's verdict still
+  // stands, which is what keeps a day fastpack's complete answer free of the
+  // stove and pot the ladder already dropped. Walking the full shape list is
+  // still the right loop rather than a fixed pair, so a shape the policy adds
+  // later is answered without touching this function.
+  var trimmed = shapeTrimmedLayers(shape, catKey);
+  var primary = normTripShape(shape);
+  var shapeKeys = Object.keys(STRATEGY_SHAPE_POLICY);
+  for (var sk = 0; sk < shapeKeys.length; sk++) {
+    var altShape = shapeKeys[sk];
+    if (normTripShape(altShape) === primary) continue;
+    for (var a2 = 0; a2 < acts.length; a2++) {
+      for (var t2 = 0; t2 < TEMPS.length; t2++) {
+        var altRows = suggestFor(catKey, TEMPS[t2].key, acts[a2], mode, altShape, weather, opts);
+        var kept = [];
+        for (var ar = 0; ar < altRows.length; ar++) {
+          if (trimmed.length && trimmed.indexOf(altRows[ar].layer) !== -1) continue;
+          kept.push(altRows[ar]);
+        }
+        addRows(kept);
       }
     }
   }

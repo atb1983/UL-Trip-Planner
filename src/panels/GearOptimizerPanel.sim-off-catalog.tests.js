@@ -75,6 +75,23 @@ test('with the simulator off the Pack role lists every carry recommendation', ()
     'and so is the running belt the live scenario used to hide (got ' + JSON.stringify(carry) + ')');
 });
 
+// The SHAPE-GATED rows are recommendations too. `Backpack 45–65 L` and the
+// headlamp declare `shapes: ['overnight']`, and the closed drawer defaults to a
+// day fastpack — so the complete answer dropped the night pack while the live
+// hiking scenario showed it (user report 2026-12-02: "here it shows a PACK
+// (hiking) that it is not shown when the live simulator is disabled. we do need
+// to show alllllll the recommendations if the live simulator is off, for any
+// category and subcategory"). The complete answer now walks the shape axis for
+// the ROW gate, while the ROLE trim stays the trip's (the kitchen test below).
+test('the overnight pack is listed with the simulator off, and only then', () => {
+  const carry = kitRoles('Backpack').carry || [];
+  assert.ok(carry.indexOf('Backpack 45–65 L') !== -1,
+    'the 45–65 L pack is in the complete answer (got ' + JSON.stringify(carry) + ')');
+  const liveDay = kitRoles('Backpack', { td_gop_sim: '1', td_gop_temp: '5', td_gop_act: 'hiking', td_gop_style: 'day' }).carry || [];
+  assert.deepEqual(liveDay, ['Daypack 20–25 L'],
+    'a live DAY trip is still offered the daypack alone (got ' + JSON.stringify(liveDay) + ')');
+});
+
 test('with the simulator on the live scenario is still the filter', () => {
   const roles = kitRoles('Backpack', {
     td_gop_sim: '1', td_gop_temp: '5', td_gop_act: 'running', td_gop_style: 'overnight',
