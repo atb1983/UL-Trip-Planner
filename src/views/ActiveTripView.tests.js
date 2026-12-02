@@ -15952,6 +15952,33 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     tester.assert(!afterRows.some(function (r) { return r.kind === 'plannedStart'; }),
       'and drops it once that minute has passed (got '
         + JSON.stringify(afterRows.map(function (r) { return r.kind; })) + ')');
+    // THE START ROW IS DATED AT THE MOMENT THE WALK BEGAN, and states how that
+    // compared with the plan (user request 2026-12-02: "if the user starts the
+    // trip earlier (or later) update the time to when the user does it (you can
+    // add started earlier by 2 minutes)"). Signed minutes: early is negative,
+    // late positive, and no planned start means no reading to state.
+    var nearStartDraft = { createdAt: '2026-11-20T19:30:00', startDate: '2026-11-21T08:00:00',
+      durationDays: 0.4, activity: 'hike', destinationName: 'Pozuelo de Calatrava, ES' };
+    var startedRowsFor = function (startedAtIso, draftOverride) {
+      return w.atBuildTripTimelineRows(draftOverride || nearStartDraft,
+        { startedAt: Date.parse(startedAtIso) }, Date.parse('2026-11-21T09:00:00'));
+    };
+    var earlyRow = startedRowsFor('2026-11-21T07:58:00').filter(function (r) { return r.kind === 'started'; })[0];
+    tester.assert(earlyRow && Number(earlyRow.at) === Date.parse('2026-11-21T07:58:00'),
+      'the started row is dated at the real start, not the plan (got ' + (earlyRow && new Date(earlyRow.at).toISOString()) + ')');
+    tester.assert(earlyRow && Number(earlyRow.vars && earlyRow.vars.deltaMin) === -2,
+      'a start 2 minutes before the plan reads -2 (got ' + JSON.stringify(earlyRow && earlyRow.vars) + ')');
+    var lateRow = startedRowsFor('2026-11-21T08:07:00').filter(function (r) { return r.kind === 'started'; })[0];
+    tester.assert(lateRow && Number(lateRow.vars && lateRow.vars.deltaMin) === 7,
+      'and a start 7 minutes after it reads +7 (got ' + JSON.stringify(lateRow && lateRow.vars) + ')');
+    var onTimeRow = startedRowsFor('2026-11-21T08:00:00').filter(function (r) { return r.kind === 'started'; })[0];
+    tester.assert(onTimeRow && Number(onTimeRow.vars && onTimeRow.vars.deltaMin) === 0,
+      'an on-time start reads 0, which the label states as "on time" (got ' + JSON.stringify(onTimeRow && onTimeRow.vars) + ')');
+    var noPlanRow = startedRowsFor('2026-11-21T08:03:00',
+      { createdAt: '2026-11-20T19:30:00', durationDays: 0.4, activity: 'hike' }
+    ).filter(function (r) { return r.kind === 'started'; })[0];
+    tester.assert(noPlanRow && !isFinite(Number(noPlanRow.vars && noPlanRow.vars.deltaMin)),
+      'a trip with no planned start carries no delta to state (got ' + JSON.stringify(noPlanRow && noPlanRow.vars) + ')');
     // …and the inert rows SAY why (user request 2026-11-20): an unpressable row
     // with no reason reads as a broken one.
     tester.assert(placeHost.innerHTML.indexOf('at-tl-locked') !== -1
