@@ -1572,6 +1572,37 @@ function atLoadConfirmState() {
       }
     }
   } catch (_) {}
+  // A RUNNING TRIP IS STILL RUNNING AFTER A RELOAD (user report 2026-12-02:
+  // the Trip Route card offered no check-in "when the user starts the app — we
+  // need to resume the trip in order to see it"). The window mirrors
+  // (`window.isMissionLocked`) do not survive a reload, and resuming is what
+  // rewrote the state machine, so a fresh boot answered 'pre-deploy' while the
+  // trip's own deploy stamp still said it was live — every widget that asks
+  // (the route card's check-in among them) went dark until the user resumed.
+  // The loader is where the stored state is reconciled, so it is where the
+  // durable fact wins: the deploy stamp is written at deploy and removed by the
+  // teardown, and a draft must exist too, or a stamp left on a discarded trip
+  // would resurrect a trip nobody has.
+  try {
+    if (out.tripState === 'pre-deploy' && window.localStorage) {
+      var _ls = window.localStorage;
+      var _stamp = _ls.getItem('mission_deployed_at');
+      var _lockedPersisted = _ls.getItem('is_mission_locked') === 'true';
+      var _doneStamp = !!(_ls.getItem('mission_completed_at')
+        || _ls.getItem('is_mission_completed') === 'true');
+      if (atReadTripDraft() && !_doneStamp && (_stamp || _lockedPersisted)) {
+        out.tripState = 'active';
+        // The hero timer, the timeline and the footer's next check-in all date
+        // the trip from `startedAt`; a state written before that field existed
+        // takes the deploy stamp.
+        if (!(Number(out.startedAt) > 0)) {
+          var _stampMs = atParseDeployStamp(_stamp);
+          if (_stampMs != null) out.startedAt = _stampMs;
+        }
+        _ls.setItem(AT_CONFIRM_STATE_KEY, JSON.stringify(out));
+      }
+    }
+  } catch (_) { /* the stored state stands when the stamps are unreadable */ }
   return out;
 }
 

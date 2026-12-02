@@ -20070,6 +20070,55 @@ tester.group('Group 38 — Brand new trip creation resets completed state to pre
   tester.assert(ls.getItem('lastApiResult') === null, 'stale localStorage lastApiResult cache cleared for the new trip');
 });
 
+// ─── Group 38-B0: a running trip reads active on a fresh boot ───────────
+// User report 2026-12-02: the Trip Route card offered no check-in "when the
+// user starts the app — we need to resume the trip in order to see it". The
+// window mirrors do not survive a reload and the state machine had been left at
+// 'pre-deploy' while the trip's own deploy stamp still said it was live, so the
+// legacy fallback below the early return was unreachable. The stamp is the
+// durable fact; a fresh boot with it must derive 'active' — and persist it, so
+// every later ask (any widget's) agrees.
+tester.group('Group 38-B0 — a running trip derives active on a fresh boot (no resume needed)', function () {
+  var sbWindow = makeDefaultSandboxWindow();
+  var ls = sbWindow.localStorage;
+  ls.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra', activity: 'hike',
+    startDate: '2026-12-02T08:00:00', durationDays: 1 }));
+  var deployedAt = Date.parse('2026-12-02T08:05:00');
+  ls.setItem('mission_deployed_at', String(deployedAt));
+  ls.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+  var sb = runOrchestratorInSandbox(sbWindow);
+  tester.assertEq(sb.window.atDeriveTripState(), 'active',
+    'a deploy stamp beside a pre-deploy state still answers active (got '
+      + sb.window.atDeriveTripState() + ')');
+  var repaired = JSON.parse(ls.getItem('td_active_trip_confirm_state') || 'null');
+  tester.assert(repaired && repaired.tripState === 'active',
+    'and the repaired state is persisted, so the next reader cannot disagree');
+  tester.assertEq(repaired.startedAt, deployedAt,
+    'startedAt comes from the deploy stamp, so the timer/timeline date the trip');
+
+  // No draft = no trip to resurrect: a stamp left behind is not a running trip.
+  var loneWindow = makeDefaultSandboxWindow();
+  loneWindow.localStorage.setItem('mission_deployed_at', String(deployedAt));
+  loneWindow.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+  var lone = runOrchestratorInSandbox(loneWindow);
+  tester.assertEq(lone.window.atDeriveTripState(), 'pre-deploy',
+    'a deploy stamp with no draft stays pre-deploy');
+
+  // A finished trip is finished: the completed marker outranks an old stamp.
+  var doneWindow = makeDefaultSandboxWindow();
+  doneWindow.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ origin: 'Sierra',
+    activity: 'hike', startDate: '2026-12-02T08:00:00', durationDays: 1 }));
+  doneWindow.localStorage.setItem('mission_deployed_at', String(deployedAt));
+  doneWindow.localStorage.setItem('mission_completed_at', String(deployedAt + 3600000));
+  doneWindow.localStorage.setItem('td_active_trip_confirm_state',
+    JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
+  var done = runOrchestratorInSandbox(doneWindow);
+  tester.assertEq(done.window.atDeriveTripState(), 'pre-deploy',
+    'a completed marker keeps the trip from reading active');
+});
+
 // ─── Group 38-B: fresh trip must not auto-open the locked Briefing modal ─
 tester.group('Group 38-B — stale session step override cleared on fresh trip (no locked Briefing modal)', function () {
   const sbWindow = makeDefaultSandboxWindow();

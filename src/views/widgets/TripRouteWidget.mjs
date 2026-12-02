@@ -209,21 +209,27 @@
     // The two on-trail actions share ONE row (user request 2026-11-21): the
     // check-in takes the space, the pause is sized to its own label — a full-row
     // pause read as a second primary action beside the one the card exists for.
-    + '.tr-nextcta{display:flex;align-items:stretch;gap:6px;margin-top:2px}'
-    + '.tr-checkin{display:flex;align-items:center;justify-content:center;gap:6px;flex:1 1 auto;min-width:0;min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.14);color:var(--success,#10b981);font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer}'
-    + '.tr-checkin:hover{background:rgba(16,185,129,.2)}'
+    // THE ACTION ROW READS AS THE CARD'S FOOTER, not a fourth stats line
+    // (user request 2026-12-02: "improve this, make it prettier"): a hairline
+    // separates the one thing the walker does from the facts above it, and the
+    // check-in is the row's single filled control — the pause is quiet until it
+    // is actually on, so two tinted pills no longer compete for the eye.
+    + '.tr-nextcta{display:flex;align-items:stretch;gap:6px;margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb, var(--text-primary,#f8fafc) 10%, transparent)}'
+    + '.tr-checkin{display:flex;align-items:center;justify-content:center;gap:7px;flex:1 1 auto;min-width:0;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid color-mix(in srgb, var(--success,#10b981) 46%, transparent);background:linear-gradient(180deg,color-mix(in srgb, var(--success,#10b981) 26%, transparent) 0%,color-mix(in srgb, var(--success,#10b981) 13%, transparent) 100%);color:color-mix(in srgb, var(--success,#10b981) 52%, var(--text-primary,#f8fafc));font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer;box-shadow:inset 0 1px 0 color-mix(in srgb, var(--text-primary,#f8fafc) 12%, transparent),0 6px 16px -10px color-mix(in srgb, var(--success,#10b981) 85%, transparent);transition:background .16s ease,border-color .16s ease,box-shadow .16s ease,transform .12s ease}'
+    + '.tr-checkin:hover{background:linear-gradient(180deg,color-mix(in srgb, var(--success,#10b981) 34%, transparent) 0%,color-mix(in srgb, var(--success,#10b981) 20%, transparent) 100%);border-color:color-mix(in srgb, var(--success,#10b981) 68%, transparent)}'
     + '.tr-checkin:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.tr-checkin:active{transform:scale(.99)}'
-    + '.tr-checkin-ico{display:inline-flex;font-size:13px;line-height:1}'
+    + '.tr-checkin-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:18px;height:18px;border-radius:50%;background:color-mix(in srgb, var(--success,#10b981) 28%, transparent);font-size:12px;line-height:1}'
     + '.tr-checkin-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     // The pause (user request 2026-11-21: the card "should also support the
-    // take a break mode"). Same 44px action floor as the check-in above it,
-    // amber on the shared warning family, and pressed state is the store's
-    // `aria-pressed` — the control never holds its own copy of the pause.
-    + '.tr-break{display:flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;width:fit-content;max-width:55%;min-height:44px;padding:8px 12px;border-radius:9px;border:1px solid rgba(251,191,36,.4);background:rgba(251,191,36,.12);color:#fde68a;font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer}'
-    + '.tr-break:hover{background:rgba(251,191,36,.2)}'
+    // take a break mode"). Same 44px action floor as the check-in above it, and
+    // pressed state is the store's `aria-pressed` — the control never holds its
+    // own copy of the pause. Idle it is a quiet outline; once on, it wears the
+    // warning family so an active break is visible at a glance.
+    + '.tr-break{display:flex;align-items:center;justify-content:center;gap:6px;flex:0 0 auto;width:fit-content;max-width:55%;min-height:44px;padding:8px 11px;border-radius:10px;border:1px solid color-mix(in srgb, var(--text-primary,#f8fafc) 15%, transparent);background:color-mix(in srgb, var(--text-primary,#f8fafc) 5%, transparent);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:12px;font-weight:800;letter-spacing:.2px;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease}'
+    + '.tr-break:hover{background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.45);color:#fde68a}'
     + '.tr-break:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.tr-break[aria-pressed="true"]{background:rgba(251,191,36,.26);border-color:rgba(251,191,36,.65)}'
+    + '.tr-break[aria-pressed="true"]{background:rgba(251,191,36,.26);border-color:rgba(251,191,36,.65);color:#fde68a;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}'
     + '.tr-break-ico{display:inline-flex;font-size:13px;line-height:1}'
     + '.tr-break-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.tr-break-note{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
