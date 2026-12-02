@@ -15932,6 +15932,28 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
             + JSON.stringify(after.filter(function (r) { return r.kind === 'startPoint' || r.kind === 'checkin'; })) + ')');
         tester.assert(after.some(function (r) { return r.kind === 'checkin'; }),
           'and the record row now states it');
+        // THE FOOTER'S LEFT SIDE NAMES THE NEXT OPEN ACTION (user request
+        // 2026-12-02: on a live trip the hint slot read empty — "perhaps could
+        // show the NEXT timeline item that the user could do … but simpler").
+        // It reads the same rows as the log, so the place and the clock cannot
+        // disagree with the row it is a shortcut to.
+        var nowProbe2 = Date.parse('2026-11-16T08:20:00');
+        w.WaypointCheckins.loadCheckins = function () { return []; };
+        var nextAction = w.atNextTimelineCheckIn(unnamedDraft,
+          { startedAt: Date.parse('2026-11-16T08:05:00') }, nowProbe2);
+        tester.assert(nextAction && nextAction.kind === 'startPoint',
+          'the next open action is the departure check-in (got ' + JSON.stringify(nextAction) + ')');
+        tester.assert(nextAction && /^Start/.test(nextAction.label) && !!nextAction.clock,
+          'and it names the log\u2019s own place and time (got ' + JSON.stringify(nextAction) + ')');
+        tester.assert(w.atNextTimelineCheckIn(unnamedDraft, {}, nowProbe2) === null,
+          'an unstarted trip offers no check-in in the footer — the log\u2019s start is still the plan');
+        w.WaypointCheckins.loadCheckins = function () {
+          return [{ wpId: 'wp-0', routeKey: 'default', timestamp: Date.parse('2026-11-16T08:06:00Z') }];
+        };
+        var afterAction = w.atNextTimelineCheckIn(unnamedDraft,
+          { startedAt: Date.parse('2026-11-16T08:05:00') }, nowProbe2);
+        tester.assert(afterAction === null || afterAction.kind !== 'startPoint',
+          'once the departure is recorded the footer stops offering it (got ' + JSON.stringify(afterAction) + ')');
       } finally {
         w.WaypointCheckins = prevWC2;
         w.RouteUiHelpers = prevRu2;

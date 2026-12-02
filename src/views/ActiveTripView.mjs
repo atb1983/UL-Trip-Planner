@@ -11848,6 +11848,50 @@ function atTimelineStartedLabel(vars) {
   return _atT('at.timeline.startedLate', 'Trip started · {n} min late', { n: dv });
 }
 
+// THE NEXT THING THE WALKER CAN ACTUALLY DO (user request 2026-12-02: the hero
+// footer's left side read empty on a live trip — "perhaps could show the NEXT
+// timeline item that the user could do … but simpler").
+//
+// It reads the LOG'S OWN rows instead of projecting a second answer: the place
+// rows (`startPoint`, `destination`, `return`) are added only while the check-in
+// store holds no record for them, so the earliest one is, by construction, the
+// next open action — the same sentence the log states, the same place its CTA
+// opens. Nothing here invents a stop, a time or a progress rule.
+function atNextTimelineCheckIn(draft, cs, nowMs) {
+  // AN UNSTARTED TRIP HAS NOTHING TO CHECK INTO. Its destination and return are
+  // plan rows, not doors — the log draws them as plans and offers no check-in
+  // before departure, and a footer must not be the first surface to disagree.
+  var startedMs = Number(cs && cs.startedAt);
+  if (!(isFinite(startedMs) && startedMs > 0)) return null;
+  var rows;
+  try {
+    rows = atBuildTripTimelineRows(draft || {}, cs || {},
+      (typeof nowMs === 'number' && isFinite(nowMs) && nowMs > 0) ? nowMs : Date.now());
+  } catch (_) { return null; }
+  if (!Array.isArray(rows)) return null;
+  var DOOR = { startPoint: 1, destination: 1, return: 1 };
+  var best = null;
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (!r || !DOOR[r.kind]) continue;
+    var at = Number(r.at) || 0;
+    if (at <= 0) continue;
+    if (!best || at < Number(best.at)) best = r;
+  }
+  if (!best) return null;
+  return { kind: best.kind, at: Number(best.at), label: atTimelineRowLabel(best), clock: atTimelineClockShort(best.at) };
+}
+
+// The footer states a clock, not a date: the log above it already carries the
+// day, and the next action is by definition today's or the very next one's.
+function atTimelineClockShort(ms) {
+  try {
+    var d = new Date(Number(ms));
+    if (!isFinite(d.getTime())) return '';
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch (_) { return ''; }
+}
+
 // The text a log row states. Shared by the live timeline renderer and the
 // summary/PDF row builder so a printed line and a rendered line cannot drift.
 function atTimelineRowLabel(row) {
@@ -11877,6 +11921,13 @@ function atTimelineRowLabel(row) {
     var psName = String((row.vars && row.vars.name) || '').trim();
     label = psName ? _atT('at.timeline.plannedStartNamed', 'Planned start · {name}', row.vars)
       : _atT('at.timeline.plannedStart', 'Planned start');
+  } else if (row.kind === 'startPoint') {
+    // The route's own "Start" placeholder is a waypoint id, not a place name:
+    // the door keeps it, the label does not repeat it ("Start · Start").
+    var spName = String((row.vars && row.vars.name) || '').trim();
+    label = (spName && !/^(start|destination)$/i.test(spName))
+      ? _atT('at.timeline.startPointNamed', 'Start \u00B7 {name}', row.vars)
+      : _atT('at.timeline.startPoint', 'Start');
   } else if (row.kind === 'destination') {
     label = String((row.vars && row.vars.name) || '').trim()
       ? _atT('at.timeline.destinationNamed', 'Destination · {name}', row.vars)
@@ -15747,6 +15798,26 @@ function atHydrateDeployBtn(canvas) {
   // Read per hydrate, so a window that has passed is simply gone next time.
   var liveWx = state === 'active' ? atLiveWeatherWindow() : null;
   var liveWxText = liveWx ? atLiveWeatherHintText(liveWx) : '';
+  // THE SLOT BEFORE THE GENERIC LINE. A live trip whose footer has no location
+  // band and no weather window used to state only "Your trip is live. Add notes
+  // anytime…" — a sentence that tells a walker nothing they can DO. The next
+  // open check-in is that thing: named, timed, and one tap from the log's own
+  // check-in surface. It stands down for a review that still owns the slot (the
+  // pack/meals rows) and for the location band, which already names the place
+  // and carries its own Check in door.
+  var nextCheckIn = null;
+  if (state === 'active' && !liveWx) {
+    try {
+      var _ncBand = canvas.querySelector('#at-hero-current-loc');
+      var _ncBandShown = !!(_ncBand && _ncBand.hidden === false);
+      var _ncReview = (typeof atFooterReviewPending === 'function') ? atFooterReviewPending() : false;
+      if (!_ncBandShown && !_ncReview) {
+        var _ncDraft = (typeof atReadTripDraft === 'function' ? atReadTripDraft() : null)
+          || (typeof atReadRawTripDraft === 'function' ? atReadRawTripDraft() : null) || {};
+        nextCheckIn = atNextTimelineCheckIn(_ncDraft, cs, Date.now());
+      }
+    } catch (_) { nextCheckIn = null; }
+  }
   // Acknowledged-warnings summary (user request): once the hazard gate is
   // satisfied the footer hint carries the acknowledged advisory counts
   // ("Acknowledged 🚩 1 HIGH · ⚠️ 3 MED advisories detected on route")
@@ -15804,7 +15875,9 @@ function atHydrateDeployBtn(canvas) {
     var hintText;
     if (state === 'complete') hintText = _atT('at.hint.complete', 'Review your trip summary, journal, and gear audit.');
     else if (state === 'active' && activeBreak) hintText = activeBreak.label || _atT('at.hint.break', 'On break');
-    else if (state === 'active') hintText = liveWxText || (atIsPluginEnabled('journal')
+    else if (state === 'active') hintText = liveWxText
+      || (nextCheckIn ? _atT('at.hint.next', 'Next · {label} · {time}', { label: nextCheckIn.label, time: nextCheckIn.clock }) : '')
+      || (atIsPluginEnabled('journal')
       ? _atT('at.hint.active', 'Your trip is live. Add notes anytime, then finish when you are done.')
       // "Add notes" names a surface the Trip Journal plugin owns. With that
       // plugin off there is no journal to add a note to, so the same live hint
@@ -15876,6 +15949,46 @@ function atHydrateDeployBtn(canvas) {
               // re-point the roadmap at the weather step or bounce through the
               // locked-step modal (the trip is past that step).
               try { atRoutePanelToSideInspector('briefing', { tool: true }); } catch (_) {}
+            });
+          }
+        }
+      } else if (state === 'active' && nextCheckIn) {
+        if (hint) hint.hidden = false;
+        // ONE TAP TO THE LOG'S OWN CHECK-IN SURFACE. A real button (keyboard,
+        // 44px target from `.hint-ack-btn`), and the same `globalScrollToCheckIn`
+        // seam the log's place rows and the location band's door call — this is
+        // a shortcut to that act, never a second writer of check-ins.
+        var ncText = _atT('at.hint.next', 'Next · {label} · {time}', { label: nextCheckIn.label, time: nextCheckIn.clock });
+        hintTarget.innerHTML = '<button type="button" class="hint-ack-btn hint-next-btn" id="at-hint-next"></button>';
+        var nextBtn = (typeof hint.querySelector === 'function')
+          ? hint.querySelector('#at-hint-next')
+          : null;
+        if (!nextBtn) {
+          // A bare/mock mount that cannot resolve the injected button still gets
+          // the sentence — a hint that renders nothing is the bug being fixed.
+          hintTarget.textContent = ncText;
+        }
+        if (nextBtn) {
+          nextBtn.textContent = ncText;
+          var ncAria = _atT('at.hint.nextAria', 'Next: {label} at {time} — open check-in', { label: nextCheckIn.label, time: nextCheckIn.clock });
+          if (typeof nextBtn.setAttribute === 'function') {
+            nextBtn.setAttribute('aria-label', ncAria);
+            nextBtn.setAttribute('title', ncAria);
+          }
+          if (nextBtn.getAttribute && nextBtn.getAttribute('data-hint-wired') !== '1') {
+            nextBtn.setAttribute('data-hint-wired', '1');
+            nextBtn.addEventListener('click', function (ev) {
+              if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+              if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+              var opened = false;
+              try { opened = (typeof globalScrollToCheckIn === 'function') ? !!globalScrollToCheckIn() : false; } catch (_) { opened = false; }
+              if (!opened) {
+                try {
+                  if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+                    window.globalShowPanel('activetrip');
+                  }
+                } catch (_) { /* nothing to open */ }
+              }
             });
           }
         }
@@ -23567,6 +23680,9 @@ if (typeof window !== 'undefined') {
   window.atSyncRouteLinkAvailability = atSyncRouteLinkAvailability;
   window.atSetActiveTripSideTab = atSetActiveTripSideTab;
   window.atBuildTripTimelineRows = atBuildTripTimelineRows;
+  // The footer's "next open action" reads those rows; exported beside them so
+  // the log and the hint are measured against one answer.
+  window.atNextTimelineCheckIn = atNextTimelineCheckIn;
   window.atBuildTripChecks = atBuildTripChecks;
   window.atComposeTripConditions = atComposeTripConditions;
   window.atComposePaceAdvice = atComposePaceAdvice;
