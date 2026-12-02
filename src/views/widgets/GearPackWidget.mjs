@@ -8321,6 +8321,47 @@ function mountGearPackWidget(slotEl, props) {
               return !mn || !_itemAlreadyVisible(_visibleNames, _visibleBases, mn);
             });
           }
+          // A ROLE THE LIST ALREADY ANSWERS IS NOT A GAP (user report
+          // 2026-12-02: autofill wrote "Running Belt 1 L" for the carry slot and
+          // the card still drew "Daypack 20–25 L" beside it, both placeholder
+          // rows in the same Pack section). The scan answers "what does this
+          // CLOSET lack?", and a row the press just wrote is still absent from
+          // the closet — so the gap for its ROLE survives the name filter above
+          // whenever the list answered the role with a different item. The
+          // engine's own rule is one pick per role (`GearKit.SUGGEST` gives the
+          // daypack, the running belt and the overnight pack the SAME `carry`
+          // layer), so the list's row IS the trip's answer for that role.
+          // Compared as category + layer — the pack's own definition of a role
+          // (`_uncoveredRoles` below) — never by name.
+          //
+          // Only a ROW THE PRESS WROTE counts as the answer: a `list` placeholder
+          // (a pick the closet cannot hold). A user's own closet row on the
+          // checklist must NOT silence the scan — it may be a garment that does
+          // not meet this trip's rating, and the gap is exactly that warning.
+          try {
+            var _heldRoles = {};
+            var _heldPresent = _checklistPresentSet(packed);
+            var _ghostMap = {};
+            try { _ghostMap = _getGhostPacked() || {}; } catch (_) { _ghostMap = {}; }
+            for (var hri = 0; hri < filtered.length; hri++) {
+              var hRow = filtered[hri];
+              if (!hRow || hRow._ghost !== true) continue;
+              var hName = hRow._name || hRow.name || hRow.item || '';
+              if (!hName || !_packedKeyHas(_heldPresent, hName)) continue;
+              var hGhost = _ghostMap[hName];
+              if (!hGhost || hGhost.list !== true) continue;
+              var hCls = _layer(hRow).cls;
+              if (hCls) _heldRoles[_catOfItem(hRow) + '::' + hCls] = true;
+            }
+            if (Object.keys(_heldRoles).length) {
+              missingItems = missingItems.filter(function (m) {
+                if (!m) return false;
+                var mCls = _layer(m).cls;
+                if (!mCls) return true;
+                return !_heldRoles[_catOfItem(m) + '::' + mCls];
+              });
+            }
+          } catch (_) { /* an unreadable list leaves the gaps as they were */ }
           _publishMissing(missingItems);
         }
       }

@@ -3103,8 +3103,11 @@ async function runTests() {
     });
     t.assert(sb.storage['td_gear_pack_strategy'] === 'recommended',
       'the switch happened (the mode seam owns it)');
-    t.assert(mainEl._innerHTML.indexOf('data-gp-missing') !== -1,
-      'precondition: the recommended list really did gain recommendation rows');
+    // The press writes unowned rows as LIST placeholders, which draw as
+    // `data-gp-item` (NOT IN CLOSET) — a missing row is only what the scan adds
+    // for a role the LIST does not answer, and this press answers the slots.
+    t.assert(/data-gp-(?:item|missing)="/.test(mainEl._innerHTML),
+      'precondition: the recommended list really did gain rows');
     await gpNextTurn();
     // The mode seam ANNOUNCED it, and it is the ONLY announcement since the
     // subscription — which also answers the question the guard comment used to
@@ -3151,13 +3154,13 @@ async function runTests() {
     // The tick is driven through the REAL delegated shape (target →
     // [data-gp-cb] → [data-gp-cb-pack] → the ROW) on a name the list really
     // rendered — a name that is not on screen is not a tick.
-    const rowName = (mainEl._innerHTML.match(/data-gp-missing="([^"]+)"/) || [])[1];
+    const rowName = (mainEl._innerHTML.match(/data-gp-(?:item|missing)="([^"]+)"/) || [])[1];
     t.assert(!!rowName, 'precondition: the recommended list has a row to tick');
     const rowEl = { getAttribute: () => rowName };
-    const recCb = { closest: (sel) => (sel === '[data-gp-missing]' ? rowEl : null) };
+    const recCb = { closest: (sel) => ((sel === '[data-gp-item]' || sel === '[data-gp-missing]') ? rowEl : null) };
     const footAfterSwitch = foot.innerHTML;
     mainEl.querySelector('.at-card').fire('click', {
-      target: { closest: (sel) => (sel === '[data-gp-cb-pack]' ? recCb : null) },
+      target: { closest: (sel) => ((sel === '[data-gp-cb]' || sel === '[data-gp-cb-pack]') ? recCb : null) },
       stopPropagation() {}, preventDefault() {},
     });
     t.assert(JSON.parse(sb.storage['td_gear_checklist'] || '{}')[rowName] === true,
@@ -23824,6 +23827,20 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const undrawn = written.filter((n) => !drawn.has(n));
     t.assert(undrawn.length === 0,
       'every written row is drawn on the card (undrawn: ' + JSON.stringify(undrawn) + ')');
+
+    // …and the list's own row is the ONLY row for its role. The scan still asks
+    // "this closet has no daypack", so it drew "Daypack 20–25 L" beside the
+    // applied "Running Belt 1 L" — two answers to the one carry slot, in the
+    // same Pack section (user report 2026-12-02: "we need a daypack 20-25L …
+    // there is not daypack, why it was added?"). The list answered carry, so
+    // the catalogue gap for carry is not a second suggestion.
+    t.assert(written.indexOf('Running Belt 1 L') !== -1 || written.some((n) => /running belt/i.test(n)),
+      'precondition: the recommended list answers carry with the running belt (wrote '
+        + JSON.stringify(written.slice(0, 3)) + ')');
+    t.assert(after.html.indexOf('data-gp-missing="Daypack 20–25 L"') === -1,
+      'the carry role gets ONE row — the daypack gap is not drawn beside the belt');
+    t.assert(after.html.indexOf('data-gp-item="Running Belt 1 L"') !== -1,
+      'the belt the list wrote is the row that answers carry');
 
     // …and the row it draws is a NOT-IN-CLOSET placeholder, which is what makes
     // it drawable at all: an unowned checklist name with no ghost has no row.
