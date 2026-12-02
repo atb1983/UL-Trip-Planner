@@ -7942,7 +7942,17 @@ function mountGearPackWidget(slotEl, props) {
       var cat = item._displayCategory || _catOfItem(item);
       if (!_isCategoryAllowed(cat, draft)) continue;
       item._name = name;
-      item._badge = _tagItem(item, wxCtx);
+      // A PLACEHOLDER'S TIER IS THE ONE IT WAS PACKED FROM. The ghost stores the
+      // tier (`tier`), and `_tagItem` deliberately answers NO tier for a ghost —
+      // it is not judgeable against the trip's band. Recomputing it anyway
+      // overwrote what the press recorded, so an autofill's OPTIONAL picks drew
+      // bare while its RECOMMENDED picks kept the ✨ (user report 2026-12-02:
+      // "those items were added by the recommendation engine. why some are
+      // missing the recommendation badge?" — Sunscreen, Repair Kit / Tape). The
+      // live matcher still wins when it HAS an answer, and manual mode still
+      // clears every tier below.
+      var _tagged = _tagItem(item, wxCtx);
+      item._badge = (item._ghost && item._badge) ? item._badge : _tagged;
       // …but a MANUAL pack states NO engine tier on the user's own rows. A
       // manual pack is built item by item, and `strategyPlan` never answers for
       // its list, so "Recommended" on one of those rows is an opinion nobody

@@ -23824,6 +23824,22 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const after = mount();
     const drawn = new Set([...after.html.matchAll(/data-gp-(?:item|missing)="([^"]*)"/g)]
       .map((m) => m[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"')));
+    // …AND EVERY ROW IT WROTE WEARS ITS TIER MARK. A ghost stores the tier the
+    // list gave it, but the list's live re-badge pass used to overwrite it with
+    // `_tagItem`'s "no tier for a placeholder" answer — so the OPTIONAL picks
+    // (Sunscreen, Repair Kit / Tape) drew bare while the RECOMMENDED ones kept
+    // their ✨ (user report 2026-12-02: "those items were added by the
+    // recommendation engine. why some are missing the recommendation badge?").
+    const writtenPicks = JSON.parse(storage['td_gear_pack_picks'] || '{}');
+    const bare = Object.keys(writtenPicks).filter((k) => {
+      const nm = written.find((w) => w.toLowerCase().replace(/[^a-z0-9]/g, '') === k);
+      if (!nm) return false;
+      const at = after.html.indexOf('data-gp-item="' + nm.replace(/&/g, '&amp;') + '"');
+      if (at === -1) return false;
+      return !/gp-badge-(?:rec|optional)/.test(after.html.slice(at, at + 700));
+    });
+    t.assert(bare.length === 0,
+      'every row the list wrote wears the tier it was written with (bare: ' + JSON.stringify(bare) + ')');
     const undrawn = written.filter((n) => !drawn.has(n));
     t.assert(undrawn.length === 0,
       'every written row is drawn on the card (undrawn: ' + JSON.stringify(undrawn) + ')');
