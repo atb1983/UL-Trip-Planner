@@ -11228,16 +11228,35 @@ function atTimelineHostClick(ev) {
     var checkDoor = target.closest('[data-at-tl-checkin]');
     if (checkDoor) {
       try { if (ev.preventDefault) ev.preventDefault(); } catch (_) {}
-      var checkOpened = false;
-      try {
-        checkOpened = (typeof globalScrollToCheckIn === 'function') ? !!globalScrollToCheckIn() : false;
-      } catch (_) { checkOpened = false; }
-      if (!checkOpened) {
+      try { if (ev.stopPropagation) ev.stopPropagation(); } catch (_) {}
+      // THE ROW'S CHECK-IN IS THE CHECK-IN (user report 2026-12-02: the log's
+      // "Check in" only scrolled the page to the route card, so pressing it
+      // recorded nothing while the card's own button — the one the row imitates
+      // — did). This row states the PLACE it offers, so the stop is resolved
+      // against the trip's waypoints and written through the SAME store seam
+      // every other check-in uses; the renderer still writes no record itself.
+      var checkPlace = (checkDoor.getAttribute && checkDoor.getAttribute('data-at-tl-checkin')) || '';
+      var checkPanel = (host && host.closest) ? host.closest('.at-side-panel') : null;
+      var checkOpts = (host && host.id) ? { host: host, hostId: host.id } : { host: host };
+      var repaintLog = function () {
+        try { atRenderBriefingTimeline(checkPanel, null, null, checkOpts); } catch (_) { /* log stays as drawn */ }
+      };
+      var checkDone = false;
+      try { checkDone = atTimelineRecordCheckIn(checkPlace, repaintLog); } catch (_) { checkDone = false; }
+      // A stop the draft no longer holds cannot be recorded; the old door at
+      // least puts the trip's own check-in control in front of the user.
+      if (!checkDone) {
+        var checkOpened = false;
         try {
-          if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
-            window.globalShowPanel('activetrip');
-          }
-        } catch (_) { /* nothing to open */ }
+          checkOpened = (typeof globalScrollToCheckIn === 'function') ? !!globalScrollToCheckIn() : false;
+        } catch (_) { checkOpened = false; }
+        if (!checkOpened) {
+          try {
+            if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+              window.globalShowPanel('activetrip');
+            }
+          } catch (_) { /* nothing to open */ }
+        }
       }
       return;
     }
@@ -24830,6 +24849,120 @@ function globalScrollToScore() {
 // request 2026-09). Mirrors globalScrollToScore's slot+flash pattern. Returns
 // whether the card was actually found, so a caller on a surface that lacks it
 // (the Trip Dialer's Check In CTA) can fall back to another target.
+/**
+ * Record the check-in a timeline row offers.
+ *
+ * The row carries a PLACE (a name, or the "lat, lon" label a bare point is
+ * captioned with), never an index, so the stop is resolved against the trip's
+ * own waypoints here — comparing the place with each waypoint's name and with
+ * the coordinate labels its own surfaces draw (2/3/4 decimals and the raw
+ * pair, spaces ignored). Returns false when nothing matches, which leaves the
+ * caller's old scroll-to-the-card behaviour in place rather than claiming a
+ * check-in the draft cannot place.
+ *
+ * The write is `WaypointCheckins.checkIn` — the ONE seam the route card, the
+ * full panel and the hero band use — so the pointer, the pace sample, the ETA
+ * and every surface reading them move together. `repaint` is the caller's own
+ * rebuild, used for the press and for the undo it offers.
+ */
+function atTimelineRecordCheckIn(place, repaint) {
+  var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+  if (!WC || typeof WC.checkIn !== 'function' || typeof window === 'undefined' || !window.localStorage) return false;
+  var draft = null;
+  try { draft = atReadRawTripDraft(); } catch (_) { draft = null; }
+  var wps = (draft && Array.isArray(draft.waypoints)) ? draft.waypoints : [];
+  if (!wps.length) return false;
+  var idx = atTimelineWpIndexFor(place, wps);
+  if (idx < 0) return false;
+  var routeKey = 'default';
+  try { routeKey = atRouteKey(draft) || 'default'; } catch (_) { routeKey = 'default'; }
+  var res = null;
+  try {
+    res = WC.checkIn(window.localStorage, null, {
+      waypoints: wps,
+      index: idx,
+      routeKey: routeKey,
+      roundTrip: !!(draft && draft.roundTrip),
+      totalWps: wps.length
+    });
+  } catch (_) { res = null; }
+  if (!res || !res.ok) {
+    try {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_atT('at.timeline.checkInFailed', 'Could not record the check-in'), 'warning');
+      }
+    } catch (_) { /* a toast is never worth a failed press */ }
+    return true;
+  }
+  var wp = wps[idx] || {};
+  var name = String(wp.name || wp.label || wp.title || place || '').trim() || ('#' + (idx + 1));
+  try {
+    if (typeof window.globalShowToast === 'function') {
+      if (res.skipped) {
+        // Already recorded: the state did not change, so nothing is announced as
+        // an action and no second record is offered to undo.
+        window.globalShowToast(
+          _atT('at.timeline.checkInAlready', 'Already checked in · {name}').replace('{name}', name),
+          'info');
+      } else {
+        var undoWp = (res.wpId != null) ? String(res.wpId) : '';
+        var undoRoute = routeKey;
+        window.globalShowToast(
+          _atT('at.timeline.checkInDone', 'Checked in · {name}').replace('{name}', name),
+          'success',
+          {
+            action: {
+              label: _atT('at.trail.undo', 'Undo'),
+              ariaLabel: _atT('at.trail.undoAria', 'Undo this check-in'),
+              onPress: function () {
+                try {
+                  if (!undoWp || typeof WC.loadCheckins !== 'function'
+                      || typeof WC.removeCheckin !== 'function'
+                      || typeof WC.saveCheckins !== 'function') return;
+                  var list = WC.loadCheckins(window.localStorage, undoRoute) || [];
+                  var next = WC.removeCheckin(list, { wpId: undoWp, routeKey: undoRoute });
+                  if (!Array.isArray(next) || next.length === list.length) return;
+                  WC.saveCheckins(next, window.localStorage);
+                  if (typeof repaint === 'function') repaint();
+                } catch (_) { /* nothing left to undo */ }
+              }
+            }
+          });
+      }
+    }
+  } catch (_) { /* the record is written; the toast is cosmetic */ }
+  if (typeof repaint === 'function') repaint();
+  return true;
+}
+
+/** Which waypoint a timeline row's place names — name first, then the coordinate
+ *  labels the log draws for a point that has no name. */
+function atTimelineWpIndexFor(place, wps) {
+  var want = String(place == null ? '' : place).trim();
+  if (!want) return -1;
+  var norm = function (v) { return String(v == null ? '' : v).replace(/\s+/g, '').toLowerCase(); };
+  var target = norm(want);
+  if (!target) return -1;
+  for (var i = 0; i < (wps || []).length; i++) {
+    var wp = wps[i] || {};
+    var names = [wp.name, wp.label, wp.title];
+    for (var n = 0; n < names.length; n++) {
+      if (norm(names[n]) === target) return i;
+    }
+    var lat = Number(wp.lat != null ? wp.lat : wp.latitude);
+    var lon = Number(wp.lon != null ? wp.lon : wp.longitude);
+    if (!isFinite(lat) || !isFinite(lon)) continue;
+    var labels = [lat.toFixed(4) + ', ' + lon.toFixed(4),
+      lat.toFixed(3) + ', ' + lon.toFixed(3),
+      lat.toFixed(2) + ', ' + lon.toFixed(2),
+      lat + ', ' + lon];
+    for (var l = 0; l < labels.length; l++) {
+      if (norm(labels[l]) === target) return i;
+    }
+  }
+  return -1;
+}
+
 function globalScrollToCheckIn() {
   var target = (typeof document !== 'undefined') ? document.getElementById('slot-trip-route-at') : null;
   if (!target) return false;

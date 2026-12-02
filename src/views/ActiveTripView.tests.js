@@ -15861,6 +15861,26 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       'and the pill\u2019s words are its own (a departure is not an arrival)');
     tester.assert(placeHost.innerHTML.indexOf('data-at-tl-kind="startPoint"') === -1,
       'while before departure the start stays a plan row, not an action');
+    // PRESSING THAT PILL RECORDS THE CHECK-IN (user report 2026-12-02: the log's
+    // "Check in" scrolls the page to the route card and records nothing, while
+    // the card's own button — the one it imitates — writes the stop). The row
+    // states a PLACE, so the stop is resolved against the trip's waypoints and
+    // written through the ONE seam every other check-in uses.
+    tester.assert(/var checkDoor = target\.closest\('\[data-at-tl-checkin\]'\)/.test(atViewSrc)
+      && /atTimelineRecordCheckIn\(checkPlace, repaintLog\)/.test(atViewSrc),
+      'the timeline CTA records the check-in, not just a scroll to the card');
+    tester.assert(/function atTimelineRecordCheckIn\(/.test(atViewSrc)
+      && /WC\.checkIn\(window\.localStorage, null, \{/.test(atViewSrc)
+      && /roundTrip: !!\(draft && draft\.roundTrip\)/.test(atViewSrc),
+      'and it writes through WaypointCheckins.checkIn, loop rule included');
+    tester.assert(/function atTimelineWpIndexFor\(/.test(atViewSrc)
+      && /atTimelineWpIndexFor\(place, wps\)/.test(atViewSrc),
+      'resolving the row\u2019s place against the draft waypoints, never a guessed index');
+    // The inverse is the store's own removal, offered from the toast the press
+    // raises — a check-in moves the pointer, so a mis-tap must be undoable.
+    tester.assert(/WC\.removeCheckin\(list, \{ wpId: undoWp, routeKey: undoRoute \}\)/.test(atViewSrc)
+      && /at\.timeline\.checkInDone/.test(atViewSrc),
+      'and the confirmation offers the store\u2019s own undo');
     // A ROUTE-ONLY DRAFT STILL NAMES WHERE IT LEFT FROM (user report 2026-11-21:
     // the log showed its return as a bare "Return trip" and had no start
     // location row at all). The route's first stop is the label — even when all
