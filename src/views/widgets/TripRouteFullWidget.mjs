@@ -586,6 +586,54 @@
     return hrs > 0 ? hrs + 'h' : mins + 'm';
   }
 
+  // NO ROUTE IS NOT NO PLAN (user request 2026-12-02: "if route is not loaded we
+  // need to use the duration based on the trip's window"). The Duration tile
+  // read `--` whenever the track carried no routing ETA, which says the trip has
+  // no length rather than that it has no track. The plan's own start → planned
+  // return is a fact the card can state without one.
+  function _planWindowSec() {
+    var draft = _readDraftForRoute();
+    if (!draft) return 0;
+    var startMs = 0;
+    try {
+      var sd = new Date(draft.startDate);
+      if (!isNaN(sd.getTime())) startMs = sd.getTime();
+    } catch (_) { startMs = 0; }
+    if (!startMs) return 0;
+    var endMs = 0;
+    try {
+      // The designer's own end rule (sub-day, day trip, overnight, multi-day)
+      // when it is loaded; the duration arithmetic is the partial-boot fallback.
+      if (typeof window !== 'undefined' && typeof window.tdTripEndDate === 'function') {
+        var end = window.tdTripEndDate(draft);
+        if (end && typeof end.getTime === 'function' && !isNaN(end.getTime())) endMs = end.getTime();
+      }
+    } catch (_) { endMs = 0; }
+    if (!endMs) {
+      var dur = Number(draft.durationDays);
+      if (isFinite(dur) && dur > 0) endMs = startMs + dur * 86400000;
+    }
+    if (!endMs || endMs <= startMs) return 0;
+    return Math.round((endMs - startMs) / 1000);
+  }
+
+  // The tile's window state, painted wherever the route cannot time itself.
+  function _paintWindowDuration(slotEl) {
+    try {
+      var sec = _planWindowSec();
+      setBind(slotEl, 'trf-dur', sec > 0 ? _fmtDuration(sec) : '--');
+      setBind(slotEl, 'trf-dur-lbl', sec > 0
+        ? _t('widget.tripRoute.durationWindow', 'Plan window')
+        : _t('widget.tripRoute.durationPlan', 'Plan duration'));
+      var tile = (slotEl && typeof slotEl.querySelector === 'function')
+        ? slotEl.querySelector('#trf-dur-tile') : null;
+      if (tile && sec > 0 && typeof tile.setAttribute === 'function') {
+        tile.setAttribute('title', _t('widget.tripRoute.durationWindowHint',
+          'The trip\u2019s planned window \u2014 its start to its planned return. No route is loaded to time.'));
+      }
+    } catch (_) { /* the tile keeps its dash */ }
+  }
+
   /** Humanize GPX/slug route names for display; preserve already-readable names. */
   function _humanizeRouteName(name) {
     var s = String(name == null ? '' : name).trim();
@@ -1298,6 +1346,9 @@
       if (live) live.style.display = 'none';
       if (empty) empty.style.display = 'block';
       setBind(slotEl, 'trf-badge', '--');
+      // The tiles travel with the live block, but the value is still answered:
+      // a panel that later shows them must not show a dash for a sized trip.
+      _paintWindowDuration(slotEl);
       return;
     }
 
@@ -1324,12 +1375,31 @@
         if (shared && typeof shared.text === 'string') durCell = shared;
       }
     } catch (_) { /* partial boot — measured value stands */ }
+    // …and when even that has nothing to measure (no route, or a chain with no
+    // length), the TRIP'S WINDOW answers: it is the plan's length, which is what
+    // the tile claims to state.
+    var durFromWindow = false;
+    if (!durCell.text || durCell.text === '--') {
+      var _winSec = _planWindowSec();
+      if (_winSec > 0) {
+        durCell = { text: _fmtDuration(_winSec), estimated: false };
+        durFromWindow = true;
+      }
+    }
     setBind(slotEl, 'trf-dur', durCell.text);
     // The tile is the PLAN's duration, not what is left of it — labelled as
     // such so it cannot be read as "time remaining" beside the pace row.
-    setBind(slotEl, 'trf-dur-lbl', _t('widget.tripRoute.durationPlan', 'Plan duration')
-      + (durCell.estimated ? ' ' + _t('widget.tripRoute.estSuffix', 'est.') : ''));
-    if (durCell.estimated) {
+    setBind(slotEl, 'trf-dur-lbl', durFromWindow
+      ? _t('widget.tripRoute.durationWindow', 'Plan window')
+      : _t('widget.tripRoute.durationPlan', 'Plan duration')
+        + (durCell.estimated ? ' ' + _t('widget.tripRoute.estSuffix', 'est.') : ''));
+    if (durFromWindow) {
+      var winTile = _byId('trf-dur-tile');
+      if (winTile && typeof winTile.setAttribute === 'function') {
+        winTile.setAttribute('title', _t('widget.tripRoute.durationWindowHint',
+          'The trip\u2019s planned window \u2014 its start to its planned return. No route is loaded to time.'));
+      }
+    } else if (durCell.estimated) {
       var durTile = _byId('trf-dur-tile');
       if (durTile && typeof durTile.setAttribute === 'function') {
         durTile.setAttribute('title', _t('widget.tripRoute.durationEstimated',
