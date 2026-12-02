@@ -77,10 +77,6 @@
     font-size: 12px;
   }
 
-  .pref-plugin-category--map .pref-plugin-category-title {
-    color: var(--accent, #06b6d4);
-  }
-
   .pref-plugin-category-count {
     min-width: 18px;
     margin-left: auto;
@@ -1892,9 +1888,10 @@
         var catSlug = categoryId;
         var catKey = 'sidebar.cat.' + catSlug;
         var catLabel = (window.globalT && window.globalT(catKey) !== catKey) ? window.globalT(catKey) : group.category;
-        var categoryClass = group.category === 'Map' ? ' pref-plugin-category--map' : '';
-        return '<section class="pref-plugin-category' + categoryClass + '" data-plugin-category="' + categoryId + '">'
-          + '<h5 class="pref-plugin-category-title"><span aria-hidden="true">' + (group.category === 'Map' ? '🌍' : '•') + '</span>' + catLabel + '<span class="pref-plugin-category-count">' + group.entries.length + '</span></h5>'
+        // Every heading wears the same bullet: a category with its own glyph
+        // read as a different KIND of row rather than a peer group.
+        return '<section class="pref-plugin-category" data-plugin-category="' + categoryId + '">'
+          + '<h5 class="pref-plugin-category-title"><span aria-hidden="true">•</span>' + catLabel + '<span class="pref-plugin-category-count">' + group.entries.length + '</span></h5>'
           + '<div class="pref-card-grid">'
           + group.entries.map(function (entry) { return renderPluginCard(entry.p, entry.tier, userApiKeys); }).join('')
           + '</div></section>';
@@ -1912,8 +1909,7 @@
         var catId = group.category.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         var catKey = 'sidebar.cat.' + catId;
         var catLabel = (window.globalT && window.globalT(catKey) !== catKey) ? window.globalT(catKey) : group.category;
-        var catCls = group.category === 'Map' ? ' pref-plugin-table-grouphead--map' : '';
-        return '<div class="pref-plugin-table-grouphead' + catCls + '" role="row" data-plugin-category="' + catId + '">'
+        return '<div class="pref-plugin-table-grouphead" role="row" data-plugin-category="' + catId + '">'
           + '<div class="pref-plugin-table-grouphead-title" role="columnheader">' + catLabel
           + '<span class="pref-plugin-table-grouphead-count">' + group.entries.length + '</span></div>'
           + '</div>'
@@ -5488,7 +5484,6 @@
           letter-spacing: .08em;
           text-transform: uppercase;
         }
-        .pref-plugin-table-grouphead--map { color: var(--accent, #06b6d4); }
         .pref-plugin-table-grouphead-count {
           margin-left: auto;
           min-width: 18px;
