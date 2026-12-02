@@ -8884,7 +8884,19 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // The three pre-departure confirmations are NOT log rows: the briefing's
   // checklist states them with done/pending and the time they were completed
   // (atBuildTripChecks), so a stamp would print the same fact twice on one tab.
-  add(s.startedAt, 'started', { name: originName });
+  // HOW LATE (OR EARLY) THE WALK ACTUALLY BEGAN. The row is dated at the moment
+  // the trip started, and this states what that moment means against the plan —
+  // "Trip started · 7 min late" / "· 2 min early" (user request 2026-12-02: "if
+  // the user starts the trip earlier (or later) update the time to when the user
+  // does it (you can add started earlier by 2 minutes)"; the same reading the
+  // on-trail timeline audit specifies in its started-row section). Signed
+  // minutes, rounded to the nearest one; a start with no planned time to compare
+  // against carries no delta, and the label stays plain "Trip started".
+  var startDeltaMin;
+  if (isFinite(startMs) && startMs > 0 && isFinite(startedAtMs) && startedAtMs > 0) {
+    startDeltaMin = Math.round((startedAtMs - startMs) / 60000);
+  }
+  add(s.startedAt, 'started', { name: originName, deltaMin: startDeltaMin });
   // THE START LOCATION IS A CHECK-IN TOO (user report 2026-11-21: "it is
   // missing the check in start location"). The destination and the return
   // offer a door once the trip runs; the place the trip left from offered none,
@@ -11825,6 +11837,17 @@ function atTimelineIntakeLabel(vars) {
   return _atT('at.timeline.intake', 'Intake logged');
 }
 
+// "Trip started" plus how that start compared with the plan. ONE owner: the
+// live renderer and the summary/PDF builder both ask this, so a printed line
+// cannot state the time without the reading.
+function atTimelineStartedLabel(vars) {
+  var dv = Number(vars && vars.deltaMin);
+  if (!isFinite(dv)) return _atT('at.timeline.started', 'Trip started');
+  if (dv === 0) return _atT('at.timeline.startedOnTime', 'Trip started · on time');
+  if (dv < 0) return _atT('at.timeline.startedEarly', 'Trip started · {n} min early', { n: Math.abs(dv) });
+  return _atT('at.timeline.startedLate', 'Trip started · {n} min late', { n: dv });
+}
+
 // The text a log row states. Shared by the live timeline renderer and the
 // summary/PDF row builder so a printed line and a rendered line cannot drift.
 function atTimelineRowLabel(row) {
@@ -11896,7 +11919,7 @@ function atTimelineRowLabel(row) {
     label = row.kind === 'sunrise' ? _atT('at.timeline.sunrise', 'Sunrise')
       : _atT('at.timeline.sunset', 'Sunset');
   } else if (row.kind === 'started') {
-    label = _atT('at.timeline.started', 'Trip started');
+    label = atTimelineStartedLabel(row.vars);
   } else {
     var copy = AT_TIMELINE_COPY[row.kind];
     if (copy) label = _atT(copy[0], copy[1], row.vars);
@@ -12294,7 +12317,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             ? _atT('at.timeline.dusk', 'Dusk')
             : _atT('at.timeline.sunset', 'Sunset'));
       } else if (row.kind === 'started') {
-        label = _atT('at.timeline.started', 'Trip started');
+        label = atTimelineStartedLabel(row.vars);
       } else {
         var copy = AT_TIMELINE_COPY[row.kind];
         if (!copy) continue;
