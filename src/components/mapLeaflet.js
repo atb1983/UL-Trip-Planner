@@ -190,6 +190,38 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       return L.tileLayer(tile.url, { maxZoom: tile.maxZoom || 19, attribution: tile.attribution || '' });
     }
 
+    // ─── Keeping the grid in step with its box ──────────────────────────
+    //
+    // Leaflet measures its container ONCE, when the map is created, and asks for
+    // the tiles that fit THAT box. Every map here lives in a card that can grow
+    // afterwards — the inspector widens, a widget expands, a panel slides in, the
+    // window is resized — and the box then has a strip Leaflet never planned for.
+    // No tile is requested for it, so the map's own background shows through as a
+    // black band under an otherwise rendered picture (user report: "sometimes the
+    // map shows it with a black part"). The panels that mount a map call
+    // invalidateSize() once after layout, which covers the first paint and nothing
+    // after it; this watches the host for the life of the map instead.
+    var _mapResizeObservers = (typeof WeakMap === 'function') ? new WeakMap() : null;
+    function watchResize(map, host) {
+      if (!map || !host || typeof ResizeObserver !== 'function' || !_mapResizeObservers) return false;
+      if (_mapResizeObservers.has(map)) return true;
+      var pending = 0;
+      var reflow = (typeof window !== 'undefined' && window.requestAnimationFrame) || setTimeout;
+      var ro = new ResizeObserver(function () {
+        if (pending) return;
+        pending = reflow(function () {
+          pending = 0;
+          // `pan: false`: the box changed size, not the place. A pan would slide
+          // the view under the marker the card is captioned with.
+          try { map.invalidateSize({ pan: false }); } catch (_) { /* map removed */ }
+        });
+      });
+      try { ro.observe(host); } catch (_) { return false; }
+      _mapResizeObservers.set(map, ro);
+      try { map.once('unload', function () { try { ro.disconnect(); } catch (_) {} }); } catch (_) {}
+      return true;
+    }
+
     // Raise a map layer above the others, whatever kind of object it is.
 
     //
@@ -1076,6 +1108,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
     window.mapLeaflet = {
       ensureLeaflet: ensureLeaflet,
       createBaseLayer: createBaseLayer,
+      watchResize: watchResize,
       switchBaseLayer: switchBaseLayer,
       setActiveTileButton: setActiveTileButton,
       getConfig: getConfig,
