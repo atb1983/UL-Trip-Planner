@@ -133,16 +133,23 @@ const poiMission = Object.assign({}, liveMission, {
 });
 
 group('buildReportHtml: points of interest come from the SHARED proximity rule', (t) => {
-  const html = PE_Route.buildReportHtml(poiMission);
-  assert(t, /Points of interest/.test(html), 'the report carries a Points of interest section');
+  // The route is the ROUTE plugin's page now (user request 2026-12-02: each
+  // plugin prints its own page, and the trip composes them), so the points of
+  // interest are read from that page rather than from the summary.
+  const routePage = PE_Route.pluginPagePayloads(poiMission).filter((p) => p.id === 'route')[0];
+  const html = routePage ? routePage.html : '';
+  assert(t, /Points of interest/.test(html), 'the route page carries a Points of interest section');
   assert(t, html.indexOf('Spring by start') > -1, '...listing the place the shared rule counts as near');
   assert(t, html.indexOf('Far spring') === -1, '...and NOT a place it counts as far (no more)');
   assert(t, /1 near the route/.test(html), '...with the rule\u2019s own count beside the heading');
   const row = (/Spring by start[\s\S]{0,240}/.exec(html) || [''])[0];
   assert(t, /\d+ m from the route/.test(row),
     '...stating how far that place is from the route (the rule\u2019s own routeKm; got ' + row + ')');
-  assert(t, PE.buildReportHtml(poiMission).indexOf('Points of interest') === -1,
+  const noSeamPage = PE.pluginPagePayloads(poiMission).filter((p) => p.id === 'route')[0];
+  assert(t, !noSeamPage || noSeamPage.html.indexOf('Points of interest') === -1,
     'without the shared seam the section is omitted rather than guessed');
+  assert(t, PE.buildReportHtml(poiMission).indexOf('Points of interest') === -1,
+    'and the summary does not print a second copy of it');
 });
 
 // ── Live mission result ───────────────────────────────────────────
@@ -229,9 +236,15 @@ group('export honesty: undefined°C, duration, activity, auto-name, hazards', (t
     origin: 'A', destination: 'B', activity: 'Hike',
     advisories: [{ title: 'Gale-force winds', severity: 'high', sub: 'Expected on the ridge.' }],
   };
-  const h6 = PE.buildReportHtml(withHazards);
+  // Advisories belong to the SCORE plugin's page (they are the conditions' own
+  // verdicts), while the summary states the numbers.
+
+  const scorePage = PE.pluginPagePayloads(withHazards).filter((p) => p.id === 'score')[0];
+  const h6 = scorePage ? scorePage.html : '';
   assert(t, h6.indexOf('Gale-force winds') > -1, 'hazard advisory renders');
   assert(t, /Expected on the ridge/.test(h6), 'hazard sub-copy renders');
+  assert(t, PE.buildReportHtml(withHazards).indexOf('Gale-force winds') === -1,
+    'and the summary does not repeat the advisory');
 });
 
 // ── Escaping (XSS guard) ──────────────────────────────────────────
