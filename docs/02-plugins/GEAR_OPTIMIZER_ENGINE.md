@@ -1515,6 +1515,14 @@ unless the live matcher has an answer, and manual mode still clears engine
 tiers. The Autofill control itself carries ✨ rather than a layers glyph, so the
 button and the rows it writes state the same thing.
 
+**Applying a list is one path.** The Autofill Apply row and the advice card's
+"Switch to Ultralight" CTA both call `_gpSwitchModeWithList` — read the mode
+being left, `_setGearMode(mode, { keepTicks: true })`, write the list through
+`gearPackChecklistMutation('listApply')`, then let `_applyPackStrategy` toast and
+repaint. The shortcut used to write the MODE alone, so the CTA promised a saving
+while the pack still held the previous list and no row wore ✨ (user direction
+2026-12-02). Neither control can now switch a mode without writing its rows.
+
 ### 16.3 Switching the mode UNPACKS the pack, and writes nothing else
 
 `_applyPackStrategy` (`GearPackWidget.mjs`) does the same three things for all
