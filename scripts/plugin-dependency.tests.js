@@ -17,7 +17,11 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-assert(/id: 'map',[\s\S]*?category: 'Map'/.test(fixture), 'Map must use the Map category');
+// The map files under Location Services with the rest of the map-reading
+// surfaces (Favourite Locations, Trip Ideas); it used to own a one-plugin
+// "Map" category whose heading was the only one drawn with a globe.
+assert(/id: 'map',[\s\S]*?category: 'Location Services'/.test(fixture),
+  'Map must use the Location Services category');
 // Saved Routes is a Map sub-feature: the map plugin owns its sidebar tab,
 // widget slot, and inspector panel directly. There is NO standalone
 // savedRoutes plugin entry (no exception flag, no requires chain).
@@ -25,7 +29,8 @@ assert(!/id: 'savedRoutes'/.test(fixture), 'Saved Routes must NOT be a standalon
 assert(/id: 'map',[\s\S]*?tab: 'saved-routes'/.test(fixture), 'Map must own the saved-routes sidebar tab');
 assert(/id: 'map',[\s\S]*?slot: 'slot-saved-routes'/.test(fixture), 'Map must own the saved-routes widget slot');
 assert(/id: 'map',[\s\S]*?panelId: 'saved-routes'/.test(fixture), 'Map must own the saved-routes inspector panel');
-assert(/id: "map"[\s\S]*?category: "Map"/.test(generated), 'generated Map category is missing');
+assert(/id: "map"[\s\S]*?category: "Location Services"/.test(generated),
+  'generated Map category must be Location Services');
 // Scenario Mocking is a DEV-ONLY extension: marked isDeveloper in the
 // fixture, carried through the generated catalog (for the DEV badge), and
 // excluded from the generated preset/count ID arrays (never counted).
@@ -41,7 +46,8 @@ assert(/id: "map"[\s\S]*?"tab":"saved-routes"/.test(generated), 'generated Map o
 assert(/id: "map"[\s\S]*?"panelId":"saved-routes"/.test(generated), 'generated Map owns the saved-routes inspector panel');
 assert(!/id: "savedRoutes"/.test(generated), 'generated catalog must NOT contain a standalone savedRoutes entry');
 assert(preferences.includes("data-plugin-category=\"' + categoryId + '\""), 'Preferences must render plugin categories');
-assert(preferences.includes('pref-plugin-category--map'), 'Preferences must style the Map category');
+assert(preferences.includes("'sidebar.cat.' + catSlug"),
+  'Preferences must localise every category heading through sidebar.cat.*');
 assert(preferences.includes('getPluginDependencyState'), 'Preferences must resolve dependency state');
 assert(preferences.includes('data-pref-card-state="dependency-blocked"'), 'Preferences must expose blocked dependency state');
 assert(preferences.includes('Requires '), 'Preferences must explain the missing Map dependency');
