@@ -6674,7 +6674,11 @@ async function runTests() {
     t.assert(/Number\(tempLow\) <= 0/.test(slice), 'the one local threshold is the physical 0 °C freeze point');
     // Every remaining numeric comparison in the block is that one, so a second
     // threshold table cannot reappear inside it.
-    const comps = (slice.match(/[<>]=?\s*-?\d+(\.\d+)?/g) || []).filter((c) => !/<= 0$/.test(c));
+    // `> 0` comparisons are PHYSICAL checks ("is there anything at all"), not
+    // grade thresholds, so they are allowed; anything else would be a second
+    // threshold table.
+    const comps = (slice.match(/[<>]=?\s*-?\d+(\.\d+)?/g) || [])
+      .filter((c) => !/<= 0$/.test(c) && !/^> 0$/.test(c));
     t.assert(comps.length === 0, 'no second numeric threshold remains in the chip block (found: ' + JSON.stringify(comps) + ')');
     // Every badge is driven by the boolean the owner produced, never by a bare
     // inline comparison — this is the "parallel table" the strip already lost.
@@ -19310,8 +19314,13 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
         + headBtnCount + ' buttons, ' + headSepCount + ' separator)');
     // The title's glyph plus the strip's stages: How to Pack and Summary are
     // stages now, so they contribute no destination glyph here.
-    t.assert(headEmoji.length === headBtnCount + 1 && headEmoji.indexOf(packIcon) !== -1,
-      'the head chrome draws the title glyph plus the three emoji action glyphs (got: ' + headEmoji.join(' ') + ')');
+    // The action cluster is the Closet destination and draws the STROKE set, so
+    // the head's only emoji is the title's catalogue glyph. The count is derived
+    // from the buttons rather than a frozen trio that the header outgrew.
+    const headActionEmoji = (live.head.match(/class="gp-em-head-btn"[\s\S]*?<\/button>/g) || [])
+      .filter((b) => new RegExp(EMOJI.source, 'u').test(b));
+    t.assert(headEmoji.indexOf(packIcon) !== -1 && headActionEmoji.length === 0,
+      'the head draws the title glyph, and its action cluster stays on the stroke set (got: ' + headEmoji.join(' ') + ')');
     ['edit', 'deadweight'].forEach(function (mode) {
       const at = live.head.indexOf('data-gp-em-mode="' + mode + '"');
       const btn = at === -1 ? '' : live.head.slice(live.head.lastIndexOf('<button', at), live.head.indexOf('</button>', at));
@@ -19350,7 +19359,10 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the footer icon colour rules are gone — a colour emoji ignores them, so they could only mislead');
     t.assert(!/\.gp-em-foot-ico\{[^}]*color:/.test(editModalSrc),
       'and no other colour rule hangs off the footer glyph class either');
-    const footBtns = buttonsIn(live.footHtml);
+    // The EXPORT control is a report, not a pack action: it joined the foot as a
+    // text button (the map's own `glm-export`), so it is excluded from the
+    // "each action carries a glyph" rule rather than given a second meaning.
+    const footBtns = buttonsIn(live.footHtml).filter((b) => !/class="[^"]*glm-export/.test(b));
     const glyphOf = (b) => (b.match(/<span class="gp-em-foot-(?:status-)?ico"[^>]*>([^<]+)<\/span>/) || [])[1] || '';
     t.assert(footBtns.length > 0 && footBtns.every((b) => glyphOf(b) !== ''),
       'every footer button carries its own emoji glyph (got: '
