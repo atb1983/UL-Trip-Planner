@@ -410,6 +410,23 @@ recommend a shelter on a day trip by forgetting a local `if`. The ONE opt-out is
 optimizer's catalog browser with the simulator off. A surface that passes it is
 stating "this is not trip advice".
 
+**The simulator is the only filter on a kit card (2026-12-02).** `suggestFor`
+answers ONE band × ONE activity, and it reads band `'any'` as the literal
+any-temperature axis — so a card with no scenario to project lost every
+band-rated row, and the hiking default lost the activity-specific ones. With the
+Active Trip Simulator OFF the optimizer's kit cards therefore call
+`suggestForComplete(catKey, actKey, mode, shape, weather, opts)`: the union of
+`suggestFor` over all eight bands and every activity the catalogue's own rows
+name, deduped by name, with `selectStrategyItems`' one-pick-per-role cardinality
+left to the live scenario only (user report: "if live simulator is disabled, we
+need to show ALL the recommendations. the live simulator is just a filter" —
+the Pack row answered `Daypack 20–25 L` with the drawer closed while its 5 °C
+running scenario answered `Running Belt 1 L`). It is a union, not a second
+policy: mode strategies, weather/severity, the sun gate and the TRIP SHAPE's
+trims all still apply, so a day fastpack's complete answer still has no stove.
+`src/panels/GearOptimizerPanel.sim-off-catalog.tests.js` pins the rendered rows
+in both simulator states (plus the day-shape kitchen trim).
+
 ---
 
 ## 6. Step 5 — hazard triggers
@@ -1463,7 +1480,7 @@ candidate for removal once the condition it guards disappears:
 | 2 | `_gpDropOnList` | a gap row whose name is already on the checklist | drew the same slot twice: an applied row plus its ✨ twin (2026-12-01) | when rows carry an identity the renderer can compare instead of names |
 | 3 | `gearPackVisibleRecommendations` | all of them while the pack is CONFIRMED | a signed-off pack must not gain ✨ rows after a forecast refresh (2026-11-23) | when confirmation stops being a snapshot of the conditions |
 | 4 | `_gpRecScope` | rows the closet cannot answer, when "Recommend gear outside my closet" is OFF | the user's own preference (2026-12-01) | never — it is a setting |
-| 5 | `selectStrategyItems` projection (`_missingPicks`) | every candidate but one per category+layer (per category+layer+**filing sub** for accessories — see below) | the simulator's own pick policy (§7, §8) | never — that is one source of truth |
+| 5 | `selectStrategyItems` projection (`_missingPicks`) | every candidate but one per category+layer (per category+layer+**filing sub** for accessories — see below) | the simulator's own pick policy (§7, §8) — **the optimizer's kit cards apply it to suggestions only while the simulator is ON**, because a closed simulator is not a scenario to project | never — that is one source of truth |
 | 6 | `gearPackOnePerSub` | a second row for a rendered subcategory section | duplicated subcategory rows (2026-12-01) | when a section can carry an explicit "recommended alternative" row |
 | 7 | `_gpDropExcluded` | rows the user ✕'d, while the basis matches | "allow me to remove recommendations" (2026-11-30) | never — a user statement, now basis-scoped (§16.2a) |
 

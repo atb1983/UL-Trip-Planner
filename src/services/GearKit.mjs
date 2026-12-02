@@ -2615,6 +2615,59 @@ function suggestFor(catKey, tempKey, actKey, mode, shape, weather, opts) {
   return out.slice();
 }
 
+// ═══ The COMPLETE catalog answer — "ALL the recommendations" ══════════════
+// `suggestFor` answers ONE band × ONE activity. A surface with the Active Trip
+// Simulator OFF is not asking that question: there is no scenario to project,
+// so its catalogue card must list EVERY recommendation the category has, not
+// the one band and one activity the closed drawer still remembers (user report
+// 2026-12-02: with the simulator closed the Pack row offered only
+// `Daypack 20–25 L` while the live 5 °C running scenario answered
+// `Running Belt 1 L` — "if live simulator is disabled, we need to show ALL the
+// recommendations. the live simulator is just a filter").
+//
+// This is a UNION, never a second policy: every row it returns came out of
+// `suggestFor` for SOME (band, activity) pairing, so the mode's strategy
+// policy, the shape's per-row and per-role trim, the weather/severity gates and
+// the sun gate all still apply. Both axes are walked from the catalog's own
+// ratings as well as the eight bands, so an activity family this function has
+// never heard of cannot silently lose its rows. Deduped by name: a row rated
+// for several bands or activities is still one answer.
+//
+// NOT a replacement for `suggestFor`. A live trip must get the one-condition
+// answer — that is the whole point of the simulator — and `selectStrategyItems`
+// still applies its one-pick-per-role cardinality there.
+function suggestForComplete(catKey, actKey, mode, shape, weather, opts) {
+  var list = SUGGEST[catKey] || [];
+  var acts = [];
+  var seenActs = {};
+  function addAct(value) {
+    var key = normActivityId(value);
+    if (!key || key === 'any' || seenActs[key]) return;
+    seenActs[key] = true;
+    acts.push(key);
+  }
+  addAct(actKey);
+  for (var i = 0; i < list.length; i++) {
+    var rowActs = itemAxes(list[i]).acts;
+    for (var j = 0; j < rowActs.length; j++) addAct(rowActs[j]);
+  }
+  if (!acts.length) acts.push(CATALOG_BASE_ACTIVITY);
+  var out = [];
+  var names = {};
+  for (var a = 0; a < acts.length; a++) {
+    for (var t = 0; t < TEMPS.length; t++) {
+      var rows = suggestFor(catKey, TEMPS[t].key, acts[a], mode, shape, weather, opts);
+      for (var r = 0; r < rows.length; r++) {
+        var name = rows[r] && rows[r].name;
+        if (name && names[name]) continue;
+        if (name) names[name] = true;
+        out.push(rows[r]);
+      }
+    }
+  }
+  return out;
+}
+
 // ═══ Strategy plan — the single entry point for mode × weather × activity ═
 // Both the Gear Optimizer and the Gear Pack call this with the SAME three
 // mode parameters ('manual' | 'recommended' | 'ultralight'), their weather
@@ -3935,6 +3988,9 @@ var GearKit = {
   CONSUMABLE_MODEL: CONSUMABLE_MODEL,
   consumableLoad: consumableLoad,
   suggestFor: suggestFor,
+  // The same lookup asked for EVERY band × activity — what a surface renders
+  // while its simulator is OFF ("the live simulator is just a filter").
+  suggestForComplete: suggestForComplete,
   strategyPlan: strategyPlan,
   normTripShape: normTripShape,
   suggestMatchesShape: suggestMatchesShape,

@@ -4031,28 +4031,36 @@
       items = items.filter(function (it) { return shapeTrim.indexOf(it.layer) === -1; });
     }
     var suggs = [];
-    // When simulation is off, use the complete catalog. When it is on, the
-    // kit cards resolve through the same condition-aware GearKit lookup the
-    // table and compact rows use.
-    // The same generic-trip default as the requirement ladder: 'all' is a
-    // FILTER with no activity of its own, and 'any' would let the kit cards
-    // answer for a trip the pack plans as hiking.
+    // THE SIMULATOR IS THE FILTER (user direction 2026-12-02: "if live simulator
+    // is disabled, we need to show ALL the recommendations. the live simulator
+    // is just a filter"). WITH it OFF there is no scenario to project, so the
+    // card asks the engine for the COMPLETE catalogue answer — every band and
+    // every activity — instead of the one band + one activity the closed drawer
+    // still remembers. That used to lose the answer twice over: `suggestFor(…,
+    // 'any', …)` reads 'any' as the literal any-temperature AXIS (so no
+    // band-rated row could appear at all), and the ACTIVE activity narrowed the
+    // rest — a closed simulator resets it to 'all', i.e. the hiking default,
+    // which is how the Pack row lost its `Running Belt 1 L` and answered with
+    // the daypack. Shelter was the one category with a whole-catalogue escape;
+    // every kit category asks the same question now.
     var kitAct = _activeAct === 'all' ? 'hiking' : _activeAct;
     // The SHAPE goes to the engine with the mode + weather: an omitted shape
     // is the day default, which is how this call silently dropped the
     // overnight-only catalog entries (the carry layer's Backpack) from every
     // simulated trip. `_simShape()` is the simulator's own trip style — the
     // same value the requirement spec above is computed with.
-    var ss = (GK && typeof GK.suggestFor === 'function')
-      ? GK.suggestFor(catKey, simFiltersActive ? kitBand : 'any', kitAct, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts())
-      : (SUGGEST[catKey] || []);
+    var ss;
+    if (!simFiltersActive && GK && typeof GK.suggestForComplete === 'function') {
+      ss = GK.suggestForComplete(catKey, kitAct, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts());
+    } else if (GK && typeof GK.suggestFor === 'function') {
+      ss = GK.suggestFor(catKey, simFiltersActive ? kitBand : 'any', kitAct, _mode, _simShape(), _simWeatherCatalogInput(), _catalogOpts());
+    } else {
+      ss = SUGGEST[catKey] || [];
+    }
     // WITH the simulator ON, a category the trip's SHAPE leaves out has no
     // picks at all — that verdict is the ENGINE's (`suggestFor` gates on
     // `categoryInShape`, and `_catalogOpts()` only opts out when there is no
     // trip to project), so nothing is re-decided here.
-    // With the simulator off, shelter deliberately shows every owned system;
-    // other kit categories still use the active strategy's suggestion policy.
-    if (!simFiltersActive && catKey === 'Shelter') ss = SUGGEST[catKey] || [];
     for (var s = 0; s < ss.length; s++) if (ss[s].layer === layer && _searchOk(ss[s])) suggs.push(ss[s]);
     // Kit cards follow the same owned-name contract as the matrix cells.
     suggs = _sugsFor(_dropOwnedSugs(catKey, suggs));
@@ -4072,15 +4080,21 @@
       };
       var selectedItems = GK.selectStrategyItems(Object.assign({}, policyOpts, { closetItems: items }));
       items = items.filter(function (item) { return selectedItems.indexOf(item) !== -1; });
-      var suggestionCandidates = suggs.map(function (item) {
-        return Object.assign({}, item, { category: catKey });
-      });
-      var selectedSuggestions = GK.selectStrategyItems(Object.assign({}, policyOpts, { closetItems: suggestionCandidates }));
-      var selectedSuggestionNames = {};
-      for (var spi = 0; spi < selectedSuggestions.length; spi++) {
-        selectedSuggestionNames[selectedSuggestions[spi].name] = true;
+      // …and the SUGGESTIONS keep their cardinality with the simulator ON only.
+      // With it OFF a role lists the WHOLE catalogue answer — "ALL the
+      // recommendations" — so collapsing `carry` to one pick is exactly the
+      // loss this seam exists to stop (the running belt beside the daypack).
+      if (simFiltersActive) {
+        var suggestionCandidates = suggs.map(function (item) {
+          return Object.assign({}, item, { category: catKey });
+        });
+        var selectedSuggestions = GK.selectStrategyItems(Object.assign({}, policyOpts, { closetItems: suggestionCandidates }));
+        var selectedSuggestionNames = {};
+        for (var spi = 0; spi < selectedSuggestions.length; spi++) {
+          selectedSuggestionNames[selectedSuggestions[spi].name] = true;
+        }
+        suggs = suggs.filter(function (item) { return selectedSuggestionNames[item.name]; });
       }
-      suggs = suggs.filter(function (item) { return selectedSuggestionNames[item.name]; });
     }
     if (_mode === 'ultralight') {
       var best = _lightestOf(items) || _lightestOf(suggs);

@@ -3256,3 +3256,40 @@ run();
     'the one-per-role projection keeps BOTH accessories (got ' + JSON.stringify(picked) + ')');
   console.log('GearKit.tests.js → 5–8 °C recommends a head AND a neck item, and the projection keeps both');
 })();
+
+// ── THE COMPLETE CATALOGUE ANSWER (SIMULATOR OFF) ──────────────────────────
+// User direction 2026-12-02: "if live simulator is disabled, we need to show
+// ALL the recommendations. the live simulator is just a filter." `suggestFor`
+// answers ONE band × ONE activity, and it reads band 'any' as the literal
+// any-temperature AXIS — so a surface with no scenario to project lost every
+// band-rated row, and the hiking default lost the activity-specific ones (the
+// Pack row answered with the daypack instead of the running belt).
+// `suggestForComplete` is the union over both axes, and it must stay a UNION:
+// every engine gate (shape, mode, weather) still applies inside it.
+(function () {
+  const kit = loadKit();
+  const names = (rows) => rows.map((row) => row.name);
+  const oneBand = names(kit.suggestFor('Backpack', 'any', 'hiking', 'recommended', 'day', {}, { completeCatalog: true })
+    .filter((row) => row.layer === 'carry'));
+  assert.equal(JSON.stringify(oneBand), JSON.stringify(['Daypack 20–25 L']),
+    'one band + the hiking default answers the Pack role with the daypack alone (got ' + JSON.stringify(oneBand) + ')');
+  const all = names(kit.suggestForComplete('Backpack', 'hiking', 'recommended', 'day', '', { completeCatalog: true }));
+  assert.ok(all.indexOf('Daypack 20–25 L') !== -1 && all.indexOf('Running Belt 1 L') !== -1,
+    'the complete answer keeps the daypack AND the running belt (got ' + JSON.stringify(all) + ')');
+  // The band axis is walked for real: a row rated only for one band is in.
+  const clothing = names(kit.suggestForComplete('Clothing', 'hiking', 'recommended', 'day', '', { completeCatalog: true }));
+  assert.ok(clothing.indexOf('Warm Beanie') !== -1 && clothing.indexOf('Trail Pants') !== -1,
+    'band-rated rows survive the union (got ' + JSON.stringify(clothing) + ')');
+  // …and the SHAPE is not a simulator filter, so it keeps trimming: a day
+  // fastpack still carries no kitchen, and its stove/cookware stay out.
+  const dayKitchen = kit.suggestForComplete('Cook & Hydration', 'hiking', 'recommended', 'day', '', { completeCatalog: true });
+  const nightKitchen = kit.suggestForComplete('Cook & Hydration', 'hiking', 'recommended', 'overnight', '', { completeCatalog: true });
+  assert.equal(dayKitchen.filter((row) => row.layer === 'stove').length, 0,
+    'the day shape still trims the stove from the complete answer');
+  assert.ok(nightKitchen.filter((row) => row.layer === 'stove').length > 0,
+    'while an overnight trip is offered one (got ' + JSON.stringify(names(nightKitchen)) + ')');
+  // One answer per NAME: the union is deduped, not a multiset of every band.
+  const seen = {};
+  all.forEach((name) => { assert.ok(!seen[name], 'no duplicate row for ' + name); seen[name] = true; });
+  console.log('GearKit.tests.js → the simulator-off catalogue is the complete answer, shape trim included');
+})();
