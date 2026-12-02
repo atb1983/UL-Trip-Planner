@@ -1512,7 +1512,12 @@ for under 5-8º degrees (including that range too)"): `Warm Beanie` / `Cycling
 Beanie` now rate `range5_8`, and every projection groups `acc` by the taxonomy's
 `accessorySubForName` (`selectStrategyItems`, `strategyPickRows`, the pack's
 `listApply` slot guard and its held-role key). 9–12 °C keeps the neck answer and
-drops the beanie — the ask is 5–8, not 8–12.
+drops the beanie — the ask is 5–8, not 8–12. Cycling carries its own pair, and
+`Cycling Buff` now covers every band its beanie does (`lt0` → 8–12), so the
+coldest cycling rows no longer draw a hat with no neck answer.
+`src/panels/GearOptimizerPanel.head-neck.tests.js` renders the matrix in both
+modes and pins the drawn chips: a 5–8 °C row has a Head chip AND a Neck chip,
+9–12 °C only the Neck one.
 
 **The press reads the weather WITH the trip.** The sheet is drawn from
 `_getWeather(draft)`, but the press's `strategyPickRows` read `_getWeather()` with

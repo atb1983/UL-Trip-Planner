@@ -3582,7 +3582,11 @@ var SUGGEST = {
     // `activityCoverageHoles` in scripts/audit-gear-parity.mjs, which is why
     // that sweep exists).
     { name: 'Cycling Beanie',       icon: '🧢', layer: 'acc',    wt: '35 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8'], act: ['cycling'] },
-    { name: 'Cycling Buff',         icon: '🧣', layer: 'acc',    wt: '32 g',  temp: ['range2_5', 'range5_8', 'range8_12'], act: ['cycling'] },
+    // The neck answer every cycling band that has one, head-to-toe: the beanie
+    // covers lt0 → 5–8, so a neck item that started at 2–5 left the coldest
+    // cycling rows with a hat and no neck (user direction 2026-12-02: head AND
+    // neck through 5–8, which is only the top of this range).
+    { name: 'Cycling Buff',         icon: '🧣', layer: 'acc',    wt: '32 g',  temp: ['lt0', 'range0_2', 'range2_5', 'range5_8', 'range8_12'], act: ['cycling'] },
     { name: 'Camp Booties',         icon: '🧦', layer: 'acc',    wt: '45 g',  temp: ['lt0'], act: ['any'] },
     // Eye protection for high-UV days — offered only when the forecast STATES
     // a UV index at or above the engine's sun-protection threshold (see the
