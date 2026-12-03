@@ -974,23 +974,22 @@
   <!-- Main Tab Navigation -->
   <div class="tab-navigation hidden">
     <button id="tab-btn-saved" class="tab-btn active" data-bk-action="switch-tab" data-bk-tab="saved"
-      title="View your collection of favorites">⭐ My Favorites</button>
+      title="View your collection of favorites" data-i18n-title="dialog.saved.tabFavoritesTitle" data-i18n="dialog.saved.tabFavorites">⭐ My Favorites</button>
     <button id="tab-btn-discovery" class="tab-btn discovery"
-      data-bk-action="switch-tab" data-bk-tab="discovery" title="Search for interesting spots nearby">🛰️
-      Explore Nearby</button>
+      data-bk-action="switch-tab" data-bk-tab="discovery" title="Search for interesting spots nearby" data-i18n-title="dialog.saved.tabExploreTitle" data-i18n="dialog.saved.tabExplore">🛰️ Explore Nearby</button>
   </div>    <!-- VIEW 1: FAVOURITE LOCATIONS -->
   <div id="view-saved" class="hidden">
     <div class="add-section"
       style="padding: 20px; border-color: rgba(52, 152, 219, 0.2); background: linear-gradient(180deg, rgba(52, 152, 219, 0.08) 0%, rgba(10,10,10,0.2) 100%);">
       <div id="fav-demo-banner-slot"></div>
-      <label class="input-label" style="display: block; margin-bottom: 8px; color: #888;">🎯 ADD NEW LOCATION</label>
+      <label class="input-label" style="display: block; margin-bottom: 8px; color: #888;" data-i18n="dialog.saved.addLabel">🎯 ADD NEW LOCATION</label>
       <div class="input-group">
         <input type="text" id="add-fav-input" placeholder="Enter city or coordinates..." data-i18n-placeholder="dialog.saved.addPlaceholder"
           aria-label="Add new favorite location" data-i18n-aria-label="dialog.saved.addAria" oninput="window.globalBucketActions._syncAddFavClearBtn()">
         <button type="button" class="btn-clear" id="add-fav-clear"
           data-bk-action="clear-add-fav" title="Clear input" data-i18n-title="dialog.saved.clearInput"
           aria-label="Clear input" data-i18n-aria-label="dialog.saved.clearInput">✕</button>
-        <button class="btn-add" id="btn-add-fav" data-bk-action="add">ADD</button>
+        <button class="btn-add" id="btn-add-fav" data-bk-action="add" data-i18n="dialog.saved.addButton">ADD</button>
       </div>
     </div>
 
@@ -1006,10 +1005,10 @@
           oninput="window.globalBucketActions.globalFilterDebounced(this.value)">
       </div>
       <select class="sort-select" aria-label="Sort order" data-i18n-aria-label="dialog.saved.sortAria"
-        onchange="window.globalBucketActions.globalSetSort(this.value)" title="Change list sorting">
-        <option value="title">🔤 A-Z</option>
-        <option value="distance">📍 Nearby</option>
-        <option value="recent">🆕 Recently Added</option>
+        onchange="window.globalBucketActions.globalSetSort(this.value)" title="Change list sorting" data-i18n-title="dialog.saved.sortTitle">
+        <option value="title" data-i18n="dialog.saved.sortAZ">🔤 A-Z</option>
+        <option value="distance" data-i18n="dialog.saved.sortNearby">📍 Nearby</option>
+        <option value="recent" data-i18n="dialog.saved.sortRecent">🆕 Recently Added</option>
       </select>
 
       <!-- "View All on Map" (Pro) — opens the in-app map in multi-point
@@ -1017,7 +1016,7 @@
              and auto-fitting the viewport. Hidden for free users. The map
              feature itself is also Pro-gated, so this is a discoverability
              + UX win — free users get no entry point. -->
-      <button type="button" id="btnViewAllSaved" class="btn-view-all-map" title="View all your favorites on a map (Pro)"
+      <button type="button" id="btnViewAllSaved" class="btn-view-all-map" title="View all your favorites on a map (Pro)" data-i18n-title="dialog.saved.viewAllMapTitle"
         aria-label="View all favorites on map" data-i18n-aria-label="dialog.saved.viewAllMapAria" data-bk-action="view-all-saved"
         style="display: none; align-items: center; gap: 6px; padding: 0 14px; height: 43px; background: linear-gradient(135deg, rgba(52, 152, 219, 0.18) 0%, rgba(155, 89, 182, 0.12) 100%); border: 1px solid rgba(52, 152, 219, 0.35); color: #fff; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; border-radius: 12px; cursor: pointer; white-space: nowrap;">
         <span style="font-size: 14px;">🌍</span>
@@ -1039,32 +1038,32 @@
       <input type="hidden" id="modalRefInput" value="">
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
         <div>
-          <label class="input-label" style="display:block; margin-bottom:5px; color:#555;">📏 RADIUS</label>
+          <label class="input-label" style="display:block; margin-bottom:5px; color:#555;" data-i18n="dialog.discovery.radiusLabel">📏 RADIUS</label>
           <select id="modalRadiusSelect" class="sort-select" aria-label="Search radius" data-i18n-aria-label="dialog.discovery.radiusAria"
             style="width: 100%; height: 44px; margin: 0; padding: 0 12px; font-size: 12px; background: #000; border-color: #333;"
-            title="Set detection range">
-            <option value="5000">📏 5 KM Scan</option>
-            <option value="10000" selected>📏 10 KM Scan</option>
-            <option value="25000">📏 25 KM Scan</option>
-            <option value="50000">📏 50 KM Scan</option>
-            <option value="100000">📏 100 KM Scan</option>
-            <option value="200000">📏 200 KM Scan</option>
+            title="Set detection range" data-i18n-title="dialog.discovery.radiusTitle">
+            <option value="5000" data-i18n="dialog.discovery.radius5">📏 5 KM Scan</option>
+            <option value="10000" selected data-i18n="dialog.discovery.radius10">📏 10 KM Scan</option>
+            <option value="25000" data-i18n="dialog.discovery.radius25">📏 25 KM Scan</option>
+            <option value="50000" data-i18n="dialog.discovery.radius50">📏 50 KM Scan</option>
+            <option value="100000" data-i18n="dialog.discovery.radius100">📏 100 KM Scan</option>
+            <option value="200000" data-i18n="dialog.discovery.radius200">📏 200 KM Scan</option>
           </select>
         </div>
         <div>
-          <label class="input-label" style="display:block; margin-bottom:5px; color:#555;">📂 CATEGORY</label>
-          <select id="modalCategoryFilter" aria-label="Place category" data-i18n-aria-label="dialog.discovery.categoryAria" title="Filter by feature type"
+          <label class="input-label" style="display:block; margin-bottom:5px; color:#555;" data-i18n="dialog.discovery.categoryLabel">📂 CATEGORY</label>
+          <select id="modalCategoryFilter" aria-label="Place category" data-i18n-aria-label="dialog.discovery.categoryAria" title="Filter by feature type" data-i18n-title="dialog.discovery.categoryTitle"
             style="width: 100%; height: 44px; background: #000; border: 1px solid #333; border-radius: 10px; color: #fff; font-size: 10px; font-weight: 800; padding: 0 10px; cursor: pointer; text-transform: uppercase; outline: none; margin: 0;">
-            <option value="all">📂 All Types</option>
-            <option value="nature">🏞️ Nature</option>
-            <option value="historic">🏰 Historic</option>
-            <option value="tourist">📍 Tourist</option>
+            <option value="all" data-i18n="dialog.discovery.catAll">📂 All Types</option>
+            <option value="nature" data-i18n="dialog.discovery.catNature">🏞️ Nature</option>
+            <option value="historic" data-i18n="dialog.discovery.catHistoric">🏰 Historic</option>
+            <option value="tourist" data-i18n="dialog.discovery.catTourist">📍 Tourist</option>
           </select>
         </div>
       </div>
       <button id="modalBtnScan" data-bk-action="start-scan"
         style="width: 100%; height: 50px; margin: 0; background: #9b59b6; color: #fff; border: none; border-radius: 12px; font-weight: 900; cursor: pointer; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; box-shadow: 0 4px 15px rgba(155, 89, 182, 0.3);"
-        title="Search for spots nearby">📡 Search Area</button>
+        title="Search for spots nearby" data-i18n-title="dialog.discovery.scanTitle" data-i18n="dialog.discovery.scanButton">📡 Search Area</button>
     </div>
 
     <!-- Discovery toolbar: filter + spots count + View All on Map Pro.
@@ -1077,12 +1076,12 @@
         style="flex: 1; display: flex; align-items: center; background: linear-gradient(180deg, rgba(155, 89, 182, 0.1) 0%, rgba(0, 0, 0, 0.5) 100%); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(155, 89, 182, 0.3); border-radius: 20px; padding: 0 15px; height: 38px;">
         <label style="font-size: 16px; opacity: 0.85; flex-shrink: 0;" for="modalSearchFilter">🔍</label>
         <input type="text" id="modalSearchFilter" placeholder="Filter spots..." data-i18n-placeholder="dialog.saved.filterPlaceholder" aria-label="Filter results" data-i18n-aria-label="dialog.saved.filterAria"
-          oninput="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter the results below"
+          oninput="window.globalBucketActions.globalFilterDiscoveryResults()" title="Filter the results below" data-i18n-title="dialog.saved.filterTitle"
           style="width: 100%; height: 38px; background: transparent; border: none; padding: 0 10px; color: #fff; font-size: 13px; outline: none;">
       </div>
       <button type="button" id="btnViewAllDiscovery" data-bk-action="view-all-discovery"
         style="height: 38px; padding: 0 14px; font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.6px; background: linear-gradient(135deg, rgba(155, 89, 182, 0.22) 0%, rgba(142, 68, 173, 0.14) 100%); color: #fff; border: 1px solid rgba(155, 89, 182, 0.4); border-radius: 12px; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px;"
-        title="View all discovered spots on the in-app map (Pro)">🌍 View All on Map</button>
+        title="View all discovered spots on the in-app map (Pro)" data-i18n-title="dialog.discovery.viewAllMapTitle" data-i18n="dialog.discovery.viewAllMap">🌍 View All on Map</button>
     </div>
 
     <!-- Result list container. The JS populates this with skeleton
@@ -1097,13 +1096,13 @@
       style="padding: 15px; border-top: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(52, 152, 219, 0.08) 100%);">
       <button class="btn-add" id="btnDiscoveryAdd" data-bk-action="save-discovery"
         style="background: #3498db; color: #fff; width: 100%; height: 50px; border-radius: 12px; font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: 0.8px; border: none; cursor: pointer;"
-        title="Store selected locations in your permanent collection">⭐ Add Selected to Favorites</button>
+        title="Store selected locations in your permanent collection" data-i18n-title="dialog.discovery.addSelectedTitle" data-i18n="dialog.discovery.addSelected">⭐ Add Selected to Favorites</button>
     </div>
   </div>
 
   <div id="loading-overlay" class="hidden">
     <div class="spinner" style="width: 40px; height: 40px; border-width: 3px;"></div>
-    <div class="loading-msg" id="loading-text">Loading ...</div>
+    <div class="loading-msg" id="loading-text" data-i18n="dialog.saved.loading">Loading ...</div>
   </div>
 
   <div id="toast" class="toast"></div>
