@@ -2616,10 +2616,22 @@
     slot.breakFn = function () {
       try { _repaintOnTrail(slotEl, slot.data); } catch (_) { /* cosmetic only */ }
     };
+    // THE PLAN BLOCK IS DERIVED, NOT FROZEN (user request 2026-12-03: "this
+    // should be dynamic, i.e. the next: weather warnings to review, was
+    // completed already"). Its Next row is the first check still pending, and
+    // every confirmation moves it; `atSaveConfirmState` announces each change
+    // on this event, so the card is re-rendered from that state instead of
+    // keeping the paint it was born with.
+    slot.planFn = function () {
+      try {
+        if (slotEl.__trProps) mountTripRouteWidget(slotEl, slotEl.__trProps);
+      } catch (_) { /* the next render states it */ }
+    };
     slotEl.__trCheckinHandler = slot;
     try {
       window.addEventListener(event, slot.fn);
       window.addEventListener(breakEvent, slot.breakFn);
+      window.addEventListener('at:confirm-state-changed', slot.planFn);
     } catch (_) { slotEl.__trCheckinHandler = null; }
   }
   // ── Mount / unmount / refresh ─────────────────────────────────────
@@ -2627,6 +2639,10 @@
   function mountTripRouteWidget(slotEl, props) {
     if (!slotEl) return;
     props = props || {};
+    // The props this card was built from: the plan block is derived from the
+    // confirm state, so a confirmation on any surface re-renders the SAME card
+    // rather than a bare route.
+    slotEl.__trProps = props;
     if (typeof window !== 'undefined' && window.PluginEventBus &&
         typeof window.PluginEventBus.on === 'function') {
       // Re-render when saved routes change (the trip's route may have been
@@ -2661,7 +2677,11 @@
       if (slotEl.__trCheckinHandler.breakEvent && slotEl.__trCheckinHandler.breakFn) {
         try { window.removeEventListener(slotEl.__trCheckinHandler.breakEvent, slotEl.__trCheckinHandler.breakFn); } catch (_) {}
       }
+      if (slotEl.__trCheckinHandler.planFn) {
+        try { window.removeEventListener('at:confirm-state-changed', slotEl.__trCheckinHandler.planFn); } catch (_) {}
+      }
     }
+    slotEl.__trProps = null;
     slotEl.__trCheckinHandler = null;
     if (slotEl.__trResupplyHandler && typeof window !== 'undefined'
         && typeof window.removeEventListener === 'function') {

@@ -13129,8 +13129,16 @@ function atComposePreStartBriefing(draftIn) {
   } catch (_) { /* no helpers → no pace line */ }
   // The next thing to do is the first pending row of the SAME checklist the
   // timeline renders — its label is the check's own copy.
+  //
+  // THE CHECKLIST IS THE LIVE ONE, not an empty state (user request
+  // 2026-12-03: "this should be dynamic, i.e. the next: weather warnings to
+  // review, was completed already"). An empty state made every finished check
+  // read pending, so the card's Next row always named the first check in the
+  // list — the weather — however many times the user had confirmed it.
+  // `atLoadConfirmState` is the same live state the timeline reads, so the
+  // card and the timeline name one next check.
   try {
-    var checks = atBuildTripChecks({}) || [];
+    var checks = atBuildTripChecks(atLoadConfirmState() || {}) || [];
     var first = null;
     for (var c = 0; c < checks.length; c++) {
       var ck = checks[c];
