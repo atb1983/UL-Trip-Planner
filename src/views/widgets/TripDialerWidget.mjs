@@ -6630,6 +6630,14 @@ function mountTripDialerWidget(slotEl, props) {
     if (typeof window !== 'undefined') {
       if (typeof window.globalDeployActiveTrip === 'function') {
         window.globalDeployActiveTrip();
+      } else if (typeof window.globalDeployMission === 'function') {
+        // THE START ITSELF, not a screen change. Flipping the shell mode used to
+        // lock the mission and write the deploy stamp as a side effect of the
+        // mirror in `atSyncMissionLockState`, and this fallback leaned on that —
+        // so when the mirror stopped starting trips (2026-12-03: "trip is
+        // starting without the user manually using the CTA START TRIP"), the
+        // press that MEANS start has to ask the start seam directly.
+        window.globalDeployMission();
       } else if (window.globalShellMode && typeof window.globalShellMode.set === 'function') {
         window.globalShellMode.set('deployed');
       }

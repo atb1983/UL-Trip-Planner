@@ -23981,6 +23981,50 @@ function _atPersistMissionState(payload) {
   } catch (_) { /* defensive — never break a mode flip on persist failure */ }
 }
 
+/**
+ * Has this trip actually STARTED — as opposed to "the Active Trip view is open"?
+ *
+ * The trip's own confirm state is the owner: `globalDeployMission` (the START
+ * TRIP CTA) sets `tripState = 'active'` and `startedAt` when it runs, and a
+ * deploy stamp, the persisted lock or the server's mirrored mission state is the
+ * same fact on a reloaded or older build.
+ *
+ * THE SHELL MODE IS DELIBERATELY NOT EVIDENCE. Every surface that SHOWS the trip
+ * flips it to 'deployed' — the command palette's "Active trip", the Trip Dialer,
+ * a calendar entry, the dashboard's "view trip", `globalEnterTripMode(false)`
+ * (the resume path) — so a test that trusts the mode answers "started" for a
+ * trip the user has only looked at, and the mirror below then locked it.
+ *
+ * A completed or aborted trip has started, so this answers true for it too; the
+ * caller must not re-lock one, which is why completion is checked first.
+ */
+function atTripHasStarted() {
+  try {
+    var st = (typeof window !== 'undefined') ? window.localStorage : null;
+    var cs = null;
+    try { cs = tdTripConfirmState || atLoadConfirmState(); } catch (_) { cs = null; }
+    var tripState = (cs && typeof cs === 'object') ? cs.tripState : null;
+    var completed = !!(cs && (cs.isComplete || tripState === 'complete'))
+      || !!(st && st.getItem('mission_completed_at'));
+    if (completed || tripState === 'pre-deploy') return false;
+    if (tripState === 'active') return true;
+    if (cs && typeof cs === 'object') {
+      if (Number(cs.startedAt) > 0) return true;
+      try { if (atParseDeployStamp(cs.mission_deployed_at) != null) return true; } catch (_) {}
+    }
+    // The server's mission state, mirrored on the last API result by every
+    // sync and by `_atPersistMissionState`'s own readers.
+    try {
+      if (window.lastApiResult && atParseDeployStamp(window.lastApiResult.deployedAt) != null) return true;
+    } catch (_) {}
+    if (st) {
+      if (st.getItem('mission_deployed_at')) return true;
+      if (st.getItem('is_mission_locked') === 'true') return true;
+    }
+    return false;
+  } catch (_) { return false; }
+}
+
 function atSyncMissionLockState(mode) {
   if (typeof window === 'undefined') return;
   try {
@@ -23992,6 +24036,18 @@ function atSyncMissionLockState(mode) {
     // function (which extracts it without the helper) still runs.
     try { if (typeof atCanonicalizeDeployStamps === 'function') atCanonicalizeDeployStamps(); } catch (_) {}
     if (mode === 'deployed') {
+      // OPENING THE ACTIVE TRIP IS NOT STARTING IT (user report 2026-12-03: "trip
+      // is starting without the user manually using the CTA START TRIP"). This
+      // branch used to LOCK the mission and write `mission_deployed_at` on the
+      // mode flip alone, falling back to `Date.now()` — and every surface that
+      // shows the trip flips the mode, so merely looking at a pre-deploy trip
+      // started it: the confirm state jumped to 'active', the hero timer began
+      // counting, the plan froze and the pack was planned for a trip the user
+      // never launched. The START decision belongs to `globalDeployMission` (and
+      // the legacy `globalExecuteMissionReady`), which lock, stamp and record the
+      // confirm state themselves. This function is a MIRROR: it states what the
+      // trip has already decided, never decides for it.
+      if (!atTripHasStarted()) return;
       // Reload-safe idempotency: the window mirror (isMissionLocked) does
       // NOT survive a page reload, so also consult the persisted flag —
       // otherwise a live trip re-entering 'deployed' mode at boot would
