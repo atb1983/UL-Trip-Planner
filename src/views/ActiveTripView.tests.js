@@ -15524,6 +15524,37 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       w.localStorage.removeItem('td_timeline_filters');
     } catch (_) {}
   }
+  // A BREAK IS TWO ROWS: THE ONE THAT STARTS IT AND THE ONE THAT ENDS IT
+  // (user request 2026-12-03: "add when the user takes a break and also when
+  // it ends"). The composer already stamped both ends from the store's
+  // `startedAt`/`endedAt`, but this ladder printed the minutes for both — the
+  // closed row read like the open one, so the log never said the pause was
+  // over. One break of twelve minutes, then one still running.
+  var breakStart = Date.parse('2026-11-16T08:00:00');
+  var breakDraft = { startDate: '2026-11-16T06:00:00', durationDays: 1, createdAt: '2026-11-15T10:00:00Z' };
+  var breakSources = {
+    breaks: [
+      { routeKey: 'default', startedAt: breakStart, endedAt: breakStart + 12 * 60000 },
+      { routeKey: 'default', startedAt: breakStart + 30 * 60000 }
+    ]
+  };
+  var breakRows = w.atBuildTripTimelineRows(breakDraft, {}, breakStart, breakSources);
+  var breakRowKinds = breakRows.filter(function (r) { return r.kind === 'break'; });
+  tester.assert(breakRowKinds.length === 3,
+    'a closed break is TWO rows (started + ended) and an open one is one (got '
+      + breakRowKinds.length + ')');
+  tester.assert(breakRowKinds.filter(function (r) { return r.vars && r.vars.end; }).length === 1,
+    'and exactly one of them is the END row');
+  var breakHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? breakHost : null; } }, breakDraft, {}, { sources: breakSources });
+  tester.assert(breakHost.innerHTML.indexOf('Break ended \u00b7 12 min') !== -1,
+    'the END row says the pause is over, and for how long (got '
+      + (/(Break ended[^<]*)/.exec(breakHost.innerHTML) || ['', 'none'])[1] + ')');
+  tester.assert(breakHost.innerHTML.indexOf('Break started') !== -1,
+    'and the open break still says it started');
+  tester.assert((breakHost.innerHTML.match(/Break ended/g) || []).length === 1,
+    'never twice — one end row per closed break');
+
   tester.assert(/data-at-tl-cat="plan"/.test(host.innerHTML),
     'rendered rows carry their category');
   tester.assert((host.innerHTML.match(/class="at-tl-ico"/g) || []).length >= 3
