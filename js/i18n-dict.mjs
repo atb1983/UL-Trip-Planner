@@ -2334,8 +2334,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.onTrailToday': 'Today',
     // A day other than today: the strip switched the plan, while amounts in
     // parts belong to today's intake log.
-    'widget.hydration.onTrailOtherDayNote':
-      'This day\u2019s plan \u2014 tick a row here; meals and water in parts are logged for Today.',
     'widget.hydration.onTrailOverPlan': 'Past the plan',
     'widget.hydration.onTrailLogged': '{done} of {total} logged',
     'widget.hydration.onTrailLimitsAria': 'What you have logged against the plan',
@@ -16008,8 +16006,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.onTrailNotStartedBody': 'Inicia tu viaje para registrar lo que comes y bebes en ruta. El registro no está disponible antes de que comience el viaje.',
     'widget.hydration.onTrailOpenAria': 'Registra lo que comes y bebes hoy',
     'widget.hydration.onTrailToday': 'Hoy',
-    'widget.hydration.onTrailOtherDayNote':
-      'El plan de este día: marca una fila aquí; las comidas y el agua por partes se registran en Hoy.',
     'widget.hydration.onTrailOverPlan': 'Más que el plan',
     'widget.hydration.onTrailLogged': '{done} de {total} registrados',
     'widget.hydration.onTrailLimitsAria': 'Lo que has registrado frente al plan',
