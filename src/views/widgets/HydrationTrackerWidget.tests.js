@@ -1390,8 +1390,14 @@ async function runTests() {
       'the line is a BUTTON that opens the Gear Pack, styled as the status row');
     t.assert(slotAuto._innerHTML.indexOf('</button><div class="ht-pack-status') === -1,
       'one line only — it replaced the old non-interactive div');
-    t.assert(slotAuto._innerHTML.indexOf('data-ht-pack-count="0/' + auto.planRows.length + '"') !== -1,
-      'the counter badge states 0 of ' + auto.planRows.length + ' packed');
+    // The count lives in the SENTENCE, not a second badge (the `data-ht-pack-count`
+    // pill the old markup carried is gone: two statements of one number).
+    // Nothing on the list yet → the line NAMES that instead of counting zero
+    // rows ("0 of 2 packed" over a list nobody has touched reads as a failure).
+    t.assert(slotAuto._innerHTML.indexOf('Not in your gear pack yet') !== -1,
+      'with nothing on the list the line says so in words');
+    t.assert(slotAuto._innerHTML.indexOf('data-ht-pack-count') === -1,
+      'and the count is stated once, not beside a second badge');
 
     // ── every row ticked → green, with the counter at total ──
     const packedMap = {};
@@ -1405,8 +1411,20 @@ async function runTests() {
       'the green line reads "In your gear pack"');
     t.assert(slotPacked._innerHTML.indexOf(' · ' + auto.planRows.length + ' of ' + auto.planRows.length + ' packed') !== -1,
       'packed rows are counted on the same line');
-    t.assert(slotPacked._innerHTML.indexOf('data-ht-pack-count="' + auto.planRows.length + '/' + auto.planRows.length + '"') !== -1,
-      'and the counter badge agrees with the sentence');
+    // A CHECKLIST KEYED BY THE ROW'S OWN SYNC ID COUNTS (user report 2026-12-03:
+    // the card read "0 of 2 packed" beside plan rows the Gear Pack drew ticked).
+    // The pack stores a plan row under `hyd:water`; this verdict must read that
+    // key, or the sentence and the pack's own ticks disagree.
+    const hydMap = {};
+    auto.planRows.forEach(function (r) { if (r._hydKey) hydMap['hyd:' + r._hydKey] = true; });
+    auto.storage['td_gear_checklist'] = JSON.stringify(hydMap);
+    const slotHyd = buildMockSlot();
+    auto.sandbox.window.mountHydrationTrackerWidget(slotHyd, { draft: { activity: 'hike' } });
+    t.assert(slotHyd._innerHTML.indexOf(auto.planRows.length + ' of ' + auto.planRows.length + ' packed') !== -1,
+      'a checklist keyed by the plan rows\u2019 own hyd keys counts as packed (got '
+        + ((slotHyd._innerHTML.match(/[0-9]+ of [0-9]+ packed/) || [])[0] || 'none') + ')');
+    t.assert(slotHyd._innerHTML.indexOf('class="ht-pack-status is-added"') !== -1,
+      'and the line goes green on the pack\u2019s own ticks');
 
     // ── MANUAL: the user owns the list, so PRESENCE is the answer ──
     const manualSolo = buildAtSandbox({ 'htfp_pack_mode': 'MANUAL' });
