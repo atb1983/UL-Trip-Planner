@@ -2662,7 +2662,18 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // just ticked.
         var ghostCkKey = _checklistKeyFor(packed, g._name);
         var ghostCkStated = !!ghostCkKey && Object.prototype.hasOwnProperty.call(packed, ghostCkKey);
-        var isPacked = _packedKeyHas(packedKeys, g._name) || (g._ghost === true && !planOwned && !ghostCkStated);
+        // A DERIVED ROW IS TICKED BY ITS SYNC ID, NOT ONLY ITS NAME (user
+        // report 2026-12-03: "we have this packed and in our gear checklist
+        // but however here it shows [unticked]" — the card read "6/11 packed"
+        // while four of those six rows drew no tick). The checklist stores a
+        // plan row under its `hyd:water` / `meal:…` key, and the COUNT reads
+        // that key (`gearPackChecklistProgress`), while this row tested only
+        // its NAME: one press, two answers. The row's own `data-sync-id` is
+        // the same key, so ask for it ONCE and let the markup print it.
+        var rowSyncId = g._derivedPlanMeal ? ('meal:' + String(g._mealId || g._name || '')) : (g._derivedHydration ? ('hyd:' + String(g._hydKey || '')) : '');
+        var isPacked = (!!rowSyncId && _packedKeyHas(packedKeys, rowSyncId))
+          || _packedKeyHas(packedKeys, g._name)
+          || (g._ghost === true && !planOwned && !ghostCkStated);
         var wtStr = (g.weight != null) ? _fmtWt(Number(g.weight)) : '--';
         // Three-tier badges (user spec): red REQUIRED / yellow RECOMMENDED /
         // purple NOT IN CLOSET — the row tint + border matches the badge.
@@ -2837,7 +2848,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         var gCaptionClr = String(gSub || '').trim() ? gSubClr : ((lyr && lyr.color) || '');
         var gHasRealTags = (Array.isArray(g.tags) && g.tags.length > 0)
           || (typeof g.tags === 'string' && String(g.tags).trim() !== '');
-        var gSyncId = g._derivedPlanMeal ? ('meal:' + String(g._mealId || g._name || '')) : (g._derivedHydration ? ('hyd:' + String(g._hydKey || '')) : '');
+        var gSyncId = rowSyncId;
         var gRowHtml = '<div class="gp-item' + tierCls + (isPacked ? ' gp-checked' : '') + (isWorn ? ' is-worn' : '') + '" data-gp-item="' + _esc(g._name) + '"' + (g._sandboxRow ? ' data-gp-plan-sim="1"' : '') + (g._derivedHydration ? ' data-gp-derived-hydration="1"' : '') + (g._derivedPlanMeal ? ' data-gp-plan-meal="1"' : '') + (gSyncId ? ' data-sync-id="' + _esc(gSyncId) + '"' : '') + ' style="--gp-layer-color:' + lyr.color + ';--gp-sub-color:' + gCaptionClr + '">' +
           // Both colours travel as custom properties (see the missing-item row
           // above): the strip and the caption paint `--gp-sub-color`, the

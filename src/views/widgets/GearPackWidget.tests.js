@@ -16981,6 +16981,37 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // a new "Water Carry X.XL" beside the old one, so a checklist can carry
     // several amounts of the same base plus the plan's own derived row. The
     // derived row owns the base and the plan's amount wins on screen.
+    // A PLAN ROW'S TICK IS ITS SYNC ID (user report 2026-12-03: "we have this
+    // packed and in our gear checklist but however here it shows [unticked]" —
+    // the mini read 6/11 packed while four of those six rows drew no tick).
+    // The checklist stores a plan row under `hyd:water`; the COUNT read it and
+    // the row tested only its name, so one press produced two answers.
+    const sbSync = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify({ 'hyd:water': true }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sbSync.sandbox);
+    const syncSlot = buildMockSlot();
+    sbSync.sandbox.window.mountGearPackWidget(syncSlot);
+    const syncHtml = syncSlot._innerHTML;
+    const syncWater = (syncHtml.match(/data-gp-item="(Water Carry [\d.]+L)"/) || [])[1] || '';
+    t.assert(!!syncWater, 'the derived Water Carry row renders (got '
+      + ((syncHtml.match(/data-gp-item="Water Carry [^"]*"/g) || []).join(' | ') || 'none') + ')');
+    // The tick's frame and its ARIA state live on the tag's own attributes, so
+    // the slice starts BEFORE the marker (the class leads it).
+    const syncRow = (function () {
+      const i = syncHtml.indexOf('data-gp-item="' + syncWater + '"');
+      return syncHtml.slice(Math.max(0, i - 260), i + 2600);
+    })();
+    t.assert(syncRow.indexOf('aria-checked="true"') !== -1,
+      'a checklist entry under the row\u2019s own hyd key ticks ITS row, not a phantom');
+    t.assert(/class="gp-item[^"]*gp-checked/.test(syncRow),
+      'and the row wears the packed frame the counter already counted');
+    t.assert(/gp-mini-label">1\/\d+ packed/.test(syncHtml),
+      'the collapsed reading counts the same one row (got '
+        + ((syncHtml.match(/gp-mini-label">([^<]*)</) || [])[1] || 'none') + ')');
+
     const sbTwin = buildSandbox({
       storage: {
         'td_gear_checklist': JSON.stringify({ 'Water Carry 1.0L': false, 'Water Carry 0.7L': false }),
