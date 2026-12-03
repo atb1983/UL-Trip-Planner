@@ -14,7 +14,8 @@ import {
   onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
-  onTrailCustomMl,
+  onTrailCustomMl, onTrailDayKeyFor, logOnTrailPart, logOnTrailUnits,
+  logOnTrailRefill, logOnTrailUse,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
   openOnTrailDialog,
 } from './HydrationOnTrailDialog.mjs';
@@ -223,7 +224,7 @@ test('a bottle drunk past its carry states the figure it really drank', () => {
     'and the row is still done');
 });
 
-test('another day of the trip says what it can and cannot do', () => {
+test('another day of the trip logs in parts too', () => {
   // The strip switches the DAY's plan (user request 2026-12-03: "it should
   // support multiday"), while parts stay today's — so the dialog says which is
   // which instead of hiding the day's controls without a word.
@@ -231,13 +232,76 @@ test('another day of the trip says what it can and cannot do', () => {
     { iso: '2026-12-03', label: 'Thu, Dec 3', today: true, selected: false },
     { iso: '2026-12-04', label: 'Fri, Dec 4', today: false, selected: true },
   ];
-  const html = onTrailBodyHtml(ITEMS, {}, { days: days, parts: false, dayLabel: 'Fri, Dec 4' });
-  assert.ok(/class="htot-day-note"/.test(html), 'the other day carries a note');
-  assert.ok(html.indexOf('logged for Today') !== -1, 'and it says which day the parts belong to');
-  assert.ok(html.indexOf('data-htot-part=') === -1, 'no part door on a day without a log');
-  assert.ok(html.indexOf('data-htot-supply=') === -1, 'and no supply presses either');
-  assert.equal(onTrailBodyHtml(ITEMS, {}, { days: days, parts: true }).indexOf('htot-day-note'), -1,
-    'today never shows the note');
+  // EVERY day logs in parts (user request 2026-12-03: "it should support
+  // multidays too"): the millilitres and the units go into that day's own
+  // journal bucket, so the dialog no longer refuses the press off Today.
+  const html = onTrailBodyHtml(ITEMS, {}, { days: days, dayLabel: 'Fri, Dec 4', supply: { leftL: 1 } });
+  assert.ok(html.indexOf('data-htot-part=') !== -1, 'the part door is on another day too');
+  assert.ok(html.indexOf('data-htot-supply=') !== -1, 'and so are the supply presses');
+  assert.equal(html.indexOf('htot-day-note'), -1, 'no note about a limitation that no longer exists');
+});
+
+test('a trip day resolves to the journal bucket its intake belongs in', () => {
+  // The log is keyed by DAY INDEX (`D0`, `D1`, ...) from the draft's start date.
+  // One rule, exported, so the dialog and the journal cannot disagree about
+  // which bucket a Day 2 drink goes into.
+  assert.equal(onTrailDayKeyFor('2026-12-03', '2026-12-03'), 'D0', 'the first day is D0');
+  assert.equal(onTrailDayKeyFor('2026-12-04', '2026-12-03'), 'D1', 'the next day is D1');
+  assert.equal(onTrailDayKeyFor('2026-12-14', '2026-12-03'), 'D11', 'a week later keeps counting');
+  assert.equal(onTrailDayKeyFor('2026-12-01', '2026-12-03'), 'D0',
+    'a day before the start never names a negative bucket');
+  assert.equal(onTrailDayKeyFor('2026-12-30', '2026-12-03'), 'D13',
+    'past two weeks it stops at the log\u2019s last bucket');
+  assert.equal(onTrailDayKeyFor('2026-12-04', ''), 'D0', 'no start date, no arithmetic');
+  assert.equal(onTrailDayKeyFor('', '2026-12-03'), 'D0', 'no day, no arithmetic');
+  assert.equal(onTrailDayKeyFor('not-a-date', '2026-12-03'), 'D0', 'garbage in, D0 out');
+});
+
+test('a press on Day 2 writes into Day 2\u2019s bucket, not Today\u2019s', () => {
+  // The whole point of the multi-day log: the amount is written against the day
+  // being looked at. The journal keys its days `D0`, `D1`, ... from the draft's
+  // start, so the dialog asks the same rule (`onTrailDayKeyFor`) and must hand
+  // that key to BOTH sides of the log — the read that measures progress and the
+  // write that records it.
+  const prevWindow = globalThis.window;
+  const writes = [];
+  const reads = [];
+  const store = { 'td_shell_designer_draft': JSON.stringify({ startDate: '2026-12-03' }) };
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: () => {},
+    },
+    JournalService: {
+      readIntake: (key) => { reads.push(String(key || '')); return []; },
+      appendIntake: (entry) => { writes.push(entry); return entry; },
+      removeIntake: () => 0,
+    },
+    HydrationAndNutritionTrackerPanel: {
+      itemsFor: () => ([
+        { name: 'Water Carry 1.0L', category: 'water' },
+        { name: 'Electrolyte Tabs x4', category: 'electrolytes' },
+      ]),
+    },
+  };
+  try {
+    logOnTrailPart('Water Carry 1.0L', 400, '2026-12-04');
+    logOnTrailUnits('Electrolyte Tabs x4', 2, '2026-12-04');
+    logOnTrailRefill(500, '2026-12-04');
+    logOnTrailUse(250, '2026-12-03');
+  } finally {
+    globalThis.window = prevWindow;
+  }
+  assert.equal(writes.length, 4, 'every press wrote one entry');
+  assert.equal(writes[0].dayKey, 'D1', 'the water part went to Day 2');
+  assert.equal(writes[0].amountMl, 400, 'and carried the millilitres typed');
+  assert.equal(writes[0].label, 'Water Carry 1.0L', 'attributed to the row it came from');
+  assert.equal(writes[1].dayKey, 'D1', 'the units went to Day 2');
+  assert.equal(writes[1].units, 2, 'and carried the units pressed');
+  assert.equal(writes[2].dayKey, 'D1', 'the refill is Day 2\u2019s water, not Today\u2019s');
+  assert.equal(writes[3].dayKey, 'D0', 'and Day 1 reads its own bucket');
+  assert.ok(reads.indexOf('D1') !== -1, 'the progress read asked Day 2 for its log too');
 });
 
 test('a note opened before the start follows the trip when it begins', () => {
@@ -431,13 +495,16 @@ test('a multi-day dialog switches the day it logs', () => {
   assert.equal(onTrailBodyHtml([], {}, { days: [days[0]] }).indexOf('htot-days'), -1,
     'one day needs no switcher');
 
-  // Parts belong to today: another day can only be marked done or not.
+  // A counted row is partly logged on ANOTHER day as well (user request
+  // 2026-12-03: multi-day): the units live in that day's bucket, and the row
+  // states the two it already has there.
   const counted = onTrailBodyHtml(
     [{ name: 'Electrolyte Tabs x4', category: 'electrolytes' }], {},
-    { days: days, dayLabel: 'Thu, Nov 19', parts: false, units: { 'Electrolyte Tabs x4': 2 } });
-  assert.equal(counted.indexOf('data-htot-part='), -1, 'no part control on another day');
-  assert.ok(/data-htot-log="Electrolyte Tabs x4"[^>]*aria-pressed="false"/.test(counted),
-    'and the row is a plain press there');
+    { days: days, dayLabel: 'Thu, Nov 19', units: { 'Electrolyte Tabs x4': 2 } });
+  assert.ok(counted.indexOf('data-htot-part="Electrolyte Tabs x4"') !== -1,
+    'the part door is there on the other day');
+  assert.ok(/data-htot-prog="Electrolyte Tabs x4">2 \/ 4</.test(counted),
+    'and the row states the units logged on THAT day');
 });
 
 test('the step-by-step opens IN the dialog, with one way back to the list', () => {

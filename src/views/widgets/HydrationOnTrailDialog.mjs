@@ -78,6 +78,49 @@
     return /^ml$/i.test(m[2]) ? n / 1000 : n;
   }
 
+  /**
+   * THE JOURNAL DAY A TRIP DAY LOGS INTO (`D0`, `D1`, ...).
+   *
+   * The intake log is keyed by the trip's day INDEX, not by a date (the journal
+   * derives that key from the draft's start date). That is why this dialog could
+   * only log parts on Today: the amount went into "the" day's bucket with no way
+   * to name another. The same arithmetic, asked for the day being looked at,
+   * makes every day of the trip loggable (user request 2026-12-03: "it should
+   * support multidays too"). D0 without a start date, D13 past two weeks -- the
+   * log's own bounds.
+   */
+  function onTrailDayKeyFor(dayISO, startISO) {
+    var iso = String(dayISO || '');
+    var start = String(startISO || '');
+    if (!iso || !start) return 'D0';
+    var startMs = Date.parse(start);
+    if (!isFinite(startMs)) return 'D0';
+    var d = new Date(iso + 'T00:00:00');
+    if (isNaN(d.getTime())) return 'D0';
+    var s0 = new Date(startMs);
+    var base = new Date(s0.getFullYear(), s0.getMonth(), s0.getDate()).getTime();
+    var dayMs = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var idx = Math.floor((dayMs - base) / 86400000);
+    if (!isFinite(idx) || idx < 0) return 'D0';
+    if (idx > 13) idx = 13;
+    return 'D' + idx;
+  }
+
+  /** The trip start the journal counts its day keys from (read-only). */
+  function _tripStartISO() {
+    try {
+      var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+      var raw = ls ? ls.getItem('td_shell_designer_draft') : null;
+      var draft = raw ? JSON.parse(raw) : null;
+      return String((draft && draft.startDate) || '');
+    } catch (_) { return ''; }
+  }
+
+  /** The journal day key for a trip day (Today when no day is named). */
+  function _dayKey(dayISO) {
+    return onTrailDayKeyFor(dayISO || todayISO(), _tripStartISO());
+  }
+
   var _GROUP_ORDER = ['water', 'meals', 'food', 'electrolytes'];
 
   /** The category the planner filed a row under, with a name fallback. */
@@ -217,23 +260,24 @@
     };
   }
 
-  /** Found water: add it to today's supply. Returns the millilitres added. */
-  function logOnTrailRefill(ml) {
-    return _logLedger(REFILL_LABEL, ml);
+  /** Found water: add it to that day's supply. Returns the millilitres added. */
+  function logOnTrailRefill(ml, day) {
+    return _logLedger(REFILL_LABEL, ml, day);
   }
 
   /** Drank water that no planned bottle accounts for: take it out of supply. */
-  function logOnTrailUse(ml) {
-    return _logLedger(USE_LABEL, ml);
+  function logOnTrailUse(ml, day) {
+    return _logLedger(USE_LABEL, ml, day);
   }
 
-  function _logLedger(label, ml) {
+  function _logLedger(label, ml, day) {
     var amount = Math.round(Number(ml));
     if (!(amount > 0)) return 0;
     var J = _journal();
     if (!J || typeof J.appendIntake !== 'function') return 0;
     try {
-      J.appendIntake({ kind: 'water', amountMl: amount, source: INTAKE_SOURCE, label: label });
+      J.appendIntake({ kind: 'water', amountMl: amount, source: INTAKE_SOURCE, label: label,
+        dayKey: _dayKey(day) });
     } catch (_) { return 0; }
     _announceConsumption();
     return amount;
@@ -244,10 +288,11 @@
    * it twice walks back two refills rather than wiping the day.
    * Returns the millilitres removed.
    */
-  function undoOnTrailRefill() {
+  function undoOnTrailRefill(day) {
     var J = _journal();
     if (!J || typeof J.removeIntake !== 'function') return 0;
-    var entries = _readIntake();
+    var key = _dayKey(day);
+    var entries = _readIntake(key);
     var list = Array.isArray(entries) ? entries : [];
     var target = null;
     for (var i = list.length - 1; i >= 0; i--) {
@@ -264,16 +309,23 @@
       // By ID where the store has one, so the NEWEST refill goes even when the
       // day holds several; the criteria fallback still removes exactly one.
       J.removeIntake(target.id
-        ? { id: target.id }
-        : { kind: 'water', source: INTAKE_SOURCE, label: REFILL_LABEL, limit: 1 });
+        ? { id: target.id, dayKey: key }
+        : { kind: 'water', source: INTAKE_SOURCE, label: REFILL_LABEL, limit: 1, dayKey: key });
     } catch (_) { return 0; }
     _announceConsumption();
     return (isFinite(ml) && ml > 0) ? ml : 0;
   }
 
+  /** The supply block for ONE trip day, from that day's rows and its own log. */
+  function _supplyFor(dayISO) {
+    var day = dayISO || todayISO();
+    var items = _itemsFor(day);
+    var key = _dayKey(day);
+    return onTrailSupply(items, _dayState(day), _progress(items, key), _readIntake(key));
+  }
+
   function _supplyForToday() {
-    var items = _items();
-    return onTrailSupply(items, _dayState(todayISO()), _progress(items), _readIntake());
+    return _supplyFor(todayISO());
   }
 
   /**
@@ -286,9 +338,9 @@
   function onTrailCardSummary() {
     var items = _items();
     var state = _dayState(todayISO());
-    var progress = _progress(items);
+    var progress = _progress(items, _dayKey(todayISO()));
     var totals = onTrailTotals(items, state, progress);
-    var supply = onTrailSupply(items, state, progress, _readIntake());
+    var supply = onTrailSupply(items, state, progress, _readIntake(_dayKey(todayISO())));
     return {
       hasPlan: items.length > 0,
       waterLeftL: supply.leftL,
@@ -658,15 +710,6 @@
         + '</button>';
       }
       h += '</div>';
-      // Another day of the trip: the strip switched the plan, while the parts
-      // (millilitres, units) belong to today's intake log alone — so say what
-      // this day can and cannot do instead of hiding its controls silently.
-      if (!partsOn) {
-        h += '<div class="htot-day-note" role="status">'
-          + _esc(_t('widget.hydration.onTrailOtherDayNote',
-            'This day’s plan — tick a row here; meals and water in parts are logged for Today.'))
-          + '</div>';
-      }
     }
 
     if (totals.waterTotalL > 0 || totals.mealsTotal > 0) {
@@ -876,9 +919,6 @@
       // The day's tally reads as a pill: it is the head's other half, and the
       // bar underneath already states the same number in the plan's words.
       + '.htot-count{align-self:center;margin-left:auto;padding:3px 8px;border-radius:999px;border:1px solid rgba(110,231,183,.28);background:rgba(16,185,129,.1);color:#6ee7b7;font-weight:800;text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}'
-      // A day that is not today: the strip switched the plan, and the parts still
-      // belong to today — one quiet line says so instead of hiding the controls.
-      + '.htot-day-note{padding:7px 10px;border-radius:9px;border:1px dashed rgba(148,163,184,.28);background:rgba(148,163,184,.06);color:var(--text-secondary,#94a3b8);font:600 10.5px/1.4 Inter,system-ui,sans-serif}'
       + '.htot-limits{display:grid;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}'
       + '.htot-limit{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px}'
       + '.htot-limit-name{display:flex;align-items:center;gap:5px;min-width:0;color:var(--text-secondary,#94a3b8);font:800 10px/1.2 Inter,system-ui,sans-serif}'
@@ -1110,23 +1150,23 @@
     return _dayState(key)[name] === true;
   }
 
-  /** The intake log, through the journal seam (empty without one). */
-  function _readIntake() {
+  /** ONE day's intake log, through the journal seam (empty without one). */
+  function _readIntake(dayKey) {
     var J = _journal();
     if (!J || typeof J.readIntake !== 'function') return [];
-    try { return J.readIntake() || []; } catch (_) { return []; }
+    try { return J.readIntake(String(dayKey || '') || undefined) || []; } catch (_) { return []; }
   }
 
-  /** The row's litres logged today, from the intake log. */
-  function _rowProgress(name) {
-    return sumRowLitres(_readIntake(), name);
+  /** The row's litres logged on `dayKey`, from that day's log. */
+  function _rowProgress(name, dayKey) {
+    return sumRowLitres(_readIntake(dayKey), name);
   }
 
-  /** Every counted row's units logged today, for the dialog's paint. */
-  function _unitsProgress(items) {
+  /** Every counted row's units logged that day, for the dialog's paint. */
+  function _unitsProgress(items, dayKey) {
     var out = {};
     var list = Array.isArray(items) ? items : [];
-    var entries = _readIntake();
+    var entries = _readIntake(dayKey);
     if (!entries.length) return out;
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
@@ -1136,31 +1176,32 @@
     return out;
   }
 
-  /** Every water row's litres logged today, for the dialog's paint. */
-  function _progress(items) {
+  /** Every water row's litres logged that day, for the dialog's paint. */
+  function _progress(items, dayKey) {
     var out = {};
     var list = Array.isArray(items) ? items : [];
     if (!_journal()) return out;
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
       if (!it || !it.name || onTrailCategory(it) !== 'water' || !(onTrailLitres(it.name) > 0)) continue;
-      out[it.name] = _rowProgress(it.name);
+      out[it.name] = _rowProgress(it.name, dayKey);
     }
     return out;
   }
 
   /** Water in, water out — scoped to this row's amount, never the day's drinks. */
-  function _mirrorWater(name, on) {
+  function _mirrorWater(name, on, day) {
     var litres = onTrailLitres(name);
     if (!(litres > 0)) return;
     var J = _journal();
     if (!J) return;
+    var key = _dayKey(day);
     try {
       var ml = Math.round(litres * 1000);
       if (on && typeof J.appendIntake === 'function') {
-        J.appendIntake({ kind: 'water', amountMl: ml, source: INTAKE_SOURCE, label: name });
+        J.appendIntake({ kind: 'water', amountMl: ml, source: INTAKE_SOURCE, label: name, dayKey: key });
       } else if (!on && typeof J.removeIntake === 'function') {
-        J.removeIntake({ kind: 'water', amountMl: ml, source: INTAKE_SOURCE, label: name, limit: 1 });
+        J.removeIntake({ kind: 'water', amountMl: ml, source: INTAKE_SOURCE, label: name, limit: 1, dayKey: key });
       }
     } catch (_) { /* the tick still stands */ }
   }
@@ -1173,19 +1214,18 @@
   function toggleOnTrailItem(name, day) {
     if (!name) return false;
     var key = day || todayISO();
-    // Parts (a bottle's millilitres, a counted row's tabs) belong to TODAY: the
-    // intake log cannot attribute one to another day of the trip, so on another
-    // day only the day flag moves.
-    if (key === todayISO()) {
-      if (_unitsFor(name) > 0) return toggleOnTrailUnitsRow(name, key);
-      if (onTrailCategory({ name: name }) === 'water' && onTrailLitres(name) > 0) {
-        return toggleOnTrailWaterRow(name, key);
-      }
+    // EVERY DAY LOGS IN PARTS now (user request 2026-12-03: "it should support
+    // multidays too"). A bottle's millilitres and a counted row's units go into
+    // the journal bucket of the day being looked at (`_dayKey`), so a drink on
+    // Day 2 lands on Day 2 instead of the dialog refusing the press.
+    if (_unitsFor(name) > 0) return toggleOnTrailUnitsRow(name, key);
+    if (onTrailCategory({ name: name }) === 'water' && onTrailLitres(name) > 0) {
+      return toggleOnTrailWaterRow(name, key);
     }
     var wasOn = _dayState(key)[name] === true;
     var nowOn = _toggleFlag(name, key);
-    if (nowOn !== wasOn && key === todayISO() && onTrailCategory({ name: name }) === 'water') {
-      _mirrorWater(name, nowOn);
+    if (nowOn !== wasOn && onTrailCategory({ name: name }) === 'water') {
+      _mirrorWater(name, nowOn, key);
     }
     return nowOn;
   }
@@ -1203,22 +1243,23 @@
     var total = onTrailLitres(name);
     if (!(total > 0)) return toggleOnTrailItem(name, key);
     var J = _journal();
-    var pressed = _dayState(key)[name] === true || _rowProgress(name) >= total - 1e-9;
+    var dayKey = _dayKey(key);
+    var pressed = _dayState(key)[name] === true || _rowProgress(name, dayKey) >= total - 1e-9;
     if (pressed) {
       try {
         if (J && typeof J.removeIntake === 'function') {
-          J.removeIntake({ kind: 'water', source: INTAKE_SOURCE, label: name });
+          J.removeIntake({ kind: 'water', source: INTAKE_SOURCE, label: name, dayKey: dayKey });
         }
       } catch (_) { /* the flag still clears */ }
       if (_dayState(key)[name] === true) _toggleFlag(name, key);
       _announceConsumption();
       return false;
     }
-    var restMl = Math.round((total - _rowProgress(name)) * 1000);
+    var restMl = Math.round((total - _rowProgress(name, dayKey)) * 1000);
     if (restMl > 0) {
       try {
         if (J && typeof J.appendIntake === 'function') {
-          J.appendIntake({ kind: 'water', amountMl: restMl, source: INTAKE_SOURCE, label: name });
+          J.appendIntake({ kind: 'water', amountMl: restMl, source: INTAKE_SOURCE, label: name, dayKey: dayKey });
         }
       } catch (_) { /* the flag below still states the completion */ }
     }
@@ -1243,11 +1284,12 @@
     // states it past its own figure instead of refusing the press.
     var J = _journal();
     if (!J || typeof J.appendIntake !== 'function') return 0;
+    var dayKey = _dayKey(key);
     var logged = amount;
     try {
-      J.appendIntake({ kind: 'water', amountMl: logged, source: INTAKE_SOURCE, label: name });
+      J.appendIntake({ kind: 'water', amountMl: logged, source: INTAKE_SOURCE, label: name, dayKey: dayKey });
     } catch (_) { return 0; }
-    var after = _rowProgress(name);
+    var after = _rowProgress(name, dayKey);
     if (after >= total - 1e-9 && _dayState(key)[name] !== true) _toggleFlag(name, key);
     return logged;
   }
@@ -1262,14 +1304,15 @@
     var total = _unitsFor(name);
     if (!(total > 0)) return toggleOnTrailItem(name, key);
     var J = _journal();
-    var pressed = _dayState(key)[name] === true || sumRowUnits(_readIntake(), name) >= total;
+    var dayKey = _dayKey(key);
+    var pressed = _dayState(key)[name] === true || sumRowUnits(_readIntake(dayKey), name) >= total;
     if (pressed) {
       try {
         if (J && typeof J.removeIntake === 'function') {
           // Scoped by the ROW, not by a kind: a counted row's entries carry no
           // kind (the log only stores water/food), so naming one removed
           // nothing and the units stayed on the day.
-          J.removeIntake({ source: INTAKE_SOURCE, label: name });
+          J.removeIntake({ source: INTAKE_SOURCE, label: name, dayKey: dayKey });
         }
       } catch (_) { /* the flag still clears */ }
       if (_dayState(key)[name] === true) _toggleFlag(name, key);
@@ -1298,12 +1341,13 @@
     if (!(amount > 0)) return 0;
     var J = _journal();
     if (!J || typeof J.appendIntake !== 'function') return 0;
+    var dayKey = _dayKey(key);
     try {
       // `food` is the kind a consumed item has in the log (the store keeps only
       // water/food) — the row, the units and the source are what attribute it.
-      J.appendIntake({ kind: 'food', units: amount, source: INTAKE_SOURCE, label: name });
+      J.appendIntake({ kind: 'food', units: amount, source: INTAKE_SOURCE, label: name, dayKey: dayKey });
     } catch (_) { return 0; }
-    if (sumRowUnits(_readIntake(), name) >= total && _dayState(key)[name] !== true) _toggleFlag(name, key);
+    if (sumRowUnits(_readIntake(dayKey), name) >= total && _dayState(key)[name] !== true) _toggleFlag(name, key);
     return amount;
   }
 
@@ -1319,14 +1363,10 @@
   function onTrailReplyText(name, day) {
     if (!name) return '';
     var key = day || todayISO();
-    if (key !== todayISO()) {
-      return _dayState(key)[name] === true
-        ? _t('widget.hydration.onTrailReplyLogged', 'Logged {name}').replace('{name}', name)
-        : _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
-    }
+    var dayKey = _dayKey(key);
     var total = _unitsFor(name);
     if (total > 1) {
-      var got = sumRowUnits(_readIntake(), name);
+      var got = sumRowUnits(_readIntake(dayKey), name);
       if (!(got > 0)) return _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
       if (got >= total) return _t('widget.hydration.onTrailReplyLogged', 'Logged {name}').replace('{name}', name);
       return _t('widget.hydration.onTrailReplyPart', 'Logged {n} of {name} — {left} left')
@@ -1334,7 +1374,7 @@
     }
     var litres = onTrailLitres(name);
     if (onTrailCategory({ name: name }) === 'water' && litres > 0) {
-      var drunk = _rowProgress(name);
+      var drunk = _rowProgress(name, dayKey);
       if (!(drunk > 0)) return _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
       return _t('widget.hydration.onTrailReplyMl', 'Logged {n} ml of {name}')
         .replace('{n}', String(Math.round(drunk * 1000))).replace('{name}', name);
@@ -1455,11 +1495,14 @@
       var api = show({
         title: _t('widget.hydration.onTrailTitle', 'On trail'),
         messageHtml: onTrailBodyHtml(items, _dayState(day), {
-          progress: _progress(items), units: _unitsProgress(items), trip: _tripTotals(),
+          progress: _progress(items, _dayKey(day)), units: _unitsProgress(items, _dayKey(day)),
+          trip: _tripTotals(),
           days: _dayStrip(day),
           dayLabel: day === todayISO() ? _t('widget.hydration.onTrailToday', 'Today') : _dayLabel(day),
-          parts: day === todayISO(),
-          supply: day === todayISO() ? _supplyForToday() : null,
+          // EVERY day logs in parts (user request 2026-12-03: multiday): the
+          // millilitres and the units go into that day's journal bucket.
+          parts: true,
+          supply: _supplyFor(day),
           openPart: openPart
         }),
         closeOnly: true,
@@ -1479,13 +1522,13 @@
             var holder = body.parentNode;
             var tmp = document.createElement('div');
             tmp.innerHTML = onTrailBodyHtml(list, _dayState(day), {
-              progress: day === todayISO() ? _progress(list) : {},
-              units: day === todayISO() ? _unitsProgress(list) : {},
+              progress: _progress(list, _dayKey(day)),
+              units: _unitsProgress(list, _dayKey(day)),
               trip: _tripTotals(),
               days: _dayStrip(day),
               dayLabel: day === todayISO() ? _t('widget.hydration.onTrailToday', 'Today') : _dayLabel(day),
-              parts: day === todayISO(),
-              supply: day === todayISO() ? _supplyForToday() : null,
+              parts: true,
+              supply: _supplyFor(day),
               openPart: openPart
             });
             if (tmp.firstChild && typeof holder.replaceChild === 'function') {
@@ -1698,9 +1741,9 @@
             var refillBtn = target.closest('[data-htot-refill]');
             if (refillBtn) {
               var refillMl = Number(refillBtn.getAttribute('data-htot-refill'));
-              var added = day === todayISO() ? logOnTrailRefill(refillMl) : 0;
+              var added = logOnTrailRefill(refillMl, day);
               reply(added > 0
-                ? onTrailSupplyReplyText('refill', added, _supplyForToday())
+                ? onTrailSupplyReplyText('refill', added, _supplyFor(day))
                 : _t('widget.hydration.onTrailSupplyFailed', 'That could not be logged — the intake log is unavailable.'));
               if (event.preventDefault) event.preventDefault();
               if (event.stopPropagation) event.stopPropagation();
@@ -1710,9 +1753,9 @@
             var useBtn = target.closest('[data-htot-use]');
             if (useBtn) {
               var useMl = Number(useBtn.getAttribute('data-htot-use'));
-              var used = day === todayISO() ? logOnTrailUse(useMl) : 0;
+              var used = logOnTrailUse(useMl, day);
               reply(used > 0
-                ? onTrailSupplyReplyText('use', used, _supplyForToday())
+                ? onTrailSupplyReplyText('use', used, _supplyFor(day))
                 : _t('widget.hydration.onTrailSupplyFailed', 'That could not be logged — the intake log is unavailable.'));
               if (event.preventDefault) event.preventDefault();
               if (event.stopPropagation) event.stopPropagation();
@@ -1721,9 +1764,9 @@
             }
             var refillUndo = target.closest('[data-htot-refill-undo]');
             if (refillUndo) {
-              var removedMl = day === todayISO() ? undoOnTrailRefill() : 0;
+              var removedMl = undoOnTrailRefill(day);
               reply(removedMl > 0
-                ? onTrailSupplyReplyText('undo', removedMl, _supplyForToday())
+                ? onTrailSupplyReplyText('undo', removedMl, _supplyFor(day))
                 : _t('widget.hydration.onTrailSupplyFailed', 'That could not be logged — the intake log is unavailable.'));
               if (event.preventDefault) event.preventDefault();
               if (event.stopPropagation) event.stopPropagation();
@@ -1767,6 +1810,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 
 export {
   openOnTrailDialog, onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
+  onTrailDayKeyFor,
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
   logOnTrailPart, onTrailPartAmounts, onTrailCustomMl, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,
