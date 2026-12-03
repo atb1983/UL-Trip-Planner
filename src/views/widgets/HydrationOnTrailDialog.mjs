@@ -386,6 +386,23 @@
   }
 
   /**
+   * A typed partial amount, in whole millilitres — ANY amount the row holds,
+   * not only its quarter and its half (user request 2026-12-03: "in water it
+   * should allow to log partially water portions. in this case it would be
+   * 400 ml for instance"). A litre bottle's chips offer 250 and 500; a long
+   * drink on a hot climb is 400, which is neither. Clamped to what the row
+   * holds — a part is never more than the whole bottle. 0 when either figure
+   * is not a positive number, so nothing is logged by an empty field.
+   */
+  function onTrailCustomMl(typedMl, totalMl) {
+    var total = Math.round(Number(totalMl));
+    var n = Math.round(Number(String(typedMl == null ? '' : typedMl).replace(',', '.')));
+    if (!(isFinite(total) && total > 0)) return 0;
+    if (!(isFinite(n) && n > 0)) return 0;
+    return Math.max(1, Math.min(total, n));
+  }
+
+  /**
    * A row that states a COUNT ("Electrolyte Tabs x4") — the units one press of
    * the whole row would swallow (user report 2026-11-18: a six-day trip carries
    * four tabs, and the dialog offered one press for all of them). Zero for a row
@@ -782,14 +799,26 @@
           }
         } else if (partOpen) {
           var amounts = onTrailPartAmounts(totalL);
-          if (amounts.length) {
-            h += '<div class="htot-partrow" data-htot-partrow="' + _esc(it.name) + '">';
-            for (var p = 0; p < amounts.length; p++) {
-              h += '<button type="button" class="htot-part-chip" data-htot-part-log="' + _esc(it.name) + '"'
-                + ' data-htot-ml="' + amounts[p] + '">' + amounts[p] + ' ml</button>';
-            }
-            h += '</div>';
+          // ANY amount, not only the bottle's own quarter and half (user
+          // request 2026-12-03: a 400 ml drink out of a litre is neither):
+          // the row always offers the field, and the chips stay the quick
+          // presses for the fractions.
+          h += '<div class="htot-partrow" data-htot-partrow="' + _esc(it.name) + '">';
+          for (var p = 0; p < amounts.length; p++) {
+            h += '<button type="button" class="htot-part-chip" data-htot-part-log="' + _esc(it.name) + '"'
+              + ' data-htot-ml="' + amounts[p] + '">' + amounts[p] + ' ml</button>';
           }
+          h += '<div class="htot-part-custom">'
+            + '<input type="number" class="htot-ml-input" data-htot-ml-input="' + _esc(it.name) + '"'
+              + ' inputmode="numeric" min="1" step="50" placeholder="400"'
+              + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlAria', 'Millilitres of {name} you drank')
+                .replace('{name}', it.name)) + '">'
+            + '<button type="button" class="htot-part-chip htot-ml-go" data-htot-ml-go="' + _esc(it.name) + '"'
+              + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlGoAria', 'Log the millilitres typed for {name}')
+                .replace('{name}', it.name)) + '">'
+              + _esc(_t('widget.hydration.onTrailMlGo', 'Log ml')) + '</button>'
+          + '</div>';
+          h += '</div>';
         }
       }
       h += '</div>';
@@ -892,6 +921,14 @@
       + '.htot-partrow{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 2px 24px}'
       + '.htot-part-chip{flex:1 1 auto;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.07);color:#bae6fd;font:800 10.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
       + '.htot-part-chip:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.5)}'
+      // The typed amount sits beside the chips: same row, same size, so the
+      // fractions stay one press and anything else is one field (user request
+      // 2026-12-03: "400 ml for instance").
+      + '.htot-part-custom{display:flex;gap:6px;flex:1 1 auto;min-width:0}'
+      + '.htot-ml-input{flex:1 1 64px;min-width:0;min-height:40px;padding:6px 8px;border-radius:8px;border:1px solid rgba(56,189,248,.28);background:rgba(2,6,23,.55);color:#e0f2fe;font:800 11px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}'
+      + '.htot-ml-input::placeholder{color:rgba(148,163,184,.75);font-weight:700}'
+      + '.htot-ml-input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+      + '.htot-ml-go{flex:0 0 auto;padding:6px 10px;min-height:40px}'
       + '.htot-empty{padding:14px;border:1px dashed rgba(255,255,255,.14);border-radius:10px;color:var(--text-secondary,#94a3b8);font:600 11px/1.45 Inter,system-ui,sans-serif}'
       + '.htot-guide{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow:auto;text-align:left}'
       + '.htot-guide-head{display:flex;align-items:center;gap:8px}'
@@ -1632,6 +1669,20 @@
               repaint();
               return;
             }
+            var mlGo = target.closest('[data-htot-ml-go]');
+            if (mlGo) {
+              var goName = mlGo.getAttribute('data-htot-ml-go');
+              var goRow = mlGo.closest('[data-htot-partrow]');
+              var goInput = (goRow && goRow.querySelector) ? goRow.querySelector('[data-htot-ml-input]') : null;
+              var goMl = onTrailCustomMl(goInput ? goInput.value : '', Math.round(Number(onTrailLitres(goName)) * 1000));
+              if (goName && goMl > 0) logOnTrailPart(goName, goMl, day);
+              reply(goName && goMl > 0 ? onTrailReplyText(goName, day) : '');
+              openPart = '';
+              if (event.preventDefault) event.preventDefault();
+              if (event.stopPropagation) event.stopPropagation();
+              repaint();
+              return;
+            }
             var partChip = target.closest('[data-htot-part-log]');
             if (partChip) {
               var chipName = partChip.getAttribute('data-htot-part-log');
@@ -1717,7 +1768,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 export {
   openOnTrailDialog, onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
-  logOnTrailPart, onTrailPartAmounts, sumRowLitres,
+  logOnTrailPart, onTrailPartAmounts, onTrailCustomMl, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,
   onTrailTripTotals, onTrailTripHtml, onTrailReplyText,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
