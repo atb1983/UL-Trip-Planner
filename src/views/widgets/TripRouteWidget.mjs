@@ -1472,6 +1472,19 @@
     } catch (_) { return ''; }
   }
 
+  // A span of time in the card's own units: "1 h 12 min", "18 min", "2 d 3 h".
+  // Past the planned finish the distance from the window's end is the number
+  // that matters, and the bar cannot state it (a progress bar stops at 100%).
+  function _spanLabel(ms) {
+    var mins = Math.max(1, Math.round(Number(ms) / 60000));
+    var days = Math.floor(mins / 1440);
+    var hours = Math.floor((mins % 1440) / 60);
+    var rest = mins % 60;
+    if (days > 0) return days + ' d ' + hours + ' h';
+    if (hours > 0) return hours + ' h' + (rest ? ' ' + rest + ' min' : '');
+    return rest + ' min';
+  }
+
   function _progressRowHtml(data, stats, state) {
     if (!state || !state.total) return '';
     var pp = _progressPct(_progressModel(data, stats, state), state);
@@ -1502,19 +1515,37 @@
     if (!state.complete && doneStops === 0 && win && !startedByClock) return '';
     if (!state.complete && doneStops === 0 && tripSt && tripSt !== 'active' && tripSt !== '') return '';
     var barPct = (doneStops > 0 || clockPct == null) ? pct : clockPct;
+    // A WINDOW THAT HAS RUN OUT IS A FACT, NOT A COLOUR (user request
+    // 2026-12-03: "detect if trip is behind schedule or even past the time",
+    // over a bar that read 100% and "on schedule"). `clockPct` is clamped at
+    // 100, so past the planned finish the bar kept claiming the trip was on
+    // time — and before the first check-in the pace was never graded at all
+    // (it needs a walked share), so "on schedule" was printed on no evidence.
+    var overMs = (win && Date.now() > win.endMs) ? (Date.now() - win.endMs) : 0;
+    var overdue = overMs > 0 && !state.complete;
     var pace = 'on';
     if (clockPct != null && doneStops > 0 && !state.complete) {
       if (pct - clockPct >= 8) pace = 'ahead';
       else if (clockPct - pct >= 8) pace = 'behind';
     }
+    // The strongest true word wins: a trip past its planned finish is behind
+    // whatever the walked share says, and its bar wears the attention tint.
+    if (overdue) pace = 'behind';
     // The tint always has a word beside it (§5.2 — never colour alone).
-    var paceWord = pace === 'ahead'
-      ? _t('widget.activeTrip.status.windowAhead', 'ahead of schedule')
-      : (pace === 'behind'
-        ? _t('widget.activeTrip.status.windowBehind', 'behind schedule')
-        : _t('widget.activeTrip.status.windowOn', 'on schedule'));
+    var paceWord = overdue
+      ? _t('widget.activeTrip.status.windowPast', '{span} past the planned finish')
+        .replace('{span}', _spanLabel(overMs))
+      : (pace === 'ahead'
+        ? _t('widget.activeTrip.status.windowAhead', 'ahead of schedule')
+        : (pace === 'behind'
+          ? _t('widget.activeTrip.status.windowBehind', 'behind schedule')
+          : (doneStops > 0
+            ? _t('widget.activeTrip.status.windowOn', 'on schedule')
+            // No walk recorded yet: the window share is all this card knows, so
+            // it says that instead of claiming a schedule nobody measured.
+            : _t('widget.activeTrip.status.windowNoCheckin', 'no check-in yet'))));
     var posText = _positionLineText(data, stats, state);
-    var windowCaption = (doneStops === 0 && clockPct != null && !state.complete)
+    var windowCaption = ((doneStops === 0 || overdue) && clockPct != null && !state.complete)
       ? _t('dashboard.widget.tripDialer.windowProgress', '{pct}% of the trip window \u00b7 {pace}')
         .replace('{pct}', String(barPct)).replace('{pace}', paceWord)
       : '';
