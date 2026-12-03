@@ -683,3 +683,24 @@ test('the quick press offers the recommendation first, then the usual sizes', ()
   assert.deepEqual(onTrailQuickAmounts(0), [], 'no recommendation, no press');
   assert.deepEqual(onTrailQuickAmounts(''), [], 'and nothing to offer');
 });
+
+test('a drink can be taken back, the same way a refill can', () => {
+  // Audit 2026-12-03: a mis-tapped drink was permanent while the refill beside
+  // it was reversible. Both halves of one ledger now offer their own undo, and
+  // the words say which half was taken back.
+  const items = [{ name: 'Water Carry 1.2L', category: 'water' }];
+  const entries = [
+    { kind: 'water', amountMl: 500, source: 'onTrail', label: 'Water refill' },
+    { kind: 'water', amountMl: 250, source: 'onTrail', label: 'Water used' },
+  ];
+  const supply = onTrailSupply(items, {}, {}, entries);
+  const html = onTrailSupplyHtml(supply, '', supply.totalL, supply.loggedL);
+  assert.ok(/data-htot-use-undo="1"/.test(html), 'the drink half offers its undo');
+  assert.ok(/data-htot-refill-undo="1"/.test(html), 'and so does the refill half');
+  assert.ok(/Remove the last drink/.test(html), 'and the press says what it takes back');
+  assert.equal(onTrailSupplyReplyText('useUndo', 250, { leftL: 0.25 }),
+    'Removed the last drink — 0.25 L in pack');
+  const none = onTrailSupply(items, {}, {}, []);
+  assert.equal(onTrailSupplyHtml(none, '', none.totalL, none.loggedL).indexOf('data-htot-use-undo'), -1,
+    'nothing drunk, nothing to take back');
+});

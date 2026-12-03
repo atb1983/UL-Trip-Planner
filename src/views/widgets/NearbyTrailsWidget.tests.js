@@ -386,13 +386,11 @@ const tester = new SimpleTester();
     const ctas = slot.querySelectorAll('[data-wr-cta]');
     const foodCta = ctas.find(function (b) { return b.getAttribute('data-wr-cta') === 'food'; });
     t.assert(!!foodCta, 'food CTA is clickable');
-    if (foodCta) {
-      foodCta.trigger('click');
-      const body = slot.querySelector('.wr-body');
-      const htmlAfter = (body && body.innerHTML) || slot.innerHTML;
-      t.assert(htmlAfter.indexOf('Bean stew') !== -1,
-        'after logging first meal, next food recommendation advances');
-    }
+    // The ADVANCE is written by the day surface, not by this press (audit
+    // 2026-12-03): the card states the plan, it never logs it — so a taken
+    // meal moves the recommendation when the day's log records it.
+    t.assert(/data-wr-cta-open="meals"/.test(slot.innerHTML),
+      'the food press is a door into the day log, where the plan advances');
   });
 
   await tester.group('4. Nearby POIs list', (t) => {
@@ -714,7 +712,9 @@ const tester = new SimpleTester();
       const keys = Object.keys(map);
       return keys.length ? Number(map[keys[0]].waterL) || 0 : 0;
     };
-    t.assert(dayWater() === 0.4, 'clicking water CTA logs its litres (got ' + dayWater() + ')');
+    // A DOOR, NOT A WRITE (audit 2026-12-03): the drink is logged on the day
+    // surface, so this card's press cannot pour a second entry.
+    t.assert(dayWater() === 0, 'the water press logs nothing here (got ' + dayWater() + ')');
 
     const foodCta = slot.querySelectorAll('[data-wr-cta]').find((b) => b.getAttribute('data-wr-cta') === 'food');
     t.assert(!!foodCta, 'food CTA is present');
@@ -722,7 +722,8 @@ const tester = new SimpleTester();
     const d = new Date();
     const isoDay = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const state = JSON.parse(sandbox.localStorage.getItem('td_hnp_consumption_state') || '{}');
-    t.assert(state[isoDay] && state[isoDay]['Oats & nuts'] === true, 'clicking food CTA marks meal consumed');
+    t.assert(!state[isoDay] || state[isoDay]['Oats & nuts'] !== true,
+      'and the food press marks no meal eaten — the day surface owns that write');
   });
 
   // The CTA asked the wrong question (user report 2026-11-22: "it should say
@@ -755,26 +756,25 @@ const tester = new SimpleTester();
     const slot = createMockElement('div');
     sandbox.mountNearbyTrailsWidget(slot);
     const html = slot.innerHTML;
-    t.assert(html.indexOf('data-wr-cta-advice="advice-water-1-340"') !== -1,
-      'the water CTA carries the timeline advice key');
+    t.assert(html.indexOf('data-wr-cta-advice=') === -1,
+      'the CTA carries no log key of its own');
     t.assert(html.indexOf('Drink 340 ml') !== -1,
-      'the CTA states what to drink and how much, not the row that carries it');
+      'the CTA states what to drink and how much');
     t.assert(html.indexOf('in 34 min') !== -1, 'and when — the advice clock');
+    // A DOOR, NOT A WRITE (audit 2026-12-03): the drink is logged on the day
+    // surface — the hydration card and the on-trail dialog — so this card only
+    // states what is coming up.
+    t.assert(/data-wr-cta-open="water"/.test(html), 'the press is a door into the day log');
 
     const waterCta = slot.querySelectorAll('[data-wr-cta]')
       .find((b) => b.getAttribute('data-wr-cta') === 'water');
     t.assert(!!waterCta, 'water CTA is present');
     if (waterCta) waterCta.trigger('click');
-
-    const d = new Date();
-    const isoDay = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     const state = JSON.parse(sandbox.localStorage.getItem('td_hnp_consumption_state') || '{}');
-    t.assert(!!(state[isoDay] && state[isoDay]['advice-water-1-340'] === true),
-      'logging the CTA ticks the timeline\u2019s own row (got ' + JSON.stringify(state[isoDay]) + ')');
+    const ticked = Object.keys(state).some((d) => state[d] && state[d]['advice-water-1-340'] === true);
+    t.assert(!ticked, 'the press does not tick the timeline row itself');
     const map = JSON.parse(sandbox.localStorage.getItem('td_water_intake_log') || '{}');
-    const keys = Object.keys(map);
-    t.assert(keys.length && Number(map[keys[0]].waterL) === 0.34,
-      'and pours its 340 ml into the day log (got ' + (keys.length ? map[keys[0]].waterL : 'none') + ')');
+    t.assert(Object.keys(map).length === 0, 'and pours nothing into the day log');
   });
 
   // The FOOD tile read "—" beside a live next-meal CTA (user report 2026-11-26):
