@@ -21101,6 +21101,28 @@ function atHydrateCurrentLoc(canvas, draft) {
     snap = (TS && typeof TS.read === 'function') ? TS.read(draft) : null;
   } catch (_) { snap = null; }
   var chain = (snap && snap.ok && snap.chain) ? snap.chain : null;
+  // THE BAND'S OWN FALLBACK (user report 2026-12-03: "we used to have a left
+  // component here but it is not shown anymore"). Moving the band onto the
+  // shared snapshot promised to keep the local projection "as the fallback for
+  // a host without that seam" and then read the seam alone — while NOTHING
+  // publishes `window.TrailSnapshot`: the module is imported by the Trip Dialer
+  // and never attached to the window. So `chain` was null for every trip and
+  // the footer's left component could not appear at all. The projection below
+  // is the same one the band always used, delegated to the owners the snapshot
+  // itself delegates to; a host WITH the seam still reads it first.
+  if (!chain) {
+    var local = null;
+    try { local = atCurrentLocation(draft); } catch (_) { local = null; }
+    if (local && Number(local.total) > 0) {
+      snap = {
+        ok: true,
+        complete: !!local.complete,
+        lastArrival: local.lastArrival || null,
+        next: (!local.complete && local.current) ? local.current : null
+      };
+      chain = { total: Number(local.total) || 0, done: Number(local.arrivedCount) || 0 };
+    }
+  }
   var total = chain ? (Number(chain.total) || 0) : 0;
   // No chain, no band: this is the ONLY visibility gate.
   if (!chain || total <= 0) {

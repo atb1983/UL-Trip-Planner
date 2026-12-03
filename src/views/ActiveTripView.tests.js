@@ -2561,6 +2561,25 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
     'the route door rides the side strip\u2019s own Route & Stops hook');
   tester.assert(bandMid.hidden === false, 'band visible once a pointer exists');
 
+  // A HOST WITHOUT THE SHARED SNAPSHOT STILL SHOWS THE BAND (user report
+  // 2026-12-03: "we used to have a left component here but it is not shown
+  // anymore"). Nothing publishes `window.TrailSnapshot` in the app — only the
+  // Trip Dialer imports it — so reading the seam alone hid the footer's
+  // current-location band for every trip. The local projection is the fallback.
+  delete w.TrailSnapshot;
+  const bandNoSeam = makeBand();
+  const canvasNoSeam = makeCanvas(bandNoSeam);
+  w.atHydrateCurrentLoc(canvasNoSeam, {
+    routeId: 'r1',
+    waypoints: [{ id: 'a', name: 'Start' }, { id: 'b', name: 'Ridge' }, { id: 'c', name: 'Camp' }],
+  });
+  tester.assert(bandNoSeam.hidden === false,
+    'without the shared snapshot the band still appears (its own projection is the fallback)');
+  tester.assertEq(canvasNoSeam._binds['at-hero-current-loc-name'].textContent, 'Start',
+    'and names the same place the seam would');
+  tester.assertEq(canvasNoSeam._binds['at-hero-current-loc-meta'].textContent, '1/3',
+    'and counts the same stops reached');
+
   // Complete: every waypoint checked in → the band hides (asserted below).
   sw.WaypointCheckins.loadCheckins = function () {
     return [{ wpId: 'a' }, { wpId: 'b' }, { wpId: 'c' }];
