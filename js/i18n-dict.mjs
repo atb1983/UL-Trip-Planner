@@ -2247,6 +2247,14 @@ const TD_ATTR_BRIDGE_DICT = {
     // moved onto this card's current-waypoint row).
     'widget.tripRoute.currentAria': 'Current waypoint',
     'widget.tripRoute.checkIn': 'Check in',
+    // The departure is its own question: the trip's first act is confirming you
+    // are AT the trailhead, not reporting progress along the route.
+    'widget.tripRoute.startFromHere': 'Start from here',
+    'widget.tripRoute.startFromHereNamed': 'Start from here \u00b7 {name}',
+    'widget.tripRoute.checkInStartHint': 'Confirm you are at the departure point',
+    // One click to the full map (the widget's own hero corner control).
+    'widget.tripRoute.openMap': 'Open the full map',
+    'widget.tripRoute.openMapShort': 'Map',
     'widget.tripRoute.breakRow': 'Breaks',
     'widget.tripRoute.breakStart': 'Take a break',
     'widget.tripRoute.breakStartAria': 'Log a break',
@@ -15899,6 +15907,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripRouteFull.poiRowMapAria': 'Mostrar {name} en el mapa',
     'widget.tripRoute.currentAria': 'Punto de ruta actual',
     'widget.tripRoute.checkIn': 'Registrar',
+    'widget.tripRoute.startFromHere': 'Sal desde aquí',
+    'widget.tripRoute.startFromHereNamed': 'Sal desde aquí \u00b7 {name}',
+    'widget.tripRoute.checkInStartHint': 'Confirma que estás en el punto de salida',
+    'widget.tripRoute.openMap': 'Abrir el mapa completo',
+    'widget.tripRoute.openMapShort': 'Mapa',
     'widget.tripRoute.breakRow': 'Descansos',
     'widget.tripRoute.breakStart': 'Hacer una pausa',
     'widget.tripRoute.breakStartAria': 'Registrar una pausa',
