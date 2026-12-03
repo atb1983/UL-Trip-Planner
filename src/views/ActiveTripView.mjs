@@ -12568,10 +12568,21 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         else if (cName) label = _atT('at.timeline.checkinNamed', 'Checked in · {name}', row.vars);
         else label = _atT('at.timeline.checkin', 'Checked in');
       } else if (row.kind === 'break') {
+        // A BREAK'S END IS ITS OWN ROW, AND IT SAYS SO (user request
+        // 2026-12-03: "add when the user takes a break and also when it
+        // ends"). The composer already emitted both rows from `startedAt` and
+        // `endedAt`, but this ladder kept an older copy of the break copy that
+        // read only the minutes — so the closed row printed "Break · 12 min",
+        // indistinguishable from the row that started it, and the log never
+        // said the pause was over. `atTimelineRowLabel` is the ONE resolver
+        // for a row's words; this branch now answers like it.
         var bmins = Number(row.vars && row.vars.mins) || 0;
-        label = bmins > 0
-          ? _atT('at.timeline.breakMins', 'Break · {n} min', { n: bmins })
-          : _atT('at.timeline.breakStarted', 'Break started');
+        var bEnded = !!(row.vars && row.vars.end);
+        label = bEnded
+          ? (bmins > 0 ? _atT('at.timeline.breakEndedMins', 'Break ended · {n} min', { n: bmins })
+            : _atT('at.timeline.breakEndedN', 'Break ended'))
+          : (bmins > 0 ? _atT('at.timeline.breakMins', 'Break · {n} min', { n: bmins })
+            : _atT('at.timeline.breakStarted', 'Break started'));
       } else if (row.kind === 'note') {
         label = _atT('at.timeline.note', 'Note · {text}', { text: String((row.vars && row.vars.text) || '') });
       } else if (row.kind === 'journal') {
