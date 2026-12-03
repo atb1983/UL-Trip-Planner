@@ -209,7 +209,14 @@ function buildSandbox(opts) {
       removeItem() {},
     },
     navigator: { language: locale + '-XX' },
-    addEventListener() {},
+    // Window listeners are recorded, exactly like the document stub below: the
+    // card follows the trip STARTING, which is announced as a window event.
+    addEventListener(type, fn) { (winListeners[type] || (winListeners[type] = [])).push(fn); },
+    removeEventListener(type, fn) {
+      const list = winListeners[type] || [];
+      const at = list.indexOf(fn);
+      if (at !== -1) list.splice(at, 1);
+    },
     console: console,
     BaseWidget: {
       header: function (emoji, title, meta, opts) {
@@ -227,6 +234,7 @@ function buildSandbox(opts) {
   // Document stub capturing addEventListener registrations so tests can fire
   // the widget's once-per-load live-sync listener (td:hydration-changed)
   // and observe a re-mount — same seam as the Gear Pack's emitDoc helper.
+  const winListeners = {};
   const docListeners = {};
   const docStub = {
     addEventListener(type, fn) { docListeners[type] = fn; },
@@ -252,6 +260,11 @@ function buildSandbox(opts) {
     // live-sync bridge binds its listener on document).
     emitDoc: function (type, detail) {
       if (docListeners[type]) docListeners[type]({ detail: detail || {} });
+    },
+    // …and the WINDOW half of the same bridge (the trip start).
+    emitWin: function (type, detail) {
+      const list = (winListeners[type] || []).slice();
+      for (let i = 0; i < list.length; i++) list[i]({ detail: detail || {} });
     },
   };
 }
@@ -395,6 +408,36 @@ async function runTests() {
     t.assert(slot._innerHTML.indexOf('widget-mini-preview') !== -1
       && slot._innerHTML.indexOf('widget-mini-preview') < slot._innerHTML.indexOf('class="ht-root"'),
       'collapsed preview is a direct child of .widget (blank-mini regression)');
+  });
+
+  await tester.group('a card mounted before the start follows the trip when it begins', (t) => {
+    // User report 2026-12-03: "the trip started, but this doesn't seem to be
+    // notified". The card heard the plan's steps and the consumption log, but
+    // not the START itself — so a card mounted while the trip was still
+    // pre-deploy kept stating targets after it had begun. The start writes the
+    // confirm state and announces it (`atSaveConfirmState`), and the card now
+    // re-mounts on that event.
+    const storage = { td_shell_mode: 'deployed' };
+    const sb = buildSandbox({ storage: storage });
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, {
+      draft: {
+        origin: 'Sierra', activity: 'hike', durationDays: 1,
+        waterTargetL: 2.5, kcalTarget: 2000,
+      },
+    });
+    t.assert(slot._innerHTML.indexOf('hydration-tracker-widget') !== -1,
+      'the card is mounted while the trip has not started');
+    // A repaint is the observable change: the pre-start paint is replaced.
+    slot.innerHTML = '<div class="stale-paint">stale</div>';
+    // The trip starts: the confirm state lands and the change is announced.
+    storage['td_active_trip_confirm_state'] = JSON.stringify({ tripState: 'active', startedAt: 1 });
+    sb.emitWin('at:confirm-state-changed');
+    t.assert(slot._innerHTML.indexOf('stale-paint') === -1,
+      'the start repaints the card (got ' + slot._innerHTML.slice(0, 120) + ')');
+    t.assert(slot._innerHTML.indexOf('hydration-tracker-widget') !== -1,
+      'and the card is drawn again from the state every surface reads');
   });
 
   await tester.group('collapsed mini preview shows the pace (L/h) plus water and calories', (t) => {
