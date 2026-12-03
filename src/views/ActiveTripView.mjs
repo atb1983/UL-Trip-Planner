@@ -12071,7 +12071,13 @@ function atPatchTimelineClock() {
   try {
     if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return 0;
     var rows = document.querySelectorAll('.at-tl-row[data-at-tl-at]');
-    if (!rows || !rows.length) return 0;
+    if (!rows) rows = [];
+    // NO EARLY BAIL ON AN EMPTY LOG: the "You are here" marker can stand in a
+    // log that has no rows yet, and returning 0 here cleared the timer — so the
+    // one thing still on screen kept a stamp from the moment the panel opened
+    // (user report 2026-12-03: "this should be dynamic and updated every
+    // minute"). The marker is patched below either way, and its count keeps the
+    // clock alive.
     var nowMs = Date.now();
     var missedWord = _atT('at.timeline.missed', 'Missed');
     for (var i = 0; i < rows.length; i++) {
@@ -12122,7 +12128,18 @@ function atPatchTimelineClock() {
         if (lbl && lbl.indexOf(missedWord) !== 0) row.setAttribute('aria-label', missedWord + ' \u00B7 ' + lbl);
       } catch (_) {}
     }
-    // Keep the "You are here" marker current without rebuilding the timeline.
+    // Keep the "You are here" marker current without rebuilding the timeline —
+    // its STAMP and its PLACE IN THE LOG.
+    //
+    // The stamp was patched from the start, but the marker's position was drawn
+    // once: it is inserted before the first row after `now` at render time, and
+    // nothing moved it as the clock walked past those rows. So a log left open
+    // for an hour showed "You are here" an hour behind the clock, above
+    // recommendations it had already passed (user report 2026-12-03: "this
+    // should be dynamic and updated every minute"). Placement is a fact about
+    // the same clock as the row states, so it is re-decided on the same tick —
+    // in place, with no rebuild, no scroll jump and no second reading of the
+    // trip.
     var nowEl = (typeof document !== 'undefined' && document.getElementById)
       ? document.getElementById('at-tl-now') : null;
     var nowCount = 0;
@@ -12143,6 +12160,35 @@ function atPatchTimelineClock() {
           }
         }
       } catch (_) { /* never throw out of a timer */ }
+      // …and MOVE it to where the clock now is: before the first row still
+      // ahead (the renderer's own insertion rule), or last when nothing is.
+      try {
+        var hostEl = nowEl.parentNode;
+        var kids = (hostEl && hostEl.children) ? hostEl.children : [];
+        var beforeEl = null;
+        for (var nk = 0; nk < kids.length; nk++) {
+          var kid = kids[nk];
+          if (!kid || kid === nowEl) continue;
+          if (!kid.classList || !kid.classList.contains('at-tl-row')) continue;
+          var kidAt = Number(atTimelineAttr(kid, 'data-at-tl-at'));
+          if (!isFinite(kidAt) || kidAt <= 0) continue;
+          if (kidAt > nowMs) { beforeEl = kid; break; }
+        }
+        // Compare ELEMENTS, not raw siblings: the log's markup can carry text
+        // nodes between rows, and a whitespace node between the marker and its
+        // row would read as "out of place" on every tick — re-inserting a
+        // focusable button once a minute drops focus from a reader who is
+        // standing on it.
+        var nextEl = nowEl.nextElementSibling
+          || ((nowEl.nextSibling && nowEl.nextSibling.nodeType === 1) ? nowEl.nextSibling : null);
+        var inPlace = beforeEl
+          ? (nextEl === beforeEl)
+          : (hostEl && hostEl.lastElementChild === nowEl);
+        if (!inPlace && hostEl && typeof hostEl.insertBefore === 'function') {
+          // `insertBefore(marker, null)` appends — the "nothing left ahead" case.
+          hostEl.insertBefore(nowEl, beforeEl);
+        }
+      } catch (_) { /* the stamp alone still moves */ }
     }
     return rows.length + nowCount;
   } catch (_) { return 0; }

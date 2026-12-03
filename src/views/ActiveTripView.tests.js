@@ -27909,6 +27909,112 @@ tester.group('Group 41-H — a stale row is patched by the clock, not by a re-re
     'and a departure is never a missed recommendation');
 });
 
+// ─── Group 41-J: the "You are here" marker follows the clock ─────────────────
+// The marker is a fact about NOW, drawn into the log at render time: it states
+// the time and sits before the first row still ahead. The 60s patch refreshed
+// the STAMP and nothing else, so a log left open showed "You are here" above
+// rows it had already passed, with a time from the moment the panel opened
+// (user report 2026-12-03: "this should be dynamic and updated every minute").
+tester.group('Group 41-J — the now marker is re-stamped AND re-placed every tick', function () {
+  const viewSrc = fs.readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  function sliceFn(name, nextName) {
+    const a = viewSrc.indexOf('function ' + name + '(');
+    const b = viewSrc.indexOf('function ' + nextName + '(');
+    if (a < 0 || b < 0 || b < a) throw new Error('cannot extract ' + name);
+    return viewSrc.slice(a, b);
+  }
+  function node(opts) {
+    const self = {
+      className: opts.className || 'at-tl-row',
+      attrs: Object.assign({}, opts.attrs || {}),
+      textContent: opts.text || '',
+      getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      querySelector() { return null; },
+    };
+    self.classList = { contains(c) { return String(self.className).split(/\s+/).indexOf(c) !== -1; } };
+    // The patch reads `nextElementSibling` to decide whether the marker is
+    // already in place — the same read a real DOM answers, so the "second tick
+    // moves nothing" assertion measures the shipped branch.
+    Object.defineProperty(self, 'nextElementSibling', {
+      get() {
+        const kids = (self.parentNode && self.parentNode.children) || [];
+        const at = kids.indexOf(self);
+        return at === -1 ? null : (kids[at + 1] || null);
+      },
+    });
+    return self;
+  }
+  const timeEl = { textContent: 'stale' };
+  const marker = node({ className: 'at-tl-now is-on', attrs: { 'aria-label': 'Now · stale — pace check' } });
+  marker.querySelector = function (sel) { return sel === '.at-tl-now-time' ? timeEl : null; };
+  const passed = node({ attrs: { 'data-at-tl-at': String(Date.now() - 20 * 60000), 'data-at-tl-intake': '' } });
+  const ahead = node({ attrs: { 'data-at-tl-at': String(Date.now() + 20 * 60000), 'data-at-tl-intake': '' } });
+  // The DOM as the render leaves it: the marker above BOTH rows (its position at
+  // the moment of the paint, when nothing had passed yet).
+  const host = {
+    children: [marker, passed, ahead],
+    get lastElementChild() { return this.children[this.children.length - 1] || null; },
+    insertBefore(child, ref) {
+      const at = this.children.indexOf(child);
+      if (at !== -1) this.children.splice(at, 1);
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx === -1) this.children.push(child);
+      else this.children.splice(idx, 0, child);
+    },
+  };
+  [marker, passed, ahead].forEach((n) => { n.parentNode = host; });
+  const rows = [passed, ahead];
+
+  const patch = new Function('document', '_atT', 'AT_TIMELINE_MISSED_MS', 'atTimelineWhen',
+    sliceFn('atTimelineAttr', 'atPatchTimelineClock')
+      + '\n' + sliceFn('atPatchTimelineClock', 'atClearTimelineClock')
+      + '\nreturn atPatchTimelineClock;')({
+    hidden: false,
+    querySelectorAll: function () { return rows; },
+    getElementById: function (id) { return id === 'at-tl-now' ? marker : null; },
+    createElement: function () { return { className: '', textContent: '' }; },
+  }, function (key, fallback, vars) {
+    // The real `_atT` interpolates `{when}`; the stub does the same so the
+    // accessible name reads like the shipped one.
+    return String(fallback).replace(/\{(\w+)\}/g, function (m, k) {
+      return (vars && vars[k] != null) ? String(vars[k]) : m;
+    });
+  }, 20 * 60000,
+  function (ms) { return 'T' + Number(ms); });
+
+  const seen = patch();
+  tester.assert(/^T\d+$/.test(timeEl.textContent) && timeEl.textContent !== 'stale',
+    'the marker re-states the time it is drawn for (got ' + timeEl.textContent + ')');
+  tester.assert(marker.attrs['aria-label'].indexOf('T') !== -1,
+    'and its accessible name carries the same time (got "' + marker.attrs['aria-label'] + '")');
+  tester.assert(host.children.indexOf(marker) === 1 && host.children[0] === passed,
+    'it has moved BELOW the row the clock has passed, above the next one (got '
+      + host.children.map((c) => (c.attrs && c.attrs['data-at-tl-at']) || 'marker').join(',') + ')');
+  tester.assert(seen === 3, 'and the tick counts the rows and the marker (got ' + seen + ')');
+  // Idempotent: a second tick in the same minute moves nothing.
+  const order = host.children.slice();
+  patch();
+  tester.assert(host.children.length === order.length && host.children[1] === marker,
+    'a second tick keeps the same order');
+
+  // NOTHING AHEAD → the marker is the last thing in the log.
+  rows.length = 1;
+  rows[0] = passed;
+  host.children = [marker, passed];
+  patch();
+  tester.assert(host.children[host.children.length - 1] === marker,
+    'with nothing left ahead the marker is the last entry (got '
+      + host.children.map((c) => (c.attrs && c.attrs['data-at-tl-at']) || 'marker').join(',') + ')');
+
+  // AN EMPTY LOG STILL HAS A CLOCK (user report 2026-12-03). Returning 0 here
+  // used to clear the interval, so the one thing still on screen froze.
+  rows.length = 0;
+  host.children = [marker];
+  tester.assert(patch() === 1,
+    'an empty log keeps the marker ticking instead of clearing the clock');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
