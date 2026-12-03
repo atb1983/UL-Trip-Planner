@@ -456,11 +456,89 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * the plan's figure. A trip-list row, a closet item or a weight override is
    * NOT a source for these rows and must not become one.
    */
+  /**
+   * The planner card's own plan rows, merged into this paint's.
+   *
+   * ONE LIST OF PLAN ROWS (user report 2026-12-03: the planner card listed Water
+   * Carry, Electrolyte Tabs, Pet Water and Pet Food while this band listed the
+   * same rows MINUS Pet Water — "we got this in the hydration and nutrition but
+   * here it is not matching it. we always need to sync and have 1 single source
+   * of truth regarding this pls!"). The two surfaces were deriving the plan from
+   * two reads: the card states the rows it paints (`packAdjustedRows`, the
+   * planner's plan with the person's stepped amounts on top), while this band
+   * re-derived the engine's answer from its own key resolution. Where those two
+   * disagree — a stepped figure the engine does not compute at all, like an
+   * animal's water on a plan whose totals lost it — the card stated a row and the
+   * band did not, so one plan had two row counts.
+   *
+   * The planner owns the plan's figures (§4.3: one owner per domain), so its rows
+   * are the answer: a row it states is renamed here to its figure, and a row this
+   * band's derivation missed is added whole (same name, grams and filing). Order
+   * follows the card's, so the two lists read the same way down the screen.
+   *
+   * With no planner seam (a sandbox, a partial boot, the planner never mounted)
+   * the derivation stands alone — "there is no card" is not "the card is empty".
+   */
+  function _gpMergePlannerRows(rows) {
+    var list = Array.isArray(rows) ? rows.slice() : [];
+    try {
+      if (typeof window === 'undefined') return list;
+      var panel = window.HydrationAndNutritionTrackerPanel;
+      var planned = (panel && typeof panel.packAdjustedRows === 'function')
+        ? panel.packAdjustedRows() : null;
+      if (!planned || !planned.length) return list;
+      var byKey = {};
+      var keyOf = function (r) { return String((r && r._hydKey) || ''); };
+      for (var i = 0; i < list.length; i++) {
+        var k = keyOf(list[i]);
+        if (k) byKey[k] = list[i];
+      }
+      var out = [];
+      var used = {};
+      for (var j = 0; j < planned.length; j++) {
+        var p = planned[j];
+        var pk = keyOf(p);
+        if (!pk) continue;
+        var mine = byKey[pk];
+        if (mine) {
+          if (p.name) mine.name = String(p.name);
+          var w = Number(p.weight);
+          if (w > 0) mine.weight = Math.round(w);
+          out.push(mine);
+          used[pk] = true;
+          continue;
+        }
+        // A ROW THE CARD STATES AND THIS BAND'S PLAN DOES NOT: the plan is one
+        // list, so the row is drawn here at the card's own figure rather than
+        // leaving the band a row short of the surface it mirrors.
+        var copy = {};
+        for (var ck in p) {
+          if (Object.prototype.hasOwnProperty.call(p, ck)) copy[ck] = p[ck];
+        }
+        if (!copy.name) continue;
+        copy._name = String(copy.name);
+        copy._derivedHydration = true;
+        copy._badge = copy._badge || 'auto';
+        out.push(copy);
+        used[pk] = true;
+      }
+      // Anything the plan derived that the card did not state keeps its place
+      // after the card's rows (a card that states a subset is still part of
+      // one plan, and dropping the rest would empty the band instead).
+      for (var l = 0; l < list.length; l++) {
+        var lk = keyOf(list[l]);
+        if (lk && used[lk]) continue;
+        out.push(list[l]);
+      }
+      return out;
+    } catch (_) { return list; }
+  }
+
   function _gpHydRows() {
     if (!_isPluginEnabled('hydrationNutrition')) return [];
     var rows = [];
     try { rows = deriveHydrationRows(_gpHydResult(), _tGp) || []; } catch (_) { rows = []; }
-    if (rows.length) return rows;
+    if (rows.length) return _gpMergePlannerRows(rows);
     // THE ENGINE ON THIS TRIP'S OWN SCENARIO IS THE LAST WORD (user report
     // 2026-12-01: "the water and electrolytes rows are missing … we should be
     // able to sync with hydration and nutrition without opening the meal
@@ -474,9 +552,12 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // makes the pack's answer the engine's — the same one the panel states.
     try {
       var scenRows = deriveHydrationRows(calculateScenario(readTripDraftScenario()), _tGp) || [];
-      if (scenRows.length) return scenRows;
+      if (scenRows.length) return _gpMergePlannerRows(scenRows);
     } catch (_) { /* no engine → no rows, exactly as before */ }
-    return rows;
+    // …AND THE CARD CAN STATE A ROW THE ENGINE DID NOT DERIVE AT ALL (see
+    // `_gpMergePlannerRows`): with no derived row the merge is the only answer
+    // left, and an empty plan beside a card listing four rows is the report.
+    return _gpMergePlannerRows(rows);
   }
 
   /**

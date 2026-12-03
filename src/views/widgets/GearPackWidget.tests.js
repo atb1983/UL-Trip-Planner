@@ -24263,6 +24263,70 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and never the simulator\u2019s what-if beside it (rows ' + JSON.stringify(bandRows) + ')');
   });
 
+  // THE BAND STATES THE CARD'S ROWS, FOLDED ROW FOR ROW (user report
+  // 2026-12-03: the planner card listed Water Carry 0.3 L, Electrolyte Tabs,
+  // Pet Water 0.1 L and Pet Food 0.01 kg while the band beside it listed the
+  // same plan MINUS Pet Water — "we got this in the hydration and nutrition but
+  // here it is not matching it. we always need to sync and have 1 single source
+  // of truth regarding this pls!"). The card's own rows are the plan's figures
+  // (`packAdjustedRows`), so a row the card states is a row of the band — even
+  // one the engine's totals do not derive, which is exactly how an animal's
+  // stepped water went missing on one side of the screen only.
+  await tester.group('the plan band draws the rows the planner card states', (t) => {
+    const plan = [
+      { name: 'Water Carry 0.3L', item: 'Water Carry', weight: 300, category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Hydration', sub: 'Hydration', _hydKey: 'water' },
+      { name: 'Electrolyte Tabs', item: 'Electrolyte Tabs', weight: 5, category: 'Cook & Hydration', subcategory: 'Cook & Hydration>Hydration', sub: 'Hydration', _hydKey: 'electrolytes' },
+      { name: 'Pet Water 0.1L', item: 'Pet Water', weight: 100, category: 'Companion', subcategory: 'Companion>Dog Gear', sub: 'Dog Gear', _hydKey: 'petWater' },
+      { name: 'Pet Food 0.01kg', item: 'Pet Food', weight: 10, category: 'Companion', subcategory: 'Companion>Dog Gear', sub: 'Dog Gear', _hydKey: 'petFood' },
+    ];
+    const sb = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+      // A pet ON THIS TRIP: the Companion category is gated on one, and the
+      // reported plan has one (its Pet Food row is drawn).
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', dogComing: true }),
+      'td_hydration_scenario': JSON.stringify({
+        activity: 'run', intensity: 'hard', temperature: 'hot', partySize: 1, resupplyDays: 1,
+        participants: [{ id: 'dog', name: 'Dog', type: 'pet', weight: 22, selected: true }],
+      }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel = {
+      packAdjustedRows() { return plan; },
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const at = html.indexOf('data-gp-sub-plan="1"');
+    const band = at === -1 ? '' : html.slice(at);
+    const bandRows = [...band.matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
+    t.assert(bandRows.length > 0, 'precondition: the band draws rows (' + JSON.stringify(bandRows) + ')');
+    t.assert(bandRows.indexOf('Pet Water 0.1L') !== -1,
+      'the row the card states and the engine missed is drawn here too (rows '
+        + JSON.stringify(bandRows) + ')');
+    t.assert(/data-gp-item="Pet Water 0\.1L"[\s\S]*?100 g/.test(band),
+      'and it carries the CARD\u2019s figure (100 g), not a re-derived one');
+    t.assert(/gp-plan-block-label">Hydration &amp; essentials<\/span><span class="gp-plan-block-count">4</.test(band),
+      'the block counts the same rows the card lists (4)');
+    t.assert(/data-gp-derived-hydration="1"[^>]*data-gp-item="Pet Water 0\.1L"|data-gp-item="Pet Water 0\.1L"[^>]*data-gp-derived-hydration="1"/.test(band),
+      'and the added row is marked as the plan\u2019s, so it files in the plan block');
+    // …AND WITHOUT THAT SEAM NOTHING IS INVENTED: the band is the plan's own
+    // derivation, and a row no surface stated must not appear.
+    const lone = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+      'td_hydration_scenario': JSON.stringify({
+        activity: 'run', intensity: 'hard', temperature: 'hot', partySize: 1, resupplyDays: 1,
+      }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), lone.sandbox);
+    const loneSlot = buildMockSlot();
+    lone.sandbox.window.mountGearPackWidget(loneSlot);
+    const loneBand = String(loneSlot._innerHTML);
+    t.assert(loneBand.indexOf('data-gp-item="Pet Water 0.1L"') === -1,
+      'with no planner card open the band states no row the plan did not derive');
+  });
+
   return tester.report();
 }
 
