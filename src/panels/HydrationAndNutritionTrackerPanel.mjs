@@ -1485,7 +1485,11 @@
         // present: the old cap of five was exactly what forced "My meals" to be
         // a second, longer list of the same meals. Ranking is unchanged — the
         // cap only ever hid the tail.
-        limit: Math.max(1, lib.length)
+        limit: Math.max(1, lib.length),
+        // The switch's own promise ("one sweet option at the top of each meal
+        // time") is kept by the PLANNER, the one place that ranks ideas — the
+        // panel only says whether it is on.
+        sweet: _sweet
       });
       if (!plan) { var _fail = { plan: null, reason: 'derive-failed' }; if (_renderPlanActive) _renderPlanResult = _fail; return _fail; }
       var _ok = { plan: _withOwnMeals(plan, lib), reason: null };
@@ -5276,6 +5280,18 @@
       var usable = ideas.filter(function (idea) { return idea.suitable !== false; });
       if (usable.length) ideas = usable;
       ideas.sort(function (a, b) { return _fitRank(a.fit) - _fitRank(b.fit); });
+      // "ALWAYS INCLUDE SOMETHING SWEET" IS A PICK (user report 2026-12-03: the
+      // switch was on and the fill still chose potatoes). The fill takes the
+      // first idea, and this sort re-orders by fit — so the switch has to be
+      // applied HERE, once, or the planner's sweet lead is undone by it.
+      if (_sweet) {
+        for (var sw = 0; sw < ideas.length; sw++) {
+          if (ideas[sw] && ideas[sw].sweet) {
+            if (sw > 0) ideas.unshift(ideas.splice(sw, 1)[0]);
+            break;
+          }
+        }
+      }
       return ideas;
     }
 
@@ -12934,7 +12950,10 @@ function _packOpenHtml() {
             tempKey: undefined,
             activity: draft && (draft.activity || draft.sport || draft.type),
             durationHours: draft && (Number(draft.durationHours) || Number(draft.hours) || Number(draft.totalHours)),
-            limit: Math.max(1, lib.length)
+            limit: Math.max(1, lib.length),
+            // The trip-create fill picks from the SAME ranking, sweet switch
+            // included, or the first meal a new trip gets would ignore it.
+            sweet: _sweet
           });
           if (!plan) return 0;
           plan = _withOwnMeals(plan, lib);

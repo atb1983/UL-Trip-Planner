@@ -32,8 +32,10 @@ const assert = require('node:assert');
   assert.strictEqual(activityKind('swimming'), '', 'an unlisted activity has no kind');
 
   const miso = BUNDLED_MEALS.filter((m) => m.id === 'b_noodle_hot')[0];
+  // …and a RUN does not cook at all on a day trip (user report 2026-12-03), so
+  // the stove it could carry is beside the point: 'prep' joins 'activity'.
   assert.deepStrictEqual(suitabilityFor(miso, { activity: 'run', hotAvailable: true }),
-    { ok: false, reasons: ['activity'] },
+    { ok: false, reasons: ['activity', 'prep'] },
     'a hot sit-down soup does not claim a run — no per-recipe rule, it is the meal\u2019s bestFor');
   assert.deepStrictEqual(suitabilityFor(miso, { activity: 'hike', hotAvailable: false }),
     { ok: false, reasons: ['stove'] },
@@ -133,6 +135,51 @@ const assert = require('node:assert');
   assert.strictEqual(slotSharesFor('').key, 'default', 'no activity is the default split');
   assert.strictEqual(slotSharesFor('swimming').key, 'default', 'an unlisted activity is the default split');
   assert.strictEqual(slotSharesFor('trail running').key, 'run', 'a labelled variant still resolves to its activity');
+
+  // ── PREP IS A CONSTRAINT, NOT A TASTE (user report 2026-12-03) ────────────
+  // "in running or cycling I don't want a baked potato … you won't cook that
+  // much unless it is not a short trip". `kind` could only say whether a meal
+  // needs a stove; potatoes boiled at home and a cold-soak bowl read as "no
+  // cook" and were offered as if they were gels.
+  const potatoes = BUNDLED_MEALS.filter((m) => m.id === 't_potatoes_nocook')[0];
+  const muesli = BUNDLED_MEALS.filter((m) => m.id === 'b_muesli_cold')[0];
+  assert.deepStrictEqual(suitabilityFor(potatoes, { activity: 'run', hotAvailable: false, durationHours: 2.4, tripDays: 1 }).reasons,
+    ['prep'], 'boiled potatoes are not a 2h24 run\u2019s food (home prep, short outing)');
+  assert.strictEqual(suitabilityFor(potatoes, { activity: 'hike', hotAvailable: true, durationHours: 12, tripDays: 2 }).ok,
+    true, 'an overnight hike may still pack them');
+  assert.ok(suitabilityFor(muesli, { activity: 'run', hotAvailable: false, durationHours: 2.4, tripDays: 1 }).reasons.indexOf('prep') !== -1,
+    'a cold-soak bowl needs ten minutes the outing does not have');
+  const shortRun = deriveMealPlan({
+    totalCalories: 2400, tripDays: 1, activity: 'Running', durationHours: 2.4,
+    hotAvailable: false, library: BUNDLED_MEALS, chosen: {}
+  });
+  const shortIds = shortRun.slots.reduce((acc, sl) => acc.concat(ids(sl.ideas)), []);
+  assert.strictEqual(shortIds.indexOf('t_potatoes_nocook') === -1 || shortRun.slots[1].ideas.filter((i) => i.meal.id === 't_potatoes_nocook')[0].suitable === false, true,
+    'a short run never leads with the potatoes');
+  assert.ok(shortRun.slots.every((sl) => sl.ideas.every((i) => !i.suitable || i.servings <= 2)),
+    'and no slot asks for more than two portions of one thing (got '
+      + shortRun.slots.map((sl) => sl.ideas.filter((i) => i.suitable).map((i) => i.servings).join('/')).join(' , ') + ')');
+
+  // ── THE SWEET SWITCH IS A PICK ────────────────────────────────────────────
+  // The panel promised "one sweet option at the top of each meal time"; the
+  // ranking never moved one, so the autofill (first idea) never chose it.
+  const sweetPlan = deriveMealPlan({
+    totalCalories: 2400, tripDays: 1, activity: 'Running', durationHours: 2.4,
+    hotAvailable: false, library: BUNDLED_MEALS, chosen: {}, sweet: true
+  });
+  const trailSlot = sweetPlan.slots.filter((sl) => sl.key === 'trail')[0];
+  assert.ok(trailSlot && trailSlot.ideas.length && trailSlot.ideas[0].suitable,
+    'the trail slot leads with a suitable idea');
+  assert.strictEqual(trailSlot.ideas[0].sweet, true,
+    'and a generic suggestion on a calm day leads with a sweet the switch was on (got '
+      + (trailSlot.ideas[0] && trailSlot.ideas[0].meal.id) + ')');
+  const plainPlan = deriveMealPlan({
+    totalCalories: 2400, tripDays: 1, activity: 'Running', durationHours: 2.4,
+    hotAvailable: false, library: BUNDLED_MEALS, chosen: {}
+  });
+  const plainTrail = plainPlan.slots.filter((sl) => sl.key === 'trail')[0];
+  assert.ok(plainTrail.ideas[0].sweet !== true || plainTrail.ideas[0].kcalTotal >= trailSlot.ideas[0].kcalTotal,
+    'with the switch off the fit order is untouched');
 
   console.log('✓ MealPlanner: meal suitability is declarative and the day\u2019s split follows the trip');
 })().catch((err) => {
