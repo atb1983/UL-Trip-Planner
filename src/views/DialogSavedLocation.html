@@ -963,11 +963,10 @@
   <!-- Validation Prompt: Encourages user to set a base before accessing collections -->
   <div id="validation-prompt" style="padding: 80px 40px; text-align: center; animation: cardEntrance 0.6s ease-out;">
     <div style="font-size: 52px; margin-bottom: 25px; filter: drop-shadow(0 0 15px rgba(52, 152, 219, 0.4));">🧭</div>
-    <h3 style="color: #fff; font-weight: 900; margin-bottom: 12px; letter-spacing: 1px; text-transform: uppercase;">Set
-      Your Adventure Base</h3>
+    <h3 style="color: #fff; font-weight: 900; margin-bottom: 12px; letter-spacing: 1px; text-transform: uppercase;" data-i18n="dialog.saved.heroTitle">Set Your Adventure Base</h3>
     <p style="color: #777; font-size: 13px; line-height: 1.6; max-width: 320px; margin: 0 auto;">
-      Enter a location above and tap <b style="color:var(--accent);">VALIDATE</b>.<br>
-      This creates the anchor point for your saved favorites and discovery scans.
+      <span data-i18n="dialog.saved.heroLead">Enter a location above and tap </span><b style="color:var(--accent);" data-i18n="dialog.saved.heroValidate">VALIDATE</b><span data-i18n="dialog.saved.heroTail">.</span><br>
+      <span data-i18n="dialog.saved.heroSub">This creates the anchor point for your saved favorites and discovery scans.</span>
     </p>
   </div>
 
@@ -1246,7 +1245,7 @@
       // src/presenters/PluginsPresenter.js:116 pattern (close; setTimeout(open, 60)) \u2014
       // a synchronous close+open would land the map on top of a
       // dialog overlay that's still mid-fade for one frame.
-      return `<div class="btn-icon" data-bk-action="open-map-view" data-bk-lat="${lat}" data-bk-lon="${lon}" data-bk-name="${_attrHtml(name)}" title="View in app map (Pro)">\ud83d\uddfa\uFE0F\ud83d\uddfa\uFE0F</div>`;
+      return `<div class="btn-icon" data-bk-action="open-map-view" data-bk-lat="${lat}" data-bk-lon="${lon}" data-bk-name="${_attrHtml(name)}" title="${((window.globalT&&window.globalT('dialog.saved.viewInAppMapPro','View in app map (Pro)'))||'View in app map (Pro)')}">\ud83d\uddfa\uFE0F\ud83d\uddfa\uFE0F</div>`;
     }
 
     /**
@@ -1299,7 +1298,10 @@
       // PR-R4.2: click handling moved to the delegated listener
       // (`data-bk-action="demo-api-keys"` → `_handleDemoBannerClick`),
       // so no JS-expression string is baked into an HTML attribute.
-      return '<div class="fav-demo-banner" data-bk-action="demo-api-keys" style="margin-bottom: 12px; padding: 8px 12px; background: rgba(241, 196, 15, 0.10); border: 1px solid rgba(241, 196, 15, 0.35); border-left: 3px solid #f1c40f; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 10px; font-weight: 800; color: #f1c40f; text-transform: uppercase; letter-spacing: 0.6px;" title="API key required for live location discovery \u2014 showing demo data. Click to manage API keys."><span>\ud83c\udfad DEMO MODE</span><span style="font-size: 10px;">\ud83d\udd11 ADD API KEY \u2192</span></div>';
+      const _demoTitle = ((window.globalT && window.globalT('dialog.saved.demoBannerTitle', 'API key required for live location discovery — showing demo data. Click to manage API keys.')) || 'API key required for live location discovery — showing demo data. Click to manage API keys.');
+      const _demoMode = ((window.globalT && window.globalT('dialog.saved.demoBannerMode', '🎭 DEMO MODE')) || '🎭 DEMO MODE');
+      const _demoCta = ((window.globalT && window.globalT('dialog.saved.demoBannerCta', '🔑 ADD API KEY →')) || '🔑 ADD API KEY →');
+      return '<div class="fav-demo-banner" data-bk-action="demo-api-keys" style="margin-bottom: 12px; padding: 8px 12px; background: rgba(241, 196, 15, 0.10); border: 1px solid rgba(241, 196, 15, 0.35); border-left: 3px solid #f1c40f; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; gap: 10px; cursor: pointer; font-size: 10px; font-weight: 800; color: #f1c40f; text-transform: uppercase; letter-spacing: 0.6px;" title="' + _attrHtml(_demoTitle) + '"><span>' + _attrHtml(_demoMode) + '</span><span style="font-size: 10px;">' + _attrHtml(_demoCta) + '</span></div>';
     }
     window._renderFavoritesDemoBanner = _renderFavoritesDemoBanner;
 
@@ -1915,8 +1917,8 @@
           const dVal = (refCoords?.lat) ? Math.round(window.parent.globalCalculateDistance(refCoords.lat, refCoords.lon, item.lat, item.lon)) : null;
           const distHtml = (dVal !== null)
             ? `<span class="dist-badge">📍 ${dVal}km</span>`
-            : `<span class="dist-badge unknown">📍 unknown</span>`;
-          const wikiBtn = item.wiki ? `<div class="btn-icon" data-bk-action="open-wiki" data-bk-url="${_attrHtml(item.wiki)}" title="Technical Wiki"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></div>` : '';
+            : `<span class="dist-badge unknown">${((window.globalT&&window.globalT('dialog.saved.unknownDistance','📍 unknown'))||'📍 unknown')}</span>`;
+          const wikiBtn = item.wiki ? `<div class="btn-icon" data-bk-action="open-wiki" data-bk-url="${_attrHtml(item.wiki)}" title="${((window.globalT&&window.globalT('dialog.saved.technicalWiki','Technical Wiki'))||'Technical Wiki')}"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></div>` : '';
 
           let badgeBg = 'rgba(255,255,255,0.05)';
           let badgeBorder = 'rgba(255,255,255,0.1)';
@@ -1946,7 +1948,7 @@
             { icon: '🏔️', temp: '8°C', label: 'Chilly' }
           ];
           const forecast = mockForecasts[Math.abs(Math.round(item.lat + item.lon)) % mockForecasts.length] || mockForecasts[0];
-          const forecastHtml = `<span style="font-size: 11px; background: rgba(255,255,255,0.06); color: #fff; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); margin-left: 6px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;" title="${forecast.label} Forecast">${forecast.icon} ${forecast.temp}</span>`;
+          const forecastHtml = `<span style="font-size: 11px; background: rgba(255,255,255,0.06); color: #fff; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); margin-left: 6px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;" title="${forecast.label} ${((window.globalT&&window.globalT('dialog.saved.forecastSuffix','Forecast'))||'Forecast')}">${forecast.icon} ${forecast.temp}</span>`;
 
           const elevSeed = Math.abs(Math.round(item.lat * item.lon * 100)) % 100;
           const svgPath = `M 0 ${30 - (elevSeed % 15)} Q 30 ${10 + (elevSeed % 20)} 60 ${25 - (elevSeed % 10)} T 120 ${15 + (elevSeed % 15)}`;
@@ -1965,7 +1967,7 @@
               <div class="place-card ${glowClass}" data-bk-action="toggle-card">
                 ${ribbonHtml}
                 <div class="card-main" style="cursor: pointer;">
-                  <img src="${item.img}" class="place-image" data-bk-action="google-images" data-bk-name="${_attrHtml(item.name)}" title="View photos on Google Images">
+                  <img src="${item.img}" class="place-image" data-bk-action="google-images" data-bk-name="${_attrHtml(item.name)}" title="${((window.globalT&&window.globalT('dialog.saved.viewPhotosGoogle','View photos on Google Images'))||'View photos on Google Images')}">
                   <div class="place-body">
                     <div class="place-name">${item.name}${distHtml}${catBadge}${forecastHtml}</div>
                     <div class="place-desc">
@@ -1977,7 +1979,7 @@
                 <div class="card-actions">
                   <input type="checkbox" class="discovery-checkbox" data-idx="${idx}" data-bk-action="sync-select">
                   <div class="btn-icon" data-bk-action="copy-coords" data-bk-lat="${item.lat}" data-bk-lon="${item.lon}" title="Quick Copy Coordinates">📋</div>
-                  <div class="btn-icon" data-bk-action="open-map" data-bk-lat="${item.lat}" data-bk-lon="${item.lon}" data-bk-name="${_attrHtml(item.name)}" title="View on Map">📍</div>
+                  <div class="btn-icon" data-bk-action="open-map" data-bk-lat="${item.lat}" data-bk-lon="${item.lon}" data-bk-name="${_attrHtml(item.name)}" title="${((window.globalT&&window.globalT('dialog.saved.viewOnMap','View on Map'))||'View on Map')}">📍</div>
                   ${inAppMapBtnHtml}
                   ${wikiBtn}
                 </div>
@@ -2334,11 +2336,11 @@
           // so the resulting literal survives being interpolated into a
           // double-quoted HTML onclick="..." attribute.
           const safeNameJs = _attrJs(p.name);
-          const selectBtn = selectionDisabled ? '' : `<button class="btn-select" data-bk-action="select" data-bk-name="${_attrHtml(p.name)}" data-bk-lat="${p.lat}" data-bk-lon="${p.lon}" title="Plan a trip to this spot">Start Adventure 🏔️</button>`;
-          const wikiBtn = p.wiki ? `<div class="btn-icon" data-bk-action="open-wiki" data-bk-url="${_attrHtml(p.wiki)}" title="Open Technical Wiki"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></div>` : '';
+          const selectBtn = selectionDisabled ? '' : `<button class="btn-select" data-bk-action="select" data-bk-name="${_attrHtml(p.name)}" data-bk-lat="${p.lat}" data-bk-lon="${p.lon}" title="${((window.globalT&&window.globalT('dialog.saved.planTripHere','Plan a trip to this spot'))||'Plan a trip to this spot')}">${((window.globalT&&window.globalT('dialog.saved.startAdventure','Start Adventure 🏔️'))||'Start Adventure 🏔️')}</button>`;
+          const wikiBtn = p.wiki ? `<div class="btn-icon" data-bk-action="open-wiki" data-bk-url="${_attrHtml(p.wiki)}" title="${((window.globalT&&window.globalT('dialog.saved.openTechnicalWiki','Open Technical Wiki'))||'Open Technical Wiki')}"><svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round" style="display: block;"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg></div>` : '';
 
           const isSelected = this.state.selectedItems && this.state.selectedItems.has(p.name);
-          const bulkCheckbox = `<input type="checkbox" class="discovery-checkbox saved-bulk-cb" data-name="${safeNameJs}" ${isSelected ? 'checked' : ''} data-bk-action="toggle-select-item" data-bk-name="${_attrHtml(p.name)}" style="flex-shrink: 0; align-self: center;" title="Select for bulk actions">`;
+          const bulkCheckbox = `<input type="checkbox" class="discovery-checkbox saved-bulk-cb" data-name="${safeNameJs}" ${isSelected ? 'checked' : ''} data-bk-action="toggle-select-item" data-bk-name="${_attrHtml(p.name)}" style="flex-shrink: 0; align-self: center;" title="${((window.globalT&&window.globalT('dialog.saved.selectBulk','Select for bulk actions'))||'Select for bulk actions')}">`;
 
           const hasNote = p.note && p.note.trim().length > 0;
           const notesExpandedClass = hasNote ? 'expanded' : '';
@@ -2356,7 +2358,7 @@
             { icon: '🏔️', temp: '8°C', label: 'Chilly' }
           ];
           const forecast = mockForecasts[Math.abs(Math.round(p.lat + p.lon)) % mockForecasts.length] || mockForecasts[0];
-          const forecastHtml = `<span style="font-size: 11px; background: rgba(255,255,255,0.06); color: #fff; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); margin-left: 6px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;" title="${forecast.label} Forecast">${forecast.icon} ${forecast.temp}</span>`;
+          const forecastHtml = `<span style="font-size: 11px; background: rgba(255,255,255,0.06); color: #fff; padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(255,255,255,0.1); margin-left: 6px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;" title="${forecast.label} ${((window.globalT&&window.globalT('dialog.saved.forecastSuffix','Forecast'))||'Forecast')}">${forecast.icon} ${forecast.temp}</span>`;
 
           const elevSeed = Math.abs(Math.round(p.lat * p.lon * 100)) % 100;
           const svgPath = `M 0 ${30 - (elevSeed % 15)} Q 30 ${10 + (elevSeed % 20)} 60 ${25 - (elevSeed % 10)} T 120 ${15 + (elevSeed % 15)}`;
@@ -2372,7 +2374,7 @@
           card.innerHTML = `
               <div class="card-main">
                 ${bulkCheckbox}
-                <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'" data-bk-action="google-images" data-bk-name="${_attrHtml(p.name)}" title="View photos on Google Images">
+                <img src="${p.img || 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'}" class="place-image" onerror="this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=120'" data-bk-action="google-images" data-bk-name="${_attrHtml(p.name)}" title="${((window.globalT&&window.globalT('dialog.saved.viewPhotosGoogle','View photos on Google Images'))||'View photos on Google Images')}">
               <div class="place-body">
                 <div class="place-header">
                   <div class="place-name">${displayName}${forecastHtml}</div>
@@ -2387,11 +2389,11 @@
               </div>
               </div>
               <div class="card-actions">
-                <div class="btn-icon" data-bk-action="copy-coords" data-bk-lat="${p.lat}" data-bk-lon="${p.lon}" title="Copy Coordinates">📋</div>
-                <div class="btn-icon" data-bk-action="open-map" data-bk-lat="${p.lat}" data-bk-lon="${p.lon}" data-bk-name="${_attrHtml(p.name)}" title="View on Map">📍</div>
+                <div class="btn-icon" data-bk-action="copy-coords" data-bk-lat="${p.lat}" data-bk-lon="${p.lon}" title="${((window.globalT&&window.globalT('dialog.saved.copyCoords','Copy Coordinates'))||'Copy Coordinates')}">📋</div>
+                <div class="btn-icon" data-bk-action="open-map" data-bk-lat="${p.lat}" data-bk-lon="${p.lon}" data-bk-name="${_attrHtml(p.name)}" title="${((window.globalT&&window.globalT('dialog.saved.viewOnMap','View on Map'))||'View on Map')}">📍</div>
                 ${inAppMapBtnHtml}
                 ${wikiBtn}
-                <div class="btn-icon danger" data-bk-action="remove" data-bk-name="${_attrHtml(p.name)}" title="Delete Spot">${(window.UL_ICONS || {}).svgTrash || ''}</div>
+                <div class="btn-icon danger" data-bk-action="remove" data-bk-name="${_attrHtml(p.name)}" title="${((window.globalT&&window.globalT('dialog.saved.deleteSpot','Delete Spot'))||'Delete Spot')}">${(window.UL_ICONS || {}).svgTrash || ''}</div>
                 ${selectBtn}
               </div>
               <div class="place-notes-wrapper" id="notes-wrapper-${idx}">
