@@ -12282,6 +12282,29 @@ function atTimelineSortByLoggedTime(rows) {
   return out;
 }
 
+/**
+ * Repaint the pre-departure log from the stores, wherever the press came from.
+ *
+ * The log is a VIEW of the check-in store, the break store and the confirm
+ * state, and each of those can be written by another surface — the route card's
+ * own check-in, the mission clock's break toggle, the journal. Only the log's
+ * own presses re-rendered it, so a check-in tapped on the card left every row
+ * exactly as it was: the Start row still pending, still wearing the "next"
+ * mark, beside a card that had just recorded the stop (user report 2026-12-03:
+ * "this is not updated when I tapped" the card's button).
+ *
+ * The renderer already reads every store itself (`atBuildTripTimelineRows`),
+ * so a repaint is the whole fix — no state is passed in, and nothing is written.
+ */
+function atRepaintBriefingTimeline() {
+  try {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return false;
+    var host = document.getElementById('at-briefing-timeline');
+    if (!host) return false;
+    return atRenderBriefingTimeline(null, null, null, { host: host });
+  } catch (_) { return false; }
+}
+
 function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
   try {
     var host = (optsIn && optsIn.host) ? optsIn.host
@@ -23185,6 +23208,9 @@ function atInit() {
           var draft = atReadRawTripDraft();
           atHydrateCurrentLoc(canvas, draft);
           atSyncCurrentLocChip(canvas, draft);
+          // …AND THE LOG RE-READS IT. The band re-hydrated and the log did not,
+          // so one press left two states on one screen (user report 2026-12-03).
+          atRepaintBriefingTimeline();
         } catch (_) { /* best-effort — never break the check-in flow */ }
       });
     } catch (_) {}
@@ -23202,6 +23228,8 @@ function atInit() {
             atSyncCurrentLocChip(canvas, draft);
             if (typeof atHydrateDeployBtn === 'function') atHydrateDeployBtn(canvas, draft);
             if (typeof atHydrateHeroTimer === 'function') atHydrateHeroTimer(canvas);
+            // A break is a LOG ROW too, and the route card toggles it.
+            atRepaintBriefingTimeline();
           } catch (_) { /* best-effort — never break the break flow */ }
         });
     } catch (_) {}
