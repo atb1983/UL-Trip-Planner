@@ -2285,6 +2285,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // and the render hid — the count, the weight and the card could not agree
       // (user report 2026-12-02: a dog bowl in the 19 on a running day trip).
       if (!_isCategoryAllowed(row.cat, gpDraft)) continue;
+      // Pet food is sized by the pet and the trip, not by the autofill list —
+      // don't count it or add it from the Auto Add Gear menu.
+      if (/pet\s*food/i.test(String(row.name || ''))) continue;
       var drawName = rowForPick(row);
       var drawKey = _normGearName(drawName);
       // Two picks can answer the same slot (one catalogue entry per layer, one
