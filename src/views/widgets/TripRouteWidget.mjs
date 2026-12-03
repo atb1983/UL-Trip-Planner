@@ -1503,17 +1503,30 @@
     var clockPct = null;
     if (win) {
       var span = win.endMs - win.startMs;
-      if (span > 0) {
+      // ONLY A WINDOW THAT HAS BEGUN IS A CLOCK. A trip started EARLY — the START
+      // CTA allows it, and it is the normal case away from the planned minute —
+      // made this share negative, and the clamp turned that into a 0% clock for a
+      // window that had not opened. Null is the honest answer, and it is what the
+      // bar's share and the caption already switch on.
+      if (span > 0 && Date.now() >= win.startMs) {
         clockPct = Math.round(Math.max(0, Math.min(100, ((Date.now() - win.startMs) / span) * 100)));
       }
     }
     var doneStops = Number(state.done) || 0;
-    var startedByClock = !!(win && Date.now() >= win.startMs);
     var tripSt = '';
     try { tripSt = (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function') ? String(window.atDeriveTripState() || '') : ''; } catch (_) {}
-    // Hide progress until the trip has started.
-    if (!state.complete && doneStops === 0 && win && !startedByClock) return '';
-    if (!state.complete && doneStops === 0 && tripSt && tripSt !== 'active' && tripSt !== '') return '';
+    // THE TRIP'S OWN START OUTRANKS THE CLOCK (user report 2026-12-03: "we are
+    // missing the progress bar when we just start the trip. only shows when we
+    // resume the trip"). The bar was hidden while the clock had not reached the
+    // planned start, so a trip started EARLY showed no progress at all until the
+    // next mount — where the forecast window is often unavailable, which is the
+    // only reason a resume appeared to fix it. A LIVE trip always states its
+    // progress: `atDeriveTripState()` is the record of the press that started it.
+    var tripLive = tripSt === 'active';
+    if (!state.complete && doneStops === 0 && !tripLive) {
+      if (win && clockPct == null) return '';
+      if (tripSt && tripSt !== '') return '';
+    }
     var barPct = (doneStops > 0 || clockPct == null) ? pct : clockPct;
     // A WINDOW THAT HAS RUN OUT IS A FACT, NOT A COLOUR (user request
     // 2026-12-03: "detect if trip is behind schedule or even past the time",
