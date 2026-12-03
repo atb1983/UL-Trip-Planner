@@ -11453,6 +11453,16 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     // asserted as a TRANSITION through the one owner, which additionally
     // guarantees the flag and its key are written together instead of as two
     // hand-paired lines that can be half-applied.
+    // MIRROR-ONLY (user report 2026-12-03: "trip is starting without the user
+    // manually using the CTA START TRIP"). Every surface that SHOWS the trip
+    // flips the shell mode to 'deployed' — the command palette, the Trip Dialer,
+    // a calendar entry, the dashboard's "view trip", `globalEnterTripMode(false)`
+    // — so the flip alone must never lock or stamp. The deployed branch returns
+    // before either unless the trip has already started.
+    tester.assert(/if\s*\(\s*!atTripHasStarted\s*\(\s*\)\s*\)\s*return\s*;/.test(src),
+      'the deployed branch is mirror-only: no start, no lock, no stamp');
+    tester.assert(/function\s+atTripHasStarted\s*\(\s*\)/.test(src),
+      'and the start question is answered from the trip\u2019s own state (atTripHasStarted)');
     tester.assert(/TripLifecycle[\s\S]{0,60}\)\s*\.lock\(\)/.test(src), 'helper locks the trip through the lifecycle owner in the deployed branch');
     tester.assert(!/window\.isMissionLocked\s*=(?![=>])/.test(src), 'and writes window.isMissionLocked itself nowhere in the helper');
     tester.assert(!/localStorage\.setItem\(\s*['"]is_mission_locked['"]/.test(src), 'nor persists is_mission_locked by hand — the owner owns that key');
@@ -11528,7 +11538,11 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
     // Extract just the helper function from the source for the runtime test.
     var helperMatch = src.match(/function\s+atSyncMissionLockState\s*\(\s*mode\s*\)\s*\{[\s\S]*?\n\}/);
     tester.assert(helperMatch, 'extracted atSyncMissionLockState source for runtime test');
-    if (helperMatch) {
+    // Its start gate is a second declaration, so it is extracted alongside —
+    // without it the helper cannot tell a mode flip from a started trip.
+    var gateMatch = src.match(/function\s+atTripHasStarted\s*\(\s*\)\s*\{[\s\S]*?\n\}/);
+    tester.assert(gateMatch, 'extracted atTripHasStarted source for runtime test');
+    if (helperMatch && gateMatch) {
       // The REAL lifecycle owner, loaded into this flat sandbox the same way
       // index-shell.html loads it. The helper resolves
       // `globalThis.TripLifecycle || window.TripLifecycle` and the whole body is
@@ -11543,17 +11557,32 @@ tester.group('Group 29 — end-to-end journal wiring in deployed mode', function
         sandbox
       );
       vm.runInContext(
-        helperMatch[0] +
+        gateMatch[0] + '\n' + helperMatch[0] +
         '\n;globalThis.atSyncMissionLockState = atSyncMissionLockState;\n',
         sandbox
       );
-      // Initial state — not locked.
+      // Initial state — not locked, no trip started.
       tester.assert(sandbox.isMissionLocked !== true, 'precondition: isMissionLocked is not true initially');
-      // Deploy path.
+      // THE MODE FLIP IS NOT A START (user report 2026-12-03). Opening the
+      // Active Trip view on a trip nobody has started must leave it unstarted.
       sandbox.atSyncMissionLockState('deployed');
-      tester.assert(sandbox.isMissionLocked === true, 'isMissionLocked=true after atSyncMissionLockState(\'deployed\')');
+      tester.assert(sandbox.isMissionLocked !== true,
+        'a mode flip alone does NOT lock the mission');
+      tester.assert(sandbox.localStorage.getItem('is_mission_locked') === null,
+        'nor persists a lock');
+      tester.assert(sandbox.localStorage.getItem('mission_deployed_at') === null,
+        'nor writes a deploy stamp — looking at a trip is not starting it (got '
+          + sandbox.localStorage.getItem('mission_deployed_at') + ')');
+      // A trip that HAS started (its own deploy stamp is the statement) is
+      // mirrored, and the stamp it started with is preserved.
+      var startedStamp = String(Date.now() - 60000);
+      sandbox.localStorage.setItem('mission_deployed_at', startedStamp);
+      sandbox.atSyncMissionLockState('deployed');
+      tester.assert(sandbox.isMissionLocked === true, 'a started trip is mirrored: isMissionLocked=true');
       tester.assert(sandbox.localStorage.getItem('is_mission_locked') === 'true', 'is_mission_locked=true persisted');
-      tester.assert(typeof sandbox.localStorage.getItem('mission_deployed_at') === 'string' && sandbox.localStorage.getItem('mission_deployed_at').length > 0, 'mission_deployed_at timestamp persisted');
+      tester.assert(sandbox.localStorage.getItem('mission_deployed_at') === startedStamp,
+        'and the stamp the trip started with survives the flip (got '
+          + sandbox.localStorage.getItem('mission_deployed_at') + ')');
       tester.assert(typeof sandbox.lastApiResult.deployedAt === 'string' && sandbox.lastApiResult.deployedAt.length > 0, 'lastApiResult.deployedAt set');
       // Idempotent re-deploy — no throw, state unchanged.
       var deployedAtBefore = sandbox.localStorage.getItem('mission_deployed_at');
