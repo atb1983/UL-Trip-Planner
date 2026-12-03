@@ -467,10 +467,22 @@ function _futureEvents(d) {
   var today = _isTodayLabel(d && d.date);
   if (!today) return b.events;
   var nowMin = _timeToMin(_nowHHMM());
+  // A LIVE TRIP'S WINDOW IS ITS RECORD (user report 2026-12-03: "it is not
+  // showing the timeline rows related to the trip's window. it is 'filtered' by
+  // NOW's datetime"). On the day itself this dropped EVERY row whose clock had
+  // passed — including the depart / return / camp rows that ARE the window — so
+  // the moment the user stepped off, the window's own rows vanished from the
+  // timeline. A planning trip still drops a passed recommendation: advice that
+  // went by is not advice.
+  var live = false;
+  try {
+    live = (typeof window !== 'undefined' && typeof window.atDeriveTripState === 'function')
+      && String(window.atDeriveTripState() || '') === 'active';
+  } catch (_) { live = false; }
   var out = [];
   for (var i = 0; i < b.events.length; i++) {
     var e = b.events[i];
-    if (_timeToMin(e.time) < nowMin) continue;
+    if (_timeToMin(e.time) < nowMin && !(live && e.pin)) continue;
     out.push(e);
   }
   return out;

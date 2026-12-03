@@ -1912,6 +1912,37 @@ const tester = new SimpleTester();
       'no row calls a locked time "Recommended" (got ' + live.join(' | ') + ')');
   });
 
+  // A LIVE TRIP'S WINDOW ROWS STAY WHEN THEIR CLOCK PASSES (user report
+  // 2026-12-03: "it is not showing the timeline rows related to the trip's
+  // window. it is 'filtered' by NOW's datetime"). On the trip's own day every
+  // row before the current clock was dropped — the depart row included — so the
+  // window disappeared the moment the user stepped off.
+  await tester.group('10. A live trip keeps its window rows past their clock', (t) => {
+    const day = {
+      date: 'Day 1 · Fri, Aug 21', dawn: '05:42', dusk: '20:09',
+      departTime: '06:00', campTime: '18:15',
+      coldest: { temp: '-1.8°C', time: '05:30', label: 'Dawn' },
+      hottest: { temp: '21.4°C', time: '14:00', label: 'Peak' },
+      hours: Array.from({ length: 24 }, (_, i) => ({ h: (i < 10 ? '0' : '') + i, t: 5 + i * 0.5, r: 0, g: 10 }))
+    };
+    const timesFor = (props) => {
+      const { ctx } = runSandbox(props, { fixedNow: '2026-08-21T09:40:00' });
+      const json = 'JSON.stringify(_futureEvents(' + JSON.stringify(day) + ').map(function (e) { return e.time + " " + e.title; }))';
+      return JSON.parse(vm.runInContext(json, ctx));
+    };
+    const planning = timesFor({ atDeriveTripState: () => 'pre-deploy' });
+    t.assert(!planning.some(function (x) { return /^06:00 /.test(x); }),
+      'a PLANNING trip still drops the passed 06:00 depart (got ' + planning.join(' | ') + ')');
+
+    const live = timesFor({ atDeriveTripState: () => 'active' });
+    t.assert(live.some(function (x) { return /^06:00 /.test(x); }),
+      'a LIVE trip keeps its 06:00 depart row (got ' + live.join(' | ') + ')');
+    t.assert(live.some(function (x) { return /^18:15 /.test(x); }),
+      'and its 18:15 camp row');
+    t.assert(!live.some(function (x) { return /^0[5-9]:/.test(x) && !/^06:00 |^05:42 /.test(x); }),
+      'while a passed weather row that is no pin is still dropped');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();
