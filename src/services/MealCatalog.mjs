@@ -35,6 +35,13 @@
  *             under a per-serving field is how a carried liquid used to hide
  *             (chia pudding claimed 70 g against 300 g of ingredients).
  *   portions  how many servings the ingredient list makes (default 1).
+ *   prep      HOW MUCH WORK before it is eaten: ready | soak | home | cook
+ *             (`MealPlanner.mealPrep`, which derives it when absent: `hot`
+ *             cooks, a `cold-soak` tag soaks, everything else is ready). A
+ *             second axis beside `kind` — boiled potatoes are `cold` kind and
+ *             still needed a hob at home, and a short outing has neither the
+ *             hob nor the ten minutes for a soak (user report 2026-12-03).
+ *             Declare it only where the recipe knows better than the tags.
  *   tags      a CLOSED vocabulary: a tag states a fact the other fields do not
  *             carry. `hot` (kind), `cold-morning`/`warm-day` (temps), `ultra`
  *             (grams) and `no-cook` (kind === 'cold') are fields, not tags — a
@@ -911,6 +918,7 @@ export const BUNDLED_MEALS = Object.freeze([
     bestFor: ['run', 'hike'],
     slot: 'trail',
     kind: 'nocook',
+    prep: 'home',
     kcal: 330,
     grams: 120,
     temps: [],
@@ -934,6 +942,7 @@ export const BUNDLED_MEALS = Object.freeze([
     bestFor: ['run', 'hike', 'bike'],
     slot: 'trail',
     kind: 'nocook',
+    prep: 'home',
     kcal: 230,
     grams: 170,
     temps: [],

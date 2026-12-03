@@ -206,6 +206,49 @@ export function mealBestFor(meal) {
 }
 
 /**
+ * HOW MUCH WORK A MEAL ASKS FOR BEFORE IT IS EATEN.
+ *
+ * `kind` only ever said whether a meal needs a STOVE. It could not say that a
+ * bag of salted potatoes was boiled at home, or that a muesli bowl soaks for ten
+ * minutes — so a 2h24 run was offered boiled potatoes and a cold-soak bowl as if
+ * they were gels (user report 2026-12-03: "in running or cycling I don't want a
+ * baked potato … you won't cook that much unless it is not a short trip").
+ *
+ * Declared on the meal where the recipe knows better, derived otherwise:
+ * a hot meal cooks, a `cold-soak` tag soaks, everything else is ready to eat.
+ */
+export const PREP = Object.freeze({ READY: 'ready', SOAK: 'soak', HOME: 'home', COOK: 'cook' });
+
+export function mealPrep(meal) {
+  const declared = String((meal && meal.prep) || '').toLowerCase();
+  if (declared === PREP.READY || declared === PREP.SOAK || declared === PREP.HOME || declared === PREP.COOK) return declared;
+  const kind = String((meal && meal.kind) || '').toLowerCase();
+  if (kind === 'hot' || kind === 'cook') return PREP.COOK;
+  const tags = Array.isArray(meal && meal.tags) ? meal.tags : [];
+  for (let i = 0; i < tags.length; i++) {
+    const tag = String(tags[i] || '').toLowerCase();
+    if (/soak|overnight/.test(tag)) return PREP.SOAK;
+  }
+  return PREP.READY;
+}
+
+/**
+ * Is this a dessert / treat? The plan's "always include something sweet"
+ * switch reads this tag (the catalog documents `sweet` as the fact that switch
+ * owns), and the deny list keeps "sugar-free" from being read as sweet.
+ */
+export function isSweetMeal(meal) {
+  const tags = Array.isArray(meal && meal.tags) ? meal.tags.map(function (t) { return String(t || '').toLowerCase(); }) : [];
+  for (let i = 0; i < tags.length; i++) {
+    if (/^(sugarless|sugarfree|sugar-free|unsweetened|zero)$/.test(tags[i])) return false;
+  }
+  for (let j = 0; j < tags.length; j++) {
+    if (/^(sweet|sweets|sugary|dessert|treat)$/.test(tags[j])) return true;
+  }
+  return false;
+}
+
+/**
  * Can this trip eat this meal? Derived from the meal's OWN fields, never from
  * a rule about a particular recipe.
  *
@@ -234,6 +277,18 @@ export function suitabilityFor(meal, opts) {
     const hours = Number(o.durationHours);
     const tooShort = isFinite(hours) && hours > 0 && hours <= 4;
     if (o.hotAvailable !== true || tooShort) reasons.push('stove');
+  }
+  // PREP IS ITS OWN CONSTRAINT (user report 2026-12-03). A short outing has no
+  // kitchen and no ten minutes at the start: anything that must be boiled,
+  // assembled at home or soaked is out. And a run or a ride of any length does
+  // not cook at all unless the trip is an overnight one.
+  const prep = mealPrep(meal);
+  if (prep !== PREP.READY) {
+    const hoursPrep = Number(o.durationHours);
+    const shortTrip = isFinite(hoursPrep) && hoursPrep > 0 && hoursPrep <= 4;
+    const endurance = kind === 'run' || kind === 'bike';
+    const overnight = Math.round(Number(o.tripDays) || 1) >= 2;
+    if (shortTrip || (endurance && !overnight && prep === PREP.COOK)) reasons.push('prep');
   }
   const temps = Array.isArray(meal.temps) ? meal.temps : [];
   const tempKey = o.tempKey ? String(o.tempKey) : '';
@@ -335,6 +390,8 @@ export function rankIdeas(slotSpec, library, opts) {
       tempFit: entry.tempFit,
       suitable: entry.suitable,
       reasons: entry.reasons,
+      prep: mealPrep(entry.meal),
+      sweet: isSweetMeal(entry.meal),
     };
   });
 }
@@ -363,6 +420,16 @@ export function deriveMealPlan(input) {
   const chosen = in_.chosen && typeof in_.chosen === 'object' ? in_.chosen : {};
 
   const shareFor = slotSharesFor(in_.activity);
+  // A SHORT TRIP DOES NOT EAT FOUR PORTIONS OF ONE THING (user report
+  // 2026-12-03: 680 g of boiled potatoes for a 2h24 run). The slot target for a
+  // sub-day trip is still a day's share, so the serving count has to be bounded
+  // by the window the trip actually has: two on a half-day outing, three on a
+  // day's worth of moving, the usual four beyond that.
+  const hoursIn = Number(in_.durationHours);
+  const maxServings = (isFinite(hoursIn) && hoursIn > 0)
+    ? (hoursIn <= 4 ? 2 : (hoursIn <= 8 ? 3 : 4))
+    : 4;
+  const sweetWanted = in_.sweet === true;
   const slots = [];
   let chosenKcal = 0;
   let chosenGrams = 0;
@@ -375,8 +442,28 @@ export function deriveMealPlan(input) {
       activity: in_.activity,
       durationHours: in_.durationHours,
       tripDays: in_.tripDays != null ? in_.tripDays : targets.days,
+      maxServings: maxServings,
       limit: in_.limit,
     });
+    // "ALWAYS INCLUDE SOMETHING SWEET" IS A PICK, NOT A FILTER (user report
+    // 2026-12-03: the switch was on and no sweet came back). The panel promised
+    // "one sweet option at the top of each meal time"; the ranking never moved
+    // one, so a calm list could leave the sweet in fourth place and the
+    // autofill — which takes the first idea — never chose it. The first
+    // SUITABLE sweet now leads its slot, marked, so the pick and the row agree.
+    if (sweetWanted) {
+      let sweetAt = -1;
+      for (let si = 0; si < ideas.length; si++) {
+        if (ideas[si] && ideas[si].suitable && isSweetMeal(ideas[si].meal)) { sweetAt = si; break; }
+      }
+      if (sweetAt > 0) {
+        const picked = ideas.splice(sweetAt, 1)[0];
+        picked.sweet = true;
+        ideas.unshift(picked);
+      } else if (sweetAt === 0) {
+        ideas[0].sweet = true;
+      }
+    }
     slots.push({ key: key, kcalTarget: kcalTarget, ideas: ideas });
   }
 
@@ -427,6 +514,9 @@ export function slotTargetText(kcalTarget) {
 
 export default {
   ACTIVITY_KINDS,
+  PREP,
+  mealPrep,
+  isSweetMeal,
   ACTIVITY_SLOT_SHARE,
   SLOT_SHARE,
   activityKind,
