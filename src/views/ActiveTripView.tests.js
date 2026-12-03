@@ -28075,6 +28075,61 @@ tester.group('Group 41-J — the now marker is re-stamped AND re-placed every ti
     'an empty log keeps the marker ticking instead of clearing the clock');
 });
 
+// THE MEALS CHECK SETTLES ON THE CONFIRMATION THE REST OF THE SCREEN READS
+// (user report 2026-12-03: "Meals were confirmed, so it shouldn't say Pending").
+// The row used to settle on `mealsConfirmedCount > 0` while the footer pill and
+// the checks count ask `atMealPlanPending` (the count still equals the plan's
+// servings) — so a stale confirmation read DONE here and PENDING there. And the
+// row's label said "Meals confirmed" whatever its state, so a pending row stated
+// the opposite of the time beside it.
+tester.group('The meals check settles on the confirmation the screen reads', function () {
+  const sbx = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const w = sbx.window || sbx;
+  // The plan is the STORE's: three servings of two picks. `atMealPlanPending`
+  // compares that against the size the confirmation stood behind.
+  const prevLib = w.MealLibrary;
+  const prevPluginSwitch = w.globalIsPluginEnabled;
+  try {
+    w.globalIsPluginEnabled = function () { return true; };
+    w.MealLibrary = {
+      surfaceTripKey: function () { return 'fp:Sierra|Whitney|2026-08-01'; },
+      getSelection: function () { return { m1: 2, m2: 1 }; }
+    };
+    const mealsOf = (cs) => w.atBuildTripChecks(cs).filter(function (c) { return c.kind === 'meals'; })[0];
+
+    const confirmed = mealsOf({ tripState: 'pre-deploy', mealsConfirmedCount: 3, mealsConfirmedAt: 1 });
+    tester.assert(!!confirmed && confirmed.done === true,
+      'a confirmation matching the plan is a done row (got ' + JSON.stringify(confirmed) + ')');
+    tester.assert(!!confirmed && confirmed.key === 'at.timeline.checkMeals',
+      'and it says Meals confirmed');
+
+    // THE PLAN MOVED ON: the footer pill comes back, so this row must too.
+    const moved = mealsOf({ tripState: 'pre-deploy', mealsConfirmedCount: 2, mealsConfirmedAt: 1 });
+    tester.assert(!!moved && moved.done === false,
+      'a confirmation the plan has outgrown is NOT done (got ' + JSON.stringify(moved) + ')');
+    tester.assert(!!moved && moved.key === 'at.timeline.checkMealsPlanned',
+      'and it asks for the confirmation the screen says is owed');
+
+    // A CONFIRMATION RECORDED ON AN EMPTY PLAN is not a confirmed plan: the size
+    // it stood behind is 0, which is what a press taken while the meals were
+    // missing (2026-12-03) wrote.
+    const zero = mealsOf({ tripState: 'pre-deploy', mealsConfirmedCount: 0, mealsConfirmedAt: 1 });
+    tester.assert(!!zero && zero.done === false,
+      'a zero-size confirmation reads pending, not done (got ' + JSON.stringify(zero) + ')');
+
+    // …and NO PENDING ROW SAYS "CONFIRMED" — the rule the gear row keeps.
+    tester.assert(!!zero && !/confirmed/i.test(zero.fb || '') && /to confirm/i.test(zero.fb || ''),
+      'pending copy names what is owed (got ' + (zero && zero.fb) + ')');
+    tester.assert(!!zero && zero.key === 'at.timeline.checkMealsPlanned'
+      && zero.vars && zero.vars.n === 3,
+      'and states the servings still to stand behind (got ' + JSON.stringify(zero) + ')');
+  } finally {
+    if (prevLib === undefined) delete w.MealLibrary; else w.MealLibrary = prevLib;
+    if (prevPluginSwitch === undefined) delete w.globalIsPluginEnabled;
+    else w.globalIsPluginEnabled = prevPluginSwitch;
+  }
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
