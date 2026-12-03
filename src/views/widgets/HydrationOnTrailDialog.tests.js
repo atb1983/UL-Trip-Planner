@@ -14,6 +14,7 @@ import {
   onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
+  onTrailCustomMl,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
   openOnTrailDialog,
 } from './HydrationOnTrailDialog.mjs';
@@ -24,6 +25,25 @@ const ITEMS = [
   { name: 'Oats & nuts <b>bold</b>', category: 'meals', isMeal: true },
   { name: 'Electrolyte Tabs', category: 'electrolytes', isMeal: false },
 ];
+
+// User request 2026-12-03: "in water it should allow to log partially water
+// portions. in this case it would be 400 ml for instance". The chips offered
+// the bottle's own quarter and half; a 400 ml drink out of a litre is neither.
+test('a water row takes any typed amount, not only its fractions', () => {
+  assert.equal(onTrailCustomMl(400, 1000), 400, '400 ml out of a litre is a real part');
+  assert.equal(onTrailCustomMl('350', 1000), 350, 'a typed string is read as a number');
+  assert.equal(onTrailCustomMl('0,4', 1000), 0, 'a decimal comma is not a millilitre count');
+  assert.equal(onTrailCustomMl(0, 1000), 0, 'nothing typed logs nothing');
+  assert.equal(onTrailCustomMl('abc', 1000), 0, 'text logs nothing');
+  assert.equal(onTrailCustomMl(900, 400), 400, 'a part never exceeds the whole bottle');
+  assert.equal(onTrailCustomMl(400, 0), 0, 'a row that holds nothing logs nothing');
+
+  const html = onTrailBodyHtml(ITEMS, {}, { openPart: 'Water Carry 0.4L' });
+  assert.ok(/data-htot-ml-input="Water Carry 0\.4L"/.test(html),
+    'the open water row offers a millilitre field');
+  assert.ok(/data-htot-ml-go="Water Carry 0\.4L"/.test(html), 'and the press that logs it');
+  assert.ok(/type="number"/.test(html), 'the field is numeric — a phone opens its keypad');
+});
 
 test('a row states its litres, never its share of a budget', () => {
   assert.equal(onTrailLitres('Water Carry 0.4L'), 0.4);
