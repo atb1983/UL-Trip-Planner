@@ -25307,20 +25307,21 @@ function globalDeployMission(opts) {
     atSaveConfirmState();
   }
   var _deployActive = function () {
-    var _allGreenStart = false;
-    try {
-      var _cs = tdTripConfirmState || atLoadConfirmState();
-      _allGreenStart = !!(atWeatherStepSatisfied(_cs) && !atHazardsNeedAcknowledgement(_cs) && !atGearPackCautionText());
-    } catch (_) { _allGreenStart = false; }
     tdTripConfirmState.tripState = 'active';
     // Deployment is the trip's start event; the timeline states it with the
     // time it happened rather than the planned start beside it.
     tdTripConfirmState.startedAt = Date.now();
     atSaveConfirmState();
-    // The trip's FIRST big moment. "All green" starts get a distinct success
-    // sound; other starts keep the fanfare. Fired here (not at the button)
-    // because every START path runs through this one function.
-    atPlaySound(_allGreenStart ? 'success' : 'fanfare');
+    // The trip's FIRST big moment, and it has a sound of its own (user request
+    // 2026-12-03: "when the user starts the trip, after tapping the CTA for
+    // that, we need a distinct sound, only made for starting the trip").
+    // `fanfare` belongs to the FINISH and `success` to a saved/confirmed pack,
+    // so a start borrowing either sounded like a different moment. Fired here
+    // (not at the button) because every START path — the Active Trip CTA, the
+    // hazards review's "Start trip anyway", the dialer, the launch card — runs
+    // through this one function. `playSound` owns the `td_sound_enabled`
+    // preference, so a muted user hears nothing.
+    atPlaySound('tripStart');
     atCelebrateTrip();
     try {
       var deployStamp = String(Date.now());
