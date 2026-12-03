@@ -1477,8 +1477,16 @@ function _resolveMultiDayData(props) {
     // One source of truth (user request): when the canonical recommendation
     // engine resolves, it wins over the raw draft-derived window so the
     // quick-trip timeline agrees with the designer's conditions pills.
+    // ONCE THE TRIP HAS STARTED, ITS WINDOW IS THE RECORD (user report
+    // 2026-12-03: "it is not showing the timeline of the trip window — Trip
+    // window Dec 4 08:00 → Dec 4 10:24"; the band and the preview stated
+    // 08:33 → 10:57, the recommendation, beside a route card and a timer that
+    // stated the trip's own window). A recommendation is advice for a trip that
+    // has not left; `_wtTimesLocked()` is the app's "the draft is the live
+    // mission's record" rule and it already hides the Apply affordances on
+    // these very rows — a window nobody may edit must not be relocated either.
     try {
-      var recW = _wtRecommendedTimes(draft);
+      var recW = _wtTimesLocked() ? null : _wtRecommendedTimes(draft);
       // Only override when an engine actually resolved — the fallback
       // defaults must never replace the user's planned window.
       if (recW && recW.resolved && recW.departTime) {
@@ -1657,8 +1665,11 @@ function _resolveMultiDayData(props) {
       // as before. Only an engine that actually RESOLVED may override the
       // placeholder times.
       var pe = dayPlan && dayPlan.days[i];
-      var recDep = (i === 0 && rec && rec.resolved && rec.departTime) ? rec.departTime : null;
-      var recCamp = (i === 0 && rec && rec.resolved && rec.campTime) ? rec.campTime : null;
+      // Same rule as the quick-trip window below: a started trip's plan is
+      // its record, so the recommendation only fills a PLANNING day.
+      var canAdvise = !_wtTimesLocked();
+      var recDep = (i === 0 && canAdvise && rec && rec.resolved && rec.departTime) ? rec.departTime : null;
+      var recCamp = (i === 0 && canAdvise && rec && rec.resolved && rec.campTime) ? rec.campTime : null;
       out[i + 1] = {
         date: label,
         dawn: src.dawn, dusk: src.dusk,
