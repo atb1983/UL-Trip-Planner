@@ -8177,7 +8177,7 @@ var AT_SECONDARY_TEMPLATE_ORDER = [
 // list while atDeriveTripState is not 'active'. Do not add it to a focus list
 // for a step that can render before departure.
 var AT_STEP_FOCUS_SLOTS = {
-  'weather': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-score-at'],
+  'weather': ['slot-trip-dialer-at', 'slot-weather-at', 'slot-insights-at', 'slot-gearpack-at', 'slot-score-at'],
   // User request: on the gear step, the Hydration widget joins GearPack in
   // the Focus area — water capacity is important while packing.
   'gear': ['slot-trip-dialer-at', 'slot-gearpack-at', 'slot-hydration-at'],
@@ -8261,16 +8261,17 @@ var AT_STEP_SECONDARY_SLOTS = {
   // any more: `ontrail` / `trail` keep it in Focus, and listing a slot in both
   // tables is what the invariant below forbids.
   'weather': [
-    'slot-weather-timeline-at',
-    'slot-gearpack-at', 'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
-    'slot-pitch-at', 'slot-hydration-at', 'slot-elevation-at', 'slot-map-at',
-    'slot-trip-route-at', 'slot-water-radar-at', 'slot-briefing-notes-at'
+    'slot-trip-route-at', 'slot-map-at', 'slot-elevation-at', 'slot-weather-timeline-at',
+    'slot-hydration-at', 'slot-water-radar-at', 'slot-celestial-outlook-at',
+    'slot-lunar-at', 'slot-celestial-at', 'slot-mission-tips-at',
+    'slot-pitch-at', 'slot-briefing-notes-at'
   ],
   'gear': [
-    'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
-    'slot-pitch-at', 'slot-elevation-at', 'slot-mission-tips-at', 'slot-map-at',
-    'slot-lunar-at', 'slot-celestial-at',
-    'slot-trip-route-at', 'slot-water-radar-at', 'slot-briefing-notes-at'
+    'slot-trip-route-at', 'slot-map-at', 'slot-elevation-at', 'slot-weather-at',
+    'slot-weather-timeline-at', 'slot-insights-at', 'slot-score-at',
+    'slot-water-radar-at', 'slot-celestial-outlook-at', 'slot-lunar-at',
+    'slot-celestial-at', 'slot-mission-tips-at', 'slot-pitch-at',
+    'slot-briefing-notes-at'
   ],
   'start': [
     'slot-gearpack-at', 'slot-weather-at', 'slot-weather-timeline-at', 'slot-insights-at', 'slot-celestial-at',

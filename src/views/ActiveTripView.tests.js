@@ -4292,10 +4292,9 @@ tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus 
     'real WidgetRegistry loaded with mountProfile');
 
   // Pre-deploy (weather confirmed or not) always resolves to the Brief
-  // step — Gear is a tool, not an auto-advanced roadmap step, so the
-  // GearPack slot lives in the SECONDARY grid on the weather step (the
-  // canonical gear-step Focus layout only applies when the user clicks the
-  // gear chip). The widget still mounts into slot-gearpack-at with AT props.
+  // step — Gear Pack is a primary pre-trip action, so the GearPack slot
+  // lives in the Focus grid on the weather step. The widget still mounts
+  // into slot-gearpack-at with AT props.
   sb.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' }));
   sb.window.localStorage.setItem('td_shell_designer_draft',
@@ -4303,10 +4302,10 @@ tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus 
   sb.window.tdTripConfirmState = { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' };
   // Mirror the mount block: layout first, then the profile mount.
   sb.window.atApplyStepWidgetLayout(canvas);
-  tester.assert(focusGrid._children.map(function (s) { return s.id; }).indexOf('slot-gearpack-at') === -1,
-    'weather step (pre-deploy): GearPack slot stays OUT of the Focus grid');
-  tester.assert(secGrid._children.map(function (s) { return s.id; }).indexOf('slot-gearpack-at') !== -1,
-    'weather step (pre-deploy): GearPack slot sits in the secondary grid before mount');
+  tester.assert(focusGrid._children.map(function (s) { return s.id; }).indexOf('slot-gearpack-at') !== -1,
+    'weather step (pre-deploy): GearPack slot sits in the Focus grid');
+  tester.assert(secGrid._children.map(function (s) { return s.id; }).indexOf('slot-gearpack-at') === -1,
+    'weather step (pre-deploy): GearPack slot stays OUT of the secondary grid before mount');
   sb.window.WidgetRegistry.setProfile('at-pre-deploy', ['ActiveTripFull', 'GearPack', 'Insights', 'Score', 'Pitch', 'Journal', 'Forecast', 'HydrationTracker']);
   sb.window.WidgetRegistry.mountProfile(canvas, 'at-pre-deploy', { showConfirm: true, compact: true });
   tester.assert(gearMountCalls.length === 1 && gearMountCalls[0].id === 'slot-gearpack-at'
@@ -4314,8 +4313,8 @@ tester.group('Group 14-C — real WidgetRegistry mounts GearPack into the Focus 
     'registry dispatches GearPack mount into slot-gearpack-at with AT props');
   tester.assert(slotById['slot-gearpack-at'].innerHTML.indexOf('gear-pack-rendered') !== -1,
     'GearPack content mounted inside the slot (focus grid shows the widget)');
-  tester.assert(secGrid._children.map(function (s) { return s.id; }).indexOf('slot-gearpack-at') !== -1,
-    'GearPack slot stays in the secondary grid after mounting');
+  tester.assert(focusGrid._children.map(function (s) { return s.id; }).indexOf('slot-gearpack-at') !== -1,
+    'GearPack slot stays in the Focus grid after mounting');
 });
 
 tester.group('Group 14-B — canvas-head nav badges wire shellMode (← Dashboard)', function () {
@@ -11918,14 +11917,15 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   const gearFocusIds = focusGrid._children.map(function (s) { return s.id; });
   tester.assert(gearFocusIds.indexOf('slot-trip-dialer-at') === 0,
     'weather step (wx confirmed): Trip Prep leads the Focus grid');
-  tester.assert(gearFocusIds.indexOf('slot-gearpack-at') === -1
+  tester.assert(gearFocusIds.indexOf('slot-gearpack-at') !== -1
     && gearFocusIds.indexOf('slot-hydration-at') === -1
     && gearFocusIds.indexOf('slot-insights-at') !== -1
     && gearFocusIds.indexOf('slot-score-at') !== -1,
-    'weather step (wx confirmed): Insights/Score stay in Focus, GearPack/Hydration stay in secondary');
-  tester.assert(secGrid._children.some(function (s) { return s.id === 'slot-gearpack-at'; })
-    && secGrid._children.some(function (s) { return s.id === 'slot-hydration-at'; }),
-    'weather step (wx confirmed): GearPack/Hydration demoted to Everything Else');
+    'weather step (wx confirmed): Insights/Score/GearPack stay in Focus, Hydration stays in secondary');
+  tester.assert(!secGrid._children.some(function (s) { return s.id === 'slot-gearpack-at'; }),
+    'weather step (wx confirmed): GearPack no longer demoted to Everything Else');
+  tester.assert(secGrid._children.some(function (s) { return s.id === 'slot-hydration-at'; }),
+    'weather step (wx confirmed): Hydration demoted to Everything Else');
 
   // Confirmed + packed: still the Brief step — the retired depart (start)
   // layout never applies in the three-phase resolver (start mapped to
@@ -11934,8 +11934,8 @@ tester.group('Group 33-C — atApplyStepWidgetLayout splits Focus at the gear st
   sandbox.window.atApplyStepWidgetLayout(canvas);
   const focusIds = focusGrid._children.map(function (s) { return s.id; });
   tester.assert(focusIds.indexOf('slot-pitch-at') === -1
-    && focusIds.indexOf('slot-gearpack-at') === -1 && focusIds.indexOf('slot-hydration-at') === -1,
-    'confirmed + packed pre-deploy: no depart/gear Focus layout (stays on the Brief step)');
+    && focusIds.indexOf('slot-gearpack-at') !== -1 && focusIds.indexOf('slot-hydration-at') === -1,
+    'confirmed + packed pre-deploy: stays on the Brief step (GearPack in Focus, Hydration in secondary)');
   tester.assert(focusIds.indexOf('slot-trip-dialer-at') === 0,
     'confirmed + packed pre-deploy: Trip Prep leads the Focus grid');
   // User request: the 3rd (depart) step puts the ActiveTrip widget FIRST in
@@ -12310,8 +12310,9 @@ tester.group('Group 33-E — every Focus slot of a step stays in the Focus grid'
   //    demotion: the Gear Pack card is an Everything-Else card — collapsed to
   //    its one-line summary, and NOT left sitting in Focus. Its template home
   //    IS the Focus grid, so only this pass can put it there or keep it out,
-  //    which is what made the ambiguous table entry user-visible.
-  ['weather', 'ontrail'].forEach(function (step) {
+  //    which is what made the ambiguous table entry user-visible. (weather keeps
+  //    Gear Pack in Focus as a primary pre-trip action.)
+  ['ontrail'].forEach(function (step) {
     sb.window.atApplyStepWidgetLayout(canvas, step);
     tester.assert(focusIds().indexOf('slot-gearpack-at') === -1,
       step + ': the Gear Pack card is NOT in the Focus grid (got ' + focusIds().join(', ') + ')');
@@ -12728,9 +12729,9 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
     'conditions step: Trip Insights stays in Focus');
   tester.assert(secIds().indexOf('slot-hydration-at') !== -1,
     'conditions step: Hydration widget under Everything Else');
-  tester.assert(wf.indexOf('slot-gearpack-at') === -1 && wf.indexOf('slot-pitch-at') === -1,
-    'weather step: gear/pitch demoted to Everything Else');
-  tester.assert(secIds().indexOf('slot-gearpack-at') !== -1, 'weather step: GearPack in secondary');
+  tester.assert(wf.indexOf('slot-gearpack-at') !== -1 && wf.indexOf('slot-pitch-at') === -1,
+    'weather step: GearPack in Focus, pitch demoted to Everything Else');
+  tester.assert(secIds().indexOf('slot-gearpack-at') === -1, 'weather step: GearPack not in secondary');
 
   // GEAR chip click: opens the Gear Pack side panel (the tool surface).
   // The Focus layout stays on the Brief step — gear is never a roadmap
@@ -12740,10 +12741,10 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   tester.assert(shownPanels[shownPanels.length - 1] === 'gear-checklist',
     'gear click opens the Gear Pack right panel (weight + category + legend)');
   var gf = focusIds();
-  tester.assert(gf.indexOf('slot-gearpack-at') === -1 && gf.indexOf('slot-hydration-at') === -1,
-    'gear click: GearPack/Hydration stay in secondary (no gear Focus layout in three-phase)');
-  tester.assert(secIds().indexOf('slot-gearpack-at') !== -1,
-    'gear click: GearPack stays in the secondary grid');
+  tester.assert(gf.indexOf('slot-gearpack-at') !== -1 && gf.indexOf('slot-hydration-at') === -1,
+    'gear click: GearPack stays in Focus, Hydration in secondary (no gear Focus layout in three-phase)');
+  tester.assert(secIds().indexOf('slot-gearpack-at') === -1,
+    'gear click: GearPack not in the secondary grid');
 
   // TRAIL step: the Journal canvas widget is hidden — it only shows once
   // the trip is FINISHED (Summary step). The journal stays a tool (hero
@@ -12849,9 +12850,9 @@ tester.group('Group 33-C2 — stepper clicks open the panel AND re-layout the Fo
   tester.assert(sandbox.tdStepFocusOverride === null || sandbox.window.tdStepFocusOverride === null,
     'globalConfirmWeather clears the session step override');
   var wf2 = focusIds();
-  tester.assert(wf2.indexOf('slot-gearpack-at') === -1 && wf2.indexOf('slot-hydration-at') === -1
+  tester.assert(wf2.indexOf('slot-gearpack-at') !== -1 && wf2.indexOf('slot-hydration-at') === -1
     && wf2.indexOf('slot-weather-at') !== -1,
-    'after weather confirm: Brief layout stays (GearPack/Hydration stay in secondary, weather stays in Focus)');
+    'after weather confirm: Brief layout stays (GearPack in Focus, Hydration in secondary, weather stays in Focus)');
   tester.assert(panelLog[panelLog.length - 1] !== 'gear-checklist',
     'weather confirm does NOT open the gear-checklist panel (gear is a tool)');
   tester.assertEq(selectedRailTab(), 'briefing',
