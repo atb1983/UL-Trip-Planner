@@ -849,6 +849,39 @@ export function adoptTrip(fromKey, toKey) {
   return true;
 }
 
+/**
+ * Carry a trip's work across a change of its IDENTITY.
+ *
+ * `mealTripKey` identifies a draft with no id by where and when it goes —
+ * origin, destination, start — so EDITING A TRIP'S START TIME renamed the trip
+ * and left every pick under the old name (user report 2026-12-03: "if we change
+ * the time of start (we edit a trip) the meals disappear!"). The identity is
+ * derived from the draft, so the only write that knows BOTH names is the one
+ * that changes it; this is that seam, and the panel, the card and the pack then
+ * read one bucket again without knowing a rename happened.
+ *
+ * It moves rather than copies (`adoptTrip`: no empty source, no occupied target,
+ * never the simulator's bucket), and it only carries when the PLACE is
+ * unchanged — origin and destination the same. A trip that now goes somewhere
+ * else is a different trip, and its predecessor's picks stay its own.
+ *
+ * @returns {boolean} whether anything moved
+ */
+export function carryTripIdentity(prevDraft, nextDraft) {
+  var prev = prevDraft && typeof prevDraft === 'object' ? prevDraft : null;
+  var next = nextDraft && typeof nextDraft === 'object' ? nextDraft : null;
+  if (!prev || !next) return false;
+  var from = mealTripKey(prev);
+  var to = mealTripKey(next);
+  if (!from || !to || from === to) return false;
+  if (from === DASHBOARD_TRIP_KEY || to === DASHBOARD_TRIP_KEY) return false;
+  var place = function (k) {
+    return String(k || '').replace(/^fp:/, '').split('|').slice(0, 2).join('|');
+  };
+  if (place(from) !== place(to)) return false;
+  return adoptTrip(from, to);
+}
+
 /** What this trip is bringing: `{ [mealId]: count }`. Never null. */
 export function getSelection(tripKey) {
   var state = readState();
