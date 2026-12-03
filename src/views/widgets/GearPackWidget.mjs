@@ -2296,6 +2296,7 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       if (!offerOutside && !owned[drawKey] && !drawnIndex[drawKey]) continue;
       seenRow[drawKey] = true;
       names.push(drawName);
+      var inCloset = !!owned[drawKey];
       ghostMeta[drawName] = {
         category: row.cat,
         weight: row.wt,
@@ -2307,11 +2308,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
         // reader owns, which is its pick for the trip, not an alternative it
         // merely offered. Reading the catalogue's flag there labelled the row
         // "Optional" while the pack carried it as the answer.
-        tier: (owned[drawKey] || drawnIndex[drawKey]) ? 'recommended' : row.tier,
-        // A row the pack already draws needs no placeholder: the ghost map means
-        // "packed and not in the closet", and writing one for a drawn row is how
-        // the twin appeared.
-        owned: !!(owned[drawKey] || drawnIndex[drawKey])
+        tier: (inCloset || drawnIndex[drawKey]) ? 'recommended' : row.tier,
+        // Owned in the closet means no NOT-IN-CLOSET placeholder. A drawn
+        // non-closet row (including an existing ghost) should still be treated
+        // as not in closet so autofill does not convert it into a fake owned row.
+        owned: inCloset
       };
     }
     if (!names.length) return null;
