@@ -178,12 +178,45 @@ test('the parts are fractions of the row, never the whole row', () => {
   assert.deepEqual(onTrailPartAmounts(0), [], 'a row without a stated volume offers none');
 });
 
-test('a finished row is pressed and stops offering parts', () => {
+test('a finished row stays pressable and still offers its parts', () => {
+  // User request 2026-12-03: "allow me to add or log water". A finished carry
+  // is not a closed door — one more quarter on the trail is real, and the parts
+  // are the only way to log it from here.
   const html = onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {},
     { progress: { 'Water Carry 0.4L': 0.4 } });
   assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="true"/.test(html),
     'the amounts add up to the row, so the row reads as done');
-  assert.ok(html.indexOf('data-htot-part=') === -1, 'and there is nothing left to part-log');
+  assert.ok(/data-htot-part="Water Carry 0\.4L"/.test(html),
+    'and it still offers one more part');
+});
+
+test('a bottle drunk past its carry states the figure it really drank', () => {
+  // Over the plan is a fact, not an error: a second bottle from a fountain is
+  // what a day does, so the row states `0.6 / 0.4 L` rather than capping the
+  // figure back to the plan (user request 2026-12-03).
+  const html = onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {},
+    { progress: { 'Water Carry 0.4L': 0.6 } });
+  assert.ok(/class="htot-prog htot-prog--over"[^>]*>0\.6 \/ 0\.4 L</.test(html),
+    'the row states what went past its plan, in the over accent');
+  assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="true"/.test(html),
+    'and the row is still done');
+});
+
+test('another day of the trip says what it can and cannot do', () => {
+  // The strip switches the DAY's plan (user request 2026-12-03: "it should
+  // support multiday"), while parts stay today's — so the dialog says which is
+  // which instead of hiding the day's controls without a word.
+  const days = [
+    { iso: '2026-12-03', label: 'Thu, Dec 3', today: true, selected: false },
+    { iso: '2026-12-04', label: 'Fri, Dec 4', today: false, selected: true },
+  ];
+  const html = onTrailBodyHtml(ITEMS, {}, { days: days, parts: false, dayLabel: 'Fri, Dec 4' });
+  assert.ok(/class="htot-day-note"/.test(html), 'the other day carries a note');
+  assert.ok(html.indexOf('logged for Today') !== -1, 'and it says which day the parts belong to');
+  assert.ok(html.indexOf('data-htot-part=') === -1, 'no part door on a day without a log');
+  assert.ok(html.indexOf('data-htot-supply=') === -1, 'and no supply presses either');
+  assert.equal(onTrailBodyHtml(ITEMS, {}, { days: days, parts: true }).indexOf('htot-day-note'), -1,
+    'today never shows the note');
 });
 
 test('progress counts only the entries this row owns', () => {
@@ -250,7 +283,10 @@ test('a row that states a count is taken one unit at a time', () => {
   const done = onTrailBodyHtml([row], {}, { units: { 'Electrolyte Tabs x4': 4 } });
   assert.ok(/data-htot-log="Electrolyte Tabs x4"[^>]*aria-pressed="true"/.test(done),
     'four of four is the whole row');
-  assert.equal(done.indexOf('data-htot-part='), -1, 'and there is nothing left to take');
+  assert.ok(/data-htot-part="Electrolyte Tabs x4"/.test(done),
+    'and a fifth tab is still a press away (user request 2026-12-03)');
+  assert.deepEqual(onTrailUnitAmounts(1), [1],
+    'a single serving is one unit, so a second one can be logged');
 
   const plain = onTrailBodyHtml([{ name: 'Electrolyte Tabs', category: 'electrolytes' }], {});
   assert.equal(plain.indexOf('data-htot-part='), -1, 'a row without a count keeps the plain press');
@@ -414,7 +450,8 @@ test('a meal picked twice is TWO units of one row, not a press that swallows bot
   // serving can be logged on its own and the row states how far it has got.
   assert.equal(onTrailRowUnits({ name: 'Trail mix', qty: 2 }), 2);
   assert.equal(onTrailRowUnits({ name: 'Electrolyte Tabs x4' }), 4, 'a stated count still counts');
-  assert.equal(onTrailRowUnits({ name: 'Oats & nuts', qty: 1 }), 0, 'one serving has nothing to divide');
+  assert.equal(onTrailRowUnits({ name: 'Oats & nuts', qty: 1 }), 1,
+    'one serving is one unit — a second serving is a second press');
   assert.equal(onTrailRowUnits({ name: 'Water Carry 0.4L', qty: 1 }), 0,
     'a water row is measured in litres, not units');
 
@@ -432,7 +469,19 @@ test('a meal picked twice is TWO units of one row, not a press that swallows bot
   const done = onTrailBodyHtml(items, {}, { units: { 'Trail mix & jerky': 2 } });
   assert.ok(/data-htot-log="Trail mix &amp; jerky"[^>]*aria-pressed="true"/.test(done),
     'both servings logged completes the row');
-  assert.equal(done.indexOf('data-htot-part='), -1, 'and a complete row offers no part');
+  assert.ok(/data-htot-part="Trail mix &amp; jerky"/.test(done),
+    'and a third serving is still a press away (user request 2026-12-03)');
+
+  // A single-serving pick is one unit too, so a second serving can be logged.
+  const single = onTrailBodyHtml(
+    [{ name: 'Oats & nuts', category: 'meals', isMeal: true, qty: 1 }], {},
+    { openPart: 'Oats & nuts', units: { 'Oats & nuts': 1 } });
+  assert.ok(/data-htot-units="1"/.test(single), 'one serving offers its unit');
+  const over = onTrailBodyHtml(
+    [{ name: 'Oats & nuts', category: 'meals', isMeal: true, qty: 1 }], {},
+    { units: { 'Oats & nuts': 2 } });
+  assert.ok(/class="htot-prog htot-prog--over"[^>]*>2 \/ 1</.test(over),
+    'and a second helping states 2 / 1 in the over accent');
 
   // A counted row's log entries carry NO kind (the store keeps only water/food),
   // so they are matched by the row they name and the units they state.
