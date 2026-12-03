@@ -28130,6 +28130,62 @@ tester.group('The meals check settles on the confirmation the screen reads', fun
   }
 });
 
+// THE LOG'S "CHECK IN" IS THE CARD'S CHECK-IN (user report 2026-12-03: it
+// "should work, not just scroll to the route widget. it should do the same as if
+// we tap" the route card's button). The recorder resolved the stop against
+// `draft.waypoints`, which a trip created from a SAVED ROUTE never carries — it
+// persists `routeId` and the card resolves the geometry at render time — so the
+// press found no stops and silently fell back to scrolling.
+tester.group('The log\u2019s Check in records what the route card records', function () {
+  const sandbox = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const win = sandbox.window;
+  const prev = {
+    draft: sandbox.atReadRawTripDraft,
+    helpers: win.RouteUiHelpers,
+    wc: win.WaypointCheckins,
+    toast: win.globalShowToast,
+  };
+  const calls = [];
+  try {
+    // A trip created from a saved route: routeId only, no inline waypoints.
+    sandbox.atReadRawTripDraft = function () { return { routeId: 'r1', roundTrip: false }; };
+    win.RouteUiHelpers = {
+      readActiveRouteWaypoints: function () { return [{ lat: 38.9838, lon: -3.9307 }]; },
+      activeRouteKey: function () { return 'r1'; }
+    };
+    win.WaypointCheckins = {
+      tripStartMs: function () { return 1700000000000; },
+      checkIn: function (ls, draft, opts) {
+        calls.push(opts);
+        return { ok: true, skipped: false, wpId: 'wp0', routeKey: opts.routeKey };
+      }
+    };
+    win.globalShowToast = function () {};
+
+    const recorded = sandbox.atTimelineRecordCheckIn('38.9838, -3.9307', function () {});
+    tester.assert(recorded === true, 'the row records the check-in instead of only scrolling');
+    tester.assert(calls.length === 1 && calls[0].index === 0,
+      'at the departure stop the drawn coordinate names (got ' + JSON.stringify(calls.length ? calls[0].index : null) + ')');
+    tester.assert(calls.length === 1 && calls[0].routeKey === 'r1' && calls[0].since === 1700000000000,
+      'in the route bucket and under THIS trip\u2019s start, exactly as the card writes it (got '
+        + JSON.stringify(calls.length ? { routeKey: calls[0].routeKey, since: calls[0].since } : null) + ')');
+    tester.assert(calls.length === 1 && Array.isArray(calls[0].waypoints) && calls[0].waypoints.length === 1,
+      'with the route the card paints, not the draft\u2019s absent waypoints');
+
+    // …and a place the route no longer holds still refuses, so the caller's own
+    // scroll fallback stays the honest answer for an unrecordable press.
+    calls.length = 0;
+    tester.assert(sandbox.atTimelineRecordCheckIn('Nowhere Ridge', function () {}) === false
+      && calls.length === 0,
+      'a place no waypoint names records nothing and hands the press back to the fallback');
+  } finally {
+    sandbox.atReadRawTripDraft = prev.draft;
+    if (prev.helpers === undefined) delete win.RouteUiHelpers; else win.RouteUiHelpers = prev.helpers;
+    if (prev.wc === undefined) delete win.WaypointCheckins; else win.WaypointCheckins = prev.wc;
+    if (prev.toast === undefined) delete win.globalShowToast; else win.globalShowToast = prev.toast;
+  }
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
