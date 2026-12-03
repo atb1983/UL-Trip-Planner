@@ -1694,5 +1694,48 @@ const tester = new SimpleTester();
   // mode. The stops are the USER'S now: they tag the waypoints they can
   // restock at, and the hydration planner reads those tags as its leg
   // boundaries, so this row is the input to the plan, not a decoration.
+  // A TRIP THAT WAS STARTED EARLY STATES ITS PROGRESS AT ONCE (user report
+  // 2026-12-03: "we are missing the progress bar when we just start the trip.
+  // only shows when we resume the trip"). The bar was hidden while the clock had
+  // not reached the PLANNED start, so a step-off before that instant drew no
+  // progress at all until the next mount — and a resume "fixed" it only because
+  // the forecast window is often unavailable then.
+  await tester.group('2f-c. A trip started early draws its progress immediately', (t) => {
+    const g = checkinGlobals(null);
+    const nowMs = Date.now();
+    const live = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active',
+      atTripWindowEndInfo: () => ({ plannedStartMs: nowMs + 3600000, plannedEndMs: nowMs + 7200000 })
+    });
+    const liveSlot = createMockElement('div');
+    liveSlot.setAttribute('data-widget-state', 'expanded');
+    live.sandbox.mountTripRouteWidget(liveSlot, { routeData: ROUTE_DATA });
+    const html = liveSlot.innerHTML;
+    t.assert(/class="tr-progress"/.test(html),
+      'a LIVE trip draws its progress bar even though its planned start is still ahead');
+    t.assert(/tr-progress-pct">0%/.test(html),
+      'at the stop share it actually holds (0%), not a clock that has not begun (got '
+        + ((html.match(/tr-progress-pct">([^<]*)</) || [])[1] || 'nothing') + ')');
+    t.assert(!/of the trip window/.test(html),
+      'and it never claims a trip-window share for a window that has not opened');
+
+    // …and a trip that has NOT started still withholds it, for the same window.
+    const pre = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: checkinGlobals(null).localStorage,
+      WaypointCheckins: checkinGlobals(null).WaypointCheckins,
+      atDeriveTripState: () => 'pre-deploy',
+      atTripWindowEndInfo: () => ({ plannedStartMs: nowMs + 3600000, plannedEndMs: nowMs + 7200000 })
+    });
+    const preSlot = createMockElement('div');
+    preSlot.setAttribute('data-widget-state', 'expanded');
+    pre.sandbox.mountTripRouteWidget(preSlot, { routeData: ROUTE_DATA });
+    t.assert(preSlot.innerHTML.indexOf('class="tr-progress"') === -1,
+      'a pre-departure trip keeps the bar hidden, so the fix is not "always draw it"');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();
