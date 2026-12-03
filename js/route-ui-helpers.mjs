@@ -2873,21 +2873,39 @@ export function routeStopRows(opts) {
     }
     var footHtml = '';
     if (stateTxt || (!doneMark) || (doneMark && lastDoneIdx === i)) {
-      footHtml = '<div class="trf-wp-foot">'
-        + (stateTxt ? '<span class="trf-wp-state">' + escFn(stateTxt) + '</span>' : '<span class="trf-wp-state" aria-hidden="true"></span>')
+      // THE FOOT, REBUILT 2026-12-03: a STATUS chip (a dot and the word —
+      // what this stop IS to the walk) and ONE action at the end. It used to be
+      // a bare 10px word squeezed beside a 32px pill whose 44px hit area was
+      // faked with an inset pseudo-element, so the row looked like two competing
+      // labels. The chip carries the tone, the action is a real 44px target,
+      // and a locked stop says it is locked instead of merely looking dead.
+      var footTone = doneMark ? 'done' : (i === hostIdx ? 'now' : 'ahead');
+      var footStateHtml = stateTxt
+        ? escFn(stateTxt)
+        : '<span class="trf-wp-state-wait">'
+          + escFn(t('widget.tripRoute.stateAhead', 'Ahead')) + '</span>';
+      footHtml = '<div class="trf-wp-foot" data-trf-wp-tone="' + footTone + '">'
+        + '<span class="trf-wp-state">'
+          + '<span class="trf-wp-dot" aria-hidden="true"></span>'
+          + footStateHtml
+        + '</span>'
         + (doneMark && lastDoneIdx === i
           ? '<button type="button" class="trf-wp-undo" data-trf-wp-undo="' + i + '"'
             + ' aria-label="' + escFn(t('widget.tripRoute.undoCheckInAria', 'Undo the last check-in \u00b7 {name}')
               .replace('{name}', wpLabel)) + '"'
             + ' title="' + escFn(t('widget.tripRoute.undoCheckInHint', 'Undo the last check-in \u2014 earlier stops stay recorded')) + '">'
+            + '<span class="trf-wp-undo-ico" aria-hidden="true">\u21ba</span>'
             + escFn(t('widget.tripRoute.undoCheckIn', 'Undo')) + '</button>'
-          : '')
-        + (doneMark ? '' : '<button type="button" class="trf-wp-checkin'
-            + (allPrevDone ? '' : ' trf-wp-checkin--locked') + '" data-trf-wp-idx="' + i
-            + '"' + (allPrevDone ? '' : ' disabled aria-disabled="true" title="' + escFn(lockHint) + '"')
-            + ' aria-label="' + escFn(checkInAriaFull) + '">'
-            + escFn(rowCheckInText) + '</button>')
-      + '</div>';
+          : (doneMark ? ''
+            : '<button type="button" class="trf-wp-checkin'
+              + (allPrevDone ? '' : ' trf-wp-checkin--locked') + '" data-trf-wp-idx="' + i
+              + '"' + (allPrevDone ? '' : ' disabled aria-disabled="true" title="' + escFn(lockHint) + '"')
+              + ' aria-label="' + escFn(checkInAriaFull) + '">'
+              + (allPrevDone ? '' : '<span class="trf-wp-lock" aria-hidden="true">\uD83D\uDD12</span>')
+              + escFn(rowCheckInText)
+              + (allPrevDone ? '<span class="trf-wp-checkin-ico" aria-hidden="true">\u2713</span>' : '')
+              + '</button>'))
+        + '</div>';
     }
     rows += '<div class="' + cls + '" role="listitem">'
       + '<span class="trf-wp-idx" aria-hidden="true">' + (i + 1) + '</span>'

@@ -173,22 +173,37 @@
     // "Estás aquí" and the green Registrar block were squeezing onto the meta
     // line, pushing both out of the row's reading order). Full-bleed basis so
     // it wraps under the meta no matter how short the stop's numbers are.
-    + '.trf-wp-foot{flex:1 1 100%;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:1px;min-width:0}'
-    + '.trf-wp-state{font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;white-space:nowrap;line-height:1.2}'
-    + '.trf-wp--done .trf-wp-state{color:var(--success,#10b981)}'
-    + '.trf-wp--current .trf-wp-state{color:var(--accent,#06b6d4)}'
-    // Check-in — the same write the Active Trip route tab performs, offered on
-    // every stop that has not been checked in yet (user request: check in from
-    // this panel too). 44px floor on the hit box, 28px visual pill.
-    // 44px hit area, filled face (user report 2026-11-27): the log action is the
-    // row's one filled control, so it no longer needs a border plus uppercase to
-    // be found — and sentence case keeps it from shouting at "Estás aquí".
-    // Compact face, 44px hit: the filled green block dominated the row it
-    // belongs to (user report 2026-11-29). The face is a 32px pill; the
-    // ::after carries the target, so the a11y floor is unchanged.
-    + '.trf-wp-checkin{justify-self:end;align-self:center;min-height:32px;padding:0 12px;position:relative;display:inline-flex;align-items:center;gap:4px;border:0;border-radius:7px;background:rgba(16,185,129,0.18);color:#a7f3d0;font-family:inherit;font-size:10px;font-weight:800;letter-spacing:0.1px;text-transform:none;cursor:pointer;margin-left:auto}'
-    + '.trf-wp-checkin::after{content:"";position:absolute;inset:-6px}'
-    + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.28);color:#d1fae5}'
+    // THE FOOT (rebuilt 2026-12-03): one line — a STATUS chip that says what
+    // this stop IS to the walk, and ONE action at the far end. The chip is a
+    // pill with a dot (so the state reads at a glance instead of as a caption),
+    // the action is a real 44px target (the old face was 32px with an inset
+    // pseudo-element standing in for the floor), and the tone is carried by a
+    // data attribute instead of three separate overrides.
+    + '.trf-wp-foot{flex:1 1 100%;display:flex;align-items:center;gap:8px;margin-top:4px;min-width:0}'
+    + '.trf-wp-state{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:2px 10px 2px 8px;border-radius:999px;border:1px solid rgba(148,163,184,0.22);background:rgba(255,255,255,0.04);font:800 10px/1.2 Inter,system-ui,sans-serif;color:var(--text-secondary,#94a3b8);white-space:nowrap;letter-spacing:0.1px}'
+    + '.trf-wp-dot{flex:0 0 auto;width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgba(148,163,184,0.12)}'
+    + '.trf-wp-state-wait{font-weight:700;opacity:0.8}'
+    + '.trf-wp-foot[data-trf-wp-tone="now"] .trf-wp-state{border-color:rgba(6,182,212,0.45);background:rgba(6,182,212,0.14);color:#a5f3fc}'
+    + '.trf-wp-foot[data-trf-wp-tone="now"] .trf-wp-dot{background:#22d3ee;box-shadow:0 0 0 3px rgba(6,182,212,0.2);animation:trf-wp-pulse 2.4s ease-in-out infinite}'
+    + '.trf-wp-foot[data-trf-wp-tone="done"] .trf-wp-state{border-color:rgba(16,185,129,0.4);background:rgba(16,185,129,0.12);color:#a7f3d0}'
+    + '.trf-wp-foot[data-trf-wp-tone="done"] .trf-wp-dot{background:#34d399;box-shadow:0 0 0 3px rgba(16,185,129,0.18)}'
+    + '@keyframes trf-wp-pulse{0%,100%{box-shadow:0 0 0 3px rgba(6,182,212,0.2)}50%{box-shadow:0 0 0 5px rgba(6,182,212,0.06)}}'
+    + '@media (prefers-reduced-motion:reduce){.trf-wp-dot{animation:none!important}}'
+    // The one filled control of a row: a 44px pill, so the target is the face
+    // itself and no invisible inset has to stand in for it.
+    + '.trf-wp-checkin{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;margin-left:auto;border:1px solid rgba(16,185,129,0.5);border-radius:999px;background:rgba(16,185,129,0.18);color:#d1fae5;font-family:inherit;font-size:11px;font-weight:850;letter-spacing:0.1px;text-transform:none;cursor:pointer}'
+    + '.trf-wp-checkin-ico{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:rgba(16,185,129,0.3);font-size:9px;font-weight:900;color:#d1fae5}'
+    + '.trf-wp-checkin:hover{background:rgba(16,185,129,0.3);border-color:rgba(16,185,129,0.75)}'
+    + '.trf-wp-checkin:focus-visible,.trf-wp-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    // A locked stop is still the same pill, dashed and quiet, with its lock
+    // glyph: the row states that the press exists and is not available yet.
+    + '.trf-wp-checkin--locked{border-style:dashed;border-color:rgba(148,163,184,0.35);background:rgba(148,163,184,0.08);color:var(--text-tertiary,#64748b);cursor:not-allowed}'
+    + '.trf-wp-checkin--locked:hover{background:rgba(148,163,184,0.08);border-color:rgba(148,163,184,0.35)}'
+    + '.trf-wp-lock{font-size:9px;opacity:0.8}'
+    // The undo is the same shape, quieter: it takes back, it does not act.
+    + '.trf-wp-undo{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 13px;margin-left:auto;border:1px solid rgba(148,163,184,0.3);border-radius:999px;background:transparent;color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer}'
+    + '.trf-wp-undo:hover{background:rgba(255,255,255,0.06);border-color:rgba(148,163,184,0.5);color:var(--text-primary,#f8fafc)}'
+    + '.trf-wp-undo-ico{font-size:10px;line-height:1}'
     // The nearby-place row under a stop (user request 2026-11-27): what the
     // place IS, its name, how far it sits, and the two doors it needs. Sits
     // inside the stop's own body, so it reads as that stop's detail, not as a

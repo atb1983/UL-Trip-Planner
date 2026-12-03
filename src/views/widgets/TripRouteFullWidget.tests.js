@@ -927,6 +927,11 @@ async function runTests() {
       'and each action names the stop it belongs to');
     t.assert(/aria-label="Check in · Canyon View(?: — [^"]*)?"/.test(rows()),
       'the accessible name starts with the visible label (WCAG 2.5.3)');
+    // The foot states WHAT the stop is (a chip with a dot) and offers ONE
+    // action; the tone rides a data attribute, so one rule paints every stop.
+    t.assert(/data-trf-wp-tone="now"/.test(rows()), 'the current stop’s chip is its own tone');
+    t.assert(/class="trf-wp-state"><span class="trf-wp-dot"/.test(rows()),
+      'and the chip carries the dot beside the word');
 
     // Out of order is refused (user request 2026-11-21: "don't allow check in
     // the next check in row if the first one hasn't been checked in") — on the
@@ -1541,17 +1546,31 @@ async function runTests() {
   await tester.group('21. A stop\u2019s state and CTA own their line, under its numbers', (t) => {
     t.assert(/\.trf-wp-foot\{[^}]*flex:1 1 100%/.test(mjsSrc),
       'the foot claims a full line of the wrapping body');
-    t.assert(/\.trf-wp-foot\{[^}]*justify-content:space-between/.test(mjsSrc),
-      'and splits state (left) from the check-in (right)');
+    // REBUILT 2026-12-03: one row, a status CHIP (a dot and the word) and one
+    // 44px action — the old foot was a 10px caption beside a 32px pill whose
+    // hit area was faked with an inset pseudo-element.
+    t.assert(/\.trf-wp-foot\{[^}]*align-items:center/.test(mjsSrc)
+      && /\.trf-wp-foot\{[^}]*gap:8px/.test(mjsSrc),
+      'and lays the state and the action on one row');
+    t.assert(/\.trf-wp-state\{[^}]*border-radius:999px/.test(mjsSrc)
+      && /\.trf-wp-dot\{[^}]*border-radius:50%/.test(mjsSrc),
+      'the state is a chip that carries its own dot');
+    t.assert(/\.trf-wp-foot\[data-trf-wp-tone="now"\] \.trf-wp-state/.test(mjsSrc)
+      && /\.trf-wp-foot\[data-trf-wp-tone="done"\] \.trf-wp-state/.test(mjsSrc),
+      'and the chip takes its tone from the stop, not from three overrides');
+    t.assert(/prefers-reduced-motion:reduce\)\{\.trf-wp-dot\{animation:none/.test(mjsSrc),
+      'the current stop\u2019s pulse respects reduced motion');
     t.assert(/\.trf-pois--in-row\{[^}]*flex:1 1 100%/.test(mjsSrc),
       'the nearby-places block takes the next full line, not the meta\u2019s slack');
     // Concise, not cramped: the filled CTA was a 44px block in a 9px row. It is
     // a 32px face with the 44px target behind it, the same trade the map\u2019s
     // expand control makes.
-    t.assert(/\.trf-wp-checkin\{[^}]*min-height:32px/.test(mjsSrc),
-      'the check-in is a compact face');
-    t.assert(/\.trf-wp-checkin::after\{[^}]*inset:-6px/.test(mjsSrc),
-      'with the 44px hit area behind it');
+    t.assert(/\.trf-wp-checkin\{[^}]*min-height:44px/.test(mjsSrc),
+      'the check-in is a real 44px target');
+    t.assert(mjsSrc.indexOf('.trf-wp-checkin::after') === -1,
+      'and no invisible inset stands in for the floor');
+    t.assert(/\.trf-wp-checkin--locked\{[^}]*cursor:not-allowed/.test(mjsSrc),
+      'a locked stop is dashed and says it cannot be pressed');
     t.assert(/\.trf-pois-row\{[^}]*min-height:36px/.test(mjsSrc)
       && /\.trf-pois-row::after\{[^}]*inset:-4px/.test(mjsSrc),
       'and so is the nearby-place row');
