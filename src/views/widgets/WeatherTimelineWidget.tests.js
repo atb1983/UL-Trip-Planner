@@ -926,6 +926,45 @@ const tester = new SimpleTester();
     // overnight trip that the chip called "Quick Trip · 14h"). The chip row
     // and this timeline share TripSummaryChips.resolveDurationSource, so they
     // can no longer disagree.
+    // THE TIMELINE OF A LIVE TRIP IS THE TRIP'S WINDOW (user report
+    // 2026-12-03: "it is not showing the timeline of the trip window — Trip
+    // window Dec 4 08:00 → Dec 4 10:24"). The quick trip's window came from
+    // the recommendation (08:33 → 10:57) although the trip had started,
+    // while the Apply affordances on those same rows were already hidden by
+    // `_wtTimesLocked()`: a window nobody may edit must not be relocated.
+    {
+      const wdays = [{
+        weekday: 'Sat', dateLabel: 'Aug 22',
+        hourly: Array.from({ length: 24 }, (_, i) => ({ slot: { temp: 20 - i * 0.5, rain: 0, wind: 10 + i } }))
+      }];
+      const mkStarted = (tripState) => runSandbox({
+        localStorage: {
+          getItem: (k) => k === 'td_shell_designer_draft'
+            ? JSON.stringify({ origin: 'Mock City', startDate: '2026-08-22T08:00', durationDays: 0.1 })
+            : null
+        },
+        __tdWeatherService: { getWeatherData: () => ({ days: wdays }) },
+        // The designer's advice, hours off the trip's own window.
+        tdRecommendedStartInfo: () => ({ iso: '2026-08-22T12:00:00' }),
+        atDeriveTripState: () => tripState
+      });
+      const live = mkStarted('active');
+      const resLive = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', live.ctx));
+      t.assert(resLive['1'] && resLive['1'].quickTrip === true, 'still ONE quick-trip day');
+      t.assert(resLive['1'] && resLive['1'].departTime === '08:00',
+        'a LIVE quick trip keeps its own 08:00 window (got '
+          + (resLive['1'] && resLive['1'].departTime) + ')');
+      t.assert(resLive['1'] && resLive['1'].returnTime === '10:24',
+        '...through its own 10:24 return (got '
+          + (resLive['1'] && resLive['1'].returnTime) + ')');
+
+      const planning = mkStarted('pre-deploy');
+      const resPlan = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', planning.ctx));
+      t.assert(resPlan['1'] && resPlan['1'].departTime === '12:00',
+        'a PLANNING trip still takes the recommendation (12:00), so the fix '
+          + 'is not "ignore the advice" (got ' + (resPlan['1'] && resPlan['1'].departTime) + ')');
+    }
+
     const { ctx: ctxQuick } = mkCtx({ durationSource: '' });
     const resQuick = JSON.parse(vm.runInContext('JSON.stringify(_resolveMultiDayData({}))', ctxQuick));
     t.assert(resQuick['1'] && resQuick['1'].quickTrip !== true,
