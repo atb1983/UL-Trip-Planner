@@ -1879,6 +1879,39 @@ const tester = new SimpleTester();
       'the trip-window rule marks it outside the trip (relation ' + (late && late.relation) + ')');
   });
 
+  // A LOCKED WINDOW IS A RECORD, NOT ADVICE (user request 2026-12-03: "fix
+  // locked row copy"). Once the trip has started, its depart / return / camp
+  // rows said "Recommended …" beside an Apply button that `_wtTimesLocked()`
+  // had already hidden — advice the reader can no longer take, printed as the
+  // plan they are walking.
+  await tester.group('9. A started trip names its own depart/return, not advice', (t) => {
+    const hours = [];
+    for (let i = 0; i < 24; i++) hours.push({ h: (i < 10 ? '0' : '') + i, t: 20, r: 0, g: 6, _real: true });
+    const day = {
+      date: 'Quick · Fri', quickTrip: true,
+      dawn: '05:45', dusk: '20:03',
+      departTime: '08:00', returnTime: '10:24', campTime: null,
+      coldest: { temp: '+2°C', time: '05:00' },
+      hottest: { temp: '+7°C', time: '15:00' },
+      hours: hours
+    };
+    const titlesFor = (props) => {
+      const { ctx } = runSandbox(props);
+      const json = 'JSON.stringify(buildEvents(' + JSON.stringify(day) + ').events.map(function (e) { return e.title; }))';
+      return JSON.parse(vm.runInContext(json, ctx));
+    };
+
+    const planning = titlesFor({ atDeriveTripState: () => 'pre-deploy' });
+    t.assert(planning.indexOf('Recommended depart') !== -1 && planning.indexOf('Recommended return') !== -1,
+      'a PLANNING trip still reads "Recommended depart/return" (got ' + planning.join(' | ') + ')');
+
+    const live = titlesFor({ atDeriveTripState: () => 'active' });
+    t.assert(live.indexOf('Depart') !== -1, 'a STARTED trip names its own "Depart" (got ' + live.join(' | ') + ')');
+    t.assert(live.indexOf('Return') !== -1, '...and its own "Return"');
+    t.assert(!live.some(function (x) { return /^Recommended /.test(x); }),
+      'no row calls a locked time "Recommended" (got ' + live.join(' | ') + ')');
+  });
+
   const success = tester.report();
   process.exit(success ? 0 : 1);
 })();
