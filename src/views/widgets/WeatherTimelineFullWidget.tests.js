@@ -464,6 +464,45 @@ const tester = new SimpleTester();
       'inner shift exposes [16,21]: -(lo/24) of the inner width, never blanking (got ' + ((inner && inner.style && inner.style.transform) || 'none') + ')');
   });
 
+  await tester.group('7a. A quick trip opens on ITS day, never on a Today context day', (t) => {
+    // User report 2026-12-03: a window of Dec 4 08:00 -> Dec 4 10:24 opened the
+    // timeline on "Today - Thu, 03/12" with the placeholder 07:00 Depart and
+    // 22:00 Camp rows. The trip day is marked `quickTrip`; it is the only day
+    // that window belongs to, so it is the day the widget opens.
+    const mkHours = (dep, ret) => Array.from({ length: 24 }, (_, h) => ({
+      h: (h < 10 ? '0' : '') + h, t: 15, r: 0, g: 10, depart: h === dep, return: h === ret
+    }));
+    const roster = {
+      0: {
+        date: 'Today \u00b7 Thu, 03/12', dawn: '05:45', dusk: '20:03',
+        departTime: '07:00', campTime: '22:00', returnTime: null,
+        coldest: { temp: '+6\u00b0C', time: '22:00', label: 'Low' },
+        hottest: { temp: '+14\u00b0C', time: '14:00', label: 'Peak' },
+        hours: mkHours(7, 22)
+      },
+      1: {
+        date: 'Quick \u00b7 Fri, 04/12', quickTrip: true, dawn: '05:46', dusk: '20:02',
+        departTime: '08:00', returnTime: '10:24', campTime: null,
+        coldest: { temp: '+5\u00b0C', time: '10:24', label: 'Return' },
+        hottest: { temp: '+11\u00b0C', time: '09:00', label: 'Peak' },
+        hours: mkHours(8, 10)
+      }
+    };
+    const { sandbox } = runSandbox();
+    const slot = createMockElement('div');
+    sandbox.mountWeatherTimelineFull(slot, { multiDayData: roster });
+    const timelineBtn = slot.querySelectorAll('.wtf-view-toggle button')[1];
+    timelineBtn.trigger('click');
+    const view = slot.querySelector('#wtf-view-timeline');
+    t.assert(view && view.innerHTML.includes('data-range-lo="7"'),
+      'the graph is clipped to the TRIP window (depart 08:00 -> lo 7), not today\u2019s (got '
+        + (view ? view.innerHTML.slice(0, 260) : 'no view') + ')');
+    t.assert(view && view.innerHTML.includes('data-range-hi="12"'),
+      'and it closes at the trip\u2019s return (10:24 -> hi 12)');
+    t.assert(view && !view.innerHTML.includes('22:00'),
+      'today\u2019s placeholder 22:00 Camp is nowhere in the opened graph');
+  });
+
   await tester.group('7b. Today: past events hidden (a passed depart is dropped)', (t) => {
     // User request: the event table must not show events in the past, and
     // the depart recommendation must never sit before "now". Build a day

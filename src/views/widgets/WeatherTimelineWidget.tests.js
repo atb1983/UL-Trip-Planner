@@ -456,6 +456,39 @@ const tester = new SimpleTester();
         + ((slot.innerHTML.match(/mp-v">([^<]+)/) || ['', '?'][1])) + ')');
   });
 
+  await tester.group('5d. A future trip\u2019s roster is the TRIP day, not an invented Today', (t) => {
+    // User report 2026-12-03: "if the trip window is Dec 4 08:00 -> Dec 4 10:24
+    // the timeline should be about that day and window, not today's Thu 03/12".
+    // The resolver used to add a synthetic "today" (built from the demo
+    // fixture) beside a future quick trip, so the day every surface defaulted
+    // to was a fabricated forecast carrying placeholder 07:00/22:00 clocks.
+    const store = {
+      'td_shell_designer_draft': JSON.stringify({
+        startDate: '2026-12-04T08:00:00', durationDays: 0.1, origin: 'Ciudad Real, ES'
+      })
+    };
+    const { ctx } = runSandbox({
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+        setItem: () => {},
+        removeItem: () => {}
+      }
+    }, { fixedNow: '2026-12-03T09:00:00' });
+    const data = vm.runInContext('_resolveMultiDayData({})', ctx);
+    const keys = Object.keys(data);
+    t.assert(keys.length === 1 && keys[0] === '1',
+      'the roster is the trip\u2019s own day alone (got ' + keys.join(', ') + ')');
+    t.assert(data['1'] && data['1'].quickTrip === true,
+      'and that day is the quick-trip window');
+    t.assert(data['1'].departTime === '08:00',
+      'Depart states the draft\u2019s own 08:00 (got ' + data['1'].departTime + ')');
+    t.assert(data['1'].returnTime === '10:24',
+      'and the return closes the 2h24 window at 10:24 (got ' + data['1'].returnTime + ')');
+    t.assert(String(data['1'].date).indexOf('Today') === -1,
+      'the day is the trip\u2019s own, not a Today context day (got ' + String(data['1'].date) + ')');
+    t.assert(String(data['1'].date).indexOf('07:00') === -1, 'no placeholder clock leaks into the day');
+  });
+
   // User request: the mini highlights hazard events in the pager just like
   // the full widget's .warn-row amber treatment.
   // User request: the next-events pager moves between days (like the full

@@ -1077,11 +1077,23 @@ import {
     var isDemo = _isDemoMode();
 
     var dayKeys = Object.keys(multiDayData).sort(function (a, b) { return (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0); });
+    // THE TRIP'S OWN DAY FIRST (user report 2026-12-03: a trip window of
+    // Dec 4 08:00 -> Dec 4 10:24 opened on today's graph, with today's weather
+    // and the placeholder plan clocks). A quick trip's day is marked
+    // `quickTrip`; it is the only day that window can belong to. Anything else
+    // still prefers a Today row, then the first day.
     var initialDay = '1';
+    var foundQuick = false;
     for (var di = 0; di < dayKeys.length; di++) {
-      var dk = dayKeys[di];
-      var dd = multiDayData[dk];
-      if (dd && !dd.quickTrip && _isTodayLabel(dd.date)) { initialDay = dk; break; }
+      var qk = dayKeys[di];
+      if (multiDayData[qk] && multiDayData[qk].quickTrip) { initialDay = qk; foundQuick = true; break; }
+    }
+    if (!foundQuick) {
+      for (var dt = 0; dt < dayKeys.length; dt++) {
+        var tdk = dayKeys[dt];
+        var tdd = multiDayData[tdk];
+        if (tdd && !tdd.quickTrip && _isTodayLabel(tdd.date)) { initialDay = tdk; break; }
+      }
     }
     if (initialDay === '1' && !multiDayData['1']) {
       for (var dj = 0; dj < dayKeys.length; dj++) {

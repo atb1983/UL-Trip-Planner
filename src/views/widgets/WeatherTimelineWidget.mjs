@@ -1656,25 +1656,13 @@ function _resolveMultiDayData(props) {
       var qWd = tripStart ? _wtWeekdayShort(tripStart) : 'Today';
       var qDate = tripStart ? _wtDayMonth(tripStart) : null;
       var qDay = quickDay(DEFAULT_MULTI_DAY[4].hours, qWd, qDate);
+      // A FUTURE TRIP'S TIMELINE IS THE TRIP'S (user report 2026-12-03: a
+      // window of Dec 4 08:00 -> Dec 4 10:24 opened on "Today - Thu, 03/12"
+      // with a placeholder 07:00 Depart and 22:00 Camp). A synthetic "today"
+      // built from the demo fixture was a fabricated forecast under a real
+      // date, and it was the day every surface defaulted to. The roster is the
+      // trip; when the trip starts TODAY the quick day already is today.
       var outQ = { 1: qDay };
-      // Quick trip starting in the future (e.g. tomorrow): also expose today so the
-      // timeline can be viewed for today and the trip day can be selected.
-      if (tripStart) {
-        var nowD = new Date();
-        var today0 = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
-        var trip0 = new Date(tripStart.getFullYear(), tripStart.getMonth(), tripStart.getDate());
-        if (trip0.getTime() > today0.getTime()) {
-          var srcT = DEFAULT_MULTI_DAY[1] || DEFAULT_MULTI_DAY[4];
-          outQ[0] = {
-            date: 'Today · ' + _wtWeekdayShort(today0) + ', ' + _wtDayMonth(today0),
-            dawn: srcT.dawn, dusk: srcT.dusk,
-            departTime: srcT.departTime, campTime: null, returnTime: srcT.returnTime || srcT.campTime || null,
-            planEndKind: srcT.planEndKind || null, planNotes: srcT.planNotes || null,
-            planState: srcT.planState || null, plan: srcT.plan || null,
-            coldest: srcT.coldest, hottest: srcT.hottest, hours: srcT.hours
-          };
-        }
-      }
       return outQ;
     }
     var out = {};
@@ -1796,43 +1784,11 @@ function _resolveMultiDayData(props) {
           };
         }
       }
+      // ONE DAY, THE TRIP'S (see synthTripDays above): a future trip's roster is
+      // its own window. Today's forecast beside it opened the timeline on a day
+      // the trip does not touch, and stated the placeholder 07:00/18:00 clocks
+      // as if they were this trip's plan.
       var outQW = { 1: quickDay(tripSeries, tripDay.weekday, tripDay.dateLabel, quickDayAnchors(tripDay)) };
-      if (qStartOffset > 0) {
-        // Include today as a selectable context day.
-        var todayD = wData.days[0] || day0;
-        var todayHourly = Array.isArray(todayD.hourly) ? todayD.hourly : [];
-        var todayHours = [];
-        var tMin = Infinity, tMax = -Infinity, tMinTime = '05:00', tMaxTime = '14:00';
-        for (var ti = 0; ti < todayHourly.length; ti++) {
-          var entToday = todayHourly[ti] || {};
-          var slotToday = entToday.slot || entToday;
-          if (!slotToday || typeof slotToday.temp !== 'number') continue;
-          var rHT = _slotRealHour(entToday, ti % 24);
-          if (rHT == null || rHT < 0 || rHT > 23) rHT = ti % 24;
-          var hStrT = (rHT < 10 ? '0' : '') + rHT;
-          var exT = null;
-          for (var eti = 0; eti < todayHours.length; eti++) { if (todayHours[eti].h === hStrT) { exT = todayHours[eti]; break; } }
-          if (exT) {
-            if (slotToday.temp > exT.t) exT.t = Math.round(slotToday.temp * 10) / 10;
-            exT.r = Math.max(exT.r || 0, Math.round(slotToday.rain != null ? slotToday.rain : 0));
-            exT.g = Math.max(exT.g || 12, Math.round(slotToday.wind != null ? slotToday.wind : 12));
-          } else {
-            var tt = Math.round(slotToday.temp * 10) / 10;
-            if (tt < tMin) { tMin = tt; tMinTime = hStrT + ':00'; }
-            if (tt > tMax) { tMax = tt; tMaxTime = hStrT + ':00'; }
-            todayHours.push({ h: hStrT, t: tt, r: Math.round(slotToday.rain != null ? slotToday.rain : 0), g: Math.round(slotToday.wind != null ? slotToday.wind : 12), p: 0 });
-          }
-        }
-        outQW[0] = {
-          date: 'Today · ' + (todayD.weekday || 'Today') + (todayD.dateLabel ? ', ' + todayD.dateLabel : ''),
-          dawn: todayD.dawn || '05:45', dusk: todayD.dusk || '20:03',
-          departTime: todayD.departTime || '07:00', campTime: todayD.campTime || null, returnTime: todayD.returnTime || todayD.campTime || '18:00',
-          planEndKind: null, planNotes: null, planState: null, plan: null,
-          coldest: { temp: (tMin > 0 ? '+' : '') + (isFinite(tMin) ? tMin : '--') + '°C', time: tMinTime, label: 'Dawn' },
-          hottest: { temp: (tMax > 0 ? '+' : '') + (isFinite(tMax) ? tMax : '--') + '°C', time: tMaxTime, label: 'Peak' },
-          hours: todayHours
-        };
-      }
       return outQW;
     }
 
