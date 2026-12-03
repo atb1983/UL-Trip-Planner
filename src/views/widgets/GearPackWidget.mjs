@@ -516,13 +516,31 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // 2026-11-30: a created trip must never carry the dashboard's mock H&N
       // data). The shell's mode can lag the mount, so the pack states what it
       // is painting instead of letting a mode decide.
-      // THE SURFACE'S OWN BUCKET, NOT ONLY A TRIP'S. A trip asks for its own
-      // key (the simulator's bucket belongs to a what-if, never a backpack). On
-      // a surface with no trip of its own the card lists the SCENARIO's picks,
-      // so the band states them too — marked `_sandboxRow`, which is what stops
-      // the row being tickable into the checklist. Without this the band showed
-      // the scenario's water and tabs and dropped its meal (user report
-      // 2026-12-01: "is not matching . we need 1 source of truth").
+      // ONE PLAN PER BAND (user report 2026-12-03: "it is not synch correctly
+      // with the hydration and nutrition meal planner … now for instance, we are
+      // missing the meals").
+      //
+      // The band's water and tabs are ALWAYS this trip's plan — `_gpHydResult`
+      // answers `tripPlanResult`/the draft's own scenario and refuses the dialled
+      // what-if outright (its own note: "THE SIMULATOR IS NEVER ASKED HERE AT
+      // ALL") — so its meals must come from the bucket that plan lives in.
+      //
+      // A CREATED trip files its picks under its own identity (`hasSurfaceTrip`
+      // → `mealTripKey`), whatever surface is painting: the shell still calls a
+      // created trip's dashboard "dashboard", so `surfaceTripKey` answered the
+      // SIMULATOR's bucket there and this read returned the what-if's meals or
+      // none at all. Measured on the reported shape: the band drew the trip's
+      // "Water Carry 1.1L" and "Electrolyte Tabs x2" beside the sandbox's "Trail
+      // bar", and the trip's own picked meal was missing entirely.
+      //
+      // With no created trip this stays the surface's own answer (a what-if card
+      // mirrors its scenario) — the behaviour the dashboard card has always had.
+      var ownsTrip = false;
+      try {
+        var MLib = (typeof window !== 'undefined') ? window.MealLibrary : null;
+        ownsTrip = !!(MLib && typeof MLib.hasSurfaceTrip === 'function' && MLib.hasSurfaceTrip(d || {}));
+      } catch (_) { ownsTrip = false; }
+      if (ownsTrip) return fn(d || {}, { trip: true }) || [];
       var inTrip = _gpInTrip();
       return fn(d || {}, { trip: inTrip, sandbox: !inTrip }) || [];
     } catch (_) { return []; }

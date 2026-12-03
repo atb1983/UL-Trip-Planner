@@ -23450,8 +23450,11 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const sb = buildSandbox({ storage: {
       'td_gear_pack_strategy': 'recommended',
       'td_gear_checklist': JSON.stringify({}),
+      // The reported band, in its own order: the pet rows first (Pet Water was
+      // the first row the reader packed), then the human water and tabs.
       'td_hydration_scenario': JSON.stringify({
         activity: 'run', intensity: 'hard', temperature: 'hot', partySize: 1, resupplyDays: 1,
+        participants: [{ id: 'dog', name: 'Dog', type: 'pet', weight: 22, selected: true }],
       }),
     } });
     vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
@@ -23536,25 +23539,38 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
 
   // ONE PLAN, ONE LIST (user report 2026-12-01: the plan band drew the card's
   // water and tabs and NOT its meal — "is not matching . we need 1 source of
-  // truth"). The pack derives the picks through `mealPlanRows`, which refused
-  // the simulator's bucket outright; on a surface with no trip of its own that
-  // bucket IS the card's, so the band stated two rows of a three-row plan.
-  // The band now mirrors the surface's own bucket — and a mirrored row carries
-  // no tick, because a simulation must never become a checklist row.
-  await tester.group('the plan band mirrors the card\u2019s rows on a scenario surface', (t) => {
+  // truth"; and again 2026-12-03: "it is not synch correctly with the hydration
+  // and nutrition meal planner … now for instance, we are missing the meals").
+  //
+  // The band's water and tabs are ALWAYS the trip's plan — `_gpHydResult`
+  // answers `tripPlanResult`/the draft's own scenario and refuses the dialled
+  // what-if outright — so the band's meals are asked of that same bucket. The
+  // simulator's bucket is never one of its rows: beside the trip's water it was
+  // a second plan in one band, and when the what-if had no picks it left the
+  // band with no Meals block at all, which is the report.
+  await tester.group('the plan band reads the trip\u2019s plan on every surface', (t) => {
     const mealBriefSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8');
     const library = [
       { id: 'fruitcake', grams: 100, icon: '\uD83C\uDF70', en: { name: 'Dense fruit cake' }, es: { name: 'Pastel' } },
     ];
     const planner = { mealText(meal, locale, field) { return (meal[locale] && meal[locale][field]) || ''; } };
     const mountWith = (opts) => {
-      const sb = buildSandbox({ gear: [], storage: opts.storage });
+      // A CREATED trip's draft: `hasSurfaceTrip` is the store's own test for
+      // "this draft is a trip the user owns", and it is what decides the bucket.
+      const storage = Object.assign({
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', destination: 'Whitney', startDate: '2026-08-01T04:30',
+          durationHours: 4, activity: 'hike',
+        }),
+      }, opts.storage);
+      const sb = buildSandbox({ gear: [], storage: storage });
       vm.runInContext(stripEsm(mealBriefSrc), sb.sandbox);
       vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
       sb.sandbox.window.MealLibrary = {
         DASHBOARD_TRIP_KEY: 'sim:current',
         surfaceTripKey() { return opts.surfaceKey; },
         mealTripKey() { return opts.tripKey; },
+        hasSurfaceTrip(d) { return !!(d && d.startDate); },
         getSelection(key) { return key === opts.picksUnder ? { fruitcake: 1 } : {}; },
         listLibrary() { return library; },
       };
@@ -23573,24 +23589,30 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       return band.slice(start, end === -1 ? band.length : end);
     };
 
-    // A SCENARIO surface: the card's bucket is the simulator's, and the band
-    // states its picks. Three rows, one list.
+    // A SCENARIO surface: the pack still draws the TRIP's plan — that is where
+    // its water rows come from — so the simulator's picks stay out of the band.
     const dash = mountWith({ storage: {}, surfaceKey: 'sim:current', tripKey: 'fp:Sierra|Whitney|2026-08-01', picksUnder: 'sim:current' });
-    t.assert(dash.band.indexOf('gp-plan-block-label">Meals') !== -1,
-      'the band draws the Meals block the card draws');
-    t.assert(dash.band.indexOf('data-gp-item="Dense fruit cake"') !== -1,
-      'and lists the picked meal (band ' + dash.band.slice(0, 220) + ')');
-    const dashNames = Array.from(dash.band.matchAll(/data-gp-item="([^"]+)"/g)).map((m) => m[1]);
-    t.assert(new RegExp('>' + dashNames.length + ' from the plan<').test(dash.band),
-      'the pill counts every row the band draws (' + dashNames.length
-        + ', pill ' + (dash.band.match(/gp-plan-count[^>]*>([^<]*)/) || [])[1] + ')');
-    const mirrorRow = bandRow(dash.band, 'Dense fruit cake');
-    t.assert(mirrorRow.indexOf('data-gp-plan-sim="1"') !== -1,
-      'the meal row is marked as the scenario\u2019s mirror');
-    t.assert(mirrorRow.indexOf('data-gp-cb') === -1,
-      'and carries no tick — a simulation never becomes a checklist row');
+    t.assert(dash.band.indexOf('data-gp-item="Dense fruit cake"') === -1,
+      'a dashboard band does not quote the simulator\u2019s picks (band '
+        + dash.band.slice(0, 220) + ')');
     t.assert(dash.storage['td_gear_checklist'] === undefined,
       'mounting it writes no checklist row (got ' + String(dash.storage['td_gear_checklist']) + ')');
+
+    // …and the TRIP's own picks ARE rows of that same band (user report
+    // 2026-12-03: "now for instance, we are missing the meals"). This is the
+    // reported surface: a created trip the shell still reports as a dashboard,
+    // so the band stated the trip's water beside a what-if bucket with no picks.
+    const ownDash = mountWith({
+      storage: {},
+      surfaceKey: 'sim:current', tripKey: 'fp:Sierra|Whitney|2026-08-01', picksUnder: 'fp:Sierra|Whitney|2026-08-01',
+    });
+    t.assert(ownDash.band.indexOf('gp-plan-block-label">Meals') !== -1,
+      'the band draws the Meals block on a dashboard surface');
+    t.assert(ownDash.band.indexOf('data-gp-item="Dense fruit cake"') !== -1,
+      'and lists the trip\u2019s picked meal (band ' + ownDash.band.slice(0, 220) + ')');
+    const ownDashRow = bandRow(ownDash.band, 'Dense fruit cake');
+    t.assert(ownDashRow.indexOf('data-gp-cb') !== -1 && ownDashRow.indexOf('data-gp-plan-sim') === -1,
+      'as a real packable row, not a mirror');
 
     // A TRIP never quotes the simulator: the same picks stay out of its band.
     const trip = mountWith({
@@ -24114,6 +24136,131 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const ghostSpec = ghostHtml.slice(ghostAt, ghostAt + 2000);
     t.assert(/Capacity[\s\S]*?1[\s\S]*?Comfort[\s\S]*?1\.5/.test(ghostSpec),
       'its capacity and comfort load come from the catalogue row (got ' + JSON.stringify(ghostSpec.slice(0, 220)) + ')');
+  });
+
+  // PACKING A PLAN ROW KEEPS THE ROW (user report 2026-12-03: "if I pack the
+  // first item, it disappears from the gear checklist" — the band drew Pet
+  // Water 0.1L / Pet Food / Water Carry / Electrolyte Tabs, and the first tick
+  // took that row off the list instead of ticking it).
+  //
+  // The tick is driven through the REAL delegated shape (target → [data-gp-cb]
+  // → the row), so the press is the one the user makes, and the assertion is
+  // about the repaint the press causes — the same mount a real click triggers.
+  await tester.group('packing a plan row keeps it on the checklist', (t) => {
+    // The band carries BOTH blocks the report named: the planner's Meals and
+    // its Hydration & essentials rows ("we are missing the meals … if I pack the
+    // first item, it disappears"). One mount, then one tick, then the same
+    // assertions about what the repaint drew.
+    const mealBriefSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8');
+    const sb = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+      'td_hydration_scenario': JSON.stringify({
+        activity: 'run', intensity: 'hard', temperature: 'hot', partySize: 1, resupplyDays: 1,
+      }),
+    } });
+    vm.runInContext(stripEsm(mealBriefSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.MealLibrary = {
+      surfaceTripKey() { return 'draft:current'; },
+      getSelection() { return { oats: 2 }; },
+      listLibrary() {
+        return [{ id: 'oats', grams: 120, icon: '\uD83E\uDD63', en: { name: 'Oat porridge' }, es: { name: 'Avena' } }];
+      },
+    };
+    sb.sandbox.window.MealPlanner = {
+      mealText(meal, locale, field) { return (meal[locale] && meal[locale][field]) || ''; },
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const bandRows = function (html) {
+      const at = html.indexOf('data-gp-sub-plan="1"');
+      return at === -1 ? [] : [...html.slice(at).matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
+    };
+    const drawn = bandRows(String(slot._innerHTML));
+    t.assert(drawn.length > 0, 'precondition: the plan band draws its rows');
+    const first = drawn[0];
+    const itemEl = { getAttribute: (n) => (n === 'data-gp-item' ? first : null) };
+    const cbEl = { closest: (sel) => (sel === '[data-gp-item]' ? itemEl : null) };
+    slot._card.fire('click', { target: { closest: (sel) => (sel === '[data-gp-cb]' ? cbEl : null) } });
+    const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist[first] === true,
+      'precondition: the tick persisted (' + JSON.stringify(Object.keys(checklist)) + ')');
+    const after = String(slot._innerHTML);
+    t.assert(after.indexOf('gp-plan-block-label">Meals') !== -1,
+      'the Meals block survives the tick (band rows now '
+        + JSON.stringify(bandRows(after)) + ')');
+    t.assert(after.indexOf('data-gp-item="Oat porridge"') !== -1,
+      'and the plan\u2019s meal is still one of its rows (band rows now '
+        + JSON.stringify(bandRows(after)) + ')');
+    t.assert(bandRows(after).indexOf(first) !== -1,
+      'the packed plan row is still listed in the band (was ' + JSON.stringify(first)
+        + ', band now ' + JSON.stringify(bandRows(after)) + ')');
+    t.assert(after.indexOf('data-gp-item="' + first + '"') !== -1,
+      'and it is still on the checklist somewhere (rows '
+        + JSON.stringify([...after.matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1])) + ')');
+    t.assert(/<div class="gp-item[^"]*gp-checked[^"]*" data-gp-item="' + first + '/.test(after)
+      || new RegExp('gp-checked[^>]*data-gp-item="' + first + '"').test(after),
+      'and it reads PACKED rather than vanishing unticked');
+  });
+
+  // ONE SURFACE, ONE PLAN (user report 2026-12-03: "it is not synch correctly
+  // with the hydration and nutrition meal planner … now for instance, we are
+  // missing the meals").
+  //
+  // The band's hydration rows are derived from THIS TRIP's draft scenario, but
+  // the meals were asked of the SIMULATOR's bucket whenever the trip had not
+  // started yet (`_gpInTrip()` false → `{ sandbox: true }`), so a pack that
+  // showed the trip's water showed the what-if's meals — or, when the what-if
+  // had none, no Meals block at all beside water rows that were there.
+  await tester.group('the plan band reads its meals from the plan it is drawing', (t) => {
+    const mealBriefSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8');
+    const sb = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+      'td_hydration_scenario': JSON.stringify({
+        activity: 'run', intensity: 'hard', temperature: 'hot', partySize: 1, resupplyDays: 1,
+      }),
+      'td_shell_designer_draft': JSON.stringify({
+        origin: 'Sierra', activity: 'hike', startDate: '2026-08-01T04:30', durationHours: 4,
+      }),
+    } });
+    vm.runInContext(stripEsm(mealBriefSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // The real shape: a trip's picks live under `mealTripKey`, the simulator's
+    // under its own bucket, and `surfaceTripKey` answers "dashboard" (the shell
+    // mode a created-but-unstarted trip still reports).
+    sb.sandbox.window.MealLibrary = {
+      DASHBOARD_TRIP_KEY: 'sim:current',
+      surfaceTripKey() { return 'sim:current'; },
+      mealTripKey() { return 'id:trip-1'; },
+      hasSurfaceTrip() { return true; },
+      getSelection(key) {
+        if (key === 'id:trip-1') return { oats: 2 };
+        if (key === 'sim:current') return { bar: 1 };
+        return {};
+      },
+      listLibrary() {
+        return [
+          { id: 'oats', grams: 120, en: { name: 'Oat porridge' }, es: { name: 'Avena' } },
+          { id: 'bar', grams: 60, en: { name: 'Trail bar' }, es: { name: 'Barrita' } },
+        ];
+      },
+    };
+    sb.sandbox.window.MealPlanner = {
+      mealText(meal, locale, field) { return (meal[locale] && meal[locale][field]) || ''; },
+    };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const at = html.indexOf('data-gp-sub-plan="1"');
+    const band = at === -1 ? '' : html.slice(at);
+    const bandRows = [...band.matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
+    t.assert(bandRows.length > 0, 'precondition: the band draws rows (' + JSON.stringify(bandRows) + ')');
+    t.assert(bandRows.indexOf('Oat porridge') !== -1,
+      'the band states the TRIP\u2019s picked meal (rows ' + JSON.stringify(bandRows) + ')');
+    t.assert(bandRows.indexOf('Trail bar') === -1,
+      'and never the simulator\u2019s what-if beside it (rows ' + JSON.stringify(bandRows) + ')');
   });
 
   return tester.report();
