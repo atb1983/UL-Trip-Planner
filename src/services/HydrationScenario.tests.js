@@ -1056,6 +1056,77 @@ function assert(condition, message) {
       'the frozen plan version moved to 5 (got ' + sb.FROZEN_PLAN_VERSION + ')');
   })();
 
+  // A RE-STATEMENT MUST NOT DELETE AN ANIMAL THE PLAN RECORDS (user report
+  // 2026-12-03: "when I pack something … some of the elements of the list
+  // disappeared" — the plan band lost its Pet Water row and kept Pet Food).
+  // Stepping the people's water re-stated the plan as `total - human` for the
+  // animals, which is exactly 0 once the human figure IS the carry; the freeze
+  // then stored that zero as the trip's plan, so every later paint drew the
+  // animals' food and none of their water. Both writers read the share the plan
+  // states now, and a snapshot that still lost it is not quotable.
+  (function aRestatementNeverDeletesTheAnimals() {
+    const memory = new Map();
+    const store = {
+      getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+      setItem: (k, v) => memory.set(k, String(v)),
+      removeItem: (k) => memory.delete(k),
+    };
+    const sb = { window: { NUTRITION_CONFIG, localStorage: store }, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+    vm.createContext(sb);
+    loadScenario(sb);
+
+    // The plan states the people's 0.4 L, the animals' own 0.1 L, and no
+    // `petWater` aggregate — the shape a snapshot publishes when the totals
+    // rounded the animals away.
+    const plan = {
+      humanWater: 0.4, totalWater: 0.4, electrolytes: 1,
+      foodKg: 0.13, humanFoodKg: 0.12,
+      pets: [{ weight: 12, waterL: 0.1 }],
+    };
+    const stepped = sb.applyPlanAdjust(plan, { water: 0.3 });
+    assert(stepped.petWater === 0.1,
+      'the animals keep their own 0.1 L when the people step their carry (got ' + stepped.petWater + ')');
+    assert(Math.abs(stepped.totalWater - 0.4) < 0.001,
+      'and the total still adds both shares up (got ' + stepped.totalWater + ')');
+    const names = sb.deriveHydrationRows(stepped, (k, f) => f).map((r) => r.name);
+    assert(names.indexOf('Pet Water 0.1L') !== -1,
+      'so the plan band still draws the Pet Water row after a step (got ' + JSON.stringify(names) + ')');
+    // Idempotent: the same step again changes nothing (the walked-in path).
+    const twice = sb.applyPlanAdjust(stepped, { water: 0.3 });
+    assert(twice.petWater === 0.1 && Math.abs(twice.totalWater - 0.4) < 0.001,
+      'and re-applying it is a no-op (got ' + JSON.stringify([twice.petWater, twice.totalWater]) + ')');
+
+    // A SNAPSHOT THAT KEPT THE ANIMALS' FOOD AND LOST THEIR WATER is refused, so
+    // the trip re-derives a complete plan instead of quoting the loss.
+    const stamp = Date.now();
+    store.setItem('mission_deployed_at', String(stamp));
+    const snap = (result) => store.setItem(sb.FROZEN_PLAN_KEY, JSON.stringify({
+      v: sb.FROZEN_PLAN_VERSION, deployStamp: stamp, at: 1, result,
+    }));
+    snap({ humanWater: 0.3, petWater: 0, totalWater: 0.3, foodKg: 0.02, humanFoodKg: 0.01 });
+    assert(sb.frozenTripResult() === null,
+      'a snapshot with the animals\u2019 food and none of their water is not a plan to quote');
+    snap({ humanWater: 0.3, petWater: 0.1, totalWater: 0.4, foodKg: 0.02, humanFoodKg: 0.01 });
+    assert(sb.frozenTripResult() && sb.frozenTripResult().petWater === 0.1,
+      'a complete snapshot is still the trip\u2019s plan');
+    // A snapshot that states the animals only as the REMAINDER (its two totals)
+    // is still whole — the subtraction carries them.
+    snap({ humanWater: 0.3, totalWater: 0.4, foodKg: 0.02, humanFoodKg: 0.01 });
+    assert(sb.frozenTripResult() && sb.frozenTripResult().totalWater === 0.4,
+      'a snapshot whose remainder states the animals is still quotable');
+    // A trip with no animals states no animal food, so absence is not a loss.
+    snap({ humanWater: 0.3, petWater: 0, totalWater: 0.3, foodKg: 0.12 });
+    assert(sb.frozenTripResult() && sb.frozenTripResult().totalWater === 0.3,
+      'and a solo trip keeps its snapshot');
+    // …and such a plan is never RECORDED in the first place: a row-built
+    // recommendation that lost the animals cannot become the trip's plan.
+    store.removeItem(sb.FROZEN_PLAN_KEY);
+    assert(sb.freezeTripResult({ humanWater: 0.3, totalWater: 0.3, foodKg: 0.02, humanFoodKg: 0.01 }) === false,
+      'a plan with the animals\u2019 food and none of their water is never frozen');
+    assert(sb.freezeTripResult({ humanWater: 0.3, totalWater: 0.4, foodKg: 0.02, humanFoodKg: 0.01 }) === true,
+      'while one whose remainder states them is');
+  })();
+
   // A LONG DAY OUT HAS A WATER FLOOR FOR THE DOG TOO, IN THE DOG'S OWN UNIT (user
   // request 2026-11-23: "give dogs a species-aware water floor for long days
   // out"). The human floor is litres PER PERSON — 1.5 L is a large dog's whole

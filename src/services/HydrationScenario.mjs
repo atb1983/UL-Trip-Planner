@@ -2213,6 +2213,15 @@ function frozenTripResult(store) {
     }
     if (Number(data.deployStamp) !== stamp || !data.result) return null;
     if (Number(data.v) !== FROZEN_PLAN_VERSION) return null;
+    // A SNAPSHOT THAT LOST THE ANIMALS IS NOT THIS TRIP'S PLAN. Version 5 retired
+    // the snapshots that kept the totals only; this is the same loss one
+    // generation later — the snapshot records the animals' food and not their
+    // water, so every surface that quotes it draws Pet Food and no Pet Water
+    // (the shape of the 2026-12-03 report: the plan band lost its Pet Water row
+    // when a repaint switched it onto the stored plan). Refused here rather than
+    // repaired, because the trip can answer for itself: `tripPlanResult`
+    // re-derives from the trip and records a complete plan on the same paint.
+    if (_planLostItsAnimals(data.result)) return null;
     return data.result;
   } catch (_) { return null; }
 }
@@ -2229,6 +2238,12 @@ function freezeTripResult(result, store) {
     // that later forgets the surface gate cannot record one as this trip's
     // recommendation — the snapshot every trip surface quotes.
     if (result._sandbox === true) return false;
+    // …AND A PLAN THAT HAS LOST ITS ANIMALS IS NOT RECORDED (`frozenTripResult`
+    // refuses such a snapshot on read for the same reason). A row-built
+    // recommendation can keep the animals' food and lose their water, and
+    // recording it would leave the trip quoting the loss — and re-freezing it —
+    // on every paint. Refused here, the engine answers instead.
+    if (_planLostItsAnimals(result)) return false;
     var stamp = deployedStamp(store);
     if (!stamp) return false;
     if (frozenTripResult(store)) return false;
@@ -2382,12 +2397,89 @@ function resetPlanAdjust(store) {
 }
 
 /**
+ * The animals' share of a plan's water, in litres.
+ *
+ * ONE rule, because the short one deleted an animal twice: an explicit
+ * `petWater`, else the per-animal figures the engine actually priced
+ * (`pets[].waterL`, kept at 0.01 L), else the remainder `totalWater − human`.
+ *
+ * The remainder alone is what lost the row: both sides of the subtraction are
+ * rounded to 0.1 L, and a plan whose human figure is the whole carry (a stepped
+ * Water Carry, a total the animals do not appear in) leaves exactly zero — so a
+ * surface that re-stated the plan drew Pet Food and no Pet Water (user report
+ * 2026-11-23, and again 2026-12-03 with packing: "when I pack something … some
+ * of the elements of the list disappeared"). `splitConsumables` already reads
+ * the stated shares; this is the same rule for the two writers that RE-STATE a
+ * plan (`applyPlanAdjust` here, the planner's freeze), so a re-statement can
+ * never delete an animal the plan records.
+ */
+function petsWaterShare(result, humanWaterL) {
+  result = result || {};
+  var total = toNumber(result.totalWater, 0);
+  var human = (typeof humanWaterL === 'number' && isFinite(humanWaterL))
+    ? humanWaterL
+    : toNumber(result.humanWater, total);
+  var share = 0;
+  var stated = Number(result.petWater);
+  if (isFinite(stated) && stated > 0) {
+    share = stated;
+  } else if (Array.isArray(result.pets)) {
+    var sum = 0;
+    for (var i = 0; i < result.pets.length; i++) {
+      var l = Number(result.pets[i] && result.pets[i].waterL);
+      if (isFinite(l) && l > 0) sum += l;
+    }
+    if (sum > 0) share = sum;
+  }
+  return Math.round(Math.max(share, Math.max(0, total - human)) * 100) / 100;
+}
+
+/**
+ * Did this plan record animals' FOOD and lose their WATER?
+ *
+ * The one loss a snapshot can still carry into a trip: Pet Food drawn at 0.01 kg
+ * and no Pet Water row, because food splits finely enough to survive what the
+ * water split rounds away. A plan with no animals states no animal food, so a
+ * solo trip never reads as a loss. Refusing it is what lets `tripPlanResult`
+ * re-derive the trip's plan and record a complete one on the same paint.
+ */
+function _planLostItsAnimals(result) {
+  try {
+    if (!result || typeof result !== 'object') return false;
+    var petWater = Number(result.petWater);
+    if (isFinite(petWater) && petWater > 0) return false;
+    if (Array.isArray(result.pets)) {
+      for (var i = 0; i < result.pets.length; i++) {
+        var l = Number(result.pets[i] && result.pets[i].waterL);
+        if (isFinite(l) && l > 0) return true;
+      }
+    }
+    // The REMAINDER can state them too (`totalWater − humanWater`), which is how
+    // a snapshot that published only the two totals still carries its animals.
+    // Only a plan where that subtraction is ALSO empty has lost them.
+    var totalW = toNumber(result.totalWater, 0);
+    var humanW = (typeof result.humanWater === 'number' && isFinite(result.humanWater))
+      ? result.humanWater
+      : totalW;
+    if ((totalW - humanW) > 0.0005) return false;
+    // No per-animal figures and no remainder: the animals' FOOD is the remaining
+    // evidence of them. Only a plan that states BOTH sides of the food split can
+    // be judged — a solo snapshot carries no `humanFoodKg`, and absence is not a
+    // loss.
+    var humanFood = Number(result.humanFoodKg);
+    var foodKg = Number(result.foodKg);
+    if (isFinite(humanFood) && isFinite(foodKg) && (foodKg - humanFood) > 0.0005) return true;
+    return false;
+  } catch (_) { return false; }
+}
+
+/**
  * The plan with the user's stepped amounts stated, as a NEW object.
  *
  * Idempotent: the figures it sets are the ones it read, so applying it to an
- * already-adjusted plan changes nothing. The animals' share is kept as the
- * difference the plan already states, exactly as the planner's freeze does, so
- * stepping the human row never silently drops (or duplicates) the pet row.
+ * already-adjusted plan changes nothing. The animals' share is the one the plan
+ * states (`petsWaterShare`), so stepping the human row never drops — or
+ * duplicates — the pet row.
  */
 function applyPlanAdjust(result, adj) {
   if (!result || typeof result !== 'object') return result;
@@ -2401,8 +2493,13 @@ function applyPlanAdjust(result, adj) {
     if (Object.prototype.hasOwnProperty.call(result, k)) out[k] = result[k];
   }
   if (hasWater) {
-    var human = Number(result.humanWater || result.totalWater || 0);
-    var pet = Number(result.petWater || Math.max(0, Number(result.totalWater || 0) - human));
+    var totalW = toNumber(result.totalWater, 0);
+    // The people's figure is the plan's own; when it is missing it is what the
+    // animals leave, not the whole total (which is how they were deleted).
+    var human = (typeof result.humanWater === 'number' && isFinite(result.humanWater) && result.humanWater > 0)
+      ? result.humanWater
+      : Math.max(0, totalW - petsWaterShare(result, totalW));
+    var pet = petsWaterShare(result, human);
     if (adj.water > 0) human = Number(adj.water);
     if (adj.petWater > 0) pet = Number(adj.petWater);
     out.humanWater = human;
@@ -2848,7 +2945,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust, resetPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust, petsWaterShare, resetPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

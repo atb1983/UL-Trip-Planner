@@ -6889,21 +6889,36 @@
       }
       var result = null;
       if (plan && typeof plan === 'object') {
-        result = {};
-        for (var pk in plan) {
-          if (Object.prototype.hasOwnProperty.call(plan, pk)) result[pk] = plan[pk];
-        }
-        var human = Number(result.humanWater || result.totalWater || 0);
-        var pet = Number(result.petWater || Math.max(0, Number(result.totalWater || 0) - human));
-        if (_packAdjust.water > 0) human = Number(_packAdjust.water);
-        if (_packAdjust.petWater > 0) pet = Number(_packAdjust.petWater);
-        result.humanWater = human;
-        result.petWater = pet;
-        result.totalWater = Math.round((human + pet) * 100) / 100;
-        if (_packAdjust.tabs > 0) result.electrolytes = Math.round(Number(_packAdjust.tabs));
-        var humanFood = Number(result.humanFoodKg || result.foodKg || 0);
-        if (_packAdjust.petFood > 0) {
-          result.foodKg = Math.round((humanFood + Number(_packAdjust.petFood)) * 1000) / 1000;
+        // ONE ARITHMETIC FOR A RE-STATED PLAN. This copy inferred the animals'
+        // share as `total - human` and wrote it into the frozen plan, so a plan
+        // whose human figure was the whole carry froze the animals at 0 — the
+        // snapshot then drew Pet Food and no Pet Water on every surface, and the
+        // row came back only when the trip re-derived (user report 2026-12-03:
+        // "when I pack something … some of the elements of the list
+        // disappeared"). The stepped amounts ARE plan figures, so the store that
+        // owns plan figures states them (`applyPlanAdjust`, which reads the
+        // animals' own shares first).
+        if (typeof hsc.applyPlanAdjust === 'function') {
+          result = hsc.applyPlanAdjust(plan, _packAdjust);
+        } else {
+          result = {};
+          for (var pk in plan) {
+            if (Object.prototype.hasOwnProperty.call(plan, pk)) result[pk] = plan[pk];
+          }
+          var human = Number(result.humanWater || result.totalWater || 0);
+          var pet = (typeof hsc.petsWaterShare === 'function')
+            ? hsc.petsWaterShare(result, human)
+            : Number(result.petWater || Math.max(0, Number(result.totalWater || 0) - human));
+          if (_packAdjust.water > 0) human = Number(_packAdjust.water);
+          if (_packAdjust.petWater > 0) pet = Number(_packAdjust.petWater);
+          result.humanWater = human;
+          result.petWater = pet;
+          result.totalWater = Math.round((human + pet) * 100) / 100;
+          if (_packAdjust.tabs > 0) result.electrolytes = Math.round(Number(_packAdjust.tabs));
+          var humanFood = Number(result.humanFoodKg || result.foodKg || 0);
+          if (_packAdjust.petFood > 0) {
+            result.foodKg = Math.round((humanFood + Number(_packAdjust.petFood)) * 1000) / 1000;
+          }
         }
       } else if (_hasTrip() && typeof hsc.resultFromRows === 'function') {
         // A trip that cannot answer through the bridge still freezes from ITS
