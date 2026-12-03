@@ -77,11 +77,29 @@ globalThis.tdPatchDeployedDraft = function tdPatchDeployedDraft(fields, announce
     var draft;
     try { draft = JSON.parse(raw); } catch (_) { return false; }
     if (!draft || typeof draft !== 'object') return false;
+    // The blob BEFORE the patch: this seam is the only writer of the trip's
+    // start window outside a deploy, and the start is part of the trip's meal
+    // identity (see the carry below).
+    var prevDraft = {};
+    for (var pk in draft) {
+      if (Object.prototype.hasOwnProperty.call(draft, pk)) prevDraft[pk] = draft[pk];
+    }
     var keys = Object.keys(fields);
     for (var i = 0; i < keys.length; i++) {
       if (fields[keys[i]] === undefined) continue;
       draft[keys[i]] = fields[keys[i]];
     }
+    // A START-TIME EDIT IS AN IDENTITY CHANGE (user report 2026-12-03: "if we
+    // change the time of start (we edit a trip) the meals disappear!"). Meal
+    // picks are filed under the trip's place + start, so moving the window —
+    // the 🛡️ Recommended start pill, "Start now" — renamed the trip and left
+    // the picks under the old name. The store owns both names and the move, so
+    // it is asked once here rather than by every surface guessing.
+    try {
+      if (window.MealLibrary && typeof window.MealLibrary.carryTripIdentity === 'function') {
+        window.MealLibrary.carryTripIdentity(prevDraft, draft);
+      }
+    } catch (_) { /* the picks stay where they were */ }
     window.localStorage.setItem(draftKey, JSON.stringify(draft));
     if (typeof window.tdAnnounceDraftSaved === 'function') {
       window.tdAnnounceDraftSaved(announceDetail || { source: 'designer-draft-patch' });
@@ -702,6 +720,24 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           draft[_tdSk + 'Lon'] = (typeof state[_tdSk + 'Lon'] === 'number') ? state[_tdSk + 'Lon'] : null;
           draft[_tdSk + 'Name'] = state[_tdSk + 'Name'] || '';
           draft[_tdSk + 'PointType'] = state[_tdSk + 'PointType'] || '';
+        }
+        // A TRIP THAT MOVES ITS START IS STILL THE SAME TRIP (user report
+        // 2026-12-03: "if we change the time of start (we edit a trip) the
+        // meals disappear!"). Meal picks are filed under the trip's identity,
+        // and that identity is its place + its start time — so saving this edit
+        // renames the trip, and every pick stayed under the old name. The
+        // store owns both names (`mealTripKey`) and the move
+        // (`carryTripIdentity`), so it is asked ONCE here, while the previous
+        // blob is still on disk, rather than by each surface guessing.
+        if (tdEditModeActive) {
+          try {
+            var _tdPrevTrip = (typeof window.tdReadCreatedDraft === 'function')
+              ? window.tdReadCreatedDraft() : null;
+            if (_tdPrevTrip && window.MealLibrary
+                && typeof window.MealLibrary.carryTripIdentity === 'function') {
+              window.MealLibrary.carryTripIdentity(_tdPrevTrip, draft);
+            }
+          } catch (_) { /* the picks stay where they were */ }
         }
         // Track local save success so we can fail honestly (TD-D1): if
         // setItem throws (quota exceeded, private mode) we must not flip

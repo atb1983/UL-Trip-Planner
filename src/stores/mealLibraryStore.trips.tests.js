@@ -180,6 +180,39 @@ globalThis.window = {
   assert.strictEqual(M.surfaceTripKey(dated), 'fp:Sierra|Whitney|2026-08-01',
     'no stated mode keeps the trip semantics (a panel outside the shell)');
 
+  // ── Editing a trip's START TIME keeps its picks ────────────────────────
+  // User report 2026-12-03: "if we change the time of start (we edit a trip)
+  // the meals disappear!". The identity of a trip with no id is its place and
+  // its start, so the edit renamed the trip; `carryTripIdentity` is the write
+  // that hands the picks over to the new name.
+  const beforeEdit = { origin: 'Sierra', destination: 'Whitney', startDate: '2026-08-01T06:00' };
+  const afterEdit = { origin: 'Sierra', destination: 'Whitney', startDate: '2026-08-01T09:30' };
+  const fromKey = M.mealTripKey(beforeEdit);
+  const toKey = M.mealTripKey(afterEdit);
+  assert.notStrictEqual(fromKey, toKey, 'precondition: the start time is part of a trip\u2019s identity');
+  M.setSelectionCount(fromKey, 'u_11', 2);
+  assert.strictEqual(M.carryTripIdentity(beforeEdit, afterEdit), true,
+    'the edit carries the trip\u2019s picks');
+  assert.deepStrictEqual(M.getSelection(toKey), { u_11: 2 },
+    'they are filed under the trip\u2019s new identity (got '
+      + JSON.stringify(M.getSelection(toKey)) + ')');
+  assert.deepStrictEqual(M.getSelection(fromKey), {}, 'and not left under the old one');
+  assert.strictEqual(M.carryTripIdentity(beforeEdit, afterEdit), false,
+    'a second carry has nothing to move');
+
+  // A DIFFERENT PLACE is a different trip: its predecessor's picks stay its own.
+  M.setSelectionCount(fromKey, 'u_12', 1);
+  assert.strictEqual(M.carryTripIdentity(beforeEdit, {
+    origin: 'Sierra', destination: 'Whitney Portal', startDate: '2026-08-01T06:00',
+  }), false, 'another destination is another trip');
+  assert.deepStrictEqual(M.getSelection(fromKey), { u_12: 1 }, 'and its picks stay put');
+
+  // An empty bucket carries nothing (the move never invents a list).
+  assert.strictEqual(M.carryTripIdentity(
+    { origin: 'Sierra', destination: 'Whitney', startDate: '2026-08-03T06:00' },
+    { origin: 'Sierra', destination: 'Whitney', startDate: '2026-08-04T06:00' },
+  ), false, 'a bucket with no picks moves nothing');
+
   console.log('mealLibraryStore.trips: all assertions passed');
 })().catch((err) => {
   console.error('mealLibraryStore.trips: FAILED —', err && err.message);
