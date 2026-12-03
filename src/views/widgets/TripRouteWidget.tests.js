@@ -432,12 +432,16 @@ const tester = new SimpleTester();
   await tester.group('2b. On trail: the current leg and its check-in', (t) => {
     const g = checkinGlobals(null);
     const toasts = [];
+    const panelMounts = [];
     const { sandbox } = runSandbox({
       mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
       localStorage: g.localStorage,
       WaypointCheckins: g.WaypointCheckins,
       atDeriveTripState: () => 'active',
-      globalShowToast: (msg, kind, opts) => { toasts.push({ msg: msg, kind: kind, opts: opts }); }
+      globalShowToast: (msg, kind, opts) => { toasts.push({ msg: msg, kind: kind, opts: opts }); },
+      globalRightInspector: {
+        mountPanel: (id, props, opts) => { panelMounts.push({ id: id, props: props, opts: opts }); }
+      }
     });
     const slot = createMockElement('div');
     slot.setAttribute('data-widget-state', 'expanded');
@@ -453,9 +457,15 @@ const tester = new SimpleTester();
       'and the pause is fit to its content');
     t.assert(/\.tr-progress-head\{display:none\}/.test(mjsSrc),
       'the progress head line is hidden — the bar and its caption already state the number');
-    t.assert(/Check in \u00b7 /.test(html), 'and the action names the stop it records');
-    t.assert(/aria-label="Check in \u00b7 [^"]+"/.test(html),
-      'with an accessible name that starts with its visible text');
+    // THE FIRST CHECK-IN IS THE DEPARTURE (user request 2026-12-03: "if this is
+    // start … say something like START from here: name of the location"). It
+    // names the stop it records, and the hint states the question it answers.
+    t.assert(/Start from here \u00b7 Trailhead/.test(html),
+      'the departure action reads as a start, named after the trailhead (got the first cta)');
+    t.assert(/aria-label="Start from here \u00b7 Trailhead"/.test(html),
+      'with an accessible name that matches its visible text');
+    t.assert(/title="Confirm you are at the departure point"/.test(html),
+      'and a hint that says what the press confirms');
     // At the start there is no leg yet: the first stop is where the walker
     // already is, so a "To next 0,0 km" tile would be a fabricated fact.
     t.assert(html.indexOf('>To next<') === -1, 'no zero-length leg tile at the start');
@@ -481,6 +491,32 @@ const tester = new SimpleTester();
     const cta = slot.querySelector('.tr-nextcta').innerHTML;
     t.assert(cta.indexOf('data-tr-wp-idx="1"') !== -1,
       'the action advanced to the next location');
+    // …and a LATER stop is progress, not departure: it keeps the plain wording.
+    t.assert(/Check in \u00b7 Canyon View/.test(cta),
+      'a stop after the start reads "Check in · <stop>" (got ' + cta + ')');
+
+    // ONE CLICK TO THE MAP (user request 2026-12-03: "we need to be able to open
+    // the map (full modal) with one click"). The button opens the shared map in
+    // the inspector's fullscreen modal, read-only and framed on this route.
+    t.assert(/data-tr-map-open/.test(html) && /class="tr-map-open"/.test(html),
+      'the map hero carries a one-click map control');
+    t.assert(/aria-label="Open the full map"/.test(html),
+      'with an accessible name (it shows only an icon and the word Map)');
+    const mapBtn = createMockElement('button', { 'data-tr-map-open': '' });
+    root.trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-map-open]' ? mapBtn : null) },
+      stopPropagation() {}
+    });
+    t.assert(panelMounts.length === 1 && panelMounts[0].id === 'map',
+      'the press opens the map panel (got ' + JSON.stringify(panelMounts.map((m) => m.id)) + ')');
+    t.assert(panelMounts[0].opts && panelMounts[0].opts.fullscreen === true && panelMounts[0].opts.push === true,
+      'in the fullscreen modal, drilled in through the nav stack');
+    t.assert(panelMounts[0].props && panelMounts[0].props.readOnly === true
+      && Array.isArray(panelMounts[0].props.waypoints) && panelMounts[0].props.waypoints.length === 3,
+      'read-only, with this trip\u2019s own stops');
+    t.assert(panelMounts[0].props.routeName === 'Alpine Loop'
+      && panelMounts[0].props.transportMode === 'walk',
+      'and the route it belongs to (got ' + JSON.stringify([panelMounts[0].props.routeName, panelMounts[0].props.transportMode]) + ')');
     const posLine = slot.querySelector('.tr-progress-next').textContent;
     t.assert(posLine.indexOf('done') !== -1 && posLine.indexOf('left') !== -1,
       'one position line states km done and km left (got ' + posLine + ')');

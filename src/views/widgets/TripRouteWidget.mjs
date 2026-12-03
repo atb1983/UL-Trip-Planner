@@ -57,6 +57,17 @@
     // survives only as this widget's lookup hook, and `.tr-map-stack` is the
     // positioned parent the loading placeholder overlays.
     + '.tr-map-stack{position:relative}'
+    // THE MAP IS ALSO THE DOOR TO THE MAP (user request 2026-12-03: "we need to
+    // be able to open the map (full modal) with one click"). A real button sits
+    // in the hero's corner as a SIBLING of the preview box: the box itself is a
+    // role="button" focus target, so nesting a control inside it would be
+    // invalid ARIA and would fight its Enter/Space handler. 44px because this is
+    // a touch control on a phone.
+    + '.tr-map-wrap{position:relative}'
+    + '.tr-map-open{position:absolute;top:6px;right:6px;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:44px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid color-mix(in srgb, var(--text-primary,#f8fafc) 26%, transparent);background:color-mix(in srgb, #0b1220 78%, transparent);color:var(--text-primary,#f8fafc);font-family:inherit;font-size:11px;font-weight:800;letter-spacing:.2px;cursor:pointer;box-shadow:0 6px 16px -10px rgba(0,0,0,.9)}'
+    + '.tr-map-open:hover{border-color:color-mix(in srgb, var(--accent,#06b6d4) 60%, transparent);color:color-mix(in srgb, var(--accent,#06b6d4) 45%, var(--text-primary,#f8fafc))}'
+    + '.tr-map-open:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-map-open-ico{display:inline-flex;width:14px;height:14px}'
     + '.tr-map-host .leaflet-container{font-family:inherit}'
     // The loading placeholder overlays the preview box while Leaflet boots;
     // with no shared host (a degraded env where the map module is absent) it
@@ -995,6 +1006,49 @@
     return '<div class="tr-stats' + (mod ? ' ' + mod : '') + '">' + cells.join('') + '</div>';
   }
 
+  /** One tap to the FULL map (user request 2026-12-03). The card tap opens this
+   *  trip's own panel; this opens the shared map — read-only, framed on this
+   *  route — which is the surface that can be panned, zoomed and read at size. */
+  function _mapOpenHtml(data) {
+    // No stops → nothing to frame: a start-only card keeps the map preview and
+    // offers no door to a map that would open empty.
+    if (!data || !Array.isArray(data.waypoints) || !data.waypoints.length) return '';
+    var label = _t('widget.tripRoute.openMap', 'Open the full map');
+    return '<button type="button" class="tr-map-open" data-tr-map-open'
+      + ' aria-label="' + _esc(label) + '" title="' + _esc(label) + '">'
+      + '<span class="tr-map-open-ico" aria-hidden="true">'
+      + '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
+      + '<path d="M9 3H5a2 2 0 0 0-2 2v4"></path><path d="M15 3h4a2 2 0 0 1 2 2v4"></path>'
+      + '<path d="M21 15v4a2 2 0 0 1-2 2h-4"></path><path d="M3 15v4a2 2 0 0 0 2 2h4"></path>'
+      + '</svg></span>' + _esc(_t('widget.tripRoute.openMapShort', 'Map')) + '</button>';
+  }
+
+  /** The full map, in the inspector's fullscreen modal, on THIS ride's route.
+   *  Read-only on purpose: the map is for reading the day, and every waypoint
+   *  edit belongs to the designer (`props.readOnly` is the panel's own viewer
+   *  contract — see SavedRoutesPanel's "view on map"). */
+  function _openTripMapModal(data) {
+    if (typeof window === 'undefined') return false;
+    var ri = window.globalRightInspector;
+    if (!ri || typeof ri.mountPanel !== 'function') return false;
+    var live = null;
+    try { live = _readDraftForRoute() || null; } catch (_) { live = null; }
+    var wps = (data && Array.isArray(data.waypoints) && data.waypoints.length)
+      ? data.waypoints
+      : ((live && Array.isArray(live.waypoints)) ? live.waypoints : []);
+    if (!wps.length) return false;
+    var props = {
+      readOnly: true,
+      openTab: 'stops',
+      waypoints: wps,
+      transportMode: (data && data.transportMode) || (live && live.transportMode) || 'walk',
+      routeName: _routeName(data || {}) || String((live && live.routeName) || '')
+    };
+    if (data && data.routeId) props.routeId = data.routeId;
+    try { ri.mountPanel('map', props, { push: true, fullscreen: true }); return true; }
+    catch (_) { return false; }
+  }
+
   /** The next-location check-in — the ONE action this card offers, and only on
    *  trail. It writes through the same canonical store as the route pane and
    *  the full panel (`WaypointCheckins.checkIn`), so the marks, the progress
@@ -1005,11 +1059,39 @@
     var out = '';
     if (idx >= 0) {
       var wps = (data && data.waypoints) || [];
-      var name = _nextStopName(data, state) || _wpLabel(wps[idx]) || ('#' + (idx + 1));
-      var label = _t('widget.tripRoute.checkIn', 'Check in') + ' \u00b7 ' + name;
+      var rawName = _nextStopName(data, state) || _wpLabel(wps[idx]) || ('#' + (idx + 1));
+      // A COORDINATE IS NOT A NAME. `_wpLabel` falls back to "38.984, -3.931" for
+      // a stop the draft never named, and repeating those numbers in a button is
+      // noise the map beside it already states.
+      var named = !!rawName && !_looksLikeCoords(String(rawName)) && !/^#\d+$/.test(String(rawName));
+      var doneN = 0;
+      try {
+        if (state && state.passed) {
+          for (var pk2 in state.passed) {
+            if (Object.prototype.hasOwnProperty.call(state.passed, pk2) && state.passed[pk2]) doneN++;
+          }
+        }
+      } catch (_) { doneN = 0; }
+      // THE FIRST CHECK-IN IS THE DEPARTURE (user request 2026-12-03: "if this is
+      // start, we can … say something like START from here: name of the location.
+      // or are you here? check in"). The trip's first act is confirming you are
+      // AT the trailhead, so the button says that; later stops keep the plain
+      // "Check in · stop", where the question is progress, not departure.
+      var isDeparture = idx === 0 && doneN === 0;
+      var label;
+      if (isDeparture) {
+        label = named
+          ? _t('widget.tripRoute.startFromHereNamed', 'Start from here \u00b7 {name}').replace('{name}', rawName)
+          : _t('widget.tripRoute.startFromHere', 'Start from here');
+      } else {
+        label = _t('widget.tripRoute.checkIn', 'Check in') + ' \u00b7 ' + rawName;
+      }
+      var hint = isDeparture
+        ? _t('widget.tripRoute.checkInStartHint', 'Confirm you are at the departure point')
+        : _t('widget.tripRoute.checkInHint', 'Record that you reached this stop');
       out += '<button type="button" class="tr-checkin" data-tr-checkin data-tr-wp-idx="' + idx + '"'
         + ' aria-label="' + _esc(label) + '"'
-        + ' title="' + _esc(_t('widget.tripRoute.checkInHint', 'Record that you reached this stop')) + '">'
+        + ' title="' + _esc(hint) + '">'
         + '<span class="tr-checkin-ico" aria-hidden="true">'
         + '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.5 2.6 2.6L16 9.6"></path></svg>'
         + '</span><span class="tr-checkin-txt">' + _esc(label) + '</span></button>';
@@ -1643,9 +1725,12 @@
     }
     var body = ''
       + '<div class="tr-body">'
+      + '<div class="tr-map-wrap">'
       + '<div class="tr-map-stack">'
       + _mapPreviewHostHtml()
       + mapPlaceholder
+      + '</div>'
+      + _mapOpenHtml(data)
       + '</div>'
       + (opts.startOnly ? '' : _statsStripHtml(stats, modeHtml, data, state, onTrail))
       + (opts.startOnly || preStart ? '' : timingHtml)
@@ -2285,6 +2370,15 @@
     root.__trCheckinWired = true;
     root.addEventListener('click', function (ev) {
       var t = ev && ev.target;
+      // ONE CLICK TO THE MAP (user request 2026-12-03). Handled here, on the
+      // delegated root, so it survives a stats repaint like the other controls,
+      // and stopped before the card-tap handler sees it.
+      var mapBtn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-map-open]') : null;
+      if (mapBtn) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        _openTripMapModal(data);
+        return;
+      }
       // The other half of the on-trail controls (user request 2026-11-21): the
       // pause toggles through the same store the route pane footer uses.
       var brkBtn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-break-toggle]') : null;
