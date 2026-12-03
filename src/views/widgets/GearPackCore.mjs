@@ -1471,8 +1471,16 @@ function _ghostRow(name, entry) {
     for (var j = 0; j < names.length; j++) {
       var rowKey = _normGearName(names[j]);
       if (!rowKey) continue;
-      if (presentKeys[rowKey]) present++;
-      if (packedKeys[rowKey]) packedCount++;
+      // …AND THE ROW'S OWN SYNC KEY (user report 2026-12-03: the Active Trip's
+      // hydration card read "0 of 2 packed" beside plan rows the Gear Pack drew
+      // ticked). The checklist stores a plan row under `hyd:water` / `hyd:…`,
+      // and the pack's OWN rows tick on that key — this verdict only knew the
+      // name, so it called a packed row unpacked. Same key first, name second,
+      // and `_normGearName` keeps the colon out of the way on both sides.
+      var hydKey = '';
+      try { hydKey = (rows[j] && rows[j]._hydKey) ? _normGearName('hyd:' + String(rows[j]._hydKey)) : ''; } catch (_) { hydKey = ''; }
+      if (presentKeys[rowKey] || (hydKey && presentKeys[hydKey])) present++;
+      if (packedKeys[rowKey] || (hydKey && packedKeys[hydKey])) packedCount++;
     }
     var total = names.length;
     // `total > 0` first: with nothing derived there is nothing to be in the
