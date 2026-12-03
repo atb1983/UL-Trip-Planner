@@ -284,11 +284,11 @@
   }
 
   /**
-   * Take back the last refill: removes the newest refill entry only, so pressing
-   * it twice walks back two refills rather than wiping the day.
-   * Returns the millilitres removed.
+   * TAKE A PRESS BACK, one half of the ledger at a time: removes the NEWEST
+   * entry carrying that label only, so pressing twice walks back two presses
+   * rather than wiping the day.
    */
-  function undoOnTrailRefill(day) {
+  function _undoLedger(label, day) {
     var J = _journal();
     if (!J || typeof J.removeIntake !== 'function') return 0;
     var key = _dayKey(day);
@@ -299,22 +299,26 @@
       var e = list[i];
       if (!e || e.kind !== 'water') continue;
       if (String(e.source || '') !== INTAKE_SOURCE) continue;
-      if (String(e.label || '') !== REFILL_LABEL) continue;
+      if (String(e.label || '') !== label) continue;
       target = e;
       break;
     }
     if (!target) return 0;
     var ml = Number(target.amountMl);
     try {
-      // By ID where the store has one, so the NEWEST refill goes even when the
+      // By ID where the store has one, so the NEWEST entry goes even when the
       // day holds several; the criteria fallback still removes exactly one.
       J.removeIntake(target.id
         ? { id: target.id, dayKey: key }
-        : { kind: 'water', source: INTAKE_SOURCE, label: REFILL_LABEL, limit: 1, dayKey: key });
+        : { kind: 'water', source: INTAKE_SOURCE, label: label, limit: 1, dayKey: key });
     } catch (_) { return 0; }
     _announceConsumption();
     return (isFinite(ml) && ml > 0) ? ml : 0;
   }
+
+  /** Take back the last refill, and the last drink: two halves, one rule. */
+  function undoOnTrailRefill(day) { return _undoLedger(REFILL_LABEL, day); }
+  function undoOnTrailUse(day) { return _undoLedger(USE_LABEL, day); }
 
   /** The supply block for ONE trip day, from that day's rows and its own log. */
   function _supplyFor(dayISO) {
@@ -419,34 +423,37 @@
         + '<span class="htot-fill" style="--htot-pct:' + pct + '%"></span>'
       + '</div>'
       + (line ? '<div class="htot-supply-sub" data-htot-supply-line="1">' + _esc(line) + '</div>' : '')
-      // The found/drunk presses belong to a day that carries a pack: a
-      // day with no water plan has nothing to refill or spend.
-      if (totalL > 0) {
-        + '<div class="htot-supply-acts" role="group" aria-label="' + _esc(head) + '">';
-      // ONE found press and ONE drunk press. The amounts are the trail's own
-      // fractions of a litre — a fountain, a tap, or one bottle drunk.
-      var refillMl = 500;
-      var useMl = 500;
-      h += '<button type="button" class="htot-supply-btn htot-supply-btn--in"'
-        + ' data-htot-refill="' + refillMl + '"'
-        + ' aria-label="' + _esc(_t('widget.hydration.onTrailRefillAria', 'Found water — refill {n} L')
-          .replace('{n}', _fmt(refillMl / 1000))) + '">'
-        + '<span aria-hidden="true">+</span>'
-        + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailFound', 'Found 0.5 L'))
-        + '</span></button>';
-      h += '<button type="button" class="htot-supply-btn htot-supply-btn--out"'
-        + ' data-htot-use="' + useMl + '"'
-        + ' aria-label="' + _esc(_t('widget.hydration.onTrailUseAria', 'Log {n} L of water used')
-          .replace('{n}', _fmt(useMl / 1000))) + '">'
-        + '<span aria-hidden="true">\u2212</span>'
-        + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailDrank', 'Drank 0.5 L'))
-        + '</span></button>';
-      }
-
+      // The found/drunk presses belong to a day that carries a pack: a day with
+      // no water plan has nothing to refill or spend. ONE press each (user
+      // request 2026-12-03: "as simple as possible").
+      + ((totalL > 0)
+        ? ('<div class="htot-supply-acts" role="group" aria-label="' + _esc(head) + '">'
+          + '<button type="button" class="htot-supply-btn htot-supply-btn--in"'
+            + ' data-htot-refill="500"'
+            + ' aria-label="' + _esc(_t('widget.hydration.onTrailRefillAria', 'Found water \u2014 refill {n} L')
+              .replace('{n}', _fmt(0.5))) + '">'
+            + '<span aria-hidden="true">+</span>'
+            + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailFound', 'Found 0.5 L'))
+            + '</span></button>'
+          + '<button type="button" class="htot-supply-btn htot-supply-btn--out"'
+            + ' data-htot-use="500"'
+            + ' aria-label="' + _esc(_t('widget.hydration.onTrailUseAria', 'Log {n} L of water used')
+              .replace('{n}', _fmt(0.5))) + '">'
+            + '<span aria-hidden="true">\u2212</span>'
+            + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailDrank', 'Drank 0.5 L'))
+            + '</span></button>'
+          + '</div>')
+        : '')
     h += '</div>';
     if (supply.refillMl > 0) {
       h += '<button type="button" class="htot-supply-undo" data-htot-refill-undo="1">'
         + _esc(_t('widget.hydration.onTrailRefillUndo', 'Remove the last refill')) + '</button>';
+    }
+    // The DRINK half takes back the same way (audit 2026-12-03: a mis-tapped
+    // drink was permanent while a refill was reversible).
+    if (supply.usedL > 0) {
+      h += '<button type="button" class="htot-supply-undo" data-htot-use-undo="1">'
+        + _esc(_t('widget.hydration.onTrailUseUndo', 'Remove the last drink')) + '</button>';
     }
     // THE WATER ROWS LIVE IN THIS CARD: a bottle is not a second list beside
     // the card that already states its litres (user request 2026-12-03).
@@ -485,6 +492,10 @@
     if (kind === 'use') {
       return _t('widget.hydration.onTrailUseReply', 'Logged {n} L of water used — {left} L left')
         .replace('{n}', _fmt(ml / 1000)).replace('{left}', left);
+    }
+    if (kind === 'useUndo') {
+      return _t('widget.hydration.onTrailUseUndoReply', 'Removed the last drink — {left} L in pack')
+        .replace('{left}', left);
     }
     return _t('widget.hydration.onTrailRefillUndoReply', 'Removed the last refill — {left} L left')
       .replace('{left}', left);
@@ -1877,6 +1888,17 @@
               repaint();
               return;
             }
+            var useUndo = target.closest('[data-htot-use-undo]');
+            if (useUndo) {
+              var tookBackMl = undoOnTrailUse(day);
+              reply(tookBackMl > 0
+                ? onTrailSupplyReplyText('useUndo', tookBackMl, _supplyFor(day))
+                : _t('widget.hydration.onTrailSupplyFailed', 'That could not be logged — the intake log is unavailable.'));
+              if (event.preventDefault) event.preventDefault();
+              if (event.stopPropagation) event.stopPropagation();
+              repaint();
+              return;
+            }
             var refillUndo = target.closest('[data-htot-refill-undo]');
             if (refillUndo) {
               var removedMl = undoOnTrailRefill(day);
@@ -1931,5 +1953,6 @@ export {
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,
   onTrailTripTotals, onTrailTripHtml, onTrailReplyText,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
-  logOnTrailRefill, logOnTrailUse, undoOnTrailRefill, onTrailCardSummary, onTrailQuickAmounts
+  logOnTrailRefill, logOnTrailUse, undoOnTrailRefill, undoOnTrailUse,
+  onTrailCardSummary, onTrailQuickAmounts
 };

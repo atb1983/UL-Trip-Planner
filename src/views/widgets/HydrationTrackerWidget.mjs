@@ -37,7 +37,7 @@ import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.
 // meals (and hands a meal to the planner's step-by-step). It reads the
 // planner's own row list and the consumption store, so the card's count and the
 // dialog's ticks are one log.
-import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, onTrailQuickAmounts } from '/js/widgets/HydrationOnTrailDialog.mjs';
+import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, undoOnTrailUse, onTrailQuickAmounts } from '/js/widgets/HydrationOnTrailDialog.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
 // plugin gate are owned with the keys they read: GearPackCore.
 import { gearPackPlanSyncState, gearPackPlanRowNames, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
@@ -263,6 +263,8 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-quick-item-num{font-variant-numeric:tabular-nums}'
     + '.ht-quick-item-tag{font-size:8px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;color:#67e8f9}'
     + '.ht-quick-item--more{grid-column:1 / -1;justify-content:center;border-style:dashed;color:#bae6fd}'
+    + '.ht-quick-item--undo{grid-column:1 / -1;justify-content:center;color:#fca5a5;border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.08)}'
+    + '.ht-quick-item--undo:hover{background:rgba(248,113,113,.16);border-color:rgba(248,113,113,.65)}'
     + '.ht-quick-btn:focus-visible,.ht-quick-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
@@ -1174,7 +1176,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           + '<span aria-hidden="true">👣</span>'
           + '<span class="ht-next-steps-txt">' + _esc(stepsTxt) + '</span></button>'
         : '')
-      + (isWater ? _quickLogHtml(row) : '')
+      + (isWater ? _quickLogHtml(row, s) : '')
       + '</div>';
     return out;
   }
@@ -1184,7 +1186,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
    * A press on the small door opens the menu; a press on a row of the menu
    * logs that amount and closes it — one press, one drink, no dialog.
    */
-  function _quickLogHtml(row) {
+  function _quickLogHtml(row, s) {
     var rec = Math.round(Number(row && row.amountMl) || 0);
     if (!(rec > 0)) return '';
     // The dialog's own rule when the module is here, and the recommended
@@ -1217,6 +1219,13 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     h += '<button type="button" class="ht-quick-item ht-quick-item--more" role="menuitem"'
       + ' data-ht-quick-more="1">'
       + _esc(_t('widget.hydration.quickOther', 'Other amount\u2026')) + '</button>';
+    // A mis-tapped drink is one press away from being taken back (audit
+    // 2026-12-03): the ledger is one, so the same undo the dialog offers.
+    if (s && Number(s.usedL) > 0) {
+      h += '<button type="button" class="ht-quick-item ht-quick-item--undo" role="menuitem"'
+        + ' data-ht-quick-undo="1">'
+        + _esc(_t('widget.hydration.quickUndo', 'Undo last drink')) + '</button>';
+    }
     return h + '</div></div>';
   }
 
@@ -1291,6 +1300,27 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
             if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
               window.globalShowToast(_t('widget.hydration.quickDone', '\u{1F4A7} Logged {n} ml of water')
                 .replace('{n}', String(logged)));
+            }
+          } catch (_) { /* no toast seam */ }
+          try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
+        }
+        return;
+      }
+      // Take the last drink back: the dialog's own undo, one ledger.
+      var quickUndo = target.closest('[data-ht-quick-undo]');
+      if (quickUndo) {
+        var tookBack = 0;
+        try {
+          tookBack = (typeof undoOnTrailUse === 'function') ? (undoOnTrailUse() || 0) : 0;
+        } catch (_) { tookBack = 0; }
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+        _closeQuickMenus(host, null);
+        if (tookBack > 0) {
+          try {
+            if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_t('widget.hydration.quickUndone', '\u21A9 Took back {n} ml of water')
+                .replace('{n}', String(tookBack)));
             }
           } catch (_) { /* no toast seam */ }
           try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }

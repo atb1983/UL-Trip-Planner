@@ -395,6 +395,13 @@ async function runTests() {
       'the door states its menu and whether it is open');
     t.assert((mjsSrc.match(/data-ht-quick=/g) || []).length === 1,
       'the quick door is built once, by its own builder');
+    // A mis-tapped drink is reversible from the same menu (audit 2026-12-03):
+    // the row exists only while a drink is in the ledger, and its press is the
+    // dialog's own undo — one store, one rule.
+    t.assert(/Number\(s\.usedL\) > 0/.test(mjsSrc) && /data-ht-quick-undo="1"/.test(mjsSrc),
+      'a logged drink can be taken back from the same menu');
+    t.assert(/undoOnTrailUse\(\)/.test(mjsSrc),
+      'through the dialog\u2019s own undo, one ledger');
   });
 
   await tester.group('_esc escapes HTML at the output boundary', (t) => {

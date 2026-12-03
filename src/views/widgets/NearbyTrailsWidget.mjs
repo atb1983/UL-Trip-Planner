@@ -32,6 +32,8 @@
  * ESM module (PR-R4.5 Slice 1) with window bridge attachments.
  */
 
+import { openOnTrailDialog } from '/js/widgets/HydrationOnTrailDialog.mjs';
+
 'use strict';
 
 var WR_CSS = ''
@@ -560,25 +562,6 @@ function _scopedTodayEntry(map, props) {
   }
   return legacy.trip === scope ? legacy : null;
 }
-function _addIntake(amountL, amountG, props) {
-  var map = _readIntakeLog();
-  var day = _todayKey();
-  if (!day) return;
-  var scope = _tripScope(props);
-  var key = _intakeEntryKey(day, scope);
-  // A day belonging to another trip is never reused. The first entry for this
-  // trip gets its own composite key, so returning to the other trip finds its
-  // own litres again.
-  var entry = _scopedTodayEntry(map, props) || { waterL: 0, foodG: 0, trip: scope };
-  entry.trip = scope;
-  // Clamped at zero: a plan row takes its litres back when it is unticked, and
-  // the day's log may have been cleared in between — the total never goes below
-  // nothing drunk.
-  entry.waterL = Math.max(0, Math.round(((entry.waterL || 0) + (amountL || 0)) * 100) / 100);
-  entry.foodG = Math.max(0, Math.round((entry.foodG || 0) + (amountG || 0)));
-  map[key] = entry;
-  _writeIntakeLog(map);
-}
 function _clearToday(props) {
   var map = _readIntakeLog();
   var day = _todayKey();
@@ -1092,7 +1075,7 @@ function _renderFuelSummary(props) {
   var waterVal = s.waterL > 0 ? _fmtLitres(s.waterL) : dash;
   // Water: the drinks the timeline plans, else the sources on the route (a trip
   // with no timeline yet still knows where the water is).
-  var waterLabel = _t('widget.nearbyTrails.fuelWater', 'Water')
+  var waterLabel = _t('widget.nearbyTrails.fuelWater', 'Water to carry')
     + (s.waterBreaks > 0
       ? ' · ' + _t('widget.nearbyTrails.waterBreaksCount', '{n} drink breaks').replace('{n}', String(s.waterBreaks))
       : (waterStops > 0
@@ -1183,12 +1166,16 @@ function _renderCta(kind, props) {
   if (advice) {
     var advTitle = _adviceTitle(advice);
     var advWhen = _adviceWhen(advice);
-    var advMl = Math.round(Number(advice.amountMl) || 0);
-    var advAria = _t('widget.nearbyTrails.adviceLogAria', 'Log {what} as taken').replace('{what}', advTitle);
+    var advAria = _t('widget.nearbyTrails.adviceContextAria', 'Planned: {what}')
+      .replace('{what}', advTitle + (advWhen ? ' \u00b7 ' + advWhen : ''));
     if (!advTitle) advTitle = _t(wantWater ? 'widget.nearbyTrails.cta.water' : 'widget.nearbyTrails.cta.food', 'Next water');
+    // CONTEXT, NOT A SECOND LOG (audit 2026-12-03). The recommendation and
+    // its time belong on this card — it is where a walker reads what is coming
+    // up the route — but the DRINK is logged where the day is read: the
+    // hydration card and the on-trail dialog. A status line has no press, so
+    // this card can never write a second entry for one drink.
     return '<button type="button" class="wr-cta wr-cta--' + kind + '" data-wr-cta="' + kind + '"'
-      + ' data-wr-cta-advice="' + _esc(advice.key || '') + '" data-wr-cta-ml="' + advMl + '"'
-      + ' data-wr-cta-what="' + _esc(advTitle) + '"'
+      + ' data-wr-cta-open="' + (wantWater ? 'water' : 'meals') + '"'
       + (wantWater ? ' data-wr-cta-water="1"' : '') + ' aria-label="' + _esc(advAria) + '">'
       + '<span class="wr-cta-icon" aria-hidden="true">' + (wantWater ? '💧' : '🍽️') + '</span>'
       + '<span class="wr-cta-body">'
@@ -1209,22 +1196,26 @@ function _renderCta(kind, props) {
     var fallbackSub = next.km != null
       ? (wantWater ? _t('widget.nearbyTrails.poiAhead', '{km} ahead').replace('{km}', _fmtKm(next.km)) : _fmtKm(next.km))
       : _t(wantWater ? 'widget.nearbyTrails.waterSource' : 'widget.nearbyTrails.foodSource', wantWater ? 'Water source' : 'Food source');
-    return '<div class="wr-cta wr-cta--' + kind + '" role="status">'
+    return '<button type="button" class="wr-cta wr-cta--' + kind + '" data-wr-cta="' + kind + '"'
+      + ' data-wr-cta-open="' + (wantWater ? 'water' : 'meals') + '">'
       + '<span class="wr-cta-icon" aria-hidden="true">' + (wantWater ? '💧' : '🍽️') + '</span>'
       + '<span class="wr-cta-body">'
       + '<span class="wr-cta-kicker">' + _esc(_t(wantWater ? 'widget.nearbyTrails.cta.water' : 'widget.nearbyTrails.cta.food', wantWater ? 'Next water' : 'Next food')) + '</span>'
       + '<span class="wr-cta-title">' + _esc(next.name) + '</span>'
       + '<span class="wr-cta-sub">' + _esc(fallbackSub) + '</span>'
       + '</span>'
-      + '</div>';
+      + '<span class="wr-cta-action">' + _esc(_t('widget.nearbyTrails.cta.log', 'Log')) + '</span>'
+      + '</button>';
   }
 
   var meta = [];
   if (rec.slotLabel) meta.push(rec.slotLabel);
   if (rec.meta) meta.push(rec.meta);
   var subTxt = meta.join(' · ') || (wantWater ? _t('widget.nearbyTrails.intakeWater', 'Water logged today') : _t('widget.nearbyTrails.planSection', 'From your plan'));
-  var aria = _t('widget.nearbyTrails.planLogAria', 'Log {name} as consumed today').replace('{name}', rec.name);
-  return '<button type="button" class="wr-cta wr-cta--' + kind + '" data-wr-cta="' + kind + '" data-wr-cta-name="' + _esc(rec.name) + '"' + (rec.isWater ? ' data-wr-cta-water="1"' : '') + ' aria-label="' + _esc(aria) + '">'
+  var aria = _t('widget.nearbyTrails.planContextAria', 'In the plan: {name}').replace('{name}', rec.name);
+  return '<button type="button" class="wr-cta wr-cta--' + kind + '" data-wr-cta="' + kind + '"'
+    + ' data-wr-cta-open="' + (wantWater ? 'water' : 'meals') + '"'
+    + (rec.isWater ? ' data-wr-cta-water="1"' : '') + ' aria-label="' + _esc(aria) + '">'
     + '<span class="wr-cta-icon" aria-hidden="true">' + (wantWater ? '💧' : '🍽️') + '</span>'
     + '<span class="wr-cta-body">'
     + '<span class="wr-cta-kicker">' + _esc(_t(wantWater ? 'widget.nearbyTrails.cta.water' : 'widget.nearbyTrails.cta.food', wantWater ? 'Next water' : 'Next food')) + '</span>'
@@ -1619,40 +1610,6 @@ function _planConsumed(name) {
   } catch (_) { return false; }
 }
 
-/**
- * One press on a plan row: the COMPLETE flag and the day's intake entry, through
- * the consumption store's composer (`logConsumption`) when it is published. The
- * fallbacks keep a partial boot working, but a host with the store never writes
- * the two halves itself (user request 2026-11-22).
- * Returns `{ consumed, amountMl }` or null when nothing could be written.
- */
-function _logPlanConsumed(name, amountMl, props) {
-  try {
-    var day = _todayKey();
-    var store = (typeof window !== 'undefined') ? window.hnpConsumptionStore : null;
-    if (store && typeof store.logConsumption === 'function') {
-      return store.logConsumption({
-        dateISO: day,
-        itemName: name,
-        amountMl: Math.round(Number(amountMl) || 0),
-        source: 'nearbyTrails'
-      });
-    }
-  } catch (_) { /* fall through to the pair of writes below */ }
-  var wasOn = _planConsumed(name);
-  if (!_togglePlanConsumed(name)) return null;
-  var nowOn = _planConsumed(name);
-  if (!(amountMl > 0) || nowOn === wasOn) return { consumed: nowOn, amountMl: 0 };
-  try {
-    var J = (typeof window !== 'undefined') ? window.JournalService : null;
-    if (J && nowOn && typeof J.appendIntake === 'function') {
-      J.appendIntake({ kind: 'water', amountMl: Math.round(amountMl), source: 'nearbyTrails' });
-    } else if (J && !nowOn && typeof J.removeIntake === 'function') {
-      J.removeIntake({ kind: 'water', amountMl: Math.round(amountMl), source: 'nearbyTrails', limit: 1 });
-    }
-  } catch (_) { /* the flag still stands */ }
-  return { consumed: nowOn, amountMl: nowOn === wasOn ? 0 : Math.round(amountMl) };
-}
 
 /** Mark ONE plan row consumed / not consumed for today. The store is the
  *  writer when it is published (it announces `td:hnp-consumption-changed`); the
@@ -1875,57 +1832,14 @@ function _wireBodyControls(slotEl, props, cat) {
         return;
       }
 
-      // An ADVICE press logs the timeline's own row: same day store, same key
-      // the row's "Log as taken" writes, so the timeline and this card tick
-      // together instead of keeping two logs of one drink.
-      var adviceKey = btn.getAttribute('data-wr-cta-advice');
-      if (adviceKey) {
-        var advMl = Math.round(Number(btn.getAttribute('data-wr-cta-ml')) || 0);
-        // ONE WRITE, ONE TRUTH (user request 2026-11-22): the plan row's COMPLETE
-        // flag and the day's intake log are two halves of one press, so they are
-        // written together by the consumption store's composer — never by this
-        // card's own two steps.
-        var advRes = _logPlanConsumed(adviceKey, advMl, props);
-        if (advRes && advRes.consumed) _addIntake(advMl / 1000, 0, props);
-        else if (advRes) _addIntake(-advMl / 1000, 0, props);
-        try {
-          if (typeof window !== 'undefined' && window.NotificationCenter
-              && typeof window.NotificationCenter.playSound === 'function') {
-            window.NotificationCenter.playSound('success');
-          }
-        } catch (_) {}
-        _reRender(slotEl, props, cat);
-        try {
-          if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-            var advWhat = btn.getAttribute('data-wr-cta-what')
-              || _t('widget.nearbyTrails.cta.water', 'Next water');
-            var advToast = _t('widget.nearbyTrails.adviceLogged', '✅ {what} logged')
-              .replace('{what}', advWhat);
-            window.globalShowToast(advToast, 'success');
-          }
-        } catch (_) {}
-        return;
-      }
-
-      var name = btn.getAttribute('data-wr-cta-name');
-      if (!name) return;
-      var litres = btn.getAttribute('data-wr-cta-water') === '1' ? _planLitres(name) : 0;
-      // The row's own litres are what the log records — the same figure its NAME
-      // states, through the one composer (flag + intake together).
-      var planRes = _logPlanConsumed(name, Math.round(litres * 1000), props);
-      if (planRes && litres > 0) _addIntake(planRes.consumed ? litres : -litres, 0, props);
+      // Any other CTA OPENS the day's log (audit 2026-12-03): the drink is
+      // logged on the day surface — this card only says what is coming up, so
+      // it can never write a second entry for one drink.
+      var openGroup = btn.getAttribute('data-wr-cta-open') || '';
+      if (!openGroup) return;
       try {
-        if (typeof window !== 'undefined' && window.NotificationCenter
-            && typeof window.NotificationCenter.playSound === 'function') {
-          window.NotificationCenter.playSound('success');
-        }
-      } catch (_) {}
-      _reRender(slotEl, props, cat);
-      try {
-        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
-          window.globalShowToast(_t('widget.nearbyTrails.planLogged', '✅ {name} logged').replace('{name}', name), 'success');
-        }
-      } catch (_) {}
+        if (typeof openOnTrailDialog === 'function') openOnTrailDialog({ group: openGroup });
+      } catch (_) { /* no dialog seam on this host */ }
     });
   });
 }
