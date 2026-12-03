@@ -9867,8 +9867,19 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // must agree with it rather than silently emptying the category.
   var adviceNow = (typeof nowIn === 'number' && isFinite(nowIn) && nowIn > 0) ? nowIn : Date.now();
   var adviceStarted = out.some(function (r) { return r.kind === 'started'; });
+  // A STARTED TRIP IS NOT PLANNING ITS DEPARTURE (user request 2026-12-03: "if
+  // the trip already started, this [Recommended start] can be removed").
+  // "Recommended start" answers WHEN to leave; once the walker is out there it
+  // is not advice, it is a second, weaker start time on the same log as "Trip
+  // started". It used to survive until its own clock passed, so a 10:00
+  // recommendation sat under a 09:53 start as if the departure were still to
+  // be decided. Camp and return advice stay: those are decisions still ahead.
+  var startedTrip = adviceStarted
+    || String(s.tripState || '') === 'active'
+    || Number(s.startedAt) > 0;
   out = out.filter(function (r) {
-    if ((r.kind === 'bestStart' || r.kind === 'bestCamp' || r.kind === 'bestReturn')
+    if (r.kind === 'bestStart' && startedTrip) return false;
+    if ((r.kind === 'bestCamp' || r.kind === 'bestReturn')
         && adviceStarted && r.at < adviceNow) return false;
     return true;
   });

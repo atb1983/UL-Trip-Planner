@@ -15262,6 +15262,30 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(lateRows.some(function (r) { return r.kind === 'destination'; }),
     'and the trip still names where it goes');
   w.TripTimeAdvisor = prevEarly;
+  // A STARTED TRIP STATES NO RECOMMENDED START (user request 2026-12-03: "if the
+  // trip already started, this [Recommended start] can be removed"). The row
+  // answers WHEN to leave; sitting under "Trip started" it is a second, weaker
+  // departure time — so it goes whatever its clock says, not only once it has
+  // passed. Camp and return advice stay: those are still decisions ahead.
+  var prevStartedTa = w.TripTimeAdvisor;
+  w.TripTimeAdvisor = {
+    computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 17 * 60 + 45 }; },
+    civilTwilightWindow: function () { return { duskMinutes: 19 * 60 + 40 }; },
+    recommendedDepart: function () { return { iso: '19:30', time: '7:30 PM' }; },
+    recommendedReturn: function () { return '08:05 PM'; }
+  };
+  var STARTED_CS = { tripState: 'active', startedAt: Date.parse('2026-11-16T19:19:00') };
+  var startedRows = w.atBuildTripTimelineRows(EVENING_DRAFT, STARTED_CS, Date.parse('2026-11-16T19:10:00'));
+  tester.assert(!startedRows.some(function (r) { return r.kind === 'bestStart'; }),
+    'a trip that has started states no recommended start (got '
+      + JSON.stringify(startedRows.map(function (r) { return r.kind; })) + ')');
+  tester.assert(startedRows.some(function (r) { return r.kind === 'bestReturn'; }),
+    'while the advice it can still act on stays');
+  var plannedRowsNoStart = w.atBuildTripTimelineRows(EVENING_DRAFT, { startedAt: undefined }, Date.parse('2026-11-16T19:10:00'));
+  tester.assert(plannedRowsNoStart.some(function (r) { return r.kind === 'bestStart'; }),
+    'and a trip still under review keeps its recommended start (got '
+      + JSON.stringify(plannedRowsNoStart.map(function (r) { return r.kind; })) + ')');
+  w.TripTimeAdvisor = prevStartedTa;
   // EVERY ROW AFTER THE DEPARTURE READS BY DATE AND TIME (user request
   // 2026-11-17). The homecoming fallback is added after the boundary filter, so
   // it used to be appended below rows with a later clock (an advice time past
@@ -16582,7 +16606,11 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       return h * 60 + Number(m[2]);
     }
   };
-  var adviceRows = w.atBuildTripTimelineRows(DRAFT, CS, Date.parse('2026-11-16T07:00:00'));
+  // Read as a PLAN, not as a running trip: a started trip states no recommended
+  // start at all now (user request 2026-12-03 — the advice answers WHEN to
+  // leave), so the recommendation is asked of the pre-start state.
+  var PLANNING_CS = { startedAt: undefined };
+  var adviceRows = w.atBuildTripTimelineRows(DRAFT, PLANNING_CS, Date.parse('2026-11-16T07:00:00'));
   var bestStartRows = adviceRows.filter(function (r) { return r.kind === 'bestStart'; });
   var bestCampRows = adviceRows.filter(function (r) { return r.kind === 'bestCamp'; });
   tester.assert(bestStartRows.length === 1
@@ -16599,7 +16627,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   // advisor got no location to compute the dawn from.
   var prevPill = w.tdRecommendedStartInfo;
   w.tdRecommendedStartInfo = function () { return { iso: '2026-11-16T08:26', reason: 'pill' }; };
-  var pillRows = w.atBuildTripTimelineRows(DRAFT, CS, Date.parse('2026-11-16T07:00:00'));
+  var pillRows = w.atBuildTripTimelineRows(DRAFT, PLANNING_CS, Date.parse('2026-11-16T07:00:00'));
   var pillStart = pillRows.filter(function (r) { return r.kind === 'bestStart'; })[0];
   tester.assert(pillStart && new Date(pillStart.at).getHours() === 8
     && new Date(pillStart.at).getMinutes() === 26,
