@@ -16791,6 +16791,36 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'category tab click handled successfully');
   });
 
+  await tester.group('the plan band FOLLOWS the category filter — a filter, not a fixed header', (t) => {
+    // The band is provenance, not a category, so the strip has a pill of its
+    // own; a gear tab must take it away with the groups it does not name, and
+    // the pill must show it ALONE. Read through the builder both the paint and
+    // every re-mount call, so the filter cannot be honoured on click and
+    // forgotten on the next render.
+    const sb = buildSandbox({ gear: [] });
+    const L = sb.sandbox.LAYERS || {};
+    const water = {
+      _name: 'Water Carry 2.8L', name: 'Water Carry 2.8L', category: 'Cook & Hydration',
+      weight: 2800, _layer: L.water, _derivedHydration: true, _hydKey: 'water',
+    };
+    const shell = { _name: 'Rain Shell', name: 'Rain Shell', category: 'Clothing', weight: 320, _layer: L.shell };
+    const build = (filter) => sb.sandbox._buildItems(
+      { 'Cook & Hydration': [water], Clothing: [shell] },
+      ['Water Carry 2.8L'], {}, [], null, false, filter, {});
+    const all = build('all');
+    t.assert(all.indexOf('data-gp-sub-plan="1"') !== -1,
+      'PRECONDITION: All draws the plan band (else this group measures nothing)');
+    t.assert(all.indexOf('data-gp-cat="Clothing"') !== -1, 'PRECONDITION: and the gear groups');
+    const gearOnly = build('Clothing');
+    t.assert(gearOnly.indexOf('data-gp-sub-plan') === -1,
+      'a gear category takes the plan band away with the groups it does not name');
+    t.assert(gearOnly.indexOf('data-gp-cat="Clothing"') !== -1, '…and keeps its own group');
+    const planOnly = build('__hydnp');
+    t.assert(planOnly.indexOf('data-gp-sub-plan="1"') !== -1, 'the plan pill shows the band');
+    t.assert(planOnly.indexOf('data-gp-cat=') === -1 && planOnly.indexOf('Rain Shell') === -1,
+      '…ALONE: no gear group and no gear row under a provenance filter');
+  });
+
   await tester.group('the Packed Items Summary lists the rows the LIST drew — consumables included', (t) => {
     // The summary was handed `filtered`, the owned/recommended list, so every
     // OTHER row the body renders was missing from it: the NOT-IN-CLOSET gap-fill
