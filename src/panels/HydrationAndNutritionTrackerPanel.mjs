@@ -1107,6 +1107,9 @@
       undo: '<path d="M20 11a8 8 0 1 0-2.2 5.5"></path><path d="M20 4v7h-7"></path>',
       plus: '<path d="M12 5v14"></path><path d="M5 12h14"></path>',
       more: '<circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle>',
+      // Settings/options — not a drawn cog: at 11px a gear reads as a sun, and
+      // this row opens a settings card rather than turning anything.
+      sliders: '<path d="M4 7h9"></path><path d="M17.5 7H20"></path><path d="M15.5 4.5v5"></path><path d="M4 17h5"></path><path d="M13.5 17H20"></path><path d="M11.5 14.5v5"></path>',
       copy: '<rect x="9" y="9" width="10" height="10" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path>',
       edit: '<path d="M4 20h4l10-10-4-4L4 16v4z"></path><path d="m12 6 4 4"></path>',
       trash: '<path d="M4 7h16"></path><path d="M9 7V5h6v2"></path><path d="M8 7l1 12h6l1-12"></path><path d="M10 11v5"></path><path d="M14 11v5"></path>',
@@ -4709,6 +4712,14 @@
       // the plan's ⋯ is where the plan's own standing choices belong.
       '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.planOptions', 'Plan options')) + '</div>' +
       _planTogglesHtml() +
+      // The carry limits ARE a resupply option: a leg that needs more than the
+      // cap is what triggers a stop, and they live in Preferences (Extensions
+      // → Hydration & Nutrition → configuration). This row is the plan's own
+      // shortcut there (user request), right beside the two switches it
+      // governs — `_openHnpPreferences` is the one implementation, shared
+      // with the resupply card's button and the widget's Carry-limits CTA.
+      item('data-hnp-resupply-options="1"', _hnpUiIcon('sliders', '\u2699\uFE0F'),
+        _t('panel.hydrationNutrition.resupplyOptions', 'Carry limits & resupply')) +
       '<div class="hnp-menu-sep" role="separator"></div>';
     if (hiddenCount) {
       h += item('data-hnp-restore-hidden="1"', _hnpUiIcon('undo','↺'),
@@ -6541,6 +6552,29 @@
    * and deserves its own header, its own visual frame. Renders nothing when
    * the need fits inside the carry limit (no shortfall to report).
    */
+  /**
+   * ONE DOOR to the extension's own settings — Preferences → Extensions →
+   * Hydration & Nutrition → the configuration card that carries the carry
+   * limits.
+   *
+   * The caps decide whether a leg needs a resupply stop, so every surface that
+   * states the plan links here instead of re-implementing the navigation: the
+   * widget's Carry-limits CTA, the resupply card's button and the plan's ⋯ row.
+   * Fails quiet — the plan still states its numbers when Preferences cannot
+   * open.
+   */
+  function _openHnpPreferences() {
+    try {
+      if (typeof window === 'undefined') return;
+      if (typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('sec-plugins');
+      }
+      if (typeof window.globalOpenPluginDetail === 'function') {
+        window.globalOpenPluginDetail('hydrationNutrition');
+      }
+    } catch (_) { /* the surface still states the plan */ }
+  }
+
   function _resupplyCardHtml(scen) {
     try {
       // THE DASHBOARD PAINTS NO RESUPPLY PLAN (user request: "hide [Resupply
@@ -6586,7 +6620,16 @@
           + cta
           + '</div>'
         : '';
-      var body = overRow + detail;
+      // The caps this plan measures against are what decide its stops, so the
+      // card that states the consequence carries the door to them — the same
+      // helper as the plan's ⋯ row, so the destination has one home.
+      var optionsBtn = '<div class="hnp-resupply-opts">'
+        + '<button type="button" class="hnp-resupply-options" data-hnp-resupply-options="1"'
+        + ' title="' + _esc(_t('panel.hydrationNutrition.resupplyOptionsAria', 'Open carry limits and resupply options in Preferences')) + '"'
+        + ' aria-label="' + _esc(_t('panel.hydrationNutrition.resupplyOptionsAria', 'Open carry limits and resupply options in Preferences')) + '">'
+        + '<span aria-hidden="true">' + _hnpUiIcon('sliders', '\u2699\uFE0F') + '</span> '
+        + _esc(_t('panel.hydrationNutrition.resupplyOptions', 'Carry limits & resupply')) + '</button></div>';
+      var body = overRow + detail + optionsBtn;
       return _cardHtml('resupply', _t('panel.hydrationNutrition.resupplyTitle', 'Resupply plan'), '',
         body, '');
     } catch (_) { return ''; }
@@ -11120,14 +11163,15 @@ function _packOpenHtml() {
       // ARE that configuration, and this block is their consequence: one press
       // opens the extension's own detail card, where the caps are set.
       if (target.closest('[data-htfp-hnp-config]')) {
-        try {
-          if (typeof window !== 'undefined' && typeof window.globalOpenPreferencesModal === 'function') {
-            window.globalOpenPreferencesModal('sec-plugins');
-          }
-          if (typeof window !== 'undefined' && typeof window.globalOpenPluginDetail === 'function') {
-            window.globalOpenPluginDetail('hydrationNutrition');
-          }
-        } catch (_) { /* the block still states the plan */ }
+        _openHnpPreferences();
+        return;
+      }
+
+      // The same door from the plan's ⋯ row and from the resupply card's own
+      // button. A menu row closes the menu it was chosen from first.
+      if (target.closest('[data-hnp-resupply-options]')) {
+        _closeMoreMenus();
+        _openHnpPreferences();
         return;
       }
 

@@ -2682,6 +2682,10 @@ tester.group('plan mode: the wrapper\u2019s padded area opens the menu', (t) => 
   win.globalOpenPluginDetail = function (id) { detailId = id; return true; };
   try {
     slot.clickHandler({ target: { closest: (s) => (s === '[data-htfp-hnp-config]' ? {} : null) } });
+    // THE SAME DOOR from the plan's ⋯ row and the resupply card's button: one
+    // helper, so a press from either lands in the same place.
+    prefSection = null; detailId = null;
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-resupply-options]' ? {} : null) } });
   } finally {
     if (hadPrefs) win.globalOpenPreferencesModal = prevPrefs; else delete win.globalOpenPreferencesModal;
     if (hadDetail) win.globalOpenPluginDetail = prevDetail; else delete win.globalOpenPluginDetail;
@@ -2690,6 +2694,8 @@ tester.group('plan mode: the wrapper\u2019s padded area opens the menu', (t) => 
     'the shortcut opens Preferences at Extensions, so closing the card reveals it');
   t.assert(detailId === 'hydrationNutrition',
     'and opens the Hydration & Nutrition configuration card itself (got ' + detailId + ')');
+  t.assert(prefSection === 'sec-plugins' && detailId === 'hydrationNutrition',
+    'the plan’s ⋯ row / resupply card button reach the same card through the same helper');
 });
 
 tester.group('plan mode: a filter that hides everything offers the way back', (t) => {
@@ -6537,6 +6543,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(heroMenu.indexOf('data-hnp-export-trip-meals="1"') !== -1 &&
       !/data-hnp-export-trip-meals="1" disabled/.test(heroMenu),
       'this trip’s export is enabled while the trip has picks');
+    // The carry limits behind the resupply plan are a PLAN option, so the row
+    // that opens them rides with the two plan switches rather than among the
+    // imports/exports (user request: a shortcut to the configuration where the
+    // resupply options live).
+    t.assert(heroMenu.indexOf('data-hnp-resupply-options="1"') !== -1 &&
+      heroMenu.indexOf('Carry limits &amp; resupply') !== -1,
+      'the plan’s \u22ef carries the shortcut to the carry limits & resupply options');
+    t.assert(heroMenu.indexOf('data-hnp-resupply-options="1"') < heroMenu.indexOf('data-hnp-import-meals="1"'),
+      'and it sits with the plan options, above the meal import/export group');
 
     // The reset is the store's own method, not a second dismissal path.
     clickAttr(slot, '[data-hnp-restore-hidden]', 'data-hnp-restore-hidden', '1');
