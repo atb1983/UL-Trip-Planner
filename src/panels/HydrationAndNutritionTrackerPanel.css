@@ -107,8 +107,12 @@
    less-frequent actions (duplicate, pack, edit, delete) sit one tap away
    instead of competing with the pane's CTA. The one block lives beside
    `.hnp-more-list` below; a second copy here used to be overridden by it. */
-.hnp-menu-sep{height:1px;margin:4px 6px;background:rgba(255,255,255,.09)}
-.hnp-menu-label{padding:4px 9px 2px;color:var(--text-tertiary,#64748b);font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
+/* The menu is the PANEL's, so it wears the panel's tint (the canonical
+   `--panel-hero-tint` the hero sets for this plugin) rather than a second
+   hardcoded sky: rules, labels, hover fills and on-states all read the one
+   token, and a surface outside the hero keeps the sky fallback. */
+.hnp-menu-sep{height:1px;margin:4px 6px;background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 24%,rgba(255,255,255,.09))}
+.hnp-menu-label{padding:4px 9px 2px;color:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 45%,var(--text-tertiary,#64748b));font-size:9px;font-weight:850;letter-spacing:1px;text-transform:uppercase}
 /* Narrow panel: the actions drop to their own row instead of squeezing the
    title and the four target pills. */
 @container hnp (max-width:560px){.hnp-hero{flex-wrap:wrap}.hnp-hero-actions{width:100%;justify-content:flex-end}}
@@ -468,8 +472,10 @@
    menu rows: full width, label left, no pill chrome fighting the menu items. */
 .hnp-more-list .hnp-plan-toggles{flex-direction:column;flex-wrap:nowrap;gap:2px;padding:2px 0}
 .hnp-more-list .hnp-toggle{width:100%;justify-content:flex-start;min-height:34px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--text-secondary,#94a3b8);font:600 11px/1.3 Inter,system-ui,sans-serif;text-align:left}
-.hnp-more-list .hnp-toggle:hover{background:rgba(148,163,184,.14);border-color:transparent;color:var(--text-primary,#f8fafc)}
-.hnp-more-list .hnp-toggle.is-on{background:rgba(56,189,248,.14);border-color:transparent;color:#e0f2fe}
+.hnp-more-list .hnp-toggle:hover{background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 10%,rgba(148,163,184,.14));border-color:transparent;color:var(--text-primary,#f8fafc)}
+.hnp-more-list .hnp-toggle.is-on{background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 16%,transparent);border-color:transparent;color:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 30%,#f8fafc)}
+.hnp-more-list .hnp-toggle.is-on .hnp-toggle-track{background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 55%,transparent)}
+.hnp-more-list .hnp-toggle.is-on .hnp-toggle-knob{background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 20%,#ffffff)}
 @media (pointer:coarse){.hnp-more-list .hnp-toggle{min-height:44px}}
 .hnp-toggle{display:inline-flex;align-items:center;gap:7px;min-height:28px;padding:0 10px 0 7px;margin:0;border:1px solid rgba(255,255,255,.1);border-radius:999px;background:rgba(0,0,0,.18);color:var(--text-secondary,#94a3b8);font:700 10px/1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}
 .hnp-toggle:hover{color:var(--text-primary,#f8fafc);border-color:rgba(255,255,255,.2)}
@@ -691,18 +697,25 @@
    scrolling pane, so a list dropping down would be clipped by the overlay's
    bottom edge — and the disclosure now sits at the RIGHT edge of the row, so
    the list hangs off its left side rather than off the pane's edge. */
-.hnp-more-list{position:absolute;right:0;bottom:calc(100% + 6px);z-index:6;display:flex;flex-direction:column;gap:2px;min-width:190px;padding:5px;border-radius:11px;background:#0b1220;border:1px solid rgba(148,163,184,.26);box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.hnp-more-list{position:absolute;right:0;bottom:calc(100% + 6px);z-index:6;display:flex;flex-direction:column;gap:2px;min-width:190px;padding:5px;border-radius:11px;background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 7%,#0b1220);border:1px solid color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 26%,rgba(148,163,184,.26));box-shadow:0 14px 34px rgba(0,0,0,.55)}
 .hnp-more-list[hidden]{display:none}
 /* The glyph + label sit INSIDE the popup's 5px frame, so without a real left
    inset the first character lands almost on the menu's border and the three
    rows read as flush against it. */
 .hnp-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:36px;margin:0;padding:7px 10px 7px 14px;border:0;border-radius:8px;background:none;color:var(--text-primary,#f8fafc);font:inherit;font-size:11.5px;font-weight:650;text-align:left;cursor:pointer}
-.hnp-menu-item:hover:not(:disabled){background:rgba(56,189,248,.14);color:#e0f2fe}
-.hnp-menu-item[aria-checked="true"]{background:rgba(56,189,248,.16);color:#e0f2fe}
-.hnp-menu-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}
+.hnp-menu-item:hover:not(:disabled){background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 15%,transparent);color:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 30%,#f8fafc)}
+.hnp-menu-item[aria-checked="true"]{background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 18%,transparent);color:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 30%,#f8fafc)}
+.hnp-menu-item:focus-visible{outline:2px solid color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 70%,transparent);outline-offset:-2px}
 .hnp-menu-item:disabled{color:var(--text-tertiary,#64748b);cursor:default}
 .hnp-menu-item--danger{color:#fca5a5}
 .hnp-menu-item--danger:hover:not(:disabled){background:rgba(248,113,113,.16);color:#fecaca}
+/* The resupply card's own shortcut to the caps it measures against: a quiet
+   row under the plan, so it never competes with "Plan stops". */
+.hnp-resupply-opts{margin-top:8px}
+.hnp-resupply-options{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 11px;margin:0;border:1px solid color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 32%,rgba(148,163,184,.22));border-radius:8px;background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 10%,transparent);color:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 26%,#f8fafc);font:700 10.5px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.hnp-resupply-options:hover{background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 18%,transparent);color:#f8fafc}
+.hnp-resupply-options:focus-visible{outline:2px solid color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 70%,transparent);outline-offset:2px}
+@media (pointer:coarse){.hnp-resupply-options{min-height:44px}}
 .hnp-details-acts .hnp-btn{min-height:34px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The quiet buttons keep their size; the forward action takes the slack. */
 .hnp-details-acts .hnp-btn--quiet{flex:0 0 auto;max-width:45%}
