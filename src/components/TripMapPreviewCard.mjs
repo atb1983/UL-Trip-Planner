@@ -413,7 +413,7 @@
   </div>
   <div class="td-canvas-map-body" id="td-canvas-map-body">
   <div class="td-insp-map" role="img" aria-label="Map preview placeholder"
-    data-tappable="false" data-i18n-aria-label="designer.canvas.map.expand">
+    data-tappable="false" data-i18n-aria-label="designer.canvas.map.previewPlaceholder">
     <!-- Real-map host (loaded-route mode): when the applied route's
          waypoints carry lat/lon and Leaflet is loaded, a live tile map
          with the full waypoint polyline + start/end markers is rendered

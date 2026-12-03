@@ -1934,7 +1934,7 @@
           </div>
           <div class="pref-section-actions pref-section-actions--plugins">
             <span class="pref-recent-chip" data-i18n-title="preferences.changedInSession" title="Changed in this session" hidden><span class="pref-recent-dot"></span><span data-i18n="preferences.recentlyChanged">Recently changed</span></span>
-            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
+            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" data-i18n-aria-label="preferences.section.collapseAria" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
           ${!userPro ? `
@@ -1947,7 +1947,7 @@
             </div>
           ` : ''}
           <div class="pref-section-body">
-          <div class="pref-plugin-bulk-row" role="group" aria-label="Bulk extension actions">
+          <div class="pref-plugin-bulk-row" role="group" aria-label="Bulk extension actions" data-i18n-aria-label="preferences.plugins.bulkActionsAria">
             <button type="button" class="pref-btn pref-btn-ghost pref-btn-ghost-success pref-btn-with-icon" data-pref-bulk="enable-all" data-i18n-title="preferences.plugins.bulkEnable" data-i18n-aria-label="preferences.plugins.bulkEnable" title="Enable all extensions (Basic and Pro)">
               <span class="pref-btn-ico" aria-hidden="true">${_prefIcon('check', '✓')}</span><span data-i18n="preferences.plugins.enableAll">Enable All</span>
             </button>
@@ -2016,7 +2016,7 @@
           </div>
           <div class="pref-section-actions">
             <span class="pref-recent-chip" data-i18n-title="preferences.changedInSession" title="Changed in this session" hidden><span class="pref-recent-dot"></span><span data-i18n="preferences.recentlyChanged">Recently changed</span></span>
-            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
+            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" data-i18n-aria-label="preferences.section.collapseAria" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
         <div class="pref-section-body">
@@ -2196,7 +2196,7 @@
           </div>
           <div class="pref-section-actions">
             <span class="pref-recent-chip" data-i18n-title="preferences.changedInSession" title="Changed in this session" hidden><span class="pref-recent-dot"></span><span data-i18n="preferences.recentlyChanged">Recently changed</span></span>
-            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
+            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" data-i18n-aria-label="preferences.section.collapseAria" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
         <div class="pref-section-body">
@@ -2276,7 +2276,7 @@
       // owner of the AudioContext + td_sound_enabled) — the panel never touches
       // that key itself, so "what a sound is" and "is sound on" have one author.
       control: '<button type="button" role="switch" data-pref-key="soundEffects" aria-checked="'
-        + (soundEnabled ? 'true' : 'false') + '" class="pref-switch" aria-label="Sound effects"></button>'
+        + (soundEnabled ? 'true' : 'false') + '" class="pref-switch" aria-label="Sound effects" data-i18n-aria-label="preferences.soundEffectsAria"></button>'
     })}
           ${renderPrefTile({
       icon: _prefIcon('pin', '📌'),
@@ -2316,7 +2316,7 @@
             </div>
           </div>
           <div class="pref-section-actions">
-            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
+            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" data-i18n-aria-label="preferences.section.collapseAria" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
         <div class="pref-section-body">
@@ -2377,7 +2377,7 @@
             </div>
           </div>
           <div class="pref-section-actions">
-            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
+            <button type="button" class="pref-collapse-btn" aria-label="Collapse section" data-i18n-aria-label="preferences.section.collapseAria" aria-expanded="true"><span class="wg-sec-chevron" aria-hidden="true">▾</span></button>
           </div>
         </div>
         <div class="pref-section-body">
@@ -5007,7 +5007,7 @@
     // modal. Hover styling is wired in JS (data-tier-active) so the
     // template-literal substitutions stay unnested.
     const tierSegHtml = `
-  <div data-tier-segmented role="group" aria-label="User mode" class="pref-tier-segmented">
+  <div data-tier-segmented role="group" aria-label="User mode" data-i18n-aria-label="preferences.userModeAria" class="pref-tier-segmented">
     <button type="button" class="pref-tier-seg-btn${userPro ? '' : ' is-active is-basic'}" data-set-tier="basic" data-tier-active="${userPro ? '0' : '1'}" aria-pressed="${userPro ? 'false' : 'true'}">
       <span class="pref-tier-seg-icon" aria-hidden="true">👤</span>
       <span data-i18n="preferences.tier.basic">Basic</span>
@@ -5052,10 +5052,10 @@
                 <div class="pref-search-input-wrap">
                 <span class="pref-search-icon" aria-hidden="true">${_prefIcon('search', '🔍')}</span>
                 <input type="search" data-pref-search-input data-i18n-placeholder="preferences.search.placeholder" placeholder="Search preferences, extensions, API keys…"
-                  aria-label="Search preferences" class="search-input-canonical" />
+                  aria-label="Search preferences" data-i18n-aria-label="preferences.search.ariaLabel" class="search-input-canonical" />
                 <button type="button" data-pref-search-clear data-i18n-aria-label="preferences.search.clear" aria-label="Clear search" class="pref-search-clear">✕</button>
               </div>
-              <div class="pref-view-switcher" data-pref-view-switcher role="group" aria-label="Preferences view">
+              <div class="pref-view-switcher" data-pref-view-switcher role="group" aria-label="Preferences view" data-i18n-aria-label="preferences.viewSwitcherAria">
                 <button type="button" class="pref-view-option" data-pref-view-option="grid" aria-pressed="${__initialViewMode === 'grid' ? 'true' : 'false'}"><span class="pref-view-ico" aria-hidden="true">${_prefIcon('grid', '☷')}</span><span data-i18n="preferences.view.grid">Grid</span></button>
                 <button type="button" class="pref-view-option" data-pref-view-option="table" aria-pressed="${__initialViewMode === 'table' ? 'true' : 'false'}"><span class="pref-view-ico" aria-hidden="true">${_prefIcon('list', '≡')}</span><span data-i18n="preferences.view.table">Table</span></button>
               </div>
