@@ -2541,9 +2541,12 @@ tester.group('Group 4-C2 — hero current-location band follows the check-in poi
   // beside the Route panel's "0/3" and the dialer's "0 of 3"). The band reads
   // the shared chain when the seam is present, so a round trip's closing stop
   // is counted here too; the local projection is only the fallback.
-  tester.assert(/window\.TrailSnapshot[\s\S]{0,400}chain\.total/.test(
-    fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8')),
-    'the current-location band counts the shared TrailSnapshot chain');
+  // The SEAM first, then the band's own projection as the fallback (a host
+  // with no published bridge still shows the pill, see Group 4-C2 below).
+  const atBandSrc = fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8');
+  tester.assert(/window\.TrailSnapshot/.test(atBandSrc)
+    && /if \(!chain\) \{[\s\S]{0,300}atCurrentLocation/.test(atBandSrc),
+    'the current-location band counts the shared TrailSnapshot chain, falling back to its own projection');
   tester.assert(/snap\.lastArrival[\s\S]{0,200}snap\.next/.test(
     fs.readFileSync(path.join(__dirname, 'ActiveTripView.mjs'), 'utf8')),
     'and its anchor, not just its count');
@@ -27171,6 +27174,69 @@ tester.group('Group 51-A — a logged break is stated on the LIVE step, then put
   sb.atHydrateBreakChip(canvas, { routeId: 'r1' });
   tester.assert(chip._ss.textContent === 'On Trail' && !chip.classList.contains('is-break'),
     'a finished trip does not wear a pause from a trip that is over');
+});
+
+// ── Group 51-B — a paused trip gets a resume CTA LEFT of the current CTA ───
+// (user request 2026-12-03: "if paused mode, add a CTA to the left of the
+// current CTA so we can resume"). The hint slot is the footer's only elastic
+// child, so at narrow widths the resume pill was the first thing clipped away.
+tester.group('Group 51-B — paused mode adds a resume CTA left of the current CTA', function () {
+  const sb = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const w = sb.window;
+  const paused = { clock: '17:41', mins: 12, label: 'On break since 17:41 \u00B7 12 min' };
+  let running = paused;
+  const ended = [];
+  w.WaypointCheckins = {
+    activeTripBreak: function () { return running; },
+    endTripBreak: function (store, draft) { ended.push(draft || {}); running = null; },
+  };
+  // The LIVE step, seeded the way Group 4-C2 seeds it: the confirm state the
+  // view persists, not a stubbed deriver (the view keeps its own reader).
+  w.localStorage.setItem('td_active_trip_confirm_state', JSON.stringify(
+    { weatherConfirmed: true, packedComplete: true, tripState: 'active' }));
+
+  const clicks = [];
+  const resumeCta = {
+    style: { display: 'none' },
+    _attrs: {},
+    _label: { textContent: '' },
+    getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; },
+    setAttribute: function (k, v) { this._attrs[k] = String(v); },
+    addEventListener: function (type, fn) { if (type === 'click') clicks.push(fn); },
+    querySelector: function (sel) { return sel === '.cta-label' ? resumeCta._label : null; },
+  };
+  const deployBtn = {
+    style: {},
+    classList: { add: function () {}, remove: function () {}, contains: function () { return false; } },
+    setAttribute: function () {},
+    querySelector: function () { return null; },
+  };
+  const canvas = {
+    querySelector: function (sel) {
+      if (sel === '#at-resume-trip-cta') return resumeCta;
+      if (sel === '#at-deploy-btn') return deployBtn;
+      return null;
+    },
+  };
+
+  w.atHydrateDeployBtn(canvas);
+  tester.assert(resumeCta.style.display === '',
+    'a paused trip shows the resume CTA in the cluster');
+  tester.assertEq(resumeCta._label.textContent, 'RESUME TRIP', 'and it says what it does');
+  tester.assert(clicks.length === 1, 'and is wired once, not once per hydrate');
+  clicks[0]({ preventDefault: function () {}, stopPropagation: function () {} });
+  tester.assert(ended.length === 1 && ended[0] && typeof ended[0] === 'object',
+    'pressing it ends the break through the store, on the trip\u2019s own draft');
+  w.atHydrateDeployBtn(canvas);
+  tester.assert(resumeCta.style.display === 'none',
+    'and it stands down once the trip is running again');
+
+  const tpl = String(w.AT_CANVAS_TEMPLATE || '');
+  const groupAt = tpl.indexOf('class="hf-btn-group"');
+  const resumeAt = tpl.indexOf('id="at-resume-trip-cta"');
+  const deployAt = tpl.indexOf('id="at-deploy-btn"');
+  tester.assert(groupAt !== -1 && resumeAt > groupAt && resumeAt < deployAt,
+    'the resume CTA precedes the morphing CTA inside the CTA cluster');
 });
 
 tester.group('Group 51 — two explicit doors out of a logged trip, and a stamp that admits the edit', function () {

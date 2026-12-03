@@ -2391,6 +2391,19 @@ var AT_HERO_TEMPLATE = `
          footer is the hero's last row, so a popover would have to open upward
          into the hero (clipping + positioning + focus trap) for three rows. -->
     <div class="hf-btn-group">
+      <!-- Paused trip (user request 2026-12-03: "if paused mode, add a CTA to
+           the left of the current CTA so we can resume"). Resume lived ONLY in
+           the hint slot, and the hint is this row's one ELASTIC child: at narrow
+           widths its text ellipsizes before anything else, so the one control
+           that undoes a break was the first thing to disappear. It now sits in
+           the CTA cluster, LEFT of the morphing CTA, shown only while the trip
+           is actually paused (atHydrateDeployBtn reads the break record), and it
+           makes the SAME endTripBreak write the hint's pill makes — one action,
+           two doors. -->
+      <button type="button" class="btn-step-action amber resume-cta" id="at-resume-trip-cta" style="display:none;" aria-label="Resume the trip" data-i18n-aria-label="at.cta.resumeTripAria" title="Resume the trip" data-wired-resume-cta="">
+        <span class="cta-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4.5v15l12-7.5-12-7.5z"></path></svg></span>
+        <span class="cta-label" data-i18n="at.cta.resumeTrip">RESUME TRIP</span>
+      </button>
       <button type="button" class="predep-checks-chip" id="at-predep-checks-chip" hidden
               aria-expanded="false" aria-controls="at-predep-checks-panel"
               aria-label="Pre-departure checks" data-i18n-aria-label="at.footer.checksAria">
@@ -15912,6 +15925,54 @@ function atHydrateDeployBtn(canvas) {
   var showWxCta = state === 'pre-deploy' && !wxSatisfied;
   if (wxCta && wxCta.style) wxCta.style.display = showWxCta ? '' : 'none';
   if (finishCta && finishCta.style) finishCta.style.display = state === 'active' ? '' : 'none';
+  // A PAUSED TRIP NEEDS ITS ACTION IN THE CTA CLUSTER (user request
+  // 2026-12-03: "if paused mode, add a CTA to the left of the current CTA so
+  // we can resume"). Resume lived only in the hint slot — the footer's one
+  // ELASTIC child — so at narrow widths the guidance text ellipsized first and
+  // took the control that ends a break with it. This CTA sits LEFT of the
+  // morphing CTA and writes the SAME break record the hint's pill does.
+  var resumeCta = canvas.querySelector('#at-resume-trip-cta');
+  if (resumeCta && resumeCta.style) {
+    var brkNow = null;
+    try {
+      if (state === 'active' && typeof window !== 'undefined' && window.WaypointCheckins
+          && typeof window.WaypointCheckins.activeTripBreak === 'function') {
+        var _brkDraftBtn = (typeof atReadTripDraft === 'function' ? atReadTripDraft() : null)
+          || (typeof atReadRawTripDraft === 'function' ? atReadRawTripDraft() : null) || {};
+        brkNow = window.WaypointCheckins.activeTripBreak(window.localStorage, _brkDraftBtn) || null;
+      }
+    } catch (_) { brkNow = null; }
+    resumeCta.style.display = brkNow ? '' : 'none';
+    if (brkNow) {
+      var resumeLabel = (typeof resumeCta.querySelector === 'function')
+        ? resumeCta.querySelector('.cta-label')
+        : null;
+      if (resumeLabel) resumeLabel.textContent = _atT('at.cta.resumeTrip', 'RESUME TRIP');
+      if (typeof resumeCta.setAttribute === 'function') {
+        resumeCta.setAttribute('aria-label', _atT('at.cta.resumeTripAria', 'Resume the trip'));
+        resumeCta.setAttribute('title', _atT('at.cta.resumeTripAria', 'Resume the trip'));
+      }
+      if (typeof resumeCta.addEventListener === 'function'
+          && (!resumeCta.getAttribute || resumeCta.getAttribute('data-wired-resume-cta') !== '1')) {
+        if (typeof resumeCta.setAttribute === 'function') {
+          resumeCta.setAttribute('data-wired-resume-cta', '1');
+        }
+        var resumeCanvas = canvas;
+        resumeCta.addEventListener('click', function (ev) {
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          try {
+            var WCb = window.WaypointCheckins;
+            var _brkEnd = (typeof atReadTripDraft === 'function' ? atReadTripDraft() : null)
+              || (typeof atReadRawTripDraft === 'function' ? atReadRawTripDraft() : null) || {};
+            if (WCb && typeof WCb.endTripBreak === 'function') WCb.endTripBreak(window.localStorage, _brkEnd);
+          } catch (_) {}
+          // Re-hydrate on the same tick: the CTA and the hint clear together.
+          try { atHydrateDeployBtn(resumeCanvas); } catch (_) {}
+        });
+      }
+    }
+  }
   if (btn.style) btn.style.display = ((state === 'pre-deploy' && wxSatisfied) || state === 'complete') ? '' : 'none';
   if (btn.classList && typeof btn.classList.remove === 'function') {
     btn.classList.remove('pre-deploy', 'active', 'complete', 'review', 'ready', 'cyan', 'emerald', 'amber', 'purple');
