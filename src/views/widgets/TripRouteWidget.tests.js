@@ -221,12 +221,21 @@ function realHelpers() {
 
 function runSandbox(customGlobals = {}) {
   const registered = {};
+  // Window listeners are recorded so a test can fire the events the card
+  // follows (a check-in, a pause, and the trip's confirmations).
+  const winListeners = {};
   const sandbox = {
     console: console,
     // Invoke deferred callbacks synchronously so the widget's deferred map
     // boot (setTimeout 60) actually runs in the sandbox.
     setTimeout: (fn) => { try { fn(); } catch (_) {} return 0; },
     window: {
+      addEventListener: (type, fn) => { (winListeners[type] || (winListeners[type] = [])).push(fn); },
+      removeEventListener: (type, fn) => {
+        const list = winListeners[type] || [];
+        const at = list.indexOf(fn);
+        if (at !== -1) list.splice(at, 1);
+      },
       BaseWidget: {
         header: (emoji, title, meta, opts) => {
           opts = opts || {};
@@ -254,7 +263,14 @@ function runSandbox(customGlobals = {}) {
 
   const ctx = vm.createContext(sandbox);
   vm.runInContext(stripEsm(widgetSrc), ctx);
-  return { sandbox: sandbox.window, ctx, registered };
+  return {
+    sandbox: sandbox.window, ctx, registered,
+    // Fire a window event the card bound its listener to.
+    emitWin: (type) => {
+      const list = (winListeners[type] || []).slice();
+      for (let i = 0; i < list.length; i++) list[i]({ type: type });
+    },
+  };
 }
 
 const ROUTE_DATA = {
@@ -797,6 +813,42 @@ const tester = new SimpleTester();
       'duration and activity pace are stated');
     t.assert(body.indexOf('Gear pack confirmed') !== -1, 'the next pre-departure check is named');
     t.assert(body.indexOf('tr-timing') === -1, 'the old start/return line is not repeated beside the plan');
+  });
+
+  // THE PLAN IS DERIVED, NOT FROZEN (user request 2026-12-03: "this should be
+  // dynamic, i.e. the next: weather warnings to review, was completed
+  // already"). Its Next row is the first check still pending, and every
+  // confirmation moves it — announced on `at:confirm-state-changed`.
+  await tester.group('2a2. A confirmation moves the plan\u2019s Next row', (t) => {
+    const g = checkinGlobals(null);
+    let next = 'Weather warnings to review';
+    const { sandbox, emitWin } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins
+    });
+    sandbox.atComposePreStartBriefing = function () {
+      return {
+        beforeStart: true,
+        durationLabel: '2 days',
+        paceLabel: '4.5 km/h \u00b7 Hike',
+        nextLabel: next,
+        checksDone: next ? 0 : 3,
+        checksTotal: 3,
+      };
+    };
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    t.assert(slot.innerHTML.indexOf('Weather warnings to review') !== -1,
+      'the pending check is named');
+    // The user reviews them: the checklist advances.
+    next = 'Meals confirmed \u00b7 3 servings';
+    emitWin('at:confirm-state-changed');
+    t.assert(slot.innerHTML.indexOf('Weather warnings to review') === -1,
+      'the reviewed check is no longer named');
+    t.assert(slot.innerHTML.indexOf('Meals confirmed') !== -1,
+      'and the next pending check takes its place (got '
+        + String(slot.innerHTML).slice(0, 200) + ')');
   });
 
   // The preview host is the SHARED one — the same markup contract as the

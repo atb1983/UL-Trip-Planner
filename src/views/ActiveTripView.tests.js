@@ -716,6 +716,35 @@ tester.group('Pre-start briefing — the plan comes from the trip log, checks an
     'a deployed trip leaves before-start mode (the stamp is the started reader)');
 });
 
+// The checklist the briefing reads is the LIVE one (user request 2026-12-03:
+// "this should be dynamic, i.e. the next: weather warnings to review, was
+// completed already"). An empty confirm state made every finished check read
+// pending, so the Next row always named the first check in the list.
+tester.group('Pre-start briefing — the next check is the LIVE one', function () {
+  const win = makeDefaultSandboxWindow();
+  win.__lsStore['td_shell_designer_draft'] = JSON.stringify({
+    origin: 'Yosemite', originName: 'Yosemite', activity: 'hike',
+    startDate: '2030-08-14T06:30', durationDays: 2,
+  });
+  // Every pre-departure check already confirmed, as the surfaces that confirm
+  // them write it.
+  win.__lsStore['td_active_trip_confirm_state'] = JSON.stringify({
+    tripState: 'pre-deploy',
+    weatherConfirmed: true, weatherConfirmedAt: Date.now(),
+    hazardsAcknowledged: true, hazardFingerprint: '',
+    mealsConfirmedCount: 1, mealsConfirmedAt: Date.now(),
+    packedComplete: true, packedConfirmedAt: Date.now(),
+  });
+  const sb = runOrchestratorInSandbox(win);
+  const b = sb.window.atComposePreStartBriefing();
+  tester.assert(b.checksTotal > 0, 'the checklist states its checks');
+  tester.assert(b.checksDone === b.checksTotal,
+    'every confirmed check reads done (got ' + b.checksDone + '/' + b.checksTotal + ')');
+  tester.assert(b.nextLabel === '',
+    'so nothing is pending — no stale "weather warnings to review" (got '
+      + JSON.stringify(b.nextLabel) + ')');
+});
+
 tester.group('Group 4 — atHydrateHeaderFromDraft reads localStorage draft and populates chrome', function () {
   const h = makeHydrationTrackerSandbox({
     origin: 'Mt. Whitney, CA',
