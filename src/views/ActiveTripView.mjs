@@ -11926,7 +11926,21 @@ function atTimelineIntakeLabel(vars) {
 // live renderer and the summary/PDF builder both ask this, so a printed line
 // cannot state the time without the reading.
 function atTimelineStartedLabel(vars) {
-  var dv = Number(vars && vars.deltaMin);
+  vars = vars || {};
+  var dv = Number(vars.deltaMin);
+  // WHERE THE TRIP STARTED rides on this row (user report 2026-11-17: a started
+  // trip must state where it started, not just that it did). The delta copy
+  // below used to carry the timing alone and the place was dropped with it. The
+  // place and the timing are now ONE sentence with four spellings rather than
+  // two fragments joined by ' · ', so a locale that leads with the time is not
+  // forced into English word order.
+  var place = String(vars.name || '').trim();
+  if (place) {
+    if (!isFinite(dv)) return _atT('at.timeline.startedAt', 'Started at {name}', { name: place });
+    if (dv === 0) return _atT('at.timeline.startedAtOnTime', 'Started at {name} · on time', { name: place });
+    if (dv < 0) return _atT('at.timeline.startedAtEarly', 'Started at {name} · {n} min early', { name: place, n: Math.abs(dv) });
+    return _atT('at.timeline.startedAtLate', 'Started at {name} · {n} min late', { name: place, n: dv });
+  }
   if (!isFinite(dv)) return _atT('at.timeline.started', 'Trip started');
   if (dv === 0) return _atT('at.timeline.startedOnTime', 'Trip started · on time');
   if (dv < 0) return _atT('at.timeline.startedEarly', 'Trip started · {n} min early', { n: Math.abs(dv) });

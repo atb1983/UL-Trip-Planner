@@ -10303,8 +10303,12 @@ tester.group('Group 24-D4b — completed deploy CTA morphs to RETURN TO HOME aft
     'completed CTA starts as EXPEDITION COMPLETED ✓ (got "' + attrs.label + '")');
   // Label-only CTA (user request): the button carries no phase glyph, and its
   // accessible name still states the return.
-  tester.assert(attrs.icon === '' && /return to Dashboard/i.test(attrs.aria),
-    'completed CTA is label-only and keeps the return-to-Dashboard aria');
+  // The i18n key is still `returnToDashboard`, but the COPY says Home: the
+  // dashboard is the home canvas now, and Home is the word the user reads. The
+  // assertion follows the copy, not the key's legacy name.
+  tester.assert(attrs.icon === '' && /return to Home/i.test(attrs.aria),
+    'completed CTA is label-only and keeps the return-to-Home aria (got '
+      + JSON.stringify(attrs.aria) + ')');
   tester.assert(typeof capturedTimer === 'function', 'morph timer armed on the real-DOM canvas');
   const fire = capturedTimer;
   // Re-hydration before the timer fires must NOT arm a second timer and
@@ -14998,8 +15002,22 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   // On-trail log on the row it names. It must appear on hover AND on keyboard
   // focus, keep a 44px target inside a small pill, and stay visible on touch
   // where there is no hover at all.
-  tester.assert(/\.at-tl-row-host:hover \.at-tl-row-cta,[\s\S]{0,200}\.at-tl-row-cta:focus-visible\s*\{[^}]*opacity: 1/.test(timelineCss),
-    'the row CTA appears on hover and on keyboard focus');
+  // …read as a SELECTOR LIST, not a spelling: the door is revealed by hover, by
+  // the keyboard on its way in (the row's action focused, `~` sibling) and by
+  // focusing the door itself. A further entry is an addition, not a change of
+  // meaning, so the list is parsed and the declaration is what is asserted.
+  var ctaReveal = null;
+  var ruleRe = /([^{}]+)\{([^{}]*)\}/g;
+  var ruleM;
+  while ((ruleM = ruleRe.exec(timelineCss))) {
+    if (!/\.at-tl-row-host:hover \.at-tl-row-cta/.test(ruleM[1])) continue;
+    if (!/opacity:\s*1/.test(ruleM[2]) || !/pointer-events:\s*auto/.test(ruleM[2])) continue;
+    ctaReveal = ruleM;
+    break;
+  }
+  tester.assert(!!ctaReveal && /\.at-tl-row-cta:focus-visible/.test(ctaReveal[1]),
+    'the row CTA appears on hover and on keyboard focus (got '
+      + (ctaReveal ? ctaReveal[1].trim() : 'no reveal rule') + ')');
   // …AND DISAPPEARS WHEN THE POINTER LEAVES (user report 2026-11-22: the Log pill
   // "doesn't disappear if I hover out"). `:focus-within` on the host is what kept
   // it there: the press opens the log and the dialog hands focus back to the
