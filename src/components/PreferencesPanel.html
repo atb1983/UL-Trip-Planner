@@ -1854,7 +1854,16 @@
     // subsections read top-to-bottom in name order (per user spec). Within
     // each tier, entries are grouped by the canonical catalog category.
 
-    const withTier = _catalogAll.map(p => ({ p, tier: (tiers && tiers[p.id]) || p.tier || 'basic' }));
+    // Scenario Mocking is a developer GATE, not a configurable extension: it
+    // owns no surface and its job is to publish the developer mock forecast
+    // source. Its tile would be a switch with nothing behind it, so it is
+    // filtered in this presentation layer — the fixture stays the authority,
+    // and bulk Enable/Disable All still flips it by walking the catalogue
+    // rather than the rendered tiles.
+    const PREF_HIDDEN_PLUGIN_IDS = { mock: true };
+    const _catalogVisible = _catalogAll.filter(p => !PREF_HIDDEN_PLUGIN_IDS[p.id]);
+
+    const withTier = _catalogVisible.map(p => ({ p, tier: (tiers && tiers[p.id]) || p.tier || 'basic' }));
     const basicEntry = withTier.filter(e => e.tier !== 'pro')
       .slice().sort((a, b) => a.p.label.localeCompare(b.p.label));
     const proEntry = withTier.filter(e => e.tier === 'pro')
