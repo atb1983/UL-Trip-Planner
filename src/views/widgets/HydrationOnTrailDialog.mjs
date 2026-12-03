@@ -363,45 +363,95 @@
    * change it — refill from a found source, or log water drunk. The undo press
    * appears only when there is a refill to take back.
    */
-  function onTrailSupplyHtml(supply) {
-    if (!supply) return '';
+  /**
+   * THE DAY'S WATER, IN ONE CARD (user request 2026-12-03: "redo completely
+   * the layout … duplicated info … as simple as possible while being very
+   * visual"). It used to be three surfaces: a plan bar over the list, a four
+   * fact sentence, and four small presses (refill 0.5 / 1 L, used 0.25 / 0.5 L)
+   * — every number stated twice and the one useful action spread thin.
+   *
+   * Now: how much is LEFT (the number a walker needs), one bar, one line of
+   * what changed, and TWO big presses — found half a litre, drank half a
+   * litre. Water is drunk in millilitres from here, so the water carry rows
+   * no longer repeat the bottle in the list.
+   */
+  function onTrailSupplyHtml(supply, rowsHtml, waterTotalL, waterLoggedL) {
+    if (!supply && !rowsHtml) return '';
+    if (!supply) supply = {};
     var head = _t('widget.hydration.onTrailSupplyHead', 'Water supply');
-    var line = _t('widget.hydration.onTrailSupplyLine',
-      '{left} L left · {carry} L carried · {refill} L refilled · {used} L used')
-      .replace('{left}', _fmt(supply.leftL))
-      .replace('{carry}', _fmt(supply.totalL))
-      .replace('{refill}', _fmt(supply.refillL))
-      .replace('{used}', _fmt(supply.usedL));
+    var totalL = Math.max(0, Number(supply.totalL) || 0);
+    var leftL = Math.max(0, Number(supply.leftL) || 0);
+    var refillL = Math.max(0, Number(supply.refillL) || 0);
+    var usedL = Math.max(0, Number(supply.usedL) || 0);
+    // The BAR and the value are the plan's own rows (what is carried against
+    // what has been drunk); the pack's left figure rides the line below, with
+    // what was found and what was used. One figure per row of copy.
+    var rowsTotalL = Math.max(0, Number(waterTotalL) || 0) || totalL;
+    var rowsLoggedL = Math.max(0, Number(waterLoggedL) || 0);
+    var pct = rowsTotalL > 0
+      ? Math.min(100, Math.max(0, Math.round((rowsLoggedL / rowsTotalL) * 100)))
+      : 0;
+    var leftTxt = rowsTotalL > 0
+      ? _fmt(rowsLoggedL) + ' / ' + _fmt(rowsTotalL) + ' L'
+      : _t('widget.hydration.onTrailLeft', '{left} L left').replace('{left}', _fmt(leftL));
+    // What changed, in the order it happened: carried, refilled, drunk. The
+    // amount LEFT is the headline value, never repeated in this line.
+    var line = totalL > 0
+      ? _t('widget.hydration.onTrailSupplyLeftLine', '{left} L left · {refill} L found · {used} L drunk')
+        .replace('{left}', _fmt(leftL))
+        .replace('{refill}', _fmt(refillL))
+        .replace('{used}', _fmt(usedL))
+      : '';
     var h = '<div class="htot-supply" data-htot-supply="1">'
-      + '<div class="htot-supply-head">' + _esc(head) + '</div>'
-      + '<div class="htot-supply-line" data-htot-supply-line="1">' + _esc(line) + '</div>'
-      + '<div class="htot-supply-acts" role="group" aria-label="' + _esc(head) + '">';
-    var refills = [500, 1000];
-    for (var r = 0; r < refills.length; r++) {
-      var rl = _fmt(refills[r] / 1000);
+      + '<div class="htot-supply-top">'
+        + '<span class="htot-supply-head"><span aria-hidden="true">💧</span> ' + _esc(head) + '</span>'
+        + '<span class="htot-supply-val">' + _esc(leftTxt) + '</span>'
+      + '</div>'
+      // The bar says the same figure in words: a bare "0.4 / 1.2 L" is not a
+      // sentence a screen reader can finish.
+      + '<div class="htot-track" role="img" aria-label="' + _esc(
+          rowsTotalL > 0
+            ? _t('widget.hydration.onTrailBarAria', '{logged} of {total} L of the water you carry ({pct}%)')
+              .replace('{logged}', _fmt(rowsLoggedL))
+              .replace('{total}', _fmt(rowsTotalL))
+              .replace('{pct}', String(pct))
+            : leftTxt) + '">'
+        + '<span class="htot-fill" style="--htot-pct:' + pct + '%"></span>'
+      + '</div>'
+      + (line ? '<div class="htot-supply-sub" data-htot-supply-line="1">' + _esc(line) + '</div>' : '')
+      // The found/drunk presses belong to a day that carries a pack: a
+      // day with no water plan has nothing to refill or spend.
+      if (totalL > 0) {
+        + '<div class="htot-supply-acts" role="group" aria-label="' + _esc(head) + '">';
+      // ONE found press and ONE drunk press. The amounts are the trail's own
+      // fractions of a litre — a fountain, a tap, or one bottle drunk.
+      var refillMl = 500;
+      var useMl = 500;
       h += '<button type="button" class="htot-supply-btn htot-supply-btn--in"'
-        + ' data-htot-refill="' + refills[r] + '"'
+        + ' data-htot-refill="' + refillMl + '"'
         + ' aria-label="' + _esc(_t('widget.hydration.onTrailRefillAria', 'Found water — refill {n} L')
-          .replace('{n}', rl)) + '">'
+          .replace('{n}', _fmt(refillMl / 1000))) + '">'
         + '<span aria-hidden="true">+</span>'
-        + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailRefill', 'Refill {n} L')
-          .replace('{n}', rl)) + '</span></button>';
-    }
-    var uses = [250, 500];
-    for (var u = 0; u < uses.length; u++) {
-      var ul = _fmt(uses[u] / 1000);
+        + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailFound', 'Found 0.5 L'))
+        + '</span></button>';
       h += '<button type="button" class="htot-supply-btn htot-supply-btn--out"'
-        + ' data-htot-use="' + uses[u] + '"'
+        + ' data-htot-use="' + useMl + '"'
         + ' aria-label="' + _esc(_t('widget.hydration.onTrailUseAria', 'Log {n} L of water used')
-          .replace('{n}', ul)) + '">'
-        + '<span aria-hidden="true">−</span>'
-        + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailUse', '{n} L used')
-          .replace('{n}', ul)) + '</span></button>';
-    }
+          .replace('{n}', _fmt(useMl / 1000))) + '">'
+        + '<span aria-hidden="true">\u2212</span>'
+        + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailDrank', 'Drank 0.5 L'))
+        + '</span></button>';
+      }
+
     h += '</div>';
     if (supply.refillMl > 0) {
       h += '<button type="button" class="htot-supply-undo" data-htot-refill-undo="1">'
         + _esc(_t('widget.hydration.onTrailRefillUndo', 'Remove the last refill')) + '</button>';
+    }
+    // THE WATER ROWS LIVE IN THIS CARD: a bottle is not a second list beside
+    // the card that already states its litres (user request 2026-12-03).
+    if (rowsHtml) {
+      h += '<div class="htot-water-rows">' + rowsHtml + '</div>';
     }
     return h + '</div>';
   }
@@ -644,17 +694,7 @@
     return GROUP_ICON[onTrailCategory(it)] || '';
   }
 
-  function _bar(key, usedTxt, totalTxt, pct, ariaLabel) {
-    return '<div class="htot-limit" data-htot-limit="' + _esc(key) + '">'
-      + '<span class="htot-limit-name"><span class="htot-limit-ico" aria-hidden="true">'
-        + GROUP_ICON[key] + '</span>' + _esc(_t(GROUP_LABEL[key][0], GROUP_LABEL[key][1])) + '</span>'
-      + '<span class="htot-limit-val">' + _esc(usedTxt + ' / ' + totalTxt) + '</span>'
-      + '<div class="htot-track" role="img" aria-label="' + _esc(ariaLabel) + '">'
-        + '<span class="htot-fill" style="--htot-pct:' + pct + '%"></span>'
-      + '</div>'
-    + '</div>';
-  }
-
+  /** A number the card can print: at most two decimals, never NaN. */
   function _fmt(n) {
     var v = Number(n);
     if (!isFinite(v)) return '0';
@@ -662,10 +702,154 @@
   }
 
   /**
-   * The dialog's body. One row per plan item; a meal's row carries the guide
-   * door, and a water row states what it holds against what has been drunk and
-   * offers its parts. Every user-derived string is escaped here — the caller
-   * never builds row markup itself.
+   * ONE ROW, ONE TAP. The row's markup lives HERE, not in the list loop, so a
+   * bottle rendered inside the water card and a meal rendered under its group
+   * are the same row — same tick, same progress pill, same part door.
+   *
+   * ctx: { day, progress, unitsMap, partsOn, openPart }
+   */
+  function _rowsHtml(rows, ctx) {
+    var c = ctx && typeof ctx === 'object' ? ctx : {};
+    var day = c.day && typeof c.day === 'object' ? c.day : {};
+    var progress = c.progress && typeof c.progress === 'object' ? c.progress : {};
+    var unitsMap = c.unitsMap && typeof c.unitsMap === 'object' ? c.unitsMap : {};
+    var partsOn = c.partsOn !== false;
+    var openPart = String(c.openPart || '');
+    var h = '';
+    for (var i = 0; i < rows.length; i++) {
+      var it = rows[i];
+      var isWater = onTrailCategory(it) === 'water';
+      var unitsTotal = isWater ? 0 : onTrailRowUnits(it);
+      var unitsDone = unitsTotal > 0 ? Math.max(0, Math.round(Number(unitsMap[it.name]) || 0)) : 0;
+      var countable = unitsTotal > 0;
+      var complete = _rowDone(it, day, progress, unitsMap);
+      var owedL = isWater ? onTrailLitres(it.name) : 0;
+      var drunkL = owedL > 0 ? Math.max(0, Number(progress[it.name]) || 0) : 0;
+      var hasAmount = countable || owedL > 0;
+      var partOpen = partsOn && !!openPart && openPart === it.name && hasAmount;
+      var aria = _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')
+        .replace('{name}', it.name);
+      var ariaFull = (complete ? '\u2713 ' : '') + aria;
+      // Past the plan is a FACT, not an error — neither figure is capped.
+      var overPlan = countable ? unitsDone > unitsTotal : drunkL > owedL;
+      var progClass = 'htot-prog' + (overPlan ? ' htot-prog--over' : '');
+      var progTitle = overPlan
+        ? ' title="' + _esc(_t('widget.hydration.onTrailOverPlan', 'Past the plan')) + '"'
+        : '';
+      // The row states the figure ONCE: units for a counted row (tabs,
+      // servings), litres for a bottle — the figure it really drank, never
+      // capped back to the plan.
+      var progTxt = countable && unitsDone > 0
+        ? String(unitsDone) + ' / ' + String(unitsTotal)
+        : (isWater && drunkL > 0 ? _fmt(drunkL) + ' / ' + _fmt(owedL) + ' L' : '');
+      var progressTxt = progTxt
+        ? '<span class="' + progClass + '" data-htot-prog="' + _esc(it.name) + '"' + progTitle + '>'
+            + _esc(progTxt) + '</span>'
+        : '';
+      h += '<div class="htot-row">'
+        + '<button type="button" class="htot-log" data-htot-log="' + _esc(it.name) + '"'
+          + ' aria-pressed="' + (complete ? 'true' : 'false') + '"'
+          + ' aria-label="' + _esc(ariaFull) + '">'
+          + '<span class="htot-tick" aria-hidden="true">' + (complete ? '\u2713' : '') + '</span>'
+          + '<span class="htot-row-ico" aria-hidden="true">' + _esc(_rowIcon(it)) + '</span>'
+          + '<span class="htot-name">' + _esc(it.name) + '</span>'
+          + progressTxt
+        + '</button>'
+        + (it.isMeal
+          ? '<button type="button" class="htot-cook" data-htot-cook="' + _esc(it.name) + '"'
+            + ' aria-label="' + _esc(_t('widget.hydration.onTrailCookAria', 'Show the step-by-step for {name}')
+              .replace('{name}', it.name)) + '"'
+            + ' title="' + _esc(_t('widget.hydration.onTrailCook', 'Step by step')) + '">'
+            + '<span aria-hidden="true">\U0001F463</span></button>'
+          : '')
+        // The parts door stays open AFTER the row is done: half a serving or
+        // one more tab is a real second helping (user request 2026-12-03).
+        + (partsOn && hasAmount
+          ? '<button type="button" class="htot-part" data-htot-part="' + _esc(it.name) + '"'
+            + ' aria-expanded="' + (partOpen ? 'true' : 'false') + '"'
+            + ' aria-label="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
+              .replace('{name}', it.name)) + '"'
+            + ' title="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
+              .replace('{name}', it.name)) + '">'
+            + '<span aria-hidden="true">+</span></button>'
+          : '')
+      + '</div>';
+      if (partOpen && isWater) {
+        // A BOTTLE IS TAKEN IN MILLILITRES, not in halves (user request
+        // 2026-12-03: 400 ml out of a litre is neither its quarter nor half).
+        h += '<div class="htot-partrow" data-htot-ml-row="' + _esc(it.name) + '">'
+          + '<input type="number" inputmode="decimal" min="0" step="50"'
+          + ' class="htot-ml-input" data-htot-ml-input="' + _esc(it.name) + '"'
+          + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlAria', 'How many millilitres of {name} you drank')
+            .replace('{name}', it.name)) + '"'
+          + ' placeholder="ml">'
+          + (function () {
+            // The quarter and the half sit beside the free field: a fast press
+            // for the usual drink, the field for the drink that is not.
+            var out = '';
+            var quick = onTrailPartAmounts(owedL);
+            for (var q = 0; q < quick.length; q++) {
+              out += '<button type="button" class="htot-ml-chip"'
+                + ' data-htot-part-log="' + _esc(it.name) + '"'
+                + ' data-htot-ml="' + quick[q] + '"'
+                + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlChipAria', 'Log {n} L of {name}')
+                  .replace('{n}', _fmt(quick[q] / 1000)).replace('{name}', it.name)) + '">'
+                + _esc(_fmt(quick[q] / 1000) + ' L') + '</button>';
+            }
+            return out;
+          })()
+          + '<button type="button" class="htot-ml-go"'
+          + ' data-htot-ml-go="' + _esc(it.name) + '">'
+          + _esc(_t('widget.hydration.onTrailMlGo', 'Log')) + '</button></div>';
+      }
+      if (partOpen && countable) {
+        var unitAmounts = onTrailUnitAmounts(unitsTotal);
+        if (unitAmounts.length) {
+          h += '<div class="htot-partrow" data-htot-partrow="' + _esc(it.name) + '">';
+          for (var up = 0; up < unitAmounts.length; up++) {
+            var un = unitAmounts[up];
+            h += '<button type="button" class="htot-part-chip" data-htot-part-log="' + _esc(it.name) + '"'
+              + ' data-htot-units="' + un + '"'
+              + ' aria-label="' + _esc(_t('widget.hydration.onTrailUnitsAria', 'Log {n} of {name}')
+                .replace('{n}', String(un)).replace('{name}', it.name)) + '">'
+              + _esc('\u00d7' + un) + '</button>';
+          }
+          h += '</div>';
+        }
+    }
+    }
+
+    return h;
+  }
+
+  /**
+   * IS THIS ROW LOGGED? One rule for the row, its progress pill and its
+   * group's count — the same three used to answer it separately.
+   */
+  function _rowDone(it, day, progress, unitsMap) {
+    var isWater = onTrailCategory(it) === 'water';
+    var unitsTotal = isWater ? 0 : onTrailRowUnits(it);
+    var unitsDone = unitsTotal > 0 ? Math.max(0, Math.round(Number(unitsMap[it.name]) || 0)) : 0;
+    var totalL = isWater ? onTrailLitres(it.name) : 0;
+    var drunkL = isWater ? Math.max(0, Number(progress[it.name]) || 0) : 0;
+    return (day[it.name] === true)
+      || (totalL > 0 && drunkL >= totalL - 1e-9)
+      || (unitsTotal > 0 && unitsDone >= unitsTotal);
+  }
+
+  /**
+   * The dialog's body — ONE card per thing you can log, ONE tap each.
+   *
+   * It used to state the same facts three or four times: a pair of plan bars
+   * repeated what the water card and the meal rows said, the supply sentence
+   * recounted the carry, and the water rows repeated the water card. A two
+   * hour trip therefore read as a wall of numbers with its real actions
+   * buried in it (user request 2026-12-03: "redo completely the layout … it
+   * shows duplicated info … as simple as possible while being very visual").
+   *
+   * Now the day's water is ONE card, and every other item is ONE big row:
+   * tap it to log it, tap it again to take it back. The only numbers left
+   * are the ones the press changes.
    *
    * opts.progress: { [row name]: litres logged today } (from the intake log)
    * opts.openPart: the row whose part chips are open, if any
@@ -682,16 +866,47 @@
     var partsOn = options.parts !== false;
     var openPart = String(options.openPart || '');
     var groups = onTrailGroups(items);
-    var totals = onTrailTotals(items, state, progress);
     var day = state && typeof state === 'object' ? state : {};
-    var h = '<div class="htot" data-htot-body="1">';
+    var totals = onTrailTotals(items, state, progress);
 
+    // The list is the MEALS, FOOD and ELECTROLYTES: water is its own card, so
+    // a bottle is not a row beside the card that already states it.
+    var listed = [];
+    var renderedTotal = 0;
+    var renderedDone = 0;
+    var waterRows = groups.water || [];
+    var waterDone = 0;
+    for (var w0 = 0; w0 < waterRows.length; w0++) {
+      if (_rowDone(waterRows[w0], day, progress, unitsMap)) waterDone++;
+    }
+    // The water card's rows are the plan's water rows — the SAME rows the list
+    // would render, so a bottle keeps its tick, its millilitre field and its
+    // parts, in the card that owns the water.
+    var waterRowsHtml = '';
+    for (var g0 = 0; g0 < _GROUP_ORDER.length; g0++) {
+      var k0 = _GROUP_ORDER[g0];
+      if (k0 === 'water') continue;
+      var r0 = groups[k0] || [];
+      if (!r0.length) continue;
+      var d0 = 0;
+      for (var j0 = 0; j0 < r0.length; j0++) {
+        if (_rowDone(r0[j0], day, progress, unitsMap)) d0++;
+      }
+      listed.push({ key: k0, rows: r0, done: d0 });
+      renderedTotal += r0.length;
+      renderedDone += d0;
+    }
+    renderedTotal += waterRows.length;
+    renderedDone += waterDone;
+
+    var h = '<div class="htot" data-htot-body="1">';
     h += '<div class="htot-head">'
       + '<span class="htot-day">' + _esc(dayLabel) + '</span>'
       + '<span class="htot-count" data-htot-count="1">'
         + _esc(_t('widget.hydration.onTrailLogged', '{done} of {total} logged')
-          .replace('{done}', String(totals.logged)).replace('{total}', String(totals.total)))
+          .replace('{done}', String(renderedDone)).replace('{total}', String(renderedTotal)))
       + '</span></div>';
+
     // A multi-day trip switches the day it logs here (user request 2026-11-18):
     // one press per day, the chosen one stated, today marked as today.
     if (days.length > 1) {
@@ -706,164 +921,49 @@
           + ' aria-label="' + _esc(_t('widget.hydration.onTrailDayAria', 'Log for {day}')
             .replace('{day}', dLabel)) + '">'
           + _esc(dLabel)
-          + (dd.today ? '<span class="htot-day-now" aria-hidden="true">•</span>' : '')
+          + (dd.today ? '<span class="htot-day-now" aria-hidden="true">\u2022</span>' : '')
         + '</button>';
       }
       h += '</div>';
     }
 
-    if (totals.waterTotalL > 0 || totals.mealsTotal > 0) {
-      h += '<div class="htot-limits" role="group" aria-label="'
-        + _esc(_t('widget.hydration.onTrailLimitsAria', 'What you have logged against the plan'))
-        + '">';
-      if (totals.waterTotalL > 0) {
-        var wpct = Math.min(100, Math.round((totals.waterLoggedL / totals.waterTotalL) * 100));
-        h += _bar('water', _fmt(totals.waterLoggedL) + ' L', _fmt(totals.waterTotalL) + ' L', wpct,
-          _t('widget.hydration.onTrailWaterBar', '{used} of {total} L of the water you carry')
-            .replace('{used}', _fmt(totals.waterLoggedL)).replace('{total}', _fmt(totals.waterTotalL))
-            + ' (' + wpct + '%)');
-      }
-      if (totals.mealsTotal > 0) {
-        var mpct = Math.round((totals.mealsLogged / totals.mealsTotal) * 100);
-        h += _bar('meals', String(totals.mealsLogged), String(totals.mealsTotal), mpct,
-          _t('widget.hydration.onTrailMealsBar', '{used} of {total} meals eaten')
-            .replace('{used}', String(totals.mealsLogged)).replace('{total}', String(totals.mealsTotal))
-            + ' (' + mpct + '%)');
-      }
-      h += '</div>';
+    // THE DAY'S WATER: one card, first, because it is what runs out first.
+    // It carries the water ROWS too, so the plan states one water surface.
+    if (waterRows.length) {
+      waterRowsHtml = _rowsHtml(waterRows, {
+        day: day, progress: progress, unitsMap: unitsMap, partsOn: partsOn, openPart: openPart
+      });
     }
-
-    if (options.supply && typeof options.supply === 'object') {
-      h += onTrailSupplyHtml(options.supply);
+    if (waterRows.length || (options.supply && typeof options.supply === 'object')) {
+      h += onTrailSupplyHtml(options.supply, waterRowsHtml,
+        totals.waterTotalL, totals.waterLoggedL);
     }
 
     // The whole trip, under the day being logged: a multi-day plan states its
-    // total here instead of hiding it behind one day at a time.
-    h += onTrailTripHtml(trip);
+    // total here instead of hiding it behind one day at a time. A day trip has
+    // nothing to add — its day IS the trip, and that row was a repeat.
+    if (days.length > 1) h += onTrailTripHtml(trip);
 
-    if (!totals.total) {
+    if (!items || !items.length || (!renderedTotal && !options.supply)) {
       h += '<div class="htot-empty" role="status">'
         + _esc(_t('widget.hydration.onTrailEmpty', 'Nothing to log yet — pick meals in the planner and your water carries will appear here.'))
         + '</div>';
       return h + '</div>';
     }
 
-    for (var g = 0; g < _GROUP_ORDER.length; g++) {
-      var key = _GROUP_ORDER[g];
-      var rows = groups[key] || [];
-      if (!rows.length) continue;
+    for (var g = 0; g < listed.length; g++) {
+      var grp = listed[g];
+      var key = grp.key;
+      var rows = grp.rows;
       h += '<div class="htot-group" data-htot-group="' + _esc(key) + '">'
         + '<div class="htot-group-head"><span aria-hidden="true">' + GROUP_ICON[key] + '</span> '
-          + _esc(_t(GROUP_LABEL[key][0], GROUP_LABEL[key][1])) + '</div>';
-      for (var i = 0; i < rows.length; i++) {
-        var it = rows[i];
-        var isWater = onTrailCategory(it) === 'water';
-        // A row that states a count (Electrolyte Tabs x4, a meal picked twice)
-        // is partly logged like a bottle: the row states what is inside it, and
-        // the units are taken one or two at a time (user report 2026-11-18).
-        var unitsTotal = isWater ? 0 : onTrailRowUnits(it);
-        // Over the plan is a FACT, not an error (user request 2026-12-03: a
-        // second serving of a meal or one more tab is what a day really does).
-        // Neither figure is capped, so `2 / 1` states what was logged instead
-        // of silently swallowing the press.
-        var unitsDone = unitsTotal > 0 ? Math.max(0, Math.round(Number(unitsMap[it.name]) || 0)) : 0;
-        var countable = unitsTotal > 0;
-        var totalL = isWater ? onTrailLitres(it.name) : 0;
-        var drunkL = isWater ? Math.max(0, Number(progress[it.name]) || 0) : 0;
-        var complete = day[it.name] === true
-          || (totalL > 0 && drunkL >= totalL - 1e-9)
-          || (countable && unitsDone >= unitsTotal);
-        // Open on a finished row too: the parts are how a second helping or one
-        // more quarter is logged (user request 2026-12-03).
-        var partOpen = partsOn && !!openPart && openPart === it.name
-          && ((totalL > 0) || countable);
-        var aria = _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')
-          .replace('{name}', it.name);
-        // The tick is chrome, not markup: compose the accessible name as text
-        // and escape it once at the attribute.
-        var ariaFull = (complete ? '✓ ' : '') + aria;
-        // The row states its progress past the plan in amber, so a `2 / 1` or a
-        // bottle drunk dry on the trail never reads as a plan that grew.
-        var overPlan = (isWater && totalL > 0 && drunkL > totalL + 1e-9)
-          || (countable && unitsDone > unitsTotal);
-        var progClass = 'htot-prog' + (overPlan ? ' htot-prog--over' : '');
-        var progTitle = overPlan
-          ? ' title="' + _esc(_t('widget.hydration.onTrailOverPlan', 'Past the plan')) + '"'
-          : '';
-        var progressTxt = (isWater && totalL > 0 && drunkL > 0)
-          ? '<span class="' + progClass + '" data-htot-prog="' + _esc(it.name) + '"' + progTitle + '>'
-              + _esc(_fmt(drunkL) + ' / ' + _fmt(totalL) + ' L') + '</span>'
-          : (partsOn && countable && unitsDone > 0
-            ? '<span class="' + progClass + '" data-htot-prog="' + _esc(it.name) + '"' + progTitle + '>'
-                + _esc(String(unitsDone) + ' / ' + String(unitsTotal)) + '</span>'
-            : '');
-        h += '<div class="htot-row">'
-          + '<button type="button" class="htot-log" data-htot-log="' + _esc(it.name) + '"'
-            + ' aria-pressed="' + (complete ? 'true' : 'false') + '"'
-            + ' aria-label="' + _esc(ariaFull) + '">'
-            + '<span class="htot-tick" aria-hidden="true">' + (complete ? '✓' : '') + '</span>'
-            + '<span class="htot-row-ico" aria-hidden="true">' + _esc(_rowIcon(it)) + '</span>'
-            + '<span class="htot-name">' + _esc(it.name) + '</span>'
-            + progressTxt
-          + '</button>'
-          + (it.isMeal
-            ? '<button type="button" class="htot-cook" data-htot-cook="' + _esc(it.name) + '"'
-              + ' aria-label="' + _esc(_t('widget.hydration.onTrailCookAria', 'Show the step-by-step for {name}')
-                .replace('{name}', it.name)) + '"'
-              + ' title="' + _esc(_t('widget.hydration.onTrailCook', 'Step by step')) + '">'
-              + '<span aria-hidden="true">👣</span></button>'
-            : '')
-          // The parts door stays open AFTER the row is done: one more quarter
-          // of the bottle or one more serving is a real second helping, and it
-          // is the only way to log it from here (user request 2026-12-03).
-          + (partsOn && ((isWater && totalL > 0) || countable)
-            ? '<button type="button" class="htot-part" data-htot-part="' + _esc(it.name) + '"'
-              + ' aria-expanded="' + (partOpen ? 'true' : 'false') + '"'
-              + ' aria-label="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
-                .replace('{name}', it.name)) + '"'
-              + ' title="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
-                .replace('{name}', it.name)) + '">'
-              + '<span aria-hidden="true">+</span></button>'
-            : '')
-        + '</div>';
-        if (partOpen && countable) {
-          var unitAmounts = onTrailUnitAmounts(unitsTotal);
-          if (unitAmounts.length) {
-            h += '<div class="htot-partrow" data-htot-partrow="' + _esc(it.name) + '">';
-            for (var up = 0; up < unitAmounts.length; up++) {
-              var un = unitAmounts[up];
-              h += '<button type="button" class="htot-part-chip" data-htot-part-log="' + _esc(it.name) + '"'
-                + ' data-htot-units="' + un + '"'
-                + ' aria-label="' + _esc(_t('widget.hydration.onTrailUnitsAria', 'Log {n} of {name}')
-                  .replace('{n}', String(un)).replace('{name}', it.name)) + '">'
-                + _esc('×' + un) + '</button>';
-            }
-            h += '</div>';
-          }
-        } else if (partOpen) {
-          var amounts = onTrailPartAmounts(totalL);
-          // ANY amount, not only the bottle's own quarter and half (user
-          // request 2026-12-03: a 400 ml drink out of a litre is neither):
-          // the row always offers the field, and the chips stay the quick
-          // presses for the fractions.
-          h += '<div class="htot-partrow" data-htot-partrow="' + _esc(it.name) + '">';
-          for (var p = 0; p < amounts.length; p++) {
-            h += '<button type="button" class="htot-part-chip" data-htot-part-log="' + _esc(it.name) + '"'
-              + ' data-htot-ml="' + amounts[p] + '">' + amounts[p] + ' ml</button>';
-          }
-          h += '<div class="htot-part-custom">'
-            + '<input type="number" class="htot-ml-input" data-htot-ml-input="' + _esc(it.name) + '"'
-              + ' inputmode="numeric" min="1" step="50" placeholder="400"'
-              + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlAria', 'Millilitres of {name} you drank')
-                .replace('{name}', it.name)) + '">'
-            + '<button type="button" class="htot-part-chip htot-ml-go" data-htot-ml-go="' + _esc(it.name) + '"'
-              + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlGoAria', 'Log the millilitres typed for {name}')
-                .replace('{name}', it.name)) + '">'
-              + _esc(_t('widget.hydration.onTrailMlGo', 'Log ml')) + '</button>'
-          + '</div>';
-          h += '</div>';
-        }
-      }
+          + _esc(_t(GROUP_LABEL[key][0], GROUP_LABEL[key][1]))
+          + '<span class="htot-group-count">'
+          + _esc(String(grp.done) + ' / ' + String(rows.length)) + '</span></div>';
+      h += _rowsHtml(rows, {
+        day: day, progress: progress, unitsMap: unitsMap,
+        partsOn: partsOn, openPart: openPart
+      });
       h += '</div>';
     }
 
@@ -911,94 +1011,90 @@
     + '</div>';
   }
 
+  /**
+   * The dialog's styles. ONE card per thing you log: the water card first
+   * (the amount that runs out), then a card per group. Rows are big enough to
+   * hit on a trail with one hand (56px), the tick is the state, and the only
+   * numbers on screen are the ones a press changes (user request 2026-12-03:
+   * "as simple as possible while being very visual").
+   */
   function onTrailCss() {
     return ''
       + '.gconfirm-message .htot{text-align:left}'
-      + '.htot{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow:auto;padding:2px;text-align:left}'
-      + '.htot-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--text-secondary,#94a3b8);font:800 10px/1.3 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase}'
-      // The day's tally reads as a pill: it is the head's other half, and the
-      // bar underneath already states the same number in the plan's words.
-      + '.htot-count{align-self:center;margin-left:auto;padding:3px 8px;border-radius:999px;border:1px solid rgba(110,231,183,.28);background:rgba(16,185,129,.1);color:#6ee7b7;font-weight:800;text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}'
-      + '.htot-limits{display:grid;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}'
-      + '.htot-limit{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px}'
-      + '.htot-limit-name{display:flex;align-items:center;gap:5px;min-width:0;color:var(--text-secondary,#94a3b8);font:800 10px/1.2 Inter,system-ui,sans-serif}'
-      + '.htot-limit-val{color:#e2e8f0;font:800 10px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
-      + '.htot-track{grid-column:1/-1;height:5px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}'
+      + '.htot{display:flex;flex-direction:column;gap:10px;max-height:min(64vh,560px);overflow:auto;padding:2px;text-align:left}'
+      + '.htot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-secondary,#94a3b8);font:800 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:.3px;text-transform:uppercase}'
+      + '.htot-count{align-self:center;padding:4px 10px;border-radius:999px;border:1px solid rgba(110,231,183,.28);background:rgba(16,185,129,.1);color:#6ee7b7;font-weight:800;text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      // THE WATER CARD: one value, one bar, two presses.
+      + '.htot-supply{display:grid;gap:9px;padding:12px;border-radius:14px;border:1px solid rgba(56,189,248,.32);background:linear-gradient(180deg,rgba(56,189,248,.14),rgba(56,189,248,.04))}'
+      + '.htot-group.is-focus,.htot-supply.is-focus{box-shadow:inset 0 0 0 2px rgba(56,189,248,.6)}'
+      + '.htot-supply-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}'
+      + '.htot-supply-head{display:flex;align-items:center;gap:6px;color:#7dd3fc;font:850 11.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase}'
+      + '.htot-supply-val{color:#e0f2fe;font:900 17px/1.1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '.htot-supply-sub{color:rgba(224,242,254,.72);font:700 10.5px/1.35 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}'
+      + '.htot-track{height:9px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}'
       + '.htot-fill{display:block;height:100%;width:var(--htot-pct,0%);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#60a5fa);transition:width .25s ease}'
-      // Every group is a card on the dialog's own surface: a bottle, a pouch and
-      // a tab are three lists, and a card states where one ends (user request
-      // 2026-12-03: "make it visually appealing too").
-      + '.htot-group{display:grid;gap:6px;padding:8px;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012))}'
-      + '.htot-group-head{display:flex;align-items:center;gap:5px;color:var(--text-tertiary,#64748b);font:850 9px/1.2 Inter,system-ui,sans-serif;letter-spacing:.8px;text-transform:uppercase}'
-      + '.htot-row{display:flex;align-items:stretch;gap:6px}'
-      // THE ROW A DOOR ASKED FOR, MARKED (user request 2026-11-22: the timeline's
-      // hover CTA opens this dialog "highlighting the selected element"). A list
-      // of thirty rows says nothing about which one was pressed, so the row is
-      // scrolled into view and ringed. The ring is one more cue, never the only
-      // one: the row is also the focused element, so a screen reader reads it.
-      + '.htot-row.is-focus{background:rgba(56,189,248,0.12);border-radius:8px;box-shadow:inset 0 0 0 1px rgba(56,189,248,0.55)}'
-      // A GROUP the door named is ringed the same way (user request 2026-11-22:
-      // a water or resupply row names a block, not an item): one visual language
-      // for "this is the part of the log you asked for" whether it resolved to a
-      // row or to a block.
-      + '.htot-group.is-focus,.htot-supply.is-focus{padding:6px;border-radius:10px;background:rgba(56,189,248,0.1);box-shadow:inset 0 0 0 1px rgba(56,189,248,0.5)}'
-      + '.htot-log{flex:1;display:flex;align-items:center;gap:8px;min-height:44px;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.03);color:var(--text-secondary,#94a3b8);font:700 11px/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
-      + '.htot-log:hover{background:rgba(255,255,255,.06)}'
-      + '.htot-log:focus-visible,.htot-cook:focus-visible,.htot-part:focus-visible,.htot-part-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-      + '.htot-log[aria-pressed="true"]{background:rgba(16,185,129,.12);border-color:rgba(16,185,129,.42);color:#6ee7b7}'
-      + '.htot-tick{flex:0 0 16px;display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:1px solid rgba(255,255,255,.22);font-size:10px;line-height:1}'
-      + '.htot-log[aria-pressed="true"] .htot-tick{background:rgba(16,185,129,.35);border-color:rgba(16,185,129,.7)}'
-      + '.htot-row-ico{flex:0 0 auto;font-size:13px;line-height:1}'
-      + '.htot-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
-      + '.htot-prog{flex:0 0 auto;color:#7dd3fc;font:800 10px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '.htot-fill--trip{background:linear-gradient(90deg,#fbbf24,#f97316)}'
+      + '.htot-supply-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}'
+      + '.htot-supply-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:52px;padding:0 10px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font:850 12.5px/1.1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
+      + '.htot-supply-btn--in{border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.16);color:#a7f3d0}'
+      + '.htot-supply-btn--in:hover{background:rgba(52,211,153,.26);border-color:rgba(52,211,153,.75)}'
+      + '.htot-supply-btn--out{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.14);color:#fde68a}'
+      + '.htot-supply-btn--out:hover{background:rgba(251,191,36,.24);border-color:rgba(251,191,36,.7)}'
+      + '.htot-supply-btn:focus-visible,.htot-supply-undo:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}'
+      + '.htot-supply-undo{min-height:44px;padding:0 10px;justify-self:start;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#cbd5e1;font:700 10.5px/1 Inter,system-ui,sans-serif;cursor:pointer}'
+      + '.htot-reply{margin:2px 0 0;color:#6ee7b7;font:800 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
+      + '.htot-reply:empty{display:none}'
+      // ONE GROUP CARD: its own header states how many of its rows are done.
+      + '.htot-group{display:grid;gap:8px;padding:10px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015))}'
+      + '.htot-group-head{display:flex;align-items:center;gap:6px;color:var(--text-secondary,#94a3b8);font:850 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.7px;text-transform:uppercase}'
+      + '.htot-group-count{margin-left:auto;color:#cbd5e1;font:800 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '.htot-row{display:flex;align-items:stretch;gap:8px}'
+      + '.htot-row.is-focus{background:rgba(56,189,248,0.1);border-radius:12px;box-shadow:inset 0 0 0 1px rgba(56,189,248,0.55)}'
+      + '.htot-log{flex:1;display:flex;align-items:center;gap:10px;min-height:56px;min-width:0;padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);color:#cbd5e1;font:750 12.5px/1.3 Inter,system-ui,sans-serif;text-align:left;cursor:pointer;transition:background .15s ease,border-color .15s ease,color .15s ease}'
+      + '.htot-log:hover{background:rgba(255,255,255,.08)}'
+      + '.htot-log:focus-visible,.htot-cook:focus-visible,.htot-part:focus-visible,.htot-part-chip:focus-visible,.htot-ml-chip:focus-visible,.htot-ml-go:focus-visible,.htot-ml-input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+      + '.htot-log[aria-pressed="true"]{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.5);color:#d1fae5}'
+      + '.htot-tick{flex:0 0 26px;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.28);font-size:14px;font-weight:900;line-height:1}'
+      + '.htot-log[aria-pressed="true"] .htot-tick{background:#10b981;border-color:#10b981;color:#04231b}'
+      + '.htot-row-ico{flex:0 0 auto;font-size:20px;line-height:1}'
+      + '.htot-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}'
+      + '.htot-prog{flex:0 0 auto;padding:3px 8px;border-radius:999px;border:1px solid rgba(125,211,252,.3);background:rgba(56,189,248,.12);color:#7dd3fc;font:800 11px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
       // Past the plan is stated, not corrected: amber says the figure ran over
       // the carry or the serving count, and it stays a real datum either way.
-      + '.htot-prog--over{color:#fbbf24}'
-      + '.htot-cook{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid rgba(251,146,60,.32);background:rgba(251,146,60,.09);color:#fdba74;font-size:15px;line-height:1;cursor:pointer}'
+      + '.htot-prog--over{color:#fbbf24;border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.12)}'
+      + '.htot-cook,.htot-part{flex:0 0 auto;width:48px;min-height:56px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;font-size:17px;line-height:1;cursor:pointer}'
+      + '.htot-cook{width:48px;min-height:56px;border:1px solid rgba(251,146,60,.32);background:rgba(251,146,60,.09);color:#fdba74}'
       + '.htot-cook:hover{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.55)}'
-      + '.htot-part{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid rgba(56,189,248,.32);background:rgba(56,189,248,.08);color:#7dd3fc;font:800 16px/1 Inter,system-ui,sans-serif;cursor:pointer}'
+      + '.htot-part{border:1px solid rgba(56,189,248,.32);background:rgba(56,189,248,.08);color:#7dd3fc;font:900 20px/1 Inter,system-ui,sans-serif}'
       + '.htot-part:hover,.htot-part[aria-expanded="true"]{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.6);color:#bae6fd}'
-      + '.htot-partrow{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 2px 24px}'
-      + '.htot-part-chip{flex:1 1 auto;min-height:40px;padding:6px 10px;border-radius:8px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.07);color:#bae6fd;font:800 10.5px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+      + '.htot-partrow{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 2px 10px}'
+      + '.htot-part-chip{flex:1 1 auto;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.07);color:#bae6fd;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
       + '.htot-part-chip:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.5)}'
-      // The typed amount sits beside the chips: same row, same size, so the
-      // fractions stay one press and anything else is one field (user request
-      // 2026-12-03: "400 ml for instance").
       + '.htot-part-custom{display:flex;gap:6px;flex:1 1 auto;min-width:0}'
-      + '.htot-ml-input{flex:1 1 64px;min-width:0;min-height:40px;padding:6px 8px;border-radius:8px;border:1px solid rgba(56,189,248,.28);background:rgba(2,6,23,.55);color:#e0f2fe;font:800 11px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}'
+      + '.htot-ml-input{flex:1 1 64px;min-width:0;min-height:44px;padding:6px 8px;border-radius:10px;border:1px solid rgba(56,189,248,.28);background:rgba(2,6,23,.55);color:#e0f2fe;font:800 11px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}'
       + '.htot-ml-input::placeholder{color:rgba(148,163,184,.75);font-weight:700}'
-      + '.htot-ml-input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-      + '.htot-ml-go{flex:0 0 auto;padding:6px 10px;min-height:40px}'
-      + '.htot-empty{padding:14px;border:1px dashed rgba(255,255,255,.14);border-radius:10px;color:var(--text-secondary,#94a3b8);font:600 11px/1.45 Inter,system-ui,sans-serif}'
+      + '.htot-ml-go{flex:0 0 auto;padding:6px 10px;min-height:44px}'
+      + '.htot-ml-chip{flex:0 0 auto;min-height:44px;min-width:56px;padding:4px 8px;border-radius:10px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.1);color:#7dd3fc;font:800 11px/1.2 Inter,system-ui,sans-serif}'
+      + '.htot-ml-chip:hover{background:rgba(56,189,248,.2)}'
+      + '.htot-water-rows{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,.16)}'
+      + '.htot-empty{padding:14px;border:1px dashed rgba(255,255,255,.14);border-radius:12px;color:var(--text-secondary,#94a3b8);font:600 11.5px/1.5 Inter,system-ui,sans-serif}'
       + '.htot-guide{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow:auto;text-align:left}'
       + '.htot-guide-head{display:flex;align-items:center;gap:8px}'
-      + '.htot-guide-back{flex:0 0 auto;min-height:44px;min-width:44px;padding:8px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+      + '.htot-guide-back{flex:0 0 auto;min-height:44px;min-width:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:var(--text-secondary,#94a3b8);font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
       + '.htot-guide-back:hover{background:rgba(255,255,255,.09);color:#e2e8f0}'
       + '.htot-guide-back:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
       + '.htot-guide-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e2e8f0;font:800 11.5px/1.3 Inter,system-ui,sans-serif}'
       + '.htot-guide .hnp-cook{text-align:left}'
-      + '.htot-trip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;margin-top:2px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08)}'
-      + '.htot-trip-lbl{color:var(--text-tertiary,#64748b);font:850 9px/1.2 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase}'
-      + '.htot-trip-val{color:#fde68a;font:800 10px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '.htot-trip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;margin-top:2px;padding:8px 12px;border-radius:12px;border:1px solid rgba(251,191,36,.24);background:rgba(251,191,36,.07)}'
+      + '.htot-trip-lbl{color:#fcd34d;font:850 10px/1.2 Inter,system-ui,sans-serif;letter-spacing:.6px;text-transform:uppercase}'
+      + '.htot-trip-val{color:#fde68a;font:800 11px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + '.htot-trip .htot-track{grid-column:1/-1}'
-      + '.htot-fill--trip{background:linear-gradient(90deg,#fbbf24,#f97316)}'
       + '.htot-days{display:flex;gap:6px;overflow-x:auto;padding:2px 0;scrollbar-width:thin}'
-      + '.htot-day-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:8px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--text-secondary,#94a3b8);font:800 10.5px/1.2 Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer}'
+      + '.htot-day-btn{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:var(--text-secondary,#94a3b8);font:800 10.5px/1.2 Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer}'
       + '.htot-day-btn:hover{background:rgba(255,255,255,.08);color:#e2e8f0}'
       + '.htot-day-btn[aria-current="true"]{background:rgba(6,182,212,.16);border-color:rgba(6,182,212,.5);color:#a5f3fc}'
       + '.htot-day-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
       + '.htot-day-now{width:5px;height:5px;border-radius:50%;background:#6ee7b7}'
-      + '.htot-supply{display:grid;gap:6px;padding:8px 10px;border-radius:10px;border:1px solid rgba(56,189,248,.24);background:rgba(56,189,248,.07)}'
-      + '.htot-supply-head{color:#7dd3fc;font:800 10px/1.2 Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em}'
-      + '.htot-supply-line{color:#e0f2fe;font:800 11.5px/1.35 Inter,system-ui,sans-serif}'
-      + '.htot-supply-acts{display:flex;flex-wrap:wrap;gap:6px}'
-      + '.htot-supply-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 10px;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font:800 11px/1 Inter,system-ui,sans-serif;cursor:pointer}'
-      + '.htot-supply-btn--in{border-color:rgba(52,211,153,.45);background:rgba(52,211,153,.12);color:#a7f3d0}'
-      + '.htot-supply-btn--out{border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.1);color:#fde68a}'
-      + '.htot-supply-btn:focus-visible,.htot-supply-undo:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}'
-      + '.htot-supply-undo{min-height:44px;padding:0 10px;justify-self:start;border-radius:9px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#cbd5e1;font:700 10.5px/1 Inter,system-ui,sans-serif;cursor:pointer}'
-      + '.htot-reply{margin:2px 0 0;color:#6ee7b7;font:800 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
-      + '.htot-reply:empty{display:none}'
       + '.htot--not-started{align-items:center;justify-content:center;min-height:120px}'
       + '.htot-not-started{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 8px;text-align:center}'
       + '.htot-not-started-ico{font-size:28px;line-height:1}'

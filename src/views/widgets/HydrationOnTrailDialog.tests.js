@@ -151,9 +151,14 @@ test('a door can name a block instead of a single row', () => {
   const css = onTrailCss();
   assert.ok(/\.htot-group\.is-focus,\.htot-supply\.is-focus\{/.test(css),
     'a named block is ringed like a named row');
+  // The water rows live INSIDE the water card (user request 2026-12-03: the
+  // list and the card stated the same litres twice), so the card is the block
+  // a drink row names — still ringed by the same `.is-focus` rule.
   const html = onTrailBodyHtml(ITEMS, {});
-  assert.ok(/data-htot-group="water"/.test(html),
-    'the water group is the block a drink row names');
+  assert.ok(/data-htot-supply="1"/.test(html) && /data-htot-log="Water Carry 0\.4L"/.test(html),
+    'the water card is the block a drink row names');
+  assert.equal(html.indexOf('data-htot-group="water"'), -1,
+    'and the list no longer repeats the water in a second block');
 });
 
 test('a meal whose emoji only the library states still shows it', () => {
@@ -171,13 +176,18 @@ test('a meal whose emoji only the library states still shows it', () => {
 });
 
 test('the dialog states the log against the plan in words', () => {
+  // ONE water surface (user request 2026-12-03: "it shows duplicated info"):
+  // the card states the plan's own litres once, and the count pill states how
+  // many rows are done — the second pair of bars that repeated both is gone.
   const html = onTrailBodyHtml(ITEMS, { 'Water Carry 0.4L': true });
-  assert.ok(/data-htot-limit="water"/.test(html) && /data-htot-limit="meals"/.test(html),
-    'one bar per half of the plan');
-  assert.ok(html.indexOf('0.4 L / 1.2 L') !== -1, 'the water bar states logged against carried');
-  assert.ok(/aria-label="0\.4 of 1\.2 L of the water you carry \(33%\)"/.test(html),
-    'and the same fact is in words for a screen reader');
+  assert.equal(html.indexOf('data-htot-limit='), -1,
+    'the plan bars are gone — the water card and the group counts state them');
+  assert.ok(/data-htot-supply="1"/.test(html), 'the water card is the water half');
+  assert.ok(html.indexOf('0.4 / 1.2 L') !== -1, 'and it states logged against carried');
+  assert.ok(/class="htot-supply-val">0\.4 \/ 1\.2 L</.test(html),
+    'as the card\u2019s one value, in words a reader can hear');
   assert.ok(/data-htot-count="1"[^>]*>1 of 4 logged/.test(html), 'the count is stated');
+  assert.ok(html.indexOf('>0 / 1<') !== -1, 'and each group states its own done count');
 });
 
 test('a water row states what it has against what it holds, and offers its parts', () => {
@@ -384,9 +394,10 @@ test('an empty plan says so instead of showing an empty list', () => {
 
 test('the controls keep a 44px target and a visible focus ring', () => {
   const css = onTrailCss();
-  assert.ok(/\.htot-log\{[^}]*min-height:44px/.test(css), 'the log row is a 44px target');
-  assert.ok(/\.htot-cook\{[^}]*min-width:44px/.test(css) && /\.htot-cook\{[^}]*min-height:44px/.test(css),
-    'and so is the guide door');
+  assert.ok(/\.htot-log\{[^}]*min-height:56px/.test(css),
+    'the log row is a 56px target — ONE tap with a glove on');
+  assert.ok(/\.htot-cook\{[^}]*width:48px/.test(css) && /\.htot-cook\{[^}]*min-height:56px/.test(css),
+    'and the guide door matches its row');
   assert.ok(/:focus-visible/.test(css), 'keyboard focus is visible');
   assert.ok(/prefers-reduced-motion:reduce/.test(css), 'the bar transition respects reduced motion');
 });
@@ -468,10 +479,18 @@ test('a multi-day trip states its whole-trip progress beside the day', () => {
     'and the same fact is in words');
   assert.equal(onTrailTripHtml(null), '', 'no totals, no line');
 
-  const body = onTrailBodyHtml([{ name: 'Oats', category: 'meals' }], {}, { trip: totals });
-  assert.ok(body.indexOf('data-htot-trip') !== -1, 'the day body carries the trip line');
-  assert.equal(onTrailBodyHtml([{ name: 'Oats', category: 'meals' }], {}).indexOf('data-htot-trip'), -1,
-    'and a single-day body does not');
+  // A DAY TRIP HAS NO TRIP TOTAL TO ADD (user request 2026-12-03: "it shows
+  // duplicated info"): its day IS the trip, so the line appears only on a trip
+  // with more than one day.
+  const tripDays = [
+    { iso: '2026-11-18', label: 'Wed, Nov 18', today: true, selected: true },
+    { iso: '2026-11-19', label: 'Thu, Nov 19', today: false, selected: false },
+  ];
+  const body = onTrailBodyHtml([{ name: 'Oats', category: 'meals' }], {},
+    { trip: totals, days: tripDays });
+  assert.ok(body.indexOf('data-htot-trip') !== -1, 'a multi-day body carries the trip line');
+  assert.equal(onTrailBodyHtml([{ name: 'Oats', category: 'meals' }], {}, { trip: totals })
+    .indexOf('data-htot-trip'), -1, 'and a single-day body does not');
 });
 
 test('a multi-day dialog switches the day it logs', () => {
@@ -564,24 +583,30 @@ test('resupply: a refill adds water, a drink takes it out, and the block states 
   const html = onTrailSupplyHtml(supply);
   assert.ok(/data-htot-supply="1"/.test(html), 'the resupply block is its own block');
   assert.ok(html.indexOf('0.25 L left') !== -1, 'it states what is left first');
-  assert.ok(html.indexOf('0.5 L refilled') !== -1 && html.indexOf('0.25 L used') !== -1,
+  assert.ok(html.indexOf('0.5 L found') !== -1 && html.indexOf('0.25 L drunk') !== -1,
     'and what each press did');
-  assert.equal((html.match(/data-htot-refill="/g) || []).length, 2, 'two refill amounts');
-  assert.equal((html.match(/data-htot-use="/g) || []).length, 2, 'two drink amounts');
+  assert.equal((html.match(/data-htot-refill="/g) || []).length, 1,
+    'ONE found press (user request 2026-12-03: as simple as possible)');
+  assert.equal((html.match(/data-htot-use="/g) || []).length, 1, 'and ONE drunk press');
   assert.ok(/data-htot-refill-undo="1"/.test(html), 'a logged refill can be taken back');
-  assert.ok(/aria-label="Found water — refill 0.5 L"/.test(html), 'the refill says what it does');
-  assert.ok(/aria-label="Log 0.25 L of water used"/.test(html), 'so does the drink');
+  assert.ok(/aria-label="Found water — refill 0.5 L"/.test(html), 'the found press says what it does');
+  assert.ok(/aria-label="Log 0.5 L of water used"/.test(html), 'so does the drunk press');
   assert.equal(onTrailSupplyHtml(onTrailSupply(items, {}, {}, [])).indexOf('data-htot-refill-undo'), -1,
     'nothing to undo before a refill');
   assert.equal(onTrailSupplyHtml(null), '', 'no supply, no block');
 
   const body = onTrailBodyHtml(items, {}, { supply: supply });
   assert.ok(body.indexOf('data-htot-supply=') !== -1, 'the day body carries it');
-  assert.equal(onTrailBodyHtml(items, {}).indexOf('data-htot-supply='), -1,
-    'and another day of the trip does not');
+  // The water card is the water surface on every day; what belongs to THIS day
+  // is the found/drunk presses — another day has its own supply.
+  assert.ok(/data-htot-refill="/.test(body), 'with the day\u2019s found press');
+  assert.equal(onTrailBodyHtml(items, {}).indexOf('data-htot-refill='), -1,
+    'and another day of the trip states its own, not this one\u2019s');
 
   const css = onTrailCss();
-  assert.ok(/\.htot-supply-btn\{[^}]*min-height:44px/.test(css), 'the presses keep a 44px target');
+  // The found/drunk presses are the biggest target in the card: 52px clears
+  // the 44px floor rather than stopping at it.
+  assert.ok(/\.htot-supply-btn\{[^}]*min-height:52px/.test(css), 'the presses clear the 44px floor');
   assert.ok(/\.htot-supply-btn:focus-visible/.test(css), 'and show keyboard focus');
 });
 
