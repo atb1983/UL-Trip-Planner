@@ -9237,8 +9237,8 @@ function mountGearPackWidget(slotEl, props) {
         + ' data-gp-autofill-seg="' + value + '" aria-pressed="' + (on ? 'true' : 'false') + '">'
         + _esc(label) + '</button>';
     };
-    var afCtaLbl = _tGp('widget.gearpack.autofill.cta', 'Autofill');
-    var afCtaAria = _tGp('widget.gearpack.autofill.ctaMenuHint', 'Autofill \u2014 opens the pack list menu');
+    var afCtaLbl = _tGp('widget.gearpack.autofill.cta', 'Auto Add Gear');
+    var afCtaAria = _tGp('widget.gearpack.autofill.ctaMenuHint', 'Auto Add Gear \u2014 opens the pack list menu');
     // THE APPLY SHEET: two CTAs and a cancel, nothing else (user request
     // 2026-12-01). The count is the engine's own `items` for that list, so the
     // button promises the number of rows the press will add; the weight line

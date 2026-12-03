@@ -10639,9 +10639,9 @@ async function runTests() {
     };
     const btn = (html) => (/<button[^>]*data-gp-autofill="1"[^>]*>[\s\S]*?<\/button>/.exec(html) || [''])[0];
     const rec = btn(mount('recommended'));
-    t.assert(rec.indexOf('class="gp-autofill-btn-lbl">Autofill</span>') !== -1,
-      'the visible label is the bare word "Autofill" (got: ' + rec + ')');
-    t.assert(rec.indexOf('aria-label="Autofill — opens the pack list menu"') !== -1,
+    t.assert(rec.indexOf('class="gp-autofill-btn-lbl">Auto Add Gear</span>') !== -1,
+      'the visible label is "Auto Add Gear" (got: ' + rec + ')');
+    t.assert(rec.indexOf('aria-label="Auto Add Gear — opens the pack list menu"') !== -1,
       'and the accessible name says it OPENS A MENU — the CTA applies nothing itself (got: ' + rec + ')');
     t.assert(rec.indexOf('gp-autofill-btn-ico" aria-hidden="true">\u2728</span>') !== -1,
       'the button leads with the recommendation mark its rows wear (got: ' + rec + ')');
@@ -10650,9 +10650,9 @@ async function runTests() {
     t.assert(rec.indexOf('aria-haspopup="true"') !== -1 && rec.indexOf('disabled') === -1,
       'it claims the menu it opens and stays pressable (got: ' + rec + ')');
     const ul = btn(mount('ultralight'));
-    t.assert(ul.indexOf('class="gp-autofill-btn-lbl">Autofill</span>') !== -1,
-      'ultralight prints the same one word (got: ' + ul + ')');
-    t.assert(ul.indexOf('aria-label="Autofill — opens the pack list menu"') !== -1,
+    t.assert(ul.indexOf('class="gp-autofill-btn-lbl">Auto Add Gear</span>') !== -1,
+      'ultralight prints the same label (got: ' + ul + ')');
+    t.assert(ul.indexOf('aria-label="Auto Add Gear — opens the pack list menu"') !== -1,
       'with the same one job — opening the menu, not naming a list (got: ' + ul + ')');
     const man = btn(mount('manual'));
     t.assert(man.indexOf('is-off') === -1 && !/\sdisabled/.test(man),
