@@ -771,8 +771,43 @@ const tester = new SimpleTester();
     const shownPct = (html.match(/tr-progress-pct">([^<]*)</) || [])[1];
     t.assert(shownPct === '50%', 'the bar reads the window share, not a dead 0% (got ' + shownPct + ')');
     t.assert(/style="width:50%"/.test(html), 'and the fill is that same share');
-    t.assert(/of the trip window/.test(html) && /on schedule/.test(html),
-      'the caption names what the bar is measuring and the tint in words');
+    t.assert(/of the trip window/.test(html), 'the caption names what the bar is measuring');
+    // NO CHECK-IN IS NOT "ON SCHEDULE" (user request 2026-12-03). A schedule
+    // claim needs a walk to compare against the clock; until one lands the card
+    // says what it actually knows.
+    t.assert(/no check-in yet/.test(html) && !/on schedule/.test(html),
+      'and states that no walk has been recorded rather than claiming a schedule');
+  });
+
+  // PAST THE PLANNED FINISH IS DETECTED, NOT CLAMPED AWAY (user request
+  // 2026-12-03: "detect if trip is behind schedule or even past the time", over
+  // a bar that read "100% · 100% of the trip window · on schedule"). The share
+  // is clamped at 100, so the overrun has to be stated in words — and the bar
+  // wears the attention tint, with the same words in its aria value.
+  await tester.group('2f-b. A window that has run out says how far past it is', (t) => {
+    const g = checkinGlobals(null);
+    const nowMs = Date.now();
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active',
+      atTripWindowEndInfo: () => ({ plannedStartMs: nowMs - 7200000, plannedEndMs: nowMs - 3600000 })
+    });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const html = slot.innerHTML;
+    const shownPct = (html.match(/tr-progress-pct">([^<]*)</) || [])[1];
+    t.assert(shownPct === '100%', 'the share is capped at the window (got ' + shownPct + ')');
+    t.assert(/past the planned finish/.test(html),
+      'and the caption states how far past the finish the trip is (got '
+      + ((html.match(/tr-progress-next atf-status-bar-lbl">([^<]*)</) || [])[1] || 'nothing') + ')');
+    t.assert(/1 h past the planned finish/.test(html), 'the overrun is a span, not a bare word');
+    t.assert(!/on schedule/.test(html), 'a finished window is never reported as on schedule');
+    t.assert(/atf-status-bar--behind/.test(html), 'and the bar wears the attention tint, not the on-time one');
+    t.assert(/aria-valuetext="[^"]*past the planned finish/.test(html),
+      'the overrun is in the bar\u2019s own value, so it is not colour alone (§5.2)');
   });
 
   // User request 2026-11-18: before the trip starts the card states the PLAN
