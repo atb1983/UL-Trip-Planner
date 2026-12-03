@@ -88,8 +88,8 @@ Preferences is the configuration hub for:
 - API-key configuration through masked provider status and the API Keys panel.
 - Notifications and notification types.
 - Sound effects (on by default): one master toggle for every app sound — the
-  notification chime, the trip start/finish fanfare, the packing tick and the
-  save/attention tones. The switch writes through `NotificationCenter`, which
+  notification chime, the trip's own start sound and its finish fanfare, the
+  packing tick and the save/attention tones. The switch writes through `NotificationCenter`, which
   owns the app's single `AudioContext` and the `td_sound_enabled` key; the
   celebration confetti honors `prefers-reduced-motion` independently of it.
 - Sidebar visibility, labels, and auto-hide behavior.

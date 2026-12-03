@@ -136,7 +136,7 @@ async function run() {
     const types = NC.soundTypes();
     // 'create' / 'discard' are the trip-lifecycle pair (user request: a few
     // more sounds, e.g. creating, deleting or discarding a trip).
-    ['chime', 'fanfare', 'click', 'success', 'warning', 'create', 'discard', 'alarm'].forEach((name) => {
+    ['chime', 'fanfare', 'click', 'success', 'warning', 'create', 'discard', 'alarm', 'tripStart'].forEach((name) => {
       assert(types.indexOf(name) !== -1, 'sound type "' + name + '" exists (got ' + JSON.stringify(types) + ')');
     });
     assert(NC.soundEnabled() === true,
@@ -189,7 +189,7 @@ async function run() {
     assert(ctx.oscillators.length === before, '…and schedules nothing');
 
     // Every named sound is playable, not just the chime.
-    ['fanfare', 'click', 'success', 'warning', 'create', 'discard', 'alarm', 'ready'].forEach((name) => {
+    ['fanfare', 'click', 'success', 'warning', 'create', 'discard', 'alarm', 'ready', 'tripStart'].forEach((name) => {
       const n = ctx.oscillators.length;
       assert(NC.playSound(name) === true && ctx.oscillators.length > n,
         'sound "' + name + '" schedules its own tones');
@@ -202,6 +202,22 @@ async function run() {
     assert(NC.playSound('alarm') === true, 'the footer alarm sound is playable');
     assert(ctx.oscillators.length - alarmBefore === 5,
       'the alarm is five pulses (got ' + (ctx.oscillators.length - alarmBefore) + ')');
+
+    // THE TRIP STARTING has a figure of its own (user request 2026-12-03:
+    // "we need a distinct sound, only made for starting the trip"). Two knocks
+    // on B4, then a three-note climb: five tones, and the ONLY recipe whose
+    // first tone is 493.88 Hz — so a start cannot sound like the finish
+    // (fanfare), a saved pack (success) or a timer (alarm, the other five-tone
+    // figure, which alternates instead of rising).
+    const startBefore = ctx.oscillators.length;
+    assert(NC.playSound('tripStart') === true, 'the trip-start sound is playable');
+    assert(ctx.oscillators.length - startBefore === 5,
+      'the trip-start sound is five tones (got ' + (ctx.oscillators.length - startBefore) + ')');
+    assert(ctx.oscillators[startBefore].frequency.value === 493.88
+      && ctx.oscillators[startBefore + 1].frequency.value === 493.88,
+      'and it opens on two knocks at B4 — a pitch no other recipe plays (got '
+        + ctx.oscillators[startBefore].frequency.value + ' / '
+        + ctx.oscillators[startBefore + 1].frequency.value + ')');
     clearInterval(NC._scheduledHandle);
   }
 

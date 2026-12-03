@@ -32,9 +32,12 @@
  *                                                      visibilitychange.
  *   NotificationCenter.checkScheduledEvents()        // Internal due-event pass
  *
- *   NotificationCenter.playSound(type)               // 'chime' | 'fanfare' | 'ready' |
+ *   NotificationCenter.playSound(type)               // 'chime' | 'fanfare' |
+ *                                                      'tripStart' | 'ready' |
  *                                                      'click' | 'success' |
- *                                                      'warning' | 'alarm'
+ *                                                      'warning' | 'alarm' |
+ *                                                      'create' | 'discard' |
+ *                                                      'magic'
  *   NotificationCenter.soundEnabled()               // master toggle (read)
  *   NotificationCenter.setSoundEnabled(bool)        // master toggle (write)
  *
@@ -287,8 +290,27 @@
   var SOUND_RECIPES = {
     // Notification arrival: ascending two-tone chime (C5 → E5).
     chime:   [{ t: 0,    f: 523.25, d: 0.15 }, { t: 0.12, f: 659.25, d: 0.28 }],
-    // Trip start / finish: the "big moment" triad.
+    // Trip FINISH: the "big moment" triad. The START has its own recipe
+    // (`tripStart` below): a start and a finish are different moments, and one
+    // shared sound said neither of them.
     fanfare: [{ t: 0,    f: 523.25, d: 0.16 }, { t: 0.13, f: 659.25, d: 0.16 }, { t: 0.26, f: 783.99, d: 0.42 }],
+    // THE TRIP STARTING (user request 2026-12-03: "when the user starts the
+    // trip, after tapping the CTA for that, we need a distinct sound, only made
+    // for starting the trip"). Two knocks on B4, a beat of silence, then a
+    // three-note climb landing on D6 — boots on, then away.
+    //
+    // Why it cannot be mistaken for anything else here: B4 is the ONE pitch no
+    // other recipe plays, so the first thing heard identifies the moment;
+    // nothing else leaves a 0.24s gap (the short figures fire back to back, and
+    // `alarm` pulses on a 0.20s grid); and it CLIMBS and resolves upward, where
+    // `fanfare` holds a triad, `warning`/`discard` fall, and `ready` (the
+    // all-green CREATE press) is a four-note D-major arpeggio from D5. Five
+    // tones like `alarm`, but `alarm` alternates instead of rising.
+    tripStart: [{ t: 0,    f: 493.88, d: 0.12 },
+                { t: 0.16, f: 493.88, d: 0.12 },
+                { t: 0.52, f: 739.99, d: 0.08 },
+                { t: 0.61, f: 987.77, d: 0.08 },
+                { t: 0.70, f: 1174.66, d: 0.55 }],
     // A pack action: one quiet tick.
     click:   [{ t: 0,    f: 880,    d: 0.05 }],
     // Gear confirmed / saved: two quick rising notes.
@@ -1776,7 +1798,8 @@
   }
 
   // ── Sound effects API ───────────────────────────────────────────────────
-  // `playSound(type)`: one of SOUND_RECIPES' names ('chime' | 'fanfare' | 'ready' |
+  // `playSound(type)`: one of SOUND_RECIPES' names ('chime' | 'fanfare' |
+  // 'tripStart' | 'ready' |
   // 'click' | 'success' | 'warning' | 'create' | 'discard').
   // `soundEnabled()` / `setSoundEnabled(bool)`
   // are the master toggle's read/write pair, persisted as `td_sound_enabled`

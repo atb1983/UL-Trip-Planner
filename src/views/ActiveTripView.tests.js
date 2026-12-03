@@ -7978,15 +7978,18 @@ tester.group('Group 24-D2b — start/finish celebrate, and an overdue trip warns
     return { sb: sb, sounds: sounds, bursts: function () { return bursts; }, canvas: canvas };
   }
 
-  // (a) START TRIP → all-green start gets a distinct success sound + confetti, through the deploy choke point.
+  // (a) START TRIP → the trip's OWN sound + confetti, through the deploy choke point.
+  // User request 2026-12-03: "when the user starts the trip, after tapping the
+  // CTA for that, we need a distinct sound, only made for starting the trip" —
+  // so a start plays `tripStart` and never a sound another moment also uses.
   const a = makeMoment();
   a.sb.window.localStorage.setItem('td_active_trip_confirm_state',
     JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' }));
   a.sb.window.globalDeployMission();
-  tester.assert(a.sounds.indexOf('success') !== -1,
-    'starting an all-green trip plays the distinct success sound (got ' + JSON.stringify(a.sounds) + ')');
-  tester.assert(a.sounds.indexOf('fanfare') === -1,
-    'an all-green start does not play the fanfare (got ' + JSON.stringify(a.sounds) + ')');
+  tester.assert(a.sounds.indexOf('tripStart') !== -1,
+    'starting a trip plays the trip-start sound (got ' + JSON.stringify(a.sounds) + ')');
+  tester.assert(a.sounds.indexOf('success') === -1 && a.sounds.indexOf('fanfare') === -1,
+    'and no shared sound: the fanfare belongs to the finish, success to a saved pack (got ' + JSON.stringify(a.sounds) + ')');
   tester.assert(a.bursts() === 1, 'and fires the confetti burst once (got ' + a.bursts() + ')');
 
   // (b) FINISH TRIP → the same celebration, after the teardown.
