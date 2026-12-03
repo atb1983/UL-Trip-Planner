@@ -1228,6 +1228,18 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       document.addEventListener('td:hnp-plan-adjust-changed', function () {
         if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
       });
+      // THE START IS THE ONE CHANGE THIS CARD MUST HEAR (user report
+      // 2026-12-03: "the trip started, but this doesn't seem to be notified").
+      // Before the start the card states the plan's targets; after it, the day's
+      // log. The start writes the confirm state and announces it on this event
+      // (`atSaveConfirmState`), the same signal the Trip Dialer follows — so a
+      // card mounted while the trip was still pre-deploy follows the start
+      // instead of keeping its pre-start layout until the next navigation.
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('at:confirm-state-changed', function () {
+          if (_htHydSlot) mountHydrationTrackerWidget(_htHydSlot, _htHydProps);
+        });
+      }
     }
 
     var draft = props.draft || readTripDraft() || {};

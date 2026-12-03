@@ -1376,6 +1376,27 @@
           confirmTone: 'positive',
           type: 'info'
         });
+        // THE START CAN ARRIVE WHILE THIS NOTE IS OPEN (user report
+        // 2026-12-03: "the trip started, but this doesn't seem to be
+        // notified"). The start is announced on `at:confirm-state-changed`
+        // (`atSaveConfirmState`), so the note is dismissed and the log opens
+        // in its place instead of leaving the reader with a door that still
+        // says the trip has not begun.
+        try {
+          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            var onStart = function () {
+              if (!_tripHasStarted()) return;
+              try {
+                if (typeof window.removeEventListener === 'function') {
+                  window.removeEventListener('at:confirm-state-changed', onStart);
+                }
+              } catch (_) { /* the listener may already be gone */ }
+              try { if (notStartedApi && typeof notStartedApi.close === 'function') notStartedApi.close(); } catch (_) {}
+              openOnTrailDialog(opts);
+            };
+            window.addEventListener('at:confirm-state-changed', onStart);
+          }
+        } catch (_) { /* no seam → the next open states it */ }
         return notStartedApi || null;
       }
       var openPart = '';
@@ -1437,6 +1458,17 @@
             // after it — quietly: no second scroll, no focus steal.
             markFocus(false);
           };
+          // The trip STARTING is the one change the open log must hear too
+          // (user report 2026-12-03: "the trip started, but this doesn't seem
+          // to be notified"): the start is announced on the confirm-state
+          // event, so the rows are rebuilt from the same state every other
+          // surface reads instead of the dialog keeping the paint it was born
+          // with.
+          try {
+            if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+              window.addEventListener('at:confirm-state-changed', repaint);
+            }
+          } catch (_) { /* no seam → the next open states it */ }
           /** Ring the row the opener named. `scroll` only on the first pass: a
            *  repaint must not drag the reader back to a row they scrolled away
            *  from. */

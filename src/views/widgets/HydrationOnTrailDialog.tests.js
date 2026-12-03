@@ -15,6 +15,7 @@ import {
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
+  openOnTrailDialog,
 } from './HydrationOnTrailDialog.mjs';
 
 const ITEMS = [
@@ -217,6 +218,59 @@ test('another day of the trip says what it can and cannot do', () => {
   assert.ok(html.indexOf('data-htot-supply=') === -1, 'and no supply presses either');
   assert.equal(onTrailBodyHtml(ITEMS, {}, { days: days, parts: true }).indexOf('htot-day-note'), -1,
     'today never shows the note');
+});
+
+test('a note opened before the start follows the trip when it begins', () => {
+  // User report 2026-12-03: "the trip started, but this doesn't seem to be
+  // notified". The dialog asked whether the trip had started ONCE, when it was
+  // opened, so a note opened a moment before the start kept saying the trip had
+  // not begun. The start is announced on `at:confirm-state-changed`
+  // (`atSaveConfirmState`), so the note is dismissed and the log opens.
+  const prevWindow = globalThis.window;
+  const state = {};
+  const shown = [];
+  const listeners = {};
+  const closes = [];
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(state, k) ? state[k] : null),
+      setItem: (k, v) => { state[k] = String(v); },
+      removeItem: (k) => { delete state[k]; },
+    },
+    globalShowConfirmDialogV2: (opts) => {
+      shown.push(opts);
+      return { close: () => closes.push(1), confirm() {}, extra() {} };
+    },
+    addEventListener: (type, fn) => { (listeners[type] || (listeners[type] = [])).push(fn); },
+    removeEventListener: (type, fn) => {
+      const list = listeners[type] || [];
+      const at = list.indexOf(fn);
+      if (at !== -1) list.splice(at, 1);
+    },
+    HydrationAndNutritionTrackerPanel: {
+      planDays: () => ['2026-12-03'],
+      itemsFor: () => ([{ name: 'Water Carry 0.4L', category: 'water' }]),
+    },
+  };
+  try {
+    const first = openOnTrailDialog({ focus: 'Water Carry 0.4L' });
+    assert.ok(first && shown.length === 1, 'the note is stated while the trip has not started');
+    assert.ok(/htot-not-started/.test(shown[0].messageHtml), 'and it is the not-started body');
+    // The trip starts: the confirm state lands and the change is announced.
+    state['td_active_trip_confirm_state'] = JSON.stringify({ tripState: 'active', startedAt: 1 });
+    const fire = (listeners['at:confirm-state-changed'] || []).slice();
+    assert.equal(fire.length, 1, 'the note listens for the start');
+    fire[0]();
+    assert.equal(closes.length, 1, 'the start dismisses the note');
+    assert.equal(shown.length, 2, 'and the log opens in its place');
+    assert.ok(/data-htot-body/.test(shown[1].messageHtml), 'the second dialog is the log');
+    assert.ok(/data-htot-log="Water Carry 0\.4L"/.test(shown[1].messageHtml),
+      'with the plan’s own rows');
+    assert.equal((listeners['at:confirm-state-changed'] || []).length, 0,
+      'and the start listener is taken back');
+  } finally {
+    if (prevWindow === undefined) delete globalThis.window; else globalThis.window = prevWindow;
+  }
 });
 
 test('progress counts only the entries this row owns', () => {
