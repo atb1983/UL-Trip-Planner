@@ -37,7 +37,7 @@ import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.
 // meals (and hands a meal to the planner's step-by-step). It reads the
 // planner's own row list and the consumption store, so the card's count and the
 // dialog's ticks are one log.
-import { openOnTrailDialog, onTrailCardSummary } from '/js/widgets/HydrationOnTrailDialog.mjs';
+import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, onTrailQuickAmounts } from '/js/widgets/HydrationOnTrailDialog.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
 // plugin gate are owned with the keys they read: GearPackCore.
 import { gearPackPlanSyncState, gearPackPlanRowNames, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
@@ -227,7 +227,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-next-low--stop{color:#fcd34d}'
     + '@media (prefers-reduced-motion:reduce){.ht-meter-fill{transition:none}}'
     + '.ht-next-stack{display:flex;flex-direction:column;gap:8px}'
-    + '.ht-next{display:flex;align-items:stretch;gap:6px;border-radius:12px;border:1px solid rgba(6,182,212,.32);background:linear-gradient(135deg,rgba(6,182,212,.14),rgba(15,23,42,.35));overflow:hidden}'
+    + '.ht-next{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;border-radius:12px;border:1px solid rgba(6,182,212,.32);background:linear-gradient(135deg,rgba(6,182,212,.14),rgba(15,23,42,.35));overflow:hidden}'
     + '.ht-next--food{border-color:rgba(245,158,11,.32);background:linear-gradient(135deg,rgba(245,158,11,.13),rgba(15,23,42,.35))}'
     + '.ht-next-main{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;min-height:56px;padding:9px 11px;margin:0;border:0;background:none;color:var(--text-primary,#f8fafc);font-family:inherit;text-align:left;cursor:pointer}'
     + '.ht-next-main:hover{background:rgba(255,255,255,.05)}'
@@ -244,6 +244,26 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-next-steps:hover{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.55)}'
 
     + '@media (max-width:360px){.ht-next-steps-txt{display:none}}'
+    // ── A drink in ONE press: the small door under the card's own Log ────
+    // User request 2026-12-03: "allow me to consume the water directly …
+    // a small CTA that tapping there shows a quick menu with the
+    // recommended consumption but also some other alternatives, the user taps
+    // and it logs directly". The menu is the recommendation first, then the
+    // sizes a day really drinks; each row IS the log, not a step towards it.
+    + '.ht-quick-wrap{flex:1 0 100%;display:block;padding:0 8px 8px}'
+    + '.ht-quick-btn{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:6px 10px;border-radius:10px;border:1px dashed rgba(6,182,212,.45);background:rgba(6,182,212,.08);color:#a5f3fc;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+    + '.ht-quick-btn:hover{background:rgba(6,182,212,.16);border-color:rgba(6,182,212,.7)}'
+    + '.ht-quick-btn[aria-expanded="true"]{border-style:solid;background:rgba(6,182,212,.18)}'
+    + '.ht-quick-num{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:900}'
+    + '.ht-quick-caret{font-size:10px;opacity:.8}'
+    + '.ht-quick-menu{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}'
+    + '.ht-quick-menu[hidden]{display:none}'
+    + '.ht-quick-item{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid rgba(6,182,212,.3);background:rgba(2,6,23,.5);color:#e0f2fe;font:800 12px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+    + '.ht-quick-item:hover{background:rgba(6,182,212,.18);border-color:rgba(6,182,212,.6)}'
+    + '.ht-quick-item-num{font-variant-numeric:tabular-nums}'
+    + '.ht-quick-item-tag{font-size:8px;font-weight:850;letter-spacing:.5px;text-transform:uppercase;color:#67e8f9}'
+    + '.ht-quick-item--more{grid-column:1 / -1;justify-content:center;border-style:dashed;color:#bae6fd}'
+    + '.ht-quick-btn:focus-visible,.ht-quick-item:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '@keyframes ht-water-rise{from{height:0;transform:translateY(10px)}to{height:var(--ht-water-pct);transform:translateY(0)}}'
     + '@keyframes ht-wave{0%,100%{transform:translateX(-3%)}50%{transform:translateX(3%)}}'
     + '@media (max-width:360px){.ht-visual{gap:8px}.ht-stat{padding:12px 7px 10px}.ht-water-orb{width:72px;height:72px}.ht-amt{font-size:19px}.ht-fuel-value{font-size:20px}.ht-meals,.ht-pack-status{font-size:10px;padding:9px 9px}.ht-meals-ico,.ht-pack-ico{flex:0 0 22px;width:22px;height:22px;border-radius:8px}}'
@@ -1154,8 +1174,65 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
           + '<span aria-hidden="true">👣</span>'
           + '<span class="ht-next-steps-txt">' + _esc(stepsTxt) + '</span></button>'
         : '')
+      + (isWater ? _quickLogHtml(row) : '')
       + '</div>';
     return out;
+  }
+
+  /**
+   * THE QUICK DOOR: the recommended drink, and the other sizes beside it.
+   * A press on the small door opens the menu; a press on a row of the menu
+   * logs that amount and closes it — one press, one drink, no dialog.
+   */
+  function _quickLogHtml(row) {
+    var rec = Math.round(Number(row && row.amountMl) || 0);
+    if (!(rec > 0)) return '';
+    // The dialog's own rule when the module is here, and the recommended
+    // drink alone when it is not — never a second list of sizes.
+    var amounts = (typeof onTrailQuickAmounts === 'function') ? onTrailQuickAmounts(rec) : [];
+    if (!amounts.length) amounts = [rec];
+    var h = '<div class="ht-quick-wrap">'
+      + '<button type="button" class="ht-quick-btn" data-ht-quick="water"'
+      + ' aria-haspopup="menu" aria-expanded="false"'
+      + ' aria-label="' + _esc(_t('widget.hydration.quickAria', 'Log water fast — {n} ml suggested')
+        .replace('{n}', String(rec))) + '">'
+      + '<span aria-hidden="true">💧</span>'
+      + '<span class="ht-quick-txt">' + _esc(_t('widget.hydration.quickShort', 'Drank')) + '</span>'
+      + '<span class="ht-quick-num">' + _esc(String(rec)) + ' ml</span>'
+      + '<span class="ht-quick-caret" aria-hidden="true">\u2304</span>'
+      + '</button>'
+      + '<div class="ht-quick-menu" role="menu"'
+      + ' data-ht-quick-menu="water" hidden'
+      + ' aria-label="' + _esc(_t('widget.hydration.quickMenuAria', 'How much water you drank')) + '">';
+    for (var i = 0; i < amounts.length; i++) {
+      var ml = amounts[i];
+      h += '<button type="button" class="ht-quick-item" role="menuitem"'
+        + ' data-ht-quick-ml="' + ml + '">'
+        + '<span class="ht-quick-item-num">' + _esc(String(ml)) + ' ml</span>'
+        + (ml === rec
+          ? '<span class="ht-quick-item-tag">' + _esc(_t('widget.hydration.quickSuggested', 'Suggested')) + '</span>'
+          : '')
+        + '</button>';
+    }
+    h += '<button type="button" class="ht-quick-item ht-quick-item--more" role="menuitem"'
+      + ' data-ht-quick-more="1">'
+      + _esc(_t('widget.hydration.quickOther', 'Other amount\u2026')) + '</button>';
+    return h + '</div></div>';
+  }
+
+  /** Close every quick menu in the card, or all but the one named. */
+  function _closeQuickMenus(host, except) {
+    if (!host || typeof host.querySelectorAll !== 'function') return;
+    var menus = host.querySelectorAll('[data-ht-quick-menu]');
+    for (var i = 0; i < menus.length; i++) {
+      var menu = menus[i];
+      if (!menu || menu === except) continue;
+      menu.hidden = true;
+      var wrap = (typeof menu.closest === 'function') ? menu.closest('.ht-quick-wrap') : null;
+      var btn = (wrap && typeof wrap.querySelector === 'function')
+        ? wrap.querySelector('[data-ht-quick]') : null;
+      if (btn && typeof btn.setAttribute === 'function') btn.setAttribute('aria-expanded', 'false');
+    }
   }
 
   function _onTrailHtml(nData) {
@@ -1198,6 +1275,61 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         try { openOnTrailDialog({ guide: meal }); } catch (_) { /* no dialog seam */ }
         return;
       }
+      // A press inside the quick menu: the row IS the log.
+      var quickPick = target.closest('[data-ht-quick-ml]');
+      if (quickPick) {
+        var pickMl = Number(quickPick.getAttribute('data-ht-quick-ml'));
+        var logged = 0;
+        try {
+          logged = (typeof logOnTrailUse === 'function') ? (logOnTrailUse(pickMl) || 0) : 0;
+        } catch (_) { logged = 0; }
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+        _closeQuickMenus(host, null);
+        if (logged > 0) {
+          try {
+            if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_t('widget.hydration.quickDone', '\u{1F4A7} Logged {n} ml of water')
+                .replace('{n}', String(logged)));
+            }
+          } catch (_) { /* no toast seam */ }
+          try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
+        }
+        return;
+      }
+      // The way to the full list — the dialog's own water card.
+      var quickMore = target.closest('[data-ht-quick-more]');
+      if (quickMore) {
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+        _closeQuickMenus(host, null);
+        try { openOnTrailDialog({ group: 'water' }); } catch (_) { /* no dialog seam */ }
+        return;
+      }
+      // The small door itself: open its menu, close the other card's.
+      var quickBtn = target.closest('[data-ht-quick]');
+      if (quickBtn) {
+        var wrapEl = (typeof quickBtn.closest === 'function') ? quickBtn.closest('.ht-quick-wrap') : null;
+        var menuEl = (wrapEl && typeof wrapEl.querySelector === 'function')
+          ? wrapEl.querySelector('[data-ht-quick-menu]') : null;
+        if (e.preventDefault) e.preventDefault();
+        if (e.stopPropagation) e.stopPropagation();
+        if (menuEl) {
+          var opening = !!menuEl.hidden;
+          _closeQuickMenus(host, menuEl);
+          menuEl.hidden = !opening;
+          quickBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+          if (opening && typeof menuEl.querySelector === 'function') {
+            var first = menuEl.querySelector('[data-ht-quick-ml]');
+            if (first && typeof first.focus === 'function') {
+              try { first.focus(); } catch (_) { /* focus is a nicety */ }
+            }
+          }
+        }
+        return;
+      }
+      // Any other press closes the menus: one open menu at a time.
+      _closeQuickMenus(host, null);
       var next = target.closest('[data-ht-next]');
       if (!next) return;
       var group = next.getAttribute('data-ht-next-group') || '';

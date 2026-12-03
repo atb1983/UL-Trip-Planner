@@ -17,7 +17,7 @@ import {
   onTrailCustomMl, onTrailDayKeyFor, logOnTrailPart, logOnTrailUnits,
   logOnTrailRefill, logOnTrailUse,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
-  openOnTrailDialog,
+  openOnTrailDialog, onTrailQuickAmounts,
 } from './HydrationOnTrailDialog.mjs';
 
 const ITEMS = [
@@ -669,4 +669,17 @@ test('each supply press answers in words, with the water it left behind', () => 
     'Logged 0.25 L of water used — 1.45 L left');
   assert.equal(onTrailSupplyReplyText('undo', 500, { leftL: 1.2 }),
     'Removed the last refill — 1.2 L left');
+});
+
+test('the quick press offers the recommendation first, then the usual sizes', () => {
+  // User request 2026-12-03: "a small CTA that tapping there shows a quick
+  // menu with the recommended consumption but also some other alternatives".
+  // The recommendation leads (the fast press must be the advised drink), and
+  // the sizes a day really drinks follow it.
+  assert.deepEqual(onTrailQuickAmounts(400), [400, 250, 500, 750]);
+  assert.deepEqual(onTrailQuickAmounts(250), [250, 500, 750],
+    'the recommended size is not offered twice');
+  assert.deepEqual(onTrailQuickAmounts(500), [500, 250, 750]);
+  assert.deepEqual(onTrailQuickAmounts(0), [], 'no recommendation, no press');
+  assert.deepEqual(onTrailQuickAmounts(''), [], 'and nothing to offer');
 });

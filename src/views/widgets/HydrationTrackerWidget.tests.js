@@ -367,6 +367,36 @@ async function runTests() {
       'mini body hide rule is slot-scoped');
   });
 
+  await tester.group('the water card logs a drink in ONE press', (t) => {
+    // User request 2026-12-03: "allow me to consume the water directly …
+    // a small CTA that tapping there shows a quick menu with the
+    // recommended consumption but also some other alternatives, the user
+    // taps and it logs directly". The small door, its menu and the press
+    // that IS the log.
+    t.assert(/data-ht-quick="water"/.test(mjsSrc), 'the water card carries the small door');
+    t.assert(/data-ht-quick-menu="water" hidden/.test(mjsSrc),
+      'and its menu starts closed');
+    t.assert(/data-ht-quick-ml="' \+ ml/.test(mjsSrc), 'each alternative is one press');
+    t.assert(/data-ht-quick-more="1"/.test(mjsSrc),
+      'and an other-amount press is the way to the full list');
+    t.assert(/onTrailQuickAmounts\(rec\)/.test(mjsSrc),
+      'the offered amounts are the dialog\u2019s own rule, not a second list');
+    t.assert(/logOnTrailUse\(pickMl\)/.test(mjsSrc),
+      'a press logs through the one water ledger the dialog writes');
+    t.assert(/\.ht-quick-btn\{[^}]*min-height:44px/.test(mjsSrc),
+      'the door keeps a 44px target');
+    t.assert(/\.ht-quick-item\{[^}]*min-height:44px/.test(mjsSrc),
+      'and so does every amount in its menu');
+    t.assert(/\.ht-quick-btn:focus-visible/.test(mjsSrc),
+      'keyboard focus is visible on the door');
+    t.assert(/\.ht-quick-menu\[hidden\]\{display:none\}/.test(mjsSrc),
+      'a closed menu is not painted');
+    t.assert(/aria-expanded/.test(mjsSrc) && /aria-haspopup="menu"/.test(mjsSrc),
+      'the door states its menu and whether it is open');
+    t.assert((mjsSrc.match(/data-ht-quick=/g) || []).length === 1,
+      'the quick door is built once, by its own builder');
+  });
+
   await tester.group('_esc escapes HTML at the output boundary', (t) => {
     const sb = buildSandbox({});
     loadWidget(sb.sandbox);

@@ -456,6 +456,25 @@
     return h + '</div>';
   }
 
+  /**
+   * The quick press a widget offers for a drink: the recommended millilitres
+   * first (the row's own advice), then the sizes a day really drinks. The
+   * recommendation stays first so the fast press is the advised one; a size
+   * within 25 ml of it is dropped, because it is the same drink twice.
+   */
+  function onTrailQuickAmounts(recMl) {
+    var rec = Math.round(Number(recMl) || 0);
+    if (!(rec > 0)) return [];
+    var out = [rec];
+    var usual = [250, 500, 750];
+    for (var i = 0; i < usual.length; i++) {
+      var ml = usual[i];
+      if (Math.abs(ml - rec) <= 25) continue;
+      out.push(ml);
+    }
+    return out.slice(0, 4);
+  }
+
   /** What a supply press DID, in words, against the supply it left behind. */
   function onTrailSupplyReplyText(kind, ml, supply) {
     var left = _fmt(supply && isFinite(Number(supply.leftL)) ? supply.leftL : 0);
@@ -1912,5 +1931,5 @@ export {
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,
   onTrailTripTotals, onTrailTripHtml, onTrailReplyText,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
-  logOnTrailRefill, logOnTrailUse, undoOnTrailRefill, onTrailCardSummary
+  logOnTrailRefill, logOnTrailUse, undoOnTrailRefill, onTrailCardSummary, onTrailQuickAmounts
 };

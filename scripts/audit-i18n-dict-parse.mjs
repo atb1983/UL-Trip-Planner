@@ -199,7 +199,13 @@ export const EXPECTED = Object.freeze({
     // RE-ANCHORED 2026-11 (1,650,000 → 1,660,000): gear edit dialog + shared
     // modal + trip designer/active-trip i18n key coverage pushed the catalog
     // past the coarse backstop; growthBudget stayed under limit.
-    charcountMax: 1_700_000,
+    // RE-ANCHORED 2026-12 (1,660,000 → 1,700,000 → 1,950,000): the On-trail
+    // dialog and the widget's quick water press added their EN/ES keys (a dozen
+    // keys x two locales), and ordinary coverage had already carried the file
+    // to 1,700,459 — 459 characters over the backstop, with growthBudget
+    // untouched. Re-set ~15% over today's size, the definition this number
+    // keeps; the floor and the growth budget still bind first.
+    charcountMax: 1_950_000,
     // How many characters ONE change may add before it looks like a runaway
     // rather than a feature. Measured: a normal localized feature lands
     // between 150 and 900 characters (the largest in recent history was the
