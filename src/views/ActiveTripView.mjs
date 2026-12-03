@@ -25008,12 +25008,30 @@ function atTimelineRecordCheckIn(place, repaint) {
   if (!WC || typeof WC.checkIn !== 'function' || typeof window === 'undefined' || !window.localStorage) return false;
   var draft = null;
   try { draft = atReadRawTripDraft(); } catch (_) { draft = null; }
-  var wps = (draft && Array.isArray(draft.waypoints)) ? draft.waypoints : [];
-  if (!wps.length) return false;
+  // THE ROUTE CARD'S WAYPOINTS, NOT THE DRAFT'S (user report 2026-12-03: the
+  // log's "Check in" "should work, not just scroll to the route widget. it
+  // should do the same as if we tap" the card's own button). The recorder read
+  // `draft.waypoints` — which a trip created from a SAVED ROUTE never carries
+  // (it persists `routeId` and resolves the geometry at render time) — so the
+  // press found no stops, wrote nothing, and fell back to scrolling. The card
+  // paints whatever `RouteUiHelpers.readActiveRouteWaypoints` resolves; asking
+  // the same reader is what makes the two presses one action.
+  var wps = [];
+  try { wps = atResolveRouteWaypoints(draft) || []; } catch (_) { wps = []; }
+  if ((!wps || !wps.length) && draft && Array.isArray(draft.waypoints)) wps = draft.waypoints;
+  if (!wps || !wps.length) return false;
   var idx = atTimelineWpIndexFor(place, wps);
   if (idx < 0) return false;
   var routeKey = 'default';
   try { routeKey = atRouteKey(draft) || 'default'; } catch (_) { routeKey = 'default'; }
+  // THE TRIP'S START, as the card states it (`WaypointCheckins.tripStartMs`):
+  // the store refuses a stop it already holds for THIS trip, and without this
+  // a record from an earlier trip in the same bucket made the press a silent
+  // no-op — the same defect the card's own action was fixed for.
+  var since = null;
+  try {
+    if (typeof WC.tripStartMs === 'function') since = WC.tripStartMs(draft);
+  } catch (_) { since = null; }
   var res = null;
   try {
     res = WC.checkIn(window.localStorage, null, {
@@ -25021,7 +25039,8 @@ function atTimelineRecordCheckIn(place, repaint) {
       index: idx,
       routeKey: routeKey,
       roundTrip: !!(draft && draft.roundTrip),
-      totalWps: wps.length
+      totalWps: wps.length,
+      since: since
     });
   } catch (_) { res = null; }
   if (!res || !res.ok) {
