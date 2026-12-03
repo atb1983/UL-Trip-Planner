@@ -10272,16 +10272,32 @@ function atBuildTripChecks(cs) {
   var mealsOn = false;
   try { mealsOn = atIsPluginEnabled('hydrationNutrition'); } catch (_) { mealsOn = false; }
   if (mealsOn || mealsN > 0) {
-    var mealsOwed = mealsN <= 0 && mealsPlanned > 0;
+    // ONE ANSWER FOR "IS THE PLAN CONFIRMED" (user report 2026-12-03: "Meals
+    // were confirmed, so it shouldn't say Pending"). This row settled on
+    // `mealsConfirmedCount > 0`, while the footer pill and the checks count ask
+    // `atMealPlanPending` (`count !== servings now`). So a stale confirmation
+    // read DONE here and PENDING there, and a confirmation recorded on a plan
+    // that was empty at the time ("0 servings confirmed") read PENDING beside a
+    // label that said "Meals confirmed" — one row saying two things.
+    //
+    // The stored count is the plan SIZE that was stood behind, so the row is
+    // confirmed when there is a size AND the plan still matches it; ask the same
+    // predicate the rest of the screen asks.
+    var mealsMoved = false;
+    try { mealsMoved = atMealPlanPending(s); } catch (_) { mealsMoved = false; }
+    var mealsDone = mealsN > 0 && !mealsMoved;
+    // A PENDING ROW NEVER SAYS "CONFIRMED" — the rule the gear row already
+    // keeps, applied to its sibling. Pending copy names what is still owed.
+    var mealsOwed = mealsPlanned > 0;
     checks.push({
-      kind: 'meals', applicable: true, done: mealsN > 0, at: s.mealsConfirmedAt,
-      key: mealsN > 0
+      kind: 'meals', applicable: true, done: mealsDone, at: s.mealsConfirmedAt,
+      key: mealsDone
         ? 'at.timeline.checkMeals'
         : (mealsOwed ? 'at.timeline.checkMealsPlanned' : 'at.timeline.checkMealsNoN'),
-      fb: mealsN > 0
+      fb: mealsDone
         ? 'Meals confirmed · {n} servings'
-        : (mealsOwed ? 'Meals confirmed · {n} servings planned' : 'Meals confirmed'),
-      vars: { n: mealsN > 0 ? mealsN : mealsPlanned }
+        : (mealsOwed ? 'Meals to confirm · {n} servings planned' : 'Meals to confirm · nothing planned yet'),
+      vars: { n: mealsDone ? mealsN : mealsPlanned }
     });
   }
   var gearOn = false, hasPack = false;
