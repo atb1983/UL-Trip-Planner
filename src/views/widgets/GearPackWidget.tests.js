@@ -4778,8 +4778,12 @@ async function runTests() {
     const allM = /id="countAll">(\d+)</.exec(html);
     t.assert(!!allM, 'the All Categories tab renders a count');
     const total = allM ? Number(allM[1]) : -1;
-    t.assert(total + planRowCount === rowCount,
-      `"All Categories" (${total}) plus the plan section's ${planRowCount} equals the rows the body renders (${rowCount})`);
+    // "All Categories" IS the list's own total, the plan band included (user
+    // report 2026-12-03: the tab read 0 beside a card holding six plan rows).
+    // The band is part of the list, so the number the filter names is the
+    // number under it — the plan pill still states the band on its own.
+    t.assert(total === rowCount,
+      `"All Categories" (${total}) equals the rows the body renders (${rowCount})`);
 
     // Per category: the tab and the group's own "N packed · M left" are two
     // statements of the same list, so they must agree.
@@ -4821,8 +4825,8 @@ async function runTests() {
     // The gear tabs still sum to "All Categories": the plan pill counts rows the
     // All total deliberately leaves out (they are the band, not a group).
     const tabSum = Object.keys(tabCounts).filter((k) => k !== '__hydnp').reduce((a, k) => a + tabCounts[k], 0);
-    t.assert(tabSum === total,
-      `the per-category tabs sum to the "All Categories" total (${tabSum} vs ${total})`);
+    t.assert(tabSum + planTabCount === total,
+      `the gear tabs plus the plan pill sum to "All Categories" (${tabSum} + ${planTabCount} vs ${total})`);
     t.assert(Object.keys(tabCounts).length > 1 && total > 0,
       'the fixture actually produced owned + recommendation rows (the test is not vacuous)');
   });
@@ -16986,6 +16990,25 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
     // the mini read 6/11 packed while four of those six rows drew no tick).
     // The checklist stores a plan row under `hyd:water`; the COUNT read it and
     // the row tested only its name, so one press produced two answers.
+    // "ALL CATEGORIES" COUNTS THE PLAN BAND TOO (user report 2026-12-03: the
+    // tab read 0 beside a card holding six plan rows). The per-category tabs
+    // stay GEAR counts — the plan has its own pill — but the list's own total
+    // cannot be lower than the rows under it.
+    {
+      const sbCount = buildSandbox({});
+      vm.runInContext(stripEsm(mjsSrc), sbCount.sandbox);
+      const countSlot = buildMockSlot();
+      sbCount.sandbox.window.mountGearPackWidget(countSlot);
+      const countHtml = countSlot._innerHTML;
+      const allCount = Number((countHtml.match(/id="countAll">(\d+)</) || [])[1]);
+      const planBtn = (/data-gp-filter-cat="__hydnp"[^>]*>([\s\S]*?)<\/button>/.exec(countHtml) || [])[1] || '';
+      const planCount = Number((/<span class="tab-count">(\d+)<\/span>/.exec(planBtn) || [])[1]);
+      t.assert(planCount > 0, 'the plan pill states its own count (got ' + planCount + ')');
+      t.assert(allCount === planCount,
+        'All Categories counts the plan band\u2019s rows, not zero (got ' + allCount
+          + ' over a plan pill of ' + planCount + ')');
+    }
+
     const sbSync = buildSandbox({
       storage: {
         'td_gear_checklist': JSON.stringify({ 'hyd:water': true }),

@@ -9549,7 +9549,14 @@ function mountGearPackWidget(slotEl, props) {
     var _itemsHtml = _buildItems(categorized, packed, wxCtx, missingItems, draft,
       currentStrategy === 'manual', _slotFilter,
       { t: _tGp, canCreateCloset: _gpCanCreateCloset() });
-    body += _buildFilterBar(categorized, _rowCounts, _totalRows, _slotFilter, _lastPlanCount());
+    // "ALL CATEGORIES" IS THE LIST'S TOTAL, THE PLAN BAND INCLUDED (user report
+    // 2026-12-03: the tab read "0" beside a card holding six plan rows). A GEAR
+    // tab deliberately counts only its own group — the plan has a pill of its
+    // own — but "All" names everything the card draws, and a pack made only of
+    // plan rows drew six of them under a zero. The count is read AFTER the list
+    // builder ran, because that builder is what sets `_lastPlanCount()`.
+    body += _buildFilterBar(categorized, _rowCounts,
+      _totalRows + (Number(_lastPlanCount()) || 0), _slotFilter, _lastPlanCount());
     body += _itemsHtml;
 
     // Manual mode starts empty (see the list filter above): with nothing added
