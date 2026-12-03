@@ -6140,6 +6140,26 @@ async function runTests() {
       && a.slot._innerHTML.indexOf('Take a break') !== -1,
       'and a break control: a pause is logged, never counted as a check-in');
 
+    // THE DEPARTURE CHECK-IN COMES BEFORE A SIP THAT IS STILL AN HOUR AWAY (user
+    // request 2026-12-03: "in terms of priorities, it would be better to show
+    // [Start · Check in] … before the food or drinks that happens in 1 hour").
+    // Nothing logged yet means nothing on the trail can be measured or paced, so
+    // the departure is the trip's first act. A sip already OWED still leads: that
+    // is the more immediate action.
+    const intakeAt = (ms) => ({
+      atTimelineNextIntake: function () { return [{ at: ms, label: 'Recommended · Drink 120 ml' }]; },
+    });
+    const nothingLogged = { WaypointCheckins: { loadCheckins: function () { return []; } } };
+    const departurePending = mountActive(Object.assign({}, nothingLogged, intakeAt(Date.now() + 3600000)));
+    t.assert(departurePending.slot._innerHTML.indexOf('id="tp-sug-checkin"') !== -1,
+      'the departure check-in leads while the next sip is an hour away');
+    t.assert(departurePending.slot._innerHTML.indexOf('id="tp-sug-next-intake"') === -1,
+      'and the intake card waits its turn');
+    const sipDue = mountActive(Object.assign({}, nothingLogged, intakeAt(Date.now() - 60000)));
+    t.assert(sipDue.slot._innerHTML.indexOf('id="tp-sug-next-intake"') !== -1,
+      'a sip already due keeps the first slot (got the check-in? '
+        + (sipDue.slot._innerHTML.indexOf('id="tp-sug-checkin"') !== -1) + ')');
+
     // (a2) A RUNNING break is stated AND closable on the dialer itself (audit
     //      2026-11: dismissing the suggestion card took the only End-break press
     //      with it, leaving a dial that said ON BREAK with no way out).

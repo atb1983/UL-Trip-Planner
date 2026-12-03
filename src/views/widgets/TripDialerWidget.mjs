@@ -4946,6 +4946,22 @@ function mountTripDialerWidget(slotEl, props) {
             _openBreak = window.WaypointCheckins.activeTripBreak(window.localStorage, draft) || null;
           }
         } catch (_) { _openBreak = null; }
+        // THE DEPARTURE CHECK-IN OUTRANKS A SIP THAT IS STILL AN HOUR AWAY (user
+        // request 2026-12-03: "in terms of priorities, it would be better to
+        // show [Start · Check in] … before the food or drinks that happens in 1
+        // hour"). Until the departure is logged, nothing on the trail can be
+        // measured or paced, so it is the trip's first act — but only while
+        // nothing is actually DUE to be eaten or drunk: a sip already owed is
+        // the more immediate action and keeps its place. 93 sits above the
+        // intake advice (92) and every logistics card, and below every physical
+        // hazard (heat 94, freezing 96, start passed 100, hazard review 112).
+        var _departureDue = false;
+        try {
+          if (_chain.done === 0 && !_allLogged) {
+            var _nextIntakeAt = Number(_tlIntake && _tlIntake[0] && _tlIntake[0].at) || 0;
+            _departureDue = !_nextIntakeAt || _nextIntakeAt > Date.now();
+          }
+        } catch (_) { _departureDue = false; }
         sugs.push({
           cls: _allLogged ? 'tp-sug-succ' : 'tp-tint-sky', icon: _tpI('svgPin', '📍'), id: 'tp-sug-checkin',
           title: _t(locale, 'dashboard.widget.tripDialer.titleWaypoint', 'Waypoint Check-In'),
@@ -4980,7 +4996,8 @@ function mountTripDialerWidget(slotEl, props) {
             ? _t(locale, 'dashboard.widget.tripDialer.actEndBreak', '☕ End break')
             : _t(locale, 'dashboard.widget.tripDialer.actBreak', '☕ Take a break'),
           action2Id: 'tp-act-break',
-          dismissId: 'tp-dsm-checkin', rule: 'waypoint_checkin'
+          dismissId: 'tp-dsm-checkin', rule: 'waypoint_checkin',
+          weight: _departureDue ? 93 : undefined
         });
       }
     }
