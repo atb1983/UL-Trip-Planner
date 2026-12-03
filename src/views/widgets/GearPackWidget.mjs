@@ -9479,15 +9479,11 @@ function mountGearPackWidget(slotEl, props) {
     // class=\"gp-confirm-wrap\">…"). The card used to carry its own green
     // "Confirm Gear Packed (n/N)" button plus a hint line; the Active Trip hero
     // already owns that step (`#at-confirm-gear-cta`), so the card duplicated a
-    // gate the step machine draws. The confirmed state's own notice stays — it
-    // says the list is locked, which the card still has to state.
+    // gate the step machine draws. When confirmed, keep the lock notice.
     if (showConfirm && confirmState.packedComplete) {
       var lockTxt = _tGp('widget.gearpack.lockedNotice',
         'Packed and confirmed — the forecast no longer changes this list.');
-      body += '<div class="gp-confirm-done">&#10003; Gear checklist confirmed'
-        + '<span class="gp-confirm-lock" role="status" aria-label="' + _esc(lockTxt) + '" title="' + _esc(lockTxt) + '">&#128274; '
-        + _esc(_tGp('widget.gearpack.lockedShort', 'Locked')) + '</span></div>'
-        + '<div class="gp-confirm-hint">' + _esc(lockTxt) + '</div>';
+      body += '<div class="gp-confirm-hint">' + _esc(lockTxt) + '</div>';
     }
 
     // Card wrapper (gp-card = widget-scoped hook so injected position:relative
@@ -13451,7 +13447,6 @@ function mountGearPackWidget(slotEl, props) {
       '@keyframes gpQaFlash { 0% { box-shadow:0 0 0 0 rgba(6,182,212,0.55); background:rgba(6,182,212,0.12); } 100% { box-shadow:0 0 0 14px rgba(6,182,212,0); background:transparent; } } ' +
       '@media (prefers-reduced-motion: reduce) { .gp-quick-add-bar.gp-qa-flash { animation:none; box-shadow:0 0 0 2px rgba(6,182,212,0.5); } } ' +
       '.gp-confirm-hint { font-size:9.5px; color:var(--text-tertiary,#64748b); text-align:center; } ' +
-      '.gp-confirm-done { margin-top:14px; padding:10px 14px; text-align:center; font-size:11.5px; font-weight:750; color:var(--success,#34d399); background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.25); border-radius:10px; } ' +
       '.gp-card { position:relative; } ' +
       // Item 29: the shell's .at-card clips descendants (overflow:hidden) and
       // its backdrop-filter creates a stacking context, so a row detail
