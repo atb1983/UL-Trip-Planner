@@ -411,8 +411,14 @@
    * has nothing to divide).
    */
   function onTrailRowUnits(item) {
+    // A bottle is measured in litres, never in units — and it says so whatever
+    // count the pick happens to carry.
+    if (onTrailCategory(item) === 'water') return 0;
     var qty = Number(item && item.qty);
-    if (isFinite(qty) && qty > 1) return Math.round(qty);
+    // A picked SINGLE serving is still one unit (user request 2026-12-03: "it
+    // should support multiple units of meals"): a second serving of that same
+    // meal is a second press, not a row that cannot be divided at all.
+    if (isFinite(qty) && qty >= 1) return Math.round(qty);
     return onTrailUnits(item && item.name);
   }
 
@@ -428,7 +434,7 @@
   /** The parts a counted row offers: one, and half the count. */
   function onTrailUnitAmounts(total) {
     var n = Number(total);
-    if (!(isFinite(n) && n > 1)) return [];
+    if (!(isFinite(n) && n >= 1)) return [];
     var out = [1];
     var half = Math.max(2, Math.ceil(n / 2));
     if (half < n) out.push(half);
@@ -635,6 +641,15 @@
         + '</button>';
       }
       h += '</div>';
+      // Another day of the trip: the strip switched the plan, while the parts
+      // (millilitres, units) belong to today's intake log alone — so say what
+      // this day can and cannot do instead of hiding its controls silently.
+      if (!partsOn) {
+        h += '<div class="htot-day-note" role="status">'
+          + _esc(_t('widget.hydration.onTrailOtherDayNote',
+            'This day’s plan — tick a row here; meals and water in parts are logged for Today.'))
+          + '</div>';
+      }
     }
 
     if (totals.waterTotalL > 0 || totals.mealsTotal > 0) {
@@ -687,25 +702,39 @@
         // is partly logged like a bottle: the row states what is inside it, and
         // the units are taken one or two at a time (user report 2026-11-18).
         var unitsTotal = isWater ? 0 : onTrailRowUnits(it);
-        var unitsDone = unitsTotal > 0 ? Math.min(Number(unitsMap[it.name]) || 0, unitsTotal) : 0;
+        // Over the plan is a FACT, not an error (user request 2026-12-03: a
+        // second serving of a meal or one more tab is what a day really does).
+        // Neither figure is capped, so `2 / 1` states what was logged instead
+        // of silently swallowing the press.
+        var unitsDone = unitsTotal > 0 ? Math.max(0, Math.round(Number(unitsMap[it.name]) || 0)) : 0;
         var countable = unitsTotal > 0;
         var totalL = isWater ? onTrailLitres(it.name) : 0;
-        var drunkL = isWater ? Math.min(Number(progress[it.name]) || 0, totalL) : 0;
+        var drunkL = isWater ? Math.max(0, Number(progress[it.name]) || 0) : 0;
         var complete = day[it.name] === true
           || (totalL > 0 && drunkL >= totalL - 1e-9)
           || (countable && unitsDone >= unitsTotal);
+        // Open on a finished row too: the parts are how a second helping or one
+        // more quarter is logged (user request 2026-12-03).
         var partOpen = partsOn && !!openPart && openPart === it.name
-          && ((totalL > 0 && !complete) || (countable && !complete));
+          && ((totalL > 0) || countable);
         var aria = _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')
           .replace('{name}', it.name);
         // The tick is chrome, not markup: compose the accessible name as text
         // and escape it once at the attribute.
         var ariaFull = (complete ? '✓ ' : '') + aria;
+        // The row states its progress past the plan in amber, so a `2 / 1` or a
+        // bottle drunk dry on the trail never reads as a plan that grew.
+        var overPlan = (isWater && totalL > 0 && drunkL > totalL + 1e-9)
+          || (countable && unitsDone > unitsTotal);
+        var progClass = 'htot-prog' + (overPlan ? ' htot-prog--over' : '');
+        var progTitle = overPlan
+          ? ' title="' + _esc(_t('widget.hydration.onTrailOverPlan', 'Past the plan')) + '"'
+          : '';
         var progressTxt = (isWater && totalL > 0 && drunkL > 0)
-          ? '<span class="htot-prog" data-htot-prog="' + _esc(it.name) + '">'
+          ? '<span class="' + progClass + '" data-htot-prog="' + _esc(it.name) + '"' + progTitle + '>'
               + _esc(_fmt(drunkL) + ' / ' + _fmt(totalL) + ' L') + '</span>'
           : (partsOn && countable && unitsDone > 0
-            ? '<span class="htot-prog" data-htot-prog="' + _esc(it.name) + '">'
+            ? '<span class="' + progClass + '" data-htot-prog="' + _esc(it.name) + '"' + progTitle + '>'
                 + _esc(String(unitsDone) + ' / ' + String(unitsTotal)) + '</span>'
             : '');
         h += '<div class="htot-row">'
@@ -724,7 +753,10 @@
               + ' title="' + _esc(_t('widget.hydration.onTrailCook', 'Step by step')) + '">'
               + '<span aria-hidden="true">👣</span></button>'
             : '')
-          + (partsOn && ((isWater && totalL > 0 && !complete) || (countable && !complete))
+          // The parts door stays open AFTER the row is done: one more quarter
+          // of the bottle or one more serving is a real second helping, and it
+          // is the only way to log it from here (user request 2026-12-03).
+          + (partsOn && ((isWater && totalL > 0) || countable)
             ? '<button type="button" class="htot-part" data-htot-part="' + _esc(it.name) + '"'
               + ' aria-expanded="' + (partOpen ? 'true' : 'false') + '"'
               + ' aria-label="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
@@ -812,14 +844,22 @@
       + '.gconfirm-message .htot{text-align:left}'
       + '.htot{display:flex;flex-direction:column;gap:10px;max-height:min(60vh,520px);overflow:auto;padding:2px;text-align:left}'
       + '.htot-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;color:var(--text-secondary,#94a3b8);font:800 10px/1.3 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase}'
-      + '.htot-count{color:#6ee7b7;font-weight:800;text-transform:none;letter-spacing:0}'
+      // The day's tally reads as a pill: it is the head's other half, and the
+      // bar underneath already states the same number in the plan's words.
+      + '.htot-count{align-self:center;margin-left:auto;padding:3px 8px;border-radius:999px;border:1px solid rgba(110,231,183,.28);background:rgba(16,185,129,.1);color:#6ee7b7;font-weight:800;text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      // A day that is not today: the strip switched the plan, and the parts still
+      // belong to today — one quiet line says so instead of hiding the controls.
+      + '.htot-day-note{padding:7px 10px;border-radius:9px;border:1px dashed rgba(148,163,184,.28);background:rgba(148,163,184,.06);color:var(--text-secondary,#94a3b8);font:600 10.5px/1.4 Inter,system-ui,sans-serif}'
       + '.htot-limits{display:grid;gap:8px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}'
       + '.htot-limit{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px}'
       + '.htot-limit-name{display:flex;align-items:center;gap:5px;min-width:0;color:var(--text-secondary,#94a3b8);font:800 10px/1.2 Inter,system-ui,sans-serif}'
       + '.htot-limit-val{color:#e2e8f0;font:800 10px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + '.htot-track{grid-column:1/-1;height:5px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}'
       + '.htot-fill{display:block;height:100%;width:var(--htot-pct,0%);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#60a5fa);transition:width .25s ease}'
-      + '.htot-group{display:grid;gap:6px}'
+      // Every group is a card on the dialog's own surface: a bottle, a pouch and
+      // a tab are three lists, and a card states where one ends (user request
+      // 2026-12-03: "make it visually appealing too").
+      + '.htot-group{display:grid;gap:6px;padding:8px;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.012))}'
       + '.htot-group-head{display:flex;align-items:center;gap:5px;color:var(--text-tertiary,#64748b);font:850 9px/1.2 Inter,system-ui,sans-serif;letter-spacing:.8px;text-transform:uppercase}'
       + '.htot-row{display:flex;align-items:stretch;gap:6px}'
       // THE ROW A DOOR ASKED FOR, MARKED (user request 2026-11-22: the timeline's
@@ -842,6 +882,9 @@
       + '.htot-row-ico{flex:0 0 auto;font-size:13px;line-height:1}'
       + '.htot-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
       + '.htot-prog{flex:0 0 auto;color:#7dd3fc;font:800 10px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      // Past the plan is stated, not corrected: amber says the figure ran over
+      // the carry or the serving count, and it stays a real datum either way.
+      + '.htot-prog--over{color:#fbbf24}'
       + '.htot-cook{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid rgba(251,146,60,.32);background:rgba(251,146,60,.09);color:#fdba74;font-size:15px;line-height:1;cursor:pointer}'
       + '.htot-cook:hover{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.55)}'
       + '.htot-part{flex:0 0 auto;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;border:1px solid rgba(56,189,248,.32);background:rgba(56,189,248,.08);color:#7dd3fc;font:800 16px/1 Inter,system-ui,sans-serif;cursor:pointer}'
@@ -903,12 +946,17 @@
   // Rows: the planner's own list (the consumption card groups them the same
   // way). A page without the panel has no plan to log, so the dialog says so
   // rather than inventing a list.
-  function _items() {
+  function _itemsFor(day) {
     try {
       var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
-      if (panel && typeof panel.itemsFor === 'function') return panel.itemsFor(todayISO()) || [];
+      if (panel && typeof panel.itemsFor === 'function') return panel.itemsFor(day || todayISO()) || [];
     } catch (_) {}
     return [];
+  }
+
+  /** Today's plan rows — the day the log can attribute an amount to. */
+  function _items() {
+    return _itemsFor(todayISO());
   }
 
   /** The trip's plan days, through the planner seam (today alone without one). */
@@ -1153,11 +1201,12 @@
     if (!(total > 0)) return 0;
     var amount = Math.round(Number(ml));
     if (!(amount > 0)) return 0;
-    var room = Math.round((total - _rowProgress(name)) * 1000);
-    if (!(room > 0)) return 0;
+    // No ceiling: another quarter past the plan's carry is still water drunk
+    // (user request 2026-12-03: "allow me to add or log water"), and the row
+    // states it past its own figure instead of refusing the press.
     var J = _journal();
     if (!J || typeof J.appendIntake !== 'function') return 0;
-    var logged = Math.min(amount, room);
+    var logged = amount;
     try {
       J.appendIntake({ kind: 'water', amountMl: logged, source: INTAKE_SOURCE, label: name });
     } catch (_) { return 0; }
@@ -1174,7 +1223,7 @@
   function toggleOnTrailUnitsRow(name, day) {
     var key = day || todayISO();
     var total = _unitsFor(name);
-    if (!(total > 1)) return toggleOnTrailItem(name, key);
+    if (!(total > 0)) return toggleOnTrailItem(name, key);
     var J = _journal();
     var pressed = _dayState(key)[name] === true || sumRowUnits(_readIntake(), name) >= total;
     if (pressed) {
@@ -1204,10 +1253,11 @@
   function logOnTrailUnits(name, n, day) {
     var key = day || todayISO();
     var total = _unitsFor(name);
-    if (!(total > 1)) return 0;
-    var room = total - sumRowUnits(_readIntake(), name);
-    if (!(room > 0)) return 0;
-    var amount = Math.min(Math.round(Number(n)), room);
+    if (!(total > 0)) return 0;
+    // More than the plan is allowed (user request 2026-12-03): a second serving
+    // or a tab past the count is what a day really does, so the log takes it and
+    // the row states `2 / 1` rather than swallowing the press.
+    var amount = Math.max(1, Math.round(Number(n)));
     if (!(amount > 0)) return 0;
     var J = _journal();
     if (!J || typeof J.appendIntake !== 'function') return 0;
@@ -1364,7 +1414,10 @@
             var body = null;
             try { body = overlay.querySelector('[data-htot-body]'); } catch (_) { body = null; }
             if (!body || !body.parentNode || typeof document === 'undefined') return;
-            var list = _items();
+            // The strip switches the DAY, so it switches that day's plan too:
+            // rebuilding from today's rows showed Day 2 wearing Day 1's list
+            // (user request 2026-12-03: "it should support multiday").
+            var list = _itemsFor(day);
             var holder = body.parentNode;
             var tmp = document.createElement('div');
             tmp.innerHTML = onTrailBodyHtml(list, _dayState(day), {
