@@ -28186,6 +28186,47 @@ tester.group('The log\u2019s Check in records what the route card records', func
   }
 });
 
+// THE LOG RE-READS THE STORES WHEN ANOTHER SURFACE WRITES THEM (user report
+// 2026-12-03: a check-in tapped on the ROUTE CARD left the log's Start row
+// exactly as it was — still pending, still the "next" action — so one press
+// produced two states on one screen).
+tester.group('A check-in tapped elsewhere repaints the log', function () {
+  const sandbox = runOrchestratorInSandbox(makeDefaultSandboxWindow());
+  const prevDoc = sandbox.document;
+  const prevDraft = sandbox.atReadRawTripDraft;
+  const prevCs = sandbox.atLoadConfirmState;
+  const host = { innerHTML: '' };
+  try {
+    sandbox.document = { getElementById: function (id) { return id === 'at-briefing-timeline' ? host : null; } };
+    sandbox.atReadRawTripDraft = function () {
+      return { createdAt: '2026-12-03T18:00:00', startDate: '2026-12-03T20:44', durationDays: 0.2, origin: '38.9838, -3.9307' };
+    };
+    sandbox.atLoadConfirmState = function () { return { startedAt: Date.parse('2026-12-03T20:44'), tripState: 'active' }; };
+
+    tester.assert(sandbox.atRepaintBriefingTimeline() === true,
+      'the repaint finds the log and renders it');
+    tester.assert(host.innerHTML.indexOf('at-tl-row') !== -1,
+      'and the log is actually re-drawn (got ' + host.innerHTML.slice(0, 120) + ')');
+
+    // No log on screen → nothing to do, and never a throw.
+    sandbox.document = { getElementById: function () { return null; } };
+    tester.assert(sandbox.atRepaintBriefingTimeline() === false,
+      'a surface with no log answers false instead of throwing');
+  } finally {
+    sandbox.document = prevDoc;
+    sandbox.atReadRawTripDraft = prevDraft;
+    sandbox.atLoadConfirmState = prevCs;
+  }
+
+  // …and the check-in + break listeners call it: the writes they hear about are
+  // the ones this log cannot see coming (the route card's own buttons).
+  const src = require('node:fs').readFileSync(__dirname + '/ActiveTripView.mjs', 'utf8');
+  tester.assert(/addEventListener\('td:waypoint-checkin', function \(\) \{\s*try \{\s*var draft = atReadRawTripDraft\(\);[\s\S]{0,400}?atRepaintBriefingTimeline\(\);/.test(src),
+    'the check-in event repaints the log, not only the current-location band');
+  tester.assert(/BREAK_EVENT\) \|\| 'td:trip-break',[\s\S]{0,600}?atRepaintBriefingTimeline\(\);/.test(src),
+    'and so does a break toggled on the route card');
+});
+
 // Deferred one microtask so Group 44-B's async fill assertions register
 // before the report is printed.
 Promise.resolve().then(function () {
