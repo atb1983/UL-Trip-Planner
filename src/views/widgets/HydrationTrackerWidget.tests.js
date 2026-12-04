@@ -1159,6 +1159,22 @@ async function runTests() {
       'and the caption states the same litre')
     sb.sandbox.window.HydrationAndNutritionTrackerPanel.planWaterCarryL = function () { return 0; };
 
+    // THE PACK'S OWN LITRE WINS (user report 2026-12-04: the caption said
+    // "1,0 L of 1,0 L in pack" while the pack held 1,2 L). The day's rows are
+    // not the bottle in the bag; the pack's published figure is.
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel.planWaterCarryL = function () { return 1; };
+    sb.sandbox.window.gearPackChecklistProgress = { carriedWaterL: function () { return 1.2; } };
+    const slotPack2 = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slotPack2, { draft: { activity: 'hike', durationDays: 1 } });
+    const pack2Html = slotPack2._innerHTML;
+    t.assert(/data-ht-meter data-ht-left="1\.2" data-ht-total="1\.2"/.test(pack2Html),
+      'the pack\u2019s litres draw the bar (got '
+        + (pack2Html.match(/data-ht-meter[^>]*/) || ['no meter'])[0] + ')');
+    t.assert(/of 1[.,]2 L in pack/.test(pack2Html),
+      'and the caption states the same bottle, not the day\u2019s rows');
+    delete sb.sandbox.window.gearPackChecklistProgress;
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel.planWaterCarryL = function () { return 0; };
+
     // A meal with NO steps must not offer a dead Steps door.
     sb.sandbox.window.HydrationAndNutritionTrackerPanel.mealStepsFor = function () { return 0; };
     const slot2 = buildMockSlot();
