@@ -743,7 +743,21 @@
       var U = (typeof window !== 'undefined') ? window.UL_ICONS : null;
       if (U && U.svgFootprints) return String(U.svgFootprints);
     } catch (_) { /* inline fallback */ }
-    return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4c1.5 0 2.5 1.5 2.5 3.5S8.5 12 7 12 4.5 9.5 4.5 7.5 5.5 4 7 4z"></path><path d="M5 14c2 0 4 1 4 3s-1.5 4-4 4-4-1.5-4-4 2-3 4-3z"></path><path d="M17 4c1.5 0 2.5 1.5 2.5 3.5S18.5 12 17 12s-2.5-2.5-2.5-4.5S15.5 4 17 4z"></path><path d="M15 14c2 0 4 1 4 3s-1.5 4-4 4-4-1.5-4-4 2-3 4-3z"></path></svg>';
+    return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M6.2 3.6h2.4a1.8 1.8 0 0 1 1.8 1.8v4.2a1.8 1.8 0 0 1-1.8 1.8H6.2a1.8 1.8 0 0 1-1.8-1.8V5.4a1.8 1.8 0 0 1 1.8-1.8z"></path>'
+      + '<path d="M6.4 13.2h1.8c.9 0 1.6.7 1.6 1.6v3.2c0 1.2-1 2.2-2.2 2.2s-2.2-1-2.2-2.2v-4c0-.5.4-.8 1-.8z"></path>'
+      + '<path d="M16.2 6.6h2.4a1.8 1.8 0 0 1 1.8 1.8v4.2a1.8 1.8 0 0 1-1.8 1.8h-2.4a1.8 1.8 0 0 1-1.8-1.8V8.4a1.8 1.8 0 0 1 1.8-1.8z"></path>'
+      + '<path d="M16.4 16.2h1.8c.9 0 1.6.7 1.6 1.6v1.2c0 1.2-1 2.2-2.2 2.2s-2.2-1-2.2-2.2v-2c0-.5.4-.8 1-.8z"></path></svg>';
+  }
+
+  /** The consume mark: the shell's STROKE tick, not the ✓ character (user
+   *  report 2026-12-04: the tick was text inside a row of stroke glyphs). */
+  function _checkIconHtml() {
+    try {
+      var U = (typeof window !== 'undefined') ? window.UL_ICONS : null;
+      if (U && U.svgCheck) return String(U.svgCheck);
+    } catch (_) { /* inline fallback */ }
+    return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12 4 4L19 6"></path></svg>';
   }
 
   function _rowIcon(it) {
@@ -825,9 +839,19 @@
         + '<button type="button" class="htot-log" data-htot-log="' + _esc(it.name) + '"'
           + ' aria-pressed="' + (complete ? 'true' : 'false') + '"'
           + ' aria-label="' + _esc(ariaFull) + '">'
-          + '<span class="htot-tick" aria-hidden="true">' + (complete ? '\u2713' : '') + '</span>'
+          + '<span class="htot-tick" aria-hidden="true">' + (complete ? _checkIconHtml() : '') + '</span>'
           + '<span class="htot-row-ico" aria-hidden="true">' + _esc(_rowIcon(it)) + '</span>'
           + '<span class="htot-name">' + _esc(it.name) + '</span>'
+          // HOW MANY THE PLAN PICKED (user request 2026-12-04: "do we support
+          // multi units? perhaps we packed 2 chocolate milk & dried banana, it
+          // doesn't say how many"). Two servings are a ×2 chip; once one is
+          // logged the progress pill states 1 / 2 instead, so the row never
+          // prints the count twice.
+          + (countable && unitsTotal > 1 && !(unitsDone > 0)
+            ? '<span class="htot-qty" title="' + _esc(_t('widget.hydration.onTrailQtyAria', 'Picked {n} times')
+              .replace('{n}', String(unitsTotal))) + '">'
+              + _esc('\u00d7' + unitsTotal) + '</span>'
+            : '')
           + progressTxt
         + '</button>'
         + (it.isMeal
@@ -1133,6 +1157,8 @@
       + '.htot-log[aria-pressed="true"] .htot-tick{background:#10b981;border-color:#10b981;color:#04231b}'
       + '.htot-row-ico{flex:0 0 auto;font-size:20px;line-height:1}'
       + '.htot-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}'
+      + '.htot-qty{flex:0 0 auto;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.14);color:#fde68a;font:850 11px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}'
+      + '.htot-tick .ul-ico-svg{width:15px;height:15px}'
       + '.htot-prog{flex:0 0 auto;padding:3px 8px;border-radius:999px;border:1px solid rgba(125,211,252,.3);background:rgba(56,189,248,.12);color:#7dd3fc;font:800 11px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
       // Past the plan is stated, not corrected: amber says the figure ran over
       // the carry or the serving count, and it stays a real datum either way.

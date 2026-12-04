@@ -216,6 +216,26 @@ test('a day with no water row states the plan carry, never a measured zero', () 
     'a block with nothing to state is not drawn');
 });
 
+test('a meal picked twice states how many, and a done row wears a stroke tick', () => {
+  // User request 2026-12-04: "do we support multi units? perhaps we packed 2
+  // chocolate milk & dried banana, it doesn't say how many".
+  const rows = [{ name: 'Chocolate milk & dried banana', category: 'meals', isMeal: true, qty: 2 }];
+  const planned = onTrailBodyHtml(rows, {}, {});
+  assert.ok(/data-htot-log="Chocolate milk &amp; dried banana"[^>]*aria-pressed="false"/.test(planned));
+  assert.ok(/class="htot-qty"[^>]*>\u00d72</.test(planned), 'the pick count rides the row');
+  // One serving logged: the progress pill states 1 / 2 instead of the badge.
+  const part = onTrailBodyHtml(rows, {}, { units: { 'Chocolate milk & dried banana': 1 } });
+  assert.ok(/data-htot-prog="Chocolate milk &amp; dried banana"[^>]*>1 \/ 2</.test(part),
+    'a logged serving states 1 of 2 (got ' + part.slice(0, 200) + ')');
+  assert.equal(/class="htot-qty"/.test(part), false, 'and the badge steps aside');
+  // The consume mark is the shell's STROKE tick, not the \u2713 character.
+  const done = onTrailBodyHtml(rows, { 'Chocolate milk & dried banana': true }, {});
+  assert.ok(/aria-pressed="true"[^>]*><span class="htot-tick" aria-hidden="true"><svg class="ul-ico-svg"/.test(done),
+    'the consume mark is a stroke svg');
+  assert.equal(/class="htot-tick" aria-hidden="true">\u2713</.test(done), false,
+    'and no check character sits in the circle');
+});
+
 test('a water row states what it has against what it holds, and offers its parts', () => {
   const row = { name: 'Water Carry 0.4L', category: 'water' };
   const html = onTrailBodyHtml([row], {}, { progress: { 'Water Carry 0.4L': 0.2 }, openPart: 'Water Carry 0.4L' });
