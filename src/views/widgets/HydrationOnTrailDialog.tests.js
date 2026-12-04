@@ -353,11 +353,10 @@ test('the supply bar moves for a day carried by the plan, and undos are icons', 
     'the bar states what is still in the pack (got ' + planOnly.slice(0, 400) + ')');
   assert.ok(/still in the pack \(58%\)/.test(planOnly), 'and its label says which way round it is');
   // Two full-width undo bars took more room than the presses they undo.
-  assert.ok(/class="htot-undo" data-htot-refill-undo="1"/.test(planOnly), 'the refill undo is an icon');
-  assert.ok(/class="htot-undo" data-htot-use-undo="1"/.test(planOnly), 'and so is the drink undo');
-  assert.equal(planOnly.indexOf('>Remove the last refill</button>'), -1,
-    'the words live in the accessible name, not on the face');
-  assert.ok(/aria-label="Remove the last drink"/.test(planOnly), 'so the icon still says what it does');
+  // …and the card carries NO undo row at all (user request 2026-12-04:
+  // "remove [the two undo buttons]").
+  assert.equal(planOnly.indexOf('data-htot-refill-undo'), -1, 'no refill undo on the card');
+  assert.equal(planOnly.indexOf('data-htot-use-undo'), -1, 'and no drink undo either');
   // A day carried by its own rows keeps the logged-of-carried reading.
   const withRows = onTrailSupplyHtml(
     { totalL: 1.2, leftL: 0.8, refillL: 0, usedL: 0, refillMl: 0 }, '', 1.2, 0.4);
@@ -414,20 +413,11 @@ test('the dialog states the log against the plan in words', () => {
   assert.ok(html.indexOf('0.4 / 1.2 L') !== -1, 'and it states logged against carried');
   assert.ok(/class="htot-supply-val">0\.4 \/ 1\.2 L</.test(html),
     'as the card\u2019s one value, in words a reader can hear');
-  assert.ok(/data-htot-count="1"[^>]*>1 of 4 logged/.test(html), 'the count is stated');
-  assert.ok(html.indexOf('>0 / 1<') !== -1, 'and each group states its own done count');
-
-  // A pick of two servings is TWO things to eat (user request 2026-12-04: "here
-  // it should say 0 of 4 as we have a x2 meal"), so the count follows the rows'
-  // units rather than counting one row as one.
-  const servings = onTrailBodyHtml([
-    { name: 'Water Carry 0.4L', category: 'water', isMeal: false },
-    { name: 'Oats & nuts', category: 'meals', isMeal: true, qty: 2 },
-    { name: 'Electrolyte Tabs', category: 'electrolytes' },
-  ], {});
-  assert.ok(/data-htot-count="1"[^>]*>0 of 4 logged/.test(servings),
-    'a \u00d72 meal counts as two servings (got '
-      + (servings.match(/data-htot-count="1">[^<]*/) || ['none'])[0] + ')');
+  // THE DAY HEAD STATES NO RUNNING TOTAL (user request 2026-12-04: "remove [the]
+  // '0 of 4 logged'"): each group states its own count and every row its state.
+  assert.equal(html.indexOf('data-htot-count'), -1, 'no count beside the day');
+  assert.equal(html.indexOf(' logged'), -1, 'and no sentence restating it');
+  assert.ok(html.indexOf('>0 / 1<') !== -1, 'each group states its own done count');
 });
 
 test('a day with no water row states the plan carry, never a measured zero', () => {
@@ -890,11 +880,12 @@ test('resupply: a refill adds water, a drink takes it out, and the block states 
   assert.equal((html.match(/data-htot-refill="/g) || []).length, 1,
     'ONE found press (user request 2026-12-03: as simple as possible)');
   assert.equal((html.match(/data-htot-use="/g) || []).length, 1, 'and ONE drunk press');
-  assert.ok(/data-htot-refill-undo="1"/.test(html), 'a logged refill can be taken back');
+  assert.equal(html.indexOf('data-htot-refill-undo'), -1,
+    'the card offers no undo row (user request 2026-12-04)');
   assert.ok(/aria-label="Found water — refill 0.5 L"/.test(html), 'the found press says what it does');
   assert.ok(/aria-label="Log 0.5 L of water used"/.test(html), 'so does the drunk press');
   assert.equal(onTrailSupplyHtml(onTrailSupply(items, {}, {}, [])).indexOf('data-htot-refill-undo'), -1,
-    'nothing to undo before a refill');
+    'nothing to undo before a refill — and nothing after one either');
   assert.equal(onTrailSupplyHtml(null), '', 'no supply, no block');
 
   const body = onTrailBodyHtml(items, {}, { supply: supply });
@@ -999,9 +990,8 @@ test('a drink can be taken back, the same way a refill can', () => {
   ];
   const supply = onTrailSupply(items, {}, {}, entries);
   const html = onTrailSupplyHtml(supply, '', supply.totalL, supply.loggedL);
-  assert.ok(/data-htot-use-undo="1"/.test(html), 'the drink half offers its undo');
-  assert.ok(/data-htot-refill-undo="1"/.test(html), 'and so does the refill half');
-  assert.ok(/Remove the last drink/.test(html), 'and the press says what it takes back');
+  assert.equal(html.indexOf('data-htot-use-undo'), -1, 'the drink half offers no undo');
+  assert.equal(html.indexOf('data-htot-refill-undo'), -1, 'and neither does the refill half');
   assert.equal(onTrailSupplyReplyText('useUndo', 250, { leftL: 0.25 }),
     'Removed the last drink — 0.25 L in pack');
   const none = onTrailSupply(items, {}, {}, []);
