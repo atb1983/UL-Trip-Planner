@@ -2276,7 +2276,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // two-row strip) — short deliberately: "Transport mode" is tooltip copy.
     'widget.tripRoute.mode': 'Mode',
     'widget.tripRoute.directions': 'Directions',
-    'widget.tripRoute.directionsAria': 'Directions to the next stop, in your maps app',
+    'widget.tripRoute.directionsAria': 'Step-by-step directions to the next stop',
     'widget.tripRoute.startOnly': 'Trip start',
     'widget.tripRoute.startOnlyDesc': 'Set a destination to calculate and display the full route.',
     'widget.tripRoute.startOnlyMiniName': 'Start set — no route yet',
@@ -15992,7 +15992,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripRoute.transport.bus': 'Autobús',
     'widget.tripRoute.mode': 'Modo',
     'widget.tripRoute.directions': 'Indicaciones',
-    'widget.tripRoute.directionsAria': 'Indicaciones hasta la próxima parada, en tu app de mapas',
+    'widget.tripRoute.directionsAria': 'Indicaciones paso a paso hasta la próxima parada',
     'widget.tripRoute.startOnly': 'Inicio del viaje',
     'widget.tripRoute.startOnlyDesc': 'Establece un destino para calcular y mostrar la ruta completa.',
     'widget.tripRoute.startOnlyMiniName': 'Inicio fijado — sin ruta aún',

@@ -1251,41 +1251,60 @@ const tester = new SimpleTester();
   // to a navigation app lived in the full widget's stop dialog. The on-trail
   // card now offers it beside the check-in, for the NEXT stop and with the
   // trip's own travel mode, and the briefing carries the same offer.
-  await tester.group('10a2. The on-trail card offers real directions to the next stop', (t) => {
+  await tester.group('10a2. The on-trail card offers its OWN step list, not a map app', (t) => {
     const g = checkinGlobals(null);
     const opens = [];
+    const modals = [];
     const { sandbox } = runSandbox({
       localStorage: g.localStorage,
       WaypointCheckins: g.WaypointCheckins,
       atDeriveTripState: () => 'active',
-      open: function (url, target, features) { opens.push({ url: url, target: target, features: features }); }
+      open: function (url) { opens.push({ url: url }); },
+      globalShowSharedModal: function (opts) { modals.push(opts || {}); return createMockElement('div'); },
+      RouteUiHelpers: {
+        routeSteps: (r) => {
+          const segs = (r && r.routeFeature && r.routeFeature.properties
+            && r.routeFeature.properties.segments) || [];
+          return segs.reduce((out, s) => out.concat((s && s.steps) || []), []);
+        },
+        routeStepsHtml: () => '<ol class="tr-brief-step-list"><li class="tr-brief-step-row">'
+          + '<span class="tr-brief-step-instr">Head north on the trail</span></li></ol>'
+      }
     });
+    // NO CALCULATED ROUTE → NO DIRECTIONS (user request 2026-12-04: "if the
+    // route doesn't have a calculated route or direction, don't show this CTA").
     const slot = createMockElement('div');
     slot.setAttribute('data-widget-state', 'expanded');
     sandbox.mountTripRouteWidget(slot, { routeData: Object.assign({}, ROUTE_DATA, { transportMode: 'cycle' }) });
-    const body = bodyMarkup(slot.innerHTML);
+    t.assert(slot.innerHTML.indexOf('data-tr-dirs') === -1,
+      'a route with no calculated steps offers no directions (it would open an empty list)');
+
+    const routed = Object.assign({}, ROUTE_DATA, {
+      transportMode: 'cycle',
+      routeFeature: { properties: { segments: [{ steps: [
+        { instruction: 'Head north on the trail', distance: 640 }
+      ] }] } }
+    });
+    const slot2 = createMockElement('div');
+    slot2.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot2, { routeData: routed });
+    const body = bodyMarkup(slot2.innerHTML);
     t.assert(/data-tr-dirs/.test(body),
-      'the card offers the navigation handoff (got no [data-tr-dirs])');
-    t.assert(/aria-label="Directions to the next stop, in your maps app"/.test(body),
-      'with an accessible name that says where it goes');
+      'a calculated route offers the step-by-step list (got no [data-tr-dirs])');
+    t.assert(/aria-label="Step-by-step directions to the next stop"/.test(body),
+      'with an accessible name that says what it opens');
     t.assert(/class="tr-dirs"/.test(body) && !/class="tr-dirs"[^>]*>[^<]*<span class="tr-dirs-txt">Directions</.test(body),
       'the control is the 44px arrow, its label is for assistive tech only');
-    const root = slot.querySelector('.tr-widget-root');
+    const root = slot2.querySelector('.tr-widget-root');
     root.trigger('click', {
       target: { closest: (sel) => (sel === '[data-tr-dirs]' ? createMockElement('button') : null) },
       stopPropagation() {}
     });
-    t.assert(opens.length === 1, 'the press opens one navigation request (got ' + opens.length + ')');
-    const url = String((opens[0] && opens[0].url) || '');
-    t.assert(url.indexOf('https://www.google.com/maps/dir/?api=1') === 0,
-      'as a directions request (got ' + url + ')');
-    t.assert(url.indexOf('destination=40.1%2C-3.1') !== -1,
-      'to the NEXT stop — the one the check-in is about (got ' + url + ')');
-    t.assert(url.indexOf('travelmode=bicycling') !== -1,
-      'with the trip\u2019s own travel mode, not a hard-coded walk (got ' + url + ')');
-    t.assert(opens[0].target === '_blank'
-      && String(opens[0].features || '').indexOf('noopener') !== -1,
-      'and a new tab that cannot reach back into the app (got ' + JSON.stringify(opens[0]) + ')');
+    t.assert(opens.length === 0,
+      'the press never leaves for a map app (got ' + JSON.stringify(opens) + ')');
+    t.assert(modals.length === 1
+      && String(modals[0].bodyHtml || '').indexOf('Head north on the trail') !== -1,
+      'it opens OUR step list instead (got ' + JSON.stringify(modals.map((m) => m.id)) + ')');
   });
 
   await tester.group('10b. A leg with no measured elevation is not a strip of dashes', (t) => {
