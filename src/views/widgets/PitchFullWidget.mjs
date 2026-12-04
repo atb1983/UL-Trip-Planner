@@ -198,6 +198,13 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
   }
 
   function _pfCampDaySet(draft) {
+    // ONE resolver (js/trip-itinerary-schedule.mjs → campDaySet): the saved
+    // schedule when there is one, else the one the trip's window derives — so
+    // the guide, the card and the camp checklist agree about departure days.
+    try {
+      var api = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+      if (api && typeof api.campDaySet === 'function') return api.campDaySet(draft);
+    } catch (_) { /* fall through to the local read */ }
     var camps = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.overnightCamps))
       ? draft.itinerarySchedule.overnightCamps : null;
     if (!camps || !camps.length) return null;
