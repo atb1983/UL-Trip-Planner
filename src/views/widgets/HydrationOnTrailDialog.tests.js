@@ -502,16 +502,18 @@ test('the parts are fractions of the row, never the whole row', () => {
   assert.deepEqual(onTrailPartAmounts(0), [], 'a row without a stated volume offers none');
 });
 
-test('a finished row stays pressable and still offers its parts', () => {
-  // User request 2026-12-03: "allow me to add or log water". A finished carry
-  // is not a closed door — one more quarter on the trail is real, and the parts
-  // are the only way to log it from here.
+test('a finished row offers no more parts, only its take-back', () => {
+  // User report 2026-12-04: "this item is consumed, but it should be disabled if
+  // I don't have more". The parts door now closes when the plan is spent; the
+  // row's own press is the take-back, and it says so.
   const html = onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {},
     { progress: { 'Water Carry 0.4L': 0.4 } });
   assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="true"/.test(html),
     'the amounts add up to the row, so the row reads as done');
-  assert.ok(/data-htot-part="Water Carry 0\.4L"/.test(html),
-    'and it still offers one more part');
+  assert.equal(html.indexOf('data-htot-part="Water Carry 0.4L"'), -1,
+    'and there is no more of it to log');
+  assert.ok(/aria-label="\u2713 Take back Water Carry 0\.4L"/.test(html),
+    'the row says its press is a take-back, not a second drink');
 });
 
 test('a bottle drunk past its carry states the figure it really drank', () => {
@@ -724,8 +726,8 @@ test('a row that states a count is taken one unit at a time', () => {
   const done = onTrailBodyHtml([row], {}, { units: { 'Electrolyte Tabs x4': 4 } });
   assert.ok(/data-htot-log="Electrolyte Tabs x4"[^>]*aria-pressed="true"/.test(done),
     'four of four is the whole row');
-  assert.ok(/data-htot-part="Electrolyte Tabs x4"/.test(done),
-    'and a fifth tab is still a press away (user request 2026-12-03)');
+  assert.equal(done.indexOf('data-htot-part="Electrolyte Tabs x4"'), -1,
+    'and a fifth tab is NOT a press away — the plan is spent (user report 2026-12-04)');
   assert.deepEqual(onTrailUnitAmounts(1), [1],
     'a single serving is one unit, so a second one can be logged');
 
