@@ -252,6 +252,66 @@
     + '.tr-plan-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:9.5px;line-height:1.35}'
     + '.tr-plan-lbl{color:var(--text-tertiary,#64748b);font-weight:700;flex:0 0 auto}'
     + '.tr-plan-val{color:var(--text-primary,#f8fafc);font-weight:750;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    // Each plan line is a DOOR to the briefing (user request 2026-12-04), so a
+    // row is a real button: full width, its own focus ring (inside the card, so
+    // the ring never clips), and a chevron that says "there is more".
+    // 32px, not 44: six plan lines at the touch minimum would double the card's
+    // height. The dialog they open is reachable from the 44px chips below, so the
+    // rows are a convenience door, and the chips are the compliant one.
+    + '.tr-plan-row--btn{width:100%;border:0;background:none;padding:2px 0;min-height:32px;font:inherit;text-align:left;align-items:center;cursor:pointer;border-radius:6px}'
+    + '.tr-plan-row--btn:hover .tr-plan-val,.tr-plan-row--btn:focus-visible .tr-plan-val{color:var(--accent,#06b6d4)}'
+    + '.tr-plan-row--btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-plan-go{display:inline-flex;width:11px;height:11px;flex:0 0 auto;color:var(--text-tertiary,#64748b)}'
+    // The four detail chips. 44px minimum: these are the card's touch targets.
+    + '.tr-plan-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:7px}'
+    + '.tr-plan-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;padding:5px 2px;border-radius:9px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font:800 9px/1.1 Inter,system-ui,sans-serif;letter-spacing:0.3px;cursor:pointer}'
+    + '.tr-plan-chip:hover{border-color:color-mix(in srgb, var(--accent,#06b6d4) 55%, transparent);color:var(--text-primary,#f8fafc)}'
+    + '.tr-plan-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-plan-chip-ico{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--accent,#06b6d4)}'
+    + '.tr-plan-chip-ico svg{width:16px;height:16px}'
+    // ── The briefing dialog body (shared modal) ────────────────────
+    + '.tr-brief{display:flex;flex-direction:column;gap:12px;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif}'
+    + '.tr-brief-sum{font-size:11px;font-weight:800;color:var(--text-secondary,#94a3b8);letter-spacing:0.3px}'
+    + '.tr-brief-sec{display:flex;flex-direction:column;gap:7px}'
+    + '.tr-brief-h{margin:0;font:850 10px/1.2 Sora,sans-serif;letter-spacing:0.6px;text-transform:uppercase;color:var(--accent,#06b6d4);outline:none}'
+    + '.tr-brief-rows{display:flex;flex-direction:column;gap:5px}'
+    + '.tr-brief-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:11.5px;line-height:1.35}'
+    + '.tr-brief-k{color:var(--text-tertiary,#64748b);font-weight:700}'
+    + '.tr-brief-v{color:var(--text-primary,#f8fafc);font-weight:750;text-align:right}'
+    + '.tr-brief-note{font-size:10.5px;font-weight:700;color:var(--text-secondary,#94a3b8)}'
+    + '.tr-brief-check{display:grid;grid-template-columns:12px minmax(0,1fr);gap:7px;align-items:center;font-size:11px;color:var(--text-secondary,#94a3b8)}'
+    + '.tr-brief-check-dot{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--warning,#f59e0b);justify-self:center}'
+    + '.tr-brief-empty{font-size:11px;color:var(--text-tertiary,#64748b);padding:2px 0}'
+    + '.tr-brief-sketch{border:1px solid rgba(255,255,255,0.08);border-radius:10px;background:rgba(255,255,255,0.02);padding:4px}'
+    + '.tr-brief-sketch svg{display:block;width:100%;height:auto;color:color-mix(in srgb, var(--accent,#06b6d4) 70%, #fff)}'
+    + '.tr-brief-dot--start{fill:#22d3ee}'
+    + '.tr-brief-dot--end{fill:#f43f5e}'
+    + '.tr-brief-btn{align-self:flex-start;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:var(--text-primary,#f8fafc);font:800 11px/1 Inter,system-ui,sans-serif;cursor:pointer}'
+    + '.tr-brief-btn:hover{border-color:color-mix(in srgb, var(--accent,#06b6d4) 60%, transparent)}'
+    + '.tr-brief-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-brief-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}'
+    + '.tr-brief-fig{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:7px 4px;text-align:center}'
+    + '.tr-brief-fig-val{font:850 13px/1.15 Sora,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}'
+    + '.tr-brief-fig-lbl{font:800 8.5px/1.1 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b);text-transform:uppercase;letter-spacing:0.4px;margin-top:3px}'
+    + '.tr-brief-stops{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px}'
+    + '.tr-brief-stop{display:grid;grid-template-columns:18px minmax(0,1fr);grid-template-areas:"num name" ". meta";column-gap:8px;align-items:center;font-size:11.5px}'
+    + '.tr-brief-stop-num{grid-area:num;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--accent,#06b6d4);color:var(--text-primary,#f8fafc);font:850 9px/1 Sora,sans-serif}'
+    + '.tr-brief-stop-name{grid-area:name;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:750}'
+    + '.tr-brief-stop-meta{grid-area:meta;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700}'
+    + '.tr-brief-pois{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}'
+    + '.tr-brief-poi{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:11.5px}'
+    + '.tr-brief-poi-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.tr-brief-poi-km{flex:0 0 auto;color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700}'
+    // The shared step renderer's own class family (RouteUiHelpers.routeStepsHtml
+    // with prefix 'tr-brief-step') — this card owns its styling, not the panel's.
+    + '.tr-brief-step-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}'
+    + '.tr-brief-step-row{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:7px;align-items:baseline;font-size:11px}'
+    + '.tr-brief-step-num{color:var(--text-tertiary,#64748b);font:800 9px/1.3 Sora,sans-serif}'
+    + '.tr-brief-step-instr{min-width:0;color:var(--text-secondary,#94a3b8)}'
+    + '.tr-brief-step-dist{color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700;font-variant-numeric:tabular-nums}'
+    + '.tr-brief-step-leg{display:flex;flex-direction:column;gap:1px;margin-top:5px;font-size:10px}'
+    + '.tr-brief-step-leg-kicker{font:850 9.5px/1.2 Sora,sans-serif;letter-spacing:0.4px;text-transform:uppercase;color:var(--text-secondary,#94a3b8)}'
+    + '.tr-brief-step-leg-meta,.tr-brief-step-mark{color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700}'
     + '.tr-mini-preview{display:none;gap:8px;align-items:center;min-width:0}'
     + '[data-widget-state="mini"] .tr-widget-root{display:none!important}'
     + '[data-widget-state="mini"] .tr-mini-preview{display:flex!important}'
@@ -1604,37 +1664,428 @@
   // how the trip is PLANNED. Every value comes from the Active Trip's own
   // briefing (atComposePreStartBriefing), which reads the trip log, the check
   // list, TripSummaryChips and RouteUiHelpers — this function only formats.
-  function _preStartHtml(b) {
-    if (!b) return '';
-    var rows = [];
-    function row(label, val) {
-      if (!val) return;
-      rows.push('<div class="tr-plan-row"><span class="tr-plan-lbl">' + _esc(label)
-        + '</span><span class="tr-plan-val">' + _esc(val) + '</span></div>');
+  //
+  // The card is deliberately the SMALL surface (user request 2026-12-04: "in the
+  // widget we should have the minimum and simple info but the user could click on
+  // the elements and show a dialog with extra info"). Each plan line and each of
+  // the four chips is a door to the shared modal, which carries what a rail card
+  // cannot: the route's shape, the steps, the profile, the stops with their
+  // times and the saved places near the line. Both surfaces read
+  // `_planRowsList` / `_planPoints`, so a time or a distance cannot differ
+  // between the card and the dialog it opens.
+  function _planBriefing() {
+    try {
+      if (typeof window !== 'undefined' && typeof window.atComposePreStartBriefing === 'function') {
+        return window.atComposePreStartBriefing() || null;
+      }
+    } catch (_) { /* dashboard-only boot → the card states what it has */ }
+    return null;
+  }
+
+  function _planRowsList(b) {
+    if (!b) return [];
+    var out = [];
+    function add(label, val) { if (val) out.push({ label: label, val: val }); }
+    add(_t('widget.tripRoute.planStart', 'Planned departure'), b.plannedStartMs ? _fmtMoment(b.plannedStartMs) : '');
+    add(_t('widget.tripRoute.planReturn', 'Planned return'), b.plannedReturnMs ? _fmtMoment(b.plannedReturnMs) : '');
+    if (b.recommendedStartMs) add(_t('widget.tripRoute.planRecStart', 'Recommended start'), _fmtMoment(b.recommendedStartMs));
+    add(_t('widget.tripRoute.planDuration', 'Duration'), b.durationLabel);
+    add(_t('widget.tripRoute.planPace', 'Pace'), b.paceLabel);
+    add(_t('widget.tripRoute.planNext', 'Next'), b.nextLabel);
+    return out;
+  }
+
+  // The line the route is, as points the projection can draw: the route's own
+  // geometry when it has one, else the located stops (never a fabricated leg).
+  function _planPoints(data) {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
+    var chain = [];
+    for (var i = 0; i < wps.length; i++) {
+      var w = wps[i];
+      if (w && typeof w.lat === 'number' && typeof w.lon === 'number'
+          && isFinite(w.lat) && isFinite(w.lon)) chain.push({ lat: w.lat, lon: w.lon });
     }
-    row(_t('widget.tripRoute.planStart', 'Planned departure'), b.plannedStartMs ? _fmtMoment(b.plannedStartMs) : '');
-    row(_t('widget.tripRoute.planReturn', 'Planned return'), b.plannedReturnMs ? _fmtMoment(b.plannedReturnMs) : '');
-    if (b.recommendedStartMs) row(_t('widget.tripRoute.planRecStart', 'Recommended start'), _fmtMoment(b.recommendedStartMs));
-    row(_t('widget.tripRoute.planDuration', 'Duration'), b.durationLabel);
-    row(_t('widget.tripRoute.planPace', 'Pace'), b.paceLabel);
-    row(_t('widget.tripRoute.planNext', 'Next'), b.nextLabel);
-    if (!rows.length) return '';
+    if (RH && typeof RH.routeLinePoints === 'function') {
+      try {
+        var line = RH.routeLinePoints(data, chain, 400);
+        if (Array.isArray(line) && line.length >= 2) return line;
+      } catch (_) { /* fall through to the stop chain */ }
+    }
+    return chain;
+  }
+
+  function _planPois(points) {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (!RH || typeof RH.routePoisNearby !== 'function') return [];
+    if (!Array.isArray(points) || points.length < 2) return [];
+    try { return RH.routePoisNearby(points) || []; } catch (_) { return []; }
+  }
+
+  function _planProfile(data) {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (!RH || typeof RH.routeElevationProfile !== 'function') return null;
+    try { return RH.routeElevationProfile(data) || null; } catch (_) { return null; }
+  }
+
+  // The stop times are the itinerary schedule's own (the plan the timeline
+  // renders), matched by waypoint id, then index, then name — never re-derived.
+  function _planSchedule() {
+    try {
+      var TIS = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+      if (TIS && typeof TIS.readTripItinerarySchedule === 'function') {
+        return TIS.readTripItinerarySchedule() || null;
+      }
+    } catch (_) { /* no schedule module — the stop rows keep their other facts */ }
+    return null;
+  }
+
+  function _planStopTime(sched, wp, i) {
+    if (!sched || !Array.isArray(sched.stops)) return '';
+    var id = 'wp-' + i;
+    var nm = (wp && wp.name) ? String(wp.name).trim().toLowerCase() : '';
+    var hit = null;
+    for (var s = 0; s < sched.stops.length; s++) {
+      var st = sched.stops[s];
+      if (!st) continue;
+      if (String(st.waypointId || '') === id
+          || (typeof st.index === 'number' && st.index === i)) { hit = st; break; }
+    }
+    if (!hit && nm) {
+      for (var k = 0; k < sched.stops.length; k++) {
+        var st2 = sched.stops[k];
+        if (st2 && String(st2.name || '').trim().toLowerCase() === nm) { hit = st2; break; }
+      }
+    }
+    if (!hit) return '';
+    var v = hit.plannedArrivalAt || hit.plannedDepartureAt || '';
+    if (!v) return '';
+    var ms = Date.parse(v);
+    if (isFinite(ms)) {
+      try { return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch (_) {}
+    }
+    return String(v);
+  }
+
+  // The checks the trip is still waiting on, by NAME. The card's Next row says
+  // only the first pending one; a briefing that hid the rest would make the user
+  // hunt for them (user request: "Weather warnings to review etc.").
+  function _planPendingChecks() {
+    var out = [];
+    try {
+      if (typeof window === 'undefined' || typeof window.atBuildTripChecks !== 'function') return out;
+      var cs = (typeof window.atLoadConfirmState === 'function') ? (window.atLoadConfirmState() || {}) : {};
+      var checks = window.atBuildTripChecks(cs) || [];
+      for (var i = 0; i < checks.length; i++) {
+        var c = checks[i];
+        if (!c || c.applicable === false || c.na || c.done) continue;
+        var label = _t(c.key || '', c.fb || '');
+        if (label) out.push(String(label));
+      }
+    } catch (_) { out = []; }
+    return out;
+  }
+
+  function _planChip(label, section, ico) {
+    return '<button type="button" class="tr-plan-chip" data-tr-plan-open="' + _esc(section) + '">'
+      + '<span class="tr-plan-chip-ico" aria-hidden="true">' + (ico || '') + '</span>'
+      + '<span class="tr-plan-chip-lbl">' + _esc(label) + '</span></button>';
+  }
+
+  /** Only the doors that have something behind them: a chip for an empty
+   *  section is a promise the card cannot keep. */
+  function _planChipsHtml(data) {
+    var points = _planPoints(data);
+    var ICON = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
+    var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
+    var chips = [];
+    if (points.length >= 2) {
+      chips.push(_planChip(_t('widget.tripRoute.detail.chipRoute', 'Route'), 'map', ICON.svgRoute || ICON.svgMap || ''));
+    }
+    if (_planProfile(data)) {
+      chips.push(_planChip(_t('widget.tripRoute.detail.chipElevation', 'Elevation'), 'elev', ICON.svgMountain || ''));
+    }
+    if (wps.length >= 2) {
+      chips.push(_planChip(_t('widget.tripRoute.detail.chipStops', 'Stops'), 'stops', ICON.svgPin || ''));
+    }
+    if (_planPois(points).length) {
+      chips.push(_planChip(_t('widget.tripRoute.detail.chipNearby', 'Nearby'), 'poi', ICON.svgCompass || ''));
+    }
+    if (!chips.length) return '';
+    return '<div class="tr-plan-chips">' + chips.join('') + '</div>';
+  }
+
+  function _preStartHtml(b, data) {
+    var rows = _planRowsList(b);
+    var chips = _planChipsHtml(data || {});
+    if (!rows.length && !chips) return '';
     var title = _t('widget.tripRoute.planTitle', 'Before you go');
+    var rowAria = _t('widget.tripRoute.detail.rowAria', '{label}: {val}. Open details.');
+    var html = '';
+    for (var i = 0; i < rows.length; i++) {
+      var aria = rowAria.replace('{label}', rows[i].label).replace('{val}', rows[i].val);
+      html += '<button type="button" class="tr-plan-row tr-plan-row--btn" data-tr-plan-open="timing"'
+        + ' aria-label="' + _esc(aria) + '">'
+        + '<span class="tr-plan-lbl">' + _esc(rows[i].label) + '</span>'
+        + '<span class="tr-plan-val">' + _esc(rows[i].val) + '</span>'
+        + '<span class="tr-plan-go" aria-hidden="true">'
+        + '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor"'
+        + ' stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
+        + '<path d="M9 6l6 6-6 6"></path></svg></span>'
+        + '</button>';
+    }
     return '<div class="tr-plan" role="group" aria-label="' + _esc(title) + '">'
       + '<div class="tr-plan-head">' + _esc(title) + '</div>'
-      + rows.join('') + '</div>';
+      + html + chips + '</div>';
+  }
+
+  // ── The briefing dialog ───────────────────────────────────────────────
+  // One body for every door; the door only says where to land. Every section is
+  // rendered from the same data the card read, and an empty section says so
+  // instead of disappearing (a chip that opens nothing is a dead end).
+  function _briefH(id, text) {
+    return '<h3 class="tr-brief-h" id="tr-brief-' + id + '" tabindex="-1">' + _esc(text) + '</h3>';
+  }
+
+  function _briefHtml(data, briefing) {
+    var stats = _computeStats(data || {});
+    var points = _planPoints(data);
+    var profile = _planProfile(data);
+    var pois = _planPois(points);
+    var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
+    var sched = _planSchedule();
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    var h = '<div class="tr-brief">';
+
+    // The route's own figures, in one line: the dialog never opens without
+    // saying which trip it is about.
+    var figs = [];
+    if (stats && stats.dist) figs.push(_fmtDist(stats.dist));
+    if (stats && stats.duration) figs.push(_durationCell(data, stats).text);
+    if (stats && stats.ascent) figs.push('+' + _fmtElev(stats.ascent));
+    if (stats && stats.descent) figs.push('-' + _fmtElev(stats.descent));
+    if (figs.length) h += '<div class="tr-brief-sum">' + _esc(figs.join(' \u00b7 ')) + '</div>';
+
+    // 1. Timing — the plan lines, plus how far through the checks the trip is.
+    var rows = _planRowsList(briefing);
+    h += '<section class="tr-brief-sec" data-tr-brief-sec="timing">'
+      + _briefH('timing', _t('widget.tripRoute.detail.timing', 'Timing'));
+    if (rows.length) {
+      h += '<div class="tr-brief-rows">';
+      for (var i = 0; i < rows.length; i++) {
+        h += '<div class="tr-brief-row"><span class="tr-brief-k">' + _esc(rows[i].label)
+          + '</span><span class="tr-brief-v">' + _esc(rows[i].val) + '</span></div>';
+      }
+      h += '</div>';
+    } else {
+      h += '<div class="tr-brief-empty">'
+        + _esc(_t('widget.tripRoute.detail.noTiming', 'No departure time on this trip yet.')) + '</div>';
+    }
+    if (briefing && briefing.checksTotal) {
+      var prog = _t('widget.tripRoute.detail.checksProgress', '{done} of {total} checks done')
+        .replace('{done}', String(briefing.checksDone || 0))
+        .replace('{total}', String(briefing.checksTotal));
+      h += '<div class="tr-brief-note">' + _esc(prog) + '</div>';
+    }
+    var pending = _planPendingChecks();
+    if (pending.length) {
+      h += '<div class="tr-brief-rows">';
+      for (var pc = 0; pc < pending.length; pc++) {
+        h += '<div class="tr-brief-check"><span class="tr-brief-check-dot" aria-hidden="true"></span>'
+          + '<span>' + _esc(pending[pc]) + '</span></div>';
+      }
+      h += '</div>';
+    }
+    h += '</section>';
+
+    // 2. The route's shape — a projection of the line, never a tile map: the
+    //    dialog must open on a train with no map provider, and the full Leaflet
+    //    map is one button away (the same panel the card's Map button opens).
+    if (points.length >= 2) {
+      var svg = null;
+      try {
+        if (RH && typeof RH.projectRouteSvg === 'function') {
+          svg = RH.projectRouteSvg(points, { width: 320, height: 170, pad: 16, aspect: 'meet' });
+        }
+      } catch (_) { svg = null; }
+      if (svg && !svg.empty && svg.pathD) {
+        h += '<section class="tr-brief-sec" data-tr-brief-sec="map">'
+          + _briefH('map', _t('widget.tripRoute.detail.routeShape', 'Route shape'))
+          + '<div class="tr-brief-sketch">'
+          + '<svg viewBox="0 0 320 170" role="img" aria-label="'
+          + _esc(_t('widget.tripRoute.detail.sketchAlt', 'Sketch of the route line')) + '">'
+          + '<path class="tr-brief-line" d="' + svg.pathD + '" fill="none" stroke="currentColor"'
+          + ' stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path>'
+          + (svg.start ? '<circle class="tr-brief-dot tr-brief-dot--start" cx="'
+            + svg.start.x.toFixed(1) + '" cy="' + svg.start.y.toFixed(1) + '" r="5"></circle>' : '')
+          + (svg.end ? '<circle class="tr-brief-dot tr-brief-dot--end" cx="'
+            + svg.end.x.toFixed(1) + '" cy="' + svg.end.y.toFixed(1) + '" r="5"></circle>' : '')
+          + '</svg></div>'
+          + '<button type="button" class="tr-brief-btn" data-tr-brief-map>'
+          + _esc(_t('widget.tripRoute.detail.openMap', 'Open the full map')) + '</button>'
+          + '</section>';
+      }
+    }
+
+    // 3. Step by step — the shared step renderer, so a detour reads the same
+    //    here as in the saved-routes panel and the full Trip Route panel.
+    var stepsHtml = '';
+    try {
+      if (RH && typeof RH.routeStepsHtml === 'function') {
+        stepsHtml = RH.routeStepsHtml(data, { prefix: 'tr-brief-step' }) || '';
+      }
+    } catch (_) { stepsHtml = ''; }
+    h += '<section class="tr-brief-sec" data-tr-brief-sec="steps">'
+      + _briefH('steps', _t('widget.tripRoute.detail.steps', 'Step by step'))
+      + (stepsHtml || ('<div class="tr-brief-empty">'
+        + _esc(_t('widget.tripRoute.detail.noSteps', 'No turn-by-turn directions for this route.')) + '</div>'))
+      + '</section>';
+
+    // 4. Elevation — the profile's own figures, and its full chart on request
+    //    (ElevationProfile owns that dialog: one profile surface, not two).
+    h += '<section class="tr-brief-sec" data-tr-brief-sec="elev">'
+      + _briefH('elev', _t('widget.tripRoute.detail.elevation', 'Elevation'));
+    if (profile) {
+      var fmtM = function (m) {
+        return (typeof m === 'number' && isFinite(m)) ? Math.round(m).toLocaleString() + ' m' : '--';
+      };
+      var elevFigs = [
+        [_t('widget.tripRoute.detail.ascent', 'Ascent'), '+' + fmtM(profile.ascent)],
+        [_t('widget.tripRoute.detail.descent', 'Descent'), '-' + fmtM(profile.descent)],
+        [_t('widget.tripRoute.detail.high', 'High point'), fmtM(profile.max)],
+        [_t('widget.tripRoute.detail.low', 'Low point'), fmtM(profile.min)]
+      ];
+      h += '<div class="tr-brief-figs">';
+      for (var ef = 0; ef < elevFigs.length; ef++) {
+        h += '<div class="tr-brief-fig"><div class="tr-brief-fig-val">' + _esc(elevFigs[ef][1])
+          + '</div><div class="tr-brief-fig-lbl">' + _esc(elevFigs[ef][0]) + '</div></div>';
+      }
+      h += '</div>';
+      h += '<button type="button" class="tr-brief-btn" data-tr-brief-profile>'
+        + _esc(_t('widget.tripRoute.detail.openProfile', 'Open the elevation profile')) + '</button>';
+    } else {
+      h += '<div class="tr-brief-empty">'
+        + _esc(_t('widget.tripRoute.detail.noElevation', 'This route carries no elevation data.')) + '</div>';
+    }
+    h += '</section>';
+
+    // 5. Stops — where the plan puts you, how far along and at what time.
+    if (wps.length) {
+      h += '<section class="tr-brief-sec" data-tr-brief-sec="stops">'
+        + _briefH('stops', _t('widget.tripRoute.detail.stops', 'Stops'))
+        + '<ol class="tr-brief-stops">';
+      for (var s = 0; s < wps.length; s++) {
+        var wp = wps[s] || {};
+        var name = _wpLabel(wp) || ('#' + (s + 1));
+        var meta = [];
+        var legKm = (stats && Array.isArray(stats.legs)) ? stats.legs[s] : null;
+        if (typeof legKm === 'number' && isFinite(legKm) && legKm > 0) meta.push(_fmtDist(legKm));
+        var el = Number(wp.elev != null ? wp.elev : wp.elevation);
+        if (isFinite(el)) meta.push(Math.round(el).toLocaleString() + ' m');
+        var tt = _planStopTime(sched, wp, s);
+        if (tt) meta.push(tt);
+        h += '<li class="tr-brief-stop">'
+          + '<span class="tr-brief-stop-num" aria-hidden="true">' + (s + 1) + '</span>'
+          + '<span class="tr-brief-stop-name">' + _esc(name) + '</span>'
+          + (meta.length ? '<span class="tr-brief-stop-meta">' + _esc(meta.join(' \u00b7 ')) + '</span>' : '')
+          + '</li>';
+      }
+      h += '</ol></section>';
+    }
+
+    // 6. Places nearby — the saved POIs within the shared radius of the LINE,
+    //    each stating its own distance (the rule routePoisNearby owns).
+    h += '<section class="tr-brief-sec" data-tr-brief-sec="poi">'
+      + _briefH('poi', _t('widget.tripRoute.detail.nearby', 'Places nearby'));
+    if (pois.length) {
+      var poiRows = '';
+      for (var p = 0; p < pois.length; p++) {
+        var hit = pois[p] || {};
+        var pname = String(hit.name || (hit.poi && hit.poi.name) || '').trim();
+        if (!pname) continue;
+        var rk = Number(hit.routeKm);
+        poiRows += '<li class="tr-brief-poi"><span class="tr-brief-poi-name">' + _esc(pname) + '</span>'
+          + (isFinite(rk)
+            ? '<span class="tr-brief-poi-km">'
+              + _esc(_t('widget.tripRoute.detail.poiFromRoute', '{km} km from the route').replace('{km}', rk.toFixed(1)))
+              + '</span>'
+            : '')
+          + '</li>';
+      }
+      h += poiRows
+        ? '<ul class="tr-brief-pois">' + poiRows + '</ul>'
+        : '<div class="tr-brief-empty">' + _esc(_t('widget.tripRoute.detail.noPoi', 'No saved places near this route.')) + '</div>';
+    } else {
+      h += '<div class="tr-brief-empty">'
+        + _esc(_t('widget.tripRoute.detail.noPoi', 'No saved places near this route.')) + '</div>';
+    }
+    h += '</section>';
+
+    return h + '</div>';
+  }
+
+  function _openBrief(data, briefing, section) {
+    if (typeof window === 'undefined' || typeof window.globalShowSharedModal !== 'function') return false;
+    var body = '';
+    try { body = _briefHtml(data, briefing); } catch (_) { body = ''; }
+    if (!body) return false;
+    var overlay = null;
+    try {
+      overlay = window.globalShowSharedModal({
+        id: 'tr-trip-briefing',
+        title: _t('widget.tripRoute.detail.title', 'Trip briefing'),
+        bodyHtml: body
+      });
+    } catch (_) { return false; }
+    if (!overlay || typeof overlay.querySelector !== 'function') return true;
+    // The map door hands over to the full panel (the card's own Map button), so
+    // there is one map surface, not a second one with fewer controls.
+    var mapBtn = overlay.querySelector('[data-tr-brief-map]');
+    if (mapBtn && typeof mapBtn.addEventListener === 'function') {
+      mapBtn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        if (typeof window.globalCloseSharedModal === 'function') {
+          try { window.globalCloseSharedModal('tr-trip-briefing'); } catch (_) {}
+        }
+        _openTripMapModal(data);
+      });
+    }
+    var profBtn = overlay.querySelector('[data-tr-brief-profile]');
+    if (profBtn && typeof profBtn.addEventListener === 'function') {
+      profBtn.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var profile = _planProfile(data);
+        var EP = (typeof window !== 'undefined') ? window.ElevationProfile : null;
+        if (!profile || !EP || typeof EP.openProfileDialog !== 'function') return;
+        try {
+          EP.openProfileDialog({
+            pts: profile.points,
+            totalKm: profile.distance,
+            title: _t('widget.tripRoute.detail.elevation', 'Elevation')
+          });
+        } catch (_) { /* the figures above remain the profile's own */ }
+      });
+    }
+    // Land where the door said: a chip that opens the top of the dialog makes
+    // the user find the section they asked for.
+    var target = null;
+    try { target = overlay.querySelector('#tr-brief-' + String(section || 'timing')); } catch (_) { target = null; }
+    if (target) {
+      if (typeof target.scrollIntoView === 'function') {
+        try { target.scrollIntoView({ block: 'start' }); } catch (_) {}
+      }
+      if (typeof target.focus === 'function') {
+        try { target.focus({ preventScroll: true }); } catch (_) {}
+      }
+    }
+    return true;
   }
 
   function _buildBody(slotEl, data, opts, state) {
     opts = opts || {};
     // Before start there is no progress to report: the plan takes its place.
     // A host without the briefing (dashboard-only boot) keeps the old card.
-    var briefing = null;
-    try {
-      if (typeof window !== 'undefined' && typeof window.atComposePreStartBriefing === 'function') {
-        briefing = window.atComposePreStartBriefing();
-      }
-    } catch (_) { briefing = null; }
+    var briefing = _planBriefing();
     var preStart = !!(briefing && briefing.beforeStart);
     var stats = _computeStats(data);
     var name = _routeName(data);
@@ -1787,7 +2238,7 @@
       // reader can never complete the same trip in three places and see three
       // answers. The completion line went with them: completion is stated by
       // the card/chronology, from the same projection this line formats.
-      + (opts.startOnly ? '' : (preStart ? _preStartHtml(briefing) : (_progressRowHtml(data, stats, state) + _checkinCtaHtml(data, state, onTrail))))
+      + (opts.startOnly ? '' : (preStart ? _preStartHtml(briefing, data) : (_progressRowHtml(data, stats, state) + _checkinCtaHtml(data, state, onTrail))))
       + '</div>';
     return { body: body, name: name, stats: stats };
   }
@@ -2414,6 +2865,17 @@
     root.__trCheckinWired = true;
     root.addEventListener('click', function (ev) {
       var t = ev && ev.target;
+      // THE PLAN'S DOORS (user request 2026-12-04): before departure each plan
+      // line and each chip opens the briefing dialog at the section it names.
+      // Handled on the delegated root so a repaint cannot orphan the listener.
+      var planBtn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-plan-open]') : null;
+      if (planBtn) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        var want = '';
+        try { want = planBtn.getAttribute('data-tr-plan-open') || ''; } catch (_) { want = ''; }
+        _openBrief(data, _planBriefing(), want || 'timing');
+        return;
+      }
       // ONE CLICK TO THE MAP (user request 2026-12-03). Handled here, on the
       // delegated root, so it survives a stats repaint like the other controls,
       // and stopped before the card-tap handler sees it.

@@ -886,6 +886,102 @@ const tester = new SimpleTester();
         + String(slot.innerHTML).slice(0, 200) + ')');
   });
 
+  // User request 2026-12-04: the card keeps the MINIMUM (“before you go” lines
+  // + four chips) and every line/chip is a door into the shared dialog that
+  // carries the detail — route shape, step by step, elevation, stops, places
+  // nearby. Nothing is invented: each section renders from the same data the
+  // card read, and the figures come from the shared helpers.
+  await tester.group('2a3. Before you go is a door to the briefing dialog', (t) => {
+    const g = checkinGlobals(null);
+    const modals = [];
+    const chipIco = '<svg class="ul-ico-svg" viewBox="0 0 24 24"></svg>';
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins,
+      globalShowSharedModal: function (opts) { modals.push(opts); return null; },
+      UL_ICONS: { svgRoute: chipIco, svgMountain: chipIco, svgPin: chipIco, svgCompass: chipIco },
+      RouteUiHelpers: {
+        computeRouteStats: function () {
+          return { dist: 12.4, ascent: 640, descent: 120, duration: 14400, legs: [0, 5.1, 12.4] };
+        },
+        projectRouteSvg: function () {
+          return { pathD: 'M10 10 L90 90', start: { x: 10, y: 10 }, end: { x: 90, y: 90 }, dots: [], empty: false };
+        },
+        routeStepsHtml: function () {
+          return '<ol class="tr-brief-step-list"><li class="tr-brief-step-row">Turn left at the gate</li></ol>';
+        },
+        routeElevationProfile: function () {
+          return { points: [{ elev: 900 }, { elev: 1240 }], distance: 12.4, min: 900, max: 1240, ascent: 340, descent: 0 };
+        },
+        routePoisNearby: function () {
+          return [{ name: 'Spring', routeKm: 0.4, poi: { name: 'Spring' } }];
+        }
+      }
+    });
+    sandbox.atComposePreStartBriefing = function () {
+      return {
+        beforeStart: true,
+        plannedStartMs: Date.now() + 3600000,
+        plannedReturnMs: Date.now() + 10800000,
+        durationLabel: '2 days',
+        paceLabel: '4.5 km/h \u00b7 Hike',
+        nextLabel: 'Gear pack confirmed',
+        checksDone: 1,
+        checksTotal: 3
+      };
+    };
+    // The dialog names the checks still pending, not only the first one.
+    sandbox.atLoadConfirmState = function () { return {}; };
+    sandbox.atBuildTripChecks = function () {
+      return [
+        { key: 'k.weather', fb: 'Weather warnings to review', done: false },
+        { key: 'k.gear', fb: 'Gear pack confirmed', done: true }
+      ];
+    };
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: ROUTE_DATA });
+    const body = bodyMarkup(slot.innerHTML);
+    t.assert(body.indexOf('data-tr-plan-open="timing"') !== -1,
+      'each plan line is a door to the briefing');
+    t.assert(body.indexOf('class="tr-plan-row tr-plan-row--btn"') !== -1,
+      'and is a real button, not a div');
+    ['map', 'elev', 'stops', 'poi'].forEach(function (sec) {
+      t.assert(body.indexOf('data-tr-plan-open="' + sec + '"') !== -1,
+        'the ' + sec + ' chip is offered when it has content');
+    });
+
+    const root = slot.querySelector('.tr-widget-root');
+    const planBtn = createMockElement('button', { 'data-tr-plan-open': 'timing' });
+    root.trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-plan-open]' ? planBtn : null) },
+      stopPropagation() {}
+    });
+    t.assert(modals.length === 1, 'the press opens the shared modal (got ' + modals.length + ')');
+    t.assert(modals[0] && modals[0].id === 'tr-trip-briefing',
+      'under the briefing id (got ' + JSON.stringify(modals[0] && modals[0].id) + ')');
+    const html = String((modals[0] && modals[0].bodyHtml) || '');
+    t.assert(html.indexOf('Planned departure') !== -1 && html.indexOf('Timing') !== -1,
+      'the dialog carries the plan lines');
+    t.assert(html.indexOf('1 of 3 checks done') !== -1,
+      'and how far through the checks the trip is');
+    t.assert(html.indexOf('Weather warnings to review') !== -1,
+      'a pending check is named (the card\u2019s Next row says only the first)');
+    t.assert(html.indexOf('class="tr-brief-check-dot"') !== -1,
+      'with the pending marker the checklist itself uses');
+    t.assert(html.indexOf('class="tr-brief-line"') !== -1,
+      'the route shape is drawn from the shared projection');
+    t.assert(html.indexOf('Turn left at the gate') !== -1,
+      'step by step reuses the shared step renderer');
+    t.assert(html.indexOf('Ascent') !== -1 && html.indexOf('High point') !== -1
+      && html.indexOf('Open the elevation profile') !== -1,
+      'the profile states its own figures and offers its own dialog');
+    t.assert(html.indexOf('Spring') !== -1 && html.indexOf('0.4 km from the route') !== -1,
+      'a saved place states how far it sits from the line');
+    t.assert(html.indexOf('Trailhead') !== -1 && html.indexOf('Summit Cabin') !== -1,
+      'every stop is listed by name');
+  });
+
   // The preview host is the SHARED one — the same markup contract as the
   // location picker's preview and the Saved Routes route preview, so the app
   // has one preview box instead of a per-widget copy (user request).
