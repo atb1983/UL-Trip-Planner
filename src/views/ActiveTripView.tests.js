@@ -16294,7 +16294,8 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
         querySelector: function (sel) { return sel === '#at-briefing-timeline' ? fullHost : null; }
       }, fullDraft, {});
       tester.assert(fullHost.innerHTML.indexOf('Take an electrolyte tab') !== -1,
-        'an electrolyte is stated as a tab, not as a sip of water');
+        'an electrolyte is stated as a tab, not as a sip of water (got '
+          + fullHost.innerHTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 320) + ')');
       tester.assert(fullHost.innerHTML.indexOf('Feed your pet') !== -1,
         'and the pet\u2019s feed has its own row on the rendered log');
     } finally {
@@ -27794,6 +27795,46 @@ tester.group('meal times follow the plan\u2019s servings, not the library', func
     'and the meal it names is the one that is actually packed');
   tester.assert(eats.every(function (r) { return r.at >= started + 45 * 60000; }),
     'no meal lands inside the first 45 minutes of the walk');
+});
+
+// ── Electrolyte advice states HOW MANY to take and what would be LEFT (user
+// request 2026-12-04: "mention how many should take and how many would be
+// left"). One tab per row said nothing about the plan's other tabs, so a walker
+// could not tell whether it was the last one.
+tester.group('electrolyte advice states the dose and what stays in the pack', function () {
+  const w = makeDefaultSandboxWindow();
+  w.globalIsPluginEnabled = function () { return true; };
+  w.isPluginEnabled = function () { return true; };
+  const plan = { totalWater: 2, perPersonWaterRate: 0.5, electrolytes: 4 };
+  w.HydrationScenarioCalculator = {
+    tripDraftScenario: function (d) { return d; },
+    calculate: function () { return plan; },
+    tripPlanResult: function () { return plan; }
+  };
+  // The advice composer is ONE pass: a surface without the meal store stops it
+  // before the electrolytes, so the store is stubbed empty here.
+  w.MealLibrary = {
+    surfaceTripKey: function () { return 'trip'; },
+    getSelection: function () { return {}; },
+    listLibrary: function () { return []; }
+  };
+  const started = Date.now() - 3600000;
+  const draft = { startDate: new Date(started).toISOString(), durationDays: 1, createdAt: new Date(started - 86400000).toISOString() };
+  w.localStorage.setItem('td_shell_designer_draft', JSON.stringify(draft));
+  w.localStorage.setItem('mission_deployed_at', String(started));
+  const sb = runOrchestratorInSandbox(w);
+  const rows = sb.window.atBuildTripTimelineRows(draft, {}, Date.now(), null)
+    .filter(function (r) { return r.kind === 'intakeAdvice' && r.vars && r.vars.kind === 'electrolyte'; });
+  tester.assert(rows.length > 0, 'the plan states electrolyte advice');
+  tester.assert(rows.every(function (r) { return Number(r.vars.n) > 0; }),
+    'each row states how many to take');
+  tester.assert(rows.every(function (r) { return Number(r.vars.left) >= 0; }),
+    'and how many would still be in the pack');
+  tester.assertEq(rows.reduce(function (n, r) { return n + Number(r.vars.n); }, 0), 4,
+    'the doses add up to the plan\u2019s tabs');
+  tester.assertEq(rows[rows.length - 1].vars.left, 0, 'the last stop leaves none');
+  tester.assert(rows[0].vars.left > rows[rows.length - 1].vars.left,
+    'and each stop leaves fewer than the one before');
 });
 
 // ── The drink rows are the WALKER'S water (user report 2026-11-21: "the plan
