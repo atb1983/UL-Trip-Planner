@@ -15,7 +15,7 @@ import {
   onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
-  toggleOnTrailUnitsRow, onTrailGrams, onTrailGramAmounts, sumRowGrams, logOnTrailGrams, onTrailCustomGrams,
+  toggleOnTrailUnitsRow, toggleOnTrailItem, onTrailGrams, onTrailGramAmounts, sumRowGrams, logOnTrailGrams, onTrailCustomGrams,
   onTrailCustomMl, onTrailDayKeyFor, logOnTrailPart, logOnTrailUnits,
   logOnTrailRefill, logOnTrailUse,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
@@ -235,6 +235,80 @@ test('a weighed row logs its grams to the intake log as food', () => {
   assert.equal(entries[0].kind, 'food', 'the log keeps mass on a food entry');
   assert.equal(entries[0].grams, 20, 'and carries the grams eaten');
   assert.equal(entries[0].label, 'Pet Food 0.04kg', 'attributed to the row it came from');
+});
+
+test('a plain row\u2019s press lands even when the store refuses the write', () => {
+  // User report 2026-12-04: "I click here, I see a toast, but nothing happens" —
+  // the press went through the consumption store, the store refused the write
+  // (quota, read-only storage) and the row was read back from the same store, so
+  // it stayed unticked while the toast said it had landed.
+  const prevWindow = globalThis.window;
+  const doc = {};
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(doc, k) ? doc[k] : null),
+      setItem: (k, v) => { doc[k] = String(v); },
+      removeItem: () => {},
+    },
+    hnpConsumptionStore: {
+      toggleConsumption: () => undefined, // storage would not hold it
+      getConsumption: () => ({}),
+    },
+    JournalService: { readIntake: () => [], appendIntake: () => {}, removeIntake: () => 0 },
+    HydrationAndNutritionTrackerPanel: {
+      itemsFor: () => ([{ name: 'Granola bar & dried fruit', category: 'meals', isMeal: true }]),
+    },
+  };
+  let nowOn;
+  try {
+    nowOn = toggleOnTrailItem('Granola bar & dried fruit', '2026-12-04');
+  } finally {
+    globalThis.window = prevWindow;
+  }
+  assert.equal(nowOn, true, 'the press answers with what it stored');
+  const written = JSON.parse(doc.td_hnp_consumption_state || '{}');
+  assert.equal(written['2026-12-04'] && written['2026-12-04']['Granola bar & dried fruit'], true,
+    'and the flag is in the plain document the readers merge in');
+
+  // The row itself, with that state, is pressed.
+  const items = [{ name: 'Granola bar & dried fruit', category: 'meals', isMeal: true }];
+  const html = onTrailBodyHtml(items, { 'Granola bar & dried fruit': true });
+  assert.ok(/data-htot-log="Granola bar &amp; dried fruit"[^>]*aria-pressed="true"/.test(html),
+    'the row reads as logged (got ' + html.slice(0, 300) + ')');
+  // ...and a flag keyed with different case or padding is still this row.
+  const loose = onTrailBodyHtml(items, { ' granola bar & dried fruit ': true });
+  assert.ok(/data-htot-log="Granola bar &amp; dried fruit"[^>]*aria-pressed="true"/.test(loose),
+    'a re-keyed flag still ticks its row');
+
+  // A store that ACCEPTED the press but whose read has not caught up yet must not
+  // untick the row it just ticked either.
+  const prev2 = globalThis.window;
+  const doc2 = {};
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(doc2, k) ? doc2[k] : null),
+      setItem: (k, v) => { doc2[k] = String(v); },
+      removeItem: () => {},
+    },
+    hnpConsumptionStore: {
+      toggleConsumption: () => true,
+      getConsumption: () => ({}), // still the old map
+    },
+    JournalService: { readIntake: () => [] },
+    HydrationAndNutritionTrackerPanel: {
+      itemsFor: () => ([{ name: 'Granola bar & dried fruit', category: 'meals', isMeal: true }]),
+    },
+  };
+  let lagged;
+  try {
+    lagged = toggleOnTrailItem('Granola bar & dried fruit', '2026-12-04');
+  } finally {
+    globalThis.window = prev2;
+  }
+  assert.equal(lagged, true, 'a lagging read does not turn the accepted press into a removal');
+  const written2 = JSON.parse(doc2.td_hnp_consumption_state || '{}');
+  assert.equal(written2['2026-12-04'] && written2['2026-12-04']['Granola bar & dried fruit'], true,
+    'and the flag is on the document the next paint reads');
 });
 
 test('one press logs one serving, not the whole pick', () => {
