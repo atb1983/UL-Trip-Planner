@@ -1142,6 +1142,23 @@ async function runTests() {
     t.assert(mjsSrc.indexOf("document.addEventListener('td:hnp-consumption-changed'") !== -1,
       'and a log or a refill re-mounts the card, so the figure moves with the press');
 
+    // THE BAR NEEDS A TOTAL, and the pack supplies it when the plan cannot
+    // (user report 2026-12-04: the card read "0,00 L of 0,00 L in pack" and
+    // drew no progress bar over a packed Water Carry 1,0 L). The panel answers
+    // the pack's figure through `planWaterCarryL`; the card draws the bar and
+    // states the same litres.
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel.planWaterCarryL = function () { return 1; };
+    const slotPack = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slotPack, { draft: { activity: 'hike', durationDays: 1 } });
+    const packHtml = slotPack._innerHTML;
+    t.assert(/data-ht-meter data-ht-left="1" data-ht-total="1"/.test(packHtml),
+      'the carried litre draws the bar (got '
+        + (packHtml.match(/data-ht-meter[^>]*/) || ['no meter'])[0] + ')');
+    t.assert(packHtml.indexOf('data-ht-meter-cap') !== -1
+      && packHtml.indexOf(' of 1 L in pack') !== -1,
+      'and the caption states the same litre')
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel.planWaterCarryL = function () { return 0; };
+
     // A meal with NO steps must not offer a dead Steps door.
     sb.sandbox.window.HydrationAndNutritionTrackerPanel.mealStepsFor = function () { return 0; };
     const slot2 = buildMockSlot();
