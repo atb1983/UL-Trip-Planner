@@ -79,6 +79,23 @@
   }
 
   /**
+   * THE MASS A ROW'S NAME STATES, in grams ("Pet Food 0.04kg" → 40).
+   *
+   * A pet's meal is a WEIGHED portion: not water, not a count, so neither the
+   * millilitre chooser nor the ×1/×4 chips could say "half the pouch" (user
+   * request 2026-12-04: a pet-food row could only be logged whole). The intake
+   * log already keeps `grams` on a `food` entry (`JournalService.appendIntake`),
+   * so the row's parts door takes grams. Zero for every row that states no mass.
+   */
+  function onTrailGrams(name) {
+    var m = /(\d+(?:[.,]\d+)?)\s*(kg|g)\b/i.exec(String(name || ''));
+    if (!m) return 0;
+    var n = Number(String(m[1]).replace(',', '.'));
+    if (!(isFinite(n) && n > 0)) return 0;
+    return Math.round(/^kg$/i.test(m[2]) ? n * 1000 : n);
+  }
+
+  /**
    * THE JOURNAL DAY A TRIP DAY LOGS INTO (`D0`, `D1`, ...).
    *
    * The intake log is keyed by the trip's day INDEX, not by a date (the journal
@@ -565,6 +582,15 @@
     return Math.max(1, Math.min(total, n));
   }
 
+  /** The same field, in grams: any weight up to what the portion still holds. */
+  function onTrailCustomGrams(typedGrams, totalGrams) {
+    var total = Math.round(Number(totalGrams));
+    var n = Math.round(Number(String(typedGrams == null ? '' : typedGrams).replace(',', '.')));
+    if (!(isFinite(total) && total > 0)) return 0;
+    if (!(isFinite(n) && n > 0)) return 0;
+    return Math.max(1, Math.min(total, n));
+  }
+
   /**
    * A row that states a COUNT ("Electrolyte Tabs x4") — the units one press of
    * the whole row would swallow (user report 2026-11-18: a six-day trip carries
@@ -611,6 +637,30 @@
     return onTrailUnits(name);
   }
 
+  /** The mass a weighed row carries, resolved by the name the log writes against. */
+  function _gramsFor(name) {
+    var list = _items();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] && String(list[i].name) === String(name)) {
+        if (onTrailCategory(list[i]) === 'water' || onTrailRowUnits(list[i]) > 0) return 0;
+        return onTrailGrams(list[i].name);
+      }
+    }
+    return onTrailGrams(name);
+  }
+
+  /** The parts a WEIGHED row offers: half the portion (and, for a big one, a quarter). */
+  function onTrailGramAmounts(total) {
+    var n = Math.round(Number(total));
+    if (!(isFinite(n) && n >= 2)) return [];
+    var out = [];
+    var half = Math.round(n / 2);
+    if (half >= 1 && half < n) out.push(half);
+    var quarter = Math.round(n / 4);
+    if (quarter >= 1 && quarter < half && n >= 20) out.unshift(quarter);
+    return out;
+  }
+
   /** The parts a counted row offers: one, and half the count. */
   function onTrailUnitAmounts(total) {
     var n = Number(total);
@@ -644,6 +694,25 @@
       if (isFinite(n) && n > 0) sum += n;
     }
     return sum;
+  }
+
+  /**
+   * The mass a weighed row has logged that day: the `grams` its own entries
+   * state, matched by the row they name — never by `kind`, the same rule the
+   * units follow.
+   */
+  function sumRowGrams(entries, name) {
+    var list = Array.isArray(entries) ? entries : [];
+    var want = String(name || '');
+    var sum = 0;
+    for (var i = 0; i < list.length; i++) {
+      var e = list[i];
+      if (!e || String(e.source || '') !== INTAKE_SOURCE) continue;
+      if (String(e.label || '') !== want) continue;
+      var n = Number(e.grams);
+      if (isFinite(n) && n > 0) sum += n;
+    }
+    return Math.round(sum);
   }
 
   /**
@@ -813,6 +882,7 @@
     var day = c.day && typeof c.day === 'object' ? c.day : {};
     var progress = c.progress && typeof c.progress === 'object' ? c.progress : {};
     var unitsMap = c.unitsMap && typeof c.unitsMap === 'object' ? c.unitsMap : {};
+    var gramsMap = c.gramsMap && typeof c.gramsMap === 'object' ? c.gramsMap : {};
     var partsOn = c.partsOn !== false;
     var openPart = String(c.openPart || '');
     var h = '';
@@ -822,15 +892,20 @@
       var unitsTotal = isWater ? 0 : onTrailRowUnits(it);
       var unitsDone = unitsTotal > 0 ? Math.max(0, Math.round(Number(unitsMap[it.name]) || 0)) : 0;
       var countable = unitsTotal > 0;
-      var complete = _rowDone(it, day, progress, unitsMap);
+      // A WEIGHED ROW ("Pet Food 0.04kg"): its part is grams, the third kind of
+      // amount this dialog knows (user request 2026-12-04).
+      var gramsTotal = (isWater || countable) ? 0 : onTrailGrams(it.name);
+      var gramsDone = gramsTotal > 0 ? Math.max(0, Math.round(Number(gramsMap[it.name]) || 0)) : 0;
+      var complete = _rowDone(it, day, progress, unitsMap, gramsMap);
       var owedL = isWater ? onTrailLitres(it.name) : 0;
       var drunkL = owedL > 0 ? Math.max(0, Number(progress[it.name]) || 0) : 0;
-      var hasAmount = countable || owedL > 0;
+      var hasAmount = countable || owedL > 0 || gramsTotal > 0;
       // A PARTS DOOR BELONGS TO A BOTTLE AND A TAB COUNT, not to a meal (user
       // request 2026-12-04: "remove [the meal's parts button]"). A meal's own
       // row press logs its serving, so a second door beside it was the same act
       // said twice; a bottle's millilitres and a tab count still need their own.
-      var partsRow = hasAmount && (isWater || onTrailCategory(it) === 'electrolytes');
+      var partsRow = hasAmount
+        && (isWater || gramsTotal > 0 || onTrailCategory(it) === 'electrolytes');
       var partOpen = partsOn && partsRow && !!openPart && openPart === it.name;
       var aria = _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')
         .replace('{name}', it.name);
@@ -856,7 +931,11 @@
             : (leftUnits > 0
                 ? _t('widget.hydration.onTrailLeft', '{n} left').replace('{n}', String(leftUnits))
                 : ''))
-        : (isWater && drunkL > 0 ? _fmt(drunkL) + ' / ' + _fmt(owedL) + ' L' : '');
+        : (isWater && drunkL > 0
+            ? _fmt(drunkL) + ' / ' + _fmt(owedL) + ' L'
+            : (gramsTotal > 0 && gramsDone > 0
+                ? String(gramsDone) + ' / ' + String(gramsTotal) + ' g'
+                : ''));
       var progressTxt = progTxt
         ? '<span class="' + progClass + '" data-htot-prog="' + _esc(it.name) + '"' + progTitle + '>'
             + _esc(progTxt) + '</span>'
@@ -932,6 +1011,28 @@
           + ' data-htot-ml-go="' + _esc(it.name) + '">'
           + _esc(_t('widget.hydration.onTrailMlGo', 'Log')) + '</button></div>';
       }
+      if (partOpen && gramsTotal > 0) {
+        // A WEIGHED PORTION IS TAKEN IN GRAMS: half the pouch, or the grams
+        // actually eaten, in the same row shape the bottle's millilitres use.
+        h += '<div class="htot-partrow" data-htot-gramrow="' + _esc(it.name) + '">'
+          + '<input type="number" inputmode="decimal" min="0" step="5"'
+          + ' class="htot-ml-input" data-htot-g-input="' + _esc(it.name) + '"'
+          + ' aria-label="' + _esc(_t('widget.hydration.onTrailGramsAria', 'How many grams of {name} you used')
+            .replace('{name}', it.name)) + '"'
+          + ' placeholder="g">';
+        var gramAmounts = onTrailGramAmounts(gramsTotal);
+        for (var gq = 0; gq < gramAmounts.length; gq++) {
+          h += '<button type="button" class="htot-ml-chip"'
+            + ' data-htot-gram-chip="' + _esc(it.name) + '"'
+            + ' data-htot-grams="' + gramAmounts[gq] + '"'
+            + ' aria-label="' + _esc(_t('widget.hydration.onTrailGramsChipAria', 'Log {n} g of {name}')
+              .replace('{n}', String(gramAmounts[gq])).replace('{name}', it.name)) + '">'
+            + _esc(String(gramAmounts[gq]) + ' g') + '</button>';
+        }
+        h += '<button type="button" class="htot-ml-go"'
+          + ' data-htot-g-go="' + _esc(it.name) + '">'
+          + _esc(_t('widget.hydration.onTrailMlGo', 'Log')) + '</button></div>';
+      }
       if (partOpen && countable) {
         var unitAmounts = onTrailUnitAmounts(unitsTotal);
         if (unitAmounts.length) {
@@ -956,15 +1057,19 @@
    * IS THIS ROW LOGGED? One rule for the row, its progress pill and its
    * group's count — the same three used to answer it separately.
    */
-  function _rowDone(it, day, progress, unitsMap) {
+  function _rowDone(it, day, progress, unitsMap, gramsMap) {
     var isWater = onTrailCategory(it) === 'water';
     var unitsTotal = isWater ? 0 : onTrailRowUnits(it);
     var unitsDone = unitsTotal > 0 ? Math.max(0, Math.round(Number(unitsMap[it.name]) || 0)) : 0;
     var totalL = isWater ? onTrailLitres(it.name) : 0;
     var drunkL = isWater ? Math.max(0, Number(progress[it.name]) || 0) : 0;
+    var gramsTotal = (isWater || unitsTotal > 0) ? 0 : onTrailGrams(it.name);
+    var gramsDone = gramsTotal > 0
+      ? Math.max(0, Math.round(Number((gramsMap || {})[it.name]) || 0)) : 0;
     return (day[it.name] === true)
       || (totalL > 0 && drunkL >= totalL - 1e-9)
-      || (unitsTotal > 0 && unitsDone >= unitsTotal);
+      || (unitsTotal > 0 && unitsDone >= unitsTotal)
+      || (gramsTotal > 0 && gramsDone >= gramsTotal);
   }
 
   /**
@@ -988,6 +1093,7 @@
     var options = opts && typeof opts === 'object' ? opts : {};
     var progress = options.progress && typeof options.progress === 'object' ? options.progress : {};
     var unitsMap = options.units && typeof options.units === 'object' ? options.units : {};
+    var gramsMap = options.grams && typeof options.grams === 'object' ? options.grams : {};
     var trip = options.trip && typeof options.trip === 'object' ? options.trip : null;
     var days = Array.isArray(options.days) ? options.days : [];
     var dayLabel = String(options.dayLabel || '') || _t('widget.hydration.onTrailToday', 'Today');
@@ -1007,7 +1113,7 @@
     var waterRows = groups.water || [];
     var waterDone = 0;
     for (var w0 = 0; w0 < waterRows.length; w0++) {
-      if (_rowDone(waterRows[w0], day, progress, unitsMap)) waterDone++;
+      if (_rowDone(waterRows[w0], day, progress, unitsMap, gramsMap)) waterDone++;
     }
     // The water card's rows are the plan's water rows — the SAME rows the list
     // would render, so a bottle keeps its tick, its millilitre field and its
@@ -1021,7 +1127,7 @@
       var d0 = 0;
       for (var j0 = 0; j0 < r0.length; j0++) {
         var row0 = r0[j0];
-        var done0 = _rowDone(row0, day, progress, unitsMap);
+        var done0 = _rowDone(row0, day, progress, unitsMap, gramsMap);
         if (done0) d0++;
         // THE COUNT COUNTS SERVINGS, NOT ROWS (user request 2026-12-04: "here
         // it should say 0 of 4 as we have a x2 meal"). A pick of two servings
@@ -1075,7 +1181,8 @@
     // It carries the water ROWS too, so the plan states one water surface.
     if (waterRows.length) {
       waterRowsHtml = _rowsHtml(waterRows, {
-        day: day, progress: progress, unitsMap: unitsMap, partsOn: partsOn, openPart: openPart
+        day: day, progress: progress, unitsMap: unitsMap, gramsMap: gramsMap,
+        partsOn: partsOn, openPart: openPart
       });
     }
     if (waterRows.length || (options.supply && typeof options.supply === 'object')) {
@@ -1105,7 +1212,7 @@
           + '<span class="htot-group-count">'
           + _esc(String(grp.done) + ' / ' + String(rows.length)) + '</span></div>';
       h += _rowsHtml(rows, {
-        day: day, progress: progress, unitsMap: unitsMap,
+        day: day, progress: progress, unitsMap: unitsMap, gramsMap: gramsMap,
         partsOn: partsOn, openPart: openPart
       });
       h += '</div>';
@@ -1429,6 +1536,22 @@
     return out;
   }
 
+  /** Every weighed row's grams logged that day, for the parts door and the pill. */
+  function _gramsProgress(items, dayKey) {
+    var out = {};
+    var list = Array.isArray(items) ? items : [];
+    var entries = _readIntake(dayKey);
+    if (!entries.length) return out;
+    for (var i = 0; i < list.length; i++) {
+      var it = list[i];
+      if (!it || !it.name) continue;
+      if (onTrailCategory(it) === 'water' || onTrailRowUnits(it) > 0) continue;
+      if (!(onTrailGrams(it.name) > 0)) continue;
+      out[it.name] = sumRowGrams(entries, it.name);
+    }
+    return out;
+  }
+
   /** Every water row's litres logged that day, for the dialog's paint. */
   function _progress(items, dayKey) {
     var out = {};
@@ -1472,6 +1595,7 @@
     // the journal bucket of the day being looked at (`_dayKey`), so a drink on
     // Day 2 lands on Day 2 instead of the dialog refusing the press.
     if (_unitsFor(name) > 0) return toggleOnTrailUnitsRow(name, key);
+    if (_gramsFor(name) > 0) return toggleOnTrailGramsRow(name, key);
     if (onTrailCategory({ name: name }) === 'water' && onTrailLitres(name) > 0) {
       return toggleOnTrailWaterRow(name, key);
     }
@@ -1526,6 +1650,57 @@
    * Returns the millilitres logged (0 when the row is already full or the log
    * is unavailable).
    */
+  /**
+   * A weighed row's press: log what the portion still holds, or take it back.
+   * The pet's 0.04 kg pouch is eaten in grams, so one press finishes the portion
+   * and the door beside it takes half (see `toggleOnTrailGramsRow`'s sibling
+   * `toggleOnTrailUnitsRow` for the counted version of the same rule).
+   */
+  function toggleOnTrailGramsRow(name, day) {
+    var key = day || todayISO();
+    var total = _gramsFor(name);
+    if (!(total > 0)) return toggleOnTrailItem(name, key);
+    var J = _journal();
+    var dayKey = _dayKey(key);
+    var got = sumRowGrams(_readIntake(dayKey), name);
+    var pressed = _dayState(key)[name] === true || got >= total;
+    if (pressed) {
+      try {
+        if (J && typeof J.removeIntake === 'function') {
+          J.removeIntake({ kind: 'food', source: INTAKE_SOURCE, label: name, dayKey: dayKey });
+        }
+      } catch (_) { /* the flag still clears */ }
+      if (_dayState(key)[name] === true) _toggleFlag(name, key);
+      _announceConsumption();
+      return false;
+    }
+    logOnTrailGrams(name, total - got, key);
+    return true;
+  }
+
+  /**
+   * Log PART of a weighed row, in grams. The entry is `food` because that is the
+   * kind that carries `grams` in the intake log — the row, the label and the
+   * source are what attribute it, exactly as a counted row's units are.
+   * Returns the grams logged (0 when the log is unavailable).
+   */
+  function logOnTrailGrams(name, grams, day) {
+    var key = day || todayISO();
+    var total = _gramsFor(name);
+    if (!(total > 0)) return 0;
+    var amount = Math.round(Number(grams));
+    if (!(amount > 0)) return 0;
+    var J = _journal();
+    if (!J || typeof J.appendIntake !== 'function') return 0;
+    var dayKey = _dayKey(key);
+    try {
+      J.appendIntake({ kind: 'food', grams: amount, source: INTAKE_SOURCE, label: name, dayKey: dayKey });
+    } catch (_) { return 0; }
+    var after = sumRowGrams(_readIntake(dayKey), name);
+    if (after >= total - 1e-9 && _dayState(key)[name] !== true) _toggleFlag(name, key);
+    return amount;
+  }
+
   function logOnTrailPart(name, ml, day) {
     var key = day || todayISO();
     var total = onTrailLitres(name);
@@ -1629,6 +1804,14 @@
       if (got >= total) return _t('widget.hydration.onTrailReplyLogged', 'Logged {name}').replace('{name}', name);
       return _t('widget.hydration.onTrailReplyPart', 'Logged {n} of {name} — {left} left')
         .replace('{n}', String(got)).replace('{name}', name).replace('{left}', String(total - got));
+    }
+    var portionG = onTrailGrams(name);
+    if (portionG > 0 && onTrailCategory({ name: name }) !== 'water') {
+      var gotG = sumRowGrams(_readIntake(dayKey), name);
+      if (!(gotG > 0)) return _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
+      if (gotG >= portionG) return _t('widget.hydration.onTrailReplyLogged', 'Logged {name}').replace('{name}', name);
+      return _t('widget.hydration.onTrailReplyGrams', 'Logged {n} g of {name} — {left} g left')
+        .replace('{n}', String(gotG)).replace('{name}', name).replace('{left}', String(portionG - gotG));
     }
     var litres = onTrailLitres(name);
     if (onTrailCategory({ name: name }) === 'water' && litres > 0) {
@@ -1754,6 +1937,7 @@
         title: _t('widget.hydration.onTrailTitle', 'On trail'),
         messageHtml: onTrailBodyHtml(items, _dayState(day), {
           progress: _progress(items, _dayKey(day)), units: _unitsProgress(items, _dayKey(day)),
+          grams: _gramsProgress(items, _dayKey(day)),
           trip: _tripTotals(),
           days: _dayStrip(day),
           dayLabel: day === todayISO() ? _t('widget.hydration.onTrailToday', 'Today') : _dayLabel(day),
@@ -1782,6 +1966,7 @@
             tmp.innerHTML = onTrailBodyHtml(list, _dayState(day), {
               progress: _progress(list, _dayKey(day)),
               units: _unitsProgress(list, _dayKey(day)),
+              grams: _gramsProgress(list, _dayKey(day)),
               trip: _tripTotals(),
               days: _dayStrip(day),
               dayLabel: day === todayISO() ? _t('widget.hydration.onTrailToday', 'Today') : _dayLabel(day),
@@ -2009,6 +2194,34 @@
               repaint();
               return;
             }
+            var gramChip = target.closest('[data-htot-gram-chip]');
+            if (gramChip) {
+              var gcName = gramChip.getAttribute('data-htot-gram-chip');
+              var gcGrams = Number(gramChip.getAttribute('data-htot-grams'));
+              if (gcName && gcGrams > 0) logOnTrailGrams(gcName, gcGrams, day);
+              reply(gcName ? onTrailReplyText(gcName, day) : '');
+              openPart = '';
+              if (event.preventDefault) event.preventDefault();
+              if (event.stopPropagation) event.stopPropagation();
+              repaint();
+              return;
+            }
+            var gGo = target.closest('[data-htot-g-go]');
+            if (gGo) {
+              var gGoName = gGo.getAttribute('data-htot-g-go');
+              var gRowEl = gGo.closest('[data-htot-gramrow]');
+              var gInput = (gRowEl && gRowEl.querySelector) ? gRowEl.querySelector('[data-htot-g-input]') : null;
+              var gLeft = gGoName
+                ? Math.max(1, onTrailGrams(gGoName) - sumRowGrams(_readIntake(_dayKey(day)), gGoName)) : 0;
+              var gTyped = onTrailCustomGrams(gInput ? gInput.value : '', gLeft);
+              if (gGoName && gTyped > 0) logOnTrailGrams(gGoName, gTyped, day);
+              reply(gGoName && gTyped > 0 ? onTrailReplyText(gGoName, day) : '');
+              openPart = '';
+              if (event.preventDefault) event.preventDefault();
+              if (event.stopPropagation) event.stopPropagation();
+              repaint();
+              return;
+            }
             var partChip = target.closest('[data-htot-part-log]');
             if (partChip) {
               var chipName = partChip.getAttribute('data-htot-part-log');
@@ -2114,6 +2327,7 @@ export {
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
   logOnTrailPart, onTrailPartAmounts, onTrailCustomMl, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, logOnTrailUnits, toggleOnTrailUnitsRow,
+  onTrailGrams, onTrailGramAmounts, sumRowGrams, logOnTrailGrams, toggleOnTrailGramsRow, onTrailCustomGrams,
   onTrailTripTotals, onTrailTripHtml, onTrailReplyText,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
   logOnTrailRefill, logOnTrailUse, undoOnTrailRefill, undoOnTrailUse,

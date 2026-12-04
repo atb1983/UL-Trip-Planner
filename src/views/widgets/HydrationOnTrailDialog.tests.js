@@ -15,7 +15,7 @@ import {
   onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
-  toggleOnTrailUnitsRow,
+  toggleOnTrailUnitsRow, onTrailGrams, onTrailGramAmounts, sumRowGrams, logOnTrailGrams, onTrailCustomGrams,
   onTrailCustomMl, onTrailDayKeyFor, logOnTrailPart, logOnTrailUnits,
   logOnTrailRefill, logOnTrailUse,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
@@ -166,6 +166,75 @@ test('a door can name a block instead of a single row', () => {
     'the water card is the block a drink row names');
   assert.equal(html.indexOf('data-htot-group="water"'), -1,
     'and the list no longer repeats the water in a second block');
+});
+
+test('a weighed row reads its portion in grams and offers half of it', () => {
+  // User request 2026-12-04: a pet-food row ("Pet Food 0.04kg") could only be
+  // logged whole — it is neither a bottle nor a count, so its part is grams.
+  assert.equal(onTrailGrams('Pet Food 0.04kg'), 40, 'kg becomes grams');
+  assert.equal(onTrailGrams('Oats 120 g'), 120, 'g stays grams');
+  assert.equal(onTrailGrams('Pet Water 0.2L'), 0, 'a litre states no mass');
+  assert.equal(onTrailGrams('Electrolyte Tabs x2'), 0, 'a count states no mass');
+  assert.deepEqual(onTrailGramAmounts(40), [10, 20], 'a quarter and a half are the quick parts');
+  assert.deepEqual(onTrailGramAmounts(4), [2], 'a tiny portion offers only its half, no quarter');
+  assert.deepEqual(onTrailGramAmounts(1), [], 'a single gram has no part at all');
+  assert.equal(onTrailCustomGrams('25', 40), 25, 'a typed weight is real');
+  assert.equal(onTrailCustomGrams('99', 40), 40, 'and is capped at what is left');
+  assert.equal(onTrailCustomGrams('', 40), 0, 'an empty field logs nothing');
+
+  const rows = [{ name: 'Pet Food 0.04kg', category: 'food' }];
+  const closed = onTrailBodyHtml(rows, {});
+  assert.ok(/data-htot-part="Pet Food 0.04kg"/.test(closed),
+    'the row offers its part door (got ' + closed.slice(0, 300) + ')');
+  const open = onTrailBodyHtml(rows, {}, { openPart: 'Pet Food 0.04kg' });
+  assert.ok(/data-htot-g-input="Pet Food 0.04kg"/.test(open), 'and a grams field');
+  assert.ok(/data-htot-gram-chip="Pet Food 0.04kg"[^>]*>20 g</.test(open),
+    'with half the portion as a chip');
+  assert.ok(/data-htot-g-go="Pet Food 0.04kg"/.test(open), 'and a Log press');
+  const part = onTrailBodyHtml(rows, {}, { grams: { 'Pet Food 0.04kg': 20 } });
+  assert.ok(/data-htot-prog="Pet Food 0.04kg"[^>]*>20 \/ 40 g</.test(part),
+    'half eaten states its grams');
+  assert.equal(/data-htot-log="Pet Food 0.04kg"[^>]*aria-pressed="true"/.test(part), false,
+    'and half is not a finished portion');
+  const full = onTrailBodyHtml(rows, {}, { grams: { 'Pet Food 0.04kg': 40 } });
+  assert.ok(/data-htot-log="Pet Food 0.04kg"[^>]*aria-pressed="true"/.test(full),
+    'the whole portion completes the row');
+  // Only this surface's entries, and only this row's, count.
+  const entries = [
+    { source: 'onTrail', label: 'Pet Food 0.04kg', grams: 20 },
+    { source: 'elsewhere', label: 'Pet Food 0.04kg', grams: 20 },
+  ];
+  assert.equal(sumRowGrams(entries, 'Pet Food 0.04kg'), 20, 'the row\u2019s own grams only');
+});
+
+test('a weighed row logs its grams to the intake log as food', () => {
+  const prevWindow = globalThis.window;
+  const entries = [];
+  const store = { td_shell_designer_draft: JSON.stringify({ startDate: '2026-12-03' }) };
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: () => {},
+    },
+    JournalService: {
+      readIntake: () => entries.slice(),
+      appendIntake: (e) => { entries.push(e); return e; },
+      removeIntake: () => 0,
+    },
+    HydrationAndNutritionTrackerPanel: {
+      itemsFor: () => ([{ name: 'Pet Food 0.04kg', category: 'food' }]),
+    },
+  };
+  try {
+    logOnTrailGrams('Pet Food 0.04kg', 20, '2026-12-04');
+  } finally {
+    globalThis.window = prevWindow;
+  }
+  assert.equal(entries.length, 1, 'one entry for one part');
+  assert.equal(entries[0].kind, 'food', 'the log keeps mass on a food entry');
+  assert.equal(entries[0].grams, 20, 'and carries the grams eaten');
+  assert.equal(entries[0].label, 'Pet Food 0.04kg', 'attributed to the row it came from');
 });
 
 test('one press logs one serving, not the whole pick', () => {
