@@ -1793,3 +1793,110 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .smc-footer .hnp-form-acts .hnp-btn{min-height:44px;padding:0 18px;font-size:13px;font-weight:800;letter-spacing:.2px;margin:0}
 .smc-footer .hnp-form-acts .hnp-btn--primary{flex:1 1 auto;justify-content:center;min-width:0}
 @media (pointer:coarse){.smc-footer .hnp-form-acts .hnp-btn{min-height:48px}}
+
+/* ── Plugin detail (HNP carry limits) opened from this panel ─────────────── */
+.hnp-panel .pref-detail-limits,
+.insp-subpanel-body .pref-detail-limits {
+  display: grid;
+  gap: 10px;
+}
+.hnp-panel .pref-detail-limit-row,
+.insp-subpanel-body .pref-detail-limit-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-height: 44px;
+}
+.hnp-panel .pref-detail-limit-label,
+.insp-subpanel-body .pref-detail-limit-label {
+  flex: 1 1 130px;
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 0.85rem;
+}
+.hnp-panel .pref-detail-limit-control,
+.insp-subpanel-body .pref-detail-limit-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.hnp-panel .pref-detail-limit-input,
+.insp-subpanel-body .pref-detail-limit-input {
+  width: 84px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-mockup, rgba(255, 255, 255, 0.12));
+  border-radius: var(--radius-sm, 8px);
+  background: var(--surface-2, rgba(15, 23, 42, 0.6));
+  color: var(--text-primary, #f8fafc);
+  font: inherit;
+}
+.hnp-panel .pref-detail-limit-input:disabled,
+.insp-subpanel-body .pref-detail-limit-input:disabled {
+  opacity: 0.5;
+}
+.hnp-panel .pref-detail-limit-unit,
+.insp-subpanel-body .pref-detail-limit-unit {
+  color: var(--text-tertiary, #94a3b8);
+  font-size: 0.85rem;
+}
+.hnp-panel .pref-detail-limit-unlimited,
+.insp-subpanel-body .pref-detail-limit-unlimited {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--text-secondary, #cbd5e1);
+  font-size: 0.85rem;
+}
+.hnp-panel .pref-detail-config-card,
+.insp-subpanel-body .pref-detail-config-card {
+  margin-top: 14px;
+  padding: 13px;
+  border: 1px solid rgba(167,139,250,0.32);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(139,92,246,0.14), rgba(15,23,42,0.46));
+}
+.hnp-panel .pref-detail-config-heading,
+.insp-subpanel-body .pref-detail-config-heading { display: flex; align-items: flex-start; gap: 9px; }
+.hnp-panel .pref-detail-config-icon,
+.insp-subpanel-body .pref-detail-config-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 8px;
+  background: rgba(167,139,250,0.16);
+  color: var(--accent-light, #a78bfa);
+  font-size: 16px;
+}
+.hnp-panel .wg-detail-root,
+.insp-subpanel-body .wg-detail-root { color: var(--text-primary, #f8fafc); }
+.hnp-panel .wg-detail-header,
+.insp-subpanel-body .wg-detail-header { margin-bottom: 12px; }
+.hnp-panel .wg-detail-header-row,
+.insp-subpanel-body .wg-detail-header-row { display: flex; align-items: flex-start; gap: 12px; }
+.hnp-panel .pref-detail-icon,
+.insp-subpanel-body .pref-detail-icon { font-size: 28px; line-height: 1; flex: 0 0 auto; }
+.hnp-panel .pref-detail-heading-copy,
+.insp-subpanel-body .pref-detail-heading-copy { min-width: 0; }
+.hnp-panel .wg-detail-title,
+.insp-subpanel-body .wg-detail-title { font-size: 1.1rem; font-weight: 700; color: var(--text-primary, #f8fafc); }
+.hnp-panel .wg-detail-meta,
+.insp-subpanel-body .wg-detail-meta { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--text-tertiary, #94a3b8); font-size: 0.8rem; }
+.hnp-panel .pref-detail-tier-wrap,
+.insp-subpanel-body .pref-detail-tier-wrap { margin-bottom: 8px; }
+.hnp-panel .pref-detail-tier,
+.insp-subpanel-body .pref-detail-tier { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; }
+.hnp-panel .pref-detail-tier--pro,
+.insp-subpanel-body .pref-detail-tier--pro { background: rgba(245,158,11,0.15); color: #f59e0b; }
+.hnp-panel .pref-detail-tier--basic,
+.insp-subpanel-body .pref-detail-tier--basic { background: rgba(16,185,129,0.15); color: #10b981; }
+.hnp-panel .pref-detail-description,
+.insp-subpanel-body .pref-detail-description { margin: 0 0 10px; color: var(--text-secondary, #cbd5e1); font-size: 0.9rem; line-height: 1.5; }
+.hnp-panel .pref-detail-offline-status,
+.insp-subpanel-body .pref-detail-offline-status { margin-bottom: 8px; }
+.hnp-panel .pref-offline-capability,
+.insp-subpanel-body .pref-offline-capability { font-size: 0.8rem; color: var(--text-tertiary, #94a3b8); }
