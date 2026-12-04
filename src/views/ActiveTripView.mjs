@@ -12244,8 +12244,20 @@ function atPatchTimelineClock() {
         for (var nk = 0; nk < kids.length; nk++) {
           var kid = kids[nk];
           if (!kid || kid === nowEl) continue;
-          if (!kid.classList || !kid.classList.contains('at-tl-row')) continue;
-          var kidAt = Number(atTimelineAttr(kid, 'data-at-tl-at'));
+          // A ROW CAN SIT IN A HOST WRAPPER (bug 2026-12-04: the marker sank
+          // to the bottom after the first clock tick). Every row with a context
+          // CTA is a `.at-tl-row-host` around the row, so a scan for a bare
+          // `.at-tl-row` child found no row ahead, appended the marker last —
+          // and kept it there. The stamp is asked of the row itself, and the
+          // host is what the marker is placed before.
+          var rowEl = kid;
+          if (!rowEl.classList || !rowEl.classList.contains('at-tl-row')) {
+            try {
+              rowEl = (typeof kid.querySelector === 'function') ? kid.querySelector('.at-tl-row') : null;
+            } catch (_) { rowEl = null; }
+          }
+          if (!rowEl || !rowEl.classList || !rowEl.classList.contains('at-tl-row')) continue;
+          var kidAt = Number(atTimelineAttr(rowEl, 'data-at-tl-at'));
           if (!isFinite(kidAt) || kidAt <= 0) continue;
           if (kidAt > nowMs) { beforeEl = kid; break; }
         }
