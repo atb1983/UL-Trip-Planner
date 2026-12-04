@@ -9,8 +9,9 @@
  */
 import {
   ITEMS, STORAGE_KEY, DAY_CAP, dayCount, dayProgress, progress,
-  toggleItem, resetDay, readState, writeState
+  toggleItem, resetDay, readState, writeState, dayModeFor
 } from './camp-checklist.mjs';
+import { campDaySet } from './trip-itinerary-schedule.mjs';
 
 let pass = 0;
 const fails = [];
@@ -48,7 +49,7 @@ t('the checklist is eight named steps, in the order they are done', () => {
   const keys = ITEMS.map((i) => i.key);
   eq(keys, ['pitch', 'sleep', 'water', 'cook', 'food', 'wash', 'gear', 'layers'], 'stable keys and order');
   for (const it of ITEMS) {
-    ok(it.ico && it.ico.length, it.key + ' has an icon');
+    ok(it.icon && it.icon.length, it.key + ' has an icon');
     ok(/^campChecklist\.item\./.test(it.labelKey), it.key + ' has an i18n key');
     ok(it.label && it.label.length > 4, it.key + ' ships readable English');
   }
@@ -62,6 +63,31 @@ t('nights come from the trip, clamped to a sane maximum', () => {
   eq(dayCount({ durationDays: 0.2 }), 1, 'a day hike is one night, never zero');
   eq(dayCount({ durationDays: 900 }), DAY_CAP, 'a unit mix-up is clamped to ' + DAY_CAP);
   eq(dayCount({ durationDays: NaN, nights: '3' }), 3, 'a numeric string still counts');
+});
+
+t('day 2 of a trip that ends that morning opens the BREAK-CAMP routine', () => {
+  installStorage({});
+  globalThis.window.TripItinerarySchedule = { campDaySet };
+  globalThis.window.tdTripEndDate = () => new Date('2026-12-06T07:00:00');
+  // The user's own trip: overnight walk, 22:04 Fri → 07:00 Sun — one camp
+  // night and a departure morning (user report 2026-12-04: "if day 2 is a camp
+  // break, show the camp break version of the checklist!").
+  const walk = { startDate: '2026-12-04', startTime: '22:04', durationDays: 2 };
+  eq(dayModeFor(walk, 0), 'setup', 'the camp night opens the evening routine');
+  eq(dayModeFor(walk, 1), 'lift', 'the last morning opens the break-camp routine');
+  // Three days: the middle day still camps, only the last morning lifts.
+  globalThis.window.tdTripEndDate = () => new Date('2026-12-06T17:00:00');
+  const threeDay = { startDate: '2026-12-04', startTime: '09:00', durationDays: 3 };
+  eq(dayModeFor(threeDay, 1), 'setup', 'a full middle day camps again');
+  eq(dayModeFor(threeDay, 2), 'lift', 'its last morning lifts');
+});
+
+t('a trip that camps nowhere keeps the setup routine', () => {
+  installStorage({});
+  globalThis.window.TripItinerarySchedule = { campDaySet };
+  globalThis.window.tdTripEndDate = () => new Date('2026-12-04T16:00:00');
+  eq(dayModeFor({ startDate: '2026-12-04', startTime: '08:00', durationDays: 0.4 }, 0), 'setup',
+    'an unknown/absent schedule never invents a departure morning');
 });
 
 t('a tick is pure, flips, and is filed by DAY', () => {

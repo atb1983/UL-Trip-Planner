@@ -402,6 +402,37 @@ export function deriveItinerarySchedule(draft) {
   return { version: 1, stops: stops, overnightCamps: overnightCamps, _derived: true };
 }
 
-var api = { readTripItinerarySchedule, scheduleStopForWaypoint, scheduleCampForWaypoint, formatScheduleTime, formatScheduleDateTime, deriveItinerarySchedule };
+/**
+ * Which day indexes have a camp that night — `{ [dayIndex]: true }`, or null
+ * when this trip camps nowhere.
+ *
+ * The EXPLICIT `itinerarySchedule` wins; with none saved, the schedule the
+ * trip's own window derives answers instead. This is the ONE resolver for
+ * "is this day an evening or a departure morning?": a draft with no saved
+ * schedule used to answer "evening" to every tab, so day 2 of a two-day trip
+offered the camp-SETUP routine on the morning it breaks camp (user report
+ * 2026-12-04: "if day 2 is a camp break, show the camp break version of the
+ * checklist"). The camp checklist, the Pitch card and the Pitch Guide panel all
+ * read it, so they cannot disagree about which days are departure days.
+ */
+export function campDaySet(draft) {
+  var sched = readTripItinerarySchedule(draft);
+  if (!sched || !Array.isArray(sched.overnightCamps) || !sched.overnightCamps.length) {
+    sched = deriveItinerarySchedule(draft);
+  }
+  var camps = (sched && Array.isArray(sched.overnightCamps)) ? sched.overnightCamps : null;
+  if (!camps || !camps.length) return null;
+  var set = {};
+  for (var i = 0; i < camps.length; i++) {
+    var c = camps[i]; if (!c) continue;
+    // `Number(null)` is 0, so a camp that states only its night must not be
+    // filed under day 1 by accident.
+    var day = (c.dayIndex != null) ? Number(c.dayIndex) : Number(c.nightIndex);
+    if (isFinite(day)) set[day] = true;
+  }
+  return set;
+}
+
+var api = { readTripItinerarySchedule, scheduleStopForWaypoint, scheduleCampForWaypoint, formatScheduleTime, formatScheduleDateTime, deriveItinerarySchedule, campDaySet };
 try { if (typeof window !== 'undefined') window.TripItinerarySchedule = api; } catch (_) {}
 export default api;

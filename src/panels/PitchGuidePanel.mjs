@@ -96,6 +96,13 @@ function _pgAdviceIco(ico) {
 }
 
 function _pgCampDaySet(draft) {
+  // ONE resolver (js/trip-itinerary-schedule.mjs → campDaySet): the saved
+  // schedule, else the derived one — so the panel and the card and the camp
+  // checklist agree about which days are departure mornings.
+  try {
+    var api = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+    if (api && typeof api.campDaySet === 'function') return api.campDaySet(draft);
+  } catch (_) { /* fall through to the local read */ }
   var camps = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.overnightCamps))
     ? draft.itinerarySchedule.overnightCamps : null;
   if (!camps || !camps.length) return null;

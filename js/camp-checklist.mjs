@@ -123,18 +123,39 @@ function _iconHtml(name, fallback) {
   return '<span class="cc-svg" aria-hidden="true">' + (fbSvg || _esc(fallback || '')) + '</span>';
 }
 
+// Which days camp (`{ [dayIndex]: true }`), from the schedule seam — explicit
+// schedule, else the one the trip's own window derives. It used to read only
+// the SAVED schedule, so a draft without one had no per-day mode at all and the
+// dialog put the evening routine on every tab: day 2 of a two-day trip showed
+// "Camp Setup Checklist" on the morning it breaks camp (user report
+// 2026-12-04: "if day 2 is a camp break, show the camp break version").
 function _campDaySet(draft) {
+  try {
+    var api = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+    if (api && typeof api.campDaySet === 'function') return api.campDaySet(draft);
+  } catch (_) { /* fall through to the local read */ }
   var camps = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.overnightCamps))
     ? draft.itinerarySchedule.overnightCamps : null;
   if (!camps || !camps.length) return null;
   var set = {};
   for (var i = 0; i < camps.length; i++) {
     var c = camps[i]; if (!c) continue;
-    var day = Number(c.dayIndex);
-    if (!isFinite(day)) day = Number(c.nightIndex);
+    var day = (c.dayIndex != null) ? Number(c.dayIndex) : Number(c.nightIndex);
     if (isFinite(day)) set[day] = true;
   }
   return set;
+}
+
+/**
+ * The routine a given day opens with: `'setup'` for a night under canvas,
+ * `'lift'` for a departure morning. Exported so the day tabs and the dialog
+ * title are decided by the same answer, and so a test can ask the question
+ * without building a DOM.
+ */
+export function dayModeFor(draft, dayIndex) {
+  var set = _campDaySet(draft);
+  if (!set) return 'setup';
+  return set[dayIndex] ? 'setup' : 'lift';
 }
 
 function _dayMode(dayIndex) {

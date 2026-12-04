@@ -157,6 +157,14 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
   }
 
   function _pwCampDaySet(draft) {
+    // ONE resolver (js/trip-itinerary-schedule.mjs → campDaySet): the saved
+    // schedule when there is one, else the schedule the trip's window derives.
+    // Reading only the saved copy made every day a camp night, so the card
+    // offered "Camp Checklist" on the morning of a break-camp day.
+    try {
+      var api = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+      if (api && typeof api.campDaySet === 'function') return api.campDaySet(draft);
+    } catch (_) { /* fall through to the local read */ }
     var camps = (draft && draft.itinerarySchedule && Array.isArray(draft.itinerarySchedule.overnightCamps))
       ? draft.itinerarySchedule.overnightCamps : null;
     if (!camps || !camps.length) return null;
