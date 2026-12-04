@@ -114,6 +114,11 @@ test('every row is one press, and a state is spoken, not coloured', () => {
   assert.ok(/data-htot-cook="Oats &amp; nuts &lt;b&gt;bold&lt;\/b&gt;"/.test(html),
     'the meal door names the meal, escaped');
   assert.ok(html.indexOf('<b>bold</b>') === -1, 'a meal name is text, never markup');
+  // The guide door is a STROKE glyph now (user report 2026-12-04: it rendered
+  // as the literal text "U0001F463"): the shell's footprints, not an emoji.
+  assert.ok(/data-htot-cook="[^"]*"[^>]*>[\s\S]{0,40}<span class="htot-cook-ico" aria-hidden="true"><svg class="ul-ico-svg"/.test(html),
+    'the step-by-step door carries a stroke svg');
+  assert.ok(html.indexOf('\u{1F463}') === -1, 'and no footprint emoji remains');
 });
 
 test('each row opens on its own mark, not a bare name', () => {

@@ -701,6 +701,20 @@
    * Decoration only — the button's accessible name already states the item, and
    * the mark is `aria-hidden` like every other row icon in the app.
    */
+  /**
+   * The step-by-step mark: the shell's STROKE footprints, so the sheet does not
+   * mix one emoji into a row of SVG glyphs (user report 2026-12-04). The inline
+   * drawing is the same path as `UL_ICONS.svgFootprints`, for a page where the
+   * registry has not loaded yet.
+   */
+  function _cookIconHtml() {
+    try {
+      var U = (typeof window !== 'undefined') ? window.UL_ICONS : null;
+      if (U && U.svgFootprints) return String(U.svgFootprints);
+    } catch (_) { /* inline fallback */ }
+    return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7 4c1.5 0 2.5 1.5 2.5 3.5S8.5 12 7 12 4.5 9.5 4.5 7.5 5.5 4 7 4z"></path><path d="M5 14c2 0 4 1 4 3s-1.5 4-4 4-4-1.5-4-4 2-3 4-3z"></path><path d="M17 4c1.5 0 2.5 1.5 2.5 3.5S18.5 12 17 12s-2.5-2.5-2.5-4.5S15.5 4 17 4z"></path><path d="M15 14c2 0 4 1 4 3s-1.5 4-4 4-4-1.5-4-4 2-3 4-3z"></path></svg>';
+  }
+
   function _rowIcon(it) {
     var own = String((it && (it.icon || it.emoji)) || '').trim();
     if (own) return own;
@@ -790,7 +804,7 @@
             + ' aria-label="' + _esc(_t('widget.hydration.onTrailCookAria', 'Show the step-by-step for {name}')
               .replace('{name}', it.name)) + '"'
             + ' title="' + _esc(_t('widget.hydration.onTrailCook', 'Step by step')) + '">'
-            + '<span aria-hidden="true">\U0001F463</span></button>'
+            + '<span class="htot-cook-ico" aria-hidden="true">' + _cookIconHtml() + '</span></button>'
           : '')
         // The parts door stays open AFTER the row is done: half a serving or
         // one more tab is a real second helping (user request 2026-12-03).
@@ -1094,6 +1108,8 @@
       + '.htot-prog--over{color:#fbbf24;border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.12)}'
       + '.htot-cook,.htot-part{flex:0 0 auto;width:48px;min-height:56px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;font-size:17px;line-height:1;cursor:pointer}'
       + '.htot-cook{width:48px;min-height:56px;border:1px solid rgba(251,146,60,.32);background:rgba(251,146,60,.09);color:#fdba74}'
+      + '.htot-cook-ico{display:inline-flex;align-items:center}'
+      + '.htot-cook .ul-ico-svg{width:18px;height:18px}'
       + '.htot-cook:hover{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.55)}'
       + '.htot-part{border:1px solid rgba(56,189,248,.32);background:rgba(56,189,248,.08);color:#7dd3fc;font:900 20px/1 Inter,system-ui,sans-serif}'
       + '.htot-part:hover,.htot-part[aria-expanded="true"]{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.6);color:#bae6fd}'

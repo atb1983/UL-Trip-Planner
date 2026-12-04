@@ -37,7 +37,7 @@ import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.
 // meals (and hands a meal to the planner's step-by-step). It reads the
 // planner's own row list and the consumption store, so the card's count and the
 // dialog's ticks are one log.
-import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, undoOnTrailUse, onTrailQuickAmounts } from '/js/widgets/HydrationOnTrailDialog.mjs';
+import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, undoOnTrailUse, onTrailQuickAmounts, toggleOnTrailItem } from '/js/widgets/HydrationOnTrailDialog.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
 // plugin gate are owned with the keys they read: GearPackCore.
 import { gearPackPlanSyncState, gearPackPlanRowNames, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
@@ -221,6 +221,10 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-meter-fill{position:absolute;top:0;bottom:0;left:0;border-radius:inherit;background:linear-gradient(90deg,rgba(6,182,212,.9),rgba(34,211,238,.95));transition:width .25s ease}'
     + '.ht-next--food .ht-meter-fill{background:linear-gradient(90deg,rgba(245,158,11,.9),rgba(251,191,36,.95))}'
     + '.ht-meter-ask{position:absolute;top:0;bottom:0;border-radius:inherit;background:repeating-linear-gradient(135deg,rgba(248,250,252,.92) 0 3px,rgba(248,250,252,.35) 3px 6px)}'
+    // A hovered/focused amount PREVIEWS the drop: the fill becomes what would be
+    // left and the hatched "next" slice steps aside (user request 2026-12-04).
+    + '.ht-meter.is-preview .ht-meter-fill{width:var(--ht-preview-w,0%)}'
+    + '.ht-meter.is-preview .ht-meter-ask{display:none}'
     + '.ht-meter--low .ht-meter-fill{background:linear-gradient(90deg,rgba(248,113,113,.9),rgba(252,165,165,.95))}'
     + '.ht-meter-cap{display:flex;justify-content:space-between;gap:8px;font-size:9.5px;font-weight:750;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums}'
     + '.ht-next-low{display:block;margin-top:3px;font-size:9.5px;font-weight:800;line-height:1.35;color:#fca5a5}'
@@ -231,32 +235,40 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-next--food{border-color:rgba(245,158,11,.32);background:linear-gradient(135deg,rgba(245,158,11,.13),rgba(15,23,42,.35))}'
     + '.ht-next-main{display:flex;align-items:center;gap:10px;flex:1 1 auto;min-width:0;min-height:56px;padding:9px 11px;margin:0;border:0;background:none;color:var(--text-primary,#f8fafc);font-family:inherit;text-align:left;cursor:pointer}'
     + '.ht-next-main:hover{background:rgba(255,255,255,.05)}'
-    + '.ht-next-main:focus-visible,.ht-next-steps:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}'
+    + '.ht-next-main:focus-visible,.ht-quick-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}'
     + '.ht-next-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;border-radius:9px;background:rgba(6,182,212,.18);font-size:15px;line-height:1}'
     + '.ht-next--food .ht-next-ico{background:rgba(245,158,11,.18)}'
     + '.ht-next-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}'
     + '.ht-next-kicker{font-size:8.5px;font-weight:850;letter-spacing:.55px;text-transform:uppercase;color:var(--text-secondary,#94a3b8)}'
     + '.ht-next-title{font-family:Sora,sans-serif;font-size:12.5px;font-weight:850;line-height:1.25;color:var(--text-primary,#f8fafc);overflow-wrap:anywhere}'
-    + '.ht-next-sub{font-size:10px;font-weight:700;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums}'
+    // The kicker and the clock share ONE line (user request 2026-12-04: "a bit
+    // more condensed"): "Next water … in 18 min · 20:50" was two lines stating
+    // two facts about the same moment.
+    + '.ht-next-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0}'
+    + '.ht-next-when{font-size:9.5px;font-weight:800;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums;white-space:nowrap}'
     + '.ht-next-act{flex:0 0 auto;align-self:center;padding:4px 9px;border-radius:999px;background:rgba(6,182,212,.2);color:#a5f3fc;font:850 9px/1.4 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap}'
     + '.ht-next--food .ht-next-act{background:rgba(245,158,11,.2);color:#fde68a}'
-    + '.ht-next-steps{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;min-width:44px;min-height:44px;margin:0 6px 0 0;align-self:center;padding:4px 8px;border-radius:9px;border:1px solid rgba(251,146,60,.32);background:rgba(251,146,60,.1);color:#fdba74;font:800 9px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
-    + '.ht-next-steps:hover{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.55)}'
 
-    + '@media (max-width:360px){.ht-next-steps-txt{display:none}}'
     // ── A drink in ONE press: the small door under the card's own Log ────
     // User request 2026-12-03: "allow me to consume the water directly …
     // a small CTA that tapping there shows a quick menu with the
     // recommended consumption but also some other alternatives, the user taps
     // and it logs directly". The menu is the recommendation first, then the
     // sizes a day really drinks; each row IS the log, not a step towards it.
-    + '.ht-quick-wrap{flex:1 0 100%;display:block;padding:0 8px 8px}'
-    + '.ht-quick-btn{display:flex;align-items:center;gap:6px;width:100%;min-height:44px;padding:6px 10px;border-radius:10px;border:1px dashed rgba(6,182,212,.45);background:rgba(6,182,212,.08);color:#a5f3fc;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+    // THE AMOUNTS DOOR IS A CARET BESIDE THE ROW now: the row press IS the log,
+    // so a full-width "Drank 400 ml" button stated the same amount a second time
+    // and left two CTAs that both read as "log" (user request 2026-12-04).
+    // `display:contents` makes the caret and its menu flex items of the card, so
+    // the menu spans the full width in flow (the card clips its own overflow).
+    + '.ht-quick-wrap{display:contents}'
+    + '.ht-quick-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;min-width:44px;min-height:44px;margin:0 8px 0 0;align-self:center;padding:0 8px;border-radius:10px;border:1px dashed rgba(6,182,212,.45);background:rgba(6,182,212,.08);color:#a5f3fc;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
+    + '.ht-quick-btn--food{border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.10);color:#fde68a}'
     + '.ht-quick-btn:hover{background:rgba(6,182,212,.16);border-color:rgba(6,182,212,.7)}'
     + '.ht-quick-btn[aria-expanded="true"]{border-style:solid;background:rgba(6,182,212,.18)}'
-    + '.ht-quick-num{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:900}'
     + '.ht-quick-caret{font-size:10px;opacity:.8}'
-    + '.ht-quick-menu{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}'
+    + '.ht-quick-menu{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:1 0 100%;margin:0 8px 8px}'
+    + '.ht-steps-ico{display:inline-flex;align-items:center;margin-right:4px}'
+    + '.ht-steps-ico .ul-ico-svg{width:13px;height:13px}'
     + '.ht-quick-menu[hidden]{display:none}'
     + '.ht-quick-item{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid rgba(6,182,212,.3);background:rgba(2,6,23,.5);color:#e0f2fe;font:800 12px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
     + '.ht-quick-item:hover{background:rgba(6,182,212,.18);border-color:rgba(6,182,212,.6)}'
@@ -1012,7 +1024,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
   }
 
   /** The meal a food recommendation names, ONLY when its guide has steps. */
-  function _mealForAdvice(row) {
+  function _mealNameForAdvice(row, requireSteps) {
     try {
       var title = _adviceTitle(row).toLowerCase();
       if (!title) return '';
@@ -1023,12 +1035,20 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         var it = items[i];
         if (!it || !it.isMeal || !it.name) continue;
         if (title.indexOf(String(it.name).toLowerCase()) === -1) continue;
-        var steps = 0;
-        try { steps = (typeof panel.mealStepsFor === 'function') ? Number(panel.mealStepsFor(it.name)) || 0 : 0; } catch (_) { steps = 0; }
-        if (steps > 0) return String(it.name);
+        if (requireSteps) {
+          var steps = 0;
+          try { steps = (typeof panel.mealStepsFor === 'function') ? Number(panel.mealStepsFor(it.name)) || 0 : 0; } catch (_) { steps = 0; }
+          if (!(steps > 0)) continue;
+        }
+        return String(it.name);
       }
-    } catch (_) { /* no planner → no steps door, never a dead one */ }
+    } catch (_) { /* no planner → no meal door, never a dead one */ }
     return '';
+  }
+
+  /** The meal a food recommendation names, ONLY when its guide has steps. */
+  function _mealForAdvice(row) {
+    return _mealNameForAdvice(row, true);
   }
 
   /** The litres an advice title asks for ("Drink 400 ml …"), or 0. Both units a
@@ -1057,7 +1077,9 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var pct = Math.max(0, Math.min(100, (l / t) * 100));
     var askPct = Math.max(0, Math.min(pct, (a / t) * 100));
     return '<span class="ht-next-meter" aria-hidden="true">'
-      + '<span class="ht-meter' + (low ? ' ht-meter--low' : '') + '">'
+      + '<span class="ht-meter' + (low ? ' ht-meter--low' : '') + '"'
+        + ' data-ht-meter data-ht-left="' + (Math.round(l * 1000) / 1000) + '"'
+        + ' data-ht-total="' + (Math.round(t * 1000) / 1000) + '">'
         + '<span class="ht-meter-fill" style="width:' + pct.toFixed(1) + '%"></span>'
         + (askPct > 0
           ? '<span class="ht-meter-ask" style="left:' + (pct - askPct).toFixed(1) + '%;width:' + askPct.toFixed(1) + '%"></span>'
@@ -1109,31 +1131,43 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var title = _adviceTitle(row);
     var when = _adviceWhen(row);
     var stepsMeal = isWater ? '' : _mealForAdvice(row);
+    // The meal this advice names, whether or not it carries steps: the row press
+    // LOGS it, and a press that logs nothing is the "unknown CTA" it fixes.
+    var mealName = isWater ? '' : _mealNameForAdvice(row, false);
     var kicker = _t(isWater ? 'widget.hydration.onTrailNextWater' : 'widget.hydration.onTrailNextFood',
       isWater ? 'Next water' : 'Next food');
     var aria = _t(isWater ? 'widget.hydration.onTrailNextWaterAria' : 'widget.hydration.onTrailNextFoodAria',
       'Log {what} as taken').replace('{what}', title);
-    var stepsTxt = _t('widget.hydration.onTrailStepsShort', 'Steps');
     // ── The supply, in the card that asks for it ───────────────────────
     var meter = '';
     var capLeft = '';
     var capRight = '';
     var low = false;
+    var recMl = 0;
     if (isWater) {
       var carry = Number(s && s.waterCarryL) || 0;
       var leftL = Number(s && s.waterLeftL) || 0;
       var ask = _askedLitres(title);
+      // The press on the row logs THIS amount: the advice's own, else the one
+      // its title states. Never a second recommendation.
+      recMl = Math.round(Number(row && row.amountMl) || 0) || Math.round(ask * 1000);
       low = carry > 0 && (leftL / carry) <= 0.25;
       meter = _supplyMeterHtml(leftL, carry, ask, low);
-      capLeft = _t('widget.hydration.meterWaterLeft', '{left} of {total} left')
+      // The volumes arrive WITH their units, so the label adds none of its own
+      // — it used to read "1,2 L of 1,2 L L in pack" (user report 2026-12-04).
+      capLeft = _t('widget.hydration.meterWaterLeft', '{left} of {total} in pack')
         .replace('{left}', _volumeText(leftL)).replace('{total}', _volumeText(carry));
-      capRight = ask > 0
-        ? _t('widget.hydration.meterAsk', '{n} next').replace('{n}', _volumeText(ask)) : '';
+      // The asked amount is stated ONCE, in the title ("Drink 400 ml …"). Its
+      // "0,40 L next" was a third statement of it, and hovering an amount in the
+      // menu previews the drop instead (user request 2026-12-04).
+      capRight = '';
     } else {
       var mealsTotal = Number(s && s.mealsTotal) || 0;
       var mealsLeft = Number(s && s.mealsLeft) || 0;
       low = mealsTotal > 0 && mealsLeft === 0;
-      meter = _supplyMeterHtml(mealsLeft, mealsTotal, 1, low);
+      // NO BAR for meals: a 3→0 count is not a tank, and the bar was a second
+      // shape for the same two numbers (user request 2026-12-04).
+      meter = '';
       capLeft = _t('widget.hydration.meterMeals', '{n} of {total} meals left')
         .replace('{n}', String(mealsLeft)).replace('{total}', String(mealsTotal));
       // The energy the old left-hand line stated ("1.300 kcal left") rides here
@@ -1147,7 +1181,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     }
     var caption = (capLeft || capRight)
       ? '<span class="ht-meter-cap">'
-          + '<span>' + _esc(capLeft) + '</span>'
+          + '<span data-ht-meter-cap>' + _esc(capLeft) + '</span>'
           + (capRight ? '<span>' + _esc(capRight) + '</span>' : '')
         + '</span>'
       : '';
@@ -1156,27 +1190,23 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var out = '<div class="ht-next ht-next--' + kind + '">'
       + '<button type="button" class="ht-next-main" data-ht-next="' + kind + '"'
         + ' data-ht-next-group="' + (isWater ? 'water' : 'meals') + '"'
+        + (isWater && recMl > 0 ? ' data-ht-next-ml="' + recMl + '"' : '')
+        + (!isWater && mealName ? ' data-ht-next-meal="' + _esc(mealName) + '"' : '')
         + ' aria-label="' + _esc(aria) + '">'
         + '<span class="ht-next-ico" aria-hidden="true">' + (isWater ? '💧' : '🍽️') + '</span>'
         + '<span class="ht-next-body">'
-          + '<span class="ht-next-kicker">' + _esc(kicker) + '</span>'
+          + '<span class="ht-next-head">'
+            + '<span class="ht-next-kicker">' + _esc(kicker) + '</span>'
+            + (when ? '<span class="ht-next-when">' + _esc(when) + '</span>' : '')
+          + '</span>'
           + '<span class="ht-next-title">' + _esc(title) + '</span>'
-          + (when ? '<span class="ht-next-sub">' + _esc(when) + '</span>' : '')
           + meter
           + caption
           + _lowLineHtml(low, resupplyName)
         + '</span>'
         + '<span class="ht-next-act">' + _esc(_t('widget.hydration.onTrailLog', 'Log')) + '</span>'
       + '</button>'
-      + (stepsMeal
-        ? '<button type="button" class="ht-next-steps" data-ht-steps="' + _esc(stepsMeal) + '"'
-          + ' aria-label="' + _esc(_t('widget.hydration.onTrailStepsAria', 'Show the step-by-step for {name}')
-            .replace('{name}', stepsMeal)) + '"'
-          + ' title="' + _esc(stepsTxt) + '">'
-          + '<span aria-hidden="true">👣</span>'
-          + '<span class="ht-next-steps-txt">' + _esc(stepsTxt) + '</span></button>'
-        : '')
-      + (isWater ? _quickLogHtml(row, s) : '')
+      + (isWater ? _quickLogHtml(row, s) : _foodMenuHtml(mealName, stepsMeal))
       + '</div>';
     return out;
   }
@@ -1196,11 +1226,8 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var h = '<div class="ht-quick-wrap">'
       + '<button type="button" class="ht-quick-btn" data-ht-quick="water"'
       + ' aria-haspopup="menu" aria-expanded="false"'
-      + ' aria-label="' + _esc(_t('widget.hydration.quickAria', 'Log water fast — {n} ml suggested')
-        .replace('{n}', String(rec))) + '">'
+      + ' aria-label="' + _esc(_t('widget.hydration.moreAmountsAria', 'Other drink amounts')) + '">'
       + '<span aria-hidden="true">💧</span>'
-      + '<span class="ht-quick-txt">' + _esc(_t('widget.hydration.quickShort', 'Drank')) + '</span>'
-      + '<span class="ht-quick-num">' + _esc(String(rec)) + ' ml</span>'
       + '<span class="ht-quick-caret" aria-hidden="true">\u2304</span>'
       + '</button>'
       + '<div class="ht-quick-menu" role="menu"'
@@ -1217,7 +1244,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         + '</button>';
     }
     h += '<button type="button" class="ht-quick-item ht-quick-item--more" role="menuitem"'
-      + ' data-ht-quick-more="1">'
+      + ' data-ht-quick-more="water">'
       + _esc(_t('widget.hydration.quickOther', 'Other amount\u2026')) + '</button>';
     // A mis-tapped drink is one press away from being taken back (audit
     // 2026-12-03): the ledger is one, so the same undo the dialog offers.
@@ -1227,6 +1254,79 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         + _esc(_t('widget.hydration.quickUndo', 'Undo last drink')) + '</button>';
     }
     return h + '</div></div>';
+  }
+
+  /**
+   * THE FOOD CARD'S SECOND DOOR: the meal list and the step-by-step, which used
+   * to be a 44px button on the card's face. The row press logs the meal; another
+   * meal or the recipe lives one press behind this caret, so the card's face is
+   * ONE decision (user request 2026-12-04).
+   */
+  function _foodMenuHtml(mealName, stepsMeal) {
+    var moreLbl = _t('widget.hydration.moreMealsAria', 'More meal actions');
+    var h = '<div class="ht-quick-wrap">'
+      + '<button type="button" class="ht-quick-btn ht-quick-btn--food" data-ht-quick="food"'
+      + ' aria-haspopup="menu" aria-expanded="false"'
+      + ' aria-label="' + _esc(moreLbl) + '">'
+      + '<span aria-hidden="true">🍽️</span>'
+      + '<span class="ht-quick-caret" aria-hidden="true">⌄</span>'
+      + '</button>'
+      + '<div class="ht-quick-menu" role="menu" data-ht-quick-menu="food" hidden'
+      + ' aria-label="' + _esc(moreLbl) + '">'
+      + '<button type="button" class="ht-quick-item ht-quick-item--more" role="menuitem"'
+        + ' data-ht-quick-more="meals">'
+        + _esc(_t('widget.hydration.quickOtherMeal', 'Choose another meal\u2026')) + '</button>';
+    if (stepsMeal) {
+      h += '<button type="button" class="ht-quick-item ht-quick-item--more" role="menuitem"'
+        + ' data-ht-steps="' + _esc(stepsMeal) + '"'
+        + ' aria-label="' + _esc(_t('widget.hydration.onTrailStepsAria', 'Show the step-by-step for {name}')
+          .replace('{name}', stepsMeal)) + '">'
+        + '<span class="ht-steps-ico" aria-hidden="true">' + _ico('svgFootprints') + '</span>'
+        + _esc(_t('widget.hydration.onTrailStepsShort', 'Steps')) + '</button>';
+    }
+    return h + '</div></div>';
+  }
+
+  /**
+   * HOVER/FOCUS PREVIEW: pointing at "500 ml" shows what the pack would read
+   * afterwards — the bar shrinks and the caption states the remainder — so the
+   * amount is a fact BEFORE it is a press (user request 2026-12-04). Focus runs
+   * the same path as the pointer: a hover-only preview is invisible to a
+   * keyboard and on touch.
+   */
+  function _previewQuickAmount(ev, on) {
+    try {
+      var target = ev && ev.target;
+      if (!target || typeof target.closest !== 'function') return;
+      var item = target.closest('[data-ht-quick-ml]');
+      if (!item) return;
+      var card = (typeof item.closest === 'function') ? item.closest('.ht-next') : null;
+      if (!card || typeof card.querySelector !== 'function') return;
+      var meter = card.querySelector('[data-ht-meter]');
+      var cap = card.querySelector('[data-ht-meter-cap]');
+      if (!meter) return;
+      if (!on) {
+        // Moving between an item's own spans is not leaving the item.
+        var rel = ev && ev.relatedTarget;
+        if (rel && typeof item.contains === 'function' && item.contains(rel)) return;
+        meter.classList.remove('is-preview');
+        if (meter._htCapBase != null && cap) cap.textContent = meter._htCapBase;
+        return;
+      }
+      var left = Number(meter.getAttribute('data-ht-left'));
+      var total = Number(meter.getAttribute('data-ht-total'));
+      var ml = Number(item.getAttribute('data-ht-quick-ml'));
+      if (!(total > 0) || !isFinite(left) || !(ml > 0)) return;
+      var after = Math.max(0, left - ml / 1000);
+      var pct = Math.max(0, Math.min(100, (after / total) * 100));
+      if (cap && meter._htCapBase == null) meter._htCapBase = cap.textContent;
+      meter.style.setProperty('--ht-preview-w', pct.toFixed(1) + '%');
+      meter.classList.add('is-preview');
+      if (cap) {
+        cap.textContent = _t('widget.hydration.meterAfter', '{n} after')
+          .replace('{n}', _volumeText(after));
+      }
+    } catch (_) { /* a preview that cannot paint changes nothing */ }
   }
 
   /** Close every quick menu in the card, or all but the one named. */
@@ -1281,6 +1381,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         var meal = steps.getAttribute('data-ht-steps');
         if (e.preventDefault) e.preventDefault();
         if (e.stopPropagation) e.stopPropagation();
+        _closeQuickMenus(host, null);
         try { openOnTrailDialog({ guide: meal }); } catch (_) { /* no dialog seam */ }
         return;
       }
@@ -1330,10 +1431,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       // The way to the full list — the dialog's own water card.
       var quickMore = target.closest('[data-ht-quick-more]');
       if (quickMore) {
+        // The item names its own group: the food card's door opens the meals.
+        var moreGroup = String(quickMore.getAttribute('data-ht-quick-more') || 'water');
         if (e.preventDefault) e.preventDefault();
         if (e.stopPropagation) e.stopPropagation();
         _closeQuickMenus(host, null);
-        try { openOnTrailDialog({ group: 'water' }); } catch (_) { /* no dialog seam */ }
+        try { openOnTrailDialog({ group: moreGroup }); } catch (_) { /* no dialog seam */ }
         return;
       }
       // The small door itself: open its menu, close the other card's.
@@ -1365,8 +1468,51 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       var group = next.getAttribute('data-ht-next-group') || '';
       if (e.preventDefault) e.preventDefault();
       if (e.stopPropagation) e.stopPropagation();
+      // THE ROW IS THE LOG (user request 2026-12-04): the press records the
+      // amount/meal the card is asking for. The full sheet is one press behind
+      // the caret beside it, so a fast drink no longer costs a dialog — and
+      // "Log" now says what it does.
+      var rowMl = Number(next.getAttribute('data-ht-next-ml'));
+      if (group === 'water' && rowMl > 0) {
+        var used = 0;
+        try { used = (typeof logOnTrailUse === 'function') ? (logOnTrailUse(rowMl) || 0) : 0; } catch (_) { used = 0; }
+        if (used > 0) {
+          try {
+            if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_t('widget.hydration.quickDone', '\u{1F4A7} Logged {n} ml of water')
+                .replace('{n}', String(used)));
+            }
+          } catch (_) { /* no toast seam */ }
+          try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
+          return;
+        }
+      }
+      var rowMeal = String(next.getAttribute('data-ht-next-meal') || '');
+      if (group === 'meals' && rowMeal) {
+        var ate = false;
+        try {
+          ate = (typeof toggleOnTrailItem === 'function') ? (toggleOnTrailItem(rowMeal) === true) : false;
+        } catch (_) { ate = false; }
+        if (ate) {
+          try {
+            if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+              window.globalShowToast(_t('widget.hydration.mealDone', '\u{1F37D} Logged {name}')
+                .replace('{name}', rowMeal));
+            }
+          } catch (_) { /* no toast seam */ }
+          try { mountHydrationTrackerWidget(_htHydSlot, _htHydProps); } catch (_) { /* no slot */ }
+          return;
+        }
+      }
+      // No seam to log with, or an advice that names no planner item: the sheet
+      // is the honest fallback, never a press that does nothing.
       try { openOnTrailDialog({ group: group }); } catch (_) { /* no dialog seam */ }
     });
+    // The amount preview follows the pointer AND the keyboard.
+    host.addEventListener('pointerover', function (e) { _previewQuickAmount(e, true); });
+    host.addEventListener('pointerout', function (e) { _previewQuickAmount(e, false); });
+    host.addEventListener('focusin', function (e) { _previewQuickAmount(e, true); });
+    host.addEventListener('focusout', function (e) { _previewQuickAmount(e, false); });
   }
 
   function mountHydrationTrackerWidget(slotEl, props) {

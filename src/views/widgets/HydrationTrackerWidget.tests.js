@@ -377,7 +377,7 @@ async function runTests() {
     t.assert(/data-ht-quick-menu="water" hidden/.test(mjsSrc),
       'and its menu starts closed');
     t.assert(/data-ht-quick-ml="' \+ ml/.test(mjsSrc), 'each alternative is one press');
-    t.assert(/data-ht-quick-more="1"/.test(mjsSrc),
+    t.assert(/data-ht-quick-more="water"/.test(mjsSrc),
       'and an other-amount press is the way to the full list');
     t.assert(/onTrailQuickAmounts\(rec\)/.test(mjsSrc),
       'the offered amounts are the dialog\u2019s own rule, not a second list');
@@ -393,8 +393,10 @@ async function runTests() {
       'a closed menu is not painted');
     t.assert(/aria-expanded/.test(mjsSrc) && /aria-haspopup="menu"/.test(mjsSrc),
       'the door states its menu and whether it is open');
-    t.assert((mjsSrc.match(/data-ht-quick=/g) || []).length === 1,
-      'the quick door is built once, by its own builder');
+    // Two doors, one per kind: the water card's amounts and the food card's
+    // meal actions — each built by its own builder, never a second copy.
+    t.assert((mjsSrc.match(/data-ht-quick=/g) || []).length === 2,
+      'each card owns exactly one caret door');
     // A mis-tapped drink is reversible from the same menu (audit 2026-12-03):
     // the row exists only while a drink is in the ledger, and its press is the
     // dialog's own undo — one store, one rule.
@@ -402,6 +404,46 @@ async function runTests() {
       'a logged drink can be taken back from the same menu');
     t.assert(/undoOnTrailUse\(\)/.test(mjsSrc),
       'through the dialog\u2019s own undo, one ledger');
+  });
+
+  await tester.group('the row is the log, and an amount previews its own drop', (t) => {
+    // User request 2026-12-04: "the LOG button shows a dialog … we basically
+    // duplicate the information multiple times. and the user doesn't know what
+    // those CTAs do." One decision per card now: the row logs what it asks for,
+    // and the caret beside it holds the sizes and the way to the full sheet.
+    t.assert(/data-ht-next-ml="' \+ recMl/.test(mjsSrc),
+      'the water row carries the amount its press logs');
+    t.assert(/data-ht-next-meal="' \+ _esc\(mealName\)/.test(mjsSrc),
+      'the food row carries the meal its press logs');
+    t.assert(/logOnTrailUse\(rowMl\)/.test(mjsSrc),
+      'a water row press records through the same ledger as the menu');
+    t.assert(/toggleOnTrailItem\(rowMeal\)/.test(mjsSrc),
+      'a food row press records the meal through the dialog\u2019s own store');
+    t.assert(/openOnTrailDialog\(\{ group: group \}\)/.test(mjsSrc),
+      'the sheet stays the fallback when nothing can be logged');
+    // The asked amount is stated ONCE — in the title. It is no longer repeated
+    // by the button, and the meter no longer prints a second "next" figure.
+    t.assert(mjsSrc.indexOf("meterAsk', '{n} next'") === -1,
+      'no second statement of the amount beside the bar');
+    t.assert(mjsSrc.indexOf("meterWaterLeft', '{left} of {total} in pack'") !== -1,
+      'the supply label states no unit of its own (the volumes carry theirs)');
+    // Hover/focus preview: the bar shrinks to what would be left.
+    t.assert(/data-ht-meter data-ht-left=/.test(mjsSrc),
+      'the meter states its numbers for the preview');
+    t.assert(/function _previewQuickAmount/.test(mjsSrc)
+      && /classList\.add\('is-preview'\)/.test(mjsSrc),
+      'an amount previews the drop before it is pressed');
+    t.assert(/pointerover/.test(mjsSrc) && /focusin/.test(mjsSrc),
+      'and the preview follows the pointer AND the keyboard');
+    t.assert(/\.ht-meter\.is-preview \.ht-meter-fill\{width:var\(--ht-preview-w/.test(mjsSrc),
+      'the preview is the same bar, not a second gauge');
+    t.assert(mjsSrc.indexOf("meterAfter', '{n} after'") !== -1,
+      'the caption names what would be left');
+    // No bar and no separate steps button on the food card.
+    t.assert(mjsSrc.indexOf('ht-next-steps') === -1, 'no steps button on the card face');
+    t.assert(/data-ht-steps="' \+ _esc\(stepsMeal\)/.test(mjsSrc),
+      'the recipe lives in the card\u2019s caret menu');
+    t.assert(/data-ht-quick-menu="food"/.test(mjsSrc), 'with the meal list beside it');
   });
 
   await tester.group('_esc escapes HTML at the output boundary', (t) => {
