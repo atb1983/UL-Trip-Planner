@@ -135,16 +135,18 @@ test('each row opens on its own mark, not a bare name', () => {
     { name: 'Electrolyte Tabs x5', category: 'electrolytes' },
   ];
   const html = onTrailBodyHtml(items, {});
-  assert.ok(/class="htot-row-ico" aria-hidden="true">💧<\/span>/.test(html),
-    'a water row carries the drop');
+  // ONE BOTTLE, ONE COMPONENT (user request 2026-12-04): a lone water row is
+  // folded into the water card, so its mark is the card's head, not a row's.
+  assert.ok(/class="htot-supply-head"><span aria-hidden="true">💧<\/span>/.test(html),
+    'the single bottle opens the water card on the drop');
   assert.ok(/class="htot-row-ico" aria-hidden="true">🥜<\/span>/.test(html),
     'a meal carries its own emoji');
   assert.ok(/class="htot-row-ico" aria-hidden="true">🥫<\/span>/.test(html),
     'a category without its own icon falls back to its group mark');
   assert.ok(/class="htot-row-ico" aria-hidden="true">⚡<\/span>/.test(html),
     'and so does a counted row');
-  assert.equal((html.match(/class="htot-row-ico"/g) || []).length, 4,
-    'every row opens on a mark — none is left bare');
+  assert.equal((html.match(/class="htot-row-ico"/g) || []).length, 3,
+    'every LISTED row opens on a mark — none is left bare');
   assert.ok(html.indexOf('aria-label="Log Trail mix &amp; jerky as consumed today"') !== -1,
     'the mark stays decorative: the button already names the item');
   assert.ok(/\.htot-row-ico\{flex:0 0 auto/.test(onTrailCss()),
@@ -465,8 +467,8 @@ test('a meal picked twice states how many, and a done row wears a stroke tick', 
 test('a water row states what it has against what it holds, and offers its parts', () => {
   const row = { name: 'Water Carry 0.4L', category: 'water' };
   const html = onTrailBodyHtml([row], {}, { progress: { 'Water Carry 0.4L': 0.2 }, openPart: 'Water Carry 0.4L' });
-  assert.ok(/class="htot-prog"[^>]*>0\.2 \/ 0\.4 L</.test(html),
-    'the row states the part inside the whole');
+  assert.ok(/class="htot-supply-val[^"]*">0\.2 \/ 0\.4 L</.test(html),
+    'the card states the part inside the whole');
   assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="false"/.test(html),
     'a part does not tick the row — it is not finished');
   assert.ok(/data-htot-part="Water Carry 0\.4L"[^>]*aria-expanded="true"/.test(html),
@@ -509,14 +511,14 @@ test('a finished row offers no more parts, only its take-back', () => {
   const html = onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {},
     { progress: { 'Water Carry 0.4L': 0.4 } });
   assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="true"/.test(html),
-    'the amounts add up to the row, so the row reads as done');
+    'the amounts add up to the row, so the card reads as done');
   assert.equal(html.indexOf('data-htot-part="Water Carry 0.4L"'), -1,
     'and there is no more of it to log');
   assert.ok(/aria-label="\u2713 Take back Water Carry 0\.4L"/.test(html),
-    'the row says its press is a take-back, not a second drink');
-  // …and its whole face is dimmed so it reads as finished (user request
-  // 2026-12-04), while the press stays live as the take-back.
-  assert.ok(/class="htot-row is-spent"/.test(html), 'a spent row carries the spent face');
+    'the press says it is a take-back, not a second drink');
+  // …and its face states that it is finished (user request 2026-12-04), while
+  // the press stays live as the take-back.
+  assert.ok(/class="htot-supply-check is-on"/.test(html), 'the spent bottle wears the done face');
   assert.ok(/\.htot-row\.is-spent \.htot-log\{opacity:\.[0-9]+\}/.test(onTrailCss()),
     'and the stylesheet dims it');
   // A plain one-serving meal has no amount to spend, so it is only ticked.
@@ -530,8 +532,8 @@ test('a bottle drunk past its carry states the figure it really drank', () => {
   // figure back to the plan (user request 2026-12-03).
   const html = onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {},
     { progress: { 'Water Carry 0.4L': 0.6 } });
-  assert.ok(/class="htot-prog htot-prog--over"[^>]*>0\.6 \/ 0\.4 L</.test(html),
-    'the row states what went past its plan, in the over accent');
+  assert.ok(/class="htot-supply-val htot-supply-val--over"[^>]*>0\.6 \/ 0\.4 L</.test(html),
+    'the card states what went past its plan, in the over accent');
   assert.ok(/data-htot-log="Water Carry 0\.4L"[^>]*aria-pressed="true"/.test(html),
     'and the row is still done');
 });
