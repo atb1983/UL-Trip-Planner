@@ -1482,9 +1482,16 @@
         // is priced from its moving time, and handing the planner the raw 8h
         // window would call a 2h run a "long trip" again (see
         // HydrationScenario.tripDraftScenario).
-        durationHours: sim ? undefined
-          : (((scen && Number(scen.activeHours)) || 0)
-            || (draft && (Number(draft.durationHours) || Number(draft.hours) || Number(draft.totalHours)))),
+        //
+        // THIS MUST HOLD FOR THE SIMULATOR TOO. It used to pass `undefined` on
+        // the dashboard, which silently switched OFF every duration rule
+        // (the quick-trip prep filter and the servings bound): a running day
+        // trip under 6 h was fed four servings of boiled-at-home potatoes, and
+        // no gate could see it because the rules only fire on a number
+        // (user report 2026-12-04). `_simScenario()` is built by the same engine
+        // as a real trip, so it knows the same hours.
+        durationHours: (((scen && Number(scen.activeHours)) || 0)
+          || (draft && (Number(draft.durationHours) || Number(draft.hours) || Number(draft.totalHours)))),
         // The panel IS the library now, so every meal in a slot has to be
         // present: the old cap of five was exactly what forced "My meals" to be
         // a second, longer list of the same meals. Ranking is unchanged — the
@@ -12955,7 +12962,13 @@ function _packOpenHtml() {
             hotAvailable: _hotAvailable(),
             tempKey: undefined,
             activity: draft && (draft.activity || draft.sport || draft.type),
-            durationHours: draft && (Number(draft.durationHours) || Number(draft.hours) || Number(draft.totalHours)),
+            // Same order as the plan call above: the scenario's moving hours
+            // first, the draft's fields after it. Deriving from the draft alone
+            // leaves `durationHours` undefined on a days-only draft, and an
+            // unknown length is what let a quick trip's fill pick night-before
+            // prep and four servings of one thing.
+            durationHours: (scen && Number(scen.activeHours))
+              || (draft && (Number(draft.durationHours) || Number(draft.hours) || Number(draft.totalHours))),
             limit: Math.max(1, lib.length),
             // The trip-create fill picks from the SAME ranking, sweet switch
             // included, or the first meal a new trip gets would ignore it.

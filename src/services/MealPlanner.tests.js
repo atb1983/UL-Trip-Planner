@@ -149,6 +149,21 @@ const assert = require('node:assert');
     true, 'an overnight hike may still pack them');
   assert.ok(suitabilityFor(muesli, { activity: 'run', hotAvailable: false, durationHours: 2.4, tripDays: 1 }).reasons.indexOf('prep') !== -1,
     'a cold-soak bowl needs ten minutes the outing does not have');
+  // ── AN UNKNOWN LENGTH IS NOT A LONG TRIP (user report 2026-12-04) ─────────
+  // "I don't think the meals suggested are correct for a running quick trip":
+  // the dashboard panel handed the planner NO hours, so every duration rule
+  // above went quiet and a run got four servings of boiled-at-home potatoes.
+  // A run that states no length still gets no night-before prep.
+  assert.ok(suitabilityFor(potatoes, { activity: 'run', hotAvailable: false, tripDays: 1 }).reasons.indexOf('prep') !== -1,
+    'a run with no stated hours is not offered home-boiled potatoes');
+  assert.ok(suitabilityFor(muesli, { activity: 'riding', hotAvailable: false, tripDays: 1 }).reasons.indexOf('prep') !== -1,
+    'and a ride is offered no cold-soak bowl either');
+  // The QUICK window is the app's own: <= 6 h, the pack's "Quick trip — Under
+  // 6 h" chip and `duration.quickWindowMaxHrs`. 5.5 h is still quick; 7 h is not.
+  assert.deepStrictEqual(suitabilityFor(potatoes, { activity: 'run', hotAvailable: false, durationHours: 5.5, tripDays: 1 }).reasons,
+    ['prep'], 'a 5h30 running day trip is a quick trip and gets no boiled potatoes');
+  assert.strictEqual(suitabilityFor(potatoes, { activity: 'hike', hotAvailable: true, durationHours: 7, tripDays: 1 }).ok,
+    true, 'an ordinary 7h hike with a stove is past the quick window');
   const shortRun = deriveMealPlan({
     totalCalories: 2400, tripDays: 1, activity: 'Running', durationHours: 2.4,
     hotAvailable: false, library: BUNDLED_MEALS, chosen: {}

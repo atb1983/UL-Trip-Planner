@@ -504,6 +504,12 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
         foodKg: 0.59 * people,
         tripDays: s.resupplyDays,
         protein: 90 * people,
+        // The scenario's moving hours. The panel must FORWARD this to the meal
+        // planner in the simulator too — passing `undefined` there silently
+        // switched off the quick-trip prep filter and the servings bound
+        // (user report 2026-12-04: 4 portions of boiled-at-home potatoes for a
+        // running day trip under 6 h).
+        activeHours: 5,
       };
     },
   };
@@ -531,6 +537,9 @@ tester.group('no trip: the simulator derives a live plan from its own scenario',
     'the engine measures the builder’s own answer, not a rebuild of it');
   t.assert(plans.length && plans[0].tripDays === 2 && plans[0].totalCalories === 2350,
     'the plan is derived for those days at one person\u2019s calories');
+  t.assert(plans[0].durationHours === 5,
+    'and the simulator hands the planner the scenario\u2019s active hours — an unknown length turns OFF the quick-trip prep filter and the servings bound (got '
+      + JSON.stringify(plans[0].durationHours) + ')');
 
   simClick('days', 5);
   t.assert(plans[plans.length - 1].tripDays === 5,
