@@ -134,6 +134,65 @@ function load(store) {
     'and the chip would describe the trip just planned, not the retired one');
 }
 
+// ── the record is a trip that ENDED, not an idea that was tapped ────────────
+// User request 2026-12-04: "last trip should be the last trip the user either
+// completed or discarded". The designer record used to be written when a
+// SUGGESTION was applied, so the chip repeated whatever idea was tapped last.
+{
+  const store = makeStore();
+  const sb = load(store);
+  ok(sb.tdRememberTripFromDraft({
+    activity: 'walk', intensity: 'moderate', durationDays: 2, distance: 12.4,
+    crew: 'solo', destination: 'Miguelturra', destinationLat: 38.99, destinationLon: -3.94,
+    origin: 'Base', originLat: 38.98, originLon: -3.93, routeId: 'route-7',
+    packWeight: 6.2, roundTrip: true, tripName: 'Miguelturra loop'
+  }) === true, 'a finished trip is remembered from its own draft');
+  const draftRec = sb.tdLastTripConditions();
+  ok(draftRec.activity === 'walk' && draftRec.durationDays === 2 && draftRec.distance === 12.4
+    && draftRec.dest === 'Miguelturra' && draftRec.destLat === 38.99 && draftRec.routeId === 'route-7'
+    && draftRec.packWeight === 6.2 && draftRec.roundTrip === true && draftRec.tripName === 'Miguelturra loop',
+    'with the trip\u2019s own place, shape and name (got ' + JSON.stringify(draftRec) + ')');
+  ok(sb.tdRememberTripFromDraft({ durationDays: 1 }) === false,
+    'and an object with no activity is refused \u2014 the writer\u2019s own rule');
+
+  // AN ARCHIVED ENTRY keeps its planner facts under `missionParams`.
+  sb.tdRememberTripFromDraft({
+    title: 'Archived day', timestamp: 999,
+    missionParams: {
+      activity: 'hike', intensity: 'hard', durationDays: 1, distance: 7.5,
+      destination: 'Navalpino', destinationLat: 39.1, destinationLon: -4.2, origin: 'Base'
+    }
+  });
+  const entryRec = sb.tdLastTripConditions();
+  ok(entryRec.activity === 'hike' && entryRec.distance === 7.5 && entryRec.dest === 'Navalpino'
+    && entryRec.destLat === 39.1 && entryRec.destLon === -4.2,
+    'an archived log entry answers through its missionParams (got ' + JSON.stringify(entryRec) + ')');
+
+  // THE ROW STATES THE NEWER OF THE TWO SOURCES: a trip that ENDED later is the
+  // last trip, whichever kind of ending it was.
+  const past = JSON.stringify([{
+    timestamp: Date.now() - 60000,
+    missionParams: { activity: 'run', durationDays: 1, distance: 5, destination: 'Camino' }
+  }]);
+  sb.window.localStorage.setItem('trip_dialed_pastLogs_cache', past);
+  const recordWins = sb.tdResolveLastTripConditions();
+  ok(recordWins && recordWins.activity === 'hike',
+    'an ending record wins over an older finished trip (got '
+      + (recordWins && recordWins.activity) + ')');
+  sb.tdRememberTripFromDraft({ activity: 'cycle', durationDays: 1, distance: 20 });
+  const discardWins = sb.tdResolveLastTripConditions();
+  ok(discardWins && discardWins.activity === 'cycle',
+    'and a newer discard is the last trip (got ' + (discardWins && discardWins.activity) + ')');
+  sb.window.localStorage.setItem('trip_dialed_pastLogs_cache', JSON.stringify([{
+    timestamp: Date.now() + 60000,
+    missionParams: { activity: 'run', durationDays: 1, distance: 5, destination: 'Camino' }
+  }]));
+  const finishedWins = sb.tdResolveLastTripConditions();
+  ok(finishedWins && finishedWins.activity === 'run',
+    'while a finished trip newer than the record is (got '
+      + (finishedWins && finishedWins.activity) + ')');
+}
+
 // ── the chip states the trip in the row's own vocabulary ────────────────────
 {
   const store = makeStore();

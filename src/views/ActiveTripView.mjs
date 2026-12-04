@@ -26125,6 +26125,16 @@ function atComposeArchiveEntry(draftOrEntry, result) {
           Math.random().toString(36).slice(2, 8);
       }
     } catch (_) {}
+    // THE TRIP THAT JUST ENDED IS THE DESIGNER ROW'S "LAST TRIP" (user request
+    // 2026-12-04: "last trip should be the last trip the user either completed
+    // or discarded"). That record used to be written when a SUGGESTION was
+    // applied, so the chip repeated an idea the user may never have taken. The
+    // designer owns the key; this is the moment a trip becomes the last one.
+    try {
+      if (typeof window !== 'undefined' && typeof window.tdRememberTripFromDraft === 'function') {
+        window.tdRememberTripFromDraft(logEntry);
+      }
+    } catch (_) { /* the history write stands whether or not the row could hear it */ }
     try {
     // Legacy journal store (LocalJournalRepository — unshifts to top).
     // Single write path: write the key directly so the entry is never
@@ -26715,6 +26725,16 @@ function globalFinishMission() {
  */
 function globalDiscardActiveTrip() {
   try {
+    // A DISCARDED TRIP IS STILL THE LAST TRIP THE USER TOOK (user request
+    // 2026-12-04: "the last trip the user either completed or discarded"). It
+    // never reaches the history stores, so the designer's own record is its only
+    // home — written BEFORE the teardown below clears the draft it reads.
+    try {
+      var atDiscardedDraft = atReadRawTripDraft();
+      if (atDiscardedDraft && typeof window.tdRememberTripFromDraft === 'function') {
+        window.tdRememberTripFromDraft(atDiscardedDraft);
+      }
+    } catch (_) { /* the teardown below still runs */ }
     // Full canonical teardown: draft + confirm state + journal + legacy
     // mission flags + lastApiResult — so nothing from this trip can leak
     // into a freshly planned one.

@@ -5211,7 +5211,11 @@ async function runTests() {
     const container = sb.canvas.querySelector('#td-suggested-presets');
     const chips = (container && container._children) || [];
     const chipEls = chips.filter(function (c) { return c.getAttribute && c.getAttribute('data-suggested'); });
-    t.assert(chipEls.length === 6, '6 suggested chips render with personalization data present (got ' + chipEls.length + ')');
+    // …plus the LAST TRIP, which this device has history for (user request
+    // 2026-12-04: the first chip is the trip the user finished or discarded).
+    t.assert(chipEls.length === 7, '6 archetype chips + the last trip render with personalization data present (got ' + chipEls.length + ')');
+    t.assert(chipEls[0] && chipEls[0].getAttribute('data-suggested') === 'last-trip',
+      'and the last trip leads the row');
     t.assert(chips[chips.length - 1] && String(chips[chips.length - 1].className || '').indexOf('td-suggested-actions') !== -1,
       'the refresh actions group trails the row when more ideas can be re-dealt');
     // Chips sort with the user's trip-count order (hike×3) first: the two
@@ -5364,16 +5368,16 @@ async function runTests() {
     // (a) Cycle-heavy history: the cycle archetype leads, and every archetype
     //     still renders (its activity has only one chip to begin with).
     const idsA = await mountWithHistory('cycle', 3);
-    t.assert(idsA[0] === 'biketour',
-      'cycle-heavy history: the cycle archetype leads the row (got: ' + idsA.join(',') + ')');
-    t.assert(idsA.length === 6,
+    t.assert(idsA[0] === 'last-trip' && idsA[1] === 'biketour',
+      'cycle-heavy history: the last trip leads, then the cycle archetype (got: ' + idsA.join(',') + ')');
+    t.assert(idsA.length === 7,
       'cycle-heavy history: every archetype still renders (got ' + idsA.length + ')');
 
     // (b) Hike-heavy history: two hike chips lead, the other activities
     //     follow, and the third hike shape is demoted — never dropped.
     const idsB = await mountWithHistory('hike', 3);
-    t.assert(idsB.join(',') === 'challenge,scenic,relax,trailrun,biketour,expedition',
-      'hike-heavy history: 2 hike chips lead, the third is demoted, none dropped (got: ' + idsB.join(',') + ')');
+    t.assert(idsB.join(',') === 'last-trip,challenge,scenic,relax,trailrun,biketour,expedition',
+      'hike-heavy history: the last trip leads, then 2 hike chips, the third demoted, none dropped (got: ' + idsB.join(',') + ')');
   });
 
   // Group 23a6 — Discovered places complete the destination pool (user
