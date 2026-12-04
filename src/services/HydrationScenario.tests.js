@@ -2638,5 +2638,49 @@ function loadDashboardSandbox(store, extraWindow) {
     'and a stated party is priced above the solo fallback (got ' + chosen.humanWater + ')');
 })();
 
+// A TRIP THAT STATES ITS WINDOW IS AS LONG AS ITS WINDOW (user report
+// 2026-12-04: "for this trip seem super low" — a 2-day walk, Fri 22:15 →
+// Sun 07:00, priced as a single ~8 h outing: 1.2 L of fluids, 2 tabs and
+// 1,475 kcal for 33 hours out). The draft's duration control can still say one
+// day; the dates say two, and the dates are what every other surface states.
+(function theWindowIsALength() {
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: { getItem: () => null },
+    // The app's canonical end; the draft's own endDate/endTime is the fallback.
+    tdTripEndDate: (d) => new Date(String(d.endDate) + 'T' + (d.endTime || '00:00') + ':00'),
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const weekend = { activity: 'walk', startDate: '2026-12-04', startTime: '22:15', endDate: '2026-12-06', endTime: '07:00' };
+  assert(sandbox.tripDayCount(weekend) === 2,
+    'a 33 h window is two days (got ' + sandbox.tripDayCount(weekend) + ')');
+
+  // The duration control left on its default does not shrink the trip.
+  const leftOnOneDay = Object.assign({}, weekend, { durationDays: 1, durationHours: 7.75 });
+  const priced = sandbox.calculateScenario(sandbox.tripDraftScenario(leftOnOneDay));
+  assert(priced.tripDays === 2, 'the plan prices both days (got ' + priced.tripDays + ')');
+  assert(priced.totalWater >= 4, 'two days out needs litres, not one (got ' + priced.totalWater + ')');
+  assert(priced.electrolytes >= 6, 'and the tabs follow the water (got ' + priced.electrolytes + ')');
+  assert(priced.totalCalories >= 4500, 'and two days of food energy (got ' + priced.totalCalories + ')');
+  assert(priced.foodKg >= 1, 'which is a carried kilogram, not 0.37 (got ' + priced.foodKg + ')');
+
+  // A DAY OUT IS STILL ONE DAY, and the window never invents a night.
+  const dayOut = { activity: 'walk', startDate: '2026-12-04', startTime: '08:00', endDate: '2026-12-04', endTime: '17:34' };
+  assert(sandbox.tripDayCount(dayOut) === 1,
+    'a 9.5 h day trip is one day (got ' + sandbox.tripDayCount(dayOut) + ')');
+  const dayPriced = sandbox.calculateScenario(sandbox.tripDraftScenario(dayOut));
+  assert(dayPriced.tripDays === 1 && dayPriced.totalWater < 4,
+    'and it keeps its single-outing plan (got ' + dayPriced.totalWater + ' L)');
+
+  // A STATED LENGTH STILL WINS WHEN IT IS THE LONGER ONE.
+  assert(sandbox.tripDayCount(Object.assign({}, dayOut, { durationDays: 3 })) === 3,
+    'a three-day control over a one-day window stays three days');
+  // …and a draft with no window at all still answers "no length stated".
+  assert(sandbox.tripDayCount({}) === 0, 'no dates and no length is still no answer');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
