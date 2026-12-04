@@ -14828,6 +14828,20 @@ function mountGearPackWidget(slotEl, props) {
     window.gearPackChecklistProgress.requestNewRecommendations = function () {
       try { return gearPackRequestNewRecommendations(); } catch (_) { return false; }
     };
+    // WHAT THE PACK CARRIES, in litres — the water row the checklist holds,
+    // through the SAME reader the planner's bridge uses. The on-trail hydration
+    // card answered "0,00 L of 0,00 L in pack" on a surface where the planner
+    // could not derive its rows, while the pack held a 1,0 L Water Carry (user
+    // report 2026-12-04). The pack owns that row, so the figure comes from
+    // here, never from a second sum.
+    window.gearPackChecklistProgress.carriedWaterL = function () {
+      try {
+        var found = _derivedCarriedRow({ item: 'Water Carry', _hydKey: 'water' }, _getPackedState() || {});
+        var grams = found ? Number(found.grams) : 0;
+        if (!(grams > 0)) return 0;
+        return Math.round((grams / 1000) * 100) / 100;
+      } catch (_) { return 0; }
+    };
     window.gearPackChecklistProgress.carriedRowFor = function (item, hydKey) {
       try {
         return _derivedCarriedRow({ item: String(item || ''), _hydKey: String(hydKey || '') }, _getPackedState() || {});

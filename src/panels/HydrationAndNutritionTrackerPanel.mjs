@@ -12951,6 +12951,17 @@ function _packOpenHtml() {
         var carry = Number(plan && plan.waterCarryL);
         if (isFinite(carry) && carry > 0) return Math.round(carry * 100) / 100;
       } catch (_) { /* no plan → no figure */ }
+      // LAST RESORT: the PACK's own water row. A surface can have a checked
+      // Water Carry row and no derivable plan, and the card then said
+      // "0,00 L of 0,00 L in pack" over it (user report 2026-12-04). The
+      // pack owns what is packed, so its published bridge answers.
+      try {
+        var bridge = _packBridge();
+        if (bridge && typeof bridge.carriedWaterL === 'function') {
+          var packL = Number(bridge.carriedWaterL());
+          if (isFinite(packL) && packL > 0) return Math.round(packL * 100) / 100;
+        }
+      } catch (_) { /* no pack → no figure */ }
       return null;
     };
     HydrationAndNutritionTrackerPanel.packWaterL = function packWaterL() {

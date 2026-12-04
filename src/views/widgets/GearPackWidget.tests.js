@@ -4995,6 +4995,11 @@ async function runTests() {
       category: 'Cook & Hydration', sub: 'Hydration', hydKey: 'water',
     }]);
     const carried = bridge.carriedRowFor('Water Carry', 'water');
+    // The on-trail hydration card states the pack's litres from THIS bridge
+    // (user report 2026-12-04: it read "0,00 L of 0,00 L in pack" over a
+    // packed Water Carry).
+    t.assert(bridge.carriedWaterL() === 1,
+      'the pack states the litres it carries (got ' + bridge.carriedWaterL() + ')');
     if (!carried || carried.name !== 'Water Carry 1.0L') {
       bridge.addMealRow({
         name: 'Water Carry 1.0L', item: 'Water Carry', grams: 1000,
