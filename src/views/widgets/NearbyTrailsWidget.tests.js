@@ -950,6 +950,73 @@ const tester = new SimpleTester();
     t.assert(/Meal breaks \u00b7 2/.test(foodTile), '...and states the 2 meal breaks in its caption');
   });
 
+  // On the trail the summary must say what the day has actually taken, not only
+  // what it planned (user request 2026-12-04: "if on trail we need to mention
+  // also how many are consumed and left").
+  await tester.group('17b. On trail the tiles state what is eaten and left', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ totalWater: 1.2, electrolytes: 2, foodKg: 1.5, totalCalories: 1475, people: [] }),
+    };
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (30 * 60 * 1000),
+      atDeriveTripState: function () { return 'active'; },
+      JournalService: {
+        readIntake: () => ([
+          { kind: 'water', amountMl: 800 },
+          { kind: 'food', units: 1, label: 'Electrolyte Tabs x2' },
+        ]),
+        readIntakeFoodGrams: () => 120,
+      },
+    });
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+      { lat: 40.036, lon: -3.036, name: 'Cedar Spring', type: 'waypt', pointType: 'water' },
+    ] });
+    const html = slot.innerHTML;
+    // Slice on the MARKUP class, not the class name: the widget's own CSS names
+    // every tile, so a bare `indexOf('wr-fuel-tile--food')` lands in the styles.
+    const at = (cls) => html.indexOf('class="wr-fuel-tile wr-fuel-tile--' + cls + '"');
+    const waterTile = html.slice(at('water'), at('resupply'));
+    const foodTile = html.slice(at('food'), at('salt'));
+    const saltTile = html.slice(at('salt'), at('water'));
+    t.assert(/0\.8 L drunk \u00b7 0\.4 L left/.test(waterTile),
+      'the water tile states drunk and left (got ' + waterTile + ')');
+    t.assert(/120 g eaten \u00b7 1380 g left/.test(foodTile),
+      'the food tile states eaten and left in grams (got ' + foodTile + ')');
+    t.assert(/1 taken \u00b7 1 left/.test(saltTile),
+      'the salt tile states the tab taken and the one left (got ' + saltTile + ')');
+  });
+
+  // …and before departure it says nothing, because nothing has been consumed.
+  await tester.group('17c. Before departure the tiles state no consumed pair', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ totalWater: 1.2, electrolytes: 2, foodKg: 1.5, totalCalories: 1475, people: [] }),
+    };
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      JournalService: {
+        readIntake: () => ([]),
+        readIntakeFoodGrams: () => 0,
+      },
+    });
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+    ] });
+    const html = slot.innerHTML;
+    t.assert(html.indexOf('class="wr-fuel-prog"') === -1,
+      'no consumed line before the walk begins (got '
+        + (html.match(/class="wr-fuel-prog">[^<]*/) || [''])[0] + ')');
+  });
+
   // THE DRAFT'S KEY IS THE SEAM'S, NOT A LITERAL (user report 2026-11-26: "I'm
   // not able to see POIS even if I do have POIS around that area" — the map drew
   // the route while the card said it had no points). The sibling widgets resolve

@@ -101,6 +101,11 @@ var WR_CSS = ''
   + '.wr-fuel-ico svg{width:14px;height:14px;}'
   + '.wr-fuel-val{font-family:var(--font-display,Sora,sans-serif);font-size:16px;font-weight:850;color:var(--text-primary,#f8fafc);line-height:1.15;overflow-wrap:anywhere;}'
   + '.wr-fuel-lbl{font-size:9.5px;color:var(--text-secondary,#94a3b8);line-height:1.25;}'
+  // THE THIRD LINE: what is eaten and what is left (user request 2026-12-04:
+  // "if on trail we need to mention also how many are consumed and left"). It
+  // only appears once the walk has begun — before departure nothing is consumed,
+  // so the pair would state a zero nobody earned.
+  + '.wr-fuel-prog{font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.25;font-variant-numeric:tabular-nums;}'
   + '.wr-fuel-tile--water .wr-fuel-val{color:#67e8f9;}'
   + '.wr-fuel-tile--salt .wr-fuel-val{color:#c4b5fd;}'
   + '.wr-fuel-tile--food .wr-fuel-val{color:#fcd34d;}'
@@ -1032,15 +1037,72 @@ var _WR_FUEL_ICO = {
 // TWO LINES per tile (user request 2026-11-26): glyph + figure on the first,
 // the caption on the second. One line put three different weights on a single
 // baseline and the figure lost the eye to the text around it.
-function _fuelTile(cls, value, label) {
+function _fuelTile(cls, value, label, prog) {
   var glyph = _WR_FUEL_ICO[cls] || '';
+  var progTxt = String(prog || '');
   return '<div class="wr-fuel-tile wr-fuel-tile--' + cls + '">'
     + '<span class="wr-fuel-top">'
     + '<span class="wr-fuel-ico" aria-hidden="true">' + glyph + '</span>'
     + '<span class="wr-fuel-val">' + _esc(value) + '</span>'
     + '</span>'
     + '<span class="wr-fuel-lbl">' + _esc(label) + '</span>'
+    + (progTxt ? '<span class="wr-fuel-prog">' + _esc(progTxt) + '</span>' : '')
     + '</div>';
+}
+
+/**
+ * What the day's log has actually taken, in the units the summary tiles state.
+ *
+ * Three seams, one each, so this card never invents a figure: the intake log
+ * totals the water and the food mass (`JournalService`), and a counted row's
+ * `units` are the tabs the on-trail dialog logged (the log has no "electrolytes"
+ * kind — the row's label is what names them). Null when the log cannot be read:
+ * "we could not look" is not "nothing eaten".
+ */
+function _trailIntakeLogged() {
+  try {
+    var J = (typeof window !== 'undefined') ? window.JournalService : null;
+    if (!J || typeof J.readIntake !== 'function') return null;
+    var entries = J.readIntake() || [];
+    var out = { waterL: 0, foodG: 0, tabs: 0 };
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i] || {};
+      if (e.kind === 'water') {
+        var ml = Number(e.amountMl);
+        if (isFinite(ml) && ml > 0) out.waterL += ml / 1000;
+      }
+      var units = Number(e.units);
+      if (isFinite(units) && units > 0 && /electrolyt/i.test(String(e.label || ''))) {
+        out.tabs += units;
+      }
+    }
+    if (typeof J.readIntakeFoodGrams === 'function') {
+      out.foodG = Math.max(0, Number(J.readIntakeFoodGrams()) || 0);
+    }
+    return out;
+  } catch (_) { return null; }
+}
+
+/** "0.4 L drunk · 0.8 L left" — the tile's pair, in the tile's own unit. */
+function _loggedPair(eaten, plan, unit, keyEaten, wordEaten) {
+  var done = Math.max(0, Number(eaten) || 0);
+  var total = Math.max(0, Number(plan) || 0);
+  if (!(total > 0)) return '';
+  var u = String(unit || '');
+  var withUnit = function (n) { return _fmtTrace(n) + (u ? ' ' + u : ''); };
+  // The %s that follows a tile's figure is ITS OWN (eaten / taken / drunk), so
+  // each call states its word as well as its key: one shared fallback made the
+  // water tile say "0.8 L eaten" (caught by the tile test).
+  return withUnit(done) + ' ' + _t(keyEaten, wordEaten || 'eaten')
+    + ' · ' + withUnit(Math.max(0, total - done)) + ' ' + _t('widget.nearbyTrails.fuelLeft', 'left');
+}
+
+/** A tile figure: one decimal at most, and no trailing ".0" on a whole number. */
+function _fmtTrace(n) {
+  var v = Number(n);
+  if (!isFinite(v)) return '0';
+  var r = Math.round(v * 10) / 10;
+  return (Math.abs(r - Math.round(r)) < 1e-9) ? String(Math.round(r)) : String(r);
 }
 
 /**
@@ -1115,21 +1177,36 @@ function _renderFuelSummary(props) {
   // state could change it — it now asks the same pre-departure seam the card's
   // next-intake CTAs use, so the label and the CTAs can never disagree about
   // whether the walk has begun.
-  var fuelSub = _tripPreStart()
+  var preStart = _tripPreStart();
+  var fuelSub = preStart
     ? _t('widget.nearbyTrails.fuelBeforeLeave', 'Before you leave')
     : _t('widget.nearbyTrails.fuelOnTrail', 'On the trail');
+  // CONSUMED AND LEFT, on trail only (user request 2026-12-04: "if on trail we
+  // need to mention also how many are consumed and left"). The headline figure
+  // stays the plan; the third line states what the log has taken against it, and
+  // a seam that cannot read the log leaves the line off rather than inventing a
+  // zero.
+  var logged = preStart ? null : _trailIntakeLogged();
+  var foodProg = '';
+  var saltProg = '';
+  var waterProg = '';
+  if (logged) {
+    if (s.foodKg > 0) foodProg = _loggedPair(logged.foodG, s.foodKg * 1000, 'g', 'widget.nearbyTrails.fuelEaten', 'eaten');
+    if (s.electrolytes > 0) saltProg = _loggedPair(logged.tabs, s.electrolytes, '', 'widget.nearbyTrails.fuelTaken', 'taken');
+    if (s.waterL > 0) waterProg = _loggedPair(logged.waterL, s.waterL, 'L', 'widget.nearbyTrails.fuelDrunk', 'drunk');
+  }
   return '<div class="wr-fuel" role="group" aria-label="' + _esc(title) + '">'
     + '<div class="wr-fuel-head"><span class="wr-fuel-title">' + _esc(title) + '</span>'
     + '<span class="wr-fuel-sub">' + _esc(fuelSub) + '</span></div>'
     + '<div class="wr-fuel-grid">'
     // FOOD FIRST, WATER LAST (user request 2026-11-26: "swap the meal cell for
     // the water cell and viceversa") — food, electrolytes, water, resupply.
-    + _fuelTile('food', mealVal, mealLabel)
+    + _fuelTile('food', mealVal, mealLabel, foodProg)
     + _fuelTile('salt', saltVal, _t('widget.nearbyTrails.fuelElectrolytes', 'Electrolytes')
       + (s.electrolyteBreaks > 0
         ? ' · ' + _t('widget.nearbyTrails.electrolyteBreaks', '{n} doses').replace('{n}', String(s.electrolyteBreaks))
-        : ''))
-    + _fuelTile('water', waterVal, waterLabel)
+        : ''), saltProg)
+    + _fuelTile('water', waterVal, waterLabel, waterProg)
     + _fuelTile('resupply', resupplyVal, resupplyLabel)
     + '</div></div>';
 }
