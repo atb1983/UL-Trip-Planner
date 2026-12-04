@@ -28233,6 +28233,26 @@ tester.group('Group 41-J — the now marker is re-stamped AND re-placed every ti
   tester.assert(host.children.length === order.length && host.children[1] === marker,
     'a second tick keeps the same order');
 
+  // THE ROWS LIVE IN HOST WRAPPERS (bug 2026-12-04: the marker sank to the
+  // bottom after the first clock tick, because every row with a context CTA is a
+  // `.at-tl-row-host` and the scan only looked at bare `.at-tl-row` children).
+  const wrapHost = (rowObj) => ({
+    classList: { contains() { return false; } },
+    querySelector(sel) { return sel === '.at-tl-row' ? rowObj : null; },
+  });
+  const passed2 = node({ attrs: { 'data-at-tl-at': String(Date.now() - 20 * 60000) } });
+  const ahead2 = node({ attrs: { 'data-at-tl-at': String(Date.now() + 20 * 60000) } });
+  const hostPassed = wrapHost(passed2);
+  const hostAhead = wrapHost(ahead2);
+  host.children = [marker, hostPassed, hostAhead];
+  [marker, hostPassed, hostAhead].forEach((n) => { n.parentNode = host; });
+  rows.length = 0;
+  rows.push(passed2, ahead2);
+  patch();
+  tester.assert(host.children.indexOf(marker) === 1,
+    'the marker stops above a row that lives in its CTA host (got '
+      + host.children.map((c) => (c === marker ? 'marker' : 'host')).join(',') + ')');
+
   // NOTHING AHEAD → the marker is the last thing in the log.
   rows.length = 1;
   rows[0] = passed;
