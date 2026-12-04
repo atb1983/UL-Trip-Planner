@@ -1204,8 +1204,13 @@ const tester = new SimpleTester();
     const modeIdx = html.indexOf('class="tr-stat tr-stat--mode"');
     t.assert(statsIdx !== -1 && modeIdx > statsIdx && html.indexOf('class="tr-wp-row"') === -1,
       'the mode cell sits inside the strip, and no waypoint row follows it (read-only card)');
-    t.assert(html.indexOf('>Directions</div>') !== -1 || html.indexOf('Directions</div>') !== -1,
-      'the mode cell is labelled (widget.tripRoute.mode)');
+    // The cell shows the TRANSPORT MODE, so it says Mode (user question
+    // 2026-12-04: "does it support directions?" — the tile read `Directions`
+    // and never opened one, which is the lie the card no longer tells).
+    t.assert(html.indexOf('>Mode</div>') !== -1,
+      'the mode cell is labelled for what it shows (widget.tripRoute.mode)');
+    t.assert(html.indexOf('>Directions</div>') === -1,
+      'and no longer claims to be directions');
     // Unknown mode → cell omitted entirely (never a dead cell).
     const slot2 = createMockElement('div');
     sandbox.mountTripRouteWidget(slot2, { routeData: Object.assign({}, ROUTE_DATA, { transportMode: 'hoverboard' }) });
@@ -1218,6 +1223,48 @@ const tester = new SimpleTester();
   // third cell. `legAscent`/`legDescent` default to 0 per stop, so a route with
   // no elevation line reports 0 m of climb, and `_fmtElev` renders that as
   // "--". A dash is not a measurement.
+  // "DOES IT SUPPORT DIRECTIONS?" (user question 2026-12-04). It did not: the
+  // tile labelled `Directions` only echoed the transport mode, and the handoff
+  // to a navigation app lived in the full widget's stop dialog. The on-trail
+  // card now offers it beside the check-in, for the NEXT stop and with the
+  // trip's own travel mode, and the briefing carries the same offer.
+  await tester.group('10a2. The on-trail card offers real directions to the next stop', (t) => {
+    const g = checkinGlobals(null);
+    const opens = [];
+    const { sandbox } = runSandbox({
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active',
+      open: function (url, target, features) { opens.push({ url: url, target: target, features: features }); }
+    });
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: Object.assign({}, ROUTE_DATA, { transportMode: 'cycle' }) });
+    const body = bodyMarkup(slot.innerHTML);
+    t.assert(/data-tr-dirs/.test(body),
+      'the card offers the navigation handoff (got no [data-tr-dirs])');
+    t.assert(/aria-label="Directions to the next stop, in your maps app"/.test(body),
+      'with an accessible name that says where it goes');
+    t.assert(/class="tr-dirs"/.test(body) && !/class="tr-dirs"[^>]*>[^<]*<span class="tr-dirs-txt">Directions</.test(body),
+      'the control is the 44px arrow, its label is for assistive tech only');
+    const root = slot.querySelector('.tr-widget-root');
+    root.trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-dirs]' ? createMockElement('button') : null) },
+      stopPropagation() {}
+    });
+    t.assert(opens.length === 1, 'the press opens one navigation request (got ' + opens.length + ')');
+    const url = String((opens[0] && opens[0].url) || '');
+    t.assert(url.indexOf('https://www.google.com/maps/dir/?api=1') === 0,
+      'as a directions request (got ' + url + ')');
+    t.assert(url.indexOf('destination=40.1%2C-3.1') !== -1,
+      'to the NEXT stop — the one the check-in is about (got ' + url + ')');
+    t.assert(url.indexOf('travelmode=bicycling') !== -1,
+      'with the trip\u2019s own travel mode, not a hard-coded walk (got ' + url + ')');
+    t.assert(opens[0].target === '_blank'
+      && String(opens[0].features || '').indexOf('noopener') !== -1,
+      'and a new tab that cannot reach back into the app (got ' + JSON.stringify(opens[0]) + ')');
+  });
+
   await tester.group('10b. A leg with no measured elevation is not a strip of dashes', (t) => {
     const g = checkinGlobals(null);
     const { sandbox } = runSandbox({

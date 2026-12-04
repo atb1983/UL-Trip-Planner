@@ -243,6 +243,14 @@
     + '.tr-break[aria-pressed="true"]{background:rgba(251,191,36,.26);border-color:rgba(251,191,36,.65);color:#fde68a;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}'
     + '.tr-break-ico{display:inline-flex;font-size:13px;line-height:1}'
     + '.tr-break-txt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    // The directions handoff: icon-only beside the check-in and the pause (the
+    // CTA row has no room for a third word), 44px so it is a real target.
+    + '.tr-dirs{display:inline-flex;align-items:center;justify-content:center;gap:0;flex:0 0 auto;width:44px;min-width:44px;min-height:44px;padding:0;border-radius:10px;border:1px solid color-mix(in srgb, var(--accent,#06b6d4) 35%, transparent);background:rgba(6,182,212,.1);color:#a5f3fc;font-family:inherit;cursor:pointer;transition:background .16s ease,border-color .16s ease,color .16s ease}'
+    + '.tr-dirs:hover{background:rgba(6,182,212,.18);border-color:color-mix(in srgb, var(--accent,#06b6d4) 65%, transparent);color:#e0f7ff}'
+    + '.tr-dirs:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-dirs-ico{display:inline-flex;width:14px;height:14px}'
+    // The label is for screen readers and tooltips; the arrow is the control.
+    + '.tr-dirs-txt{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}'
     + '.tr-break-note{font-size:9.5px;font-weight:700;color:var(--text-secondary,#94a3b8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
     + '@media (prefers-reduced-motion:reduce){.tr-checkin{transition:none}}'
     // Before-start mode: the plan replaces the progress line. Same tile rhythm
@@ -1175,6 +1183,9 @@
         + '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.5 2.6 2.6L16 9.6"></path></svg>'
         + '</span><span class="tr-checkin-txt">' + _esc(label) + '</span></button>';
     }
+    // Directions sit beside the check-in: what is left of this leg, and how to
+    // walk it, are the two questions an on-trail card answers.
+    out += _dirsCtaHtml(data);
     out += _breakCtaHtml(data);
     if (!out) return '';
     return '<div class="tr-nextcta">' + out + '</div>';
@@ -1223,6 +1234,55 @@
       + '<span class="tr-break-txt">' + _esc(label) + '</span>'
       + (on && brk.note ? '<span class="tr-break-note">' + _esc(brk.note) + '</span>' : '')
       + '</button>';
+  }
+
+  // DIRECTIONS, FOR REAL (user question 2026-12-04: "does it support
+  // directions?"). The tile that read `Directions` only ever stated the
+  // TRANSPORT MODE, and the handoff to a navigation app lived in the full
+  // widget's stop dialog — so the card that says "Directions" never opened any.
+  // This is the request a walker actually makes: from here to the next stop,
+  // with the trip's own travel mode. The URL is the app's existing directions
+  // pattern (MapPanel, TripRouteFullWidget), opened with noopener so the map
+  // tab can never reach back into this page.
+  var _DIRS_TRAVEL = { walk: 'walking', cycle: 'bicycling', car: 'driving', bus: 'transit' };
+  function _dirsTarget(data, state) {
+    var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
+    if (!wps.length) return null;
+    var idx = -1;
+    try { idx = _nextStopIndex(data, state || _checkinState(data)); } catch (_) { idx = -1; }
+    if (idx < 0 || idx >= wps.length) idx = wps.length - 1;
+    var wp = wps[idx] || null;
+    if (!wp || typeof wp.lat !== 'number' || typeof wp.lon !== 'number') return null;
+    return wp;
+  }
+  function _openDirections(data) {
+    var wp = _dirsTarget(data);
+    if (!wp) return false;
+    var mode = _DIRS_TRAVEL[String((data && data.transportMode) || 'walk')] || 'walking';
+    var url = 'https://www.google.com/maps/dir/?api=1'
+      + '&destination=' + encodeURIComponent(wp.lat + ',' + wp.lon)
+      + '&travelmode=' + mode;
+    try {
+      if (typeof window !== 'undefined' && typeof window.open === 'function') {
+        window.open(url, '_blank', 'noopener,noreferrer');
+        return true;
+      }
+    } catch (_) { /* popup blocked — the button stays offered */ }
+    return false;
+  }
+  /** Icon-only on the card: the CTA row already carries the check-in and the
+   *  pause, and a third word would push both out of the rail. The arrow is the
+   *  shared stroke look; the accessible name says the whole thing. */
+  function _dirsCtaHtml(data) {
+    if (!_dirsTarget(data)) return '';
+    var label = _t('widget.tripRoute.directions', 'Directions');
+    var aria = _t('widget.tripRoute.directionsAria', 'Directions to the next stop, in your maps app');
+    return '<button type="button" class="tr-dirs" data-tr-dirs'
+      + ' aria-label="' + _esc(aria) + '" title="' + _esc(aria) + '">'
+      + '<span class="tr-dirs-ico" aria-hidden="true">'
+      + '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
+      + '<path d="M12 20V5"></path><path d="m6.5 10.5 5.5-5.5 5.5 5.5"></path></svg></span>'
+      + '<span class="tr-dirs-txt">' + _esc(label) + '</span></button>';
   }
 
   function _popupHtml(wp, i, total, stats, state, tags) {
@@ -1650,7 +1710,11 @@
     var barTxt = (doneStops === 0 && clockPct != null) ? barPct + '%' : pctTxt;
     var ticks = _routeTicksHtml(data, stats, state);
     var marks = _timelineMarksHtml(data);
-    var ariaTxt = barTxt + (windowCaption || posText ? ' \u00b7 ' + (windowCaption || posText) : '');
+    // The caption can already carry the share ("5% of the trip window"), and
+    // prefixing it again read "5% · 5% of the trip window · no check-in yet" to
+    // a screen reader. The position line has no figure in it, so that one still
+    // needs the percentage in front.
+    var ariaTxt = windowCaption ? windowCaption : (barTxt + (posText ? ' \u00b7 ' + posText : ''));
     return '<div class="tr-progress" role="group" aria-label="' + _esc(label) + '">'
       + '<div class="tr-progress-head">'
       +   '<span class="tr-progress-lbl">' + _esc(label) + '</span>'
@@ -1917,6 +1981,13 @@
     var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
     var sched = _planSchedule();
     var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    // The same navigation handoff the card's CTA offers, for the surfaces that
+    // have no CTA row of their own.
+    var dirsBtn = '';
+    if (_dirsTarget(data)) {
+      dirsBtn = '<button type="button" class="tr-brief-btn" data-tr-brief-dirs>'
+        + _esc(_t('widget.tripRoute.directions', 'Directions')) + '</button>';
+    }
     var h = '<div class="tr-brief">';
 
     // The route's own figures, in one line: the dialog never opens without
@@ -1980,6 +2051,7 @@
           + '</div>'
           + '<button type="button" class="tr-brief-btn" data-tr-brief-map>'
           + _esc(_t('widget.tripRoute.detail.openMap', 'Open the full map')) + '</button>'
+          + dirsBtn
           + '</section>';
       }
       if (svg) {
@@ -1997,6 +2069,7 @@
           + '</svg></div>'
           + '<button type="button" class="tr-brief-btn" data-tr-brief-map>'
           + _esc(_t('widget.tripRoute.detail.openMap', 'Open the full map')) + '</button>'
+          + dirsBtn
           + '</section>';
       }
     }
@@ -2124,6 +2197,13 @@
         _openTripMapModal(data);
       });
     }
+    var briefDirs = overlay.querySelector('[data-tr-brief-dirs]');
+    if (briefDirs && typeof briefDirs.addEventListener === 'function') {
+      briefDirs.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        _openDirections(data);
+      });
+    }
     var profBtn = overlay.querySelector('[data-tr-brief-profile]');
     if (profBtn && typeof profBtn.addEventListener === 'function') {
       profBtn.addEventListener('click', function (ev) {
@@ -2176,7 +2256,7 @@
     var modeHtml = mode.label
       ? '<div class="tr-stat tr-stat--mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">'
         + '<div class="tr-stat-val tr-stat-mode-val">' + _esc(mode.emoji) + ' ' + _esc(mode.label) + '</div>'
-        + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.mode', 'Directions')) + '</div>'
+        + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.mode', 'Mode')) + '</div>'
         + '</div>'
       : '';
     var startOnlyHtml = '';
@@ -2962,6 +3042,15 @@
         _openTripMapModal(data);
         return;
       }
+      // The navigation handoff (user question 2026-12-04: "does it support
+      // directions?"): the tile now says Mode, and this is the offer that opens
+      // an actual route to the next stop.
+      var dirsBtn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-dirs]') : null;
+      if (dirsBtn) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        _openDirections(data);
+        return;
+      }
       // The other half of the on-trail controls (user request 2026-11-21): the
       // pause toggles through the same store the route pane footer uses.
       var brkBtn = (t && typeof t.closest === 'function') ? t.closest('[data-tr-break-toggle]') : null;
@@ -3070,7 +3159,7 @@
     var modeHtml = mode.label
       ? '<div class="tr-stat tr-stat--mode" title="' + _esc(_t('widget.tripRoute.transportMode', 'Transport mode')) + '">'
         + '<div class="tr-stat-val tr-stat-mode-val">' + _esc(mode.emoji + ' ' + mode.label) + '</div>'
-        + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.mode', 'Directions')) + '</div>'
+        + '<div class="tr-stat-lbl">' + _esc(_t('widget.tripRoute.mode', 'Mode')) + '</div>'
         + '</div>'
       : '';
     var onTrail = _onTrailNow();
