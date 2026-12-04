@@ -2123,9 +2123,26 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
   // — a reload before any pack mounted simply means the pack never filled, which
   // is the honest answer to "no pack was open when the trip was made".
   var _gpAutofillOnCreate = '';
+  // WHICH TRIP AN ARM BELONGS TO (user direction 2026-12-04). The arm is a
+  // request about the trip that was just created; opening an older trip in the
+  // same session used to spend it on that one. `createdAt` is stamped once by
+  // the Create writer, so it survives every later edit; the fingerprint is the
+  // meal store's own fallback shape for a draft that carries no timestamp.
+  var _gpAutofillOnCreateTrip = '';
+  function _gpAutofillTripId() {
+    var d = null;
+    try { d = _readDraft() || {}; } catch (_) { d = {}; }
+    var created = (d && d.createdAt) ? String(d.createdAt) : '';
+    if (created) return 'created:' + created;
+    return 'fp:' + [String((d && d.origin) || ''), String((d && d.destination) || ''),
+      String((d && d.startDate) || '')].join('|');
+  }
   function _gpAutofillTakeOnCreate() {
     var mode = _gpListMode(_gpAutofillOnCreate);
+    var trip = _gpAutofillOnCreateTrip;
     _gpAutofillOnCreate = '';
+    _gpAutofillOnCreateTrip = '';
+    if (!mode || !trip || trip !== _gpAutofillTripId()) return '';
     return mode;
   }
   // A RETIRED KEY IS REMOVED, NOT IGNORED (2026-12-01). `td_gp_staged_strategy`
@@ -7648,7 +7665,22 @@ function mountGearPackWidget(slotEl, props) {
         for (var _autoPk in _autoPackedState) {
           if (Object.prototype.hasOwnProperty.call(_autoPackedState, _autoPk) && _autoPackedState[_autoPk]) _autoTicks++;
         }
-        if (!_autoTicks) _setGearMode(_autoCreateMode);
+        if (!_autoTicks) {
+          // ONCE, AT CREATION (user direction 2026-12-04: "it is ONLY when we
+          // create the trip. not when we resume it! we only apply it once").
+          // The armed mode used to be LEFT as the standing strategy, and that
+          // key is device-wide — so every later mount (a resume, a relayout)
+          // re-derived the recommendation over the trip's own list. The list is
+          // written into the checklist now, through the same write the autofill
+          // press makes (the user's ticks survive), and the pack is handed back
+          // to Manual: the rows stay, nothing re-plans them.
+          var _autoPrev = 'manual';
+          try { _autoPrev = _gearMode(); } catch (_) { _autoPrev = 'manual'; }
+          try { _gpWriteStrategyList(_autoCreateMode, _autoPrev); } catch (_) { /* the rows stay as they were */ }
+          if (_autoPrev !== 'manual') {
+            try { _setGearMode('manual', { keepTicks: true }); } catch (_) {}
+          }
+        }
       }
     } catch (_) { /* the pack renders from whatever mode is already stored */ }
     var currentStrategy = 'recommended';
@@ -10060,6 +10092,7 @@ function mountGearPackWidget(slotEl, props) {
           // A list an earlier creation armed is disarmed with it: the control
           // governs every later spend, not just future creations.
           _gpAutofillOnCreate = '';
+          _gpAutofillOnCreateTrip = '';
         } else if (afSegVal === 'recommended' || afSegVal === 'ultralight') {
           _gpSetAutofillPref('mode', afSegVal);
           afSegPrefs = _gpSetAutofillPref('auto', true);
@@ -14908,10 +14941,12 @@ function mountGearPackWidget(slotEl, props) {
         var _autoChosen = _autoPrefs.mode || 'recommended';
         if (_autoPrefs.auto) {
           _gpAutofillOnCreate = _autoChosen;
+          _gpAutofillOnCreateTrip = _gpAutofillTripId();
         } else {
           // OFF means this trip comes up empty — including the one-shot a
           // previous, differently-configured creation left armed.
           _gpAutofillOnCreate = '';
+          _gpAutofillOnCreateTrip = '';
           try { _setGearMode('manual'); } catch (_) {}
           // The list the switch names is RECORDED, not staged: the menu applies
           // on its own press now, and `prefs.mode` is what the switch reads.

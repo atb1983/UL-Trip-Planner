@@ -1210,6 +1210,33 @@
     return SIM_TRIP_KEY;
   }
 
+  // THE CREATE-TIME FILL HAPPENS ONCE. `createdAt` is stamped once by the
+  // designer's Create writer, so it identifies the trip across every later
+  // edit; the meal store's trip key is the fallback for a draft without it.
+  var AUTOFILL_APPLIED_KEY = 'td_hnp_autofill_applied';
+  function _autofillAppliedId() {
+    try {
+      var d = _draft() || {};
+      var created = String(d.createdAt || '').trim();
+      if (created) return 'created:' + created;
+    } catch (_) { /* fall through to the store key */ }
+    try { return 'trip:' + String(_tripKey() || ''); } catch (_) { return ''; }
+  }
+  function _readAutofillApplied() {
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem(AUTOFILL_APPLIED_KEY) : null;
+      return raw ? String(raw) : '';
+    } catch (_) { return ''; }
+  }
+  function _markAutofillApplied(id) {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage && id) {
+        window.localStorage.setItem(AUTOFILL_APPLIED_KEY, id);
+      }
+    } catch (_) { /* storage unavailable — the fill simply runs again */ }
+  }
+
   function _tripKey() {
     var M = _meals();
     // THE SURFACE DECIDES FIRST. `surfaceTripKey` is the store's rule for "which
@@ -12936,6 +12963,13 @@ function _packOpenHtml() {
         } catch (_) { /* seam threw → treat as enabled */ }
         // Respect the "Apply autofill when creating the trip" toggle.
         if (!_autoFillOnCreate) return 0;
+        // ONCE PER CREATED TRIP (user direction 2026-12-04: "it is ONLY when we
+        // create the trip. not when we resume it! we only apply it once"). The
+        // designer calls this after a save that is not an edit, so resuming a
+        // trip through the designer re-ran the fill over picks the user had
+        // already made. The trip's own identity is recorded on the first run.
+        var _fillId = _autofillAppliedId();
+        if (_fillId && _readAutofillApplied() === _fillId) return 0;
         var M = _meals();
         var P = _planner();
         if (!M || !P || typeof P.deriveMealPlan !== 'function') return 0;
@@ -12977,7 +13011,11 @@ function _packOpenHtml() {
           if (!plan) return 0;
           plan = _withOwnMeals(plan, lib);
         } catch (_) { return 0; }
-        return _autoFill(plan, key);
+        var _added = _autoFill(plan, key);
+        // Marked even when nothing could be added: the fill RAN for this trip at
+        // creation, and a later save must not try again over the user's picks.
+        if (_fillId) _markAutofillApplied(_fillId);
+        return _added;
       } catch (_) { return 0; }
     };
   }
