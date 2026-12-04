@@ -1899,10 +1899,16 @@ function _wireStateSync() {
   if (_wrStateSyncWired) return;
   if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
   _wrStateSyncWired = true;
-  window.addEventListener('at:confirm-state-changed', function () {
+  var repaint = function () {
     if (!_wrLiveSlot) return;
     try { mountNearbyTrailsWidget(_wrLiveSlot, _wrLiveProps || {}); } catch (_) { /* a repaint never breaks the card */ }
-  });
+  };
+  window.addEventListener('at:confirm-state-changed', repaint);
+  // A LOGGED DRINK IS A CHANGE (user report 2026-12-04: the water tile "is not
+  // updated after I logged water"). The hydration surfaces announce every
+  // intake, and this card's water caption counts the timeline's remaining
+  // drink breaks — so the same in-tab signal repaints it.
+  window.addEventListener('td:hnp-consumption-changed', repaint);
 }
 
 function refreshNearbyTrailsWidget(slotEl, data) {

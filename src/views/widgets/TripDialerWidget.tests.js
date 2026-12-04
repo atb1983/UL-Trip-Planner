@@ -2703,6 +2703,35 @@ async function runTests() {
     const waterLive = slot.querySelector('[data-bind="tp-water"]');
     t.assert(waterLive && waterLive.textContent === '0.5L',
       'the water cell states what the intake log holds (got ' + (waterLive && waterLive.textContent) + ')');
+    // A LOGGED DRINK REPAINTS THE CELL (user report 2026-12-04: "0.8/1.2L but
+    // this is not updated after I logged water"). The cell reads the intake log
+    // at mount, and logging water announces `td:hnp-consumption-changed` — which
+    // this card did not listen to, so the ratio kept the previous drink.
+    const log = [{ kind: 'water', amountMl: 800 }];
+    const sbLog = buildSandbox({ overrides: { i18nDict: i18n } });
+    sbLog.sandbox.window.isMissionLocked = true;
+    sbLog.sandbox.window.JournalService = {
+      readIntake: function () { return log.slice(); },
+    };
+    sbLog.sandbox.window.HydrationScenarioCalculator = {
+      tripDraftScenario: function () { return {}; },
+      calculate: function () { return { totalWater: 1.2 }; },
+    };
+    vm.runInContext(stripEsm(mjsSrc), sbLog.sandbox);
+    const slotLog = buildMockSlot('slot-trip-dialer-at');
+    sbLog.sandbox.window.mountTripDialerWidget(slotLog, {
+      draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2,
+    });
+    const before = slotLog.querySelector('[data-bind="tp-water"]');
+    t.assert(before && before.textContent === '0.8/1.2L',
+      'the water cell states what the log holds (got ' + (before && before.textContent) + ')');
+    log.push({ kind: 'water', amountMl: 200 });
+    sbLog.sandbox.window.dispatchEvent({ type: 'td:hnp-consumption-changed' });
+    const after = slotLog.querySelector('[data-bind="tp-water"]');
+    t.assert(after && after.textContent === '1/1.2L',
+      'a logged drink repaints the ratio instead of keeping the old one (got '
+        + (after && after.textContent) + ')');
+
     // THE WEATHER CELL IS A DOOR TOO (user request 2026-11-21): the same
     // affordance as water in the same row, opening the Forecast surface.
     const sunBtn = slot.querySelector('#tp-metric-sun');
