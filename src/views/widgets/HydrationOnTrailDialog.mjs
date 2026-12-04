@@ -750,6 +750,26 @@
       + '<path d="M16.4 16.2h1.8c.9 0 1.6.7 1.6 1.6v1.2c0 1.2-1 2.2-2.2 2.2s-2.2-1-2.2-2.2v-2c0-.5.4-.8 1-.8z"></path></svg>';
   }
 
+  /** The parts door's mark: TAKING PART OF IT, not adding it (user report
+   *  2026-12-04: the `+` "looks like we are adding something but we are
+   *  consuming it"). The shell's stroke fork-and-knife for a meal, and a glass
+   *  with its own level line for a bottle, so the door agrees with its label
+   *  ("Log part of …") instead of arguing with it. */
+  function _partIconHtml(isWater) {
+    if (isWater) {
+      return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+        + '<path d="M6.6 3.5h10.8l-1.4 15.6a2 2 0 0 1-2 1.9H10a2 2 0 0 1-2-1.9L6.6 3.5z"></path>'
+        + '<path d="M7.2 11.6h9.6"></path></svg>';
+    }
+    try {
+      var U = (typeof window !== 'undefined') ? window.UL_ICONS : null;
+      if (U && U.svgMeal) return String(U.svgMeal);
+    } catch (_) { /* inline fallback */ }
+    return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M4 3v6a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2V3"></path><path d="M7 3v18"></path>'
+      + '<path d="M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3z"></path><path d="M21 15v7"></path></svg>';
+  }
+
   /** The consume mark: the shell's STROKE tick, not the ✓ character (user
    *  report 2026-12-04: the tick was text inside a row of stroke glyphs). */
   function _checkIconHtml() {
@@ -870,7 +890,7 @@
               .replace('{name}', it.name)) + '"'
             + ' title="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
               .replace('{name}', it.name)) + '">'
-            + '<span aria-hidden="true">+</span></button>'
+            + '<span class="htot-part-ico" aria-hidden="true">' + _partIconHtml(isWater) + '</span></button>'
           : '')
       + '</div>';
       if (partOpen && isWater) {
@@ -1168,7 +1188,8 @@
       + '.htot-cook-ico{display:inline-flex;align-items:center}'
       + '.htot-cook .ul-ico-svg{width:18px;height:18px}'
       + '.htot-cook:hover{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.55)}'
-      + '.htot-part{border:1px solid rgba(56,189,248,.32);background:rgba(56,189,248,.08);color:#7dd3fc;font:900 20px/1 Inter,system-ui,sans-serif}'
+      + '.htot-part{border:1px solid rgba(56,189,248,.32);background:rgba(56,189,248,.08);color:#7dd3fc}'
+      + '.htot-part-ico{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;font-size:18px}'
       + '.htot-part:hover,.htot-part[aria-expanded="true"]{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.6);color:#bae6fd}'
       + '.htot-partrow{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 2px 10px}'
       + '.htot-part-chip{flex:1 1 auto;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.07);color:#bae6fd;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'

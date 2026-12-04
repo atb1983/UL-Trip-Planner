@@ -249,6 +249,28 @@ test('a water row states what it has against what it holds, and offers its parts
     'and it offers the quarter and the half of the row');
 });
 
+test('the parts door says CONSUME, not add', () => {
+  // User report 2026-12-04: the `+` "looks like we are adding something but we
+  // are consuming it". The door wears a stroke glyph — a glass with its level
+  // for a bottle, the shell's fork and knife for a meal — and never the plus.
+  const doorOf = (html) => {
+    const start = html.indexOf('data-htot-part=');
+    return start < 0 ? '' : html.slice(start, html.indexOf('</button>', start));
+  };
+  const waterDoor = doorOf(onTrailBodyHtml([{ name: 'Water Carry 0.4L', category: 'water' }], {}));
+  assert.ok(/htot-part-ico/.test(waterDoor) && /<svg class="ul-ico-svg"/.test(waterDoor),
+    'the bottle\u2019s door draws a stroke glyph (got ' + waterDoor + ')');
+  assert.ok(waterDoor.indexOf('>+<') === -1, 'and no plus sign stands in for it');
+
+  const foodDoor = doorOf(onTrailBodyHtml(
+    [{ name: 'Granola bar & dried fruit', category: 'food', qty: 2 }], {}));
+  assert.ok(/htot-part-ico/.test(foodDoor) && /<svg class="ul-ico-svg"/.test(foodDoor),
+    'the meal\u2019s door draws a stroke glyph (got ' + foodDoor + ')');
+  assert.ok(foodDoor.indexOf('>+<') === -1, 'and no plus sign stands in for it');
+  assert.ok(foodDoor !== waterDoor,
+    'a bottle and a bar do not wear the same mark (drinking is not eating)');
+});
+
 test('the parts are fractions of the row, never the whole row', () => {
   assert.deepEqual(onTrailPartAmounts(0.4), [100, 200]);
   assert.deepEqual(onTrailPartAmounts(1), [250, 500]);
