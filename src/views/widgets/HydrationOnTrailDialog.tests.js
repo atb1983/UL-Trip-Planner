@@ -195,6 +195,27 @@ test('the dialog states the log against the plan in words', () => {
   assert.ok(html.indexOf('>0 / 1<') !== -1, 'and each group states its own done count');
 });
 
+test('a day with no water row states the plan carry, never a measured zero', () => {
+  // User report 2026-12-04: "why does it say 0L left? when we have 1.2L packed?"
+  // The rows are how this dialog knows a day's water, and a surface where the
+  // planner refuses a plan has none — the block then printed "0 L left" beside
+  // a pack holding 1,2 L. The plan's own carry answers instead, and a block with
+  // nothing to state is not drawn at all.
+  const mealOnly = [{ name: 'Trail mix', category: 'meals', isMeal: true }];
+  const carried = onTrailSupply(mealOnly, {}, {}, [], 1.2);
+  assert.equal(carried.totalL, 1.2, 'the plan carry is the supply');
+  assert.equal(carried.leftL, 1.2, 'and all of it is still in the pack');
+  const fromRows = onTrailSupply(ITEMS, {}, {}, [], 9.9);
+  assert.equal(fromRows.totalL, 1.2, 'rows that state water win over the carry');
+  const html = onTrailBodyHtml(mealOnly, {}, { supply: carried });
+  assert.equal(html.indexOf('0 L left'), -1, 'no zero the dialog did not measure');
+  assert.ok(/class="htot-supply-val">1\.2 L left/.test(html), 'the pack figure is stated');
+  assert.ok(/data-htot-supply="1"/.test(html), 'with its block');
+  const none = onTrailSupply([], {}, {}, [], 0);
+  assert.equal(onTrailSupplyHtml(none, '', 0, 0), '',
+    'a block with nothing to state is not drawn');
+});
+
 test('a water row states what it has against what it holds, and offers its parts', () => {
   const row = { name: 'Water Carry 0.4L', category: 'water' };
   const html = onTrailBodyHtml([row], {}, { progress: { 'Water Carry 0.4L': 0.2 }, openPart: 'Water Carry 0.4L' });

@@ -12923,6 +12923,36 @@ function _packOpenHtml() {
     HydrationAndNutritionTrackerPanel.packAdjustedRows = function packAdjustedRows() {
       try { return _adjustedDerivedRows(); } catch (_) { return null; }
     };
+    // The plan's water CARRY in litres — the figure the water rows and the pack
+    // are built from, stated even on a surface that cannot derive the rows
+    // themselves. The on-trail dialog asks it for the day's supply, so a surface
+    // where this panel refuses a plan states the pack's litres instead of a
+    // "0 L left" nobody measured (user report 2026-12-04: "why does it say 0L
+    // left? when we have 1.2L packed?").
+    HydrationAndNutritionTrackerPanel.planWaterCarryL = function planWaterCarryL() {
+      try {
+        var rows = _adjustedDerivedRows() || [];
+        var sum = 0;
+        for (var i = 0; i < rows.length; i++) {
+          var row = rows[i];
+          if (!row || !row.name) continue;
+          if (_consumeCategoryOf({ name: String(row.name), isMeal: !!row.isMeal }) !== 'water') continue;
+          sum += _itemWaterLiters(row.name);
+        }
+        if (sum > 0) return Math.round(sum * 100) / 100;
+      } catch (_) { /* fall through to the plan's own figure */ }
+      try {
+        var calc = _scenarioBridge();
+        if (!calc) return null;
+        // `tripPlanResult` is the shared precedence (frozen plan, else the
+        // engine on the trip draft): one reader, never a second calculation.
+        var plan = (typeof calc.tripPlanResult === 'function') ? calc.tripPlanResult() : null;
+        if (!plan && typeof calc.frozenTripResult === 'function') plan = calc.frozenTripResult();
+        var carry = Number(plan && plan.waterCarryL);
+        if (isFinite(carry) && carry > 0) return Math.round(carry * 100) / 100;
+      } catch (_) { /* no plan → no figure */ }
+      return null;
+    };
     HydrationAndNutritionTrackerPanel.packWaterL = function packWaterL() {
       try {
         var stepped = Number(_packAdjust.water);
