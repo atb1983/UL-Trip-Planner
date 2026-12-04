@@ -2609,6 +2609,11 @@
     '}',
     '.gconfirm-title { margin: 0 0 10px 0; text-align: center; font-size: 18px; font-weight: 800; letter-spacing: 0.2px; color: #fff; }',
     '.gconfirm-message { margin: 0 0 18px 0; text-align: center; font-size: 13px; line-height: 1.55; color: #cdd6f4; }',
+    // AN EMPTY MESSAGE IS NO MESSAGE: a dialog that carries its content in a
+    // nested body (the on-trail hydration card) passed no copy, and the empty
+    // paragraph still took its 18px of margin — height for a line that says
+    // nothing (user request 2026-12-04: "reduce height").
+    '.gconfirm-message:empty { display: none; }',
     // Highlighted phrases inside an opt-in rich message (messageHtml) pick up
     // the dialog's theme color — e.g. "Gear Closet" in the remove confirm.
     '.gconfirm-message strong { color: var(--gconfirm-type, #fbbf24); font-weight: 800; }',

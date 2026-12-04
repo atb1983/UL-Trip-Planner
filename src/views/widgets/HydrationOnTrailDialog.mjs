@@ -409,6 +409,40 @@
    * appears only when there is a refill to take back.
    */
   /**
+   * The millilitre row a bottle's parts door opens.
+   *
+   * ONE builder, because the water card folds its single bottle in: the row that
+   * used to sit in the list below the card opens the same chooser, and a second
+   * copy of these inputs would drift from this one.
+   */
+  function _mlPartsRowHtml(name, owedL) {
+    var nm = String(name || '');
+    return '<div class="htot-partrow" data-htot-ml-row="' + _esc(nm) + '">'
+      + '<input type="number" inputmode="decimal" min="0" step="50"'
+      + ' class="htot-ml-input" data-htot-ml-input="' + _esc(nm) + '"'
+      + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlAria', 'How many millilitres of {name} you drank')
+        .replace('{name}', nm)) + '"'
+      + ' placeholder="ml">'
+      + (function () {
+        // The quarter and the half sit beside the free field: a fast press for
+        // the usual drink, the field for the drink that is not.
+        var out = '';
+        var quick = onTrailPartAmounts(owedL);
+        for (var q = 0; q < quick.length; q++) {
+          out += '<button type="button" class="htot-ml-chip"'
+            + ' data-htot-part-log="' + _esc(nm) + '"'
+            + ' data-htot-ml="' + quick[q] + '"'
+            + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlChipAria', 'Log {n} L of {name}')
+              .replace('{n}', _fmt(quick[q] / 1000)).replace('{name}', nm)) + '">'
+            + _esc(_fmt(quick[q] / 1000) + ' L') + '</button>';
+        }
+        return out;
+      })()
+      + '<button type="button" class="htot-ml-go" data-htot-ml-go="' + _esc(nm) + '">'
+      + _esc(_t('widget.hydration.onTrailMlGo', 'Log')) + '</button></div>';
+  }
+
+  /**
    * THE DAY'S WATER, IN ONE CARD (user request 2026-12-03: "redo completely
    * the layout … duplicated info … as simple as possible while being very
    * visual"). It used to be three surfaces: a plan bar over the list, a four
@@ -420,15 +454,16 @@
    * litre. Water is drunk in millilitres from here, so the water carry rows
    * no longer repeat the bottle in the list.
    */
-  function onTrailSupplyHtml(supply, rowsHtml, waterTotalL, waterLoggedL) {
-    if (!supply && !rowsHtml) return '';
+  function onTrailSupplyHtml(supply, waterRows, waterTotalL, waterLoggedL, rowCtx) {
+    var rowList = Array.isArray(waterRows) ? waterRows : [];
+    if (!supply && !rowList.length) return '';
     if (!supply) supply = {};
     var head = _t('widget.hydration.onTrailSupplyHead', 'Water supply');
     var totalL = Math.max(0, Number(supply.totalL) || 0);
     // Nothing carried and no row to state it: there is no water to report, so
     // there is no block. "0 L left" here was a zero nobody measured (user report
     // 2026-12-04: "why does it say 0L left? when we have 1.2L packed?").
-    if (!(totalL > 0) && !rowsHtml) return '';
+    if (!(totalL > 0) && !rowList.length) return '';
     var leftL = Math.max(0, Number(supply.leftL) || 0);
     var refillL = Math.max(0, Number(supply.refillL) || 0);
     var usedL = Math.max(0, Number(supply.usedL) || 0);
@@ -454,17 +489,79 @@
       ? _fmt(rowsLoggedL) + ' / ' + _fmt(rowsTotalL) + ' L'
       : _t('widget.hydration.onTrailLeft', '{left} L left').replace('{left}', _fmt(leftL));
     // What changed, in the order it happened: carried, refilled, drunk. The
-    // amount LEFT is the headline value, never repeated in this line.
-    var line = totalL > 0
+    // amount LEFT is the headline value, never repeated in this line — and a day
+    // where NOTHING was found or drunk states no line at all: "4.3 L in pack ·
+    // 0 L found · 0 L drunk" was the card saying three numbers, two of them zeros,
+    // over a bar that already stated the fraction (user request 2026-12-04:
+    // "remove duplicated data … reduce height").
+    var line = (totalL > 0 && (refillL > 0 || usedL > 0))
       ? _t('widget.hydration.onTrailSupplyLeftLine', '{left} L left · {refill} L found · {used} L drunk')
         .replace('{left}', _fmt(leftL))
         .replace('{refill}', _fmt(refillL))
         .replace('{used}', _fmt(usedL))
       : '';
+    // ONE BOTTLE, ONE COMPONENT (user request 2026-12-04: "could be combine into
+    // 1 condensed component"). With a single water row — the plan's own carry —
+    // the row's tick becomes this card's head control and its millilitres door
+    // sits beside the found/drunk presses, so no second list repeats the bottle
+    // that the litres above already describe. Two or more rows keep the list:
+    // each bottle has its own amount and its own tick.
+    var single = (rowList.length === 1) ? rowList[0] : null;
+    var ctx = (rowCtx && typeof rowCtx === 'object') ? rowCtx : {};
+    var singleName = single ? String(single.name || '') : '';
+    var singleDone = singleName
+      ? _rowDone(single, ctx.day || {}, ctx.progress || {}, ctx.unitsMap || {}, ctx.gramsMap || {})
+      : false;
+    var singleOwedL = singleName ? onTrailLitres(singleName) : 0;
+    var partOpen = !!(singleName && ctx.partsOn && !singleDone
+      && ctx.openPart && String(ctx.openPart) === singleName);
+    var checkAria = singleName
+      ? ((singleDone
+        ? _t('widget.hydration.onTrailUndoAria', 'Take back {name}')
+        : _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')).replace('{name}', singleName))
+      : '';
+    var checkBtn = singleName
+      ? '<button type="button" class="htot-supply-check' + (singleDone ? ' is-on' : '') + '"'
+        + ' data-htot-log="' + _esc(singleName) + '"'
+        + ' aria-pressed="' + (singleDone ? 'true' : 'false') + '"'
+        + ' title="' + _esc(checkAria) + '"'
+        + ' aria-label="' + _esc((singleDone ? '\u2713 ' : '') + checkAria) + '">'
+        + '<span class="htot-tick" aria-hidden="true">' + (singleDone ? _checkIconHtml() : '') + '</span>'
+        + '</button>'
+      : '';
+    // A BOTTLE DRUNK PAST ITS CARRY IS A FACT, not an error (user request
+    // 2026-12-03: "a second bottle from a fountain is what a day does"). The
+    // day's totals cap a row at its own litres, so the card reads the bottle's
+    // own drunk figure when there is one bottle to read — the same figure the
+    // row used to state, in the same over accent.
+    if (singleName) {
+      var singleDrunkL = Math.max(0, Number((ctx.progress || {})[singleName]) || 0);
+      if (singleDrunkL > 0 && rowsTotalL > 0) {
+        rowsLoggedL = singleDrunkL;
+        pct = clampPct(rowsLoggedL / rowsTotalL);
+        leftTxt = _fmt(rowsLoggedL) + ' / ' + _fmt(rowsTotalL) + ' L';
+      }
+    }
+    var partBtn = (singleName && ctx.partsOn && !singleDone)
+      ? '<button type="button" class="htot-supply-btn htot-supply-btn--part"'
+        + ' data-htot-part="' + _esc(singleName) + '"'
+        + ' aria-expanded="' + (partOpen ? 'true' : 'false') + '"'
+        + ' aria-label="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
+          .replace('{name}', singleName)) + '"'
+        + ' title="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
+          .replace('{name}', singleName)) + '">'
+        + '<span class="htot-part-ico" aria-hidden="true">' + _partIconHtml() + '</span>'
+        + '</button>'
+      : '';
     var h = '<div class="htot-supply" data-htot-supply="1">'
       + '<div class="htot-supply-top">'
         + '<span class="htot-supply-head"><span aria-hidden="true">💧</span> ' + _esc(head) + '</span>'
-        + '<span class="htot-supply-val">' + _esc(leftTxt) + '</span>'
+        // Past the plan is a FACT, not an error — the figure is never capped
+        // back, and it wears the same over accent the row used to (user request
+        // 2026-12-03).
+        + '<span class="htot-supply-val' + (rowsTotalL > 0 && rowsLoggedL > rowsTotalL ? ' htot-supply-val--over' : '') + '">'
+          + _esc(leftTxt) + '</span>'
+        + checkBtn
       + '</div>'
       // The bar says the same figure in words: a bare "0.4 / 1.2 L" is not a
       // sentence a screen reader can finish.
@@ -486,24 +583,30 @@
       // The found/drunk presses belong to a day that carries a pack: a day with
       // no water plan has nothing to refill or spend. ONE press each (user
       // request 2026-12-03: "as simple as possible").
-      + ((totalL > 0)
-        ? ('<div class="htot-supply-acts" role="group" aria-label="' + _esc(head) + '">'
-          + '<button type="button" class="htot-supply-btn htot-supply-btn--in"'
-            + ' data-htot-refill="500"'
-            + ' aria-label="' + _esc(_t('widget.hydration.onTrailRefillAria', 'Found water \u2014 refill {n} L')
-              .replace('{n}', _fmt(0.5))) + '">'
-            + '<span aria-hidden="true">+</span>'
-            + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailFound', 'Found 0.5 L'))
-            + '</span></button>'
-          + '<button type="button" class="htot-supply-btn htot-supply-btn--out"'
-            + ' data-htot-use="500"'
-            + ' aria-label="' + _esc(_t('widget.hydration.onTrailUseAria', 'Log {n} L of water used')
-              .replace('{n}', _fmt(0.5))) + '">'
-            + '<span aria-hidden="true">\u2212</span>'
-            + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailDrank', 'Drank 0.5 L'))
-            + '</span></button>'
+      + (((totalL > 0) || partBtn)
+        ? ('<div class="htot-supply-acts' + (partBtn ? ' htot-supply-acts--part' : '') + '" role="group" aria-label="' + _esc(head) + '">'
+          + (totalL > 0
+            ? ('<button type="button" class="htot-supply-btn htot-supply-btn--in"'
+              + ' data-htot-refill="500"'
+              + ' aria-label="' + _esc(_t('widget.hydration.onTrailRefillAria', 'Found water \u2014 refill {n} L')
+                .replace('{n}', _fmt(0.5))) + '">'
+              + '<span aria-hidden="true">+</span>'
+              + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailFound', 'Found 0.5 L'))
+              + '</span></button>'
+            + '<button type="button" class="htot-supply-btn htot-supply-btn--out"'
+              + ' data-htot-use="500"'
+              + ' aria-label="' + _esc(_t('widget.hydration.onTrailUseAria', 'Log {n} L of water used')
+                .replace('{n}', _fmt(0.5))) + '">'
+              + '<span aria-hidden="true">\u2212</span>'
+              + '<span class="htot-supply-btn-txt">' + _esc(_t('widget.hydration.onTrailDrank', 'Drank 0.5 L'))
+              + '</span></button>')
+            : '')
+          + partBtn
           + '</div>')
         : '')
+    // The millilitres door, opened in place under the presses (only when a part
+    // of the bottle is what the walker drank).
+    if (partOpen) h += _mlPartsRowHtml(singleName, singleOwedL);
     h += '</div>';
     // NO UNDO ROW UNDER THE WATER CARD (user request 2026-12-04: "remove [the
     // two undo buttons]"). `undoOnTrailRefill` / `undoOnTrailUse` still own the
@@ -511,8 +614,8 @@
     // states the water and no longer carries a second pair of controls.
     // THE WATER ROWS LIVE IN THIS CARD: a bottle is not a second list beside
     // the card that already states its litres (user request 2026-12-03).
-    if (rowsHtml) {
-      h += '<div class="htot-water-rows">' + rowsHtml + '</div>';
+    if (rowList.length > 1) {
+      h += '<div class="htot-water-rows">' + _rowsHtml(rowList, ctx) + '</div>';
     }
     return h + '</div>';
   }
@@ -1000,34 +1103,9 @@
             + '<span class="htot-part-ico" aria-hidden="true">' + _partIconHtml() + '</span></button>'
           : '')
       + '</div>';
-      if (partOpen && isWater) {
-        // A BOTTLE IS TAKEN IN MILLILITRES, not in halves (user request
-        // 2026-12-03: 400 ml out of a litre is neither its quarter nor half).
-        h += '<div class="htot-partrow" data-htot-ml-row="' + _esc(it.name) + '">'
-          + '<input type="number" inputmode="decimal" min="0" step="50"'
-          + ' class="htot-ml-input" data-htot-ml-input="' + _esc(it.name) + '"'
-          + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlAria', 'How many millilitres of {name} you drank')
-            .replace('{name}', it.name)) + '"'
-          + ' placeholder="ml">'
-          + (function () {
-            // The quarter and the half sit beside the free field: a fast press
-            // for the usual drink, the field for the drink that is not.
-            var out = '';
-            var quick = onTrailPartAmounts(owedL);
-            for (var q = 0; q < quick.length; q++) {
-              out += '<button type="button" class="htot-ml-chip"'
-                + ' data-htot-part-log="' + _esc(it.name) + '"'
-                + ' data-htot-ml="' + quick[q] + '"'
-                + ' aria-label="' + _esc(_t('widget.hydration.onTrailMlChipAria', 'Log {n} L of {name}')
-                  .replace('{n}', _fmt(quick[q] / 1000)).replace('{name}', it.name)) + '">'
-                + _esc(_fmt(quick[q] / 1000) + ' L') + '</button>';
-            }
-            return out;
-          })()
-          + '<button type="button" class="htot-ml-go"'
-          + ' data-htot-ml-go="' + _esc(it.name) + '">'
-          + _esc(_t('widget.hydration.onTrailMlGo', 'Log')) + '</button></div>';
-      }
+      // A BOTTLE IS TAKEN IN MILLILITRES, not in halves (user request
+      // 2026-12-03: 400 ml out of a litre is neither its quarter nor half).
+      if (partOpen && isWater) h += _mlPartsRowHtml(it.name, owedL);
       if (partOpen && gramsTotal > 0) {
         // A WEIGHED PORTION IS TAKEN IN GRAMS: half the pouch, or the grams
         // actually eaten, in the same row shape the bottle's millilitres use.
@@ -1130,7 +1208,6 @@
     // The water card's rows are the plan's water rows — the SAME rows the list
     // would render, so a bottle keeps its tick, its millilitre field and its
     // parts, in the card that owns the water.
-    var waterRowsHtml = '';
     for (var g0 = 0; g0 < _GROUP_ORDER.length; g0++) {
       var k0 = _GROUP_ORDER[g0];
       if (k0 === 'water') continue;
@@ -1175,15 +1252,14 @@
 
     // THE DAY'S WATER: one card, first, because it is what runs out first.
     // It carries the water ROWS too, so the plan states one water surface.
-    if (waterRows.length) {
-      waterRowsHtml = _rowsHtml(waterRows, {
-        day: day, progress: progress, unitsMap: unitsMap, gramsMap: gramsMap,
-        partsOn: partsOn, openPart: openPart
-      });
-    }
     if (waterRows.length || (options.supply && typeof options.supply === 'object')) {
-      h += onTrailSupplyHtml(options.supply, waterRowsHtml,
-        totals.waterTotalL, totals.waterLoggedL);
+      // The ROWS travel, not pre-rendered HTML: with one bottle the card folds
+      // its tick and its millilitres door in (see `onTrailSupplyHtml`), and only
+      // a second row needs a list of its own.
+      h += onTrailSupplyHtml(options.supply, waterRows,
+        totals.waterTotalL, totals.waterLoggedL,
+        { day: day, progress: progress, unitsMap: unitsMap, gramsMap: gramsMap,
+          partsOn: partsOn, openPart: openPart });
     }
 
     // The whole trip, under the day being logged: a multi-day plan states its
@@ -1289,11 +1365,20 @@
       + '.htot-supply-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}'
       + '.htot-supply-head{display:flex;align-items:center;gap:6px;color:#7dd3fc;font:850 11.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase}'
       + '.htot-supply-val{color:#e0f2fe;font:900 17px/1.1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '.htot-supply-val--over{color:#fbbf24}'
       + '.htot-supply-sub{color:rgba(224,242,254,.72);font:700 10.5px/1.35 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}'
       + '.htot-track{height:9px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}'
       + '.htot-fill{display:block;height:100%;width:var(--htot-pct,0%);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#60a5fa);transition:width .25s ease}'
       + '.htot-fill--trip{background:linear-gradient(90deg,#fbbf24,#f97316)}'
       + '.htot-supply-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}'
+      // ONE BOTTLE, ONE COMPONENT (user request 2026-12-04): the row's tick rides
+      // the card's head and its parts door sits beside the found/drunk presses,
+      // so a single bottle is not stated twice on one screen.
+      + '.htot-supply-check{display:inline-flex;align-items:center;justify-content:center;align-self:center;width:40px;height:40px;min-height:40px;margin:-6px -4px -6px 0;padding:0;border-radius:12px;border:1px solid rgba(125,211,252,.32);background:rgba(255,255,255,.05);color:#bae6fd;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
+      + '.htot-supply-check.is-on{border-color:rgba(52,211,153,.6);background:rgba(52,211,153,.2);color:#a7f3d0}'
+      + '.htot-supply-check:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}'
+      + '.htot-supply-acts--part{grid-template-columns:1fr 1fr auto}'
+      + '.htot-supply-btn--part{width:52px;padding:0;border-color:rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#e2e8f0}'
       + '.htot-supply-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:52px;padding:0 10px;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#e2e8f0;font:850 12.5px/1.1 Inter,system-ui,sans-serif;cursor:pointer;transition:background .15s ease,border-color .15s ease}'
       + '.htot-supply-btn--in{border-color:rgba(52,211,153,.5);background:rgba(52,211,153,.16);color:#a7f3d0}'
       + '.htot-supply-btn--in:hover{background:rgba(52,211,153,.26);border-color:rgba(52,211,153,.75)}'
