@@ -935,7 +935,8 @@ const tester = new SimpleTester();
     sandbox.atBuildTripChecks = function () {
       return [
         { key: 'k.weather', fb: 'Weather warnings to review', done: false },
-        { key: 'k.gear', fb: 'Gear pack confirmed', done: true }
+        { key: 'k.gear', fb: 'Gear pack confirmed', done: true },
+        { key: 'k.meals', fb: 'Meals to confirm \u00b7 {n} servings planned', done: false, vars: { n: 3 } }
       ];
     };
     const slot = createMockElement('div');
@@ -969,6 +970,14 @@ const tester = new SimpleTester();
       'a pending check is named (the card\u2019s Next row says only the first)');
     t.assert(html.indexOf('class="tr-brief-check-dot"') !== -1,
       'with the pending marker the checklist itself uses');
+    t.assert(html.indexOf('Meals to confirm \u00b7 3 servings planned') !== -1,
+      'and a check\u2019s own variables are interpolated, never printed as a raw {n} (got '
+        + (html.match(/Meals[^<]*/) || ['nope'])[0] + ')');
+    t.assert(html.indexOf('{n}') === -1, 'no unresolved placeholder reaches the dialog');
+    t.assert(/\.tr-plan-row--btn\{[^}]*font-size:9\.5px/.test(widgetSrc),
+      'the plan buttons keep the ROW typography (they are rows, not headings)');
+    t.assert(!/\.tr-plan-row--btn\{[^}]*font:inherit/.test(widgetSrc),
+      'a `font: inherit` here reset the 9.5px row size to the card\u2019s inherited size');
     t.assert(html.indexOf('class="tr-brief-line"') !== -1,
       'the route shape is drawn from the shared projection');
     t.assert(html.indexOf('Turn left at the gate') !== -1,
@@ -980,6 +989,58 @@ const tester = new SimpleTester();
       'a saved place states how far it sits from the line');
     t.assert(html.indexOf('Trailhead') !== -1 && html.indexOf('Summit Cabin') !== -1,
       'every stop is listed by name');
+  });
+
+  // TWO STOPS AT ONE POINT ARE NOT A LINE (user report with a screenshot of the
+  // briefing dialog: the "Route shape" sketch drew a flat `M91 16 L91 16` for a
+  // round trip whose start and return share a coordinate). The dialog says there
+  // is no line to draw and keeps the map door.
+  await tester.group('2a4. A route with no extent says so instead of drawing a dot', (t) => {
+    const g = checkinGlobals(null);
+    const modals = [];
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins,
+      globalShowSharedModal: function (opts) { modals.push(opts); return null; },
+      UL_ICONS: {},
+      RouteUiHelpers: {
+        projectRouteSvg: function () {
+          return { pathD: 'M91.00 16.00 L91.00 16.00', start: { x: 91, y: 16 }, end: { x: 91, y: 16 }, dots: [], empty: false };
+        },
+        computeRouteStats: function () {
+          return { dist: 0, ascent: 0, descent: 0, duration: 0, legs: [0, 0] };
+        }
+      }
+    });
+    sandbox.atComposePreStartBriefing = function () {
+      return { beforeStart: true, durationLabel: '2h', nextLabel: 'Weather warnings to review' };
+    };
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, {
+      routeData: {
+        routeId: 'r2', routeName: 'Loop', transportMode: 'run',
+        waypoints: [
+          { lat: 38.984, lon: -3.931, name: 'Start' },
+          { lat: 38.984, lon: -3.931, name: 'Return' }
+        ]
+      }
+    });
+    const html = bodyMarkup(slot.innerHTML);
+    t.assert(html.indexOf('data-tr-plan-open="map"') !== -1,
+      'the route chip is still offered — the map door exists even with no line');
+    const root = slot.querySelector('.tr-widget-root');
+    const planBtn = createMockElement('button', { 'data-tr-plan-open': 'map' });
+    root.trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-plan-open]' ? planBtn : null) },
+      stopPropagation() {}
+    });
+    const body = String((modals[0] && modals[0].bodyHtml) || '');
+    t.assert(body.indexOf('class="tr-brief-line"') === -1,
+      'no degenerate path is drawn for two stops at one point');
+    t.assert(body.indexOf('data-tr-brief-map') !== -1, 'the full map door is still there');
+    t.assert(/one point/.test(body),
+      'and the dialog says why the sketch is absent (got ' + body.slice(0, 160) + ')');
   });
 
   // The preview host is the SHARED one — the same markup contract as the

@@ -258,13 +258,22 @@
     // 32px, not 44: six plan lines at the touch minimum would double the card's
     // height. The dialog they open is reachable from the 44px chips below, so the
     // rows are a convenience door, and the chips are the compliant one.
-    + '.tr-plan-row--btn{width:100%;border:0;background:none;padding:2px 0;min-height:32px;font:inherit;text-align:left;align-items:center;cursor:pointer;border-radius:6px}'
+    // The button keeps the ROW's typography. `font: inherit` here reset the
+    // 9.5px row size to the card's inherited size, so every plan line rendered
+    // at ~20px (user report with a screenshot: the card's rows were jumbo
+    // beside the stats strip). The font-FAMILY is inherited; the size is the
+    // row's own.
+    + '.tr-plan-row--btn{width:100%;border:0;background:none;padding:2px 0;min-height:32px;font-family:inherit;font-size:9.5px;line-height:1.35;color:inherit;text-align:left;align-items:center;cursor:pointer;border-radius:6px}'
     + '.tr-plan-row--btn:hover .tr-plan-val,.tr-plan-row--btn:focus-visible .tr-plan-val{color:var(--accent,#06b6d4)}'
     + '.tr-plan-row--btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.tr-plan-go{display:inline-flex;width:11px;height:11px;flex:0 0 auto;color:var(--text-tertiary,#64748b)}'
     // The four detail chips. 44px minimum: these are the card's touch targets.
-    + '.tr-plan-chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:7px}'
-    + '.tr-plan-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;padding:5px 2px;border-radius:9px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font:800 9px/1.1 Inter,system-ui,sans-serif;letter-spacing:0.3px;cursor:pointer}'
+    // FLEX, not a four-column grid: a chip is only offered when its section has
+    // content, so a fixed grid left a dead cell at the end of the row (user
+    // screenshot: three chips with a hole beside them). Each chip takes an equal
+    // share of whatever the row holds.
+    + '.tr-plan-chips{display:flex;gap:6px;margin-top:7px}'
+    + '.tr-plan-chip{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;padding:5px 2px;border-radius:9px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font:800 9px/1.1 Inter,system-ui,sans-serif;letter-spacing:0.3px;cursor:pointer}'
     + '.tr-plan-chip:hover{border-color:color-mix(in srgb, var(--accent,#06b6d4) 55%, transparent);color:var(--text-primary,#f8fafc)}'
     + '.tr-plan-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.tr-plan-chip-ico{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--accent,#06b6d4)}'
@@ -1722,6 +1731,25 @@
     try { return RH.routePoisNearby(points) || []; } catch (_) { return []; }
   }
 
+  /** Does the line have a SHAPE to draw? Two stops at one point project to a
+   *  single dot (a round trip whose waypoints repeat, a start/return pair): the
+   *  sketch then drew `M91 16 L91 16` — a flat line claiming a route. ~11 m of
+   *  extent is the floor; below it the dialog says so and offers the map. */
+  function _planSketchUsable(points) {
+    if (!Array.isArray(points) || points.length < 2) return false;
+    var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+    for (var i = 0; i < points.length; i++) {
+      var p = points[i] || {};
+      if (typeof p.lat !== 'number' || typeof p.lon !== 'number' || !isFinite(p.lat) || !isFinite(p.lon)) continue;
+      if (p.lat < minLat) minLat = p.lat;
+      if (p.lat > maxLat) maxLat = p.lat;
+      if (p.lon < minLon) minLon = p.lon;
+      if (p.lon > maxLon) maxLon = p.lon;
+    }
+    if (!isFinite(minLat) || !isFinite(minLon)) return false;
+    return (maxLat - minLat) > 1e-4 || (maxLon - minLon) > 1e-4;
+  }
+
   function _planProfile(data) {
     var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     if (!RH || typeof RH.routeElevationProfile !== 'function') return null;
@@ -1780,6 +1808,16 @@
         var c = checks[i];
         if (!c || c.applicable === false || c.na || c.done) continue;
         var label = _t(c.key || '', c.fb || '');
+        // A check states its own variables ("Meals to confirm · {n} servings
+        // planned" → "… · 3 servings planned"). Printing the label without them
+        // showed a raw `{n}` in the briefing (user report).
+        if (label && c.vars && typeof c.vars === 'object') {
+          for (var vk in c.vars) {
+            if (Object.prototype.hasOwnProperty.call(c.vars, vk)) {
+              label = String(label).split('{' + vk + '}').join(String(c.vars[vk]));
+            }
+          }
+        }
         if (label) out.push(String(label));
       }
     } catch (_) { out = []; }
@@ -1904,11 +1942,23 @@
     if (points.length >= 2) {
       var svg = null;
       try {
-        if (RH && typeof RH.projectRouteSvg === 'function') {
+        if (RH && typeof RH.projectRouteSvg === 'function' && _planSketchUsable(points)) {
           svg = RH.projectRouteSvg(points, { width: 320, height: 170, pad: 16, aspect: 'meet' });
         }
       } catch (_) { svg = null; }
-      if (svg && !svg.empty && svg.pathD) {
+      if (!svg || svg.empty || !svg.pathD) {
+        // No shape to draw (one point), but the door to the map still stands.
+        svg = null;
+        h += '<section class="tr-brief-sec" data-tr-brief-sec="map">'
+          + _briefH('map', _t('widget.tripRoute.detail.routeShape', 'Route shape'))
+          + '<div class="tr-brief-empty">'
+          + _esc(_t('widget.tripRoute.detail.sketchFlat', 'The stops sit at one point, so there is no line to draw — open the map for the area around them.'))
+          + '</div>'
+          + '<button type="button" class="tr-brief-btn" data-tr-brief-map>'
+          + _esc(_t('widget.tripRoute.detail.openMap', 'Open the full map')) + '</button>'
+          + '</section>';
+      }
+      if (svg) {
         h += '<section class="tr-brief-sec" data-tr-brief-sec="map">'
           + _briefH('map', _t('widget.tripRoute.detail.routeShape', 'Route shape'))
           + '<div class="tr-brief-sketch">'
