@@ -1294,22 +1294,18 @@ function _renderOnTrailCard(params, phase) {
   var nextRowHtml = '';
   if (progress && progress.name) {
     var _checkinLbl = (params.onTrail && params.onTrail.checkinLabel) ? String(params.onTrail.checkinLabel) : '';
-    // "You are here" only while NOTHING is logged: once a stop is behind the
-    // walker the row is the place they are heading to (the route pane's own
-    // `inTransitToCurrent` reading, so the two rows tell one story).
-    var _nextState = progress.arrived > 0
-      ? _tdccT('widget.tripRoute.headingTo', 'Heading to', {})
-      : _tdccT('widget.tripRoute.here', 'You are here', {});
-    var _nextTone = progress.arrived > 0 ? 'ahead' : 'now';
+    // NO STATE WORD (user request 2026-12-04: "we don't need 'You are here'").
+    // The row already names the stop, states when the walk reaches it and
+    // carries the one action, so a "You are here" / "Heading to" chip said
+    // nothing the row did not — and "here" was the wrong place whenever a stop
+    // was logged. The foot is the check-in and nothing else.
     var _nextMeta = _trailNextStopMeta(draft, progress.nextWp, progress.nextIndex);
     nextRowHtml = '<div class="br-ot-nextrow">'
       + '<div class="br-ot-nextmain">'
       +   '<b class="br-ot-nextname" id="atf-status-next-name">' + _tdccEsc(progress.name) + '</b>'
       +   (_nextMeta ? '<div class="br-ot-nextmeta">' + _tdccEsc(_nextMeta) + '</div>' : '')
       + '</div>'
-      + '<div class="br-ot-nextfoot" data-br-next-tone="' + _nextTone + '">'
-      +   '<span class="br-ot-nextstate"><span class="br-ot-nextdot" aria-hidden="true"></span>'
-      +     _tdccEsc(_nextState) + '</span>'
+      + '<div class="br-ot-nextfoot">'
       +   (_checkinLbl ? '<button type="button" class="br-ot-checkin" data-br-checkin="1" aria-label="'
         + _tdccEsc(_checkinLbl + ' \u00b7 ' + progress.name) + '">'
         + _tdccEsc(_checkinLbl)
