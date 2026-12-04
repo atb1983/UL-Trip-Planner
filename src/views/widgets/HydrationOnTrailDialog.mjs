@@ -440,9 +440,16 @@
     // headline then states what is left (user report 2026-12-04).
     var rowsTotalL = Math.max(0, Number(waterTotalL) || 0);
     var rowsLoggedL = Math.max(0, Number(waterLoggedL) || 0);
+    // THE BAR ALWAYS MOVES (user report 2026-12-04: "the progress bar doesn't
+    // work" — a day whose water rides the PLAN's carry instead of a row left it
+    // at 0% beside "0.7 L left"). With rows it states how much of the carry is
+    // drunk; without them there is no row to drink from, so it states how much
+    // of the carry is still in the pack. Either way it prints a real fraction.
+    var clampPct = function (n) { return Math.min(100, Math.max(0, Math.round(n * 100))); };
+    var barIsLeft = !(rowsTotalL > 0);
     var pct = rowsTotalL > 0
-      ? Math.min(100, Math.max(0, Math.round((rowsLoggedL / rowsTotalL) * 100)))
-      : 0;
+      ? clampPct(rowsLoggedL / rowsTotalL)
+      : (totalL > 0 ? clampPct(leftL / totalL) : 0);
     var leftTxt = rowsTotalL > 0
       ? _fmt(rowsLoggedL) + ' / ' + _fmt(rowsTotalL) + ' L'
       : _t('widget.hydration.onTrailLeft', '{left} L left').replace('{left}', _fmt(leftL));
@@ -467,7 +474,12 @@
               .replace('{logged}', _fmt(rowsLoggedL))
               .replace('{total}', _fmt(rowsTotalL))
               .replace('{pct}', String(pct))
-            : leftTxt) + '">'
+            : (totalL > 0
+              ? _t('widget.hydration.onTrailBarLeftAria', '{left} of {total} L still in the pack ({pct}%)')
+                .replace('{left}', _fmt(leftL))
+                .replace('{total}', _fmt(totalL))
+                .replace('{pct}', String(pct))
+              : leftTxt)) + '">'
         + '<span class="htot-fill" style="--htot-pct:' + pct + '%"></span>'
       + '</div>'
       + (line ? '<div class="htot-supply-sub" data-htot-supply-line="1">' + _esc(line) + '</div>' : '')
@@ -493,15 +505,31 @@
           + '</div>')
         : '')
     h += '</div>';
-    if (supply.refillMl > 0) {
-      h += '<button type="button" class="htot-supply-undo" data-htot-refill-undo="1">'
-        + _esc(_t('widget.hydration.onTrailRefillUndo', 'Remove the last refill')) + '</button>';
-    }
-    // The DRINK half takes back the same way (audit 2026-12-03: a mis-tapped
-    // drink was permanent while a refill was reversible).
-    if (supply.usedL > 0) {
-      h += '<button type="button" class="htot-supply-undo" data-htot-use-undo="1">'
-        + _esc(_t('widget.hydration.onTrailUseUndo', 'Remove the last drink')) + '</button>';
+    // TWO FULL-WIDTH UNDO BARS TOOK MORE ROOM THAN THE PRESSES THEY UNDO (user
+    // request 2026-12-04: "we show 2 undos … a small undo stroke svg is enough
+    // so we save some real state"). One compact icon each, in one row, beside
+    // the card they belong to — the words live in the accessible name, and each
+    // only exists while there is that action to take back.
+    var canUndoRefill = supply.refillMl > 0;
+    var canUndoUse = supply.usedL > 0;
+    if (canUndoRefill || canUndoUse) {
+      h += '<div class="htot-supply-undos" role="group" aria-label="'
+        + _esc(_t('widget.hydration.onTrailUndoGroup', 'Take back the last water press')) + '">';
+      if (canUndoRefill) {
+        h += '<button type="button" class="htot-undo" data-htot-refill-undo="1"'
+          + ' aria-label="' + _esc(_t('widget.hydration.onTrailRefillUndo', 'Remove the last refill')) + '"'
+          + ' title="' + _esc(_t('widget.hydration.onTrailRefillUndo', 'Remove the last refill')) + '">'
+          + _undoIconHtml() + '</button>';
+      }
+      // The DRINK half takes back the same way (audit 2026-12-03: a mis-tapped
+      // drink was permanent while a refill was reversible).
+      if (canUndoUse) {
+        h += '<button type="button" class="htot-undo" data-htot-use-undo="1"'
+          + ' aria-label="' + _esc(_t('widget.hydration.onTrailUseUndo', 'Remove the last drink')) + '"'
+          + ' title="' + _esc(_t('widget.hydration.onTrailUseUndo', 'Remove the last drink')) + '">'
+          + _undoIconHtml() + '</button>';
+      }
+      h += '</div>';
     }
     // THE WATER ROWS LIVE IN THIS CARD: a bottle is not a second list beside
     // the card that already states its litres (user request 2026-12-03).
@@ -828,6 +856,14 @@
     return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
       + '<path d="M6.6 3.5h10.8l-1.4 15.6a2 2 0 0 1-2 1.9H10a2 2 0 0 1-2-1.9L6.6 3.5z"></path>'
       + '<path d="M7.2 11.6h9.6"></path></svg>';
+  }
+
+  /** The undo mark: a stroke arrow curling back, matching the shell's line art
+   *  (user request 2026-12-04: "a small undo stroke svg is enough"). */
+  function _undoIconHtml() {
+    return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M9 7H15a5 5 0 0 1 0 10H8"></path>'
+      + '<path d="m12 4-3 3 3 3"></path></svg>';
   }
 
   /** The consume mark: the shell's STROKE tick, not the ✓ character (user
@@ -1304,7 +1340,10 @@
       + '.htot-supply-btn--out{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.14);color:#fde68a}'
       + '.htot-supply-btn--out:hover{background:rgba(251,191,36,.24);border-color:rgba(251,191,36,.7)}'
       + '.htot-supply-btn:focus-visible,.htot-supply-undo:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}'
-      + '.htot-supply-undo{min-height:44px;padding:0 10px;justify-self:start;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#cbd5e1;font:700 10.5px/1 Inter,system-ui,sans-serif;cursor:pointer}'
+      + '.htot-supply-undos{display:flex;gap:8px}'
+      + '.htot-undo{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#cbd5e1;cursor:pointer;transition:background .15s ease,color .15s ease}'
+      + '.htot-undo:hover{background:rgba(255,255,255,.08);color:#e2e8f0}'
+      + '.htot-undo:focus-visible{outline:2px solid rgba(56,189,248,.75);outline-offset:2px}'
       + '.htot-reply{margin:2px 0 0;color:#6ee7b7;font:800 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
       + '.htot-reply:empty{display:none}'
       // ONE GROUP CARD: its own header states how many of its rows are done.
