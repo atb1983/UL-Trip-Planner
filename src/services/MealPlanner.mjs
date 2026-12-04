@@ -188,7 +188,11 @@ export function activityKind(activity) {
   const a = String(activity == null ? '' : activity).toLowerCase().trim();
   if (!a) return '';
   if (/(run|jog)/.test(a)) return 'run';
-  if (/(cycl|bike|mtb|gravel|bik)/.test(a)) return 'bike';
+  // "ride"/"riding" as well as the bike words: a designer draft labels the
+  // activity "Road ride" or "Riding", and an unrecognised label silently
+  // becomes "no activity constraint" for BOTH the slot split and the prep rules
+  // (found while testing the quick-trip fix).
+  if (/(cycl|bike|mtb|gravel|bik|rid(?:e|ing))/.test(a)) return 'bike';
   if (/(hik|trek|backpack|mountaineer)/.test(a)) return 'hike';
   if (/(walk|ramble|stroll)/.test(a)) return 'walk';
   return '';
@@ -218,6 +222,17 @@ export function mealBestFor(meal) {
  * a hot meal cooks, a `cold-soak` tag soaks, everything else is ready to eat.
  */
 export const PREP = Object.freeze({ READY: 'ready', SOAK: 'soak', HOME: 'home', COOK: 'cook' });
+
+/**
+ * Where a "quick trip" ends, in hours — the app's own boundary, not a second one.
+ *
+ * `fixtures/nutrition-config.json5` sets `duration.quickWindowMaxHrs: 6`, the
+ * scenario splits a quick window by it, and the pack's rule chip says "Quick
+ * trip — Under 6 h". This module used to test `<= 4`, so a 5-hour outing was a
+ * quick trip to every surface except the one choosing its food (user report
+ * 2026-12-04: a running day trip under 6 h still got night-before prep).
+ */
+export const QUICK_TRIP_MAX_HOURS = 6;
 
 export function mealPrep(meal) {
   const declared = String((meal && meal.prep) || '').toLowerCase();
@@ -285,10 +300,19 @@ export function suitabilityFor(meal, opts) {
   const prep = mealPrep(meal);
   if (prep !== PREP.READY) {
     const hoursPrep = Number(o.durationHours);
-    const shortTrip = isFinite(hoursPrep) && hoursPrep > 0 && hoursPrep <= 4;
+    const shortTrip = isFinite(hoursPrep) && hoursPrep > 0 && hoursPrep <= QUICK_TRIP_MAX_HOURS;
     const endurance = kind === 'run' || kind === 'bike';
     const overnight = Math.round(Number(o.tripDays) || 1) >= 2;
-    if (shortTrip || (endurance && !overnight && prep === PREP.COOK)) reasons.push('prep');
+    // A RUN OR A RIDE OF ANY LENGTH DOES NOT COOK unless the trip is overnight —
+    // and that covers HOME prep too, not only a stove. "Boiled the night before"
+    // is still a kitchen this trip does not have. And when the duration is
+    // UNKNOWN (`hoursPrep` not a number) the answer must not default to "long
+    // trip with a kitchen": the dashboard simulator used to pass no hours at
+    // all, which is how a sub-6 h run on that surface was fed 4 servings of
+    // salted boiled potatoes (user report 2026-12-04). COLD-SOAK is included
+    // here for endurance because `prep` cannot tell a ten-minute bowl from an
+    // overnight one; the quick-trip rule above already excluded both.
+    if (shortTrip || (endurance && !overnight)) reasons.push('prep');
   }
   const temps = Array.isArray(meal.temps) ? meal.temps : [];
   const tempKey = o.tempKey ? String(o.tempKey) : '';
