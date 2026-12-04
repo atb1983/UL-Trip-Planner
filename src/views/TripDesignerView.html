@@ -11849,7 +11849,55 @@
     background: rgba(239, 68, 68, 0.12);
     color: #fecaca;
   }
-  .td-route-more-menu .td-route-applied-actions { display: contents; }
+  /* The offline copy is ONE row group inside the list: its estimate line and
+     its toggle, both full width, so the menu keeps reading as a list of rows
+     (user request 2026-12-04: "fix and reorder"). */
+  .td-route-more-menu .td-route-applied-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    width: 100%;
+    flex: 0 0 auto;
+  }
+  .td-route-more-menu .td-cma-est {
+    padding: 2px 10px 0;
+    font-size: 10px;
+    line-height: 1.2;
+    color: var(--td-text-tertiary, #64748b);
+  }
+  .td-route-more-menu .td-cma-est[hidden] { display: none; }
+  .td-route-more-menu .td-cma-btn {
+    display: flex;
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+    padding: 0 10px;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 9px;
+    text-align: left;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: var(--td-text-secondary, #94a3b8);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+  .td-route-more-menu .td-cma-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--td-text-primary, #f8fafc);
+  }
+  /* The rule that keeps the destructive row apart from the actions above it. */
+  .td-route-more-menu .td-route-menu-sep {
+    display: block;
+    height: 1px;
+    margin: 4px 6px;
+    background: rgba(255, 255, 255, 0.10);
+  }
+  /* ✕ is a NAMED row inside the menu; in the compact row it stays a bare glyph. */
+  .td-route-clear-lbl { display: none; }
+  .td-route-more-menu .td-route-clear-lbl { display: inline; }
+  .td-route-more-menu .td-route-clear-ico { font-size: 11px; line-height: 1; }
   .td-route-more-menu .td-route-status-item { display: none; }
   .td-route-preview-map {
     flex: 0 0 auto;
