@@ -7350,6 +7350,12 @@ function _wireLiveSync(slotEl, props) {
     // (the emergency contact) left this card still reporting the SOS pillar
     // as unmet (user report). ProfilePanel announces that write explicitly.
     window.addEventListener('td:user-profile-changed', onSync);
+    // A LOGGED DRINK CHANGES THIS CARD (user report 2026-12-04: "0.8/1.2L but
+    // this is not updated after I logged water"). The water cell states what
+    // the intake log holds, and the hydration surfaces announce every log on
+    // this event — which this card did not listen to, so the ratio kept the
+    // previous drink until something else repainted it.
+    window.addEventListener('td:hnp-consumption-changed', onSync);
     // A check-in recorded ANYWHERE (the AT hero band, the Trip Route card, the
     // full panel) changes this card's own copy ("0 of 2 waypoints logged"), so
     // the store's announcement re-renders it: the `storage` event above only
@@ -7382,6 +7388,7 @@ function _cleanupLiveSync(slotEl) {
       window.removeEventListener('at:confirm-state-changed', slotEl.__tpSyncHandler);
       window.removeEventListener('at:active_trip_cleared', slotEl.__tpSyncHandler);
       window.removeEventListener('notes:changed', slotEl.__tpSyncHandler);
+      window.removeEventListener('td:hnp-consumption-changed', slotEl.__tpSyncHandler);
       window.removeEventListener('td:gear-closet-changed', slotEl.__tpSyncHandler);
       window.removeEventListener('weather:updated', slotEl.__tpSyncHandler);
       window.removeEventListener('td:weather-updated', slotEl.__tpSyncHandler);
