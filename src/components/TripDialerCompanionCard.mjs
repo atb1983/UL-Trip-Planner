@@ -477,6 +477,10 @@ function _trailProgress(draft) {
       pos: proj.complete ? proj.total : reached,
       arrived: doneCount,
       done: doneCount,
+      // The stop the row states, with its place in the chain: the meta line a
+      // scheduled trip has for it is looked up by id/index/name.
+      nextIndex: proj.next ? proj.next.index : -1,
+      nextWp: (proj.next && stops[proj.next.index]) ? stops[proj.next.index] : null,
       total: proj.total,
       name: name,
       complete: !!proj.complete,
@@ -487,6 +491,92 @@ function _trailProgress(draft) {
         ? _tdccT('dashboard.widget.tripDialerCompanion.trailNext', 'Next', {}) : null
     };
   } catch (_) { return null; }
+}
+
+// The next stop's OWN time, from the seam the route rows read: the trip's
+// itinerary schedule when it has one, else the trip's start for its FIRST
+// stop. A later stop with no schedule has no honest time, so the line is
+// omitted — the card never derives an ETA of its own (the route pane owns that
+// math, and a second copy of it is how two surfaces start disagreeing).
+function _trailScheduleClock(v) {
+  var raw = (v == null) ? '' : String(v).trim();
+  if (!raw) return '';
+  var ms = Date.parse(raw);
+  if (isFinite(ms)) return _trailReturnClock(ms);
+  var m = /^(\d{1,2}):(\d{2})/.exec(raw);
+  return m ? ((m[1].length === 1 ? '0' : '') + m[1] + ':' + m[2]) : '';
+}
+
+function _trailNextStopMeta(draft, wp, index) {
+  try {
+    if (!draft) return '';
+    var sched = null;
+    try {
+      var TIS = (typeof window !== 'undefined') ? window.TripItinerarySchedule : null;
+      if (TIS && typeof TIS.readTripItinerarySchedule === 'function') sched = TIS.readTripItinerarySchedule(draft);
+      else if (draft.itinerarySchedule && typeof draft.itinerarySchedule === 'object') sched = draft.itinerarySchedule;
+    } catch (_) { sched = null; }
+    var stop = null;
+    if (sched && Array.isArray(sched.stops) && sched.stops.length) {
+      var wid = '';
+      try {
+        if (typeof window !== 'undefined' && window.WaypointCheckins
+            && typeof window.WaypointCheckins.waypointId === 'function') {
+          wid = String(window.WaypointCheckins.waypointId(wp, index) || '');
+        }
+      } catch (_) { wid = ''; }
+      var nm = String((wp && wp.name) || '').trim().toLowerCase();
+      var i;
+      // Same precedence as `routeStopRows`: the id first, then the index, then
+      // the name — so a schedule edited in one surface is found in both.
+      for (i = 0; i < sched.stops.length && !stop; i++) {
+        if (wid && String((sched.stops[i] || {}).waypointId || '') === wid) stop = sched.stops[i];
+      }
+      for (i = 0; i < sched.stops.length && !stop; i++) {
+        var sIdx = (sched.stops[i] || {}).index;
+        if (typeof sIdx === 'number' && sIdx === index) stop = sched.stops[i];
+      }
+      if (!stop && nm) {
+        for (i = 0; i < sched.stops.length && !stop; i++) {
+          if (String((sched.stops[i] || {}).name || '').trim().toLowerCase() === nm) stop = sched.stops[i];
+        }
+      }
+    }
+    var clock = (stop && stop.plannedArrivalAt) ? _trailScheduleClock(stop.plannedArrivalAt) : '';
+    if (clock) return _tdccT('widget.activeTrip.route.arrival', 'Arrival', {}) + ': ' + clock;
+    if (index === 0) {
+      var startMs = Date.parse(String((draft && draft.startDate) || ''));
+      if (isFinite(startMs)) {
+        return _tdccT('widget.activeTrip.route.plannedStartShort', 'Start', {}) + ': ' + _trailReturnClock(startMs);
+      }
+    }
+    return '';
+  } catch (_) { return ''; }
+}
+
+// The places the trip passes, from the SAME rule the map, the route pane and
+// the Nearby Trails card read (`routePoisNearby`, 2 km to the route LINE) and
+// the SAME resolver for the trip's stops (`resolveActiveRoute`): a route that
+// lives in the saved library carries no inline `draft.waypoints`, and reading
+// only that list hid places the route passes (user report 2026-12-04).
+function _trailNearbyPlaces(draft) {
+  try {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (!RH || typeof RH.routePoisNearby !== 'function') return [];
+    var active = (typeof RH.resolveActiveRoute === 'function') ? (RH.resolveActiveRoute(draft) || {}) : (draft || {});
+    var wps = Array.isArray(active && active.waypoints) ? active.waypoints : [];
+    if (!wps.length) wps = Array.isArray(draft && draft.waypoints) ? draft.waypoints : [];
+    var coords = [];
+    for (var i = 0; i < wps.length; i++) {
+      var w = wps[i] || {};
+      var lat = Number(w.lat);
+      var lon = Number(w.lon != null ? w.lon : w.lng);
+      if (isFinite(lat) && isFinite(lon)) coords.push([lat, lon]);
+    }
+    var line = (typeof RH.routeLineLatLngs === 'function') ? RH.routeLineLatLngs(active, coords) : coords;
+    if (!Array.isArray(line) || !line.length) return [];
+    return RH.routePoisNearby(line) || [];
+  } catch (_) { return []; }
 }
 
 // ── The on-trail clock ──────────────────────────────────────────────────
@@ -1154,19 +1244,81 @@ function _renderOnTrailCard(params, phase) {
   // it is about. The host supplies the label (and therefore the permission):
   // a card rendered without a host (the Briefing panel's preview) shows no
   // check-in, because it has no live trip to advance.
+  // The places the route passes. They ride the NEXT row (user request
+  // 2026-12-04), which is the row the walker can act on right now: the stop, its
+  // time, its check-in, then what is near it.
+  var poiNearby = _trailNearbyPlaces(draft);
+  var poiHtml = '';
+  if (poiNearby.length) {
+    var poiTitle = _tdccT('widget.tripRouteFull.poisTitle', 'Nearby places', {});
+    // Three rows keep the card the height it was; the rest are counted by the
+    // last door rather than silently dropped (a dropped place reads as none).
+    var poiCap = 3;
+    var poiRows = '';
+    var RHpoi = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    for (var _poiI = 0; _poiI < Math.min(poiNearby.length, poiCap); _poiI++) {
+      var _poi = poiNearby[_poiI] || {};
+      var _poiName = String(_poi.name || '').trim() || _tdccT('widget.tripRouteFull.poiUnnamed', 'Saved place', {});
+      var _poiKm = '';
+      if (_poi.routeKm != null && RHpoi && typeof RHpoi.fmtRouteDist === 'function') {
+        try {
+          var _poiDist = RHpoi.fmtRouteDist(_poi.routeKm);
+          if (_poiDist) {
+            _poiKm = _tdccT('widget.tripRouteFull.poiFromRoute', '{km} from the route', { km: _poiDist });
+          }
+        } catch (_) { _poiKm = ''; }
+      }
+      poiRows += '<button type="button" class="br-ot-pois-row" data-br-trail-action="' + TRAIL_ACTIONS.pois + '"'
+        + ' aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.poiOpen', 'Open {name} in Nearby POIs', { name: _poiName })) + '"'
+        + (_poiKm ? ' title="' + _tdccEsc(_poiKm) + '"' : '') + '>'
+        + '<span class="br-ot-pois-ico" aria-hidden="true">\uD83D\uDCCD</span>'
+        + '<span class="br-ot-pois-name">' + _tdccEsc(_poiName) + '</span>'
+        + (_poiKm ? '<span class="br-ot-pois-km">' + _tdccEsc(_poiKm) + '</span>' : '')
+        + '<span class="br-ot-pois-go" aria-hidden="true">\u2192</span>'
+        + '</button>';
+    }
+    if (poiNearby.length > poiCap) {
+      poiRows += '<button type="button" class="br-ot-pois-row br-ot-pois-more" data-br-trail-action="' + TRAIL_ACTIONS.pois + '">'
+        + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.poiSeeAll', 'See all {n} places', { n: poiNearby.length }))
+        + '</button>';
+    }
+    poiHtml = '<div class="br-ot-pois">'
+      + '<div class="br-ot-pois-head">' + _tdccEsc(poiTitle) + '</div>'
+      + '<div class="br-ot-pois-list" role="group" aria-label="' + _tdccEsc(poiTitle) + '">' + poiRows + '</div>'
+      + '</div>';
+  }
+
+  // The next stop, in the shape the route pane's own stop row uses (user
+  // request 2026-12-04): the NAME, its TIME, then a foot that carries the walk's
+  // state and the ONE action — and, under it, the places the stop is near.
   var nextRowHtml = '';
   if (progress && progress.name) {
     var _checkinLbl = (params.onTrail && params.onTrail.checkinLabel) ? String(params.onTrail.checkinLabel) : '';
+    // "You are here" only while NOTHING is logged: once a stop is behind the
+    // walker the row is the place they are heading to (the route pane's own
+    // `inTransitToCurrent` reading, so the two rows tell one story).
+    var _nextState = progress.arrived > 0
+      ? _tdccT('widget.tripRoute.headingTo', 'Heading to', {})
+      : _tdccT('widget.tripRoute.here', 'You are here', {});
+    var _nextTone = progress.arrived > 0 ? 'ahead' : 'now';
+    var _nextMeta = _trailNextStopMeta(draft, progress.nextWp, progress.nextIndex);
     nextRowHtml = '<div class="br-ot-nextrow">'
       + '<div class="br-ot-nextmain">'
-      +   '<span class="br-ot-nextlbl">' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailNext', 'Next', {})) + '</span>'
       +   '<b class="br-ot-nextname" id="atf-status-next-name">' + _tdccEsc(progress.name) + '</b>'
+      +   (_nextMeta ? '<div class="br-ot-nextmeta">' + _tdccEsc(_nextMeta) + '</div>' : '')
       + '</div>'
-      + (_checkinLbl ? '<button type="button" class="br-ot-checkin" data-br-checkin="1">'
+      + '<div class="br-ot-nextfoot" data-br-next-tone="' + _nextTone + '">'
+      +   '<span class="br-ot-nextstate"><span class="br-ot-nextdot" aria-hidden="true"></span>'
+      +     _tdccEsc(_nextState) + '</span>'
+      +   (_checkinLbl ? '<button type="button" class="br-ot-checkin" data-br-checkin="1" aria-label="'
+        + _tdccEsc(_checkinLbl + ' \u00b7 ' + progress.name) + '">'
+        + _tdccEsc(_checkinLbl)
         + '<span class="br-ot-checkin-ico" aria-hidden="true">'
         + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCheck
           || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>')
-        + '</span> ' + _tdccEsc(_checkinLbl) + '</button>' : '')
+        + '</span></button>' : '')
+      + '</div>'
+      + poiHtml
       + '</div>';
   }
 
@@ -1251,54 +1403,6 @@ function _renderOnTrailCard(params, phase) {
       + (food && food.hint ? '<span class="br-ot-cell-hint">' + _tdccEsc(food.hint) + '</span>' : '')
       + '</div>';
   }
-  // Nearby saved POIs (user request): one more on-trail cell, counted from the
-  // same routePoisNearby rule as the map/route surfaces so it never disagrees.
-  // The cell is a DOOR (user request 2026-11-27): tapping it opens the Nearby
-  // POIs full view, which is the surface that actually lists them, frames them
-  // on the map and filters them. It renders only when the rule DETECTS a place
-  // — a "0 nearby" cell would be a button that opens an empty panel.
-  var poiNearby = [];
-  try {
-    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-    // The points come from the SAME route the progress above measures: a trip
-    // whose route lives in the saved library (`routeId`) carries no inline
-    // `draft.waypoints`, and reading only that list hid places the route
-    // passes (user report 2026-12-04: "mention here if POI near by is
-    // detected"). `resolveActiveRoute` is the resolver every route surface
-    // reads; the inline list stays the fallback.
-    var _poiRoute = (RH && typeof RH.resolveActiveRoute === 'function')
-      ? (RH.resolveActiveRoute(draft) || {}) : draft;
-    var _poiWps = Array.isArray(_poiRoute && _poiRoute.waypoints) ? _poiRoute.waypoints : [];
-    if (!_poiWps.length) _poiWps = Array.isArray(draft && draft.waypoints) ? draft.waypoints : [];
-    var _poiCoords = [];
-    for (var _pi = 0; _pi < _poiWps.length; _pi++) {
-      var _pw = _poiWps[_pi] || {};
-      var _plat = Number(_pw.lat);
-      var _plon = Number(_pw.lon != null ? _pw.lon : _pw.lng);
-      if (isFinite(_plat) && isFinite(_plon)) _poiCoords.push([_plat, _plon]);
-    }
-    var _poiLine = (RH && typeof RH.routeLineLatLngs === 'function')
-      ? RH.routeLineLatLngs(_poiRoute, _poiCoords) : _poiCoords;
-    if (RH && typeof RH.routePoisNearby === 'function' && Array.isArray(_poiLine) && _poiLine.length) {
-      poiNearby = RH.routePoisNearby(_poiLine) || [];
-    }
-  } catch (_) { poiNearby = []; }
-  if (poiNearby.length) {
-    var poiLabel = _tdccT('dashboard.widget.tripDialerCompanion.cellPois', 'Nearby POIs', {});
-    var poiNearest = String((poiNearby[0] && poiNearby[0].name) || '').trim();
-    // The hint names the nearest place (the cell has room for one) and counts
-    // the rest with a bare "+N" — no words, so it needs no second translation.
-    var poiHint = poiNearest
-      ? poiNearest + (poiNearby.length > 1 ? ' +' + (poiNearby.length - 1) : '')
-      : _tdccT('dashboard.widget.tripDialerCompanion.cellPoisHint', 'saved places near route', {});
-    cells += '<button type="button" class="br-ot-cell br-ot-cell--action br-ot-cell--pois" data-br-trail-action="' + TRAIL_ACTIONS.pois + '"'
-      + ' aria-label="' + _tdccEsc(poiLabel + ' · ' + _tdccT('dashboard.widget.tripDialerCompanion.trailOpen', 'Open {label}', { label: poiLabel })) + '">'
-      + '<span class="br-ot-cell-lbl"><span class="br-tp-ico" aria-hidden="true">\uD83D\uDCCD</span> ' + _tdccEsc(poiLabel) + '</span>'
-      + '<strong class="br-ot-cell-val" title="' + _tdccEsc(poiHint) + '">' + _tdccEsc(String(poiNearby.length)) + '</strong>'
-      + '<span class="br-ot-cell-hint">' + _tdccEsc(poiHint) + '</span>'
-      + '</button>';
-  }
-
   // No pre-trip checks line here (user request: hidden while the trip is
   // active). This card renders only for the active phase, so the whole
   // "N pre-trip checks still open — …" / "Pre-trip checks confirmed" family
