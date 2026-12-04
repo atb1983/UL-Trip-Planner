@@ -147,6 +147,7 @@
     planFold: 'td_hnp_plan_collapsed',
     sweet: 'td_hnp_plan_sweet',
     fitOnly: 'td_hnp_plan_fit_only',
+    autoFillOnCreate: 'td_hnp_plan_autofill_on_create',
   };
   var _PREF_VALUES = {
     shopGroup: ['aisle', 'meal'],
@@ -163,6 +164,7 @@
     // narrow every list on first load.
     sweet: ['off', 'on'],
     fitOnly: ['off', 'on'],
+    autoFillOnCreate: ['off', 'on'],
   };
 
   function _readPref(kind, fallback) {
@@ -251,6 +253,8 @@
   // which is what "always include" has to mean when the two disagree.
   var _sweet = _readPref('sweet', 'off') === 'on';
   var _fitOnly = _readPref('fitOnly', 'off') === 'on';
+  // Apply autofill automatically when creating a new trip (enabled by default).
+  var _autoFillOnCreate = _readPref('autoFillOnCreate', 'on') === 'on';
   // ── Shopping list layout (session only) ────────────────────────────────
   // The list answers two questions — "what do I still have to get" and "what
   // do I already have" — as TWO columns of the SAME rows split by ownership:
@@ -4939,6 +4943,9 @@
       toggle('data-hnp-plan-fit-only="1"', _fitOnly,
         _t('panel.hydrationNutrition.planFitOnly', 'Only food that fits the trip'),
         _t('panel.hydrationNutrition.planFitOnlyHint', 'Hides meals marked off target for this meal time.')) +
+      toggle('data-hnp-plan-autofill="1"', _autoFillOnCreate,
+        _t('panel.hydrationNutrition.planAutoFill', 'Apply autofill when creating the trip'),
+        _t('panel.hydrationNutrition.planAutoFillHint', 'Automatically apply autofill to the meal plan when a new trip is created.')) +
     '</div>';
   }
 
@@ -5479,11 +5486,16 @@
   /** Flip one plan switch, persist the choice, sync the control in place and
    *  repaint only the lists (the toolbar stays put, like the other filters). */
   function _setPlanToggle(kind, slotEl) {
-    var next = ((kind === 'sweet' ? _sweet : _fitOnly) ? 'off' : 'on');
-    if (kind === 'sweet') _sweet = _writePref('sweet', next) === 'on';
-    else _fitOnly = _writePref('fitOnly', next) === 'on';
-    var on = kind === 'sweet' ? _sweet : _fitOnly;
-    var sel = kind === 'sweet' ? '[data-hnp-plan-sweet]' : '[data-hnp-plan-fit-only]';
+    var isSweet = kind === 'sweet';
+    var isFit = kind === 'fitOnly';
+    var isAuto = kind === 'autoFillOnCreate';
+    var current = isSweet ? _sweet : (isFit ? _fitOnly : _autoFillOnCreate);
+    var next = (current ? 'off' : 'on');
+    if (isSweet) _sweet = _writePref('sweet', next) === 'on';
+    else if (isFit) _fitOnly = _writePref('fitOnly', next) === 'on';
+    else if (isAuto) _autoFillOnCreate = _writePref('autoFillOnCreate', next) === 'on';
+    var on = isSweet ? _sweet : (isFit ? _fitOnly : _autoFillOnCreate);
+    var sel = isSweet ? '[data-hnp-plan-sweet]' : (isFit ? '[data-hnp-plan-fit-only]' : '[data-hnp-plan-autofill]');
     var btn = (slotEl && typeof slotEl.querySelector === 'function') ? slotEl.querySelector(sel) : null;
     if (btn) {
       btn.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -6569,22 +6581,12 @@
    * the need fits inside the carry limit (no shortfall to report).
    */
   /**
-   * ONE DOOR to the extension's own settings — Preferences → Extensions →
-   * Hydration & Nutrition → the configuration card that carries the carry
-   * limits.
-   *
-   * The caps decide whether a leg needs a resupply stop, so every surface that
-   * states the plan links here instead of re-implementing the navigation: the
-   * widget's Carry-limits CTA, the resupply card's button and the plan's ⋯ row.
-   * Fails quiet — the plan still states its numbers when Preferences cannot
-   * open.
+   * Open the Hydration & Nutrition extension detail (carry limits) directly
+   * in the right inspector, without the Preferences modal behind it.
    */
   function _openHnpPreferences() {
     try {
       if (typeof window === 'undefined') return;
-      if (typeof window.globalOpenPreferencesModal === 'function') {
-        window.globalOpenPreferencesModal('sec-plugins');
-      }
       if (typeof window.globalOpenPluginDetail === 'function') {
         window.globalOpenPluginDetail('hydrationNutrition');
       }
@@ -11157,13 +11159,15 @@ function _packOpenHtml() {
         return;
       }
 
-      // THE PLAN'S TWO SWITCHES. Buttons announce a click, not a change, so
+      // THE PLAN'S SWITCHES. Buttons announce a click, not a change, so
       // they are answered HERE — the same delegated handler that owns the
       // fold, so the switch writes its preference and repaints only the lists.
       var sweetToggle = target.closest('[data-hnp-plan-sweet]');
       if (sweetToggle) { _setPlanToggle('sweet', slotEl); return; }
       var fitToggle = target.closest('[data-hnp-plan-fit-only]');
       if (fitToggle) { _setPlanToggle('fitOnly', slotEl); return; }
+      var autoFillToggle = target.closest('[data-hnp-plan-autofill]');
+      if (autoFillToggle) { _setPlanToggle('autoFillOnCreate', slotEl); return; }
 
       // THE MODE WRAPPER IS A HIT TARGET (user report 2026-11-22: "I cannot
       // click on <label class=\"hnp-plan-mode-wrap\">"). A <label> around a
