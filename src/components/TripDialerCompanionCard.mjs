@@ -1,5 +1,3 @@
-import { buildTrailProgress, waypointId as trailWaypointId, composeReturnProjection } from '../services/TrailProgress.mjs';
-
 /**
  * TripDialerCompanionCard.mjs
  * Canonical Trip Dialer Companion card for the Briefing side panel.
@@ -9,6 +7,19 @@ import { buildTrailProgress, waypointId as trailWaypointId, composeReturnProject
  * - Executive Blocker & Milestone synthesis
  * - Departs / Timeline countdown
  * - Active Crew & Packed Gear telemetry
+ *
+ * NO `import` HERE, AND THAT IS LOAD-BEARING. This file is an INLINED `.mjs`
+ * include in `src/views/index-shell.html`, and `server/build-legacy-pipeline.js`
+ * strips every `import` line out of an inlined include. The import that used to
+ * sit at the top of this file (`../services/TrailProgress.mjs`) was therefore
+ * removed from the built bundle while the body kept calling `buildTrailProgress`
+ * / `waypointId` / `composeReturnProjection` — every on-trail progress and
+ * return-projection row below silently vanished in the served app (each call is
+ * inside a try/catch that answers null), while the source and its tests stayed
+ * green. `TrailProgress.mjs` is now included at index-shell.html immediately
+ * ABOVE this file in the same module block, so its `export function`s become
+ * shared top-level functions this file closes over. Moving either line breaks
+ * that: see `npm run audit:inlined-imports`.
  */
 
 export function computeCompanionReadiness(draft, gear, env) {
@@ -425,7 +436,7 @@ function _trailProgress(draft) {
     var visited = {};
     for (var v = 0; v < proj.visitedIds.length; v++) visited[String(proj.visitedIds[v])] = true;
     for (var s = 0; s < stops.length; s++) {
-      if (visited[trailWaypointId(stops[s], s)]) reached++;
+      if (visited[waypointId(stops[s], s)]) reached++;
     }
     var name = proj.next ? String(proj.next.name || '') : '';
     if (name && typeof window.RouteUiHelpers === 'function'

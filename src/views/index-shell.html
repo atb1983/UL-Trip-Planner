@@ -1988,6 +1988,13 @@
      re-renders it through the same renderer on live sync (the Active Trip
      view does not render its own companion card — it only re-syncs this one
      via the shared trip events). */
+  /* ORDER IS LOAD-BEARING: an inlined `.mjs` include loses its `import` lines
+     to the build, so the card below resolves `buildTrailProgress`, `waypointId`
+     and `composeReturnProjection` from THIS include's own top-level function
+     declarations. Moving TrailProgress below the card turns all three into a
+     ReferenceError at call time (no build error) — `npm run audit:inlined-imports`
+     is the gate that measures it. */
+  <?!= include('src/services/TrailProgress.mjs'); ?>
   <?!= include('src/components/TripDialerCompanionCard.mjs'); ?>
   <?!= include('src/panels/BriefingPanel.mjs'); ?>
   <?!= include('src/panels/PitchGuidePanel.mjs'); ?>
