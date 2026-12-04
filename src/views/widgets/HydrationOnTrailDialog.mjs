@@ -245,19 +245,42 @@
    * today, minus what has been drunk. `leftL` never goes below zero — a deficit
    * is the plan's problem, not a negative bottle.
    */
-  function onTrailSupply(items, state, progress, entries) {
+  function onTrailSupply(items, state, progress, entries, planCarryL) {
     var totals = onTrailTotals(items, state, progress);
     var refillMl = sumLedgerMl(entries, REFILL_LABEL);
     var usedMl = sumLedgerMl(entries, USE_LABEL);
     var round = function (v) { return Math.round(v * 100) / 100; };
+    // A day whose rows carry no water still knows how much the PLAN carries.
+    // Without this the block printed "0 L left" beside a pack holding 1,2 L
+    // (user report 2026-12-04: "why does it say 0L left? when we have 1.2L
+    // packed?") — a zero nobody measured. The rows win whenever they state
+    // water: they are the surface that can also mark a bottle drunk.
+    var totalL = totals.waterTotalL;
+    var carry = Number(planCarryL);
+    if (!(totalL > 0) && isFinite(carry) && carry > 0) totalL = round(carry);
     return {
-      totalL: totals.waterTotalL,
+      totalL: totalL,
       loggedL: totals.waterLoggedL,
       refillL: round(refillMl / 1000),
       usedL: round(usedMl / 1000),
-      leftL: round(Math.max(0, totals.waterTotalL + refillMl / 1000 - totals.waterLoggedL - usedMl / 1000)),
+      leftL: round(Math.max(0, totalL + refillMl / 1000 - totals.waterLoggedL - usedMl / 1000)),
       refillMl: refillMl
     };
+  }
+
+  /**
+   * The water the trip's PLAN carries, in litres — the figure the pack and this
+   * plan's own rows were built from. Null when the planner is not here.
+   */
+  function _plannedWaterL() {
+    try {
+      var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+      if (panel && typeof panel.planWaterCarryL === 'function') {
+        var n = Number(panel.planWaterCarryL());
+        if (isFinite(n) && n > 0) return n;
+      }
+    } catch (_) { /* no plan → the rows decide */ }
+    return 0;
   }
 
   /** Found water: add it to that day's supply. Returns the millilitres added. */
@@ -325,7 +348,8 @@
     var day = dayISO || todayISO();
     var items = _itemsFor(day);
     var key = _dayKey(day);
-    return onTrailSupply(items, _dayState(day), _progress(items, key), _readIntake(key));
+    return onTrailSupply(items, _dayState(day), _progress(items, key), _readIntake(key),
+      _plannedWaterL());
   }
 
   function _supplyForToday() {
@@ -344,7 +368,7 @@
     var state = _dayState(todayISO());
     var progress = _progress(items, _dayKey(todayISO()));
     var totals = onTrailTotals(items, state, progress);
-    var supply = onTrailSupply(items, state, progress, _readIntake(_dayKey(todayISO())));
+    var supply = onTrailSupply(items, state, progress, _readIntake(_dayKey(todayISO())), _plannedWaterL());
     return {
       hasPlan: items.length > 0,
       waterLeftL: supply.leftL,
@@ -384,13 +408,20 @@
     if (!supply) supply = {};
     var head = _t('widget.hydration.onTrailSupplyHead', 'Water supply');
     var totalL = Math.max(0, Number(supply.totalL) || 0);
+    // Nothing carried and no row to state it: there is no water to report, so
+    // there is no block. "0 L left" here was a zero nobody measured (user report
+    // 2026-12-04: "why does it say 0L left? when we have 1.2L packed?").
+    if (!(totalL > 0) && !rowsHtml) return '';
     var leftL = Math.max(0, Number(supply.leftL) || 0);
     var refillL = Math.max(0, Number(supply.refillL) || 0);
     var usedL = Math.max(0, Number(supply.usedL) || 0);
     // The BAR and the value are the plan's own rows (what is carried against
     // what has been drunk); the pack's left figure rides the line below, with
     // what was found and what was used. One figure per row of copy.
-    var rowsTotalL = Math.max(0, Number(waterTotalL) || 0) || totalL;
+    // ONLY the rows' own water: when they state none, the supply's total came
+    // from the plan's carry and there is no "logged of carried" to show — the
+    // headline then states what is left (user report 2026-12-04).
+    var rowsTotalL = Math.max(0, Number(waterTotalL) || 0);
     var rowsLoggedL = Math.max(0, Number(waterLoggedL) || 0);
     var pct = rowsTotalL > 0
       ? Math.min(100, Math.max(0, Math.round((rowsLoggedL / rowsTotalL) * 100)))
