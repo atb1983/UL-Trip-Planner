@@ -941,7 +941,7 @@
         ? (overPlan
             ? String(unitsDone) + ' / ' + String(unitsTotal)
             : (leftUnits > 0
-                ? _t('widget.hydration.onTrailLeft', '{n} left').replace('{n}', String(leftUnits))
+                ? _t('widget.hydration.onTrailUnitsLeft', '{n} left').replace('{n}', String(leftUnits))
                 : ''))
         : (isWater && drunkL > 0
             ? _fmt(drunkL) + ' / ' + _fmt(owedL) + ' L'
