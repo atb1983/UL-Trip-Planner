@@ -1076,8 +1076,25 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
    * no bar instead of an empty gauge (user report 2026-12-04: "where is the
    * progress bar?" over "0,00 L of 0,00 L in pack").
    */
+  function _packCarriedWaterL() {
+    try {
+      var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+      if (bridge && typeof bridge.carriedWaterL === 'function') {
+        var n = Number(bridge.carriedWaterL());
+        if (isFinite(n) && n > 0) return n;
+      }
+    } catch (_) { /* no pack → the summary's figure stands */ }
+    return 0;
+  }
+
   function _carriedWaterL(s) {
     var carry = Number(s && s.waterCarryL) || 0;
+    // THE PACK OWNS WHAT IS IN THE PACK (user report 2026-12-04: the caption
+    // said "1,0 L of 1,0 L in pack" while the pack held 1,2 L). The summary's
+    // total is the day's ROWS, which is not necessarily the bottle in the bag;
+    // the pack's own published figure is, so it wins when it is larger.
+    var packL = _packCarriedWaterL();
+    if (packL > carry) carry = packL;
     if (carry > 0) return carry;
     if (s) return 0; // the summary states none — a pack figure is not ours to invent
     try {
@@ -1172,6 +1189,11 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       // all the card knows, so it states exactly that (one figure, twice the
       // same fact, never a zero beside a litre).
       if (!s && carry > 0) leftL = carry;
+      // The part of the pack the day's rows never counted is still full: the
+      // left figure grows by the same difference the total did, so the bar and
+      // its caption state one bottle, not two.
+      var rowsCarry = Number(s && s.waterCarryL) || 0;
+      if (carry > rowsCarry) leftL = Math.min(carry, leftL + (carry - rowsCarry));
       var ask = _askedLitres(title);
       // The press on the row logs THIS amount: the advice's own, else the one
       // its title states. Never a second recommendation.
