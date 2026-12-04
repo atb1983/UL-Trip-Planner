@@ -276,6 +276,49 @@ function halfHours(value) {
  * tell "no answer" from "one day" — the resupply math falls back to the
  * scenario's own hours in that case rather than inventing a trip length.
  */
+/**
+ * A date+time pair as milliseconds, or 0 when the draft does not state one.
+ * The designer writes `startDate`/`startTime` and `endDate`/`endTime` as two
+ * fields each, and a date-only value is a midnight start.
+ */
+function _dateTimeMs(dateStr, timeStr) {
+  if (!dateStr) return 0;
+  var date = String(dateStr).trim();
+  var time = String(timeStr == null ? '' : timeStr).trim();
+  var iso = date;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    var t = /^\d{1,2}:\d{2}/.test(time) ? (time.length === 4 ? '0' + time : time) : '00:00';
+    iso = date + 'T' + t + ':00';
+  }
+  var ms = Date.parse(iso);
+  return isFinite(ms) ? ms : 0;
+}
+
+/**
+ * The hours the draft's OWN WINDOW spans — start to end — or 0 when it states
+ * no usable window.
+ *
+ * `window.tdTripEndDate` is the app's canonical end (the next sunrise for an
+ * overnight, the stated return for a round trip), so it is preferred; the
+ * draft's own `endDate`/`endTime` is the plain fallback. Nothing is invented:
+ * a start with no end has no window.
+ */
+function draftWindowHours(draft) {
+  var d = draft || {};
+  var startMs = _dateTimeMs(d.startDate, d.startTime);
+  if (!(startMs > 0)) return 0;
+  var endMs = 0;
+  try {
+    if (typeof window !== 'undefined' && typeof window.tdTripEndDate === 'function') {
+      var canon = window.tdTripEndDate(d);
+      if (canon && typeof canon.getTime === 'function') endMs = canon.getTime();
+    }
+  } catch (_) { endMs = 0; }
+  if (!(endMs > 0)) endMs = _dateTimeMs(d.endDate, d.endTime);
+  if (!(endMs > startMs)) return 0;
+  return (endMs - startMs) / 3600000;
+}
+
 function tripDayCount(draft) {
   if (!draft) return 0;
   // A STATED LENGTH WINS. This used to answer 2 for anything tagged
@@ -283,14 +326,30 @@ function tripDayCount(draft) {
   // planned as two days: every per-day number (kcal a day, the meal plan's day
   // sections, the hydration legs) was computed against half the trip. The
   // overnight tag is now only the fallback for a draft that states no length.
+  var stated = 0;
   var nights = Math.round(Number(draft.nights) || 0);
-  if (nights > 0) return nights + 1;
-  var days = Number(draft.durationDays) || 0;
-  if (days > 0) return Math.max(1, Math.ceil(days));
-  var hrs = Number(draft.durationHours) || 0;
-  if (hrs > 0) return Math.max(1, Math.ceil(hrs / 24));
-  if (draft.durationSource === 'overnight' || draft.tripType === 'overnight') return 2;
-  return 0;
+  if (nights > 0) stated = nights + 1;
+  else {
+    var days = Number(draft.durationDays) || 0;
+    if (days > 0) stated = Math.max(1, Math.ceil(days));
+    else {
+      var hrs = Number(draft.durationHours) || 0;
+      if (hrs > 0) stated = Math.max(1, Math.ceil(hrs / 24));
+      else if (draft.durationSource === 'overnight' || draft.tripType === 'overnight') stated = 2;
+    }
+  }
+  // THE DATES ARE A LENGTH TOO, and the longer one wins. A draft that states
+  // both ends of its window but still carries the duration control's default
+  // (0.1 d, or the 1 d it was left on) planned a two-day walk — Fri 22:15 →
+  // Sun 07:00 — as a single ~8 h outing: 1.5 L of water, 2 tabs and 1,475 kcal
+  // for 33 hours out in the cold (user report 2026-12-04: "for this trip seem
+  // super low"). The window is what the trip facts, the countdown and the
+  // schedule already state, so it may RAISE the day count — never lower a
+  // length the user set.
+  var windowDays = 0;
+  var windowHrs = draftWindowHours(draft);
+  if (windowHrs > 0) windowDays = Math.max(1, Math.ceil(windowHrs / 24));
+  return Math.max(stated, windowDays);
 }
 
 /**
