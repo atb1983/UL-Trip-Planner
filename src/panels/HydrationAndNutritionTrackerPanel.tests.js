@@ -6741,7 +6741,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       },
       resupplyPlanHtml: (result) => {
         calls.push(result);
-        return result && result.resupply ? '<div class="htfp-resupply">STUB RESUPPLY</div>' : '';
+        // The block's REAL shape: it carries its own section label and its own
+        // door to Preferences, both of which this card has already stated.
+        return result && result.resupply
+          ? '<div class="htfp-resupply">'
+            + '<div class="htfp-section-label"><span>\u26A0\uFE0F Resupply plan</span></div>'
+            + '<div class="htfp-resupply-lines">STUB RESUPPLY</div>'
+            + '<button type="button" class="htfp-resupply-cta" data-htfp-hnp-config="1">Carry limits &amp; resupply settings</button>'
+            + '</div>'
+          : '';
       },
       // The real overflow rule, not a stub: whether the ⚠️ row fires is exactly
       // what this group is about.
@@ -6767,6 +6775,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(html.indexOf('hnp-card--resupply') !== -1,
       'the resupply plan renders as its own card below');
     t.assert(html.indexOf('STUB RESUPPLY') !== -1, 'renders what the block returned');
+    // ONE TITLE, ONE DOOR (user request 2026-12-04: "remove duplicated data
+    // shown and condense"): the block's ⚠️ label repeats the card's head, and
+    // its CTA opens the same Preferences card this card's own button opens.
+    t.assert(html.indexOf('htfp-section-label') === -1,
+      'the block\u2019s repeated section label is stripped');
+    t.assert(html.indexOf('data-htfp-hnp-config') === -1,
+      'and its duplicate door to Preferences with it');
+    t.assert(html.indexOf('data-hnp-resupply-options') !== -1,
+      'while the card keeps exactly one door to the carry limits');
     // Limits are conditional: only shown when over limit or manually adjusted.
     // With no adjustment and no over-limit row, limits stay hidden.
     t.assert(html.indexOf('STUB LIMITS') === -1,

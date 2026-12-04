@@ -6656,6 +6656,15 @@
         blocks.carryLimitsHtml(scen, _t, _esc);
       }
       if (!detail) return '';
+      // ONE TITLE, ONE DOOR (user request 2026-12-04: "remove duplicated data
+      // shown and condense"). The shared block is written as a SECTION of the
+      // full planner, where it needs its own ⚠️ label and its own way to the
+      // caps. This card already states that title in its head and paints that
+      // door underneath it, so the host strips the block's two copies instead of
+      // asking the block to guess where it is being hosted.
+      detail = String(detail)
+        .replace(/<div class="htfp-section-label">[\s\S]*?<\/div>/, '')
+        .replace(/<button[^>]*data-htfp-hnp-config="1"[^>]*>[\s\S]*?<\/button>/, '');
       var hasTrip = _hasTrip();
       var cta = hasTrip
         ? '<button type="button" class="hnp-btn hnp-btn--quiet hnp-resupply-cta" data-hnp-resupply-route="1"'
