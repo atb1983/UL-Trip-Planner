@@ -2281,6 +2281,12 @@ function frozenTripResult(store) {
     // repaired, because the trip can answer for itself: `tripPlanResult`
     // re-derives from the trip and records a complete plan on the same paint.
     if (_planLostItsAnimals(data.result)) return null;
+    // A SNAPSHOT PRICED FOR A SHORTER TRIP IS NOT THIS TRIP'S PLAN (see
+    // `_snapshotPricesTheWholeWindow`). Refused rather than repaired, for the
+    // same reason as the animals above: the trip can answer for itself, and the
+    // next read records a plan for the whole window — so the pack, the planner
+    // and the dialer all go back to stating one set of figures.
+    if (!_snapshotPricesTheWindowItWasTakenFor(data, store)) return null;
     return data.result;
   } catch (_) { return null; }
 }
@@ -2308,7 +2314,13 @@ function freezeTripResult(result, store) {
     if (frozenTripResult(store)) return false;
     var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
     if (!st) return false;
-    st.setItem(FROZEN_PLAN_KEY, JSON.stringify({ v: FROZEN_PLAN_VERSION, deployStamp: stamp, at: Date.now(), result: result }));
+    // THE WINDOW IT WAS PRICED FOR, recorded beside the plan (see
+    // `_snapshotPricesTheWindowItWasTakenFor`): `result.tripDays` is the
+    // multiplier behind every figure in here, so a later read can tell a plan
+    // that outlived a corrected engine from one the trip has simply outgrown.
+    var windowDays = 0;
+    try { windowDays = tripDayCount(_draftForPlanLength(store)); } catch (_) { windowDays = 0; }
+    st.setItem(FROZEN_PLAN_KEY, JSON.stringify({ v: FROZEN_PLAN_VERSION, deployStamp: stamp, at: Date.now(), windowDays: windowDays, result: result }));
     return true;
   } catch (_) { return false; }
 }
@@ -2530,6 +2542,78 @@ function _planLostItsAnimals(result) {
     if (isFinite(humanFood) && isFinite(foodKg) && (foodKg - humanFood) > 0.0005) return true;
     return false;
   } catch (_) { return false; }
+}
+
+/**
+ * The draft a snapshot's LENGTH claim is judged against — the trip's own dates.
+ *
+ * `readTripDraftScenario` prices from `td_shell_designer_draft`, while other
+ * surfaces resolve the live key through `tdDraftKey()`. A length is only ever
+ * compared to something the trip stated, so both keys are tried and the first
+ * that parses answers; no draft at all judges nothing.
+ */
+function _draftForPlanLength(store) {
+  try {
+    var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
+    if (!st) return null;
+    var keys = [];
+    try {
+      if (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function') {
+        var live = window.tdDraftKey();
+        if (live) keys.push(String(live));
+      }
+    } catch (_) { /* no seam — the stored key below answers */ }
+    keys.push('td_shell_designer_draft');
+    for (var i = 0; i < keys.length; i++) {
+      try {
+        var raw = st.getItem(keys[i]);
+        if (!raw) continue;
+        var d = JSON.parse(raw);
+        if (d && typeof d === 'object') return d;
+      } catch (_) { /* try the next key */ }
+    }
+  } catch (_) { /* no draft → nothing to judge the snapshot against */ }
+  return null;
+}
+
+/**
+ * Does this snapshot price the window it was taken for?
+ *
+ * `tripDays` is the multiplier behind every per-day figure in a snapshot, so a
+ * plan recorded for ONE day and quoted by a TWO-day trip states 1.2 L of water,
+ * 2 electrolyte tabs and 0.37 kg of food for 33 hours out — exactly the figures
+ * the gear checklist drew beside the hydration planner's own litres (user
+ * report 2026-12-04: "the gear checklist seem to be showing different data than
+ * hydratation and nutrition, that should never happen"). Two surfaces quoting
+ * one trip cannot disagree, and the dates are the witness this reads through the
+ * same `tripDayCount` the engine prices with.
+ *
+ * The witness is the window the snapshot was TAKEN for, recorded beside it
+ * (`windowDays`) — never today's draft, because a draft edited after the trip
+ * started must not move its plan (that is what the snapshot is FOR; see the
+ * pinned "a later read states the SAME plan, whatever the app sees now").
+ *
+ * A snapshot written before the window was recorded has no such witness, so it
+ * is judged ONCE against the trip's own dates: that is the migration that stops
+ * a plan priced under the old one-day rule from being quoted forever. After
+ * that read the snapshot either re-derives (and records its window) or stands.
+ *
+ * Only the RAISING direction is judged: a snapshot for more days than its own
+ * witness is left alone, because a plan is never shrunk by a draft it did not
+ * come from (a resumed trip can legitimately quote the window it started with).
+ */
+function _snapshotPricesTheWindowItWasTakenFor(data, store) {
+  try {
+    var stated = Number(data && data.result && data.result.tripDays);
+    if (!(stated > 0)) return true;            // it claims no length
+    var witness = Number(data && data.windowDays);
+    if (!(witness > 0)) {
+      var draft = _draftForPlanLength(store);
+      witness = draft ? tripDayCount(draft) : 0;
+    }
+    if (!(witness > 0)) return true;
+    return stated >= witness;
+  } catch (_) { return true; }
 }
 
 /**
