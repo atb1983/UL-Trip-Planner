@@ -3342,6 +3342,16 @@ tester.group('auto-fill on trip create writes the picks where the panel reads th
   t.assert(calls.every(function (c) { return c[1] !== 'td_shell_designer_draft'; }),
     'and never the draft storage key, which the store does not read');
 
+  // ONCE (user direction 2026-12-04: "it is ONLY when we create the trip. not
+  // when we resume it! we only apply it once"). The designer calls this after
+  // any save that is not an edit, so a resume re-ran the fill over picks the
+  // user had already made.
+  const beforeResume = calls.length;
+  t.assert(win.hnpAutoFillApply('td_shell_designer_draft') === 0,
+    'a second call for the same created trip adds nothing');
+  t.assert(calls.length === beforeResume,
+    'and never touches the meal store again (got ' + (calls.length - beforeResume) + ' calls)');
+
   // Plugin off → the fill does not run at all (the request says "if … enabled").
   const offCalls = [];
   const offStore = mkMealLibrary({

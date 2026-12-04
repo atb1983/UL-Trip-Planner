@@ -6148,6 +6148,44 @@ async function runTests() {
       'nothing is left waiting for a second press (got ' + sb.storage['td_gp_staged_strategy'] + ')');
   });
 
+  // THE CREATE-TIME AUTOFILL APPLIES ONCE (user direction 2026-12-04: "it is
+  // ONLY when we create the trip. not when we resume it! we only apply it
+  // once"). The armed mode used to be LEFT as the standing strategy, and that
+  // key is device-wide — so every later mount re-derived the recommendation
+  // over the trip's own list.
+  await tester.group('the create-time autofill applies once, never on a resume (2026-12-04)', (t) => {
+    const sb = buildSandbox({
+      gear: [{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }],
+      storage: Object.assign({
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', activity: 'Hike', nights: 1, durationDays: 2,
+          startDate: '2026-12-05T08:00', createdAt: '2026-12-04T10:00:00.000Z'
+        }),
+        'td_gp_autofill_prefs': JSON.stringify({ auto: true, mode: 'ultralight', advice: false }),
+        'td_gear_pack_strategy': 'manual'
+      }, TRIP_WEATHER)
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    // The designer's creation path arms the one-shot.
+    sb.sandbox.window.gearPackChecklistProgress.clearTripScoped();
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const strategyAfterCreate = String(sb.storage['td_gear_pack_strategy'] || '');
+    t.assert(strategyAfterCreate === 'manual',
+      'the created trip applies the list and hands the pack back to Manual (got ' + strategyAfterCreate + ')');
+    const countAfterCreate = Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length;
+
+    // A RESUME: a fresh mount in a later session, same draft.
+    const slot2 = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot2);
+    t.assert(String(sb.storage['td_gear_pack_strategy'] || '') === 'manual',
+      'a resume does not re-arm the list as the pack strategy');
+    t.assert(Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length === countAfterCreate,
+      'and writes no rows of its own (got '
+        + Object.keys(JSON.parse(sb.storage['td_gear_checklist'] || '{}')).length
+        + ' vs ' + countAfterCreate + ')');
+  });
+
   await tester.group('a started trip no longer locks the pack strategy (user request 2026-11-30)', (t) => {
     // The chip and the Autofill CTA used to be disabled for the whole trip
     // (`_gpTripPhase() !== 'pre-deploy'`), and the trip's recorded basis then
