@@ -445,6 +445,29 @@ const tester = new SimpleTester();
   // User request 2026-11-21: on trail the card answers "what is left of THIS
   // leg" and offers the one action a walking user needs — the next location's
   // check-in. Off trail it stays the read-only card group 2 pins.
+  await tester.group('2a. An unnamed trailhead states its coordinates', (t) => {
+    // User request 2026-12-04: the departure button "should mention the
+    // coordinates". The card used to drop the numbers and say only "Start from
+    // here", so the walker was asked to confirm a spot the card never stated.
+    const g = checkinGlobals(null);
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage,
+      WaypointCheckins: g.WaypointCheckins,
+      atDeriveTripState: () => 'active'
+    });
+    const data = JSON.parse(JSON.stringify(ROUTE_DATA));
+    data.waypoints[0] = { lat: 40.1, lon: -3.1, name: '' };
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, { routeData: data });
+    const html = slot.innerHTML;
+    t.assert(/Start from here \u00b7 40\.100, -3\.100/.test(html),
+      'the departure states where it is (got ' + (html.match(/<span class="tr-checkin-txt">[^<]*/) || ['no cta'])[0] + ')');
+    t.assert(/aria-label="Start from here \u00b7 40\.100, -3\.100"/.test(html),
+      'and its accessible name carries the same place');
+  });
+
   await tester.group('2b. On trail: the current leg and its check-in', (t) => {
     const g = checkinGlobals(null);
     const toasts = [];
