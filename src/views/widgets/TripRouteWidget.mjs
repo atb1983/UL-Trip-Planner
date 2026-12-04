@@ -1262,7 +1262,25 @@
   // with the trip's own travel mode. The URL is the app's existing directions
   // pattern (MapPanel, TripRouteFullWidget), opened with noopener so the map
   // tab can never reach back into this page.
-  var _DIRS_TRAVEL = { walk: 'walking', cycle: 'bicycling', car: 'driving', bus: 'transit' };
+  /** The route's own calculated steps — the ONE list every step surface
+   *  reads. Empty when the route was never calculated, which is the honest
+   *  answer the card hides its directions for (user request 2026-12-04: "if the
+   *  route doesn't have a calculated route or direction, don't show this CTA"). */
+  function _calculatedSteps(data) {
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    try {
+      if (RH && typeof RH.routeSteps === 'function') return RH.routeSteps(data) || [];
+    } catch (_) { /* the inline reader below still answers */ }
+    var segs = (data && data.routeFeature && data.routeFeature.properties
+      && data.routeFeature.properties.segments) || [];
+    var out = [];
+    for (var s = 0; s < segs.length; s++) {
+      var steps = segs[s] && segs[s].steps;
+      if (!Array.isArray(steps)) continue;
+      for (var i = 0; i < steps.length; i++) out.push(steps[i]);
+    }
+    return out;
+  }
   function _dirsTarget(data, state) {
     var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
     if (!wps.length) return null;
@@ -1274,27 +1292,22 @@
     return wp;
   }
   function _openDirections(data) {
-    var wp = _dirsTarget(data);
-    if (!wp) return false;
-    var mode = _DIRS_TRAVEL[String((data && data.transportMode) || 'walk')] || 'walking';
-    var url = 'https://www.google.com/maps/dir/?api=1'
-      + '&destination=' + encodeURIComponent(wp.lat + ',' + wp.lon)
-      + '&travelmode=' + mode;
-    try {
-      if (typeof window !== 'undefined' && typeof window.open === 'function') {
-        window.open(url, '_blank', 'noopener,noreferrer');
-        return true;
-      }
-    } catch (_) { /* popup blocked — the button stays offered */ }
-    return false;
+    // OUR OWN STEP LIST, NOT A MAP APP (user request 2026-12-04: "don't go to
+    // google. we have our own step by step list"). The card opens the briefing
+    // dialog at its step-by-step section — the shared renderer the full panel
+    // and the saved-routes modal use — instead of handing the trip to a map.
+    if (!_calculatedSteps(data).length) return false;
+    try { return _openBrief(data, _planBriefing(), 'steps'); } catch (_) { return false; }
   }
   /** Icon-only on the card: the CTA row already carries the check-in and the
    *  pause, and a third word would push both out of the rail. The arrow is the
    *  shared stroke look; the accessible name says the whole thing. */
   function _dirsCtaHtml(data) {
-    if (!_dirsTarget(data)) return '';
+    // A route with no calculated steps has no directions to offer: the CTA is
+    // omitted rather than opening an empty list (user request 2026-12-04).
+    if (!_dirsTarget(data) || !_calculatedSteps(data).length) return '';
     var label = _t('widget.tripRoute.directions', 'Directions');
-    var aria = _t('widget.tripRoute.directionsAria', 'Directions to the next stop, in your maps app');
+    var aria = _t('widget.tripRoute.directionsAria', 'Step-by-step directions to the next stop');
     return '<button type="button" class="tr-dirs" data-tr-dirs'
       + ' aria-label="' + _esc(aria) + '" title="' + _esc(aria) + '">'
       + '<span class="tr-dirs-ico" aria-hidden="true">'
@@ -1999,13 +2012,8 @@
     var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
     var sched = _planSchedule();
     var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-    // The same navigation handoff the card's CTA offers, for the surfaces that
-    // have no CTA row of their own.
-    var dirsBtn = '';
-    if (_dirsTarget(data)) {
-      dirsBtn = '<button type="button" class="tr-brief-btn" data-tr-brief-dirs>'
-        + _esc(_t('widget.tripRoute.directions', 'Directions')) + '</button>';
-    }
+    // No navigation handoff in the dialog: its own Step-by-step section IS the
+    // list, so a second door to a map app would be the same trip twice.
     var h = '<div class="tr-brief">';
 
     // The route's own figures, in one line: the dialog never opens without
@@ -2069,7 +2077,6 @@
           + '</div>'
           + '<button type="button" class="tr-brief-btn" data-tr-brief-map>'
           + _esc(_t('widget.tripRoute.detail.openMap', 'Open the full map')) + '</button>'
-          + dirsBtn
           + '</section>';
       }
       if (svg) {
@@ -2087,7 +2094,6 @@
           + '</svg></div>'
           + '<button type="button" class="tr-brief-btn" data-tr-brief-map>'
           + _esc(_t('widget.tripRoute.detail.openMap', 'Open the full map')) + '</button>'
-          + dirsBtn
           + '</section>';
       }
     }
@@ -2213,13 +2219,6 @@
           try { window.globalCloseSharedModal('tr-trip-briefing'); } catch (_) {}
         }
         _openTripMapModal(data);
-      });
-    }
-    var briefDirs = overlay.querySelector('[data-tr-brief-dirs]');
-    if (briefDirs && typeof briefDirs.addEventListener === 'function') {
-      briefDirs.addEventListener('click', function (ev) {
-        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-        _openDirections(data);
       });
     }
     var profBtn = overlay.querySelector('[data-tr-brief-profile]');
