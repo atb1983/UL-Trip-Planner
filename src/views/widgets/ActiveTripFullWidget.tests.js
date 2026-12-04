@@ -430,6 +430,15 @@ tester.group('the conditions card title chip is an emoji, not a stroke icon', fu
       'embedded head is tightened');
     t.assert(/\.atf-embedded \.atf-body > \.atf-card\s*\{[^}]*padding:0/.test(mjsSrc),
       'the embedded body card is a plain wrapper, not a second frame');
+    // The head names the current place and the "Active Trail" state — a second
+    // title above a pane that already carries one. While the Route & Stops tab
+    // is the visible pane it steps aside (user request 2026-12-04).
+    t.assert(slot._innerHTML.indexOf('data-atf-active-tab="briefing"') !== -1,
+      'the root states the active tab, so the head can follow it');
+    t.assert(/\.atf-widget\[data-atf-active-tab="route"\]\s+\.atf-head\s*\{[^}]*display:\s*none/.test(mjsSrc),
+      'Route & Stops hides the widget head (the pane titles itself)');
+    t.assert(/setAttribute\('data-atf-active-tab',\s*String\(target\)\)/.test(mjsSrc),
+      'and the ONE tab activator is what sets it');
   });
 
   await tester.group('full widget renders REAL data (weather, gear, confirm)', (t) => {

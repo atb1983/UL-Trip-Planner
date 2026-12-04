@@ -788,6 +788,12 @@ function _injectActiveTripStyles() {
     // with 1px solid rgba(255, 255, 255, 0.1) and 20px blur.
     '.atf-widget { font-family:var(--font-sans, "Inter", sans-serif); color:var(--text-primary, #f8fafc); display:flex; flex-direction:column; background:rgba(15, 23, 42, 0.95); height:100%; }' +
     '.atf-head { display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid rgba(255, 255, 255, 0.08); background:rgba(15, 23, 42, 0.85); backdrop-filter:blur(16px); }' +
+    // The Route & Stops pane IS the Trip Route panel (mounted `embedded`, so the
+    // tab is its title). The widget head — the current place and the "Active
+    // Trail" badge — restated the view above a pane that already names it, so it
+    // steps aside while that tab is open (user request 2026-12-04). The tab
+    // state lives on the root as one attribute, set by the ONE activator.
+    '.atf-widget[data-atf-active-tab="route"] .atf-head { display:none; }' +
     // Panel head matches the Briefing side panel head (.at-side-title): Sora
     // uppercase slate label with a 16px emoji — the two inspector panels now
     // read as the same chrome family (user request: match the briefing).
@@ -4977,7 +4983,7 @@ function mountActiveTripFull(slotEl, props) {
     tabsBarHtml = '<div class="atf-tabs-bar">' + tabButtonsHtml + '</div>';
   }
   var html =
-    '<div class="atf-widget' + (props && props.embedded ? ' atf-embedded' : '') + '">' +
+    '<div class="atf-widget' + (props && props.embedded ? ' atf-embedded' : '') + '" data-atf-active-tab="briefing">' +
       
       // Header
       '<div class="atf-head">' +
@@ -6003,6 +6009,15 @@ function mountActiveTripFull(slotEl, props) {
     panes.forEach(function (p) { p.classList.remove('active'); });
     var pane = slotEl.querySelector('#atf-pane-' + target);
     if (pane) pane.classList.add('active');
+    // The active tab is stated ON the root, so the head can step aside while the
+    // Route & Stops pane (the Trip Route panel, which carries its own title) is
+    // the one on screen. One attribute, set by this one activator.
+    try {
+      var widgetRoot = slotEl.querySelector ? slotEl.querySelector('.atf-widget') : null;
+      if (widgetRoot && typeof widgetRoot.setAttribute === 'function') {
+        widgetRoot.setAttribute('data-atf-active-tab', String(target));
+      }
+    } catch (_) { /* a stub host without the root keeps its own markup */ }
     // The checklist pane mounts ITS widget on first activation, not at render:
     // the gear card is a full widget with its own model, and painting one
     // behind a tab nobody opened costs the pack's whole projection for a
