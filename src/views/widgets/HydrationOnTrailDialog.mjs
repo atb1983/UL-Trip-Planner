@@ -505,32 +505,10 @@
           + '</div>')
         : '')
     h += '</div>';
-    // TWO FULL-WIDTH UNDO BARS TOOK MORE ROOM THAN THE PRESSES THEY UNDO (user
-    // request 2026-12-04: "we show 2 undos … a small undo stroke svg is enough
-    // so we save some real state"). One compact icon each, in one row, beside
-    // the card they belong to — the words live in the accessible name, and each
-    // only exists while there is that action to take back.
-    var canUndoRefill = supply.refillMl > 0;
-    var canUndoUse = supply.usedL > 0;
-    if (canUndoRefill || canUndoUse) {
-      h += '<div class="htot-supply-undos" role="group" aria-label="'
-        + _esc(_t('widget.hydration.onTrailUndoGroup', 'Take back the last water press')) + '">';
-      if (canUndoRefill) {
-        h += '<button type="button" class="htot-undo" data-htot-refill-undo="1"'
-          + ' aria-label="' + _esc(_t('widget.hydration.onTrailRefillUndo', 'Remove the last refill')) + '"'
-          + ' title="' + _esc(_t('widget.hydration.onTrailRefillUndo', 'Remove the last refill')) + '">'
-          + _undoIconHtml() + '</button>';
-      }
-      // The DRINK half takes back the same way (audit 2026-12-03: a mis-tapped
-      // drink was permanent while a refill was reversible).
-      if (canUndoUse) {
-        h += '<button type="button" class="htot-undo" data-htot-use-undo="1"'
-          + ' aria-label="' + _esc(_t('widget.hydration.onTrailUseUndo', 'Remove the last drink')) + '"'
-          + ' title="' + _esc(_t('widget.hydration.onTrailUseUndo', 'Remove the last drink')) + '">'
-          + _undoIconHtml() + '</button>';
-      }
-      h += '</div>';
-    }
+    // NO UNDO ROW UNDER THE WATER CARD (user request 2026-12-04: "remove [the
+    // two undo buttons]"). `undoOnTrailRefill` / `undoOnTrailUse` still own the
+    // arithmetic for any surface that offers to take a press back; this card
+    // states the water and no longer carries a second pair of controls.
     // THE WATER ROWS LIVE IN THIS CARD: a bottle is not a second list beside
     // the card that already states its litres (user request 2026-12-03).
     if (rowsHtml) {
@@ -858,14 +836,6 @@
       + '<path d="M7.2 11.6h9.6"></path></svg>';
   }
 
-  /** The undo mark: a stroke arrow curling back, matching the shell's line art
-   *  (user request 2026-12-04: "a small undo stroke svg is enough"). */
-  function _undoIconHtml() {
-    return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-      + '<path d="M9 7H15a5 5 0 0 1 0 10H8"></path>'
-      + '<path d="m12 4-3 3 3 3"></path></svg>';
-  }
-
   /** The consume mark: the shell's STROKE tick, not the ✓ character (user
    *  report 2026-12-04: the tick was text inside a row of stroke glyphs). */
   function _checkIconHtml() {
@@ -1145,12 +1115,7 @@
     // a bottle is not a row beside the card that already states it.
     var listed = [];
     var renderedTotal = 0;
-    var renderedDone = 0;
     var waterRows = groups.water || [];
-    var waterDone = 0;
-    for (var w0 = 0; w0 < waterRows.length; w0++) {
-      if (_rowDone(waterRows[w0], day, progress, unitsMap, gramsMap)) waterDone++;
-    }
     // The water card's rows are the plan's water rows — the SAME rows the list
     // would render, so a bottle keeps its tick, its millilitre field and its
     // parts, in the card that owns the water.
@@ -1162,36 +1127,20 @@
       if (!r0.length) continue;
       var d0 = 0;
       for (var j0 = 0; j0 < r0.length; j0++) {
-        var row0 = r0[j0];
-        var done0 = _rowDone(row0, day, progress, unitsMap, gramsMap);
-        if (done0) d0++;
-        // THE COUNT COUNTS SERVINGS, NOT ROWS (user request 2026-12-04: "here
-        // it should say 0 of 4 as we have a x2 meal"). A pick of two servings
-        // is two things to eat — the same denominator the row's own `1 / 2`
-        // uses — so a day of three rows with one pick of two reads `0 of 4`.
-        var u0 = onTrailRowUnits(row0);
-        if (u0 > 0) {
-          renderedTotal += u0;
-          renderedDone += Math.min(u0, Math.max(0, Math.round(Number(unitsMap[row0.name]) || 0)));
-        } else {
-          renderedTotal += 1;
-          if (done0) renderedDone += 1;
-        }
+        if (_rowDone(r0[j0], day, progress, unitsMap, gramsMap)) d0++;
       }
       listed.push({ key: k0, rows: r0, done: d0 });
+      renderedTotal += r0.length;
     }
     renderedTotal += waterRows.length;
-    renderedDone += waterDone;
 
     var h = '<div class="htot" data-htot-body="1">';
-    // The day, and how far it has got — in SERVINGS (see the count above): a
-    // pick of two servings is two, so the denominator follows the rows' units.
+    // THE DAY, AND NOTHING ELSE (user request 2026-12-04: "remove [the] '0 of 4
+    // logged'"). The running total beside the day restated what every group's
+    // own count, every row's tick and the supply card already say.
     h += '<div class="htot-head">'
       + '<span class="htot-day">' + _esc(dayLabel) + '</span>'
-      + '<span class="htot-count" data-htot-count="1">'
-        + _esc(_t('widget.hydration.onTrailLogged', '{done} of {total} logged')
-          .replace('{done}', String(renderedDone)).replace('{total}', String(renderedTotal)))
-      + '</span></div>';
+      + '</div>';
 
     // A multi-day trip switches the day it logs here (user request 2026-11-18):
     // one press per day, the chosen one stated, today marked as today.
@@ -1340,10 +1289,6 @@
       + '.htot-supply-btn--out{border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.14);color:#fde68a}'
       + '.htot-supply-btn--out:hover{background:rgba(251,191,36,.24);border-color:rgba(251,191,36,.7)}'
       + '.htot-supply-btn:focus-visible,.htot-supply-undo:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}'
-      + '.htot-supply-undos{display:flex;gap:8px}'
-      + '.htot-undo{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#cbd5e1;cursor:pointer;transition:background .15s ease,color .15s ease}'
-      + '.htot-undo:hover{background:rgba(255,255,255,.08);color:#e2e8f0}'
-      + '.htot-undo:focus-visible{outline:2px solid rgba(56,189,248,.75);outline-offset:2px}'
       + '.htot-reply{margin:2px 0 0;color:#6ee7b7;font:800 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
       + '.htot-reply:empty{display:none}'
       // ONE GROUP CARD: its own header states how many of its rows are done.
@@ -1378,7 +1323,6 @@
       + '.htot-cook:hover{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.55)}'
       + '.htot-part{border:1px solid rgba(56,189,248,.32);background:rgba(56,189,248,.08);color:#7dd3fc}'
       + '.htot-part-ico{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;font-size:18px}'
-      + '.htot-count{align-self:center;padding:4px 10px;border-radius:999px;border:1px solid rgba(110,231,183,.28);background:rgba(16,185,129,.1);color:#6ee7b7;font-weight:800;text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + '.htot-part:hover,.htot-part[aria-expanded="true"]{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.6);color:#bae6fd}'
       + '.htot-partrow{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 2px 10px}'
       + '.htot-part-chip{flex:1 1 auto;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.07);color:#bae6fd;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
