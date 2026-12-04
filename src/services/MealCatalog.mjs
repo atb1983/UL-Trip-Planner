@@ -100,6 +100,11 @@ export const BUNDLED_MEALS = Object.freeze([
     bestFor: ['run', 'bike', 'hike'],
     slot: 'breakfast',
     kind: 'cold',
+    // "Overnight" is the recipe, not a name: mixed the night before and left to
+    // soak. Without this it derived `ready` from its tags and the planner
+    // offered it as an instant breakfast on a quick outing (catalogue audit
+    // 2026-12-04).
+    prep: 'soak',
     kcal: 520,
     grams: 110,
     temps: [],
@@ -123,6 +128,9 @@ export const BUNDLED_MEALS = Object.freeze([
     bestFor: ['hike', 'bike'],
     slot: 'breakfast',
     kind: 'cold',
+    // "Rest 10 minutes, stir again" — a short soak, but still time the outing
+    // has to give it (catalogue audit 2026-12-04).
+    prep: 'soak',
     kcal: 380,
     // 80 g, not 70: the pudding is made with coconut-milk POWDER plus trail
     // water, so the powder is carried (the 200 ml of tinned milk was 200 g of
@@ -221,6 +229,10 @@ export const BUNDLED_MEALS = Object.freeze([
     bestFor: ['run', 'bike', 'hike', 'walk'],
     slot: 'trail',
     kind: 'cold',
+    // Blitzed, rested and rolled at home (its own description: "Roll them the
+    // night before") — a kitchen task, so not a trail-side snack
+    // (catalogue audit 2026-12-04).
+    prep: 'home',
     kcal: 240,
     grams: 60,
     // The list is a four-bite batch (~200 g); the weight is one bite.
@@ -1065,6 +1077,10 @@ export const BUNDLED_MEALS = Object.freeze([
     bestFor: ['bike'],
     slot: 'trail',
     kind: 'nocook',
+    // Cooked, pressed into a tray, cooled and cut at home — the same class as
+    // the rice balls, and it used to read as an open-the-wrapper snack
+    // (catalogue audit 2026-12-04).
+    prep: 'home',
     kcal: 260,
     grams: 165,
     temps: [],

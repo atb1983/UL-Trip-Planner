@@ -33,6 +33,9 @@ const path = require('node:path');
 
 (async () => {
   const { BUNDLED_MEALS, MEAL_SLOTS, MEAL_ACTIVITY_KINDS, weightBand } = await import('./MealCatalog.mjs');
+  // The derivation `prep` is measured against (hot ⇒ cook, cold-soak tag ⇒ soak,
+  // otherwise ready) is the planner's, not a second copy of the rule here.
+  const { mealPrep } = await import('./MealPlanner.mjs');
 
   // ── The unit table ─────────────────────────────────────────────────────
   // Grams per unit. Liquids are 1 g/ml; the countable units are the ones the
@@ -130,7 +133,10 @@ const path = require('node:path');
   const gearKit = fs.readFileSync(path.join(__dirname, 'GearKit.mjs'), 'utf8');
   const tempsBlock = gearKit.slice(gearKit.indexOf('var TEMPS = ['), gearKit.indexOf('var TEMP_IDX'));
   const gearKeys = [];
-  tempsBlock.replace(/\{\s*key:\s*'([a-z0-9_]+)'/g, (_, k) => { gearKeys.push(k); return _; });
+  // Both quote styles: GearKit's TEMPS moved to double quotes, and a parser that
+  // only accepted single ones silently found ZERO bands and failed the gate with
+  // a message about GearKit rather than about itself (2026-12-04).
+  tempsBlock.replace(/\{\s*key:\s*['"]([a-z0-9_]+)['"]/g, (_, k) => { gearKeys.push(k); return _; });
   assert.ok(gearKeys.length >= 6, 'GearKit TEMPS was parsed (got ' + gearKeys.length + ' bands)');
   for (const meal of BUNDLED_MEALS) {
     for (const band of meal.temps || []) {
@@ -320,6 +326,39 @@ const path = require('node:path');
     assert.ok(weightBand(meal.grams) !== '', `${meal.id} has a band (${meal.grams} g)`);
     assert.ok((meal.tags || []).indexOf('ultra') === -1,
       `${meal.id}: the band is derived — \`ultra\` must not be stored as a tag`);
+  }
+
+  // ── 6. `prep` matches what the RECIPE asks you to do ─────────────────
+  // Catalogue audit 2026-12-04: `prep` defaults to `ready` when absent, and
+  // `ready` is the planner's "open it and eat it". Four entries described work
+  // their own steps require and declared none, so the fill offered night-before
+  // and kitchen food as if it were an energy gel.
+  const prepOf = (id) => byId(id).prep;
+  assert.strictEqual(prepOf('b_oats_cold'), 'soak',
+    'overnight oats are mixed the night before — a soak, not a ready breakfast');
+  assert.strictEqual(prepOf('b_chia_cold'), 'soak',
+    'the chia pudding rests ten minutes before it is edible');
+  assert.strictEqual(prepOf('t_bites_cold'), 'home',
+    'date bites are blitzed and rolled at home');
+  assert.strictEqual(prepOf('t_ricecakes_bike_nocook'), 'home',
+    'sticky rice cakes are cooked, pressed and cut at home');
+  // The other side of the same line, so a later sweep cannot over-declare:
+  // assembling a sandwich WHILE PACKING is not kitchen work. Marking these
+  // `home` would take the one-hand ride food off every day ride.
+  for (const id of ['t_pbj_nocook', 't_savory_wrap_nocook', 't_panini_nocook',
+    't_crackers_nocook', 't_cheese_crackers']) {
+    assert.strictEqual(prepOf(id), undefined,
+      `${id} is assembled while packing, so it states no prep and derives ${mealPrep(byId(id))}`);
+  }
+  // And the generic half: a COLD meal whose own steps leave it overnight is a
+  // soak, whatever its tags say. This is the assertion that would have caught
+  // the overnight oats (`cold`, no `cold-soak` tag, therefore `ready`).
+  for (const meal of BUNDLED_MEALS) {
+    if (meal.kind !== 'cold') continue;
+    const steps = ((meal.en && meal.en.steps) || []).join(' ');
+    if (!/overnight|the night before/i.test(steps)) continue;
+    assert.strictEqual(mealPrep(meal), 'soak',
+      `${meal.id}: a cold meal left overnight is a soak, not a ready meal`);
   }
 
   console.log('✓ MealCatalog: carried weight, tag vocabulary, temp bands and coverage all hold');
