@@ -847,6 +847,54 @@ async function runTests() {
       'the baseline is not overwritten with the empty closet (got ' + JSON.stringify(snap.items) + ')');
   });
 
+  // A STARTED TRIP'S PACK IS FROZEN (user report 2026-12-04: "why do I get a
+  // toast when we resume the trip saying that my gear checklist has changed?
+  // that should never happen"). The confirmation was the only freeze, so a trip
+  // started without it — or one whose confirmation a row mutation had just
+  // re-opened — re-ran the mount repairs on every resume and then let the
+  // closet-drift check announce the result at someone who changed nothing.
+  await tester.group('a started trip freezes the pack, confirmed or not', (t) => {
+    const mk = function (confirm, extra) {
+      const storage = Object.assign({
+        'td_gear_closet': JSON.stringify([{ name: 'Puffy Jacket', category: 'Clothing', weight: 450 }]),
+        'td_gear_checklist': JSON.stringify({ 'Puffy Jacket': true, Tent: true }),
+        'td_gear_packed_missing': JSON.stringify({})
+      }, extra || {});
+      if (confirm) storage['td_active_trip_confirm_state'] = JSON.stringify(confirm);
+      const c = buildCore({ storage: storage });
+      c.api._capturePackSnapshot();
+      return { c: c, storage: storage };
+    };
+
+    // 1. Started, never confirmed: still the bag being carried.
+    const started = mk({ weatherConfirmed: true, packedComplete: false, tripState: 'active' });
+    t.assert(started.c.api._gearPackFrozen() === true,
+      'a started trip freezes the pack even before the confirm press');
+    // The closet row is gone by the next session — the purge's target.
+    started.storage['td_gear_closet'] = JSON.stringify([{ name: 'Fleece', category: 'Clothing', weight: 300 }]);
+    const d1 = started.c.api.gearPackCheckClosetDrift();
+    t.assert(d1.removed.length === 0,
+      'the drift check removes nothing from a started trip (got ' + JSON.stringify(d1) + ')');
+    t.assert(started.c.api._getPackedState()['Puffy Jacket'] === true,
+      'and the packed row survives the resume');
+
+    // 2. A confirm state written before `tripState` existed is rescued by the
+    //    deploy stamp — the same fallback order the Active Trip reads.
+    const stamped = mk(null, { mission_deployed_at: '1700000000000' });
+    t.assert(stamped.c.api._gearPackFrozen() === true,
+      'the deploy stamp alone marks the trip started');
+
+    // 3. The gate is the TRIP, not a dead path: the same data before departure
+    //    still reconciles.
+    const planning = mk({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
+    t.assert(planning.c.api._gearPackFrozen() === false,
+      'a pre-deploy pack is not frozen before either press');
+    planning.storage['td_gear_closet'] = JSON.stringify([{ name: 'Fleece', category: 'Clothing', weight: 300 }]);
+    const d3 = planning.c.api.gearPackCheckClosetDrift();
+    t.assert(d3.removed.indexOf('Puffy Jacket') !== -1,
+      'and a planned pack still drops the row of a deleted closet item (got ' + JSON.stringify(d3) + ')');
+  });
+
   // A CONFIRMED PACK IS FROZEN (user report 2026-11-21: "if we confirmed the
   // gear pack, don't change the gear checklist with new recommendations. we
   // need to freeze it. unless the user make changes manually"). A restart
