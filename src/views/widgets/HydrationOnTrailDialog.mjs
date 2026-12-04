@@ -1165,7 +1165,10 @@
   function onTrailCss() {
     return ''
       + '.gconfirm-message .htot{text-align:left}'
-      + '.htot{display:flex;flex-direction:column;gap:10px;max-height:min(64vh,560px);overflow:auto;padding:2px;text-align:left}'
+      // A card at the top or the bottom of the scroller used to sit flush against
+      // the cut edge (user request 2026-12-04: "add top and bottom gap"), so the
+      // list now carries breathing room above its first card and below its last.
+      + '.htot{display:flex;flex-direction:column;gap:10px;max-height:min(64vh,560px);overflow:auto;padding:8px 2px 10px;text-align:left}'
       + '.htot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-secondary,#94a3b8);font:800 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:.3px;text-transform:uppercase}'
       // THE WATER CARD: one value, one bar, two presses.
       + '.htot-supply{display:grid;gap:9px;padding:12px;border-radius:14px;border:1px solid rgba(56,189,248,.32);background:linear-gradient(180deg,rgba(56,189,248,.14),rgba(56,189,248,.04))}'
@@ -1188,7 +1191,7 @@
       + '.htot-reply{margin:2px 0 0;color:#6ee7b7;font:800 10.5px/1.35 Inter,system-ui,sans-serif;text-align:left}'
       + '.htot-reply:empty{display:none}'
       // ONE GROUP CARD: its own header states how many of its rows are done.
-      + '.htot-group{display:grid;gap:8px;padding:10px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015))}'
+      + '.htot-group{display:grid;gap:9px;padding:13px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015))}'
       + '.htot-group-head{display:flex;align-items:center;gap:6px;color:var(--text-secondary,#94a3b8);font:850 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.7px;text-transform:uppercase}'
       + '.htot-group-count{margin-left:auto;color:#cbd5e1;font:800 10.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + '.htot-row{display:flex;align-items:stretch;gap:8px}'
