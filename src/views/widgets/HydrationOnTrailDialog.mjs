@@ -952,7 +952,12 @@
         ? '<span class="' + progClass + '" data-htot-prog="' + _esc(it.name) + '"' + progTitle + '>'
             + _esc(progTxt) + '</span>'
         : '';
-      h += '<div class="htot-row">'
+      // A SPENT ROW'S WHOLE FACE IS DIMMED (user request 2026-12-04: "dim a
+      // spent row's whole face so it reads as finished, not just closed to
+      // more"). The press stays live — it is the take-back — but the row no
+      // longer looks like something to eat.
+      var spent = complete && hasAmount;
+      h += '<div class="htot-row' + (spent ? ' is-spent' : '') + '">'
         + '<button type="button" class="htot-log" data-htot-log="' + _esc(it.name) + '"'
           + ' aria-pressed="' + (complete ? 'true' : 'false') + '"'
           + ' aria-label="' + _esc(ariaFull) + '">'
@@ -1307,6 +1312,10 @@
       + '.htot-log:hover{background:rgba(255,255,255,.08)}'
       + '.htot-log:focus-visible,.htot-cook:focus-visible,.htot-part:focus-visible,.htot-part-chip:focus-visible,.htot-ml-chip:focus-visible,.htot-ml-go:focus-visible,.htot-ml-input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
       + '.htot-log[aria-pressed="true"]{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.5);color:#d1fae5}'
+      + '.htot-row.is-spent .htot-log{opacity:.66}'
+      + '.htot-row.is-spent .htot-log:hover{opacity:.85}'
+      + '.htot-row.is-spent .htot-log:focus-visible{opacity:1}'
+      + '.htot-row.is-spent .htot-cook{opacity:.55}'
       + '.htot-tick{flex:0 0 26px;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.28);font-size:14px;font-weight:900;line-height:1}'
       + '.htot-log[aria-pressed="true"] .htot-tick{background:#10b981;border-color:#10b981;color:#04231b}'
       // A CONSUMED ROW IS STRUCK, not only ticked (user request 2026-12-04:

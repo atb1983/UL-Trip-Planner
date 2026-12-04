@@ -514,6 +514,14 @@ test('a finished row offers no more parts, only its take-back', () => {
     'and there is no more of it to log');
   assert.ok(/aria-label="\u2713 Take back Water Carry 0\.4L"/.test(html),
     'the row says its press is a take-back, not a second drink');
+  // …and its whole face is dimmed so it reads as finished (user request
+  // 2026-12-04), while the press stays live as the take-back.
+  assert.ok(/class="htot-row is-spent"/.test(html), 'a spent row carries the spent face');
+  assert.ok(/\.htot-row\.is-spent \.htot-log\{opacity:\.[0-9]+\}/.test(onTrailCss()),
+    'and the stylesheet dims it');
+  // A plain one-serving meal has no amount to spend, so it is only ticked.
+  const plain = onTrailBodyHtml([{ name: 'Granola bar', category: 'meals', isMeal: true }], { 'Granola bar': true });
+  assert.equal(plain.indexOf('is-spent'), -1, 'a ticked single-serving row is not dimmed');
 });
 
 test('a bottle drunk past its carry states the figure it really drank', () => {
