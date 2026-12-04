@@ -313,6 +313,13 @@
                 { t: 0.70, f: 1174.66, d: 0.55 }],
     // A pack action: one quiet tick.
     click:   [{ t: 0,    f: 880,    d: 0.05 }],
+    // EATING SOMETHING (user request 2026-12-04: "make a distinct sound for
+    // eating"). Two short, soft notes in the LOW register — a bite, not an
+    // alert: E3 then G3, closer together than every other pair here, and the
+    // lowest pitches the vocabulary owns (the falling pairs `discard` and
+    // `warning` start at 392/440 Hz), so a meal logged can never be heard as a
+    // trip discarded or a warning.
+    eat:     [{ t: 0,    f: 164.81, d: 0.10 }, { t: 0.11, f: 196.00, d: 0.14 }],
     // Gear confirmed / saved: two quick rising notes.
     success: [{ t: 0,    f: 659.25, d: 0.10 }, { t: 0.09, f: 987.77, d: 0.22 }],
     // Overdue / attention: a descending pair, deliberately not pretty.

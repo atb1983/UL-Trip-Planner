@@ -9,11 +9,13 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 import {
   onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
+  toggleOnTrailUnitsRow,
   onTrailCustomMl, onTrailDayKeyFor, logOnTrailPart, logOnTrailUnits,
   logOnTrailRefill, logOnTrailUse,
   onTrailSupply, onTrailSupplyHtml, onTrailSupplyReplyText, sumLedgerMl,
@@ -166,6 +168,52 @@ test('a door can name a block instead of a single row', () => {
     'and the list no longer repeats the water in a second block');
 });
 
+test('one press logs one serving, not the whole pick', () => {
+  // User request 2026-12-04: "we don't eat both at the same time". A pick of
+  // two used to be written whole by one press, so the row could only ever read
+  // 0 / 2 or 2 / 2; the press now takes one serving and the row states what is
+  // left.
+  const prevWindow = globalThis.window;
+  const entries = [];
+  const store = { td_shell_designer_draft: JSON.stringify({ startDate: '2026-12-03' }) };
+  globalThis.window = {
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: () => {},
+    },
+    JournalService: {
+      readIntake: () => entries.slice(),
+      appendIntake: (e) => { entries.push(e); return e; },
+      removeIntake: () => 0,
+    },
+    HydrationAndNutritionTrackerPanel: {
+      itemsFor: () => ([{ name: 'Trail mix & jerky', category: 'meals', isMeal: true, qty: 2 }]),
+    },
+  };
+  try {
+    toggleOnTrailUnitsRow('Trail mix & jerky', '2026-12-04');
+  } finally {
+    globalThis.window = prevWindow;
+  }
+  assert.equal(entries.length, 1, 'one press writes one entry');
+  assert.equal(entries[0].units, 1, 'and it takes ONE serving of the pick of two');
+});
+
+test('a consumed row is struck out, and the press answers with a toast', () => {
+  // User request 2026-12-04: "tapping here should remove or at least strike out
+  // this — strike out is a better option", and the reply is a toast instead of
+  // a line under the list.
+  const css = onTrailCss();
+  assert.ok(/\.htot-log\[aria-pressed="true"\] \.htot-name\{[^}]*text-decoration:line-through/.test(css),
+    'a logged row strikes its name through (got ' + css.slice(0, 200) + ')');
+  const src = fs.readFileSync(new URL('./HydrationOnTrailDialog.mjs', import.meta.url), 'utf8');
+  assert.ok(/globalShowToast\(msg, kind \|\| 'success'\)/.test(src),
+    'the press answers with a toast');
+  assert.ok(/NC\.playSound\('eat'\)/.test(src),
+    'and a logged meal plays its own eating sound');
+});
+
 test('a meal whose emoji only the library states still shows it', () => {
   const prev = globalThis.window;
   globalThis.window = {
@@ -193,6 +241,18 @@ test('the dialog states the log against the plan in words', () => {
     'as the card\u2019s one value, in words a reader can hear');
   assert.ok(/data-htot-count="1"[^>]*>1 of 4 logged/.test(html), 'the count is stated');
   assert.ok(html.indexOf('>0 / 1<') !== -1, 'and each group states its own done count');
+
+  // A pick of two servings is TWO things to eat (user request 2026-12-04: "here
+  // it should say 0 of 4 as we have a x2 meal"), so the count follows the rows'
+  // units rather than counting one row as one.
+  const servings = onTrailBodyHtml([
+    { name: 'Water Carry 0.4L', category: 'water', isMeal: false },
+    { name: 'Oats & nuts', category: 'meals', isMeal: true, qty: 2 },
+    { name: 'Electrolyte Tabs', category: 'electrolytes' },
+  ], {});
+  assert.ok(/data-htot-count="1"[^>]*>0 of 4 logged/.test(servings),
+    'a \u00d72 meal counts as two servings (got '
+      + (servings.match(/data-htot-count="1">[^<]*/) || ['none'])[0] + ')');
 });
 
 test('a day with no water row states the plan carry, never a measured zero', () => {
@@ -262,13 +322,11 @@ test('the parts door says CONSUME, not add', () => {
     'the bottle\u2019s door draws a stroke glyph (got ' + waterDoor + ')');
   assert.ok(waterDoor.indexOf('>+<') === -1, 'and no plus sign stands in for it');
 
+  // A MEAL HAS NO PARTS DOOR AT ALL (user request 2026-12-04): its row press
+  // logs the serving, so there is no second control to mislabel.
   const foodDoor = doorOf(onTrailBodyHtml(
     [{ name: 'Granola bar & dried fruit', category: 'food', qty: 2 }], {}));
-  assert.ok(/htot-part-ico/.test(foodDoor) && /<svg class="ul-ico-svg"/.test(foodDoor),
-    'the meal\u2019s door draws a stroke glyph (got ' + foodDoor + ')');
-  assert.ok(foodDoor.indexOf('>+<') === -1, 'and no plus sign stands in for it');
-  assert.ok(foodDoor !== waterDoor,
-    'a bottle and a bar do not wear the same mark (drinking is not eating)');
+  assert.equal(foodDoor, '', 'a meal row offers no parts door (got ' + foodDoor + ')');
 });
 
 test('the parts are fractions of the row, never the whole row', () => {
@@ -693,9 +751,11 @@ test('a meal picked twice is TWO units of one row, not a press that swallows bot
   const html = onTrailBodyHtml(items, {}, {
     openPart: 'Trail mix & jerky', units: { 'Trail mix & jerky': 1 }
   });
-  assert.ok(/data-htot-part="Trail mix &amp; jerky"/.test(html),
-    'the row offers its part control (got ' + String(html).slice(0, 400) + ')');
-  assert.ok(/data-htot-units="1"/.test(html), 'and the unit it can take');
+  // A MEAL HAS NO PARTS DOOR (user request 2026-12-04): the row press logs one
+  // serving at a time, so the fork button beside it was a second door to the
+  // same act.
+  assert.equal(html.indexOf('data-htot-part="Trail mix &amp; jerky"'), -1,
+    'the meal row offers no parts control (got ' + String(html).slice(0, 400) + ')');
   assert.ok(html.indexOf('1 / 2') !== -1, 'the row states how far it has got');
   assert.ok(/data-htot-log="Trail mix &amp; jerky"[^>]*aria-pressed="false"/.test(html),
     'one of two servings is not pressed as done');
@@ -703,14 +763,14 @@ test('a meal picked twice is TWO units of one row, not a press that swallows bot
   const done = onTrailBodyHtml(items, {}, { units: { 'Trail mix & jerky': 2 } });
   assert.ok(/data-htot-log="Trail mix &amp; jerky"[^>]*aria-pressed="true"/.test(done),
     'both servings logged completes the row');
-  assert.ok(/data-htot-part="Trail mix &amp; jerky"/.test(done),
-    'and a third serving is still a press away (user request 2026-12-03)');
+  assert.equal(done.indexOf('data-htot-part="Trail mix &amp; jerky"'), -1,
+    'a finished meal still offers no parts door — one more serving is the row press');
 
   // A single-serving pick is one unit too, so a second serving can be logged.
   const single = onTrailBodyHtml(
     [{ name: 'Oats & nuts', category: 'meals', isMeal: true, qty: 1 }], {},
     { openPart: 'Oats & nuts', units: { 'Oats & nuts': 1 } });
-  assert.ok(/data-htot-units="1"/.test(single), 'one serving offers its unit');
+  assert.equal(single.indexOf('data-htot-units='), -1, 'one serving offers no unit chips either');
   const over = onTrailBodyHtml(
     [{ name: 'Oats & nuts', category: 'meals', isMeal: true, qty: 1 }], {},
     { units: { 'Oats & nuts': 2 } });
