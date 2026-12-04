@@ -247,11 +247,24 @@
     + '@media (prefers-reduced-motion:reduce){.tr-checkin{transition:none}}'
     // Before-start mode: the plan replaces the progress line. Same tile rhythm
     // as the progress head, one row per fact, label left / value right.
-    + '.tr-plan{display:flex;flex-direction:column;gap:4px;padding:2px 1px 0}'
+    // Before you go — the same facts as the briefing, at card size. These were
+    // six full-width rows with a chevron each (user direction 2026-12-04: "it
+    // takes too much real state … less height"): a two-column grid of compact
+    // cells says the same thing in half the height, and every cell is still a
+    // door into the briefing.
+    + '.tr-plan{display:flex;flex-direction:column;gap:5px;padding:2px 1px 0}'
     + '.tr-plan-head{font-size:8.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--accent,#06b6d4)}'
-    + '.tr-plan-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:9.5px;line-height:1.35}'
-    + '.tr-plan-lbl{color:var(--text-tertiary,#64748b);font-weight:700;flex:0 0 auto}'
-    + '.tr-plan-val{color:var(--text-primary,#f8fafc);font-weight:750;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+    + '.tr-plan-sum{font-size:9.5px;font-weight:700;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;letter-spacing:.1px}'
+    + '.tr-plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 6px}'
+    + '.tr-plan-cell{display:flex;flex-direction:column;gap:1px;min-width:0;min-height:28px;justify-content:center;margin:0;padding:2px 4px;border:0;border-radius:6px;background:none;color:inherit;font-family:inherit;text-align:left;cursor:pointer}'
+    + '.tr-plan-cell:hover .tr-plan-val,.tr-plan-cell:focus-visible .tr-plan-val{color:var(--accent,#06b6d4)}'
+    + '.tr-plan-cell:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.tr-plan-lbl{font-size:8px;font-weight:800;letter-spacing:.35px;text-transform:uppercase;color:var(--text-tertiary,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    + '.tr-plan-val{font-size:10px;font-weight:750;color:var(--text-primary,#f8fafc);line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+    // A value that is a SENTENCE, not a figure, takes the whole row: ellipsized
+    // to "Weather warnings t…" it would say nothing at all.
+    + '.tr-plan-cell--wide{grid-column:1 / -1;flex-direction:row;align-items:baseline;justify-content:space-between;gap:8px;min-height:22px}'
+    + '.tr-plan-cell--wide .tr-plan-val{font-size:9.5px;white-space:normal;text-align:right}'
     // Each plan line is a DOOR to the briefing (user request 2026-12-04), so a
     // row is a real button: full width, its own focus ring (inside the card, so
     // the ring never clips), and a chevron that says "there is more".
@@ -263,16 +276,13 @@
     // at ~20px (user report with a screenshot: the card's rows were jumbo
     // beside the stats strip). The font-FAMILY is inherited; the size is the
     // row's own.
-    + '.tr-plan-row--btn{width:100%;border:0;background:none;padding:2px 0;min-height:32px;font-family:inherit;font-size:9.5px;line-height:1.35;color:inherit;text-align:left;align-items:center;cursor:pointer;border-radius:6px}'
-    + '.tr-plan-row--btn:hover .tr-plan-val,.tr-plan-row--btn:focus-visible .tr-plan-val{color:var(--accent,#06b6d4)}'
-    + '.tr-plan-row--btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
-    + '.tr-plan-go{display:inline-flex;width:11px;height:11px;flex:0 0 auto;color:var(--text-tertiary,#64748b)}'
+
     // The four detail chips. 44px minimum: these are the card's touch targets.
     // FLEX, not a four-column grid: a chip is only offered when its section has
     // content, so a fixed grid left a dead cell at the end of the row (user
     // screenshot: three chips with a hole beside them). Each chip takes an equal
     // share of whatever the row holds.
-    + '.tr-plan-chips{display:flex;gap:6px;margin-top:7px}'
+    + '.tr-plan-chips{display:flex;gap:5px;margin-top:2px}'
     + '.tr-plan-chip{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:44px;padding:5px 2px;border-radius:9px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.03);color:var(--text-secondary,#94a3b8);font:800 9px/1.1 Inter,system-ui,sans-serif;letter-spacing:0.3px;cursor:pointer}'
     + '.tr-plan-chip:hover{border-color:color-mix(in srgb, var(--accent,#06b6d4) 55%, transparent);color:var(--text-primary,#f8fafc)}'
     + '.tr-plan-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
@@ -1853,28 +1863,42 @@
     return '<div class="tr-plan-chips">' + chips.join('') + '</div>';
   }
 
+  // ONE line of measured figures where the strip used to spend two tiles (user
+  // direction 2026-12-04: "less height"). Only what was measured: a route with
+  // no located stop has no length, so it is left out instead of read as "0,0
+  // km" — the strip's own rule, at a tenth of the height.
+  function _planSummaryHtml(data) {
+    var stats = _computeStats(data || {});
+    var parts = [];
+    if (stats && typeof stats.dist === 'number' && isFinite(stats.dist) && stats.dist > 0) {
+      parts.push(_fmtDist(stats.dist));
+    }
+    if (stats && stats.duration) parts.push(_durationCell(data, stats).text);
+    if (stats && stats.ascent) parts.push('+' + _fmtElev(stats.ascent));
+    if (!parts.length) return '';
+    return '<div class="tr-plan-sum">' + _esc(parts.join(' \u00b7 ')) + '</div>';
+  }
+
   function _preStartHtml(b, data) {
     var rows = _planRowsList(b);
     var chips = _planChipsHtml(data || {});
     if (!rows.length && !chips) return '';
     var title = _t('widget.tripRoute.planTitle', 'Before you go');
     var rowAria = _t('widget.tripRoute.detail.rowAria', '{label}: {val}. Open details.');
-    var html = '';
+    var cells = '';
     for (var i = 0; i < rows.length; i++) {
       var aria = rowAria.replace('{label}', rows[i].label).replace('{val}', rows[i].val);
-      html += '<button type="button" class="tr-plan-row tr-plan-row--btn" data-tr-plan-open="timing"'
-        + ' aria-label="' + _esc(aria) + '">'
+      var wide = String(rows[i].val || '').length > 22;
+      cells += '<button type="button" class="tr-plan-cell' + (wide ? ' tr-plan-cell--wide' : '')
+        + '" data-tr-plan-open="timing" aria-label="' + _esc(aria) + '">'
         + '<span class="tr-plan-lbl">' + _esc(rows[i].label) + '</span>'
         + '<span class="tr-plan-val">' + _esc(rows[i].val) + '</span>'
-        + '<span class="tr-plan-go" aria-hidden="true">'
-        + '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor"'
-        + ' stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false">'
-        + '<path d="M9 6l6 6-6 6"></path></svg></span>'
         + '</button>';
     }
     return '<div class="tr-plan" role="group" aria-label="' + _esc(title) + '">'
       + '<div class="tr-plan-head">' + _esc(title) + '</div>'
-      + html + chips + '</div>';
+      + _planSummaryHtml(data) + '<div class="tr-plan-grid">' + cells + '</div>'
+      + chips + '</div>';
   }
 
   // ── The briefing dialog ───────────────────────────────────────────────
@@ -2277,7 +2301,10 @@
       + '</div>'
       + _mapOpenHtml(data)
       + '</div>'
-      + (opts.startOnly ? '' : _statsStripHtml(stats, modeHtml, data, state, onTrail))
+      // The pre-departure card states the route in ONE line (see
+      // `_planSummaryHtml`); the two-tile strip is the on-trail card's, where
+      // the leg being walked is the fact that matters.
+      + (opts.startOnly ? '' : (preStart ? '' : _statsStripHtml(stats, modeHtml, data, state, onTrail)))
       + (opts.startOnly || preStart ? '' : timingHtml)
       + startOnlyHtml
       // READ-ONLY CARD (docs/active-trip-on-trail-timeline-audit.md §6.4).

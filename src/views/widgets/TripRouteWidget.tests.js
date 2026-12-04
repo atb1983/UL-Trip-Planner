@@ -945,8 +945,16 @@ const tester = new SimpleTester();
     const body = bodyMarkup(slot.innerHTML);
     t.assert(body.indexOf('data-tr-plan-open="timing"') !== -1,
       'each plan line is a door to the briefing');
-    t.assert(body.indexOf('class="tr-plan-row tr-plan-row--btn"') !== -1,
+    t.assert(body.indexOf('class="tr-plan-cell"') !== -1,
       'and is a real button, not a div');
+    t.assert(body.indexOf('class="tr-plan-grid"') !== -1,
+      'the lines sit in a two-column grid, not six full-width rows (user direction 2026-12-04: less height)');
+    t.assert(body.indexOf('tr-plan-row') === -1 && body.indexOf('tr-plan-go') === -1,
+      'the full-width row and its per-row chevron are gone');
+    t.assert(body.indexOf('class="tr-plan-sum"') !== -1,
+      'the route figures keep ONE line where the two-tile strip used to sit');
+    t.assert(body.indexOf('class="tr-stats"') === -1,
+      'and the pre-departure card no longer spends a strip on them');
     ['map', 'elev', 'stops', 'poi'].forEach(function (sec) {
       t.assert(body.indexOf('data-tr-plan-open="' + sec + '"') !== -1,
         'the ' + sec + ' chip is offered when it has content');
@@ -974,10 +982,16 @@ const tester = new SimpleTester();
       'and a check\u2019s own variables are interpolated, never printed as a raw {n} (got '
         + (html.match(/Meals[^<]*/) || ['nope'])[0] + ')');
     t.assert(html.indexOf('{n}') === -1, 'no unresolved placeholder reaches the dialog');
-    t.assert(/\.tr-plan-row--btn\{[^}]*font-size:9\.5px/.test(widgetSrc),
-      'the plan buttons keep the ROW typography (they are rows, not headings)');
-    t.assert(!/\.tr-plan-row--btn\{[^}]*font:inherit/.test(widgetSrc),
-      'a `font: inherit` here reset the 9.5px row size to the card\u2019s inherited size');
+    t.assert(/\.tr-plan-val\{[^}]*font-size:10px/.test(widgetSrc),
+      'the plan values keep ROW typography (they are figures, not headings)');
+    t.assert(/\.tr-plan-lbl\{[^}]*font-size:8px/.test(widgetSrc),
+      'with a smaller uppercase label above each value');
+    t.assert(!/\.tr-plan-cell\{[^}]*font:inherit/.test(widgetSrc),
+      'a `font: inherit` here reset the row size to the card\u2019s inherited size');
+    t.assert(/\.tr-plan-grid\{[^}]*grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/.test(widgetSrc),
+      'the grid is two columns, so six facts take three lines');
+    t.assert(/\.tr-plan-cell--wide\{grid-column:1 \/ -1/.test(widgetSrc),
+      'a sentence-valued fact spans the row instead of being ellipsized');
     t.assert(html.indexOf('class="tr-brief-line"') !== -1,
       'the route shape is drawn from the shared projection');
     t.assert(html.indexOf('Turn left at the gate') !== -1,
