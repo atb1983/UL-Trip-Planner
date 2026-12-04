@@ -1183,6 +1183,54 @@ async function runTests() {
       'no Steps button when the meal has no step-by-step');
   });
 
+  await tester.group('the drink cell itself previews the water it spends', (t) => {
+    // User request 2026-12-04: "show the progress bar full but when we hover
+    // over the drink cell we reduce it so the user knows that if he clicks we
+    // will reduce the amount of water". The preview used to listen only to the
+    // quick-menu amounts, so the control that actually logs showed nothing.
+    const start = mjsSrc.indexOf('function _previewQuickAmount');
+    const end = mjsSrc.indexOf('/** Close every quick menu', start);
+    const src = mjsSrc.slice(start, end > start ? end : start + 4000);
+    const preview = new Function('_t', '_volumeText', src + '\nreturn _previewQuickAmount;')(
+      (k, fb) => fb,
+      (n) => String(Math.round(Number(n) * 10) / 10).replace('.', ',') + ' L');
+
+    const meter = {
+      cls: new Set(),
+      style: { vals: {}, setProperty(k, v) { this.vals[k] = v; } },
+      classList: {
+        add(c) { meter.cls.add(c); },
+        remove(c) { meter.cls.delete(c); },
+      },
+      getAttribute(k) { return k === 'data-ht-left' ? '1' : (k === 'data-ht-total' ? '1' : null); },
+    };
+    const cap = { textContent: '1,0 L of 1,0 L in pack' };
+    const card = {
+      querySelector(sel) {
+        return sel === '[data-ht-meter]' ? meter : (sel === '[data-ht-meter-cap]' ? cap : null);
+      },
+    };
+    const cell = {
+      getAttribute(k) { return k === 'data-ht-next-ml' ? '400' : null; },
+      contains() { return false; },
+      closest(sel) {
+        if (sel === '[data-ht-quick-ml]') return null;
+        if (sel === '[data-ht-next-ml]') return cell;
+        if (sel === '.ht-next') return card;
+        return null;
+      },
+    };
+    preview({ target: cell }, true);
+    t.assert(meter.cls.has('is-preview') && meter.style.vals['--ht-preview-w'] === '60.0%',
+      'hovering the drink cell shrinks the bar to what it would hold (got '
+        + meter.style.vals['--ht-preview-w'] + ')');
+    t.assert(cap.textContent.indexOf('0,6 L') !== -1,
+      'and the caption names the water that would be left (got ' + cap.textContent + ')');
+    preview({ target: cell, relatedTarget: null }, false);
+    t.assert(!meter.cls.has('is-preview') && cap.textContent === '1,0 L of 1,0 L in pack',
+      'leaving the cell puts the full bottle back');
+  });
+
   await tester.group('reduced-motion CSS disables decorative animation', (t) => {
     t.assert(/prefers-reduced-motion:reduce/.test(mjsSrc), 'reduced-motion media query exists');
     t.assert(/\.ht-water-fill,\.ht-water-fill::before\{animation:none!important\}/.test(mjsSrc),
