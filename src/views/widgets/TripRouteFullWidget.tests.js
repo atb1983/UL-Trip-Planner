@@ -1544,14 +1544,17 @@ async function runTests() {
   // not great at the moment" — because the foot was a shrinking flex item of
   // the wrapping body. ONE line of its own, full width, state left / CTA right.
   await tester.group('21. A stop\u2019s state and CTA own their line, under its numbers', (t) => {
-    t.assert(/\.trf-wp-foot\{[^}]*flex:1 1 100%/.test(mjsSrc),
-      'the foot claims a full line of the wrapping body');
-    // REBUILT 2026-12-03: one row, a status CHIP (a dot and the word) and one
-    // 44px action — the old foot was a 10px caption beside a 32px pill whose
-    // hit area was faked with an inset pseudo-element.
-    t.assert(/\.trf-wp-foot\{[^}]*align-items:center/.test(mjsSrc)
-      && /\.trf-wp-foot\{[^}]*gap:8px/.test(mjsSrc),
-      'and lays the state and the action on one row');
+    // RESTYLED 2026-12-04 to the briefing's next-stop card (user request: "we
+    // need to apply the ui of the former"): the stop is a two-column grid — its
+    // name and numbers left, its one action in the right column of the same row.
+    t.assert(/\.trf-wp-body\{[^}]*grid-template-columns:minmax\(0,1fr\) auto/.test(mjsSrc),
+      'the stop lays its facts and its action in two columns');
+    t.assert(/\.trf-wp-foot\{[^}]*grid-column:2/.test(mjsSrc),
+      'the foot takes the right column instead of a third line');
+    // The status CHIP (a dot and the word) and the 44px action stack there.
+    t.assert(/\.trf-wp-foot\{[^}]*align-items:flex-end/.test(mjsSrc)
+      && /\.trf-wp-foot\{[^}]*justify-content:center/.test(mjsSrc),
+      'and centres the state and the action it holds, flush with the row\u2019s right edge');
     t.assert(/\.trf-wp-state\{[^}]*border-radius:999px/.test(mjsSrc)
       && /\.trf-wp-dot\{[^}]*border-radius:50%/.test(mjsSrc),
       'the state is a chip that carries its own dot');
@@ -1560,8 +1563,8 @@ async function runTests() {
       'and the chip takes its tone from the stop, not from three overrides');
     t.assert(/prefers-reduced-motion:reduce\)\{\.trf-wp-dot\{animation:none/.test(mjsSrc),
       'the current stop\u2019s pulse respects reduced motion');
-    t.assert(/\.trf-pois--in-row\{[^}]*flex:1 1 100%/.test(mjsSrc),
-      'the nearby-places block takes the next full line, not the meta\u2019s slack');
+    t.assert(/\.trf-pois--in-row\{[^}]*grid-column:1 \/ -1/.test(mjsSrc),
+      'the nearby-places block takes the full width under both columns');
     // Concise, not cramped: the filled CTA was a 44px block in a 9px row. It is
     // a 32px face with the 44px target behind it, the same trade the map\u2019s
     // expand control makes.
@@ -1653,8 +1656,11 @@ async function runTests() {
       'with the ground and the time as its two segments');
     t.assert(rows.indexOf('0,0 km') === -1,
       'and a departure states no zero distance (got ' + rows.slice(0, 500) + ')');
+    // The row keeps the briefing card's own padding (user request 2026-12-04: the
+    // next-stop card "is very good … apply the ui of the former"), so the two
+    // lists line up when both are on screen.
     t.assert(/\.trf-wps\{[^}]*gap:4px/.test(mjsSrc)
-      && /\.trf-wp\{[^}]*padding:3px 8px/.test(mjsSrc),
+      && /\.trf-wp\{[^}]*padding:7px 10px/.test(mjsSrc),
       'the list and its rows are tightened to match');
   });
 
