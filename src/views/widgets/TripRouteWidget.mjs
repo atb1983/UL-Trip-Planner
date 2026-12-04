@@ -1147,10 +1147,21 @@
     if (idx >= 0) {
       var wps = (data && data.waypoints) || [];
       var rawName = _nextStopName(data, state) || _wpLabel(wps[idx]) || ('#' + (idx + 1));
-      // A COORDINATE IS NOT A NAME. `_wpLabel` falls back to "38.984, -3.931" for
-      // a stop the draft never named, and repeating those numbers in a button is
-      // noise the map beside it already states.
+      // A COORDINATE IS NOT A NAME — but it is still a PLACE. `_wpLabel` falls
+      // back to "38.984, -3.931" for a stop the draft never named; a later
+      // stop keeps that text, and the departure states it as the place it is
+      // (user request 2026-12-04: "it should mention the coordinates").
       var named = !!rawName && !_looksLikeCoords(String(rawName)) && !/^#\d+$/.test(String(rawName));
+      var coordTxt = '';
+      try {
+        var wpAt = wps[idx] || null;
+        if (wpAt && typeof wpAt.lat === 'number' && typeof wpAt.lon === 'number'
+            && isFinite(wpAt.lat) && isFinite(wpAt.lon)) {
+          coordTxt = wpAt.lat.toFixed(3) + ', ' + wpAt.lon.toFixed(3);
+        } else if (_looksLikeCoords(String(rawName))) {
+          coordTxt = String(rawName).trim();
+        }
+      } catch (_) { coordTxt = ''; }
       var doneN = 0;
       try {
         if (state && state.passed) {
@@ -1167,9 +1178,16 @@
       var isDeparture = idx === 0 && doneN === 0;
       var label;
       if (isDeparture) {
-        label = named
-          ? _t('widget.tripRoute.startFromHereNamed', 'Start from here \u00b7 {name}').replace('{name}', rawName)
-          : _t('widget.tripRoute.startFromHere', 'Start from here');
+        if (named) {
+          label = _t('widget.tripRoute.startFromHereNamed', 'Start from here \u00b7 {name}').replace('{name}', rawName);
+        } else if (coordTxt) {
+          // THE PLACE IS THE COORDINATES when the draft never named it: a
+          // departure button that says only "Start from here" asks the walker
+          // to confirm a spot the card does not state.
+          label = _t('widget.tripRoute.startFromHereAt', 'Start from here \u00b7 {at}').replace('{at}', coordTxt);
+        } else {
+          label = _t('widget.tripRoute.startFromHere', 'Start from here');
+        }
       } else {
         label = _t('widget.tripRoute.checkIn', 'Check in') + ' \u00b7 ' + rawName;
       }

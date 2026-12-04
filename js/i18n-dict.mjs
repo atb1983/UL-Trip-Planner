@@ -2288,6 +2288,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // The departure is its own question: the trip's first act is confirming you
     // are AT the trailhead, not reporting progress along the route.
     'widget.tripRoute.startFromHere': 'Start from here',
+    'widget.tripRoute.startFromHereAt': 'Start from here · {at}',
     'widget.tripRoute.startFromHereNamed': 'Start from here \u00b7 {name}',
     'widget.tripRoute.checkInStartHint': 'Confirm you are at the departure point',
     // One click to the full map (the widget's own hero corner control).
@@ -16026,6 +16027,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripRoute.currentAria': 'Punto de ruta actual',
     'widget.tripRoute.checkIn': 'Registrar',
     'widget.tripRoute.startFromHere': 'Sal desde aquí',
+    'widget.tripRoute.startFromHereAt': 'Sal desde aquí · {at}',
     'widget.tripRoute.startFromHereNamed': 'Sal desde aquí \u00b7 {name}',
     'widget.tripRoute.checkInStartHint': 'Confirma que estás en el punto de salida',
     'widget.tripRoute.openMap': 'Abrir el mapa completo',
