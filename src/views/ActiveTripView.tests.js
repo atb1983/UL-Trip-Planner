@@ -17845,6 +17845,50 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(routeHost.innerHTML.indexOf('Return') === -1,
     'a trip with a destination does not also print a return leg');
 
+  // AN UNNAMED TRAILHEAD STATES ITS COORDINATES (user request 2026-12-04:
+  // "state the coordinates the same way in the timeline's Start row"). The
+  // route card's departure button states them; this log said only "Start", so
+  // the row asked the walker to start at a place it never named.
+  var COORD_START = Object.assign({}, DRAFT, { startDate: '2099-01-01T08:00:00' });
+  var prevCoordSched = w.TripItinerarySchedule;
+  w.TripItinerarySchedule = {
+    readTripItinerarySchedule: function () { return null; },
+    deriveItinerarySchedule: function () { return null; }
+  };
+  w.RouteUiHelpers = {
+    resolveActiveRoute: function () {
+      return { waypoints: [{ lat: 40.1, lon: -3.1 }, { name: 'Ridge' }, { name: 'Summit' }] };
+    }
+  };
+  var coordRows = w.atBuildTripTimelineRows(COORD_START, UNSTARTED);
+  var coordStart = coordRows.filter(function (r) { return r.kind === 'plannedStart'; })[0];
+  tester.assert(!!coordStart && !coordStart.vars.name && coordStart.vars.coord === '40.100, -3.100',
+    'an unnamed trailhead carries the same coordinates the route card states (got '
+      + JSON.stringify(coordStart && coordStart.vars) + ')');
+  var coordHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? coordHost : null; } },
+    COORD_START, UNSTARTED);
+  tester.assert(coordHost.innerHTML.indexOf('Planned start \u00b7 40.100, -3.100') !== -1,
+    'the Start row states them (got ' + coordHost.innerHTML.slice(0, 900) + ')');
+
+  // …and a route whose start still wears the seam's own "Start" placeholder
+  // states them on the started trip's departure row, in the same form.
+  w.RouteUiHelpers = {
+    resolveActiveRoute: function () {
+      return { waypoints: [{ name: 'Start', lat: 40.1, lon: -3.1 }, { name: 'Ridge' }, { name: 'Summit' }] };
+    }
+  };
+  var coordStartedHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? coordStartedHost : null; } },
+    COORD_START, Object.assign({}, CS, { startedAt: Date.parse('2099-01-01T08:03:00') }));
+  tester.assert(coordStartedHost.innerHTML.indexOf('Start \u00b7 40.100, -3.100') !== -1,
+    'a started trip states them on its departure row, not the bare placeholder (got '
+      + coordStartedHost.innerHTML.slice(0, 900) + ')');
+  if (typeof prevCoordSched === 'undefined') delete w.TripItinerarySchedule;
+  else w.TripItinerarySchedule = prevCoordSched;
+
   // A REACHED STOP WEARS ITS CHECK-IN (user request 2026-11-20: "make the
   // timeline row show the check-in state so it agrees with the hero and route
   // card"). The hero and the route card already treat a checked-in stop as

@@ -8825,9 +8825,6 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   var startedAtMs = Number(s.startedAt);
   var plannedNowMs = (typeof nowIn === 'number' && isFinite(nowIn) && nowIn > 0) ? nowIn : Date.now();
   var plannedStartPassed = isFinite(startMs) && startMs > 0 && startMs <= plannedNowMs;
-  if (!((isFinite(startedAtMs) && startedAtMs > 0) && plannedStartPassed)) {
-    add(startMs, 'plannedStart', { name: originName });
-  }
   // THE PLACE THE TRIP LEFT FROM, AS A ROW (user report 2026-11-21: "we are
   // missing … the location row"). `originName` names prose and drops the
   // route's own "Start"/"Destination" placeholders, so a route-only draft had
@@ -8835,7 +8832,14 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // the route card read — and its placeholder is a real waypoint id the
   // check-in store resolves against, so the door still works.
   var startRowName = originName;
-  if (!startRowName && typeof window !== 'undefined') {
+  // THE START IS A PLACE WHETHER OR NOT IT HAS A NAME (user request
+  // 2026-12-04: "state the coordinates the same way in the timeline's Start
+  // row"). A trailhead the draft never named has coordinates, and the row then
+  // states them in the same "40.100, -3.100" form the Trip Route card's
+  // departure button uses. The row's place key is untouched — only what the
+  // label SAYS changes.
+  var startCoord = '';
+  if (typeof window !== 'undefined') {
     try {
       var _RUs = window.RouteUiHelpers;
       var _routeS = (_RUs && typeof _RUs.resolveActiveRoute === 'function')
@@ -8843,8 +8847,16 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       var _wpsS = (_routeS && Array.isArray(_routeS.waypoints)) ? _routeS.waypoints : [];
       var _startWp = _wpsS[0] || null;
       var _startNm = String((_startWp && _startWp.name) || '').trim();
-      if (_startNm) startRowName = _startNm;
+      if (!startRowName && _startNm) startRowName = _startNm;
+      var _startLat = Number(_startWp && _startWp.lat);
+      var _startLon = Number(_startWp && _startWp.lon);
+      if (isFinite(_startLat) && isFinite(_startLon)) {
+        startCoord = _startLat.toFixed(3) + ', ' + _startLon.toFixed(3);
+      }
     } catch (_) { /* no route seam — the draft's own name stood */ }
+  }
+  if (!((isFinite(startedAtMs) && startedAtMs > 0) && plannedStartPassed)) {
+    add(startMs, 'plannedStart', { name: originName, coord: originName ? '' : startCoord });
   }
   var tripDays = Number(d.durationDays);
   // The plan's own end (atTripEndMs), not start + 24 h: this feeds the return
@@ -8952,7 +8964,12 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
   // sits at the moment the trip actually started, and it is dropped below once
   // the store holds a record for that place — the check-in's own row already
   // states it.
-  if (Number(s.startedAt) > 0 && startRowName) add(s.startedAt, 'startPoint', { name: startRowName });
+  // The seam's own "Start"/"Destination" placeholder is a waypoint id, not a
+  // name: such a row states the coordinates instead of repeating it.
+  var _startPlaceholder = !startRowName || /^(start|destination)$/i.test(startRowName);
+  if (Number(s.startedAt) > 0 && startRowName) {
+    add(s.startedAt, 'startPoint', { name: startRowName, coord: _startPlaceholder ? startCoord : '' });
+  }
   // Explicit overnight camps (docs/trip-itinerary-schedule-contract.md): a
   // night the plan says is spent on trail is a row with its own time. A trip
   // that camps on night 1 and not on night 2 simply has no second row — the
@@ -12052,15 +12069,21 @@ function atTimelineRowLabel(row) {
       : _atT('at.timeline.leaveCamp', 'Leave camp');
   } else if (row.kind === 'plannedStart') {
     var psName = String((row.vars && row.vars.name) || '').trim();
+    var psCoord = String((row.vars && row.vars.coord) || '').trim();
     label = psName ? _atT('at.timeline.plannedStartNamed', 'Planned start · {name}', row.vars)
-      : _atT('at.timeline.plannedStart', 'Planned start');
+      : (psCoord ? _atT('at.timeline.plannedStartNamed', 'Planned start · {name}', { name: psCoord })
+        : _atT('at.timeline.plannedStart', 'Planned start'));
   } else if (row.kind === 'startPoint') {
     // The route's own "Start" placeholder is a waypoint id, not a place name:
-    // the door keeps it, the label does not repeat it ("Start · Start").
+    // the door keeps it, the label does not repeat it ("Start · Start"). An
+    // unnamed trailhead states its coordinates instead (user request
+    // 2026-12-04), the same form the Trip Route card's departure button uses.
     var spName = String((row.vars && row.vars.name) || '').trim();
+    var spCoord = String((row.vars && row.vars.coord) || '').trim();
     label = (spName && !/^(start|destination)$/i.test(spName))
       ? _atT('at.timeline.startPointNamed', 'Start \u00B7 {name}', row.vars)
-      : _atT('at.timeline.startPoint', 'Start');
+      : (spCoord ? _atT('at.timeline.startPointNamed', 'Start \u00B7 {name}', { name: spCoord })
+        : _atT('at.timeline.startPoint', 'Start'));
   } else if (row.kind === 'destination') {
     label = String((row.vars && row.vars.name) || '').trim()
       ? _atT('at.timeline.destinationNamed', 'Destination · {name}', row.vars)
@@ -12592,16 +12615,22 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           : _atT('at.timeline.leaveCamp', 'Leave camp');
       } else if (row.kind === 'plannedStart') {
         var psName = String((row.vars && row.vars.name) || '').trim();
+        var psCoord = String((row.vars && row.vars.coord) || '').trim();
         label = psName
           ? _atT('at.timeline.plannedStartNamed', 'Planned start · {name}', row.vars)
-          : _atT('at.timeline.plannedStart', 'Planned start');
+          : (psCoord ? _atT('at.timeline.plannedStartNamed', 'Planned start · {name}', { name: psCoord })
+            : _atT('at.timeline.plannedStart', 'Planned start'));
       } else if (row.kind === 'startPoint') {
         // The route's own "Start" placeholder is a waypoint id, not a place
         // name: the door keeps it, the label does not repeat it ("Start · Start").
+        // An unnamed trailhead states its coordinates instead (user request
+        // 2026-12-04), the same form the Trip Route card's departure button uses.
         var spName = String((row.vars && row.vars.name) || '').trim();
+        var spCoord = String((row.vars && row.vars.coord) || '').trim();
         label = (spName && !/^(start|destination)$/i.test(spName))
           ? _atT('at.timeline.startPointNamed', 'Start \u00B7 {name}', row.vars)
-          : _atT('at.timeline.startPoint', 'Start');
+          : (spCoord ? _atT('at.timeline.startPointNamed', 'Start \u00B7 {name}', { name: spCoord })
+            : _atT('at.timeline.startPoint', 'Start'));
       } else if (row.kind === 'destination') {
         label = String((row.vars && row.vars.name) || '').trim()
           ? _atT('at.timeline.destinationNamed', 'Destination · {name}', row.vars)
