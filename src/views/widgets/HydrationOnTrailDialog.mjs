@@ -750,24 +750,15 @@
       + '<path d="M16.4 16.2h1.8c.9 0 1.6.7 1.6 1.6v1.2c0 1.2-1 2.2-2.2 2.2s-2.2-1-2.2-2.2v-2c0-.5.4-.8 1-.8z"></path></svg>';
   }
 
-  /** The parts door's mark: TAKING PART OF IT, not adding it (user report
-   *  2026-12-04: the `+` "looks like we are adding something but we are
-   *  consuming it"). The shell's stroke fork-and-knife for a meal, and a glass
-   *  with its own level line for a bottle, so the door agrees with its label
-   *  ("Log part of …") instead of arguing with it. */
-  function _partIconHtml(isWater) {
-    if (isWater) {
-      return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-        + '<path d="M6.6 3.5h10.8l-1.4 15.6a2 2 0 0 1-2 1.9H10a2 2 0 0 1-2-1.9L6.6 3.5z"></path>'
-        + '<path d="M7.2 11.6h9.6"></path></svg>';
-    }
-    try {
-      var U = (typeof window !== 'undefined') ? window.UL_ICONS : null;
-      if (U && U.svgMeal) return String(U.svgMeal);
-    } catch (_) { /* inline fallback */ }
+  /** The parts door's mark: a glass with its own level line — the door logs a
+   *  PART of a bottle, not an addition to it (user report 2026-12-04: the `+`
+   *  "looks like we are adding something but we are consuming it"). Meals have
+   *  no such door any more (their row press logs the serving), so this is the
+   *  only mark the control wears. */
+  function _partIconHtml() {
     return '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
-      + '<path d="M4 3v6a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2V3"></path><path d="M7 3v18"></path>'
-      + '<path d="M21 15V2a5 5 0 0 0-5 5v6a2 2 0 0 0 2 2h3z"></path><path d="M21 15v7"></path></svg>';
+      + '<path d="M6.6 3.5h10.8l-1.4 15.6a2 2 0 0 1-2 1.9H10a2 2 0 0 1-2-1.9L6.6 3.5z"></path>'
+      + '<path d="M7.2 11.6h9.6"></path></svg>';
   }
 
   /** The consume mark: the shell's STROKE tick, not the ✓ character (user
@@ -835,7 +826,12 @@
       var owedL = isWater ? onTrailLitres(it.name) : 0;
       var drunkL = owedL > 0 ? Math.max(0, Number(progress[it.name]) || 0) : 0;
       var hasAmount = countable || owedL > 0;
-      var partOpen = partsOn && !!openPart && openPart === it.name && hasAmount;
+      // A PARTS DOOR BELONGS TO A BOTTLE AND A TAB COUNT, not to a meal (user
+      // request 2026-12-04: "remove [the meal's parts button]"). A meal's own
+      // row press logs its serving, so a second door beside it was the same act
+      // said twice; a bottle's millilitres and a tab count still need their own.
+      var partsRow = hasAmount && (isWater || onTrailCategory(it) === 'electrolytes');
+      var partOpen = partsOn && partsRow && !!openPart && openPart === it.name;
       var aria = _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')
         .replace('{name}', it.name);
       var ariaFull = (complete ? '\u2713 ' : '') + aria;
@@ -883,14 +879,19 @@
           : '')
         // The parts door stays open AFTER the row is done: half a serving or
         // one more tab is a real second helping (user request 2026-12-03).
-        + (partsOn && hasAmount
+        // A MEAL HAS NO PARTS DOOR (user request 2026-12-04): its row press
+        // logs the serving, so the fork button beside it was a second door to
+        // the same act. A bottle keeps its own — 400 ml out of a litre is
+        // neither its quarter nor half, so the ml chooser is the only way to
+        // say it.
+        + (partsOn && partsRow
           ? '<button type="button" class="htot-part" data-htot-part="' + _esc(it.name) + '"'
             + ' aria-expanded="' + (partOpen ? 'true' : 'false') + '"'
             + ' aria-label="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
               .replace('{name}', it.name)) + '"'
             + ' title="' + _esc(_t('widget.hydration.onTrailPartAria', 'Log part of {name}')
               .replace('{name}', it.name)) + '">'
-            + '<span class="htot-part-ico" aria-hidden="true">' + _partIconHtml(isWater) + '</span></button>'
+            + '<span class="htot-part-ico" aria-hidden="true">' + _partIconHtml() + '</span></button>'
           : '')
       + '</div>';
       if (partOpen && isWater) {
@@ -1009,16 +1010,30 @@
       if (!r0.length) continue;
       var d0 = 0;
       for (var j0 = 0; j0 < r0.length; j0++) {
-        if (_rowDone(r0[j0], day, progress, unitsMap)) d0++;
+        var row0 = r0[j0];
+        var done0 = _rowDone(row0, day, progress, unitsMap);
+        if (done0) d0++;
+        // THE COUNT COUNTS SERVINGS, NOT ROWS (user request 2026-12-04: "here
+        // it should say 0 of 4 as we have a x2 meal"). A pick of two servings
+        // is two things to eat — the same denominator the row's own `1 / 2`
+        // uses — so a day of three rows with one pick of two reads `0 of 4`.
+        var u0 = onTrailRowUnits(row0);
+        if (u0 > 0) {
+          renderedTotal += u0;
+          renderedDone += Math.min(u0, Math.max(0, Math.round(Number(unitsMap[row0.name]) || 0)));
+        } else {
+          renderedTotal += 1;
+          if (done0) renderedDone += 1;
+        }
       }
       listed.push({ key: k0, rows: r0, done: d0 });
-      renderedTotal += r0.length;
-      renderedDone += d0;
     }
     renderedTotal += waterRows.length;
     renderedDone += waterDone;
 
     var h = '<div class="htot" data-htot-body="1">';
+    // The day, and how far it has got — in SERVINGS (see the count above): a
+    // pick of two servings is two, so the denominator follows the rows' units.
     h += '<div class="htot-head">'
       + '<span class="htot-day">' + _esc(dayLabel) + '</span>'
       + '<span class="htot-count" data-htot-count="1">'
@@ -1142,7 +1157,6 @@
       + '.gconfirm-message .htot{text-align:left}'
       + '.htot{display:flex;flex-direction:column;gap:10px;max-height:min(64vh,560px);overflow:auto;padding:2px;text-align:left}'
       + '.htot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-secondary,#94a3b8);font:800 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:.3px;text-transform:uppercase}'
-      + '.htot-count{align-self:center;padding:4px 10px;border-radius:999px;border:1px solid rgba(110,231,183,.28);background:rgba(16,185,129,.1);color:#6ee7b7;font-weight:800;text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}'
       // THE WATER CARD: one value, one bar, two presses.
       + '.htot-supply{display:grid;gap:9px;padding:12px;border-radius:14px;border:1px solid rgba(56,189,248,.32);background:linear-gradient(180deg,rgba(56,189,248,.14),rgba(56,189,248,.04))}'
       + '.htot-group.is-focus,.htot-supply.is-focus{box-shadow:inset 0 0 0 2px rgba(56,189,248,.6)}'
@@ -1175,6 +1189,11 @@
       + '.htot-log[aria-pressed="true"]{background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.5);color:#d1fae5}'
       + '.htot-tick{flex:0 0 26px;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.28);font-size:14px;font-weight:900;line-height:1}'
       + '.htot-log[aria-pressed="true"] .htot-tick{background:#10b981;border-color:#10b981;color:#04231b}'
+      // A CONSUMED ROW IS STRUCK, not only ticked (user request 2026-12-04:
+      // "tapping here should remove or at least strike out this — strike out is
+      // a better option"). The tick says done, the strike says the serving is
+      // gone; the row stays in place so it can be taken back.
+      + '.htot-log[aria-pressed="true"] .htot-name{text-decoration:line-through;text-decoration-thickness:1.5px;text-decoration-color:rgba(16,185,129,.9);color:#a7f3d0}'
       + '.htot-row-ico{flex:0 0 auto;font-size:20px;line-height:1}'
       + '.htot-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}'
       + '.htot-qty{flex:0 0 auto;display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.14);color:#fde68a;font:850 11px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}'
@@ -1190,6 +1209,7 @@
       + '.htot-cook:hover{background:rgba(251,146,60,.18);border-color:rgba(251,146,60,.55)}'
       + '.htot-part{border:1px solid rgba(56,189,248,.32);background:rgba(56,189,248,.08);color:#7dd3fc}'
       + '.htot-part-ico{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;font-size:18px}'
+      + '.htot-count{align-self:center;padding:4px 10px;border-radius:999px;border:1px solid rgba(110,231,183,.28);background:rgba(16,185,129,.1);color:#6ee7b7;font-weight:800;text-transform:none;letter-spacing:0;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + '.htot-part:hover,.htot-part[aria-expanded="true"]{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.6);color:#bae6fd}'
       + '.htot-partrow{display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 2px 10px}'
       + '.htot-part-chip{flex:1 1 auto;min-height:44px;padding:6px 10px;border-radius:10px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.07);color:#bae6fd;font:800 11px/1.2 Inter,system-ui,sans-serif;cursor:pointer}'
@@ -1539,7 +1559,12 @@
       _announceConsumption();
       return false;
     }
-    logOnTrailUnits(name, total, key);
+    // ONE SERVING PER PRESS (user request 2026-12-04: "we don't eat both at the
+    // same time"). The press used to write every unit the row carries, so a
+    // pick of two was swallowed whole and the row could only say 2 / 2. It now
+    // logs one, and the row states what is left — 1 / 2 — until the last one
+    // makes it a done row.
+    logOnTrailUnits(name, 1, key);
     return true;
   }
 
@@ -1828,11 +1853,36 @@
               return p;
             } catch (_) { return null; }
           };
-          var reply = function (txt) {
+          // A TOAST, NOT A LINE UNDER THE LIST (user request 2026-12-04: "show a
+          // toast instead of 'Removed Granola bar & dried fruit'"). The sentence
+          // under the list moved the layout every time a press was made, and it
+          // was easy to miss under the row list. The toast carries the same
+          // words from `onTrailReplyText`; the live region stays only as the
+          // fallback for a host with no toast owner beside it.
+          var reply = function (txt, kind) {
+            var msg = String(txt || '');
+            if (!msg) return;
+            try {
+              if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function') {
+                window.globalShowToast(msg, kind || 'success');
+                return;
+              }
+            } catch (_) { /* no toast host — the live region still states it */ }
             var el = replyEl || ensureReply();
             replyEl = el;
             if (!el) return;
-            try { el.textContent = String(txt || ''); } catch (_) { /* detached */ }
+            try { el.textContent = msg; } catch (_) { /* detached */ }
+          };
+          /** A DISTINCT SOUND FOR EATING (user request 2026-12-04): the pack and
+           *  the rest of the app share one sound vocabulary, and a logged meal
+           *  is its own moment — two short low notes, unlike any other recipe.
+           *  Best-effort: the master sound toggle lives in NotificationCenter. */
+          var eatSound = function () {
+            try {
+              var NC = (typeof window !== 'undefined') ? window.NotificationCenter : null;
+              if (NC && typeof NC.playSound === 'function') return NC.playSound('eat');
+            } catch (_) { /* sound never blocks a log */ }
+            return false;
           };
           var guide = null;
           var lastCook = null;
@@ -2011,8 +2061,14 @@
             if (event.preventDefault) event.preventDefault();
             if (event.stopPropagation) event.stopPropagation();
             openPart = '';
+            // The row's state BEFORE the press says which way it went: logged
+            // rows strike out and toast as success, taking it back is a removal.
+            var wasLogged = String(logBtn.getAttribute('aria-pressed')) === 'true'
+              || String(logBtn.getAttribute('aria-pressed')) === 'mixed';
             toggleOnTrailItem(name, day);
-            reply(onTrailReplyText(name, day));
+            var isWaterRow = onTrailCategory({ name: name }) === 'water';
+            if (!wasLogged && !isWaterRow) eatSound();
+            reply(onTrailReplyText(name, day), wasLogged ? 'info' : 'success');
             repaint();
           });
         }
