@@ -371,7 +371,7 @@ globalThis.WHERE_TEMPLATE = `
             </button>
 
             <span class="td-route-applied-actions">
-              <span class="td-cma-est" data-bind="td-route-cache-hint" hidden></span>
+              <span class="td-cma-est" data-bind="td-route-cache-hint" aria-hidden="true" hidden></span>
               <button type="button" class="td-cma-btn td-cma-btn--cache" data-bind="td-route-cache" hidden><span data-bind="td-route-cache-label">💾 Cached</span></button>
             </span>
             <button type="button" class="td-route-action td-route-action--save" id="td-route-save" hidden>
@@ -395,8 +395,14 @@ globalThis.WHERE_TEMPLATE = `
               </span>
             </button>
 
+            <!-- ✕ keeps its glyph for the compact row, but the ⋯ menu is a
+                 LIST of named rows: a bare cross between "Directions" and
+                 "Save" read as one more action, unnamed (user request
+                 2026-12-04: "fix and reorder"). The label is hidden everywhere
+                 except inside the menu. -->
             <button type="button" class="td-route-clear" id="td-route-clear" data-i18n-aria-label="designer.where.routeClear" aria-label="Clear route" title="Clear route" data-i18n-title="designer.where.routeClear">
-              <span aria-hidden="true">✕</span>
+              <span class="td-route-clear-ico" aria-hidden="true">✕</span>
+              <span class="td-route-clear-lbl" aria-hidden="true" data-i18n="designer.where.routeClear">Clear route</span>
             </button>
             <button type="button" id="td-route-change" hidden aria-hidden="true" tabindex="-1"></button>
             <!-- ⋯ — EVERY ROUTE ACTION KEEPS A HOME (user request 2026-11-27:

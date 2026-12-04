@@ -318,17 +318,68 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
       if (!el || !parent || !parent.appendChild) return;
       if (el.parentNode !== parent) parent.appendChild(el);
     }
-    // The row shows the primary in the action slot; everything else — the other
-    // CTAs, the cache control and the destructive ✕ — moves into the menu.
+    // Appending in order IS the order: a node already in the list is moved to
+    // the end, so every placement settles on the same sequence no matter where
+    // the buttons were before (a primary that swapped out and back used to leave
+    // its old position behind). `place` only starts the list off.
+    function placeAll(parent, list) {
+      if (!parent || typeof parent.appendChild !== 'function') return;
+      for (var i = 0; i < list.length; i++) {
+        var node = list[i];
+        if (!node) continue;
+        try { parent.appendChild(node); } catch (_) { /* keep the rest of the list */ }
+      }
+    }
+    // The row shows the primary in the action slot; everything else moves into
+    // the menu.
     if (slot) place(primary, slot);
-    for (var pj = 0; pj < candidates.length; pj++) {
-      var el = candidates[pj];
+    // ── ONE ORDER, the route's lifecycle (user request 2026-12-04: "fix and
+    // reorder") ──────────────────────────────────────────────────────────
+    // What the route needs next, then what it goes to, then the map, then
+    // keeping it, then its offline copy — and the destructive ✕ LAST, under a
+    // rule of its own so it can never be the row beside the action the user
+    // came for. This used to be APPEND order: the list read whatever order the
+    // buttons happened to have been re-parented in, which put ✕ between
+    // Directions and Save.
+    var MENU_ORDER = [calcBtn, dirsBtn, viewBtn, saveBtn, cacheWrap];
+    var menuList = [];
+    for (var pj = 0; pj < MENU_ORDER.length; pj++) {
+      var el = MENU_ORDER[pj];
       if (!el || el === primary) continue;
       if (el.classList && typeof el.classList.remove === 'function') el.classList.remove('is-primary');
-      place(el, menu);
+      menuList.push(el);
     }
-    place(clearBtn, menu);
-    place(cacheWrap, menu);
+    // The offline-copy row is a GROUP (a status estimate + the cache toggle),
+    // never two more menuitems: an unlabelled span directly inside role=menu is
+    // not a legal menu child, which is what the ✕ beside it inherited.
+    if (cacheWrap && typeof cacheWrap.setAttribute === 'function') {
+      cacheWrap.setAttribute('role', 'group');
+      cacheWrap.setAttribute('aria-label', (typeof tdI18nText === 'function')
+        ? tdI18nText('designer.route.offlineCache', 'Offline map cache') : 'Offline map cache');
+    }
+    // The rule above the destructive row exists only while that row does.
+    var clearOffered = !!(clearBtn && !clearBtn.hidden);
+    var canBuild = !!(menu && typeof menu.appendChild === 'function');
+    if (canBuild && clearOffered) {
+      var sepEl = (typeof menu.querySelector === 'function')
+        ? menu.querySelector('.td-route-menu-sep') : null;
+      if (!sepEl) {
+        try {
+          if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+            sepEl = document.createElement('span');
+            sepEl.className = 'td-route-menu-sep';
+            sepEl.setAttribute('role', 'separator');
+            sepEl.setAttribute('aria-orientation', 'horizontal');
+          }
+        } catch (_) { sepEl = null; }
+      }
+      if (sepEl) menuList.push(sepEl);
+    } else if (canBuild && typeof menu.querySelector === 'function') {
+      var staleSep = menu.querySelector('.td-route-menu-sep');
+      if (staleSep && staleSep.parentNode) staleSep.parentNode.removeChild(staleSep);
+    }
+    if (clearBtn && clearOffered) menuList.push(clearBtn);
+    placeAll(menu, menuList);
     if (primary && primary.classList) primary.classList.add('is-primary');
     if (menu && typeof menu.querySelectorAll === 'function') {
       var items = menu.querySelectorAll('button');
@@ -766,12 +817,46 @@ globalThis.tdInitRouteMoreMenu = function tdInitRouteMoreMenu(canvasEl) {
     }
   });
 
+  // A role=menu owes arrow-key travel between its items (user request
+  // 2026-12-04: "fix and reorder" — a menu you can only Tab through is a list
+  // of buttons wearing a menu's role). Enter/Space stay the native press.
+  function offeredItems() {
+    var out = [];
+    if (typeof menu.querySelectorAll !== 'function') return out;
+    var btns = menu.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      if (btns[i].hidden) continue;
+      out.push(btns[i]);
+    }
+    return out;
+  }
+
   menu.addEventListener('keydown', function (ev) {
     if (!ev) return;
     if (ev.key === 'Escape') {
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
       closeMenu(true);
+      return;
     }
+    if (ev.key === 'Tab') {
+      // Tab leaves a menu instead of walking a popover that is about to close.
+      closeMenu(false);
+      return;
+    }
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp' && ev.key !== 'Home' && ev.key !== 'End') return;
+    var items = offeredItems();
+    if (!items.length) return;
+    if (typeof ev.preventDefault === 'function') ev.preventDefault();
+    var at = -1;
+    try {
+      if (typeof document !== 'undefined') at = items.indexOf(document.activeElement);
+    } catch (_) { at = -1; }
+    var next;
+    if (ev.key === 'ArrowDown') next = (at + 1) % items.length;
+    else if (ev.key === 'ArrowUp') next = (at <= 0) ? items.length - 1 : at - 1;
+    else if (ev.key === 'Home') next = 0;
+    else next = items.length - 1;
+    if (typeof items[next].focus === 'function') items[next].focus();
   });
 
   // The item action CLOSES the menu after the press lands (the comment on the

@@ -173,6 +173,158 @@ await check('an item-set change closes through the menu owner (no stranded panel
   assert.equal(p.menu.hidden, true, 'and hides it');
 });
 
+// ── The menu's ORDER (user request 2026-12-04: "fix and reorder") ─────────
+// The list read append order — whatever position the buttons happened to be
+// re-parented in — which put the destructive ✕ between Directions and Save.
+// It now reads the route's lifecycle: next step, directions, map, save, the
+// offline copy, and ✕ last under its own rule. This drives the real placement
+// pass over a fake DOM and measures the resulting sequence.
+function menuNode(tag, id) {
+  const node = {
+    tagName: tag || 'button',
+    id: id || '',
+    hidden: false,
+    parentNode: null,
+    attrs: {},
+    className: '',
+    children: [],
+    disabled: false,
+    setAttribute(k, v) { node.attrs[k] = v; },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(node.attrs, k) ? node.attrs[k] : null; },
+    appendChild(el) {
+      const i = node.children.indexOf(el);
+      if (i !== -1) node.children.splice(i, 1);
+      if (el.parentNode && el.parentNode !== node && el.parentNode.removeChild) el.parentNode.removeChild(el);
+      node.children.push(el);
+      el.parentNode = node;
+      return el;
+    },
+    removeChild(el) {
+      const i = node.children.indexOf(el);
+      if (i !== -1) node.children.splice(i, 1);
+      if (el) el.parentNode = null;
+      return el;
+    },
+    querySelector(sel) {
+      if (sel === '.td-route-menu-sep') {
+        return node.children.find((c) => c.className === 'td-route-menu-sep') || null;
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      return sel === 'button' ? node.children.filter((c) => c.tagName === 'button') : [];
+    },
+    classList: {
+      add() {}, remove() {}, toggle() {},
+    },
+  };
+  return node;
+}
+
+function menuHarness(opts) {
+  const box = menuNode('div', 'td-route-actions');
+  const menu = menuNode('div', 'td-route-more-menu');
+  const calcBtn = menuNode('button', 'td-route-calc');
+  const dirsBtn = menuNode('button', 'td-route-dirs');
+  const viewBtn = menuNode('button', 'td-route-view-map');
+  const saveBtn = menuNode('button', 'td-route-save');
+  const clearBtn = menuNode('button', 'td-route-clear');
+  const cacheWrap = menuNode('span', 'cache');
+  const moreBtn = menuNode('button', 'td-route-more-btn');
+  const appliedRow = menuNode('div', 'td-route-applied');
+  appliedRow.hidden = true;
+  calcBtn.hidden = !!opts.calcHidden;
+  saveBtn.hidden = !!opts.saveHidden;
+  const nodes = {
+    '#td-route-actions': box,
+    '#td-route-menu': menu,
+    '#td-route-more-menu': menu,
+    '#td-route-more-btn': moreBtn,
+    '#td-route-calc': calcBtn,
+    '#td-route-save': saveBtn,
+    '#td-route-dirs': dirsBtn,
+    '#td-route-view-map': viewBtn,
+    '#td-route-clear': clearBtn,
+    '.td-route-applied-actions': cacheWrap,
+    '#td-route-applied': appliedRow,
+  };
+  // The save button's label + glyph lookups.
+  const saveLabel = { textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  saveBtn.querySelector = (sel) => {
+    if (sel === '#td-route-save-label') return saveLabel;
+    if (sel === '.td-route-action-ico') return { innerHTML: 'save' };
+    return null;
+  };
+  const calcLabel = { textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = v; } };
+  calcBtn.querySelector = () => calcLabel;
+  const canvas = {
+    _tdManualRoute: null,
+    _tdRoute: opts.applied ? { id: '', waypoints: [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }] } : null,
+    _tdRouteChainSig: null,
+    querySelector: (sel) => nodes[sel] || null,
+  };
+  const ctx = {
+    globalThis: {
+      tdRouteChainSignature: () => 'sig',
+      tdPaintRouteCard: () => {},
+      UL_ICONS: { svgCheck: '<svg></svg>' },
+    },
+    window: {
+      TripMapPreviewCard: { actionState: () => ({ canCalculate: !!opts.canCalculate, canSave: true }) },
+      SavedRoutesPanel: { saveRoute: () => null },
+      RouteUiHelpers: { routeSteps: () => [] },
+      UL_ICONS: { svgCheck: '<svg></svg>' },
+    },
+    document: { createElement: () => menuNode('span') },
+    tdGetState: () => opts.state || {},
+    orderedTripPoints: () => [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }],
+    _tdBindRouteActionsStore: () => {},
+    tdI18nText: (key, fallback) => fallback,
+    Object, Array, String, Number, Math, isFinite, setTimeout, clearTimeout,
+  };
+  vm.createContext(ctx);
+  const START = 'globalThis.tdRefreshRouteActions = function';
+  const from = src.indexOf(START);
+  vm.runInContext(src.slice(from, src.indexOf('\n};', from) + 3), ctx);
+  ctx.globalThis.tdRefreshRouteActions(canvas, opts.state || {});
+  return { box, menu, calcBtn, dirsBtn, viewBtn, saveBtn, clearBtn, cacheWrap };
+}
+
+// What the READER sees: hidden actions keep their home in the DOM (so they can
+// come back) but they are not rows in the list.
+const idsIn = (node) => node.children.filter((c) => !c.hidden).map((c) => c.id || c.className);
+
+await check('the menu reads the route lifecycle in ONE order, ✕ last under its own rule', () => {
+  const h = menuHarness({ applied: true, calcHidden: true, canCalculate: false, state: { routeId: '', route: null } });
+  assert.equal(h.box.children.length, 1, 'the row keeps one primary action');
+  assert.equal(h.box.children[0].id, 'td-route-save', 'the available action is the primary');
+  assert.deepEqual(idsIn(h.menu),
+    ['td-route-dirs', 'td-route-view-map', 'cache', 'td-route-menu-sep', 'td-route-clear'],
+    'then Directions → map → offline copy → rule → ✕, got ' + JSON.stringify(idsIn(h.menu)));
+  const sep = h.menu.children.find((c) => c.className === 'td-route-menu-sep');
+  assert.ok(sep && sep.attrs.role === 'separator' && sep.attrs['aria-orientation'] === 'horizontal',
+    'the rule is a real separator, not a styled gap');
+  assert.equal(h.clearBtn.attrs.role, 'menuitem', 'and ✕ is named as a menu item');
+});
+
+await check('a new primary re-places without leaving its old slot behind', () => {
+  // Calculate available again: it takes the row and Save moves into the menu —
+  // BEFORE the offline copy, never appended after the ⨯ at the bottom.
+  const h = menuHarness({ applied: false, canCalculate: true, saveHidden: false, state: {} });
+  assert.equal(h.box.children[0].id, 'td-route-calc', 'Calculate is the next step again');
+  const order = idsIn(h.menu);
+  assert.ok(order.indexOf('td-route-save') < order.indexOf('cache'),
+    'Save sits above the offline copy, got ' + JSON.stringify(order));
+  assert.equal(order[order.length - 1], 'td-route-clear', 'the destructive row is always last');
+});
+
+await check('the ✕ row carries a visible name inside the menu (one glyph is not a row)', () => {
+  const stateSrc = fs.readFileSync(path.join(__dirname, 'state.mjs'), 'utf8');
+  assert.match(stateSrc,
+    /class="td-route-clear"[\s\S]{0,320}?class="td-route-clear-ico"[\s\S]{0,160}?class="td-route-clear-lbl"[^>]*data-i18n="designer\.where\.routeClear"/,
+    'the label reuses the clear-route key, so both locales name it');
+});
+
 if (failures.length) {
   process.stdout.write('\n' + failures.length + ' failed:\n');
   for (const f of failures) process.stdout.write('  - ' + f + '\n');
