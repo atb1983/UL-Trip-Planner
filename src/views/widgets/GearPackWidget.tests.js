@@ -10684,10 +10684,20 @@ async function runTests() {
       'the sheet ships hidden and belongs to the CTA (got ' + sheet.slice(0, 80) + ')');
     t.assert((sheet.match(/data-gp-af-apply=/g) || []).length === 2,
       'two apply CTAs — one per list (got ' + sheet + ')');
-    t.assert(/data-gp-af-apply="recommended"[^>]*>[\s\S]{0,220}?Add (?:\d+ )?recommended gear rows/.test(sheet),
-      'the first says how many recommended rows it adds (got ' + sheet + ')');
-    t.assert(/data-gp-af-apply="ultralight"[^>]*>[\s\S]{0,220}?Add (?:\d+ )?ultralight gear rows/.test(sheet),
-      'the second says the same for ultralight (got ' + sheet + ')');
+    // The label is read from inside its own button: a fixed character window
+    // broke the moment the row gained its leading stroke icon.
+    const afOpt = (mode) => (new RegExp('data-gp-af-apply="' + mode + '"[\\s\\S]*?</button>').exec(sheet) || [''])[0];
+    t.assert(/Add (?:\d+ )?recommended gear rows/.test(afOpt('recommended')),
+      'the first says how many recommended rows it adds (got ' + afOpt('recommended') + ')');
+    t.assert(/Add (?:\d+ )?ultralight gear rows/.test(afOpt('ultralight')),
+      'the second says the same for ultralight (got ' + afOpt('ultralight') + ')');
+    t.assert(/class="gp-af-opt-ico"/.test(afOpt('recommended'))
+      && /class="gp-af-opt-ico"/.test(afOpt('ultralight')),
+      'each option leads with its own stroke icon (recommended sparkle, ultralight scale)');
+    // The sheet's CSS is injected into document.head, so it is asserted on the
+    // SOURCE (the same way this suite reads every other style contract).
+    t.assert(/\.gp-af-opt--ultralight\s*\{[^}]*rgba\(52,211,153/.test(mjsSrc),
+      'and the ultralight option is tinted apart from the recommended one');
     t.assert(sheet.indexOf('data-gp-af-cancel') !== -1 && sheet.indexOf('>Cancel<') !== -1,
       'and a Cancel that decides nothing (got ' + sheet + ')');
     t.assert(sheet.indexOf('data-gp-autofill-auto') === -1
