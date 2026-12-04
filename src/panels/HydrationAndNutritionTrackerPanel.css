@@ -1083,6 +1083,13 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    shopping note's violet: water you did not bring and weight you did not need
    are two different questions about the same checklist (user request). */
 .hnp-chosen-warn--carry{border-color:rgba(251,191,36,.34);background:rgba(251,191,36,.1);color:#fde68a}
+/* The way back from a carry that left the plan (a step taken against a plan the
+   trip no longer has): one quiet action under the note, so it is offered only
+   while there is something to put back. Amber, like the caution it answers. */
+.hnp-warn-acts{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 8px}
+.hnp-warn-cta{min-height:30px;font-family:Inter,system-ui,sans-serif;font-size:10.5px;color:#fde68a;border-color:rgba(251,191,36,.34);background:rgba(251,191,36,.08)}
+.hnp-warn-cta:hover{background:rgba(251,191,36,.16)}
+.hnp-warn-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* ── The carry limits, in the card they constrain ─────────────────────────
    The numbers came from the shared resupply block, which the panel rendered as
    its own card below the picks — in the FULL planner's `htfp-*` classes, which
