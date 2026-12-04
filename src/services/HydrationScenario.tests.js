@@ -2682,5 +2682,80 @@ function loadDashboardSandbox(store, extraWindow) {
   assert(sandbox.tripDayCount({}) === 0, 'no dates and no length is still no answer');
 })();
 
+// A SNAPSHOT PRICED FOR A SHORTER TRIP IS NOT THIS TRIP'S PLAN (user report
+// 2026-12-04: "the gear checklist seem to be showing different data than
+// hydratation and nutrition, that should never happen"). The trip was frozen
+// while the engine still priced its window as one day, so the checklist quoted
+// Water Carry 1.0L / Electrolyte Tabs x2 beside a planner stating the two-day
+// plan. `tripDays` is the multiplier behind every figure, so a snapshot that
+// prices fewer days than the trip's own dates state is refused and re-derived.
+(function aSnapshotPricedForAShorterTripIsRefused() {
+  const memory = new Map();
+  const store = {
+    getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+    setItem: (k, v) => memory.set(k, String(v)),
+    removeItem: (k) => memory.delete(k),
+  };
+  const window = { NUTRITION_CONFIG, localStorage: store };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const STAMP = 4242;
+  store.setItem('mission_deployed_at', String(STAMP));
+  store.setItem('td_shell_designer_draft', JSON.stringify({
+    activity: 'walk', startDate: '2026-12-04', startTime: '22:15',
+    endDate: '2026-12-06', endTime: '07:00', durationDays: 0.1,
+  }));
+  const snap = (result) => store.setItem('td_hnp_frozen_plan', JSON.stringify({
+    v: sandbox.FROZEN_PLAN_VERSION, deployStamp: STAMP, at: 1, result,
+  }));
+  assert(sandbox.tripDayCount({ startDate: '2026-12-04', startTime: '22:15', endDate: '2026-12-06', endTime: '07:00' }) === 2,
+    'precondition: the trip\u2019s dates state two days');
+
+  // The one-day plan the checklist was really frozen with.
+  snap({ totalWater: 1.2, humanWater: 1.0, electrolytes: 2, foodKg: 0.37, totalCalories: 1475, tripDays: 1 });
+  assert(sandbox.frozenTripResult() === null,
+    'a snapshot priced for one day is refused by a two-day window');
+  const plan = sandbox.tripPlanResult();
+  assert(plan && Number(plan.tripDays) >= 2,
+    'so the trip re-derives a plan for its whole window (got ' + (plan && plan.tripDays) + ')');
+  const names = sandbox.deriveHydrationRows(plan, (k, f) => f).map((r) => r.name);
+  assert(names.indexOf('Water Carry 1.0L') === -1,
+    'and no surface draws the one-day row (got ' + JSON.stringify(names) + ')');
+  const reFrozen = sandbox.frozenTripResult();
+  assert(reFrozen && Number(reFrozen.tripDays) >= 2,
+    'the corrected plan is what the next read quotes (got ' + (reFrozen && reFrozen.tripDays) + ')');
+  const recorded = JSON.parse(store.getItem('td_hnp_frozen_plan')) || {};
+  assert(Number(recorded.windowDays) === 2,
+    'and it records the window it was priced for (got ' + recorded.windowDays + ')');
+
+  // …AND A DRAFT THAT MOVES AFTERWARDS DOES NOT MOVE IT: the witness is the
+  // snapshot's own window, not today\u2019s draft. This is the mid-trip rule the
+  // snapshot exists for, kept intact by recording the window beside the plan.
+  store.setItem('td_shell_designer_draft', JSON.stringify({
+    activity: 'run', startDate: '2026-12-04', startTime: '22:15',
+    endDate: '2026-12-08', endTime: '07:00', durationDays: 3,
+  }));
+  const afterEdit = sandbox.frozenTripResult();
+  assert(afterEdit && Number(afterEdit.tripDays) >= 2,
+    'a longer draft after the start leaves the trip\u2019s plan alone (got '
+      + (afterEdit && afterEdit.tripDays) + ')');
+  store.setItem('td_shell_designer_draft', JSON.stringify({
+    activity: 'walk', startDate: '2026-12-04', startTime: '22:15',
+    endDate: '2026-12-06', endTime: '07:00', durationDays: 0.1,
+  }));
+
+  // A snapshot that prices the WHOLE window is still the trip's plan…
+  snap({ totalWater: 4.3, humanWater: 4.3, electrolytes: 7, foodKg: 1.29, totalCalories: 5150, tripDays: 2 });
+  const kept = sandbox.frozenTripResult();
+  assert(kept && Number(kept.totalWater) === 4.3, 'a snapshot for the whole window is kept');
+  // …and a LONGER one is never shrunk by a shorter draft: a plan is not moved
+  // by a draft it did not come from.
+  snap({ totalWater: 9, tripDays: 3 });
+  const longer = sandbox.frozenTripResult();
+  assert(longer && Number(longer.tripDays) === 3, 'a three-day snapshot survives a two-day draft');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
