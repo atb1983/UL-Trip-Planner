@@ -9537,10 +9537,20 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
             // count, spread over the window, capped so the log stays a log.
             var advTabs = Math.round(Number(planAdv && planAdv.electrolytes) || 0);
             var advTabRows = Math.min(advTabs, 4);
+            // HOW MANY AT EACH STOP, AND HOW MANY WOULD BE LEFT (user request
+            // 2026-12-04): the plan's tabs are spread over the stops it has,
+            // so each row states the ones that stop takes and the ones still in
+            // the pack after it — a row that said only "take a tab" never said
+            // how many the plan holds.
+            var advTabEach = advTabRows > 0 ? Math.max(1, Math.round(advTabs / advTabRows)) : 0;
             for (var ati = 0; ati < advTabRows; ati++) {
               var tabAt = atFraction((ati + 1) / (advTabRows + 1));
               if (tabAt >= advEnd) continue;
-              add(tabAt, 'intakeAdvice', { kind: 'electrolyte' });
+              add(tabAt, 'intakeAdvice', {
+                kind: 'electrolyte',
+                n: advTabEach,
+                left: Math.max(0, advTabs - advTabEach * (ati + 1))
+              });
             }
             // THE ANIMALS drink and eat too, on their own quantities — the plan
             // already computes petWater / petCalories, and the log used to
@@ -11859,7 +11869,18 @@ function atTimelineAdviceLabel(vars) {
   // their own branches they fell through to the drink copy and announced a
   // sip that was never planned.
   if (_advKind === 'electrolyte') {
-    return _atT('at.timeline.adviceElectrolyte', 'Recommended · Take an electrolyte tab');
+    // HOW MANY TO TAKE, AND HOW MANY WOULD BE LEFT (user request 2026-12-04):
+    // one tab said nothing about the plan's other tabs, so a walker could not
+    // tell whether this was the last one. The counts are the builder's own.
+    var _elN = Math.max(1, Math.round(Number(vars.n) || 1));
+    var _elLeft = Math.max(0, Math.round(Number(vars.left) || 0));
+    if (_elN > 1) {
+      return _atT('at.timeline.adviceElectrolyteMany',
+        'Recommended · Take {n} electrolyte tabs · {left} left',
+        { n: _elN, left: _elLeft });
+    }
+    return _atT('at.timeline.adviceElectrolyte',
+      'Recommended · Take an electrolyte tab · {left} left', { left: _elLeft });
   }
   if (_advKind === 'petWater') {
     return _atT('at.timeline.advicePetWater', 'Recommended · Give your pet {amount} of water',
@@ -12502,7 +12523,22 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         var nRec = nextPick[ncat] || (nextPick[ncat] = { ahead: null, aheadAt: 0, past: null, pastAt: 0 });
         if (nAt >= nextNowMs) {
           if (!nRec.ahead || nAt < nRec.aheadAt) { nRec.ahead = nrow; nRec.aheadAt = nAt; }
-        } else if (!nRec.past || nAt > nRec.pastAt) { nRec.past = nrow; nRec.pastAt = nAt; }
+        } else {
+          // A MISSED RECOMMENDATION OUTRANKS BORING HISTORY (user request
+          // 2026-12-04: "if miss, mention it with a badge"). With one row per
+          // category, the latest past row was an ordinary logged drink while a
+          // recommendation due half an hour earlier went unanswered and was
+          // nowhere visible — so the badge had no row to sit on. The advice row
+          // is kept instead; the renderer then marks it Missed, or ticked when
+          // it was answered.
+          var nPastAdvice = nrow.kind === 'intakeAdvice';
+          var nHeldAdvice = !!(nRec.past && nRec.past.kind === 'intakeAdvice');
+          if (!nRec.past || (nPastAdvice && !nHeldAdvice)
+              || (nPastAdvice === nHeldAdvice && nAt > nRec.pastAt)) {
+            nRec.past = nrow;
+            nRec.pastAt = nAt;
+          }
+        }
       }
       for (var nc in nextPick) {
         if (!Object.prototype.hasOwnProperty.call(nextPick, nc)) continue;
@@ -12753,6 +12789,8 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       if (adviceDone) rowCls = rowCls.replace(' is-pending', '');
       var adviceLead = '';
       var adviceText = label;
+      // What a press WRITES, when that differs from the row's own sentence.
+      var adviceWhat = '';
       var adviceIcon = '';
       // A PLAN ROW THAT ASKS FOR SOMETHING IS A DOOR (user request 2026-11-19:
       // the destination row should "be clickable so we can check in"). Both
@@ -12790,6 +12828,13 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           adviceText = label.slice(_leadSep + 3);
         }
         adviceIcon = atTimelineAdviceIcon(row.vars || {});
+        // THE LOG ENTRY NAMES THE ITEM, not the row's countdown ("Take 2
+        // tabs · 12 left" is a fact about the row, not the thing taken). The
+        // visible row keeps its sentence; only the logged name is the item.
+        if (String((row.vars && row.vars.kind) || '') === 'electrolyte') {
+          adviceWhat = _atT('at.timeline.electrolyteWhat', 'Electrolyte tabs ×{n}',
+            { n: Math.max(1, Math.round(Number(row.vars && row.vars.n) || 1)) });
+        }
       }
       // WHY A ROW IS INERT (user request 2026-11-20): the gates above already
       // stop a recommendation or a place being tapped before the trip starts.
@@ -12867,7 +12912,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             // WHAT IT LOGS, stated by the builder (bug 2026-11-28: the press
             // scraped `.at-tl-text`, so logging a MISSED row wrote the badge
             // word into the intake journal — "Omitido Come Frutos secos…").
-            + ' data-at-tl-what="' + escapeHtml(adviceText || label) + '"'
+            + ' data-at-tl-what="' + escapeHtml(adviceWhat || adviceText || label) + '"'
             + ' aria-pressed="false"'
             + ' aria-label="' + escapeHtml((adviceMissed ? missedWord + ' \u00B7 ' : '')
               + label + ' \u2014 ' + _atT('at.timeline.logIntake', 'Log as taken')) + '">'
@@ -12945,7 +12990,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         // day's total. Same string on both halves, or the inverse is a half-write.
         ctaAttr = ' data-at-tl-undo-intake="' + escapeHtml(adviceLogKey) + '"'
           + ' data-at-tl-undo-day="' + escapeHtml(adviceDayISO) + '"'
-          + ' data-at-tl-undo-what="' + escapeHtml(adviceText || label) + '"';
+          + ' data-at-tl-undo-what="' + escapeHtml(adviceWhat || adviceText || label) + '"';
         ctaLabel = _atT('at.timeline.undoCta', 'Undo');
         ctaHint = _atT('at.timeline.undoIntake', 'Undo logging');
         ctaAria = ctaHint;
