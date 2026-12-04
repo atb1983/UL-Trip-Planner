@@ -910,10 +910,16 @@
       // request 2026-12-04: "remove [the meal's parts button]"). A meal's own
       // row press logs its serving, so a second door beside it was the same act
       // said twice; a bottle's millilitres and a tab count still need their own.
-      var partsRow = hasAmount
+      var partsRow = hasAmount && !complete
         && (isWater || gramsTotal > 0 || onTrailCategory(it) === 'electrolytes');
       var partOpen = partsOn && partsRow && !!openPart && openPart === it.name;
-      var aria = _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today')
+      // A CONSUMED ROW SAYS IT TAKES BACK, because that is all its press can do
+      // now (user report 2026-12-04: "this item is consumed, but it should be
+      // disabled if I don't have more"). Its parts door goes with it: there is no
+      // more of the plan to log, so the only control left is the row's own undo.
+      var aria = (complete
+        ? _t('widget.hydration.onTrailUndoAria', 'Take back {name}')
+        : _t('widget.hydration.onTrailLogAria', 'Log {name} as consumed today'))
         .replace('{name}', it.name);
       var ariaFull = (complete ? '\u2713 ' : '') + aria;
       // Past the plan is a FACT, not an error — neither figure is capped.

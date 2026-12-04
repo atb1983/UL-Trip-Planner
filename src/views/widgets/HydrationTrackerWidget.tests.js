@@ -1060,6 +1060,37 @@ async function runTests() {
       'the invitation rides the same bound count node, so a repaint cannot split them');
   });
 
+  // Once a drink is in the log the water card carries its take-back beside the
+  // Log chip (user request 2026-12-04).
+  await tester.group('a logged drink puts a stroke undo beside the Log chip', (t) => {
+    const sb = buildSandbox({ storage: {
+      'td_shell_mode': 'deployed',
+      'td_active_trip_confirm_state': JSON.stringify({ tripState: 'active' })
+    } });
+    sb.sandbox.window.atTimelineNextIntake = function () {
+      return [{ at: Date.now() + 47 * 60000, kind: 'water', amountMl: 400,
+        label: 'Recommended · Drink 400 ml', key: 'advice-water-1-400' }];
+    };
+    sb.sandbox.window.HydrationAndNutritionTrackerPanel = { itemsFor: function () { return []; } };
+    sb.sandbox.window.JournalService = {
+      readIntake: function () { return [{ kind: 'water', amountMl: 400, source: 'onTrail', label: 'Water used' }]; },
+      readIntakeFoodGrams: function () { return 0; }
+    };
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slot, { draft: { activity: 'hike', durationDays: 1 } });
+    const html = slot._innerHTML;
+    t.assert(html.indexOf('data-ht-next="water"') !== -1, 'the water advice card renders (got ' + html.slice(0, 200) + ')');
+    // The card's own summary rides the dialog module, which this sandbox strips,
+    // so the rendered take-back is asserted by its source seam beside the Log
+    // chip and its wiring; the markup itself is pinned in the dialog suite.
+    t.assert(/\+ \(\(isWater && _waterLogged\(s\)\) \? _nextUndoHtml\(\) : ''\)/.test(mjsSrc),
+      'a logged drink puts the take-back beside the Log chip');
+    t.assert(/function _nextUndoHtml\(\)/.test(mjsSrc)
+      && /data-ht-next-undo="1"/.test(mjsSrc),
+      'as a stroke-arrow button with its own door');
+  });
+
   // User request 2026-11-25: a started trip needs a different layout from the
   // briefing. What is NEXT and when, what is LEFT, how to restock — and the
   // meal's steps when the next recommendation is a meal that has them.
@@ -1108,6 +1139,17 @@ async function runTests() {
       && html.indexOf('data-ht-next-group="water"') !== -1
       && html.indexOf('data-ht-next-group="meals"') !== -1,
       'the log door is the advice card itself, not a second row');
+    // Nothing has been drunk yet, so the water card offers no take-back.
+    t.assert(html.indexOf('data-ht-next-undo') === -1,
+      'an unlogged day shows no undo beside the Log chip');
+    // …and once a drink IS in the log, the stroke undo sits beside the Log chip
+    // (user request 2026-12-04: "if logged water add a little stroke svg undo cta").
+    t.assert(/\(\(isWater && _waterLogged\(s\)\) \? _nextUndoHtml\(\) : ''\)/.test(mjsSrc),
+      'the water card renders the take-back beside the Log chip, only when a drink is logged');
+    t.assert(/var quickUndo = target\.closest\('\[data-ht-quick-undo\]'\) \|\| target\.closest\('\[data-ht-next-undo\]'\)/.test(mjsSrc),
+      'and the press is wired to the same undo as the menu');
+    t.assert(/\.ht-next-undo\{[^}]*width:44px/.test(mjsSrc),
+      'as a real 44px target, not a badge');
     // The kcal figure the left line used to state rides the food card's caption:
     // the card's own scenario total minus the dialog's eaten energy — one
     // subtraction over two seams, never a second plan. (The sandbox strips the

@@ -248,6 +248,14 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-next-when{font-size:9.5px;font-weight:800;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums;white-space:nowrap}'
     + '.ht-next-act{flex:0 0 auto;align-self:center;padding:4px 9px;border-radius:999px;background:rgba(6,182,212,.2);color:#a5f3fc;font:850 9px/1.4 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase;white-space:nowrap}'
     + '.ht-next--food .ht-next-act{background:rgba(245,158,11,.2);color:#fde68a}'
+    // TAKE BACK A DRINK THAT IS ALREADY LOGGED (user request 2026-12-04: "if
+    // logged water add a little stroke svg undo cta"): one 44px stroke-arrow
+    // beside the Log chip, so a mis-tapped drink is one press away from undone
+    // without opening the amounts menu to find the undo row in it.
+    + '.ht-next-undo{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;align-self:center;width:44px;height:44px;margin:0 8px 0 0;padding:0;border-radius:10px;border:1px solid rgba(248,113,113,.42);background:rgba(248,113,113,.1);color:#fca5a5;cursor:pointer}'
+    + '.ht-next-undo:hover{background:rgba(248,113,113,.2);border-color:rgba(248,113,113,.72)}'
+    + '.ht-next-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.ht-next-undo .ul-ico-svg{width:16px;height:16px}'
 
     // ── A drink in ONE press: the small door under the card's own Log ────
     // User request 2026-12-03: "allow me to consume the water directly …
@@ -1253,9 +1261,27 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         + '</span>'
         + '<span class="ht-next-act">' + _esc(_t('widget.hydration.onTrailLog', 'Log')) + '</span>'
       + '</button>'
+      // A DRINK ALREADY IN THE LOG GETS ITS TAKE-BACK BESIDE THE LOG CHIP.
+      + ((isWater && _waterLogged(s)) ? _nextUndoHtml() : '')
       + (isWater ? _quickLogHtml(row, s) : _foodMenuHtml(mealName, stepsMeal))
       + '</div>';
     return out;
+  }
+
+  /** Has the day logged any water at all — a bottle row, or a drink press? */
+  function _waterLogged(s) {
+    if (!s || typeof s !== 'object') return false;
+    return (Number(s.waterLoggedL) || 0) > 0 || (Number(s.usedL) || 0) > 0;
+  }
+
+  /** The take-back: one stroke arrow, its words in the accessible name. */
+  function _nextUndoHtml() {
+    var label = _t('widget.hydration.nextUndo', 'Take back the last drink');
+    return '<button type="button" class="ht-next-undo" data-ht-next-undo="1"'
+      + ' aria-label="' + _esc(label) + '" title="' + _esc(label) + '">'
+      + '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+      + '<path d="M9 7H15a5 5 0 0 1 0 10H8"></path><path d="m12 4-3 3 3 3"></path></svg>'
+      + '</button>';
   }
 
   /**
@@ -1461,7 +1487,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
         return;
       }
       // Take the last drink back: the dialog's own undo, one ledger.
-      var quickUndo = target.closest('[data-ht-quick-undo]');
+      var quickUndo = target.closest('[data-ht-quick-undo]') || target.closest('[data-ht-next-undo]');
       if (quickUndo) {
         var tookBack = 0;
         try {
