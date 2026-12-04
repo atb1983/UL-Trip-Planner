@@ -12927,6 +12927,8 @@ function _packOpenHtml() {
           if (typeof window.globalIsPluginEnabled === 'function'
               && !window.globalIsPluginEnabled('hydrationNutrition')) return 0;
         } catch (_) { /* seam threw → treat as enabled */ }
+        // Respect the "Apply autofill when creating the trip" toggle.
+        if (!_autoFillOnCreate) return 0;
         var M = _meals();
         var P = _planner();
         if (!M || !P || typeof P.deriveMealPlan !== 'function') return 0;
