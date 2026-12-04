@@ -269,6 +269,27 @@ test('one press logs one serving, not the whole pick', () => {
   assert.equal(entries[0].units, 1, 'and it takes ONE serving of the pick of two');
 });
 
+test('the supply bar moves for a day carried by the plan, and undos are icons', () => {
+  // User report 2026-12-04: "the progress bar doesn't work" — a day whose water
+  // rides the plan's carry has no water row, so the drunk fraction was 0/0 and
+  // the bar sat empty beside "0.7 L left".
+  const planOnly = onTrailSupplyHtml(
+    { totalL: 1.2, leftL: 0.7, refillL: 0.5, usedL: 0.8, refillMl: 500 }, '', 0, 0);
+  assert.ok(/--htot-pct:58%/.test(planOnly),
+    'the bar states what is still in the pack (got ' + planOnly.slice(0, 400) + ')');
+  assert.ok(/still in the pack \(58%\)/.test(planOnly), 'and its label says which way round it is');
+  // Two full-width undo bars took more room than the presses they undo.
+  assert.ok(/class="htot-undo" data-htot-refill-undo="1"/.test(planOnly), 'the refill undo is an icon');
+  assert.ok(/class="htot-undo" data-htot-use-undo="1"/.test(planOnly), 'and so is the drink undo');
+  assert.equal(planOnly.indexOf('>Remove the last refill</button>'), -1,
+    'the words live in the accessible name, not on the face');
+  assert.ok(/aria-label="Remove the last drink"/.test(planOnly), 'so the icon still says what it does');
+  // A day carried by its own rows keeps the logged-of-carried reading.
+  const withRows = onTrailSupplyHtml(
+    { totalL: 1.2, leftL: 0.8, refillL: 0, usedL: 0, refillMl: 0 }, '', 1.2, 0.4);
+  assert.ok(/--htot-pct:33%/.test(withRows), 'a bottle\u2019s day states the drunk third');
+});
+
 test('the log card scrolls inside a viewport-capped dialog', () => {
   // User request 2026-12-04: "we need some scroll view". The compact confirm
   // card had no height cap, so the log ran off a phone screen with its Done
