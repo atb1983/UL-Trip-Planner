@@ -1272,6 +1272,16 @@
   function onTrailCss() {
     return ''
       + '.gconfirm-message .htot{text-align:left}'
+      // ONE SCROLL VIEW FOR THE WHOLE CARD (user request 2026-12-04: "we need
+      // some scroll view"). The compact confirm card has no viewport cap: the
+      // list's own 64vh window plus the icon, title and Done button is taller
+      // than a phone screen, so the bottom of the log — and the button that
+      // closes it — fell off the edge with nothing to scroll. The card that
+      // carries this log is now capped to the viewport and scrolls its body,
+      // and the list inside it stops scrolling on its own so there is exactly
+      // one scrollbar instead of a nested pair.
+      + '.gconfirm-card:has(.htot){max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}'
+      + '.gconfirm-card:has(.htot) .htot{max-height:none;overflow:visible}'
       // A card at the top or the bottom of the scroller used to sit flush against
       // the cut edge (user request 2026-12-04: "add top and bottom gap"), so the
       // list now carries breathing room above its first card and below its last.

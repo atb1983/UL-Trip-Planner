@@ -269,6 +269,17 @@ test('one press logs one serving, not the whole pick', () => {
   assert.equal(entries[0].units, 1, 'and it takes ONE serving of the pick of two');
 });
 
+test('the log card scrolls inside a viewport-capped dialog', () => {
+  // User request 2026-12-04: "we need some scroll view". The compact confirm
+  // card had no height cap, so the log ran off a phone screen with its Done
+  // button and no way to reach either.
+  const css = onTrailCss();
+  assert.ok(/\.gconfirm-card:has\(\.htot\)\{[^}]*max-height:calc\(100dvh - 32px\)[^}]*overflow-y:auto/.test(css),
+    'the card is capped to the viewport and scrolls (got ' + css.slice(0, 300) + ')');
+  assert.ok(/\.gconfirm-card:has\(\.htot\) \.htot\{[^}]*max-height:none/.test(css),
+    'and the list gives its inner scroll window up, so there is one scrollbar');
+});
+
 test('a consumed row is struck out, and the press answers with a toast', () => {
   // User request 2026-12-04: "tapping here should remove or at least strike out
   // this — strike out is a better option", and the reply is a toast instead of
