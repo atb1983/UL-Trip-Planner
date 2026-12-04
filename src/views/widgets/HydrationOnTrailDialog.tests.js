@@ -283,10 +283,11 @@ test('a meal picked twice states how many, and a done row wears a stroke tick', 
   const planned = onTrailBodyHtml(rows, {}, {});
   assert.ok(/data-htot-log="Chocolate milk &amp; dried banana"[^>]*aria-pressed="false"/.test(planned));
   assert.ok(/class="htot-qty"[^>]*>\u00d72</.test(planned), 'the pick count rides the row');
-  // One serving logged: the progress pill states 1 / 2 instead of the badge.
+  // One serving logged: the pill states WHAT IS LEFT (user request 2026-12-04:
+  // "it should say 1/2 remaining — we don't eat both at the same time").
   const part = onTrailBodyHtml(rows, {}, { units: { 'Chocolate milk & dried banana': 1 } });
-  assert.ok(/data-htot-prog="Chocolate milk &amp; dried banana"[^>]*>1 \/ 2</.test(part),
-    'a logged serving states 1 of 2 (got ' + part.slice(0, 200) + ')');
+  assert.ok(/data-htot-prog="Chocolate milk &amp; dried banana"[^>]*>1 left</.test(part),
+    'a logged serving leaves one to eat (got ' + part.slice(0, 200) + ')');
   assert.equal(/class="htot-qty"/.test(part), false, 'and the badge steps aside');
   // The consume mark is the shell's STROKE tick, not the \u2713 character.
   const done = onTrailBodyHtml(rows, { 'Chocolate milk & dried banana': true }, {});
@@ -541,7 +542,7 @@ test('a row that states a count is taken one unit at a time', () => {
 
   const row = { name: 'Electrolyte Tabs x4', category: 'electrolytes' };
   const closed = onTrailBodyHtml([row], {}, { units: { 'Electrolyte Tabs x4': 2 } });
-  assert.ok(/class="htot-prog"[^>]*>2 \/ 4</.test(closed), 'the row states two of four taken');
+  assert.ok(/class="htot-prog"[^>]*>2 left</.test(closed), 'the row states two of four still to take');
   assert.ok(/data-htot-log="Electrolyte Tabs x4"[^>]*aria-pressed="false"/.test(closed),
     'two of four is not a whole row');
   assert.ok(/data-htot-part="Electrolyte Tabs x4"[^>]*aria-expanded="false"/.test(closed),
@@ -648,8 +649,8 @@ test('a multi-day dialog switches the day it logs', () => {
     { days: days, dayLabel: 'Thu, Nov 19', units: { 'Electrolyte Tabs x4': 2 } });
   assert.ok(counted.indexOf('data-htot-part="Electrolyte Tabs x4"') !== -1,
     'the part door is there on the other day');
-  assert.ok(/data-htot-prog="Electrolyte Tabs x4">2 \/ 4</.test(counted),
-    'and the row states the units logged on THAT day');
+  assert.ok(/data-htot-prog="Electrolyte Tabs x4">2 left</.test(counted),
+    'and the row states what is left on THAT day');
 });
 
 test('the step-by-step opens IN the dialog, with one way back to the list', () => {
@@ -756,7 +757,7 @@ test('a meal picked twice is TWO units of one row, not a press that swallows bot
   // same act.
   assert.equal(html.indexOf('data-htot-part="Trail mix &amp; jerky"'), -1,
     'the meal row offers no parts control (got ' + String(html).slice(0, 400) + ')');
-  assert.ok(html.indexOf('1 / 2') !== -1, 'the row states how far it has got');
+  assert.ok(html.indexOf('1 left') !== -1, 'the row states what is still to eat');
   assert.ok(/data-htot-log="Trail mix &amp; jerky"[^>]*aria-pressed="false"/.test(html),
     'one of two servings is not pressed as done');
 

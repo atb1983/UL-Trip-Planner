@@ -2373,6 +2373,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // parts belong to today's intake log.
     'widget.hydration.onTrailOverPlan': 'Past the plan',
     'widget.hydration.onTrailLogged': '{done} of {total} logged',
+    'widget.hydration.onTrailLeft': '{n} left',
     'widget.hydration.onTrailLimitsAria': 'What you have logged against the plan',
     'widget.hydration.onTrailWater': 'Water carry',
     'widget.hydration.onTrailMeals': 'Meals',
@@ -16108,6 +16109,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.onTrailToday': 'Hoy',
     'widget.hydration.onTrailOverPlan': 'Más que el plan',
     'widget.hydration.onTrailLogged': '{done} de {total} registrados',
+    'widget.hydration.onTrailLeft': '{n} por comer',
     'widget.hydration.onTrailLimitsAria': 'Lo que has registrado frente al plan',
     'widget.hydration.onTrailWater': 'Agua que llevas',
     'widget.hydration.onTrailMeals': 'Comidas',
