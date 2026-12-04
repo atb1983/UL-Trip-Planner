@@ -188,7 +188,7 @@
     for (var i = 0; i < list.length; i++) {
       var it = list[i];
       if (!it || !it.name) continue;
-      var done = day[it.name] === true;
+      var done = _flagOn(day, it.name);
       var cat = onTrailCategory(it);
       var litres = cat === 'water' ? onTrailLitres(it.name) : 0;
       var partly = cat === 'water' ? Number(part[it.name]) || 0 : 0;
@@ -761,7 +761,7 @@
       for (var i = 0; i < items.length; i++) {
         var it = items[i];
         if (!it || !it.name) continue;
-        var on = state[it.name] === true;
+        var on = _flagOn(state, it.name);
         out.total++;
         if (on) out.logged++;
         if (onTrailCategory(it) === 'water') {
@@ -1102,7 +1102,7 @@
     var gramsTotal = (isWater || unitsTotal > 0) ? 0 : onTrailGrams(it.name);
     var gramsDone = gramsTotal > 0
       ? Math.max(0, Math.round(Number((gramsMap || {})[it.name]) || 0)) : 0;
-    return (day[it.name] === true)
+    return _flagOn(day, it.name)
       || (totalL > 0 && drunkL >= totalL - 1e-9)
       || (unitsTotal > 0 && unitsDone >= unitsTotal)
       || (gramsTotal > 0 && gramsDone >= gramsTotal);
@@ -1513,14 +1513,53 @@
     } catch (_) { return null; }
   }
 
-  /** The day's flags, through the store seam (or its storage fallback). */
-  function _dayState(day) {
+  /** The plain consumed document, read directly — the store's own storage. */
+  function _plainState(day) {
     try {
-      var store = _publishedStore();
-      if (store && typeof store.getConsumption === 'function') return store.getConsumption(day) || {};
       var ls = (typeof window !== 'undefined') ? window.localStorage : null;
       var doc = ls ? JSON.parse(String(ls.getItem('td_hnp_consumption_state') || '') || '{}') : {};
       return (doc && doc[day] && typeof doc[day] === 'object') ? doc[day] : {};
+    } catch (_) { return {}; }
+  }
+
+  /** ONE flag, tolerant of how it was keyed (a trimmed or re-cased name). */
+  function _flagOn(state, name, fallback) {
+    var map = (state && typeof state === 'object') ? state : {};
+    var raw = String(name || '');
+    if (Object.prototype.hasOwnProperty.call(map, raw)) return map[raw] === true;
+    var want = raw.trim().toLowerCase();
+    for (var k in map) {
+      if (!Object.prototype.hasOwnProperty.call(map, k)) continue;
+      if (String(k).trim().toLowerCase() === want) return map[k] === true;
+    }
+    // No opinion on this row: a caller that just decided it passes its answer, so
+    // a store whose read lags its write cannot undo the press it accepted.
+    return fallback === true;
+  }
+
+  /**
+   * The day's flags — the store's map MERGED OVER the plain document.
+   *
+   * The store is the owner (`hnpConsumptionStore`), but its write can be refused
+   * (quota, read-only storage, a host whose storage object rejects the key) and
+   * this dialog then falls back to the document itself. Reading only the store
+   * meant a refused write left the row unticked while the toast said the press
+   * had landed (user report 2026-12-04: "I click here, I see a toast, but
+   * nothing happens"). The store still wins wherever it has an opinion.
+   */
+  function _dayState(day) {
+    try {
+      var plain = _plainState(day);
+      var store = _publishedStore();
+      if (store && typeof store.getConsumption === 'function') {
+        var fromStore = store.getConsumption(day) || {};
+        var merged = {};
+        var k;
+        for (k in plain) { if (Object.prototype.hasOwnProperty.call(plain, k)) merged[k] = plain[k]; }
+        for (k in fromStore) { if (Object.prototype.hasOwnProperty.call(fromStore, k)) merged[k] = fromStore[k]; }
+        return merged;
+      }
+      return plain;
     } catch (_) { return {}; }
   }
 
@@ -1540,23 +1579,32 @@
   /** Flip ONE row's completed flag (the planner's coverage truth). */
   function _toggleFlag(name, day) {
     var key = day || todayISO();
-    var wasOn = _dayState(key)[name] === true;
+    var wasOn = _flagOn(_dayState(key), name);
     var store = _publishedStore();
+    var stored = null;
     if (store && typeof store.toggleConsumption === 'function') {
-      store.toggleConsumption(key, name);
-    } else {
-      try {
-        var ls = (typeof window !== 'undefined') ? window.localStorage : null;
-        if (!ls) return wasOn;
+      try { stored = store.toggleConsumption(key, name); } catch (_) { stored = undefined; }
+    }
+    // THE STATE THE PRESS MEANT: the store's own answer when it gave one (its
+    // read can lag its write), else the opposite of what the row showed.
+    var target = (stored === true || stored === false) ? stored : !wasOn;
+    // …and it goes into the plain document too, the one every reader merges in.
+    // A refused store write therefore cannot answer with a toast and change
+    // nothing (user report 2026-12-04: "I click here, I see a toast, but nothing
+    // happens"), and a store whose read lags its write cannot untick the row the
+    // press just ticked.
+    try {
+      var ls = (typeof window !== 'undefined') ? window.localStorage : null;
+      if (ls) {
         var doc = JSON.parse(String(ls.getItem('td_hnp_consumption_state') || '') || '{}');
         if (!doc || typeof doc !== 'object') doc = {};
         if (!doc[key] || typeof doc[key] !== 'object') doc[key] = {};
-        doc[key][name] = !wasOn;
+        doc[key][name] = target;
         ls.setItem('td_hnp_consumption_state', JSON.stringify(doc));
-        _announceConsumption();
-      } catch (_) { return wasOn; }
-    }
-    return _dayState(key)[name] === true;
+      }
+    } catch (_) { /* the store's own write still stands */ }
+    _announceConsumption();
+    return _flagOn(_dayState(key), name, target);
   }
 
   /** ONE day's intake log, through the journal seam (empty without one). */
@@ -1648,7 +1696,7 @@
     if (onTrailCategory({ name: name }) === 'water' && onTrailLitres(name) > 0) {
       return toggleOnTrailWaterRow(name, key);
     }
-    var wasOn = _dayState(key)[name] === true;
+    var wasOn = _flagOn(_dayState(key), name);
     var nowOn = _toggleFlag(name, key);
     if (nowOn !== wasOn && onTrailCategory({ name: name }) === 'water') {
       _mirrorWater(name, nowOn, key);
@@ -1670,14 +1718,14 @@
     if (!(total > 0)) return toggleOnTrailItem(name, key);
     var J = _journal();
     var dayKey = _dayKey(key);
-    var pressed = _dayState(key)[name] === true || _rowProgress(name, dayKey) >= total - 1e-9;
+    var pressed = _flagOn(_dayState(key), name) || _rowProgress(name, dayKey) >= total - 1e-9;
     if (pressed) {
       try {
         if (J && typeof J.removeIntake === 'function') {
           J.removeIntake({ kind: 'water', source: INTAKE_SOURCE, label: name, dayKey: dayKey });
         }
       } catch (_) { /* the flag still clears */ }
-      if (_dayState(key)[name] === true) _toggleFlag(name, key);
+      if (_flagOn(_dayState(key), name)) _toggleFlag(name, key);
       _announceConsumption();
       return false;
     }
@@ -1712,14 +1760,14 @@
     var J = _journal();
     var dayKey = _dayKey(key);
     var got = sumRowGrams(_readIntake(dayKey), name);
-    var pressed = _dayState(key)[name] === true || got >= total;
+    var pressed = _flagOn(_dayState(key), name) || got >= total;
     if (pressed) {
       try {
         if (J && typeof J.removeIntake === 'function') {
           J.removeIntake({ kind: 'food', source: INTAKE_SOURCE, label: name, dayKey: dayKey });
         }
       } catch (_) { /* the flag still clears */ }
-      if (_dayState(key)[name] === true) _toggleFlag(name, key);
+      if (_flagOn(_dayState(key), name)) _toggleFlag(name, key);
       _announceConsumption();
       return false;
     }
@@ -1782,7 +1830,7 @@
     if (!(total > 0)) return toggleOnTrailItem(name, key);
     var J = _journal();
     var dayKey = _dayKey(key);
-    var pressed = _dayState(key)[name] === true || sumRowUnits(_readIntake(dayKey), name) >= total;
+    var pressed = _flagOn(_dayState(key), name) || sumRowUnits(_readIntake(dayKey), name) >= total;
     if (pressed) {
       try {
         if (J && typeof J.removeIntake === 'function') {
@@ -1792,7 +1840,7 @@
           J.removeIntake({ source: INTAKE_SOURCE, label: name, dayKey: dayKey });
         }
       } catch (_) { /* the flag still clears */ }
-      if (_dayState(key)[name] === true) _toggleFlag(name, key);
+      if (_flagOn(_dayState(key), name)) _toggleFlag(name, key);
       _announceConsumption();
       return false;
     }
@@ -1869,7 +1917,7 @@
       return _t('widget.hydration.onTrailReplyMl', 'Logged {n} ml of {name}')
         .replace('{n}', String(Math.round(drunk * 1000))).replace('{name}', name);
     }
-    return _dayState(key)[name] === true
+    return _flagOn(_dayState(key), name)
       ? _t('widget.hydration.onTrailReplyLogged', 'Logged {name}').replace('{name}', name)
       : _t('widget.hydration.onTrailReplyRemoved', 'Removed {name}').replace('{name}', name);
   }
