@@ -107,8 +107,11 @@ export const SURFACES = [
       { file: 'src/panels/GearClosetPanel.mjs', marker: 'items = _applyDeleteTombstones(items)' },
       // The mutation epoch is half of this read half: a fetch that resolved
       // over the delete must be DISCARDED, not filtered, or the answer that
-      // was already in flight repaints the row.
-      { file: 'src/panels/GearClosetPanel.mjs', marker: '!window.gearClosetStore.isTokenCurrent(fetchToken)) {' },
+      // was already in flight repaints the row. Both halves are pinned below:
+      // the store token AND the panel's own epoch, because dropping either one
+      // lets a stale `getGearLibraryFull` resolve repaint a deleted row.
+      { file: 'src/panels/GearClosetPanel.mjs', marker: '!window.gearClosetStore.isTokenCurrent(fetchToken);' },
+      { file: 'src/panels/GearClosetPanel.mjs', marker: 'var epochStale = fetchEpoch !== _gcMutationEpoch;' },
     ],
     tests: [
       'src/panels/GearClosetPanel.delete-tombstones.tests.js',
