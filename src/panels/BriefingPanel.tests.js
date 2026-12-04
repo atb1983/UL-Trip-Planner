@@ -688,6 +688,28 @@ async function runTests() {
   // The full text is not discarded by the ellipsis: each value carries a
   // `title` with the same escaped string, so a truncated window is still
   // readable on hover.
+  // The on-trail next-stop row is TWO lines (user request 2026-12-04: "reduce
+  // the height of this, too much unnecessary wasted height"): the stop and its
+  // check-in share a line, and only the nearby places take one of their own.
+  await tester.group('On-trail next row: name + check-in share one line', (t) => {
+    const rule = (sel, src) => {
+      const esc = sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const m = new RegExp(esc + '\\s*\\{([^}]*)\\}').exec(src);
+      return m ? m[1] : '';
+    };
+    const row = rule('.br-ot-nextrow', cssSrc);
+    const main = rule('.br-ot-nextmain', cssSrc);
+    const foot = rule('.br-ot-nextfoot', cssSrc);
+    const pois = rule('.br-ot-pois', cssSrc);
+    t.assert(/display:\s*grid/.test(row) && /grid-template-columns:\s*minmax\(0,\s*1fr\)\s*auto/.test(row),
+      'the row is a two-column grid (got "' + row + '")');
+    t.assert(/grid-column:\s*1/.test(main) && /grid-column:\s*2/.test(foot),
+      'the stop takes the first column and the check-in the second');
+    t.assert(/grid-column:\s*1\s*\/\s*-1/.test(pois),
+      'and the nearby places span both columns under them');
+    t.assert(!/br-ot-nextstate/.test(cssSrc), 'the removed state chip has no rules left');
+  });
+
   await tester.group('Trip Prep grid: every cell is label + ONE value line', (t) => {
     // Declaration block of one rule, comments included: the comment inside
     // .br-tp-cell is part of the contract (it records WHY min-height is
