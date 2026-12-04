@@ -124,10 +124,12 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
   // foot that states the walk and carries the action.
   assert.match(hosted, /<b class="br-ot-nextname" id="atf-status-next-name">Meadow<\/b>/,
     'the row names the stop it is about');
-  assert.match(hosted, /<div class="br-ot-nextfoot" data-br-next-tone="ahead">/,
-    'and a foot carries the state (a stop is already logged \u2192 heading to)');
-  assert.match(hosted, /<span class="br-ot-nextstate"><span class="br-ot-nextdot" aria-hidden="true"><\/span>Heading to<\/span>/,
-    'the state chip says where the walk is');
+  // NO STATE WORD (user request 2026-12-04: "we don't need 'You are here'"):
+  // the row names the stop and its time, and the foot is the check-in alone.
+  assert.match(hosted, /<div class="br-ot-nextfoot">/,
+    'the foot carries the action and no state chip');
+  assert.doesNotMatch(hosted, /br-ot-nextstate|You are here|Heading to/,
+    'no "You are here" / "Heading to" chip on the row');
   assert.match(hosted, /data-jump-tab="route"/, 'and the itinerary door is the card\u2019s own');
   assert.match(hosted, /br-ot-cell--pace/, 'the pace cell replaced the temperature cell');
   assert.doesNotMatch(hosted, /trail-weather/, 'the temperature control is gone');
