@@ -1250,6 +1250,103 @@ globalThis.tdLastTripConditions = function tdLastTripConditions() {
   } catch (_) { return null; }
 };
 
+/**
+ * The conditions of a TRIP, however the caller holds it — a live designer draft
+ * or an archived log entry (whose planner facts sit under `missionParams`).
+ *
+ * One mapper, because the row's record is written from two endings (finished and
+ * discarded) and read back from history: a second copy of this field list is
+ * how the chip would come to describe one trip and apply another.
+ */
+function _tdTripConditionsOf(input) {
+  var src = (input && typeof input === 'object') ? input : null;
+  if (!src) return null;
+  var mp = (src.missionParams && typeof src.missionParams === 'object') ? src.missionParams : {};
+  var pick = function () {
+    for (var i = 0; i < arguments.length; i++) {
+      if (arguments[i] != null && arguments[i] !== '') return arguments[i];
+    }
+    return null;
+  };
+  var out = {
+    activity: pick(src.activity, mp.activity),
+    intensity: pick(src.intensity, mp.intensity),
+    durationDays: pick(src.durationDays, src.tripDays, mp.durationDays, mp.tripDays,
+      src.durationHours ? Number(src.durationHours) / 24 : null,
+      mp.durationHours ? Number(mp.durationHours) / 24 : null, src.duration, mp.duration),
+    distance: pick(src.distance, src.tripDistance, mp.distance, mp.tripDistance),
+    crew: pick(src.crew, mp.crew),
+    dest: pick(src.destination, src.dest, src.locationName, mp.destination, mp.dest, mp.locationName),
+    destLat: pick(src.destinationLat, src.destLat, mp.destinationLat, mp.destLat),
+    destLon: pick(src.destinationLon, src.destLon, mp.destinationLon, mp.destLon),
+    origin: pick(src.origin, src.originName, mp.origin, mp.originName),
+    originLat: pick(src.originLat, mp.originLat),
+    originLon: pick(src.originLon, mp.originLon),
+    routeId: pick(src.routeId, src.appliedRouteId, mp.routeId, mp.appliedRouteId),
+    packWeight: pick(src.packWeight, src.baseWeight, mp.packWeight, mp.baseWeight),
+    roundTrip: (typeof src.roundTrip === 'boolean') ? src.roundTrip
+      : ((typeof mp.roundTrip === 'boolean') ? mp.roundTrip : undefined),
+    tripName: pick(src.tripName, src.name, src.title, mp.tripName, mp.name, mp.title)
+  };
+  if (!out.activity) return null;   // a chip needs something to plan
+  return out;
+}
+
+/**
+ * Remember the trip that just ENDED — the row's "Last trip" (user request
+ * 2026-12-04). Called by the Active Trip's finish and discard paths, which is
+ * where a trip becomes the last one the user took; never by a suggestion press.
+ */
+globalThis.tdRememberTripFromDraft = function tdRememberTripFromDraft(input) {
+  var c = _tdTripConditionsOf(input);
+  if (!c) return false;
+  return globalThis.tdRememberLastTripConditions(c);
+};
+
+/**
+ * The newest COMPLETED trip in the history stores, as conditions, or null.
+ *
+ * The record above covers a trip that was DISCARDED (which never reaches the
+ * log), while a finished trip has a richer, dated record in the history. Asking
+ * both is what makes the chip "the last trip the user completed or discarded"
+ * instead of "the last trip this device happened to write a record for".
+ */
+function _tdLastTripFromHistory() {
+  var ls = _tdLastTripStore();
+  if (!ls) return null;
+  var keys = ['trip_dialed_pastLogs_cache', 'mission_history_logs'];
+  var best = null;
+  for (var i = 0; i < keys.length; i++) {
+    var list = null;
+    try {
+      var raw = ls.getItem(keys[i]);
+      list = raw ? JSON.parse(raw) : null;
+    } catch (_) { list = null; }
+    if (!Array.isArray(list)) continue;
+    for (var j = 0; j < list.length; j++) {
+      var c = _tdTripConditionsOf(list[j]);
+      if (!c) continue;
+      var at = Number(list[j] && (list[j].completedAt || list[j].timestamp || list[j].at)) || 0;
+      c.at = at;
+      if (!best || at > best.at) best = c;
+    }
+  }
+  return best;
+}
+
+/**
+ * The one record the row's first chip is built from: the newer of the ending
+ * record and the newest finished trip in the history.
+ */
+globalThis.tdResolveLastTripConditions = function tdResolveLastTripConditions() {
+  var remembered = (typeof globalThis.tdLastTripConditions === 'function')
+    ? globalThis.tdLastTripConditions() : null;
+  var finished = _tdLastTripFromHistory();
+  if (!finished) return remembered;
+  if (!remembered) return finished;
+  return (Number(finished.at) > Number(remembered.at || 0)) ? finished : remembered;
+};
+
 globalThis.tdRememberLastTripConditions = function tdRememberLastTripConditions(c) {
   var ls = _tdLastTripStore();
   if (!ls || !c || typeof c !== 'object' || !c.activity) return false;
@@ -1612,7 +1709,12 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
   // it is the one chip a re-deal RETIRES: "New ideas" is the reader asking for
   // something else.
   if (_tdIdeasDeal === 0 && !_tdLastTripSuggestionHidden()) {
-    var _lastTripRec = (typeof tdLastTripConditions === 'function') ? tdLastTripConditions() : null;
+    // …and it is the last trip the user FINISHED or DISCARDED, never the last
+    // idea they tapped (user request 2026-12-04). The resolver asks both sources
+    // and states the newer one.
+    var _lastTripRec = (typeof tdResolveLastTripConditions === 'function')
+      ? tdResolveLastTripConditions()
+      : ((typeof tdLastTripConditions === 'function') ? tdLastTripConditions() : null);
     if (_lastTripRec) suggestions = [_tdLastTripChip(_lastTripRec)].concat(suggestions);
   }
 
@@ -1935,29 +2037,14 @@ globalThis.tdRenderSuggestedPresets = function tdRenderSuggestedPresets(canvasEl
         }
         if (!state.tripName) state.tripName = suggest.tripName || '';
 
-        // Remember the trip AS IT NOW STANDS (see the note where the early call
-        // used to be): the resolved places, the route that got applied, and the
-        // generated name — so the next press reproduces this trip rather than
-        // re-deriving it from a name.
-        try {
-          tdRememberLastTripConditions({
-            activity: state.activity,
-            intensity: state.intensity,
-            durationDays: state.durationDays,
-            distance: state.distance,
-            crew: state.crew,
-            dest: state.destination || suggest.dest,
-            destLat: state.destinationLat,
-            destLon: state.destinationLon,
-            origin: state.origin || homeOrigin,
-            originLat: state.originLat,
-            originLon: state.originLon,
-            routeId: _appliedRouteId,
-            packWeight: state.packWeight,
-            roundTrip: state.roundTrip,
-            tripName: state.tripName || suggest.tripName || suggest.name || ''
-          });
-        } catch (_) { /* a storage-less surface keeps dealing shapes */ }
+        // APPLYING AN IDEA IS NOT A TRIP TAKEN, so nothing is remembered here
+        // (user request 2026-12-04: "last trip should be the last trip the user
+        // either completed or discarded"). This press used to write the row's
+        // "Last trip" record, so the chip repeated whichever suggestion was
+        // tapped last — a walk the user never left the house for — and a trip
+        // they actually finished never reached it. The record is written where a
+        // trip ENDS instead (`tdRememberTripFromDraft`, called by the Active
+        // Trip's finish and discard paths).
 
         // Set duration.
         if (typeof tdSetDuration === 'function') {
