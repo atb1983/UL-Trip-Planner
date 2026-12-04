@@ -1521,12 +1521,61 @@ function _ghostRow(name, entry) {
    * `_writeChecklist`, which never consult this. "Frozen" means the app stops
    * editing the pack behind the user's back, not that the user cannot.
    */
+  /**
+   * The phase the PACK belongs to, from the stored state the Active Trip's own
+   * machine writes: 'pre-deploy' while the trip is still being planned,
+   * 'active' once it has started, 'complete' once it is over.
+   *
+   * `tripState` answers for itself (an explicit 'pre-deploy' is not outvoted by
+   * a stale stamp from an earlier trip); the two stamps are the rescue for a
+   * confirm state written before that key existed — the same order the Active
+   * Trip and the pack widget read them. Read raw, because `_readConfirmState`
+   * injects a `pre-deploy` default that would make the stamps unreachable.
+   */
+  function _tripPhaseForPack() {
+    var cs = null;
+    try {
+      var raw = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem('td_active_trip_confirm_state') : null;
+      if (raw) cs = JSON.parse(raw);
+    } catch (_) { cs = null; }
+    if (cs && typeof cs === 'object' && cs.tripState) {
+      var st = String(cs.tripState);
+      if (st === 'active' || st === 'deployed' || st === 'live') return 'active';
+      if (st === 'complete' || st === 'completed' || st === 'finished') return 'complete';
+      if (st === 'pre-deploy') return 'pre-deploy';
+    }
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        if (window.localStorage.getItem('mission_completed_at')) return 'complete';
+        if (window.localStorage.getItem('mission_deployed_at')) return 'active';
+      }
+    } catch (_) { /* no stamps → the pack is still being planned */ }
+    return 'pre-deploy';
+  }
+
   function _gearPackFrozen() {
     try {
       if (!_confirmationIsTripOwned()) return false;
       var cs = _readConfirmState();
-      return !!(cs && cs.packedComplete === true);
-    } catch (_) { return false; }
+      if (cs && cs.packedComplete === true) return true;
+      // A STARTED (OR FINISHED) TRIP IS FROZEN TOO. The confirmation used to be
+      // the only freeze, so a trip started without it — or one whose
+      // confirmation a row mutation had just re-opened — re-ran the mount-time
+      // repairs on every resume, purged rows through the checklist mutation
+      // seam (which forces the confirmation open), and then let the closet-drift
+      // check announce the result (user report 2026-12-04: "why do I get a toast
+      // when we resume the trip saying that my gear checklist has changed? that
+      // should never happen"). A pack on a running trip is the bag being
+      // carried: no automatic pass may edit it or report on it. Manual edits
+      // still work, and the pack-vs-closet review stays a deliberate action.
+      return _tripPhaseForPack() !== 'pre-deploy';
+    } catch (_) {
+      try {
+        var cs2 = _readConfirmState();
+        return !!(cs2 && cs2.packedComplete === true);
+      } catch (__) { return false; }
+    }
   }
 
   function _confirmationIsTripOwned() {
