@@ -538,23 +538,80 @@
   color: var(--text-success, #34d399);
   font-variant-numeric: tabular-nums;
 }
+/* The next stop, laid out like the route pane's own stop row (user request
+   2026-12-04): the NAME and its TIME, then ONE foot carrying the walk's state
+   and its check-in, then the places that stop is near. */
 .br-ot-nextrow {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   padding: 8px 10px;
   border-radius: 10px;
   background: rgba(16, 185, 129, 0.10);
   border: 1px solid rgba(16, 185, 129, 0.26);
 }
 .br-ot-nextmain { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.br-ot-nextlbl {
+.br-ot-nextmeta { font-size: 10px; font-weight: 600; color: var(--text-secondary, #94a3b8); }
+.br-ot-nextfoot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.br-ot-nextstate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary, #94a3b8);
+}
+.br-ot-nextdot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.14);
+}
+.br-ot-nextfoot[data-br-next-tone="now"] .br-ot-nextstate { color: var(--success, #34d399); }
+.br-ot-nextfoot[data-br-next-tone="ahead"] .br-ot-nextstate { color: var(--text-secondary, #94a3b8); }
+/* Nearby places: the list rides the next stop's row, and each place is a door
+   to the Nearby POIs view. 36px matches the route pane's `.trf-pois-row` — same
+   rows, same target size. */
+.br-ot-pois { display: flex; flex-direction: column; gap: 4px; }
+.br-ot-pois-head {
   font-size: 9px;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.5px;
   color: var(--text-tertiary, #64748b);
+}
+.br-ot-pois-list { display: flex; flex-direction: column; gap: 4px; }
+.br-ot-pois-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 36px;
+  padding: 2px 8px;
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  border-radius: 8px;
+  background: rgba(167, 139, 250, 0.07);
+  color: var(--text-primary, #f8fafc);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+.br-ot-pois-row:hover { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.4); }
+.br-ot-pois-row:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 1px; }
+.br-ot-pois-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.br-ot-pois-km { font-size: 10px; font-weight: 600; color: var(--text-secondary, #94a3b8); white-space: nowrap; }
+.br-ot-pois-go { color: var(--text-tertiary, #64748b); }
+.br-ot-pois-more {
+  justify-content: center;
+  border-style: dashed;
+  color: var(--text-secondary, #94a3b8);
 }
 .br-ot-nextname {
   font-size: 13px;

@@ -115,10 +115,19 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
   assert.match(hosted, /data-br-checkin="1"/, 'the next stop can be checked in from here');
   // The action's tick is the shell's STROKE glyph, not an emoji (user request
   // 2026-12-04), so it inherits the pill's white copy and stays crisp at 11px.
-  assert.match(hosted, /class="br-ot-checkin"[^>]*><span class="br-ot-checkin-ico" aria-hidden="true"><svg class="ul-ico-svg"/,
-    'the check-in action carries a stroke svg tick');
+  // It sits AFTER the label, and the button names the stop it logs.
+  assert.match(hosted, /class="br-ot-checkin" data-br-checkin="1" aria-label="Check in \u00b7 [^"]*">Check in<span class="br-ot-checkin-ico" aria-hidden="true"><svg class="ul-ico-svg"/,
+    'the check-in action carries a stroke svg tick after its label');
   assert.doesNotMatch(hosted, /data-br-checkin="1"><span aria-hidden="true">\u2705/,
     'and no emoji stands in for it');
+  // The row is the route pane's stop row (user request 2026-12-04): name, then a
+  // foot that states the walk and carries the action.
+  assert.match(hosted, /<b class="br-ot-nextname" id="atf-status-next-name">Meadow<\/b>/,
+    'the row names the stop it is about');
+  assert.match(hosted, /<div class="br-ot-nextfoot" data-br-next-tone="ahead">/,
+    'and a foot carries the state (a stop is already logged \u2192 heading to)');
+  assert.match(hosted, /<span class="br-ot-nextstate"><span class="br-ot-nextdot" aria-hidden="true"><\/span>Heading to<\/span>/,
+    'the state chip says where the walk is');
   assert.match(hosted, /data-jump-tab="route"/, 'and the itinerary door is the card\u2019s own');
   assert.match(hosted, /br-ot-cell--pace/, 'the pace cell replaced the temperature cell');
   assert.doesNotMatch(hosted, /trail-weather/, 'the temperature control is gone');
@@ -1314,25 +1323,33 @@ test('TripDialerCompanionCard: detected nearby POIs are a cell that opens the Ne
       { name: 'Refugio', lat: 40.3, lon: -3.4 },
     ],
   };
-  const w = onTrailWindow({
-    RouteUiHelpers: {
-      routeLineLatLngs: (d, coords) => coords,
-      routePoisNearby: () => [
-        { name: 'Fuente del Roble', km: null, routeKm: 0.4 },
-        { name: 'Mirador Alto', km: null, routeKm: 1.1 },
-      ],
-    },
-  });
+  const poiSeams = {
+    routeLineLatLngs: (d, coords) => coords,
+    fmtRouteDist: (km) => Number(km).toFixed(1) + ' km',
+    routePoisNearby: () => [
+      { name: 'Fuente del Roble', km: null, routeKm: 0.4 },
+      { name: 'Mirador Alto', km: null, routeKm: 1.1 },
+    ],
+  };
+  const w = onTrailWindow({ RouteUiHelpers: poiSeams });
   const html = withWindow(w, () => renderCompanionCardHtml({
     draft: { ...draft, startDate: new Date(Date.now() - 2 * 3600000).toISOString() },
     gear: PACKED_GEAR, phase: 'active', env: { ...FULL_ENV, onTrail: true },
   }));
-  assert.match(html, /class="br-ot-cell br-ot-cell--action br-ot-cell--pois" data-br-trail-action="trail-pois"/,
-    'the detected places are a control, not a label');
-  assert.match(html, /<strong class="br-ot-cell-val" title="Fuente del Roble \+1">2<\/strong>/,
-    'the cell counts them and names the nearest');
-  assert.match(html, /aria-label="Nearby POIs · Open Nearby POIs"/,
-    'its accessible name states where it goes');
+  // The places ride the NEXT row, as the route pane's stop row does, and each
+  // one is a door to the Nearby POIs view.
+  assert.match(html, /<div class="br-ot-pois">/,
+    'the detected places are a list inside the next row');
+  assert.match(html, /data-br-trail-action="trail-pois" aria-label="Open Fuente del Roble in Nearby POIs"/,
+    'each place names itself and where it goes');
+  assert.match(html, /<span class="br-ot-pois-km">0\.4 km from the route<\/span>/,
+    'and states how far it sits from the route');
+  const rowHtml = html.slice(html.indexOf('br-ot-nextrow'));
+  assert.ok(rowHtml.indexOf('br-ot-nextname') < rowHtml.indexOf('br-ot-nextfoot')
+    && rowHtml.indexOf('br-ot-nextfoot') < rowHtml.indexOf('br-ot-pois'),
+    'the order is the route pane\u2019s: name, foot, then the places');
+  assert.doesNotMatch(html, /br-ot-cell--pois/,
+    'the same places are not stated twice (no grid cell beside the list)');
 
   withWindow(w, () => {
     assert.equal(TripDialerCompanionCard.runTrailAction(TripDialerCompanionCard.trailActions.pois), true);
@@ -1342,13 +1359,13 @@ test('TripDialerCompanionCard: detected nearby POIs are a cell that opens the Ne
 
   // Nothing detected → no cell: an empty door is not a fact.
   const none = onTrailWindow({
-    RouteUiHelpers: { routeLineLatLngs: (d, coords) => coords, routePoisNearby: () => [] },
+    RouteUiHelpers: { routeLineLatLngs: (d, coords) => coords, fmtRouteDist: (km) => km + ' km', routePoisNearby: () => [] },
   });
   const noCell = withWindow(none, () => renderCompanionCardHtml({
     draft: { ...draft, startDate: new Date(Date.now() - 2 * 3600000).toISOString() },
     gear: PACKED_GEAR, phase: 'active', env: { ...FULL_ENV, onTrail: true },
   }));
-  assert.doesNotMatch(noCell, /br-ot-cell--pois/, 'no detected place → no POIs cell');
+  assert.doesNotMatch(noCell, /br-ot-pois/, 'no detected place → no places list');
 
   // A trip whose stops live in the SAVED route (`routeId`, no inline
   // `draft.waypoints`) still counts: the resolver is the same one the route
@@ -1360,6 +1377,7 @@ test('TripDialerCompanionCard: detected nearby POIs are a cell that opens the Ne
         waypoints: [{ name: 'Trailhead', lat: 40.1, lon: -3.2 }, { name: 'Refugio', lat: 40.3, lon: -3.4 }],
       }),
       routeLineLatLngs: (d, coords) => coords,
+      fmtRouteDist: (km) => km + ' km',
       routePoisNearby: () => [{ name: 'Fuente del Roble', km: null, routeKm: 0.4 }],
     },
   });
@@ -1367,7 +1385,7 @@ test('TripDialerCompanionCard: detected nearby POIs are a cell that opens the Ne
     draft: { ...READY_DRAFT, routeId: 'r1', waypoints: [], startDate: new Date(Date.now() - 2 * 3600000).toISOString() },
     gear: PACKED_GEAR, phase: 'active', env: { ...FULL_ENV, onTrail: true },
   }));
-  assert.match(resolvedHtml, /br-ot-cell--pois/,
+  assert.match(resolvedHtml, /br-ot-pois-row/,
     'a saved route\u2019s stops count even with no inline waypoints');
 });
 
