@@ -2399,6 +2399,11 @@
   }
 
   .ov-score-dial {
+    /* Empty/initial ring. The score path sets both custom properties at
+       mount; these defaults keep an unscored card from inheriting the
+       78% / gold fallbacks baked into the background declaration. */
+    --sc-pct: 0;
+    --sc-color: var(--accent, #06b6d4);
     position: relative;
     width: 96px;
     height: 96px;
@@ -2636,6 +2641,41 @@
   .ov-score-base b {
     font-family: 'Sora';
     color: var(--text-primary);
+  }
+
+  /* The deduction total is the one figure in the footer that is a cost. */
+  .ov-score-base #ov-score-ded-total {
+    color: var(--critical, #ef4444);
+  }
+
+  /* No score means no arithmetic — the author display:flex would otherwise
+     override the UA [hidden] rule and leave the footer on screen. */
+  .ov-score-base[hidden] {
+    display: none;
+  }
+
+  /* Empty / "no deductions" line inside the breakdown. */
+  .ov-score-clean {
+    text-align: center;
+    padding: 8px;
+    font-size: 11px;
+    color: var(--text-tertiary);
+  }
+
+  /* Collapsed card: the mini preview row (markup in ScoreWidget.mjs). */
+  .ov-score-mini {
+    gap: 10px;
+  }
+
+  .ov-score-mini-ico {
+    font-size: 22px;
+  }
+
+  .ov-score-mini-num {
+    font-family: 'Sora', sans-serif;
+    font-weight: 850;
+    font-size: 18px;
+    color: var(--text-primary, #f8fafc);
   }
 
   .ov-score-window {

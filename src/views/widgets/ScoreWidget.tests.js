@@ -608,6 +608,28 @@ async function runTests() {
       'advice no longer calls the score a preview (grade copy only)');
   });
 
+  // The card's chrome must match the shell (user direction 2026-12: stroke
+  // icons, not emoji), and an unscored card must not print arithmetic for a
+  // number it does not have — the footer used to read "Base score 100 /
+  // Deductions --" under a "--" dial, which looks like a 100 that was graded.
+  await tester.group('card chrome: stroke shield, and no base score without a score', (t) => {
+    const sb = buildSandbox({ storage: {} });
+    vm.runInContext(stripEsm(baseWidgetSrc), sb.sandbox);
+    loadWidget(sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountScoreWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(/<span class="w-emoji"[^>]*><svg class="ul-ico-svg"/.test(html),
+      'the header draws a stroke SVG where the emoji used to sit');
+    t.assert(html.indexOf(String.fromCodePoint(0x1F6E1)) === -1,
+      'and no shield emoji is left anywhere in the card');
+    t.assert(html.indexOf('font-size:22px') === -1 && html.indexOf('--sc-pct:0') === -1,
+      'presentation lives in CSS — no inline icon size or dial variables in the template');
+    const base = slot._nodesByFp['#ov-score-base'];
+    t.assert(base && base.hidden === true,
+      'with no score the base-score footer is hidden (no 100 / -- arithmetic under a "--" dial)');
+  });
+
   // The reported contradiction: with no API key the forecast is DEMO, and the
   // three Trip Score surfaces disagreed — this compact card painted
   // 100 / "Well dialed" / "No deductions" (and hid its own demo badge), while
