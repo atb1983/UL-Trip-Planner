@@ -218,8 +218,11 @@ const drawnNames = (html) => {
 
 /** The Apply row's own words: the count it promises, or null when it states none. */
 function offerFor(html, mode) {
-  const re = new RegExp('data-gp-af-apply="' + mode + '"><span class="gp-af-opt-t">([^<]*)<');
-  const m = re.exec(html);
+  // Read the label from INSIDE the button block: the row now leads with a
+  // decorative stroke icon and wraps its words in `.gp-af-opt-body` (user
+  // request 2026-12-04), so the text is no longer the byte after the attribute.
+  const btn = new RegExp('data-gp-af-apply="' + mode + '"[\\s\\S]*?</button>').exec(html);
+  const m = btn ? /class="gp-af-opt-t">([^<]*)</.exec(btn[0]) : null;
   if (!m) return { present: false, label: '', count: null };
   const label = m[1];
   const n = /^Add (\d+) /.exec(label);

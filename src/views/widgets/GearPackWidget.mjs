@@ -9357,12 +9357,23 @@ function mountGearPackWidget(slotEl, props) {
         ? _tGp('widget.gearpack.autofill.addUltralightNoCount', 'Add ultralight gear rows')
         : _tGp('widget.gearpack.autofill.addRecommendedNoCount', 'Add recommended gear rows');
     };
+    // Each list wears its own stroke icon and its own tint (user request
+    // 2026-12-04: "use stroke svgs and tint if needed"): the sparkle is what an
+    // auto-added row already wears, and the scale is the one thing that
+    // separates this option from the other ("114 g lighter"). Both are
+    // DECORATIVE — the row's own words are its accessible name — so a missing
+    // icon set costs nothing. `_gpModalIcon` is the widget's one bridge onto
+    // `window.UL_ICONS`, the same set every other surface draws from.
     var afSheetOpt = function (mode) {
       var w = _stratWeightHtml(mode, 'gp-af', true);
-      return '<button type="button" class="gp-af-opt" data-gp-af-apply="' + mode + '"'
+      var ultra = mode === 'ultralight';
+      return '<button type="button" class="gp-af-opt gp-af-opt--' + mode + '" data-gp-af-apply="' + mode + '"'
         + (hasWeather ? '' : ' disabled aria-disabled="true"') + '>'
+        + _gpModalIcon(ultra ? 'svgScale' : 'svgSparkle', 'gp-af-opt-ico')
+        + '<span class="gp-af-opt-body">'
         + '<span class="gp-af-opt-t">' + _esc(afAddLabel(mode)) + '</span>'
         + (w ? '<span class="gp-af-opt-w">' + w + '</span>' : '')
+        + '</span>'
         + '</button>';
     };
     // DEV-ONLY PREVIEW OF THE LIST THE PRESS WILL WRITE (user request
@@ -9389,6 +9400,10 @@ function mountGearPackWidget(slotEl, props) {
         + ' aria-label="' + _esc(_tGpFormat('widget.gearpack.autofill.devPreviewAria',
           'Preview the {n} gear rows this list will add', { n: String(n) })) + '"'
         + ' title="' + _esc(preview.title) + '">'
+        // A disclosure, so it wears an eye rather than a generic chip: the icon
+        // turns accent-tinted while the list is open (aria-expanded, styled in
+        // the sheet's own CSS) — the state and the glyph say the same thing.
+        + _gpModalIcon('svgEye', 'gp-af-dev-ico')
         + '<span class="gp-af-dev-tag" aria-hidden="true">DEV</span>'
         + '<span class="gp-af-dev-lbl">'
         + _esc(_tGpFormat('widget.gearpack.autofill.devPreview', 'Preview {n} items', { n: String(n) }))
@@ -9406,6 +9421,7 @@ function mountGearPackWidget(slotEl, props) {
         ? ''
         : '<p class="gp-af-note">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</p>')
       + '<button type="button" class="gp-af-cancel" data-gp-af-cancel="1">'
+      + _gpModalIcon('svgX', 'gp-af-cancel-ico')
       + _esc(_tGp('widget.gearpack.autofill.cancel', 'Cancel'))
       + '</button>'
       + '</div>';
@@ -13204,17 +13220,28 @@ function mountGearPackWidget(slotEl, props) {
       // settings menu it shares `.gp-strat-pop` with, narrower because it holds
       // two lines of copy per option instead of a whole form.
       '.gp-af-pop { display:grid; gap:6px; width:min(340px, calc(100vw - 40px)); } ' +
-      '.gp-af-opt { display:grid; gap:3px; width:100%; min-height:44px; text-align:left; padding:9px 11px; border-radius:9px; border:1px solid rgba(125,211,252,0.28); background:rgba(125,211,252,0.10); color:#f8fafc; font:700 12px/1.25 Sora,Inter,sans-serif; cursor:pointer; } ' +
+      '.gp-af-opt { display:grid; grid-template-columns:28px minmax(0,1fr); align-items:start; gap:9px; width:100%; min-height:44px; text-align:left; padding:9px 11px; border-radius:9px; border:1px solid rgba(125,211,252,0.28); background:rgba(125,211,252,0.10); color:#f8fafc; font:700 12px/1.25 Sora,Inter,sans-serif; cursor:pointer; } ' +
+      // The two lists are ONE choice between two weights, so they wear two
+      // tints instead of two copies of the same plate (user request 2026-12-04).
+      // Cyan is the recommendation accent (the sparkle rows already wear it);
+      // emerald is the lighter pack.
+      '.gp-af-opt--ultralight { border-color:rgba(52,211,153,0.3); background:rgba(52,211,153,0.09); } ' +
       '.gp-af-opt:hover:not([disabled]) { border-color:rgba(125,211,252,0.6); background:rgba(125,211,252,0.18); } ' +
+      '.gp-af-opt--ultralight:hover:not([disabled]) { border-color:rgba(52,211,153,0.62); background:rgba(52,211,153,0.16); } ' +
       '.gp-af-opt:focus-visible { outline:2px solid var(--accent,#7dd3fc); outline-offset:2px; } ' +
       '.gp-af-opt[disabled] { opacity:0.45; cursor:not-allowed; } ' +
+      '.gp-af-opt-ico { display:inline-flex; align-items:center; justify-content:center; width:28px; height:28px; border-radius:8px; background:rgba(125,211,252,0.16); color:#bae6fd; box-shadow:inset 0 0 0 1px rgba(125,211,252,0.24); font-size:15px; } ' +
+      '.gp-af-opt--ultralight .gp-af-opt-ico { background:rgba(52,211,153,0.16); color:#a7f3d0; box-shadow:inset 0 0 0 1px rgba(52,211,153,0.26); } ' +
+      '.gp-af-opt-body { display:grid; gap:3px; min-width:0; } ' +
       '.gp-af-opt-t { display:block; } ' +
       '.gp-af-opt-w { display:block; color:#a3b2c6; font:600 11px/1.3 Inter,system-ui,sans-serif; } ' +
       // Carried and consumables on their OWN lines (user request 2026-12-01:
       // "add a breakline between carried and consumibles").
       '.gp-af-opt-w .gp-af-net, .gp-af-opt-w .gp-af-wt-rest { display:block; } ' +
-      '.gp-af-cancel { width:100%; min-height:44px; padding:8px 11px; border-radius:9px; border:1px solid rgba(255,255,255,0.16); background:transparent; color:#a3b2c6; font:700 11px/1 Inter,system-ui,sans-serif; cursor:pointer; } ' +
+      '.gp-af-cancel { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; padding:8px 11px; border-radius:9px; border:1px solid rgba(255,255,255,0.16); background:transparent; color:#a3b2c6; font:700 11px/1 Inter,system-ui,sans-serif; cursor:pointer; } ' +
+      '.gp-af-cancel-ico { display:inline-flex; align-items:center; font-size:12px; color:#94a3b8; } ' +
       '.gp-af-cancel:hover { color:#f8fafc; border-color:rgba(255,255,255,0.3); } ' +
+      '.gp-af-cancel:hover .gp-af-cancel-ico { color:#f8fafc; } ' +
       '.gp-af-note { margin:0; color:#a3b2c6; font:600 11px/1.3 Inter,system-ui,sans-serif; } ' +
       // The DEV preview: a quiet chip under each Apply row that names how many
       // rows the list holds, and the list itself once pressed. Deliberately
@@ -13222,6 +13249,11 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-af-dev { display:flex; align-items:center; gap:6px; width:100%; min-height:30px; padding:4px 9px; border-radius:7px; border:1px dashed rgba(148,163,184,0.45); background:transparent; color:#a3b2c6; font:700 10px/1.2 Inter,system-ui,sans-serif; text-align:left; cursor:pointer; } ' +
       '.gp-af-dev:hover { color:#f8fafc; border-color:rgba(148,163,184,0.8); } ' +
       '.gp-af-dev:focus-visible { outline:2px solid var(--accent,#7dd3fc); outline-offset:2px; } ' +
+      '.gp-af-dev-ico { display:inline-flex; align-items:center; flex:none; font-size:12px; color:#94a3b8; } ' +
+      // The open state is the element's own aria-expanded, so the tint cannot
+      // disagree with what a screen reader is told.
+      '.gp-af-dev[aria-expanded="true"] { border-style:solid; border-color:rgba(125,211,252,0.45); background:rgba(125,211,252,0.08); color:#e2e8f0; } ' +
+      '.gp-af-dev[aria-expanded="true"] .gp-af-dev-ico { color:#7dd3fc; } ' +
       '.gp-af-dev-tag { flex:none; padding:1px 5px; border-radius:999px; background:rgba(148,163,184,0.22); color:#e2e8f0; font-size:9px; letter-spacing:0.6px; } ' +
       '.gp-af-dev-lbl { flex:1 1 auto; } ' +
       '.gp-af-dev-list { display:grid; gap:2px; margin:0; padding:6px 9px; list-style:none; border-radius:8px; background:rgba(15,23,42,0.6); border:1px solid rgba(148,163,184,0.24); } ' +
