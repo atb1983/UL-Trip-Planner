@@ -541,26 +541,31 @@
 /* The next stop, laid out like the route pane's own stop row (user request
    2026-12-04): the NAME and its TIME, then ONE foot carrying the walk's state
    and its check-in, then the places that stop is near. */
+/* Two lines, not three (user request 2026-12-04: "reduce the height of this,
+   too much unnecessary wasted height"): the stop's name and time share a line
+   with the check-in, and only the nearby places take a line of their own. The
+   separate foot row was a whole 44px band for one button. */
 .br-ot-nextrow {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 7px 10px;
   border-radius: 10px;
   background: rgba(16, 185, 129, 0.10);
   border: 1px solid rgba(16, 185, 129, 0.26);
 }
-.br-ot-nextmain { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.br-ot-nextmain { grid-column: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .br-ot-nextmeta { font-size: 10px; font-weight: 600; color: var(--text-secondary, #94a3b8); }
 /* The foot is the check-in and nothing else (user request 2026-12-04: "we
    don't need 'You are here'"): the row already names the stop and its time, so
-   the state chip and its dot are gone and the action sits at the end. */
-.br-ot-nextfoot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+   the state chip and its dot are gone and the action sits at the end — on the
+   name's own line. */
+.br-ot-nextfoot { grid-column: 2; display: flex; align-items: center; justify-content: flex-end; }
 /* Nearby places: the list rides the next stop's row, and each place is a door
    to the Nearby POIs view. 36px matches the route pane's `.trf-pois-row` — same
    rows, same target size. */
-.br-ot-pois { display: flex; flex-direction: column; gap: 4px; }
+.br-ot-pois { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; }
 .br-ot-pois-head {
   font-size: 9px;
   font-weight: 800;
