@@ -24,7 +24,13 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
   'use strict';
 
   var TEMPLATE = (function () {
-    var h = window.BaseWidget.header('🛡️', 'Trip Score', null, {
+    // The card's one glyph. Drawn as a stroke SVG (user direction 2026-12:
+    // stroke icons, not an emoji) and shared by the header slot and the mini
+    // preview so the collapsed and expanded card cannot show two different
+    // shields. `BaseWidget.header` inserts its first argument into `.w-emoji`
+    // raw, and the 1em box inherits the header's own font-size.
+    var SHIELD_SVG = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg>';
+    var h = window.BaseWidget.header(SHIELD_SVG, 'Trip Score', null, {
       titleId: 'score-title',
       // Breakdown collapse moved INTO the widget body — the deduction
       // section has its own head toggle (below) — so the widget header
@@ -40,14 +46,16 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     });
     return window.BaseWidget.container(
       h +
-      '<div class="widget-mini-preview" style="gap:10px;">' +
-        '<span style="font-size:22px;" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l7 3v6c0 4-3 7.5-7 9-4-1.5-7-5-7-9V6z"></path><path d="M9 12l2 2 4-4"></path></svg></span>' +
-        '<span data-bind="ov-scorecard-num" style="font-family:Sora,sans-serif;font-weight:850;font-size:18px;color:var(--text-primary,#f8fafc);">--</span>' +
+      '<div class="widget-mini-preview ov-score-mini">' +
+        '<span class="mp-ico ov-score-mini-ico" aria-hidden="true">' + SHIELD_SVG + '</span>' +
+        '<span class="ov-score-mini-num" data-bind="ov-scorecard-num">--</span>' +
         // User request: the numeric 88/100 chip was removed — the mini
         // preview shows only the score number (the dial owns the grade).
       '</div>' +
       '<div class="ov-scorecard-top">' +
-        '<div class="ov-score-dial" id="ov-score-dial" style="--sc-pct:0;--sc-color:#06b6d4">' +
+        // The dial's --sc-pct/--sc-color are set from the score at mount; the
+        // empty/initial values live on .ov-score-dial in CSS.
+        '<div class="ov-score-dial" id="ov-score-dial">' +
           '<div class="num"><b id="ov-scorecard-num" data-bind="ov-scorecard-num">--</b></div>' +
         '</div>' +
         '<div class="ov-scorecard-lead">' +
@@ -78,7 +86,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
       '</div>' +
       '<div class="ov-score-base" id="ov-score-base">' +
         '<span>' + _t('widget.score.base', 'Base score') + ' <b>100</b></span>' +
-        '<span>' + _t('widget.score.deductions', 'Deductions') + ' <b id="ov-score-ded-total" data-bind="ov-score-ded-total" style="color:#ff7675;">--</b></span>' +
+        '<span>' + _t('widget.score.deductions', 'Deductions') + ' <b id="ov-score-ded-total" data-bind="ov-score-ded-total">--</b></span>' +
       '</div>',
       null,
       { labelledBy: 'score-title' }
@@ -828,12 +836,19 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
           setBind(slotEl, 'ov-scorecard-sub', '--');
         }
         setBind(slotEl, 'ov-score-ded-total', '--');
+        // "Base score 100 / Deductions --" is arithmetic for a number that
+        // does not exist. In the unavailable state the card shows the reason
+        // and nothing that implies a score was computed (user report: the
+        // footer sat under a "--" dial reading like a 100 that had been
+        // graded).
+        var baseElNoData = slotEl.querySelector('#ov-score-base');
+        if (baseElNoData) baseElNoData.hidden = true;
         var bdElNoData = slotEl.querySelector('#ov-score-breakdown');
         if (bdElNoData) {
           var emptyMsg = isOverdue ? 'Score unavailable — trip window has passed.'
             : (noWindow ? _t('widget.score.empty.noWindowForecastShort', 'No forecast in this trip window')
             : _t('widget.score.empty.noForecastShort', 'No forecast available'));
-          bdElNoData.innerHTML = '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">' + _escHtml(emptyMsg) + '</div>';
+          bdElNoData.innerHTML = '<div class="ov-score-clean">' + _escHtml(emptyMsg) + '</div>';
         }
         // This early return used to skip the demo badge entirely, so the
         // no-score state shipped with no explanation. Paint it here too — the
@@ -846,6 +861,10 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
 
     // Dial
     setBind(slotEl, 'ov-scorecard-num', score);
+    // A scored card shows the base/deduction footer (the empty branch above
+    // hides it); set explicitly so a re-render over a no-score state restores it.
+    var baseEl = slotEl.querySelector('#ov-score-base');
+    if (baseEl) baseEl.hidden = false;
     var dial = slotEl.querySelector('#ov-score-dial');
     if (dial && dial.style && typeof dial.style.setProperty === 'function') {
       dial.style.setProperty('--sc-pct', score);
@@ -958,7 +977,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
         html += '<div class="ov-score-subrow"><span class="si" aria-hidden="true">📊</span><span class="sl">' + _t('widget.score.ded.model', 'Model adjustment') + '</span> <span class="sv">-' + modelDed + '</span><div class="strack"><div class="sfill" style="width:' + Math.min(100, modelDed * 8) + '%;"></div></div></div>';
         dedTotalText = '-' + modelDed;
       } else {
-        html += '<div class="ov-score-clean" style="text-align:center;padding:8px;font-size:11px;color:var(--text-tertiary);">' + _t('widget.score.clean', '✓ No deductions') + '</div>';
+        html += '<div class="ov-score-clean">' + _t('widget.score.clean', '✓ No deductions') + '</div>';
       }
       bdEl.innerHTML = html;
     }
