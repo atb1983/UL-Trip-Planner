@@ -1,6 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { computeCompanionReadiness, renderCompanionCardHtml, collectCompanionParams, renderTrailSunWarningHtml, TripDialerCompanionCard } from './TripDialerCompanionCard.mjs';
+// The card itself carries NO `import` on purpose: in the served app it is an
+// inlined include that closes over `TrailProgress.mjs`, which `index-shell.html`
+// loads immediately above it (see the file header). A unit harness has no such
+// block, so the ONE progress engine has to be installed on `globalThis` before
+// the progress rows can be asserted — otherwise every call throws and the
+// try/catch correctly renders nothing.
+import { buildTrailProgress, waypointId, composeReturnProjection } from '../services/TrailProgress.mjs';
+
+globalThis.buildTrailProgress = buildTrailProgress;
+globalThis.waypointId = waypointId;
+globalThis.composeReturnProjection = composeReturnProjection;
 
 // The collector reads the app's canonical browser sources (window.localStorage,
 // the weather bridge, the trip-state helper). The unit tests stub `window` so
@@ -102,6 +113,12 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
   assert.match(hosted, /class="br-ot-prog"/, 'one progress statement');
   assert.doesNotMatch(hosted, /atf-status-strip/, 'no host band inside or beside the card');
   assert.match(hosted, /data-br-checkin="1"/, 'the next stop can be checked in from here');
+  // The action's tick is the shell's STROKE glyph, not an emoji (user request
+  // 2026-12-04), so it inherits the pill's white copy and stays crisp at 11px.
+  assert.match(hosted, /class="br-ot-checkin"[^>]*><span class="br-ot-checkin-ico" aria-hidden="true"><svg class="ul-ico-svg"/,
+    'the check-in action carries a stroke svg tick');
+  assert.doesNotMatch(hosted, /data-br-checkin="1"><span aria-hidden="true">\u2705/,
+    'and no emoji stands in for it');
   assert.match(hosted, /data-jump-tab="route"/, 'and the itinerary door is the card\u2019s own');
   assert.match(hosted, /br-ot-cell--pace/, 'the pace cell replaced the temperature cell');
   assert.doesNotMatch(hosted, /trail-weather/, 'the temperature control is gone');
@@ -1252,6 +1269,40 @@ test('TripDialerCompanionCard: the Water cell opens the log the hydration card o
     'when the dialog cannot open, the panel is the fallback');
 });
 
+test('TripDialerCompanionCard: progress counts stops LOGGED, not the one you are walking to', () => {
+  // User report 2026-12-04: the card read "1 / 1 stops" at 0% beside the trip
+  // dialer's "0 of 2 waypoints logged" and the route pane's "0/2 Checked in".
+  // Two faults, one line: the numerator was the 1-based position of the NEXT
+  // stop, and the denominator was this card's own waypoint list — which never
+  // carries the derived Return stop of a hand-built out-and-back.
+  const stop = { name: '38.9838, -3.9307', lat: 40.1, lon: -3.2, distKm: 0 };
+  const progressOf = (arrived) => {
+    const w = onTrailWindow({
+      atCurrentLocation: () => ({
+        waypoints: [stop], current: null, complete: false,
+        total: 2, arrivedCount: arrived,
+        visitedIds: arrived ? ['wp-0'] : [],
+      }),
+    });
+    return withWindow(w, () => renderCompanionCardHtml({
+      draft: { ...READY_DRAFT, destination: '', routeId: '', waypoints: [stop], startDate: new Date(Date.now() - 2 * 3600000).toISOString() },
+      gear: PACKED_GEAR, phase: 'active', env: { ...FULL_ENV, onTrail: true },
+    }));
+  };
+  const fresh = progressOf(0);
+  assert.match(fresh, /<span class="br-ot-proglbl">0 of 2 stops<\/span>/,
+    'before a single check-in the card says 0 of 2, the same fraction the dialer prints');
+  assert.doesNotMatch(fresh, /1 \/ 1 stops/, 'never the position of the stop ahead');
+  assert.match(fresh, /aria-label="0 percent of the route covered"/,
+    'and the track is still at 0%');
+
+  const started = progressOf(1);
+  assert.match(started, /<span class="br-ot-proglbl">1 of 2 stops<\/span>/,
+    'the numerator follows the check-ins (start logged = 1 of 2)');
+  assert.match(started, /aria-label="50 percent of the route covered"/,
+    'the return half is part of the route, so one of two logs is 50%');
+});
+
 test('TripDialerCompanionCard: detected nearby POIs are a cell that opens the Nearby POIs full view', () => {
   // User request 2026-11-27: the on-trail grid should carry the places the
   // route actually passes, and tapping them should open the Nearby POIs
@@ -1298,6 +1349,26 @@ test('TripDialerCompanionCard: detected nearby POIs are a cell that opens the Ne
     gear: PACKED_GEAR, phase: 'active', env: { ...FULL_ENV, onTrail: true },
   }));
   assert.doesNotMatch(noCell, /br-ot-cell--pois/, 'no detected place → no POIs cell');
+
+  // A trip whose stops live in the SAVED route (`routeId`, no inline
+  // `draft.waypoints`) still counts: the resolver is the same one the route
+  // pane reads, and reading only the inline list hid the places the route
+  // passes (user report 2026-12-04).
+  const resolved = onTrailWindow({
+    RouteUiHelpers: {
+      resolveActiveRoute: () => ({
+        waypoints: [{ name: 'Trailhead', lat: 40.1, lon: -3.2 }, { name: 'Refugio', lat: 40.3, lon: -3.4 }],
+      }),
+      routeLineLatLngs: (d, coords) => coords,
+      routePoisNearby: () => [{ name: 'Fuente del Roble', km: null, routeKm: 0.4 }],
+    },
+  });
+  const resolvedHtml = withWindow(resolved, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT, routeId: 'r1', waypoints: [], startDate: new Date(Date.now() - 2 * 3600000).toISOString() },
+    gear: PACKED_GEAR, phase: 'active', env: { ...FULL_ENV, onTrail: true },
+  }));
+  assert.match(resolvedHtml, /br-ot-cell--pois/,
+    'a saved route\u2019s stops count even with no inline waypoints');
 });
 
 test('TripDialerCompanionCard: on-trail rows are omitted rather than invented', () => {

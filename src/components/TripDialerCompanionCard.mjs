@@ -422,11 +422,31 @@ function _trailProgress(draft) {
     if (returnId && distOk && last && isFinite(Number(last.distKm))) {
       returnKm = Math.max(0, Number(last.distKm) - Number(stops[stops.length - 1].distKm));
     }
+    // The checkpoint COUNT is the seam's, not this list's. `atCurrentLocation`
+    // counts the derived Return stop of a hand-built out-and-back in its
+    // `total` (`0 of 2`), while `loc.waypoints` holds only the places — so
+    // counting the local list alone made the card read "1 / 1 stops" at 0%
+    // beside the dialer's "0 of 2 waypoints logged" (user report 2026-12-04).
+    // The return is handed to the projection below, so the percent counts both
+    // halves of the walk too.
+    var seamTotal = Number(loc.total);
+    if (!isFinite(seamTotal) || seamTotal < stops.length) seamTotal = stops.length;
+    if (!returnId && seamTotal === stops.length + 1) {
+      returnId = 'wp-return';
+      try {
+        if (window.WaypointCheckins && window.WaypointCheckins.RETURN_WP_ID) {
+          returnId = String(window.WaypointCheckins.RETURN_WP_ID);
+        }
+      } catch (_) { /* the canonical id stands */ }
+    }
     var proj = buildTrailProgress({
       waypoints: stops,
       visitedIds: Array.isArray(loc.visitedIds) ? loc.visitedIds : [],
       returnWpId: returnId,
-      legsKm: distOk ? legs : undefined,
+      // A ONE-stop chain has no legs to measure: an empty array would read as
+      // `distanceKnown` and the engine's 1 km default would print a distance
+      // the walk never had ("0 / 2 km" on a trip with no route length).
+      legsKm: (distOk && legs.length) ? legs : undefined,
       returnKm: returnKm
     });
     if (!proj || !proj.ok) return null;
@@ -438,6 +458,13 @@ function _trailProgress(draft) {
     for (var s = 0; s < stops.length; s++) {
       if (visited[waypointId(stops[s], s)]) reached++;
     }
+    // Stops LOGGED — the numerator the other surfaces print. The seam's
+    // `arrivedCount` includes a logged Return checkpoint, which `reached`
+    // cannot see; the position of the stop ahead is NOT this number.
+    var doneCount = reached;
+    var seamArrived = Number(loc.arrivedCount);
+    if (isFinite(seamArrived) && seamArrived > doneCount) doneCount = seamArrived;
+    doneCount = Math.min(doneCount, proj.total);
     var name = proj.next ? String(proj.next.name || '') : '';
     if (name && typeof window.RouteUiHelpers === 'function'
         && typeof window.RouteUiHelpers.tripPlaceLabel === 'function' && proj.next) {
@@ -448,7 +475,8 @@ function _trailProgress(draft) {
     }
     return {
       pos: proj.complete ? proj.total : reached,
-      arrived: reached,
+      arrived: doneCount,
+      done: doneCount,
       total: proj.total,
       name: name,
       complete: !!proj.complete,
@@ -1101,8 +1129,12 @@ function _renderOnTrailCard(params, phase) {
         done: (Math.round(progress.doneKm * 10) / 10), total: (Math.round(progress.totalKm * 10) / 10)
       });
     } else {
-      distTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailStops', '{pos} / {total} stops', {
-        pos: (progress.complete ? progress.total : progress.pos + 1), total: progress.total
+      // "0 of 2 stops" — the count of stops LOGGED, the same fraction the
+      // trip dialer states ("0 of 2 waypoints logged") and the route pane
+      // prints ("0/2 Checked in"). `progress.pos + 1` was the 1-based position
+      // of the stop ahead, which read "1 / 1" before a single check-in.
+      distTxt = _tdccT('dashboard.widget.tripDialerCompanion.trailStops', '{done} of {total} stops', {
+        done: Math.min(progress.done, progress.total), total: progress.total
       });
     }
     progressHtml = ''
@@ -1131,7 +1163,10 @@ function _renderOnTrailCard(params, phase) {
       +   '<b class="br-ot-nextname" id="atf-status-next-name">' + _tdccEsc(progress.name) + '</b>'
       + '</div>'
       + (_checkinLbl ? '<button type="button" class="br-ot-checkin" data-br-checkin="1">'
-        + '<span aria-hidden="true">✅</span> ' + _tdccEsc(_checkinLbl) + '</button>' : '')
+        + '<span class="br-ot-checkin-ico" aria-hidden="true">'
+        + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCheck
+          || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>')
+        + '</span> ' + _tdccEsc(_checkinLbl) + '</button>' : '')
       + '</div>';
   }
 
@@ -1225,10 +1260,27 @@ function _renderOnTrailCard(params, phase) {
   var poiNearby = [];
   try {
     var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
-    var wps = Array.isArray(draft && draft.waypoints) ? draft.waypoints : [];
-    var linePts = (RH && typeof RH.routeLineLatLngs === 'function') ? RH.routeLineLatLngs(draft, wps.map(function (w) { return [Number(w.lat), Number(w.lon)]; })) : wps;
-    if (RH && typeof RH.routePoisNearby === 'function' && Array.isArray(linePts) && linePts.length >= 2) {
-      poiNearby = RH.routePoisNearby(linePts) || [];
+    // The points come from the SAME route the progress above measures: a trip
+    // whose route lives in the saved library (`routeId`) carries no inline
+    // `draft.waypoints`, and reading only that list hid places the route
+    // passes (user report 2026-12-04: "mention here if POI near by is
+    // detected"). `resolveActiveRoute` is the resolver every route surface
+    // reads; the inline list stays the fallback.
+    var _poiRoute = (RH && typeof RH.resolveActiveRoute === 'function')
+      ? (RH.resolveActiveRoute(draft) || {}) : draft;
+    var _poiWps = Array.isArray(_poiRoute && _poiRoute.waypoints) ? _poiRoute.waypoints : [];
+    if (!_poiWps.length) _poiWps = Array.isArray(draft && draft.waypoints) ? draft.waypoints : [];
+    var _poiCoords = [];
+    for (var _pi = 0; _pi < _poiWps.length; _pi++) {
+      var _pw = _poiWps[_pi] || {};
+      var _plat = Number(_pw.lat);
+      var _plon = Number(_pw.lon != null ? _pw.lon : _pw.lng);
+      if (isFinite(_plat) && isFinite(_plon)) _poiCoords.push([_plat, _plon]);
+    }
+    var _poiLine = (RH && typeof RH.routeLineLatLngs === 'function')
+      ? RH.routeLineLatLngs(_poiRoute, _poiCoords) : _poiCoords;
+    if (RH && typeof RH.routePoisNearby === 'function' && Array.isArray(_poiLine) && _poiLine.length) {
+      poiNearby = RH.routePoisNearby(_poiLine) || [];
     }
   } catch (_) { poiNearby = []; }
   if (poiNearby.length) {
