@@ -9594,5 +9594,102 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'and none quotes its seven tabs');
   });
 
+  // A CORRECTED PLAN MOVES THE CHECKLIST ONTO IT (user report 2026-12-04). The
+  // trip's dates state two days while the duration control still said one, so
+  // the plan priced 4.3 L — and the checklist kept the one-day 1.0 L row it was
+  // written with. No step is involved, so the mount's drift reconcile is the
+  // writer: it renames the pack's stale row instead of joining it with a second.
+  tester.group('a corrected plan moves the checklist’s stale row onto it', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 4.3L', item: 'Water Carry', weight: 4300, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' }
+    ];
+    const written = [];
+    const bridge = Object.assign(scenarioBridge(), {
+      tripPlanResult() { return { totalWater: 4.3, humanWater: 4.3, electrolytes: 7, foodKg: 1.29, tripDays: 2 }; },
+      deriveHydrationRows() { return ROWS; },
+    });
+    const run = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: bridge,
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow(row) { written.push(row); return { changed: true }; },
+          hasRow() { return false; },
+          // The row the OLD plan wrote (1.0 L), still on the checklist.
+          carriedRowFor() { return { name: 'Water Carry 1.0L', grams: 1000 }; },
+          planSyncState(rows) { return { mode: 'AUTO', total: (rows || []).length, present: 1, packed: 0, added: false }; },
+          syncPlanRows() { return { changed: false }; },
+        },
+      },
+    });
+    run.api.mount(mkSlot());
+    const names = written.map((r) => r && r.name);
+    t.assert(names.indexOf('Water Carry 4.3L') !== -1,
+      'the plan’s 4.3 L row is handed over on mount (got ' + JSON.stringify(names) + ')');
+    t.assert(written.some((r) => r && r.oldName === 'Water Carry 1.0L'),
+      'renaming the pack’s stale row rather than joining it with a second one (got '
+        + JSON.stringify(written.map((r) => r && r.oldName)) + ')');
+  });
+
+  // …AND A STEP THAT OUTLIVED THE PLAN CAN BE PUT BACK (user request
+  // 2026-12-04). A stepped amount is the person's figure, so no reconcile
+  // overwrites it; the only control that cleared one was Reset, which also
+  // throws the trip's picks away. The carry note now offers the plan's own
+  // figures, and that press must drop the step AND move the checklist row.
+  tester.group('a leftover step can be put back to the plan’s own figures', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 4.3L', item: 'Water Carry', weight: 4300, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' }
+    ];
+    const handed = [];
+    const bridge = Object.assign(scenarioBridge(), {
+      tripPlanResult() { return { totalWater: 4.3, humanWater: 4.3, electrolytes: 7, foodKg: 1.29, tripDays: 2 }; },
+      deriveHydrationRows() { return ROWS; },
+    });
+    const run = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: bridge,
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: {
+          addMealRow(row) { handed.push(row); return { changed: true }; },
+          hasRow() { return false; },
+          carriedRowFor() { return null; },
+          planSyncState(rows) { return { mode: 'AUTO', total: (rows || []).length, present: 0, packed: 0, added: false }; },
+          syncPlanRows() { return { changed: true }; },
+        },
+      },
+    });
+    const slot = mkSlot();
+    run.api.mount(slot);
+    const step = (dir) => slot.clickHandler({
+      target: {
+        closest: (sel) => (sel === '[data-hnp-adj][data-hnp-adj-dir]'
+          ? { getAttribute: (k) => (k === 'data-hnp-adj' ? 'water' : (k === 'data-hnp-adj-dir' ? String(dir) : null)) }
+          : null),
+      },
+    });
+    // Three steps leave the 10% band the note treats as rounding (4.3 → 4.1 →
+    // 3.9 → 3.7), so the carry is genuinely short of the plan.
+    step(-1); step(-1); step(-1);
+    const stepped = JSON.parse(run.win.localStorage.getItem('td_hnp_plan_adjust') || '{}');
+    const buckets = Object.keys(stepped);
+    t.assert(buckets.length === 1 && Number(stepped[buckets[0]] && stepped[buckets[0]].water) > 0,
+      'precondition: the step is recorded for this trip (got ' + JSON.stringify(stepped) + ')');
+    const shot = String(run.api.getContent());
+    t.assert(shot.indexOf('data-hnp-plan-figures="1"') !== -1,
+      'the carry note offers the way back to the plan (got ' + shot.slice(-500) + ')');
+    handed.length = 0;
+    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-plan-figures]' ? {} : null) } });
+    const after = JSON.parse(run.win.localStorage.getItem('td_hnp_plan_adjust') || '{}');
+    t.assert(Object.keys(after).length === 0,
+      'the trip’s stepped amounts are gone (got ' + JSON.stringify(after) + ')');
+    const names = handed.map((r) => r && r.name);
+    t.assert(names.indexOf('Water Carry 4.3L') !== -1,
+      'and the plan’s own row is handed to the checklist (got ' + JSON.stringify(names) + ')');
+    t.assert(String(run.api.getContent()).indexOf('data-hnp-plan-figures="1"') === -1,
+      'with the note gone, because the rows match the plan again');
+  });
+
   process.exit(tester.report() ? 0 : 1);
 })();

@@ -7559,6 +7559,37 @@
     return true;
   }
 
+  /**
+   * Put the plan's own amounts back on this trip's rows — the way out of a step
+   * that outlived the plan it was stepped against.
+   *
+   * A stepped amount is the PERSON's figure, so nothing overwrites it: not a
+   * new scenario, not a corrected day count, not the mount's drift reconcile
+   * (`_planDriftedFromPack` skips a stepped key on purpose). That is right while
+   * the step still means something, and wrong after the trip changed underneath
+   * it — a two-day walk priced at 4.3 L kept the 1.0 L Water Carry that was
+   * stepped against a one-day plan (user report 2026-12-04: "for this trip seem
+   * super low"), and the only control that cleared it was Reset, which also
+   * throws the trip's picks, its shelf and its shopping list away.
+   *
+   * So this is Reset's OTHER half: drop the four stepped amounts and hand the
+   * PLAN's rows to the checklist. `_derivedPackRows()` rather than
+   * `_adjustedDerivedRows()`, because there is no step left to state.
+   */
+  function _usePlanFigures() {
+    var had = false;
+    Object.keys(_ADJUST_KEYS).forEach(function (k) {
+      if (_packAdjust[k] != null) had = true;
+      _packAdjust[k] = null;
+    });
+    if (!had) return false;
+    // An empty map is a DELETED bucket (`_writeAdjust`), so the next mount reads
+    // the plan again instead of resurrecting the amounts this press just dropped.
+    try { _writeAdjust(); } catch (_) { /* the session keeps it */ }
+    try { _syncDerivedRowsToPack(_derivedPackRows()); } catch (_) { /* the pack owns the write */ }
+    return true;
+  }
+
   /** The derived row a surface named, or null. The NAME is the only handle the
    *  two lists share (a derived row's amount is baked into it), so a stepper on
    *  the checklist row resolves here exactly as the card's own stepper does. */
@@ -7835,6 +7866,18 @@ function _packOpenHtml() {
           _esc(_t('panel.hydrationNutrition.carryOver', 'More than the plan recommends: {items}')
             .replace('{items}', overItems.join(', '))) +
         '</div>';
+      }
+      // …and the way BACK, offered only while there is something to put back
+      // (`_usePlanFigures`). It sits outside the `role="status"` notes: that
+      // region announces the difference, it does not hold controls.
+      if (shortItems.length || overItems.length) {
+        var usePlan = _t('panel.hydrationNutrition.usePlanFigures', 'Use the plan’s figures');
+        notes += '<div class="hnp-warn-acts">'
+          + '<button type="button" class="hnp-btn hnp-btn--quiet hnp-warn-cta" data-hnp-plan-figures="1"'
+          + ' title="' + _esc(usePlan) + '">'
+          + '<span aria-hidden="true">' + _hnpUiIcon('undo', '↺') + '</span> ' + _esc(usePlan)
+          + '</button>'
+          + '</div>';
       }
       return notes;
     } catch (_) { return ''; }
@@ -12525,6 +12568,16 @@ function _packOpenHtml() {
         // and the strip under them — cannot write different things. The comment
         // above is the contract it implements.
         _bulkShopOwned(colAllBtn.getAttribute('data-hnp-shop-col-all') === 'buy');
+        refresh();
+        return;
+      }
+      // A step that outlived its plan goes back to the plan's own figures
+      // without Reset's emptying (see `_usePlanFigures`).
+      var planFiguresBtn = target.closest('[data-hnp-plan-figures]');
+      if (planFiguresBtn) {
+        if (_usePlanFigures() && typeof window.globalShowToast === 'function') {
+          window.globalShowToast('✓ ' + _t('panel.hydrationNutrition.planFiguresBack', 'Rows set back to the plan’s amounts'), 'success');
+        }
         refresh();
         return;
       }
