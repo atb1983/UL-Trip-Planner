@@ -1345,7 +1345,13 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     try {
       var target = ev && ev.target;
       if (!target || typeof target.closest !== 'function') return;
-      var item = target.closest('[data-ht-quick-ml]');
+      // THE CELL ITSELF PREVIEWS TOO (user request 2026-12-04: "show the
+      // progress bar 'full' but when we hover over the drink cell we reduce it
+      // so the user knows that if he clicks we will reduce the amount of
+      // water"). The card's own press states the amount it logs, so pointing at
+      // it shows the pack afterwards — the same preview the quick-menu amounts
+      // have always had, on the control that actually logs.
+      var item = target.closest('[data-ht-quick-ml]') || target.closest('[data-ht-next-ml]');
       if (!item) return;
       var card = (typeof item.closest === 'function') ? item.closest('.ht-next') : null;
       if (!card || typeof card.querySelector !== 'function') return;
@@ -1362,7 +1368,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
       }
       var left = Number(meter.getAttribute('data-ht-left'));
       var total = Number(meter.getAttribute('data-ht-total'));
-      var ml = Number(item.getAttribute('data-ht-quick-ml'));
+      var ml = Number(item.getAttribute('data-ht-quick-ml') || item.getAttribute('data-ht-next-ml'));
       if (!(total > 0) || !isFinite(left) || !(ml > 0)) return;
       var after = Math.max(0, left - ml / 1000);
       var pct = Math.max(0, Math.min(100, (after / total) * 100));
