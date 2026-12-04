@@ -1069,6 +1069,27 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
    * (user request 2026-12-02). Purely visual: the figures ride the caption and
    * the button's own accessible name, so nothing is colour-only.
    */
+  /**
+   * THE CARD'S WATER SUPPLY. The summary's own figure, or — when there is no
+   * summary at all (a partial boot) — the panel's plan carry. Either way the
+   * card states a figure somebody measured, and a total it does not have draws
+   * no bar instead of an empty gauge (user report 2026-12-04: "where is the
+   * progress bar?" over "0,00 L of 0,00 L in pack").
+   */
+  function _carriedWaterL(s) {
+    var carry = Number(s && s.waterCarryL) || 0;
+    if (carry > 0) return carry;
+    if (s) return 0; // the summary states none — a pack figure is not ours to invent
+    try {
+      var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+      if (panel && typeof panel.planWaterCarryL === 'function') {
+        var n = Number(panel.planWaterCarryL());
+        if (isFinite(n) && n > 0) return n;
+      }
+    } catch (_) { /* no seam → no figure */ }
+    return 0;
+  }
+
   function _supplyMeterHtml(left, total, ask, low) {
     if (!(Number(total) > 0)) return '';
     var t = Number(total);
@@ -1145,8 +1166,12 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     var low = false;
     var recMl = 0;
     if (isWater) {
-      var carry = Number(s && s.waterCarryL) || 0;
+      var carry = _carriedWaterL(s);
       var leftL = Number(s && s.waterLeftL) || 0;
+      // Without a summary there is no "left" of its own: the pack's carry is
+      // all the card knows, so it states exactly that (one figure, twice the
+      // same fact, never a zero beside a litre).
+      if (!s && carry > 0) leftL = carry;
       var ask = _askedLitres(title);
       // The press on the row logs THIS amount: the advice's own, else the one
       // its title states. Never a second recommendation.
