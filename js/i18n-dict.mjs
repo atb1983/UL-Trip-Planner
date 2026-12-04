@@ -2373,7 +2373,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // parts belong to today's intake log.
     'widget.hydration.onTrailOverPlan': 'Past the plan',
     'widget.hydration.onTrailLogged': '{done} of {total} logged',
-    'widget.hydration.onTrailLeft': '{n} left',
+    'widget.hydration.onTrailUnitsLeft': '{n} left',
     'widget.hydration.onTrailGramsAria': 'How many grams of {name} you used',
     'widget.hydration.onTrailGramsChipAria': 'Log {n} g of {name}',
     'widget.hydration.onTrailReplyGrams': 'Logged {n} g of {name} — {left} g left',
@@ -4324,6 +4324,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // ── Compact widget: preview visual + top tips ─────────────────
     'widget.pitch.previewAria': 'Campsite preview with tent orientation',
     'widget.pitch.aeroTitle': 'Pitch Aerodynamics',
+    'widget.pitch.dialWind': 'wind',
+    'widget.pitch.dialDoor': 'door',
+    'widget.pitch.dialAria': 'Wind from {dir}; tent door facing {door}',
     'widget.pitch.tip.tail': 'Tail pegged into {dir} wind. Door sheltered facing {opt} ({deg}°).',
     'widget.pitch.tip.highWind': '⚠️ High wind! Aero-aligned door at {opt} ({deg}°) — storm-guy the windward side.',
     'widget.pitch.tip.secure.title': 'Secure camp',
@@ -16120,7 +16123,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.hydration.onTrailToday': 'Hoy',
     'widget.hydration.onTrailOverPlan': 'Más que el plan',
     'widget.hydration.onTrailLogged': '{done} de {total} registrados',
-    'widget.hydration.onTrailLeft': '{n} por comer',
+    'widget.hydration.onTrailUnitsLeft': '{n} por comer',
     'widget.hydration.onTrailGramsAria': 'Cuántos gramos de {name} has usado',
     'widget.hydration.onTrailGramsChipAria': 'Registrar {n} g de {name}',
     'widget.hydration.onTrailReplyGrams': 'Registrado {n} g de {name} — quedan {left} g',
@@ -17885,6 +17888,9 @@ const TD_ATTR_BRIDGE_DICT = {
     // ── Widget compacto: visual de vista previa + consejos ─────────
     'widget.pitch.previewAria': 'Vista previa del campamento con orientación de la tienda',
     'widget.pitch.aeroTitle': 'Aerodinámica de la tienda',
+    'widget.pitch.dialWind': 'viento',
+    'widget.pitch.dialDoor': 'puerta',
+    'widget.pitch.dialAria': 'Viento desde {dir}; puerta de la tienda hacia {door}',
     'widget.pitch.tip.tail': 'Cola fijada contra el viento {dir}. Puerta resguardada hacia {opt} ({deg}°).',
     'widget.pitch.tip.highWind': '⚠️ ¡Viento fuerte! Puerta alineada a {opt} ({deg}°) — tensa vientos extra en el lado de barlovento.',
     'widget.pitch.tip.secure.title': 'Campamento seguro',

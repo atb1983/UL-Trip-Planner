@@ -27,7 +27,12 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.widget.pitch-widget .w-h .w-title{color:var(--accent,#06b6d4)}'
     // Canonical demo capsule sits where the .w-meta chip sat (right edge).
     + '.widget.pitch-widget .w-h .plugin-demo-badge{margin-left:auto}'
-    + '.pw-hero{display:flex;align-items:flex-start;gap:14px;margin:8px 0 0}'
+    // The hero is one framed panel: score on the left, the tent's orientation
+    // on the right, both read as pictures rather than as sentences (user
+    // request 2026-12-04: "it is not visually appealing … the user doesn't know
+    // at a glance the orientation of the tent, which is the most important
+    // part. Less text and more visual").
+    + '.pw-hero{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0 0;padding:10px 12px;border-radius:12px;background:linear-gradient(145deg,rgba(6,182,212,0.07),rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.07)}'
     + '.pw-score-ring{position:relative;width:64px;height:64px;flex-shrink:0;display:flex;align-items:center;justify-content:center}'
     + '.pw-score-ring .hr-ring{--hr-size:64px}'
     + '.pw-score-ring svg{width:64px;height:64px;transform:rotate(-90deg)}'
@@ -36,11 +41,23 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     + '.pw-score-center{position:absolute;display:flex;flex-direction:column;align-items:center;gap:1px}'
     + '.pw-score-num{font-family:Sora,sans-serif;font-weight:850;font-size:20px;line-height:1;letter-spacing:-0.3px}'
     + '.pw-score-label{font-size:7px;font-weight:700;text-transform:uppercase;letter-spacing:0.4px;opacity:0.7}'
-    + '.pw-info{flex:1;min-width:0}'
-    // The orientation sentence sits with the conditions it describes: no glyph
-    // of its own (the card is already a tent) and no separate row to scan.
-    + '.pw-pitch-line{margin:7px 0 0;font-size:10px;line-height:1.4;color:var(--text-secondary,#94a3b8)}'
-    + '.pw-pitch-txt{min-width:0}'
+    + '.pw-info{flex:1;min-width:0;margin-top:9px}'
+    // ── The orientation dial ─────────────────────────────────────────
+    // Wind arrives on the blue arrow from its own bearing; the tent sits
+    // back-to-wind with its door (the apex) pointing downwind. North is up.
+    + '.pw-dir{display:flex;flex-direction:column;align-items:center;gap:3px;flex-shrink:0}'
+    + '.pw-dir-svg{display:block;width:78px;height:78px;overflow:visible}'
+    + '.pw-dir-ring{fill:rgba(255,255,255,0.025);stroke:rgba(255,255,255,0.12);stroke-width:1.4}'
+    + '.pw-dir-card{font-family:Sora,Inter,sans-serif;font-size:7.5px;font-weight:800;fill:var(--text-tertiary,#64748b);letter-spacing:0.5px}'
+    + '.pw-dir-shaft{fill:none;stroke:#38bdf8;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}'
+    + '.pw-dir-tent{fill:rgba(6,182,212,0.20);stroke:var(--accent,#06b6d4);stroke-width:2;stroke-linejoin:round}'
+    + '.pw-dir-door{fill:rgba(6,182,212,0.55);stroke:none}'
+    + '.pw-dir-cap{font-size:9px;font-weight:700;color:var(--text-secondary,#94a3b8);line-height:1.2;text-align:center}'
+    + '.pw-dir-cap b{color:var(--text-primary,#f8fafc);font-weight:800}'
+    + '.pw-dir-sep{opacity:0.45;margin:0 3px}'
+    + '.pw-dir.is-warn .pw-dir-cap{color:var(--warning,#f59e0b)}'
+    + '.pw-dir.is-warn .pw-dir-tent{stroke:var(--warning,#f59e0b);fill:rgba(245,158,11,0.18)}'
+    + '.pw-dir.is-warn .pw-dir-door{fill:rgba(245,158,11,0.5)}'
     + '.pw-cond-row{display:flex;gap:6px;flex-wrap:wrap}'
     + '.pw-cond-chip{display:inline-flex;align-items:center;gap:3px;padding:2px 8px;border-radius:6px;font-size:10px;font-weight:600;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.06)}'
     + '.pw-tip{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;margin:8px 0 10px;border-radius:8px;background:rgba(6,182,212,0.06);border:1px solid rgba(6,182,212,0.12)}'
@@ -579,19 +596,50 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     return html + '</div>';
   }
 
+  // THE ORIENTATION IS A PICTURE, NOT A SENTENCE (user request 2026-12-04:
+  // "the user doesn't know at a glance the orientation of the tent, which is
+  // the most important part … less text and more visual"). A compass dial:
+  // the wind arrives on the blue arrow from its own bearing, and the tent sits
+  // back-to-wind with its door (the apex) pointing downwind. The old sentence
+  // — which took two lines to say "N → S" — survives as the dial's title, so
+  // the detail is one hover away instead of on screen.
   function _renderPitchLine(d) {
-    var optimal = Math.round(((d.windDeg + 180) % 360 + 360) % 360);
-    var optName = _windDirName(optimal);
-    var tipVars = { dir: d.windDirName || '—', opt: optName, deg: optimal };
-    var tip = d.windSpeed > 25
-      ? _t('widget.pitch.tip.highWind', 'High wind: align door to {opt} ({deg}°) and guy out the windward side.', tipVars)
-      : _t('widget.pitch.tip.tail', 'Tail pegged into {dir} wind. Door sheltered facing {opt} ({deg}°).', tipVars);
-    // ONE LINE, not a box (user request 2026-11-20: "simplify this surface,
-    // only show the important elements") — and now with no glyph either: the
-    // sentence is the part a reader acts on, and the tent it used to carry was
-    // the card's own icon a fourth time (user request 2026-11-29).
-    return '<div class="pw-pitch-line">' +
-      '<span class="pw-pitch-txt">' + _esc(tip) + '</span>' +
+    var windDeg = ((Number(d.windDeg) || 0) % 360 + 360) % 360;
+    var doorDeg = Math.round((windDeg + 180) % 360);
+    var windName = d.windDirName || _windDirName(windDeg);
+    var doorName = _windDirName(doorDeg);
+    var high = d.windSpeed > 25;
+    var vars = { dir: windName, opt: doorName, deg: doorDeg };
+    var aria = _t('widget.pitch.dialAria', 'Wind from {dir}; tent door facing {door}', { dir: windName, door: doorName });
+    var tip = high
+      ? _t('widget.pitch.tip.highWind', 'High wind: align door to {opt} ({deg}°) and guy out the windward side.', vars)
+      : _t('widget.pitch.tip.tail', 'Tail pegged into {dir} wind. Door sheltered facing {opt} ({deg}°).', vars);
+    return '<div class="pw-dir' + (high ? ' is-warn' : '') + '">' +
+      '<svg class="pw-dir-svg" viewBox="0 0 100 100" role="img" aria-label="' + _esc(aria) + '" title="' + _esc(tip) + '">' +
+        '<circle class="pw-dir-ring" cx="50" cy="50" r="45"/>' +
+        '<g class="pw-dir-card" aria-hidden="true">' +
+          '<text x="50" y="11" text-anchor="middle">N</text>' +
+          '<text x="50" y="96" text-anchor="middle">S</text>' +
+          '<text x="92" y="52.5" text-anchor="middle">E</text>' +
+          '<text x="8" y="52.5" text-anchor="middle">W</text>' +
+        '</g>' +
+        // The wind: shaft travels FROM its bearing TOWARD the tent.
+        '<g transform="rotate(' + windDeg + ' 50 50)" aria-hidden="true">' +
+          '<path class="pw-dir-shaft" d="M50 15 L50 33"/>' +
+          '<path class="pw-dir-shaft" d="M50 33 L45.5 26"/>' +
+          '<path class="pw-dir-shaft" d="M50 33 L54.5 26"/>' +
+        '</g>' +
+        // The tent: apex = door, rotated to the downwind bearing.
+        '<g transform="rotate(' + doorDeg + ' 50 50)" aria-hidden="true">' +
+          '<path class="pw-dir-tent" d="M50 37 L37 64 L63 64 Z"/>' +
+          '<path class="pw-dir-door" d="M50 46 L44.5 61 L55.5 61 Z"/>' +
+        '</g>' +
+      '</svg>' +
+      '<div class="pw-dir-cap">' +
+        '<b>' + _esc(windName) + '</b> ' + _esc(_t('widget.pitch.dialWind', 'wind')) +
+        '<span class="pw-dir-sep">\u2192</span>' +
+        _esc(_t('widget.pitch.dialDoor', 'door')) + ' <b>' + _esc(doorName) + '</b>' +
+      '</div>' +
     '</div>';
   }
 
@@ -1041,20 +1089,20 @@ import { isPluginEnabled } from '/js/plugin-enabled.mjs';
     '</div>';
 
     // The card reads top to bottom as: which night → is there a camp → how good
-    // it is → what to do. The orientation sentence sits WITH the conditions it
-    // explains (it used to be a separate full-width row), and a break-camp day
-    // shows the lift box once — it used to render two boxes saying the same
-    // thing (`pw-lift-info` plus the old mini "Break camp" box).
+    // it is and which way the tent faces → the conditions behind that → what to
+    // do. The two pictures share the framed hero (score, orientation) and the
+    // condition chips sit beneath them, at full width, where they fit on one
+    // line (user request 2026-12-04).
     var bodyHtml = '' +
       _renderDayScrubber(days, _pwActiveDay, data.draft) +
       _renderCampNote(_pwActiveDay, data.draft) +
       (isCampDay
         ? '<div class="pw-hero">' +
             _renderScoreRing(score, demoReason) +
-            '<div class="pw-info">' +
-              _renderCondChips(data) +
-              _renderPitchLine(data) +
-            '</div>' +
+            _renderPitchLine(data) +
+          '</div>' +
+          '<div class="pw-info">' +
+            _renderCondChips(data) +
           '</div>'
         : '') +
       actionsHtml;

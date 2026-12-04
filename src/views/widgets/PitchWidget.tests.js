@@ -247,6 +247,17 @@ async function runTests() {
       && /id="pwBtnFullGuide"/.test(slot._innerHTML)
       && /pw-btn-full/.test(slot._innerHTML),
       'a camp day offers the guide as the single accent action');
+    // ORIENTATION IS A PICTURE (user request 2026-12-04: "the user doesn't know
+    // at a glance the orientation of the tent … less text and more visual"):
+    // a compass dial with the wind arrow on its own bearing and the tent turned
+    // so its door faces downwind — not a two-line sentence.
+    const html = slot._innerHTML;
+    t.assert(/class="pw-dir-svg"/.test(html), 'the card draws an orientation dial');
+    t.assert(/rotate\(90 50 50\)/.test(html), 'wind from E (90°) draws the arrow on that bearing');
+    t.assert(/rotate\(270 50 50\)/.test(html), 'and the tent turns its door the opposite way (270°)');
+    t.assert(/aria-label="Wind from E; tent door facing W"/.test(html), 'the dial states both bearings for screen readers');
+    t.assert(html.indexOf('pw-pitch-txt') === -1, 'the old orientation sentence is gone from the card');
+    t.assert(/pw-dir-cap[^>]*><b>E<\/b> wind/.test(html), 'the caption is two words, not a paragraph');
   });
 
   await tester.group('clicking the widget opens the full Pitch Guide in a right-side subpanel overlay', (t) => {
