@@ -844,8 +844,18 @@
       // The row states the figure ONCE: units for a counted row (tabs,
       // servings), litres for a bottle — the figure it really drank, never
       // capped back to the plan.
+      // WHAT IS LEFT, NOT WHAT IS DONE (user request 2026-12-04: "it should say
+      // 1/2 remaining — we don't eat both at the same time"). One press takes a
+      // serving, so the row states how many of the pick are still to eat; a
+      // plain `1 / 2` left the reader guessing which way round it was. Past the
+      // plan the pair stays, because "-1 left" states nothing.
+      var leftUnits = countable ? unitsTotal - unitsDone : 0;
       var progTxt = countable && unitsDone > 0
-        ? String(unitsDone) + ' / ' + String(unitsTotal)
+        ? (overPlan
+            ? String(unitsDone) + ' / ' + String(unitsTotal)
+            : (leftUnits > 0
+                ? _t('widget.hydration.onTrailLeft', '{n} left').replace('{n}', String(leftUnits))
+                : ''))
         : (isWater && drunkL > 0 ? _fmt(drunkL) + ' / ' + _fmt(owedL) + ' L' : '');
       var progressTxt = progTxt
         ? '<span class="' + progClass + '" data-htot-prog="' + _esc(it.name) + '"' + progTitle + '>'
