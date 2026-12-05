@@ -2850,6 +2850,62 @@ tester.group('the simulator\u2019s plan is addable; a multi-day trip stays one l
     'and no per-day header counts or Fill day buttons');
 });
 
+tester.group('a multi-day pick states its split, and stepping one day writes that day', (t) => {
+  const writes = [];
+  const library = mkMealLibrary({
+    getSelection() { return { oat: 6 }; },
+    getDayPlan() { return { oat: [2, 2, 2] }; },
+    setDayServings(trip, id, day, n) { writes.push([trip, id, day, n]); },
+  });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: library, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const html = api.getContent();
+  t.assert(/data-hnp-days-toggle="oat"/.test(html),
+    'the pick row offers the per-day split of its trip total');
+  t.assert(html.indexOf('Per day') !== -1 && /hnp-days-split">2 · 2 · 2</.test(html),
+    'the chip states the split the store holds, not a recomputed one');
+  t.assert(html.indexOf('hnp-days-body') === -1,
+    'the day steppers stay shut until the reader opens them (got a split body on first paint)');
+
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-days-toggle]'
+    ? { getAttribute: () => 'oat' } : null) } });
+  const open = api.getContent();
+  t.assert(open.indexOf('hnp-days-body') !== -1 && open.indexOf('id="hnp-days-oat"') !== -1,
+    'opening it lists one stepper group per trip day');
+  t.assert((open.match(/data-hnp-day-inc="oat"/g) || []).length === 3,
+    'one ＋ per day of the trip');
+  t.assert((open.match(/data-hnp-day-dec="oat"/g) || []).length === 3,
+    'and one − per day');
+
+  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-day-inc], [data-hnp-day-dec]'
+    ? {
+      getAttribute: (k) => ({ 'data-hnp-day-inc': 'oat', 'data-hnp-day': '1' }[k]),
+      hasAttribute: (a) => a === 'data-hnp-day-inc',
+    } : null) } });
+  t.assert(writes.length === 1 && writes[0][2] === 1 && writes[0][3] === 3,
+    'the ＋ writes THAT day through the store (got ' + JSON.stringify(writes) + ')');
+});
+
+tester.group('a one-day trip shows the total alone: no split, no chip', (t) => {
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 2 }; }, getDayPlan() { return { oat: [2] }; } }),
+      MealPlanner: mkMealPlanner(() => { const p = mkPlan(); p.days = 1; return p; }),
+      HydrationScenarioCalculator: scenarioBridge(),
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const html = api.getContent();
+  t.assert(html.indexOf('data-hnp-days-toggle') === -1 && html.indexOf('hnp-days-body') === -1,
+    'a single-day trip has nothing to spread, so the row stays one line');
+});
+
 // User request: the picks the planner fills should say so the way the pack rows
 // do — the ✨ "Recommended by the plan" wand. The row wears it while it holds
 // exactly what the plan wrote; the moment the servings are stepped it is the

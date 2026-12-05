@@ -1035,6 +1035,21 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp .hnp-row .hnp-row-wt{margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);color:var(--text-tertiary,#64748b);font:750 9.5px/1.5 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;vertical-align:1px}
 .hnp-row-sub{display:block;margin-top:2px;color:var(--text-tertiary,#64748b);font-size:9.5px;font-weight:600}
 .hnp-row-acts{display:inline-flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap}
+/* ── Per-day split of a pick (multi-day trips) ─────────────────────────────
+   The row states the trip TOTAL; this is the same quantity shown as days. It
+   spans the row's grid so it reads as the row's own second line, and it is a
+   disclosure (one press) rather than a permanent block: most readers only need
+   the total, and five days of steppers under every meal is not "compact". */
+.hnp-days-toggle{grid-column:1 / -1;display:flex;align-items:center;gap:6px;min-height:28px;margin:0;padding:1px 6px;border:0;border-radius:7px;background:none;color:var(--text-tertiary,#64748b);font:750 9.5px/1.4 Inter,system-ui,sans-serif;cursor:pointer;text-align:left}
+.hnp-days-toggle:hover{background:rgba(56,189,248,.1);color:#bae6fd}
+.hnp-days-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
+.hnp-days-label{text-transform:uppercase;letter-spacing:.04em}
+.hnp-days-split{padding:1px 6px;border-radius:999px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.24);color:#bae6fd;font-variant-numeric:tabular-nums}
+.hnp-days-days{color:var(--text-tertiary,#64748b)}
+.hnp-days-body{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:6px;padding:1px 0 2px}
+.hnp-days-day{display:inline-flex;align-items:center;gap:5px;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.hnp-days-name{font:750 9.5px/1.5 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b)}
+.hnp-days-count{min-width:14px;text-align:center;font:850 11px/1 Sora,Inter,sans-serif;color:#e0f2fe;font-variant-numeric:tabular-nums}
 .hnp-btn{min-height:30px;padding:4px 10px;border-radius:8px;border:1px solid rgba(56,189,248,.3);background:rgba(56,189,248,.1);color:#bae6fd;font:800 10px/1.2 Inter,system-ui,sans-serif;cursor:pointer;margin:0;transition:background .15s ease,border-color .15s ease}
 .hnp-btn:hover{background:rgba(56,189,248,.2)}
 .hnp-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
