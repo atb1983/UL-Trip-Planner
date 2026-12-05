@@ -4901,9 +4901,16 @@
       rows.push('<div class="hnp-dev-basis-row"><dt>' + _esc(_t(labelKey, fallback)) +
         '</dt><dd>' + _esc(v) + '</dd></div>');
     };
-    var from = String(draft.origin || '').trim();
-    var to = String(draft.destination || '').trim();
-    if (from || to) row('panel.hydrationNutrition.devBasisTrip', 'Trip', from + (from && to ? ' → ' : '') + to);
+    // PLACE NAMES FIRST. A map-picked draft keeps the LABEL beside the value
+    // (`originName` / `destinationName`) and the value can be a bare coordinate
+    // pair, so reading `origin` alone printed "38.9838,-3.9307" as the trip.
+    var from = String(draft.originName || draft.origin || '').trim();
+    var to = String(draft.destinationName || draft.destination || '').trim();
+    var tripName = String(draft.name || draft.routeName || '').trim();
+    if (from || to) {
+      row('panel.hydrationNutrition.devBasisTrip', 'Trip',
+        (tripName ? tripName + ' · ' : '') + from + (from && to ? ' → ' : '') + to);
+    }
     var days = Number(plan && plan.tripDays) || Number(scen && scen.duration) || 0;
     var dates = String(draft.startDate || '').trim();
     if (dates || days) {
@@ -4914,9 +4921,27 @@
     if (peopleN) row('panel.hydrationNutrition.devBasisParty', 'People', String(peopleN));
     var petsN = (plan && plan.pets && plan.pets.length) ? plan.pets.length : 0;
     if (petsN) row('panel.hydrationNutrition.devBasisPets', 'Pets', String(petsN));
-    row('panel.hydrationNutrition.devBasisActivity', 'Activity', (plan && plan.activity) || (scen && scen.activity) || '');
-    row('panel.hydrationNutrition.devBasisIntensity', 'Intensity', (plan && plan.intensity) || (scen && scen.intensity) || '');
-    row('panel.hydrationNutrition.devBasisTemp', 'Temperature band', (plan && plan.temperature) || (scen && scen.temperature) || '');
+    // THE RESULT ECHOES THE TABLES, NOT THE WORD. `plan.activity` is the whole
+    // ACTIVITIES entry (`{ label, icon, profile }`), so reading it printed
+    // "[object Object]" — the scenario holds the key the user picked (`hike`),
+    // which is also the more useful spelling in a developer view. The object is
+    // only a fallback, and only for its own `label`.
+    var asText = function (v) {
+      if (v == null) return '';
+      if (typeof v === 'string' || typeof v === 'number') return String(v);
+      if (typeof v === 'object') return String(v.label || v.key || v.id || v.name || '');
+      return String(v);
+    };
+    var scenKey = function (field) {
+      var raw = scen ? scen[field] : null;
+      return (typeof raw === 'string' || typeof raw === 'number') ? String(raw) : '';
+    };
+    row('panel.hydrationNutrition.devBasisActivity', 'Activity', scenKey('activity') || asText(plan && plan.activity));
+    row('panel.hydrationNutrition.devBasisIntensity', 'Intensity', scenKey('intensity') || asText(plan && plan.intensity));
+    var tempBand = scenKey('temperature') || asText(plan && plan.temperature);
+    var tempC = (plan && plan.temperature && Number(plan.temperature.tempC)) || 0;
+    row('panel.hydrationNutrition.devBasisTemp', 'Temperature band',
+      tempBand + (tempC > 0 && tempBand.indexOf('°') === -1 ? ' · ' + tempC + '°C' : ''));
     var routeBits = [];
     if (plan && Number(plan.distanceKm) > 0) routeBits.push(Number(plan.distanceKm) + ' km');
     if (plan && Number(plan.altitudeM) > 0) routeBits.push(Number(plan.altitudeM) + ' m ↑' + (Number(plan.altitudeMultiplier) > 1 ? ' ×' + plan.altitudeMultiplier : ''));
