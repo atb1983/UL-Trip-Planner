@@ -109,6 +109,32 @@ globalThis.window = {
   assert.deepStrictEqual(mealPlanRows({}), [],
     'without the flag the simulator\u2019s bucket is still refused outright');
 
+  // THE TRIP'S OWN BUCKET ANSWERS AN EMPTY SURFACE BUCKET (report 2026-12-05: the
+  // gear checklist's plan band listed the trip's hydration rows and none of its
+  // seven meals). The shell calls a created trip's dashboard "dashboard", so the
+  // pack can ask the simulator's bucket and get nothing while the planner filed
+  // every pick under the trip's identity.
+  window.MealLibrary = {
+    DASHBOARD_TRIP_KEY: 'sim:current',
+    surfaceTripKey() { return 'sim:current'; },
+    mealTripKey() { return 'id:T1'; },
+    hasSurfaceTrip(draft) { return !!(draft && draft.tripId); },
+    getSelection(key) { return key === 'id:T1' ? { oats: 2, bar: 1 } : {}; },
+    listLibrary() { return library; },
+  };
+  assert.deepStrictEqual(
+    mealPlanRows({ tripId: 'T1', startDate: '2026-12-05' }, { trip: false, sandbox: true }).map((r) => r.name).sort(),
+    ['Oat porridge', 'Trail bar'],
+    'a created trip\u2019s own picks answer even when the surface asked the sandbox bucket');
+
+  // …and a draft with NO created-trip identity still gets nothing: the fallback
+  // cannot invent a trip key, so an ordinary dashboard stays a dashboard.
+  window.MealLibrary.hasSurfaceTrip = () => false;
+  assert.deepStrictEqual(
+    mealPlanRows({ origin: 'Sierra', destination: 'Whitney' }, { trip: false, sandbox: true }),
+    [],
+    'no created trip → no fallback, the sandbox bucket stays the only answer');
+
   console.log('MealPlanBrief meal rows: all assertions passed');
 })().catch((err) => {
   console.error(err);

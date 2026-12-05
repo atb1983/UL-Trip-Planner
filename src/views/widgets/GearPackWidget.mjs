@@ -592,10 +592,27 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // under the created trip's key ('id:…' / 'fp:…') — the Meals block vanished
       // until the planner's own sync wrote the rows (user report 2026-11-24:
       // "missing the meals").
-      var d = null;
-      try { d = (typeof window !== 'undefined' && window.draftTripData) || null; } catch (_) { d = null; }
-      if (!d || typeof d !== 'object') d = _gpPlanDraft();
-      if (!d || typeof d !== 'object') d = draft;
+      // WHICH DRAFT ANSWERS is part of the question (report 2026-12-05: the
+      // band listed the trip's four hydration rows and none of its seven meals).
+      // The shell's live draft can be a PREFILL while the picks were filed under
+      // the created trip's identity, so keying the read off it asked a bucket
+      // nothing writes to. Every draft the planner itself reads is tried in the
+      // planner's own order, and the first one that actually OWNS picks answers:
+      // the rows still come from one bucket, never a union of two.
+      var candidates = [];
+      try {
+        if (typeof window !== 'undefined' && window.draftTripData && typeof window.draftTripData === 'object') {
+          candidates.push(window.draftTripData);
+        }
+      } catch (_) { /* no live draft on this surface */ }
+      try {
+        var planDraft = _gpPlanDraft();
+        if (planDraft && typeof planDraft === 'object') candidates.push(planDraft);
+      } catch (_) { /* no stored designer draft */ }
+      if (draft && typeof draft === 'object') candidates.push(draft);
+      // No draft at all is still a question the store can answer (its own
+      // trip-less bucket), exactly as the single-draft read did before.
+      if (!candidates.length) candidates.push({});
       // `trip: true` = "this paint is a TRIP's": the rows come from the trip's
       // own bucket, never the dashboard simulator's (user instruction
       // 2026-11-30: a created trip must never carry the dashboard's mock H&N
@@ -620,14 +637,29 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       //
       // With no created trip this stays the surface's own answer (a what-if card
       // mirrors its scenario) — the behaviour the dashboard card has always had.
-      var ownsTrip = false;
-      try {
-        var MLib = (typeof window !== 'undefined') ? window.MealLibrary : null;
-        ownsTrip = !!(MLib && typeof MLib.hasSurfaceTrip === 'function' && MLib.hasSurfaceTrip(d || {}));
-      } catch (_) { ownsTrip = false; }
-      if (ownsTrip) return fn(d || {}, { trip: true }) || [];
+      var MLib = (typeof window !== 'undefined') ? window.MealLibrary : null;
       var inTrip = _gpInTrip();
-      return fn(d || {}, { trip: inTrip, sandbox: !inTrip }) || [];
+      var tried = {};
+      for (var ci = 0; ci < candidates.length; ci++) {
+        var d = candidates[ci];
+        if (!d || typeof d !== 'object') continue;
+        var ownsTrip = false;
+        try {
+          ownsTrip = !!(MLib && typeof MLib.hasSurfaceTrip === 'function' && MLib.hasSurfaceTrip(d || {}));
+        } catch (_) { ownsTrip = false; }
+        if (ownsTrip) {
+          var tripRows = fn(d, { trip: true }) || [];
+          if (tripRows.length) return tripRows;
+          continue;
+        }
+        var sig = '';
+        try { sig = (MLib && typeof MLib.mealTripKey === 'function') ? String(MLib.mealTripKey(d)) : ''; } catch (_) { sig = ''; }
+        if (sig && tried[sig]) continue;
+        if (sig) tried[sig] = 1;
+        var rows = fn(d, { trip: inTrip, sandbox: !inTrip }) || [];
+        if (rows.length) return rows;
+      }
+      return [];
     } catch (_) { return []; }
   }
 

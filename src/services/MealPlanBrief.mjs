@@ -223,6 +223,31 @@ export function mealPlanRows(draft, opts) {
   if (isSim && !(opts && opts.sandbox === true)) return [];
   var picked = {};
   try { picked = M.getSelection(key) || {}; } catch (_) { return []; }
+  // AN EMPTY BUCKET IS NOT AN EMPTY PLAN (report 2026-12-05: the pack's band
+  // listed the trip's four hydration rows and none of its seven meals). The
+  // caller's surface key can still answer the simulator or the trip-less bucket
+  // — the shell's mode lags a created trip's first paint — while the planner
+  // filed those picks under the trip's own identity. When the bucket that was
+  // asked holds no picks and the draft IS a created trip, ask the trip's own
+  // bucket before concluding there is nothing in the bag. Still ONE bucket
+  // answers; the simulator is never read to fill a trip's gap.
+  var _hasPick = function (sel) {
+    for (var _k in sel) {
+      if (!Object.prototype.hasOwnProperty.call(sel, _k)) continue;
+      if (Math.max(0, Math.round(Number(sel[_k]) || 0)) > 0) return true;
+    }
+    return false;
+  };
+  if (!_hasPick(picked)
+      && typeof M.hasSurfaceTrip === 'function' && typeof M.mealTripKey === 'function') {
+    var tripKey = '';
+    try { tripKey = M.hasSurfaceTrip(d) ? (M.mealTripKey(d) || '') : ''; } catch (_) { tripKey = ''; }
+    if (tripKey && tripKey !== key && tripKey !== simKey) {
+      var tripPicked = null;
+      try { tripPicked = M.getSelection(tripKey) || {}; } catch (_) { tripPicked = null; }
+      if (tripPicked && _hasPick(tripPicked)) { picked = tripPicked; key = tripKey; }
+    }
+  }
   var lib = [];
   try { lib = M.listLibrary() || []; } catch (_) { return []; }
   if (!lib.length) return [];
