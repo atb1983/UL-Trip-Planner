@@ -18,17 +18,21 @@
  *     v: 1,
  *     sections: {
  *       plan:     { owner: 'hydrationAndNutrition', updatedAt, meals: [...], hydration: [...] },
- *       gear:     null,   // reserved — GearPackCore still owns `td_gear_checklist`
- *       route:    null,   // reserved — the designer draft still owns the geometry
- *       timeline: null    // reserved — the itinerary still lives in its own widget
+ *       gear:     { owner: 'gearPackCore', updatedAt, rows: [...], count },
+ *       route:    { owner: 'tripDesigner', updatedAt, start, end, waypoints, distanceKm },
+ *       timeline: { owner: 'tripTimeline', updatedAt, days: [...] }
  *     }
  *   }
  *
  * Rules:
- *  - ONE writer per section: `writeSection(name, value)` is refused for a section
- *    whose owner has not migrated, rather than silently creating a second source
- *    of truth beside the store that still owns the data. A reserved section reads
- *    null, and callers keep their own derivation as the fallback.
+ *  - ONE writer per section, and it is the module that already OWNS that fact:
+ *    the plan by the H&N card, the gear by GearPackCore's checklist writer, the
+ *    route by the designer's save, the timeline by the itinerary schedule. A
+ *    section is a STATEMENT of the trip (bounded, versioned, read-only to
+ *    everyone else), not a second place to edit it — a surface that wants to
+ *    change the gear still asks GearPackCore, which then republishes the section.
+ *  - A section that states nothing is absent, and a reader falls back to its own
+ *    derivation; no consumer is required to migrate in the same step.
  *  - Never fails the caller: a missing draft, a full quota or an offline RPC all
  *    leave the local draft as the answer instead of throwing.
  *  - Bounded on the way in (per-section normalizers cap counts and strings), so a
@@ -47,9 +51,9 @@ export const TRIP_GATE_EVENT = 'td:trip-gate-changed';
  */
 export const TRIP_GATE_SECTIONS = Object.freeze({
   plan: Object.freeze({ owner: 'hydrationAndNutrition', migrated: true }),
-  gear: Object.freeze({ owner: 'gearPackCore', migrated: false }),
-  route: Object.freeze({ owner: 'tripDesigner', migrated: false }),
-  timeline: Object.freeze({ owner: 'tripTimeline', migrated: false }),
+  gear: Object.freeze({ owner: 'gearPackCore', migrated: true }),
+  route: Object.freeze({ owner: 'tripDesigner', migrated: true }),
+  timeline: Object.freeze({ owner: 'tripTimeline', migrated: true }),
 });
 
 export function isGateSection(name) {
@@ -147,8 +151,125 @@ function _normalizePlanSection(value, updatedAt) {
   };
 }
 
+// ── gear section ───────────────────────────────────────────────────────────
+// The packing list as the checklist states it. A SNAPSHOT, because the list is
+// edited through GearPackCore and this section is how every other surface (an
+// export, the archive, a second plugin) reads it without touching the store.
+const MAX_GEAR_ROWS = 500;
+
+function _normalizeGearSection(value, updatedAt) {
+  if (!value || typeof value !== 'object') return null;
+  const rows = [];
+  for (const raw of Array.isArray(value.rows) ? value.rows : []) {
+    if (rows.length >= MAX_GEAR_ROWS) break;
+    if (!raw || typeof raw !== 'object') continue;
+    const name = _text(raw.name);
+    if (!name) continue;
+    rows.push({
+      name,
+      weight: Math.max(0, Math.min(MAX_GRAMS, Math.round(Number(raw.weight) || 0))),
+      category: _text(raw.category),
+      sub: _text(raw.sub),
+      packed: raw.packed === true,
+      countsAs: _text(raw.countsAs),
+    });
+  }
+  if (!rows.length) return null;
+  return {
+    owner: TRIP_GATE_SECTIONS.gear.owner,
+    updatedAt: _text(value.updatedAt) || _text(updatedAt) || new Date().toISOString(),
+    count: rows.length,
+    rows,
+  };
+}
+
+// ── route section ──────────────────────────────────────────────────────────
+const MAX_WAYPOINTS = 200;
+
+function _normalizePoint(raw) {
+  if (!raw) return null;
+  let lat = null;
+  let lng = null;
+  let name = '';
+  if (typeof raw === 'string') {
+    // A chain of NAMES is a real waypoint list (the designer stores
+    // `waypointNames` beside the coordinates), so a name with no position is
+    // still a stop on the trip.
+    const text = _text(raw);
+    return text ? { name: text, lat: null, lng: null } : null;
+  }
+  if (Array.isArray(raw)) {
+    lat = Number(raw[0]);
+    lng = Number(raw[1]);
+  } else if (typeof raw === 'object') {
+    lat = Number(raw.lat != null ? raw.lat : raw.latitude);
+    lng = Number(raw.lng != null ? raw.lng : (raw.lon != null ? raw.lon : raw.longitude));
+    name = _text(raw.name || raw.label || raw.title);
+  }
+  const okLat = isFinite(lat) && lat >= -90 && lat <= 90;
+  const okLng = isFinite(lng) && lng >= -180 && lng <= 180;
+  if (!okLat || !okLng) return name ? { name, lat: null, lng: null } : null;
+  return { name, lat, lng };
+}
+
+function _normalizeRouteSection(value, updatedAt) {
+  if (!value || typeof value !== 'object') return null;
+  const waypoints = [];
+  for (const raw of Array.isArray(value.waypoints) ? value.waypoints : []) {
+    if (waypoints.length >= MAX_WAYPOINTS) break;
+    const point = _normalizePoint(raw);
+    if (point && (point.name || point.lat != null)) waypoints.push(point);
+  }
+  const start = _normalizePoint(value.start);
+  const end = _normalizePoint(value.end);
+  if (!waypoints.length && !start && !end) return null;
+  const km = Number(value.distanceKm);
+  return {
+    owner: TRIP_GATE_SECTIONS.route.owner,
+    updatedAt: _text(value.updatedAt) || _text(updatedAt) || new Date().toISOString(),
+    start,
+    end,
+    waypoints,
+    distanceKm: isFinite(km) && km >= 0 ? Math.min(100000, Math.round(km * 100) / 100) : null,
+    shape: _text(value.shape),
+  };
+}
+
+// ── timeline section ───────────────────────────────────────────────────────
+const MAX_DAYS = 60;
+const MAX_DAY_ITEMS = 40;
+
+function _normalizeTimelineSection(value, updatedAt) {
+  if (!value || typeof value !== 'object') return null;
+  const days = [];
+  for (const rawDay of Array.isArray(value.days) ? value.days : []) {
+    if (days.length >= MAX_DAYS) break;
+    if (!rawDay || typeof rawDay !== 'object') continue;
+    const date = _text(rawDay.date);
+    const items = [];
+    for (const rawItem of Array.isArray(rawDay.items) ? rawDay.items : []) {
+      if (items.length >= MAX_DAY_ITEMS) break;
+      if (!rawItem || typeof rawItem !== 'object') continue;
+      const title = _text(rawItem.title || rawItem.name || rawItem.label);
+      if (!title) continue;
+      items.push({ title, at: _text(rawItem.at || rawItem.time), kind: _text(rawItem.kind || rawItem.type) });
+    }
+    if (!date && !items.length) continue;
+    days.push({ date, items });
+  }
+  if (!days.length) return null;
+  return {
+    owner: TRIP_GATE_SECTIONS.timeline.owner,
+    updatedAt: _text(value.updatedAt) || _text(updatedAt) || new Date().toISOString(),
+    days,
+  };
+}
+
 const SECTION_NORMALIZERS = {
   plan: _normalizePlanSection,
+  gear: _normalizeGearSection,
+  route: _normalizeRouteSection,
+  timeline: _normalizeTimelineSection,
 };
 
 // ── reads ──────────────────────────────────────────────────────────────────
@@ -179,6 +300,20 @@ export function readGateSection(draft, name) {
 
 export function hasGateSection(draft, name) {
   return !!readGateSection(draft, name);
+}
+
+/**
+ * Every section this trip states, normalized — the record an export or an
+ * archived trip renders from. Only present sections appear, so a caller can
+ * tell what the trip actually said.
+ */
+export function gateSnapshot(draft) {
+  const out = {};
+  for (const name of Object.keys(TRIP_GATE_SECTIONS)) {
+    const section = readGateSection(draft, name);
+    if (section) out[name] = section;
+  }
+  return out;
 }
 
 /** A copy of `draft` carrying the section (never mutates the argument). */
@@ -315,6 +450,10 @@ const TripGate = {
   TRIP_GATE_SECTIONS,
   isGateSection,
   isGateSectionMigrated,
+  normalizeGearSection: _normalizeGearSection,
+  normalizeRouteSection: _normalizeRouteSection,
+  normalizeTimelineSection: _normalizeTimelineSection,
+  gateSnapshot,
   normalizePlanMealRow,
   normalizePlanHydrationRow,
   readGate,

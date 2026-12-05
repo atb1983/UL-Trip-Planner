@@ -26141,6 +26141,22 @@ function atComposeArchiveEntry(draftOrEntry, result) {
       ? atComposeArchiveEntry(draftOrEntry)
       : atComposeArchiveEntry(draftOrEntry, result);
     if (!logEntry) return;
+    // THE FINISHED TRIP KEEPS ITS RECORD (user request: an archived trip should
+    // read the same plan, gear, route and timeline the trip was lived with).
+    // Copied once, at archive time, so a later edit to a meal's grams or the
+    // forecast cannot rewrite what the trip actually carried.
+    try {
+      var G = (typeof window !== 'undefined') ? window.TripGate : null;
+      if (G && typeof G.gateSnapshot === 'function' && !logEntry.tripGate) {
+        var srcDraft = null;
+        try {
+          if (arguments.length >= 2 && draftOrEntry && typeof draftOrEntry === 'object') srcDraft = draftOrEntry;
+          else if (typeof window !== 'undefined' && window.draftTripData) srcDraft = window.draftTripData;
+        } catch (_) { srcDraft = null; }
+        var snap = srcDraft ? G.gateSnapshot(srcDraft) : null;
+        if (snap && Object.keys(snap).length) logEntry.tripGate = snap;
+      }
+    } catch (_) { /* best-effort — an archive never blocks on its snapshot */ }
     // Stable id BEFORE the local mirrors are written, so the copies hold the
     // same identity as the server row (and a retry upserts rather than
     // duplicates).

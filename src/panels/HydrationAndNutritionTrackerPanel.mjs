@@ -4321,6 +4321,29 @@
       return !!(pantry && k && pantry[k]);
     };
 
+    // The trip's OWN record travels with the report: an export of a trip states
+    // what that trip said (gear, route, timeline), not what this browser's stores
+    // happen to hold now. Absent sections simply do not appear.
+    var gateForReport = null;
+    try {
+      var TG = (typeof window !== 'undefined') ? window.TripGate : null;
+      if (TG && typeof TG.gateSnapshot === 'function') {
+        var snap = TG.gateSnapshot(_draft());
+        if (snap && Object.keys(snap).length) gateForReport = snap;
+        // A TRIP THAT STATES A PLAN IS EXPORTED FROM THAT PLAN: the store can be
+        // empty (another device, a fresh bucket) while the trip's record already
+        // knows its meals.
+        if (snap && snap.plan && snap.plan.meals && snap.plan.meals.length) {
+          var recordPicks = {};
+          for (var gi = 0; gi < snap.plan.meals.length; gi++) {
+            var gm = snap.plan.meals[gi];
+            if (gm && gm.id) recordPicks[gm.id] = gm.servings;
+          }
+          if (!Object.keys(chosen).length && Object.keys(recordPicks).length) chosen = recordPicks;
+        }
+      }
+    } catch (_) { gateForReport = null; }
+
     var meals = [];
     var picks = Object.keys(chosen).filter(function (id) { return Number(chosen[id]) > 0; });
     for (var i = 0; i < picks.length; i++) {
@@ -4442,6 +4465,9 @@
       shop: { toBuy: toBuy, owned: owned },
       days: days,
       totals: { consumed: totalConsumed, total: totalItems, days: days.length },
+      // The trip's own record — gear, route and timeline as the trip states them
+      // — so a printed/exported sheet can show the trip, not just its food.
+      gate: gateForReport || {},
     };
   }
 
