@@ -9450,7 +9450,7 @@
     -webkit-appearance: none;
     appearance: none;
     display: grid;
-    grid-template-columns: 92px 14px 1fr;
+    grid-template-columns: minmax(92px, max-content) 14px 1fr;
     align-items: center;
     column-gap: 8px;
     width: 100%;
@@ -9479,7 +9479,7 @@
     -webkit-appearance: none;
     appearance: none;
     display: grid;
-    grid-template-columns: 92px 14px 1fr;
+    grid-template-columns: minmax(92px, max-content) 14px 1fr;
     align-items: center;
     column-gap: 8px;
     width: 100%;
@@ -9621,8 +9621,12 @@
     display: grid;
     /* The stamp is 13 characters ("Nov 16 · 13:36"); 78px was narrower than
        the text, so it overflowed into the gap and the pending pill sat flush
-       against the clock (user report 2026-11: "the cells don't have gap"). */
-    grid-template-columns: 92px 14px 1fr;
+       against the clock (user report 2026-11: "the cells don't have gap").
+       92px is the FLOOR, not the width: a locale whose stamp is longer
+       ("16 nov · 13:36", or a 12-hour clock with an AM marker) grows its own
+       row's column instead of overflowing it — the one case where a glyph
+       steps right of the column rather than the text spilling over it. */
+    grid-template-columns: minmax(92px, max-content) 14px 1fr;
     align-items: center;
     column-gap: 8px;
     padding: 6px 0;
@@ -9983,7 +9987,7 @@
     -webkit-appearance: none;
     appearance: none;
     display: grid;
-    grid-template-columns: 92px 14px 1fr;
+    grid-template-columns: minmax(92px, max-content) 14px 1fr;
     align-items: center;
     justify-content: normal;
     column-gap: 8px;
