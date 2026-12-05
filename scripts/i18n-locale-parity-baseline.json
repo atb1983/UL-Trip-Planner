@@ -83,6 +83,7 @@
   "panel.hydrationNutrition.slotMet",
   "panel.hydrationNutrition.slotPicked",
   "panel.hydrationNutrition.slotTarget",
+  "panel.hydrationNutrition.splitEquals",
   "panel.map.estimated",
   "panel.map.forecastKind.unknown",
   "panel.map.radarOverlay",
