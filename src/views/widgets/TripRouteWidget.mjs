@@ -2249,6 +2249,10 @@
         try { target.focus({ preventScroll: true }); } catch (_) {}
       }
     }
+    // Elevation chip should also surface the full profile chart.
+    if (String(section || '') === 'elev' && profBtn && typeof profBtn.click === 'function') {
+      try { profBtn.click(); } catch (_) { /* best-effort */ }
+    }
     return true;
   }
 
