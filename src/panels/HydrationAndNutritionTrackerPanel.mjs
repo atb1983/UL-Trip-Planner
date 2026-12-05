@@ -5205,7 +5205,10 @@
     // Each switch carries its own tone + glyph: four identical grey rows were a
     // wall you had to read word by word, and a tinted row says which switch is
     // which before the label is read. The tone is a CSS variable, never an
-    // inline colour, so the tint stays in the stylesheet.
+    // inline colour, so the tint stays in the stylesheet. The glyph is a stroke
+    // SVG from this panel's own palette (`_hnpUiIcon`) — an emoji here would be
+    // drawn by whichever font the OS carries, and reads as a colour blob beside
+    // a monochrome menu.
     var toggle = function (attr, on, label, hint, tone, icon) {
       return '<button type="button" class="hnp-toggle hnp-toggle--' + tone + (on ? ' is-on' : '') + '" role="switch"' +
         ' aria-checked="' + (on ? 'true' : 'false') + '" ' + attr +
@@ -5219,16 +5222,16 @@
         _esc(_t('panel.hydrationNutrition.planOptions', 'Plan options')) + '">' +
       toggle('data-hnp-plan-sweet="1"', _sweet,
         _t('panel.hydrationNutrition.planSweet', 'Always include something sweet'),
-        _t('panel.hydrationNutrition.planSweetHint', 'Keeps one sweet option at the top of each meal time.'), 'sweet', '🍫') +
+        _t('panel.hydrationNutrition.planSweetHint', 'Keeps one sweet option at the top of each meal time.'), 'sweet', _hnpUiIcon('fruit')) +
       toggle('data-hnp-plan-fit-only="1"', _fitOnly,
         _t('panel.hydrationNutrition.planFitOnly', 'Show only food that fits the trip'),
-        _t('panel.hydrationNutrition.planFitOnlyHint', 'Hides meals marked off target for this meal time.'), 'fit', '🥗') +
+        _t('panel.hydrationNutrition.planFitOnlyHint', 'Hides meals marked off target for this meal time.'), 'fit', _hnpUiIcon('leaf')) +
       toggle('data-hnp-plan-multiday="1"', _multiDay,
         _t('panel.hydrationNutrition.planMultiDay', 'Spread meals over the trip’s days'),
-        _t('panel.hydrationNutrition.planMultiDayHint', 'Shows each pick’s servings split across the trip’s days, so you can move them between days.'), 'multiday', '🗓') +
+        _t('panel.hydrationNutrition.planMultiDayHint', 'Shows each pick’s servings split across the trip’s days, so you can move them between days.'), 'multiday', _hnpUiIcon('calendar')) +
       toggle('data-hnp-plan-autofill="1"', _autoFillOnCreate,
         _t('panel.hydrationNutrition.planAutoFill', 'Apply autofill when creating the trip'),
-        _t('panel.hydrationNutrition.planAutoFillHint', 'Automatically apply autofill to the meal plan when a new trip is created.'), 'autofill', '✨') +
+        _t('panel.hydrationNutrition.planAutoFillHint', 'Automatically apply autofill to the meal plan when a new trip is created.'), 'autofill', _hnpUiIcon('bolt')) +
     '</div>';
   }
 
