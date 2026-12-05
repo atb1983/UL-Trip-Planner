@@ -250,6 +250,17 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
       if (_st && _st.route) appliedRoute = _st.route;
     } catch (_) { /* ignore */ }
   }
+  if (!appliedRoute) {
+    try {
+      var _rid = canvasEl && canvasEl._tdSelectedRouteId;
+      var _routes = (typeof tdGetSavedRoutes === 'function') ? tdGetSavedRoutes() : null;
+      if (_rid && Array.isArray(_routes)) {
+        for (var _ri = 0; _ri < _routes.length; _ri++) {
+          if (_routes[_ri] && String(_routes[_ri].id) === String(_rid)) { appliedRoute = _routes[_ri]; break; }
+        }
+      }
+    } catch (_) { /* ignore */ }
+  }
   var stepCount = 0;
   try {
     var routeHelpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
@@ -257,17 +268,9 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
       stepCount = (routeHelpers.routeSteps(appliedRoute) || []).length;
     }
   } catch (_) { stepCount = 0; }
-  // Fallback: if we couldn't read steps from the route object, trust the
-  // applied card's directions status when it already reports directions.
-  var stepCountUnknown = false;
-  if (stepCount === 0 && canvasEl && typeof canvasEl.querySelector === 'function') {
-    try {
-      var calcItem = canvasEl.querySelector('.td-route-status-item.is-calc:not(.is-missing)');
-      if (calcItem && !calcItem.hidden) stepCountUnknown = true;
-    } catch (_) { /* ignore */ }
-  }
   // Show directions status/button when the route has calculated steps.
-  var hasDirections = stepCount > 0 || stepCountUnknown;
+  var stepCountUnknown = false;
+  var hasDirections = stepCount > 0;
   var showCalc = !!decision.canCalculate;
   var showSteps = !showCalc && hasDirections;
 
