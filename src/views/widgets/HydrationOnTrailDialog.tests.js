@@ -923,8 +923,30 @@ test('a meal picked twice is TWO units of one row, not a press that swallows bot
   assert.equal(onTrailRowUnits({ name: 'Electrolyte Tabs x4' }), 4, 'a stated count still counts');
   assert.equal(onTrailRowUnits({ name: 'Oats & nuts', qty: 1 }), 1,
     'one serving is one unit — a second serving is a second press');
+  // A STATED COUNT BEATS THE PICK COUNT (user report 2026-12-05: the parts door
+  // on "Electrolyte Tabs x7" did nothing). The tab pack is PICKED once (`qty: 1`)
+  // but the row holds seven tabs, and the name says so; reading `qty` first made
+  // the row one unit while it printed ×7, so its door opened onto a single "×1"
+  // that is the whole row.
+  assert.equal(onTrailRowUnits({ name: 'Electrolyte Tabs x7', qty: 1 }), 7,
+    'the count the name states is the row\u2019s count, whatever the pick says');
+  assert.equal(onTrailRowUnits({ name: 'Electrolyte Tabs x7', qty: 3 }), 7,
+    'and it wins over a larger pick count too — the label is what the log writes against');
   assert.equal(onTrailRowUnits({ name: 'Water Carry 0.4L', qty: 1 }), 0,
     'a water row is measured in litres, not units');
+
+  // …and the seven-tab row's own door opens onto real choices, not an empty row.
+  const tabsRow = { name: 'Electrolyte Tabs x7', category: 'electrolytes', qty: 1 };
+  const closed = onTrailBodyHtml([tabsRow], {}, {});
+  assert.ok(closed.indexOf('data-htot-part="Electrolyte Tabs x7"') !== -1,
+    'the count row offers its parts door');
+  assert.equal(closed.indexOf('htot-qty'), -1,
+    'without repeating the x7 the name already states');
+  const openedTabs = onTrailBodyHtml([tabsRow], {}, { openPart: 'Electrolyte Tabs x7' });
+  assert.ok(openedTabs.indexOf('data-htot-units="1"') !== -1,
+    'opening it offers a unit (the door is not empty)');
+  const halfway = onTrailBodyHtml([tabsRow], {}, { units: { 'Electrolyte Tabs x7': 6 } });
+  assert.ok(halfway.indexOf('1 left') !== -1, 'and six taken of seven states one left');
 
   const items = [{ name: 'Trail mix & jerky', category: 'meals', isMeal: true, qty: 2 }];
   const html = onTrailBodyHtml(items, {}, {

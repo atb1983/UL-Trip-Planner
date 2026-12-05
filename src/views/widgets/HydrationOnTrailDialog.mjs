@@ -729,12 +729,20 @@
     // A bottle is measured in litres, never in units — and it says so whatever
     // count the pick happens to carry.
     if (onTrailCategory(item) === 'water') return 0;
+    // A COUNT THE NAME STATES IS THE ROW'S COUNT (user report 2026-12-05: the
+    // parts door on "Electrolyte Tabs x7" did nothing). `qty` says how many
+    // times the plan PICKED the row (one pick of the tab pack), while the name
+    // says how many units the row holds — seven tabs. Reading `qty` first made
+    // the row one unit while it printed ×7, so its progress pill could never
+    // appear and its parts door opened onto a single "×1" that is the whole row.
+    var named = onTrailUnits(item && item.name);
+    if (named > 0) return named;
     var qty = Number(item && item.qty);
     // A picked SINGLE serving is still one unit (user request 2026-12-03: "it
     // should support multiple units of meals"): a second serving of that same
     // meal is a second press, not a row that cannot be divided at all.
     if (isFinite(qty) && qty >= 1) return Math.round(qty);
-    return onTrailUnits(item && item.name);
+    return 0;
   }
 
   /** The same count, resolved by the row's NAME (what the log writes against). */
@@ -1072,7 +1080,10 @@
           // doesn't say how many"). Two servings are a ×2 chip; once one is
           // logged the progress pill states 1 / 2 instead, so the row never
           // prints the count twice.
-          + (countable && unitsTotal > 1 && !(unitsDone > 0)
+          // …and never beside a name that already states the count: an
+          // "Electrolyte Tabs x7" row would have read "x7 … ×7" (user report
+          // 2026-12-05).
+          + (countable && unitsTotal > 1 && !(unitsDone > 0) && !onTrailUnits(it.name)
             ? '<span class="htot-qty" title="' + _esc(_t('widget.hydration.onTrailQtyAria', 'Picked {n} times')
               .replace('{n}', String(unitsTotal))) + '">'
               + _esc('\u00d7' + unitsTotal) + '</span>'
