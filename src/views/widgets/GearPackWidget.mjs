@@ -154,6 +154,7 @@ function gearPackMissingMandatory() {
 // Hydration & Nutrition planner runs, so checklist and card never drift.
 import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, tripRunning, readPlanAdjust, applyPlanAdjust } from '/js/services/HydrationScenario.mjs';
 import { mealPlanRows } from '/js/services/MealPlanBrief.mjs';
+import { readGateSection } from '/js/trip-gate.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
 import { createGearPackEditModalController, injectGearPackEditModalStyles, renderGearPackDeadWeight, renderGearPackDeadWeightCompanion, renderGearPackEditFooter, deadWeightFilterActive, deadWeightSortActive, deadWeightSummary, discoverVisiblePackNames, packListCounts } from '/js/widgets/GearPackEditModal.mjs';
@@ -639,6 +640,39 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // mirrors its scenario) — the behaviour the dashboard card has always had.
       var MLib = (typeof window !== 'undefined') ? window.MealLibrary : null;
       var inTrip = _gpInTrip();
+      // THE TRIP GATE WINS ON A TRIP. When the trip states its own plan, that IS
+      // the plan — the same rows the Hydration & Nutrition card states on screen
+      // — so there is no bucket to re-derive and no second guess about which
+      // store key the picks live under (AGENTS.md §8, one source of truth). The
+      // store read below stays as the fallback for a trip saved before the gate
+      // existed, and the simulator is never asked either way.
+      if (inTrip) {
+        var gateFn = (typeof readGateSection === 'function') ? readGateSection
+          : ((typeof window !== 'undefined' && window.TripGate && window.TripGate.readGateSection) || null);
+        if (gateFn) {
+          for (var gi = 0; gi < candidates.length; gi++) {
+            var gd = candidates[gi];
+            if (!gd || typeof gd !== 'object') continue;
+            var gatePlan = null;
+            try { gatePlan = gateFn(gd, 'plan'); } catch (_) { gatePlan = null; }
+            if (!gatePlan || !gatePlan.meals || !gatePlan.meals.length) continue;
+            return gatePlan.meals.map(function (m) {
+              return {
+                name: m.name,
+                item: m.name,
+                weight: m.grams,
+                category: 'Cook & Hydration',
+                subcategory: 'Cook & Hydration>Food',
+                sub: 'Food',
+                weightType: 'consumable',
+                icon: m.icon,
+                servings: m.servings,
+                _planQty: m.servings,
+              };
+            });
+          }
+        }
+      }
       var tried = {};
       for (var ci = 0; ci < candidates.length; ci++) {
         var d = candidates[ci];
