@@ -229,6 +229,15 @@
   function _activeTripStamp() {
     try {
       var d = _readDraft() || {};
+      // THE CREATE-TRIP GATE OWNS THE STAMP (`src/stores/tripGate.mjs`): the
+      // pack is one of several plugins persisting trip-owned bytes, and a
+      // private copy of the identity rule is how two plugins come to disagree
+      // about which trip the same draft is. The format is unchanged, so stamps
+      // already in the wild keep matching their trip.
+      if (typeof window !== 'undefined' && window.TripGate
+          && typeof window.TripGate.tripStampOf === 'function') {
+        return String(window.TripGate.tripStampOf(d) || '');
+      }
       var bits = [d.createdAt, d.startDate, d.origin, d.destination];
       var s = bits.filter(function (b) { return typeof b === 'string' && b; }).join('|');
       return s || '';
@@ -267,6 +276,12 @@
     var stored = _storedChecklistStamp();
     var mine = _activeTripStamp();
     if (!stored || !mine || stored === mine) return false;
+    // The comparison itself is the gate's too (same rule, same "cannot say"
+    // answer); the local copy below stays as the pre-boot fallback.
+    if (typeof window !== 'undefined' && window.TripGate
+        && typeof window.TripGate.isForeignStamp === 'function') {
+      try { return window.TripGate.isForeignStamp(stored, mine); } catch (_) { /* fall through */ }
+    }
     var aCreated = _CREATION_TIME_RE.test(stored.split('|')[0] || '') ? stored.split('|')[0] : '';
     var bCreated = _CREATION_TIME_RE.test(mine.split('|')[0] || '') ? mine.split('|')[0] : '';
     if (aCreated && bCreated) return aCreated !== bCreated;

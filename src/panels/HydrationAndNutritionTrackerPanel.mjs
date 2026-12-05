@@ -1316,6 +1316,15 @@
     // shopping list are the SCENARIO's, never the running trip's.
     if (_dashboardSurface()) return false;
     var d = _draft() || {};
+    // THE CREATE-TRIP GATE (`src/stores/tripGate.mjs`) answers for every plugin:
+    // one rule for "is this draft a trip the user created?", so the planner, the
+    // meal buckets and the gear pack cannot disagree — and a previous trip's
+    // stored data (see the consumption store's trip stamp) is refused by the
+    // same identity.
+    var G = (typeof window !== 'undefined') ? window.TripGate : null;
+    if (G && typeof G.hasTrip === 'function') {
+      try { return !!G.hasTrip(d); } catch (_) { /* gate threw → the store's rule */ }
+    }
     var M = _meals();
     if (M && typeof M.hasSurfaceTrip === 'function') {
       try { return !!M.hasSurfaceTrip(d); } catch (_) { /* fall back to the local test */ }

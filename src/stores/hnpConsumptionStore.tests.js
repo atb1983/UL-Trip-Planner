@@ -315,5 +315,68 @@ globalThis.window = {
   assert.strictEqual(S.toggleConsumption('2026-06-15', '', true), undefined, 'toggle empty name rejected');
   assert.strictEqual(S.setConsumption('', 'Oats', true), undefined, 'empty dateISO rejected');
 
+  // ── A PREVIOUS TRIP'S LOG IS NOT THIS TRIP'S (create-trip gate) ──
+  // The document is day-keyed and used to name no trip, so the only thing
+  // keeping a finished trip's ticks out of the next one was the CREATE TRIP
+  // path's key-clearing: a restored tab, a server-hydrated draft or a trip
+  // replaced without pressing CREATE TRIP read yesterday's flags as today's.
+  (function () {
+    var A = '2026-06-15T09:00:00.000Z';
+    var B = '2026-06-20T09:00:00.000Z';
+    function draft(createdAt) {
+      return JSON.stringify({ created: true, createdAt: createdAt, startDate: '2026-06-16T08:00', origin: 'Sierra', destination: 'Whitney' });
+    }
+    function clearAll() {
+      delete memory['td_hnp_consumption_state'];
+      delete memory['td_hnp_consumption_at'];
+      delete memory['td_hnp_consumption_trip'];
+    }
+
+    clearAll();
+    memory['td_shell_designer_draft'] = draft(A);
+    S.setConsumption('2026-06-16', 'Water Carry 2.8L', true);
+    assert.deepStrictEqual(S.getConsumption('2026-06-16'), { 'Water Carry 2.8L': true },
+      'the trip that logged it reads its own day');
+    assert.strictEqual(memory['td_hnp_consumption_trip'], A + '|2026-06-16T08:00|Sierra|Whitney',
+      'and the document names the trip that wrote it');
+
+    // A new trip on the SAME calendar day: fresh log, no inheritance.
+    memory['td_shell_designer_draft'] = draft(B);
+    assert.deepStrictEqual(S.getConsumption('2026-06-16'), {},
+      'a new trip does not inherit the previous trip\u2019s ticks');
+    assert.strictEqual(S.getConsumedAt('2026-06-16', 'Water Carry 2.8L'), 0, 'nor their clocks');
+    assert.strictEqual(S.getConsumptionCount('2026-06-16').consumed, 0, 'and the counts read zero');
+
+    S.setConsumption('2026-06-16', 'Trail Mix', true);
+    assert.deepStrictEqual(JSON.parse(memory['td_hnp_consumption_state'])['2026-06-16'], { 'Trail Mix': true },
+      'the new trip\u2019s first press replaces the old document instead of merging onto it');
+    assert.strictEqual(memory['td_hnp_consumption_trip'], B + '|2026-06-16T08:00|Sierra|Whitney',
+      'and the stamp now names the new trip');
+
+    // Cannot say is not a verdict: an unstamped log (written before this
+    // existed) is used exactly as it always was.
+    clearAll();
+    memory['td_hnp_consumption_state'] = JSON.stringify({ '2026-06-16': { 'Overnight Oats': true } });
+    assert.deepStrictEqual(S.getConsumption('2026-06-16'), { 'Overnight Oats': true },
+      'an unstamped log is not a guess\u2019s casualty');
+
+    // …and with no created trip at all, the stamp cannot prove anything.
+    clearAll();
+    delete memory['td_shell_designer_draft'];
+    memory['td_hnp_consumption_trip'] = A + '|2026-06-16T08:00|Sierra|Whitney';
+    memory['td_hnp_consumption_state'] = JSON.stringify({ '2026-06-16': { 'Trail Mix': true } });
+    assert.deepStrictEqual(S.getConsumption('2026-06-16'), { 'Trail Mix': true },
+      'with no trip loaded the log is readable (a dashboard mount names no trip to refuse)');
+
+    // Reset forgets the trip as well as the document.
+    memory['td_shell_designer_draft'] = draft(A);
+    S.setConsumption('2026-06-16', 'Trail Mix', true);
+    assert.ok(memory['td_hnp_consumption_trip'], 'a stamped document');
+    S.resetConsumption();
+    assert.strictEqual(memory['td_hnp_consumption_trip'], undefined, 'reset forgets the trip too');
+    clearAll();
+    delete memory['td_shell_designer_draft'];
+  })();
+
   console.log('hnpConsumptionStore.tests.js: all assertions passed');
 })();
