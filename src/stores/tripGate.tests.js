@@ -141,6 +141,20 @@ const CREATED = { created: true, createdAt: '2026-08-01T10:00:00.000Z', startDat
     && !Object.prototype.hasOwnProperty.call(memory, 'td_at_b'),
     'the Active Trip’s published key set is cleared');
 
+  // THE DRAFT IS NEVER PART OF THE RESET: it is `AT_ACTIVE_TRIP_KEYS[0]`, and a
+  // fresh create is about to write it (a reset that walked the whole list would
+  // delete the trip being created — the Trip Dialer's "No draft" beside a saved
+  // trip).
+  memory['td_shell_designer_draft'] = JSON.stringify({ created: true, origin: 'Ridge' });
+  memory['td_at_other'] = '1';
+  globalThis.window.AT_ACTIVE_TRIP_KEYS = ['td_shell_designer_draft', 'td_at_other'];
+  G.runCreateResets();
+  assert.ok(Object.prototype.hasOwnProperty.call(memory, 'td_shell_designer_draft'),
+    'the create reset leaves the deployed draft alone');
+  assert.ok(!Object.prototype.hasOwnProperty.call(memory, 'td_at_other'),
+    '...and still clears the rest of the Active Trip set');
+  delete memory['td_shell_designer_draft'];
+
   // A throwing owner is reported and does not stop the others.
   globalThis.window.hnpConsumptionStore.resetConsumption = function () { throw new Error('store failed'); };
   var partial = G.runCreateResets();

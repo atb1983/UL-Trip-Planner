@@ -378,6 +378,14 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
     // gear pack nor the consumption store — that sandbox publishes no bridge, so
     // the owner's own reset cannot run there. In the app the bridges answer and
     // these branches never execute; the suites see exactly what they always did.
+    // The ONE draft key, resolved once for this handler: the write below and the
+    // `at.keys` fallback both need it, and a private literal is how a writer and
+    // a reader drift apart (D32 — `tdDraftKey()` is the seam).
+    var _tdDraftKey = (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function')
+      ? window.tdDraftKey()
+      : ((typeof window !== 'undefined' && window.DESIGNER_DRAFT_KEY)
+        || (typeof window !== 'undefined' && window.AT_DRAFT_KEY)
+        || 'td_shell_designer_draft');
     if (typeof window !== 'undefined' && window.localStorage && !tdEditModeActive) {
       var _resetSilent = ['gear.pack', 'hnp.planAdjust', 'hnp.consumption', 'camp.checklist', 'at.keys'];
       try {
@@ -419,6 +427,10 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
             var _tripScoped = Array.isArray(window.AT_ACTIVE_TRIP_KEYS)
               ? window.AT_ACTIVE_TRIP_KEYS : [];
             for (var _tsi = 0; _tsi < _tripScoped.length; _tsi++) {
+              // The draft is the FIRST key in that list and the one written just
+              // below: a fresh-create reset must never delete the trip it is
+              // creating (see `tripGate.runCreateResets`).
+              if (_tripScoped[_tsi] === _tdDraftKey) continue;
               try { window.localStorage.removeItem(_tripScoped[_tsi]); } catch (_) {}
             }
           } catch (_) {}
@@ -720,8 +732,15 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
         // to deployed and must tell the user.
         var _tdLocalSaveOk = false;
         try {
-          window.localStorage.setItem(DESIGNER_DRAFT_KEY, JSON.stringify(draft));
-          _tdLocalSaveOk = true;
+          // The key is the SEAM's (see `_tdDraftKey` above). A bare
+          // `DESIGNER_DRAFT_KEY` that has not been published yet resolves to
+          // `undefined`, and `setItem(undefined, …)` SUCCEEDS under the key
+          // "undefined": the trip saved, no reader could find it, and the dialer
+          // said "No draft — open Trip Designer" next to a success toast.
+          window.localStorage.setItem(_tdDraftKey, JSON.stringify(draft));
+          // A WRITE NOBODY CAN READ IS NOT A SAVE: read it back before claiming
+          // the trip is deployed locally.
+          _tdLocalSaveOk = window.localStorage.getItem(_tdDraftKey) !== null;
           // Auto-fill the meal plan once on NEW trip creation so the trip's
           // picks start from the plan's recommendations. Do not reapply on
           // edit/resume — resuming should preserve the user's existing meal
@@ -729,7 +748,7 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // auto-fill could run.
           try {
             if (!tdEditModeActive && typeof window.hnpAutoFillApply === 'function') {
-              window.hnpAutoFillApply(DESIGNER_DRAFT_KEY);
+              window.hnpAutoFillApply(_tdDraftKey);
             }
           } catch (_) { /* best-effort — never block the deploy */ }
         } catch (_) { /* quota / storage failure — flagged below */ }
