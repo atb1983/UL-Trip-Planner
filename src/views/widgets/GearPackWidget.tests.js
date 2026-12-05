@@ -15,6 +15,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { pathToFileURL } = require('url');
 const vm = require('vm');
 
 class SimpleTester {
@@ -1010,6 +1011,38 @@ async function runTests() {
     t.assert(/otherPacked === 0/.test(renderSrc)
       && /pack your gear and this will flag/.test(renderSrc),
       'empty pack shows a neutral how-it-works chip (no premature comfy/over-load verdict)');
+  });
+
+  await tester.group('a missing local checklist key hydrates from the trip gate', async (t) => {
+    // The gate is the trip's own copy of the list: a device that never wrote
+    // `td_gear_checklist` (new machine, cleared storage, a draft restored from
+    // the server) must still open its trip with the checklist it states — the
+    // absence of a local key is not an empty pack.
+    const { default: gateMod } = await import(pathToFileURL(path.join(__dirname, '..', '..', '..', 'js', 'trip-gate.mjs')).href);
+    const rows = [
+      { name: 'Tent', weight: 1500, category: 'Shelter' },
+      { name: 'Quilt', weight: 600, category: 'Sleep' },
+    ];
+    const draft = gateMod.withGateSection({}, 'gear', { rows: rows });
+    const seeded = JSON.stringify(draft);
+    t.assert(/tripGate/.test(seeded), 'the draft really carries a gear section');
+
+    const only = buildSandbox({ storage: { 'td_shell_designer_draft': seeded } });
+    only.sandbox.window.TripGate = gateMod;
+    vm.runInContext(stripEsm(mjsSrc), only.sandbox);
+    const hydrated = only.sandbox._getPackedState() || {};
+    t.assert(Object.keys(hydrated).length === 2,
+      'with no local key the pack reads the gate\\u2019s two rows (got ' + JSON.stringify(Object.keys(hydrated)) + ')');
+
+    const both = buildSandbox({ storage: {
+      'td_shell_designer_draft': seeded,
+      'td_gear_checklist': JSON.stringify({ Tent: true }),
+    } });
+    both.sandbox.window.TripGate = gateMod;
+    vm.runInContext(stripEsm(mjsSrc), both.sandbox);
+    const local = both.sandbox._getPackedState() || {};
+    t.assert(Object.keys(local).length === 1 && local.Tent === true,
+      'a local checklist still wins over the section (got ' + JSON.stringify(local) + ')');
   });
 
   await tester.group('backpack advisory + weight card collapse on the CANONICAL toggle (one owner)', async (t) => {
