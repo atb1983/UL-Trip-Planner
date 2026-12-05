@@ -539,6 +539,13 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   var POI_CTX_SENTINEL = -1;
   var _geocodedName = '';      // persists geocoded subtitle across re-renders
   var _pendingWaypoint = null; // { lat, lon } — draft waypoint placed by map clicks, not yet committed
+  // THE POI'S OWN ANCHOR (user report 2026-12-05: a POI added from the map menu
+  // landed where the menu sat). `addPoiFromMap` is handed the right-clicked
+  // point, but the pending waypoint it arms is shared with plain map clicks —
+  // and the menu press itself (or any click before the type is chosen) rewrote
+  // it. A POI armed from the menu keeps its point here, and `_createDraftPoi`
+  // reads this first. Cleared with the draft.
+  var _poiDraftPoint = null;
   var _routeFeature = null;    // cached ORS GeoJSON feature with segments + steps for route-details panel
   // Set when a stop is DRAGGED. The geometry, the ascents and the saved record
   // then describe a route through positions that no longer exist (see
@@ -3267,11 +3274,16 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
    *  store refused (it has already said why). NOTHING is created before the
    *  choice: the picker IS the commit step. */
   function _createDraftPoi(patch) {
-    if (!(_pendingWaypoint && typeof _pendingWaypoint.lat === 'number')) return null;
+    // THE POINT THE POI WAS ARMED WITH WINS: a POI added from the map menu was
+    // right-clicked somewhere, and anything that moved the shared pending
+    // waypoint since (a menu press bubbling to the map, a stray click) must not
+    // relocate it.
+    var point = (_poiDraftPoint && typeof _poiDraftPoint.lat === 'number') ? _poiDraftPoint : _pendingWaypoint;
+    if (!(point && typeof point.lat === 'number')) return null;
     var fields = {
       name: _geocodedName || (_t('panel.map.poiLabel', 'POI') + ' ' + (_panelState.pois.length + 1)),
-      lat: _pendingWaypoint.lat,
-      lon: _pendingWaypoint.lon
+      lat: point.lat,
+      lon: point.lon
     };
     // A type is only sent when the user chose one: "None" means an untyped
     // marker, which is what the add button produced before this picker existed.
@@ -9644,6 +9656,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       if (typeof lat !== 'number' || typeof lon !== 'number') return;
       if (_readOnlyMode || _panelState.view === 'condensed') return;
       _pendingWaypoint = { lat: lat, lon: lon };
+      // …and this POI's OWN point, which a later map click cannot move.
+      _poiDraftPoint = { lat: lat, lon: lon };
       _placePendingMarker(lat, lon);
       _updateAddWpBtn();
       // Anchor the chooser on the CLICK POINT when MapView hands one over: the
@@ -9809,6 +9823,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   function _clearPendingWaypoint() {
     _clearPendingMarker();
     _pendingWaypoint = null;
+    _poiDraftPoint = null;
     _updateAddWpBtn();
   }
 

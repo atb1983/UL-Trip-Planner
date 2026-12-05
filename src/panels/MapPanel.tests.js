@@ -5767,6 +5767,24 @@ async function runTests() {
   addE.win.__pickerEls['.mp-wp-type-opt'][0].fire('click');
   t.equal(addE.store.calls.add.length, 1, '...and its choice creates the POI too');
 
+  // THE MENU'S PRESS IS NOT A MAP PRESS (user report 2026-12-05: "I added a POI
+  // but the coordinates chosen or the icon displaying is wrong … those are
+  // menus and shouldn't update the coordinates previously selected"). The
+  // context menu is rendered INSIDE the map container, so its click bubbled to
+  // Leaflet, fired the map's own click handler and re-armed the pending
+  // waypoint at the menu's position — after the menu had handed the right point
+  // to `addPoiFromMap`. The POI was then created where the menu sat.
+  var addF = addPoiSetup(false);
+  addF.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('water')] };
+  addF.win.MapPanel.addPoiFromMap(41.9, -4.1, { anchorRect: mapAnchor });
+  addF.win.MapPanel.setPendingWaypoint(40.0, -3.0); // the menu's own map position
+  addF.win.__pickerEls['.mp-wp-type-opt'][0].fire('click');
+  t.equal(addF.store.calls.add.length, 1, 'a click between the menu and the type choice still creates one POI');
+  var addFCreated = addF.store.calls.add[0] || {};
+  t.equal(addFCreated.lat, 41.9, 'at the RIGHT-CLICKED latitude, not the menu\u2019s');
+  t.equal(addFCreated.lon, -4.1, 'and longitude');
+  t.equal(addFCreated.pointType, 'water', 'with the type the user picked');
+
   // MapView side of the same contract: the item ships an SVG (not a font glyph)
   // and hands the click point over with the call.
   var mapViewCtx = readSrc(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
@@ -5779,6 +5797,8 @@ async function runTests() {
     'the anchor is MEASURED (container box + Leaflet container point), never guessed');
   t.assert(/addPoiFromMap\(_ctxLat, _ctxLon, \{ anchorRect: _ctxAnchorRect\(\) \}\)/.test(mapViewCtx),
     '...and the menu passes it with the call');
+  t.assert(/ctxItems\[ci\]\.addEventListener\('click', function \(ev\) \{[\s\S]{0,700}?ev\.stopPropagation\(\)/.test(mapViewCtx),
+    '...and a menu press never reaches the map\u2019s own click handler');
 
   // A repaint of the ROWS must not take the map-menu chooser down with it: it
   // hangs on the map click, not on a row (a keystroke in the POI search or the
@@ -5807,7 +5827,7 @@ async function runTests() {
     && /function _openNewPoiTypePicker\(anchorEl, anchorRect\)/.test(mpBootSrc)
     && /_openNewPoiTypePicker\(addPoiBtn\)/.test(mpBootSrc),
     'the add flow reuses the ONE picker (no second type grid in the panel)');
-  t.assert(/function _createDraftPoi\(patch\)[\s\S]{0,700}?fields\.pointType = patch\.pointType;/.test(mpBootSrc),
+  t.assert(/function _createDraftPoi\(patch\)[\s\S]{0,1000}?fields\.pointType = patch\.pointType;/.test(mpBootSrc),
     'the chosen type is part of the single store.add call');
   t.assert(/function _wireTypePickerControls\(rootEl, target, onDone, opts\)/.test(mpBootSrc)
     && /if \(afterApply\) \{ afterApply\(patch\); return; \}/.test(mpBootSrc),
