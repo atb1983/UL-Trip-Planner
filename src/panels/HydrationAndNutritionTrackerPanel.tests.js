@@ -6562,15 +6562,10 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(heroMenu.indexOf('data-hnp-export-trip-meals="1"') !== -1 &&
       !/data-hnp-export-trip-meals="1" disabled/.test(heroMenu),
       'this trip’s export is enabled while the trip has picks');
-    // The carry limits behind the resupply plan are a PLAN option, so the row
-    // that opens them rides with the two plan switches rather than among the
-    // imports/exports (user request: a shortcut to the configuration where the
-    // resupply options live).
-    t.assert(heroMenu.indexOf('data-hnp-resupply-options="1"') !== -1 &&
-      heroMenu.indexOf('Carry limits &amp; resupply') !== -1,
-      'the plan’s \u22ef carries the shortcut to the carry limits & resupply options');
-    t.assert(heroMenu.indexOf('data-hnp-resupply-options="1"') < heroMenu.indexOf('data-hnp-import-meals="1"'),
-      'and it sits with the plan options, above the meal import/export group');
+    // The carry-limits shortcut is hidden from the plan ⋯ menu (user request);
+    // the resupply card still carries its own door to Preferences.
+    t.assert(heroMenu.indexOf('data-hnp-resupply-options="1"') === -1,
+      'the plan’s \u22ef hides the carry limits & resupply shortcut');
 
     // The reset is the store's own method, not a second dismissal path.
     clickAttr(slot, '[data-hnp-restore-hidden]', 'data-hnp-restore-hidden', '1');

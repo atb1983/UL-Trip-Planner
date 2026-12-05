@@ -4754,14 +4754,6 @@
       // the plan's ⋯ is where the plan's own standing choices belong.
       '<div class="hnp-menu-label">' + _esc(_t('panel.hydrationNutrition.planOptions', 'Plan options')) + '</div>' +
       _planTogglesHtml() +
-      // The carry limits ARE a resupply option: a leg that needs more than the
-      // cap is what triggers a stop, and they live in Preferences (Extensions
-      // → Hydration & Nutrition → configuration). This row is the plan's own
-      // shortcut there (user request), right beside the two switches it
-      // governs — `_openHnpPreferences` is the one implementation, shared
-      // with the resupply card's button and the widget's Carry-limits CTA.
-      item('data-hnp-resupply-options="1"', _hnpUiIcon('sliders', '\u2699\uFE0F'),
-        _t('panel.hydrationNutrition.resupplyOptions', 'Carry limits & resupply')) +
       '<div class="hnp-menu-sep" role="separator"></div>';
     if (hiddenCount) {
       h += item('data-hnp-restore-hidden="1"', _hnpUiIcon('undo','↺'),
@@ -4975,7 +4967,7 @@
         _t('panel.hydrationNutrition.planSweet', 'Always include something sweet'),
         _t('panel.hydrationNutrition.planSweetHint', 'Keeps one sweet option at the top of each meal time.')) +
       toggle('data-hnp-plan-fit-only="1"', _fitOnly,
-        _t('panel.hydrationNutrition.planFitOnly', 'Only food that fits the trip'),
+        _t('panel.hydrationNutrition.planFitOnly', 'Show only food that fits the trip'),
         _t('panel.hydrationNutrition.planFitOnlyHint', 'Hides meals marked off target for this meal time.')) +
       toggle('data-hnp-plan-autofill="1"', _autoFillOnCreate,
         _t('panel.hydrationNutrition.planAutoFill', 'Apply autofill when creating the trip'),
