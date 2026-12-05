@@ -185,10 +185,46 @@
     } catch (_) { return null; }
   }
 
+  // THE TRIP GATE'S GEAR SECTION IS WRITTEN HERE, at the ONE seam every
+  // checklist write goes through (AGENTS.md §8). It is a SNAPSHOT of the list
+  // for readers that must not reach into the pack — an export, an archived trip,
+  // another plugin — never a second place to edit it: a surface that wants a row
+  // packed still asks this module, which then republishes.
+  function _publishGearGate(value, surface) {
+    try {
+      if (surface === 'sim') return; // the dashboard sandbox is not the trip
+      var G = (typeof window !== 'undefined') ? window.TripGate : null;
+      if (!G || typeof G.writeGateSection !== 'function') return;
+      var state = null;
+      try { state = (typeof value === 'string') ? JSON.parse(value) : value; } catch (_) { state = null; }
+      if (!state || typeof state !== 'object') return;
+      var rows = [];
+      var keys = Object.keys(state);
+      for (var i = 0; i < keys.length && rows.length < 500; i++) {
+        var name = String(keys[i] || '').trim();
+        if (!name) continue;
+        var entry = state[keys[i]];
+        if (entry === false || entry === null || entry === undefined) continue;
+        if (entry === true) { rows.push({ name: name, weight: 0, packed: true }); continue; }
+        if (typeof entry !== 'object') continue;
+        rows.push({
+          name: name,
+          weight: entry.weight != null ? entry.weight : (entry.grams != null ? entry.grams : 0),
+          category: entry.category || '',
+          sub: entry.sub || '',
+          packed: entry.packed === true,
+          countsAs: entry.countsAs || '',
+        });
+      }
+      if (rows.length) G.writeGateSection('gear', { rows: rows, count: rows.length });
+    } catch (_) { /* best-effort — the checklist is the critical path */ }
+  }
+
   function _gearSet(name, value, surface) {
     try {
       var ls = window.localStorage;
       if (ls) ls.setItem(gearPackStorageKey(name, surface), value);
+      if (name === 'td_gear_checklist') _publishGearGate(value, surface);
     } catch (_) {}
   }
 

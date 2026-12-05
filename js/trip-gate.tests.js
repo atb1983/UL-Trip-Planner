@@ -103,6 +103,7 @@ function buildWindow(initial) {
     writeGateSection,
     normalizePlanMealRow,
     TRIP_GATE_FIELD,
+    gateSnapshot,
     TRIP_GATE_EVENT,
     _resetGateSave,
   } = mod;
@@ -146,21 +147,78 @@ function buildWindow(initial) {
       'and a plan that empties out clears the section rather than leaving a stale one');
   });
 
-  await tester.group('reserved sections refuse both directions', (t) => {
-    const draft = withGateSection({}, 'plan', { meals: [{ id: 'a', name: 'A', servings: 1, grams: 10 }] });
-    for (const name of ['gear', 'route', 'timeline']) {
-      t.equal(readGateSection(draft, name), null, name + ' reads as null (its owner has not migrated)');
-      const written = Object.assign({}, draft);
-      written.tripGate = { v: 1, sections: Object.assign({}, draft.tripGate.sections, { [name]: { rows: [1, 2, 3] } }) };
-      t.equal(readGateSection(written, name), null, name + ' is not stateable even when present in the draft');
-    }
+  await tester.group('the gear section is a bounded snapshot of the list', (t) => {
+    const rows = [];
+    for (let i = 0; i < 700; i++) rows.push({ name: 'Item ' + i, weight: 100, category: 'Shelter', sub: 'Tent', packed: i % 2 === 0 });
+    rows.push({ name: '', weight: 10 });
+    const draft = withGateSection({}, 'gear', { rows });
+    const gear = readGateSection(draft, 'gear');
+    t.equal(gear.rows.length, 500, 'the list is capped at 500 rows');
+    t.equal(gear.count, 500, 'and states how many it holds');
+    t.equal(gear.rows[0].packed, true, 'packed state travels with the row');
+    t.equal(gear.rows[1].packed, false, 'and an unpacked row says so');
+    t.equal(gear.owner, 'gearPackCore', 'the section names its owner');
+    t.equal(withGateSection({}, 'gear', { rows: [{ name: '' }] }).tripGate.sections.gear, undefined,
+      'a list with no named row states nothing');
+  });
+
+  await tester.group('the route section keeps only real coordinates', (t) => {
+    const draft = withGateSection({}, 'route', {
+      start: { name: 'Sierra', lat: 37.7, lng: -119.5 },
+      end: 'Whitney',
+      waypoints: [
+        { name: 'Camp 1', lat: 37.8, lng: -119.3 },
+        { name: 'Nowhere', lat: 999, lng: 0 },
+        [37.9, -119.2],
+        'Trailhead',
+      ],
+      distanceKm: 42.123,
+      shape: 'loop',
+    });
+    const route = readGateSection(draft, 'route');
+    t.equal(route.start, { name: 'Sierra', lat: 37.7, lng: -119.5 }, 'the start point keeps its coordinates');
+    t.equal(route.waypoints[0].name, 'Camp 1', 'a named waypoint survives');
+    t.equal(route.waypoints[1].name, 'Nowhere', 'a waypoint with impossible coordinates keeps only its name');
+    t.equal([route.waypoints[1].lat, route.waypoints[1].lng], [null, null], 'and states no position');
+    t.equal([route.waypoints[2].lat, route.waypoints[2].lng], [37.9, -119.2], 'a [lat, lng] pair is understood');
+    t.equal(route.waypoints[3].name, 'Trailhead', 'a bare name is a waypoint');
+    t.equal(route.distanceKm, 42.12, 'the distance is rounded');
+    t.equal(route.shape, 'loop', 'and the shape is kept');
+    t.equal(withGateSection({}, 'route', { waypoints: [] }).tripGate.sections.route, undefined,
+      'a route with no points states nothing');
+  });
+
+  await tester.group('the timeline section groups stops and camps by day', (t) => {
+    const draft = withGateSection({}, 'timeline', {
+      days: [
+        { date: '2026-12-05', items: [{ title: 'Trailhead', at: '08:00', kind: 'stop' }, { name: 'Camp A', kind: 'camp' }] },
+        { date: '2026-12-06', items: [{ title: '' }] },
+        { items: [] },
+      ],
+    });
+    const timeline = readGateSection(draft, 'timeline');
+    t.equal(timeline.days.length, 2, 'two days with something in them');
+    t.equal(timeline.days[0].items.map((i) => [i.title, i.at, i.kind]),
+      [['Trailhead', '08:00', 'stop'], ['Camp A', '', 'camp']], 'each item states title, time and kind');
+    t.equal(timeline.days[1].items.length, 0, 'a day whose items state no title keeps the day, not the row');
+  });
+
+  await tester.group('gateSnapshot states only the sections the trip has', (t) => {
+    const draft = withGateSection(withGateSection({}, 'plan', {
+      meals: [{ id: 'oats', name: 'Oat porridge', servings: 2, grams: 240 }],
+    }), 'route', { start: { name: 'Sierra' } });
+    const snap = gateSnapshot(draft);
+    t.equal(Object.keys(snap).sort(), ['plan', 'route'], 'the two stated sections appear, the rest do not');
+    t.equal(snap.plan.meals[0].name, 'Oat porridge', 'with their content');
+    t.equal(gateSnapshot({ origin: 'Sierra' }), {}, 'a trip with no gate states nothing at all');
+  });
+
+  await tester.group('an unknown section is refused', (t) => {
     const env = buildWindow({ td_shell_designer_draft: JSON.stringify({ origin: 'Sierra' }) });
-    t.equal(writeGateSection('gear', { rows: ['stove'] }, { window: env.win, persist: false }), null,
-      'a write to a reserved section is refused');
-    t.equal(env.win.localStorage.getItem('td_shell_designer_draft'), JSON.stringify({ origin: 'Sierra' }),
-      'and the draft is left untouched');
     t.equal(writeGateSection('nonsense', {}, { window: env.win, persist: false }), null,
-      'an unknown section is refused too');
+      'a write to an unknown section is refused');
+    t.equal(readGateSection({ tripGate: { sections: { nonsense: { x: 1 } } } }, 'nonsense'), null,
+      'and an unknown section never reads back');
   });
 
   await tester.group('a write merges into the stored draft', (t) => {

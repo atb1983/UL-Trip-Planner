@@ -101,12 +101,96 @@ globalThis.tdPatchDeployedDraft = function tdPatchDeployedDraft(fields, announce
       }
     } catch (_) { /* the picks stay where they were */ }
     window.localStorage.setItem(draftKey, JSON.stringify(draft));
+    tdPublishGateDraft(draft);
     if (typeof window.tdAnnounceDraftSaved === 'function') {
       window.tdAnnounceDraftSaved(announceDetail || { source: 'designer-draft-patch' });
     }
     return true;
   } catch (_) { return false; }
 };
+
+/**
+ * PUT THE TRIP'S ROUTE AND TIMELINE IN THE TRIP GATE.
+ *
+ * The designer is the owner of both: the route is its waypoint chain and the
+ * timeline is its itinerary schedule. Every other surface (the map, an export,
+ * an archived trip) reads them from the trip's own record instead of importing
+ * the designer's state — that is the difference between "the trip has a route"
+ * and "the page that happens to be open has one" (AGENTS.md §8, trip gate).
+ *
+ * Bounded and best-effort: no gate module, no draft, or a shape with nothing in
+ * it leaves the section unstated, and a reader falls back to its own derivation.
+ */
+function tdPublishGateDraft(draft) {
+  try {
+    var G = (typeof window !== 'undefined') ? window.TripGate : null;
+    if (!G || typeof G.writeGateSection !== 'function' || !draft || typeof draft !== 'object') return;
+    // ── route: waypoints (with coordinates where the draft has them) ──
+    var chain = null;
+    if (Array.isArray(draft.waypoints) && draft.waypoints.length) chain = draft.waypoints;
+    else if (Array.isArray(draft.stops) && draft.stops.length) chain = draft.stops;
+    else if (Array.isArray(draft.waypointNames) && draft.waypointNames.length) chain = draft.waypointNames;
+    var names = Array.isArray(draft.waypointNames) ? draft.waypointNames : [];
+    var routePoints = [];
+    if (chain) {
+      for (var i = 0; i < chain.length; i++) {
+        var p = chain[i];
+        if (p && typeof p === 'object') {
+          routePoints.push({ name: p.name || p.label || names[i] || '', lat: p.lat, lng: p.lng });
+        } else if (p) {
+          routePoints.push({ name: String(p), lat: null, lng: null });
+        }
+      }
+    }
+    var startName = String(draft.origin || (names.length ? names[0] : '') || '');
+    var endName = String(draft.destination || '');
+    var route = null;
+    if (routePoints.length || startName || endName) {
+      route = {
+        start: startName ? { name: startName } : null,
+        end: endName ? { name: endName } : null,
+        waypoints: routePoints,
+        distanceKm: (draft.distanceKm != null) ? draft.distanceKm : draft.distance,
+        shape: draft.roundTrip ? 'loop' : 'point-to-point',
+      };
+    }
+    if (route) G.writeGateSection('route', route);
+    // ── timeline: the itinerary schedule, grouped by day ──
+    var sched = draft.itinerarySchedule;
+    if (sched && typeof sched === 'object') {
+      var days = [];
+      if (Array.isArray(sched.days)) {
+        days = sched.days;
+      } else {
+        // The schedule's own entries carry a date; one day per date, in order.
+        var byDate = {};
+        var order = [];
+        var lists = [sched.stops, sched.overnightCamps];
+        for (var li = 0; li < lists.length; li++) {
+          var list = Array.isArray(lists[li]) ? lists[li] : [];
+          for (var si = 0; si < list.length; si++) {
+            var entry = list[si];
+            if (!entry || typeof entry !== 'object') continue;
+            var date = String(entry.date || entry.day || '');
+            if (!date) continue;
+            if (!byDate[date]) { byDate[date] = []; order.push(date); }
+            byDate[date].push({
+              title: entry.name || entry.label || entry.title || '',
+              at: entry.time || entry.at || '',
+              kind: lists[li] === sched.overnightCamps ? 'camp' : 'stop',
+            });
+          }
+        }
+        for (var oi = 0; oi < order.length; oi++) {
+          days.push({ date: order[oi], items: byDate[order[oi]] });
+        }
+      }
+      if (days.length) G.writeGateSection('timeline', { days: days });
+    }
+  } catch (_) { /* the gate is best-effort — never block a draft write */ }
+}
+
+globalThis.tdPublishGateDraft = tdPublishGateDraft;
 
 globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
   // Back to Dashboard — close inspector + flip mode.
@@ -807,6 +891,9 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // "undefined": the trip saved, no reader could find it, and the dialer
           // said "No draft — open Trip Designer" next to a success toast.
           window.localStorage.setItem(_tdDraftKey, JSON.stringify(draft));
+          // The trip's route + timeline belong to the TRIP, not to this page:
+          // publish them with the draft that just became the trip's record.
+          tdPublishGateDraft(draft);
           // A WRITE NOBODY CAN READ IS NOT A SAVE: read it back before claiming
           // the trip is deployed locally.
           _tdLocalSaveOk = window.localStorage.getItem(_tdDraftKey) !== null;
