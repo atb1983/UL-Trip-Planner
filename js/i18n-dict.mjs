@@ -9030,6 +9030,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // to the renderer's own English fallbacks.
     'print.journal.title': 'Trip Journal',
     'print.journal.sub': 'JOURNAL',
+    'print.journal.empty': 'No journal entries to export yet.',
     'print.journal.day': 'Day',
     'print.pack.journal': 'Journal',
     'print.pack.gear': 'Gear Pack',
@@ -22261,6 +22262,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // Encabezados del informe compuesto del viaje (ver nota EN arriba).
     'print.journal.title': 'Diario del viaje',
     'print.journal.sub': 'DIARIO',
+    'print.journal.empty': 'Aún no hay entradas del diario para exportar.',
     'print.journal.day': 'Día',
     'print.pack.journal': 'Diario',
     'print.pack.gear': 'Equipamiento',
