@@ -204,8 +204,16 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
   };
   let shown = null;
   const sandbox = {
-    window: { globalShowSharedModal: (opts) => { shown = opts; return null; } },
-    _scenarioBridge: () => ({ tripPlanResult: () => plan, readPlanAdjust: () => ({ water: 4.4 }) }),
+    window: {
+      globalShowSharedModal: (opts) => { shown = opts; return null; },
+      // The app's canonical end (next sunrise / stated return).
+      tdTripEndDate: () => new Date('2026-12-07T13:00:00.000Z'),
+    },
+    _scenarioBridge: () => ({
+      tripPlanResult: () => plan,
+      readPlanAdjust: () => ({ water: 4.4 }),
+      draftWindowHours: () => 42.5,
+    }),
     _draft: () => draft,
     _hasTrip: () => true,
     _adjustBucket: () => 'id:trip-1::c2026-12-05T17:20:53.116Z',
@@ -235,6 +243,12 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
   ok(cell('Adjustment bucket') === 'id:trip-1::c2026-12-05T17:20:53.116Z',
     'the bucket is the per-trip one (the line a developer is here for)');
   ok(cell('Trip id') === 'trip-1 · 2026-12-05T17:20:53.116Z', 'the id and its createdAt are stated');
+  // THE WINDOW the plan was priced over: start → the app's canonical end, and
+  // the engine's own hour count — not a second reading of the date fields.
+  ok(cell('Dates') === '2026-12-05 18:30 · 1 d',
+    'the dates read as a date and time, not an ISO string (got ' + JSON.stringify(cell('Dates')) + ')');
+  ok(cell('Trip window') === '2026-12-05 18:30 → 2026-12-07 13:00 · 42.5 h',
+    'the window states start, canonical end and hours (got ' + JSON.stringify(cell('Trip window')) + ')');
 
   // A draft with no labels still says something honest (the raw value).
   const bare = Object.assign({}, draft, { originName: '', destinationName: '' });
@@ -245,6 +259,26 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
   vm.runInContext(fnSource('_basisPlanSource') + '\n' + fnSource('_openBasisDialog') + '\n_openBasisDialog();', sandbox2);
   ok(((shown && shown.bodyHtml) || '').indexOf('40.42,-3.69 → 40.98,-3.93') !== -1,
     'with no labels the raw values still identify the trip');
+
+  // NO STATED END, no invented one: the row says the start and stops.
+  shown = null;
+  const sandbox3 = {
+    window: { globalShowSharedModal: (opts) => { shown = opts; return null; } },
+    _scenarioBridge: () => ({ tripPlanResult: () => plan, readPlanAdjust: () => ({}), draftWindowHours: () => 0 }),
+    _draft: () => Object.assign({}, draft, { endDate: '', endTime: '' }),
+    _hasTrip: () => true,
+    _adjustBucket: () => 'id:trip-1',
+    _t: (key, fallback) => fallback || key,
+    _esc: (v) => String(v == null ? '' : v),
+  };
+  sandbox3.globalThis = sandbox3;
+  vm.createContext(sandbox3);
+  vm.runInContext(fnSource('_basisPlanSource') + '\n' + fnSource('_openBasisDialog') + '\n_openBasisDialog();', sandbox3);
+  const openBody = (shown && shown.bodyHtml) || '';
+  ok(openBody.indexOf('2026-12-05 18:30 →') === -1 && openBody.indexOf('· 0 h') === -1,
+    'an hour count of 0 is not printed as a window');
+  ok(openBody.indexOf('2026-12-05 18:30</dd>') !== -1 || openBody.indexOf('2026-12-05 18:30') !== -1,
+    'and the start still identifies the trip');
 }
 
 console.log('\n────────────────────────────────────────');

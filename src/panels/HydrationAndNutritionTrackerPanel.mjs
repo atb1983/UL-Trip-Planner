@@ -4911,11 +4911,54 @@
       row('panel.hydrationNutrition.devBasisTrip', 'Trip',
         (tripName ? tripName + ' · ' : '') + from + (from && to ? ' → ' : '') + to);
     }
+    /** `2026-12-05 18:30` from the draft's two fields, or a Date. */
+    var asDateTime = function (dateVal, timeVal) {
+      var day = '';
+      var time = '';
+      if (dateVal && typeof dateVal.getTime === 'function') {
+        var iso = new Date(dateVal.getTime()).toISOString();
+        day = iso.slice(0, 10);
+        time = iso.slice(11, 16);
+      } else {
+        var s = String(dateVal == null ? '' : dateVal).trim();
+        if (s) {
+          var parts = s.split('T');
+          day = parts[0];
+          time = String(parts[1] || '').slice(0, 5);
+        }
+        var stated = String(timeVal == null ? '' : timeVal).trim();
+        if (stated) time = stated;
+      }
+      if (!day) return '';
+      return day + (time ? ' ' + time : '');
+    };
     var days = Number(plan && plan.tripDays) || Number(scen && scen.duration) || 0;
-    var dates = String(draft.startDate || '').trim();
+    var dates = asDateTime(draft.startDate, draft.startTime);
     if (dates || days) {
       row('panel.hydrationNutrition.devBasisDates', 'Dates',
         [dates, days ? days + ' d' : ''].filter(Boolean).join(' · '));
+    }
+    // THE TRIP WINDOW: start → end and how many hours that spans. The END is
+    // the app's canonical one (`tdTripEndDate` — next sunrise for an overnight,
+    // the stated return for a round trip), and the length is the engine's own
+    // `draftWindowHours`, so this row states the window the plan was priced
+    // over rather than a second reading of the two date fields (0 h = the draft
+    // states no end, and the row says only the start).
+    var winHours = 0;
+    try {
+      if (typeof calc.draftWindowHours === 'function') winHours = Number(calc.draftWindowHours(draft)) || 0;
+    } catch (_) { winHours = 0; }
+    var endLabel = asDateTime(draft.endDate, draft.endTime);
+    try {
+      if (typeof window.tdTripEndDate === 'function') {
+        var canonEnd = window.tdTripEndDate(draft);
+        if (canonEnd && typeof canonEnd.getTime === 'function' && canonEnd.getTime() > 0) endLabel = asDateTime(canonEnd, '');
+      }
+    } catch (_) { /* the stated end stands */ }
+    var windowBits = [dates, endLabel].filter(Boolean).join(' → ');
+    if (windowBits) {
+      row('panel.hydrationNutrition.devBasisWindow', 'Trip window',
+        windowBits + (winHours > 0 ? ' · ' + (Math.round(winHours * 10) / 10) + ' h' : ''));
     }
     var peopleN = (plan && plan.people && plan.people.length) ? plan.people.length : 0;
     if (peopleN) row('panel.hydrationNutrition.devBasisParty', 'People', String(peopleN));
