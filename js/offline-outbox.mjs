@@ -77,6 +77,46 @@
   var IDB_VERSION = 1;
   var LS_KEY = 'td_outbox'; // via TripDialedStorage (namespaced + versioned)
 
+  // ── Retry budget ─────────────────────────────────────────────────────
+  // A replay that fails is retried, but a replay that CANNOT succeed must not
+  // be retried forever: every online transition and every cold boot used to
+  // replay a permanently-invalid item, register another Background Sync, and
+  // count another attempt — burning battery and data and, worse, filling the
+  // queue with items that will never drain. Bounded retries with a growing gap
+  // (`nextAttemptAt`) and a terminal `blocked` status keep the user's work
+  // visible without pretending it is still in flight; `retryBlocked()` is the
+  // person's way back in.
+  var MAX_ATTEMPTS = 8;
+  // Offsets are the gap AFTER the Nth failed attempt. The last entry is reused,
+  // so a flaky link settles at one try an hour instead of one per event.
+  var BACKOFF_MS = [0, 5000, 15000, 60000, 180000, 600000, 1800000, 3600000];
+
+  function _now() { return Date.now(); }
+
+  /** An error that a retry cannot fix (the server refused the payload). */
+  function _isPermanentError(err) {
+    if (!err) return false;
+    var status = Number(err.status || err.statusCode || 0);
+    if (status === 400 || status === 422) return true;
+    var code = String(err.code || '');
+    return code === 'VALIDATION_ERROR' || code === 'SCHEMA_ERROR' || code === 'BAD_REQUEST';
+  }
+
+  /** An error a SIGNED-OUT replay hits — the person can fix it, a timer cannot. */
+  function _isAuthError(err) {
+    var status = Number((err && (err.status || err.statusCode)) || 0);
+    return status === 401 || status === 403;
+  }
+
+  function _emit(eventType, data) {
+    try {
+      if (typeof window !== 'undefined' && window.PluginEventBus &&
+          typeof window.PluginEventBus.emit === 'function') {
+        window.PluginEventBus.emit('offline-outbox', eventType, data);
+      }
+    } catch (_) { /* a listener is a nicety, not the contract */ }
+  }
+
   var _idb = null;          // cached IDBDatabase
   var _idbFailed = false;   // IDB unavailable → stick to localStorage
   var _flushPromise = null;
@@ -278,7 +318,11 @@
       return _getAll().then(function (items) {
         var existing = null;
         for (var i = 0; i < items.length; i++) {
-          if (items[i].kind === kind && items[i].idempotencyKey === idem && items[i].status === 'pending') {
+          // A BLOCKED item is still this key's item: the user's newer payload
+          // replaces it (and gets a fresh retry budget) instead of joining it
+          // with a second copy of the same write.
+          if (items[i].kind === kind && items[i].idempotencyKey === idem
+              && (items[i].status === 'pending' || items[i].status === 'blocked')) {
             existing = items[i];
             break;
           }
@@ -289,7 +333,11 @@
           payload: payload,
           idempotencyKey: idem,
           createdAt: existing ? existing.createdAt : Date.now(),
+          // A NEW payload deserves a NEW budget: the previous attempts belonged
+          // to a version of this write the user has since replaced.
           attempts: 0,
+          nextAttemptAt: 0,
+          blockedReason: null,
           status: 'pending',
           error: null
         };
@@ -326,17 +374,83 @@
     /** Remove a completed item. @returns {Promise} */
     markDone: function (id) { return _delete(id); },
 
-    /** Keep a failed item pending for a later retry. @returns {Promise} */
-    markFailed: function (id, error) {
+    /**
+     * Record a failed replay. The item stays `pending` (and visible) with a
+     * growing gap before its next try; once the budget is spent — or the server
+     * has refused the payload outright — it becomes `blocked`, which is kept
+     * but never replayed again without `retryBlocked()`.
+     *
+     * @param {string} id
+     * @param {Error} error
+     * @param {number} [now] - timestamp override (tests)
+     * @returns {Promise} resolves with the stored item (or undefined)
+     */
+    markFailed: function (id, error, now) {
       return _getAll().then(function (items) {
         var it = null;
         for (var i = 0; i < items.length; i++) {
           if (items[i].id === id) { it = items[i]; break; }
         }
-        if (!it) return;
+        if (!it) return undefined;
         it.attempts = (it.attempts || 0) + 1;
         it.error = error && error.message ? error.message : String(error);
-        return _put(it);
+        var permanent = _isPermanentError(error);
+        var exhausted = it.attempts >= MAX_ATTEMPTS;
+        if (permanent || exhausted) {
+          it.status = 'blocked';
+          it.blockedReason = permanent ? 'refused' : (_isAuthError(error) ? 'auth' : 'exhausted');
+          it.nextAttemptAt = 0;
+          _emit('blocked', {
+            id: it.id,
+            kind: it.kind,
+            idempotencyKey: it.idempotencyKey,
+            reason: it.blockedReason,
+            attempts: it.attempts,
+            error: it.error
+          });
+        } else {
+          var gap = BACKOFF_MS[Math.min(it.attempts, BACKOFF_MS.length - 1)] || 0;
+          it.nextAttemptAt = (typeof now === 'number' ? now : _now()) + gap;
+        }
+        return _put(it).then(function () { return it; });
+      });
+    },
+
+    /** @returns {Promise<Array>} items that stopped retrying, awaiting a person. */
+    blocked: function () {
+      return _getAll().then(function (items) {
+        return items
+          .filter(function (it) { return it.status === 'blocked'; })
+          .sort(function (a, b) { return a.createdAt - b.createdAt; });
+      });
+    },
+
+    /**
+     * Put blocked items back in the queue with a fresh budget. Called by a
+     * surface's "retry" action, and after a replay succeeds (the link and the
+     * session are evidently healthy again) — never automatically for an item
+     * the server REFUSED, because that payload will be refused again.
+     *
+     * @param {Object} [opts] - { includeRefused: boolean, now: number }
+     * @returns {Promise<number>} how many items were reopened
+     */
+    retryBlocked: function (opts) {
+      var o = opts || {};
+      return _getAll().then(function (items) {
+        var reopened = 0;
+        var writes = [];
+        for (var i = 0; i < items.length; i++) {
+          var it = items[i];
+          if (!it || it.status !== 'blocked') continue;
+          if (it.blockedReason === 'refused' && !o.includeRefused) continue;
+          it.status = 'pending';
+          it.attempts = 0;
+          it.nextAttemptAt = 0;
+          it.blockedReason = null;
+          writes.push(_put(it));
+          reopened++;
+        }
+        return Promise.all(writes).then(function () { return reopened; });
       });
     },
 
@@ -357,7 +471,13 @@
           typeof window.API.rpc !== 'function') {
         return Promise.resolve({ replayed: 0, failed: 0 });
       }
-      _flushPromise = this.pending().then(function (items) {
+      _flushPromise = this.pending().then(function (all) {
+        // A BACKOFF IS NOT A FAILURE: an item waiting out its gap is skipped
+        // silently, so one flaky write cannot hold the queue (or re-count an
+        // attempt on every boot) while a newer write sits behind it.
+        var at = _now();
+        var items = all.filter(function (it) { return !it.nextAttemptAt || it.nextAttemptAt <= at; });
+        var deferred = all.length - items.length;
         var replayed = 0;
         var failed = 0;
         function next(i) {
@@ -378,13 +498,19 @@
             })
             .catch(function (err) {
               failed++;
-              _requestSync(); // retry via Background Sync even with the tab closed
-              return OfflineOutbox.markFailed(item.id, err);
+              return OfflineOutbox.markFailed(item.id, err).then(function (stored) {
+                // A BLOCKED item is not a retry: asking the browser to wake the
+                // tab for it is a wake-up that can never succeed.
+                if (!stored || stored.status !== 'blocked') {
+                  _requestSync(); // retry via Background Sync even with the tab closed
+                }
+                return stored;
+              });
             })
             .then(function () { return next(i + 1); });
         }
         return next(0).then(function () {
-          return { replayed: replayed, failed: failed };
+          return { replayed: replayed, failed: failed, deferred: deferred };
         });
       }).then(function (result) {
         _flushPromise = null;
@@ -403,6 +529,16 @@
             }
           }
         } catch (_) { /* best-effort */ }
+        // THE LINK WORKS AGAIN: an item blocked by a network or session gap is
+        // worth one more try. A payload the server REFUSED is not reopened — it
+        // would be refused again, and that is what `blockedReason` records.
+        if (result.replayed > 0 && result.failed === 0) {
+          try {
+            OfflineOutbox.retryBlocked().then(function (reopened) {
+              if (reopened > 0) _requestSync();
+            }, function () { /* stays blocked */ });
+          } catch (_) { /* best-effort */ }
+        }
         return result;
       }, function (err) {
         _flushPromise = null;
@@ -457,6 +593,18 @@
     } catch (_) { /* best-effort */ }
     try {
       setTimeout(function () {
+        // A COLD BOOT WITH NO LINK IS NOT A RETRY. Flushing here while the
+        // monitor already says offline spent one of the item's eight attempts
+        // on a call that could only fail — and on a flaky link that is how a
+        // queued trip save reached its budget without ever meeting a server.
+        // The `online` transition above is the trigger for that case.
+        try {
+          if (typeof window !== 'undefined' && window.ConnectionMonitor &&
+              typeof window.ConnectionMonitor.getSnapshot === 'function') {
+            var snap = window.ConnectionMonitor.getSnapshot();
+            if (snap && snap.status === 'offline') return;
+          }
+        } catch (_) { /* no monitor — flush as before */ }
         try { OfflineOutbox.flush().catch(function () {}); } catch (_) {}
       }, 600);
     } catch (_) { /* best-effort */ }

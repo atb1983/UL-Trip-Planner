@@ -2919,9 +2919,20 @@ function globalMountFooter(container) {
         // that enqueued it may never mount again, and its tombstone aged out
         // silently. Counting both here is what makes "we gave up on this"
         // something the user can see.
+        // BOTH outbox states count: `pending` items that have failed a replay,
+        // and `blocked` items that stopped retrying (the budget is spent, or the
+        // server refused the payload). Reading only `pending` made a blocked trip
+        // save disappear from this row while it was still unsent — the exact
+        // silent loss the row exists to prevent.
         const outboxFailed = (window.OfflineOutbox && typeof window.OfflineOutbox.pending === 'function')
-          ? window.OfflineOutbox.pending().then(function (items) {
-            return (items || []).filter(function (item) { return item && item.attempts > 0; }).length;
+          ? Promise.all([
+            window.OfflineOutbox.pending().catch(function () { return []; }),
+            (typeof window.OfflineOutbox.blocked === 'function')
+              ? window.OfflineOutbox.blocked().catch(function () { return []; })
+              : Promise.resolve([]),
+          ]).then(function (lists) {
+            const items = (lists[0] || []).concat(lists[1] || []);
+            return items.filter(function (item) { return item && (item.status === 'blocked' || item.attempts > 0); }).length;
           }).catch(function () { return 0; })
           : Promise.resolve(0);
         outboxFailed.then(function (outboxCount) {
