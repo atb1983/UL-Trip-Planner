@@ -692,6 +692,35 @@ async function runTests() {
       'bytes report the UTF-16 localStorage footprint');
   });
 
+  // 16b. A read hands out a COPY of the stored value. The parsed store is kept
+  //     in memory (`_readStore` re-parses only when the raw string changes), so
+  //     the object a caller receives must not be the one inside the cache: a
+  //     stamped `_fetchedAt` or a stray edit would otherwise live in the store
+  //     and be written to disk by the next put().
+  await tester.group('AppCache — reads hand out a copy, not the stored object', (t) => {
+    const ls = makeMockLocalStorage();
+    const Cache = loadAppCacheInSandbox(ls);
+
+    Cache.put('getCurrentWeather', { lat: 1, lon: 2 }, { temp: 21 });
+    const first = Cache.get('getCurrentWeather', { lat: 1, lon: 2 });
+    first._fetchedAt = 1234;
+    first.temp = 99;
+
+    const second = Cache.get('getCurrentWeather', { lat: 1, lon: 2 });
+    t.assert(second !== first, 'each read is its own object');
+    t.assert(second.temp === 21, 'a caller’s edit does not reach the cache');
+    t.assert(second._fetchedAt === undefined, 'nor does a stamp it adds');
+
+    const peeked = Cache.peek('getCurrentWeather', { lat: 1, lon: 2 });
+    peeked.data.temp = 5;
+    t.assert(Cache.get('getCurrentWeather', { lat: 1, lon: 2 }).temp === 21, 'peek hands out a copy too');
+
+    // An array payload is copied as well (a `.push` must not grow the cache).
+    Cache.put('m', {}, ['a', 'b']);
+    Cache.get('m', {}).push('c');
+    t.assert(Cache.get('m', {}).length === 2, 'an array payload is copied, not shared');
+  });
+
   // 17. File-level parse guard — catches orphan-`}` / invalid syntax
   //     regressions that would blank the page with no console signature.
   await tester.group('AppCache — app-cache.mjs parses cleanly', (t) => {
