@@ -551,7 +551,11 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // planner's own write put a meal on the list. Asking the scenario directly
     // makes the pack's answer the engine's — the same one the panel states.
     try {
-      var scenRows = deriveHydrationRows(calculateScenario(readTripDraftScenario()), _tGp) || [];
+      // The stepped amounts ride on this path too (`applyPlanAdjust`, the same
+      // pair `_gpHydResult` applies): a fallback that answered the engine's bare
+      // requirement would state a Water Carry the card beside it does not.
+      var scenPlan = applyPlanAdjust(calculateScenario(readTripDraftScenario()), readPlanAdjust());
+      var scenRows = deriveHydrationRows(scenPlan, _tGp) || [];
       if (scenRows.length) return _gpMergePlannerRows(scenRows);
     } catch (_) { /* no engine → no rows, exactly as before */ }
     // …AND THE CARD CAN STATE A ROW THE ENGINE DID NOT DERIVE AT ALL (see
