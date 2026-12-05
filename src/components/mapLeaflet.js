@@ -903,8 +903,13 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
      * `tipTooltip` overrides the tooltip options (e.g. { permanent: false } for
      * a tap/hover-only label). The default stays pinned, so a caller that wants
      * a tap/hover label must opt in with { permanent: false }.
+     * `markerOpts.draggable` lets the point be dragged (user request: "allow me
+     * to drag positions"). It is OPT-IN because only the surface that owns the
+     * record behind the pin may move it — a saved-route preview or a read-only
+     * viewer must not offer a drag that cannot be saved. The caller wires
+     * `dragend` itself: this module does not know what the point means.
      */
-    function makeWaypointMarker(L, lat, lon, num, color, icon, tip, tipTooltip) {
+    function makeWaypointMarker(L, lat, lon, num, color, icon, tip, tipTooltip, markerOpts) {
       // When an icon (emoji point-type) is provided, render it in place of the
       // numbered badge while keeping the colored chip look. The tooltip shows
       // the order number (plus an optional type label) for traceability.
@@ -916,7 +921,10 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
           html: html,
           className: 'mp-wp-map-marker mp-wp-map-marker-icon',
           iconSize: [24, 24], iconAnchor: [12, 12]
-        })
+        }),
+        // Leaflet only builds a `dragging` handler when the marker is created
+        // with the option, so it has to be decided here, not later.
+        draggable: !!(markerOpts && markerOpts.draggable)
       });
       marker._wpColor = color || '#3b82f6';
       // Tooltip only when it ADDS info beyond the badge: the badge already
