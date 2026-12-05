@@ -1805,7 +1805,6 @@
     if (b.recommendedStartMs) add(_t('widget.tripRoute.planRecStart', 'Recommended start'), _fmtMoment(b.recommendedStartMs));
     add(_t('widget.tripRoute.planDuration', 'Duration'), b.durationLabel);
     add(_t('widget.tripRoute.planPace', 'Pace'), b.paceLabel);
-    add(_t('widget.tripRoute.planNext', 'Next'), b.nextLabel);
     return out;
   }
 
