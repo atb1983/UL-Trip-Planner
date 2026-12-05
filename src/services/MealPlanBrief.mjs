@@ -238,14 +238,31 @@ export function mealPlanRows(draft, opts) {
     }
     return false;
   };
-  if (!_hasPick(picked)
-      && typeof M.hasSurfaceTrip === 'function' && typeof M.mealTripKey === 'function') {
-    var tripKey = '';
-    try { tripKey = M.hasSurfaceTrip(d) ? (M.mealTripKey(d) || '') : ''; } catch (_) { tripKey = ''; }
-    if (tripKey && tripKey !== key && tripKey !== simKey) {
-      var tripPicked = null;
-      try { tripPicked = M.getSelection(tripKey) || {}; } catch (_) { tripPicked = null; }
-      if (tripPicked && _hasPick(tripPicked)) { picked = tripPicked; key = tripKey; }
+  if (!_hasPick(picked)) {
+    // The panel and the pack can name DIFFERENT keys for one trip: a plan the
+    // panel filed under the trip-less bucket was asked for under the draft's
+    // fingerprint, and vice versa. Both are the same trip's plan — only the key
+    // drifted — so an empty answer is retried on every bucket this trip can
+    // legitimately own. ONE of them answers; the simulator's bucket is never one
+    // of them unless the caller paints the sandbox itself, which the guard above
+    // already enforced.
+    var altKeys = [];
+    var _pushKey = function (k) {
+      k = String(k || '');
+      if (!k || k === key || k === simKey) return;
+      if (altKeys.indexOf(k) !== -1) return;
+      altKeys.push(k);
+    };
+    try { if (typeof M.mealTripKey === 'function') _pushKey(M.mealTripKey(d)); } catch (_) { /* no trip identity */ }
+    try { if (typeof M.surfaceTripKey === 'function') _pushKey(M.surfaceTripKey(d)); } catch (_) { /* no surface answer */ }
+    // The trip-less bucket is the one a created trip ADOPTS from, and the panel
+    // writes it whenever its own draft carries no created-trip marker — asking it
+    // is what makes the pack state the plan the reader can see on the card.
+    _pushKey('draft:current');
+    for (var _ai = 0; _ai < altKeys.length; _ai++) {
+      var altPick = null;
+      try { altPick = M.getSelection(altKeys[_ai]) || {}; } catch (_) { altPick = null; }
+      if (altPick && _hasPick(altPick)) { picked = altPick; key = altKeys[_ai]; break; }
     }
   }
   var lib = [];

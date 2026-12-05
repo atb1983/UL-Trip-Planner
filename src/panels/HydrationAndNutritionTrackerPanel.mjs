@@ -7635,6 +7635,62 @@
    * sync auto and I change the amount of water … I shouldn't need to manually
    * click on add to pack").
    */
+  /**
+   * THE TRIP'S PICKS, AS CHECKLIST ROWS.
+   *
+   * The band in the gear checklist is a MIRROR of the "On this trip" card, so the
+   * card's own writer hands it its rows — the same way the hydration rows travel
+   * (user instruction 2026-12-05: meals and water "should always autosync with
+   * whatever the hydration and nutrition ON THIS TRIP has"). Deriving them only
+   * inside the pack meant the pack had to guess which meal bucket this card was
+   * writing; here the key is the card's own, so the rows cannot miss.
+   *
+   * `universe` is every meal the library knows, which is what lets the pack's
+   * writer tell "a pick that left the plan" (remove it) from "the reader's own
+   * gear that happens to be named like a meal" (never touch it).
+   */
+  function _planMealPackRows() {
+    var M = _meals();
+    if (!M || typeof M.listLibrary !== 'function') return null;
+    var picked = _chosenNow();
+    var lib = [];
+    try { lib = M.listLibrary() || []; } catch (_) { return null; }
+    var rows = [];
+    var universe = [];
+    for (var i = 0; i < lib.length; i++) {
+      var meal = lib[i];
+      if (!meal || !meal.id) continue;
+      var name = _mealDisplayName(meal);
+      if (!name) continue;
+      universe.push(name);
+      var servings = Math.max(0, Math.round(Number(picked[meal.id]) || 0));
+      if (servings <= 0) continue;
+      var grams = Math.round((Number(meal.grams) || 0) * servings);
+      if (!(grams > 0)) continue;
+      rows.push({
+        name: name,
+        grams: grams,
+        category: 'Cook & Hydration',
+        sub: 'Food',
+        servings: servings,
+        icon: String(meal.icon || ''),
+      });
+    }
+    return { rows: rows, universe: universe };
+  }
+
+  /** Hand the picks to the pack's own writer when this surface is a TRIP's. */
+  function _syncPlanMealsToPack() {
+    if (!_hasTrip()) return;
+    try {
+      var bridge = _packBridge();
+      if (!bridge || typeof bridge.syncPlanMeals !== 'function') return;
+      var payload = _planMealPackRows();
+      if (!payload) return;
+      bridge.syncPlanMeals(payload);
+    } catch (_) { /* the pack owns the write */ }
+  }
+
   function _syncDerivedRowsToPack(sourceRows) {
     // A SIMULATOR'S ROWS NEVER LEAVE THE SIMULATOR (user instruction 2026-11-30:
     // "those dashboard hydration live simulator values … never!!! should be
@@ -7652,6 +7708,10 @@
     // writing (`stepped` reads the SANDBOX adjust bucket on this surface), so no
     // press was involved.
     if (!_hasTrip()) return;
+    // The MEALS first: they are the picks the reader just made, and they travel
+    // through the same writer even when no hydration row is outstanding (the
+    // early return below is about the water, not about the food).
+    _syncPlanMealsToPack();
     // THE BRIDGE IS THE TEST, not `_packAvailable()`. That predicate answers
     // "does this panel DRAW the pack strip" — and it answers false on the
     // dashboard, where the gear checklist is a WIDGET beside the card rather
@@ -12861,6 +12921,10 @@ function _packOpenHtml() {
     // picks. Our OWN writes announce too, so `writing` suppresses the echo.
     var onMealsChanged = function () {
       if (writing) return;
+      // A pick added, a serving stepped or a meal removed is a ROW of the gear
+      // checklist: hand it over before the repaint, so the two surfaces never
+      // state different plans (user instruction 2026-12-05).
+      _syncPlanMealsToPack();
       scheduleRefresh();
     };
     var onGearChanged = function () { scheduleRefresh(); };

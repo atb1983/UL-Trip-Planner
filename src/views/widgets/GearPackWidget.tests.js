@@ -24500,6 +24500,65 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and that pick is a row of it (got no meal row)');
   });
 
+  await tester.group('the planner\u2019s picks land in the band, and leave it when they leave the plan', (t) => {
+    // Report 2026-12-05 ("meals and water should always autosync with whatever
+    // the Hydration & Nutrition ON THIS TRIP has"): the band mirrored the water
+    // and never the food. The card now hands its rows to the pack's own writer,
+    // so the checklist receives them the same way it receives Water Carry.
+    const sb = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({}),
+      'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', destination: 'Whitney' }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const bridge = sb.sandbox.window.gearPackChecklistProgress;
+    t.assert(typeof bridge.syncPlanMeals === 'function',
+      'the pack publishes the writer the planner card calls');
+
+    bridge.syncPlanMeals({
+      rows: [
+        { name: 'Oat porridge', grams: 240, category: 'Cook & Hydration', sub: 'Food', servings: 2 },
+        { name: 'Date & nut bites', grams: 300, category: 'Cook & Hydration', sub: 'Food', servings: 3 },
+      ],
+      universe: ['Oat porridge', 'Date & nut bites', 'Muesli, cold-soak'],
+    });
+    const stored = JSON.parse(sb.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}');
+    const names = Object.keys(stored);
+    t.assert(names.some((n) => n.indexOf('Oat porridge') === 0),
+      'a pick becomes a checklist row (rows ' + JSON.stringify(names) + ')');
+    t.assert(names.some((n) => n.indexOf('Date & nut bites') === 0),
+      'and the second pick too');
+
+    // …and it LEAVES: the same writer is told the plan no longer picks it.
+    bridge.syncPlanMeals({
+      rows: [{ name: 'Oat porridge', grams: 240, category: 'Cook & Hydration', sub: 'Food', servings: 2 }],
+      universe: ['Oat porridge', 'Date & nut bites', 'Muesli, cold-soak'],
+    });
+    const after = Object.keys(JSON.parse(sb.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}'));
+    t.assert(!after.some((n) => n.indexOf('Date & nut bites') === 0),
+      'an unpicked meal is removed from the list (rows ' + JSON.stringify(after) + ')');
+    t.assert(after.some((n) => n.indexOf('Oat porridge') === 0),
+      'while the pick still on the plan stays put');
+
+    // A name the plan never stated is NOT in the universe, so the reader's own
+    // gear is never the sync's to delete.
+    const own = buildSandbox({ storage: {
+      'td_gear_pack_strategy': 'recommended',
+      'td_gear_checklist': JSON.stringify({ 'My own oat bar': { weight: 60, category: 'Cook & Hydration', sub: 'Food' } }),
+    } });
+    vm.runInContext(stripEsm(mjsSrc), own.sandbox);
+    const ownSlot = buildMockSlot();
+    own.sandbox.window.mountGearPackWidget(ownSlot);
+    own.sandbox.window.gearPackChecklistProgress.syncPlanMeals({
+      rows: [], universe: ['Oat porridge', 'Date & nut bites'],
+    });
+    const kept = Object.keys(JSON.parse(own.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}'));
+    t.assert(kept.indexOf('My own oat bar') !== -1,
+      'gear that merely shares a meal\u2019s neighbourhood is never removed (rows ' + JSON.stringify(kept) + ')');
+  });
+
   return tester.report();
 }
 

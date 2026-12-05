@@ -127,13 +127,29 @@ globalThis.window = {
     ['Oat porridge', 'Trail bar'],
     'a created trip\u2019s own picks answer even when the surface asked the sandbox bucket');
 
-  // …and a draft with NO created-trip identity still gets nothing: the fallback
-  // cannot invent a trip key, so an ordinary dashboard stays a dashboard.
-  window.MealLibrary.hasSurfaceTrip = () => false;
+  // …and THE KEYS CAN DRIFT THE OTHER WAY, which is the shape actually reported:
+  // the panel files the picks under the trip-less bucket while the pack asks for
+  // the draft's fingerprint (or vice versa). Both name the same trip's plan, so
+  // the empty answer is retried on the trip's other buckets.
+  window.MealLibrary = {
+    DASHBOARD_TRIP_KEY: 'sim:current',
+    surfaceTripKey() { return 'fp:Sierra|Whitney|2026-12-05'; },
+    mealTripKey() { return 'fp:Sierra|Whitney|2026-12-05'; },
+    hasSurfaceTrip() { return false; },
+    getSelection(key) { return key === 'draft:current' ? { oats: 2 } : {}; },
+    listLibrary() { return library; },
+  };
   assert.deepStrictEqual(
-    mealPlanRows({ origin: 'Sierra', destination: 'Whitney' }, { trip: false, sandbox: true }),
+    mealPlanRows({ origin: 'Sierra', destination: 'Whitney' }, { trip: true }).map((r) => r.name),
+    ['Oat porridge'],
+    'a plan filed under the trip-less bucket is still this trip\u2019s plan');
+
+  // …and the simulator's bucket is STILL never one of those retries.
+  window.MealLibrary.getSelection = (key) => (key === 'sim:current' ? { oats: 9 } : {});
+  assert.deepStrictEqual(
+    mealPlanRows({ origin: 'Sierra', destination: 'Whitney' }, { trip: true }),
     [],
-    'no created trip → no fallback, the sandbox bucket stays the only answer');
+    'the retry never reaches into the simulator\u2019s picks');
 
   console.log('MealPlanBrief meal rows: all assertions passed');
 })().catch((err) => {
