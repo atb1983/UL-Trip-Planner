@@ -238,7 +238,23 @@ check('an answered plugin keeps its keys; a silent one is cleared here', () => {
   }
 });
 
-console.log('\n5. An edit is not a create');
+console.log('\n5. The deploy writes a trip identity the buckets can file under');
+
+check('CREATE writes a tripId, and an EDIT carries it (with createdAt)', () => {
+  // Without an id, `mealTripKey` falls back to origin|destination|startDate —
+  // the same string for any two trips from the same place on the same day, so a
+  // brand-new trip opened with the previous one's meals (user report 2026-12-05).
+  const writesTripId = /tripId:\s*_tdTripId|tripId: _tdTripId/.test(wiringSrc) || /_tdTripId/.test(wiringSrc);
+  if (!writesTripId) throw new Error('the deploy no longer mints a tripId');
+  if (!/tdEditModeActive && _tdPrevCreated && typeof _tdPrevCreated\.tripId === 'string'/.test(wiringSrc)) {
+    throw new Error('an edit no longer carries the tripId — the edited trip would be a stranger to its own meals');
+  }
+  if (!/createdAt:\s*\(tdEditModeActive && _tdPrevCreated/.test(wiringSrc)) {
+    throw new Error('an edit re-stamps createdAt, which is the trip identity the gate reads');
+  }
+});
+
+console.log('\n6. An edit is not a create');
 
 check('an edit leaves every key alone', () => {
   const removed = [];

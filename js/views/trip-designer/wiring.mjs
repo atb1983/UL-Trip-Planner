@@ -473,6 +473,36 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
             }
           }
         } catch (_) { /* best-effort — deploy proceeds with what state has */ }
+        // ── THE TRIP'S OWN ID ────────────────────────────────────────────────
+        // Until this existed, a created trip had no identity of its own: the
+        // meal buckets are filed under `mealTripKey`, which falls back to
+        // `fp:origin|destination|startDate` — the SAME string for any two trips
+        // started from the same place on the same day (user report 2026-12-05:
+        // a brand-new trip opened with another trip's meals). `mealTripKey`
+        // already prefers `tripId`; nothing was writing one.
+        //
+        // It is minted on CREATE and carried across an EDIT, because an edit is
+        // the same trip (the same rule as `createdAt` below: an edit re-stamps
+        // nothing it does not own). A draft that already has one keeps it.
+        var _tdTripId = '';
+        var _tdPrevCreated = null;
+        try {
+          if (typeof window.tdReadCreatedDraft === 'function') _tdPrevCreated = window.tdReadCreatedDraft();
+        } catch (_) { _tdPrevCreated = null; }
+        if (tdEditModeActive && _tdPrevCreated && typeof _tdPrevCreated.tripId === 'string') {
+          _tdTripId = _tdPrevCreated.tripId;
+        }
+        if (!_tdTripId && state.tripId) _tdTripId = String(state.tripId);
+        if (!_tdTripId) {
+          try {
+            _tdTripId = (window.crypto && typeof window.crypto.randomUUID === 'function')
+              ? window.crypto.randomUUID()
+              : ('trip-' + Date.now().toString(36) + '-'
+                + Math.random().toString(36).slice(2, 10));
+          } catch (_) {
+            _tdTripId = 'trip-' + Date.now().toString(36);
+          }
+        }
         var draft = {
           // ── The created-trip marker — the ONE stamp, at the ONE writer ────
           // `created: true` is what makes this blob a TRIP: every reader that
@@ -483,7 +513,18 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // create — see the marker contract in draft.mjs for the full
           // field/writer/reader table.
           created: true,
-          createdAt: new Date().toISOString(),
+          // AN EDIT DOES NOT RE-STAMP THE TRIP (2026-12-05). `createdAt` is the
+          // trip's creation time — the create-trip gate reads it as the trip's
+          // identity (`tripGate.tripStampOf`), so minting a new one on every
+          // save made an edited trip look like a different trip: its own
+          // consumption log and stepped amounts were refused. A new trip has no
+          // predecessor to inherit from, so the fresh stamp stays the rule.
+          createdAt: (tdEditModeActive && _tdPrevCreated && _tdPrevCreated.createdAt)
+            ? _tdPrevCreated.createdAt
+            : new Date().toISOString(),
+          // The stable per-trip identity every per-trip bucket files under
+          // (`mealTripKey` → `id:<tripId>`). See the block above the literal.
+          tripId: _tdTripId,
           origin: state.origin,
           originName: state.originName || '',
           originLat: (typeof state.originLat === 'number') ? state.originLat : null,

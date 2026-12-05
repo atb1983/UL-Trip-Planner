@@ -213,6 +213,29 @@ globalThis.window = {
     { origin: 'Sierra', destination: 'Whitney', startDate: '2026-08-04T06:00' },
   ), false, 'a bucket with no picks moves nothing');
 
+  // ── A NEW TRIP IS NOT THE TRIP BEFORE IT ────────────────────────────────
+  // The bucket used to be `fp:origin|destination|startDate` for every trip the
+  // designer created without a `tripId`, so two trips started from the same
+  // place on the same day shared one meal list (user report 2026-12-05: a
+  // brand-new trip opened with another trip's meals). CREATE TRIP now mints a
+  // `tripId`, and `mealTripKey` prefers it.
+  const tripA = { created: true, tripId: 'a1b2', origin: '38.98,-3.93', destination: '', startDate: '2026-12-05T18:16' };
+  const tripB = { created: true, tripId: 'c3d4', origin: '38.98,-3.93', destination: '', startDate: '2026-12-05T18:16' };
+  assert.strictEqual(M.mealTripKey(tripA), 'id:a1b2', 'a trip with an id files under that id');
+  assert.notStrictEqual(M.mealTripKey(tripA), M.mealTripKey(tripB),
+    'two trips from the same place on the same day are two buckets');
+  M.setSelectionCount(M.mealTripKey(tripA), 'u_20', 2);
+  assert.deepStrictEqual(M.getSelection(M.mealTripKey(tripB)), {},
+    'the next trip does not open with the last one\u2019s meals');
+  assert.deepStrictEqual(M.getSelection(M.mealTripKey(tripA)), { u_20: 2 },
+    'and the trip that chose them keeps them');
+
+  // A trip created before ids existed keeps its own bucket (no migration, no
+  // rename): its picks are still where the reader looks for them.
+  const legacy = { created: true, origin: 'Ridge', destination: 'Whitney', startDate: '2026-08-01T06:00' };
+  assert.strictEqual(M.mealTripKey(legacy), 'fp:Ridge|Whitney|2026-08-01T06:00',
+    'a draft with no id keeps the fingerprint bucket it always had');
+
   console.log('mealLibraryStore.trips: all assertions passed');
 })().catch((err) => {
   console.error('mealLibraryStore.trips: FAILED —', err && err.message);
