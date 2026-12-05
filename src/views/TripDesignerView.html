@@ -12020,10 +12020,9 @@
   }
   .td-route-more-item[hidden] { display: none; }
   /* Remove is a menu item, not a peer of Save: stated in the critical tone and
-     pushed to the bottom, away from the actions above it. */
+     pushed to the bottom, away from the actions above it. The separator line
+     is the explicit .td-route-menu-sep element (rendered by where-route-actions). */
   .td-route-more-menu .td-route-clear {
-    margin-top: 4px;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
     border-radius: 8px;
     color: var(--critical, #f87171);
     font-size: 12px;
