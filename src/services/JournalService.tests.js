@@ -604,6 +604,25 @@ test('JournalService — intake log: append, read, and the merge that keeps it',
       assert.strictEqual(saved.kcal, undefined, 'no kcal is ever fabricated');
     });
 
+    await t.test('a counted check-in keeps its units, on the write and on every re-read', function () {
+      // User report 2026-12-05: pressing a \u00d72 meal row updated nothing. The
+      // dialog logged one serving, but the day's normaliser dropped `units`, so
+      // the row read back 0 eaten and looked untouched.
+      var saved = appendIntake({ kind: 'food', units: 1, source: 'onTrail', label: 'Muesli, cold-soak', time: '08:10' });
+      assert.strictEqual(saved.units, 1, 'the serving is on the entry it wrote');
+      var again = readIntake();
+      var row = again.filter(function (e) { return e.label === 'Muesli, cold-soak'; })[0];
+      assert.ok(row, 'the entry is in the day\u2019s log');
+      assert.strictEqual(row.units, 1, 'and a re-read keeps the count \u2014 this is what the row totals');
+      var normalized = migrateJournalState(readJournalState());
+      var kept = normalized.days.D0.intake.filter(function (e) { return e.label === 'Muesli, cold-soak'; })[0];
+      assert.strictEqual(kept.units, 1, 'migration keeps it too');
+      assert.strictEqual(appendIntake({ kind: 'food', units: 0, label: 'no count' }).units, undefined,
+        'a row with no count stores no count rather than a zero');
+      mod.removeIntake({ source: 'onTrail', label: 'Muesli, cold-soak' });
+      mod.removeIntake({ label: 'no count' });
+    });
+
     await t.test('an entry with no kind is allowed — the shape grew, it did not change', function () {
       var saved = appendIntake({ time: '12:00' });
       assert.ok(saved && saved.id);

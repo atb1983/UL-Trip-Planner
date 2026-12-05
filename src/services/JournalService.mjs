@@ -49,6 +49,13 @@ function _normalizeIntake(list) {
     if (label) entry.label = label.slice(0, 120);
     var source = String(raw.source == null ? '' : raw.source).replace(/\s+/g, ' ').trim();
     if (source) entry.source = source.slice(0, 40);
+    // A COUNTED ROW'S SERVINGS (user report 2026-12-05: tapping a x2 meal row
+    // updated nothing). `units` survived `appendIntake` but not this normaliser,
+    // so every re-read of the day dropped the count and the row went back to
+    // looking untouched. Bounded like the other amounts; a non-count carries
+    // none, so the key is absent rather than 0.
+    var units = Number(raw.units);
+    if (isFinite(units) && units > 0) entry.units = Math.min(99, Math.round(units));
     out.push(entry);
   }
   return out;
@@ -1215,7 +1222,7 @@ function _announceIntake(dayKey) {
  * tile reflects the check-ins — but the dialer always reads the EVENTS, never
  * the editable slider, so a hand-edited figure can never fabricate a reminder.
  *
- * @param {{kind?: 'water'|'food', amountMl?: number, grams?: number, label?: string, time?: string, dayKey?: string, source?: string}} entry
+ * @param {{kind?: 'water'|'food', amountMl?: number, grams?: number, units?: number, label?: string, time?: string, dayKey?: string, source?: string}} entry
  * @returns {?object} the stored entry
  */
 function appendIntake(entry) {
@@ -1232,6 +1239,11 @@ function appendIntake(entry) {
   // Nutrition card covers the plan's meals with.
   var grams = Number(raw.grams);
   if (kind === 'food' && isFinite(grams) && grams > 0) saved.grams = Math.min(5000, Math.round(grams));
+  // A COUNTED ROW'S SERVINGS — how many of a x2 pick have been eaten (user
+  // report 2026-12-05: the row never showed a used amount). Stored on the entry
+  // itself so a surface can total them by row label, the same way grams work.
+  var units = Number(raw.units);
+  if (isFinite(units) && units > 0) saved.units = Math.min(99, Math.round(units));
   var source = String(raw.source == null ? '' : raw.source).replace(/\s+/g, ' ').trim();
   if (source) saved.source = source.slice(0, 40);
 
