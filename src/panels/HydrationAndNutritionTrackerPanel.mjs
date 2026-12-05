@@ -87,6 +87,11 @@
   // the pane is closed.
   var _selectedMealId = null;
   var _LAST_MEAL_KEY = 'td_hnp_last_meal';
+  // Which pick row's per-day split is open (session only). The row states the
+  // trip's TOTAL — the number the pack and the shopping list carry — and the
+  // split underneath is detail the reader opens on purpose: a five-day trip
+  // must not print five steppers under every meal.
+  var _openDaySplit = {};
   // READ-ONLY legacy source: `td_hnp_cook_mode` (JSON `{ [mealId]: boolean }`)
   // was the per-meal "cooking or cold soak" override behind the pane's mode
   // switch. The switch is GONE (user request: the meal already says whether it
@@ -6832,6 +6837,20 @@
     // Read ONCE per paint: the plan's servings for every pick (see
     // `_planPickServings`), so a row can say whether its number is the plan's.
     var planServings = _planPickServings(plan);
+    // MULTI-DAY. Auto-fill fills the WHOLE trip — every day of it — so the store
+    // already holds a per-day split for these picks; the card only ever showed
+    // the total. Read the split once per paint, on a multi-day trip only: a
+    // one-day trip has nothing to spread.
+    var splitDays = Math.max(1, Number(plan && plan.days) || 1);
+    var dayPlan = {};
+    if (splitDays > 1) {
+      try {
+        var splitStore = _meals();
+        dayPlan = (splitStore && typeof splitStore.getDayPlan === 'function')
+          ? (splitStore.getDayPlan(_tripKey(), splitDays) || {})
+          : {};
+      } catch (_) { dayPlan = {}; }
+    }
     for (var i = 0; i < ids.length; i++) {
       var id = ids[i];
       var meal = _mealById(id);
@@ -6869,6 +6888,45 @@
           + _esc(_t('panel.hydrationNutrition.recommended', 'Recommended by the plan'))
           + '" aria-hidden="true">✨</span>'
         : '';
+      // HOW THE TOTAL SPREADS. The row answers "what am I carrying" with one
+      // number; a multi-day trip also has an answer to "which day" that until
+      // now nothing on this surface could show, even though auto-fill writes it.
+      // The chip prints the store's own split and opens the day steppers — the
+      // days belong on the ACTUAL list, not on the ideas card.
+      var splitArr = (dayPlan[id] && dayPlan[id].length) ? dayPlan[id] : null;
+      var splitTotal = 0;
+      if (splitArr) {
+        for (var sa = 0; sa < splitArr.length; sa++) splitTotal += Math.max(0, Number(splitArr[sa]) || 0);
+      }
+      var splitOpen = !!_openDaySplit[id] && !!splitArr;
+      var splitChip = '';
+      var splitBody = '';
+      if (splitArr && splitTotal > 0) {
+        var splitText = splitArr.map(function (n) { return String(Math.max(0, Number(n) || 0)); }).join(' · ');
+        splitChip = '<button type="button" class="hnp-days-toggle" data-hnp-days-toggle="' + _esc(id) + '"' +
+            ' aria-expanded="' + (splitOpen ? 'true' : 'false') + '"' +
+            ' aria-controls="hnp-days-' + _esc(id) + '"' +
+            ' title="' + _esc(_t('panel.hydrationNutrition.perDayHint', 'How these servings are spread over the trip’s days')) + '">' +
+            '<span class="hnp-days-label" aria-hidden="true">' + _esc(_t('panel.hydrationNutrition.perDay', 'Per day')) + '</span>' +
+            '<span class="hnp-days-split">' + _esc(splitText) + '</span>' +
+            '<span class="hnp-days-days" aria-hidden="true">' + _esc(_t('panel.hydrationNutrition.dayCount', '{n} days').replace('{n}', String(splitArr.length))) + '</span>' +
+          '</button>';
+        if (splitOpen) {
+          splitBody = '<div class="hnp-days-body" id="hnp-days-' + _esc(id) + '">' +
+            splitArr.map(function (n, d) {
+              var dayNo = String(d + 1);
+              return '<span class="hnp-days-day">' +
+                  '<span class="hnp-days-name">' + _esc(_t('panel.hydrationNutrition.dayN', 'Day {n}').replace('{n}', dayNo)) + '</span>' +
+                  '<button type="button" class="hnp-step" data-hnp-day-dec="' + _esc(id) + '" data-hnp-day="' + d + '"' +
+                    ' aria-label="' + _esc(_t('panel.hydrationNutrition.dayLessAria', 'One serving less of {name} on day {day}').replace('{name}', displayLabel).replace('{day}', dayNo)) + '">−</button>' +
+                  '<span class="hnp-days-count" aria-live="polite">' + Math.max(0, Number(n) || 0) + '</span>' +
+                  '<button type="button" class="hnp-step" data-hnp-day-inc="' + _esc(id) + '" data-hnp-day="' + d + '"' +
+                    ' aria-label="' + _esc(_t('panel.hydrationNutrition.dayMoreAria', 'One more serving of {name} on day {day}').replace('{name}', displayLabel).replace('{day}', dayNo)) + '">+</button>' +
+                '</span>';
+            }).join('') +
+          '</div>';
+        }
+      }
       // The row's icon + name is the DOOR to the right-hand details pane (the
       // recipe, per-serving numbers and pack action live there). The pack and
       // stepper controls are siblings, never nested in that button.
@@ -6913,7 +6971,7 @@
           '<button type="button" class="hnp-step" data-hnp-inc="' + _esc(id) + '"' +
             ' title="' + _esc(_t('panel.hydrationNutrition.more', 'One more serving of {name}').replace('{name}', label)) + '" aria-label="' +
             _esc(_t('panel.hydrationNutrition.more', 'One more serving of {name}').replace('{name}', label)) + '">+</button>' +
-        '</span></div>';
+        '</span>' + splitChip + splitBody + '</div>';
     }
     // The SHORT-of-target note now points at the ACT the reader can take. It
     // used to explain a row the user could see ("the pack keeps its Food
@@ -12268,6 +12326,47 @@ function _packOpenHtml() {
         });
         _syncPackWeight(manyId);
         refresh();
+        return;
+      }
+      // Multi-day: the pick row's total is one number, so the way to change
+      // WHERE those servings land is the row's own split. Both controls write
+      // through `setDayServings`, which keeps the trip total equal to the sum —
+      // the shopping list, the pack rows and the coverage bar cannot disagree
+      // with what the days say.
+      var daysToggle = target.closest('[data-hnp-days-toggle]');
+      if (daysToggle) {
+        var daysToggleId = daysToggle.getAttribute('data-hnp-days-toggle');
+        if (_openDaySplit[daysToggleId]) delete _openDaySplit[daysToggleId];
+        else if (daysToggleId) _openDaySplit[daysToggleId] = true;
+        refresh();
+        return;
+      }
+      var dayStepBtn = target.closest('[data-hnp-day-inc], [data-hnp-day-dec]');
+      if (dayStepBtn) {
+        var dayStepId = dayStepBtn.getAttribute('data-hnp-day-inc') || dayStepBtn.getAttribute('data-hnp-day-dec');
+        var dayStepDay = Math.max(0, Math.round(Number(dayStepBtn.getAttribute('data-hnp-day')) || 0));
+        var dayStepDir = dayStepBtn.hasAttribute('data-hnp-day-inc') ? 1 : -1;
+        var dayStepStore = _meals();
+        var dayStepPlan = _planResult();
+        var dayStepDays = Math.max(1, Number(dayStepPlan && dayStepPlan.plan && dayStepPlan.plan.days) || 1);
+        if (dayStepId && dayStepStore && typeof dayStepStore.setDayServings === 'function') {
+          withStore(function () {
+            var counts = dayStepStore.getDayPlan(tripKey, dayStepDays)[dayStepId] || [];
+            var next = Math.max(0, (Number(counts[dayStepDay]) || 0) + dayStepDir);
+            dayStepStore.setDayServings(tripKey, dayStepId, dayStepDay, next, dayStepDays);
+          });
+          _syncPackWeight(dayStepId);
+          // Stepping the LAST serving off the trip removes the meal, so its
+          // checklist row goes with it — the same rule the row's own stepper
+          // follows.
+          try {
+            if (!(Number(dayStepStore.getSelection(tripKey)[dayStepId]) > 0)) {
+              var dayStepMeal = _mealById(dayStepId);
+              if (dayStepMeal) _removeFromPack(dayStepMeal, { silent: true });
+            }
+          } catch (_) { /* no pack to sync */ }
+          refresh();
+        }
         return;
       }
       var addBtn = target.closest('[data-hnp-add]');
