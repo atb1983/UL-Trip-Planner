@@ -5124,7 +5124,7 @@
           '</div>' +
           assigned.html +
           '<details class="hnp-day-add"><summary>' +
-            '<span aria-hidden="true">＋</span> ' + _esc(_t('panel.hydrationNutrition.addAMeal', 'Add a meal')) +
+            '<span class="hnp-day-add-caret" aria-hidden="true">' + _hnpUiIcon('caretRight','▸') + '</span> ' + _esc(_t('panel.hydrationNutrition.addAMeal', 'Add a meal')) +
           '</summary><div class="hnp-day-add-body">' + _slotListHtml(plan, 0, d, hidden, pantry, chosen) + '</div></details>' +
           '</div>';
       }
