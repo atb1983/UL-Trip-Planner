@@ -7679,9 +7679,42 @@
     return { rows: rows, universe: universe };
   }
 
+  /**
+   * PUT THE TRIP'S PLAN IN THE TRIP (the trip gate's `plan` section).
+   *
+   * The card is this section's only writer, and every other surface — the gear
+   * checklist's band, an export, an archived trip — reads it instead of
+   * re-deriving which store bucket the picks were filed under (report
+   * 2026-12-05: the band mirrored the trip's water and none of its meals).
+   * A trip that predates the gate answers null, and readers keep their own
+   * derivation as the fallback, so nothing has to be migrated in one jump.
+   */
+  function _writeTripGatePlan() {
+    if (!_hasTrip()) return;
+    try {
+      var payload = _planMealPackRows();
+      if (!payload) return;
+      var rows = _adjustedDerivedRows() || [];
+      var hydration = rows.map(function (r) {
+        return {
+          key: (r && r._hydKey) || '',
+          name: (r && r.name) || '',
+          grams: r ? (r.weight != null ? r.weight : r.wt) : 0,
+          amount: (r && r.amount != null) ? r.amount : null,
+        };
+      });
+      var TG = (typeof window !== 'undefined') ? window.TripGate : null;
+      if (!TG || typeof TG.writeGateSection !== 'function') return;
+      TG.writeGateSection('plan', { meals: payload.rows, hydration: hydration });
+    } catch (_) { /* the town's gate is best-effort — never block the card */ }
+  }
+
   /** Hand the picks to the pack's own writer when this surface is a TRIP's. */
   function _syncPlanMealsToPack() {
     if (!_hasTrip()) return;
+    // The trip's own record first, so the plan exists for EVERY reader even on a
+    // surface with no gear checklist mounted.
+    _writeTripGatePlan();
     try {
       var bridge = _packBridge();
       if (!bridge || typeof bridge.syncPlanMeals !== 'function') return;
