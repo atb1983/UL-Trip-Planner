@@ -8652,6 +8652,73 @@ async function runTests() {
       }
   }
 
+  // ── Drag to reposition (user request: "allow me to drag positions") ─────
+  // A pin the user can see but cannot move is the wrong answer for a point they
+  // picked a few pixels off. Both draggable kinds land in ONE move path each:
+  // a route stop re-reads its legs and recalculates, a saved place writes
+  // through the store. Read-only and condensed mounts offer no drag at all.
+  console.log('\nDrag a point to a new position');
+  var dgWin = loadMapPanel({});
+  var dgSlot = createSlotEl();
+  dgSlot.closest = function () { return fullWrapper; };
+  dgWin.MapPanel.mount(dgSlot, {
+    newRoute: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.2, lon: -3.2, name: 'Camp', type: 'waypt', elev: 1200 },
+      { lat: 40.4, lon: -3.4, name: 'Destination', type: 'dest' }
+    ],
+    transportMode: 'walk'
+  });
+  var dgBefore = dgWin.MapPanel.getWaypoints()[1];
+  t.assert(dgBefore.elev === 1200, 'the stop starts with the elevation it was given');
+  t.assert(dgWin.MapPanel.moveWaypoint(1, 40.25, -3.25) === true, 'moveWaypoint re-places the stop');
+  var dgMoved = dgWin.MapPanel.getWaypoints()[1];
+  t.assert(dgMoved.lat === 40.25 && dgMoved.lon === -3.25, '...at the dropped coordinates');
+  t.assert(dgMoved.elev === undefined,
+    '...and the elevation that described the OLD point is gone, not carried over');
+  t.assert(dgWin.MapPanel.getWaypoints()[0].lat === 40.0 && dgWin.MapPanel.getWaypoints()[2].lat === 40.4,
+    '...while the stops around it stay where they were');
+  t.assert(dgWin.MapPanel.moveWaypoint(1, 91, 0) === false, 'an impossible latitude is refused');
+  t.assert(dgWin.MapPanel.moveWaypoint(9, 41, 2) === false, 'an index that is not a stop is refused');
+  dgWin.MapPanel.unmount();
+
+  // A viewer (and the condensed mini-map) may not move someone else's route.
+  var dgRoWin = loadMapPanel({});
+  var dgRoSlot = createSlotEl();
+  dgRoSlot.closest = function () { return fullWrapper; };
+  dgRoWin.MapPanel.mount(dgRoSlot, { readOnly: true, waypoints: [{ lat: 40.0, lon: -3.0, name: 'Start' }] });
+  t.assert(dgRoWin.MapPanel.moveWaypoint(0, 41, 2) === false, 'a read-only mount refuses the move');
+  t.assert(dgRoWin.MapPanel.getWaypoints()[0].lat === 40.0, '...so the viewer\u2019s point never moves');
+  dgRoWin.MapPanel.unmount();
+
+  // A SAVED place moves through the store, like a rename or a type change does.
+  var dgPoi = addPoiSetup(false);
+  t.assert(dgPoi.win.MapPanel.movePoi('poi-1', 41.1, -4.2) === true,
+    'movePoi hands the drop point to the POI store');
+  var dgPoiWrite = dgPoi.store.calls.update[0] || [];
+  t.assert(dgPoiWrite[0] === 'poi-1' && dgPoiWrite[1] && dgPoiWrite[1].lat === 41.1 && dgPoiWrite[1].lon === -4.2,
+    '...the new latitude AND longitude, keyed by the place\u2019s own id');
+  t.assert(dgPoi.win.MapPanel.movePoi('', 41, 2) === false, 'a place without an id is refused');
+
+  // Source contracts: the marker factory takes the drag opt-in, and BOTH pin
+  // kinds ask for it behind the one editable-mount guard.
+  var mlSrc = readSrc(path.join(__dirname, '..', 'components', 'mapLeaflet.js'), 'utf8');
+  t.assert(/function makeWaypointMarker\(L, lat, lon, num, color, icon, tip, tipTooltip, markerOpts\)/.test(mlSrc)
+    && /draggable: !!\(markerOpts && markerOpts\.draggable\)/.test(mlSrc),
+    'the marker factory drag-wires only when its caller asks (a preview never does)');
+  t.assert(/function _canDragMarkers\(\) \{\s*return !_readOnlyMode && _panelState\.view !== 'condensed';/.test(mpBootSrc),
+    'one guard decides who may drag: an editable mount, not a viewer or the mini-map');
+  t.assert(/_canDragMarkers\(\) \}, \{ draggable: _canDragMarkers\(\) \}\)/.test(mpBootSrc) === false
+    && (mpBootSrc.match(/\{ draggable: _canDragMarkers\(\) \}/g) || []).length === 2,
+    'both pin kinds (route stop + saved place) are created draggable');
+  t.assert(/marker\.on\('dragend', function \(\) \{\s*var movedIdx = this\._mpWpIdx;/.test(mpBootSrc)
+    && /marker\.on\('dragend', function \(\) \{\s*var movedPoiId = this\._mpPoiId;/.test(mpBootSrc),
+    '...and each drop reads the point OFF THE MARKER (not the pointer, which panning can skew)');
+  t.assert(/moveWaypoint: function \(idx, lat, lon\) \{ return _moveWaypointTo\(idx, lat, lon\); \}/.test(mpBootSrc)
+    && /movePoi: function \(id, lat, lon\) \{ return _movePoiTo\(id, lat, lon\); \}/.test(mpBootSrc),
+    'the two moves are public actions, not marker-only behaviour');
+
   // ── Done ──
   const ok = t.report();
   process.exit(ok ? 0 : 1);

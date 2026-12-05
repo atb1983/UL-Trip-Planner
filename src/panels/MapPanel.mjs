@@ -3252,6 +3252,59 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     return true;
   }
 
+  /** Only an EDITABLE mount may move a point by dragging it: a read-only
+   *  preview and a condensed mini-map show someone else's route, and a drag
+   *  there would either be thrown away or rewrite a trip the viewer cannot save. */
+  function _canDragMarkers() {
+    return !_readOnlyMode && _panelState.view !== 'condensed';
+  }
+
+  /** Re-place the stop at `idx`. The ONE waypoint-move path: the map marker's
+   *  dragend and the public `moveWaypoint` action both land here, so a moved stop
+   *  takes the same aftermath as an edited one — the row and stats re-read the
+   *  new leg distances and the calculated route is rebuilt from the stops that
+   *  remain (a route leg that ends where the stop USED to be is not a route).
+   *  Elevation described the old point, so it is dropped; the recalculation
+   *  fetches the new one. */
+  function _moveWaypointTo(idx, lat, lon) {
+    if (typeof idx !== 'number' || idx < 0 || idx >= _panelState.waypoints.length) return false;
+    if (_readOnlyMode || _panelState.view === 'condensed') return false;  // read-only preview
+    if (typeof lat !== 'number' || typeof lon !== 'number') return false;
+    if (!isFinite(lat) || !isFinite(lon)) return false;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
+    var wp = _panelState.waypoints[idx];
+    if (wp.lat === lat && wp.lon === lon) return true;
+    wp.lat = lat;
+    wp.lon = lon;
+    delete wp.elev;
+    if (_slotEl) {
+      _renderWaypointList();
+      _updateStats();
+      _renderWaypointMarkers();
+    }
+    if (_isRoutingWaypoint(wp)) _scheduleAutoRoute();
+    _toast('📍 ' + lat.toFixed(5) + ', ' + lon.toFixed(5), 'info');
+    return true;
+  }
+
+  /** Re-place a SAVED place. A global POI lives in the library, so the move goes
+   *  through the store (which owns the write, the offline outbox and the repaint)
+   *  exactly like a rename or a type change does. */
+  function _movePoiTo(id, lat, lon) {
+    if (typeof id !== 'string' || !id) return false;
+    if (_readOnlyMode || _panelState.view === 'condensed') return false;
+    if (!_poiStore) return false;
+    if (typeof lat !== 'number' || typeof lon !== 'number') return false;
+    if (!isFinite(lat) || !isFinite(lon)) return false;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
+    try {
+      var pending = _poiStore.update(id, { lat: lat, lon: lon });
+      if (pending && typeof pending.then === 'function') pending.then(function () {}, function () {});
+    } catch (_) { return false; }
+    _toast('📍 ' + lat.toFixed(5) + ', ' + lon.toFixed(5), 'info');
+    return true;
+  }
+
   /** Add the draft pin to the global library. Throws only on invalid input;
    *  an unreachable server queues the write instead (the store's contract). */
   function _addGlobalPoi(fields) {
@@ -3700,8 +3753,17 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // same droplet the rail and the type picker show.
       var marker = window.mapLeaflet.makeWaypointMarker(L, poi.lat, poi.lon, i + 1,
         info ? info.tint : 'var(--mp-poi, #a78bfa)', _mpTypeSvg(poi.pointType || '', 12), tip,
-        { permanent: false, direction: 'top', offset: [0, -10] });
+        { permanent: false, direction: 'top', offset: [0, -10] }, { draggable: _canDragMarkers() });
       marker._mpPoiId = poi.id;
+      // A saved place is dragged the same way a stop is (user request): the drop
+      // point is the place's new position, written through the store.
+      if (marker.dragging) {
+        marker.on('dragend', function () {
+          var movedPoiId = this._mpPoiId;
+          var dropAt = this.getLatLng();
+          setTimeout(function () { _movePoiTo(movedPoiId, dropAt.lat, dropAt.lng); }, 0);
+        });
+      }
       marker.on('click', function (e) {
         L.DomEvent.preventDefault(e);
         L.DomEvent.stopPropagation(e);
@@ -4716,8 +4778,21 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       });
       // Label is tap/hover-only (user request): a pinned chip sat over the map
       // next to every marker.
-      var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, markerNum, markerColor, markerIcon, markerTip, { permanent: false, direction: 'top', offset: [0, -10] });
-      marker._mpWpIdx = wpOrigIdx;  // ORIGINAL waypoints index for right-click delete (visible array is filtered)
+      var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, markerNum, markerColor, markerIcon, markerTip, { permanent: false, direction: 'top', offset: [0, -10] }, { draggable: _canDragMarkers() });
+      marker._mpWpIdx = wpOrigIdx;
+      // Drag the chip to re-place the stop (user request). The drop is where the
+      // user MEANT the stop to be, so it is the new coordinate — read from the
+      // marker, never from the pointer, so panning mid-drag cannot skew it. The
+      // panel redraws the marker group inside the move, which is why the write
+      // waits for the drag to finish tearing down (a layer removed mid-dragend
+      // leaves Leaflet's own drag state behind).
+      if (marker.dragging) {
+        marker.on('dragend', function () {
+          var movedIdx = this._mpWpIdx;
+          var dropAt = this.getLatLng();
+          setTimeout(function () { _moveWaypointTo(movedIdx, dropAt.lat, dropAt.lng); }, 0);
+        });
+      }  // ORIGINAL waypoints index for right-click delete (visible array is filtered)
       // Click on an EXISTING waypoint marker → highlight that waypoint in the
       // sidebar list so it can be edited (rename/type), instead of letting the
       // click bubble to the map and placing a NEW draft waypoint on top of the
@@ -9675,6 +9750,11 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
      * action: the sidebar's drag and its ↑/↓ keyboard reorder both call it.
      */
     reorderStop: function (fromIdx, toIdx) { return _reorderStop(fromIdx, toIdx); },
+    /** Move the stop at `idx` to a new coordinate — what a marker drag lands
+     *  on (the map marker's own dragend calls it). */
+    moveWaypoint: function (idx, lat, lon) { return _moveWaypointTo(idx, lat, lon); },
+    /** Move a saved place to a new coordinate — the POI marker's drag drop. */
+    movePoi: function (id, lat, lon) { return _movePoiTo(id, lat, lon); },
     /** Called by MapView's right-click context menu — removes a waypoint by index,
      *  or the global POI the menu was opened on (see _openPoiCtxPopover).
      *
