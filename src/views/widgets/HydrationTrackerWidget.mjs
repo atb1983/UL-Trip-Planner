@@ -1087,6 +1087,16 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
   function _packCarriedWaterL() {
     try {
       var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+      /* THE DOG'S BOTTLE IS IN THE SAME BAG (user report 2026-12-05: "we need to
+         count the dog water too here"): the caption says "in pack", so the
+         pack's pet-water row belongs in the figure beside the person's Water
+         Carry. The bridge answers both questions — `carriedWaterL` is the human
+         row the planner compares against, `carriedWaterWithPetL` is the whole
+         bag this card states. */
+      if (bridge && typeof bridge.carriedWaterWithPetL === 'function') {
+        var withPet = Number(bridge.carriedWaterWithPetL());
+        if (isFinite(withPet) && withPet > 0) return withPet;
+      }
       if (bridge && typeof bridge.carriedWaterL === 'function') {
         var n = Number(bridge.carriedWaterL());
         if (isFinite(n) && n > 0) return n;

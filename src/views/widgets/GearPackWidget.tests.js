@@ -5033,6 +5033,18 @@ async function runTests() {
     // packed Water Carry).
     t.assert(bridge.carriedWaterL() === 1,
       'the pack states the litres it carries (got ' + bridge.carriedWaterL() + ')');
+    // …AND THE DOG WATER IS WATER THE PACK CARRIES (user report 2026-12-05):
+    // the human row and the whole bag are two answers, so the planner keeps
+    // `carriedWaterL` and the on-trail card asks this one.
+    bridge.addMealRow({
+      name: 'Pet Water 0.1L', item: 'Pet Water', grams: 100,
+      category: 'Cook & Hydration', sub: 'Hydration', hydKey: 'petWater',
+      packed: false, oldName: '',
+    });
+    t.assert(bridge.carriedWaterL() === 1,
+      'the person\u2019s row alone stays the planner\u2019s figure (got ' + bridge.carriedWaterL() + ')');
+    t.assert(bridge.carriedWaterWithPetL() === 1.1,
+      'and the bag\u2019s figure includes the pet bottle (got ' + bridge.carriedWaterWithPetL() + ')');
     if (!carried || carried.name !== 'Water Carry 1.0L') {
       bridge.addMealRow({
         name: 'Water Carry 1.0L', item: 'Water Carry', grams: 1000,
