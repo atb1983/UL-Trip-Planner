@@ -165,6 +165,35 @@ async function runTests() {
     t.assert(after.length === 1 && after[0].idempotencyKey === 'a', 'markDone removes only that item');
   });
 
+  // A FLUSH WITH NO LINK IS NOT A RETRY (bug 2026-12-05). The boot call guarded
+  // it; the SW relay, a "sync now" press and an early `online` event did not, so
+  // each could spend one of an item's eight attempts on a call that could only
+  // fail — and a queued trip save could reach its budget without meeting a
+  // server.
+  await tester.group('flush while offline costs no attempt', async (t) => {
+    const calls = [];
+    const apiRpc = function () {
+      calls.push(Array.prototype.slice.call(arguments)[0]);
+      return Promise.resolve({ success: true });
+    };
+    const outbox = loadOutbox({ apiRpc, online: false });
+    const item = await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'off-1' });
+    const result = await outbox.flush();
+    t.assert(calls.length === 0, 'no RPC is attempted on a link the monitor calls offline');
+    t.assert(result && result.replayed === 0 && result.failed === 0 && result.offline === true,
+      'the result says the flush was skipped for being offline (got ' + JSON.stringify(result) + ')');
+    const pending = await outbox.pending();
+    t.assert(pending.length === 1 && pending[0].attempts === 0,
+      'the queued item keeps its full retry budget');
+    t.assert(pending[0].id === item.id, '...and is the same item, still queued');
+
+    // The link comes back: the SAME call now replays it.
+    outbox._test.monitor._emit('online');
+    const after = await outbox.flush();
+    t.assert(after.replayed === 1 && calls.length === 1, 'the next flush on a live link replays it');
+    t.assert((await outbox.pending()).length === 0, '...and the queue drains');
+  });
+
   await tester.group('markFailed keeps the item pending + increments attempts', async (t) => {
     const outbox = loadOutbox({});
     const item = await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'x' });

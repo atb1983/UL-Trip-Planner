@@ -467,6 +467,23 @@
       if (typeof window !== 'undefined' && typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
         return Promise.resolve({ replayed: 0, failed: 0 });
       }
+      // A FLUSH WITH NO LINK IS NOT A RETRY. The boot call already refused to
+      // flush while the monitor said offline, but every OTHER caller could not:
+      // the SW's Background Sync relay, a surface's "sync now", or an `online`
+      // transition that fires before the monitor re-measures. Each of those spent
+      // one of an item's eight attempts on a call that could only fail, so a
+      // queued trip save could reach its budget without ever meeting a server.
+      // Nothing is examined here, so the result says so instead of pretending a
+      // deferral was a replay.
+      try {
+        if (typeof window !== 'undefined' && window.ConnectionMonitor &&
+            typeof window.ConnectionMonitor.getSnapshot === 'function') {
+          var linkSnap = window.ConnectionMonitor.getSnapshot();
+          if (linkSnap && linkSnap.status === 'offline') {
+            return Promise.resolve({ replayed: 0, failed: 0, offline: true });
+          }
+        }
+      } catch (_) { /* no monitor — flush as before */ }
       if (typeof window === 'undefined' || typeof window.API === 'undefined' ||
           typeof window.API.rpc !== 'function') {
         return Promise.resolve({ replayed: 0, failed: 0 });
