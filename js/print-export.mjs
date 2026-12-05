@@ -79,6 +79,41 @@
   // Derive map points for the trip report from the shape the mission/journal
   // entry may carry (routeWaypoints / waypoints, possibly under missionParams).
   // Accepts [{lat,lon}] or GeoJSON [[lon,lat]] pairs. Empty when unavailable.
+  /* THE TRIP'S ROUTE, in one place.
+   *
+   * A trip can carry its route inline (the designer's calculated geometry, an
+   * imported GPX on the draft) or only POINT AT a saved route by id — and the
+   * app's own answer to "which route is this trip on" is
+   * `RouteUiHelpers.resolveActiveRoute`, the seam the Route tab and the map
+   * use. The report asked only the mission, so a trip whose route lived in the
+   * library printed no route page at all (user report 2026-12-05: "trip route
+   * is not exported").
+   *
+   * Memoised per mission object: `_resolve` runs once for every plugin page and
+   * the resolver reads storage.
+   */
+  var _routeRecordCache = (typeof WeakMap === 'function') ? new WeakMap() : null;
+  function _resolvedRouteRecord(mission) {
+    var own = (mission && mission.route && typeof mission.route === 'object') ? mission.route
+      : ((mission && mission.missionParams && mission.missionParams.route
+        && typeof mission.missionParams.route === 'object') ? mission.missionParams.route : null);
+    if (own) return own;
+    if (mission && typeof mission === 'object' && _routeRecordCache && _routeRecordCache.has(mission)) {
+      return _routeRecordCache.get(mission);
+    }
+    var found = null;
+    try {
+      var UH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (UH && typeof UH.resolveActiveRoute === 'function') {
+        var got = UH.resolveActiveRoute(mission || {});
+        if (got && (got.routeFeature
+            || (Array.isArray(got.waypoints) && got.waypoints.length))) found = got;
+      }
+    } catch (_) { found = null; }
+    try { if (mission && typeof mission === 'object' && _routeRecordCache) _routeRecordCache.set(mission, found); } catch (_) {}
+    return found;
+  }
+
   function _reportMapPoints(mission) {
     var out = [];
     var src = (mission && (mission.waypoints || mission.routeWaypoints))
@@ -90,6 +125,26 @@
         var lat = p && typeof p.lat === 'number' ? p.lat : (Array.isArray(p) ? Number(p[1]) : NaN);
         var lon = p && typeof p.lon === 'number' ? p.lon : (Array.isArray(p) ? Number(p[0]) : NaN);
         if (isFinite(lat) && isFinite(lon)) out.push({ lat: lat, lon: lon });
+      }
+    }
+    /* A LOADED ROUTE HAS A LINE BUT MAY HAVE NO STOPS (user report 2026-12-05:
+       "trip route is not exported"). The map was only ever drawn from named
+       waypoints, so a trip carrying an imported GPX printed no route page, no
+       map and no profile — the route existed, its own geometry was never read.
+       The polyline is the same source `routeElevationProfile` plots. */
+    if (!out.length) {
+      var coords = null;
+      try {
+        var rm = _resolvedRouteRecord(mission);
+        coords = (rm && rm.routeFeature && rm.routeFeature.geometry && rm.routeFeature.geometry.coordinates) || null;
+      } catch (_) { coords = null; }
+      if (Array.isArray(coords)) {
+        for (var ci = 0; ci < coords.length; ci++) {
+          var c = coords[ci];
+          if (!Array.isArray(c)) continue;
+          var clat = Number(c[1]), clon = Number(c[0]);
+          if (isFinite(clat) && isFinite(clon)) out.push({ lat: clat, lon: clon });
+        }
       }
     }
     return out;
@@ -289,7 +344,13 @@
     m.confirmedAt = mission.confirmedAt || '';
     m.deployedAt = mission.deployedAt || '';
     m.completedAt = mission.completedAt || '';
-    m.waypoints = Array.isArray(mission.waypoints) ? mission.waypoints : [];
+    /* …and the trip's ROUTE, which is where a loaded route's stops live: the
+       export used to read `mission.waypoints` alone and print a document with
+       no route page at all (user report 2026-12-05). */
+    var _routeRec = _resolvedRouteRecord(mission);
+    m.waypoints = (Array.isArray(mission.waypoints) && mission.waypoints.length) ? mission.waypoints
+      : (Array.isArray(mp.waypoints) && mp.waypoints.length ? mp.waypoints
+        : ((_routeRec && Array.isArray(_routeRec.waypoints)) ? _routeRec.waypoints : []));
     return m;
   }
 
@@ -2456,7 +2517,10 @@
 
   /** The trip's own route record, when this payload carries one. */
   function _routeFor(mission) {
-    var list = [mission && mission.route, mission];
+    var list = [_resolvedRouteRecord(mission),
+      mission && mission.route,
+      mission && mission.missionParams && mission.missionParams.route,
+      mission];
     for (var i = 0; i < list.length; i++) {
       var r = list[i];
       if (!r || typeof r !== 'object') continue;
