@@ -574,9 +574,29 @@ group('openTripPackPdf: composed summary + journal + gear + pitch pages', (t) =>
   PEW2.openTripPackPdf(liveMission, pack);
   assert(t, written.indexOf('Trip Score') > -1 || written.indexOf('Yosemite Valley') > -1,
     'summary stats page present');
-  assert(t, written.indexOf('Journal — 2 days') > -1 || written.indexOf('>Journal') > -1,
-    'journal page section present');
+  // ONE PAGE, ONE RENDERER: the trip PDF prints the journal's own page, cover
+  // and all — not a caller-built heading (user request 2026-12-05: "we need 1
+  // source of truth regarding this").
+  assert(t, written.indexOf('hero-activity') > -1 && written.indexOf('2 days') > -1,
+    'journal page section present, with its own cover');
   assert(t, written.indexOf('Crossed the pass.') > -1, 'journal day content present');
+  // …AND THE WHOLE PAGE, not just its days: the cover, the description, the tag
+  // row and the journal's own sheet (day cards, note blocks, the write-in page
+  // break) are what the widget's "Export journal" prints, so the composed page
+  // must carry them too, and the day must appear exactly once.
+  assert(t, written.indexOf('class="hero-activity"') > -1 && written.indexOf('A high route.') > -1
+    && written.indexOf('#alpine') > -1 && written.indexOf('images.unsplash.com/photo-abc') > -1,
+    'journal page carries the cover: photo, subtitle, description, tags');
+  assert(t, written.indexOf('.dayblock {') > -1 && written.indexOf('.writein-page { page-break-before: always') > -1,
+    'journal page brings its own sheet, so the day cards and write-in pages print as designed');
+  assert(t, written.split('Crossed the pass.').length - 1 === 1,
+    'and the journal is printed once — the summary narrative stands down');
+  // The standalone journal document prints the same page body (one renderer).
+  const journalDoc = PEW2.buildJournalHtml(pack.journal);
+  const dayStart = journalDoc.indexOf('class="section dayblock"');
+  const dayHtml = dayStart > -1 ? journalDoc.slice(dayStart) : '';
+  assert(t, dayHtml && written.indexOf(dayHtml.slice(0, 400)) > -1,
+    'the composed page and the journal\u2019s own export print the same day markup');
   assert(t, written.indexOf('Gear Pack') > -1, 'gear page section present');
   assert(t, written.indexOf('Campsite Pitch Guide') > -1 && written.indexOf('90 / 100') > -1,
     'pitch page section present');

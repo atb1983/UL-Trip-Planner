@@ -1016,7 +1016,11 @@
     if (weatherHtml && !pluginIds.weather) {
       sections += pageSection((window.UL_ICONS || {}).svgCloudSun || '', 'Conditions', weatherHtml);
     }
-    if (narrativeHtml) {
+    /* …and the summary's own narrative stands down when the caller composed the
+       journal page: the same days were printed twice, once as the journal's
+       cover-and-days page and once as this thin block (user report 2026-12-05:
+       the trip PDF's journal did not match the journal's own export). */
+    if (narrativeHtml && !pluginIds.journal) {
       sections += pageSection('📝', 'Journal', narrativeHtml);
     }
     if (gearHtml && !pluginIds.gear) {
@@ -1195,8 +1199,14 @@
   // notes, moments: [{icon,text,time}], tags }) so this module stays
   // unit- and surface-agnostic and every string is rendered escaped.
   // ─────────────────────────────────────────────────────────────────────
-  function _journalStyles() {
-    return _buildStyles() + '\n' + [
+  // THE JOURNAL PAGE'S OWN SHEET. It used to be reachable only through
+  // `_journalStyles()` — the standalone journal document — so the journal page
+  // inside the trip PDF printed with the trip report's sheet instead: no day
+  // cards, no note blocks, and write-in pages without their page break (user
+  // report 2026-12-05: "the journal plugin page is not producing the same
+  // content as when the journal full panel widget export option does"). Now the
+  // page and its sheet travel together, and both documents use the same pair.
+  var JOURNAL_PAGE_CSS = [
       // Purple-tinted day cards (user request): the journal reads as one
       // cohesive visual section — soft violet card, tinted header strip,
       // and tinted kv rows instead of the plain white/teal treatment.
@@ -1236,7 +1246,37 @@
       '.pitchblock table.kv td { border-bottom-color: rgba(16,185,129,0.12); }',
       '.pitchblock table.kv td.lbl { color: #059669; }',
       '.pitchblock table.kv td.val { color: #065f46; }'
-    ].join('\n');
+  ].join('\n');
+
+  function _journalStyles() {
+    return _buildStyles() + '\n' + JOURNAL_PAGE_CSS;
+  }
+
+  /**
+   * THE JOURNAL PAGE — one body, two documents.
+   *
+   * The standalone "Export journal" document and the journal page inside the
+   * trip PDF used to be written twice: the standalone carried the cover photo,
+   * the trip name, the description and the tag row, and the composed one carried
+   * a heading the caller built. Same days, different page. This is the one body
+   * both print, so the richer standalone page cannot drift from the composed
+   * one again (user request 2026-12-05: "we need 1 source of truth regarding
+   * this").
+   */
+  function _journalPageBody(j) {
+    j = j || {};
+    var title = _esc(j.tripName || _gt('print.journal.title', 'Trip Journal'));
+    var sub = _esc(j.sub || '');
+    return '<div class="hero">' +
+      _journalHeroPhotoHtml(j) +
+      '<div class="hero-activity">\ud83d\udcdd Journal</div>' +
+      (sub ? '<div class="meta">' + sub + '</div>'
+        : '<div class="meta">' + _gt('print.journal.sub', 'JOURNAL') + '</div>') +
+      '<h1>' + title + '</h1>' +
+      _journalHeroAfterTitleHtml(j) +
+      '</div>' +
+      (_journalDayBlocksHtml(Array.isArray(j.days) ? j.days : [])
+        || '<p>' + _esc(_gt('print.journal.empty', 'No journal entries to export yet.')) + '</p>');
   }
 
   // ─────────────────────────────────────────────────────────────────────
@@ -2135,9 +2175,7 @@
 
   function buildJournalHtml(journal) {
     var j = journal || {};
-    var days = Array.isArray(j.days) ? j.days : [];
     var title = _esc(j.tripName || _gt('print.journal.title', 'Trip Journal'));
-    var sub = _esc(j.sub || '');
 
     return [
       '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">',
@@ -2145,15 +2183,11 @@
       '<style>' + _journalStyles() + '</style>',
       '<\/head><body>',
       '<div class="report">',
-      '<div class="notice no-print">📝 This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
-      '<div class="hero">',
-      _journalHeroPhotoHtml(j),
-      '<div class="hero-activity">📝 Journal</div>',
-      (sub ? '<div class="meta">' + sub + '</div>' : '<div class="meta">' + _gt('print.journal.sub', 'JOURNAL') + '</div>'),
-      '<h1>' + title + '</h1>',
-      _journalHeroAfterTitleHtml(j),
-      '</div>',
-      _journalDayBlocksHtml(days) || '<p>No journal entries to export yet.</p>',
+      '<div class="notice no-print">\u{1F4DD} This is a print preview. Use your browser menu or <b>Ctrl/Cmd+P</b> to <b>Save as PDF</b>.</div>',
+      // THE PAGE ITSELF IS THE SHARED ONE (see `_journalPageBody`, cover
+      // included): the trip PDF's journal page prints this same body, so the two
+      // cannot state different days, a different cover or a different title.
+      _journalPageBody(j),
       '</div><\/body><\/html>'
     ].join('');
   }
@@ -2871,10 +2905,20 @@
       if (pack.journal && Array.isArray(pack.journal.days) && pack.journal.days.length) {
         var dayBlocks = _journalDayBlocksHtml(pack.journal.days);
         if (dayBlocks) {
+          /* THE SAME PAGE THE JOURNAL WIDGET'S OWN "Export journal" PRINTS,
+             sheet included (user request 2026-12-05: "we need 1 source of truth
+             regarding this"). It used to be a second, thinner page: a caller-
+             built heading, no cover, no description, no tags — and only the
+             trip report's stylesheet, so the violet day cards, the note blocks
+             and the write-in pages' page breaks were all missing. Both
+             documents now print `_journalPageBody` with `JOURNAL_PAGE_CSS`, and
+             the section carries no heading of its own because the page opens
+             with the journal's cover. */
           pluginSections.push({
             id: 'journal',
-            title: _gt('print.pack.journal', 'Journal') + (pack.journal.sub ? ' — ' + _esc(pack.journal.sub) : ''),
-            html: _journalHeroPhotoHtml(pack.journal) + _journalHeroAfterTitleHtml(pack.journal) + dayBlocks
+            title: '',
+            html: _journalPageBody(pack.journal),
+            css: JOURNAL_PAGE_CSS
           });
         }
       }
