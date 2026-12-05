@@ -486,25 +486,12 @@ test.describe('Hydration & Nutrition: panel layout', () => {
       .toHaveCount(0);
     await expect(page.locator('.hnp-card-body').first()).toBeVisible();
 
-    // Group by day: one section per trip day, each with the day's target and
-    // its own assignment controls — a real per-day plan, not a rotation. The
-    // view switch is a TRIP's control (a simulated day stores no assignment),
-    // so this half opens the surface that has one.
+    // One meal-time list, even on a multi-day trip: the per-day grouping and
+    // its Fill day buttons are gone, so nothing here asks the reader to assign
+    // a meal to a day.
     await openPanelOnTrip(page);
-    const dayBtn = page.locator('.hnp-plan-tools [data-hnp-groupby="day"]');
-    await expect(dayBtn).toHaveAttribute('aria-pressed', 'false');
-    await dayBtn.click();
-    await expect(dayBtn).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('.hnp-card--plan .hnp-day').first()).toBeVisible();
-    expect(await page.locator('.hnp-card--plan .hnp-day').count()).toBeGreaterThan(1);
-    await expect(page.locator('.hnp-card--plan .hnp-day-name').first()).toHaveText('Day 1');
-    await expect(page.locator('.hnp-card--plan .hnp-day-fill').first()).toBeVisible();
-
-    // Filling a day writes that day, so the trip total and the day view agree.
-    const dayOne = page.locator('.hnp-card--plan .hnp-day').first();
-    await dayOne.locator('[data-hnp-fill-day]').click();
-    await expect(dayOne.locator('.hnp-day-row')).not.toHaveCount(0);
-    await expect(dayOne.locator('.hnp-day-sum')).toBeVisible();
+    await expect(page.locator('.hnp-card--plan [data-hnp-groupby]')).toHaveCount(0);
+    await expect(page.locator('.hnp-card--plan .hnp-day')).toHaveCount(0);
 
     // The clear action closes the "On this trip" CONTROL BAR (user request):
     // Auto-fill leads the row on the left, Reset sits at the far right of the
