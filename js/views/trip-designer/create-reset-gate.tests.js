@@ -252,6 +252,18 @@ check('CREATE writes a tripId, and an EDIT carries it (with createdAt)', () => {
   if (!/createdAt:\s*\(tdEditModeActive && _tdPrevCreated/.test(wiringSrc)) {
     throw new Error('an edit re-stamps createdAt, which is the trip identity the gate reads');
   }
+  // The migration rides the same two moments: the EDIT carries a legacy trip's
+  // buckets onto its new id, and the write proves the id is live, so the
+  // fingerprint buckets nothing can address any more are pruned.
+  if (!/carryTripIdentity\(_tdPrevTrip, draft\)/.test(wiringSrc)) {
+    throw new Error('an edit no longer carries the meal buckets across the identity change');
+  }
+  if (!/carryPlanAdjustIdentity\(_tdPrevTrip, draft\)/.test(wiringSrc)) {
+    throw new Error('an edit no longer carries the stepped amounts across the identity change');
+  }
+  if (!/pruneLegacyBuckets\(draft\)/.test(wiringSrc) || !/pruneLegacyPlanAdjust\(draft\)/.test(wiringSrc)) {
+    throw new Error('the create no longer prunes the orphaned fingerprint buckets');
+  }
 });
 
 console.log('\n6. An edit is not a create');

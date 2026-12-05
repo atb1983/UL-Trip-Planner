@@ -2515,6 +2515,88 @@ function resetPlanAdjust(store) {
 }
 
 /**
+ * A TRIP THAT GAINED AN ID ADOPTS ITS STEPPED AMOUNTS.
+ *
+ * Before trips carried an id, a bucket was named by the fingerprint
+ * (`fp:origin|destination|startDate::c…`). The first edit after that change
+ * mints the id, so the same trip is now addressed as `id:<uuid>::c…` and its
+ * stepped Water Carry would be left in the bucket nothing reads — the trip would
+ * open at the engine's figure and the user's step would look lost (the same
+ * migration the meal store makes; user request 2026-12-05: "migrate legacy
+ * buckets"). The fingerprint source and the id target ARE the migration: an id
+ * has no place inside it, so this cannot be confused with a different trip.
+ *
+ * A move, not a copy: the old bucket is deleted once the new one holds the step.
+ *
+ * @returns {boolean} whether anything moved
+ */
+function carryPlanAdjustIdentity(prevDraft, nextDraft, store) {
+  try {
+    var from = planAdjustKey(prevDraft);
+    var to = planAdjustKey(nextDraft);
+    if (!from || !to || from === to) return false;
+    if (!/^fp:/.test(from) || !/^id:/.test(to)) return false;
+    var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
+    if (!st) return false;
+    var raw = st.getItem(PLAN_ADJUST_KEY);
+    var all = raw ? JSON.parse(raw) : null;
+    if (!all || typeof all !== 'object' || Array.isArray(all)) return false;
+    if (!all[from] || typeof all[from] !== 'object' || all[to]) return false;
+    all[to] = all[from];
+    delete all[from];
+    st.setItem(PLAN_ADJUST_KEY, JSON.stringify(all));
+    return true;
+  } catch (_) { return false; }
+}
+
+/**
+ * Drop the stepped amounts still filed under a FINGERPRINT bucket.
+ *
+ * Those buckets are the ones that could be shared by two trips started from the
+ * same place on the same day, so once the trip being created has an identity of
+ * its own nothing can legitimately read them: they are the leftovers of trips
+ * that will never be edited (and so never migrate, see
+ * `carryPlanAdjustIdentity`). The CURRENT trip's bucket is always kept, whatever
+ * shape it has, and the simulator's own buckets are not fingerprints and are
+ * never touched.
+ *
+ * Refuses unless the draft is a CREATED trip: a scratch draft has no identity to
+ * judge any other bucket against.
+ *
+ * @returns {number} how many buckets were removed
+ */
+function pruneLegacyPlanAdjust(draft, store) {
+  try {
+    var d = (draft && typeof draft === 'object') ? draft : null;
+    if (!d || d.created !== true) return 0;
+    var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
+    if (!st) return 0;
+    var keep = planAdjustKey(d);
+    var ownPlace = String(d.origin || '') + '|' + String(d.destination || '');
+    var raw = st.getItem(PLAN_ADJUST_KEY);
+    var all = raw ? JSON.parse(raw) : null;
+    if (!all || typeof all !== 'object' || Array.isArray(all)) return 0;
+    // This trip's own stepped amounts live under the id bucket now: only then is
+    // the fingerprint of the SAME place a leftover rather than the trip's work.
+    var idOwns = !!all[keep];
+    var keys = Object.keys(all);
+    var removed = 0;
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (!/^fp:/.test(k) || k === keep) continue;
+      var base = String(k).split('::c')[0].replace(/^fp:/, '');
+      if (base.split('|').slice(0, 2).join('|') === ownPlace && !idOwns) continue;
+      delete all[k];
+      removed += 1;
+    }
+    if (!removed) return 0;
+    if (!Object.keys(all).length) st.removeItem(PLAN_ADJUST_KEY);
+    else st.setItem(PLAN_ADJUST_KEY, JSON.stringify(all));
+    return removed;
+  } catch (_) { return 0; }
+}
+
+/**
  * The animals' share of a plan's water, in litres.
  *
  * ONE rule, because the short one deleted an animal twice: an explicit
@@ -3135,7 +3217,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust, petsWaterShare, resetPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, applyPlanAdjust, petsWaterShare, resetPlanAdjust, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

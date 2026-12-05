@@ -2806,5 +2806,63 @@ function loadDashboardSandbox(store, extraWindow) {
     'a draft the user never created is not scoped to anything');
 })();
 
+// ── A TRIP THAT GAINED AN ID TAKES ITS STEPS WITH IT ─────────────────────
+// Before trips carried an id, a stepped amount was filed under
+// `fp:origin|destination|startDate::c…`. The first edit mints the id, so without
+// this migration the trip would open at the engine's figure and the user's step
+// would look lost. Leftovers of trips that never get edited are pruned with the
+// create that proves ids are live.
+(() => {
+  const memory = {};
+  const store = {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(memory, k) ? memory[k] : null),
+    setItem: (k, v) => { memory[k] = String(v); },
+    removeItem: (k) => { delete memory[k]; },
+  };
+  const window = {
+    localStorage: store,
+    MealLibrary: {
+      surfaceTripKey: (d) => (d && d.startDate ? ((d.tripId ? 'id:' + d.tripId : 'fp:' + [d.origin || '', d.destination || '', d.startDate || ''].join('|'))) : 'draft:current'),
+      hasSurfaceTrip: (d) => !!(d && d.startDate),
+      mealTripKey: (d) => (d && d.tripId ? 'id:' + d.tripId : 'fp:' + [d.origin || '', d.destination || '', d.startDate || ''].join('|')),
+    },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const LEGACY = { created: true, origin: 'Ridge', destination: 'Whitney', createdAt: '2026-08-01T10:00:00.000Z', startDate: '2026-08-01' };
+  const WITH_ID = Object.assign({}, LEGACY, { tripId: 'trip-9' });
+  const fromKey = sandbox.planAdjustKey(LEGACY);
+  const toKey = sandbox.planAdjustKey(WITH_ID);
+  assert(fromKey.indexOf('fp:') === 0, 'the legacy bucket is a fingerprint (got ' + fromKey + ')');
+  assert(toKey.indexOf('id:trip-9') === 0, 'the migrated bucket is the trip id (got ' + toKey + ')');
+
+  const doc = {};
+  doc[fromKey] = { water: 4.4, tabs: 3 };
+  store.setItem('td_hnp_plan_adjust', JSON.stringify(doc));
+  assert(sandbox.carryPlanAdjustIdentity(LEGACY, WITH_ID, store) === true,
+    'the edit hands the stepped amounts to the new id');
+  assert(sandbox.readPlanAdjust(WITH_ID, store).water === 4.4, 'the trip still reads its own step');
+  assert(sandbox.readPlanAdjust(LEGACY, store).water === null, 'and the fingerprint bucket is gone (a move)');
+  assert(sandbox.carryPlanAdjustIdentity(WITH_ID, WITH_ID, store) === false, 'a no-op edit moves nothing');
+
+  // Pruning: another place\u2019s leftover goes, this trip\u2019s own is kept until it
+  // has an id-bucket of its own, and the simulator is never touched.
+  const doc2 = {};
+  doc2['fp:Elsewhere|Nowhere|2026-01-01::c2026-01-01T08:00:00.000Z'] = { water: 2 };
+  doc2['fp:Ridge|Whitney|2026-08-01::c2026-08-09T08:00:00.000Z'] = { water: 3 };
+  doc2[sandbox.SANDBOX_ADJUST_BUCKET] = { water: 5 };
+  store.setItem('td_hnp_plan_adjust', JSON.stringify(doc2));
+  assert(sandbox.pruneLegacyPlanAdjust(WITH_ID, store) === 1, 'the other place\u2019s leftover is pruned');
+  const afterPrune = JSON.parse(store.getItem('td_hnp_plan_adjust'));
+  assert(!!afterPrune['fp:Ridge|Whitney|2026-08-01::c2026-08-09T08:00:00.000Z'],
+    'a fingerprint of the SAME place survives while this trip has no step of its own');
+  assert(!!afterPrune[sandbox.SANDBOX_ADJUST_BUCKET], 'the simulator keeps its figures');
+  afterPrune[toKey] = { water: 4.4 };
+  store.setItem('td_hnp_plan_adjust', JSON.stringify(afterPrune));
+  assert(sandbox.pruneLegacyPlanAdjust(WITH_ID, store) === 1, 'once the trip has its own step, the old fingerprint goes');
+  assert(sandbox.pruneLegacyPlanAdjust({ origin: 'Ridge' }, store) === 0, 'an un-created draft prunes nothing');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

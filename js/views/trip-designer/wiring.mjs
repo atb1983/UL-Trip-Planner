@@ -766,6 +766,15 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
                 && typeof window.MealLibrary.carryTripIdentity === 'function') {
               window.MealLibrary.carryTripIdentity(_tdPrevTrip, draft);
             }
+            // …and the STEPPED AMOUNTS move with it: they are filed under the
+            // same identity rule (`planAdjustKey` → `surfaceTripKey`), so the
+            // trip that just gained an id would otherwise open at the engine's
+            // figure and the user's step would look lost (2026-12-05).
+            var _hscCarry = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+            if (_tdPrevTrip && _hscCarry
+                && typeof _hscCarry.carryPlanAdjustIdentity === 'function') {
+              _hscCarry.carryPlanAdjustIdentity(_tdPrevTrip, draft);
+            }
           } catch (_) { /* the picks stay where they were */ }
         }
         // Track local save success so we can fail honestly (TD-D1): if
@@ -782,6 +791,24 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // A WRITE NOBODY CAN READ IS NOT A SAVE: read it back before claiming
           // the trip is deployed locally.
           _tdLocalSaveOk = window.localStorage.getItem(_tdDraftKey) !== null;
+          // …AND THE LEFT-BEHIND FINGERPRINT BUCKETS GO. A bucket named by
+          // `origin|destination|startDate` can only be read by a trip that will
+          // never be edited (and so never migrate), and the same name was shared
+          // by two trips started from one place on one day — the collision ids
+          // were added to end. Each owner clears its own key shape, and each
+          // keeps the current trip's bucket (see `pruneLegacyBuckets` /
+          // `pruneLegacyPlanAdjust`); nothing here names a key of its own.
+          try {
+            if (window.MealLibrary && typeof window.MealLibrary.pruneLegacyBuckets === 'function') {
+              window.MealLibrary.pruneLegacyBuckets(draft);
+            }
+          } catch (_) { /* leftovers are harmless — never block the deploy */ }
+          try {
+            var _hscPrune = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+            if (_hscPrune && typeof _hscPrune.pruneLegacyPlanAdjust === 'function') {
+              _hscPrune.pruneLegacyPlanAdjust(draft);
+            }
+          } catch (_) { /* same */ }
           // Auto-fill the meal plan once on NEW trip creation so the trip's
           // picks start from the plan's recommendations. Do not reapply on
           // edit/resume — resuming should preserve the user's existing meal
