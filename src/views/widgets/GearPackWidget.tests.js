@@ -17187,6 +17187,8 @@ await tester.group('NOT-IN-CLOSET warning lives in the pack advisory + View-all 
       'the pack hears the planner\u2019s plan announcement on window, not document only');
     t.assert(/window\.addEventListener\('td:meals-changed', _gpOnDraftSaved\)/.test(mjsSrc),
       'a meal pick repaints the plan section (same rows as the panel)');
+    t.assert(/window\.addEventListener\('td:hnp-consumption-changed', _gpOnDraftSaved\)/.test(mjsSrc),
+      'consuming water repaints the plan section too (the Log tab is a plan answer)');
     t.assert(/window\.addEventListener\('td:hnp-plan-adjust-changed', _gpOnDraftSaved\)/.test(mjsSrc),
       'a stepped amount repaints the plan section');
     t.assert(cookGroup.indexOf('data-gp-item="Water Carry 1.1L"') === -1

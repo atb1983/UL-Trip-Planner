@@ -12868,6 +12868,17 @@ function _packOpenHtml() {
     // surface did): re-read the patch and repaint. The panel never dispatches
     // this event, which is what keeps the signal loop-free.
     var onScenarioChanged = function () { _syncSim(); scheduleRefresh(); };
+    // THE TRIP'S OWN INPUTS MOVE THE PLAN (user instruction 2026-12-05: the
+    // checklist must autosync "when the user adds more water via resupply"). A
+    // resupply stop is tagged on the route card, which only SAVES THE DRAFT — no
+    // hydration event is involved — so the panel heard nothing and kept the plan
+    // it mounted with. Same guard as a meal pick: this panel's own writes must
+    // not repaint it.
+    var onDraftChanged = function () {
+      if (writing) return;
+      _syncSim();
+      scheduleRefresh();
+    };
 
     // The HNP Consumption Store announced a write: every surface re-reads from
     // this one announcement rather than polling localStorage. A repaint is the
@@ -13002,6 +13013,8 @@ function _packOpenHtml() {
       // The HNP Consumption Store announces every write; every surface re-reads
       // from one announcement rather than polling localStorage.
       window.addEventListener('td:hnp-consumption-changed', onConsumptionChanged);
+      window.addEventListener('at:draft_saved', onDraftChanged);
+      window.addEventListener('td:trip-shape-changed', onDraftChanged);
       // A quick-add on another surface (the Nearby Trails widget's intake row)
       // writes the day's ONE intake log through JournalService. Its announcement
       // is what keeps this card's consumed rows honest while it is open — the
@@ -13037,6 +13050,8 @@ function _packOpenHtml() {
         window.removeEventListener('td:gear-closet-changed', onGearChanged);
         window.removeEventListener('td:hydration-changed', onScenarioChanged);
         window.removeEventListener('td:hnp-consumption-changed', onConsumptionChanged);
+        window.removeEventListener('at:draft_saved', onDraftChanged);
+        window.removeEventListener('td:trip-shape-changed', onDraftChanged);
         window.removeEventListener('td:intake-changed', onConsumptionChanged);
         if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
           document.removeEventListener('td:hydration-changed', onScenarioChanged);
