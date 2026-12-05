@@ -15063,6 +15063,9 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(/\.at-tl-ico\s*\{[^}]*justify-self: center/.test(timelineCss)
     && /\.at-tl-row\.is-past \.at-tl-text\s*\{[^}]*text-tertiary/.test(timelineCss),
     'a past row dims instead of being struck, and the icon sits in its own column');
+  tester.assert(/\.at-tl-time\s*\{[^}]*text-align: right/.test(timelineCss)
+    && /\.at-tl-row\s*\{[^}]*column-gap: 8px/.test(timelineCss),
+    'the stamp hugs its glyph: right-aligned in its column, one 8px gutter to the icon');
   // The checklist is three one-line facts, not three 44px targets (user
   // request 2026-11-17: reduce the height wasted gaps). Only the gear row is a
   // real DOOR and keeps the touch box.

@@ -9452,7 +9452,7 @@
     display: grid;
     grid-template-columns: 92px 14px 1fr;
     align-items: center;
-    column-gap: 10px;
+    column-gap: 8px;
     width: 100%;
     margin: 0;
     padding: 6px 0;
@@ -9481,7 +9481,7 @@
     display: grid;
     grid-template-columns: 92px 14px 1fr;
     align-items: center;
-    column-gap: 10px;
+    column-gap: 8px;
     width: 100%;
     margin: 0;
     padding: 6px 0;
@@ -9624,7 +9624,7 @@
        against the clock (user report 2026-11: "the cells don't have gap"). */
     grid-template-columns: 92px 14px 1fr;
     align-items: center;
-    column-gap: 10px;
+    column-gap: 8px;
     padding: 6px 0;
     border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.12));
     font-size: 12px;
@@ -9696,6 +9696,11 @@
     color: var(--text-tertiary, #94a3b8);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    /* Right-aligned inside the fixed 92px column: the column keeps every glyph
+       in the same place down the log, while the stamp ends one 8px gutter from
+       its icon instead of leaving the column's slack in between (user report
+       2026-12-05: "too big a gap between the time and the stroke svg"). */
+    text-align: right;
   }
   .at-tl-text { color: var(--text-primary, #e2e8f0); }
   /* ONE marker per row (user request 2026-11-17: "remove the pills and use the
@@ -9981,7 +9986,7 @@
     grid-template-columns: 92px 14px 1fr;
     align-items: center;
     justify-content: normal;
-    column-gap: 10px;
+    column-gap: 8px;
     box-sizing: border-box;
     width: 100%;
     /* The row sizes to its line like every static check beside it (user report
@@ -10589,7 +10594,7 @@
          between the title line and the chip line that wraps under it, and 10px
          there read as a hole (user report: too much gap between the title row
          and the chips slot). Wrapped lines sit tighter than inline neighbours. */
-      column-gap: 10px;
+      column-gap: 8px;
       row-gap: 6px;
     }
     .ha-icon { flex: 0 0 46px; }
