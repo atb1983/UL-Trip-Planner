@@ -5622,10 +5622,10 @@ async function runTests() {
   // the type". The picker IS the commit step, so the two failures worth pinning
   // are (a) dismissing it must not invent a marker, and (b) picking must create
   // exactly one, with that type — driven through the real click handlers.
-  function addPoiSetup(armed) {
+  function addPoiSetup(armed, extraDeps, mountOpts) {
     var toasts = [];
     var store = makeFakePoiStore();
-    var w = loadMapPanel({
+    var deps = {
       addEventListener: function () {}, removeEventListener: function () {},
       globalShowToast: function (msg, type) { toasts.push(msg + '|' + type); },
       __poiStoreFactory: function () { return store; },
@@ -5655,9 +5655,11 @@ async function runTests() {
           return out;
         },
       },
-    });
+    };
+    if (extraDeps) Object.keys(extraDeps).forEach(function (k) { deps[k] = extraDeps[k]; });
+    var w = loadMapPanel(deps);
     var slot = createTabSlotEl();
-    w.MapPanel.mount(slot, { newRoute: true, waypoints: [{ lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' }] });
+    w.MapPanel.mount(slot, mountOpts || { newRoute: true, waypoints: [{ lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' }] });
     if (armed !== false) w.MapPanel.setPendingWaypoint(41.2345, -4.5678);
     return { win: w, slot: slot, store: store, toasts: toasts, btn: slot._els['#mp-add-poi-btn'] };
   }
@@ -8718,6 +8720,79 @@ async function runTests() {
   t.assert(/moveWaypoint: function \(idx, lat, lon\) \{ return _moveWaypointTo\(idx, lat, lon\); \}/.test(mpBootSrc)
     && /movePoi: function \(id, lat, lon\) \{ return _movePoiTo\(id, lat, lon\); \}/.test(mpBootSrc),
     'the two moves are public actions, not marker-only behaviour');
+
+  // ── An added place the toggles hide says so (user report) ───────────────
+  // Both library toggles filter pins AND rows by design. Adding a POI while one
+  // is on therefore drew nothing at all, which reads as a failed add. The add
+  // flow now names the toggle that hid the place, so the user knows the write
+  // worked and what to switch off — never a generic "added" for a hidden POI.
+  console.log('\nAn added POI hidden by the library toggles says why');
+  var hiddenStorage = function (nearRoute) {
+    return {
+      get: function (key, dflt) {
+        if (key === 'td_map_pois_visible') return false;
+        if (key === 'td_map_poi_near_route') return !!nearRoute;
+        return dflt;
+      },
+      set: function () {}
+    };
+  };
+  var hdAdd = addPoiSetup(true, { TripDialedStorage: hiddenStorage(false) });
+  hdAdd.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('water')] };
+  hdAdd.btn.fire('click');
+  hdAdd.win.__pickerEls['.mp-wp-type-opt'][0].fire('click');
+  var hdToast = hdAdd.toasts[hdAdd.toasts.length - 1] || '';
+  t.assert(/hidden because the/.test(hdToast) && /\|warn$/.test(hdToast),
+    'the "Showing" toggle being off turns the add toast into a warning that says why');
+  t.assert(!/^Point of interest added\|/.test(hdToast),
+    '...never the plain success line for a place that cannot be seen');
+  t.equal(hdAdd.store.calls.add.length, 1, '...and the place is still saved');
+
+  // The proximity pill: a place outside the route's nearby area is created but
+  // the sidebar shows no row, so the same notice names that filter instead.
+  var hdNear = addPoiSetup(true, {
+    TripDialedStorage: { get: function (key, dflt) { return key === 'td_map_poi_near_route' ? true : dflt; }, set: function () {} }
+  }, {
+    newRoute: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.2, lon: -3.2, name: 'Destination', type: 'dest' }
+    ]
+  });
+  hdNear.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('water')] };
+  hdNear.btn.fire('click');
+  hdNear.win.__pickerEls['.mp-wp-type-opt'][0].fire('click');
+  var hdNearToast = hdNear.toasts[hdNear.toasts.length - 1] || '';
+  t.assert(/hidden because it is not near this route/.test(hdNearToast) && /\|warn$/.test(hdNearToast),
+    'a place outside the nearby area is reported as hidden by that filter');
+  t.equal(hdNear.store.calls.add.length, 1, '...and it is saved either way');
+
+  // A place the filters DO show keeps the plain success line — the notice must
+  // not fire just because a filter is on.
+  var hdNearOk = addPoiSetup(true, {
+    TripDialedStorage: { get: function (key, dflt) { return key === 'td_map_poi_near_route' ? true : dflt; }, set: function () {} }
+  }, {
+    newRoute: true,
+    waypoints: [
+      { lat: 41.2345, lon: -4.5678, name: 'Start', type: 'origin' },
+      { lat: 41.25, lon: -4.58, name: 'Destination', type: 'dest' }
+    ]
+  });
+  hdNearOk.win.__pickerEls = { '.mp-wp-type-opt': [makeTypeOption('water')] };
+  hdNearOk.btn.fire('click');
+  hdNearOk.win.__pickerEls['.mp-wp-type-opt'][0].fire('click');
+  var hdOkToast = hdNearOk.toasts[hdNearOk.toasts.length - 1] || '';
+  t.assert(/\|success$/.test(hdOkToast) && !/hidden because/.test(hdOkToast),
+    'a place the filter SHOWS still says "added" and nothing else');
+
+  // Both strings exist in both locales (a missing ES entry renders the key).
+  var hdDict = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+  t.assert(/'panel\.map\.poiAddedHiddenShowing': 'Point of interest added/.test(hdDict)
+    && /'panel\.map\.poiAddedHiddenShowing': 'Punto de interés añadido/.test(hdDict),
+    'the Showing notice has EN + ES copy');
+  t.assert(/'panel\.map\.poiAddedHiddenNearRoute': 'Point of interest added/.test(hdDict)
+    && /'panel\.map\.poiAddedHiddenNearRoute': 'Punto de interés añadido/.test(hdDict),
+    '...and so does the nearby-filter notice');
 
   // ── Done ──
   const ok = t.report();
