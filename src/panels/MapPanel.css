@@ -520,6 +520,13 @@
      tab is never narrower than its own icon + count. */
   display: flex; flex-wrap: wrap; gap: 4px; padding: 4px;
   margin-top: -10px;
+  /* THE STRIP AND ITS PANEL READ AS ONE BLOCK. The column's 14px gap belongs
+     between COMPONENTS; under a tab bar it was air the user had to scroll past
+     before reaching the first control of the tab they just pressed (user
+     request 2026-12-05: "reduce top gap"). 8px is the panel's own rhythm, so
+     the strip now sits exactly as far from its content as the content's rows
+     sit from each other. */
+  margin-bottom: -6px;
   background: rgba(0,0,0,0.28);
   border: 1px solid var(--border-mockup, rgba(255,255,255,0.08));
   border-radius: var(--radius-sm, 8px);
