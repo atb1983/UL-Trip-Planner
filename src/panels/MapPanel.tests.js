@@ -8674,11 +8674,55 @@ async function runTests() {
     t.assert(/function _canDragMarkers\(\) \{\s*return !_readOnlyMode && _panelState\.view !== 'condensed';/.test(mpBootSrc)
       && /if \(_canDragMarkers\(\)\) \{\s*group\.eachLayer/.test(mpBootSrc),
       'one guard decides who may drag, for the creation option AND the enable step');
-    t.assert((mpBootSrc.match(/on\('dragend'/g) || []).length === 1
-      && /layer\.on\('dragend', function \(\) \{ _moveStopTo\(this, this\.getLatLng\(\)\); \}\)/.test(mpBootSrc),
-      'exactly ONE drop handler per marker, landing in the existing _moveStopTo path');
-    t.assert(!/makeWaypointMarker\(L, poi\.lat[\s\S]{0,300}?draggable: _canDragMarkers/.test(mpBootSrc),
-      'saved-place pins stay put (their record is not this route\u2019s stop to move)');
+    t.assert(/layer\.on\('dragend', function \(\) \{ _moveStopTo\(this, this\.getLatLng\(\)\); \}\)/.test(mpBootSrc),
+      'a stop\u2019s drop lands in the existing _moveStopTo path');
+    t.assert((mpBootSrc.match(/on\('dragend'/g) || []).length === 2
+      && /poiMarker\.on\('dragend'[\s\S]{0,600}?_movePoiTo\(poiMarker\._mpPoiId/.test(mpBootSrc),
+      'one drop handler per record KIND: a stop moves the route\u2019s stop, a saved place moves the library\u2019s record');
+    // User request 2026-12-05: "allow me to move this dragging" — the pin the
+    // user grabbed was a saved place, and only stops were created draggable.
+    t.assert(/makeWaypointMarker\(L, poi\.lat[\s\S]{0,300}?\}, \{ draggable: _canDragMarkers\(\) \}\)/.test(mpBootSrc),
+      'a saved-place pin is created draggable, under the same guard as a stop');
+  }
+
+  // ── DRAGGING A SAVED PLACE WRITES THE LIBRARY (user request 2026-12-05) ──
+  // The pin the user tried to move was a saved place, not a stop. Its drop is
+  // not a route edit: the POI store owns that record, so the move goes through
+  // it — the same writer a rename or a type change already uses.
+  {
+    filterDrawn.length = 0;
+    var poiDrag = makeFilterWindow(
+      [{ id: 'p-land', name: 'Barn', lat: 41.2, lon: -4.2, pointType: 'landmark' }],
+      [
+        { lat: 41.1, lon: -4.1, name: 'Start', type: 'origin' },
+        { lat: 41.5, lon: -4.5, name: 'End', type: 'dest' }
+      ]);
+    await flushMap();
+    var libPin = filterDrawn.filter(function (m) {
+      return m.marker && m.marker._mpPoiId === 'p-land';
+    })[0];
+    t.assert(libPin && libPin.marker.dragging && libPin.marker.dragging.enabled === true,
+      'the saved-place pin carries an enabled drag (got ' + JSON.stringify(filterDrawn.map(function (m) {
+        return m.marker && m.marker._mpPoiId;
+      })) + ')');
+    if (libPin && libPin.marker.dragging) {
+      var pin = libPin.marker;
+      pin.getLatLng = function () { return { lat: 41.21, lng: -4.19 }; };
+      pin._handlers.dragend.call(pin);
+      await flushMap();
+      var writes = poiDrag.store.calls.update.filter(function (c) { return c[0] === 'p-land'; });
+      t.assert(writes.length === 1
+        && Math.abs(writes[0][1].lat - 41.21) < 1e-9
+        && Math.abs(writes[0][1].lon + 4.19) < 1e-9,
+        'the drop writes the new coordinates through the POI store (got ' + JSON.stringify(writes) + ')');
+      t.assert(/function _movePoiTo\(id, lat, lon\)/.test(mpBootSrc)
+        && !/movePoi: function/.test(mpBootSrc),
+        'ONE move path for a saved place, not a second public seam beside it');
+      // A read-only mount never moves a record it cannot save.
+      t.assert(/function _movePoiTo\(id, lat, lon\) \{\s*if \(typeof id !== 'string' \|\| !id\) return false;\s*if \(_readOnlyMode \|\| _panelState\.view === 'condensed'\) return false;/.test(mpBootSrc),
+        'and the viewer / condensed guard is inside the move, not left to the caller');
+    }
+    poiDrag.win.MapPanel.unmount();
   }
 
   // ── A VIEWER can filter too (user report 2026-12-05) ─────────────────────
