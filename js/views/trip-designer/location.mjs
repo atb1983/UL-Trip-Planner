@@ -1442,6 +1442,23 @@ function _tdDirsClose() {
 globalThis.tdCloseRouteDirections = _tdDirsClose;
 globalThis.tdOpenRouteDirections = function tdOpenRouteDirections(canvasEl) {
   var route = canvasEl && canvasEl._tdRoute;
+  if (!route) {
+    try {
+      var _st = (typeof tdGetState === 'function') ? tdGetState() : null;
+      if (_st && _st.route) route = _st.route;
+    } catch (_) { /* ignore */ }
+  }
+  if (!route) {
+    try {
+      var _rid = canvasEl && canvasEl._tdSelectedRouteId;
+      var _routes = (typeof tdGetSavedRoutes === 'function') ? tdGetSavedRoutes() : null;
+      if (_rid && Array.isArray(_routes)) {
+        for (var _ri = 0; _ri < _routes.length; _ri++) {
+          if (_routes[_ri] && String(_routes[_ri].id) === String(_rid)) { route = _routes[_ri]; break; }
+        }
+      }
+    } catch (_) { /* ignore */ }
+  }
   var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
   if (!route || !RU || typeof RU.routeStepsHtml !== 'function') return;
   var html = RU.routeStepsHtml(route, { prefix: 'td-route-dirs-step' });
