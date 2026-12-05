@@ -200,6 +200,26 @@ assert.equal(redactUrl('not a url'), '<unparseable-url>', 'redactUrl handles unp
     'other 4xx surfaces HTTP_ERROR'
   );
 
+  // The provider's OWN error code rides along with a failure (ORS 2010 =
+  // "could not find a routable point"), and the provider's body never does: a
+  // failure body can echo request content, a code names the reason without it.
+  await assert.rejects(
+    () => externalFetch('https://api.openrouteservice.org/v2/directions/foot-hiking/geojson', {
+      method: 'POST',
+      fetchImpl: async () => new Response(
+        JSON.stringify({ error: { code: 2010, message: 'Could not find routable point' }, info: {} }),
+        { status: 404 }),
+      logger: silentLog,
+    }),
+    (err) => {
+      assert.equal(err.code, 'HTTP_ERROR');
+      assert.equal(err.status, 404);
+      assert.equal(err.providerCode, '2010', 'the provider code is kept');
+      assert.ok(!/routable point/.test(err.message), 'the provider body never reaches the message');
+      return true;
+    }
+  );
+
   // ─── Binary mode returns the raw Buffer (PNG tile proxy) ───────────────────
   // A UTF-8 round-trip would corrupt binary image bytes — binary:true must
   // hand back the exact bytes with no conversion.
