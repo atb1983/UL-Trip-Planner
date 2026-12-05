@@ -4380,8 +4380,22 @@ function _jfPackMission(state, trip) {
     confirmedAt: (trip && trip.confirmedAt) || mp.confirmedAt || '',
     deployedAt: (trip && trip.deployedAt) || mp.deployedAt || '',
     completedAt: (trip && trip.completedAt) || mp.completedAt || '',
+    /* …AND THE ROUTE ITSELF (user report 2026-12-05: "trip route is not
+       exported"). The active trip keeps its route — the loaded track, the
+       calculated geometry and the named stops — on the draft's `route` record
+       (`atApplyCalculatedRoute` writes it), and this projection forwarded only
+       `waypoints`, which a route-only trip has none of. The PDF therefore had
+       no route page, no map and no profile for a trip that was visibly routed
+       on screen. The whole record travels now; `PrintExport` reads its stops,
+       its polyline and its steps from the one place the app keeps them. */
+    route: (trip && trip.route && typeof trip.route === 'object') ? trip.route
+      : ((mp && mp.route && typeof mp.route === 'object') ? mp.route : null),
+    routeId: (trip && trip.routeId) || (mp && mp.routeId) || '',
+    routeName: (trip && (trip.routeName || (trip.route && trip.route.name))) || mp.routeName || '',
     waypoints: (trip && Array.isArray(trip.waypoints) && trip.waypoints.length) ? trip.waypoints
-      : ((mp && Array.isArray(mp.waypoints) && mp.waypoints.length) ? mp.waypoints : null)
+      : ((mp && Array.isArray(mp.waypoints) && mp.waypoints.length) ? mp.waypoints
+        : ((trip && trip.route && Array.isArray(trip.route.waypoints) && trip.route.waypoints.length)
+          ? trip.route.waypoints : null))
   };
 }
 

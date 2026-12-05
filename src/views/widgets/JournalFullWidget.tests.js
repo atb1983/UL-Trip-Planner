@@ -391,7 +391,7 @@ async function runTests() {
     Object.assign(sb, seams);
     Object.assign(sb.window, seams);
     sb.window.PrintExport = {
-      openTripPackPdf: function (mission, pack) { captured.pack = pack; return true; },
+      openTripPackPdf: function (mission, pack) { captured.mission = mission; captured.pack = pack; return true; },
     };
     vm.runInContext(stripEsm(summaryWidgetSrc), sb);
   vm.runInContext(stripEsm(mjsSrc), sb);
@@ -403,6 +403,20 @@ async function runTests() {
     t.assert(gear.length === 1, 'one gear row per plan base (got ' + JSON.stringify(gear) + ')');
     t.assert(gear[0] && gear[0].name === 'Water Carry 1.0L',
       'and it states the newest plan amount (got ' + JSON.stringify(gear) + ')');
+    // THE ROUTE RIDES WITH THE TRIP (user report 2026-12-05: "trip route is
+    // not exported"). The active trip keeps its route on the draft's `route`
+    // record; the projection used to forward only `waypoints`, which a routed
+    // trip has none of, so the PDF printed no route page at all.
+    const routed = { id: 't2', origin: 'Sierra',
+      route: { name: 'Pass loop', waypoints: [{ name: 'Trailhead', lat: 41.1, lon: -4.1 }],
+        routeFeature: { geometry: { coordinates: [[-4.1, 41.1, 1200], [-4.5, 41.5, 1500]] } } } };
+    sb.window._jfExportTripPackPdf({ days: {} }, routed);
+    const sent = captured.mission || {};
+    t.assert(sent.route && sent.route.name === 'Pass loop',
+      'the trip\u2019s route record is handed to the PDF (got ' + JSON.stringify(sent.route) + ')');
+    t.assert(Array.isArray(sent.waypoints) && sent.waypoints.length === 1
+      && sent.waypoints[0].name === 'Trailhead',
+      'and its stops travel with it (got ' + JSON.stringify(sent.waypoints) + ')');
   });
 
   await tester.group('Gear Packed tab: the live checklist and the dead weight', (t) => {

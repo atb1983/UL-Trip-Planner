@@ -1302,6 +1302,59 @@ group('route page: elevation profile and step-by-step directions', (t) => {
     'a trip with no route prints no profile and no directions');
 });
 
+group('route page: a trip whose route lives in the library still prints it', (t) => {
+  // User report 2026-12-05: "trip route is not exported". A trip made from a
+  // saved route carries only `routeId` — the record itself is the library's —
+  // so the report asked a mission that had no route and printed no route page.
+  // `RouteUiHelpers.resolveActiveRoute` is the app's answer to "which route is
+  // this trip on", and it is what the report asks now.
+  const elevationProfile = {
+    extractPoints: () => ([{ dist: 0, elev: 1200 }, { dist: 2, elev: 1500 }]),
+    computeAscentDescent: () => ({ ascent: 300, descent: 0 })
+  };
+  const resolved = {
+    routeId: 'r-saved',
+    routeName: 'Pass loop',
+    routeFeature: { geometry: { coordinates: [[-4.1, 41.1, 1200], [-4.5, 41.5, 1500]] } },
+    waypoints: [{ name: 'Trailhead', lat: 41.1, lon: -4.1 }, { name: 'Saddle', lat: 41.5, lon: -4.5 }]
+  };
+  const routeHelpers = Object.assign({}, routeSeam, {
+    resolveActiveRoute: () => resolved,
+    routeStepsHtml: () => '<ol class="rsh-step-list"><li>Follow the ridge</li></ol>'
+  });
+  const PE_L = loadPrintExport({ units: UnitsMetric, routeHelpers, elevationProfile });
+  const mission = Object.assign({}, liveMission, { routeId: 'r-saved' });
+  const page = PE_L.pluginPagePayloads(mission).filter((p) => p.id === 'route')[0];
+  const html = page ? page.html : '';
+  assert(t, mission.waypoints === undefined, 'the mission itself carries no stops');
+  assert(t, /Trailhead/.test(html) && /Saddle/.test(html),
+    'the saved route\u2019s stops print');
+  assert(t, /Elevation profile/.test(html) && /Step-by-step directions/.test(html)
+    && /Follow the ridge/.test(html),
+    'with the profile and directions resolved from the same record');
+});
+
+group('route page: a geometry-only route still draws the map', (t) => {
+  const mission = Object.assign({}, liveMission, {
+    route: { routeFeature: { geometry: { coordinates: [[-4.1, 41.1, 1200], [-4.5, 41.5, 1500]] } } }
+  });
+  const dataUrl = 'data:image/png;base64,BBBB';
+  const { open, fakeWin } = makeOpenStub();
+  let written = '';
+  fakeWin.document.write = (s) => { written = s; };
+  const PE_G = loadPrintExport({ units: UnitsMetric, open,
+    mapLeaflet: { renderPdfMapImage: () => Promise.resolve(dataUrl) } });
+  PE_G.openTripPackPdf(mission, {});
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      assert(t, written.indexOf(dataUrl) > -1,
+        'a route with a line but no named stops still gets a map (the polyline is the points list)');
+      assert(t, written.indexOf('<h2>Route</h2>') > -1, 'and on the Route page');
+      resolve();
+    }, 20);
+  });
+});
+
 group('weather page: the forecast carries the hour-by-hour timeline', (t) => {
   const mission = Object.assign({}, liveMission, {
     weather: {
