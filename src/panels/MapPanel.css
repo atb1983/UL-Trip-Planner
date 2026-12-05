@@ -934,23 +934,33 @@
 .mp-add-wrap.is-idle > .mp-add-btn { pointer-events: none; }
 .mp-add-wrap.is-idle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
 
-/* The reason the button is unavailable, in sight — under the button it belongs
-   to, in the same dim voice as the idle button so the two read as one control.
+/* The reason the button is unavailable, IN SIGHT AND IN ITS OWN FACE (user
+   request 2026-12-05: "combine both"). It used to be a second line under the
+   button, which spent a gap and read as one more control; it is now the tail of
+   the button's own label, in sentence case against the label's tracked caps, so
+   "ADD POI · Select a point on the map to add it" is one press target.
    Visibility is the `hidden` attribute (authoritative here, toggled by
-   _syncAddIdleWrap), so there is no rule to keep in step; this only styles the
-   published state. Its text is written by the panel — never hardcoded here. */
+   _syncAddIdleWrap) — and it needs its own rule, because a class selector
+   outranks the UA's `[hidden]` display. Its text is written by the panel, never
+   hardcoded here. */
 .mp-add-hint {
-  display: block;
-  margin: 4px 2px 0;
-  text-align: center;
-  font: 600 10px/1.3 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  color: var(--text-secondary, #94a3b8);
+  font: 600 9px/1.25 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: rgba(148,163,184,0.8);
   text-wrap: pretty;
 }
+.mp-add-hint[hidden] { display: none; }
+/* The separator is punctuation, not translated words: the two halves stay their
+   own strings, so a locale never has to reorder someone else's sentence. */
+.mp-add-hint::before { content: '\00B7'; margin: 0 4px 0 2px; opacity: 0.6; }
 
 .mp-add-btn {
   width: 100%;
+  /* Wraps INSIDE the dashed border: a narrow sidebar stacks the reason under the
+     label instead of pushing either of them outside the control. */
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  flex-wrap: wrap; text-align: center;
   border-radius: var(--radius-sm, 8px);
   border: 1px dashed rgba(255,255,255,0.15);
   background: transparent;

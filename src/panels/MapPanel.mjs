@@ -223,7 +223,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
    *  whole thing with text, which is how the fullwidth ＋ survived here. */
   function _addBtnIdleHtml(i18nKey, fallback) {
     return '<span class="mp-add-btn-ico" aria-hidden="true">' + _mpSvg('plus', '') + '</span>'
-      + '<span data-i18n="' + i18nKey + '">' + _escM(fallback) + '</span>';
+      // The class is the hook the idle wrapper reads its NAME from: the hint
+      // rides inside this same button, so `textContent` no longer stops at the
+      // label (see _syncAddIdleWrap).
+      + '<span class="mp-add-btn-label" data-i18n="' + i18nKey + '">' + _escM(fallback) + '</span>';
   }
   function _addBtnArmedHtml(label, coords) {
     return '<span class="mp-add-btn-ico" aria-hidden="true">' + _mpSvg('pin', '') + '</span>'
@@ -2674,12 +2677,16 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // LISTS the route's stops, it just cannot grow them.
       + (_readOnlyMode ? '' :
         '<div class="mp-add-wrap" id="mp-add-route-stop-wrap">'
-      + '<button type="button" class="mp-add-btn" id="mp-add-route-stop-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it')) + '">' + _addBtnIdleHtml('panel.map.addRouteStop', 'Add route stop') + '</button>'
-      // The reason it cannot be clicked, IN SIGHT (user request): a hover title
-      // and a toast both require the user to already suspect something. Empty on
-      // purpose — _syncAddIdleWrap writes the copy, so the visible line, the
-      // accessible name and the toast can never disagree.
+      + '<button type="button" class="mp-add-btn" id="mp-add-route-stop-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it')) + '">'
+      + _addBtnIdleHtml('panel.map.addRouteStop', 'Add route stop')
+      // The reason it cannot be clicked, IN SIGHT and INSIDE the button it
+      // belongs to (user request 2026-12-05: "combine both"): a hover title and
+      // a toast both need the user to already suspect something, and a second
+      // line under the button read as one more control. Empty on purpose —
+      // _syncAddIdleWrap writes the copy, so the face, the accessible name and
+      // the toast can never disagree.
       + '<span class="mp-add-hint" id="mp-add-route-stop-hint" hidden></span>'
+      + '</button>'
       + '</div>')
       + '</div>' : '')
 
@@ -2750,8 +2757,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       + '<span class="sr-only" id="mp-poi-hidden-status" role="status" aria-live="polite"></span>'
       + (_readOnlyMode ? '' :
         '<div class="mp-add-wrap" id="mp-add-poi-wrap">'
-      + '<button type="button" class="mp-add-btn poi-add" id="mp-add-poi-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it')) + '">' + _addBtnIdleHtml('panel.map.addPoi', 'Add POI') + '</button>'
+      + '<button type="button" class="mp-add-btn poi-add" id="mp-add-poi-btn" disabled aria-disabled="true" title="' + _escM(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it')) + '">'
+      + _addBtnIdleHtml('panel.map.addPoi', 'Add POI')
       + '<span class="mp-add-hint" id="mp-add-poi-hint" hidden></span>'
+      + '</button>'
       + '</div>')
       + '</div>'
 
@@ -10108,7 +10117,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
    *
    *  The accessible name is the button's own label (`＋ Add route stop`), because
    *  that is the control the user is looking at; the hint is what activating the
-   *  dimmed control tells them.
+   *  dimmed control tells them. The label arrives as an ARGUMENT rather than
+   *  being scraped off the button: the hint now rides inside that button, so its
+   *  `textContent` no longer stops at the label.
    *
    *  `hintEl` is the reason IN SIGHT, under the button (user request): a hover
    *  title and a click toast both need the user to already suspect something, so
@@ -10116,7 +10127,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
    *  names the wrapper and answers the gesture (one source, three surfaces), and
    *  it is emptied when the button is armed — a hidden leftover would be read by
    *  the next show. */
-  function _syncAddIdleWrap(wrap, btn, hintEl, hint) {
+  function _syncAddIdleWrap(wrap, btn, hintEl, hint, label) {
     if (!wrap) return;
     var idle = !!(btn && btn.disabled);
     wrap.classList.toggle('is-idle', idle);
@@ -10127,10 +10138,14 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       hintEl.hidden = !idle;
     }
     if (idle) {
+      // The label ALONE, never the button's whole text: the hint rides inside
+      // the button now, and a name that repeated it would say the reason twice
+      // ("Add POI Select a point… — Select a point…").
+      var name = String(label || '').trim();
       wrap.setAttribute('role', 'button');
       wrap.setAttribute('tabindex', '0');
       wrap.setAttribute('aria-disabled', 'true');
-      wrap.setAttribute('aria-label', String(btn.textContent || '').trim() + ' — ' + hint);
+      wrap.setAttribute('aria-label', name + ' — ' + hint);
     } else {
       wrap.removeAttribute('role');
       wrap.removeAttribute('tabindex');
@@ -10154,8 +10169,11 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     var poiBtn = _slotEl.querySelector('#mp-add-poi-btn');
     var routeWrap = _slotEl.querySelector('#mp-add-route-stop-wrap');
     var poiWrap = _slotEl.querySelector('#mp-add-poi-wrap');
-    var routeHintEl = _slotEl.querySelector('#mp-add-route-stop-hint');
-    var poiHintEl = _slotEl.querySelector('#mp-add-poi-hint');
+    // Re-read inside each branch, AFTER that button's face is written: the hint
+    // is a child of the button, so arming (which replaces the button's markup)
+    // retires the node these would have pointed at.
+    var routeHintEl = null;
+    var poiHintEl = null;
     var armed = !!(_pendingWaypoint && typeof _pendingWaypoint.lat === 'number');
     var idleHint = _t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it');
     if (routeBtn) {
@@ -10174,9 +10192,13 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         routeBtn.classList.remove('active');
         routeBtn.innerHTML = _addBtnIdleHtml('panel.map.addRouteStop', 'Add route stop');
       }
+      // The hint lives inside the button, so the face that was just re-written
+      // owns a NEW span: the reference is taken after the markup, never before.
+      routeHintEl = _slotEl.querySelector('#mp-add-route-stop-hint');
       // The wrapper explains the same state the button is in — including the cap
       // case, where the button is disabled although a point IS selected.
-      _syncAddIdleWrap(routeWrap, routeBtn, routeHintEl, _addIdleHint('stop'));
+      _syncAddIdleWrap(routeWrap, routeBtn, routeHintEl, _addIdleHint('stop'),
+        _t('panel.map.addRouteStop', 'Add route stop'));
     }
     if (poiBtn) {
       // POIs are armed by the SAME pending draft (user request): a map tap
@@ -10197,7 +10219,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         poiBtn.classList.remove('active');
         poiBtn.innerHTML = _addBtnIdleHtml('panel.map.addPoi', 'Add POI');
       }
-      _syncAddIdleWrap(poiWrap, poiBtn, poiHintEl, _addIdleHint('poi'));
+      poiHintEl = _slotEl.querySelector('#mp-add-poi-hint');
+      _syncAddIdleWrap(poiWrap, poiBtn, poiHintEl, _addIdleHint('poi'),
+        _t('panel.map.addPoi', 'Add POI'));
     }
   }
 
