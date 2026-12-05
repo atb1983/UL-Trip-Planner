@@ -24,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resetPlanAdjust, planAdjustKey, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, draftWindowHours, tripConditions, resultFromRows, readCarryLimits, writeCarryLimits, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resetPlanAdjust, resetTripPlan, planAdjustKey, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, draftWindowHours, tripConditions, resultFromRows, readCarryLimits, writeCarryLimits, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -1863,6 +1863,9 @@
       // the owner's bridge for the CREATE TRIP path, which must not name the key
       // itself (see `audit:hydration-plan-readers`).
       resetPlanAdjust: resetPlanAdjust,
+      // …and the snapshot itself: a discarded trip's plan must not answer the
+      // next one (the discard lists name this key through the owner's call).
+      resetTripPlan: resetTripPlan,
       // …and the bucket the steps are filed under, so a surface never names it
       // privately: `planAdjustKey` scopes a created trip by its own identity,
       // and a second copy of that rule is how the stepper and the reader drift.

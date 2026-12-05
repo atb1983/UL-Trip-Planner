@@ -216,7 +216,7 @@ export function foreignToCurrent(stamp, store) {
 // widget) answers `null` for that id: the caller sees it in `missing` and may
 // run its own documented fallback. That is not a failure — it is the same
 // degradation every bridge in this file already has.
-var CREATE_RESET_IDS = ['gear.pack', 'hnp.planAdjust', 'hnp.consumption', 'camp.checklist', 'at.keys'];
+var CREATE_RESET_IDS = ['gear.pack', 'hnp.tripPlan', 'hnp.planAdjust', 'hnp.consumption', 'camp.checklist', 'at.keys'];
 var _createResets = Object.create(null);
 
 /**
@@ -263,6 +263,15 @@ function _builtinCreateReset(id) {
       if (typeof B.resetTripPack === 'function') B.resetTripPack();
       if (typeof B.clearTripScoped === 'function') B.clearTripScoped();
     };
+  }
+  if (id === 'hnp.tripPlan') {
+    // THE PLAN A PREVIOUS TRIP STARTED WITH IS NOT THE NEXT TRIP'S. Its own
+    // owner removes it (`resetTripPlan`), so a fresh create cannot be answered
+    // with the last trip's snapshot — the drift the user reports as "still the
+    // same issue" after creating a new trip (2026-12-05).
+    var F = w && w.HydrationScenarioCalculator;
+    if (!F || typeof F.resetTripPlan !== 'function') return null;
+    return function () { F.resetTripPlan(); };
   }
   if (id === 'hnp.planAdjust') {
     var H = w && w.HydrationScenarioCalculator;

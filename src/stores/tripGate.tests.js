@@ -107,15 +107,15 @@ const CREATED = { created: true, createdAt: '2026-08-01T10:00:00.000Z', startDat
   delete memory['td_shell_designer_draft'];
 
   // ── The fresh-trip reset: one list, every plugin ──
-  assert.deepStrictEqual(G.createResetIds(), ['gear.pack', 'hnp.planAdjust', 'hnp.consumption', 'camp.checklist', 'at.keys'],
-    'the gate names every reset a new trip runs');
+  assert.deepStrictEqual(G.createResetIds(), ['gear.pack', 'hnp.tripPlan', 'hnp.planAdjust', 'hnp.consumption', 'camp.checklist', 'at.keys'],
+    'the gate names every reset a new trip runs — including the plan snapshot the discarded trip started with');
 
   // Nothing published (a partial boot, a suite with no plugins loaded): the two
   // entries the gate can perform itself still run, the rest are reported so the
   // caller can fall back.
   var bare = G.runCreateResets();
   assert.deepStrictEqual(bare.ran, ['camp.checklist'], 'the camp routine needs no owner: its key is the gate’s to clear');
-  assert.deepStrictEqual(bare.missing, ['gear.pack', 'hnp.planAdjust', 'hnp.consumption', 'at.keys'],
+  assert.deepStrictEqual(bare.missing, ['gear.pack', 'hnp.tripPlan', 'hnp.planAdjust', 'hnp.consumption', 'at.keys'],
     'an owner that never published is reported, not guessed at');
   assert.deepStrictEqual(bare.failed, [], 'and nothing failed');
 
@@ -129,13 +129,16 @@ const CREATED = { created: true, createdAt: '2026-08-01T10:00:00.000Z', startDat
     resetTripPack: function () { order.push('pack'); },
     clearTripScoped: function () { order.push('ghost'); },
   };
-  globalThis.window.HydrationScenarioCalculator = { resetPlanAdjust: function () { order.push('adjust'); } };
+  globalThis.window.HydrationScenarioCalculator = {
+    resetTripPlan: function () { order.push('plan'); },
+    resetPlanAdjust: function () { order.push('adjust'); },
+  };
   globalThis.window.hnpConsumptionStore = { resetConsumption: function () { order.push('consume'); } };
   globalThis.window.AT_ACTIVE_TRIP_KEYS = ['td_at_a', 'td_at_b'];
   var full = G.runCreateResets();
   assert.deepStrictEqual(full.missing, [], 'every plugin answered');
   assert.deepStrictEqual(full.failed, [], 'and none threw');
-  assert.deepStrictEqual(order, ['pack', 'ghost', 'adjust', 'consume'],
+  assert.deepStrictEqual(order, ['pack', 'ghost', 'plan', 'adjust', 'consume'],
     'each owner is asked once, through its own bridge');
   assert.ok(!Object.prototype.hasOwnProperty.call(memory, 'td_at_a')
     && !Object.prototype.hasOwnProperty.call(memory, 'td_at_b'),
