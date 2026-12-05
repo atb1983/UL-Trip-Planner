@@ -24,7 +24,7 @@
   // Single source of truth for the scenario math (AGENTS.md §8 services):
   // the planner, the Gear Pack companion card and the pack's derived
   // Water/Food/Electrolytes rows all consume HydrationScenario.mjs.
-  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resetPlanAdjust, planAdjustKey, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, draftWindowHours, resultFromRows, readCarryLimits, writeCarryLimits, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
+  import { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, readTripDraftScenario, readProfileBody, readCrewMembers, deriveHydrationRows, dashboardScenario, readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, readPlanAdjust, applyPlanAdjust, recalculateTripPlan, resetPlanAdjust, planAdjustKey, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, draftWindowHours, tripConditions, resultFromRows, readCarryLimits, writeCarryLimits, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP } from '/js/services/HydrationScenario.mjs';
 
   // Canonical gear-checklist write seam: persists, invalidates a confirmed
   // gear pack, re-hydrates the Active Trip chrome and announces
@@ -1872,6 +1872,12 @@
       // a developer view that re-derived "start to end" from the two fields
       // would state a different window the moment the canonical end changes.
       draftWindowHours: draftWindowHours,
+      // THE TRIP'S CONDITIONS, one derivation (2026-12-05: "1 composer … 1 source
+      // of trip"). The Active Trip's conditions card and this panel's developer
+      // view state the same facts because they call the same function; a surface
+      // that re-derived them from the draft's raw fields is how "Distance: Not
+      // set" appeared beside an engine that had priced 22.3 km.
+      tripConditions: tripConditions,
       // The migrations: a trip that gained an id takes its steps with it on its
       // next edit, and the fingerprint buckets nothing can read any more are
       // dropped with the create that proves the id is live.

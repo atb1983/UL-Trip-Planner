@@ -1423,8 +1423,15 @@
       // compact card, the pack, the Active Trip and the dialer — so this hero
       // cannot answer a different temperature resolution of the same draft
       // (user report 2026-11-22: 0.4 L here beside the card's 1.1 L).
+      // THE DRAFT IS PASSED EXPLICITLY. The designer CREATES trips — there is no
+      // "save" afterwards — so the plan that gets frozen at deploy has to be
+      // priced from the draft this panel is looking at, not from whatever a
+      // no-argument read resolves a moment later (`readTripDraftScenario` reads
+      // the stored key, which is a different instant in the deploy sequence).
+      // A plan frozen from another draft than the trip was created with is the
+      // drift the user reports (2026-12-05).
       if (typeof calc.tripPlanResult === 'function') {
-        var plan = calc.tripPlanResult();
+        var plan = calc.tripPlanResult(_draft());
         if (plan) return plan;
       }
       var _adj = (typeof calc.readPlanAdjust === 'function') ? calc.readPlanAdjust() : {};
@@ -4940,13 +4947,17 @@
     // 2026-12-05: "these are the official trip conditions but here don't show
     // the same data"). A developer view has to name BOTH, so the disagreement
     // is the finding rather than a mystery.
-    var ownActivity = String(draft.activity || '').trim();
-    var ownDays = Number(draft.durationDays) || ((Number(draft.nights) || 0) + 1) || 0;
-    // `distance` is the field the ENGINE prices (`draftRoutePricing`), so it is
-    // the one that answers "what did the trip state" — reading `distanceKm`
-    // here said "not set" about a trip that had its kilometres all along.
-    var ownDistance = Number(draft.distance || draft.distanceKm || draft.routeDistanceKm
-      || (draft.route && draft.route.distance) || 0);
+    // ONE COMPOSER, one source of trip (user instruction 2026-12-05: "1 composer
+    // … 1 source of trip"): the trip's own facts come from `tripConditions` —
+    // the derivation every surface states them from — never from a private
+    // reading of the draft's field names. That private reading is what put
+    // "Distance: not set" beside an engine that had priced 22.3 km.
+    var conds = null;
+    try { conds = (typeof calc.tripConditions === 'function') ? calc.tripConditions(draft) : null; } catch (_) { conds = null; }
+    var ownActivity = String((conds && conds.activity) || draft.activity || '').trim();
+    var ownDays = Number(conds && conds.days) || Number(draft.durationDays)
+      || ((Number(draft.nights) || 0) + 1) || 0;
+    var ownDistance = Number(conds && conds.distanceKm) || 0;
     var priced = function (own, pricedVal, unit) {
       var ownTxt = own ? String(own) + (unit || '') : _t('panel.hydrationNutrition.devBasisNotSet', 'not set');
       var pricedTxt = pricedVal ? String(pricedVal) + (unit || '') : '';
@@ -4955,7 +4966,7 @@
         .replace('{own}', ownTxt).replace('{priced}', pricedTxt);
     };
     var days = Number(plan && plan.tripDays) || Number(scen && scen.duration) || 0;
-    var dates = asDateTime(draft.startDate, draft.startTime);
+    var dates = (conds && conds.startAt) ? asDateTime(new Date(conds.startAt), '') : asDateTime(draft.startDate, draft.startTime);
     if (dates || days) {
       row('panel.hydrationNutrition.devBasisDates', 'Dates',
         [dates, days ? priced(ownDays || days, days, ' d') : ''].filter(Boolean).join(' · '));
@@ -4966,17 +4977,16 @@
     // `draftWindowHours`, so this row states the window the plan was priced
     // over rather than a second reading of the two date fields (0 h = the draft
     // states no end, and the row says only the start).
-    var winHours = 0;
-    try {
-      if (typeof calc.draftWindowHours === 'function') winHours = Number(calc.draftWindowHours(draft)) || 0;
-    } catch (_) { winHours = 0; }
-    var endLabel = asDateTime(draft.endDate, draft.endTime);
-    try {
-      if (typeof window.tdTripEndDate === 'function') {
-        var canonEnd = window.tdTripEndDate(draft);
-        if (canonEnd && typeof canonEnd.getTime === 'function' && canonEnd.getTime() > 0) endLabel = asDateTime(canonEnd, '');
-      }
-    } catch (_) { /* the stated end stands */ }
+    // …and the window is the composer's too: its `endAt` is the app's canonical
+    // end and its `windowHours` the engine's own length, so this row and the
+    // Trip conditions card cannot state two different windows.
+    var winHours = (conds && Number(conds.windowHours)) || 0;
+    if (!winHours) {
+      try {
+        if (typeof calc.draftWindowHours === 'function') winHours = Number(calc.draftWindowHours(draft)) || 0;
+      } catch (_) { winHours = 0; }
+    }
+    var endLabel = (conds && conds.endAt) ? asDateTime(new Date(conds.endAt), '') : asDateTime(draft.endDate, draft.endTime);
     var windowBits = [dates, endLabel].filter(Boolean).join(' → ');
     if (windowBits) {
       row('panel.hydrationNutrition.devBasisWindow', 'Trip window',

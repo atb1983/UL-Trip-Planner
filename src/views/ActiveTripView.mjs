@@ -10491,8 +10491,8 @@ function atComposeTripConditions(draft, cs) {
     owed++;
     if (chk.done) done++;
   }
-  var days = Number(d.durationDays);
-  var startMs = Date.parse(d.startDate);
+  var days = Number((atConds && atConds.days) || d.durationDays);
+  var startMs = (atConds && Number(atConds.startAt)) || Date.parse(d.startDate);
   // The trip's SHAPE is the canonical predicate (durationSource / tripType /
   // camps), never the day count: an overnight plan stores a frictional sub-day
   // length (~0.97 d), so "days > 1" read a real overnight as a day trip beside
@@ -10581,7 +10581,21 @@ function atComposeTripConditions(draft, cs) {
     var condEndMs = atTripEndMs(d);
     if (condEndMs) windowTxt += ' → ' + atTimelineWhen(condEndMs);
   }
+  // ONE COMPOSER, one source of trip (user instruction 2026-12-05: "1 composer
+  // … 1 source of trip"). The engine prices the trip from a RESOLVED ROUTE and
+  // the trip's own effort grade; this card read the draft's raw fields, so it
+  // said "Distance: Not set" beside a plan that had priced 22.3 km — the two
+  // surfaces were answering one question twice. They ask the composer now. The
+  // local reads below stay as the fallback for a boot without the engine.
+  var atConds = null;
+  try {
+    if (typeof window !== 'undefined' && window.HydrationScenarioCalculator
+        && typeof window.HydrationScenarioCalculator.tripConditions === 'function') {
+      atConds = window.HydrationScenarioCalculator.tripConditions(d);
+    }
+  } catch (_) { atConds = null; }
   var distKm = Number(d.distance);
+  if (atConds && Number(atConds.distanceKm) > 0) distKm = Number(atConds.distanceKm);
   if (!(isFinite(distKm) && distKm > 0)) {
     if (typeof window !== 'undefined' && window.TripDistance && typeof window.TripDistance.km === 'function') {
       try { distKm = Number(window.TripDistance.km(d)); } catch (_) { distKm = NaN; }
@@ -10593,7 +10607,7 @@ function atComposeTripConditions(draft, cs) {
   // activity and the places come from the same draft fields the hero chips
   // read, and the two counters state the plan only when a plan exists — a
   // plugin that is off, or a pack nobody has started, is not a "0".
-  var activity = String(d.activity || d.activityType || '').trim();
+  var activity = String((atConds && atConds.activity) || d.activity || d.activityType || '').trim();
   var originName = String(d.origin || d.originName || '').trim();
   var places = [];
   var pushPlace = function (name) {
