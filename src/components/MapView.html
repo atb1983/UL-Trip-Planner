@@ -1523,7 +1523,16 @@
       if (ctxPopover) {
         var ctxItems = ctxPopover.querySelectorAll('.map-ctx-item');
         for (var ci = 0; ci < ctxItems.length; ci++) {
-          ctxItems[ci].addEventListener('click', function () {
+          ctxItems[ci].addEventListener('click', function (ev) {
+            // A MENU PRESS IS NOT A MAP PRESS (user report 2026-12-05: the POI
+            // landed where the menu sat, not where the user right-clicked). The
+            // popover lives INSIDE the map container, so an unguarded click
+            // bubbled to Leaflet and fired the map's own click handler, which
+            // re-armed the pending waypoint at the menu's position — after
+            // `addPoiFromMap` had already been given the right coordinates. The
+            // menu's own actions decide what happens; the map must not hear this.
+            if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+            if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
             var action = this.getAttribute('data-ctx-action');
             ctxPopover.classList.add('hidden');
             if (action === 'copy-coords') {
