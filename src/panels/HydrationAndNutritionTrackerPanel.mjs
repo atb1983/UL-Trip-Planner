@@ -6902,24 +6902,34 @@
       var splitChip = '';
       var splitBody = '';
       if (splitArr && splitTotal > 0) {
-        var splitText = splitArr.map(function (n) { return String(Math.max(0, Number(n) || 0)); }).join(' · ');
+        // The split reads as arithmetic — "2 + 0 = 2" — because that IS the
+        // relationship the reader was missing: the day counts are the total,
+        // written out one day at a time.
+        var splitText = splitArr.map(function (n) { return String(Math.max(0, Number(n) || 0)); }).join(' + ');
         splitChip = '<button type="button" class="hnp-days-toggle" data-hnp-days-toggle="' + _esc(id) + '"' +
             ' aria-expanded="' + (splitOpen ? 'true' : 'false') + '"' +
             ' aria-controls="hnp-days-' + _esc(id) + '"' +
-            ' title="' + _esc(_t('panel.hydrationNutrition.perDayHint', 'How these servings are spread over the trip’s days')) + '">' +
+            ' title="' + _esc(_t('panel.hydrationNutrition.perDayHint', 'These servings are split across the trip’s days, so the day counts add up to the total.')) + '"' +
+            ' aria-label="' + _esc(_t('panel.hydrationNutrition.perDayHint', 'These servings are split across the trip’s days, so the day counts add up to the total.')
+              + ' ' + _t('panel.hydrationNutrition.perDayShort', 'Per day: {split}, {total} in total.')
+                .replace('{split}', splitArr.join(', ')).replace('{total}', String(splitTotal))) + '">' +
             '<span class="hnp-days-label" aria-hidden="true">' + _esc(_t('panel.hydrationNutrition.perDay', 'Per day')) + '</span>' +
-            '<span class="hnp-days-split">' + _esc(splitText) + '</span>' +
-            '<span class="hnp-days-days" aria-hidden="true">' + _esc(_t('panel.hydrationNutrition.dayCount', '{n} days').replace('{n}', String(splitArr.length))) + '</span>' +
+            '<span class="hnp-days-split" aria-hidden="true">' + _esc(splitText) + '</span>' +
+            '<span class="hnp-days-eq" aria-hidden="true">' + _esc(_t('panel.hydrationNutrition.splitEquals', '= {n}').replace('{n}', String(splitTotal))) + '</span>' +
           '</button>';
         if (splitOpen) {
+          var captionKey = (splitTotal === 1) ? 'panel.hydrationNutrition.daysCaptionOne' : 'panel.hydrationNutrition.daysCaption';
+          var captionFallback = (splitTotal === 1) ? '{n} serving across {days} days' : '{n} servings across {days} days';
           splitBody = '<div class="hnp-days-body" id="hnp-days-' + _esc(id) + '">' +
+            '<p class="hnp-days-caption">' + _esc(_t(captionKey, captionFallback)
+              .replace('{n}', String(splitTotal)).replace('{days}', String(splitArr.length))) + '</p>' +
             splitArr.map(function (n, d) {
               var dayNo = String(d + 1);
               return '<span class="hnp-days-day">' +
                   '<span class="hnp-days-name">' + _esc(_t('panel.hydrationNutrition.dayN', 'Day {n}').replace('{n}', dayNo)) + '</span>' +
                   '<button type="button" class="hnp-step" data-hnp-day-dec="' + _esc(id) + '" data-hnp-day="' + d + '"' +
                     ' aria-label="' + _esc(_t('panel.hydrationNutrition.dayLessAria', 'One serving less of {name} on day {day}').replace('{name}', displayLabel).replace('{day}', dayNo)) + '">−</button>' +
-                  '<span class="hnp-days-count" aria-live="polite">' + Math.max(0, Number(n) || 0) + '</span>' +
+                  '<span class="hnp-days-count' + ((Number(n) || 0) === 0 ? ' is-zero' : '') + '" aria-live="polite">' + Math.max(0, Number(n) || 0) + '</span>' +
                   '<button type="button" class="hnp-step" data-hnp-day-inc="' + _esc(id) + '" data-hnp-day="' + d + '"' +
                     ' aria-label="' + _esc(_t('panel.hydrationNutrition.dayMoreAria', 'One more serving of {name} on day {day}').replace('{name}', displayLabel).replace('{day}', dayNo)) + '">+</button>' +
                 '</span>';

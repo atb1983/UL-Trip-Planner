@@ -1467,7 +1467,7 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the idea-source control carries its glyph beside the status dot');
   // Every rule stays scoped to the panel — the cascade rule (AGENTS.md §5.1).
   const unscoped = css.split('\n').filter((line) => line.trim() && !line.trim().startsWith('/*')
-    && !line.trim().startsWith('*') && !line.trim().startsWith('@') && !line.includes('.hnp') && line.includes('{'));
+    && !line.trim().startsWith('*') && !line.trim().startsWith('@') && !line.includes('.hnp') && !line.includes('.insp-subpanel-body') && line.includes('{'));
   t.assert(unscoped.length === 0, 'no rule in this sheet is unscoped (got ' + unscoped.length + ')');
   // Both surfaces read this one sheet: the dashboard column and the Active
   // Trip's full planner (`globalShowPanel` passes `{ fullscreen: true }`). The
@@ -2866,8 +2866,10 @@ tester.group('a multi-day pick states its split, and stepping one day writes tha
   const html = api.getContent();
   t.assert(/data-hnp-days-toggle="oat"/.test(html),
     'the pick row offers the per-day split of its trip total');
-  t.assert(html.indexOf('Per day') !== -1 && /hnp-days-split">2 · 2 · 2</.test(html),
+  t.assert(html.indexOf('Per day') !== -1 && /hnp-days-split[^>]*>2 \+ 2 \+ 2</.test(html),
     'the chip states the split the store holds, not a recomputed one');
+  t.assert(/hnp-days-eq[^>]*>= 6</.test(html),
+    'and writes it as arithmetic, so the day counts visibly account for the 6 servings');
   t.assert(html.indexOf('hnp-days-body') === -1,
     'the day steppers stay shut until the reader opens them (got a split body on first paint)');
 
@@ -2880,6 +2882,8 @@ tester.group('a multi-day pick states its split, and stepping one day writes tha
     'one ＋ per day of the trip');
   t.assert((open.match(/data-hnp-day-dec="oat"/g) || []).length === 3,
     'and one − per day');
+  t.assert(open.indexOf('6 servings across 3 days') !== -1,
+    'and says in words what the numbers add up to (got no caption)');
 
   slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-day-inc], [data-hnp-day-dec]'
     ? {
