@@ -14681,6 +14681,60 @@ function mountGearPackWidget(slotEl, props) {
     //
     // A property on the existing bridge, not a new `window.*`, and the writes go
     // through the ONE checklist mutation, so every gear surface re-reads the pack.
+    // THE PLAN'S MEALS, WRITTEN BY THE PLANNER (user instruction 2026-12-05: the
+    // band must "always autosync" with the trip's Hydration & Nutrition picks —
+    // meals included). Deriving them inside this widget meant asking the meal
+    // store for a bucket the panel may not have written to; the panel now states
+    // its own rows, exactly as it states its water and tabs.
+    //
+    // `universe` is the library's names: a plan-authored row in it that the plan
+    // no longer picks is this sync's to remove, while the reader's own gear that
+    // merely shares a meal's name is never touched.
+    window.gearPackChecklistProgress.syncPlanMeals = function (opts) {
+      try {
+        var o = opts || {};
+        var rows = Array.isArray(o.rows) ? o.rows : [];
+        var universe = Array.isArray(o.universe) ? o.universe : [];
+        // A confirmed pack is frozen: the user has already said what the list is.
+        try { if (gearPackRecommendationLock().locked) return { changed: false, locked: true }; } catch (_) { /* live plan stands */ }
+        var desired = {};
+        var changed = false;
+        for (var i = 0; i < rows.length; i++) {
+          var r = rows[i] || {};
+          var name = String(r.name || '').trim();
+          if (!name) continue;
+          var key = _normGearName(name);
+          if (!key) continue;
+          desired[key] = true;
+          window.gearPackChecklistProgress.addMealRow({
+            name: name,
+            grams: Math.round(Number(r.grams) || 0),
+            category: String(r.category || 'Cook & Hydration'),
+            sub: String(r.sub || 'Food'),
+            servings: Math.max(1, Math.round(Number(r.servings) || 1)),
+            icon: String(r.icon || ''),
+            packed: false
+          });
+          changed = true;
+        }
+        if (universe.length) {
+          var universeSet = {};
+          for (var u = 0; u < universe.length; u++) {
+            var un = _normGearName(universe[u]);
+            if (un) universeSet[un] = true;
+          }
+          var authored = [];
+          try { authored = gearPackPlanRowNames() || []; } catch (_) { authored = []; }
+          for (var a = 0; a < authored.length; a++) {
+            var an = String(authored[a] || '').trim();
+            var ank = _normGearName(an);
+            if (!an || !ank || desired[ank] || !universeSet[ank]) continue;
+            try { gearPackChecklistMutation('remove', { name: an }); changed = true; } catch (_) { /* the row stays */ }
+          }
+        }
+        return { changed: changed };
+      } catch (_) { return { changed: false }; }
+    };
     window.gearPackChecklistProgress.syncPlanRows = function (rows) {
       try {
         // A CONFIRMED PACK IS FROZEN: the plan's rows are already on the
