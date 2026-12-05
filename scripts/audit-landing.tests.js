@@ -9,6 +9,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 
 import { runAudit, parseCatalogue, parseLandingEntries, catalogueLines, matchPlugin, dictKeys, dictValue, readClaimSources, FLOOR, REQUIRED, EXCLUDED, decodeEntities, parseScreenshotTiles, screenshotResolves, SCREENSHOT_TILES, SCREENSHOT_FLOOR, COPY_CLAIMS, CLAIM_EVIDENCE, CLAIM_FLOOR } from './audit-landing.mjs';
 
@@ -911,6 +912,36 @@ test('the claim rules describe a real corpus, not constants', () => {
   for (const [id, pred] of Object.entries(CLAIM_EVIDENCE)) {
     const res = pred(src);
     assert.equal(res.ok, true, id + ' is not satisfied by its own fixture: ' + res.why);
+  }
+});
+
+test('a deleted claim source is retired by name, and anything else fails loudly', () => {
+  // The regression: `src/legacy/AllGearManagerComponent.mjs` was deleted, and
+  // reading it threw ENOENT out of the audit — so `check:gates` died at this
+  // step and every gate queued after it never ran. One renamed file disarmed the
+  // whole chain. The one subject that really was retired now reads as empty (the
+  // predicate still proves the input is unreachable); every other missing source
+  // is named in the error instead of taking the process down with a stack trace.
+  const out = readClaimSources();
+  assert.equal(out.legacyImporter, '', 'the retired legacy importer reads as absent');
+
+  const realRead = fs.readFileSync;
+  try {
+    fs.readFileSync = (p) => {
+      if (String(p).endsWith('CrewPanel.mjs')) {
+        const err = new Error('ENOENT: no such file or directory');
+        err.code = 'ENOENT';
+        throw err;
+      }
+      return realRead.call(fs, p);
+    };
+    assert.throws(() => readClaimSources(), (err) => {
+      assert.match(err.message, /claim source for "crew" is missing/);
+      assert.match(err.message, /CrewPanel\.mjs/);
+      return true;
+    }, 'a renamed source is a broken audit, named specifically');
+  } finally {
+    fs.readFileSync = realRead;
   }
 });
 
