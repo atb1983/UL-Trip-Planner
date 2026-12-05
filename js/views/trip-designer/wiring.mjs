@@ -759,6 +759,19 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
                 }
                 var _dDur = Number(draft.durationDays); if(!(_dDur>0)) _dDur=1;
                 var _dEnd = _dStart + (_dOver ? Math.max(_dDur,1) : Math.max(1, Math.round(_dDur))) * 86400000;
+                // THE WINDOW OWNS THE END, not this arithmetic: `start + round(days)`
+                // lands past the trip's last walking day, which then put a camp night
+                // AFTER the trip and let the window grow to that departure (user
+                // report 2026-12-05: "Dec 5 · 19:55 → Dec 7 · 07:00" for a trip whose
+                // correct window is "Dec 5 19:55 → Dec 6 17:26").
+                if (!_dOver) {
+                  try {
+                    var _dCanon = (typeof window !== 'undefined' && typeof window.tdTripEndDate === 'function')
+                      ? window.tdTripEndDate(draft) : null;
+                    if (_dCanon && typeof _dCanon.getTime === 'function' && !isNaN(_dCanon.getTime())
+                      && _dCanon.getTime() > _dStart) _dEnd = _dCanon.getTime();
+                  } catch (_) { /* keep the arithmetic */ }
+                }
                 var _dWps = (draft.route && Array.isArray(draft.route.waypoints)) ? draft.route.waypoints : [];
                 var _dStops = [];
                 var _dTotalKm = Number(draft.route && draft.route.distance != null ? draft.route.distance : draft.distance);
@@ -797,7 +810,10 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
                 var _dCampName = String(_dLastWp.name || draft.destinationName || draft.destination || '');
                 var _dTravelMs = _dTotalSec>0 ? _dTotalSec*1000 : 0;
                 if (_multi && _dStart>0 && _dEnd>_dStart) {
-                  var _nights = _dOver ? 1 : Math.max(1, Math.round((_dEnd-_dStart)/86400000));
+                  // Nights are the gaps BETWEEN the trip's walking days: a two-day
+                  // trip camps once, not twice. Counting the end day as another night
+                  // put a camp past the window and stretched the trip by a morning.
+                  var _nights = _dOver ? 1 : Math.max(0, Math.round(_dDur) - 1);
                   for (var _n=0; _n<_nights; _n++) {
                     // Pitch on the trip day's EVENING (never 18h after the start
                     // clock), break camp at the next morning's suggested hour,

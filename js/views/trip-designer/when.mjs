@@ -989,6 +989,21 @@ globalThis.tdClampEndToStatedPlan = function tdClampEndToStatedPlan(state, end) 
   if (!end || typeof end.getTime !== 'function' || isNaN(end.getTime())) return end;
   var stated = tdPlanStatedCampDeparture(state);
   if (!(stated > 0) || stated <= end.getTime()) return end;
+  // AN AUTHORED DEPARTURE SIZES THE TRIP; A DERIVED ONE DOES NOT.
+  //
+  // A generated schedule (`_derived: true`, both derivations stamp it) is a
+  // guess built FROM this window, so it must never be the thing that sizes the
+  // window: a two-day trip whose own itinerary was generated with two camp
+  // nights answered "back Dec 7 07:00" and the Active Trip's Trip conditions
+  // dialog printed a window a whole night longer than the trip (user report
+  // 2026-12-05: "here it says Dec 5 · 19:55 → Dec 7 · 07:00 but the correct
+  // window is Dec 5 19:55 → Dec 6 17:26"). The shape's end stands.
+  //
+  // A schedule the user authored (no `_derived`) still wins, exactly as before:
+  // that is the 2026-11-18 case (a plan that breaks camp at 09:50 under a
+  // window that stopped at 08:24 — the window was the stale half).
+  var sched = (state && typeof state === 'object') ? state.itinerarySchedule : null;
+  if (sched && typeof sched === 'object' && sched._derived === true) return end;
   return new Date(stated);
 };
 
