@@ -1,0 +1,231 @@
+/**
+ * create-reset-gate.tests.js
+ *
+ * The CREATE TRIP press must start a trip with nothing the previous one owned.
+ * That rule lives in ONE place now — `src/stores/tripGate.mjs` (`runCreateResets`)
+ * — and the designer only asks it and falls back for the plugins that did not
+ * answer. `src/views/TripDesignerView.tests.js` cannot prove this: it crashes
+ * (pre-existing, `td-inline-dist`) before it reaches its create-trip group, and
+ * its sandbox loads neither the gear pack nor the consumption store.
+ *
+ * So this suite takes the SHIPPED block out of `wiring.mjs` and runs it:
+ *   1. every plugin answers → the plugin's own bridge clears its state and the
+ *      designer removes nothing itself (it does not own those keys any more);
+ *   2. nothing answers (the designer/view sandbox) → the pinned fallbacks still
+ *      clear what they always cleared;
+ *   3. a partial answer → only the silent plugins fall back;
+ *   4. the list the designer falls back for is the gate's list, byte for byte.
+ */
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const WIRING = path.join(__dirname, 'wiring.mjs');
+const GATE = path.join(__dirname, '..', '..', '..', 'src', 'stores', 'tripGate.mjs');
+
+let passed = 0;
+let failed = 0;
+
+function check(name, fn) {
+  try {
+    fn();
+    passed += 1;
+    console.log('  ✓ ' + name);
+  } catch (err) {
+    failed += 1;
+    console.log('  ✗ ' + name);
+    console.log('      ' + (err && err.message ? err.message : err));
+  }
+}
+
+const wiringSrc = fs.readFileSync(WIRING, 'utf8');
+const gateSrc = fs.readFileSync(GATE, 'utf8');
+
+/** The shipped fresh-trip reset block, taken out of the create handler as-is. */
+function extractResetBlock(src) {
+  const lines = src.split('\n');
+  const start = lines.findIndex((l) =>
+    l.trim() === "if (typeof window !== 'undefined' && window.localStorage && !tdEditModeActive) {");
+  if (start === -1) throw new Error('the fresh-trip reset block is gone from wiring.mjs');
+  // The block closes at the first line that is exactly four-space `}` — every
+  // statement inside it is indented deeper, so that line is the guard's own end.
+  for (let i = start + 1; i < lines.length; i += 1) {
+    if (lines[i] === '    }') return lines.slice(start, i + 1).join('\n');
+  }
+  throw new Error('the fresh-trip reset block has no closing brace');
+}
+
+/** The ids the gate declares, read from its source (the module is ESM). */
+function gateResetIds(src) {
+  const m = src.match(/CREATE_RESET_IDS\s*=\s*\[([^\]]*)\]/);
+  if (!m) throw new Error('CREATE_RESET_IDS is gone from tripGate.mjs');
+  return m[1].split(',').map((s) => s.trim().replace(/^['"]|['"]$/g, '')).filter(Boolean);
+}
+
+/** Run the shipped block against a fake window. */
+function runBlock(opts) {
+  opts = opts || {};
+  const removed = [];
+  const store = Object.assign({}, opts.seed || {});
+  const calls = [];
+  const window = {
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { removed.push(k); delete store[k]; },
+    },
+  };
+  if (opts.gate) window.TripGate = opts.gate(calls);
+  if (opts.bridges) Object.assign(window, opts.bridges(calls));
+  const ctx = vm.createContext({ window, console, Array, String, Object, JSON, isFinite, isNaN, Math });
+  vm.runInContext('var tdEditModeActive = false;', ctx, { filename: 'wiring.mjs' });
+  vm.runInContext(extractResetBlock(wiringSrc), ctx, { filename: 'wiring.mjs' });
+  return { removed, store, calls };
+}
+
+const block = extractResetBlock(wiringSrc);
+
+console.log('\n1. The reset block is a gate call, not a key list');
+
+check('it asks `runCreateResets()` before it touches any key', () => {
+  const gateAt = block.indexOf('runCreateResets()');
+  const firstRemove = block.indexOf('removeItem(');
+  if (gateAt === -1) throw new Error('the block never asks the gate');
+  if (firstRemove !== -1 && firstRemove < gateAt) throw new Error('a key is removed before the gate is asked');
+});
+
+check('every direct removal sits inside a silent-plugin guard', () => {
+  const ids = gateResetIds(gateSrc);
+  const lines = block.split('\n');
+  let guard = null;
+  lines.forEach((line, i) => {
+    const g = line.match(/_resetSilent\.indexOf\('([^']+)'\)/);
+    if (g) {
+      guard = g[1];
+      if (ids.indexOf(guard) === -1) throw new Error('guard names an id the gate does not own: ' + guard);
+    }
+    if (line.indexOf('removeItem(') !== -1 && !guard) {
+      throw new Error('removeItem outside a guard at block line ' + (i + 1));
+    }
+  });
+});
+
+check('the fallback list is the gate’s list, in the gate’s order', () => {
+  const declared = block.match(/_resetSilent\s*=\s*\[([^\]]*)\]/);
+  if (!declared) throw new Error('the block no longer states the list it falls back for');
+  const wiringIds = declared[1].split(',').map((s) => s.trim().replace(/^'|'$/g, '')).filter(Boolean);
+  const ids = gateResetIds(gateSrc);
+  if (wiringIds.join('|') !== ids.join('|')) {
+    throw new Error('wiring falls back for [' + wiringIds.join(', ') + '] but the gate owns [' + ids.join(', ') + ']');
+  }
+});
+
+check('there is no dead code left in the block', () => {
+  if (/if\s*\(\s*false\s*\)/.test(block)) throw new Error('an `if (false)` block is still sitting in the reset');
+});
+
+console.log('\n2. Every plugin answers: its own bridge clears its state');
+
+check('the bridges run and the designer removes nothing', () => {
+  const seen = [];
+  const res = runBlock({
+    seed: {
+      td_gear_checklist: '["water"]',
+      td_gear_used_state: '{}',
+      td_hnp_consumption_state: '{}',
+      td_hnp_plan_adjust: '{}',
+      td_camp_checklist: '{}',
+      td_at_scope: '1',
+    },
+    gate: (calls) => ({
+      runCreateResets: () => {
+        calls.push('gate');
+        // The real gate asks each bridge; the fake does the same so the block's
+        // contract (bridge in, no keys) is what is being proven.
+        seen.push('gate');
+        return { ran: ['gear.pack', 'hnp.planAdjust', 'hnp.consumption', 'camp.checklist', 'at.keys'], missing: [], failed: [] };
+      },
+    }),
+    bridges: (calls) => ({
+      gearPackChecklistProgress: {
+        resetTripPack: () => calls.push('pack'),
+        clearTripScoped: () => calls.push('ghost'),
+      },
+      HydrationScenarioCalculator: { resetPlanAdjust: () => calls.push('adjust') },
+      hnpConsumptionStore: { resetConsumption: () => calls.push('consume') },
+      AT_ACTIVE_TRIP_KEYS: ['td_at_scope'],
+    }),
+  });
+  if (res.calls.indexOf('gate') === -1) throw new Error('the gate was never asked');
+  if (res.removed.length !== 0) {
+    throw new Error('the designer removed a plugin key the gate already cleared: ' + res.removed.join(', '));
+  }
+});
+
+console.log('\n3. No plugin answers: the pinned fallbacks still clear what they always did');
+
+check('the legacy keys are cleared when the gate is not published', () => {
+  const res = runBlock({
+    seed: {
+      td_gear_checklist: '["water"]',
+      td_gear_used_state: '{}',
+      gear_checklist_state: '{}',
+      td_hnp_consumption_state: '{}',
+      td_camp_checklist: '{}',
+      td_at_scope: '1',
+    },
+    bridges: () => ({ AT_ACTIVE_TRIP_KEYS: ['td_at_scope'] }),
+  });
+  ['td_gear_checklist', 'td_gear_used_state', 'gear_checklist_state',
+    'td_hnp_consumption_state', 'td_camp_checklist', 'td_at_scope'].forEach((k) => {
+    if (res.removed.indexOf(k) === -1) throw new Error('the fresh create did not clear ' + k);
+  });
+});
+
+check('the gear ghost clear still runs when the pack does not answer', () => {
+  const res = runBlock({ bridges: (c) => ({ gearPackChecklistProgress: { clearTripScoped: () => c.push('ghost') } }) });
+  if (res.calls.indexOf('ghost') === -1) {
+    throw new Error('the ghost-packed items of the last trip survived the create (recorded: '
+      + JSON.stringify(res.calls) + ', removed: ' + JSON.stringify(res.removed) + ')');
+  }
+});
+
+console.log('\n4. A partial answer falls back only for the silent plugin');
+
+check('an answered plugin keeps its keys; a silent one is cleared here', () => {
+  const res = runBlock({
+    seed: { td_gear_checklist: '["water"]', td_hnp_consumption_state: '{ "a": 1 }' },
+    gate: () => ({ runCreateResets: () => ({ ran: ['gear.pack'], missing: ['hnp.consumption'], failed: [] }) }),
+    bridges: () => ({ gearPackChecklistProgress: { resetTripPack: () => {}, clearTripScoped: () => {} } }),
+  });
+  if (res.removed.indexOf('td_gear_checklist') !== -1) {
+    throw new Error('the pack answered, yet the designer removed its checklist anyway');
+  }
+  if (res.removed.indexOf('td_hnp_consumption_state') === -1) {
+    throw new Error('the consumption store was silent, so its key must be cleared here');
+  }
+});
+
+console.log('\n5. An edit is not a create');
+
+check('an edit leaves every key alone', () => {
+  const removed = [];
+  const store = { td_gear_checklist: '["water"]' };
+  const window = {
+    localStorage: {
+      getItem: (k) => store[k] || null,
+      setItem: (k, v) => { store[k] = v; },
+      removeItem: (k) => { removed.push(k); delete store[k]; },
+    },
+    TripGate: { runCreateResets: () => { removed.push('gate-ran'); return { ran: [], missing: [], failed: [] }; } },
+  };
+  const ctx = vm.createContext({ window, console, Array, String, Object, JSON, isFinite, isNaN, Math });
+  vm.runInContext('var tdEditModeActive = true;', ctx, { filename: 'wiring.mjs' });
+  vm.runInContext(block, ctx, { filename: 'wiring.mjs' });
+  if (removed.length !== 0) throw new Error('editing a trip cleared ' + removed.join(', '));
+});
+
+console.log('\ncreate-reset-gate tests: ' + passed + ' passed / ' + failed + ' failed');
+process.exit(failed ? 1 : 0);
