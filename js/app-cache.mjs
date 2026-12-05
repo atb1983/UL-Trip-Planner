@@ -111,7 +111,27 @@
     return method + ver + '::' + scope + paramStr;
   }
 
-  /** Read the full cache object from localStorage. */
+  // ── Parsed-store memo ────────────────────────────────────────────────
+  //
+  // The store is ONE JSON document (`{ [key]: { data, ts, ttl } }`) and every
+  // read used to re-parse ALL of it: `get`, `peek`, `has`, `getTimestamp`,
+  // `delete`, `invalidateMethod`, `stats` and a `put`'s read-modify-write each
+  // paid a full `JSON.parse` of a document that is hundreds of KB on a device
+  // (200-entry cap, 2–5 KB weather payloads). The offline readiness card peeks
+  // twice per paint and every RPC consults this store, so offline — where the
+  // app repaints most — the main thread was parsing megabytes per second to
+  // answer questions about one entry. Measured on a 616 KB store: ~0.9 ms PER
+  // READ before this memo, both for a hit and for a miss.
+  //
+  // The memo is keyed on the RAW STRING, not on a timestamp: another tab (or a
+  // test) may rewrite the key at any time, and comparing the string is what
+  // keeps cross-tab freshness exact while still skipping the parse. Writes
+  // update it in place, so a put's read-modify-write parses nothing.
+  var _memoRaw = null;
+  var _memoStore = null;
+  var _memoValid = false;
+
+  /** Read the full cache object from localStorage (memoised by raw string). */
   function _readStore() {
     // Flush any pending debounced write first so reads see the latest state.
     if (_writeTimer) {
@@ -122,27 +142,64 @@
         _pendingWriteStore = null;
       }
     }
-    try {
-      var raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        var parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') return parsed;
-      }
-    } catch (_) { /* quota exceeded or corrupt */ }
-    return {};
+    var raw = null;
+    try { raw = window.localStorage.getItem(STORAGE_KEY); } catch (_) { raw = null; }
+    if (_memoValid && raw === _memoRaw) return _memoStore;
+    var parsed = null;
+    if (raw) {
+      try { parsed = JSON.parse(raw); } catch (_) { parsed = null; }
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) parsed = {};
+    _memoRaw = raw;
+    _memoStore = parsed;
+    _memoValid = true;
+    return parsed;
   }
 
-  /** Write the full cache object to localStorage. */
+  /** Write the full cache object to localStorage (and keep the memo in step). */
   function _writeStore(store) {
+    var raw;
+    try { raw = JSON.stringify(store); } catch (_) { _memoValid = false; return; }
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+      window.localStorage.setItem(STORAGE_KEY, raw);
+      _memoRaw = raw;
+      _memoStore = store;
+      _memoValid = true;
     } catch (_) {
       // Quota exceeded — clear the entire cache and retry once
       try {
         window.localStorage.removeItem(STORAGE_KEY);
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-      } catch (_2) { /* give up */ }
+        window.localStorage.setItem(STORAGE_KEY, raw);
+        _memoRaw = raw;
+        _memoStore = store;
+        _memoValid = true;
+      } catch (_2) {
+        // Storage refused both times: the memo must not claim bytes that are
+        // not on disk, or a later read would answer from a phantom document.
+        _memoValid = false;
+      }
     }
+  }
+
+  /**
+   * What a caller gets back: a COPY of the stored value.
+   *
+   * The memo keeps the parsed store in memory, so handing out its object would
+   * let a caller's stamp (`_fetchedAt`) or any stray mutation live INSIDE the
+   * cache — and, through the next `put()`, be written to disk. Callers already
+   * received a fresh object per read (every read re-parsed), and `put()`
+   * already refuses to persist those stamps; this keeps both properties for the
+   * price of a shallow copy instead of a 600 KB parse.
+   */
+  function _copyForCaller(value) {
+    if (Array.isArray(value)) return value.slice();
+    if (value && typeof value === 'object') {
+      var out = {};
+      var keys = Object.keys(value);
+      for (var i = 0; i < keys.length; i++) out[keys[i]] = value[keys[i]];
+      return out;
+    }
+    return value;
   }
 
   /** Debounced write: batches rapid mutations into a single localStorage write. */
@@ -229,12 +286,20 @@
     return caller;
   }
 
-  /** Log cache telemetry when __cacheLog is available. Includes caller label. */
+  /**
+   * Log cache telemetry when __cacheLog is available. Includes a caller label
+   * ONLY while the debug switch is on.
+   *
+   * The label costs a `new Error().stack` capture plus a stack walk, and this
+   * runs on every hit, miss, store and delete — i.e. on every RPC read, in the
+   * hottest path the app has. The switch exists precisely so that cost is not
+   * paid by users (`_probeLog` already gated it); this is the same rule applied
+   * to the lines that are logged by default.
+   */
   function _cacheLog(eventType, method, detail) {
-    if (typeof window !== 'undefined' && typeof window.__cacheLog === 'function') {
-      var c = _callerLabel();
-      window.__cacheLog(eventType, 'AppCache', method, detail + (c ? ' caller=' + c : ''));
-    }
+    if (typeof window === 'undefined' || typeof window.__cacheLog !== 'function') return;
+    var c = _cacheDebugEnabled() ? _callerLabel() : '';
+    window.__cacheLog(eventType, 'AppCache', method, detail + (c ? ' caller=' + c : ''));
   }
 
   /**
@@ -272,14 +337,20 @@
     get: function (method, params) {
     var key = _buildKey(method, params);
     var store = _readStore();
-    _purgeExpired(store); // keep the store lean on every read
     var entry = store[key];
+    // EXPIRY IS DECIDED HERE, NOT BY PURGING THE STORE. The parsed store in
+    // memory is the DISK IMAGE (`_readStore` re-parses only when the raw string
+    // changes), so a purge on a read would edit the very document `peek()` is
+    // contracted to still see: peek answers the last-known value for the
+    // offline fallback, and the entry survives on disk until the next write
+    // anyway (`put` purges and writes back).
+    if (entry && entry.ts && entry.ttl && (Date.now() - entry.ts) > (entry.ttl * 1000)) entry = null;
     if (!entry) {
       _cacheLog('MISS', method, key);
       return null;
     }
     _cacheLog('HIT', method, key);
-    return entry.data;
+    return _copyForCaller(entry.data);
   },
 
   /**
@@ -358,7 +429,7 @@
         return null;
       }
       _probeLog('HIT', method, key + ' (peek stale=' + ((Date.now() - entry.ts) > (entry.ttl * 1000)) + ')');
-      return { data: entry.data, ts: entry.ts, ttl: entry.ttl };
+      return { data: _copyForCaller(entry.data), ts: entry.ts, ttl: entry.ttl };
     },
 
     /**
@@ -406,10 +477,16 @@
      */
     stats: function () {
       var store = _readStore();
-      _purgeExpired(store);
+      var now = Date.now();
       var out = { entries: 0, bytes: 0, methods: {} };
       var keys = Object.keys(store);
       for (var i = 0; i < keys.length; i++) {
+        // Expired entries are not stored copies: skipped here rather than
+        // purged, because `stats()` is a probe and the in-memory store is the
+        // disk image every other reader shares (see `get`).
+        var held = store[keys[i]];
+        if (!held || !held.ts || !held.ttl) continue;
+        if ((now - held.ts) > (held.ttl * 1000)) continue;
         // Key shape: `method[::vN][::scope]params` (see _buildKey) — the
         // method is always the segment before the first '::'.
         var method = String(keys[i]).split('::')[0] || 'unknown';
@@ -442,6 +519,10 @@
       try {
         window.localStorage.removeItem(STORAGE_KEY);
       } catch (_) { /* best-effort */ }
+      // The memo described the document that was just removed.
+      _memoRaw = null;
+      _memoStore = {};
+      _memoValid = false;
       _userScope = ''; // fail-closed: private methods stop caching until re-scoped
     },
 
