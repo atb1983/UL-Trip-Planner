@@ -154,6 +154,7 @@
     fitOnly: 'td_hnp_plan_fit_only',
     autoFillOnCreate: 'td_hnp_plan_autofill_on_create',
     multiDay: 'td_hnp_plan_multiday',
+    resupplyPlan: 'td_hnp_plan_resupply',
   };
   var _PREF_VALUES = {
     shopGroup: ['aisle', 'meal'],
@@ -175,6 +176,9 @@
     // that spans several days is the common case, and the split is only a
     // readout until the reader touches it.
     multiDay: ['off', 'on'],
+    // Whether the picks column carries the gather-between-stops plan. ON by
+    // default: a trip that can't carry a leg is the case the card exists for.
+    resupplyPlan: ['off', 'on'],
   };
 
   function _readPref(kind, fallback) {
@@ -264,6 +268,9 @@
   // one trip total and nothing about days, and auto-fill keeps every serving in
   // the whole-trip bucket instead of spreading it.
   var _multiDay = _readPref('multiDay', 'on') === 'on';
+  // Resupply planning (enabled by default). Off = the picks column states what
+  // the trip carries and nothing about where to gather more.
+  var _resupplyPlan = _readPref('resupplyPlan', 'on') === 'on';
 
   /**
    * The switch's CURRENT answer, read where it is acted on.
@@ -5229,6 +5236,9 @@
       toggle('data-hnp-plan-multiday="1"', _multiDay,
         _t('panel.hydrationNutrition.planMultiDay', 'Spread meals over the trip’s days'),
         _t('panel.hydrationNutrition.planMultiDayHint', 'Shows each pick’s servings split across the trip’s days, so you can move them between days.'), 'multiday', _hnpUiIcon('calendar')) +
+      toggle('data-hnp-plan-resupply="1"', _resupplyPlan,
+        _t('panel.hydrationNutrition.planResupply', 'Plan resupply stops'),
+        _t('panel.hydrationNutrition.planResupplyHint', 'Adds the gather-between-stops plan under your picks when a leg carries more than you can.'), 'resupply', _hnpUiIcon('pin')) +
       toggle('data-hnp-plan-autofill="1"', _autoFillOnCreate,
         _t('panel.hydrationNutrition.planAutoFill', 'Apply autofill when creating the trip'),
         _t('panel.hydrationNutrition.planAutoFillHint', 'Automatically apply autofill to the meal plan when a new trip is created.'), 'autofill', _hnpUiIcon('bolt')) +
@@ -5645,21 +5655,25 @@
       fitOnly: '[data-hnp-plan-fit-only]',
       autoFillOnCreate: '[data-hnp-plan-autofill]',
       multiDay: '[data-hnp-plan-multiday]',
+      resupplyPlan: '[data-hnp-plan-resupply]',
     };
     var sel = selFor[kind];
     if (!sel) return;
     var current = (kind === 'sweet') ? _sweet
       : (kind === 'fitOnly') ? _fitOnly
-      : (kind === 'multiDay') ? _multiDay : _autoFillOnCreate;
+      : (kind === 'multiDay') ? _multiDay
+      : (kind === 'resupplyPlan') ? _resupplyPlan : _autoFillOnCreate;
     var next = (current ? 'off' : 'on');
     var stored = _writePref(kind, next) === 'on';
     if (kind === 'sweet') _sweet = stored;
     else if (kind === 'fitOnly') _fitOnly = stored;
     else if (kind === 'multiDay') _multiDay = stored;
+    else if (kind === 'resupplyPlan') _resupplyPlan = stored;
     else _autoFillOnCreate = stored;
     var on = (kind === 'sweet') ? _sweet
       : (kind === 'fitOnly') ? _fitOnly
-      : (kind === 'multiDay') ? _multiDay : _autoFillOnCreate;
+      : (kind === 'multiDay') ? _multiDay
+      : (kind === 'resupplyPlan') ? _resupplyPlan : _autoFillOnCreate;
     var btn = (slotEl && typeof slotEl.querySelector === 'function') ? slotEl.querySelector(sel) : null;
     if (btn) {
       btn.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -6746,6 +6760,7 @@
       // meal bucket). Same seam and same rule as _packSection: the sandbox
       // keeps its numbers, the trip-operations surfaces stand down.
       if (_dashboardSurface()) return '';
+      if (!_resupplyPlan) return '';
       var rs = scen && scen.resupply;
       if (!rs) return '';
       var cap = Number(rs.waterCarryCapacityL);
@@ -11449,6 +11464,10 @@ function _packOpenHtml() {
       // open menu survive it — refresh re-applies both).
       var multiDayToggle = target.closest('[data-hnp-plan-multiday]');
       if (multiDayToggle) { _setPlanToggle('multiDay', slotEl); refresh(); return; }
+      // Resupply is the picks column's other card, likewise outside the plan
+      // body, so it repaints the same way.
+      var resupplyToggle = target.closest('[data-hnp-plan-resupply]');
+      if (resupplyToggle) { _setPlanToggle('resupplyPlan', slotEl); refresh(); return; }
 
       // THE MODE WRAPPER IS A HIT TARGET (user report 2026-11-22: "I cannot
       // click on <label class=\"hnp-plan-mode-wrap\">"). A <label> around a

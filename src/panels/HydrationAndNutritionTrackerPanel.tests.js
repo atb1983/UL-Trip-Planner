@@ -2467,8 +2467,10 @@ tester.group('plan options: a sweet option is always offered, fit-only narrows t
   t.assert(/role="switch" aria-checked="true" data-hnp-plan-multiday="1"/.test(html),
     'multi-day support is a switch of its own (got none on by default)');
   t.assert(/hnp-toggle hnp-toggle--multiday is-on/.test(html) && /hnp-toggle--sweet/.test(html)
-    && /hnp-toggle--fit/.test(html) && /hnp-toggle--autofill/.test(html),
-    'each switch carries its own tone, so the rows are not four identical greys');
+    && /hnp-toggle--fit/.test(html) && /hnp-toggle--autofill/.test(html) && /hnp-toggle--resupply/.test(html),
+    'each switch carries its own tone, so the rows are not identical greys');
+  t.assert(/role="switch" aria-checked="true" data-hnp-plan-resupply="1"/.test(html),
+    'resupply planning is a switch too, and on by default');
 
   const slot = mkFilterSlot();
   api.mount(slot);
@@ -9792,4 +9794,35 @@ tester.group('turning multi-day off keeps the trip total and drops the days', (t
   on.api.mount(mkSlot());
   t.assert(/data-hnp-days-toggle="oat"/.test(on.api.getContent()),
     'with the switch on, the same pick states its split');
+});
+
+tester.group('resupply planning is a switch: off takes the card away', (t) => {
+  const makeBridge = () => Object.assign(scenarioBridge({
+    totalWater: 9, totalCalories: 9000, electrolytes: 12, foodKg: 2.4, tripDays: 3, protein: 300,
+    resupply: { totalResupplyPoints: 1, waterCarryCapacityL: 3, foodCarryCapacityKg: 1.5,
+      legsNeedingResupply: [{ leg: 1, days: 3, waterShortfallL: 2, foodShortfallKg: 0.2, nextStopLabel: '' }], stops: [] },
+  }), {
+    carryLimitsHtml: () => '',
+    resupplyPlanHtml: (result) => (result && result.resupply)
+      ? '<div class="htfp-resupply"><div class="htfp-resupply-lines">STUB RESUPPLY</div></div>' : '',
+    carryLimitOverflow: blocksApi().carryLimitOverflow,
+    adventureCrewHtml: () => '',
+    readCrewMembers: () => [],
+  });
+  const mountWith = (storage) => {
+    const { api } = loadPanel({
+      storage,
+      bridges: {
+        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: makeBridge(),
+        globalIsPluginEnabled: () => false,
+      },
+    });
+    api.mount(mkSlot());
+    return api.getContent();
+  };
+  t.assert(mountWith(withTrip()).indexOf('hnp-card--resupply') !== -1,
+    'on by default: a trip over its carry limit shows where to gather more');
+  t.assert(mountWith(withTrip({ td_hnp_plan_resupply: 'off' })).indexOf('hnp-card--resupply') === -1,
+    'with the switch off the picks column states the trip alone');
 });
