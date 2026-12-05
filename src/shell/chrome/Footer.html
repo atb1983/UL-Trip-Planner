@@ -580,6 +580,14 @@
     display: none !important;
   }
 
+  /* The visibility helper toggles the `hidden` attribute on this element too, so
+     `[hidden]` needs a guard as authoritative as the alignment rule above —
+     `display: inline-flex !important` on the element beats the UA's `[hidden]`
+     default, and a "hidden" network root would keep painting. */
+  #shell-footer .footer-net[hidden] {
+    display: none !important;
+  }
+
   #shell-footer .topbar-status-dot {
     display: inline-flex !important;
     align-items: center !important;
