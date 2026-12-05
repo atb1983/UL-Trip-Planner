@@ -165,6 +165,48 @@ async function runTests() {
     t.assert(after.length === 1 && after[0].idempotencyKey === 'a', 'markDone removes only that item');
   });
 
+  // A BLOCKED-FOR-AUTH ITEM MUST FIND ITS WAY BACK AFTER SIGN-IN (bug 2026-12-05).
+  // Items that exhausted their retries while the session had expired are parked
+  // as `blocked`/`auth`. flush() only walks PENDING items and reopens blocked
+  // ones only after some other write replays, so with nothing else queued such an
+  // item was stranded for good — payload intact, listed as failed, unreachable.
+  // Boot on a live link now re-arms exactly those (and only those).
+  await tester.group('boot re-arms auth-blocked items, and only those', async (t) => {
+    const base = (over) => Object.assign({
+      id: 'queued-' + over.idempotencyKey,
+      kind: 'trip.save',
+      payload: ['active', DRAFT],
+      idempotencyKey: over.idempotencyKey,
+      createdAt: Date.now() - 60000,
+      attempts: 8,
+      status: 'blocked',
+      blockedReason: 'auth',
+      error: 'AUTHENTICATION_REQUIRED',
+      nextAttemptAt: 0,
+    }, over);
+    const seed = [
+      base({ idempotencyKey: 'stale-session' }),
+      // A payload the server REFUSED must stay refused: replaying it is a call
+      // that can only be refused again.
+      base({ idempotencyKey: 'refused', kind: 'mission.save', blockedReason: 'refused' }),
+    ];
+    const ls = makeLocalStorage();
+    ls.setItem('td_outbox', JSON.stringify(seed));
+    const calls = [];
+    const apiRpc = function () { calls.push(arguments[0]); return Promise.resolve({ success: true }); };
+
+    const outbox = loadOutbox({ apiRpc, localStorage: ls });
+    // The module re-arms + flushes 600ms after load (the boot path).
+    await new Promise((r) => setTimeout(r, 900));
+
+    const stillBlocked = await outbox.blocked();
+    t.assert(calls.indexOf('saveTripDraft') !== -1,
+      'the item blocked by an expired session is replayed once the app boots signed in');
+    t.assert(stillBlocked.length === 1 && stillBlocked[0].blockedReason === 'refused',
+      'the REFUSED payload stays blocked (only the auth block is re-armed)');
+    t.assert((await outbox.pending()).length === 0, 'the re-armed item is not left pending');
+  });
+
   // A FLUSH WITH NO LINK IS NOT A RETRY (bug 2026-12-05). The boot call guarded
   // it; the SW relay, a "sync now" press and an early `online` event did not, so
   // each could spend one of an item's eight attempts on a call that could only
