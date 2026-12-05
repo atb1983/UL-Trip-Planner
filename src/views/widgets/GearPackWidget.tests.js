@@ -24464,6 +24464,40 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'with no planner card open the band states no row the plan did not derive');
   });
 
+  await tester.group('a prefill draft does not hide the created trip\u2019s meals', (t) => {
+    // Report 2026-12-05: the band listed the trip's four hydration rows and none
+    // of its meals. The shell's live draft was a PREFILL (no trip identity) while
+    // the picks were filed under the created trip's key, so asking that draft for
+    // the plan read a bucket nothing writes to.
+    const briefSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8');
+    const mealLibrary = {
+      surfaceTripKey() { return 'draft:current'; },
+      hasSurfaceTrip(d) { return !!(d && d.tripId); },
+      mealTripKey(d) { return (d && d.tripId) ? 'id:' + d.tripId : 'draft:current'; },
+      getSelection(key) { return key === 'id:T1' ? { oats: 2 } : {}; },
+      listLibrary() {
+        return [{ id: 'oats', grams: 120, icon: '\u{1F963}', en: { name: 'Oat porridge' }, es: { name: 'Avena' } }];
+      },
+    };
+    const sb = buildSandbox({ storage: {
+      'td_shell_designer_draft': JSON.stringify({ tripId: 'T1', startDate: '2026-12-05', endDate: '2026-12-06' }),
+    } });
+    vm.runInContext(stripEsm(briefSrc), sb.sandbox);
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    sb.sandbox.window.MealLibrary = mealLibrary;
+    sb.sandbox.window.MealPlanner = {
+      mealText(meal, locale, field) { return (meal[locale] && meal[locale][field]) || ''; },
+    };
+    sb.sandbox.window.draftTripData = { origin: 'Sierra', destination: 'Whitney', startDate: '2026-12-05' };
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    t.assert(html.indexOf('gp-plan-block-label">Meals') !== -1,
+      'the Meals block is drawn from the created trip\u2019s picks, not the prefill\u2019s empty bucket');
+    t.assert(html.indexOf('data-gp-item="Oat porridge"') !== -1,
+      'and that pick is a row of it (got no meal row)');
+  });
+
   return tester.report();
 }
 
