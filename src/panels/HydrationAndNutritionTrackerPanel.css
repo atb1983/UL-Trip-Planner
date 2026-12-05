@@ -437,6 +437,9 @@
 .hnp-day-add{margin-top:8px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(255,255,255,.02)}
 .hnp-day-add>summary{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;cursor:pointer;color:var(--text-secondary,#94a3b8);font:700 10.5px/1 Inter,system-ui,sans-serif;list-style:none}
 .hnp-day-add>summary::-webkit-details-marker{display:none}
+.hnp-day-add>summary::marker{content:''}
+.hnp-day-add-caret{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:var(--text-tertiary,#64748b);transition:transform .15s ease,color .15s ease}
+.hnp-day-add[open] .hnp-day-add-caret{transform:rotate(90deg);color:var(--text-secondary,#94a3b8)}
 .hnp-day-add[open]>summary{color:var(--text-primary,#f8fafc);border-bottom:1px solid rgba(255,255,255,.07)}
 .hnp-day-add>summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:8px}
 .hnp-day-add-body{padding:8px;display:flex;flex-direction:column;gap:8px}
