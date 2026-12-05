@@ -16652,6 +16652,35 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     w.atRenderBriefingTimeline({ querySelector: function (sel) { return sel === '#at-briefing-timeline' ? dayPitchHost : null; } }, dayPitchDraft, {});
     tester.assert(dayPitchHost.innerHTML.indexOf('data-at-tl-filter="pitch"') === -1,
       'and is not offered the Pitch switch');
+    // A LATE START IS STILL A NIGHT OUT (user report 2026-12-05: \u201cit is not
+    // showing the pitch camp. even if its late we need to do it if its part of
+    // the trip window\u201d). The reported trip starts 19:49 and camps that
+    // night; the advisor\u2019s camp time (17:53) sat before the start, so the
+    // camp row was deleted and the log kept only the morning break that belonged
+    // to it.
+    w.TripTimeAdvisor = {
+      computeSunTimes: function () { return { sunrise: 8 * 60, sunset: 17 * 60 + 53 }; },
+      recommendedCamp: function () { return '5:53 PM'; },
+      recommendedDepart: function () { return { iso: '08:43', time: '8:43 AM' }; },
+      parseTimeToMinutes: function (txt) { return REAL_PITCH_PARSER ? REAL_PITCH_PARSER(txt) : null; }
+    };
+    var lateDraft = {
+      startDate: '2026-12-05T19:49:00', durationDays: 2,
+      itinerarySchedule: { overnightCamps: [{ nightIndex: 0, name: 'Camp night 1' }] },
+      createdAt: '2026-12-05T19:39:00'
+    };
+    var latePitch = w.atBuildTripTimelineRows(lateDraft, {})
+      .filter(function (r) { return r.cat === 'pitch'; });
+    var lateCamps = latePitch.filter(function (r) { return r.kind === 'pitchCamp'; });
+    var lateBreaks = latePitch.filter(function (r) { return r.kind === 'pitchBreak'; });
+    tester.assert(lateCamps.length === 1,
+      'a trip that starts after the evening\u2019s camp time still states its camp (got '
+        + lateCamps.length + ')');
+    tester.assert(lateCamps.length === 1 && lateCamps[0].at === Date.parse('2026-12-05T19:49:00'),
+      'it sits on the trip\u2019s own start \u2014 inside the window \u2014 not at the pre-start hour');
+    tester.assert(lateBreaks.length === 1 && lateCamps.length === 1 && lateBreaks[0].at > lateCamps[0].at,
+      'and the morning break still follows the camp it ends');
+
     // Plugin off: the advice has no owner on the page.
     w.globalIsPluginEnabled = function (id) { return id !== 'pitch'; };
     w.isPluginEnabled = function (id) { return id !== 'pitch'; };

@@ -9669,10 +9669,26 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               + breakMins * 60000;
           }
         }
-        // A night cannot be spent before the trip exists: a camp the advisor
-        // dates ahead of the start is not this log's camp — the same rule the
-        // weather timeline's own camp row follows.
-        if (campAt && startMs > 0 && campAt < startMs) campAt = 0;
+        // A LATE START IS STILL A NIGHT OUT (user report 2026-12-05: "it is
+        // not showing the pitch camp. even if its late we need to do it if its
+        // part of the trip window"). The reported trip began at 19:49 and camped
+        // that night; the advisor's camp time for the evening (17:53) sat before
+        // the start, so the row was deleted for being "ahead of the trip" and
+        // the log kept only the morning it belonged to — "Pitch · break camp ·
+        // Camp night 1" with no camp it followed.
+        //
+        // A camp the advisor dates BEFORE the trip's first day is still not this
+        // log's camp. A camp on the trip's own first day IS a night of the trip:
+        // it is stated at the instant the trip exists (its start), because a
+        // pitch made after dark happens then, not at the hour it would have
+        // happened at had the walker arrived earlier.
+        if (campAt && startMs > 0 && campAt < startMs) {
+          var campNightDay = new Date(night.at);
+          campNightDay.setHours(0, 0, 0, 0);
+          var tripFirstDay = new Date(startMs);
+          tripFirstDay.setHours(0, 0, 0, 0);
+          campAt = (campNightDay.getTime() <= tripFirstDay.getTime()) ? startMs : 0;
+        }
         // ONE STATEMENT PER NIGHT (user report 2026-11-18: "Camp · night 1 ·
         // Ermita" and "Pitch · best camp · Ermita" printed at the same 18:13).
         // The plan's own camp row is dated at THIS advisor's recommended time
