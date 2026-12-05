@@ -4932,11 +4932,30 @@
       if (!day) return '';
       return day + (time ? ' ' + time : '');
     };
+    // THE TRIP'S OWN VALUES vs THE ONES THE PLAN WAS PRICED WITH. The app's
+    // "Trip conditions" card states the DRAFT's fields; this dialog states the
+    // scenario a plan was recorded with. They can differ — a trip edited after
+    // deploy, or a resolved route that carries its own activity — and printing
+    // only the plan's made the dialog look wrong beside the card (user report
+    // 2026-12-05: "these are the official trip conditions but here don't show
+    // the same data"). A developer view has to name BOTH, so the disagreement
+    // is the finding rather than a mystery.
+    var ownActivity = String(draft.activity || '').trim();
+    var ownDays = Number(draft.durationDays) || ((Number(draft.nights) || 0) + 1) || 0;
+    var ownDistance = Number(draft.distanceKm || draft.routeDistanceKm
+      || (draft.route && draft.route.distance) || 0);
+    var priced = function (own, pricedVal, unit) {
+      var ownTxt = own ? String(own) + (unit || '') : _t('panel.hydrationNutrition.devBasisNotSet', 'not set');
+      var pricedTxt = pricedVal ? String(pricedVal) + (unit || '') : '';
+      if (!pricedTxt || ownTxt === pricedTxt) return ownTxt;
+      return _t('panel.hydrationNutrition.devBasisPricedAs', '{own} · priced as {priced}')
+        .replace('{own}', ownTxt).replace('{priced}', pricedTxt);
+    };
     var days = Number(plan && plan.tripDays) || Number(scen && scen.duration) || 0;
     var dates = asDateTime(draft.startDate, draft.startTime);
     if (dates || days) {
       row('panel.hydrationNutrition.devBasisDates', 'Dates',
-        [dates, days ? days + ' d' : ''].filter(Boolean).join(' · '));
+        [dates, days ? priced(ownDays || days, days, ' d') : ''].filter(Boolean).join(' · '));
     }
     // THE TRIP WINDOW: start → end and how many hours that spans. The END is
     // the app's canonical one (`tdTripEndDate` — next sunrise for an overnight,
@@ -4979,11 +4998,20 @@
       var raw = scen ? scen[field] : null;
       return (typeof raw === 'string' || typeof raw === 'number') ? String(raw) : '';
     };
-    row('panel.hydrationNutrition.devBasisActivity', 'Activity', scenKey('activity') || asText(plan && plan.activity));
+    // An activity the trip never stated is not "not set · priced as hike": the
+    // priced word is the only one there is.
+    var pricedActivity = scenKey('activity') || asText(plan && plan.activity);
+    row('panel.hydrationNutrition.devBasisActivity', 'Activity',
+      ownActivity ? priced(ownActivity, pricedActivity, '') : pricedActivity);
     row('panel.hydrationNutrition.devBasisIntensity', 'Intensity', scenKey('intensity') || asText(plan && plan.intensity));
+    // The route the plan was PRICED from, beside the trip's own figure — the
+    // card says "Not set" while the engine priced 22.3 km from a resolved
+    // route, and both facts belong in a basis.
+    row('panel.hydrationNutrition.devBasisDistance', 'Distance',
+      priced(ownDistance, Number(plan && plan.distanceKm) || 0, ' km'));
     var tempBand = scenKey('temperature') || asText(plan && plan.temperature);
     var tempC = (plan && plan.temperature && Number(plan.temperature.tempC)) || 0;
-    row('panel.hydrationNutrition.devBasisTemp', 'Temperature band',
+    row('panel.hydrationNutrition.devBasisTemp', 'Temperature band (priced)',
       tempBand + (tempC > 0 && tempBand.indexOf('°') === -1 ? ' · ' + tempC + '°C' : ''));
     var routeBits = [];
     if (plan && Number(plan.distanceKm) > 0) routeBits.push(Number(plan.distanceKm) + ' km');

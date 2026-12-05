@@ -235,7 +235,9 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
   };
   ok(cell('Activity') === 'hike', 'Activity shows the key the user picked (got ' + JSON.stringify(cell('Activity')) + ')');
   ok(cell('Intensity') === 'moderate', 'Intensity too (got ' + JSON.stringify(cell('Intensity')) + ')');
-  ok(cell('Temperature band') === 'mild · 22°C', 'the band keeps its resolved °C (got ' + JSON.stringify(cell('Temperature band')) + ')');
+  ok(cell('Temperature band (priced)') === 'mild · 22°C',
+    'the band keeps its resolved °C, and says it is the PRICED band (got '
+    + JSON.stringify(cell('Temperature band (priced)')) + ')');
   ok(cell('Trip') === 'Puerta de Alcalá → Ridge camp',
     'the trip reads as PLACES, not map coordinates (got ' + JSON.stringify(cell('Trip')) + ')');
   ok(cell('Route') === '22.3 km · 2.5 h active', 'the route states what the engine was given');
@@ -259,6 +261,47 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
   vm.runInContext(fnSource('_basisPlanSource') + '\n' + fnSource('_openBasisDialog') + '\n_openBasisDialog();', sandbox2);
   ok(((shown && shown.bodyHtml) || '').indexOf('40.42,-3.69 → 40.98,-3.93') !== -1,
     'with no labels the raw values still identify the trip');
+
+  // THE OFFICIAL CARD vs THE FROZEN PLAN. The trip says walk / 2 days / no
+  // distance; the plan it recorded was priced as run / 1 day / 22.3 km. Both
+  // facts are stated, so the disagreement is the finding (user report
+  // 2026-12-05: the dialog "don't show the same data" as Trip conditions).
+  shown = null;
+  const drifted = Object.assign({}, draft, {
+    activity: 'walk', durationDays: 2, nights: 1, distanceKm: 0,
+  });
+  const sandboxD = {
+    window: sandbox.window,
+    _scenarioBridge: () => ({
+      tripPlanResult: () => Object.assign({}, plan, {
+        scenario: { activity: 'run', intensity: 'veryHard', temperature: 'cool' },
+        activity: { label: 'Run' }, tripDays: 1, distanceKm: 22.3, people: [{}], pets: [],
+      }),
+      readPlanAdjust: () => ({}),
+      draftWindowHours: () => 36.5,
+    }),
+    _draft: () => drifted,
+    _hasTrip: () => true,
+    _adjustBucket: () => 'id:trip-1',
+    _t: (key, fallback) => fallback || key,
+    _esc: (v) => String(v == null ? '' : v),
+  };
+  sandboxD.globalThis = sandboxD;
+  vm.createContext(sandboxD);
+  vm.runInContext(fnSource('_basisPlanSource') + '\n' + fnSource('_openBasisDialog') + '\n_openBasisDialog();', sandboxD);
+  const driftBody = (shown && shown.bodyHtml) || '';
+  const driftCell = (label) => {
+    const at = driftBody.indexOf('>' + label + '</dt>');
+    if (at === -1) return '';
+    const dd = driftBody.indexOf('<dd>', at);
+    return dd === -1 ? '' : driftBody.slice(dd + 4, driftBody.indexOf('</dd>', dd));
+  };
+  ok(driftCell('Activity') === 'walk · priced as run',
+    'the trip\u2019s own activity is named beside the priced one (got ' + JSON.stringify(driftCell('Activity')) + ')');
+  ok(driftCell('Distance') === 'not set · priced as 22.3 km',
+    'a distance the trip never stated is called out, with what was priced (got ' + JSON.stringify(driftCell('Distance')) + ')');
+  ok(driftCell('Dates').indexOf('2 d · priced as 1 d') !== -1,
+    'the day count says both (got ' + JSON.stringify(driftCell('Dates')) + ')');
 
   // NO STATED END, no invented one: the row says the start and stops.
   shown = null;
