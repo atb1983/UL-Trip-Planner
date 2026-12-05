@@ -80,7 +80,10 @@ function runBlock(opts) {
   if (opts.gate) window.TripGate = opts.gate(calls);
   if (opts.bridges) Object.assign(window, opts.bridges(calls));
   const ctx = vm.createContext({ window, console, Array, String, Object, JSON, isFinite, isNaN, Math });
-  vm.runInContext('var tdEditModeActive = false;', ctx, { filename: 'wiring.mjs' });
+  // The handler resolves the ONE draft key before this block (the write below
+  // needs it too); the block reads that binding.
+  vm.runInContext("var tdEditModeActive = false; var _tdDraftKey = 'td_shell_designer_draft';", ctx,
+    { filename: 'wiring.mjs' });
   vm.runInContext(extractResetBlock(wiringSrc), ctx, { filename: 'wiring.mjs' });
   return { removed, store, calls };
 }
@@ -120,6 +123,17 @@ check('the fallback list is the gate’s list, in the gate’s order', () => {
   if (wiringIds.join('|') !== ids.join('|')) {
     throw new Error('wiring falls back for [' + wiringIds.join(', ') + '] but the gate owns [' + ids.join(', ') + ']');
   }
+});
+
+check('the handler resolves the draft key once, before the block', () => {
+  const declAt = wiringSrc.indexOf('var _tdDraftKey =');
+  const blockAt = wiringSrc.indexOf(extractResetBlock(wiringSrc));
+  if (declAt === -1) throw new Error('the handler no longer resolves the draft key through the seam');
+  if (blockAt !== -1 && declAt > blockAt) throw new Error('the block runs before the draft key is resolved');
+  const write = wiringSrc.match(/setItem\(_tdDraftKey[^)]*\)/);
+  if (!write) throw new Error('the deploy no longer writes the seam key');
+  const readBack = /_tdLocalSaveOk = window\.localStorage\.getItem\(_tdDraftKey\) !== null/.test(wiringSrc);
+  if (!readBack) throw new Error('the deploy claims a save without reading the blob back');
 });
 
 check('there is no dead code left in the block', () => {
@@ -182,6 +196,22 @@ check('the legacy keys are cleared when the gate is not published', () => {
     'td_hnp_consumption_state', 'td_camp_checklist', 'td_at_scope'].forEach((k) => {
     if (res.removed.indexOf(k) === -1) throw new Error('the fresh create did not clear ' + k);
   });
+});
+
+check('the fallback never deletes the draft the create is about to write', () => {
+  // `AT_ACTIVE_TRIP_KEYS[0]` is the deployed draft. This is the fresh-create
+  // reset: removing it here is how a saved trip ends up with no blob for the
+  // Trip Dialer to read.
+  const res = runBlock({
+    seed: { td_shell_designer_draft: '{"created":true}', td_at_other: '1' },
+    bridges: () => ({ AT_ACTIVE_TRIP_KEYS: ['td_shell_designer_draft', 'td_at_other'] }),
+  });
+  if (res.removed.indexOf('td_shell_designer_draft') !== -1) {
+    throw new Error('the create reset removed the draft it exists to write');
+  }
+  if (res.removed.indexOf('td_at_other') === -1) {
+    throw new Error('and the rest of the Active Trip set must still be cleared');
+  }
 });
 
 check('the gear ghost clear still runs when the pack does not answer', () => {

@@ -290,7 +290,16 @@ function _builtinCreateReset(id) {
     return function () {
       var ls = _ls();
       if (!ls) return;
+      // …EXCEPT THE TRIP BEING CREATED. The list's FIRST entry is the deployed
+      // draft (`AT_DRAFT_KEY`, commented as such at its own declaration), so a
+      // fresh-trip reset that walked it would delete the blob the caller is
+      // about to write — and any reordering that put the reset after the write
+      // would leave a created trip with no draft, which is what the Trip Dialer
+      // reads ("No draft — open Trip Designer" beside a trip that exists).
+      var draftKey = (typeof w.tdDraftKey === 'function') ? w.tdDraftKey() : null;
+      if (!draftKey) draftKey = w.AT_DRAFT_KEY || 'td_shell_designer_draft';
       for (var i = 0; i < list.length; i++) {
+        if (list[i] === draftKey) continue;
         try { ls.removeItem(list[i]); } catch (_) { /* one key, not the reset */ }
       }
     };
