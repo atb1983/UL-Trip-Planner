@@ -2757,5 +2757,54 @@ function loadDashboardSandbox(store, extraWindow) {
   assert(longer && Number(longer.tripDays) === 3, 'a three-day snapshot survives a two-day draft');
 })();
 
+// ── A STEPPED AMOUNT BELONGS TO ONE TRIP ─────────────────────────────────
+// The bucket rule alone could not say which trip: `fp:origin|destination|startDate`
+// is the same string for the next trip down the same route on the same day, so a
+// Water Carry stepped for one trip became the next trip's starting amount. A
+// created trip's bucket carries its creation time.
+(() => {
+  const memory = {};
+  const store = {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(memory, k) ? memory[k] : null),
+    setItem: (k, v) => { memory[k] = String(v); },
+    removeItem: (k) => { delete memory[k]; },
+  };
+  const window = {
+    MealLibrary: {
+      surfaceTripKey: () => 'fp:Ridge|Whitney|2026-08-01',
+      hasSurfaceTrip: (d) => !!(d && d.startDate),
+    },
+    localStorage: store,
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const TRIP_A = { created: true, createdAt: '2026-08-01T10:00:00.000Z', startDate: '2026-08-01' };
+  const TRIP_B = { created: true, createdAt: '2026-08-09T10:00:00.000Z', startDate: '2026-08-01' };
+  assert(sandbox.planAdjustKey(TRIP_A) === 'fp:Ridge|Whitney|2026-08-01::c2026-08-01T10:00:00.000Z',
+    'a created trip’s bucket carries its creation time (got ' + sandbox.planAdjustKey(TRIP_A) + ')');
+  assert(sandbox.planAdjustKey(TRIP_A) !== sandbox.planAdjustKey(TRIP_B),
+    'two trips at the same place and date do not share a bucket');
+
+  // The trip that stepped it reads it; the next one starts from the plan.
+  const doc = {};
+  doc[sandbox.planAdjustKey(TRIP_A)] = { water: 4.4, tabs: 3 };
+  store.setItem('td_hnp_plan_adjust', JSON.stringify(doc));
+  assert(sandbox.readPlanAdjust(TRIP_A, store).water === 4.4,
+    'the trip that stepped the amount still reads it');
+  assert(sandbox.readPlanAdjust(TRIP_B, store).water === null,
+    'the next trip does not inherit the stepped Water Carry');
+  assert(sandbox.readPlanAdjust(TRIP_B, store).tabs === null,
+    'nor the electrolyte count');
+
+  // Cannot say is not a verdict: no creation time, or no trip at all, keeps the
+  // bare bucket it has always used (and the simulator its own).
+  assert(sandbox.planAdjustKey({ created: true, origin: 'Ridge', startDate: '2026-08-01' }) === 'fp:Ridge|Whitney|2026-08-01',
+    'a trip with no creation time keeps the bare bucket');
+  assert(sandbox.planAdjustKey({ startDate: '' }) === 'fp:Ridge|Whitney|2026-08-01',
+    'a draft the user never created is not scoped to anything');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

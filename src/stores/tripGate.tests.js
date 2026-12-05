@@ -106,6 +106,62 @@ const CREATED = { created: true, createdAt: '2026-08-01T10:00:00.000Z', startDat
 
   delete memory['td_shell_designer_draft'];
 
+  // ── The fresh-trip reset: one list, every plugin ──
+  assert.deepStrictEqual(G.createResetIds(), ['gear.pack', 'hnp.planAdjust', 'hnp.consumption', 'camp.checklist', 'at.keys'],
+    'the gate names every reset a new trip runs');
+
+  // Nothing published (a partial boot, a suite with no plugins loaded): the two
+  // entries the gate can perform itself still run, the rest are reported so the
+  // caller can fall back.
+  var bare = G.runCreateResets();
+  assert.deepStrictEqual(bare.ran, ['camp.checklist'], 'the camp routine needs no owner: its key is the gate’s to clear');
+  assert.deepStrictEqual(bare.missing, ['gear.pack', 'hnp.planAdjust', 'hnp.consumption', 'at.keys'],
+    'an owner that never published is reported, not guessed at');
+  assert.deepStrictEqual(bare.failed, [], 'and nothing failed');
+
+  // The owners answer: each plugin is asked through its OWN bridge, in order,
+  // and the Active Trip’s published key list is emptied without the gate naming
+  // a single key of its own.
+  var order = [];
+  memory['td_at_a'] = '1';
+  memory['td_at_b'] = '1';
+  globalThis.window.gearPackChecklistProgress = {
+    resetTripPack: function () { order.push('pack'); },
+    clearTripScoped: function () { order.push('ghost'); },
+  };
+  globalThis.window.HydrationScenarioCalculator = { resetPlanAdjust: function () { order.push('adjust'); } };
+  globalThis.window.hnpConsumptionStore = { resetConsumption: function () { order.push('consume'); } };
+  globalThis.window.AT_ACTIVE_TRIP_KEYS = ['td_at_a', 'td_at_b'];
+  var full = G.runCreateResets();
+  assert.deepStrictEqual(full.missing, [], 'every plugin answered');
+  assert.deepStrictEqual(full.failed, [], 'and none threw');
+  assert.deepStrictEqual(order, ['pack', 'ghost', 'adjust', 'consume'],
+    'each owner is asked once, through its own bridge');
+  assert.ok(!Object.prototype.hasOwnProperty.call(memory, 'td_at_a')
+    && !Object.prototype.hasOwnProperty.call(memory, 'td_at_b'),
+    'the Active Trip’s published key set is cleared');
+
+  // A throwing owner is reported and does not stop the others.
+  globalThis.window.hnpConsumptionStore.resetConsumption = function () { throw new Error('store failed'); };
+  var partial = G.runCreateResets();
+  assert.deepStrictEqual(partial.failed, ['hnp.consumption'], 'the failure is named');
+  assert.ok(partial.ran.indexOf('hnp.planAdjust') !== -1, 'and the remaining plugins still ran');
+
+  // A plugin may register its own reset (an ESM store that imports this module);
+  // the registration replaces the built-in and can be withdrawn.
+  var custom = 0;
+  var off = G.registerCreateReset('hnp.consumption', function () { custom++; });
+  var afterRegister = G.runCreateResets();
+  assert.ok(afterRegister.ran.indexOf('hnp.consumption') !== -1, 'the registered hook ran');
+  assert.strictEqual(custom, 1, 'the plugin’s own reset was the one called');
+  off();
+  assert.deepStrictEqual(G.runCreateResets().failed, ['hnp.consumption'],
+    'withdrawing it restores the owner bridge (which is failing here)');
+  delete globalThis.window.gearPackChecklistProgress;
+  delete globalThis.window.HydrationScenarioCalculator;
+  delete globalThis.window.hnpConsumptionStore;
+  delete globalThis.window.AT_ACTIVE_TRIP_KEYS;
+
   // ── The classic-script bridge ──
   assert.ok(globalThis.window.TripGate && globalThis.window.TripGate.isCreatedDraft === G.isCreatedDraft,
     'window.TripGate publishes the same functions the module exports');

@@ -360,93 +360,69 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
       }
       return;
     }
-    // Fresh-trip gear reset (user request): a NEW trip always starts
-    // unpacked — the checklist from a previous trip (leftover after a
-    // discard/finish that predates the teardown fix, or a dashboard-shared
-    // pack) must not reload into the new trip. An EDIT of an existing trip
-    // preserves the pack the user already made. The deployed-mount then
-    // seeds the empty checklist (key absent → fresh baseline).
+    // Fresh-trip reset (user request): a NEW trip starts with nothing the
+    // previous one owned — no packed checklist, no stepped plan amounts, no
+    // eaten/drunk log, no camp-routine ticks, none of the Active Trip's own
+    // keys. An EDIT of an existing trip preserves all of it: the pack the user
+    // made is their pack.
+    //
+    // THE LIST IS THE GATE'S NOW (`src/stores/tripGate.mjs`, `runCreateResets`).
+    // Every entry there asks the plugin's OWN bridge at the moment of the press,
+    // so this file stops naming keys it does not own and a plugin added later is
+    // one entry in the gate instead of a sixth block here. The result names the
+    // plugins that did not answer, which is what the fallbacks below key on.
+    //
+    // TWO FALLBACKS SURVIVE ON PURPOSE (re-verified 2026-09-29): the gear keys
+    // and the consumption key are still removed here when their plugin did not
+    // answer, because `src/views/TripDesignerView.tests.js` loads neither the
+    // gear pack nor the consumption store — that sandbox publishes no bridge, so
+    // the owner's own reset cannot run there. In the app the bridges answer and
+    // these branches never execute; the suites see exactly what they always did.
     if (typeof window !== 'undefined' && window.localStorage && !tdEditModeActive) {
+      var _resetSilent = ['gear.pack', 'hnp.planAdjust', 'hnp.consumption', 'camp.checklist', 'at.keys'];
       try {
-        window.localStorage.removeItem('td_gear_checklist');
-        window.localStorage.removeItem('td_gear_used_state');
-        window.localStorage.removeItem('gear_checklist_state');
-        // The plan's STEPPED AMOUNTS are per-TRIP too (user instruction
-        // 2026-11-22: "everything saved during an active trip should have its
-        // own sandbox and should be associated to that trip"). They are keyed by
-        // the trip bucket, and that bucket is the SAME name for the next trip —
-        // so a Water Carry stepped for the last trip became this trip's starting
-        // amount. Cleared through the OWNER's bridge, never by naming the key
-        // here (the key is one reader's, and `audit:hydration-plan-readers`
-        // exists because a second copy of it is how the card and the pack
-        // drifted). Before that bridge exists there is no step to forget.
-        try {
-          var _tdHsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
-          if (_tdHsc && typeof _tdHsc.resetPlanAdjust === 'function') _tdHsc.resetPlanAdjust();
-        } catch (_) { /* pre-boot: the first step in the new trip rewrites the bucket */ }
-        // The ghost map ("packed and not in the closet") is per-TRIP pack state
-        // too, and it was the one pack key nothing removed — so a speed-packed
-        // item from the previous trip was merged into this one's rows as
-        // already packed. Cleared through the OWNER (GearPackCore, via the
-        // sanitized bridge) and deliberately with NO local key name: this file
-        // is a baselined non-owner, and naming a third key here is exactly the
-        // growth audit:gear-storage-ownership fails on. If the bridge has not
-        // published yet, the Active Trip's own fresh-trip reset (which does
-        // name the key) still drops it before any pack can render.
-        //
-        // WHY THESE TWO RAW REMOVALS SURVIVE (re-verified 2026-09-29): routing
-        // them through the owner's one-call seam
-        // (`gearPackChecklistProgress.resetTripPack()`) was tried and REVERTED,
-        // because this suite's sandbox (`src/views/TripDesignerView.tests.js`)
-        // loads no GearPackCore at all and so publishes no bridge — the reset
-        // then silently did nothing and "fresh create removes the leftover packed
-        // checklist" / "… the used/unused audit state" failed. Migrating this
-        // file therefore needs that sandbox taught to publish the bridge FIRST;
-        // `src/views/widgets/TripDialerWidget.tests.js` `buildSandbox` now shows
-        // the pattern (install `setPacked`/`resetTripPack` backed by the Core seam
-        // it already loads). The WORN SPLIT is cleared for this path by
-        // `AT_ACTIVE_TRIP_KEYS`, which now names `td_gear_worn_state`.
-        try {
-          if (typeof window.gearPackChecklistProgress === 'function'
-              && typeof window.gearPackChecklistProgress.clearTripScoped === 'function') {
-            window.gearPackChecklistProgress.clearTripScoped();
-          }
-        } catch (_) {}
-        // End-of-day camp routine ticks ride the same rule: a new trip starts
-        // with the routine unticked (js/camp-checklist.mjs).
-        window.localStorage.removeItem('td_camp_checklist');
-        // TODAY'S CONSUMPTION is per trip as well (user request: "today's
-        // consumption should be reset if we create a new trip. it is trip
-        // related"): a new trip starts with nothing eaten or drunk. Routed
-        // through the store's own reset when it has published — that also
-        // announces the change, so any open surface re-reads — and through the
-        // key itself before it has, which is this block's usual fallback.
-        try {
-          if (window.hnpConsumptionStore
-              && typeof window.hnpConsumptionStore.resetConsumption === 'function') {
-            window.hnpConsumptionStore.resetConsumption();
-          } else {
-            window.localStorage.removeItem('td_hnp_consumption_state');
-          }
-        } catch (_) {
+        var _tdGate = (typeof window.TripGate !== 'undefined') ? window.TripGate : null;
+        if (_tdGate && typeof _tdGate.runCreateResets === 'function') {
+          var _resetResult = _tdGate.runCreateResets() || {};
+          var _resetAnswered = Array.isArray(_resetResult.ran) ? _resetResult.ran : [];
+          _resetSilent = _resetSilent.filter(function (id) {
+            return _resetAnswered.indexOf(id) === -1;
+          });
+        }
+      } catch (_) { /* no gate → every fallback runs, exactly as before */ }
+      try {
+        if (_resetSilent.indexOf('gear.pack') !== -1) {
+          window.localStorage.removeItem('td_gear_checklist');
+          window.localStorage.removeItem('td_gear_used_state');
+          window.localStorage.removeItem('gear_checklist_state');
+          try {
+            if (window.gearPackChecklistProgress
+                && typeof window.gearPackChecklistProgress.clearTripScoped === 'function') {
+              window.gearPackChecklistProgress.clearTripScoped();
+            }
+          } catch (_) {}
+        }
+        if (_resetSilent.indexOf('hnp.planAdjust') !== -1) {
+          try {
+            var _tdHsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+            if (_tdHsc && typeof _tdHsc.resetPlanAdjust === 'function') _tdHsc.resetPlanAdjust();
+          } catch (_) { /* pre-boot: the first step in the new trip rewrites the bucket */ }
+        }
+        if (_resetSilent.indexOf('hnp.consumption') !== -1) {
           try { window.localStorage.removeItem('td_hnp_consumption_state'); } catch (_) {}
         }
-        // …and the REST of the canonical trip-state set. This is the fresh-
-        // CREATE path, so nothing in that list can belong to the trip written
-        // just below. Consumed from ActiveTripView's ONE published list —
-        // never mirrored — so a key added to the teardown is cleared here too
-        // (the on-trail stores' routeKey is 'default' for every route-less
-        // trip, which is how the last trip's check-ins, breaks and marks
-        // reached a brand-new one). No private fallback: with the list
-        // unpublished there is nothing to name, and the pack/consumption
-        // resets above already ran through their own owners.
-        try {
-          var _tripScoped = Array.isArray(window.AT_ACTIVE_TRIP_KEYS)
-            ? window.AT_ACTIVE_TRIP_KEYS : [];
-          for (var _tsi = 0; _tsi < _tripScoped.length; _tsi++) {
-            try { window.localStorage.removeItem(_tripScoped[_tsi]); } catch (_) {}
-          }
-        } catch (_) {}
+        if (_resetSilent.indexOf('camp.checklist') !== -1) {
+          try { window.localStorage.removeItem('td_camp_checklist'); } catch (_) {}
+        }
+        if (_resetSilent.indexOf('at.keys') !== -1) {
+          try {
+            var _tripScoped = Array.isArray(window.AT_ACTIVE_TRIP_KEYS)
+              ? window.AT_ACTIVE_TRIP_KEYS : [];
+            for (var _tsi = 0; _tsi < _tripScoped.length; _tsi++) {
+              try { window.localStorage.removeItem(_tripScoped[_tsi]); } catch (_) {}
+            }
+          } catch (_) {}
+        }
       } catch (_) {}
     }
     // Persist the trip so ActiveTripView can render it — the active-trip
