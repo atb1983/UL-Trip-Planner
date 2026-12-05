@@ -189,6 +189,11 @@ function menuNode(tag, id) {
     className: '',
     children: [],
     disabled: false,
+    // The steps door is CREATED here (it is not in the markup until a route has
+    // directions), and the module wires its click — a node with no listener
+    // seam would throw instead of rendering.
+    _listeners: {},
+    addEventListener(type, fn) { node._listeners[type] = fn; },
     setAttribute(k, v) { node.attrs[k] = v; },
     getAttribute(k) { return Object.prototype.hasOwnProperty.call(node.attrs, k) ? node.attrs[k] : null; },
     appendChild(el) {
@@ -260,9 +265,15 @@ function menuHarness(opts) {
   const canvas = {
     _tdManualRoute: null,
     _tdRoute: opts.applied ? { id: '', waypoints: [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }] } : null,
+    // A route that comes from the LIBRARY: nothing inline, the record is the
+    // selected saved route (the shape that offered Calculate beside a row that
+    // already said "Directions").
+    _tdSelectedRouteId: opts.selectedRouteId || '',
     _tdRouteChainSig: null,
     querySelector: (sel) => nodes[sel] || null,
   };
+  const captured = {};
+  const stepList = (route) => (opts.stepsFor ? (opts.stepsFor(route) || []) : []);
   const ctx = {
     globalThis: {
       tdRouteChainSignature: () => 'sig',
@@ -270,11 +281,20 @@ function menuHarness(opts) {
       UL_ICONS: { svgCheck: '<svg></svg>' },
     },
     window: {
-      TripMapPreviewCard: { actionState: () => ({ canCalculate: !!opts.canCalculate, canSave: true }) },
+      TripMapPreviewCard: { actionState: (o) => {
+        captured.route = o.route;
+        return {
+          canCalculate: (typeof opts.canCalculate === 'function')
+            ? !!opts.canCalculate(o) : !!opts.canCalculate,
+          canSave: true
+        };
+      } },
       SavedRoutesPanel: { saveRoute: () => null },
-      RouteUiHelpers: { routeSteps: () => [] },
+      RouteUiHelpers: { routeSteps: stepList },
       UL_ICONS: { svgCheck: '<svg></svg>' },
     },
+    tdGetSavedRoutes: () => (opts.savedRoutes || []),
+    tdI18nFmt: (key, fallback) => fallback,
     document: { createElement: () => menuNode('span') },
     tdGetState: () => opts.state || {},
     orderedTripPoints: () => [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }],
@@ -287,7 +307,7 @@ function menuHarness(opts) {
   const from = src.indexOf(START);
   vm.runInContext(src.slice(from, src.indexOf('\n};', from) + 3), ctx);
   ctx.globalThis.tdRefreshRouteActions(canvas, opts.state || {});
-  return { box, menu, calcBtn, dirsBtn, viewBtn, saveBtn, clearBtn, cacheWrap };
+  return { box, menu, calcBtn, dirsBtn, viewBtn, saveBtn, clearBtn, cacheWrap, captured };
 }
 
 // What the READER sees: hidden actions keep their home in the DOM (so they can
@@ -316,6 +336,41 @@ await check('a new primary re-places without leaving its old slot behind', () =>
   assert.ok(order.indexOf('td-route-save') < order.indexOf('cache'),
     'Save sits above the offline copy, got ' + JSON.stringify(order));
   assert.equal(order[order.length - 1], 'td-route-clear', 'the destructive row is always last');
+});
+
+await check('a route with directions from the LIBRARY replaces Calculate with its steps door', () => {
+  // User report 2026-12-05: the library row said "Directions calculated" while
+  // the bar still offered "Calculate directions". The action rule was handed
+  // `canvasEl._tdRoute` only, which is null for a trip whose route comes from
+  // the library, so it saw no route at all. The rule is given the record the
+  // section is showing now.
+  const saved = {
+    id: 'sr-1',
+    name: 'A Carrion',
+    routeFeature: { properties: { segments: [{ steps: [{ instruction: 'Turn left' }, { instruction: 'Keep right' }] }] } },
+    waypoints: [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }],
+  };
+  const stepsFor = (r) => (r && r.routeFeature && r.routeFeature.properties
+    ? r.routeFeature.properties.segments.reduce((all, seg) => all.concat(seg.steps || []), [])
+    : []);
+  const h = menuHarness({
+    applied: false,
+    selectedRouteId: 'sr-1',
+    savedRoutes: [saved],
+    stepsFor,
+    // The card's own rule, stood in for: Calculate needs a chain AND a route
+    // that has no directions yet.
+    canCalculate: (o) => !o.route || !stepsFor(o.route).length,
+    state: {},
+  });
+  assert.equal(h.captured.route && h.captured.route.id, 'sr-1',
+    'the action rule is handed the library route the section is showing');
+  assert.equal(h.calcBtn.hidden, true, 'so Calculate is not offered for a routed record');
+  const door = h.menu.children.filter((c) => c.id === 'td-route-dirs-status');
+  assert.equal(door.length, 1, 'the steps door is in the row');
+  assert.equal(door[0].hidden, false, 'and visible');
+  assert.ok(h.box.children.every((c) => c.id !== 'td-route-calc'),
+    'the CTA is gone from the action slot');
 });
 
 await check('the ✕ row carries a visible name inside the menu (one glyph is not a row)', () => {
