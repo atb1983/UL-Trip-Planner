@@ -299,8 +299,8 @@ await check('the menu reads the route lifecycle in ONE order, ✕ last under its
   assert.equal(h.box.children.length, 1, 'the row keeps one primary action');
   assert.equal(h.box.children[0].id, 'td-route-save', 'the available action is the primary');
   assert.deepEqual(idsIn(h.menu),
-    ['td-route-dirs', 'td-route-view-map', 'cache', 'td-route-menu-sep', 'td-route-clear'],
-    'then Directions → map → offline copy → rule → ✕, got ' + JSON.stringify(idsIn(h.menu)));
+    ['td-route-view-map', 'cache', 'td-route-menu-sep', 'td-route-clear'],
+    'then map → offline copy → rule → ✕ (no Directions without calculated steps), got ' + JSON.stringify(idsIn(h.menu)));
   const sep = h.menu.children.find((c) => c.className === 'td-route-menu-sep');
   assert.ok(sep && sep.attrs.role === 'separator' && sep.attrs['aria-orientation'] === 'horizontal',
     'the rule is a real separator, not a styled gap');
