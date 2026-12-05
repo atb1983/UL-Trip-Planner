@@ -1364,5 +1364,32 @@ tester.group('preview plots the ROUTE\u2019s own geometry, not a straight line b
       'the preview still draws the route with no download action present');
   });
 
+  tester.group('actionState — a route with no directions still offers Calculate', (t) => {
+    // User report 2026-12-05: "we are missing the calculate direction cta". A
+    // SAVED manual chain (waypoints, no steps) hid the only action that could
+    // turn it into directions, because the rule asked "is there a route?"
+    // instead of "was it calculated?".
+    const { win } = runModule({});
+    const api = win.TripMapPreviewCard;
+    const two = [{ lat: 1, lon: 2 }, { lat: 3, lon: 4 }];
+    t.assert(api.actionState({ calcReady: true, points: two }).canCalculate === true,
+      'no route at all → Calculate is offered');
+    const calculated = { id: '', waypoints: two, distance: 12, steps: [{ instruction: 'Go' }] };
+    t.assert(api.actionState({ calcReady: true, points: two, route: calculated }).canCalculate === false,
+      'a route WITH directions is not offered Calculate again (View steps owns it)');
+    const manual = { id: '', waypoints: two, manual: true, statsSource: 'estimated', steps: [] };
+    t.assert(api.actionState({ calcReady: true, points: two, route: manual }).canCalculate === true,
+      'a manual chain has nothing to view, so Calculate is the one useful action');
+    const library = { id: 'sr-1', waypoints: two };
+    const libState = api.actionState({ calcReady: true, saveReady: true, points: two, route: library });
+    t.assert(libState.canCalculate === true,
+      'a library record saved without steps still offers Calculate');
+    t.assert(libState.canSave === false, '...and not the write it already has');
+    t.assert(api.actionState({ calcReady: true, points: [{ lat: 1, lon: 2 }], route: manual }).canCalculate === false,
+      'one located point never offers it');
+    t.assert(api.actionState({ calcReady: true, points: two, route: { id: '', waypoints: two, legs: [{ steps: [{ instruction: 'Turn' }] }] } }).canCalculate === false,
+      'steps stored on the legs count as directions');
+  });
+
   tester.report();
 })().catch((e) => { console.error(e); process.exitCode = 1; });
