@@ -23,6 +23,7 @@
     "audit:dead-source": "node scripts/detect-dead-source.mjs --baseline",
     "audit:dead-source:report": "node scripts/detect-dead-source.mjs",
     "audit:dead-source:update": "node scripts/detect-dead-source.mjs --update",
+    "audit:trip-gate": "node scripts/audit-trip-gate.mjs",
     "audit:doc-inventory": "node scripts/audit-doc-inventory.mjs",
     "audit:doc-inventory:strict": "node scripts/audit-doc-inventory.mjs --gate",
     "audit:landing": "node scripts/audit-landing.mjs",

@@ -178,11 +178,52 @@
 
   // The ONE place this module touches localStorage for a pack key. Reading the
   // key literal anywhere else is how a second copy of the surface rule appears.
+  /**
+   * Read a gear store value.
+   *
+   * THE GATE IS THE TRIP'S OWN COPY OF THE LIST, so a missing local key is not
+   * an empty pack: a trip opened on a device that never wrote `td_gear_checklist`
+   * (a new device, cleared storage, a draft restored from the server) still
+   * states the list its gear section carries. The fallback is READ-ONLY — a
+   * write still goes through `_gearSet`, which publishes the section — so this
+   * cannot become a second place to edit the checklist.
+   */
   function _gearGet(name, surface) {
+    var raw = null;
     try {
       var ls = window.localStorage;
-      return ls ? ls.getItem(gearPackStorageKey(name, surface)) : null;
-    } catch (_) { return null; }
+      raw = ls ? ls.getItem(gearPackStorageKey(name, surface)) : null;
+    } catch (_) { raw = null; }
+    if (raw) return raw;
+    if (name !== 'td_gear_checklist' || surface === 'sim') return raw;
+    try {
+      if (typeof window === 'undefined') return raw;
+      var G = (typeof window !== 'undefined') ? window.TripGate : null;
+      if (!G || typeof G.readGateSection !== 'function') return raw;
+      var draft = null;
+      try { if (window.draftTripData && typeof window.draftTripData === 'object') draft = window.draftTripData; } catch (_) { draft = null; }
+      if (!draft) {
+        try {
+          var key = (typeof window.tdDraftKey === 'function') ? window.tdDraftKey() : 'td_shell_designer_draft';
+          var stored = window.localStorage ? window.localStorage.getItem(key) : null;
+          draft = stored ? JSON.parse(stored) : null;
+        } catch (_) { draft = null; }
+      }
+      var gear = draft ? G.readGateSection(draft, 'gear') : null;
+      if (!gear || !Array.isArray(gear.rows) || !gear.rows.length) return raw;
+      var map = {};
+      for (var i = 0; i < gear.rows.length; i++) {
+        var row = gear.rows[i];
+        if (!row || !row.name) continue;
+        map[row.name] = {
+          weight: row.weight || 0,
+          category: row.category || '',
+          sub: row.sub || '',
+          packed: row.packed === true,
+        };
+      }
+      return Object.keys(map).length ? JSON.stringify(map) : raw;
+    } catch (_) { return raw; }
   }
 
   // THE TRIP GATE'S GEAR SECTION IS WRITTEN HERE, at the ONE seam every
