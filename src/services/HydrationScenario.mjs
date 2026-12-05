@@ -2250,6 +2250,66 @@ function tripRunning(store) {
 
 /** The plan this trip started with, or null while it has not started. */
 /**
+ * THE TRIP'S CONDITIONS — one derivation, read by every surface that states
+ * them (user instruction 2026-12-05: "1 composer … 1 source of trip").
+ *
+ * Two readers of the same draft had drifted apart: the Active Trip's conditions
+ * card read top-level fields (so a trip whose kilometres live on its route read
+ * "Distance: Not set"), while the engine resolved a route and an effort grade
+ * (and priced 22.3 km). They were not wrong about different things — they were
+ * answering the same question twice. This is the answer they both read now:
+ * the facts a plan is priced from, derived through the ENGINE's own resolvers
+ * (`tripDraftScenario`, `tripDayCount`, `draftRoutePricing`, `tdTripEndDate`),
+ * never a second copy of the rules.
+ *
+ * It states facts only. It does not price anything and holds no cached state,
+ * so a surface can call it on every paint.
+ *
+ * @returns {{activity:string, intensity:string, temperature:string, days:number,
+ *   windowHours:number, startAt:number|null, endAt:number|null,
+ *   distanceKm:number, ascentM:number, altitudeM:number, people:number,
+ *   pets:number}}
+ */
+function tripConditions(draft) {
+  var d = (draft && typeof draft === 'object') ? draft : {};
+  var scen = null;
+  try { scen = tripDraftScenario(d); } catch (_) { scen = null; }
+  var startMs = _dateTimeMs(d.startDate, d.startTime);
+  var endMs = 0;
+  try {
+    if (typeof window !== 'undefined' && typeof window.tdTripEndDate === 'function') {
+      var canon = window.tdTripEndDate(d);
+      if (canon && typeof canon.getTime === 'function') endMs = canon.getTime();
+    }
+  } catch (_) { endMs = 0; }
+  if (!(endMs > 0)) endMs = _dateTimeMs(d.endDate, d.endTime);
+  var km = 0;
+  try {
+    var priced = draftRoutePricing(d);
+    if (priced && priced.km > 0) km = priced.km;
+  } catch (_) { km = 0; }
+  if (!(km > 0)) km = toNumber(d.distance, 0);
+  var days = 0;
+  try { days = tripDayCount(d); } catch (_) { days = Math.round(toNumber(d.durationDays, 0)); }
+  var participants = (scen && Array.isArray(scen.participants)) ? scen.participants : [];
+  var pets = (scen && Array.isArray(scen.pets)) ? scen.pets : [];
+  return {
+    activity: String((scen && scen.activity) || d.activity || ''),
+    intensity: String((scen && scen.intensity) || ''),
+    temperature: String((scen && scen.temperature) || ''),
+    days: days,
+    windowHours: (endMs > startMs) ? Math.round(((endMs - startMs) / 3600000) * 10) / 10 : 0,
+    startAt: startMs > 0 ? startMs : null,
+    endAt: (endMs > startMs) ? endMs : null,
+    distanceKm: Math.round(km * 10) / 10,
+    ascentM: Math.round(toNumber(d.ascent, 0)),
+    altitudeM: Math.round(toNumber((scen && scen.altitudeM) || 0, 0)),
+    people: participants.length,
+    pets: pets.length
+  };
+}
+
+/**
  * THE SHAPE A PLAN WAS PRICED FOR — the three inputs that move every figure
  * (activity · day count · distance).
  *
@@ -3276,7 +3336,7 @@ function resupplySummary(result, t) {
   };
 }
 
-export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, draftWindowHours, applyPlanAdjust, petsWaterShare, resetPlanAdjust, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
+export { DEFAULTS, ACTIVITIES, INTENSITIES, TEMPERATURES, DEFAULT_TRIP_TEMP_C, OPTIONAL_FIELDS, toNumber, clamp, normalizeScenario, calculateScenario, tripDraftScenario, tripDayCount, tripWindowEnded, readTripDraftScenario, readProfileBody, deriveHydrationRows, splitConsumables, deployedStamp, frozenTripResult, freezeTripResult, tripPlanResult, tripRunning, sandboxScenario, sandboxPlanResult, recalculateTripPlan, resultFromRows, FROZEN_PLAN_KEY, FROZEN_PLAN_VERSION, resolveTripTempC, resolveTripWorstHourC, resupplySummary, readCrewMembers, resolveTripParticipants, memberStatureLabel, memberEstimateBadge, DEFAULT_WATER_CARRY_L, DEFAULT_FOOD_CARRY_KG, LEG_DAYS_MAX, MAX_RESUPPLY_STOPS, SCENARIO_HARD_MULTIPLIER,  SCENARIO_VERY_HARD_MULTIPLIER,  SCENARIO_ALIASES, PLAN_ADJUST_KEY, planAdjustKey, readPlanAdjust, draftWindowHours, tripConditions, applyPlanAdjust, petsWaterShare, resetPlanAdjust, carryPlanAdjustIdentity, pruneLegacyPlanAdjust, SANDBOX_ADJUST_BUCKET, CARRY_LIMITS_KEY, readCarryLimits, writeCarryLimits, subscribeCarryLimits,
   DASHBOARD_SCENARIO_KEY, LEGACY_DASHBOARD_SCENARIO_KEY, DASHBOARD_ACTIVE_HOURS, DASHBOARD_PARTY_MAX, DASHBOARD_DAYS_MAX, DEFAULT_COMPANION_WEIGHT, CREW_WEIGHT_MIN, CREW_WEIGHT_MAX, CREW_WEIGHT_STEP,
   readDashboardScenario, writeDashboardScenario, subscribeDashboardScenario, dashboardScenario };
 // NOTE: DEFAULTS and ACTIVITIES are re-exported by the service bootstrap layer (window.NUTRITION_CONFIG path).

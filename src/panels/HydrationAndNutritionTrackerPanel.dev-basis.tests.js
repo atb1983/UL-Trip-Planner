@@ -151,6 +151,8 @@ console.log('\n4. HONESTY — the dialog ASKS the plan, never recomputes it');
   ok(!/calc\.calculate\s*\(/.test(dialog),
     'it never calls calculate() — a second derivation here is the drift the reader gate blocks');
   ok(dialog.indexOf('calc.readPlanAdjust') !== -1, 'the stepped amounts come from the plan owner');
+  ok(dialog.indexOf('calc.tripConditions') !== -1,
+    'the trip\u2019s own facts come from the ONE composer, not a private reading of the draft');
   ok(dialog.indexOf("_t(labelKey, fallback)") !== -1 && dialog.indexOf('_esc(') !== -1,
     'every label and value crosses the escaping boundary');
   ok(dialog.indexOf('globalShowSharedModal') !== -1, 'it uses the SHARED modal (focus trap + Escape are the shell\'s)');
@@ -213,6 +215,15 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
       tripPlanResult: () => plan,
       readPlanAdjust: () => ({ water: 4.4 }),
       draftWindowHours: () => 42.5,
+      // ONE COMPOSER: the trip's own facts come from here, not from private
+      // readings of the draft's field names.
+      tripConditions: () => ({
+        activity: 'hike', intensity: 'moderate', temperature: 'mild', days: 1,
+        windowHours: 42.5,
+        startAt: Date.parse('2026-12-05T18:30:00.000Z'),
+        endAt: Date.parse('2026-12-07T13:00:00.000Z'),
+        distanceKm: 0, ascentM: 0, altitudeM: 0, people: 1, pets: 0,
+      }),
     }),
     _draft: () => draft,
     _hasTrip: () => true,
@@ -279,6 +290,13 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
       }),
       readPlanAdjust: () => ({}),
       draftWindowHours: () => 36.5,
+      tripConditions: () => ({
+        activity: 'walk', intensity: 'moderate', temperature: 'cool', days: 2,
+        windowHours: 36.5,
+        startAt: Date.parse('2026-12-06T08:00:00.000Z'),
+        endAt: Date.parse('2026-12-07T20:30:00.000Z'),
+        distanceKm: 0, ascentM: 0, altitudeM: 0, people: 1, pets: 0,
+      }),
     }),
     _draft: () => drifted,
     _hasTrip: () => true,
@@ -307,7 +325,14 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
   shown = null;
   const sandbox3 = {
     window: { globalShowSharedModal: (opts) => { shown = opts; return null; } },
-    _scenarioBridge: () => ({ tripPlanResult: () => plan, readPlanAdjust: () => ({}), draftWindowHours: () => 0 }),
+    _scenarioBridge: () => ({
+      tripPlanResult: () => plan, readPlanAdjust: () => ({}), draftWindowHours: () => 0,
+      tripConditions: () => ({
+        activity: 'walk', intensity: 'moderate', temperature: 'cool', days: 2,
+        windowHours: 0, startAt: Date.parse('2026-12-05T18:30:00.000Z'), endAt: null,
+        distanceKm: 0, ascentM: 0, altitudeM: 0, people: 1, pets: 0,
+      }),
+    }),
     _draft: () => Object.assign({}, draft, { endDate: '', endTime: '' }),
     _hasTrip: () => true,
     _adjustBucket: () => 'id:trip-1',

@@ -2932,5 +2932,55 @@ function loadDashboardSandbox(store, extraWindow) {
   assert(sb.recalculateTripPlan() === null, 'an unstarted trip has no plan to re-price');
 })();
 
+// ── ONE COMPOSER, ONE SOURCE OF TRIP (user instruction 2026-12-05) ──────────
+// The Active Trip's conditions card and the engine answered the same question
+// twice: the card read `d.distance` (so it said "Not set") while the engine
+// priced a resolved route's 22.3 km. `tripConditions` is the one derivation both
+// now read, and it must state what the PRICING states — not a tidier set of
+// numbers with different meanings.
+(function tripConditionsIsTheOneSourceOfTripFacts() {
+  const memory = new Map();
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: {
+      getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+      setItem: (k, v) => { memory.set(k, String(v)); },
+      removeItem: (k) => { memory.delete(k); },
+    },
+  };
+  const sb = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sb);
+  loadScenario(sb);
+
+  const DRAFT = {
+    activity: 'walk', durationDays: 2, nights: 1,
+    startDate: '2026-12-06', startTime: '08:00',
+    endDate: '2026-12-08', endTime: '06:00',
+    distance: 22.3, ascent: 400,
+  };
+  const c = sb.tripConditions(DRAFT);
+  assert(c.activity === 'walk', 'the activity is the one the trip states (got ' + c.activity + ')');
+  assert(c.days === 2, 'the day count is the trip\u2019s (got ' + c.days + ')');
+  assert(c.distanceKm === 22.3,
+    'the distance is the one the ENGINE prices — `distance`, not a different field name (got ' + c.distanceKm + ')');
+  assert(c.ascentM === 400, 'the climb rides along (got ' + c.ascentM + ')');
+  assert(c.windowHours === 46, 'the window is start to end in hours (got ' + c.windowHours + ')');
+  assert(c.startAt > 0 && c.endAt > c.startAt, 'and its two ends are stated');
+
+  // It states the PRICED facts, not a parallel set: same activity and distance
+  // the scenario the engine calculates from carries.
+  const scen = sb.tripDraftScenario(DRAFT);
+  assert(c.activity === scen.activity, 'the composer and the priced scenario name the same activity');
+  assert(c.intensity === scen.intensity, 'and the same intensity');
+
+  // Unstated facts are stated as numbers, never NaN.
+  const bare = sb.tripConditions({ activity: 'walk', durationDays: 1 });
+  assert(bare.distanceKm === 0 && bare.windowHours === 0 && bare.startAt === null,
+    'a draft that states no distance or window says 0 / null (got '
+      + bare.distanceKm + ' / ' + bare.windowHours + ' / ' + bare.startAt + ')');
+  assert(sb.tripConditions(null).activity === 'hike',
+    'and no draft at all is answered from the defaults, not thrown');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
