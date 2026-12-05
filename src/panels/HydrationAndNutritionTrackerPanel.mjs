@@ -255,6 +255,23 @@
   var _fitOnly = _readPref('fitOnly', 'off') === 'on';
   // Apply autofill automatically when creating a new trip (enabled by default).
   var _autoFillOnCreate = _readPref('autoFillOnCreate', 'on') === 'on';
+
+  /**
+   * The switch's CURRENT answer, read where it is acted on.
+   *
+   * `_autoFillOnCreate` is this module's load-time snapshot, which is right for
+   * painting the toggle and wrong for the trip-create seam: that seam runs in
+   * the designer's context, possibly long after the panel loaded, and the user
+   * may have switched it off since (the value is a PERSISTED preference, and the
+   * key is the one answer for it). Reading the key at call time is what makes
+   * "Apply autofill when creating the trip" true instead of advisory (user
+   * report 2026-12-05: the switch was off and creating a trip still filled the
+   * meals). A storage failure falls back to the value this module already has,
+   * so a locked-down browser keeps the panel's own answer.
+   */
+  function _autoFillOnCreateNow() {
+    return _readPref('autoFillOnCreate', _autoFillOnCreate ? 'on' : 'off') === 'on';
+  }
   // ── Shopping list layout (session only) ────────────────────────────────
   // The list answers two questions — "what do I still have to get" and "what
   // do I already have" — as TWO columns of the SAME rows split by ownership:
@@ -13076,8 +13093,9 @@ function _packOpenHtml() {
           if (typeof window.globalIsPluginEnabled === 'function'
               && !window.globalIsPluginEnabled('hydrationNutrition')) return 0;
         } catch (_) { /* seam threw → treat as enabled */ }
-        // Respect the "Apply autofill when creating the trip" toggle.
-        if (!_autoFillOnCreate) return 0;
+        // Respect the "Apply autofill when creating the trip" toggle — read NOW,
+        // not from this module's load-time snapshot (see `_autoFillOnCreateNow`).
+        if (!_autoFillOnCreateNow()) return 0;
         // ONCE PER CREATED TRIP (user direction 2026-12-04: "it is ONLY when we
         // create the trip. not when we resume it! we only apply it once"). The
         // designer calls this after a save that is not an edit, so resuming a

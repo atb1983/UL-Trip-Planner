@@ -3374,6 +3374,77 @@ tester.group('auto-fill on trip create writes the picks where the panel reads th
   t.assert(offCalls.length === 0, 'and never touches the meal store');
 });
 
+tester.group('the "apply autofill when creating" switch is honoured when it is OFF', (t) => {
+  // User report 2026-12-05: the switch showed off and CREATE TRIP still filled
+  // the meals. The seam asked a value this module read at LOAD, so a preference
+  // switched after that (or switched in the panel while the designer ran the
+  // seam) was advisory. It now reads the stored preference at call time.
+  const SLOTTED = [
+    { id: 'oat', name: 'Oats', icon: '🥣', slot: 'breakfast', kind: 'cold', kcal: 600, grams: 120 },
+    { id: 'bar', name: 'Bar', icon: '🍫', slot: 'trail', kind: 'cold', kcal: 300, grams: 60 },
+  ];
+  const planner = function () {
+    return {
+      days: 2,
+      kcalPerDay: 2200,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: SLOTTED.map(function (m) {
+        return { key: m.slot, kcalTarget: 700, ideas: [{ meal: m, fit: 'spot', servings: 1, kcalTotal: m.kcal, needsFuel: false }] };
+      }),
+    };
+  };
+  const calls = [];
+  const store = mkMealLibrary({
+    listLibrary() { return SLOTTED.slice(); },
+    surfaceTripKey() { return 'id:trip-off'; },
+    getSelection(k) { calls.push(['read', k]); return {}; },
+    setSelectionCount(k, id, n) { calls.push(['write', k, id, n]); },
+  });
+
+  // (a) off in storage BEFORE the panel loads (a reload after switching it off)
+  const preOff = loadPanel({
+    storage: withTrip({ td_hnp_plan_autofill_on_create: 'off' }),
+    bridges: {
+      MealLibrary: store,
+      MealPlanner: mkMealPlanner(planner),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalIsPluginEnabled() { return true; },
+    },
+  });
+  t.assert(preOff.win.hnpAutoFillApply('td_shell_designer_draft') === 0,
+    'a switch that was already off fills nothing');
+  t.assert(calls.length === 0, 'and never reads or writes the meal store');
+
+  // (b) switched off AFTER the panel loaded — the case the report describes.
+  const afterCalls = [];
+  const afterStore = mkMealLibrary({
+    listLibrary() { return SLOTTED.slice(); },
+    surfaceTripKey() { return 'id:trip-off'; },
+    getSelection(k) { afterCalls.push(['read', k]); return {}; },
+    setSelectionCount(k, id, n) { afterCalls.push(['write', k, id, n]); },
+  });
+  const live = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: afterStore,
+      MealPlanner: mkMealPlanner(planner),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalIsPluginEnabled() { return true; },
+    },
+  });
+  // The switch persists to this ONE key (`_PREF_KEYS.autoFillOnCreate`), which
+  // is what the toggle writes and what the seam must ask.
+  live.win.localStorage.setItem('td_hnp_plan_autofill_on_create', 'off');
+  t.assert(live.win.hnpAutoFillApply('td_shell_designer_draft') === 0,
+    'switching it off after load stops the create fill too');
+  t.assert(afterCalls.length === 0, 'and the meal store is left alone');
+
+  // (c) …and switching it back ON is honoured just as immediately.
+  live.win.localStorage.setItem('td_hnp_plan_autofill_on_create', 'on');
+  live.win.hnpAutoFillApply('td_shell_designer_draft');
+  t.assert(afterCalls.length > 0, 'switching it on again lets the create fill run');
+});
+
 tester.group('favourites pin to the top, and the details pane can pin/duplicate', (t) => {
   const store = mkRichLibrary({ favs: { bar: true } });
   // Both meals in ONE slot, so the pin ordering is actually observable.
