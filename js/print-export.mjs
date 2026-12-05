@@ -2853,8 +2853,17 @@
          2026-12-05: the timeline and the forecast should both be exportable).
          A payload with no hours prints no block, so this cannot invent one. */
       var hoursHtml = _weatherHoursHtml(m);
-      var body = (html || '') + hoursHtml;
-      return body ? { title: _gt('print.pack.weather', 'Forecast'), html: body } : null;
+      /* A page needs a DAY or an HOUR to exist: a trip whose forecast never
+         arrived prints no empty shell, and its current reading stays where it
+         always was — the summary's Conditions row. */
+      if (!html && !hoursHtml) return null;
+      /* THE CURRENT READING OPENS THE PAGE when it does exist. The summary stands
+         down whenever a Conditions page is composed, so without this the pack
+         printed the days and dropped the one number that answers "what is it
+         doing now?" — a de-duplication must not cost content. */
+      var nowHtml = _weatherRow(m);
+      var body = (nowHtml || '') + html + hoursHtml;
+      return { title: _gt('print.pack.weather', 'Forecast'), html: body };
     }
   });
 
@@ -3071,7 +3080,13 @@
       for (var ep = 0; ep < extraPages.length; ep++) {
         var page = extraPages[ep];
         if (covered[page.id] || covered[page.id + 'Page']) continue;
-        pluginSections.push({ title: page.title, html: page.html, css: page.css });
+        // THE ID TRAVELS WITH THE PAGE. `buildReportHtml` reads these ids to
+        // decide what the SUMMARY may still print: without them every plugin page
+        // looked absent, so the route page printed the area map and the summary
+        // printed "Route Area Map" right after it, and the Conditions page did
+        // the same with the weather row (user report 2026-12-05: "we are
+        // exporting the route area map and ROUTE … it feels duplicated").
+        pluginSections.push({ id: page.id, title: page.title, html: page.html, css: page.css });
       }
       return pluginSections;
     } catch (e) {

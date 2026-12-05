@@ -610,6 +610,75 @@ group('openTripPackPdf: composed summary + journal + gear + pitch pages', (t) =>
     'no plugin sections when no plugin data is provided');
 });
 
+// ── The area map prints ONCE (user report 2026-12-05) ───────────────────────
+// "we are exporting the route area map and ROUTE . so it feels duplicated." The
+// composed plugin pages were pushed into the document WITHOUT their ids, so
+// `buildReportHtml` saw no route page and printed its own area-map section right
+// after the route page that already carries the image.
+group('the trip pack prints the route area map once', (t) => {
+  // A thenable that settles NOW: the real renderer is a promise, and this suite
+  // is synchronous, so the map has to be delivered by the time `openTripPackPdf`
+  // returns or the assertion would run against the un-rasterised document.
+  const syncThenable = (value) => ({
+    then: (fn) => { fn(value); return { catch: () => {} }; },
+  });
+  const mappedMission = Object.assign({}, liveMission, {
+    waypoints: [
+      { lat: 37.745, lon: -119.593, name: 'Start', type: 'origin' },
+      { lat: 37.79, lon: -119.4, name: 'Camp', type: 'waypt' },
+      { lat: 37.875, lon: -119.354, name: 'End', type: 'dest' },
+    ],
+  });
+  const { open, fakeWin } = makeOpenStub();
+  let written = '';
+  fakeWin.document.write = (s) => { written = s; };
+  const PEW = loadPrintExport({
+    units: UnitsMetric,
+    open,
+    mapLeaflet: { renderPdfMapImage: () => syncThenable('data:image/png;base64,AAA') },
+  });
+  PEW.openTripPackPdf(mappedMission, {});
+  const dataUrl = 'data:image/png;base64,AAA';
+  assert(t, written.split(dataUrl).length - 1 === 1,
+    'the area map image appears exactly once in the document');
+  assert(t, /class="print-map"/.test(written) && /<h2>Route<\/h2>/.test(written),
+    '...inside the Route page, which owns it');
+  assert(t, written.indexOf('Route Area Map') === -1,
+    '...and the summary no longer prints a second "Route Area Map" block');
+  assert(t, written.indexOf('print-map') === written.lastIndexOf('print-map'),
+    '...so one sheet carries the map, not two');
+});
+
+// ── …and the current reading survives that de-duplication ───────────────────
+// The summary's Conditions row stands down when a Conditions page exists, so the
+// page has to open with the current reading or the pack loses it.
+group('the Conditions page opens with the current reading', (t) => {
+  const synced = (value) => ({ then: (fn) => { fn(value); return { catch: () => {} }; } });
+  const wxMission = Object.assign({}, liveMission, {
+    waypoints: [
+      { lat: 37.745, lon: -119.593, name: 'Start', type: 'origin' },
+      { lat: 37.875, lon: -119.354, name: 'End', type: 'dest' },
+    ],
+    weather: {
+      current: { condition: 'Partly cloudy', temp: 18, lo: 6, wind: 12, rain: 15 },
+      days: [{ date: '2026-08-11', condition: 'Sunny', tempMax: 21, tempMin: 9 }],
+    },
+  });
+  const { open, fakeWin } = makeOpenStub();
+  let written = '';
+  fakeWin.document.write = (s) => { written = s; };
+  const PEW = loadPrintExport({
+    units: UnitsMetric,
+    open,
+    mapLeaflet: { renderPdfMapImage: () => synced('data:image/png;base64,AAA') },
+  });
+  PEW.openTripPackPdf(wxMission, {});
+  assert(t, written.split('Partly cloudy').length - 1 === 1,
+    'the current reading is printed once (the Conditions page, not the summary too)');
+  assert(t, written.indexOf('Sunny') > -1, '...and the forecast page still carries its days');
+  assert(t, /<h2>Forecast<\/h2>/.test(written), '...under the Conditions page heading');
+});
+
 // ── The Hydration & Nutrition page (2026-10) ─────────────────────────────────
 // User report: "active trip's export PDF … it seems not to include the hydration
 // and nutrition." The page carries the planner's OWN numbers (the payload is
