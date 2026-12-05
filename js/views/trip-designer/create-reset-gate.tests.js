@@ -264,6 +264,14 @@ check('CREATE writes a tripId, and an EDIT carries it (with createdAt)', () => {
   if (!/pruneLegacyBuckets\(draft\)/.test(wiringSrc) || !/pruneLegacyPlanAdjust\(draft\)/.test(wiringSrc)) {
     throw new Error('the create no longer prunes the orphaned fingerprint buckets');
   }
+  // A RE-SAVED TRIP IS A NEW COMMITMENT OF ITS CONDITIONS: the edit re-prices
+  // the plan here (a repaint must not, which is what the snapshot is for).
+  if (!/recalculateTripPlan\(draft\)/.test(wiringSrc)) {
+    throw new Error('a re-saved trip no longer re-prices its hydration plan');
+  }
+  if (!/td:hydration-changed/.test(wiringSrc)) {
+    throw new Error('the re-priced plan is not announced to the surfaces that quote it');
+  }
 });
 
 console.log('\n6. An edit is not a create');

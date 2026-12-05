@@ -775,6 +775,25 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
                 && typeof _hscCarry.carryPlanAdjustIdentity === 'function') {
               _hscCarry.carryPlanAdjustIdentity(_tdPrevTrip, draft);
             }
+            // A RE-SAVED TRIP IS A NEW COMMITMENT OF ITS CONDITIONS, so the plan
+            // is re-priced here — this is the ONE edit that is allowed to move
+            // it. A repaint never can: the snapshot is a promise to whoever
+            // packed for it (user instruction, and the reason `_snapshotPrices…`
+            // reads the window the plan was TAKEN for). Without this the trip
+            // kept quoting a plan priced for the shape it used to have — one-day
+            // run figures beside a two-day walk (user report 2026-12-05: "why
+            // the hydration and nutrition has such a drift?").
+            if (_tdPrevTrip && _hscCarry
+                && typeof _hscCarry.recalculateTripPlan === 'function') {
+              var _hscRe = null;
+              try { _hscRe = _hscCarry.recalculateTripPlan(draft); } catch (_) { _hscRe = null; }
+              // Every surface follows the announcement, not a private cache: the
+              // pack derives its rows from it, the card repaints from it.
+              if (_hscRe && typeof window !== 'undefined' && typeof window.dispatchEvent === 'function'
+                  && typeof window.CustomEvent === 'function') {
+                window.dispatchEvent(new window.CustomEvent('td:hydration-changed', { detail: { result: _hscRe, trip: true } }));
+              }
+            }
           } catch (_) { /* the picks stay where they were */ }
         }
         // Track local save success so we can fail honestly (TD-D1): if

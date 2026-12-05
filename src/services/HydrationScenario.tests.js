@@ -2864,5 +2864,73 @@ function loadDashboardSandbox(store, extraWindow) {
   assert(sandbox.pruneLegacyPlanAdjust({ origin: 'Ridge' }, store) === 0, 'an un-created draft prunes nothing');
 })();
 
+// ── A SNAPSHOT IS BOUND TO THE SHAPE IT PRICED ──────────────────────────────
+// User report 2026-12-05: "why the hydration and nutrition has such a drift?"
+// A trip created as a one-day RUN kept quoting 1.6 L / 1,550 kcal / 3 tabs for
+// 0.39 kg while the trip itself had become a two-day WALK of 47 hours. The
+// deploy stamp said which trip wrote the snapshot; nothing said what the trip
+// looked like when it did, and the window witness only refuses a snapshot that
+// prices LESS than it claimed. An activity / day-count / distance the trip has
+// since changed is a different trip shape, so the snapshot stops answering and
+// the plan follows the trip (a repaint still cannot move it).
+(function aReSavedTripIsRePricedAndARepaintIsNot() {
+  const memory = new Map();
+  const stamp = String(Date.now());
+  memory.set('mission_deployed_at', stamp);
+  const boot = (draft) => {
+    memory.set('td_shell_designer_draft', JSON.stringify(draft));
+    const window = {
+      NUTRITION_CONFIG,
+      localStorage: {
+        getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+        setItem: (k, v) => { memory.set(k, String(v)); },
+        removeItem: (k) => { memory.delete(k); },
+      },
+      MealLibrary: { surfaceTripKey: () => 'trip:1' },
+    };
+    const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+    vm.createContext(sandbox);
+    loadScenario(sandbox);
+    return sandbox;
+  };
+  const RUN = { activity: 'run', durationDays: 1, durationHours: 3.5, distance: 22.3, startDate: '2026-12-06T08:00' };
+  const WALK = { activity: 'walk', durationDays: 2, nights: 1, startDate: '2026-12-06T08:00', endDate: '2026-12-08T06:00' };
+
+  // The trip as it was created: a one-day run of 22.3 km.
+  let sb = boot(RUN);
+  const runPlan = sb.calculateScenario(sb.tripDraftScenario(RUN));
+  assert(sb.freezeTripResult(runPlan) === true, 'precondition: the one-day run froze a plan');
+  const recorded = JSON.parse(memory.get('td_hnp_frozen_plan'));
+  assert(recorded.shape && recorded.shape.activity === 'run' && recorded.shape.days === 1,
+    'the snapshot records the shape it priced (got ' + JSON.stringify(recorded.shape) + ')');
+
+  // A DRAFT THAT MOVES IS STILL NOT THE PLAN MOVING: the snapshot is a promise
+  // to whoever packed for it, and only an explicit act re-prices it.
+  sb = boot(WALK);
+  assert(sb.frozenTripResult() && Number(sb.frozenTripResult().totalWater) === Number(runPlan.totalWater),
+    'a two-day walk still reads the plan it was promised while nobody re-saved it');
+
+  // THE RE-SAVE IS THAT ACT (the designer's edit calls this). The plan follows
+  // the trip's conditions, and the snapshot records what it now prices.
+  const repriced = sb.recalculateTripPlan();
+  assert(repriced && Number(repriced.totalWater) > Number(runPlan.totalWater),
+    're-saving the trip re-prices it (walk ' + (repriced && repriced.totalWater)
+      + ' L vs run ' + runPlan.totalWater + ' L)');
+  const reRecorded = JSON.parse(memory.get('td_hnp_frozen_plan'));
+  assert(reRecorded.shape && reRecorded.shape.activity === 'walk' && reRecorded.shape.days === 2,
+    'and the snapshot now says what it prices (got ' + JSON.stringify(reRecorded.shape) + ')');
+  assert(Number(sb.frozenTripResult().totalWater) === Number(repriced.totalWater),
+    'the next read quotes the re-priced plan');
+
+  // The re-price is still idempotent: asking again states the same plan.
+  const again = sb.recalculateTripPlan();
+  assert(again && Number(again.totalWater) === Number(repriced.totalWater),
+    'a second re-save states the same figures');
+
+  // No deploy, no record → there is nothing to re-price.
+  memory.delete('mission_deployed_at');
+  assert(sb.recalculateTripPlan() === null, 'an unstarted trip has no plan to re-price');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
