@@ -99,6 +99,37 @@ const garminActivitiesSchema = z.object({
 // externalFetch dependency (a module-level helper would bind to an undefined
 // global and every verify request would 502).
 
+/**
+ * A ROUTING failure, named for what actually happened.
+ *
+ * OpenRouteService answers 400/404/422 for a request it cannot route — a
+ * waypoint off the network, a stretch with no foot path, a profile the line
+ * cannot use — 401/403 for a rejected key, and 429 for the free-tier limit.
+ * Burying all of those under "temporarily unavailable" told the user to wait
+ * for an outage when the fix was in their own trip (user report 2026-12-05: a
+ * failed calculation that said only "The routing provider is temporarily
+ * unavailable"). The 4xx it can actually help with is now its own answer;
+ * outages, timeouts and unreadable bodies keep the retry message.
+ */
+function routeProviderError(error) {
+  if (error && error.code === 'HTTP_429') {
+    return { status: 429, body: { error: 'The routing provider rate limit was reached.', code: 'PROVIDER_RATE_LIMITED' } };
+  }
+  if (error && error.code === 'HTTP_ERROR' && (error.status === 401 || error.status === 403)) {
+    return { status: 502, body: { error: 'The routing provider rejected the configured key.', code: 'PROVIDER_AUTH_FAILED' } };
+  }
+  if (error && error.code === 'HTTP_ERROR' && error.status >= 400 && error.status < 500) {
+    return {
+      status: 422,
+      body: {
+        error: 'The routing provider could not route between these points. Move a waypoint or pick another way of travelling.',
+        code: 'PROVIDER_ROUTE_UNROUTABLE',
+      },
+    };
+  }
+  return providerError(error);
+}
+
 function providerError(error) {
   if (error && error.code === 'HTTP_ERROR' && (error.status === 401 || error.status === 403)) {
     return { status: 502, body: { error: 'The routing provider rejected the configured key.', code: 'PROVIDER_AUTH_FAILED' } };
@@ -340,8 +371,11 @@ export function createProvidersRouter({
 
       return res.json({ route: upstream.json() });
     } catch (error) {
-      const mapped = providerError(error);
-      const safeDetail = [error && error.code, error && error.status].filter(Boolean).join(':') || 'unknown';
+      const mapped = routeProviderError(error);
+      // The provider's own code travels into the log (never the body, never the
+      // key), so an "unroutable" report names the exact reason upstream gave.
+      const safeDetail = [error && error.code, error && error.status, error && error.providerCode]
+        .filter(Boolean).join(':') || 'unknown';
       console.error('[PROVIDER] OpenRouteService request failed:', safeDetail);
       return res.status(mapped.status).json(mapped.body);
     }

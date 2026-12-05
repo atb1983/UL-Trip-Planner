@@ -44,6 +44,8 @@ function request(port, options, body) {
   // rejected-key paths without a second router.
   const GARMIN_TOKEN = 'garmin-access-token-abc';
   let garminKey = 'user-garmin-personal-key-1234';
+  // A failure the routing provider answers with, toggled per case below.
+  let routeFailure = null;
   const router = createProvidersRouter({
     ensureAuthenticated: (req, res, next) => {
       if (!authenticated) return res.status(401).json({ error: 'Authentication required.' });
@@ -72,6 +74,9 @@ function request(port, options, body) {
     }),
     externalFetch: async (url, options) => {
       calls.push({ url, options });
+      if (routeFailure && url.includes('openrouteservice.org/v2/directions')) {
+        throw Object.assign(new Error(routeFailure.message || 'route failed'), routeFailure);
+      }
       if (url.includes('personalapitoken-service')) {
         if (garminKey.startsWith('BAD_')) {
           throw Object.assign(new Error('upstream rejected key'), { code: 'HTTP_ERROR', status: 401 });
@@ -153,6 +158,45 @@ function request(port, options, body) {
     const invalidVerification = await request(port, { path: '/api/providers/openrouteservice/verify' }, { key: '' });
     assert.equal(invalidVerification.status, 400);
     assert.equal(calls.length, 2);
+
+    // A ROUTING failure says what happened (user report 2026-12-05: a failed
+    // calculation reported only "The routing provider is temporarily
+    // unavailable"). ORS answers 4xx for a request it cannot route, and that is
+    // the user's trip to fix, not an outage to wait out.
+    const callsBeforeFailures = calls.length;
+    const routeBody = { profile: 'foot-hiking', coordinates: [[8.68, 49.41], [8.69, 49.42]] };
+    routeFailure = { code: 'HTTP_ERROR', status: 404, providerCode: '2010' };
+    const unroutable = await request(port, { path: '/api/providers/openrouteservice/route' }, routeBody);
+    assert.equal(unroutable.status, 422, 'an unroutable request is not a provider outage');
+    assert.equal(unroutable.body.code, 'PROVIDER_ROUTE_UNROUTABLE');
+    assert.match(unroutable.body.error, /could not route between these points/);
+    assert.ok(!JSON.stringify(unroutable.body).includes('user-secret-route-key'),
+      'and nothing about the key travels with it');
+
+    routeFailure = { code: 'HTTP_ERROR', status: 401 };
+    const rejectedKey = await request(port, { path: '/api/providers/openrouteservice/route' }, routeBody);
+    assert.equal(rejectedKey.status, 502);
+    assert.equal(rejectedKey.body.code, 'PROVIDER_AUTH_FAILED');
+
+    routeFailure = { code: 'HTTP_429', status: 429 };
+    const limited = await request(port, { path: '/api/providers/openrouteservice/route' }, routeBody);
+    assert.equal(limited.status, 429);
+    assert.equal(limited.body.code, 'PROVIDER_RATE_LIMITED');
+
+    routeFailure = { code: 'HTTP_5XX', status: 503 };
+    const outage = await request(port, { path: '/api/providers/openrouteservice/route' }, routeBody);
+    assert.equal(outage.status, 502);
+    assert.equal(outage.body.code, 'PROVIDER_UNAVAILABLE', 'a real outage keeps the retry message');
+
+    routeFailure = { code: 'TIMEOUT' };
+    const timedOut = await request(port, { path: '/api/providers/openrouteservice/route' }, routeBody);
+    assert.equal(timedOut.status, 502);
+    assert.equal(timedOut.body.code, 'PROVIDER_UNAVAILABLE');
+
+    routeFailure = null;
+    // The failures above were probes, not part of the library the later
+    // assertions count upstream calls against.
+    calls.length = callsBeforeFailures;
 
     // PR-A3 — server-owned verify adapters for the remaining providers.
     // Each probes the upstream with the user-typed key and returns only

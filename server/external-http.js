@@ -43,6 +43,25 @@ class ExternalRequestError extends Error {
     this.name = 'ExternalRequestError';
     this.code = code;
     if (extra && extra.status !== undefined) this.status = extra.status;
+    // The provider's OWN error code (OpenRouteService's 2010, for instance),
+    // when its failure body states one. It is a bounded token, never the body:
+    // a failure body can echo request content, and a code is what names the
+    // reason without carrying any of it.
+    if (extra && extra.providerCode) this.providerCode = String(extra.providerCode);
+  }
+}
+
+/** The provider's own error code from a failure body, or ''. Never the body. */
+function providerErrorCode(text) {
+  if (!text) return '';
+  try {
+    const data = JSON.parse(text);
+    const raw = (data && data.error && data.error.code) || (data && data.code);
+    const code = String(raw == null ? '' : raw).trim();
+    // Digits/letters/dash/underscore, short: a code, not a message.
+    return /^[A-Za-z0-9_-]{1,32}$/.test(code) ? code : '';
+  } catch (_) {
+    return '';
   }
 }
 
@@ -161,10 +180,12 @@ async function externalFetch(url, options = {}) {
         throw new ExternalRequestError('HTTP_429', `Rate limited by ${safeUrl}`, { status: 429 });
       }
       if (res.status >= 500) {
-        throw new ExternalRequestError('HTTP_5XX', `Upstream error from ${safeUrl} (HTTP ${res.status})`, { status: res.status });
+        throw new ExternalRequestError('HTTP_5XX', `Upstream error from ${safeUrl} (HTTP ${res.status})`,
+          { status: res.status, providerCode: providerErrorCode(text) });
       }
       if (res.status >= 400) {
-        throw new ExternalRequestError('HTTP_ERROR', `Upstream error from ${safeUrl} (HTTP ${res.status})`, { status: res.status });
+        throw new ExternalRequestError('HTTP_ERROR', `Upstream error from ${safeUrl} (HTTP ${res.status})`,
+          { status: res.status, providerCode: providerErrorCode(text) });
       }
       const result = {
         status: res.status,
