@@ -60,6 +60,7 @@ function loadPrintExport(overrides) {
   if (overrides.elevationProfile) win.ElevationProfile = overrides.elevationProfile;
   if (overrides.lunarUtils) win.LunarUtils = overrides.lunarUtils;
   if (overrides.tripTimeAdvisor) win.TripTimeAdvisor = overrides.tripTimeAdvisor;
+  if (overrides.mapLeaflet) win.mapLeaflet = overrides.mapLeaflet;
   vm.createContext(sb);
   vm.runInContext(src, sb);
   return win.PrintExport;
@@ -1339,6 +1340,79 @@ group('notes page: the trip\u2019s notes and the notebook', (t) => {
   fw2.document.write = (s) => { empty = s; };
   loadPrintExport({ units: UnitsMetric, open: open2 }).openTripPackPdf(liveMission, { notes: null });
   assert(t, empty.indexOf('Trip notes') === -1, 'no notes payload \u2192 no trip-notes block');
+});
+
+// ── 2026-12-05: the tent blueprint, the map on the route page, one page each ─
+// User request: "Move map to route page as well. divide plugins a bit better
+// when we export them. perhaps a plugin means a new page? and the pitch guide
+// plugin should be able to export a visual representation of the tent and
+// direction as we do in the pitch guide full guide".
+group('pitch page: the tent is drawn at its heading, with the wind', (t) => {
+  const pitch = { score: 82, wind: 14, windDeg: 200, camp: '08:00' };
+  const html = PE.buildPitchPageHtml(pitch);
+  assert(t, /class="print-pitch-blueprint"/.test(html), 'the guide draws the shelter footprint');
+  assert(t, /rotate\(20\)/.test(html), 'the tent turns to (wind + 180) degrees');
+  assert(t, /rotate\(200\)/.test(html), 'and the compass arrow points where the wind comes from');
+  assert(t, /Tent heading/.test(html) && /20\u00b0/.test(html), 'the heading prints as a fact too');
+  assert(t, /aria-hidden="true" focusable="false"/.test(html),
+    'the picture is decorative — the heading is stated in text');
+  // A stored heading is the guide's own answer and outranks the derivation.
+  const stored = PE.buildPitchPageHtml({ score: 70, heading: 305, windDeg: 125 });
+  assert(t, /rotate\(305\)/.test(stored), 'a stored heading is used as-is');
+  // Nothing to orient (no heading, no wind) → no invented picture.
+  const bare = PE.buildPitchPageHtml({ score: 60 });
+  assert(t, bare.indexOf('<div class="print-pitch-blueprint">') === -1,
+    'no heading and no wind → no blueprint');
+  assert(t, bare.indexOf('60 / 100') > -1, '…and the score still prints');
+});
+
+group('trip pack: the map prints on the ROUTE page, not in the summary', (t) => {
+  const mission = Object.assign({}, liveMission, {
+    waypoints: [{ lat: 41.1, lon: -4.1, name: 'Start' }, { lat: 41.5, lon: -4.5, name: 'End' }]
+  });
+  const dataUrl = 'data:image/png;base64,AAAA';
+  const { open, fakeWin } = makeOpenStub();
+  let written = '';
+  fakeWin.document.write = (s) => { written = s; };
+  const PE_M = loadPrintExport({ units: UnitsMetric, open, mapLeaflet: { renderPdfMapImage: () => Promise.resolve(dataUrl) } });
+  PE_M.openTripPackPdf(mission, {});
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      assert(t, written.indexOf('data:image/png;base64,AAAA') > -1, 'the rendered map is in the document');
+      const at = written.indexOf('print-map');
+      const routeHead = written.indexOf('<h2>Route</h2>');
+      assert(t, at > -1 && routeHead > -1 && at > routeHead,
+        'the map sits on the Route page, after its heading');
+      // and only once
+      assert(t, written.split('data:image/png;base64,AAAA').length === 2,
+        'the map is printed once, not in the summary and the route page');
+      resolve();
+    }, 20);
+  });
+});
+
+group('trip pack: one plugin, one page — and no plugin twice', (t) => {
+  const mission = Object.assign({}, liveMission, {
+    timeline: [{ at: Date.parse('2026-08-10T07:30:00Z'), label: 'Trip started' }]
+  });
+  let written = '';
+  const { open, fakeWin } = makeOpenStub();
+  fakeWin.document.write = (s) => { written = s; };
+  const PEW = loadPrintExport({ units: UnitsMetric, open });
+  PEW.openTripPackPdf(mission, { gear: [{ name: 'Tent', category: 'sleep', weight: 1.2 }] });
+  const pageOf = (heading) => {
+    const at = written.indexOf('<h2>' + heading + '</h2>');
+    if (at === -1) return '';
+    const back = written.lastIndexOf('plugin-page', at);
+    const next = written.indexOf('</div>', at);
+    return back > -1 && next > at ? 'page' : '';
+  };
+  assert(t, pageOf('Timeline') === 'page', 'the log gets its own page');
+  assert(t, pageOf('Gear Pack') === 'page', 'the gear pack gets its own page');
+  assert(t, written.split('<h2>Gear Pack</h2>').length === 2,
+    'and the gear list is NOT printed a second time on the summary');
+  assert(t, written.indexOf('<h2>Gear Checklist</h2>') === -1,
+    'the summary\u2019s own gear section stands down when the plugin prints it');
 });
 
 // ── Exposure contract ─────────────────────────────────────────────

@@ -9062,6 +9062,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.insp.forecast.refreshed': 'Live · Refreshed',
     'designer.insp.forecast.mockRefreshed': 'Mock · Refreshed',
     'print.pack.pitch': 'Campsite Pitch Guide',
+    'print.pitch.door': 'Door',
     // 2026-12-05: the pages the trip PDF gained — the route's profile and
     // directions, the forecast hour by hour, the sky per day, the camp
     // checklists and the user's own notes.
@@ -22285,6 +22286,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.insp.forecast.refreshed': 'Real · Actualizado',
     'designer.insp.forecast.mockRefreshed': 'Simulado · Actualizado',
     'print.pack.pitch': 'Guía de zonas de acampada',
+    'print.pitch.door': 'Puerta',
     // 2026-12-05: las páginas que ganó el PDF del viaje.
     'print.pack.campChecklists': 'Listas de campamento',
     'print.pack.sky': 'Sol y luna',

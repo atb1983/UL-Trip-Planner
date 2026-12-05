@@ -747,6 +747,8 @@
       '.timeline-table .tl-ico svg { width: 13px; height: 13px; display: block; stroke: currentColor; fill: none; vertical-align: middle; }',
       '.timeline-table .tl-when { white-space: nowrap; width: 150px; color: #64748b; font-size: 11px; font-variant-numeric: tabular-nums; }',
       '.timeline-table .tl-what { color: #0f172a; font-weight: 500; }',
+      '.print-pitch-blueprint { margin: 0 0 12px; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; background: #fff; }',
+      '.print-pitch-blueprint svg { display: block; width: 100%; height: auto; max-height: 260px; }',
       '.print-elev-wrap { border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px; background: #fff; }',
       '.print-elev { display: block; width: 100%; height: 130px; }',
       '.print-steps .rsh-step-list { list-style: none; margin: 0; padding: 0; }',
@@ -915,6 +917,12 @@
    */
   function buildReportHtml(mission, mapDataUrl, pluginSections) {
     var m = _resolve(mission);
+    var routePageComposed = false;
+    if (Array.isArray(pluginSections)) {
+      for (var rp = 0; rp < pluginSections.length; rp++) {
+        if (pluginSections[rp] && pluginSections[rp].id === 'route') { routePageComposed = true; break; }
+      }
+    }
     // The centralized trip log, when the Active Trip builder is present. A
     // caller may pass its own `timeline`; the archive path derives it from the
     // stored plan/journal instead of leaving the report with only the four
@@ -967,7 +975,11 @@
     }
     var heroPitch = _pitchBlockHtml(m.pitch);
 
-    var mapHtml = (mapDataUrl && /^data:image\/png;base64,/.test(mapDataUrl))
+    /* THE MAP BELONGS TO THE ROUTE (user request 2026-12-05: "move map to route
+       page as well"). A caller that composed the route page hands the image to
+       it through the print context, so this copy is only the fallback for a
+       document with no route page of its own. */
+    var mapHtml = (!routePageComposed && mapDataUrl && /^data:image\/png;base64,/.test(mapDataUrl))
       ? '<div class="section"><div class="section-head"><span class="sec-ico">' + ((window.UL_ICONS || {}).svgMap || '') + '</span><h2>' + _gt('print.map.title', 'Route Area Map') + '</h2></div>' +
         '<img src="' + mapDataUrl + '" alt="' + _gt('print.map.alt', 'Route area map') + '" style="width:100%;height:auto;border:1px solid #cbd5e1;border-radius:12px;box-shadow:0 4px 12px rgba(0,0,0,0.1);"/></div>'
       : '';
@@ -977,12 +989,39 @@
     // now (see the registry above), composed into the trip after this summary:
     // printing them here too would put the same numbers on two pages of one
     // document (user request 2026-12-02).
+    /* ONE PLUGIN, ONE PAGE (user request 2026-12-05: "divide plugins a bit
+       better when we export them … perhaps a plugin means a new page?").
+       The summary page states the trip (hero, chips, score, stats); the log,
+       the conditions, the journal and the gear list each open their own sheet,
+       and a section the caller already handed over (the pack's own Journal /
+       Gear Pack page) is not printed a second time here. */
+    var pluginIds = {};
+    if (Array.isArray(pluginSections)) {
+      for (var pi = 0; pi < pluginSections.length; pi++) {
+        var ps0 = pluginSections[pi];
+        if (ps0 && ps0.id) pluginIds[ps0.id] = true;
+      }
+    }
+    var pageSection = function (ico, title, body, count) {
+      return '<div class="section plugin-page" style="page-break-before:always;">'
+        + '<div class="section-head"><span class="sec-ico">' + ico + '</span><h2>' + title + '</h2>'
+        + (count != null ? '<span class="sec-count">' + count + '</span>' : '') + '</div>'
+        + body + '</div>';
+    };
     var timelineHtml = _renderTimeline(m);
     var sections = mapHtml;
-    if (timelineHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🕒</span><h2>Timeline</h2></div>' + timelineHtml + '</div>';
-    if (weatherHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">' + ((window.UL_ICONS || {}).svgCloudSun || '') + '</span><h2>Conditions</h2></div>' + weatherHtml + '</div>';
-    if (narrativeHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">📝</span><h2>Journal</h2></div>' + narrativeHtml + '</div>';
-    if (gearHtml) sections += '<div class="section"><div class="section-head"><span class="sec-ico">🎒</span><h2>Gear Checklist</h2><span class="sec-count">' + m.gear.length + ' items</span></div>' + gearHtml + '</div>';
+    if (timelineHtml && !pluginIds.timeline) {
+      sections += pageSection('🕒', 'Timeline', timelineHtml);
+    }
+    if (weatherHtml && !pluginIds.weather) {
+      sections += pageSection((window.UL_ICONS || {}).svgCloudSun || '', 'Conditions', weatherHtml);
+    }
+    if (narrativeHtml) {
+      sections += pageSection('📝', 'Journal', narrativeHtml);
+    }
+    if (gearHtml && !pluginIds.gear) {
+      sections += pageSection('🎒', 'Gear Checklist', gearHtml, m.gear.length + ' items');
+    }
     /* A plugin page may bring its OWN sheet (the Pack Load Map does — its page is
        the map's markup, styled by the map's stylesheet), so the section carries
        an optional `css` that is appended to the document's. */
@@ -1070,20 +1109,32 @@
   // the SW) whenever the trip carries usable route coordinates. Fall back to
   // the map-free report when the renderer/coords are unavailable — the target
   // window is always written so printing never blocks.
-  function _renderReportInto(w, mission, pluginSections) {
+  /** The sections, composed now (`ctx` carries the rasterised map) or taken as
+   *  given. A factory is what lets the route page print the map on its own
+   *  sheet: the image does not exist until Leaflet has drawn it. */
+  function _composeSections(sectionsOrFactory, ctx) {
+    if (typeof sectionsOrFactory === 'function') {
+      try { return sectionsOrFactory(ctx || {}) || []; } catch (_) { return []; }
+    }
+    return sectionsOrFactory;
+  }
+
+  function _renderReportInto(w, mission, sectionsOrFactory) {
     var points = _reportMapPoints(mission);
     var canRender = points.length >= 2 && typeof window !== 'undefined'
       && window.mapLeaflet && typeof window.mapLeaflet.renderPdfMapImage === 'function';
     if (!canRender) {
-      _writeAndPrint(w, buildReportHtml(mission, null, pluginSections));
+      _writeAndPrint(w, buildReportHtml(mission, null, _composeSections(sectionsOrFactory, { mapDataUrl: null })));
       return;
     }
     window.mapLeaflet.renderPdfMapImage(points, { scale: 2 })
       .then(function (dataUrl) {
         if (!w) return;
-        _writeAndPrint(w, buildReportHtml(mission, dataUrl, pluginSections));
+        _writeAndPrint(w, buildReportHtml(mission, dataUrl, _composeSections(sectionsOrFactory, { mapDataUrl: dataUrl })));
       })
-      .catch(function () { if (w) _writeAndPrint(w, buildReportHtml(mission, null, pluginSections)); });
+      .catch(function () {
+        if (w) _writeAndPrint(w, buildReportHtml(mission, null, _composeSections(sectionsOrFactory, { mapDataUrl: null })));
+      });
   }
 
   // Popup blocked (user report: exports silently failed on browsers with
@@ -1262,6 +1313,78 @@
    * camp/break rows ARE the plugin's answer, so they print here too — the page
    * cannot be empty while the timeline states when to pitch and when to leave.
    */
+  /**
+   * THE TENT, DRAWN ON PAPER (user request 2026-12-05: "the pitch guide plugin
+   * should be able to export a visual representation of the tent and direction
+   * as we do in the pitch guide full guide").
+   *
+   * A top-down footprint of the shelter at the heading the guide rotated to,
+   * with its door, a compass and the wind arrow the heading answers — the same
+   * reading as the guide's own canvas, simplified for a printed sheet (a
+   * blueprint, not the live simulation: no terrain art, one shelter).
+   *
+   * The heading comes from the snapshot (`heading`), else from the wind it was
+   * chosen for: the guide's rule is `(windDeg + 180) % 360` — the door turns
+   * AWAY from the wind (src/panels/PitchGuidePanel.mjs, PitchFullWidget.mjs).
+   * With neither, the page prints no picture rather than a guess. The drawing
+   * is decorative (aria-hidden): the heading and the wind print as text beside
+   * it.
+   */
+  function _pitchHeading(p) {
+    if (p && p.heading != null && isFinite(Number(p.heading))) {
+      return ((Number(p.heading) % 360) + 360) % 360;
+    }
+    if (p && p.windDeg != null && isFinite(Number(p.windDeg))) {
+      return ((Number(p.windDeg) + 180) % 360 + 360) % 360;
+    }
+    return null;
+  }
+
+  function _pitchTentSvg(p) {
+    var heading = _pitchHeading(p);
+    var windDeg = null;
+    if (heading == null) return '';
+    if (p && p.windDeg != null && isFinite(Number(p.windDeg))) {
+      windDeg = ((Number(p.windDeg) % 360) + 360) % 360;
+    }
+    var doorRad = (heading - 90) * Math.PI / 180;
+    var doorX = (170 + Math.cos(doorRad) * 74).toFixed(1);
+    var doorY = (120 + Math.sin(doorRad) * 74).toFixed(1);
+    var windMark = 'wind-arrow';
+    var doorMark = 'door-arrow';
+    var wind = '';
+    if (windDeg != null) {
+      wind = '<g transform="translate(304, 54)">'
+        + '<circle cx="0" cy="0" r="26" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"></circle>'
+        + '<text x="0" y="-13" fill="#b91c1c" font-size="9" font-weight="900" text-anchor="middle">N</text>'
+        + '<text x="0" y="20" fill="#64748b" font-size="8" font-weight="700" text-anchor="middle">S</text>'
+        + '<g transform="rotate(' + windDeg + ')">'
+        + '<line x1="0" y1="20" x2="0" y2="-18" stroke="#dc2626" stroke-width="2.4" marker-end="url(#' + windMark + ')"></line>'
+        + '</g></g>';
+    }
+    return '<div class="print-pitch-blueprint">'
+      + '<svg viewBox="0 0 360 214" aria-hidden="true" focusable="false">'
+        + '<defs>'
+          + '<marker id="' + windMark + '" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">'
+            + '<path d="M0,0 L6,3.5 L0,7 Z" fill="#dc2626"></path></marker>'
+          + '<marker id="' + doorMark + '" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto">'
+            + '<path d="M0,0 L5,3 L0,6 Z" fill="#0891b2"></path></marker>'
+        + '</defs>'
+        + '<rect x="0.5" y="0.5" width="359" height="213" rx="12" fill="#f8fafc" stroke="#e2e8f0"></rect>'
+        + '<text x="16" y="22" fill="#64748b" font-size="9" font-weight="800" letter-spacing="0.8">SHELTER FOOTPRINT</text>'
+        + '<g transform="translate(170, 120) rotate(' + heading + ')">'
+          + '<polygon points="-46,-34 46,-34 58,34 -58,34" fill="#ecfeff" stroke="#0e7490" stroke-width="2"></polygon>'
+          + '<path d="M0,-34 L0,34" stroke="#0e7490" stroke-width="1" stroke-dasharray="4 3"></path>'
+          + '<path d="M-46,-34 L0,-10 L46,-34" fill="none" stroke="#67e8f9" stroke-width="1.2"></path>'
+          + '<circle cx="0" cy="0" r="5" fill="#0e7490"></circle>'
+          + '<line x1="0" y1="-34" x2="0" y2="-58" stroke="#0891b2" stroke-width="2.2" marker-end="url(#' + doorMark + ')"></line>'
+        + '</g>'
+        + '<text x="' + doorX + '" y="' + doorY + '" fill="#0e7490" font-size="9" font-weight="800" text-anchor="middle">' + _esc(_gt('print.pitch.door', 'Door')) + '</text>'
+        + wind
+      + '</svg>'
+      + '</div>';
+  }
+
   function _pitchPageBody(pitch, opts) {
     var p = pitch || {};
     var nights = (opts && Array.isArray(opts.nights)) ? opts.nights : [];
@@ -1272,7 +1395,10 @@
     if (p.wind != null) rows.push(['Wind', String(p.wind) + ' km/h']);
     if (p.rain != null) rows.push(['Rain chance', String(p.rain) + '%']);
     if (p.temp != null) rows.push(['Temperature', String(p.temp) + '\u00B0C']);
-    if (!rows.length && !nights.length) return '';
+    var headingDeg = _pitchHeading(p);
+    if (headingDeg != null) rows.push(['Tent heading', String(Math.round(headingDeg)) + '\u00B0']);
+    var tentSvg = _pitchTentSvg(p);
+    if (!rows.length && !nights.length && !tentSvg) return '';
     var kv = rows.length ? '<table class="kv">' + rows.map(function (r) {
       return '<tr><td class="lbl">' + _esc(r[0]) + '</td><td class="val">' + _esc(r[1]) + '</td></tr>';
     }).join('') + '</table>' : '';
@@ -1287,7 +1413,7 @@
             + '<td class="gear-wt">' + _esc(bits.join(' \u00B7 ') || '\u2014') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
-    return kv + nightRows;
+    return tentSvg + kv + nightRows;
   }
 
   /** The log's Pitch rows as the page's night list (camp + leave per night). */
@@ -2568,12 +2694,12 @@
   }
 
   /** Ask every registered plugin whether the trip gives it a page. */
-  function pluginPagePayloads(mission) {
+  function pluginPagePayloads(mission, ctx) {
     var out = [];
     for (var i = 0; i < _pluginPages.length; i++) {
       var p = _pluginPages[i];
       var body = null;
-      try { body = p.build(mission); } catch (_) { body = null; }
+      try { body = p.build(mission, ctx || {}); } catch (_) { body = null; }
       if (body && body.html) {
         out.push({ id: p.id, title: body.title || p.title || p.id, html: body.html, css: body.css });
       }
@@ -2651,14 +2777,18 @@
     id: 'route',
     title: _gt('print.pack.route', 'Route'),
     order: 40,
-    build: function (mission) {
+    build: function (mission, ctx) {
       var m = _resolve(mission);
+      var mapDataUrl = (ctx && typeof ctx.mapDataUrl === 'string') ? ctx.mapDataUrl : '';
+      var mapHtml = /^data:image\/png;base64,/.test(mapDataUrl)
+        ? '<div class="print-map"><img src="' + mapDataUrl + '" alt="' + _esc(_gt('print.map.alt', 'Route area map')) + '" /></div>'
+        : '';
       var stops = _renderWaypoints(m.waypoints);
       /* A trip with a ROUTE but no named stops still has a profile and steps to
          print, so the page is not dropped before those are asked for. */
       var routeRec = null;
       try { routeRec = _routeFor(mission); } catch (_) { routeRec = null; }
-      if (!stops && !routeRec) return null;
+      if (!stops && !routeRec && !mapHtml) return null;
       // The saved places the SHARED proximity rule counts for this route — the
       // same rule the map's Near-route pill filters by, so the page cannot list
       // a place the app calls far away nor omit one it calls near. The heading
@@ -2677,7 +2807,7 @@
          when that record has no profile / no calculated steps. */
       var elevHtml = routeRec ? _elevationBlockHtml(routeRec) : '';
       var dirsHtml = routeRec ? _directionsHtml(routeRec) : '';
-      return { title: _gt('print.pack.route', 'Route'), html: (stops || '') + elevHtml + dirsHtml + poiHtml };
+      return { id: 'route', title: _gt('print.pack.route', 'Route'), html: mapHtml + (stops || '') + elevHtml + dirsHtml + poiHtml };
     }
   });
 
@@ -2696,7 +2826,7 @@
       var adv = advisories
         ? '<div class="section-head"><h2>' + _esc(_gt('print.score.advisories', 'Advisories')) + '</h2></div>' + advisories
         : '';
-      return { title: _gt('print.pack.score', 'Trip Score'), html: (score || '') + adv };
+      return { id: 'score', title: _gt('print.pack.score', 'Trip Score'), html: (score || '') + adv };
     }
   });
 
@@ -2711,7 +2841,7 @@
     order: 25,
     build: function (mission) {
       var html = _skyPageBody(mission);
-      return html ? { title: _gt('print.pack.sky', 'Sun & moon'), html: html } : null;
+      return html ? { id: 'sky', title: _gt('print.pack.sky', 'Sun & moon'), html: html } : null;
     }
   });
 
@@ -2724,25 +2854,32 @@
     build: function (mission) {
       var m = _resolve(mission);
       var html = _notesPageBody({ trip: (mission && (mission.notes || mission.desc)) || m.desc || '' });
-      return html ? { title: _gt('print.pack.notes', 'Notes'), html: html } : null;
+      return html ? { id: 'notes', title: _gt('print.pack.notes', 'Notes'), html: html } : null;
     }
   });
 
   function openTripPackPdf(mission, pack) {
     pack = pack || {};
+    /* THE SECTIONS ARE COMPOSED INSIDE THE REPORT, after the map has been
+       rasterised: the route page prints that image on its own sheet, and the
+       image does not exist until Leaflet has drawn it (user request 2026-12-05:
+       "move map to route page as well"). Every page also carries an id, so the
+       summary can tell which plugin already has a sheet of its own. */
+    var compose = function (ctx) {
     try {
       var pluginSections = [];
       if (pack.journal && Array.isArray(pack.journal.days) && pack.journal.days.length) {
         var dayBlocks = _journalDayBlocksHtml(pack.journal.days);
         if (dayBlocks) {
           pluginSections.push({
+            id: 'journal',
             title: _gt('print.pack.journal', 'Journal') + (pack.journal.sub ? ' — ' + _esc(pack.journal.sub) : ''),
             html: _journalHeroPhotoHtml(pack.journal) + _journalHeroAfterTitleHtml(pack.journal) + dayBlocks
           });
         }
       }
       var gearBody = _gearPageBody(pack.gear);
-      if (gearBody) pluginSections.push({ title: _gt('print.pack.gear', 'Gear Pack'), html: gearBody });
+      if (gearBody) pluginSections.push({ id: 'gear', title: _gt('print.pack.gear', 'Gear Pack'), html: gearBody });
       /* WHAT THE PACK IS FOR, beside WHAT IT WEIGHS: the food and water the trip
          has to carry. The payload is the planner's own answer (see
          `_hydrationPageBody`), so this page cannot disagree with the panel. */
@@ -2752,13 +2889,13 @@
          `_hydrationPageBody` states totals only. ONE renderer for the panel's
          print and this PDF, so a page cannot be richer than the other. */
       var mealsBody = _tripMealsBody(pack.meals);
-      if (mealsBody) pluginSections.push({ title: _gt('print.pack.hydration', 'Hydration & Nutrition'), html: mealsBody });
+      if (mealsBody) pluginSections.push({ id: 'hydration', title: _gt('print.pack.hydration', 'Hydration & Nutrition'), html: mealsBody });
       else {
         var hydrationBody = _hydrationPageBody(pack.hydration);
-        if (hydrationBody) pluginSections.push({ title: _gt('print.pack.hydration', 'Hydration & Nutrition'), html: hydrationBody });
+        if (hydrationBody) pluginSections.push({ id: 'hydration', title: _gt('print.pack.hydration', 'Hydration & Nutrition'), html: hydrationBody });
       }
       var logBody = _tripLogBody(pack.meals);
-      if (logBody) pluginSections.push({ title: _gt('panel.hydrationNutrition.reportLog', 'Consumption log'), html: logBody });
+      if (logBody) pluginSections.push({ id: 'log', title: _gt('panel.hydrationNutrition.reportLog', 'Consumption log'), html: logBody });
       /* The Pitch page prints the trip's OWN camp/leave rows when the payload
          carries no snapshot, so a trip the plugin advised is never silent about
          it (user report 2026-12-05: "Pitch plugin doesn't seem to export
@@ -2778,18 +2915,18 @@
       var pitchBody = (pack.pitch || pitchRows.length)
         ? _pitchPageBody(pack.pitch, { nights: _pitchNightsFromRows(pitchRows) })
         : '';
-      if (pitchBody) pluginSections.push({ title: _gt('print.pack.pitch', 'Campsite Pitch Guide'), html: pitchBody });
+      if (pitchBody) pluginSections.push({ id: 'pitch', title: _gt('print.pack.pitch', 'Campsite Pitch Guide'), html: pitchBody });
       /* …and the sheet the camper works from: the camp setup / break-camp steps
          with their ticks (user request 2026-12-05: "we need to even export the
          camp checklists"). Data only — the store's answer, formatted here. */
       var campBody = _campChecklistBody(pack.campChecklists);
-      if (campBody) pluginSections.push({ title: _gt('print.pack.campChecklists', 'Camp checklists'), html: campBody });
+      if (campBody) pluginSections.push({ id: 'camp', title: _gt('print.pack.campChecklists', 'Camp checklists'), html: campBody });
       /* WHERE THE USER'S OWN WORDS GO: the trip's notes and the notebook the
          caller read from `td_notes` (user request 2026-12-05: "and my notes").
          Placed after every page the app derived and before the wrap-up pages, so
          the printed log ends with what the user wrote. */
       var notesBody = _notesPageBody(pack.notes);
-      if (notesBody) pluginSections.push({ title: _gt('print.pack.notes', 'Notes'), html: notesBody });
+      if (notesBody) pluginSections.push({ id: 'notes', title: _gt('print.pack.notes', 'Notes'), html: notesBody });
       /* WHERE THE GEAR GOES, after the gear page that lists WHAT it is: the two
          are the same question and the map is the half a table cannot answer. Its
          own sheet travels with the section (see `buildReportHtml`), so the page
@@ -2798,6 +2935,7 @@
         var mapPayload = _resolveLoadMap(pack.loadMap);
         if (mapPayload) {
           pluginSections.push({
+            id: 'loadmap',
             title: _gt('print.loadmap.title', 'Pack Load Map'),
             html: _loadMapSectionHtml(mapPayload, false),
             css: mapPayload.css
@@ -2811,7 +2949,7 @@
          about what happens once you are home, so it belongs at the end of the
          document (user request: "the Gear care section should be last"). */
       var careBody = _carePageBody(pack.care);
-      if (careBody) pluginSections.push({ title: _gt('print.pack.care', 'Gear Care'), html: careBody });
+      if (careBody) pluginSections.push({ id: 'care', title: _gt('print.pack.care', 'Gear Care'), html: careBody });
       /* …and every OTHER plugin that has something to say about this trip, in
          the registry's order. A plugin the caller already embedded (journal,
          gear, pitch, hydration, meals, load map, care) is skipped by id, so a
@@ -2821,17 +2959,19 @@
         hydration: !!(pack.meals || pack.hydration), loadMap: !!pack.loadMap, care: !!pack.care,
         notes: !!notesBody
       };
-      var extraPages = pluginPagePayloads(mission);
+      var extraPages = pluginPagePayloads(mission, ctx);
       for (var ep = 0; ep < extraPages.length; ep++) {
         var page = extraPages[ep];
         if (covered[page.id] || covered[page.id + 'Page']) continue;
         pluginSections.push({ title: page.title, html: page.html, css: page.css });
       }
-      return openTripReport(mission, pluginSections);
+      return pluginSections;
     } catch (e) {
       try { if (typeof console !== 'undefined') console.error('[print-export] openTripPackPdf failed:', e && e.message); } catch (_) {}
-      return false;
+      return [];
     }
+    };
+    return openTripReport(mission, compose);
   }
 
   /**
