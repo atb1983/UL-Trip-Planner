@@ -244,6 +244,12 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   // indicator (with step count) + the Directions button to open the step sheet.
   // When not calculated, show the Calculate directions CTA.
   var appliedRoute = canvasEl._tdRoute || null;
+  if (!appliedRoute) {
+    try {
+      var _st = (typeof tdGetState === 'function') ? tdGetState() : null;
+      if (_st && _st.route) appliedRoute = _st.route;
+    } catch (_) { /* ignore */ }
+  }
   var stepCount = 0;
   try {
     var routeHelpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
@@ -251,17 +257,19 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
       stepCount = (routeHelpers.routeSteps(appliedRoute) || []).length;
     }
   } catch (_) { stepCount = 0; }
-  // The applied card ALREADY carries Directions, so the twin "View steps" CTA is
-  // redundant while that row is on screen (user request 2026-11-19: "hide
-  // [td-route-calc] if we are showing .td-route-applied"). Read the card's OWN
-  // `hidden` flag rather than the route object: the row is the thing the user
-  // sees, so the two surfaces cannot disagree about which one owns the entry.
-  var appliedCard = (typeof canvasEl.querySelector === 'function')
-    ? canvasEl.querySelector('#td-route-applied') : null;
-  var cardShown = !!(appliedCard && appliedCard.hidden === false);
-  var hasDirections = stepCount > 0;
+  // Fallback: if we couldn't read steps from the route object, trust the
+  // applied card's directions status when it already reports directions.
+  var stepCountUnknown = false;
+  if (stepCount === 0 && canvasEl && typeof canvasEl.querySelector === 'function') {
+    try {
+      var calcItem = canvasEl.querySelector('.td-route-status-item.is-calc:not(.is-missing)');
+      if (calcItem && !calcItem.hidden) stepCountUnknown = true;
+    } catch (_) { /* ignore */ }
+  }
+  // Show directions status/button when the route has calculated steps.
+  var hasDirections = stepCount > 0 || stepCountUnknown;
   var showCalc = !!decision.canCalculate;
-  var showSteps = !showCalc && hasDirections && !cardShown;
+  var showSteps = !showCalc && hasDirections;
 
   // Saved-like directions status indicator (menu item).
   var menuForStatus = (typeof canvasEl.querySelector === 'function')
@@ -294,10 +302,13 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
         ? dirsStatus.querySelector('.td-route-action-ico') : null;
       var icoSet2 = (typeof window !== 'undefined' && window.UL_ICONS) || {};
       if (dirsStatusIco && icoSet2.svgCheck) dirsStatusIco.innerHTML = icoSet2.svgCheck;
-      var stepsTxt = (stepCount === 1)
-        ? ((typeof tdI18nFmt === 'function') ? tdI18nFmt('designer.route.stepsCountOne', '1 step', { n: 1 }) : '1 step')
-        : ((typeof tdI18nFmt === 'function') ? tdI18nFmt('designer.route.stepsCountMany', '{n} steps', { n: stepCount }) : (stepCount + ' steps'));
-      var statusTxt = ((typeof tdI18nText === 'function') ? tdI18nText('designer.route.directionsReady', 'Directions calculated') : 'Directions calculated') + ' · ' + stepsTxt;
+      var stepsTxt = '';
+      if (!stepCountUnknown) {
+        stepsTxt = (stepCount === 1)
+          ? ((typeof tdI18nFmt === 'function') ? tdI18nFmt('designer.route.stepsCountOne', '1 step', { n: 1 }) : '1 step')
+          : ((typeof tdI18nFmt === 'function') ? tdI18nFmt('designer.route.stepsCountMany', '{n} steps', { n: stepCount }) : (stepCount + ' steps'));
+      }
+      var statusTxt = ((typeof tdI18nText === 'function') ? tdI18nText('designer.route.directionsReady', 'Directions calculated') : 'Directions calculated') + (stepsTxt ? (' · ' + stepsTxt) : '');
       if (dirsStatusLabel) {
         dirsStatusLabel.textContent = statusTxt;
         dirsStatusLabel.removeAttribute('data-i18n');
