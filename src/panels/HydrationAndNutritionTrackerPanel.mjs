@@ -223,11 +223,6 @@
   // Which tab is showing (session only, like the library toolbar): the panel is
   // two jobs — plan and shop — and the last one read is the one to reopen on.
   var _activeTab = 'plan';
-  // How the meal plan is laid out: one section per meal time, or one section per
-  // trip day. A view choice — it never changes what is stored — and, like the
-  // other toolbar choices, it is remembered (user request: "class=\"hnp-plan-tools\"
-  // persist the selected options").
-  var _groupBy = _readPref('planGroup', 'slot');   // slot | day
   // Was the cooking-help sheet opened? Session only, like the other view
   // choices: it is a reference the reader pulls up while deciding, not a
   // preference the next visit has to reopen.
@@ -5075,33 +5070,11 @@
   }
 
   /**
-   * The plan's own toolbar: how to arrange it (meal time or day), a search, the
-   * idea source (blend / my meals / recommendations) and the sort order.
-   *
-   * The group-by control used to live in the hero's ⋯ menu, where it read as a
-   * setting rather than a view and nobody found it. It is also the FIRST thing
-   * a user needs: the day view is where meals get assigned.
+   * The plan's own toolbar: which meals exist (source mode), which ones this
+   * trip can cook, a search, and the sort order.
    */
-  function _planToolsHtml(plan) {
+  function _planToolsHtml() {
     var h = '<div class="hnp-plan-tools" data-hnp-plan-tools="1">';
-    var days = Math.max(1, Number(plan.days) || 1);
-    // One day has one view: offering "Day" there would be a control that
-    // changes nothing (measured before: clicking it repainted the same plan).
-    // The simulator is the same case for a different reason — its days have no
-    // stored assignment, so it only ever renders meal times.
-    if (days > 1 && _hasTrip()) {
-      var seg = function (value, label, icon) {
-        var on = _groupBy === value;
-        return '<button type="button" class="hnp-seg-btn' + (on ? ' is-active' : '') + '"' +
-          ' data-hnp-groupby="' + value + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-          (icon ? '<span aria-hidden="true">' + icon + '</span> ' : '') + _esc(label) + '</button>';
-      };
-      h += '<div class="hnp-seg" role="group" aria-label="' +
-          _esc(_t('panel.hydrationNutrition.groupByPlan', 'Arrange the plan')) + '">' +
-        seg('slot', _t('panel.hydrationNutrition.groupBySlot', 'Meal time'), '🍽️') +
-        seg('day', _t('panel.hydrationNutrition.groupByDay', 'Day'), '📅') +
-        '</div>';
-    }
     // Cooking mode is the SECOND control: it is a scope (hot meals need a stove
     // and fuel; a cold-soak trip carries neither), so it narrows what the source
     // admits before search or sort arrange it.
@@ -5332,17 +5305,8 @@
       : _t('panel.hydrationNutrition.modeEmptyRecs', 'No recommendations are left in this plan — it is all your own meals.');
   }
 
-  /**
-   * The plan, arranged by meal time (the default) or by DAY.
-   *
-   * The day view is not the same three lists repeated: each day owns its
-   * SERVINGS (the store's day plan), so Day 2 can carry different meals than Day
-   * 1. The suggestions sit behind a per-day "Add a meal" expander, which keeps a
-   * five-day plan from becoming twenty slot rows before the user has assigned
-   * anything.
-   */
+  /** The plan, arranged by meal time: one list per meal time. */
   function _slotsHtml(plan, pantry, chosen) {
-    var days = Math.max(1, Number(plan.days) || 1);
     // Read the dismissal map ONCE for the whole render (see `_dismissedIds`).
     var hidden = _dismissedIds();
     // A brand-new account sees only recommendations, so nothing on screen says
@@ -5360,133 +5324,7 @@
           _esc(_t('panel.hydrationNutrition.showAllMeals', 'Show all meals')) + '</button>' +
         '</div>' + _hiddenNoteHtml(hidden) + ownHint;
     }
-    // The simulator has no stored day plan, so it always shows meal times: a
-    // "Day" section there would claim a plan the store does not hold.
-    if (_hasTrip() && _groupBy === 'day' && days > 1) {
-      var h = '';
-      for (var d = 0; d < days; d++) {
-        var assigned = _dayAssignHtml(d, days);
-        h += '<div class="hnp-day">' +
-          '<div class="hnp-day-head">' +
-            '<span class="hnp-day-name">' + _esc(_t('panel.hydrationNutrition.dayN', 'Day {n}').replace('{n}', String(d + 1))) + '</span>' +
-            '<span class="hnp-day-kcal">' + _esc(_t('panel.hydrationNutrition.slotTarget', '≈{kcal} kcal').replace('{kcal}', String(plan.kcalPerDay))) + '</span>' +
-            // What the day already holds, in the header: the per-day sum sits
-            // under the rows, which is off-screen on a five-day plan.
-            (assigned.servings > 0
-              ? '<span class="hnp-day-total">' +
-                  _esc(_t('panel.hydrationNutrition.dayServings', '{n} servings').replace('{n}', String(assigned.servings))) +
-                '</span>'
-              : '') +
-            // The day's own fast path: assign the planner's best pick for each
-            // meal time in one tap, instead of opening three lists on a phone.
-            '<button type="button" class="hnp-day-fill" data-hnp-fill-day="' + d + '"' +
-              ' title="' + _esc(_t('panel.hydrationNutrition.fillDayAria', 'Fill day {n} with the best options').replace('{n}', String(d + 1))) + '"' +
-              ' aria-label="' + _esc(_t('panel.hydrationNutrition.fillDayAria', 'Fill day {n} with the best options').replace('{n}', String(d + 1))) + '">' +
-              '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.fillDay', 'Fill day')) + '</button>' +
-          '</div>' +
-          assigned.html +
-          '<details class="hnp-day-add"><summary>' +
-            '<span class="hnp-day-add-caret" aria-hidden="true">' + _hnpUiIcon('caretRight','▸') + '</span> ' + _esc(_t('panel.hydrationNutrition.addAMeal', 'Add a meal')) +
-          '</summary><div class="hnp-day-add-body">' + _slotListHtml(plan, 0, d, hidden, pantry, chosen) + '</div></details>' +
-          '</div>';
-      }
-      return h + _hiddenNoteHtml(hidden) + ownHint;
-    }
-    return _slotListHtml(plan, 0, null, hidden, pantry, chosen) + _hiddenNoteHtml(hidden) + ownHint;
-  }
-
-  /**
-   * One day's assigned servings, with steppers that write THAT day (the store
-   * keeps the trip total equal to the sum, so shopping and the coverage bar
-   * follow). An empty day says so plainly rather than showing a zero.
-   *
-   * Returns `{ html, servings }`: the day header prints the count, and reading
-   * the day plan twice to get it would be two parses of the same document.
-   */
-  function _dayAssignHtml(dayIndex, days) {
-    var M = _meals();
-    var plan = {};
-    try { plan = (M && typeof M.getDayPlan === 'function') ? (M.getDayPlan(_tripKey(), days) || {}) : {}; } catch (_) { plan = {}; }
-    var ids = Object.keys(plan);
-    var rows = '';
-    var servings = 0;
-    var kcal = 0;
-    for (var i = 0; i < ids.length; i++) {
-      var id = ids[i];
-      var n = Number((plan[id] || [])[dayIndex]) || 0;
-      if (n <= 0) continue;
-      var meal = _mealById(id);
-      if (!meal) continue;
-      var label = _mealDisplayName(meal);
-      servings += n;
-      kcal += (Number(meal.kcal) || 0) * n;
-      rows += '<div class="hnp-day-row">' +
-        '<span class="hnp-row-ico" aria-hidden="true">' + _esc(meal.icon || '🍽️') + '</span>' +
-        '<button type="button" class="hnp-day-row-main" data-hnp-select="' + _esc(id) + '"' +
-          ' title="' + _esc(label) + '"' +
-          ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', label)) + '">' +
-          '<span class="hnp-day-row-name">' + _esc(label) + '</span>' +
-          '<span class="hnp-day-row-kcal">' + (((Number(meal.kcal) || 0) * n).toLocaleString()) + ' kcal</span>' +
-        '</button>' +
-        '<span class="hnp-row-acts">' +
-          '<button type="button" class="hnp-step" data-hnp-day-dec="' + _esc(id) + '" data-hnp-day="' + dayIndex + '"' +
-            ' aria-label="' + _esc(_t('panel.hydrationNutrition.dayLessAria', 'One serving less of {name} on this day').replace('{name}', label)) + '">−</button>' +
-          '<span class="hnp-day-count" aria-hidden="true">' + n + '</span>' +
-          '<button type="button" class="hnp-step" data-hnp-day-inc="' + _esc(id) + '" data-hnp-day="' + dayIndex + '"' +
-            ' aria-label="' + _esc(_t('panel.hydrationNutrition.dayMoreAria', 'One more serving of {name} on this day').replace('{name}', label)) + '">+</button>' +
-        '</span></div>';
-    }
-    if (!rows) {
-      return {
-        html: '<div class="hnp-hint">' + _esc(_t('panel.hydrationNutrition.dayEmpty', 'Nothing assigned to this day yet — add a meal below.')) + '</div>',
-        servings: 0,
-      };
-    }
-    return {
-      html: '<div class="hnp-day-assign">' + rows + '</div>' +
-        '<div class="hnp-day-sum">' + _esc(_t('panel.hydrationNutrition.daySum', '{servings} servings · {kcal} kcal on this day')
-          .replace('{servings}', String(servings)).replace('{kcal}', kcal.toLocaleString())) + '</div>',
-      servings: servings,
-    };
-  }
-
-  /**
-   * Assign the planner's best pick for every meal time to ONE day.
-   *
-   * This is the day view's equivalence of "add a day": each slot contributes
-   * its best-fit idea at the servings the planner computed, ADDED to whatever
-   * that day already holds (so a second tap adds a second round rather than
-   * silently replacing the first). The trip total stays the sum of the days.
-   *
-   * @returns {number} servings assigned
-   */
-  function _fillDay(dayIndex, plan) {
-    var M = _meals();
-    if (!M || !plan || typeof M.setDayServings !== 'function') return 0;
-    var tripKey = _tripKey();
-    var days = Math.max(1, Number(plan.days) || 1);
-    var off = _dismissedIds();
-    var added = 0;
-    for (var i = 0; i < plan.slots.length; i++) {
-      var ideas = plan.slots[i].ideas || [];
-      var best = null;
-      for (var j = 0; j < ideas.length; j++) {
-        if (!ideas[j].meal) continue;
-        // "Fill day" must not quietly pick the meal the user just hid, nor one
-        // the current scope excluded: a cold-soak trip is not filled with a
-        // meal that needs a stove.
-        if (off[ideas[j].meal.id]) continue;
-        if (!_modeAllows(ideas[j].meal)) continue;
-        if (!best || _fitRank(ideas[j].fit) < _fitRank(best.fit)) best = ideas[j];
-      }
-      if (!best) continue;
-      var n = Math.max(1, Math.round(Number(best.servings) || 1));
-      var counts = M.getDayPlan(tripKey, days)[best.meal.id] || [];
-      var onDay = Number(counts[dayIndex]) || 0;
-      M.setDayServings(tripKey, best.meal.id, dayIndex, onDay + n, days);
-      added += n;
-    }
-    return added;
+    return _slotListHtml(plan, 0, hidden, pantry, chosen) + _hiddenNoteHtml(hidden) + ownHint;
   }
 
   /**
@@ -5999,31 +5837,17 @@
    *
    * The chip beside the meal time states the target; this is the other half of
    * that sentence, so "≈105 kcal" becomes "87/105 kcal" the moment a meal is
-   * added and keeps up as servings are stepped (the add/step handlers call
-   * `refresh()`, which rebuilds these lists through `_slotsHtml`).
+   * added and keeps up as servings are stepped (the add/step handlers refresh,
+   * which rebuilds these lists through _slotsHtml).
    *
-   * TWO scopes, because the Meals tab has two groupings:
-   *   • the DAY grouping counts THAT day's servings from the store's day plan;
-   *   • the slot grouping has no day, so the trip's picks are measured on the
-   *     per-day basis the chip prints (a 3-day trip holding three breakfasts is
-   *     1 serving a day, not 300% of the target).
-   * Read-only: the store owns the counts, this only sums them.
+   * Measured on the per-day basis the chip prints: a 3-day trip holding three
+   * breakfasts is 1 serving a day, not 300% of the target. Read-only: the store
+   * owns the counts, this only sums them.
    */
-  function _slotPickedKcal(slot, chosen, dayIndex, days) {
+  function _slotPickedKcal(slot, chosen, days) {
     var key = slot && slot.key;
     if (!key) return 0;
     var counts = chosen || {};
-    if (dayIndex !== null && dayIndex !== undefined) {
-      counts = {};
-      var M = _meals();
-      try {
-        var dayPlan = (M && typeof M.getDayPlan === 'function') ? (M.getDayPlan(_tripKey(), days) || {}) : {};
-        var planIds = Object.keys(dayPlan);
-        for (var i = 0; i < planIds.length; i++) {
-          counts[planIds[i]] = Number((dayPlan[planIds[i]] || [])[dayIndex]) || 0;
-        }
-      } catch (_) { counts = {}; }
-    }
     var kcal = 0;
     var ids = Object.keys(counts);
     for (var j = 0; j < ids.length; j++) {
@@ -6034,11 +5858,11 @@
       kcal += (Number(meal.kcal) || 0) * n;
     }
     var perDay = Math.max(1, Number(days) || 1);
-    if ((dayIndex === null || dayIndex === undefined) && perDay > 1) kcal = kcal / perDay;
+    if (perDay > 1) kcal = kcal / perDay;
     return Math.round(kcal);
   }
 
-  function _slotListHtml(plan, rotate, dayIndex, hidden, pantry, chosen) {
+  function _slotListHtml(plan, rotate, hidden, pantry, chosen) {
     var off = hidden || {};
     var slotNames = {
       breakfast: _t('panel.hydrationNutrition.slotBreakfast', 'Breakfast'),
@@ -6054,12 +5878,9 @@
       close: _t('panel.hydrationNutrition.fitClose', 'close'),
       stretch: _t('panel.hydrationNutrition.fitStretch', 'off target')
     };
-    // The batch bar belongs to the ONE list (not the day view, where "add"
-    // would have to choose a day for every row).
-    var h = '';
+    // The batch bar heads the one list of each meal time.
+    var h = _pickBarHtml();
     var hotIdea = false;
-    var dayTag = (dayIndex === null || dayIndex === undefined) ? null : Number(dayIndex);
-    if (dayTag === null) h += _pickBarHtml();
     // The add controls render in BOTH states. With no trip they write to the
     // draft's "no trip yet" key — the scenario IS a trip you can pack for, which
     // is why the no-trip state has the same picks card and shopping list.
@@ -6121,7 +5942,7 @@
       // already holds here, on the same per-day basis the picks are counted on,
       // so an added meal moves the number the user is being told to fill.
       var slotTarget = Number(slot.kcalTarget) || 0;
-      var slotPicked = _slotPickedKcal(slot, chosen, dayTag, plan.days);
+      var slotPicked = _slotPickedKcal(slot, chosen, plan.days);
       var slotLeft = Math.max(0, slotTarget - slotPicked);
       var slotOver = Math.max(0, slotPicked - slotTarget);
       var chipTxt = '', chipCls = '', chipTitle = '';
@@ -6314,7 +6135,6 @@
               // A DAY-GROUPED row renders no pick/icon/cart group, so its
               // columns 1-3 are empty: the name must take them (`.is-day` in
               // the CSS) instead of starting at column 4 past a hole.
-              (dayTag === null ? '' : ' is-day') +
               '" data-hnp-meal-row="' + _esc(meal.id) + '"' + (picked ? ' data-hnp-picked="' + picked + '"' : '') + '>' +
             // TWO lines: the row itself (select, quick-add, ⋯) and the meta
             // line under it. The meta line sits OUTSIDE the select button
@@ -6325,8 +6145,7 @@
                 // real checkbox (keyboard + AT native) and states the meal it
                 // selects; the label supplies the 44px-high hit area without
                 // widening the row.
-                (dayTag === null
-                  ? '<label class="hnp-idea-pick" title="' + _esc(_t('panel.hydrationNutrition.selectMeal', 'Select {name}').replace('{name}', name)) + '">' +
+'<label class="hnp-idea-pick" title="' + _esc(_t('panel.hydrationNutrition.selectMeal', 'Select {name}').replace('{name}', name)) + '">' +
                       '<input type="checkbox" data-hnp-pick="' + _esc(meal.id) + '" aria-label="' +
                         _esc(_t('panel.hydrationNutrition.selectMeal', 'Select {name}').replace('{name}', name)) + '">' +
                     '</label>' +
@@ -6344,8 +6163,7 @@
                       ' data-hnp-open-shop="1"' +
                       ' aria-label="' + _esc(pantryNote
                         ? _t('panel.hydrationNutrition.openShopAria', 'Open the shopping list · {note}').replace('{note}', pantryNote)
-                        : _t('panel.hydrationNutrition.openShop', 'Open the shopping list')) + '">' + _hnpUiIcon('cart','🛒') + '</button>'
-                  : '') +
+                        : _t('panel.hydrationNutrition.openShop', 'Open the shopping list')) + '">' + _hnpUiIcon('cart','🛒') + '</button>' +
                 '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
                   ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
                   // The accessible name carries the states a screen reader would
@@ -6370,9 +6188,7 @@
                 '</span>' +
               '</button>' +
               '<button type="button" class="hnp-idea-add"' +
-                (dayTag === null
-                  ? ' data-hnp-add="' + _esc(meal.id) + '"'
-                  : ' data-hnp-add-day="' + _esc(meal.id) + '" data-hnp-day="' + dayTag + '"') +
+                ' data-hnp-add="' + _esc(meal.id) + '"' +
                 ' title="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '"' +
                 ' aria-label="' + _esc(_t('panel.hydrationNutrition.addAria', 'Add {name} to this trip').replace('{name}', name)) + '">＋</button>' +
               _rowMenuHtml(meal, name) +
@@ -8921,12 +8737,12 @@ function _packOpenHtml() {
             ? _t('panel.hydrationNutrition.planFailed', 'Could not build a meal plan for this trip — check its dates in the Trip Designer.')
             : _t('panel.hydrationNutrition.simFailed', 'Could not build a preview for this scenario.'));
       cards += _cardHtml('plan', planTitle, '',
-        _planToolsHtml({ days: 1 }) +
+        _planToolsHtml() +
         '<div class="hnp-empty" role="status">' + _esc(why) + '</div>' +
         '<div data-hnp-plan-body="1">' + _slotsHtml(_fallbackPlan(), pantry, chosen) + '</div>');
     } else {
       cards += _cardHtml('plan', planTitle, '',
-        _planToolsHtml(plan) + '<div data-hnp-plan-body="1">' + _slotsHtml(plan, pantry, chosen) + '</div>');
+        _planToolsHtml() + '<div data-hnp-plan-body="1">' + _slotsHtml(plan, pantry, chosen) + '</div>');
     }
     // The picks are the user's own state, not the planner's output: a planner
     // that failed (or is still loading) must not take the picked meals away with
@@ -11652,13 +11468,6 @@ function _packOpenHtml() {
         _setFuel(fuelBtn.getAttribute('data-hnp-fuel'), slotEl);
         return;
       }
-      var groupBtn = target.closest('[data-hnp-groupby]');
-      if (groupBtn) {
-        var nextGroup = groupBtn.getAttribute('data-hnp-groupby') === 'day' ? 'day' : 'slot';
-        if (nextGroup !== _groupBy) { _groupBy = _writePref('planGroup', nextGroup); refresh(); }
-        return;
-      }
-
       // The packing shortcut: click the "X of your packed meals still need
       // ingredients" note to jump straight to the Shopping tab (user request).
       var shopWarn = target.closest('.hnp-chosen-warn[data-hnp-tab]');
@@ -12384,7 +12193,6 @@ function _packOpenHtml() {
       }
 
       var planNow = _planResult();
-      var planDays = planNow && planNow.plan ? Math.max(1, Number(planNow.plan.days) || 1) : 1;
       // Auto-fill reads the plan through the same `planNow` the slot controls
       // use, so it is dispatched AFTER the result is in hand.
       var autoFillBtn = target.closest('[data-hnp-autofill]');
@@ -12447,15 +12255,6 @@ function _packOpenHtml() {
         refresh();
         return;
       }
-      if (target.closest('[data-hnp-fill-day]')) {
-        var fillDay = Number(target.closest('[data-hnp-fill-day]').getAttribute('data-hnp-fill-day')) || 0;
-        withStore(function () { _fillDay(fillDay, planNow.plan); });
-        // A filled day changes several meals' totals at once: re-weigh every
-        // pick that is already in the pack, not just the one that was tapped.
-        Object.keys(_chosenNow()).forEach(function (fillId) { _syncPackWeight(fillId); });
-        refresh();
-        return;
-      }
       // Bulk picks: the slot's best option at the planner's own serving count.
       // "One more" row-by-row is a chore on a five-day trip; this is the same
       // write with a number instead of a 1.
@@ -12468,46 +12267,6 @@ function _packOpenHtml() {
           manyStore.setSelectionCount(tripKey, manyId, Number(manyStore.getSelection(tripKey)[manyId] || 0) + manyCount);
         });
         _syncPackWeight(manyId);
-        refresh();
-        return;
-      }
-      // Same add, into ONE day: the day view's ＋ contributes that day's count.
-      var addDayBtn = target.closest('[data-hnp-add-day]');
-      if (addDayBtn) {
-        var dayMealId = addDayBtn.getAttribute('data-hnp-add-day');
-        var dayIdx = Math.max(0, Math.round(Number(addDayBtn.getAttribute('data-hnp-day')) || 0));
-        var dayStore = _meals();
-        withStore(function () {
-          var counts = dayStore.getDayPlan(tripKey, planDays)[dayMealId] || [];
-          dayStore.setDayServings(tripKey, dayMealId, dayIdx, (Number(counts[dayIdx]) || 0) + 1, planDays);
-        });
-        _syncPackWeight(dayMealId);
-        refresh();
-        return;
-      }
-      var dayIncBtn = target.closest('[data-hnp-day-inc]');
-      if (dayIncBtn) {
-        var dIncId = dayIncBtn.getAttribute('data-hnp-day-inc');
-        var dIncDay = Math.max(0, Math.round(Number(dayIncBtn.getAttribute('data-hnp-day')) || 0));
-        var dIncStore = _meals();
-        withStore(function () {
-          var counts = dIncStore.getDayPlan(tripKey, planDays)[dIncId] || [];
-          dIncStore.setDayServings(tripKey, dIncId, dIncDay, (Number(counts[dIncDay]) || 0) + 1, planDays);
-        });
-        _syncPackWeight(dIncId);
-        refresh();
-        return;
-      }
-      var dayDecBtn = target.closest('[data-hnp-day-dec]');
-      if (dayDecBtn) {
-        var dDecId = dayDecBtn.getAttribute('data-hnp-day-dec');
-        var dDecDay = Math.max(0, Math.round(Number(dayDecBtn.getAttribute('data-hnp-day')) || 0));
-        var dDecStore = _meals();
-        withStore(function () {
-          var counts = dDecStore.getDayPlan(tripKey, planDays)[dDecId] || [];
-          dDecStore.setDayServings(tripKey, dDecId, dDecDay, Math.max(0, (Number(counts[dDecDay]) || 0) - 1), planDays);
-        });
-        _syncPackWeight(dDecId);
         refresh();
         return;
       }

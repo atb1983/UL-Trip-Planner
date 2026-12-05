@@ -323,13 +323,6 @@
 .hnp-idea-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
 .hnp-idea-cta *{pointer-events:none}
 .hnp-idea-pantry{position:relative;z-index:1}
-/* A DAY-GROUPED row renders no pick / icon / cart group, so its first three
-   columns are empty and the name started at column 4 past a hole. The modifier
-   is on the row's wrapper (`is-day`), so the name and its facts take those
-   columns and the row reads name → ＋ → ⋯. */
-.hnp-idea.is-day .hnp-idea-main{grid-column:1 / 5}
-.hnp-idea.is-day .hnp-idea-meta,
-.hnp-idea.is-day .hnp-idea-cta{grid-column:1 / 5}
 .hnp-idea-amt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* The fit verdict is ONE MORE PILL in the facts row, not a grid column of its
    own: it shares the pills' rhythm, so it aligns with them and, on a narrow
@@ -409,40 +402,6 @@
    the banner at the top of the panel it had nowhere to go. */
 .hnp-hero-more .hnp-more-list{top:calc(100% + 6px);bottom:auto;min-width:230px}
 
-/* ── Day grouping (the ⋯ menu's "Group by → Day") ────────────────────────
-   One section per trip day, divided by a rule so the days read as days rather
-   than as one long slot list. */
-.hnp-day+.hnp-day{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08)}
-.hnp-day-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
-.hnp-day-name{font:800 12px/1.2 Sora,Inter,sans-serif;color:#e0f2fe}
-.hnp-day-kcal{font:800 10.5px/1.2 Sora,Inter,sans-serif;color:#fbbf24;white-space:nowrap;margin-left:auto}
-/* What the day already holds, in its header — the per-day sum sits under the
-   rows, which is off-screen on a five-day plan. Muted: it is context for the
-   ⨯−/+ steppers below, not a target like the kcal figure beside it. */
-.hnp-day-total{font:750 9.5px/1 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b);white-space:nowrap;margin-left:2px}
-/* "Fill day": the day's fast path, kept quiet (it writes data the user can then
-   edit) and pushed to the far end of the head from the day's own numbers. */
-.hnp-day-fill{display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 8px;margin:0 0 0 2px;border-radius:999px;border:1px solid rgba(56,189,248,.28);background:rgba(56,189,248,.08);color:#bae6fd;font:750 9.5px/1 Inter,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s ease,border-color .15s ease}
-.hnp-day-fill:hover{background:rgba(56,189,248,.2);border-color:rgba(56,189,248,.55)}
-.hnp-day-fill:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.hnp-day-assign{display:flex;flex-direction:column;gap:6px}
-.hnp-day-row{display:flex;align-items:center;gap:8px;min-width:0;padding:6px 8px;border-radius:9px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07)}
-.hnp-day-row-main{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.hnp-day-row-main:hover .hnp-day-row-name{color:#e0f2fe}
-.hnp-day-row-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:6px}
-.hnp-day-row-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc)}
-.hnp-day-row-kcal{flex:0 0 auto;font:700 10px/1.2 Inter,system-ui,sans-serif;color:var(--text-tertiary,#64748b);white-space:nowrap;font-variant-numeric:tabular-nums}
-.hnp-day-count{min-width:16px;text-align:center;font:800 11px/1 Sora,Inter,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
-.hnp-day-sum{margin-top:6px;color:var(--text-tertiary,#64748b);font:600 10px/1.3 Inter,system-ui,sans-serif}
-.hnp-day-add{margin-top:8px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(255,255,255,.02)}
-.hnp-day-add>summary{display:flex;align-items:center;gap:6px;min-height:34px;padding:0 10px;cursor:pointer;color:var(--text-secondary,#94a3b8);font:700 10.5px/1 Inter,system-ui,sans-serif;list-style:none}
-.hnp-day-add>summary::-webkit-details-marker{display:none}
-.hnp-day-add>summary::marker{content:''}
-.hnp-day-add-caret{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;color:var(--text-tertiary,#64748b);transition:transform .15s ease,color .15s ease}
-.hnp-day-add[open] .hnp-day-add-caret{transform:rotate(90deg);color:var(--text-secondary,#94a3b8)}
-.hnp-day-add[open]>summary{color:var(--text-primary,#f8fafc);border-bottom:1px solid rgba(255,255,255,.07)}
-.hnp-day-add>summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:8px}
-.hnp-day-add-body{padding:8px;display:flex;flex-direction:column;gap:8px}
 /* ── Plan toolbar (arrange / search / tag filter / sort) ────────────────────
    The plan is the panel's main job, so its controls sit ABOVE the plan, not in
    the hero's ⋯ menu where "Group by" lived unread. The container is a plain

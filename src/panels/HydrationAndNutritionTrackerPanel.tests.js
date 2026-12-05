@@ -1437,17 +1437,13 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
     'the facts wrap onto another line instead of hiding their tail');
   // ONE declaration per class, not a later block quietly overriding an earlier
   // one: the second `.hnp-idea-main` put the name in the icon's grid column.
-  // …once, with no second BASE rule. A scoped variant (`.hnp-idea.is-day
-  // .hnp-idea-main`) is a different selector stating a different cell, not an
-  // override of the button's own rule.
-  const mainRules = (css.match(/\.hnp-idea-main\{/g) || []).length
-    - (css.match(/\.hnp-idea\.is-day \.hnp-idea-main\{/g) || []).length;
+  // …once, with no second BASE rule.
+  const mainRules = (css.match(/\.hnp-idea-main\{/g) || []).length;
   t.assert(mainRules === 1, 'the meal button is declared once');
-  // The facts line and the ⋯ menu must own their cells even when the row's
-  // optional left group is absent: auto-placement dropped the ⋯ into column 1
-  // on day-grouped rows, where it read as the row's first control.
-  t.assert(/\.hnp-idea\.is-day \.hnp-idea-meta,[\s\S]{0,60}grid-column:1 \/ 5/.test(css),
-    'a day row lets its facts take the columns the missing left group leaves empty');
+  // Every row renders the left group, so there is no day-grouped row shape that
+  // would let the name take columns 1-4.
+  t.assert(css.indexOf('.hnp-idea.is-day') === -1,
+    'no row shape for the retired per-day list is left in the sheet');
   // No chip on the row means no seventh cell for one: the template declares
   // exactly the six columns the row renders (pick, icon, cart, name, ＋, ⋯).
   t.assert(css.indexOf('.hnp-idea-row .hnp-idea-pantry') === -1,
@@ -2297,7 +2293,7 @@ tester.group('clearing this trip\u2019s meals asks first', (t) => {
     'which is the distinct, settling sound — not the fill\u2019s create pair');
 });
 
-tester.group('\u22ef menu: group by day regroups the plan', (t) => {
+tester.group('the plan is ONE meal-time list: no per-day grouping on a multi-day trip', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
@@ -2308,25 +2304,14 @@ tester.group('\u22ef menu: group by day regroups the plan', (t) => {
   });
   const slot = mkSlot();
   api.mount(slot);
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-groupby]'
-    ? { getAttribute: () => 'day' } : null) } });
-  // getContent() renders the same module state the view switch sets.
-  const byDay = api.getContent();
-  t.assert(byDay.indexOf('class="hnp-day"') !== -1 && byDay.indexOf('hnp-day-name') !== -1,
-    'the plan is laid out in day sections');
-  t.assert(byDay.indexOf('Day 1') !== -1 && byDay.indexOf('Day 2') !== -1 && byDay.indexOf('Day 3') !== -1,
-    'one section per trip day');
-  t.assert(/data-hnp-groupby="day"[^>]*aria-pressed="true"|aria-pressed="true"[^>]*data-hnp-groupby="day"/.test(byDay),
-    'the plan toolbar reports the active grouping');
-  t.assert(byDay.indexOf('data-hnp-fill-day="0"') !== -1,
-    'each day can be filled from the planner\u2019s best picks');
-  t.assert(/data-hnp-groupby="day"[^>]*data-hnp-groupby="slot"/.test(byDay) === false,
-    'the segment renders each option once');
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-groupby]'
-    ? { getAttribute: () => 'slot' } : null) } });
-  t.assert(api.getContent().indexOf('class="hnp-day"') === -1, 'switching back removes the day sections');
+  const html = api.getContent();
+  t.assert(html.indexOf('data-hnp-groupby') === -1,
+    'the plan toolbar offers no Day arrangement — the plan is arranged by meal time only');
+  t.assert(html.indexOf('class="hnp-day"') === -1 && html.indexOf('hnp-day-fill') === -1,
+    'and no per-day sections or Fill day buttons are painted on a three-day trip');
+  t.assert(html.indexOf('data-hnp-plan-search="1"') !== -1,
+    'the rest of the toolbar is untouched by the removal');
 });
-
 /** Two breakfast ideas with different tags, so the filter has something to do. */
 function mkTaggedPlan(days) {
   const plan = mkPlan();
@@ -2418,8 +2403,8 @@ tester.group('plan toolbar: search and sort narrow the OFFERED meals', (t) => {
     'the plan carries its own search and sort controls');
   t.assert(html.indexOf('data-hnp-plan-tag') === -1 && html.indexOf('hnp-plan-tags') === -1,
     'the tag-filter chips are gone: the toolbar offers search and sort only');
-  t.assert(/data-hnp-groupby="slot"[^>]*aria-pressed="true"/.test(html),
-    'meal time is the default arrangement, and the control is visible');
+  t.assert(html.indexOf('data-hnp-groupby') === -1,
+    'the plan has no Day arrangement: meal time is the only one');
   t.assert(html.indexOf('data-hnp-add-many') === -1 && html.indexOf('hnp-slot-add') === -1,
     'the slot head no longer offers a one-tap "Add best" (user request)');
 
@@ -2835,7 +2820,7 @@ tester.group('the library\u2019s empty state offers the first step, in place', (
     'no button pointing at a tab that no longer exists');
 });
 
-tester.group('the simulator\u2019s plan is addable; the day header counts servings', (t) => {
+tester.group('the simulator\u2019s plan is addable; a multi-day trip stays one list', (t) => {
   const sim = loadPanel({
     storage: {},
     bridges: {
@@ -2858,12 +2843,11 @@ tester.group('the simulator\u2019s plan is addable; the day header counts servin
   });
   const slot = mkSlot();
   api.mount(slot);
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-groupby]' ? { getAttribute: () => 'day' } : null) } });
   const html = api.getContent();
-  t.assert(/hnp-day-total">2 servings</.test(html),
-    'Day 1 states what it already holds, in the header');
-  t.assert((html.match(/hnp-day-total/g) || []).length === 1,
-    'an empty day says nothing rather than "0 servings"');
+  t.assert(html.indexOf('class="hnp-day"') === -1,
+    'a three-day trip renders one meal-time list, not a section per day');
+  t.assert(html.indexOf('hnp-day-total') === -1 && html.indexOf('data-hnp-fill-day') === -1,
+    'and no per-day header counts or Fill day buttons');
 });
 
 // User request: the picks the planner fills should say so the way the pack rows
@@ -2916,60 +2900,6 @@ tester.group('the picks wear the plan’s ✨ wand while they hold the plan’s 
   const manual = rowFor({ oat: 1 }, {});
   t.assert(manual.indexOf('hnp-row-wand') === -1,
     'a pick with no plan entry stays unmarked');
-});
-
-tester.group('bulk picks: Fill day writes through the store', (t) => {
-  const writes = [];
-  const library = mkMealLibrary({
-    getDayPlan() { return {}; },
-    setSelectionCount(trip, id, n) { writes.push(['count', trip, id, n]); },
-    setDayServings(trip, id, day, n) { writes.push(['day', trip, id, day, n]); },
-  });
-  const { api } = loadPanel({
-    storage: withTrip(),
-    bridges: { MealLibrary: library, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() },
-  });
-  const slot = mkSlot();
-  api.mount(slot);
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fill-day]'
-    ? { getAttribute: () => '1' } : null) } });
-  const fills = writes.filter((w) => w[0] === 'day');
-  t.assert(fills.length === 2, 'Fill day assigns one pick per slot that has ideas');
-  t.assert(fills[0][3] === 1 && fills[1][3] === 1, 'every write lands on the requested day');
-  t.assert(fills.some((w) => w[2] === 'bar' && w[4] === 2),
-    'the fill uses the planner\u2019s own serving counts');
-});
-
-tester.group('day view: the steppers edit THAT day, not just the trip total', (t) => {
-  const writes = [];
-  const { api } = loadPanel({
-    storage: withTrip(),
-    bridges: {
-      MealLibrary: mkMealLibrary({
-        getSelection() { return { oat: 3 }; },
-        getDayPlan() { return { oat: [2, 1, 0] }; },
-        setDayServings(trip, id, day, n) { writes.push([trip, id, day, n]); },
-      }),
-      MealPlanner: mkMealPlanner(),
-      HydrationScenarioCalculator: scenarioBridge(),
-    },
-  });
-  const slot = mkSlot();
-  api.mount(slot);
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-day-inc]'
-    ? { getAttribute: (k) => ({ 'data-hnp-day-inc': 'oat', 'data-hnp-day': '0' }[k]) } : null) } });
-  t.assert(writes.length === 1 && writes[0][2] === 0 && writes[0][3] === 3,
-    'the + on Day 1 adds a serving to Day 1 only');
-  writes.length = 0;
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-day-dec]'
-    ? { getAttribute: (k) => ({ 'data-hnp-day-dec': 'oat', 'data-hnp-day': '0' }[k]) } : null) } });
-  t.assert(writes.length === 1 && writes[0][3] === 1,
-    'the - on Day 1 takes it off Day 1');
-  writes.length = 0;
-  slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-add-day]'
-    ? { getAttribute: (k) => ({ 'data-hnp-add-day': 'oat', 'data-hnp-day': '2' }[k]) } : null) } });
-  t.assert(writes.length === 1 && writes[0][2] === 2 && writes[0][3] === 1,
-    'adding from a day\u2019s list writes that day');
 });
 
 tester.group('Add meal: the shared dialog validates and writes through the store', (t) => {
@@ -3726,11 +3656,11 @@ tester.group('the Shop and Log grouping and the shared layout are persisted', (t
 
   // The plan toolbar's own closed-set choices are remembered the same way
   // (user request: ".hnp-plan-tools persist the selected options"): which meals
-  // the plan admits, how the trip is cooked, how the plan is arranged and how
-  // the ideas are sorted — all four, read back from their own keys.
+  // the plan admits, how the trip is cooked and how the ideas are sorted — all
+  // three, read back from their own keys.
   const tools = load(Object.assign(withTrip(), {
     td_hnp_plan_fuel: 'cold', td_hnp_plan_mode: 'myMealsOnly',
-    td_hnp_group_plan: 'day', td_hnp_plan_sort: 'name',
+    td_hnp_plan_sort: 'name',
   }));
   const slot4 = mkSlot();
   tools.api.mount(slot4);
@@ -3739,8 +3669,8 @@ tester.group('the Shop and Log grouping and the shared layout are persisted', (t
     'the cooking mode reopens where it was left');
   t.assert(/<option value="myMealsOnly" selected>/.test(toolsHtml),
     'so does the source mode');
-  t.assert(/data-hnp-groupby="day" aria-pressed="true"/.test(toolsHtml),
-    'and the plan arrangement');
+  t.assert(toolsHtml.indexOf('data-hnp-groupby') === -1,
+    'and the retired plan arrangement is not restored as a Day view');
   t.assert(/<option value="name" selected>/.test(toolsHtml),
     'and the sort order');
   // A press writes the choice back, so the next visit opens the same way.
@@ -8938,16 +8868,17 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(liveCss.includes('.hnp-slot-target.is-met{'),
       'and the met state is styled, not only classed');
 
-    // The DAY view measures THAT day, from the store's day plan — a pick on day
-    // 1 must not make day 2 look fed.
-    const byDay = load({ bf1: 1 }, { td_hnp_group_plan: 'day' });
-    byDay.win.MealLibrary.getDayPlan = () => ({ bf1: [1, 0, 0] });
-    const dayHtml = byDay.api.getContent();
-    t.assert(dayHtml.includes('Add ≈250 kcal'),
-      'day grouping: the day that holds a serving shows what it still needs (got '
-        + (dayHtml.match(/hnp-slot-target[^>]*>[^<]*/g) || ['none']).join(' | ') + ')');
-    t.assert(dayHtml.includes('Add ≈700 kcal'),
-      'and the empty day still prints a bare add-amount — the pick did not leak across days');
+    // The retired `td_hnp_group_plan` preference cannot bring a Day view back:
+    // the plan is one meal-time list, and the chip measures the whole trip on
+    // its per-day basis.
+    const retired = load({ bf1: 1 }, { td_hnp_group_plan: 'day' });
+    retired.win.MealLibrary.getDayPlan = () => ({ bf1: [1, 0, 0] });
+    const retiredHtml = retired.api.getContent();
+    t.assert(retiredHtml.indexOf('data-hnp-groupby') === -1 && retiredHtml.indexOf('class="hnp-day"') === -1,
+      'a stored Day arrangement paints nothing: the plan stays one meal-time list');
+    t.assert(retiredHtml.includes('Add ≈550 kcal'),
+      'and the chip still measures the trip on the per-day basis (got '
+        + (retiredHtml.match(/hnp-slot-target[^>]*>[^<]*/g) || ['none']).join(' | ') + ')');
   });
 
   // == Cook along: the guided walkthrough ===================================
