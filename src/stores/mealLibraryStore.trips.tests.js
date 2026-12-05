@@ -236,6 +236,33 @@ globalThis.window = {
   assert.strictEqual(M.mealTripKey(legacy), 'fp:Ridge|Whitney|2026-08-01T06:00',
     'a draft with no id keeps the fingerprint bucket it always had');
 
+  // ── A LEGACY TRIP ADOPTS ITS ID ON ITS NEXT EDIT ─────────────────────────
+  // Trips created before ids existed file their picks under
+  // `fp:origin|destination|startDate`. The first edit after the migration mints
+  // the id, and the picks must move WITH the trip — otherwise every legacy trip
+  // keeps the shared fingerprint bucket the ids were added to end.
+  const legacyDraft = { created: true, origin: 'Ridge', destination: 'Whitney', startDate: '2026-08-01T06:00' };
+  const legacyKey = M.mealTripKey(legacyDraft);
+  M.setSelectionCount(legacyKey, 'u_30', 2);
+  const withId = Object.assign({}, legacyDraft, { tripId: 'migrated-1' });
+  assert.strictEqual(M.carryTripIdentity(legacyDraft, withId), true,
+    'editing a legacy trip hands its picks to the new id');
+  assert.deepStrictEqual(M.getSelection('id:migrated-1'), { u_30: 2 },
+    'the picks are under the trip\u2019s id now');
+  assert.deepStrictEqual(M.getSelection(legacyKey), {},
+    'and the fingerprint bucket is gone (a move, not a copy)');
+  assert.strictEqual(M.carryTripIdentity(withId, withId), false, 'a no-op edit moves nothing');
+
+  // The place rule still holds for two trips that both have ids: a different
+  // place is a different trip.
+  M.setSelectionCount('id:migrated-1', 'u_31', 1);
+  assert.strictEqual(M.carryTripIdentity(
+    { created: true, tripId: 'migrated-1', origin: 'Ridge', destination: 'Whitney' },
+    { created: true, tripId: 'someone-else', origin: 'Sierra', destination: 'Portal' },
+  ), false, 'two ids are two trips, whatever the place says');
+  assert.deepStrictEqual(M.getSelection('id:migrated-1'), { u_30: 2, u_31: 1 },
+    'and the original trip keeps its picks');
+
   console.log('mealLibraryStore.trips: all assertions passed');
 })().catch((err) => {
   console.error('mealLibraryStore.trips: FAILED —', err && err.message);

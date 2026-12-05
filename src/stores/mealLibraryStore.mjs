@@ -878,6 +878,16 @@ export function adoptTrip(fromKey, toKey) {
  * unchanged — origin and destination the same. A trip that now goes somewhere
  * else is a different trip, and its predecessor's picks stay its own.
  *
+ * ONE EXCEPTION, and it is a migration rather than a rule: a trip that GAINED AN
+ * ID. Picks were filed under the fingerprint (`fp:origin|destination|startDate`)
+ * before trips had ids, so the first edit after that change hands this seam a
+ * fingerprint source and an `id:` target for the SAME trip — which the place
+ * check cannot compare, because an id has no place in it (user request
+ * 2026-12-05: "migrate legacy buckets"). The caller passes the draft that was on
+ * disk before the edit, so the trip is not in question; the move is the trip
+ * ADOPTING the bucket it already had. Without it every legacy trip would keep
+ * the shared fingerprint bucket — the collision ids were added to end.
+ *
  * @returns {boolean} whether anything moved
  */
 export function carryTripIdentity(prevDraft, nextDraft) {
@@ -891,7 +901,8 @@ export function carryTripIdentity(prevDraft, nextDraft) {
   var place = function (k) {
     return String(k || '').replace(/^fp:/, '').split('|').slice(0, 2).join('|');
   };
-  if (place(from) !== place(to)) return false;
+  var gainedId = /^fp:/.test(from) && /^id:/.test(to);
+  if (!gainedId && place(from) !== place(to)) return false;
   return adoptTrip(from, to);
 }
 
