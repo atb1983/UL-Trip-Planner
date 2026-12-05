@@ -9577,7 +9577,11 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
               add(tabAt, 'intakeAdvice', {
                 kind: 'electrolyte',
                 n: advTabEach,
-                left: Math.max(0, advTabs - advTabEach * (ati + 1))
+                left: Math.max(0, advTabs - advTabEach * (ati + 1)),
+                // The fraction the row states is "left / the plan's tabs", so the
+                // total travels with it (user request 2026-12-05: "we could say
+                // instead 1/2 instead of 1 left").
+                total: advTabs
               });
             }
             // THE ANIMALS drink and eat too, on their own quantities — the plan
@@ -11919,26 +11923,46 @@ function atMealLabelForLocale(label) {
 }
 
 /** The plan's own recommendation row: when to drink, and what to eat. */
-function atTimelineAdviceLabel(vars) {
+function atTimelineAdviceLabel(vars, opts) {
   vars = vars || {};
+  opts = opts || {};
   var _advKind = String(vars.kind || '');
   // Electrolytes, the animals' water/food and a resupply stop are ADVICE rows
   // too (user report 2026-11-19: the log only ever said drink/eat). Without
   // their own branches they fell through to the drink copy and announced a
   // sip that was never planned.
   if (_advKind === 'electrolyte') {
-    // HOW MANY TO TAKE, AND HOW MANY WOULD BE LEFT (user request 2026-12-04):
-    // one tab said nothing about the plan's other tabs, so a walker could not
-    // tell whether this was the last one. The counts are the builder's own.
+    // HOW MANY TO TAKE, AND HOW MANY THE PACK HOLDS (user request 2026-12-04, and
+    // again 2026-12-05: "we could say instead 1/2 instead of 1 left"). One tab
+    // said nothing about the plan's other tabs; `1 left` said it in words that
+    // wrapped the row. The fraction says it in four characters: left / total.
     var _elN = Math.max(1, Math.round(Number(vars.n) || 1));
     var _elLeft = Math.max(0, Math.round(Number(vars.left) || 0));
+    var _elTotal = Math.round(Number(vars.total) || 0);
+    // No total (an older row, or one the builder did not tag) must not print
+    // "1/0": with nothing to divide by, the row states the count alone.
+    if (!_elTotal || _elTotal < _elLeft) _elTotal = _elLeft;
+    // …AND THE NAME SAYS IT IN WORDS. A screen reader may read "1/2" as "one
+    // half", which would describe half a tablet — the accessible name states
+    // "1 of 2 left" while the eye gets the fraction.
+    if (opts.spoken) {
+      if (_elN > 1) {
+        return _atT('at.timeline.adviceElectrolyteManySpoken',
+          'Recommended · Take {n} electrolyte tabs · {left} of {total} left',
+          { n: _elN, left: _elLeft, total: _elTotal });
+      }
+      return _atT('at.timeline.adviceElectrolyteSpoken',
+        'Recommended · Take an electrolyte tab · {left} of {total} left',
+        { left: _elLeft, total: _elTotal });
+    }
     if (_elN > 1) {
       return _atT('at.timeline.adviceElectrolyteMany',
-        'Recommended · Take {n} electrolyte tabs · {left} left',
-        { n: _elN, left: _elLeft });
+        'Recommended · Take {n} electrolyte tabs · {left}/{total}',
+        { n: _elN, left: _elLeft, total: _elTotal });
     }
     return _atT('at.timeline.adviceElectrolyte',
-      'Recommended · Take an electrolyte tab · {left} left', { left: _elLeft });
+      'Recommended · Take an electrolyte tab · {left}/{total}',
+      { left: _elLeft, total: _elTotal });
   }
   if (_advKind === 'petWater') {
     return _atT('at.timeline.advicePetWater', 'Recommended · Give your pet {amount} of water',
@@ -12635,6 +12659,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
       // Ahead/behind is measured progress: nothing to measure before a start.
       if (preStart && row.kind === 'pace') continue;
       var label = '';
+      var adviceAriaLabel = '';
       if (row.kind === 'eta') {
         var etaName = String((row.vars && row.vars.name) || '').trim();
         label = etaName
@@ -12716,6 +12741,9 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         label = atTimelineIntakeLabel(row.vars || {});
       } else if (row.kind === 'intakeAdvice') {
         label = atTimelineAdviceLabel(row.vars || {});
+        if (String((row.vars && row.vars.kind) || '') === 'electrolyte') {
+          adviceAriaLabel = atTimelineAdviceLabel(row.vars || {}, { spoken: true });
+        }
       } else if (row.kind === 'pitchCamp' || row.kind === 'pitchBreak') {
         label = atTimelinePitchLabel(row.kind, row.vars || {});
       } else if (row.kind === 'hazard') {
@@ -13004,7 +13032,7 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
             + ' data-at-tl-what="' + escapeHtml(adviceWhat || adviceText || label) + '"'
             + ' aria-pressed="false"'
             + ' aria-label="' + escapeHtml((adviceMissed ? missedWord + ' \u00B7 ' : '')
-              + label + ' \u2014 ' + _atT('at.timeline.logIntake', 'Log as taken')) + '">'
+              + (adviceAriaLabel || label) + ' \u2014 ' + _atT('at.timeline.logIntake', 'Log as taken')) + '">'
             + innerHtml + '</button>')
         : ((rowDoor && !readOnlyLog)
           ? '<button type="button" class="' + rowCls + ' at-tl-row-action at-tl-row-door"'
