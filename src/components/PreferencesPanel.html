@@ -769,6 +769,31 @@
   window.__prefHnpLimitsInit = function () {
     if (window.__prefHnpLimitsBound) return;
     window.__prefHnpLimitsBound = true;
+    // Repaint what the user can SEE after an edit: the row's unlimited state and
+    // the summary chip. Without this the switch changed the stored cap while the
+    // card kept claiming the old one until the pane was reopened.
+    function _prefHnpPaintAxis(axis) {
+      if (!axis || typeof document === 'undefined' || typeof document.querySelector !== 'function') return;
+      var row = document.querySelector('[data-hnp-limit-row="' + axis + '"]');
+      if (!row) return;
+      var box = row.querySelector('[data-hnp-limit-unlimited="' + axis + '"]');
+      var input = row.querySelector('[data-hnp-limit="' + axis + '"]');
+      var on = !!(box && box.checked);
+      if (row.classList) row.classList.toggle('is-unlimited', on);
+      var chip = document.querySelector('[data-hnp-limit-summary="' + axis + '"]');
+      if (!chip) return;
+      if (chip.classList) chip.classList.toggle('is-unlimited', on);
+      var tr = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
+      var value = on
+        ? tr('preferences.hnp.unlimited', 'Unlimited')
+        : (String(input && input.value) + (axis === 'water' ? ' L' : ' kg'));
+      var ico = document.createElement('span');
+      ico.setAttribute('aria-hidden', 'true');
+      ico.textContent = (axis === 'water') ? '💧' : '🥫';
+      chip.textContent = '';
+      chip.appendChild(ico);
+      chip.appendChild(document.createTextNode(' ' + value));
+    }
     document.addEventListener('change', function (e) {
       var tgt = e.target;
       if (!tgt || typeof tgt.getAttribute !== 'function') return;
@@ -792,6 +817,7 @@
       if (!calc || typeof calc.writeCarryLimits !== 'function') return;
       try { calc.writeCarryLimits(axis === 'water' ? { waterL: value } : { foodKg: value }); }
       catch (_) { /* the stored value stands; the next read states it */ }
+      _prefHnpPaintAxis(axis);
     });
   };
   if (document.readyState === 'loading') {
@@ -3229,11 +3255,34 @@
       try { limits = calc.readCarryLimits(); } catch (_) { limits = null; }
       if (!limits) return '';
       var tr = (typeof window.globalT === 'function') ? window.globalT : function (key, fallback) { return fallback || key; };
+
+      // ONE line states where the user stands ("Water 3 L · Food unlimited"),
+      // so the card is answerable at a glance and the controls are the change,
+      // not the explanation. The chips repaint on every edit (see
+      // __prefHnpLimitsInit) instead of going stale until the pane reopens.
+      function axisText(cap, unit) {
+        return (cap == null) ? tr('preferences.hnp.unlimited', 'Unlimited') : (cap + unit);
+      }
+      function chip(axis, icon, cap, unit) {
+        var unlimited = cap == null;
+        return '<span class="pref-limit-chip' + (unlimited ? ' is-unlimited' : '') + '" data-hnp-limit-summary="' + axis + '">'
+          + '<span aria-hidden="true">' + icon + '</span>' + axisText(cap, unit) + '</span>';
+      }
+      // ONE row per axis: a title line (name + the switch that turns the limit
+      // off), then the number. The unit sits INSIDE the field's frame so "3" and
+      // "L" read as one value rather than a number and a stray letter.
       function row(axis, labelKey, labelFallback, unit, min, max, step, fallbackValue, cap) {
         var inputId = 'pref-hnp-limit-' + axis;
         var unlimited = cap == null;
-        return '<div class="pref-detail-limit-row" data-hnp-limit-row="' + axis + '">'
+        return '<div class="pref-detail-limit-row' + (unlimited ? ' is-unlimited' : '') + '" data-hnp-limit-row="' + axis + '">'
+          + '<div class="pref-limit-row-head">'
           + '<label class="pref-detail-limit-label" for="' + inputId + '">' + tr(labelKey, labelFallback) + '</label>'
+          + '<label class="pref-limit-switch">'
+          + '<input type="checkbox" role="switch" data-hnp-limit-unlimited="' + axis + '"' + (unlimited ? ' checked' : '') + '>'
+          + '<span class="pref-limit-switch-track" aria-hidden="true"><span class="pref-limit-switch-knob"></span></span>'
+          + '<span class="pref-limit-switch-label">' + tr('preferences.hnp.unlimited', 'Unlimited') + '</span>'
+          + '</label>'
+          + '</div>'
           + '<span class="pref-detail-limit-control">'
           + '<input class="pref-detail-limit-input" id="' + inputId + '" type="number" inputmode="decimal"'
           + ' min="' + min + '" max="' + max + '" step="' + step + '"'
@@ -3241,9 +3290,6 @@
           + ' data-hnp-limit="' + axis + '"' + (unlimited ? ' disabled' : '') + '>'
           + '<span class="pref-detail-limit-unit" aria-hidden="true">' + unit + '</span>'
           + '</span>'
-          + '<label class="pref-detail-limit-unlimited">'
-          + '<input type="checkbox" data-hnp-limit-unlimited="' + axis + '"' + (unlimited ? ' checked' : '') + '> '
-          + tr('preferences.hnp.unlimited', 'Unlimited') + '</label>'
           + '</div>';
       }
       return '<section class="pref-detail-config-card pref-detail-limits" aria-labelledby="pref-hnp-limits-title" data-hnp-limits>'
@@ -3251,15 +3297,33 @@
         + '<span class="pref-detail-config-icon" aria-hidden="true">⚖️</span>'
         + '<div class="pref-detail-config-copy">'
         + '<h3 id="pref-hnp-limits-title">' + tr('preferences.hnp.limitsTitle', 'Carry limits') + '</h3>'
-        + '<p>' + tr('preferences.hnp.limitsHint', 'How much you can carry at once. A leg that needs more than this triggers a resupply stop.') + '</p>'
+        + '<p>' + tr('preferences.hnp.limitsIntro', 'The most you can carry between resupply stops.') + '</p>'
         + '</div>'
+        + '</div>'
+        + '<div class="pref-limit-summary" role="group" aria-label="'
+        + tr('preferences.hnp.limitsSummaryAria', 'Current carry limits') + '">'
+        + chip('water', '💧', limits.waterL, ' L')
+        + chip('food', '🥫', limits.foodKg, ' kg')
+        + '<span class="pref-limit-summary-note">' + tr('preferences.hnp.perLeg', 'per leg') + '</span>'
         + '</div>'
         + row('water', 'preferences.hnp.water', 'Water per leg', 'L', 0.5, 20, 0.1, 3, limits.waterL)
         + row('food', 'preferences.hnp.food', 'Food per leg', 'kg', 0.1, 10, 0.1, 1.5, limits.foodKg)
+        // The "why" folded away: the card states and edits, the disclosure
+        // explains. A settings card that has to be read once should not stay
+        // expanded over the controls forever.
+        + '<details class="pref-limit-how">'
+        + '<summary>' + tr('preferences.hnp.limitsHowTitle', 'How this works') + '</summary>'
+        + '<div class="pref-limit-how-body">'
+        + '<p>' + tr('preferences.hnp.limitsHint', 'How much you can carry at once. A leg that needs more than this triggers a resupply stop.') + '</p>'
+        + '<ul>'
+        + '<li>' + tr('preferences.hnp.limitsHow1', 'Each leg of the trip is measured on its own: water for the driest stretch, food for the longest.') + '</li>'
+        + '<li>' + tr('preferences.hnp.limitsHow2', 'A leg that needs more than the limit gets a resupply stop in the plan.') + '</li>'
+        + '<li>' + tr('preferences.hnp.limitsHow3', 'Unlimited means the limit never triggers a stop.') + '</li>'
+        + '</ul>'
+        + '</div></details>'
         + '</section>';
     }
 
-    // Extension CONFIGURATION card — the Gear Manager's temperature ranges.
     // `src/services/GearTempBands.mjs` is the ONE table; this card is the one
     // place the user decides which ranges their pickers offer. Hiding a range
     // is a DISPLAY preference: a trip at that temperature still resolves to
@@ -7719,14 +7783,36 @@
           color: var(--text-tertiary, #94a3b8);
           font-size: 0.85rem;
         }
-        .pref-detail-limit-unlimited {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          min-height: 44px;
-          color: var(--text-secondary, #cbd5e1);
-          font-size: 0.85rem;
-        }
+        .pref-limit-summary{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:0}
+        .pref-limit-chip{display:inline-flex;align-items:center;gap:5px;min-height:26px;padding:2px 10px;border-radius:999px;border:1px solid rgba(167,139,250,.34);background:rgba(167,139,250,.14);color:var(--text-primary,#f8fafc);font:800 11px/1.2 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+        .pref-limit-chip.is-unlimited{border-color:rgba(148,163,184,.28);background:rgba(148,163,184,.1);color:var(--text-secondary,#cbd5e1)}
+        .pref-limit-summary-note{color:var(--text-tertiary,#94a3b8);font:700 10px/1.2 Inter,system-ui,sans-serif}
+        .pref-detail-limits .pref-detail-limit-row{display:grid;gap:7px;min-height:0;padding:10px 11px;border:1px solid rgba(148,163,184,.16);border-radius:11px;background:rgba(15,23,42,.32)}
+        .pref-detail-limits .pref-detail-limit-row.is-unlimited{background:rgba(148,163,184,.06);border-color:rgba(148,163,184,.12)}
+        .pref-limit-row-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+        .pref-detail-limits .pref-detail-limit-label{flex:0 1 auto;color:var(--text-primary,#f8fafc);font:750 11.5px/1.3 Inter,system-ui,sans-serif}
+        .pref-detail-limits .pref-detail-limit-control{display:flex;align-items:stretch;gap:0;width:100%;overflow:hidden;border:1px solid var(--border-mockup,rgba(255,255,255,.12));border-radius:9px;background:var(--surface-2,rgba(15,23,42,.6))}
+        .pref-detail-limits .pref-detail-limit-input{flex:1 1 auto;width:auto;min-width:0;min-height:40px;margin:0;padding:6px 10px;border:0;border-radius:0;background:transparent;color:var(--text-primary,#f8fafc);font:800 13px/1 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums}
+        .pref-detail-limits .pref-detail-limit-input:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:-2px}
+        .pref-detail-limits .pref-detail-limit-input:disabled{opacity:.45}
+        .pref-detail-limits .pref-detail-limit-unit{display:inline-flex;align-items:center;padding:0 12px;border-left:1px solid rgba(148,163,184,.18);color:var(--text-tertiary,#94a3b8);font:750 11px/1 Inter,system-ui,sans-serif}
+        .pref-limit-switch{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:3px 9px 3px 4px;border:1px solid rgba(148,163,184,.22);border-radius:999px;background:rgba(148,163,184,.08);color:var(--text-secondary,#cbd5e1);font:750 10.5px/1 Inter,system-ui,sans-serif;cursor:pointer}
+        .pref-limit-switch input{position:absolute;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+        .pref-limit-switch-track{position:relative;display:inline-block;width:30px;height:16px;border-radius:999px;background:rgba(148,163,184,.35);transition:background .15s ease}
+        .pref-limit-switch-knob{position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#f8fafc;transition:transform .15s ease}
+        .pref-limit-switch input:checked+.pref-limit-switch-track{background:#a78bfa}
+        .pref-limit-switch input:checked+.pref-limit-switch-track .pref-limit-switch-knob{transform:translateX(14px)}
+        .pref-limit-switch input:focus-visible+.pref-limit-switch-track{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
+        .pref-limit-how{margin-top:2px;padding-top:8px;border-top:1px solid rgba(148,163,184,.14)}
+        .pref-limit-how>summary{display:flex;align-items:center;gap:6px;min-height:32px;cursor:pointer;color:var(--text-secondary,#cbd5e1);font:750 10.5px/1 Inter,system-ui,sans-serif;list-style:none}
+        .pref-limit-how>summary::-webkit-details-marker{display:none}
+        .pref-limit-how>summary::marker{content:""}
+        .pref-limit-how>summary::before{content:"▸";color:var(--text-tertiary,#94a3b8);transition:transform .15s ease}
+        .pref-limit-how[open]>summary::before{transform:rotate(90deg)}
+        .pref-limit-how>summary:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:7px}
+        .pref-limit-how-body{color:var(--text-secondary,#cbd5e1);font-size:10.5px;line-height:1.5}
+        .pref-limit-how-body p{margin:2px 0 0}
+        .pref-limit-how-body ul{display:grid;gap:3px;margin:5px 0 0;padding-left:16px}
         .pref-detail-config-card {
           margin-top: 14px;
           padding: 13px;
