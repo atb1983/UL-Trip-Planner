@@ -1282,6 +1282,18 @@ async function runTests() {
     t.assert(/\.trf-wp-undo\{[^}]*cursor:pointer/.test(mjsSrc)
       && /\.trf-wp-undo:focus-visible/.test(mjsSrc),
       'the control shows keyboard focus');
+    // User report 2026-12-05: "the undo cta height is too much — make it as
+    // narrow in terms of height as possible". The face is chip-height, and the
+    // 44px target survives as the inset pseudo-element rather than as the face.
+    var undoRule = (mjsSrc.match(/\.trf-wp-undo\{[^}]*\}/) || [''])[0];
+    t.assert(/min-height:26px/.test(undoRule),
+      'the undo face is as short as the status chip beside it (got ' + undoRule + ')');
+    var undoFloors = mjsSrc.match(/\.trf-wp-undo\{[^}]*min-height:[^;}]*/g) || [];
+    t.assert(undoFloors.length === 1,
+      'ONE rule owns the undo\u2019s size, so a later override cannot grow it back (got '
+        + undoFloors.length + ')');
+    t.assert(/\.trf-wp-undo::after\{[^}]*inset:-9px -6px/.test(mjsSrc),
+      'and the 44px touch target is the inset pseudo-element, not the visible face');
     t.assert(/removeCheckin/.test(mjsSrc) && /saveCheckins/.test(mjsSrc),
       'the undo writes through the ONE check-in store');
   });

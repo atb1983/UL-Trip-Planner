@@ -205,9 +205,9 @@
     + '.trf-wp-checkin--locked{border-style:dashed;border-color:rgba(148,163,184,0.35);background:rgba(148,163,184,0.08);color:var(--text-tertiary,#64748b);cursor:not-allowed}'
     + '.trf-wp-checkin--locked:hover{background:rgba(148,163,184,0.08);border-color:rgba(148,163,184,0.35)}'
     + '.trf-wp-lock{font-size:9px;opacity:0.8}'
-    // The undo is the same shape, quieter: it takes back, it does not act.
-    + '.trf-wp-undo{display:inline-flex;align-items:center;gap:5px;min-height:44px;padding:0 13px;margin-left:0;border:1px solid rgba(148,163,184,0.3);border-radius:999px;background:transparent;color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:10.5px;font-weight:800;cursor:pointer}'
-    + '.trf-wp-undo:hover{background:rgba(255,255,255,0.06);border-color:rgba(148,163,184,0.5);color:var(--text-primary,#f8fafc)}'
+    // The undo is the same shape, quieter: it takes back, it does not act. Its
+    // rule lives with the foot (see `.trf-wp-undo` below) so one declaration
+    // owns the button's size.
     + '.trf-wp-undo-ico{font-size:10px;line-height:1}'
     // The nearby-place row under a stop (user request 2026-11-27): what the
     // place IS, its name, how far it sits, and the two doors it needs. Sits
@@ -246,7 +246,14 @@
     // Undo a check-in (user request 2026-11-21): only the stop the walk LAST
     // reached offers it, so the chain the pace log is built from never gets a
     // hole. Quiet chrome — it is a correction, not a next step.
-    + '.trf-wp-undo{flex:0 0 auto;min-height:44px;padding:0 12px;position:relative;display:inline-flex;align-items:center;border:0;border-radius:8px;background:rgba(148,163,184,0.12);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:10.5px;font-weight:700;letter-spacing:0;text-transform:none;cursor:pointer}'
+    // ONE LINE, AS SHORT AS THE CHIP BESIDE IT (user report 2026-12-05: "the undo
+    // cta height is too much — make it as narrow in terms of height as possible").
+    // A correction does not need a 44px face: the visible button is 26px, level
+    // with the status pill it sits under, and the inset pseudo-element keeps the
+    // 44px touch target the accessibility floor asks for — the same trade the
+    // maybe-place rows make.
+    + '.trf-wp-undo{flex:0 0 auto;min-height:26px;padding:0 9px;gap:4px;position:relative;display:inline-flex;align-items:center;border:0;border-radius:7px;background:rgba(148,163,184,0.12);color:var(--text-secondary,#94a3b8);font-family:inherit;font-size:10px;font-weight:700;letter-spacing:0;text-transform:none;cursor:pointer}'
+    + '.trf-wp-undo::after{content:"";position:absolute;inset:-9px -6px}'
     + '.trf-wp-undo:hover{background:rgba(148,163,184,0.22);color:#e2e8f0}'
     + '.trf-wp-undo:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     // The MAP KEY (user request 2026-11-21: "show what it is next"). The walked
