@@ -2249,6 +2249,41 @@ function tripRunning(store) {
 }
 
 /** The plan this trip started with, or null while it has not started. */
+/**
+ * THE SHAPE A PLAN WAS PRICED FOR — the three inputs that move every figure
+ * (activity · day count · distance).
+ *
+ * `tripDraftScenario` prices a plan from the trip's ACTIVITY (which picks the
+ * rate profile), its DAY COUNT (the multiplier behind every per-day number) and
+ * its DISTANCE (the calorie model's per-kilometre branch). Nothing else in the
+ * draft can move a figure by more than a rounding, so these three are what a
+ * snapshot has to be able to prove it was taken for.
+ *
+ * Read through the engine's own resolvers — `tripDraftScenario`,
+ * `tripDayCount` and `draftRoutePricing` — never the raw fields: the route may
+ * be the thing that states the kilometres, and the effort grade may be the thing
+ * that names the activity.
+ */
+function _tripShape(draft) {
+  var d = (draft && typeof draft === 'object') ? draft : null;
+  if (!d) return null;
+  var activity = '';
+  try {
+    var scen = tripDraftScenario(d);
+    activity = String((scen && scen.activity) || '');
+  } catch (_) { activity = ''; }
+  if (!activity) activity = String(d.activity || '').toLowerCase();
+  var days = 0;
+  try { days = Math.round(tripDayCount(d)); } catch (_) { days = Math.round(toNumber(d.durationDays, 0)); }
+  var km = 0;
+  try {
+    var priced = draftRoutePricing(d);
+    if (priced && priced.km > 0) km = priced.km;
+  } catch (_) { km = 0; }
+  if (!(km > 0)) km = toNumber(d.distance, 0);
+  return { activity: activity, days: days, km: Math.round(km * 10) / 10 };
+}
+
 function frozenTripResult(store) {
   try {
     var stamp = deployedStamp(store);
@@ -2318,9 +2353,17 @@ function freezeTripResult(result, store) {
     // `_snapshotPricesTheWindowItWasTakenFor`): `result.tripDays` is the
     // multiplier behind every figure in here, so a later read can tell a plan
     // that outlived a corrected engine from one the trip has simply outgrown.
+    var draftAtFreeze = _draftForPlanLength(store);
     var windowDays = 0;
-    try { windowDays = tripDayCount(_draftForPlanLength(store)); } catch (_) { windowDays = 0; }
-    st.setItem(FROZEN_PLAN_KEY, JSON.stringify({ v: FROZEN_PLAN_VERSION, deployStamp: stamp, at: Date.now(), windowDays: windowDays, result: result }));
+    try { windowDays = tripDayCount(draftAtFreeze); } catch (_) { windowDays = 0; }
+    // …and the SHAPE it priced, so a later read can tell "the recommendation has
+    // not moved" from "the trip has become a different trip" (see
+    // `frozenTripResult`).
+    var shape = _tripShape(draftAtFreeze);
+    st.setItem(FROZEN_PLAN_KEY, JSON.stringify({
+      v: FROZEN_PLAN_VERSION, deployStamp: stamp, at: Date.now(),
+      windowDays: windowDays, shape: shape || null, result: result
+    }));
     return true;
   } catch (_) { return false; }
 }
@@ -2957,28 +3000,44 @@ function sandboxScenario(draft, store) {
  */
 function recalculateTripPlan(draft, store) {
   try {
-    if (!frozenTripResult(store)) return null;
+    var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
+    if (!st) return null;
+    var stamp = deployedStamp(store);
+    if (!stamp) return null;
+    var data = null;
+    try { data = JSON.parse(st.getItem(FROZEN_PLAN_KEY) || 'null'); } catch (_) { data = null; }
+    // THE RECORD, NOT THE QUOTABLE ANSWER. This used to require
+    // `frozenTripResult()` — which refuses a snapshot whose trip has since
+    // changed shape (see there), so the explicit re-price refused to run on
+    // exactly the trip that needed it. What this action needs is a snapshot the
+    // CURRENT DEPLOY wrote: that is the thing it is re-deriving and replacing.
+    if (!data || !data.result || Number(data.deployStamp) !== Number(stamp)
+        || Number(data.v) !== FROZEN_PLAN_VERSION) return null;
     var adj = readPlanAdjust(draft, store);
     var next = (draft && typeof draft === 'object')
       ? calculateScenario(_carriedScenario(tripDraftScenario(draft), adj))
       : calculateScenario(_carriedScenario(readTripDraftScenario(), adj));
     next = applyPlanAdjust(next, adj);
     if (!next || typeof next !== 'object') return null;
-    var stamp = deployedStamp(store);
-    if (!stamp) return null;
-    var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
-    if (!st) return null;
     // `at` stays the freeze's own stamp — when the trip's plan was recorded.
     // `recalculatedAt` is when it was last re-derived, so a reader can tell the
     // two facts apart.
-    var data = null;
-    try { data = JSON.parse(st.getItem(FROZEN_PLAN_KEY) || 'null'); } catch (_) { data = null; }
     var frozenAt = (data && Number(data.at)) || Date.now();
+    // …AND THE WITNESSES GO WITH IT. A re-derived plan is still bound to the
+    // shape and window it prices (see `frozenTripResult`); writing the figures
+    // without them made the refreshed snapshot unbound, which is how a
+    // recalculated plan could outlive the trip that asked for it.
+    var draftForWitness = _draftForPlanLength(store);
+    var windowDays = 0;
+    try { windowDays = tripDayCount(draftForWitness); } catch (_) { windowDays = 0; }
+    var shape = _tripShape(draftForWitness);
     st.setItem(FROZEN_PLAN_KEY, JSON.stringify({
       v: FROZEN_PLAN_VERSION,
       deployStamp: stamp,
       at: frozenAt,
       recalculatedAt: Date.now(),
+      windowDays: windowDays,
+      shape: shape || null,
       result: next,
     }));
     return next;

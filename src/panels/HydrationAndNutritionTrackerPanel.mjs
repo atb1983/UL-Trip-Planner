@@ -4942,7 +4942,10 @@
     // is the finding rather than a mystery.
     var ownActivity = String(draft.activity || '').trim();
     var ownDays = Number(draft.durationDays) || ((Number(draft.nights) || 0) + 1) || 0;
-    var ownDistance = Number(draft.distanceKm || draft.routeDistanceKm
+    // `distance` is the field the ENGINE prices (`draftRoutePricing`), so it is
+    // the one that answers "what did the trip state" — reading `distanceKm`
+    // here said "not set" about a trip that had its kilometres all along.
+    var ownDistance = Number(draft.distance || draft.distanceKm || draft.routeDistanceKm
       || (draft.route && draft.route.distance) || 0);
     var priced = function (own, pricedVal, unit) {
       var ownTxt = own ? String(own) + (unit || '') : _t('panel.hydrationNutrition.devBasisNotSet', 'not set');
