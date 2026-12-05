@@ -5489,10 +5489,16 @@
       return ideas;
     }
 
-    // Multi-day off = one whole-trip bucket; the per-day write path is skipped
-    // so a trip created with the switch off never grows a day split behind the
-    // reader's back.
-    var perDayFill = _multiDay && typeof M.getDayPlan === 'function' && typeof M.setDayServings === 'function';
+    // THE FILL COVERS THE WHOLE TRIP (user report 2026-12-05: "autofill didn't
+    // fill it the entire trip as it should" — a two-day, 6 000 kcal trip came
+    // back with three meals and 1 300 kcal, because the day-aware path was gated
+    // on the "Spread meals over the trip's days" SWITCH. That switch is a VIEW:
+    // it shows the split and lets the reader move servings between days. What
+    // the fill writes was never the switch's business — a trip needs food for
+    // every day it lasts, whether or not the split happens to be on screen.
+    // `setDayServings` keeps the trip total equal to the sum of its days, so the
+    // picks card still states one number per meal.
+    var perDayFill = typeof M.getDayPlan === 'function' && typeof M.setDayServings === 'function';
     if (!perDayFill) {
       // A store with no day plan: the whole-trip path, unchanged.
       for (var i0 = 0; i0 < slots.length; i0++) {
@@ -6425,7 +6431,7 @@
     bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill hnp-autofill--plan" data-hnp-autofill="1"' +
       (canFill ? '' : ' disabled') +
       ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
-      '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the day')) +
+      '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the trip')) +
     '</button>';
     // Reset closes the row (user request): the fill leads on the left and the
     // action that empties the trip sits at the FAR RIGHT — the same two actions

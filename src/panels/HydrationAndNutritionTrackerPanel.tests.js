@@ -6248,6 +6248,38 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'while the still-empty day is filled as before');
   });
 
+  tester.group('Auto-fill fills EVERY day of the trip, switch or no switch', (t) => {
+    // User report 2026-12-05: "autofill didn't fill it the entire trip as it
+    // should" — a two-day, 6 000 kcal trip came back with three meals (~1 300
+    // kcal) because the day-aware fill was gated on the "Spread meals over the
+    // trip's days" switch. The switch is a VIEW of the split; a trip needs food
+    // for every day it lasts either way.
+    const writes = [];
+    const store = mkMealLibrary({
+      listLibrary() { return [COLD_BFAST, COLD_DINNER]; },
+      getSelection() { return {}; },
+      getDayPlan() { return {}; },
+      setDayServings(trip, id, day, n) { writes.push([id, day, n]); return true; },
+      setSelectionCount() { return true; },
+    });
+    const { api } = autoFillPanel(store);
+    const slot = mkSlot();
+    api.mount(slot);
+    // The split is OFF in this panel (the reported state), and the plan is 2 days.
+    t.assert(slot._html.indexOf('data-hnp-plan-multiday="1" aria-checked="true"') === -1,
+      'precondition: the days split is off');
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) } });
+    const perDay = {};
+    writes.forEach((w) => { (perDay[w[1]] = perDay[w[1]] || new Set()).add(w[0]); });
+    t.assert(!!perDay[0] && !!perDay[1],
+      'both days of the trip are filled (writes ' + JSON.stringify(writes) + ')');
+    // Dinner is the slot with a single idea, so its presence on each day is the
+    // unambiguous proof that the fill walked the calendar rather than writing one
+    // meal time for the trip total.
+    t.assert(perDay[0].has('din1') && perDay[1].has('din1'),
+      'every day gets its own dinner, not one dinner for the whole trip (writes ' + JSON.stringify(writes) + ')');
+  });
+
   tester.group('Auto-fill gives every meal time its best fit, once', (t) => {
     const sel = {};
     const writes = [];
