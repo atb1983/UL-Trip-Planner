@@ -1413,6 +1413,20 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     return _isPoiNearRoute(poi);
   }
 
+  /** Is this place kept OFF the map and the sidebar by the filters? ONE
+   *  predicate, so the viewer's controls and an editor's agree: the type chips
+   *  hide a TYPE, the search box hides a NAME, and the proximity pill hides a
+   *  place that is not near the route. A read-only mount must honour all three —
+   *  its chips and pill flipped state while the map stayed put, because the
+   *  viewer paths only ever filtered the LIBRARY (user report 2026-12-05: "I
+   *  should be able to toggle this even in read mode"). */
+  function _poiFilteredOut(poi) {
+    if (!poi) return false;
+    if (_isPoiTypeHidden(poi)) return true;
+    if (!_poiNameMatches(poi.name)) return true;
+    return !_poiPassesNearRoute(poi);
+  }
+
   /** A distance to the route, worded for a row: metres under a kilometre. This
    *  is a proximity cue, not a route stat, so it is not unit-converted the way
    *  leg distances are. */
@@ -1682,6 +1696,15 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       if (_isRoutingWaypoint(wps[i])) continue;
       count(wps[i]);
     }
+    // A VIEWER draws the places its caller pointed at (`_focusPois`) and holds no
+    // library — without them the chip row had nothing to count and vanished, so
+    // the very mount whose pins needed filtering offered no filter at all.
+    if (_readOnlyMode && Array.isArray(_focusPois)) {
+      for (i = 0; i < _focusPois.length; i++) {
+        if (!_poiPassesNearRoute(_focusPois[i])) continue;
+        count(_focusPois[i]);
+      }
+    }
     var catalog = _pointTypes();
     var facets = [];
     for (i = 0; i < catalog.length; i++) {
@@ -1847,6 +1870,11 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     else if (_hiddenPoiTypes[key]) delete _hiddenPoiTypes[key];
     else _hiddenPoiTypes[key] = true;
     _renderPoiTypeFilters();
+    // A VIEWER's list IS the map's legend: it lists what the map draws, and its
+    // library rows have always followed the type chips. The editor is the other
+    // way round on purpose (the row stays so the type can be changed there), so
+    // only the viewer repaints its rows here.
+    if (_readOnlyMode) _renderWaypointList();
     // The row was rewritten, so the node the user pressed is gone: hand focus
     // back to the equivalent chip or a keyboard user loses their place. Matched
     // by attribute VALUE (a custom type is free text — never a CSS selector).
@@ -3262,52 +3290,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     return !_readOnlyMode && _panelState.view !== 'condensed';
   }
 
-  /** Re-place the stop at `idx`. The ONE waypoint-move path: the map marker's
-   *  dragend and the public `moveWaypoint` action both land here, so a moved stop
-   *  takes the same aftermath as an edited one — the row and stats re-read the
-   *  new leg distances and the calculated route is rebuilt from the stops that
-   *  remain (a route leg that ends where the stop USED to be is not a route).
-   *  Elevation described the old point, so it is dropped; the recalculation
-   *  fetches the new one. */
-  function _moveWaypointTo(idx, lat, lon) {
-    if (typeof idx !== 'number' || idx < 0 || idx >= _panelState.waypoints.length) return false;
-    if (_readOnlyMode || _panelState.view === 'condensed') return false;  // read-only preview
-    if (typeof lat !== 'number' || typeof lon !== 'number') return false;
-    if (!isFinite(lat) || !isFinite(lon)) return false;
-    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
-    var wp = _panelState.waypoints[idx];
-    if (wp.lat === lat && wp.lon === lon) return true;
-    wp.lat = lat;
-    wp.lon = lon;
-    delete wp.elev;
-    if (_slotEl) {
-      _renderWaypointList();
-      _updateStats();
-      _renderWaypointMarkers();
-    }
-    if (_isRoutingWaypoint(wp)) _scheduleAutoRoute();
-    _toast('📍 ' + lat.toFixed(5) + ', ' + lon.toFixed(5), 'info');
-    return true;
-  }
-
-  /** Re-place a SAVED place. A global POI lives in the library, so the move goes
-   *  through the store (which owns the write, the offline outbox and the repaint)
-   *  exactly like a rename or a type change does. */
-  function _movePoiTo(id, lat, lon) {
-    if (typeof id !== 'string' || !id) return false;
-    if (_readOnlyMode || _panelState.view === 'condensed') return false;
-    if (!_poiStore) return false;
-    if (typeof lat !== 'number' || typeof lon !== 'number') return false;
-    if (!isFinite(lat) || !isFinite(lon)) return false;
-    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
-    try {
-      var pending = _poiStore.update(id, { lat: lat, lon: lon });
-      if (pending && typeof pending.then === 'function') pending.then(function () {}, function () {});
-    } catch (_) { return false; }
-    _toast('📍 ' + lat.toFixed(5) + ', ' + lon.toFixed(5), 'info');
-    return true;
-  }
-
   /** Add the draft pin to the global library. Throws only on invalid input;
    *  an unreachable server queues the write instead (the store's contract). */
   function _addGlobalPoi(fields) {
@@ -3781,17 +3763,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // same droplet the rail and the type picker show.
       var marker = window.mapLeaflet.makeWaypointMarker(L, poi.lat, poi.lon, i + 1,
         info ? info.tint : 'var(--mp-poi, #a78bfa)', _mpTypeSvg(poi.pointType || '', 12), tip,
-        { permanent: false, direction: 'top', offset: [0, -10] }, { draggable: _canDragMarkers() });
+        { permanent: false, direction: 'top', offset: [0, -10] });
       marker._mpPoiId = poi.id;
-      // A saved place is dragged the same way a stop is (user request): the drop
-      // point is the place's new position, written through the store.
-      if (marker.dragging) {
-        marker.on('dragend', function () {
-          var movedPoiId = this._mpPoiId;
-          var dropAt = this.getLatLng();
-          setTimeout(function () { _movePoiTo(movedPoiId, dropAt.lat, dropAt.lng); }, 0);
-        });
-      }
       marker.on('click', function (e) {
         L.DomEvent.preventDefault(e);
         L.DomEvent.stopPropagation(e);
@@ -3815,6 +3788,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     for (var fp = 0; fp < pointed.length; fp++) {
       var pp = pointed[fp];
       if (!pp || typeof pp.lat !== 'number' || typeof pp.lon !== 'number') continue;
+      // A viewer's own pins obey the same chips and pill as the library's.
+      if (_poiFilteredOut(pp)) continue;
       var pKey = pp.lat.toFixed(5) + ',' + pp.lon.toFixed(5);
       if (seen[pKey]) continue;
       seen[pKey] = true;
@@ -4013,6 +3988,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // With a route, only the tagged places are POIs (the rest are its stops).
       // Without one, every point is a place — there is nothing to be a stop ON.
       if (hasRoute && _isRoutingWaypoint(wp)) continue;
+      // A place row the chips / search / pill hide must not be in the list
+      // either — the map and the list answer the SAME question or neither is
+      // trustworthy.
+      if (_poiFilteredOut(wp)) continue;
       var wpKey = (typeof wp.lat === 'number' && typeof wp.lon === 'number')
         ? wp.lat.toFixed(5) + ',' + wp.lon.toFixed(5) : '';
       if (wpKey) seenPoi[wpKey] = true;
@@ -4046,6 +4025,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     for (var fp = 0; fp < pointed.length; fp++) {
       var pp = pointed[fp];
       if (!pp || typeof pp.lat !== 'number' || typeof pp.lon !== 'number') continue;
+      if (_poiFilteredOut(pp)) continue;
       var pKey = pp.lat.toFixed(5) + ',' + pp.lon.toFixed(5);
       if (seenPoi[pKey]) continue;
       seenPoi[pKey] = true;
@@ -4746,6 +4726,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // narrows the pins the POI tab lists, and a tagged stop is one of them.
       // A routing stop is still exempt — its marker belongs to the route.
       if (!_isRoutingWaypoint(wp) && !_poiNameMatches(wp.name)) continue;
+      // A tagged place OUTSIDE the routing subset is a place, so the proximity
+      // pill governs its pin too. A routing STOP never moves: the pill scopes
+      // places, not the route.
+      if (!_isRoutingWaypoint(wp) && !_poiPassesNearRoute(wp)) continue;
       // visible == all waypoints (Types filter removed), so index == position
       var wpOrigIdx = w;
       // The marker's colour is the stop's ROLE — the role is explicit state
@@ -4806,21 +4790,13 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       });
       // Label is tap/hover-only (user request): a pinned chip sat over the map
       // next to every marker.
+      // DRAGGABLE AT CREATION. Leaflet only builds `marker.dragging` for a marker
+      // created with the option, so enabling it later (see the group wiring
+      // below) found nothing to enable and every chip stayed put (user report
+      // 2026-12-05: "allow me to drag positions"). The DROP is handled by that
+      // group wiring — one path, `_moveStopTo`.
       var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, markerNum, markerColor, markerIcon, markerTip, { permanent: false, direction: 'top', offset: [0, -10] }, { draggable: _canDragMarkers() });
-      marker._mpWpIdx = wpOrigIdx;
-      // Drag the chip to re-place the stop (user request). The drop is where the
-      // user MEANT the stop to be, so it is the new coordinate — read from the
-      // marker, never from the pointer, so panning mid-drag cannot skew it. The
-      // panel redraws the marker group inside the move, which is why the write
-      // waits for the drag to finish tearing down (a layer removed mid-dragend
-      // leaves Leaflet's own drag state behind).
-      if (marker.dragging) {
-        marker.on('dragend', function () {
-          var movedIdx = this._mpWpIdx;
-          var dropAt = this.getLatLng();
-          setTimeout(function () { _moveWaypointTo(movedIdx, dropAt.lat, dropAt.lng); }, 0);
-        });
-      }  // ORIGINAL waypoints index for right-click delete (visible array is filtered)
+      marker._mpWpIdx = wpOrigIdx;  // ORIGINAL waypoints index for right-click delete (visible array is filtered)
       // Click on an EXISTING waypoint marker → highlight that waypoint in the
       // sidebar list so it can be edited (rename/type), instead of letting the
       // click bubble to the map and placing a NEW draft waypoint on top of the
@@ -4880,7 +4856,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     // saved-place record (those are drawn by _renderPoiMarkers and stay put), so
     // there is nothing here that a drag would move out of sync. Read-only and
     // condensed surfaces never enable it at all.
-    if (!_readOnlyMode && _panelState.view !== 'condensed') {
+    if (_canDragMarkers()) {
       group.eachLayer(function (layer) {
         var dragWp = _panelState.waypoints[layer._mpWpIdx];
         if (!dragWp || !layer.dragging) return;
@@ -9778,11 +9754,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
      * action: the sidebar's drag and its ↑/↓ keyboard reorder both call it.
      */
     reorderStop: function (fromIdx, toIdx) { return _reorderStop(fromIdx, toIdx); },
-    /** Move the stop at `idx` to a new coordinate — what a marker drag lands
-     *  on (the map marker's own dragend calls it). */
-    moveWaypoint: function (idx, lat, lon) { return _moveWaypointTo(idx, lat, lon); },
-    /** Move a saved place to a new coordinate — the POI marker's drag drop. */
-    movePoi: function (id, lat, lon) { return _movePoiTo(id, lat, lon); },
     /** Called by MapView's right-click context menu — removes a waypoint by index,
      *  or the global POI the menu was opened on (see _openPoiCtxPopover).
      *
