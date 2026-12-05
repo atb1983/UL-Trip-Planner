@@ -939,15 +939,30 @@ function _preStartIntakeSummary() {
         out.meals = meals;
         var rs = res.resupply;
         if (rs && rs.totalResupplyPoints > 0 && Array.isArray(rs.legsNeedingResupply)) {
+          /* ONE RULE, AND IT DOES NOT NEED A TAGGED STOP (user report
+             2026-12-05: this tile said "Not needed" while the hydration card
+             above it said "Resupply needed — 2.2 L water · carry limit 3 L ·
+             1.5 kg — no restock stops tagged yet"). The tile only counted a leg
+             whose `nextStopLabel` was filled in, so a plan that DOES exceed the
+             carry limit stayed silent until the user had already tagged the
+             restock — the exact moment the warning is for. The shortfalls are
+             the fact; the stop is only where it happens. Both surfaces now read
+             the same numbers, summed over every leg and phrased the same way. */
           var legs = rs.legsNeedingResupply;
-          var leg = null;
-          for (var li = 0; li < legs.length; li++) { if (legs[li] && legs[li].nextStopLabel) { leg = legs[li]; break; } }
-          if (leg) {
+          var waterShort = 0, foodShort = 0, nextStop = '';
+          for (var li = 0; li < legs.length; li++) {
+            var leg = legs[li];
+            if (!leg) continue;
+            waterShort += Number(leg.waterShortfallL) || 0;
+            foodShort += Number(leg.foodShortfallKg) || 0;
+            if (!nextStop && leg.nextStopLabel) nextStop = String(leg.nextStopLabel);
+          }
+          if (waterShort > 0 || foodShort > 0) {
             out.resupplyNeeded = true;
-            out.resupplyText = String(leg.nextStopLabel);
+            out.resupplyText = nextStop;
             var items = [];
-            if (leg.waterShortfallL > 0) items.push(_t('widget.hydration.resupplyLegWater', '{n}L water').replace('{n}', Number(leg.waterShortfallL).toFixed(1)));
-            if (leg.foodShortfallKg > 0) items.push(_t('widget.hydration.resupplyLegFood', '{n}kg food').replace('{n}', Number(leg.foodShortfallKg).toFixed(2)));
+            if (waterShort > 0) items.push(_t('widget.hydration.resupplyWater', '{n} L water').replace('{n}', waterShort.toFixed(1)));
+            if (foodShort > 0) items.push(_t('widget.hydration.resupplyFood', '{n} kg food').replace('{n}', foodShort.toFixed(2)));
             out.resupplyShortfall = items.join(' · ');
           }
         }
