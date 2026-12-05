@@ -1941,6 +1941,11 @@
     var points = _planPoints(data);
     var ICON = (typeof window !== 'undefined' && window.UL_ICONS) ? window.UL_ICONS : {};
     var wps = (data && Array.isArray(data.waypoints)) ? data.waypoints : [];
+    var hasSteps = false;
+    try {
+      var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (RH && typeof RH.routeSteps === 'function') hasSteps = ((RH.routeSteps(data) || []).length > 0);
+    } catch (_) { hasSteps = false; }
     var chips = [];
     if (points.length >= 2) {
       chips.push(_planChip(_t('widget.tripRoute.detail.chipRoute', 'Route'), 'map', ICON.svgRoute || ICON.svgMap || ''));
@@ -1948,7 +1953,7 @@
     if (_planProfile(data)) {
       chips.push(_planChip(_t('widget.tripRoute.detail.chipElevation', 'Elevation'), 'elev', ICON.svgMountain || ''));
     }
-    if (wps.length >= 2) {
+    if (wps.length >= 2 && hasSteps) {
       chips.push(_planChip(_t('widget.tripRoute.detail.chipStops', 'Stops'), 'stops', ICON.svgPin || ''));
     }
     if (_planPois(points).length) {

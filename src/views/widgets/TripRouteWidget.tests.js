@@ -978,10 +978,12 @@ const tester = new SimpleTester();
       'the route figures keep ONE line where the two-tile strip used to sit');
     t.assert(body.indexOf('class="tr-stats"') === -1,
       'and the pre-departure card no longer spends a strip on them');
-    ['map', 'elev', 'stops', 'poi'].forEach(function (sec) {
+    ['map', 'elev', 'poi'].forEach(function (sec) {
       t.assert(body.indexOf('data-tr-plan-open="' + sec + '"') !== -1,
         'the ' + sec + ' chip is offered when it has content');
     });
+    t.assert(body.indexOf('data-tr-plan-open="stops"') === -1,
+      'the stops chip is hidden without step-by-step directions');
 
     const root = slot.querySelector('.tr-widget-root');
     const planBtn = createMockElement('button', { 'data-tr-plan-open': 'timing' });
