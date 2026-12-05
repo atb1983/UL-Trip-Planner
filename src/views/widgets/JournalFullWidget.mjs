@@ -4013,8 +4013,21 @@ function _jfJournalPdfPayload(state, trip) {
     var pWind = (typeof pitchSnap.wind === 'number') ? pitchSnap.wind : null;
     var pRain = (typeof pitchSnap.rain === 'number') ? pitchSnap.rain : null;
     var pDepart = pitchSnap.recommendedDeparture || pitchSnap.bestDeparture || null;
-    if (pScore != null || pTmp != null || pWind != null || pRain != null || pDepart) {
-      pitch = { score: pScore, temp: pTmp, wind: pWind, rain: pRain, depart: pDepart };
+    /* THE TENT'S OWN BEARING rides with the snapshot so the printed guide can
+       DRAW what the guide draws (user request 2026-12-05: "the pitch guide
+       plugin should be able to export a visual representation of the tent and
+       direction as we do in the pitch guide full guide"). The guide stores the
+       heading it rotated to; `windDeg` is the wind that heading answers, and
+       the page derives one from the other only when the snapshot states it. */
+    var pHeading = (typeof pitchSnap.heading === 'number') ? pitchSnap.heading
+      : ((typeof pitchSnap.optimalHeading === 'number') ? pitchSnap.optimalHeading : null);
+    var pWindDeg = (typeof pitchSnap.windDeg === 'number') ? pitchSnap.windDeg : null;
+    if (pScore != null || pTmp != null || pWind != null || pRain != null || pDepart
+        || pHeading != null || pWindDeg != null) {
+      pitch = {
+        score: pScore, temp: pTmp, wind: pWind, rain: pRain, depart: pDepart,
+        heading: pHeading, windDeg: pWindDeg
+      };
     }
   }
   // Feature gating for the journal PDF (user request): a plugin the trip never
