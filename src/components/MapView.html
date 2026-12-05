@@ -1717,6 +1717,50 @@
    * never emptier than the row it mirrors; with nothing at all it is the plain
    * dot, exactly as before.
    */
+  /**
+   * WHO is on this trip, as the Crew picker states it (CSV of member ids).
+   *
+   * The marker is a statement about the PARTY, so it must name the crew the user
+   * ticked, not the whole roster: the Who grid's own selection is the one
+   * answer, read from the trip draft's `crew` and, before a trip exists, from the
+   * selection the designer persists (`td_designer_crew_selection`, the same key
+   * `_tdPersistCrew` writes). With nothing selected the marker still means "you
+   * are here", so it falls back to `__self__` — the id the picker gives the
+   * current user.
+   */
+  function _mvSelectedCrewCsv() {
+    try {
+      var key = (typeof window.tdDraftKey === 'function')
+        ? window.tdDraftKey() : 'td_shell_designer_draft';
+      var raw = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem(key) : null;
+      if (raw) {
+        var d = JSON.parse(raw);
+        if (d && typeof d.crew === 'string' && d.crew.trim()) return d.crew;
+      }
+    } catch (_) { /* fall through to the persisted selection */ }
+    try {
+      var sel = (typeof window !== 'undefined' && window.localStorage)
+        ? window.localStorage.getItem('td_designer_crew_selection') : null;
+      if (sel && String(sel).trim()) return String(sel);
+    } catch (_) { /* nobody picked — the marker is the current user */ }
+    return '__self__';
+  }
+
+  /** One roster member for a picked id (`__self__` is the current user's). */
+  function _mvMemberForId(id, roster) {
+    var want = String(id || '').trim();
+    if (!want) return null;
+    for (var i = 0; i < roster.length; i++) {
+      var m = roster[i] || {};
+      if (m.isActive === false || m.removed === true) continue;
+      var mId = String(m.id || m.memberId || m.userId || m.email || '').trim();
+      if (mId === want) return m;
+      if (want === '__self__' && (m.isSelf === true || m.self === true)) return m;
+    }
+    return null;
+  }
+
   function _mvCrewTiles() {
     var out = [];
     var seen = {};
@@ -1726,8 +1770,12 @@
       var img = String(m.imgUrl || m.avatarUrl || m.photoURL || m.avatar || m.picture || '').trim();
       var bg = String(m.bg || '').trim();
       var emoji = String(m.emoji || (name ? name.charAt(0).toUpperCase() : '')).trim();
-      var key = img || (name ? ('n:' + name.toLowerCase()) : '');
-      if (!key || seen[key]) return;
+      // A picked member without a picture or a name still occupies a place (the
+      // marker draws the fallback glyph): the id is what collapses the roster's
+      // duplicate copy of that member.
+      var key = img || (name ? ('n:' + name.toLowerCase())
+        : ('i:' + String(m.id || m.memberId || m.userId || m.email || out.length)));
+      if (seen[key]) return;
       seen[key] = true;
       out.push({ img: img, bg: bg, emoji: emoji, name: name });
     }
@@ -1740,22 +1788,27 @@
         var store = (typeof window !== 'undefined') ? window.appDataStore : null;
         roster = (store && typeof store.getCrewMembers === 'function') ? (store.getCrewMembers() || []) : [];
       }
-      if (Array.isArray(roster)) {
-        var myself = null;
-        var others = [];
-        for (var i = 0; i < roster.length; i++) {
-          var m = roster[i] || {};
-          if (m.isActive === false || m.removed === true) continue;
-          if ((m.isSelf === true || m.id === '__self__') && !myself) { myself = m; continue; }
-          others.push(m);
+      if (Array.isArray(roster) && roster.length) {
+        // THE SELECTION DRIVES THE MARKER, in the picker's own order (the
+        // current user is first in it). A picked id the roster no longer counts
+        // draws nothing — a removed member has no business on the map.
+        var picked = _mvSelectedCrewCsv().split(',');
+        for (var i = 0; i < picked.length && out.length < 3; i++) {
+          var member = _mvMemberForId(picked[i], roster);
+          if (member) push(member);
+          else if (String(picked[i]).trim() === '__self__') push({ imgUrl: _mvUserAvatarUrl(), name: 'You', emoji: '👤' });
         }
-        // Whose position this is, first — then the party.
-        if (myself) push(myself);
-        for (var j = 0; j < others.length; j++) push(others[j]);
       }
       if (!out.length) {
         var mine = _mvUserAvatarUrl();
         if (mine) push({ imgUrl: mine, name: 'You' });
+      }
+      // An emoji-less pick still draws the user's own glyph: the marker is never
+      // a bare dot while somebody is actually selected.
+      if (out.length) {
+        for (var t = 0; t < out.length; t++) {
+          if (!out[t].img && !out[t].emoji) out[t].emoji = '👤';
+        }
       }
     } catch (_) { /* no roster, no tiles — the dot still works */ }
     return out.slice(0, 3);
