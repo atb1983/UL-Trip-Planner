@@ -443,6 +443,10 @@
           var it = items[i];
           if (!it || it.status !== 'blocked') continue;
           if (it.blockedReason === 'refused' && !o.includeRefused) continue;
+          // `reasons` narrows the reopen to one cause (boot re-arms AUTH blocks
+          // only — a refusal would be refused again, and re-arming an exhausted
+          // item on every launch would spend eight attempts per boot).
+          if (o.reasons && o.reasons.indexOf(it.blockedReason) === -1) continue;
           it.status = 'pending';
           it.attempts = 0;
           it.nextAttemptAt = 0;
@@ -622,7 +626,18 @@
             if (snap && snap.status === 'offline') return;
           }
         } catch (_) { /* no monitor — flush as before */ }
-        try { OfflineOutbox.flush().catch(function () {}); } catch (_) {}
+        // SIGNING BACK IN IS THE ONLY THING THAT CLEARS AN AUTH BLOCK. flush()
+        // walks PENDING items, so an item blocked while the session had expired
+        // was reopened only when some OTHER write replayed successfully — with
+        // nothing else queued it stayed blocked forever: payload intact, listed
+        // in the network panel as failed, and unreachable, because no surface
+        // wires retryBlocked(). A boot on a live link is the evidence the session
+        // is usable again, so re-arm exactly those and then flush.
+        try {
+          OfflineOutbox.retryBlocked({ reasons: ['auth'] })
+            .catch(function () { /* storage unavailable — flush anyway */ })
+            .then(function () { OfflineOutbox.flush().catch(function () {}); });
+        } catch (_) { OfflineOutbox.flush().catch(function () {}); }
       }, 600);
     } catch (_) { /* best-effort */ }
   }
