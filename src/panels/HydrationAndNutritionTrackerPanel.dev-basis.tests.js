@@ -183,6 +183,70 @@ console.log('\n6. i18n — both locales, every key the dialog asks for');
   });
 }
 
+console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engine answers');
+{
+  // What the engine really returns: the RESULT echoes the TABLES
+  // (`{ label, icon, profile }`), while the scenario holds the key the user
+  // picked. Reading the result printed "[object Object]" in all three rows.
+  const draft = {
+    originName: 'Puerta de Alcalá', origin: '40.42,-3.69',
+    destinationName: 'Ridge camp', destination: '40.98,-3.93',
+    startDate: '2026-12-05T18:30', tripId: 'trip-1', createdAt: '2026-12-05T17:20:53.116Z',
+  };
+  const plan = {
+    scenario: { activity: 'hike', intensity: 'moderate', temperature: 'mild', duration: 1 },
+    activity: { label: 'Hike', icon: '🥾', profile: 'standard' },
+    intensity: { label: 'Moderate', icon: '💪', multiplier: 1 },
+    temperature: { label: 'Mild · 22°C', tempC: 22, icon: '🌤️' },
+    tripDays: 1, people: [{}], pets: [],
+    distanceKm: 22.3, altitudeM: 0, activeHours: 2.5, caloriesSource: 'distance',
+    waterFloorPerDayL: 1.5, waterFloorMult: 1, waterFloorApplied: false,
+  };
+  let shown = null;
+  const sandbox = {
+    window: { globalShowSharedModal: (opts) => { shown = opts; return null; } },
+    _scenarioBridge: () => ({ tripPlanResult: () => plan, readPlanAdjust: () => ({ water: 4.4 }) }),
+    _draft: () => draft,
+    _hasTrip: () => true,
+    _adjustBucket: () => 'id:trip-1::c2026-12-05T17:20:53.116Z',
+    _t: (key, fallback) => fallback || key,
+    _esc: (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+  };
+  sandbox.globalThis = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(fnSource('_basisPlanSource') + '\n' + fnSource('_openBasisDialog') + '\n_openBasisDialog();', sandbox);
+
+  ok(!!shown, 'the shared modal was asked to open');
+  const body = (shown && shown.bodyHtml) || '';
+  ok(body.indexOf('[object Object]') === -1, 'no row ever prints an object');
+  const cell = (label) => {
+    const at = body.indexOf('>' + label + '</dt>');
+    if (at === -1) return '';
+    const dd = body.indexOf('<dd>', at);
+    return dd === -1 ? '' : body.slice(dd + 4, body.indexOf('</dd>', dd));
+  };
+  ok(cell('Activity') === 'hike', 'Activity shows the key the user picked (got ' + JSON.stringify(cell('Activity')) + ')');
+  ok(cell('Intensity') === 'moderate', 'Intensity too (got ' + JSON.stringify(cell('Intensity')) + ')');
+  ok(cell('Temperature band') === 'mild · 22°C', 'the band keeps its resolved °C (got ' + JSON.stringify(cell('Temperature band')) + ')');
+  ok(cell('Trip') === 'Puerta de Alcalá → Ridge camp',
+    'the trip reads as PLACES, not map coordinates (got ' + JSON.stringify(cell('Trip')) + ')');
+  ok(cell('Route') === '22.3 km · 2.5 h active', 'the route states what the engine was given');
+  ok(cell('Stepped amounts') === '4.4 L', 'the stepped amounts ride along');
+  ok(cell('Adjustment bucket') === 'id:trip-1::c2026-12-05T17:20:53.116Z',
+    'the bucket is the per-trip one (the line a developer is here for)');
+  ok(cell('Trip id') === 'trip-1 · 2026-12-05T17:20:53.116Z', 'the id and its createdAt are stated');
+
+  // A draft with no labels still says something honest (the raw value).
+  const bare = Object.assign({}, draft, { originName: '', destinationName: '' });
+  shown = null;
+  const sandbox2 = Object.assign({}, sandbox, { _draft: () => bare });
+  sandbox2.globalThis = sandbox2;
+  vm.createContext(sandbox2);
+  vm.runInContext(fnSource('_basisPlanSource') + '\n' + fnSource('_openBasisDialog') + '\n_openBasisDialog();', sandbox2);
+  ok(((shown && shown.bodyHtml) || '').indexOf('40.42,-3.69 → 40.98,-3.93') !== -1,
+    'with no labels the raw values still identify the trip');
+}
+
 console.log('\n────────────────────────────────────────');
 console.log('dev-basis tests: ' + passed + ' passed / ' + failures.length + ' failed');
 if (failures.length) process.exitCode = 1;
