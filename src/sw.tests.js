@@ -153,6 +153,9 @@ function loadSw(overrides) {
     Headers,
     TextEncoder,
     caches: cachesApi,
+    // The browser's own offline claim. `onLine: false` is what a phone with no
+    // signal reports, and it is the one case the worker must not wait through.
+    navigator: { onLine: overrides.onLine !== false },
     // The classifier resolves same-origin against the page origin, which in a
     // worker is the client's origin — the sandbox has to provide it.
     location: { origin: ORIGIN },
@@ -543,6 +546,58 @@ function bodyText(res) {
     const res2 = await dispatch(cold, navigateRequest(ORIGIN + '/')).response;
     const html = await bodyText(res2);
     assert.ok(/You&#39;re offline|You're offline/.test(html), 'a cold offline reload gets the offline page');
+  });
+
+  await t('an offline reload boots from the cached shell without waiting for the origin', async () => {
+    unhandled.length = 0;
+    const sw = loadSw({ fetchPlan: { plain: 'hang' }, onLine: false });
+    sw.caches._entries('td-shell-' + sw.sandbox.CACHE_VERSION)
+      .set(ORIGIN + '/', new Response('<html>shell</html>', { headers: { 'Content-Type': 'text/html' } }));
+    const started = Date.now();
+    const res = await dispatch(sw, navigateRequest(ORIGIN + '/')).response;
+    const elapsed = Date.now() - started;
+    assert.strictEqual(await bodyText(res), '<html>shell</html>',
+      'the cached shell boots while the origin never answers');
+    assert.ok(elapsed < 250, 'and it is on the next tick, not after the budget (took ' + elapsed + ' ms)');
+    // The revalidation still happens — offline is a claim, not a promise.
+    await new Promise((r) => setTimeout(r, 30));
+    assert.ok(sw.calls.some((c) => c.url.indexOf(ORIGIN + '/') === 0),
+      'the worker still asks the network behind the answer');
+    await flushUnhandled();
+    assert.deepStrictEqual(unhandled, [], 'the hanging revalidation leaks nothing');
+  });
+
+  await t('an offline asset answers from the cache immediately, not after 8 s', async () => {
+    const url = ORIGIN + '/assets/svg/plugins/briefing.svg';
+    const sw = loadSw({ fetchPlan: { plain: 'hang' }, onLine: false });
+    const cacheName = 'td-static-' + sw.sandbox.CACHE_VERSION;
+    sw.caches._entries(cacheName)
+      .set(url, new Response(SVG_BYTES, { headers: { 'Content-Type': 'image/svg+xml' } }));
+    const started = Date.now();
+    const res = await dispatch(sw, staticAssetRequest(url)).response;
+    const elapsed = Date.now() - started;
+    assert.strictEqual(res.status, 200, 'the cached asset answers');
+    assert.ok(/<svg/.test(await bodyText(res)), '...with its own body');
+    assert.ok(elapsed < 250, 'without the network budget first (took ' + elapsed + ' ms)');
+    await flushUnhandled();
+  });
+
+  await t('a cached shell answers inside the budget when the origin hangs', async () => {
+    const sw = loadSw({ fetchPlan: { plain: 'hang' } });
+    const shellCache = 'td-shell-' + sw.sandbox.CACHE_VERSION;
+    sw.caches._entries(shellCache)
+      .set(ORIGIN + '/', new Response('<html>shell</html>', { headers: { 'Content-Type': 'text/html' } }));
+    const res = await sw.sandbox.networkFirst(navigateRequest(ORIGIN + '/'), shellCache, 20);
+    assert.strictEqual(await bodyText(res), '<html>shell</html>',
+      'the cached document answers while the origin is still booting');
+    // …and an UNCACHED navigation still waits for the network: the budget is a
+    // fallback for a copy we hold, not a way to give up on a first visit.
+    const cold = loadSw({ fetchPlan: { plain: 'slow' } });
+    const res2 = await cold.sandbox.networkFirst(
+      navigateRequest(ORIGIN + '/'), 'td-shell-' + cold.sandbox.CACHE_VERSION, 20);
+    assert.strictEqual(res2.status, 200, 'a first visit still gets the real document');
+    assert.ok(!/<html>shell<\/html>/.test(await bodyText(res2)), '...not a stale stand-in');
+    await flushUnhandled();
   });
 
   console.log('\n4. Source contracts (the fix must not be edited away)');

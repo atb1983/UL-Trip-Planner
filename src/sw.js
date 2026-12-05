@@ -510,10 +510,49 @@ async function cacheFirst(request, cacheName) {
  *  its own budget and lets the late response fill the cache for next time. */
 const STATIC_NETWORK_TIMEOUT_MS = 8000;
 
+/** How long a cached SHELL DOCUMENT waits for the network before the cached copy
+ *  answers instead. The shell document is ~14 MB: it is the slowest thing the
+ *  origin can send, and it is the one request whose failure means "no app".
+ *  Network-first with no budget therefore meant that a hanging origin had no
+ *  offline boot at all — the cached shell was only ever reached when `fetch`
+ *  REJECTED, and a request that hangs neither rejects nor answers. The cached
+ *  shell is strictly better than nothing, so it answers inside this budget and
+ *  the late response still replaces it. */
+const SHELL_NETWORK_TIMEOUT_MS = 3000;
+
+/** True when the browser itself says there is no network right now.
+ *
+ *  `navigator.onLine === false` is the browser's own claim that a request cannot
+ *  succeed, and it is the one case where waiting has no upside: a cached copy is
+ *  the answer, and the revalidation still runs behind it. (`true` proves
+ *  nothing — a captive portal reports online — so it is never a reason to skip
+ *  the network.) */
+function isOfflineNow() {
+  try { return typeof navigator !== 'undefined' && !!navigator && navigator.onLine === false; }
+  catch (_) { return false; }
+}
+
+/** Store a background/late answer without blocking the response in flight. */
+function refreshQuietly(cache, request, pending) {
+  let p = pending;
+  if (!p) { try { p = fetch(request); } catch (_) { return; } }
+  if (!p) return;
+  Promise.resolve(p)
+    .then((late) => { if (late && late.ok) putQuietly(cache, request, late.clone()); })
+    .catch(() => {});
+}
+
 async function staleWhileRevalidate(request, cacheName, budgetMs) {
   const cache = await openCache(cacheName);
   const hit = await matchQuietly(cache, request);
   const budget = typeof budgetMs === 'number' ? budgetMs : STATIC_NETWORK_TIMEOUT_MS;
+  // Offline: the cached copy IS the answer, on the next tick. Waiting the budget
+  // to discover what the browser already said turned an offline reload into an
+  // 8 s stall per asset.
+  if (hit && isOfflineNow()) {
+    refreshQuietly(cache, request);
+    return hit;
+  }
   let timer = null;
   try {
     // `network` keeps running when the budget wins (see below); Promise.race
@@ -542,10 +581,30 @@ async function staleWhileRevalidate(request, cacheName, budgetMs) {
   }
 }
 
-async function networkFirst(request, cacheName) {
+async function networkFirst(request, cacheName, budgetMs) {
   const cache = await openCache(cacheName);
+  const hit = await matchQuietly(cache, request);
+  const budget = typeof budgetMs === 'number' ? budgetMs : SHELL_NETWORK_TIMEOUT_MS;
+  // Offline: boot from the cached document now and revalidate behind it.
+  if (hit && isOfflineNow()) {
+    refreshQuietly(cache, request);
+    return hit;
+  }
+  let timer = null;
   try {
-    const res = await fetch(request);
+    const network = fetch(request);
+    // A cached document still asks the network (a newer shell may be there), but
+    // only for a budget: with no budget a hanging origin answered nothing at all.
+    const res = hit
+      ? await Promise.race([
+        network,
+        new Promise((resolve) => { timer = setTimeout(() => resolve(null), budget); }),
+      ])
+      : await network;
+    if (res === null) {
+      refreshQuietly(cache, request, network);
+      return hit;
+    }
     if (res && res.ok) {
       putQuietly(cache, request, res.clone());
       // A controlled navigation is the second (and for a signed-out install the
@@ -558,7 +617,6 @@ async function networkFirst(request, cacheName) {
     }
     return res;
   } catch (err) {
-    const hit = await matchQuietly(cache, request);
     if (hit) return hit;
     // An app-shell fallback: the boot URL is precached under the scope root, so
     // a navigation to `/index.html`, a deep link or any other path the worker
@@ -577,6 +635,8 @@ async function networkFirst(request, cacheName) {
       '</div></body></html>',
       { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
     );
+  } finally {
+    if (timer !== null) clearTimeout(timer);
   }
 }
 
