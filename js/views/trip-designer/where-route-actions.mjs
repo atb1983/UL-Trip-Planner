@@ -287,8 +287,6 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
         dirsStatus.type = 'button';
         dirsStatus.id = 'td-route-dirs-status';
         dirsStatus.className = 'td-route-action td-route-action--dirs-status is-saved';
-        dirsStatus.setAttribute('aria-disabled', 'true');
-        dirsStatus.disabled = true;
         dirsStatus.setAttribute('role', 'menuitem');
         dirsStatus.innerHTML = '<span class="td-route-action-ico" aria-hidden="true"></span><span id="td-route-dirs-status-label"></span>';
         menuForStatus.appendChild(dirsStatus);
@@ -296,6 +294,15 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
     }
     if (dirsStatus) {
       dirsStatus.hidden = false;
+      dirsStatus.disabled = false;
+      if (typeof dirsStatus.removeAttribute === 'function') dirsStatus.removeAttribute('aria-disabled');
+      if (!dirsStatus._tdWired) {
+        dirsStatus._tdWired = true;
+        dirsStatus.addEventListener('click', function () {
+          if (typeof tdOpenRouteDirections === 'function') tdOpenRouteDirections(canvasEl);
+          else if (typeof globalThis.tdOpenRouteDirections === 'function') globalThis.tdOpenRouteDirections(canvasEl);
+        });
+      }
       var dirsStatusLabel = (typeof dirsStatus.querySelector === 'function')
         ? dirsStatus.querySelector('#td-route-dirs-status-label') : null;
       var dirsStatusIco = (typeof dirsStatus.querySelector === 'function')
@@ -343,7 +350,9 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   (function _tdPlaceRouteActions() {
     var dirsBtn = (typeof canvasEl.querySelector === 'function')
       ? canvasEl.querySelector('#td-route-dirs') : null;
-    if (dirsBtn) dirsBtn.hidden = !showSteps;
+    // dirsStatus is the clickable directions indicator; keep the separate
+    // Directions button hidden to avoid duplication.
+    if (dirsBtn) dirsBtn.hidden = true;
     var viewBtn = (typeof canvasEl.querySelector === 'function')
       ? canvasEl.querySelector('#td-route-view-map') : null;
     var clearBtn = (typeof canvasEl.querySelector === 'function')
