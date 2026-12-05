@@ -1926,3 +1926,17 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .insp-subpanel-body .pref-detail-offline-status { margin-bottom: 8px; }
 .hnp-panel .pref-offline-capability,
 .insp-subpanel-body .pref-offline-capability { font-size: 0.8rem; color: var(--text-tertiary, #94a3b8); }
+
+/* ── THE CALCULATION'S BASIS (developer only) ────────────────────────────────
+   The hero's numbers are the door: tapping the row lists the scenario the
+   engine was given. Scoped to the marker the renderer only writes for a
+   developer, so the affordance cannot appear for anyone else. */
+.hnp .hnp-hero .hnp-hero-stats[data-hnp-dev-basis]{cursor:pointer;border-radius:8px}
+.hnp .hnp-hero .hnp-hero-stats[data-hnp-dev-basis]:focus-visible{outline:2px solid var(--accent,#60a5fa);outline-offset:3px}
+.hnp .hnp-hero .hnp-hero-stats[data-hnp-dev-basis]:hover .hnp-dev-basis-chip{background:var(--accent,#60a5fa);border-color:var(--accent,#60a5fa);color:#0b1220}
+.hnp .hnp-dev-basis-chip{margin-left:6px;padding:1px 6px;border-radius:999px;border:1px solid var(--border,#334155);color:var(--text-tertiary,#94a3b8);font-size:9px;font-weight:800;letter-spacing:.6px;text-transform:uppercase}
+.hnp-dev-basis-list{display:grid;gap:0;margin:0}
+.hnp-dev-basis-row{display:grid;grid-template-columns:minmax(110px,38%) 1fr;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--border,#1e293b)}
+.hnp-dev-basis-row dt{margin:0;color:var(--text-tertiary,#94a3b8);font-size:.74rem;font-weight:700;letter-spacing:.4px;text-transform:uppercase}
+.hnp-dev-basis-row dd{margin:0;color:var(--text-primary,#e2e8f0);font-size:.86rem;overflow-wrap:anywhere}
+.hnp-dev-basis-note{margin:10px 0 0;color:var(--text-tertiary,#94a3b8);font-size:.78rem;line-height:1.45}

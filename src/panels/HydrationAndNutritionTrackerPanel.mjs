@@ -3458,7 +3458,7 @@
         // that already sit under the hero's own title, and the caption restated
         // the sub-line directly above it — three lines to introduce one row.
         // The pills carry their own labels; the sub-line carries the basis.
-        '<div class="hnp-hero-stats">' +
+        _heroStatsOpenTag() +
           _heroStat(_hnpUiIcon('water','💧'), water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
           _heroStat(_hnpUiIcon('flame','🔥'), kcal, _t('panel.hydrationNutrition.needsKcal', 'Total kcal')) +
           _heroStat(_hnpUiIcon('bolt','⚡'), tabs, _t('panel.hydrationNutrition.needsTabs', 'Electrolyte tabs')) +
@@ -3467,6 +3467,7 @@
           // don't read as "extra baggage" on a human-only trip.
           (hasPets && petWater ? _heroStat(_hnpUiIcon('paw','🐕'), petWater, _t('panel.hydrationNutrition.petWater', 'Pet water')) : '') +
           (hasPets && petFood ? _heroStat(_hnpUiIcon('bone','🦴'), petFood, _t('panel.hydrationNutrition.petFood', 'Pet food')) : '') +
+          _devBasisChipHtml() +
         '</div>' +
       '</div>' +
       // The two surfaces this panel shares its subject with: the library it
@@ -4829,6 +4830,132 @@
     var n = Number(grams) || 0;
     if (n <= 0) return '';
     return n >= 1000 ? (n / 1000).toFixed(2) + ' kg' : Math.round(n) + ' g';
+  }
+
+  // ── THE CALCULATION'S BASIS (developer only) ─────────────────────────────
+  //
+  // The hero's four numbers answer "how much", never "from what". Explaining a
+  // figure — or seeing which BUCKET a step was filed under — meant opening the
+  // console, so the numbers themselves are the door (user request 2026-12-05:
+  // "for dev/developer users only … when we tap [the stats] show a dialog with
+  // the conditions of the trip based on which the hydration and nutrition were
+  // calculated"). It reads `tripPlanResult` / `readTripDraftScenario` — the
+  // answers every other surface already asks for — and recomputes NOTHING, so
+  // the dialog cannot disagree with the tiles it explains
+  // (`audit:hydration-plan-readers`).
+  function _isDeveloperUser() {
+    try {
+      if (typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) return true;
+      return !!(window.__userIdentity && window.__userIdentity.isDeveloper === true);
+    } catch (_) { return false; }
+  }
+
+  /** The stats row's opening tag: a DEV-ONLY door on the numbers. */
+  function _heroStatsOpenTag() {
+    if (!_isDeveloperUser()) return '<div class="hnp-hero-stats">';
+    return '<div class="hnp-hero-stats" data-hnp-dev-basis="1" role="button" tabindex="0"' +
+      ' title="' + _esc(_t('panel.hydrationNutrition.devBasisHint',
+        'Developer: the trip conditions these numbers were calculated from')) + '">';
+  }
+
+  /** The row's dev marker — a tap target has to look like one. */
+  function _devBasisChipHtml() {
+    if (!_isDeveloperUser()) return '';
+    return '<span class="hnp-dev-basis-chip" aria-hidden="true">' +
+      _esc(_t('panel.hydrationNutrition.devBasisChip', 'Basis')) + '</span>';
+  }
+
+  /** Which answer the tiles are: the frozen plan, the engine's, or the sandbox. */
+  function _basisPlanSource(calc) {
+    if (!_hasTrip()) return 'sandbox';
+    try {
+      if (calc && typeof calc.frozenTripResult === 'function' && calc.frozenTripResult()) return 'frozen';
+    } catch (_) { /* no frozen plan → the engine's own answer stands */ }
+    return 'engine';
+  }
+
+  /**
+   * The dialog: the scenario the engine priced, the party it priced for, the
+   * route it was given, and (dev gold) the bucket a step was filed under.
+   *
+   * Values are shown as the ENGINE reads them — a bare `moderate` is more useful
+   * to the person debugging than "Moderate effort" — and every string goes
+   * through `_esc` at this output boundary (`textContent` is not available for
+   * the shared modal's `bodyHtml`).
+   */
+  function _openBasisDialog() {
+    var calc = _scenarioBridge();
+    if (!calc) return;
+    var draft = {};
+    try { draft = _draft() || {}; } catch (_) { draft = {}; }
+    var plan = null;
+    try { plan = (typeof calc.tripPlanResult === 'function') ? calc.tripPlanResult() : null; } catch (_) { plan = null; }
+    var scen = (plan && plan.scenario) ? plan.scenario : null;
+    if (!scen) {
+      try { scen = (typeof calc.readTripDraftScenario === 'function') ? calc.readTripDraftScenario() : null; } catch (_) { scen = null; }
+    }
+    var rows = [];
+    var row = function (labelKey, fallback, value) {
+      var v = (value == null) ? '' : String(value).trim();
+      if (!v) return;
+      rows.push('<div class="hnp-dev-basis-row"><dt>' + _esc(_t(labelKey, fallback)) +
+        '</dt><dd>' + _esc(v) + '</dd></div>');
+    };
+    var from = String(draft.origin || '').trim();
+    var to = String(draft.destination || '').trim();
+    if (from || to) row('panel.hydrationNutrition.devBasisTrip', 'Trip', from + (from && to ? ' → ' : '') + to);
+    var days = Number(plan && plan.tripDays) || Number(scen && scen.duration) || 0;
+    var dates = String(draft.startDate || '').trim();
+    if (dates || days) {
+      row('panel.hydrationNutrition.devBasisDates', 'Dates',
+        [dates, days ? days + ' d' : ''].filter(Boolean).join(' · '));
+    }
+    var peopleN = (plan && plan.people && plan.people.length) ? plan.people.length : 0;
+    if (peopleN) row('panel.hydrationNutrition.devBasisParty', 'People', String(peopleN));
+    var petsN = (plan && plan.pets && plan.pets.length) ? plan.pets.length : 0;
+    if (petsN) row('panel.hydrationNutrition.devBasisPets', 'Pets', String(petsN));
+    row('panel.hydrationNutrition.devBasisActivity', 'Activity', (plan && plan.activity) || (scen && scen.activity) || '');
+    row('panel.hydrationNutrition.devBasisIntensity', 'Intensity', (plan && plan.intensity) || (scen && scen.intensity) || '');
+    row('panel.hydrationNutrition.devBasisTemp', 'Temperature band', (plan && plan.temperature) || (scen && scen.temperature) || '');
+    var routeBits = [];
+    if (plan && Number(plan.distanceKm) > 0) routeBits.push(Number(plan.distanceKm) + ' km');
+    if (plan && Number(plan.altitudeM) > 0) routeBits.push(Number(plan.altitudeM) + ' m ↑' + (Number(plan.altitudeMultiplier) > 1 ? ' ×' + plan.altitudeMultiplier : ''));
+    if (plan && Number(plan.activeHours) > 0) routeBits.push(Number(plan.activeHours) + ' h active');
+    row('panel.hydrationNutrition.devBasisRoute', 'Route', routeBits.join(' · '));
+    row('panel.hydrationNutrition.devBasisCalories', 'Calories priced from', (plan && plan.caloriesSource) || '');
+    if (plan && Number(plan.waterFloorPerDayL) > 0 || (plan && plan.waterFloorMult)) {
+      row('panel.hydrationNutrition.devBasisWaterFloor', 'Water floor',
+        Number(plan.waterFloorPerDayL || 0).toFixed(2) + ' L/day ×' + (plan.waterFloorMult || 1) +
+        (plan.waterFloorApplied ? ' (applied)' : ' (not applied)'));
+    }
+    var adjust = {};
+    try { adjust = (typeof calc.readPlanAdjust === 'function') ? (calc.readPlanAdjust() || {}) : {}; } catch (_) { adjust = {}; }
+    var steps = [];
+    if (adjust.water != null) steps.push(adjust.water + ' L');
+    if (adjust.tabs != null) steps.push(adjust.tabs + ' tabs');
+    if (adjust.petWater != null) steps.push(adjust.petWater + ' L pet');
+    if (adjust.petFood != null) steps.push(adjust.petFood + ' kg pet');
+    row('panel.hydrationNutrition.devBasisSteps', 'Stepped amounts', steps.join(' · '));
+    var src = _basisPlanSource(calc);
+    row('panel.hydrationNutrition.devBasisPlan', 'Plan source',
+      src === 'frozen' ? 'frozen at deploy' : (src === 'sandbox' ? 'sandbox (dashboard)' : 'engine · trip draft'));
+    row('panel.hydrationNutrition.devBasisBucket', 'Adjustment bucket', _adjustBucket());
+    row('panel.hydrationNutrition.devBasisTripId', 'Trip id',
+      [String(draft.tripId || '').trim(), String(draft.createdAt || '').trim()].filter(Boolean).join(' · '));
+    var note = _esc(_t('panel.hydrationNutrition.devBasisNote',
+      'Developer view. These are the inputs the hydration and nutrition engine was given — nothing here is editable.'));
+    var bodyHtml = (rows.length
+      ? '<dl class="hnp-dev-basis-list">' + rows.join('') + '</dl>'
+      : '<p class="hnp-dev-basis-note">' + _esc(_t('panel.hydrationNutrition.devBasisNothing', 'No scenario to explain yet.')) + '</p>') +
+      '<p class="hnp-dev-basis-note">' + note + '</p>';
+    try {
+      window.globalShowSharedModal({
+        id: 'hnp-dev-basis',
+        icon: '🔧',
+        title: _t('panel.hydrationNutrition.devBasisTitle', 'Calculation basis'),
+        bodyHtml: bodyHtml,
+      });
+    } catch (_) { /* the shared modal is unavailable — the numbers stand alone */ }
   }
 
   function _heroStat(icon, value, label) {
@@ -11258,6 +11385,14 @@ function _packOpenHtml() {
       if (!target || typeof target.closest !== 'function') return;
       var tripKey = _tripKey();
 
+      // THE NUMBERS EXPLAIN THEMSELVES (developer only). The row only carries
+      // the marker when the account is a developer, so this branch cannot be
+      // reached by anyone else — it opens prose, never a write.
+      if (target.closest('[data-hnp-dev-basis]')) {
+        _openBasisDialog();
+        return;
+      }
+
       // THE MEAL PLAN CARD'S FOLD CONTROL. The state is a preference, so it is
       // written on the press and read again at render time; the class is toggled
       // in place (no repaint) so the card keeps its scroll position and any
@@ -12771,6 +12906,13 @@ function _packOpenHtml() {
       if (event && event.key === 'Escape' && target.closest('[data-hnp-pill], .sim-popover-picker')) {
         _closeSimPickers(slotEl);
         return;
+      }
+      // The dev door is a `role="button"` div, so Enter and Space are its
+      // activation — the keyboard contract native buttons get for free.
+      if (event && (event.key === 'Enter' || event.key === ' ' || event.key === 'Spacebar')
+          && target.closest('[data-hnp-dev-basis]')) {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        _openBasisDialog();
       }
     };
     slotEl.addEventListener('click', onClick);
