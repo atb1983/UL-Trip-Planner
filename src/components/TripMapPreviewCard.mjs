@@ -907,9 +907,44 @@
   }
 
   /**
+   * Whether this route actually has DIRECTIONS (turn-by-turn steps).
+   *
+   * A route object is not the same thing as a calculated route: a manual chain,
+   * a restored record and a library entry saved without routing all carry
+   * `waypoints` and nothing to walk through. `RouteUiHelpers.routeSteps` is the
+   * same reader the designer's step count uses, so the two cannot disagree;
+   * the bare `steps`/`legs` fallback keeps a sandbox (or a route shaped by an
+   * older writer) answerable.
+   */
+  function routeHasDirections(route) {
+    if (!route) return false;
+    // The route's own steps are the direct answer…
+    if (Array.isArray(route.steps) && route.steps.length > 0) return true;
+    if (Array.isArray(route.legs)) {
+      for (var i = 0; i < route.legs.length; i++) {
+        var leg = route.legs[i];
+        if (leg && Array.isArray(leg.steps) && leg.steps.length > 0) return true;
+      }
+    }
+    // …and the shared reader is the one the designer's step count uses, so a
+    // route whose steps live anywhere else still answers.
+    try {
+      var helpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+      if (helpers && typeof helpers.routeSteps === 'function') {
+        return (helpers.routeSteps(route) || []).length > 0;
+      }
+    } catch (_) { /* no reader → the shape above already answered */ }
+    return false;
+  }
+
+  /**
    * The ONE owner of the route-action visibility rule. Calculate needs a
-   * drawable chain (two LOCATED points) and no route applied yet — a loaded
-   * route needs no calculation. Save needs a route worth saving: inline (not
+   * drawable chain (two LOCATED points) and no route that ALREADY has
+   * directions — a calculated route needs no calculation, but a route object
+   * with nothing to view does (reported 2026-12-05: "we are missing the
+   * calculate direction cta": a saved manual chain hid the only action that
+   * could turn it into directions, because the rule read "a route exists"
+   * instead of "the route was calculated"). Save needs a route worth saving: inline (not
    * in the library yet, `!route.id`) AND actually describing a PATH — two
    * located waypoints. A single-start trip's route is its one start point
    * alone, and offering to copy that into Routes (or to calculate it) is
@@ -948,7 +983,7 @@
       }
     }
     return {
-      canCalculate: !!o.calcReady && located >= 2 && !route,
+      canCalculate: !!o.calcReady && located >= 2 && !routeHasDirections(route),
       canSave: !!o.saveReady && !!route && !route.id && routeLocated >= 2
     };
   }
