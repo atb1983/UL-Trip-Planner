@@ -7111,6 +7111,17 @@
   /** This surface's stepped-amount bucket: the trip's, or the sandbox's. */
   function _adjustBucket() {
     if (!_hasTrip()) return _SANDBOX_ADJUST_KEY;
+    // ONE OWNER for the bucket (the engine's `planAdjustKey`), which scopes it to
+    // the CREATED trip — the stepper, the mount and every plan reader that asks
+    // `readPlanAdjust` then name the same per-trip bucket, and a previous trip's
+    // stepped amounts cannot be read as this one's.
+    try {
+      var hsc = (typeof window !== 'undefined') ? window.HydrationScenarioCalculator : null;
+      if (hsc && typeof hsc.planAdjustKey === 'function') {
+        var k = hsc.planAdjustKey(_draft());
+        if (k) return String(k);
+      }
+    } catch (_) { /* fall through to the panel's own rule */ }
     try { return _tripKey(); } catch (_) { return ''; }
   }
 

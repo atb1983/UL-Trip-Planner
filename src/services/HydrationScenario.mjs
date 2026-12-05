@@ -2391,19 +2391,66 @@ function _adjustDraft(draft) {
   } catch (_) { return {}; }
 }
 
-/** The trip bucket the stepped amounts are stored under ('' when unresolvable). */
+/**
+ * The creation time that distinguishes one created trip from another, or ''.
+ *
+ * Read through the create-trip gate when it is published (one identity rule for
+ * every plugin, `src/stores/tripGate.mjs`), with the same rule inline for a
+ * sandbox that has no gate. `startDate` is deliberately not the identity: it
+ * moves when a trip is rescheduled, and `savedAt` moves on every write.
+ */
+function _tripCreationTime(draft) {
+  var d = (draft && typeof draft === 'object') ? draft : {};
+  try {
+    var G = (typeof window !== 'undefined') ? window.TripGate : null;
+    if (G && typeof G.tripStampOf === 'function' && typeof G.creationTimeOf === 'function') {
+      var viaGate = G.creationTimeOf(G.tripStampOf(d));
+      if (viaGate) return String(viaGate);
+    }
+  } catch (_) { /* the gate threw → the field itself decides */ }
+  var raw = String(d.createdAt || '');
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(raw) ? raw : '';
+}
+
+/**
+ * The bucket the stepped amounts are stored under ('' when unresolvable).
+ *
+ * A STEPPED AMOUNT BELONGS TO ONE TRIP, and the bucket rule alone cannot say
+ * which one: `fp:origin|destination|startDate` is the same string for the next
+ * trip down the same route on the same day, and `id:<tripId>` is reused by a
+ * duplicated trip. So a CREATED trip's bucket carries its creation time
+ * (`…::c2026-08-01T10:00:00.000Z`): two trips can no longer share the Water
+ * Carry one of them stepped.
+ *
+ * Only a created trip is scoped — the simulator's buckets (`sim:current`,
+ * `sandbox:current`) and a draft the user has not created keep the bare key
+ * they have always used, because neither is a trip and neither has an identity
+ * to scope by.
+ *
+ * A stepped amount written before this existed lives under the bare key and is
+ * no longer read: the trip it belonged to is not addressable any more, and the
+ * alternative (falling back to the bare bucket) is exactly the leak this ends.
+ * The figure a trip starts from is the plan's own, which is also what the next
+ * trip should start from.
+ */
 function planAdjustKey(draft) {
   try {
     var M = (typeof window !== 'undefined') ? window.MealLibrary : null;
     var d = _adjustDraft(draft);
+    var base = '';
     if (M && typeof M.surfaceTripKey === 'function') {
-      var k = M.surfaceTripKey(d);
-      if (k) return String(k);
+      base = String(M.surfaceTripKey(d) || '');
     }
-    if (M && typeof M.mealTripKey === 'function') {
-      var k2 = M.mealTripKey(d);
-      if (k2) return String(k2);
+    if (!base && M && typeof M.mealTripKey === 'function') {
+      base = String(M.mealTripKey(d) || '');
     }
+    if (!base) return '';
+    var isTrip = false;
+    try { isTrip = !!(M && typeof M.hasSurfaceTrip === 'function' && M.hasSurfaceTrip(d)); }
+    catch (_) { isTrip = false; }
+    if (!isTrip) return base;
+    var created = _tripCreationTime(d);
+    return created ? (base + '::c' + created) : base;
   } catch (_) { /* no store seam — no stepped amounts */ }
   return '';
 }

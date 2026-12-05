@@ -1,15 +1,18 @@
 {
   "version": 1,
-  "updated": "2026-11-22T15:19:22.539Z",
+  "updated": "2026-12-05T16:40:20.123Z",
   "owner": "src/services/HydrationScenario.mjs",
   "ownerSymbol": "tripPlanResult",
   "note": "Known guarded fallbacks around the trip-plan boundary. A surface that recomputes `calculate(tripDraftScenario(…))` must also ask `tripPlanResult`; the count here is the one it holds. Regenerate with `node scripts/audit-hydration-plan-readers.mjs --update` after a deliberate change. The hard rule fails any production file that recomputes and never mentions tripPlanResult — that is not a fallback, it is a reader that never asked.",
   "files": {
+    "src/panels/HydrationAndNutritionTrackerPanel.mjs": 0,
     "src/services/MealPlanBrief.mjs": 1,
     "src/views/ActiveTripView.mjs": 2,
-    "src/views/widgets/HydrationTrackerWidget.mjs": 2,
+    "src/views/widgets/GearPackWidget.mjs": 1,
+    "src/views/widgets/HydrationTrackerFullWidget.mjs": 0,
+    "src/views/widgets/HydrationTrackerWidget.mjs": 1,
     "src/views/widgets/JournalFullWidget.mjs": 1,
-    "src/views/widgets/NearbyTrailsWidget.mjs": 4,
+    "src/views/widgets/NearbyTrailsWidget.mjs": 5,
     "src/views/widgets/SummaryFullWidget.mjs": 1,
     "src/views/widgets/TripDialerWidget.mjs": 1,
     "src/views/widgets/trip-dialer-facts.mjs": 1

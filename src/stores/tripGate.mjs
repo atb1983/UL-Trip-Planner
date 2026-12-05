@@ -200,11 +200,139 @@ export function foreignToCurrent(stamp, store) {
   return isForeignStamp(stamp, currentTripStamp(store));
 }
 
+// ── The fresh-trip reset registry ────────────────────────────────────────
+//
+// CREATE TRIP used to walk a hand-written list of keys inside the designer's
+// submit handler: it knew the gear pack's checklist, the camp routine's ticks,
+// the consumption document, the stepped plan amounts and the Active Trip's own
+// key set. A plugin added later had to remember that block, and the block had
+// to remember a key it did not own. Now the LIST is here, next to the identity
+// rule that makes the reset meaningful, and each entry asks the plugin's OWN
+// bridge at run time — so no key literal leaves its owner and no load order can
+// leave a plugin out (a bridge resolves when the press happens, not when the
+// module evaluated).
+//
+// An owner that has not published (a partial boot, a widget suite with no
+// widget) answers `null` for that id: the caller sees it in `missing` and may
+// run its own documented fallback. That is not a failure — it is the same
+// degradation every bridge in this file already has.
+var CREATE_RESET_IDS = ['gear.pack', 'hnp.planAdjust', 'hnp.consumption', 'camp.checklist', 'at.keys'];
+var _createResets = Object.create(null);
+
+/**
+ * A plugin's own fresh-trip reset.
+ *
+ * Optional: the built-ins below already resolve every owner this app has. This
+ * exists for a plugin whose reset is not reachable through a window bridge
+ * (an ESM store that imports this module directly).
+ *
+ * @param {string} id one of `createResetIds()`
+ * @param {Function} fn
+ * @returns {Function} unregister
+ */
+export function registerCreateReset(id, fn) {
+  var key = String(id || '');
+  if (!key || typeof fn !== 'function') return function () {};
+  _createResets[key] = fn;
+  return function () { if (_createResets[key] === fn) delete _createResets[key]; };
+}
+
+/** The ids a fresh trip resets, in the order they run. */
+export function createResetIds() { return CREATE_RESET_IDS.slice(); }
+
+function _ls() {
+  try { return (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null; }
+  catch (_) { return null; }
+}
+
+/**
+ * The built-in reset for an id, resolved NOW: the plugin's published bridge, or
+ * null when it is not published. The harness-pinned raw removals stay in the
+ * caller (the designer's submit handler) precisely because those suites load no
+ * plugin at all.
+ */
+function _builtinCreateReset(id) {
+  var w = (typeof window !== 'undefined') ? window : null;
+  if (id === 'gear.pack') {
+    var B = w && w.gearPackChecklistProgress;
+    if (!B) return null;
+    return function () {
+      // Both halves of the pack: the checklist/used/ghost rows AND the trip-scoped
+      // decisions beside them (frozen recommendation, excluded rows, picks,
+      // worn split, undo snapshot).
+      if (typeof B.resetTripPack === 'function') B.resetTripPack();
+      if (typeof B.clearTripScoped === 'function') B.clearTripScoped();
+    };
+  }
+  if (id === 'hnp.planAdjust') {
+    var H = w && w.HydrationScenarioCalculator;
+    if (!H || typeof H.resetPlanAdjust !== 'function') return null;
+    return function () { H.resetPlanAdjust(); };
+  }
+  if (id === 'hnp.consumption') {
+    var S = w && w.hnpConsumptionStore;
+    if (!S || typeof S.resetConsumption !== 'function') return null;
+    return function () { S.resetConsumption(); };
+  }
+  if (id === 'camp.checklist') {
+    // No bridge owns this one yet: the camp routine's ticks are a single key,
+    // and a new trip starts with the routine unticked (js/camp-checklist.mjs).
+    return function () {
+      var ls = _ls();
+      if (ls) ls.removeItem('td_camp_checklist');
+    };
+  }
+  if (id === 'at.keys') {
+    // The Active Trip publishes the canonical list; this removes it, never a
+    // copy of the literals (a key added to the teardown is cleared here too).
+    var list = (w && Array.isArray(w.AT_ACTIVE_TRIP_KEYS)) ? w.AT_ACTIVE_TRIP_KEYS : null;
+    if (!list) return null;
+    return function () {
+      var ls = _ls();
+      if (!ls) return;
+      for (var i = 0; i < list.length; i++) {
+        try { ls.removeItem(list[i]); } catch (_) { /* one key, not the reset */ }
+      }
+    };
+  }
+  return null;
+}
+
+/**
+ * Run every fresh-trip reset.
+ *
+ * @returns {{ran:string[], missing:string[], failed:string[]}} `missing` = the
+ *          plugin published no bridge (the caller's fallback owns it),
+ *          `failed` = it threw. Never throws: a create must not fail because a
+ *          reset did.
+ */
+export function runCreateResets() {
+  var ran = [];
+  var missing = [];
+  var failed = [];
+  for (var i = 0; i < CREATE_RESET_IDS.length; i++) {
+    var id = CREATE_RESET_IDS[i];
+    var fn = _createResets[id];
+    if (typeof fn !== 'function') fn = _builtinCreateReset(id);
+    if (typeof fn !== 'function') { missing.push(id); continue; }
+    try {
+      fn();
+      ran.push(id);
+    } catch (_) {
+      failed.push(id);
+    }
+  }
+  return { ran: ran, missing: missing, failed: failed };
+}
+
 var TripGate = {
   DRAFT_KEY: DRAFT_KEY,
   markerSeamAvailable: markerSeamAvailable,
   createdVerdict: createdVerdict,
   isCreatedDraft: isCreatedDraft,
+  createResetIds: createResetIds,
+  registerCreateReset: registerCreateReset,
+  runCreateResets: runCreateResets,
   hasTrip: hasTrip,
   tripStampOf: tripStampOf,
   creationTimeOf: creationTimeOf,
