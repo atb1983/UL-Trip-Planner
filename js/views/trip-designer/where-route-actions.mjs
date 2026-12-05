@@ -240,11 +240,9 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
     }
   }
   // A CALCULATED route cannot be calculated again, but its steps still need a
-  // way in. The same CTA becomes "View steps" and opens the step sheet the
-  // Directions chip opens (user request 2026-11-19: "once the route is
-  // calculated, the CTA goes but there is no indication of how to see the step
-  // by step"). One button, two jobs, so the row keeps its shape and the route
-  // lifecycle stays in one place.
+  // way in. When directions exist we show: a saved-like "Directions calculated"
+  // indicator (with step count) + the Directions button to open the step sheet.
+  // When not calculated, show the Calculate directions CTA.
   var appliedRoute = canvasEl._tdRoute || null;
   var stepCount = 0;
   try {
@@ -261,28 +259,68 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   var appliedCard = (typeof canvasEl.querySelector === 'function')
     ? canvasEl.querySelector('#td-route-applied') : null;
   var cardShown = !!(appliedCard && appliedCard.hidden === false);
-  var showSteps = !decision.canCalculate && stepCount > 0 && !cardShown;
+  var hasDirections = stepCount > 0;
+  var showCalc = !!decision.canCalculate;
+  var showSteps = !showCalc && hasDirections && !cardShown;
+
+  // Saved-like directions status indicator (menu item).
+  var menuForStatus = (typeof canvasEl.querySelector === 'function')
+    ? canvasEl.querySelector('#td-route-more-menu') : null;
+  if (!menuForStatus && typeof document !== 'undefined' && typeof document.getElementById === 'function') {
+    menuForStatus = document.getElementById('td-route-more-menu');
+  }
+  var dirsStatus = menuForStatus && typeof menuForStatus.querySelector === 'function'
+    ? menuForStatus.querySelector('#td-route-dirs-status')
+    : ((typeof canvasEl.querySelector === 'function') ? canvasEl.querySelector('#td-route-dirs-status') : null);
+  if (showSteps) {
+    if (!dirsStatus && menuForStatus && typeof document !== 'undefined' && typeof document.createElement === 'function') {
+      try {
+        dirsStatus = document.createElement('button');
+        dirsStatus.type = 'button';
+        dirsStatus.id = 'td-route-dirs-status';
+        dirsStatus.className = 'td-route-action td-route-action--dirs-status is-saved';
+        dirsStatus.setAttribute('aria-disabled', 'true');
+        dirsStatus.disabled = true;
+        dirsStatus.setAttribute('role', 'menuitem');
+        dirsStatus.innerHTML = '<span class="td-route-action-ico" aria-hidden="true"></span><span id="td-route-dirs-status-label"></span>';
+        menuForStatus.appendChild(dirsStatus);
+      } catch (_) { dirsStatus = null; }
+    }
+    if (dirsStatus) {
+      dirsStatus.hidden = false;
+      var dirsStatusLabel = (typeof dirsStatus.querySelector === 'function')
+        ? dirsStatus.querySelector('#td-route-dirs-status-label') : null;
+      var dirsStatusIco = (typeof dirsStatus.querySelector === 'function')
+        ? dirsStatus.querySelector('.td-route-action-ico') : null;
+      var icoSet2 = (typeof window !== 'undefined' && window.UL_ICONS) || {};
+      if (dirsStatusIco && icoSet2.svgCheck) dirsStatusIco.innerHTML = icoSet2.svgCheck;
+      var stepsTxt = (stepCount === 1)
+        ? ((typeof tdI18nFmt === 'function') ? tdI18nFmt('designer.route.stepsCountOne', '1 step', { n: 1 }) : '1 step')
+        : ((typeof tdI18nFmt === 'function') ? tdI18nFmt('designer.route.stepsCountMany', '{n} steps', { n: stepCount }) : (stepCount + ' steps'));
+      var statusTxt = ((typeof tdI18nText === 'function') ? tdI18nText('designer.route.directionsReady', 'Directions calculated') : 'Directions calculated') + ' · ' + stepsTxt;
+      if (dirsStatusLabel) {
+        dirsStatusLabel.textContent = statusTxt;
+        dirsStatusLabel.removeAttribute('data-i18n');
+      }
+    }
+  } else if (dirsStatus) {
+    dirsStatus.hidden = true;
+  }
+
   if (calcBtn) {
     if (typeof calcBtn.setAttribute === 'function') {
-      calcBtn.setAttribute('data-mode', showSteps ? 'steps' : 'calc');
+      calcBtn.setAttribute('data-mode', 'calc');
     }
     var calcLabel = (typeof calcBtn.querySelector === 'function')
       ? calcBtn.querySelector('#td-route-calc-label') : null;
     if (calcLabel) {
-      // This button asks for the ROUTING that produces the step list, so it
-      // names its product rather than the mechanic (user request 2026-11-19:
-      // "should say calculate directions or something similar"). The map card's
-      // own button keeps "Calculate route": there it is drawing a line, here it
-      // is producing what Directions opens.
-      var labelKey = showSteps ? 'designer.where.viewSteps' : 'designer.where.calculateDirections';
-      var labelText = showSteps ? 'View steps' : 'Calculate directions';
-      // The key moves WITH the text so the i18n walker and this write can never
-      // disagree about which sentence the control is showing.
+      var labelKey = 'designer.where.calculateDirections';
+      var labelText = 'Calculate directions';
       if (typeof calcLabel.setAttribute === 'function') calcLabel.setAttribute('data-i18n', labelKey);
       calcLabel.textContent = (typeof tdI18nText === 'function')
         ? tdI18nText(labelKey, labelText) : labelText;
     }
-    calcBtn.hidden = !(decision.canCalculate || showSteps);
+    calcBtn.hidden = !showCalc;
   }
   // ONE VISIBLE ACTION + ⋯ (user request 2026-11-27: "make the ui ux like the
   // mockup", see proposal/route-bar-mockup.html). The bar names ONE next step —
@@ -294,6 +332,7 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   (function _tdPlaceRouteActions() {
     var dirsBtn = (typeof canvasEl.querySelector === 'function')
       ? canvasEl.querySelector('#td-route-dirs') : null;
+    if (dirsBtn) dirsBtn.hidden = !showSteps;
     var viewBtn = (typeof canvasEl.querySelector === 'function')
       ? canvasEl.querySelector('#td-route-view-map') : null;
     var clearBtn = (typeof canvasEl.querySelector === 'function')
@@ -305,7 +344,7 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
     var moreBtn = (typeof canvasEl.querySelector === 'function')
       ? canvasEl.querySelector('#td-route-more-btn') : null;
     var slot = box || null;
-    var candidates = [calcBtn, saveBtn, dirsBtn, viewBtn];
+    var candidates = [calcBtn, saveBtn, viewBtn];
     var primary = null;
     for (var pi = 0; pi < candidates.length; pi++) {
       var cand = candidates[pi];
@@ -341,7 +380,7 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
     // came for. This used to be APPEND order: the list read whatever order the
     // buttons happened to have been re-parented in, which put ✕ between
     // Directions and Save.
-    var MENU_ORDER = [calcBtn, dirsBtn, viewBtn, saveBtn, cacheWrap];
+    var MENU_ORDER = [calcBtn, dirsStatus, dirsBtn, viewBtn, saveBtn, cacheWrap];
     var menuList = [];
     for (var pj = 0; pj < MENU_ORDER.length; pj++) {
       var el = MENU_ORDER[pj];
@@ -804,9 +843,10 @@ globalThis.tdInitRouteMoreMenu = function tdInitRouteMoreMenu(canvasEl) {
     if (isOpen()) closeMenu(true); else openMenu();
   });
 
-  // A press on an item is the action; the menu closes AFTER it so the click
-  // still reaches the button's own handler.
-  menu.addEventListener('click', function () { closeMenu(false); });
+  // A press on an item is the action; the menu closes so the popover dismisses
+  // even when an item handler stops propagation (e.g. Clear route). Capture
+  // ensures this runs before the button's own bubble handler is blocked.
+  menu.addEventListener('click', function () { closeMenu(false); }, true);
 
   btn.addEventListener('keydown', function (ev) {
     if (!ev) return;
