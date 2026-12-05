@@ -12184,7 +12184,14 @@ function atTimelineSummaryRows(draft, cs, sources) {
   for (var i = 0; i < built.length; i++) {
     var label = atTimelineRowLabel(built[i]);
     if (!label) continue;
-    out.push({ at: built[i].at, kind: built[i].kind, cat: built[i].cat, label: label });
+    // …AND THE ICON THE LOG DRAWS. The printed report listed the rows as bare
+    // text, so a PDF of the timeline lost every stroke glyph the screen uses to
+    // tell a sun row from an intake row (user report 2026-12-05: "Export PDF
+    // timeline is missing the stroke svgs"). The icon travels as the CATEGORY's
+    // own markup — the same table the renderer reads — so print and screen
+    // cannot pick different glyphs.
+    var ico = AT_TIMELINE_CAT_ICON[built[i].cat] || AT_TIMELINE_CAT_ICON.plan || '';
+    out.push({ at: built[i].at, kind: built[i].kind, cat: built[i].cat, label: label, icon: ico });
   }
   return out;
 }

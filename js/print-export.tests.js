@@ -49,6 +49,17 @@ function loadPrintExport(overrides) {
      care PAGE stands that bridge up with a stub plan; the rules themselves are
      covered by `js/gear-care.tests.js`. */
   if (overrides.gearCare) win.GearCare = overrides.gearCare;
+  /* The trip log's own builder (`window.atTimelineSummaryRows`, attached by the
+     Active Trip) — the Pitch page's night list and the printed glyphs both come
+     through it, so a test stands it up instead of inventing rows here. */
+  if (overrides.atTimelineSummaryRows) win.atTimelineSummaryRows = overrides.atTimelineSummaryRows;
+  if (overrides.pluginEnabled) win.atIsPluginEnabled = overrides.pluginEnabled;
+  /* The elevation extractor (`js/elevation-profile.mjs`), the shared step-list
+     renderer (`js/route-ui-helpers.mjs`) and the two sky modules: the route and
+     sky pages read them exactly as the widgets do. */
+  if (overrides.elevationProfile) win.ElevationProfile = overrides.elevationProfile;
+  if (overrides.lunarUtils) win.LunarUtils = overrides.lunarUtils;
+  if (overrides.tripTimeAdvisor) win.TripTimeAdvisor = overrides.tripTimeAdvisor;
   vm.createContext(sb);
   vm.runInContext(src, sb);
   return win.PrintExport;
@@ -1148,6 +1159,186 @@ group('buildReportHtml: the planned forecast travels with the report', (t) => {
   assert(t, composedHtml.indexOf('Daily forecast') !== -1,
     'and composes the weather plugin\u2019s page into the trip document');
   assert(t, composedHtml.indexOf('-4°C') !== -1, 'with that page\u2019s own content, not a second builder');
+});
+
+// ── 2026-12-05: the timeline's stroke glyphs, the Pitch page, camp checklists ─
+// User report: "Export PDF timeline is missing the stroke svgs, and Pitch plugin
+// doesn't seem to export anything. we need to even export the camp checklists."
+group('buildReportHtml: timeline rows print the category\u2019s stroke glyph', (t) => {
+  const svg = '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 15a4 4 0 0 0-.5-8"></path></svg>';
+  const mission = Object.assign({}, liveMission, {
+    timeline: [
+      { at: Date.parse('2026-08-10T07:30:00Z'), label: 'Trip started', icon: svg },
+      { at: Date.parse('2026-08-10T19:00:00Z'), label: 'No glyph row' }
+    ]
+  });
+  const html = PE.buildReportHtml(mission);
+  assert(t, /class="tl-ico"/.test(html), 'each log row has an icon cell');
+  assert(t, html.indexOf('M17 15a4 4 0 0 0-.5-8') > -1, 'the row\u2019s own stroke svg prints');
+  assert(t, html.indexOf('class="tl-ico"></td>') > -1,
+    'a row without a glyph prints an EMPTY cell (no placeholder icon is invented)');
+  // The cell only ever accepts our own <svg> markup; a hand-built payload cannot
+  // smuggle an element through it.
+  const evil = Object.assign({}, liveMission, {
+    timeline: [{ at: Date.parse('2026-08-10T07:30:00Z'), label: 'Row', icon: '<img src=x onerror="alert(1)">' }]
+  });
+  const evilHtml = PE.buildReportHtml(evil);
+  assert(t, evilHtml.indexOf('onerror') === -1, 'a non-svg \u201cicon\u201d is refused at the output boundary');
+});
+
+group('openTripPackPdf: the Pitch page prints the trip\u2019s own nights', (t) => {
+  // The page used to need a stored snapshot; a trip whose Pitch plugin advised
+  // through the log exported nothing at all.
+  const log = { atTimelineSummaryRows: () => ([
+    { at: Date.parse('2026-08-10T19:40:00Z'), kind: 'pitchCamp', cat: 'pitch', label: 'Pitch \u00b7 Camp night 1' },
+    { at: Date.parse('2026-08-11T07:10:00Z'), kind: 'pitchBreak', cat: 'pitch', label: 'Leave camp' }
+  ]) };
+  let written = '';
+  const { open, fakeWin } = makeOpenStub();
+  fakeWin.document.write = (s) => { written = s; };
+  const PEW = loadPrintExport({ units: UnitsMetric, open, atTimelineSummaryRows: log.atTimelineSummaryRows, pluginEnabled: () => true });
+  PEW.openTripPackPdf(liveMission, {});
+  assert(t, written.indexOf('Campsite Pitch Guide') > -1, 'the pitch page is composed without a snapshot');
+  assert(t, written.indexOf('Night 1') > -1, 'it states the log\u2019s own night');
+  assert(t, written.indexOf('pitch ') > -1 && written.indexOf('leave ') > -1,
+    'with the camp and leave clocks the plugin advised');
+
+  // Plugin off → no page, even with rows on the log.
+  let offWritten = '';
+  const { open: openOff, fakeWin: fwOff } = makeOpenStub();
+  fwOff.document.write = (s) => { offWritten = s; };
+  const PEOff = loadPrintExport({ units: UnitsMetric, open: openOff, atTimelineSummaryRows: log.atTimelineSummaryRows, pluginEnabled: () => false });
+  PEOff.openTripPackPdf(liveMission, {});
+  assert(t, offWritten.indexOf('Campsite Pitch Guide') === -1, 'the plugin\u2019s own gate still decides');
+
+  // No rows and no snapshot → still no page.
+  let emptyWritten = '';
+  const { open: openE, fakeWin: fwE } = makeOpenStub();
+  fwE.document.write = (s) => { emptyWritten = s; };
+  loadPrintExport({ units: UnitsMetric, open: openE, atTimelineSummaryRows: () => [], pluginEnabled: () => true })
+    .openTripPackPdf(liveMission, {});
+  assert(t, emptyWritten.indexOf('Campsite Pitch Guide') === -1, 'nothing to state \u2192 no page');
+});
+
+group('openTripPackPdf: the camp checklists page', (t) => {
+  const campChecklists = [
+    { title: 'Camp setup', days: [
+      { day: 1, label: 'Day 1', done: 1, total: 2, rows: [
+        { label: 'Pitch the tent', ticked: true },
+        { label: 'Cook <dinner>', ticked: false }
+      ] }
+    ] }
+  ];
+  let written = '';
+  const { open, fakeWin } = makeOpenStub();
+  fakeWin.document.write = (s) => { written = s; };
+  loadPrintExport({ units: UnitsMetric, open }).openTripPackPdf(liveMission, { campChecklists });
+  assert(t, written.indexOf('Camp checklists') > -1, 'the section prints');
+  assert(t, written.indexOf('Camp setup') > -1, 'with the mode\u2019s own title');
+  assert(t, written.indexOf('1 of 2 done') > -1, 'and its progress');
+  assert(t, written.indexOf('Pitch the tent') > -1 && written.indexOf('Cook &lt;dinner&gt;') > -1,
+    'every step prints, with a user-typed name escaped');
+  assert(t, written.indexOf('\u2713 Pitch the tent') > -1 && written.indexOf('\u25CB Cook') > -1,
+    'ticked and unticked steps are distinguishable in print (not colour alone)');
+  assert(t, written.indexOf('to do') > -1, 'an open step says so');
+
+  let noneWritten = '';
+  const { open: open2, fakeWin: fw2 } = makeOpenStub();
+  fw2.document.write = (s) => { noneWritten = s; };
+  loadPrintExport({ units: UnitsMetric, open: open2 }).openTripPackPdf(liveMission, { campChecklists: [] });
+  assert(t, noneWritten.indexOf('Camp checklists') === -1, 'no checklists \u2192 no page');
+});
+
+// ── 2026-12-05: route, elevation, directions, weather hours, sky, notes ─────
+// User request: "Also export trip PDF should include the trip route, map.
+// step by step directions, waypoints, anything related to the trip route. the
+// map plugin should be able to generate it. also the elevation profile. export
+// the weather timeline, weather forecast, lunar phase and skyline widgets ...
+// and my notes."
+group('route page: elevation profile and step-by-step directions', (t) => {
+  const elevationProfile = {
+    extractPoints: () => ([{ dist: 0, elev: 1200 }, { dist: 1, elev: 1500 }, { dist: 2, elev: 1300 }]),
+    computeAscentDescent: () => ({ ascent: 300, descent: 200 })
+  };
+  const steps = '<ol class="rsh-step-list"><li class="rsh-step-row"><span class="rsh-step-num">1</span><span class="rsh-step-instr">Turn left onto the pass trail</span><span class="rsh-step-dist">2.4 km</span></li></ol>';
+  const routeHelpers = Object.assign({}, routeSeam, { routeStepsHtml: () => steps });
+  const PE_R = loadPrintExport({ units: UnitsMetric, routeHelpers, elevationProfile });
+  const mission = Object.assign({}, liveMission, {
+    route: { routeFeature: { geometry: { coordinates: [[0, 0, 1200], [0, 1, 1500]] } } }
+  });
+  const page = PE_R.pluginPagePayloads(mission).filter((p) => p.id === 'route')[0];
+  const html = page ? page.html : '';
+  assert(t, /Elevation profile/.test(html), 'the route page states the elevation profile');
+  assert(t, /300 m/.test(html) && /200 m/.test(html) && /1,500 m|1500 m/.test(html),
+    'with the extractor\u2019s own gain, loss and peak');
+  assert(t, /class="print-elev"/.test(html), 'and draws the profile');
+  assert(t, /Step-by-step directions/.test(html), 'the route page states its directions');
+  assert(t, html.indexOf('Turn left onto the pass trail') > -1,
+    'using the shared step-list renderer\u2019s own markup');
+  // No route record → no invented profile or directions.
+  const bare = PE_R.pluginPagePayloads(liveMission).filter((p) => p.id === 'route')[0];
+  assert(t, !bare || (!/Elevation profile/.test(bare.html) && !/Step-by-step directions/.test(bare.html)),
+    'a trip with no route prints no profile and no directions');
+});
+
+group('weather page: the forecast carries the hour-by-hour timeline', (t) => {
+  const mission = Object.assign({}, liveMission, {
+    weather: {
+      location: 'Sierra',
+      current: { condition: 'Sunny', temp: 22, wind: 5 },
+      days: [{ label: 'Day 1', condition: 'Sunny', hi: 20, lo: 4,
+        hours: [{ h: '06', t: 4, r: 5, g: 12 }, { h: '14', t: 20, r: 10, g: 30 }] }]
+    }
+  });
+  const page = PE.pluginPagePayloads(mission).filter((p) => p.id === 'weather')[0];
+  const html = page ? page.html : '';
+  assert(t, /Hour by hour/.test(html), 'the hours section prints');
+  assert(t, /06:00/.test(html) && /14:00/.test(html), 'with each hour\u2019s clock');
+  assert(t, /4\u00b0C/.test(html) && /30 km\/h/.test(html), 'and its temperature and wind');
+});
+
+group('sky page: sun events and the lunar phase per trip day', (t) => {
+  const lunarUtils = {
+    lunarFrac: () => 0.5,
+    lunarIllum: () => 98,
+    lunarPhaseName: () => 'Full Moon',
+    lunarGlyph: () => '\ud83c\udf15',
+    lunarRiseSetForDate: () => ({ moonrise: '19:42', moonset: '06:11', approximate: true })
+  };
+  const tripTimeAdvisor = { sunTimesFor: () => ({ sunrise: 375, sunset: 1205, polarDay: false, polarNight: false }) };
+  const mission = Object.assign({}, liveMission, {
+    startDate: '2026-08-10T08:00:00Z', durationDays: 2,
+    waypoints: [{ lat: 41.1, lon: -4.1, name: 'Start' }]
+  });
+  const PE_S = loadPrintExport({ units: UnitsMetric, lunarUtils, tripTimeAdvisor });
+  const page = PE_S.pluginPagePayloads(mission).filter((p) => p.id === 'sky')[0];
+  const html = page ? page.html : '';
+  assert(t, /Sun & moon/.test(page ? page.title : ''), 'the sky page is titled');
+  assert(t, /06:15/.test(html) && /20:05/.test(html), 'sunrise and sunset print as clocks');
+  assert(t, /Full Moon/.test(html) && /98% lit/.test(html), 'the lunar phase prints');
+  assert(t, /19:42/.test(html) && /06:11/.test(html), 'with the moon\u2019s rise and set');
+  const count = (html.match(/class="gear-cell"/g) || []).length;
+  assert(t, count >= 6, 'one row per trip day (2 days \u00d7 3 cells; got ' + count + ')');
+  // Without the sky modules nothing is guessed.
+  assert(t, !PE.pluginPagePayloads(mission).some((p) => p.id === 'sky'),
+    'no sky modules \u2192 no sky page');
+});
+
+group('notes page: the trip\u2019s notes and the notebook', (t) => {
+  let written = '';
+  const { open, fakeWin } = makeOpenStub();
+  fakeWin.document.write = (s) => { written = s; };
+  loadPrintExport({ units: UnitsMetric, open }).openTripPackPdf(liveMission, {
+    notes: { trip: 'Bring the <good> map.', notes: [{ emoji: '\ud83d\udcdd', text: 'Water at the pass', createdAt: '2026-08-10T09:00:00Z' }] }
+  });
+  assert(t, written.indexOf('Notes') > -1, 'the notes page is composed');
+  assert(t, written.indexOf('Bring the &lt;good&gt; map.') > -1, 'the trip\u2019s notes print, escaped');
+  assert(t, written.indexOf('Water at the pass') > -1, 'the notebook entry prints');
+  let empty = '';
+  const { open: open2, fakeWin: fw2 } = makeOpenStub();
+  fw2.document.write = (s) => { empty = s; };
+  loadPrintExport({ units: UnitsMetric, open: open2 }).openTripPackPdf(liveMission, { notes: null });
+  assert(t, empty.indexOf('Trip notes') === -1, 'no notes payload \u2192 no trip-notes block');
 });
 
 // ── Exposure contract ─────────────────────────────────────────────

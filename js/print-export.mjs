@@ -629,7 +629,13 @@
   function _renderTimeline(m) {
     if (Array.isArray(m.timeline) && m.timeline.length) {
       var logRows = m.timeline.map(function (r) {
-        return '<tr><td class="tl-when">' + _esc(_timelineWhen(r.at)) + '</td>'
+        /* THE CATEGORY'S OWN STROKE GLYPH, the icon the log draws beside the row
+           (user report 2026-12-05: "Export PDF timeline is missing the stroke
+           svgs"). `icon` is OUR markup — it comes from the Active Trip's
+           category table, never from user input — and a caller that builds rows
+           without one simply prints no cell. */
+        var ico = (r && typeof r.icon === 'string' && /^<svg[\s\S]*<\/svg>$/.test(r.icon)) ? r.icon : '';
+        return '<tr><td class="tl-ico">' + ico + '</td><td class="tl-when">' + _esc(_timelineWhen(r.at)) + '</td>'
           + '<td class="tl-what">' + _esc(r.label || '') + '</td></tr>';
       }).join('');
       return '<div class="kv-table timeline-table"><table class="kv"><tbody>' + logRows + '</tbody></table></div>';
@@ -736,8 +742,27 @@
   function _buildStyles() {
     return [
       '@page { margin: 12mm 14mm; }',
+      '.timeline-table .tl-ico { width: 18px; padding-right: 2px; color: #475569; }',
+      '.timeline-table .tl-ico:empty { display: none; }',
+      '.timeline-table .tl-ico svg { width: 13px; height: 13px; display: block; stroke: currentColor; fill: none; vertical-align: middle; }',
       '.timeline-table .tl-when { white-space: nowrap; width: 150px; color: #64748b; font-size: 11px; font-variant-numeric: tabular-nums; }',
       '.timeline-table .tl-what { color: #0f172a; font-weight: 500; }',
+      '.print-elev-wrap { border: 1px solid #e2e8f0; border-radius: 10px; padding: 6px; background: #fff; }',
+      '.print-elev { display: block; width: 100%; height: 130px; }',
+      '.print-steps .rsh-step-list { list-style: none; margin: 0; padding: 0; }',
+      '.print-steps .rsh-step-row { display: flex; gap: 8px; align-items: baseline; padding: 5px 0; border-bottom: 1px solid #f1f5f9; font-size: 12px; page-break-inside: avoid; }',
+      '.print-steps .rsh-step-num { flex: 0 0 18px; height: 18px; border-radius: 50%; background: #e0f2fe; color: #0369a1; font-weight: 800; font-size: 9.5px; text-align: center; line-height: 18px; }',
+      '.print-steps .rsh-step-instr { flex: 1 1 auto; color: #0f172a; }',
+      '.print-steps .rsh-step-dist { flex: 0 0 auto; color: #64748b; font-weight: 600; font-variant-numeric: tabular-nums; font-size: 11px; }',
+      '.print-steps .rsh-step-mark { padding: 3px 0; border-bottom: 1px dashed #e2e8f0; font-size: 9.5px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; color: #94a3b8; }',
+      '.print-steps .rsh-step-leg { display: flex; gap: 8px; align-items: baseline; padding: 8px 0 4px; font-size: 11px; }',
+      '.print-steps .rsh-step-leg-kicker { font-weight: 800; text-transform: uppercase; letter-spacing: 0.5px; color: #0369a1; }',
+      '.print-steps .rsh-step-leg-meta { color: #64748b; }',
+      'table.gear thead th { text-align: left; font-size: 9px; font-weight: 800; letter-spacing: 0.6px; text-transform: uppercase; color: #64748b; padding: 6px 12px; border-bottom: 2px solid #e2e8f0; }',
+      '.note-list { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }',
+      '.note-card { border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; color: #0f172a; white-space: pre-wrap; }',
+      '.note-ico { margin-right: 2px; }',
+      '.note-when { display: block; margin-top: 4px; font-size: 10px; color: #64748b; font-weight: 700; }',
       '* { box-sizing: border-box; }',
       'body { font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1e293b; margin: 0; line-height: 1.55; font-size: 12.5px; background: #f8fafc; }',
       '.report { max-width: 860px; margin: 0 auto; padding: 20px; }',
@@ -1226,10 +1251,20 @@
       '<div class="gear-wrap"><table class="gear">' + rows + '</table></div>';
   }
 
-  // Pitch guide page body: score + best camp/depart + weather factors.
-  function _pitchPageBody(pitch) {
+  /**
+   * Pitch guide page body: score + best camp/depart + weather factors, and the
+   * trip's OWN night rows.
+   *
+   * A trip whose Pitch plugin produced advice but whose payload carried no
+   * snapshot exported NOTHING (user report 2026-12-05: "Pitch plugin doesn't
+   * seem to export anything"): the page was built from `mission.pitch` alone,
+   * which exists only when some surface happened to write a snapshot. The log's
+   * camp/break rows ARE the plugin's answer, so they print here too — the page
+   * cannot be empty while the timeline states when to pitch and when to leave.
+   */
+  function _pitchPageBody(pitch, opts) {
     var p = pitch || {};
-    if (p.score == null && !p.depart && !p.camp && p.wind == null && p.rain == null && p.temp == null) return '';
+    var nights = (opts && Array.isArray(opts.nights)) ? opts.nights : [];
     var rows = [];
     if (p.score != null) rows.push(['Pitch quality', String(p.score) + ' / 100']);
     if (p.depart) rows.push(['Best depart', String(p.depart)]);
@@ -1237,9 +1272,82 @@
     if (p.wind != null) rows.push(['Wind', String(p.wind) + ' km/h']);
     if (p.rain != null) rows.push(['Rain chance', String(p.rain) + '%']);
     if (p.temp != null) rows.push(['Temperature', String(p.temp) + '\u00B0C']);
-    return '<table class="kv">' + rows.map(function (r) {
+    if (!rows.length && !nights.length) return '';
+    var kv = rows.length ? '<table class="kv">' + rows.map(function (r) {
       return '<tr><td class="lbl">' + _esc(r[0]) + '</td><td class="val">' + _esc(r[1]) + '</td></tr>';
-    }).join('') + '</table>';
+    }).join('') + '</table>' : '';
+    var nightRows = '';
+    if (nights.length) {
+      nightRows = '<div class="gear-wrap" style="margin-top:10px;"><table class="gear"><tbody>'
+        + nights.map(function (n) {
+          var bits = [];
+          if (n.camp) bits.push('pitch ' + n.camp);
+          if (n.depart) bits.push('leave ' + n.depart);
+          return '<tr><td class="gear-cell">' + _esc(String(n.label || 'Camp')) + '</td>'
+            + '<td class="gear-wt">' + _esc(bits.join(' \u00B7 ') || '\u2014') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    return kv + nightRows;
+  }
+
+  /** The log's Pitch rows as the page's night list (camp + leave per night). */
+  function _pitchNightsFromRows(rows) {
+    var camps = [], departs = [];
+    for (var i = 0; i < (rows ? rows.length : 0); i++) {
+      var r = rows[i] || {};
+      if (r.kind === 'pitchCamp') camps.push(r);
+      else if (r.kind === 'pitchBreak') departs.push(r);
+    }
+    var out = [];
+    var n = Math.max(camps.length, departs.length);
+    for (var j = 0; j < n; j++) {
+      out.push({
+        label: 'Night ' + (j + 1),
+        camp: camps[j] ? _timelineWhen(camps[j].at) : '',
+        depart: departs[j] ? _timelineWhen(departs[j].at) : ''
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Camp checklists page body (user request 2026-12-05: "we need to even export
+   * the camp checklists").
+   *
+   * The payload is the store's own answer — one entry per mode, each with the
+   * days the trip runs and every step with its tick — assembled by the caller
+   * from `js/camp-checklist.mjs`. This renderer only formats it, so a printed
+   * tick is the tick the dialog shows and no second reading of the checklist
+   * exists.
+   */
+  function _campChecklistBody(list) {
+    if (!Array.isArray(list) || !list.length) return '';
+    var any = false;
+    var blocks = list.map(function (mode) {
+      var m = mode || {};
+      var days = Array.isArray(m.days) ? m.days : [];
+      if (!days.length) return '';
+      var body = days.map(function (day) {
+        var rows = Array.isArray(day && day.rows) ? day.rows : [];
+        if (!rows.length) return '';
+        any = true;
+        var done = Number(day.done) || 0;
+        var total = Number(day.total) || rows.length;
+        return '<tr class="cat"><td colspan="2">' + _esc(String(day.label || ('Day ' + (Number(day.day) || 1))))
+          + ' \u00B7 ' + _esc(done + ' of ' + total + ' done') + '</td></tr>'
+          + rows.map(function (row) {
+            var ticked = !!(row && row.ticked);
+            return '<tr><td class="gear-cell">' + (ticked ? '\u2713 ' : '\u25CB ') + _esc(String((row && row.label) || '')) + '</td>'
+              + '<td class="gear-wt">' + _esc(ticked ? 'done' : 'to do') + '</td></tr>';
+          }).join('');
+      }).join('');
+      if (!body) return '';
+      return '<div class="section-head" style="margin:16px 0 8px;"><h2>' + _esc(String(m.title || 'Camp checklist')) + '</h2>'
+        + (m.sub ? '<span class="sec-count">' + _esc(String(m.sub)) + '</span>' : '') + '</div>'
+        + '<div class="gear-wrap"><table class="gear">' + body + '</table></div>';
+    }).join('');
+    if (!any) return '';
+    return blocks;
   }
 
   /**
@@ -2169,6 +2277,262 @@
   // half mechanical: a plugin registers ONE builder, the builder is what its own
   // export prints, and the combined trip pack prints the same builder's output
   // as a page. Nothing about a plugin's page lives in the composer.
+  // ─────────────────────────────────────────────────────────────────────
+  // 2026-12-05 — WHAT THE TRIP ITSELF KNOWS, in the trip's PDF: the route's
+  // elevation profile and its turn-by-turn steps, the forecast hour by hour,
+  // the sun/moon of every day the trip runs, and the notes the trip carries.
+  // One builder per page, registered below like every other plugin page.
+  // ─────────────────────────────────────────────────────────────────────
+
+  /** Minutes since midnight → the clock label printed everywhere else. */
+  function _clockMins(mins) {
+    var v = Number(mins);
+    if (!isFinite(v)) return '';
+    v = ((Math.round(v) % 1440) + 1440) % 1440;
+    var h = Math.floor(v / 60);
+    var mm = v % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm;
+  }
+
+  /** The trip's own route record, when this payload carries one. */
+  function _routeFor(mission) {
+    var list = [mission && mission.route, mission];
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i];
+      if (!r || typeof r !== 'object') continue;
+      if (r.routeFeature) return r;
+      var wps = Array.isArray(r.waypoints) ? r.waypoints : [];
+      for (var w = 0; w < wps.length; w++) {
+        if (wps[w] && typeof wps[w].elev === 'number') return r;
+      }
+    }
+    return null;
+  }
+
+  /** The first real coordinate pair the trip's stops carry. */
+  function _skyCoords(m) {
+    var wps = (m && Array.isArray(m.waypoints)) ? m.waypoints : [];
+    for (var i = 0; i < wps.length; i++) {
+      var w = wps[i] || {};
+      var lat = Number(w.lat != null ? w.lat : w.latitude);
+      var lon = Number(w.lon != null ? w.lon : (w.lng != null ? w.lng : w.longitude));
+      if (isFinite(lat) && isFinite(lon)) return { lat: lat, lon: lon };
+    }
+    return null;
+  }
+
+  /** The days this trip runs: the start date + duration, else the forecast days. */
+  function _tripDates(mission, m) {
+    var out = [];
+    var start = (m && m.startDate) ? new Date(m.startDate) : null;
+    var days = (m && Number(m.durationDays) > 0) ? Math.round(Number(m.durationDays)) : 0;
+    if (start && !isNaN(start.getTime()) && days > 0) {
+      for (var i = 0; i < days && i < 31; i++) {
+        var d = new Date(start.getTime());
+        d.setDate(d.getDate() + i);
+        out.push({ ms: d.getTime(), label: d.toDateString() });
+      }
+      return out;
+    }
+    var mp = (mission && mission.missionParams) || mission || {};
+    var wx = mp.weather || (mission && mission.weather) || null;
+    var list = (wx && Array.isArray(wx.days)) ? wx.days : [];
+    for (var j = 0; j < list.length; j++) {
+      var row = list[j] || {};
+      var ms = row.date ? Date.parse(row.date) : (typeof row.ms === 'number' ? row.ms : NaN);
+      if (!isFinite(ms)) continue;
+      out.push({ ms: ms, label: row.label ? String(row.label) : new Date(ms).toDateString() });
+    }
+    return out;
+  }
+
+  /**
+   * The route's elevation profile, drawn from the SAME extraction the widget
+   * uses (`window.ElevationProfile`): the points are `routeFeature` z-values or
+   * a GPX/KML import's waypoint elevations, and the gain/loss is that module's
+   * sum — no second elevation reading exists. Nothing is fabricated: fewer than
+   * two real points prints no block.
+   */
+  function _elevationBlockHtml(route) {
+    var ep = (typeof window !== 'undefined') ? window.ElevationProfile : null;
+    if (!route || !ep || typeof ep.extractPoints !== 'function') return '';
+    var pts = [];
+    try { pts = ep.extractPoints(route) || []; } catch (_) { pts = []; }
+    if (!pts || pts.length < 2) return '';
+    var minE = Infinity, maxE = -Infinity;
+    for (var i = 0; i < pts.length; i++) {
+      var e = Number(pts[i] && pts[i].elev);
+      if (!isFinite(e)) continue;
+      if (e < minE) minE = e;
+      if (e > maxE) maxE = e;
+    }
+    if (!isFinite(minE) || !isFinite(maxE)) return '';
+    var ad = { ascent: 0, descent: 0 };
+    try { ad = ep.computeAscentDescent(pts) || ad; } catch (_) { ad = { ascent: 0, descent: 0 }; }
+    var W = 700, H = 130, pad = 8;
+    var range = (maxE - minE) || 1;
+    var line = '';
+    for (var p = 0; p < pts.length; p++) {
+      var px = pad + (p / (pts.length - 1)) * (W - 2 * pad);
+      var py = (H - pad) - ((Number(pts[p].elev) - minE) / range) * (H - 2 * pad);
+      line += (p === 0 ? 'M' : 'L') + px.toFixed(1) + ',' + py.toFixed(1);
+    }
+    var area = line + ' L' + (W - pad).toFixed(1) + ',' + (H - pad).toFixed(1)
+      + ' L' + pad.toFixed(1) + ',' + (H - pad).toFixed(1) + ' Z';
+    /* The chart is DECORATIVE: every number it draws (peak, low, gain, loss)
+       prints as text in the stat cards under it, so a screen reader gets the
+       same answer without a second description of a picture. */
+    var chart = '<svg class="print-elev" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none"'
+      + ' aria-hidden="true" focusable="false">'
+      + '<path d="' + area + '" fill="#ecfeff"></path>'
+      + '<path d="' + line + '" fill="none" stroke="#0891b2" stroke-width="2" stroke-linejoin="round"></path>'
+      + '</svg>';
+    var stats = '<div class="stat-row" style="margin:10px 0 0;">'
+      + '<div class="stat-card"><span class="stat-ico">\u2191</span><div class="stat-info"><span class="stat-val">' + _esc(Math.round(Number(ad.ascent) || 0) + ' m') + '</span><span class="stat-lbl">Ascent</span></div></div>'
+      + '<div class="stat-card"><span class="stat-ico">\u2193</span><div class="stat-info"><span class="stat-val">' + _esc(Math.round(Number(ad.descent) || 0) + ' m') + '</span><span class="stat-lbl">Descent</span></div></div>'
+      + '<div class="stat-card"><span class="stat-ico">\u25B2</span><div class="stat-info"><span class="stat-val">' + _esc(Math.round(maxE) + ' m') + '</span><span class="stat-lbl">Peak</span></div></div>'
+      + '<div class="stat-card"><span class="stat-ico">\u25BC</span><div class="stat-info"><span class="stat-val">' + _esc(Math.round(minE) + ' m') + '</span><span class="stat-lbl">Low</span></div></div>'
+      + '</div>';
+    return '<div class="section-head" style="margin-top:14px;"><h2>' + _esc(_gt('print.route.elevation', 'Elevation profile')) + '</h2></div>'
+      + '<div class="print-elev-wrap">' + chart + '</div>' + stats;
+  }
+
+  /**
+   * The route's turn-by-turn steps. Rendered by the ONE step-list renderer
+   * (`js/route-ui-helpers.mjs` → `routeStepsHtml`), so the printed directions
+   * are the sheet's directions; this module only supplies print styling.
+   */
+  function _directionsHtml(route) {
+    if (!route) return '';
+    var api = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    if (!api || typeof api.routeStepsHtml !== 'function') return '';
+    var list = '';
+    try { list = api.routeStepsHtml(route, {}) || ''; } catch (_) { list = ''; }
+    if (!list) return '';
+    return '<div class="section-head" style="margin-top:14px;"><h2>' + _esc(_gt('print.route.directions', 'Step-by-step directions')) + '</h2></div>'
+      + '<div class="print-steps">' + list + '</div>';
+  }
+
+  /** The forecast hour by hour — the weather timeline's own rows. */
+  function _weatherHoursHtml(m) {
+    var wx = (m && m.weather) || {};
+    var hours = Array.isArray(wx.hours) ? wx.hours : [];
+    var dayRows = Array.isArray(wx.days) ? wx.days : [];
+    if (!hours.length && dayRows.length) {
+      var merged = [];
+      for (var d = 0; d < dayRows.length; d++) {
+        var hs = (dayRows[d] && Array.isArray(dayRows[d].hours)) ? dayRows[d].hours : [];
+        for (var k = 0; k < hs.length; k++) merged.push(hs[k]);
+      }
+      hours = merged;
+    }
+    if (!hours.length) return '';
+    var rows = '';
+    var shown = 0;
+    for (var i = 0; i < hours.length && shown < 48; i++) {
+      var h = hours[i] || {};
+      var clock = h.h != null ? String(h.h) : (h.hour != null ? String(h.hour) : '');
+      if (clock && clock.indexOf(':') === -1) clock = _clockMins(Number(clock) * 60) || clock;
+      var bits = [];
+      if (h.t != null) bits.push(_esc(String(h.t)) + (String(h.t).indexOf('\u00b0') > -1 ? '' : '\u00b0C'));
+      if (h.r != null) bits.push(_esc(String(h.r)) + '% rain');
+      if (h.g != null) bits.push(_esc(String(h.g)) + ' km/h');
+      if (!bits.length) continue;
+      shown++;
+      rows += '<tr><td class="gear-cell">' + _esc(clock) + '</td><td class="gear-wt">' + bits.join(' \u00b7 ') + '</td></tr>';
+    }
+    if (!rows) return '';
+    return '<div class="section-head" style="margin-top:14px;"><h2>' + _esc(_gt('print.weather.hours', 'Hour by hour')) + '</h2></div>'
+      + '<div class="gear-wrap"><table class="gear"><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  /**
+   * The sky the trip runs under: per day, sunrise/sunset (the trip's own
+   * coordinates through `window.TripTimeAdvisor`, the same call the skyline
+   * widget makes) and the moon's phase, rise and set (`window.LunarUtils`, the
+   * same module the lunar widget reads). Missing data prints nothing for that
+   * cell rather than a plausible-looking guess.
+   */
+  function _skyPageBody(mission) {
+    var m = _resolve(mission);
+    var L = (typeof window !== 'undefined') ? window.LunarUtils : null;
+    var adv = (typeof window !== 'undefined') ? window.TripTimeAdvisor : null;
+    var dates = _tripDates(mission, m);
+    if (!dates.length) return '';
+    var coords = _skyCoords(m);
+    var rows = '';
+    for (var i = 0; i < dates.length; i++) {
+      var d = dates[i] || {};
+      var sun = '';
+      if (coords && adv && typeof adv.sunTimesFor === 'function') {
+        try {
+          var st = adv.sunTimesFor(coords.lat, coords.lon, new Date(d.ms)) || {};
+          if (st.polarDay) sun = 'Polar day \u2014 no sunset';
+          else if (st.polarNight) sun = 'Polar night \u2014 no sunrise';
+          else if (st.sunrise != null && st.sunset != null) {
+            sun = '\u2191 ' + _clockMins(st.sunrise) + ' \u00b7 \u2193 ' + _clockMins(st.sunset);
+          }
+        } catch (_) { sun = ''; }
+      }
+      var moon = '';
+      if (L && typeof L.lunarFrac === 'function') {
+        try {
+          var frac = L.lunarFrac(d.ms);
+          var glyph = (typeof L.lunarGlyph === 'function') ? String(L.lunarGlyph(frac) || '') : '';
+          var name = (typeof L.lunarPhaseName === 'function') ? String(L.lunarPhaseName(frac) || '') : '';
+          var illum = (typeof L.lunarIllum === 'function') ? L.lunarIllum(frac) : null;
+          moon = (glyph ? glyph + ' ' : '') + name;
+          if (illum != null && isFinite(Number(illum))) moon += ' \u00b7 ' + Math.round(Number(illum)) + '% lit';
+          if (coords && typeof L.lunarRiseSetForDate === 'function') {
+            var rs = L.lunarRiseSetForDate(d.ms, { longitude: coords.lon }) || {};
+            var bits = [];
+            if (rs.moonrise) bits.push('\u2191 ' + rs.moonrise);
+            if (rs.moonset) bits.push('\u2193 ' + rs.moonset);
+            if (bits.length) moon += ' \u00b7 ' + bits.join(' \u00b7 ');
+          }
+        } catch (_) { moon = ''; }
+      }
+      if (!sun && !moon) continue;
+      rows += '<tr><td class="gear-cell"><strong>' + _esc(String(d.label || '')) + '</strong></td>'
+        + '<td class="gear-cell">' + _esc(sun || '\u2014') + '</td>'
+        + '<td class="gear-cell">' + _esc(moon || '\u2014') + '</td></tr>';
+    }
+    if (!rows) return '';
+    return '<table class="gear"><thead><tr><th>Day</th><th>Sun</th><th>Moon</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  /**
+   * The notes page: what the trip's own notes say (the designer's notes field /
+   * the trip description) and the notebook entries the caller handed over from
+   * `td_notes`. Both are the user's own text, so every line is escaped.
+   */
+  function _notesPageBody(payload) {
+    var p = payload || {};
+    var trip = String(p.trip || '').trim();
+    var list = Array.isArray(p.notes) ? p.notes : [];
+    if (!trip && !list.length) return '';
+    var html = '';
+    if (trip) {
+      html += '<div class="narr"><h3>' + _esc(_gt('print.notes.trip', 'Trip notes')) + '</h3><p>' + _esc(trip) + '</p></div>';
+    }
+    var cards = '';
+    for (var i = 0; i < list.length; i++) {
+      var n = list[i] || {};
+      var text = String(n.text || n.note || '').trim();
+      if (!text) continue;
+      var when = '';
+      var t = n.createdAt ? Date.parse(n.createdAt) : NaN;
+      if (isFinite(t)) { try { when = new Date(t).toLocaleDateString(); } catch (_) { when = ''; } }
+      cards += '<div class="note-card">'
+        + (n.emoji ? '<span class="note-ico">' + _esc(String(n.emoji)) + '</span> ' : '')
+        + '<span class="note-text">' + _esc(text) + '</span>'
+        + (when ? ' <span class="note-when">' + _esc(when) + '</span>' : '')
+        + '</div>';
+    }
+    if (cards) html += '<div class="note-list">' + cards + '</div>';
+    return html;
+  }
+
   var _pluginPages = [];
 
   /**
@@ -2261,7 +2625,12 @@
     build: function (mission) {
       var m = _resolve(mission);
       var html = _weatherForecastHtml(m);
-      return html ? { title: _gt('print.pack.weather', 'Forecast'), html: html } : null;
+      /* …and the hour-by-hour rows the weather TIMELINE draws (user request
+         2026-12-05: the timeline and the forecast should both be exportable).
+         A payload with no hours prints no block, so this cannot invent one. */
+      var hoursHtml = _weatherHoursHtml(m);
+      var body = (html || '') + hoursHtml;
+      return body ? { title: _gt('print.pack.weather', 'Forecast'), html: body } : null;
     }
   });
 
@@ -2285,7 +2654,11 @@
     build: function (mission) {
       var m = _resolve(mission);
       var stops = _renderWaypoints(m.waypoints);
-      if (!stops) return null;
+      /* A trip with a ROUTE but no named stops still has a profile and steps to
+         print, so the page is not dropped before those are asked for. */
+      var routeRec = null;
+      try { routeRec = _routeFor(mission); } catch (_) { routeRec = null; }
+      if (!stops && !routeRec) return null;
       // The saved places the SHARED proximity rule counts for this route — the
       // same rule the map's Near-route pill filters by, so the page cannot list
       // a place the app calls far away nor omit one it calls near. The heading
@@ -2297,7 +2670,14 @@
           + '<span class="sec-count">' + near.length + ' ' + _esc(_gt('print.route.nearby', 'near the route')) + '</span></div>'
           + _renderNearbyPois(_routePointsForPois(m.waypoints));
       }
-      return { title: _gt('print.pack.route', 'Route'), html: stops + poiHtml };
+      /* The route's SHAPE and its INSTRUCTIONS, on the page that names its
+         stops (user request 2026-12-05: the trip PDF should carry the route,
+         the map, step-by-step directions, waypoints and the elevation
+         profile). Both read the trip's own route record and both print nothing
+         when that record has no profile / no calculated steps. */
+      var elevHtml = routeRec ? _elevationBlockHtml(routeRec) : '';
+      var dirsHtml = routeRec ? _directionsHtml(routeRec) : '';
+      return { title: _gt('print.pack.route', 'Route'), html: (stops || '') + elevHtml + dirsHtml + poiHtml };
     }
   });
 
@@ -2317,6 +2697,34 @@
         ? '<div class="section-head"><h2>' + _esc(_gt('print.score.advisories', 'Advisories')) + '</h2></div>' + advisories
         : '';
       return { title: _gt('print.pack.score', 'Trip Score'), html: (score || '') + adv };
+    }
+  });
+
+  /* The SKY the trip runs under: the skyline widget's sun events and the lunar
+     widget's phase, per day, from the same two modules those widgets read
+     (user request 2026-12-05: the lunar phase and skyline widgets should be
+     exportable too). Registered after the forecast and before the score: it is
+     a condition of the trip, not a verdict on it. */
+  registerPluginPage({
+    id: 'sky',
+    title: _gt('print.pack.sky', 'Sun & moon'),
+    order: 25,
+    build: function (mission) {
+      var html = _skyPageBody(mission);
+      return html ? { title: _gt('print.pack.sky', 'Sun & moon'), html: html } : null;
+    }
+  });
+
+  /* The trip's NOTES page, for every caller that prints a report directly. The
+     trip pack hands a richer payload (the notebook too) and skips this one. */
+  registerPluginPage({
+    id: 'notes',
+    title: _gt('print.pack.notes', 'Notes'),
+    order: 90,
+    build: function (mission) {
+      var m = _resolve(mission);
+      var html = _notesPageBody({ trip: (mission && (mission.notes || mission.desc)) || m.desc || '' });
+      return html ? { title: _gt('print.pack.notes', 'Notes'), html: html } : null;
     }
   });
 
@@ -2351,8 +2759,37 @@
       }
       var logBody = _tripLogBody(pack.meals);
       if (logBody) pluginSections.push({ title: _gt('panel.hydrationNutrition.reportLog', 'Consumption log'), html: logBody });
-      var pitchBody = _pitchPageBody(pack.pitch);
+      /* The Pitch page prints the trip's OWN camp/leave rows when the payload
+         carries no snapshot, so a trip the plugin advised is never silent about
+         it (user report 2026-12-05: "Pitch plugin doesn't seem to export
+         anything"). Plugin-off, or no rows and no snapshot → no page. */
+      var pitchRows = [];
+      try {
+        var pitchOn = true;
+        try {
+          if (typeof window !== 'undefined' && typeof window.atIsPluginEnabled === 'function') {
+            pitchOn = !!window.atIsPluginEnabled('pitch');
+          }
+        } catch (_) { pitchOn = true; }
+        if (pitchOn) {
+          pitchRows = _deriveTimelineRows(mission).filter(function (r) { return r && r.cat === 'pitch'; });
+        }
+      } catch (_) { pitchRows = []; }
+      var pitchBody = (pack.pitch || pitchRows.length)
+        ? _pitchPageBody(pack.pitch, { nights: _pitchNightsFromRows(pitchRows) })
+        : '';
       if (pitchBody) pluginSections.push({ title: _gt('print.pack.pitch', 'Campsite Pitch Guide'), html: pitchBody });
+      /* …and the sheet the camper works from: the camp setup / break-camp steps
+         with their ticks (user request 2026-12-05: "we need to even export the
+         camp checklists"). Data only — the store's answer, formatted here. */
+      var campBody = _campChecklistBody(pack.campChecklists);
+      if (campBody) pluginSections.push({ title: _gt('print.pack.campChecklists', 'Camp checklists'), html: campBody });
+      /* WHERE THE USER'S OWN WORDS GO: the trip's notes and the notebook the
+         caller read from `td_notes` (user request 2026-12-05: "and my notes").
+         Placed after every page the app derived and before the wrap-up pages, so
+         the printed log ends with what the user wrote. */
+      var notesBody = _notesPageBody(pack.notes);
+      if (notesBody) pluginSections.push({ title: _gt('print.pack.notes', 'Notes'), html: notesBody });
       /* WHERE THE GEAR GOES, after the gear page that lists WHAT it is: the two
          are the same question and the map is the half a table cannot answer. Its
          own sheet travels with the section (see `buildReportHtml`), so the page
@@ -2380,8 +2817,9 @@
          gear, pitch, hydration, meals, load map, care) is skipped by id, so a
          page cannot appear twice. */
       var covered = {
-        journal: !!pack.journal, gear: !!pack.gear, pitch: !!pack.pitch,
-        hydration: !!(pack.meals || pack.hydration), loadMap: !!pack.loadMap, care: !!pack.care
+        journal: !!pack.journal, gear: !!pack.gear, pitch: !!(pack.pitch || pitchBody),
+        hydration: !!(pack.meals || pack.hydration), loadMap: !!pack.loadMap, care: !!pack.care,
+        notes: !!notesBody
       };
       var extraPages = pluginPagePayloads(mission);
       for (var ep = 0; ep < extraPages.length; ep++) {

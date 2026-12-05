@@ -4492,9 +4492,73 @@ function _jfExportTripPackPdf(state, trip) {
         var _enabled = typeof window.atIsPluginEnabled === 'function' ? window.atIsPluginEnabled : function () { return true; };
         var jrnPayload = _enabled('journal') ? payload : null;
         var gearPayload = _enabled('gearManager') ? gear : null;
-        var pitchShown = false;
-        try { pitchShown = typeof window.atPitchGuideShown === 'function' && !!window.atPitchGuideShown(); } catch (_) {}
-        var pitchPayload = _enabled('pitch') && pitchShown ? pitch : null;
+        /* The Pitch page follows the PLUGIN, not a "was shown" marker: the
+           marker is only set when a surface painted the guide, so a trip the
+           plugin advised through its timeline rows exported no pitch page at all
+           (user report 2026-12-05: "Pitch plugin doesn't seem to export
+           anything"). `PrintExport` falls back to those rows when the payload
+           carries no snapshot, and prints nothing when neither exists. */
+        var pitchPayload = _enabled('pitch') ? (pitch || null) : null;
+        /* …and the CAMP CHECKLISTS the pitch plugin opens (user request
+           2026-12-05: "we need to even export the camp checklists"). Read from
+           the store itself — `window.CampChecklist` is the one implementation —
+           and handed over as data, so the printed ticks cannot disagree with
+           the dialog's. */
+        var campChecklists = null;
+        if (_enabled('pitch')) {
+          try {
+            var _cc = (typeof window !== 'undefined') ? window.CampChecklist : null;
+            if (_cc && typeof _cc.readState === 'function' && Array.isArray(_cc.ITEMS)) {
+              var _ccDays = Math.max(1, Math.min(Number(_cc.DAY_CAP) || 31,
+                Number(typeof _cc.dayCount === 'function' ? _cc.dayCount(trip || mission || {}) : 1) || 1));
+              var _ccModes = [
+                { mode: 'setup', title: 'Camp setup', items: _cc.ITEMS },
+                { mode: 'lift', title: 'Break camp', items: Array.isArray(_cc.LIFT_ITEMS) ? _cc.LIFT_ITEMS : [] }
+              ];
+              var _ccOut = [];
+              for (var _mc = 0; _mc < _ccModes.length; _mc++) {
+                /* Setup runs every night; break-camp starts on the second day,
+                   because a lift on the first night's morning has no camp yet. */
+                var _firstDay = (_ccModes[_mc].mode === 'lift' && _ccDays > 1) ? 2 : 1;
+                var _stateDoc = {};
+                try { _stateDoc = _cc.readState({ mode: _ccModes[_mc].mode }) || {}; } catch (_) { _stateDoc = {}; }
+                var _daysOut = [];
+                for (var _dc = _firstDay; _dc <= _ccDays; _dc++) {
+                  var _ticks = _stateDoc[_dc - 1] || _stateDoc[String(_dc - 1)] || {};
+                  var _rows = [];
+                  var _doneN = 0;
+                  for (var _ic = 0; _ic < _ccModes[_mc].items.length; _ic++) {
+                    var _it = _ccModes[_mc].items[_ic];
+                    var _on = !!(_it && _ticks[_it.key] === true);
+                    if (_on) _doneN++;
+                    _rows.push({ label: String((_it && (_it.label || _it.key)) || ''), ticked: _on });
+                  }
+                  if (!_rows.length) continue;
+                  _daysOut.push({
+                    day: _dc, label: 'Day ' + _dc, done: _doneN, total: _rows.length, rows: _rows
+                  });
+                }
+                if (_daysOut.length) _ccOut.push({ title: _ccModes[_mc].title, days: _daysOut });
+              }
+              campChecklists = _ccOut.length ? _ccOut : null;
+            }
+          } catch (_) { campChecklists = null; }
+        }
+        /* …and THE USER'S OWN WORDS (user request 2026-12-05: "and my notes"):
+           the trip's notes field and the notebook entries the Notes widget
+           writes (`td_notes`, read through the same storage seam the widget
+           uses). Data only — `PrintExport` formats and escapes it. */
+        var notesPayload = null;
+        try {
+          var _tripNotes = String((trip && (trip.notes || trip.desc)) || (state && state.notes) || '').trim();
+          var _book = [];
+          var _st = (typeof window !== 'undefined') ? window.TripDialedStorage : null;
+          if (_st && typeof _st.get === 'function') {
+            var _arr = _st.get('td_notes', []);
+            if (Array.isArray(_arr)) _book = _arr;
+          }
+          if (_tripNotes || _book.length) notesPayload = { trip: _tripNotes, notes: _book };
+        } catch (_) { notesPayload = null; }
         /* …and WHERE that gear goes: the Pack Load Map follows the gear page's
            OWN gate, because a map page beside a gear page the trip left out would
            answer a question about a list this document does not contain. `true`
@@ -4541,7 +4605,7 @@ function _jfExportTripPackPdf(state, trip) {
             }
           } catch (_) { mealsPayload = null; }
         }
-        opened = window.PrintExport.openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload, care: carePayload, meals: mealsPayload });
+        opened = window.PrintExport.openTripPackPdf(mission, { journal: jrnPayload, gear: gearPayload, pitch: pitchPayload, loadMap: loadMapPayload, hydration: hydrationPayload, care: carePayload, meals: mealsPayload, campChecklists: campChecklists, notes: notesPayload });
       }
       if (!opened && typeof window.PrintExport.openJournalPdf === 'function') {
         opened = window.PrintExport.openJournalPdf(payload);

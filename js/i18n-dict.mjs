@@ -9062,6 +9062,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.insp.forecast.refreshed': 'Live · Refreshed',
     'designer.insp.forecast.mockRefreshed': 'Mock · Refreshed',
     'print.pack.pitch': 'Campsite Pitch Guide',
+    // 2026-12-05: the pages the trip PDF gained — the route's profile and
+    // directions, the forecast hour by hour, the sky per day, the camp
+    // checklists and the user's own notes.
+    'print.pack.campChecklists': 'Camp checklists',
+    'print.pack.sky': 'Sun & moon',
+    'print.pack.notes': 'Notes',
+    'print.notes.trip': 'Trip notes',
+    'print.route.elevation': 'Elevation profile',
+    'print.route.directions': 'Step-by-step directions',
+    'print.weather.hours': 'Hour by hour',
     // The Pack Load Map's own PDF page (user request 2026-10). `title` is the
     // page's heading AND the composed pack's section heading; `badge`/`sub` are
     // the hero chip pair, `footer` the closing line.
@@ -22275,6 +22285,14 @@ const TD_ATTR_BRIDGE_DICT = {
     'designer.insp.forecast.refreshed': 'Real · Actualizado',
     'designer.insp.forecast.mockRefreshed': 'Simulado · Actualizado',
     'print.pack.pitch': 'Guía de zonas de acampada',
+    // 2026-12-05: las páginas que ganó el PDF del viaje.
+    'print.pack.campChecklists': 'Listas de campamento',
+    'print.pack.sky': 'Sol y luna',
+    'print.pack.notes': 'Notas',
+    'print.notes.trip': 'Notas del viaje',
+    'print.route.elevation': 'Perfil de elevación',
+    'print.route.directions': 'Indicaciones paso a paso',
+    'print.weather.hours': 'Hora a hora',
     // Página PDF del mapa de carga (petición del usuario 2026-10).
     'print.loadmap.title': 'Mapa de carga',
     'print.loadmap.badge': 'Mapa de carga',
