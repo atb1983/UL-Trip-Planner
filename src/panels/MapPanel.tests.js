@@ -4288,7 +4288,7 @@ async function runTests() {
     'neither list button is armed before a map tap');
   // The idle label is MARKUP now (stroke ＋ slot + i18n label span), and the
   // stub's textContent is flat — so the button's own innerHTML is the assertion.
-  t.assert(/<span class="mp-add-btn-ico" aria-hidden="true"><svg[\s\S]*?<\/span><span data-i18n="panel\.map\.addPoi">Add POI<\/span>/.test(String(poiAddBtn.innerHTML)),
+  t.assert(/<span class="mp-add-btn-ico" aria-hidden="true"><svg[\s\S]*?<\/span><span class="mp-add-btn-label" data-i18n="panel\.map\.addPoi">Add POI<\/span>/.test(String(poiAddBtn.innerHTML)),
     '...the Add POI button sits in its idle label (stroke ＋ beside the copy)');
   // Nothing selected = nothing to add, so neither button is clickable at all
   // (user request). The "click the map first" hint moves onto the idle title
@@ -4364,7 +4364,7 @@ async function runTests() {
     '...and the Stops list does not carry it');
   t.assert(!poiAddBtn._classes.active && !stopAddBtn._classes.active,
     'the armed state clears from BOTH buttons once the draft is committed');
-  t.assert(/<span data-i18n="panel\.map\.addPoi">Add POI<\/span>/.test(String(poiAddBtn.innerHTML)),
+  t.assert(/<span class="mp-add-btn-label" data-i18n="panel\.map\.addPoi">Add POI<\/span>/.test(String(poiAddBtn.innerHTML)),
     '...and the POI button returns to its idle label');
   t.equal(poiAddBtn.disabled, true,
     '...and both buttons go back to being unclickable (nothing is selected any more)');
@@ -4531,11 +4531,17 @@ async function runTests() {
   t.assert(/id="mp-add-route-stop-hint" hidden>/.test(mpBootSrc)
     && /id="mp-add-poi-hint" hidden>/.test(mpBootSrc),
     'both hint lines ship EMPTY and hidden — the panel writes the copy');
-  t.assert(/\.mp-add-hint \{[\s\S]{0,240}?display: block;/.test(stopCss)
-    && !/\.mp-add-hint \{[^}]*?display: none/.test(stopCss),
-    'the hint is styled by the stylesheet, and its visibility is the [hidden] attribute alone');
-  t.assert(/_syncAddIdleWrap\(routeWrap, routeBtn, routeHintEl, _addIdleHint\('stop'\)\)/.test(mpBootSrc)
-    && /_syncAddIdleWrap\(poiWrap, poiBtn, poiHintEl, _addIdleHint\('poi'\)\)/.test(mpBootSrc),
+  // COMBINED, NOT STACKED (user request 2026-12-05: "combine both"): the reason
+  // is the tail of the button's own face, so there is one press target and no
+  // second line under it.
+  t.assert(/id="mp-add-route-stop-btn"[\s\S]{0,1400}?id="mp-add-route-stop-hint"[\s\S]{0,80}?<\/button>/.test(mpBootSrc)
+    && /id="mp-add-poi-btn"[\s\S]{0,1400}?id="mp-add-poi-hint"[\s\S]{0,80}?<\/button>/.test(mpBootSrc),
+    'each hint ships INSIDE the button it explains, not as a line below it');
+  t.assert(/\.mp-add-hint \{[\s\S]{0,320}?text-transform: none;/.test(stopCss)
+    && /\.mp-add-hint\[hidden\] \{ display: none; \}/.test(stopCss),
+    'the hint is styled as the sentence-case tail of the label, and [hidden] still wins (a class rule would outrank it)');
+  t.assert(/_syncAddIdleWrap\(routeWrap, routeBtn, routeHintEl, _addIdleHint\('stop'\),/.test(mpBootSrc)
+    && /_syncAddIdleWrap\(poiWrap, poiBtn, poiHintEl, _addIdleHint\('poi'\),/.test(mpBootSrc),
     'each wrapper (and its visible hint) is synced next to the button state it mirrors');
   t.equal((mpBootSrc.match(/_addIdleHint\(/g) || []).length, 4,
     'one hint definition, two state syncs and ONE gesture path \u2014 both modalities share it');
