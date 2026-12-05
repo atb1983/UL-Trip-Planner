@@ -154,5 +154,40 @@ check('a malformed schedule is not a schedule', function () {
   assert.strictEqual(clock(end), '2026-11-19 08:00', 'and the window is untouched');
 });
 
+check('a DERIVED schedule cannot stretch the window past the trip shape', function () {
+  // User report 2026-12-05: the Active Trip's Trip conditions dialog printed
+  // "Dec 5 · 19:55 → Dec 7 · 07:00" for a trip whose correct window is
+  // "Dec 5 19:55 → Dec 6 17:26" — the generated itinerary had invented a second
+  // camp night, and honouring its departure added a day to the trip.
+  const sb = buildSandbox();
+  const state = {
+    startDate: '2026-12-05T19:55',
+    durationDays: 2,
+    itinerarySchedule: {
+      _derived: true,
+      overnightCamps: [
+        { nightIndex: 0, plannedArriveBy: '2026-12-05T20:25:00', plannedDepartAt: '2026-12-06T07:00:00' },
+        { nightIndex: 1, plannedArriveBy: '2026-12-06T18:00:00', plannedDepartAt: '2026-12-07T07:00:00' }
+      ]
+    }
+  };
+  assert.strictEqual(sb.tdPlanStatedCampDeparture(state) > 0, true,
+    'the derived departure is still readable as a departure');
+  const end = sb.tdTripEndDate(state);
+  assert.strictEqual(clock(end), '2026-12-06 17:30',
+    'the shape keeps its last walking day (got ' + clock(end) + ')');
+});
+
+check('an AUTHORED departure still moves the window out', function () {
+  const sb = buildSandbox();
+  const end = sb.tdTripEndDate({
+    startDate: '2026-11-18T15:37', durationDays: 0.7, durationSource: 'overnight',
+    itinerarySchedule: {
+      overnightCamps: [{ nightIndex: 0, plannedArriveBy: '2026-11-18T18:13:00', plannedDepartAt: '2026-11-19T09:50:00' }]
+    }
+  });
+  assert.strictEqual(clock(end), '2026-11-19 09:50', 'the plan is the trip (got ' + clock(end) + ')');
+});
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 if (failed) process.exit(1);
