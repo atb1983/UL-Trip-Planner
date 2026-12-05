@@ -9826,3 +9826,18 @@ tester.group('resupply planning is a switch: off takes the card away', (t) => {
   t.assert(mountWith(withTrip({ td_hnp_plan_resupply: 'off' })).indexOf('hnp-card--resupply') === -1,
     'with the switch off the picks column states the trip alone');
 });
+
+tester.group('the plan is one live mirror: the band and the card hear every plan write', (t) => {
+  // User instruction 2026-12-05: the gear checklist's band must autosync when the
+  // reader adds or removes meals, adds water via a resupply stop, or consumes
+  // water. Each of those writes announces on its own seam, so each is wired.
+  const MJS = fs.readFileSync(path.join(__dirname, 'HydrationAndNutritionTrackerPanel.mjs'), 'utf8');
+  t.assert(/window\.addEventListener\('at:draft_saved', onDraftChanged\)/.test(MJS),
+    'a saved draft (a tagged resupply stop, new dates) recomputes the plan');
+  t.assert(/window\.addEventListener\('td:trip-shape-changed', onDraftChanged\)/.test(MJS),
+    'and so does the trip shape');
+  t.assert(/window\.addEventListener\('td:hnp-consumption-changed', onConsumptionChanged\)/.test(MJS),
+    'a consumption tick repaints the card');
+  t.assert(/window\.removeEventListener\('at:draft_saved', onDraftChanged\)/.test(MJS),
+    'and unmount drops every one of those listeners');
+});

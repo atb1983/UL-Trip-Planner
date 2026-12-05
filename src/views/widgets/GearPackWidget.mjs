@@ -11659,6 +11659,13 @@ function mountGearPackWidget(slotEl, props) {
       // it mounted with until some other surface remounted the card.
       try { window.addEventListener('td:meals-changed', _gpOnDraftSaved); } catch (_) { /* no event seam */ }
       try { window.addEventListener('td:hnp-plan-adjust-changed', _gpOnDraftSaved); } catch (_) { /* no event seam */ }
+      // CONSUMPTION IS A PLAN ANSWER TOO (user instruction 2026-12-05: the band
+      // must autosync when the reader adds or removes meals, adds water via a
+      // resupply stop, or consumes water). The Log tab's tick writes the intake
+      // store, whose announcement is the only thing that says the day moved —
+      // without it the band kept the rows and counts it mounted with.
+      try { window.addEventListener('td:hnp-consumption-changed', _gpOnDraftSaved); } catch (_) { /* no event seam */ }
+      try { document.addEventListener('td:hnp-consumption-changed', _gpOnDraftSaved); } catch (_) { /* no event seam */ }
       try { window.addEventListener('at:draft_saved', _gpOnDraftSaved); } catch (_) { /* no event seam */ }
     }
     // The used/unused map is canonical pack state (the Edit Pack dead-weight
