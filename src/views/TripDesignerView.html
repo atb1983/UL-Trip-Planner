@@ -11920,7 +11920,18 @@
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
   }
-  .td-route-preview-dot { fill: var(--td-accent, #06b6d4); }
+  /* BOTH ends are outlined pins (user request): the start kept a bare fill while
+     the destination already wore a ring, so at 56x34 the two ends read as
+     different kinds of thing. The start stays FILLED — it is the one that
+     means "here" — and takes the same 2px ring in a lightened accent, which is
+     what makes it read as a pin against the line at this size without turning
+     it into a copy of the hollow destination. */
+  .td-route-preview-dot {
+    fill: var(--td-accent, #06b6d4);
+    stroke: color-mix(in srgb, var(--td-accent, #06b6d4) 45%, #ffffff);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
   .td-route-preview-dot.is-end {
     fill: var(--td-surface, #0b1220);
     stroke: var(--td-accent, #06b6d4);
