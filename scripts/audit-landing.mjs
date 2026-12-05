@@ -190,12 +190,29 @@ const claimSourcePaths = {
   config: 'src/utils/Config.mjs',
   crew: 'src/panels/CrewPanel.mjs',
   importer: 'src/components/ImportDialog.html',
+  // RETIRED (2026-12-05): the legacy gear-import component was deleted. Its host
+  // (`legacyImporterHost`) no longer includes it and the shell never included the
+  // host, so the only `.csv,.json` input that ever existed is gone. The key stays
+  // so the predicate can say the retired input is still unreachable, and
+  // RETIRED_SOURCE_KEYS below stops a deleted file from taking the audit down.
   legacyImporter: 'src/legacy/AllGearManagerComponent.mjs',
   legacyImporterHost: 'src/components/AllGearManager.html',
   shell: 'src/views/index-shell.html',
   forecast: 'src/views/widgets/ForecastFullWidget.mjs',
   gearData: 'src/components/gearClosetData.mjs',
 };
+
+/**
+ * Claim subjects that may legitimately no longer exist on disk.
+ *
+ * A claim's evidence has to come from source, so a MISSING source is normally a
+ * broken audit, not a passing claim: the path was renamed and the predicate would
+ * be reading nothing. `src/legacy/AllGearManagerComponent.mjs` is the one subject
+ * that really was deleted (see `claimSourcePaths`); reading it must yield an empty
+ * string, not take this whole audit — and with it every gate queued after it in
+ * `check:gates` — down with ENOENT.
+ */
+const RETIRED_SOURCE_KEYS = new Set(['legacyImporter']);
 
 /**
  * Read every subject a claim's evidence predicate names. Injectable for the
@@ -208,7 +225,16 @@ export function readClaimSources(opts = {}) {
   // override was silently ignored and eleven of eighteen mutations reported
   // "no findings at all" — a harness that looked like a failing gate.
   for (const [k, p] of Object.entries(claimSourcePaths)) {
-    out[k] = (k in opts) ? opts[k] : fs.readFileSync(path.join(ROOT, p), 'utf8');
+    if (k in opts) { out[k] = opts[k]; continue; }
+    try {
+      out[k] = fs.readFileSync(path.join(ROOT, p), 'utf8');
+    } catch (err) {
+      if (RETIRED_SOURCE_KEYS.has(k)) { out[k] = ''; continue; }
+      // Fail loudly and specifically: a renamed source is not evidence, and a
+      // bare ENOENT stack trace never names the claim it disarmed.
+      throw new Error('audit-landing: claim source for "' + k + '" is missing: ' + p
+        + ' (a renamed or deleted source is not a passing claim — update claimSourcePaths)');
+    }
   }
   return out;
 }
