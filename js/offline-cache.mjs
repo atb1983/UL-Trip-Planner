@@ -79,7 +79,14 @@
 // answering the old widget module, so a rebuilt `public/` still drew the rows
 // the source had already stopped writing (user report: "still showing
 // duplicated subcategories's rows" straight after a rebuild).
-  var CACHE_VERSION = '2026-12-01d';    // bump: publish the pack's offer/press parity fix
+  // 2026-12-05a — `js/cached-rpc.mjs` now refuses to answer a SERVER answer with
+  // last-known data (a 500/401/422 was being served from the offline store, so
+  // an expired session never surfaced). That module is a STATIC (/js/) URL, i.e.
+  // stale-while-revalidate, so an installed worker would keep answering with the
+  // old copy for whole sessions — the fix would exist and be invisible. One bump
+  // publishes the shell at once; a version bump is how a policy fix reaches a
+  // worker that is already installed (see the note above).
+  var CACHE_VERSION = '2026-12-05a';    // bump: offline reads never serve a server answer
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches
