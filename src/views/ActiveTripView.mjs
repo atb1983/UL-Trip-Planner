@@ -128,6 +128,17 @@ var AT_ACTIVE_TRIP_KEYS = [
   // declared further down, so the literal is correct at this point) so every
   // door clears it.
   'td_pitch_guide_shown',
+  // THE HYDRATION TRIP STATE. The frozen plan is the figure every trip surface
+  // quotes, and `frozenTripResult` trusts a snapshot whose own stamp it can
+  // find whenever the shell still reports a trip running — so a discard that
+  // left the record behind let the PREVIOUS trip's plan answer the next one
+  // (user report 2026-12-05: "we do need to discard!!! anything related to a
+  // previous trip"). These three are facts about the trip that is ending: the
+  // plan it started with, the stepped amounts taken during it, and the
+  // simulator patch every card reads. A new trip starts from the engine.
+  'td_hnp_frozen_plan',       // HydrationScenario: the plan this trip started with
+  'td_hnp_plan_adjust',       // HydrationScenario: this trip's stepped amounts
+  'td_hydration_scenario',    // the simulator's dialled patch (read by every card)
 ];
 // Canonical overview-section collapse persistence (mirrors the dashboard's
 // td_dw_section_collapse). {focus, secondary} booleans; applied + wired by

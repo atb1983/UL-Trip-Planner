@@ -2982,5 +2982,35 @@ function loadDashboardSandbox(store, extraWindow) {
     'and no draft at all is answered from the defaults, not thrown');
 })();
 
+// ── A DISCARDED TRIP'S PLAN GOES WITH IT (user report 2026-12-05) ───────────
+// "we do need to discard!!! anything related to a previous trip". A snapshot is
+// TRUSTED whenever the shell still reports a trip running, so one left behind
+// answered the NEXT trip with the previous one's figures.
+(function resetTripPlanRemovesTheSnapshotAndOnlyThat() {
+  const memory = new Map([
+    ['mission_deployed_at', String(Date.now())],
+    ['td_hnp_frozen_plan', JSON.stringify({ v: 5, deployStamp: 1, at: 1, result: { totalWater: 9 } })],
+    ['td_hnp_plan_adjust', JSON.stringify({ 'id:trip-1': { water: 2 } })],
+  ]);
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: {
+      getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+      setItem: (k, v) => { memory.set(k, String(v)); },
+      removeItem: (k) => { memory.delete(k); },
+    },
+  };
+  const sb = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sb);
+  loadScenario(sb);
+
+  assert(sb.resetTripPlan() === true, 'the discard removes a stored plan');
+  assert(!memory.has('td_hnp_frozen_plan'), 'and the record is gone, not merely refused');
+  assert(sb.frozenTripResult() === null, 'so nothing can quote it again');
+  assert(memory.has('td_hnp_plan_adjust'),
+    'the stepped amounts are a separate fact with their own reset (`resetPlanAdjust`)');
+  assert(sb.resetTripPlan() === false, 'a second discard has nothing to remove');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);
