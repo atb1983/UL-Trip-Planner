@@ -546,6 +546,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   // it. A POI armed from the menu keeps its point here, and `_createDraftPoi`
   // reads this first. Cleared with the draft.
   var _poiDraftPoint = null;
+  // What the LAST create handed to the store, so the after-apply step can say
+  // whether the place it just added is actually visible (see _poiHiddenNotice).
+  var _lastCreatedPoi = null;
   var _routeFeature = null;    // cached ORS GeoJSON feature with segments + steps for route-details panel
   // Set when a stop is DRAGGED. The geometry, the ascents and the saved record
   // then describe a route through positions that no longer exist (see
@@ -3342,7 +3345,27 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     // marker, which is what the add button produced before this picker existed.
     if (patch && patch.pointType) fields.pointType = patch.pointType;
     if (patch && patch.customPointType) fields.customPointType = patch.customPointType;
-    return _addGlobalPoi(fields);
+    var created = _addGlobalPoi(fields);
+    _lastCreatedPoi = created || null;
+    return created;
+  }
+
+  /** Say it when the place just added cannot be SEEN (user report: a POI added
+   *  while the library toggles were on "just vanished"). Both toggles hide pins
+   *  and rows BY DESIGN, so a successful add that draws nothing reads as a failed
+   *  add — the notice names the toggle that hid it, because that is the one thing
+   *  the user has to change. Returns null when there is nothing to say. */
+  function _poiHiddenNotice(poi) {
+    if (!poi) return null;
+    if (!_poisVisible) {
+      return _t('panel.map.poiAddedHiddenShowing',
+        'Point of interest added — hidden because the “Showing” toggle is off');
+    }
+    if (!_poiPassesNearRoute(poi)) {
+      return _t('panel.map.poiAddedHiddenNearRoute',
+        'Point of interest added — hidden because it is not near this route');
+    }
+    return null;
   }
 
   /** Add-POI flow (user request): the type is chosen AT ADD TIME, so the marker
@@ -3363,13 +3386,18 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       label: _t('panel.map.choosePoiType', 'POI type'),
       anchorRect: anchorRect || null,
       afterApply: function () {
+        // Read the created place BEFORE the draft is cleared: whether it is
+        // visible depends on the library toggles, not on the draft.
+        var added = _lastCreatedPoi;
+        _lastCreatedPoi = null;
+        var hiddenNotice = _poiHiddenNotice(added);
         _clearPendingWaypoint();
         _renderWaypointList();
         _updateStats();
         // Same as the add-stop path: reveal + flash the row just added — for a
         // POI that is always the POIs tab, which the user may not be on.
         _highlightWaypointSection(null, 'pois');
-        _toast(_t('panel.map.poiAdded', 'POI added'), 'success');
+        _toast(hiddenNotice || _t('panel.map.poiAdded', 'POI added'), hiddenNotice ? 'warn' : 'success');
       }
     });
   }
