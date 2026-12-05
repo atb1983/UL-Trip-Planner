@@ -690,7 +690,7 @@
 /* The resupply card's own shortcut to the caps it measures against: a quiet
    row under the plan, so it never competes with "Plan stops". */
 .hnp-resupply-opts{margin-top:8px}
-.hnp-resupply-options{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 11px;margin:0;border:1px solid color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 32%,rgba(148,163,184,.22));border-radius:8px;background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 10%,transparent);color:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 26%,#f8fafc);font:700 10.5px/1 Inter,system-ui,sans-serif;cursor:pointer}
+.hnp-resupply-options{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:0 11px;margin:0;border:1px solid color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 32%,rgba(148,163,184,.22));border-radius:8px;background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 10%,transparent);color:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 26%,#f8fafc);font:700 11.5px/1 Inter,system-ui,sans-serif;cursor:pointer}
 .hnp-resupply-options:hover{background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 18%,transparent);color:#f8fafc}
 .hnp-resupply-options:focus-visible{outline:2px solid color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 70%,transparent);outline-offset:2px}
 @media (pointer:coarse){.hnp-resupply-options{min-height:44px}}
@@ -1106,8 +1106,8 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-resupply-warn + .htfp-resupply{margin:0 0 9px;padding:9px 10px;border:1px solid rgba(251,191,36,.24);border-radius:9px;background:rgba(251,191,36,.06)}
 .hnp-card .htfp-section-label{display:flex;align-items:center;gap:6px;margin:0 0 6px;color:#fde68a;font:800 10px/1.2 Sora,Inter,sans-serif;letter-spacing:.4px;text-transform:uppercase}
 .hnp-card .htfp-resupply-lines{display:grid;gap:3px}
-.hnp-card .htfp-resupply-line{color:var(--text-secondary,#94a3b8);font:600 10.5px/1.4 Inter,system-ui,sans-serif}
-.hnp-card .htfp-resupply-note{margin-top:6px;color:var(--text-tertiary,#64748b);font:600 9.5px/1.4 Inter,system-ui,sans-serif}
+.hnp-card .htfp-resupply-line{color:var(--text-secondary,#cbd5e1);font:600 12px/1.45 Inter,system-ui,sans-serif}
+.hnp-card .htfp-resupply-note{margin-top:7px;color:var(--text-secondary,#cbd5e1);font:500 11px/1.5 Inter,system-ui,sans-serif;opacity:.92}
 .hnp-step{width:28px;height:28px;display:grid;place-items:center;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:var(--text-secondary,#94a3b8);font-family:Inter,system-ui,sans-serif;font-size:13px;line-height:1;cursor:pointer;margin:0;padding:0}
 .hnp-step:hover{background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.45);color:#bae6fd}
 .hnp-step:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
@@ -1982,6 +1982,7 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .hnp-toggle--fit{--hnp-toggle-tint:#a78bfa}
 .hnp-toggle--multiday{--hnp-toggle-tint:#38bdf8}
 .hnp-toggle--autofill{--hnp-toggle-tint:#34d399}
+.hnp-toggle--resupply{--hnp-toggle-tint:#2dd4bf}
 .hnp-toggle-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:14px;height:14px;line-height:1;opacity:.95}
 .hnp-toggle-ico svg{width:13px;height:13px;display:block}
 .hnp-more-list .hnp-toggle.is-on{background:color-mix(in srgb,var(--hnp-toggle-tint) 16%,transparent);color:color-mix(in srgb,var(--hnp-toggle-tint) 28%,#f8fafc)}
