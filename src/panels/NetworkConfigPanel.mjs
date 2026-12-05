@@ -126,13 +126,25 @@ function _networkConfigPaintSync(scope, focus) {
     queuePending = (q && typeof q.getPendingCount === 'function') ? (q.getPendingCount() || 0) : 0;
   } catch (_) { queueFailed = []; queuePending = 0; }
 
-  var outboxPending = (window.OfflineOutbox && typeof window.OfflineOutbox.pending === 'function')
-    ? window.OfflineOutbox.pending().catch(function () { return []; })
+  // PENDING and BLOCKED are one queue to the user: an item that stopped
+  // retrying is still unsent work, and hiding it here (because it is no longer
+  // pending) is how queued trip saves went missing from this list.
+  var outboxRead = (window.OfflineOutbox && typeof window.OfflineOutbox.pending === 'function')
+    ? Promise.all([
+      window.OfflineOutbox.pending().catch(function () { return []; }),
+      (typeof window.OfflineOutbox.blocked === 'function')
+        ? window.OfflineOutbox.blocked().catch(function () { return []; })
+        : Promise.resolve([]),
+    ]).then(function (lists) {
+      return (lists[0] || []).concat(lists[1] || []);
+    }).catch(function () { return []; })
     : Promise.resolve([]);
 
-  return outboxPending.then(function (outboxItems) {
+  return outboxRead.then(function (outboxItems) {
     outboxItems = Array.isArray(outboxItems) ? outboxItems : [];
-    var outboxFailed = outboxItems.filter(function (item) { return item && (Number(item.attempts) || 0) > 0; });
+    var outboxFailed = outboxItems.filter(function (item) {
+      return item && ((Number(item.attempts) || 0) > 0 || item.status === 'blocked');
+    });
     var records = [];
     queueFailed.forEach(function (item) {
       records.push({

@@ -373,6 +373,99 @@ async function runTests() {
       'both the migrated item and the new one are queued');
   });
 
+  await tester.group('a failed replay backs off instead of re-counting every event', async (t) => {
+    const outbox = loadOutbox({});
+    const item = await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'b1' });
+    const t0 = 1000000;
+    const first = await outbox.markFailed(item.id, new Error('network down'), t0);
+    t.assert(first.status === 'pending', 'a transient failure stays pending');
+    t.assert(first.nextAttemptAt === t0 + 5000, 'and waits 5 s before its next try');
+    const second = await outbox.markFailed(item.id, new Error('network down'), t0);
+    t.assert(second.nextAttemptAt === t0 + 15000, 'a second failure backs off further (15 s)');
+    const pending = await outbox.pending();
+    t.assert(pending[0].attempts === 2, 'both attempts are recorded on the one item');
+  });
+
+  await tester.group('flush SKIPS an item that is still backing off', async (t) => {
+    const calls = [];
+    const apiRpc = function () {
+      calls.push(arguments[0]);
+      return Promise.resolve({ success: true });
+    };
+    const outbox = loadOutbox({ apiRpc });
+    const item = await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'b2' });
+    const later = await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'b3' });
+    await outbox.markFailed(item.id, new Error('network down'));
+    const result = await outbox.flush();
+    t.assert(result.replayed === 1 && result.failed === 0 && result.deferred === 1,
+      'the due item replays, the backing-off one is deferred (got ' + JSON.stringify(result) + ')');
+    t.assert(calls.length === 1, 'and only one RPC was made');
+    const pending = await outbox.pending();
+    t.assert(pending.length === 1 && pending[0].id === item.id, 'the queue holds exactly the deferred item');
+    t.assert(pending.some((it) => it.id === item.id), 'the backing-off item is not lost');
+  });
+
+  await tester.group('the retry budget ends in a BLOCKED item, not an endless loop', async (t) => {
+    const calls = [];
+    const apiRpc = function () { calls.push(arguments[0]); return Promise.reject(new Error('server 500')); };
+    const outbox = loadOutbox({ apiRpc });
+    const o = outbox._test;
+    const item = await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'cap' });
+    let last = null;
+    for (let i = 0; i < 8; i++) last = await outbox.markFailed(item.id, new Error('server 500'), 1);
+    t.assert(last.status === 'blocked', 'the eighth attempt blocks the item');
+    t.assert(last.blockedReason === 'exhausted', 'and says the budget is spent');
+    t.assert(o.events.some((e) => e.eventType === 'blocked'), 'emits (offline-outbox, blocked) so a surface can tell the user');
+    const blocked = await outbox.blocked();
+    t.assert(blocked.length === 1 && blocked[0].id === item.id, 'it is listed as blocked');
+    const pending = await outbox.pending();
+    t.assert(pending.length === 0, 'and is no longer pending');
+    const result = await outbox.flush();
+    t.assert(result.replayed === 0 && calls.length === 0, 'a blocked item is never replayed');
+  });
+
+  await tester.group('a payload the server REFUSED blocks at once', async (t) => {
+    const outbox = loadOutbox({});
+    const item = await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'ref' });
+    const err = new Error('Invalid draft data');
+    err.status = 422;
+    const stored = await outbox.markFailed(item.id, err);
+    t.assert(stored.status === 'blocked' && stored.blockedReason === 'refused',
+      'a 422 is not retried (it would be refused again)');
+    t.assert(stored.attempts === 1, 'after exactly one attempt');
+  });
+
+  await tester.group('retryBlocked reopens what a person can fix, never a refusal', async (t) => {
+    const outbox = loadOutbox({});
+    const auth = await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'auth' });
+    const bad = await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'bad' });
+    const authErr = new Error('Unauthorized'); authErr.status = 401;
+    const badErr = new Error('Invalid'); badErr.status = 400;
+    for (let i = 0; i < 8; i++) await outbox.markFailed(auth.id, authErr, 1);
+    await outbox.markFailed(bad.id, badErr, 1);
+    t.assert((await outbox.blocked()).length === 2, 'both are blocked to begin with');
+    const reopened = await outbox.retryBlocked();
+    t.assert(reopened === 1, 'only the fixable one is reopened');
+    const pending = await outbox.pending();
+    t.assert(pending.length === 1 && pending[0].id === auth.id, 'it is pending again');
+    t.assert(pending[0].attempts === 0, 'with a fresh budget');
+    t.assert((await outbox.blocked()).length === 1, 'the refusal stays blocked');
+    const forced = await outbox.retryBlocked({ includeRefused: true });
+    t.assert(forced === 1, 'and only an explicit includeRefused reopens it');
+  });
+
+  await tester.group('a new payload for the same key starts with a fresh budget', async (t) => {
+    const outbox = loadOutbox({});
+    const item = await outbox.enqueue('trip.save', ['active', DRAFT], { idempotencyKey: 'fresh' });
+    for (let i = 0; i < 8; i++) await outbox.markFailed(item.id, new Error('500'), 1);
+    t.assert((await outbox.blocked()).length === 1, 'blocked first');
+    const again = await outbox.enqueue('trip.save', ['active', { ...DRAFT, tripName: 'v2' }],
+      { idempotencyKey: 'fresh' });
+    t.assert(again.status === 'pending' && again.attempts === 0,
+      'a replacement is pending again with no attempts');
+    t.assert((await outbox.blocked()).length === 0, 'and nothing is left blocked');
+  });
+
   await tester.group('file parses cleanly', async (t) => {
     const src = fs.readFileSync(path.join(__dirname, 'offline-outbox.mjs'), 'utf8');
     let ok = true, err = null;

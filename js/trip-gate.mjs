@@ -237,7 +237,22 @@ function _flushSave(win) {
   if (!draft) return;
   try {
     if (win && win.API && typeof win.API.rpc === 'function') {
-      win.API.rpc('saveTripDraft', 'active', draft).catch(() => { /* offline — the local draft stands */ });
+      win.API.rpc('saveTripDraft', 'active', draft).catch(() => {
+        // OFFLINE IS NOT A FAILED SAVE. The local draft is already written, but a
+        // server-only reader (another device, the export worker) would never see
+        // this section if the rejection were swallowed — so the merged draft goes
+        // into the durable outbox, which replays it through the same allowlisted
+        // method on the next online transition (or from the service worker's
+        // background sync). The key matches the designer's own trip save, so a
+        // queued deploy and a queued plan collapse into one item (last writer
+        // wins, and the server upserts by draftKey).
+        try {
+          if (win.OfflineOutbox && typeof win.OfflineOutbox.enqueue === 'function') {
+            win.OfflineOutbox.enqueue('trip.save', ['active', draft], { idempotencyKey: 'trip.save::active' })
+              .catch(() => { /* outbox storage is full — the local draft still stands */ });
+          }
+        } catch (_) { /* no outbox on this surface */ }
+      });
     }
   } catch (_) { /* the local draft is the critical path */ }
 }

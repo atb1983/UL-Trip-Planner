@@ -201,6 +201,39 @@ function buildWindow(initial) {
       'carrying the LATEST section, not the first');
   });
 
+  await tester.group('an offline save is QUEUED, never dropped', (t) => {
+    _resetGateSave();
+    const env = buildWindow({ td_shell_designer_draft: JSON.stringify({ origin: 'Sierra' }) });
+    const queued = [];
+    env.win.API.rpc = () => Promise.reject(new Error('Failed to fetch'));
+    env.win.OfflineOutbox = {
+      enqueue(kind, payload, opts) { queued.push({ kind, payload, opts }); return Promise.resolve({}); },
+    };
+    writeGateSection('plan', { meals: [{ id: 'oats', name: 'Oat porridge', servings: 2, grams: 240 }] }, { window: env.win });
+    t.equal(env.timers.length, 1, 'the save is scheduled');
+    env.timers[0].fn();
+    return Promise.resolve().then(() => Promise.resolve()).then(() => {
+      t.equal(queued.length, 1, 'a rejected save enqueues one outbox item');
+      t.equal(queued[0].kind, 'trip.save', 'as a trip save');
+      t.equal(queued[0].opts.idempotencyKey, 'trip.save::active',
+        'under the designer\u2019s own key, so the two collapse into one item');
+      t.equal(queued[0].payload[1].tripGate.sections.plan.meals[0].grams, 240,
+        'carrying the merged draft (the plan rides with the trip fields)');
+      t.equal(JSON.parse(env.storage.td_shell_designer_draft).tripGate.sections.plan.meals[0].name,
+        'Oat porridge', 'and the local draft is already written');
+    });
+  });
+
+  await tester.group('a save with no outbox still keeps the local draft', (t) => {
+    _resetGateSave();
+    const env = buildWindow({ td_shell_designer_draft: JSON.stringify({ origin: 'Sierra' }) });
+    env.win.API.rpc = () => Promise.reject(new Error('Failed to fetch'));
+    writeGateSection('plan', { meals: [{ id: 'a', name: 'A', servings: 1, grams: 10 }] }, { window: env.win });
+    env.timers[0].fn();
+    t.equal(JSON.parse(env.storage.td_shell_designer_draft).tripGate.sections.plan.meals[0].name, 'A',
+      'the draft on disk is the answer when nothing can queue it');
+  });
+
   await tester.group('a trip saved before the gate answers null', (t) => {
     const legacy = { origin: 'Sierra', destination: 'Whitney', tripId: 'legacy' };
     t.equal(readGate(legacy), null, 'no gate document');
