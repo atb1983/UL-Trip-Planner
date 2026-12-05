@@ -508,8 +508,39 @@ const tester = new SimpleTester();
     t.assert(slotP.innerHTML.indexOf('data-wr-cta="resupply"') === -1,
       'no resupply prompt before the trip');
     t.assert(slotP.innerHTML.indexOf('Mountain Store') !== -1
-      && slotP.innerHTML.indexOf('1.4L water') !== -1,
+      && slotP.innerHTML.indexOf('1.4 L water') !== -1,
       'the summary still states the resupply stop and its shortfall');
+    // NO TAGGED STOP IS NOT "NOT NEEDED" (user report 2026-12-05: this tile said
+    // "Not needed" while the hydration card said "Resupply needed — 2.2 L water
+    // · carry limit 3 L · 1.5 kg — no restock stops tagged yet"). The shortfall
+    // is the fact; the stop is only where it happens. Both surfaces read the
+    // same legs and the same sums now.
+    const hscUntagged = Object.assign({}, hscResupply, {
+      calculate: () => ({
+        perPersonWaterRate: 0.5,
+        resupply: {
+          totalResupplyPoints: 1,
+          legsNeedingResupply: [
+            { leg: 1, days: 0.6, waterShortfallL: 2.2, foodShortfallKg: 1.5 }
+          ]
+        },
+        scenario: { duration: 10 }
+      })
+    });
+    const { sandbox: su } = runSandbox({ HydrationScenarioCalculator: hscUntagged });
+    const slotU = createMockElement('div');
+    su.mountNearbyTrailsWidget(slotU, {});
+    const fuelU = slotU.innerHTML;
+    const tileStart = fuelU.indexOf('class="wr-fuel-tile wr-fuel-tile--resupply"');
+    const tileEnd = tileStart === -1 ? -1 : fuelU.indexOf('</div></div>', tileStart);
+    const tileU = tileStart === -1 ? '' : fuelU.slice(tileStart, tileEnd === -1 ? undefined : tileEnd);
+    t.assert(fuelU.indexOf('wr-fuel-grid') !== -1 && tileU !== '',
+      'the resupply tile renders (len=' + fuelU.length + ')');
+    t.assert(tileU.indexOf('Not needed') === -1,
+      'a shortfall with no stop tagged is never reported as not needed (tile: ' + tileU + ')');
+    t.assert(/Resupply needed/.test(tileU), 'it states that resupply is needed');
+    t.assert(tileU.indexOf('2.2 L water') !== -1 && tileU.indexOf('1.50 kg food') !== -1,
+      'with the same shortfalls, sums and phrasing the hydration card uses (tile: ' + tileU + ')');
   });
 
   // ── Food/water CTAs and nearby POIs ─────────────
