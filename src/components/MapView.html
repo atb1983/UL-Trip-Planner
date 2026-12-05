@@ -1699,71 +1699,128 @@
       return u.photoURL || u.avatar || u.picture || '';
     } catch (_) { return ''; }
   }
-  /** The REAL avatars of who is coming (user request): the trip's own crew —
-   *  people and pet companions — rather than a generic dot. Read from the one
-   *  roster owner (`appDataStore.getCrewMembers`), the current user first, and
-   *  only members the roster still counts (a removed member has no business on
-   *  the map). Empty when nobody has a picture, which keeps the plain dot. */
-  function _mvCrewAvatars() {
+  /**
+   * The crew TILES the "you are here" marker draws — the same faces the crew
+   * stack shows in the designer (`.td-crew-mini`), read from the same roster.
+   *
+   * It used to look for `avatarUrl | photoURL | avatar | picture` on
+   * `appDataStore.getCrewMembers()`, none of which is the field the roster
+   * actually stores (`imgUrl`, beside `bg`/`emoji` for the picture-less form).
+   * So a crew with real avatars — including the pets, whose picture is an asset
+   * URL — resolved to nothing and the map kept its blue dot (user request
+   * 2026-12-05: "we have the avatars of the team members, we need them here
+   * too … instead of just a dot").
+   *
+   * The current user comes first (that is whose position this is), then the
+   * trip's crew, and only members the roster still counts. A member with no
+   * picture keeps the gradient + emoji tile the stack draws, so the marker is
+   * never emptier than the row it mirrors; with nothing at all it is the plain
+   * dot, exactly as before.
+   */
+  function _mvCrewTiles() {
     var out = [];
+    var seen = {};
+    function push(m, fallbackName) {
+      if (!m || out.length >= 3) return;
+      var name = String((m.name != null && m.name !== '') ? m.name : (fallbackName || '')).trim();
+      var img = String(m.imgUrl || m.avatarUrl || m.photoURL || m.avatar || m.picture || '').trim();
+      var bg = String(m.bg || '').trim();
+      var emoji = String(m.emoji || (name ? name.charAt(0).toUpperCase() : '')).trim();
+      var key = img || (name ? ('n:' + name.toLowerCase()) : '');
+      if (!key || seen[key]) return;
+      seen[key] = true;
+      out.push({ img: img, bg: bg, emoji: emoji, name: name });
+    }
     try {
-      var mine = _mvUserAvatarUrl();
-      if (mine) out.push(mine);
-      var store = (typeof window !== 'undefined') ? window.appDataStore : null;
-      var list = (store && typeof store.getCrewMembers === 'function') ? store.getCrewMembers() : [];
-      if (Array.isArray(list)) {
-        for (var i = 0; i < list.length && out.length < 3; i++) {
-          var m = list[i] || {};
-          if (m.isActive === false || m.removed === true) continue;
-          var url = m.avatarUrl || m.photoURL || m.avatar || m.picture || '';
-          if (!url) continue;
-          url = String(url);
-          if (out.indexOf(url) !== -1) continue;
-          out.push(url);
-        }
+      // The designer's roster reader first: one record per person, the same one
+      // `tdCrewAvatarStackHtml` resolves (ids, pets, dedupe and all).
+      var roster = (typeof window !== 'undefined' && typeof window.tdReadCrewMembers === 'function')
+        ? (window.tdReadCrewMembers() || []) : [];
+      if (!roster.length) {
+        var store = (typeof window !== 'undefined') ? window.appDataStore : null;
+        roster = (store && typeof store.getCrewMembers === 'function') ? (store.getCrewMembers() || []) : [];
       }
-    } catch (_) { /* no roster, no avatars — the dot still works */ }
-    return out;
+      if (Array.isArray(roster)) {
+        var myself = null;
+        var others = [];
+        for (var i = 0; i < roster.length; i++) {
+          var m = roster[i] || {};
+          if (m.isActive === false || m.removed === true) continue;
+          if ((m.isSelf === true || m.id === '__self__') && !myself) { myself = m; continue; }
+          others.push(m);
+        }
+        // Whose position this is, first — then the party.
+        if (myself) push(myself);
+        for (var j = 0; j < others.length; j++) push(others[j]);
+      }
+      if (!out.length) {
+        var mine = _mvUserAvatarUrl();
+        if (mine) push({ imgUrl: mine, name: 'You' });
+      }
+    } catch (_) { /* no roster, no tiles — the dot still works */ }
+    return out.slice(0, 3);
+  }
+  /** Back-compat: the tile URLs (the shape older callers expected). */
+  function _mvCrewAvatars() {
+    return _mvCrewTiles().filter(function (t) { return !!t.img; }).map(function (t) { return t.img; });
+  }
+  /** One face, as the marker draws it: a picture, else the crew tile's own look. */
+  function _mvCrewFaceHtml(tile) {
+    var esc = function (s) { return String(s).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); };
+    if (tile.img) {
+      // The roster's own URLs are asset paths or CDN links; quotes/parens would
+      // escape the attribute or the shorthand, so they are stripped as in the
+      // crew stack.
+      var src = String(tile.img).replace(/["'()\\]/g, '');
+      return '<img src="' + esc(src) + '" alt="" referrerpolicy="no-referrer"'
+        + ' style="width:22px;height:22px;border-radius:50%;object-fit:cover;display:block;'
+        + 'border:2px solid #0b0f19;margin-left:-8px;background:#0b0f19;" />';
+    }
+    var bg = String(tile.bg || '').replace(/["();]/g, '').trim()
+      || 'linear-gradient(135deg,#06b6d4 0%,#3b82f6 100%)';
+    return '<span aria-hidden="true" style="width:22px;height:22px;border-radius:50%;'
+      + 'display:grid;place-items:center;font-size:11px;line-height:1;color:#fff;'
+      + 'border:2px solid #0b0f19;margin-left:-8px;overflow:hidden;background:' + bg + ';">'
+      + esc(tile.emoji || '?') + '</span>';
   }
   /**
    * The "you are here" marker.
    *
-   * `opts.avatars` (array) draws the crew's real faces — up to three, overlapping
-   * so a group of four is a group of four and not a blank dot; `opts.avatarUrl`
-   * is the single-face form kept for older callers. With no picture at all the
+   * `opts.avatars` draws the crew's REAL faces — tiles from `_mvCrewTiles()`, or
+   * plain URLs from an older caller — up to three, overlapping so a group of
+   * four is a group of four and not a blank dot. With nothing at all the
    * original blue dot is unchanged: a marker must never be emptier than before.
    */
   function buildUserLocationIcon(L, opts) {
     var list = [];
-    if (opts && Array.isArray(opts.avatars)) list = opts.avatars.filter(function (u) { return !!u; }).slice(0, 3);
+    if (opts && Array.isArray(opts.avatars)) list = opts.avatars.filter(function (u) { return !!u; });
     if (!list.length && opts && opts.avatarUrl) list = [String(opts.avatarUrl)];
-    var safe = list.map(function (u) { return String(u).replace(/"/g, '&quot;').replace(/'/g, '&#39;'); });
+    var tiles = list.slice(0, 3).map(function (t) {
+      return (typeof t === 'string') ? { img: t, bg: '', emoji: '' } : t;
+    });
     var html;
-    if (!safe.length) {
+    if (!tiles.length) {
       html = '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
         + '<span class="mapview-user-loc-dot" aria-hidden="true"></span>';
-    } else if (safe.length === 1) {
-      html = '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
-        + '<span class="mapview-user-loc-dot" style="width:30px;height:30px;overflow:hidden;border:2px solid #fff;">'
-        + '<img src="' + safe[0] + '" alt="" style="width:100%;height:100%;object-fit:cover;display:block;" referrerpolicy="no-referrer" />'
-        + '</span>';
     } else {
       // Overlapping faces read as "this party", and the marker grows sideways
-      // only, so its anchor (the walker's own position) stays on the dot.
+      // only, so its anchor (the walker's own position) stays on the dot. The
+      // first face has no negative margin — `:first-child` cannot be relied on
+      // inside a Leaflet icon, so it is stated here.
       var faces = '';
-      for (var i = 0; i < safe.length; i++) {
-        faces += '<img src="' + safe[i] + '" alt="" referrerpolicy="no-referrer"'
-          + ' style="width:22px;height:22px;border-radius:50%;object-fit:cover;display:block;'
-          + 'border:2px solid #0b0f19;margin-left:' + (i ? '-8px' : '0') + ';background:#0b0f19;" />';
+      for (var i = 0; i < tiles.length; i++) {
+        var face = _mvCrewFaceHtml(tiles[i]);
+        faces += (i === 0) ? face.replace('margin-left:-8px;', '') : face;
       }
       html = '<span class="mapview-user-loc-halo" aria-hidden="true"></span>'
-        + '<span class="mapview-user-loc-dot" style="width:auto;height:26px;margin-left:-13px;'
+        + '<span class="mapview-user-loc-dot" style="width:auto;height:26px;'
+        + 'margin-left:-' + (tiles.length > 1 ? 24 : 13) + 'px;'
         + 'display:flex;align-items:center;gap:0;background:none;border:0;box-shadow:none;">'
         + faces + '</span>';
     }
-    var wide = safe.length > 1;
+    var wide = tiles.length > 1;
     return L.divIcon({
-      className: 'mapview-user-loc' + (safe.length ? ' mapview-user-loc--avatar' : '') + (wide ? ' mapview-user-loc--crew' : ''),
+      className: 'mapview-user-loc' + (tiles.length ? ' mapview-user-loc--avatar' : '') + (wide ? ' mapview-user-loc--crew' : ''),
       html: html,
       iconSize: [wide ? 54 : 36, 36],
       iconAnchor: [wide ? 27 : 18, 18]
@@ -1799,7 +1856,7 @@
       var Lref = _lastL || window.L;
       if (!Lref) return;
       var locateGroup = mapInstance._mvLocateGroup || mapInstance;
-      var icon = (typeof buildUserLocationIcon === 'function') ? buildUserLocationIcon(Lref, { avatars: _mvCrewAvatars() }) : null;
+      var icon = (typeof buildUserLocationIcon === 'function') ? buildUserLocationIcon(Lref, { avatars: _mvCrewTiles() }) : null;
       if (!icon) return;
       if (userLocationMarker && typeof userLocationMarker.setLatLng === 'function') {
         userLocationMarker.setLatLng([lat, lon]);
@@ -2148,7 +2205,7 @@
         if (userLocationMarker) { try { locateGroup.removeLayer(userLocationMarker); } catch (e) {} userLocationMarker = null; }
         if (userLocationCircle) { try { locateGroup.removeLayer(userLocationCircle); } catch (e) {} userLocationCircle = null; }
         var userLocIcon = (typeof buildUserLocationIcon === 'function')
-          ? buildUserLocationIcon(L, { avatars: _mvCrewAvatars() })
+          ? buildUserLocationIcon(L, { avatars: _mvCrewTiles() })
           : buildMarkerIcon(L, '#2563eb');
         userLocationMarker = L.marker([lat, lon], { icon: userLocIcon, zIndexOffset: 1000 })
           .bindTooltip('📍 You are here', { direction: 'top', permanent: false })
