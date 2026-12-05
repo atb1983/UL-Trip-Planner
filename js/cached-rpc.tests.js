@@ -162,9 +162,17 @@ function makeMockCacheLog() {
 function resolveModuleImports(src, ctx) {
   var importRe = /^import \{([^}]*)\} from '\.\/([A-Za-z0-9_-]+)\.mjs';\s*$/gm;
   return src.replace(importRe, function (_m, names, mod) {
+    // A classic script cannot parse ANY export form, so each one loses its
+    // keyword and keeps its binding (module-scope names become the context's
+    // globals, which is the whole point of this inlining).
     var modSrc = fs.readFileSync(path.join(__dirname, mod + '.mjs'), 'utf8')
-      .replace(/^export function /gm, 'function ')
-      .replace(/^export const /gm, 'var ');
+      .replace(/^export\s+default\s+/gm, '')
+      .replace(/^export\s+\{[^}]*\}\s*;?\s*$/gm, '')
+      // `const`/`let` become `var`: the alias line the import emits below is a
+      // `var`, and a `var` that re-declares a `const` is a SyntaxError.
+      .replace(/^export\s+(async\s+function|function|const|let|var|class)\s+/gm, function (_m, kw) {
+        return (/^(const|let)$/.test(kw) ? 'var' : kw) + ' ';
+      });
     require('vm').runInContext(modSrc, ctx);
     return names.split(',').map(function (n) {
       var parts = n.trim().split(/\s+as\s+/);
@@ -624,6 +632,78 @@ async function runTests() {
       .then(function () { t.assert(false, 'should have rejected (nothing cached)'); })
       .catch(function (err) {
         t.assert(err.message === 'NetworkError: offline', 'rejects with the original error');
+      });
+  });
+
+  // 19. A SERVER THAT ANSWERED IS NOT AN OFFLINE READ (bug 2026-12-05).
+  // The stale fallback used to run on EVERY rejection, so a 500, an expired
+  // session (401), a refused payload (422 / VALIDATION_ERROR) and a request
+  // that timed out all came back as last-known data: the surface re-rendered a
+  // card that looked live and the failure — including the sign-out — never
+  // surfaced. Only a dead CONNECTION may answer from the store; the rule is
+  // `isConnectionFailure` (js/offline-aware-fetch.mjs), shared with `API.rpc`.
+  await tester.group('cachedRpc — a server answer never serves stale data', function (t) {
+    var cases = [
+      { name: 'HTTP 500', make: function () { var e = new Error('API.rpc: boom'); e.status = 500; return e; } },
+      { name: 'HTTP 401 (session expired)', make: function () { var e = new Error('AUTHENTICATION_REQUIRED'); e.status = 401; e.code = 'AUTHENTICATION_REQUIRED'; return e; } },
+      { name: 'HTTP 422', make: function () { var e = new Error('invalid payload'); e.status = 422; e.code = 'VALIDATION_ERROR'; return e; } },
+      { name: 'TIMEOUT (server reachable, slow)', make: function () { var e = new Error('timed out'); e.code = 'TIMEOUT'; return e; } }
+    ];
+    return cases.reduce(function (chain, c) {
+      return chain.then(function () {
+        var cache = makeMockAppCache();
+        cache.put('getCurrentWeather', { lat: 40 }, { temp: 18, condition: 'stale-cached' }, 21600);
+        var apiRpc = makeMockApiRpc(function () { return Promise.reject(c.make()); });
+        var cacheLog = makeMockCacheLog();
+        var staleEvents = [];
+        var bus = {
+          emit: function (pluginId, eventType, data) {
+            if (pluginId === 'cached-rpc' && eventType === 'stale-data') staleEvents.push(data);
+          },
+          emitRpcData: function () {}
+        };
+        var cachedRpc = loadCachedRpcInSandbox({
+          AppCache: cache, apiRpc: apiRpc, cacheLog: cacheLog, bus: bus
+        });
+        return cachedRpc('getCurrentWeather', { lat: 40 }, { forceRefresh: true })
+          .then(function () {
+            t.assert(false, c.name + ': must reject instead of serving cached data');
+          }, function (err) {
+            t.assert(!!err, c.name + ': rejects');
+            t.assert(staleEvents.length === 0, c.name + ': no stale-data event');
+            t.assert(cacheLog._events.filter(function (e) { return e.type === 'STALE'; }).length === 0,
+              c.name + ': no STALE telemetry');
+            t.assert(cacheLog._events.filter(function (e) { return e.type === 'FAIL'; }).length === 1,
+              c.name + ': the failure is logged');
+          });
+      });
+    }, Promise.resolve());
+  });
+
+  // 19b. The fallback it DOES serve carries the same shape API.rpc publishes.
+  await tester.group('cachedRpc — the stale read names itself like the other transport', function (t) {
+    var cache = makeMockAppCache();
+    cache.put('getCurrentWeather', { lat: 43 }, { temp: 9 }, 21600);
+    var apiRpc = makeMockApiRpc(function () {
+      var e = new Error('Failed to fetch');
+      e.name = 'TypeError';
+      return Promise.reject(e);
+    });
+    var staleEvents = [];
+    var bus = {
+      emit: function (pluginId, eventType, data) {
+        if (pluginId === 'cached-rpc' && eventType === 'stale-data') staleEvents.push(data);
+      },
+      emitRpcData: function () {}
+    };
+    var cachedRpc = loadCachedRpcInSandbox({ AppCache: cache, apiRpc: apiRpc, bus: bus });
+    // forceRefresh so the API call runs and fails; the fallback then answers.
+    return cachedRpc('getCurrentWeather', { lat: 43 }, { forceRefresh: true })
+      .then(function (result) {
+        t.assert(result && result.temp === 9, 'a transport death still serves the last-known value');
+        t.assert(staleEvents.length === 1 && staleEvents[0].offline === true,
+          'the stale-data payload is marked offline, as API.rpc\u2019s is');
+        t.assert('code' in staleEvents[0], '...and carries the failure code it fell back from');
       });
   });
 

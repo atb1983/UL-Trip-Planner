@@ -37,6 +37,10 @@
  */
 
 import { CACHE_POLICIES as METHOD_POLICIES, DEFAULT_TTL } from './rpc-cache-policy.mjs';
+// The ONE owner of "is this failure a dead connection?" — shared with
+// `API.rpc`'s own cache-through so the two transports cannot disagree about
+// when last-known data may stand in for a failed call.
+import { isConnectionFailure, OFFLINE_CODES } from './offline-aware-fetch.mjs';
 
 (function () {
   'use strict';
@@ -91,6 +95,29 @@ import { CACHE_POLICIES as METHOD_POLICIES, DEFAULT_TTL } from './rpc-cache-poli
   // cacheable at DEFAULT_TTL). `API.rpc` is deliberately the opposite: it
   // caches only what is declared, so a stray method name can never leak an
   // un-scoped user payload into the shared store.
+
+  /**
+   * May a failed call answer from the offline store?
+   *
+   * Only when the failure says the CONNECTION is gone. The fallback used to run
+   * on EVERY rejection, so a 500, a 401 after the session expired or a
+   * VALIDATION_ERROR all came back as last-known data: the surface re-rendered a
+   * card that looked live, and an expired session never surfaced because no call
+   * ever failed. A server that ANSWERS is not a server that is unreachable.
+   *
+   * `isConnectionFailure` (js/offline-aware-fetch.mjs) is the one owner of the
+   * question. An OPAQUE failure — no HTTP status, no code — still falls back,
+   * because that is exactly what an unlabelled transport death looks like (the
+   * same shape a non-shell caller's bare `fetch` produces).
+   */
+  function _mayServeStale(err) {
+    if (!err) return false;
+    if (isConnectionFailure(err)) return true;
+    if (err.status || err.statusCode) return false;   // an HTTP answer came back
+    var code = String(err.code || '');
+    if (code) return code === OFFLINE_CODES.NETWORK || code === OFFLINE_CODES.OFFLINE;
+    return true;                                      // opaque: nothing says the server answered
+  }
 
   /** Extract a short caller label from the call stack (skip cachedRpc internals). */
   function _callerLabel() {
@@ -330,6 +357,13 @@ import { CACHE_POLICIES as METHOD_POLICIES, DEFAULT_TTL } from './rpc-cache-poli
           reject(err);
           return;
         }
+        // Gate: a server that ANSWERED is not an offline read. Without this a
+        // 500/401/422 was reported to the surface as last-known data.
+        if (!neverCache && !_mayServeStale(err)) {
+          _cacheLog('FAIL', method, err.message + ' (server answered: no stale read)');
+          reject(err);
+          return;
+        }
         if (!neverCache && typeof window.AppCache !== 'undefined' &&
             typeof window.AppCache.peek === 'function') {
           var staleEntry = window.AppCache.peek(method, params);
@@ -339,7 +373,13 @@ import { CACHE_POLICIES as METHOD_POLICIES, DEFAULT_TTL } from './rpc-cache-poli
                 typeof window.PluginEventBus.emit === 'function') {
               try {
                 window.PluginEventBus.emit('cached-rpc', 'stale-data', {
-                  method: method, ts: staleEntry.ts, ttl: staleEntry.ttl
+                  method: method,
+                  ts: staleEntry.ts,
+                  ttl: staleEntry.ttl,
+                  // The same flag `API.rpc`'s stale read publishes, so a
+                  // listener cannot tell the two transports' payloads apart.
+                  offline: true,
+                  code: (err && err.code) || null
                 });
               } catch (_) { /* best-effort */ }
             }
