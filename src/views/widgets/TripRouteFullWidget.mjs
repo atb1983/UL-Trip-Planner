@@ -933,7 +933,7 @@
    *  detected"). One row per place, stating how far it sits from the route, and
    *  each row is a door to the Nearby POIs view — the surface that can show the
    *  place on a map and filter it. Hidden when nothing is detected. */
-  function _renderNearbyPois(slotEl, points) {
+  function _renderNearbyPois(slotEl, points, wps) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
     // What this panel last measured, so a re-painted stop list can refill the
     // box it just re-created without recomputing the route line.
@@ -946,13 +946,46 @@
     var box = root.querySelector('[data-bind="trf-pois"]');
     var list = root.querySelector('[data-bind="trf-pois-list"]');
     if (!box || !list) return;
-    var pois = _trfNearbyPois(points);
+    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
+    // WHICH STOP HOSTS THIS BOX, and therefore what "nearby" means. The box
+    // rides ONE stop's row (the one the walk is heading to), so a place beside
+    // the route 8 km before that stop is NOT beside the stop — listing it there
+    // said "nearby places" and then "0,8 km from the route" under a stop it
+    // never approaches (user report 2026-12-05: "the POI is not near by the
+    // second waypoint, it is like 8km away!").
+    var stopIdx = -1;
+    try { stopIdx = Number(box.getAttribute('data-trf-pois-stop')); } catch (_) { stopIdx = -1; }
+    var stopWp = (isFinite(stopIdx) && stopIdx >= 0 && Array.isArray(wps)) ? (wps[stopIdx] || null) : null;
+    var pois = [];
+    if (stopWp) {
+      // The radius and the distance are the shared rule's (`poisNearStop` is
+      // `poisWithinKm` around one stop), so this list and the row's own count
+      // can never describe "nearby" two ways. Distances are measured TO THE
+      // STOP now, which is the claim the header makes.
+      var all = _trfNearbyPois(points);
+      var nearStop = (RH && typeof RH.poisWithinKm === 'function')
+        ? RH.poisWithinKm(all, Number(stopWp.lat), Number(stopWp.lon),
+          (typeof RH.POI_NEARBY_MAX_KM === 'number') ? RH.POI_NEARBY_MAX_KM : 2)
+        : [];
+      for (var ni = 0; ni < nearStop.length; ni++) {
+        var hitPoi = nearStop[ni].poi || null;
+        if (!hitPoi) continue;
+        pois.push({
+          lat: hitPoi.lat,
+          lon: hitPoi.lon,
+          name: hitPoi.name,
+          pointType: hitPoi.pointType,
+          customPointType: hitPoi.customPointType,
+          // The distance this row states is the one it is asking about.
+          km: (typeof nearStop[ni].km === 'number' && isFinite(nearStop[ni].km)) ? nearStop[ni].km : null
+        });
+      }
+    }
     if (!pois.length) {
       list.innerHTML = '';
       box.hidden = true;
       return;
     }
-    var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     // A row OPENS THE MAP on its place (user request 2026-11-27): the same
     // read-only route map the preview opens, framed on the place you pressed —
     // not the Nearby POIs panel, which was a different destination from the one
@@ -967,7 +1000,7 @@
       if (pois[i].km != null && RH && typeof RH.fmtRouteDist === 'function') {
         try {
           var dist = RH.fmtRouteDist(pois[i].km);
-          if (dist) kmTxt = _t('widget.tripRouteFull.poiFromRoute', '{km} from the route').replace('{km}', dist);
+          if (dist) kmTxt = _t('widget.tripRouteFull.poiFromStop', '{km} from this stop').replace('{km}', dist);
         } catch (_) { kmTxt = ''; }
       }
       rows += '<button type="button" class="trf-pois-row" data-trf-poi="' + i + '"'
@@ -1637,8 +1670,12 @@
     // stop's own body: it is the stop the walker is standing at, so that is
     // where "what is near me" belongs. `_renderNearbyPois` still fills it (the
     // data-bind is the contract), whoever painted the row.
-    function _nearbyPoisBoxHtml() {
-      return '<div class="trf-pois trf-pois--in-row" data-bind="trf-pois" hidden>'
+    function _nearbyPoisBoxHtml(wp, i) {
+      return '<div class="trf-pois trf-pois--in-row" data-bind="trf-pois" hidden'
+        // The refill runs after the rows are re-painted, so the hosting stop is
+        // read from the markup rather than carried in a closure that a re-paint
+        // would outlive.
+        + ' data-trf-pois-stop="' + Number(i) + '">'
         + '<div class="trf-pois-head">' + _esc(_t('widget.tripRouteFull.poisTitle', 'Nearby places')) + '</div>'
         + '<div class="trf-pois-list" role="group" data-bind="trf-pois-list"'
         + ' aria-label="' + _esc(_t('widget.tripRouteFull.poisTitle', 'Nearby places')) + '"></div>'
@@ -1709,7 +1746,7 @@
       // panel (a check-in re-renders the list, and the list must not vanish
       // with the row that hosted it).
       if (slotEl._trfNearbyPts) {
-        try { _renderNearbyPois(slotEl, slotEl._trfNearbyPts); } catch (_) { /* best-effort */ }
+        try { _renderNearbyPois(slotEl, slotEl._trfNearbyPts, wps); } catch (_) { /* best-effort */ }
       }
       var _lastDoneIdx = rowsOut ? rowsOut.lastDoneIdx : -1;
       if (subEl) {
@@ -2572,7 +2609,7 @@
     // The detected places, listed beside the map that pins them. Measured on
     // the ROUTE LINE (`linePts`), not on the draw points: an out-and-back with
     // one repeated vertex is short of a line to measure against.
-    _renderNearbyPois(slotEl, (linePts && linePts.length >= 2) ? linePts : drawPts);
+    _renderNearbyPois(slotEl, (linePts && linePts.length >= 2) ? linePts : drawPts, wps);
 
     /**
      * Re-draw the track after a check-in or undo. `renderMiniRouteMap` updates

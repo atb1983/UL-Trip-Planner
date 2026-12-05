@@ -136,7 +136,15 @@ function makeNode() {
     isConnected: true,
     parentNode: { removeChild() {} },
     classList: { add() {}, remove() {}, contains() { return false; }, toggle() {} },
-    setAttribute() {}, removeAttribute() {}, getAttribute() { return null; },
+    setAttribute() {}, removeAttribute() {},
+    // Read off the markup this node stands for: the panel asks the nearby-places
+    // box which stop hosts it (`data-trf-pois-stop`), and a double that always
+    // answered null would hide the list the test is about.
+    getAttribute(name) {
+      if (!name || !this._ownerHtml) return null;
+      const m = new RegExp('\\s' + name + '="([^"]*)"').exec(this._ownerHtml);
+      return m ? m[1] : null;
+    },
     // Listeners are RECORDED so a delegated handler (the nearby-places rows)
     // can be pressed the way the real DOM presses it.
     _listeners: {},
@@ -148,6 +156,7 @@ function makeNode() {
     set innerHTML(v) { this._innerHTML = String(v); this._nodes = {}; },
     _node(sel) {
       if (!this._nodes[sel]) this._nodes[sel] = makeNode();
+      this._nodes[sel]._ownerHtml = this._innerHTML;
       return this._nodes[sel];
     },
     querySelector(sel) {
@@ -724,7 +733,10 @@ async function runTests() {
     const list = rowsHost.querySelector('[data-bind="trf-pois-list"]').innerHTML;
     t.assert(list.indexOf('Spring') !== -1, 'the detected place is listed by name');
     t.assert(list.indexOf('data-trf-poi="0"') !== -1, 'each row is a control carrying its action hook');
-    t.assert(list.indexOf('from the route') !== -1, 'and states how far the place sits from the route');
+    t.assert(list.indexOf('from this stop') !== -1,
+      'and states how far the place sits from the stop whose row hosts it');
+    t.assert(list.indexOf('from the route') === -1,
+      'never a distance to the route under a header that claims the stop');
     t.assert(list.indexOf('Far hut') === -1, 'a place outside the radius is never claimed');
 
     // Delegated on the PANEL (the rows are re-painted), so the press is fired
@@ -747,6 +759,42 @@ async function runTests() {
       .querySelector('[data-bind="trf-pois"]');
     t.assert(bareBox && bareBox.hidden === true,
       'no detected place → the section stays hidden');
+  });
+
+  // User report 2026-12-05: "the POI is not near by the second waypoint, it is
+  // like 8km away!". The list rides the stop the walk is heading to, so a place
+  // beside the ROUTE — 0,8 km off the line, 7 km before that stop — was listed
+  // under a header that claims the stop. The list is now the places near THE
+  // STOP (the shared 2 km rule), and it states the distance to that stop.
+  await tester.group('5e. A place beside the route is not listed under a stop it never reaches', (t) => {
+    const store = {
+      _d: { td_poi_places: JSON.stringify({ pois: [
+        // Beside the Trailhead — this is the stop the box rides.
+        { id: 'near', name: 'Spring', pointType: 'water', lat: 40.1002, lon: -3.1002 },
+        // Beside the LEG between Trailhead and Canyon View, ~0,8 km off the
+        // line and ~7 km from the Trailhead: the case the user reported.
+        { id: 'bend', name: 'Far bend', pointType: 'water', lat: 40.155, lon: -3.145 }
+      ] }) },
+      getItem(k) { return this._d[k] || null; },
+      setItem(k, v) { this._d[k] = String(v); },
+      removeItem(k) { delete this._d[k]; }
+    };
+    const win = runSandbox({ localStorage: store });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    const rowsHost = slot.querySelector('[data-bind="trf-wps"]');
+    const box = rowsHost.querySelector('[data-bind="trf-pois"]');
+    t.assert(box && box.hidden === false,
+      'the stop does have a place beside it, so the box is shown');
+    const list = rowsHost.querySelector('[data-bind="trf-pois-list"]').innerHTML;
+    t.assert(list.indexOf('Spring') !== -1, 'the place beside the stop is listed');
+    t.assert(list.indexOf('Far bend') === -1,
+      'a place 7 km from this stop is not claimed as nearby, however close it is to the route');
+    t.assert((list.match(/data-trf-poi=/g) || []).length === 1,
+      'the list holds exactly the places near the hosting stop (got '
+        + (list.match(/data-trf-poi=/g) || []).length + ')');
+    t.assert(/data-trf-pois-stop="0"/.test(rowsHost.innerHTML),
+      'the box names the stop whose surroundings it lists');
   });
 
   // User report 2026-11-27: "here it is showing the route and the POIs. but if
