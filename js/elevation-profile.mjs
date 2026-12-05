@@ -1059,7 +1059,8 @@
       if (e && e.preventDefault) e.preventDefault();
     }
     function onMove(e) {
-      if (!dragging) return;
+      // Hover updates on mouse; touch updates only while dragging.
+      if (!dragging && !(e && e.pointerType === 'mouse')) return;
       update(indexAt(e && e.clientX));
     }
     function onUp() {
