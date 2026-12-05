@@ -119,6 +119,10 @@
   #map-view-modal .map-confirm-btn:focus-visible {
     outline: 2px solid #00f2fe; outline-offset: 2px;
   }
+  /* The chosen point rides INSIDE the ✓ Confirm pill (user request: the readout
+     and the confirm were two separate chips doing one job). A divider separates
+     the point from the verb, and tabular figures keep the digits from shuffling
+     as the pin moves. */
   #map-view-modal .map-view-pick-coords {
     font-size: 11px;
     font-weight: 700;
@@ -126,6 +130,10 @@
     font-family: 'Sora', monospace;
     white-space: nowrap;
     letter-spacing: 0.2px;
+    font-variant-numeric: tabular-nums;
+    padding-left: 9px;
+    margin-left: 3px;
+    border-left: 1px solid rgba(165, 180, 252, 0.35);
   }
   #map-view-modal .map-view-pick-coords[hidden] { display: none !important; }
   #map-view-modal .map-loading {
@@ -138,6 +146,10 @@
   @media (max-width: 720px) {
     #map-view-modal .map-panel { border-radius: 14px; }
     #map-view-modal .map-body { flex-direction: column; }
+    /* The point rides in the Confirm pill now, so on a narrow header the pill
+       tightens instead of pushing the close button off screen. */
+    #map-view-modal .map-confirm-btn { padding: 0 12px; gap: 5px; }
+    #map-view-modal .map-view-pick-coords { font-size: 10px; padding-left: 7px; }
   }
 
   /* Leaflet Controls Custom Overrides */
@@ -306,9 +318,9 @@
         <!-- ✓ Confirm — location-picker action ({ pick: true }): delivers
              the tapped pin and closes. Hidden for every other open; disabled
              until the user selects a point on the map. -->
-        <span id="map-view-pick-coords" class="map-view-pick-coords" hidden></span>
         <button type="button" class="map-confirm-btn" id="map-view-confirm" aria-label="Confirm location" hidden>
           <span aria-hidden="true">✓</span> Confirm
+          <span id="map-view-pick-coords" class="map-view-pick-coords" hidden></span>
         </button>
         <button type="button" class="map-close-btn" id="map-view-close" aria-label="Close map">
           <span aria-hidden="true">✕</span>
@@ -814,18 +826,26 @@
     return Number.isFinite(v) ? v.toFixed(5) : '';
   }
   /** Enable/disable the ✓ Confirm button (pick mode). Disabled until the user
-   *  has selected a point on the map; shows the chosen coordinates. */
+   *  has selected a point on the map; shows the chosen coordinates INSIDE the
+   *  button — one control, one tap target, and the point you are about to accept
+   *  printed on the thing you press. */
   function _setPickConfirmState(has) {
+    var p = (has && _pickPoint && Number.isFinite(Number(_pickPoint.lat)) && Number.isFinite(Number(_pickPoint.lon))) ? _pickPoint : null;
+    var coordText = p ? (_fmtPickCoord(p.lat) + ', ' + _fmtPickCoord(p.lon)) : '';
     var btn = document.getElementById('map-view-confirm');
     if (btn) {
       btn.disabled = !has;
       btn.setAttribute('aria-disabled', has ? 'false' : 'true');
+      // The coordinates are part of the control, so they are part of its NAME:
+      // a screen reader must hear the point it is about to accept, not just the
+      // verb (the visible digits are the button's own content, and the static
+      // aria-label would otherwise hide them).
+      btn.setAttribute('aria-label', coordText ? 'Confirm location ' + coordText : 'Confirm location');
     }
     var coordsEl = document.getElementById('map-view-pick-coords');
     if (coordsEl) {
-      var p = (has && _pickPoint && Number.isFinite(Number(_pickPoint.lat)) && Number.isFinite(Number(_pickPoint.lon))) ? _pickPoint : null;
       coordsEl.hidden = !p;
-      coordsEl.textContent = p ? (_fmtPickCoord(p.lat) + ', ' + _fmtPickCoord(p.lon)) : '';
+      coordsEl.textContent = coordText;
     }
   }
   /** Dedicated pick-mode tap handler (module-level so it can be rebound on

@@ -2696,6 +2696,17 @@ async function runTests() {
       'dedicated pick tap handler is rebound on every open (works even when the singleton map was first opened inline)');
     t.assert(/#map-view-modal \.map-confirm-btn\[hidden\] \{\n    display: none;/.test(mapViewSrc),
       'Confirm button is truly hidden outside pick mode (flex display must not override [hidden])');
+    // ONE control (user request): the chosen point used to be a separate chip
+    // beside the ✓ Confirm button, so the header showed two things doing one
+    // job. The readout now rides INSIDE the pill it belongs to.
+    t.assert(/<button type="button" class="map-confirm-btn" id="map-view-confirm"[^>]*>\s*<span aria-hidden="true">✓<\/span> Confirm\s*<span id="map-view-pick-coords"/.test(mapViewSrc),
+      'the picked coordinates live INSIDE the ✓ Confirm button, not beside it');
+    t.assert(!/<span id="map-view-pick-coords"[\s\S]{0,400}?<\/span>\s*<button type="button" class="map-confirm-btn"/.test(mapViewSrc),
+      '...and the separate readout chip it replaced is gone');
+    t.assert(/btn\.setAttribute\('aria-label', coordText \? 'Confirm location ' \+ coordText : 'Confirm location'\)/.test(mapViewSrc),
+      'the coordinates are part of the button NAME too, so a screen reader hears the point it accepts');
+    t.assert(/#map-view-modal \.map-view-pick-coords \{[\s\S]{0,600}?border-left: 1px solid/.test(mapViewSrc),
+      '...with a divider separating the point from the verb inside the pill');
     t.assert(/confirmBtn\.addEventListener\('click', \(\) => \{[\s\S]*?_fireMapPickCallback\(_pickPoint\);/.test(mapViewSrc),
       '✓ Confirm delivers the tapped pin and closes the modal');
     t.assert(/if \(_pickMode\) _fireMapPickCallback\(null\);/.test(mapViewSrc),
