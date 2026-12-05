@@ -161,6 +161,33 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   if (typeof globalThis.tdPaintRouteCard === 'function') {
     try { globalThis.tdPaintRouteCard(canvasEl, st); } catch (_) { /* best-effort */ }
   }
+  /* WHICH ROUTE THIS SECTION IS SHOWING, resolved BEFORE the action rule asks
+     anything (user report 2026-12-05: the library row said "Directions"
+     calculated while the bar still offered "Calculate directions"). The rule
+     was handed `canvasEl._tdRoute` alone, which is null when the trip's route
+     comes from the LIBRARY (an applied saved route selected by id) — so
+     `actionState` saw no route, answered canCalculate, and the directions door
+     could never replace the CTA. The same record the card and the step count
+     read is what the rule reads now. */
+  var appliedRoute = canvasEl._tdRoute || null;
+  if (!appliedRoute) {
+    try {
+      var _st = (typeof tdGetState === 'function') ? tdGetState() : null;
+      if (_st && _st.route) appliedRoute = _st.route;
+    } catch (_) { /* ignore */ }
+  }
+  if (!appliedRoute) {
+    try {
+      var _rid = canvasEl && canvasEl._tdSelectedRouteId;
+      var _routes = (typeof tdGetSavedRoutes === 'function') ? tdGetSavedRoutes() : null;
+      if (_rid && Array.isArray(_routes)) {
+        for (var _ri = 0; _ri < _routes.length; _ri++) {
+          if (_routes[_ri] && String(_routes[_ri].id) === String(_rid)) { appliedRoute = _routes[_ri]; break; }
+        }
+      }
+    } catch (_) { /* ignore */ }
+  }
+
   var manualRoute = canvasEl._tdManualRoute || null;
   var api = (typeof window !== 'undefined') ? window.TripMapPreviewCard : null;
   var savedRoutes = (typeof window !== 'undefined') ? window.SavedRoutesPanel : null;
@@ -171,7 +198,7 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
         calcReady: typeof api.calculateRoute === 'function' && typeof tdGetState === 'function',
         saveReady: !!(savedRoutes && typeof savedRoutes.saveRoute === 'function'),
         points: orderedTripPoints(st),
-        route: canvasEl._tdRoute || null
+        route: appliedRoute
       })
     : { canCalculate: false, canSave: false };
   // Save is offered for a manual chain too, because the manual chain is now a
@@ -243,24 +270,6 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   // way in. When directions exist we show: a saved-like "Directions calculated"
   // indicator (with step count) + the Directions button to open the step sheet.
   // When not calculated, show the Calculate directions CTA.
-  var appliedRoute = canvasEl._tdRoute || null;
-  if (!appliedRoute) {
-    try {
-      var _st = (typeof tdGetState === 'function') ? tdGetState() : null;
-      if (_st && _st.route) appliedRoute = _st.route;
-    } catch (_) { /* ignore */ }
-  }
-  if (!appliedRoute) {
-    try {
-      var _rid = canvasEl && canvasEl._tdSelectedRouteId;
-      var _routes = (typeof tdGetSavedRoutes === 'function') ? tdGetSavedRoutes() : null;
-      if (_rid && Array.isArray(_routes)) {
-        for (var _ri = 0; _ri < _routes.length; _ri++) {
-          if (_routes[_ri] && String(_routes[_ri].id) === String(_rid)) { appliedRoute = _routes[_ri]; break; }
-        }
-      }
-    } catch (_) { /* ignore */ }
-  }
   var stepCount = 0;
   try {
     var routeHelpers = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
