@@ -906,6 +906,55 @@ export function carryTripIdentity(prevDraft, nextDraft) {
   return adoptTrip(from, to);
 }
 
+/**
+ * Drop the meal work still filed under a FINGERPRINT bucket.
+ *
+ * `fp:origin|destination|startDate` is the same name for two trips started from
+ * the same place on the same day, which is why trips carry an id now. A
+ * fingerprint bucket that is NOT the current trip's can only be read by a trip
+ * that will never be edited (and so never migrate — see `carryTripIdentity`), so
+ * the create that proves the id is live drops them (user request 2026-12-05:
+ * "clean orphan buckets").
+ *
+ * The CURRENT trip's bucket is always kept, whatever its shape, and the two
+ * non-trip buckets (`draft:current`, the simulator's) are not fingerprints.
+ * Nothing that starts with `id:` is ever touched.
+ *
+ * Refuses unless the draft is a CREATED trip: a scratch draft has no identity to
+ * judge another bucket against.
+ *
+ * @returns {number} how many buckets were removed
+ */
+export function pruneLegacyBuckets(draft) {
+  var d = (draft && typeof draft === 'object') ? draft : null;
+  if (!d || d.created !== true) return 0;
+  var keep = mealTripKey(d);
+  var ownPlace = String(d.origin || '') + '|' + String(d.destination || '');
+  var state = readState();
+  // Has this trip's own bucket (the id one) got its picks? Only then is the
+  // fingerprint of the SAME place a leftover rather than the trip's work.
+  var idOwns = Object.keys(state.selection[keep] || {}).length > 0
+    || !!state.days[keep] || !!state.pantry[keep] || !!state.extras[keep];
+  var removed = 0;
+  var names = ['selection', 'days', 'pantry', 'extras'];
+  for (var n = 0; n < names.length; n++) {
+    var map = state[names[n]];
+    if (!map || typeof map !== 'object') continue;
+    var keys = Object.keys(map);
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (!/^fp:/.test(k) || k === keep) continue;
+      // The trip's own unmigrated bucket stays until the move has happened — a
+      // refused carry must not become a deletion.
+      if (k.replace(/^fp:/, '').split('|').slice(0, 2).join('|') === ownPlace && !idOwns) continue;
+      delete map[k];
+      removed += 1;
+    }
+  }
+  if (!removed) return 0;
+  return writeState(state) ? removed : 0;
+}
+
 /** What this trip is bringing: `{ [mealId]: count }`. Never null. */
 export function getSelection(tripKey) {
   var state = readState();

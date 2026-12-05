@@ -263,6 +263,34 @@ globalThis.window = {
   assert.deepStrictEqual(M.getSelection('id:migrated-1'), { u_30: 2, u_31: 1 },
     'and the original trip keeps its picks');
 
+  // ── ORPHANED FINGERPRINT BUCKETS ARE CLEANED ────────────────────────────
+  // A fingerprint bucket that no trip can address any more is a leftover of a
+  // trip that will never be edited (so never migrated). The create prunes them,
+  // keeping the current trip's own bucket and every `id:` one.
+  M.setSelectionCount('fp:Elsewhere|Nowhere|2026-01-01T06:00', 'u_40', 1);
+  M.setSelectionCount('fp:Ridge|Whitney|2026-08-01T06:00', 'u_41', 1);  // this trip's place
+  M.setSelectionCount('fp:Spare|Spot|2026-02-02T06:00', 'u_42', 1);      // another orphan
+  M.setSelectionCount('sim:current', 'u_43', 1);
+  const createdTrip = { created: true, tripId: 'prune-1', origin: 'Ridge', destination: 'Whitney', startDate: '2026-08-01T06:00' };
+  assert.ok(M.pruneLegacyBuckets(createdTrip) >= 2, 'the orphaned fingerprints are removed');
+  assert.deepStrictEqual(M.getSelection('fp:Elsewhere|Nowhere|2026-01-01T06:00'), {}, 'another place\u2019s bucket is gone');
+  assert.deepStrictEqual(M.getSelection('fp:Spare|Spot|2026-02-02T06:00'), {}, 'and so is the other orphan\u2019s');
+  assert.deepStrictEqual(M.getSelection('fp:Ridge|Whitney|2026-08-01T06:00'), { u_41: 1 },
+    'the current place\u2019s bucket survives while this trip has no picks of its own');
+  assert.strictEqual(M.getSelection('sim:current').u_43, 1, 'the simulator\u2019s bucket is never touched');
+  assert.deepStrictEqual(M.getSelection('id:prune-1'), {}, 'and nothing was invented');
+
+  // Once this trip HAS its own picks, its fingerprint is a leftover too.
+  M.setSelectionCount('id:prune-1', 'u_44', 2);
+  assert.ok(M.pruneLegacyBuckets(createdTrip) >= 1, 'the migrated trip\u2019s old fingerprint is cleaned');
+  assert.deepStrictEqual(M.getSelection('fp:Ridge|Whitney|2026-08-01T06:00'), {}, 'gone');
+  assert.deepStrictEqual(M.getSelection('id:prune-1'), { u_44: 2 }, 'and the trip keeps its own work');
+
+  // A scratch draft has no identity to judge another bucket against.
+  M.setSelectionCount('fp:Other|Place|2026-03-03T06:00', 'u_45', 1);
+  assert.strictEqual(M.pruneLegacyBuckets({ origin: 'Ridge' }), 0, 'an un-created draft prunes nothing');
+  assert.deepStrictEqual(M.getSelection('fp:Other|Place|2026-03-03T06:00'), { u_45: 1 }, 'and nothing was deleted');
+
   console.log('mealLibraryStore.trips: all assertions passed');
 })().catch((err) => {
   console.error('mealLibraryStore.trips: FAILED —', err && err.message);
