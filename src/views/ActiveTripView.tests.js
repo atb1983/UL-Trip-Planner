@@ -16299,6 +16299,26 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
       tester.assert(fullHost.innerHTML.indexOf('Take an electrolyte tab') !== -1,
         'an electrolyte is stated as a tab, not as a sip of water (got '
           + fullHost.innerHTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').slice(0, 320) + ')');
+      // "1/2", NOT "1 left" (user request 2026-12-05): the three tabs are spread
+      // over three rows, so the rows state 2/3, 1/3 and 0/3 of the plan's pack.
+      var tlText = fullHost.innerHTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+      tester.assert(tlText.indexOf('\u00b7 2/3') !== -1 && tlText.indexOf('\u00b7 0/3') !== -1,
+        'each row states the tabs left as a fraction of the plan (got ' + tlText.slice(0, 320) + ')');
+      tester.assert(tlText.indexOf('\u00b7 2 left') === -1,
+        '...and no longer spells that count out as "2 left"');
+      // …and the NAME says the fraction in words. An unstarted trip prints the
+      // rows as static lines with no accessible name, so the fixture is started
+      // (the same third argument the advice-log tests use): its loggable buttons
+      // must not leave a screen reader reading "1/2" as "one half".
+      var startedTabsHost = { innerHTML: '' };
+      w.atRenderBriefingTimeline(
+        { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? startedTabsHost : null; } },
+        fullDraft,
+        { startedAt: Date.parse('2026-11-16T08:05:00') });
+      var spoken = String(startedTabsHost.innerHTML.match(/aria-label="[^"]*of 3 left[^"]*"/g) || '');
+      tester.assert(/electrolyte tab[^"]*of 3 left/.test(spoken),
+        'the accessible name says the count in words, so it is not heard as "one half" (got '
+          + JSON.stringify(spoken.slice(0, 240)) + ')');
       tester.assert(fullHost.innerHTML.indexOf('Feed your pet') !== -1,
         'and the pet\u2019s feed has its own row on the rendered log');
     } finally {
