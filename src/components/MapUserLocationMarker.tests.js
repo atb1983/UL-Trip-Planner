@@ -1,18 +1,19 @@
 /**
  * MapUserLocationMarker.tests.js
  *
- * The map's "you are here" marker must show the SAME faces the crew stack does
- * (user request 2026-12-05: "we have the avatars of the team members, we need
- * them here too … instead of just a dot").
+ * The map's "you are here" marker is a statement about the PARTY, and the party
+ * is the crew the Crew picker has ticked (user request 2026-12-05: "trip crew
+ * only, the one selected here … it should match these avatars").
  *
- * It used to read `avatarUrl | photoURL | avatar | picture` off
- * `appDataStore.getCrewMembers()`, none of which is the field the roster stores
- * (`imgUrl`, with `bg`/`emoji` for the picture-less form the pets and the
- * current user use), so the marker resolved to nothing and stayed a blue dot.
+ * Two bugs produced a bare dot before this:
+ *   1. it resolved `avatarUrl | photoURL | avatar | picture` off the whole
+ *      roster, and the roster stores `imgUrl` (with `bg`/`emoji` for the
+ *      picture-less form) — so nothing ever resolved;
+ *   2. it asked for the roster, not the selection, so the map would have shown
+ *      people who are not on the trip.
  *
  * The marker functions live inside MapView.html's IIFE, so this suite lifts that
- * slice of the shipped source and runs it against a roster — the same technique
- * the panel suites use for an inline script.
+ * slice of the shipped source and runs it against a roster + a stored selection.
  */
 'use strict';
 
@@ -23,7 +24,7 @@ const vm = require('vm');
 const MAP_VIEW = path.join(__dirname, 'MapView.html');
 const source = fs.readFileSync(MAP_VIEW, 'utf8');
 
-/** The marker slice: avatar reader → tiles → face renderer → the icon builder. */
+/** The marker slice: avatar reader → selection → tiles → icon builder. */
 function markerSource() {
   const start = source.indexOf('function _mvUserAvatarUrl()');
   const end = source.indexOf('function _mvClearGpsTrail()');
@@ -47,94 +48,133 @@ function check(name, fn) {
   }
 }
 
+const SORA = {
+  id: 'prt-1795760532017-6b2s',
+  name: 'Sora',
+  imgUrl: '/assets/svg/adventure crew/pet/adventure crew - full pet 4.svg',
+};
+const SELF = { id: '__self__', name: 'Alejandro franco núñez', emoji: '👤', bg: 'linear-gradient(135deg, #3b82f6 0%, #0ea5e9 100%)' };
+
 function build(opts) {
   opts = opts || {};
+  const store = {};
+  if (opts.draft) store[opts.draftKey || 'td_shell_designer_draft'] = JSON.stringify(opts.draft);
+  if (opts.selection != null) store['td_designer_crew_selection'] = String(opts.selection);
+  Object.keys(opts.extra || {}).forEach((k) => { store[k] = opts.extra[k]; });
   const window = {
     __userIdentity: opts.identity || {},
+    localStorage: {
+      getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+      setItem: (k, v) => { store[k] = String(v); },
+      removeItem: (k) => { delete store[k]; },
+    },
     tdReadCrewMembers: () => opts.roster || [],
     appDataStore: opts.store ? { getCrewMembers: () => opts.store } : undefined,
   };
-  const L = {
-    divIcon: (o) => o,
-  };
-  const ctx = vm.createContext({ window, L, console, Array, String, Object, Math, isFinite, isNaN });
-  vm.runInContext(markerSource() + '\n;window.__marker = { tiles: _mvCrewTiles, icon: buildUserLocationIcon };',
+  if (opts.draftKey) window.tdDraftKey = () => opts.draftKey;
+  const L = { divIcon: (o) => o };
+  const ctx = vm.createContext({ window, L, console, Array, String, Object, Math, isFinite, isNaN, JSON });
+  vm.runInContext(markerSource() + '\n;window.__marker = { tiles: _mvCrewTiles, csv: _mvSelectedCrewCsv, icon: buildUserLocationIcon };',
     ctx, { filename: 'MapView.html' });
   return { marker: ctx.window.__marker, L };
 }
 
-console.log('\n1. The marker draws the crew the stack draws');
+console.log('\n1. Only the crew the picker ticked draws');
 
-check('a pet picture and the user emoji tile both render', () => {
-  const { marker, L } = build({
-    roster: [
-      { id: '__self__', name: 'Alejandro', emoji: '👤', bg: 'linear-gradient(135deg,#06b6d4 0%,#3b82f6 100%)' },
-      { id: 'pet-4', name: 'Sora', imgUrl: '/assets/svg/adventure crew/pet/adventure crew - full pet 4.svg' },
-    ],
-  });
-  const icon = marker.icon(L, { avatars: marker.tiles() });
-  if (icon.className.indexOf('mapview-user-loc--crew') === -1) {
-    throw new Error('two faces must use the crew marker form (got ' + icon.className + ')');
-  }
-  if (icon.html.indexOf('<img src="/assets/svg/adventure crew/pet/adventure crew - full pet 4.svg"') === -1) {
-    throw new Error('the pet picture is not in the marker: ' + icon.html);
-  }
-  if (icon.html.indexOf('👤') === -1) {
-    throw new Error('the picture-less member lost its emoji tile: ' + icon.html);
-  }
-});
-
-check('the tile class names the position marker, not a bare dot', () => {
-  const { marker, L } = build({ roster: [{ id: 'p1', name: 'Sora', imgUrl: '/assets/svg/x.svg' }] });
-  const icon = marker.icon(L, { avatars: marker.tiles() });
-  if (icon.html.indexOf('mapview-user-loc-dot') === -1) {
-    throw new Error('the marker still has to hang off .mapview-user-loc-dot (got ' + icon.html + ')');
-  }
-  if (icon.html.indexOf('mapview-user-loc-halo') === -1) throw new Error('the halo is gone');
-});
-
-check('the current user comes first', () => {
-  const { marker } = build({
-    roster: [
-      { id: 'pet-4', name: 'Sora', imgUrl: '/assets/svg/pet.svg' },
-      { id: '__self__', name: 'Alejandro', emoji: '👤' },
-    ],
-  });
+check('the picker’s selection is the party, not the whole roster', () => {
+  const { marker, L } = build({ roster: [SELF, SORA], draft: { crew: '__self__' } });
   const tiles = marker.tiles();
-  if (!tiles[0] || tiles[0].name !== 'Alejandro') {
-    throw new Error('the marker must start with whose position it is (got ' + JSON.stringify(tiles) + ')');
-  }
+  if (tiles.length !== 1) throw new Error('unselected Sora is on the map (got ' + JSON.stringify(tiles) + ')');
+  if (tiles[0].emoji !== '👤') throw new Error('the user tile lost its glyph (got ' + JSON.stringify(tiles[0]) + ')');
+  const icon = marker.icon(L, { avatars: tiles });
+  if (icon.html.indexOf('mapview-user-loc-dot') === -1) throw new Error('the marker lost its dot anchor');
 });
 
-check('inactive and removed members are not on the map', () => {
+check('two ticked members draw two faces, in the picker’s order', () => {
+  const { marker, L } = build({ roster: [SELF, SORA], draft: { crew: '__self__,' + SORA.id } });
+  const tiles = marker.tiles();
+  if (tiles.length !== 2) throw new Error('expected both faces (got ' + JSON.stringify(tiles) + ')');
+  if (tiles[0].name !== SELF.name) throw new Error('the selection order was not kept');
+  const icon = marker.icon(L, { avatars: tiles });
+  if (icon.html.indexOf('<img src="/assets/svg/adventure crew/pet/adventure crew - full pet 4.svg"') === -1) {
+    throw new Error('the pet picture is missing from the marker: ' + icon.html);
+  }
+  if (icon.html.indexOf('👤') === -1) throw new Error('the picture-less member lost its emoji tile');
+});
+
+check('an unselected member never appears, however many there are', () => {
+  const others = [
+    { id: 'p1', name: 'Not coming', imgUrl: '/p1.svg' },
+    { id: 'p2', name: 'Also not', imgUrl: '/p2.svg' },
+  ];
+  const { marker } = build({ roster: [SELF, SORA].concat(others), draft: { crew: SORA.id } });
+  const names = marker.tiles().map((t) => t.name);
+  if (names.join('|') !== 'Sora') throw new Error('the roster leaked onto the map (got ' + names.join('|') + ')');
+});
+
+console.log('\n2. Where the selection comes from');
+
+check('the trip draft’s own crew wins', () => {
   const { marker } = build({
-    roster: [
-      { id: 'a', name: 'Here', imgUrl: '/a.svg' },
-      { id: 'b', name: 'Gone', imgUrl: '/b.svg', removed: true },
-      { id: 'c', name: 'Away', imgUrl: '/c.svg', isActive: false },
-    ],
+    roster: [SELF, SORA],
+    draft: { crew: SORA.id },
+    selection: '__self__',
+  });
+  if (marker.csv() !== SORA.id) throw new Error('a stale picker selection beat the deployed trip');
+  if (marker.tiles()[0].name !== 'Sora') throw new Error('the map drew the wrong party');
+});
+
+check('before a trip exists the picker’s saved selection is used', () => {
+  const { marker } = build({ roster: [SELF, SORA], selection: '__self__,' + SORA.id });
+  if (marker.tiles().length !== 2) throw new Error('the saved selection was ignored (got ' + marker.csv() + ')');
+});
+
+check('a trip stored under another draft key is still read', () => {
+  const { marker } = build({
+    roster: [SELF, SORA],
+    draft: { crew: SORA.id },
+    draftKey: 'td_other_draft',
+  });
+  if (marker.csv() !== SORA.id) throw new Error('the marker hardcoded the draft key');
+});
+
+check('nobody picked is still "you are here"', () => {
+  const { marker, L } = build({ roster: [SELF, SORA] });
+  const tiles = marker.tiles();
+  if (tiles.length !== 1 || tiles[0].name !== SELF.name) {
+    throw new Error('with no selection the marker is the current user (got ' + JSON.stringify(tiles) + ')');
+  }
+  const icon = marker.icon(L, { avatars: tiles });
+  if (icon.html.indexOf('👤') === -1) throw new Error('and it draws that user’s glyph');
+});
+
+console.log('\n3. Roster pruning and limits');
+
+check('a ticked member the roster dropped draws nothing', () => {
+  const { marker } = build({
+    roster: [SELF, { id: 'p2', name: 'Gone', imgUrl: '/p2.svg', removed: true }],
+    draft: { crew: '__self__,p2' },
   });
   const names = marker.tiles().map((t) => t.name);
-  if (names.join('|') !== 'Here') throw new Error('roster pruning failed (got ' + names.join('|') + ')');
+  if (names.join('|') !== SELF.name) throw new Error('a removed member reached the map (got ' + names.join('|') + ')');
 });
 
-check('at most three faces', () => {
-  const roster = [];
-  for (let i = 0; i < 6; i += 1) roster.push({ id: 'p' + i, name: 'P' + i, imgUrl: '/p' + i + '.svg' });
-  const { marker } = build({ roster });
-  if (marker.tiles().length !== 3) throw new Error('golden rule: three at most (got ' + marker.tiles().length + ')');
+check('at most three faces, the first three ticked', () => {
+  const roster = [SELF];
+  for (let i = 0; i < 5; i += 1) roster.push({ id: 'p' + i, name: 'P' + i, imgUrl: '/p' + i + '.svg' });
+  const { marker } = build({ roster, draft: { crew: roster.map((m) => m.id).join(',') } });
+  if (marker.tiles().length !== 3) throw new Error('three at most (got ' + marker.tiles().length + ')');
 });
 
-check('the same person twice draws one face', () => {
-  const { marker } = build({
-    roster: [{ id: 'a', name: 'Alejandro', imgUrl: '/a.svg' }, { id: 'a2', name: 'Alejandro', imgUrl: '/a.svg' }],
-  });
-  if (marker.tiles().length !== 1) throw new Error('duplicate roster copies must collapse');
+check('an empty tick still draws the user, never an empty chip', () => {
+  const { marker } = build({ roster: [{ id: '__self__', name: '' }], draft: { crew: '__self__' } });
+  const tiles = marker.tiles();
+  if (tiles.length !== 1 || !tiles[0].emoji) throw new Error('a ticked person always has a glyph: ' + JSON.stringify(tiles));
 });
 
-console.log('\n2. Nothing to draw keeps the dot (a marker never gets emptier)');
+console.log('\n4. Nothing to draw keeps the dot (a marker never gets emptier)');
 
-check('an empty roster is the plain dot', () => {
+check('no roster at all is the plain dot', () => {
   const { marker, L } = build({ roster: [] });
   const icon = marker.icon(L, { avatars: marker.tiles() });
   if (icon.className.indexOf('mapview-user-loc--avatar') !== -1) throw new Error('no faces, no avatar form');
@@ -151,28 +191,17 @@ check('an older caller passing plain URLs still works', () => {
   }
 });
 
-check('a roster with no picture at all keeps the dot, not an empty chip', () => {
-  const { marker, L } = build({ roster: [{ id: 'x', name: 'Nameless' }] });
-  // An emoji-less, image-less member still draws its initial, so there IS a tile;
-  // the dot only comes back when the roster answers nothing.
-  const tiles = marker.tiles();
-  if (tiles.length && !tiles[0].emoji) throw new Error('a tile must always carry a glyph: ' + JSON.stringify(tiles));
-  const icon = marker.icon(L, { avatars: tiles });
-  if (icon.html.indexOf('mapview-user-loc-dot') === -1) throw new Error('marker lost its dot anchor');
-});
-
-console.log('\n3. Source contracts');
+console.log('\n5. Source contracts');
 
 check('the marker reads the roster field the crew stack reads (imgUrl)', () => {
   const block = markerSource();
-  if (block.indexOf('tdReadCrewMembers') === -1) {
-    throw new Error('the marker must use the designer roster reader, not a private roster');
-  }
+  if (block.indexOf('tdReadCrewMembers') === -1) throw new Error('the marker stopped using the designer roster reader');
   if (!/m\.imgUrl/.test(block)) throw new Error('the stale avatarUrl-only read is back');
+  if (block.indexOf('td_designer_crew_selection') === -1) throw new Error('the picker’s saved selection is no longer read');
 });
 
 check('no unescaped roster value reaches the marker markup', () => {
-  const { marker, L } = build({ roster: [{ id: 'x', name: 'A"b', imgUrl: '/a"onerror.svg' }] });
+  const { marker, L } = build({ roster: [{ id: 'x', name: 'A"b', imgUrl: '/a"onerror.svg' }], draft: { crew: 'x' } });
   const icon = marker.icon(L, { avatars: marker.tiles() });
   if (icon.html.indexOf('"onerror') !== -1 || icon.html.indexOf('src="/aonerror.svg"') === -1) {
     throw new Error('a quote in the picture URL escaped the attribute: ' + icon.html);
