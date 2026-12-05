@@ -1982,7 +1982,8 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .hnp-toggle--fit{--hnp-toggle-tint:#a78bfa}
 .hnp-toggle--multiday{--hnp-toggle-tint:#38bdf8}
 .hnp-toggle--autofill{--hnp-toggle-tint:#34d399}
-.hnp-toggle-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:15px;font-size:11px;line-height:1;opacity:.95}
+.hnp-toggle-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:14px;height:14px;line-height:1;opacity:.95}
+.hnp-toggle-ico svg{width:13px;height:13px;display:block}
 .hnp-more-list .hnp-toggle.is-on{background:color-mix(in srgb,var(--hnp-toggle-tint) 16%,transparent);color:color-mix(in srgb,var(--hnp-toggle-tint) 28%,#f8fafc)}
 .hnp-more-list .hnp-toggle.is-on .hnp-toggle-track{background:color-mix(in srgb,var(--hnp-toggle-tint) 58%,transparent)}
 .hnp-more-list .hnp-toggle.is-on .hnp-toggle-knob{background:color-mix(in srgb,var(--hnp-toggle-tint) 18%,#ffffff)}
