@@ -1972,3 +1972,20 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .hnp-panel .pref-limit-how-body ul{display:grid;gap:2px;margin:0 0 3px;padding-left:14px}
 .insp-subpanel-body .pref-limit-how-body li{margin:0}
 .hnp-panel .pref-limit-how-body li{margin:0}
+
+/* ── Plan switches: one tint per switch ─────────────────────────────────────
+   The rows are the same control, so the difference must be colour + glyph, not
+   four more words. Each tone sets --hnp-toggle-tint; the rules below restate
+   the on state in terms of it, so a new switch only picks a tone. */
+.hnp-toggle{--hnp-toggle-tint:var(--panel-hero-tint,#38bdf8)}
+.hnp-toggle--sweet{--hnp-toggle-tint:#f59e0b}
+.hnp-toggle--fit{--hnp-toggle-tint:#a78bfa}
+.hnp-toggle--multiday{--hnp-toggle-tint:#38bdf8}
+.hnp-toggle--autofill{--hnp-toggle-tint:#34d399}
+.hnp-toggle-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:15px;font-size:11px;line-height:1;opacity:.95}
+.hnp-more-list .hnp-toggle.is-on{background:color-mix(in srgb,var(--hnp-toggle-tint) 16%,transparent);color:color-mix(in srgb,var(--hnp-toggle-tint) 28%,#f8fafc)}
+.hnp-more-list .hnp-toggle.is-on .hnp-toggle-track{background:color-mix(in srgb,var(--hnp-toggle-tint) 58%,transparent)}
+.hnp-more-list .hnp-toggle.is-on .hnp-toggle-knob{background:color-mix(in srgb,var(--hnp-toggle-tint) 18%,#ffffff)}
+.hnp-toggle.is-on{border-color:color-mix(in srgb,var(--hnp-toggle-tint) 45%,transparent);background:color-mix(in srgb,var(--hnp-toggle-tint) 13%,transparent);color:color-mix(in srgb,var(--hnp-toggle-tint) 22%,#f8fafc)}
+.hnp-toggle.is-on .hnp-toggle-track{background:color-mix(in srgb,var(--hnp-toggle-tint) 58%,transparent)}
+.hnp-toggle.is-on .hnp-toggle-knob{background:#f8fafc}

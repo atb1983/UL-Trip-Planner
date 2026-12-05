@@ -2464,6 +2464,11 @@ tester.group('plan options: a sweet option is always offered, fit-only narrows t
     'both are off by default and expose role=switch + aria-checked');
   t.assert(/data-hnp-plan-sweet="1"[^>]*title="Keeps one sweet option at the top of each meal time\.[^"]*"/.test(html),
     'the sweet switch states what it does in its own hint');
+  t.assert(/role="switch" aria-checked="true" data-hnp-plan-multiday="1"/.test(html),
+    'multi-day support is a switch of its own (got none on by default)');
+  t.assert(/hnp-toggle hnp-toggle--multiday is-on/.test(html) && /hnp-toggle--sweet/.test(html)
+    && /hnp-toggle--fit/.test(html) && /hnp-toggle--autofill/.test(html),
+    'each switch carries its own tone, so the rows are not four identical greys');
 
   const slot = mkFilterSlot();
   api.mount(slot);
@@ -9767,3 +9772,24 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
 
   process.exit(tester.report() ? 0 : 1);
 })();
+
+tester.group('turning multi-day off keeps the trip total and drops the days', (t) => {
+  const library = mkMealLibrary({
+    getSelection() { return { oat: 6 }; },
+    getDayPlan() { return { oat: [2, 2, 2] }; },
+  });
+  const bridge = { MealLibrary: library, MealPlanner: mkMealPlanner(), HydrationScenarioCalculator: scenarioBridge() };
+
+  const off = loadPanel({ storage: withTrip({ td_hnp_plan_multiday: 'off' }), bridges: bridge });
+  off.api.mount(mkSlot());
+  const offHtml = off.api.getContent();
+  t.assert(/value="6"/.test(offHtml) && /data-hnp-servings="oat"/.test(offHtml),
+    'the row still states the 6 servings the trip carries');
+  t.assert(offHtml.indexOf('data-hnp-days-toggle') === -1,
+    'and says nothing about days (got a split chip with multi-day off)');
+
+  const on = loadPanel({ storage: withTrip(), bridges: bridge });
+  on.api.mount(mkSlot());
+  t.assert(/data-hnp-days-toggle="oat"/.test(on.api.getContent()),
+    'with the switch on, the same pick states its split');
+});

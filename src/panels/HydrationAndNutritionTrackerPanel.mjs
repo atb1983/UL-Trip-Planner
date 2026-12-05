@@ -153,6 +153,7 @@
     sweet: 'td_hnp_plan_sweet',
     fitOnly: 'td_hnp_plan_fit_only',
     autoFillOnCreate: 'td_hnp_plan_autofill_on_create',
+    multiDay: 'td_hnp_plan_multiday',
   };
   var _PREF_VALUES = {
     shopGroup: ['aisle', 'meal'],
@@ -170,6 +171,10 @@
     sweet: ['off', 'on'],
     fitOnly: ['off', 'on'],
     autoFillOnCreate: ['off', 'on'],
+    // Whether the picks card may speak in days at all. ON by default: a trip
+    // that spans several days is the common case, and the split is only a
+    // readout until the reader touches it.
+    multiDay: ['off', 'on'],
   };
 
   function _readPref(kind, fallback) {
@@ -255,6 +260,10 @@
   var _fitOnly = _readPref('fitOnly', 'off') === 'on';
   // Apply autofill automatically when creating a new trip (enabled by default).
   var _autoFillOnCreate = _readPref('autoFillOnCreate', 'on') === 'on';
+  // Multi-day support (enabled by default). When it is off the picks card says
+  // one trip total and nothing about days, and auto-fill keeps every serving in
+  // the whole-trip bucket instead of spreading it.
+  var _multiDay = _readPref('multiDay', 'on') === 'on';
 
   /**
    * The switch's CURRENT answer, read where it is acted on.
@@ -5193,10 +5202,15 @@
    * for. `_heroMenuHtml` is their one home; nothing renders this group twice.
    */
   function _planTogglesHtml() {
-    var toggle = function (attr, on, label, hint) {
-      return '<button type="button" class="hnp-toggle' + (on ? ' is-on' : '') + '" role="switch"' +
+    // Each switch carries its own tone + glyph: four identical grey rows were a
+    // wall you had to read word by word, and a tinted row says which switch is
+    // which before the label is read. The tone is a CSS variable, never an
+    // inline colour, so the tint stays in the stylesheet.
+    var toggle = function (attr, on, label, hint, tone, icon) {
+      return '<button type="button" class="hnp-toggle hnp-toggle--' + tone + (on ? ' is-on' : '') + '" role="switch"' +
         ' aria-checked="' + (on ? 'true' : 'false') + '" ' + attr +
         ' title="' + _esc(hint) + '">' +
+        '<span class="hnp-toggle-ico" aria-hidden="true">' + icon + '</span>' +
         '<span class="hnp-toggle-track" aria-hidden="true"><span class="hnp-toggle-knob"></span></span>' +
         '<span class="hnp-toggle-label">' + _esc(label) + '</span>' +
       '</button>';
@@ -5205,13 +5219,16 @@
         _esc(_t('panel.hydrationNutrition.planOptions', 'Plan options')) + '">' +
       toggle('data-hnp-plan-sweet="1"', _sweet,
         _t('panel.hydrationNutrition.planSweet', 'Always include something sweet'),
-        _t('panel.hydrationNutrition.planSweetHint', 'Keeps one sweet option at the top of each meal time.')) +
+        _t('panel.hydrationNutrition.planSweetHint', 'Keeps one sweet option at the top of each meal time.'), 'sweet', '🍫') +
       toggle('data-hnp-plan-fit-only="1"', _fitOnly,
         _t('panel.hydrationNutrition.planFitOnly', 'Show only food that fits the trip'),
-        _t('panel.hydrationNutrition.planFitOnlyHint', 'Hides meals marked off target for this meal time.')) +
+        _t('panel.hydrationNutrition.planFitOnlyHint', 'Hides meals marked off target for this meal time.'), 'fit', '🥗') +
+      toggle('data-hnp-plan-multiday="1"', _multiDay,
+        _t('panel.hydrationNutrition.planMultiDay', 'Spread meals over the trip’s days'),
+        _t('panel.hydrationNutrition.planMultiDayHint', 'Shows each pick’s servings split across the trip’s days, so you can move them between days.'), 'multiday', '🗓') +
       toggle('data-hnp-plan-autofill="1"', _autoFillOnCreate,
         _t('panel.hydrationNutrition.planAutoFill', 'Apply autofill when creating the trip'),
-        _t('panel.hydrationNutrition.planAutoFillHint', 'Automatically apply autofill to the meal plan when a new trip is created.')) +
+        _t('panel.hydrationNutrition.planAutoFillHint', 'Automatically apply autofill to the meal plan when a new trip is created.'), 'autofill', '✨') +
     '</div>';
   }
 
@@ -5433,7 +5450,10 @@
       return ideas;
     }
 
-    var perDayFill = typeof M.getDayPlan === 'function' && typeof M.setDayServings === 'function';
+    // Multi-day off = one whole-trip bucket; the per-day write path is skipped
+    // so a trip created with the switch off never grows a day split behind the
+    // reader's back.
+    var perDayFill = _multiDay && typeof M.getDayPlan === 'function' && typeof M.setDayServings === 'function';
     if (!perDayFill) {
       // A store with no day plan: the whole-trip path, unchanged.
       for (var i0 = 0; i0 < slots.length; i0++) {
@@ -5617,16 +5637,26 @@
   /** Flip one plan switch, persist the choice, sync the control in place and
    *  repaint only the lists (the toolbar stays put, like the other filters). */
   function _setPlanToggle(kind, slotEl) {
-    var isSweet = kind === 'sweet';
-    var isFit = kind === 'fitOnly';
-    var isAuto = kind === 'autoFillOnCreate';
-    var current = isSweet ? _sweet : (isFit ? _fitOnly : _autoFillOnCreate);
+    var selFor = {
+      sweet: '[data-hnp-plan-sweet]',
+      fitOnly: '[data-hnp-plan-fit-only]',
+      autoFillOnCreate: '[data-hnp-plan-autofill]',
+      multiDay: '[data-hnp-plan-multiday]',
+    };
+    var sel = selFor[kind];
+    if (!sel) return;
+    var current = (kind === 'sweet') ? _sweet
+      : (kind === 'fitOnly') ? _fitOnly
+      : (kind === 'multiDay') ? _multiDay : _autoFillOnCreate;
     var next = (current ? 'off' : 'on');
-    if (isSweet) _sweet = _writePref('sweet', next) === 'on';
-    else if (isFit) _fitOnly = _writePref('fitOnly', next) === 'on';
-    else if (isAuto) _autoFillOnCreate = _writePref('autoFillOnCreate', next) === 'on';
-    var on = isSweet ? _sweet : (isFit ? _fitOnly : _autoFillOnCreate);
-    var sel = isSweet ? '[data-hnp-plan-sweet]' : (isFit ? '[data-hnp-plan-fit-only]' : '[data-hnp-plan-autofill]');
+    var stored = _writePref(kind, next) === 'on';
+    if (kind === 'sweet') _sweet = stored;
+    else if (kind === 'fitOnly') _fitOnly = stored;
+    else if (kind === 'multiDay') _multiDay = stored;
+    else _autoFillOnCreate = stored;
+    var on = (kind === 'sweet') ? _sweet
+      : (kind === 'fitOnly') ? _fitOnly
+      : (kind === 'multiDay') ? _multiDay : _autoFillOnCreate;
     var btn = (slotEl && typeof slotEl.querySelector === 'function') ? slotEl.querySelector(sel) : null;
     if (btn) {
       btn.setAttribute('aria-checked', on ? 'true' : 'false');
@@ -6901,7 +6931,7 @@
       var splitOpen = !!_openDaySplit[id] && !!splitArr;
       var splitChip = '';
       var splitBody = '';
-      if (splitArr && splitTotal > 0) {
+      if (_multiDay && splitArr && splitTotal > 0) {
         // The split reads as arithmetic — "2 + 0 = 2" — because that IS the
         // relationship the reader was missing: the day counts are the total,
         // written out one day at a time.
@@ -11411,6 +11441,11 @@ function _packOpenHtml() {
       if (fitToggle) { _setPlanToggle('fitOnly', slotEl); return; }
       var autoFillToggle = target.closest('[data-hnp-plan-autofill]');
       if (autoFillToggle) { _setPlanToggle('autoFillOnCreate', slotEl); return; }
+      // Multi-day is the one switch the PLAN body cannot answer: the split lives
+      // on the picks card, so the whole panel repaints (the search box and the
+      // open menu survive it — refresh re-applies both).
+      var multiDayToggle = target.closest('[data-hnp-plan-multiday]');
+      if (multiDayToggle) { _setPlanToggle('multiDay', slotEl); refresh(); return; }
 
       // THE MODE WRAPPER IS A HIT TARGET (user report 2026-11-22: "I cannot
       // click on <label class=\"hnp-plan-mode-wrap\">"). A <label> around a
