@@ -2301,6 +2301,13 @@
     // for classic includes. Assigning the namespace here as well gave the one
     // global two writers, which audit:global-ownership reports as "no owner".
     import '/js/stores/hnpConsumptionStore.mjs';
+    // THE CREATE-TRIP GATE (src/stores/tripGate.mjs) — "is there a trip?" and
+    // "which trip wrote these bytes?". Side-effect import for the same reason as
+    // the store above: the module publishes itself (`window.TripGate`) for the
+    // classic includes (the hydration & nutrition panel) and for the widgets
+    // that ask it at call time; assigning it here too would give the one global
+    // two writers, which audit:global-ownership reports as "no owner".
+    import '/js/stores/tripGate.mjs';
     import '/js/widgets/GearCategoryWidget.mjs';
     import '/js/widgets/GearCategoryFullWidget.mjs';
     import '/js/widgets/TrailTipsWidget.mjs';

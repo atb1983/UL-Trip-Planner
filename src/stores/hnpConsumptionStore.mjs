@@ -45,7 +45,22 @@
 
 'use strict';
 
+import { currentTripStamp, isForeignStamp } from './tripGate.mjs';
+
 const STORAGE_KEY = 'td_hnp_consumption_state';
+// WHICH TRIP THESE FLAGS WERE EATEN ON (create-trip gate, `src/stores/tripGate.mjs`).
+//
+// The document is day-keyed and says nothing about the trip it belongs to, so
+// the ONLY thing keeping a previous trip's log out of a new one was the create
+// path's key-clearing — and every path that skipped it (a restored tab, a
+// server-hydrated draft, a trip finished and replaced without CREATE TRIP) read
+// yesterday's ticks as today's. The stamp is written BESIDE the document on
+// every write and compared on every read: a document stamped for another trip
+// reads as empty, so the leak is unreadable rather than merely deleted.
+//
+// Absent stamp (a log written before this existed) = cannot say = used as
+// always. Losing a user's log to a guess is worse than showing a stale one.
+const TRIP_KEY = 'td_hnp_consumption_trip';
 // WHEN IT WAS LOGGED (user request 2026-11-28: "if the user logs this, we should
 // update the date time of this to when the user logged it, not when it is
 // suggested"). A press is an act with its own time, and the timeline has to
@@ -92,10 +107,65 @@ function _storeSet(store, key, value) {
   } catch (_) { return false; }
 }
 
+/** Write/remove a RAW string value (the trip stamp is not JSON: a quoted copy
+ *  would never equal the stamp it was written from). */
+function _storeSetRaw(store, key, value) {
+  if (!store) return false;
+  try {
+    if (store.kind === 'tds') store.api.set(key, String(value));
+    else if (store.kind === 'ls') store.api.setItem(key, String(value));
+    return true;
+  } catch (_) { return false; }
+}
+
+function _storeRemove(store, key) {
+  if (!store) return false;
+  try {
+    if (store.kind === 'tds') {
+      if (typeof store.api.remove === 'function') store.api.remove(key);
+      else if (typeof store.api.removeItem === 'function') store.api.removeItem(key);
+    } else if (store.kind === 'ls') {
+      store.api.removeItem(key);
+    }
+    return true;
+  } catch (_) { return false; }
+}
+
+/** The stamp the stored document was written under ('' when it carries none). */
+function _storedTripStamp(store) {
+  try {
+    var raw = _storeGet(store, TRIP_KEY);
+    return (raw === null || raw === undefined) ? '' : String(raw);
+  } catch (_) { return ''; }
+}
+
+/**
+ * Were these flags eaten on a DIFFERENT trip?
+ *
+ * Only a stamp that can be PROVED foreign refuses the document (see
+ * `isForeignStamp`): a log from before the stamp existed, or a draft with no
+ * creation time, reads exactly as it did.
+ */
+function _foreignDoc(store) {
+  var stored = _storedTripStamp(store);
+  if (!stored) return false;
+  try { return isForeignStamp(stored, currentTripStamp()); } catch (_) { return false; }
+}
+
+/** The stamp to write beside a document: this trip's, or '' when there is no
+ *  created trip to name (a dashboard mount, a harness). */
+function _tripStampNow() {
+  try { return currentTripStamp() || ''; } catch (_) { return ''; }
+}
+
 /** Read the full consumption document. Malformed/torn data reads as {} — a
  *  corrupt day must not wipe the whole trip's log. */
 function _read() {
   var store = _storage();
+  // A PREVIOUS TRIP'S LOG IS NOT THIS TRIP'S (create-trip gate). The bytes stay
+  // on disk until this trip writes — the reader simply refuses to answer with
+  // them, so no surface can paint them beside the new trip's plan.
+  if (_foreignDoc(store)) return {};
   try {
     var raw = _storeGet(store, STORAGE_KEY);
     if (raw === null || raw === undefined) return {};
@@ -109,7 +179,17 @@ function _read() {
  *  surface writes localStorage directly. */
 function _write(state) {
   var store = _storage();
+  // Writing is where a foreign document is DROPPED (its days and their clocks
+  // are one record): the new trip's first press replaces it rather than merging
+  // onto it, and the stamp is re-written for the trip doing the writing.
+  var foreign = false;
+  try { foreign = _foreignDoc(store); } catch (_) { foreign = false; }
+  if (foreign) {
+    try { _storeSet(store, CONSUMED_AT_KEY, {}); } catch (_) { /* the flags matter more than the clocks */ }
+  }
   if (!_storeSet(store, STORAGE_KEY, state || {})) return false;
+  var stamp = _tripStampNow();
+  if (stamp) _storeSetRaw(store, TRIP_KEY, stamp);
   _announce();
   return true;
 }
@@ -139,6 +219,7 @@ function _normName(name) {
 
 function _readAt() {
   var store = _storage();
+  if (_foreignDoc(store)) return {};
   try {
     var raw = _storeGet(store, CONSUMED_AT_KEY);
     if (raw === null || raw === undefined) return {};
@@ -453,6 +534,10 @@ export function resetConsumption() {
   // The act times belong to the trip being lived, exactly like the flags: a new
   // trip's first drink must not inherit yesterday's clock.
   try { _storeSet(_storage(), CONSUMED_AT_KEY, {}); } catch (_) {}
+  // The stamp goes with them: the document it named no longer exists, and
+  // leaving it would let a LATER empty document claim a trip it was never
+  // written for.
+  try { _storeRemove(_storage(), TRIP_KEY); } catch (_) {}
   return {};
 }
 

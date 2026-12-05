@@ -1337,6 +1337,13 @@
     "src/stores/pendingDeletes.mjs": [
       "PendingDeletes"
     ],
+    "src/stores/tripGate.mjs": [
+      "TripGate"
+    ],
+    "src/stores/tripGate.tests.js": [
+      "tdDraftIsCreated",
+      "tdReadCreatedDraft"
+    ],
     "src/stores/tripLifecycle.mjs": [
       "TripLifecycle",
       "isMissionCompleted",

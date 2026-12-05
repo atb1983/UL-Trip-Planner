@@ -549,6 +549,19 @@ export function mealTripKey(draft) {
  */
 export function hasSurfaceTrip(draft) {
   var d = draft && typeof draft === 'object' ? draft : {};
+  // THE CREATE-TRIP GATE OWNS THE RULE (`src/stores/tripGate.mjs`, published as
+  // `window.TripGate` by the stores module block): the marker and the date,
+  // asked in ONE place so the meal buckets, the hydration panel and the gear
+  // pack cannot answer "is there a trip?" differently. Read through the window
+  // bridge rather than an import because this module must stay dependency-free:
+  // widget suites INLINE its source (imports stripped) and bind the names they
+  // need by hand, so a static import is a name nothing binds.
+  var gate = (typeof window !== 'undefined') ? window.TripGate : null;
+  if (gate && typeof gate.hasTrip === 'function') {
+    try { return !!gate.hasTrip(d); } catch (_) { /* gate threw → the local rule decides */ }
+  }
+  // The degradation this function has always had, kept for a boot that has not
+  // published the gate yet: the marker if there is one, then the date.
   try {
     if (typeof window !== 'undefined' && typeof window.tdDraftIsCreated === 'function') {
       if (!window.tdDraftIsCreated(d)) return false;
