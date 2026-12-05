@@ -1214,6 +1214,24 @@ async function runTests() {
         + (pack2Html.match(/data-ht-meter[^>]*/) || ['no meter'])[0] + ')');
     t.assert(/of 1[.,]2 L in pack/.test(pack2Html),
       'and the caption states the same bottle, not the day\u2019s rows');
+
+    // …AND THE DOG'S BOTTLE IS IN THAT BAG (user report 2026-12-05: "we need to
+    // count the dog water too here"): the card read "4,3 L of 4,3 L in pack"
+    // while the pack also carried a Pet Water row. The bridge answers the whole
+    // bag, and the caption + bar state it.
+    sb.sandbox.window.gearPackChecklistProgress = {
+      carriedWaterL: function () { return 4.3; },
+      carriedWaterWithPetL: function () { return 4.4; }
+    };
+    const slotPet = buildMockSlot();
+    sb.sandbox.window.mountHydrationTrackerWidget(slotPet, { draft: { activity: 'hike', durationDays: 1 } });
+    const petHtml = slotPet._innerHTML;
+    t.assert(/data-ht-meter data-ht-left="4\.4" data-ht-total="4\.4"/.test(petHtml),
+      'the card counts the pet water in the bag (got '
+        + (petHtml.match(/data-ht-meter[^>]*/) || ['no meter'])[0] + ')');
+    t.assert(/of 4[.,]4 L in pack/.test(petHtml),
+      'and the caption states the same bottle, dog water included');
+    delete sb.sandbox.window.gearPackChecklistProgress;
     delete sb.sandbox.window.gearPackChecklistProgress;
     sb.sandbox.window.HydrationAndNutritionTrackerPanel.planWaterCarryL = function () { return 0; };
 

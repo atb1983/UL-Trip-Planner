@@ -14973,6 +14973,26 @@ function mountGearPackWidget(slotEl, props) {
         return Math.round((grams / 1000) * 100) / 100;
       } catch (_) { return 0; }
     };
+    // …AND THE WATER THE DOG DRINKS, in the same bag (user report 2026-12-05:
+    // "we need to count the dog water too here" — the on-trail card read "4,3 L
+    // of 4,3 L in pack" while the pack also carried a Pet Water bottle). Two
+    // questions, two answers: `carriedWaterL` stays the PERSON's row (the
+    // planner compares its own human figure against it), and this one is what
+    // the pack holds in total. A trip with no pet has no row, so it adds 0
+    // rather than inventing a bottle.
+    window.gearPackChecklistProgress.carriedWaterWithPetL = function () {
+      try {
+        var stateDoc = _getPackedState() || {};
+        var sumGrams = function (item, hydKey) {
+          var found = _derivedCarriedRow({ item: item, _hydKey: hydKey }, stateDoc);
+          var g = found ? Number(found.grams) : 0;
+          return g > 0 ? g : 0;
+        };
+        var grams = sumGrams('Water Carry', 'water') + sumGrams('Pet Water', 'petWater');
+        if (!(grams > 0)) return 0;
+        return Math.round((grams / 1000) * 100) / 100;
+      } catch (_) { return 0; }
+    };
     window.gearPackChecklistProgress.carriedRowFor = function (item, hydKey) {
       try {
         return _derivedCarriedRow({ item: String(item || ''), _hydKey: String(hydKey || '') }, _getPackedState() || {});
