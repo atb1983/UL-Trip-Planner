@@ -3290,6 +3290,25 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     return !_readOnlyMode && _panelState.view !== 'condensed';
   }
 
+  /** Re-place a SAVED place. A global POI lives in the library, so the move goes
+   *  through the store (which owns the write, the offline outbox and the
+   *  repaint) exactly like a rename or a type change does — the ONE writer for
+   *  that record, and the reason a dragged pin cannot go out of sync. */
+  function _movePoiTo(id, lat, lon) {
+    if (typeof id !== 'string' || !id) return false;
+    if (_readOnlyMode || _panelState.view === 'condensed') return false;
+    if (!_poiStore) return false;
+    if (typeof lat !== 'number' || typeof lon !== 'number') return false;
+    if (!isFinite(lat) || !isFinite(lon)) return false;
+    if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return false;
+    try {
+      var pending = _poiStore.update(id, { lat: lat, lon: lon });
+      if (pending && typeof pending.then === 'function') pending.then(function () {}, function () {});
+    } catch (_) { return false; }
+    _toast('📍 ' + lat.toFixed(5) + ', ' + lon.toFixed(5), 'info');
+    return true;
+  }
+
   /** Add the draft pin to the global library. Throws only on invalid input;
    *  an unreachable server queues the write instead (the store's contract). */
   function _addGlobalPoi(fields) {
@@ -3727,6 +3746,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     // caller also pointed at (they come from the same library).
     var seen = {};
     var group = L.layerGroup();
+    // The library pins, kept so the drag can be enabled once they are on a map
+    // (Leaflet builds `marker.dragging` on add, not at construction).
+    var poiMarkers = [];
     for (var i = 0; i < stored.length; i++) {
       var poi = stored[i];
       if (!poi || typeof poi.lat !== 'number' || typeof poi.lon !== 'number') continue;
@@ -3763,8 +3785,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // same droplet the rail and the type picker show.
       var marker = window.mapLeaflet.makeWaypointMarker(L, poi.lat, poi.lon, i + 1,
         info ? info.tint : 'var(--mp-poi, #a78bfa)', _mpTypeSvg(poi.pointType || '', 12), tip,
-        { permanent: false, direction: 'top', offset: [0, -10] });
+        { permanent: false, direction: 'top', offset: [0, -10] }, { draggable: _canDragMarkers() });
       marker._mpPoiId = poi.id;
+      poiMarkers.push(marker);
       marker.on('click', function (e) {
         L.DomEvent.preventDefault(e);
         L.DomEvent.stopPropagation(e);
@@ -3819,6 +3842,37 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     if (typeof group.getLayers === 'function' && !group.getLayers().length) return;
     group.addTo(mi);
     mi._mpPoiGroup = group;
+    // DRAG TO MOVE A SAVED PLACE (user request 2026-12-05: "allow me to move
+    // this dragging"). Enabled AFTER the group is on the map — Leaflet only
+    // builds `marker.dragging` when a marker is added to one, which is why the
+    // earlier attempt, which wired `dragend` at construction, never fired.
+    // `_canDragMarkers()` keeps a read-only mount and the condensed strip from
+    // offering a move they could not save; the caller's own `focusPois` are
+    // deliberately not in this list — the panel does not own those records.
+    if (_canDragMarkers()) {
+      for (var dm = 0; dm < poiMarkers.length; dm++) {
+        (function (poiMarker) {
+          if (!poiMarker.dragging) return;
+          poiMarker.dragging.enable();
+          poiMarker.on('dragstart', function () {
+            // A card and a type popover are anchored to the OLD spot.
+            poiMarker._mpTipPinned = false;
+            if (typeof poiMarker.closeTooltip === 'function') {
+              try { poiMarker.closeTooltip(); } catch (_) {}
+            }
+            _closePoiTypePopover(false);
+          });
+          poiMarker.on('dragend', function () {
+            var dropAt = poiMarker.getLatLng();
+            // Deferred: the store's write repaints this layer, and a repaint
+            // inside `dragend` would remove the element Leaflet is still using.
+            setTimeout(function () {
+              _movePoiTo(poiMarker._mpPoiId, dropAt.lat, dropAt.lng);
+            }, 0);
+          });
+        })(poiMarkers[dm]);
+      }
+    }
     // A pinned card is dismissed by a click anywhere else (touch fires no
     // mouseout), same rule as the waypoint cards.
     if (mi._mpPoiCardDismissWired !== true) {
