@@ -2901,6 +2901,17 @@ async function runTests() {
     // (g) Pill renderer creates avatar img element when avatarUrl is set.
     t.assert(/'topbar-user-avatar-img'/.test(chromeSrc),
       '_renderTopbarUserPill creates img element when avatarUrl present');
+    // (g2) …but only for a source the browser can load. The avatar URL is free
+    // text in the Profile panel and the topbar renders on every boot; a
+    // `file:///…` value is the "Content at http://… may not load or link to
+    // file:///" console error, with an empty slot behind a hidden initial.
+    t.assert(/function _safeAvatarSrc\(/.test(chromeSrc)
+      && /img\.src = avatarSrc/.test(chromeSrc)
+      && !/img\.src = identity\.avatarUrl/.test(chromeSrc),
+      'the topbar avatar only accepts an http(s)/inline-image URL');
+    t.assert(chromeSrc.indexOf('^data:image\\/') !== -1
+      && chromeSrc.indexOf('^https?:\\/\\/') !== -1,
+      'the avatar filter is the http(s) + data:image scheme check');
     // (h) HTML template wraps initial in a span for layered rendering.
     t.assert(/topbar-user-avatar-initial/.test(chromeSrc),
       'topbar HTML template wraps initial in .topbar-user-avatar-initial span');

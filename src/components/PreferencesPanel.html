@@ -5047,12 +5047,19 @@
     const userPro = isUserPro();
     const __identity = window.__userIdentity || { displayName: 'Loading…', email: '', initial: 'U', avatarUrl: '' };
     __identity.avatarUrl = __identity.avatarUrl || __resolveAvatarUrl();
-    const __hasAvatar = !!__identity.avatarUrl;
+    // Only a source the browser can load may become the avatar image: http(s)
+    // or an inline image. `td_user_profile.avatarUrl` is free text, and a
+    // `file:///…` value is refused by the browser ("Content at http://… may
+    // not load or link to file:///") — it renders an empty disc and a console
+    // error. Anything else keeps the initial-letter fallback.
+    const __avatarLoadable = /^(?:https?:\/\/|data:image\/)/i.test(String(__identity.avatarUrl || ''))
+      ? String(__identity.avatarUrl) : '';
+    const __hasAvatar = !!__avatarLoadable;
     // Defensively escape the URL before interpolating into an HTML attribute —
     // a roster URL that contains `"` or `&` would otherwise corrupt the
     // markup. Roster values come from controlled origins today so this is
     // belt-and-braces rather than a known exploit vector.
-    const __safeAvatarUrl = __hasAvatar ? String(__identity.avatarUrl).replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
+    const __safeAvatarUrl = __hasAvatar ? __avatarLoadable.replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
     const identityHtml = `
     <div data-pref-identity-header class="pref-identity-header">
       <div class="pref-identity-avatar-wrap">

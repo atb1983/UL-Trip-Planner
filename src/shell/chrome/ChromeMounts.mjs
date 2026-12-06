@@ -2579,6 +2579,25 @@ function _resolveUserIdentity() {
  * globalUpdateProDevPills() also picks them up when those badges are
  * toggled by other flows (subscription change, dev flag flip).
  */
+/**
+ * An avatar URL the browser may actually load.
+ *
+ * `td_user_profile.avatarUrl` is user-editable free text (Profile → Avatar
+ * URL), and the topbar renders on every boot. A `file:///…` value there is
+ * exactly the console line "Content at http://… may not load or link to
+ * file:///" — the browser refuses it, the img never loads, and the letter that
+ * would have covered the empty slot is hidden because `avatarUrl` was set. A
+ * scheme check keeps the initial visible and the console quiet. http(s) and
+ * inline images are the only sources an avatar can legitimately come from.
+ */
+function _safeAvatarSrc(url) {
+  var s = String(url == null ? '' : url).trim();
+  if (!s) return '';
+  if (/^data:image\//i.test(s)) return s;
+  if (/^https?:\/\//i.test(s)) return s;
+  return '';
+}
+
 function _renderTopbarUserPill(userPillEl, identity) {
   if (!userPillEl || !identity) return;
   try {
@@ -2591,14 +2610,15 @@ function _renderTopbarUserPill(userPillEl, identity) {
       var initialSpan = document.createElement('span');
       initialSpan.className = 'topbar-user-avatar-initial';
       initialSpan.textContent = identity.initial || '?';
+      var avatarSrc = _safeAvatarSrc(identity.avatarUrl);
       // The photo (z-index 1) sits behind the initial (z-index 2), so hide
       // the initial when a real avatar is present; only reveal it if the
       // image fails to load, otherwise the letter covers the photo.
-      if (identity.avatarUrl) initialSpan.style.display = 'none';
-      if (identity.avatarUrl) {
+      if (avatarSrc) initialSpan.style.display = 'none';
+      if (avatarSrc) {
         var img = document.createElement('img');
         img.className = 'topbar-user-avatar-img';
-        img.src = identity.avatarUrl;
+        img.src = avatarSrc;
         img.alt = '';
         img.setAttribute('aria-hidden', 'true');
         img.onerror = function () { this.style.display = 'none'; initialSpan.style.display = ''; };

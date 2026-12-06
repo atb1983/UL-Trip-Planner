@@ -26,6 +26,19 @@
     return String(s == null ? '' : s).replace(/\"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
+  // The avatar is painted as a CSS background (`data-bg` → url(...)), and
+  // `avatarUrl` is free text the user can type. A `file:///…` value makes the
+  // browser refuse the subresource ("Content at http://… may not load or link
+  // to file:///") and leaves an empty disc; http(s)/inline images are the only
+  // sources that can load, so anything else falls back to the initial letter.
+  function _safeAvatarUrl(u) {
+    var s = String(u == null ? '' : u).trim();
+    if (!s) return '';
+    if (/^data:image\//i.test(s)) return s;
+    if (/^https?:\/\//i.test(s)) return s;
+    return '';
+  }
+
   /** Dev-only extensions (Scenario Mocking) are hidden from non-developers
    *  — never shown or counted. Same seam as PluginsManager._isDevUser:
    *  globalIsUserDeveloper preferred, __userIdentity fallback, FAILS CLOSED
@@ -77,7 +90,7 @@
         if (src.displayName || src.name) out.displayName = String(src.displayName || src.name);
         if (src.initial) out.initial = String(src.initial).charAt(0).toUpperCase();
         else if (out.displayName) out.initial = out.displayName.charAt(0).toUpperCase();
-        out.avatarUrl = src.avatarUrl || src.photoURL || src.photo || '';
+        out.avatarUrl = _safeAvatarUrl(src.avatarUrl || src.photoURL || src.photo || '');
         out.isPro = !!(src.isPro || src.tier === 'pro');
         out.isDeveloper = !!src.isDeveloper;
         if (src.email) out.email = String(src.email);
@@ -91,7 +104,7 @@
           var parsed = JSON.parse(raw);
           if (parsed) {
             if (parsed.name) { out.displayName = String(parsed.name); out.initial = out.displayName.charAt(0).toUpperCase(); }
-            if (parsed.avatarUrl) out.avatarUrl = String(parsed.avatarUrl);
+            if (parsed.avatarUrl) out.avatarUrl = _safeAvatarUrl(String(parsed.avatarUrl));
             if (parsed.bio) out.bio = String(parsed.bio);
             var w = parseFloat(parsed.weight);
             if (!isNaN(w) && w > 0) out.weight = w;
