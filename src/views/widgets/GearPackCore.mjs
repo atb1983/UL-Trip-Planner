@@ -7895,6 +7895,14 @@ function _scanTripTemps(dayArr, draft) {
   function _bagCountsAs(name, item) {
     var nm = String(name || (item && (item.name || item.item)) || '').toLowerCase();
     if (!nm && !item) return '';
+    // A SLEEP SYSTEM IS NOT EATEN. The same imported consumable default that a
+    // bag or belt carries lands on sleep gear ('Sleeping bag liner', a quilt, a
+    // pad), and its grams then left the packable base (user report 2026-12-06:
+    // "this not a consumable item"). A sleep system rides in the pack, so it
+    // answers Carry; the reader's own pill choice was decided above this. A
+    // bare "liner" is NOT enough — a glove liner is worn — so every token here
+    // names the sleep system it belongs to.
+    if (/\b(sleeping bags?|bag liners?|quilts?|top quilts?|sleeping pads?|sleep pads?|sleep systems?|bivy bags?)\b/.test(nm)) return 'carry';
     if (/\b(chest (?:bags?|packs?)|waist (?:bags?|belts?|packs?)|sport belts?|fanny packs?|bumbags?|hip (?:bags?|packs?|belts?)|lumbar (?:packs?|belts?)|pouches?|holsters?|satchels?)\b/.test(nm)) return 'worn';
     if (/\b(backpacks?|rucksacks?|daypacks?|fastpacks?|packs?)\b/.test(nm)) return 'carry';
     if (item && _catOfItem(item) === 'Backpack') return 'carry';

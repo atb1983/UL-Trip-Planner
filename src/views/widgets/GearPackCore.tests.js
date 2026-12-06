@@ -4746,6 +4746,23 @@ async function runTests() {
     const coreNow = fs.readFileSync(path.join(__dirname, 'GearPackCore.mjs'), 'utf8');
     t.assert((coreNow.match(/var WORN_LAYER_CLS = /g) || []).length === 1,
       'WORN_LAYER_CLS is defined exactly once');
+
+    // A SLEEP SYSTEM IS NOT EATEN (user report 2026-12-06: a "Naturehike
+    // Sleeping bag liner gray UL" wearing Counts As: Consumable). The imported
+    // consumable default sits on the row; the bag/belt clamp is the one place
+    // that already overrules it, so a liner/quilt/pad answers Carry there too.
+    const liner = { name: 'Naturehike Sleeping bag liner gray UL', category: 'Sleep', weightType: 2 };
+    t.assert(a.api._countsAs(liner.name, liner) === 'carry',
+      'THE REPORT: a sleeping bag liner counts as Carry, not Consumable (got "'
+      + a.api._countsAs(liner.name, liner) + '")');
+    const quilt = { name: 'Down Quilt', category: 'Sleep', weightType: 2 };
+    t.assert(a.api._countsAs(quilt.name, quilt) === 'carry', 'and so does a quilt');
+    // …while a glove liner is still WORN, and a meal is still Consumable.
+    const gloveLiner = { name: 'Light Gloves / Liners', category: 'Clothing', weightType: 1 };
+    t.assert(a.api._countsAs(gloveLiner.name, gloveLiner) === 'worn',
+      'a glove liner is worn — "liner" alone is not a sleep system');
+    const meal = { name: 'Oat porridge', category: 'Cook & Hydration', weightType: 2 };
+    t.assert(a.api._countsAs(meal.name, meal) === 'consumable', 'a meal is still Consumable');
   });
 
   await tester.group('a packed recommendation keeps its TIER, not just its identity', (t) => {
