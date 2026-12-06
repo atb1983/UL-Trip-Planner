@@ -207,7 +207,7 @@ function claimSources() {
     "  routing: {",
     "    provider: 'openrouteservice',",
     "    profile: 'foot-hiking',",
-    "    endpoint: 'https://api.openrouteservice.org/v2/directions/foot-hiking/geojson',",
+    "    endpoint: 'https://api.heigit.org/v2/directions/foot-hiking/geojson',",
     "    // PR-A3: legacy metadata — read-only, do not revive the credential store.",
     "    apiKeyStorageKey: 'openrouteservice_api_key'",
     "  },",

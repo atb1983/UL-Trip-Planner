@@ -218,7 +218,7 @@ export function createProvidersRouter({
 
     try {
       const upstream = await externalFetch(
-        'https://api.openrouteservice.org/v2/directions/foot-hiking/geojson',
+        'https://api.heigit.org/v2/directions/foot-hiking/geojson',
         {
           method: 'POST',
           headers: {
@@ -353,7 +353,7 @@ export function createProvidersRouter({
         });
       }
 
-      const endpoint = 'https://api.openrouteservice.org/v2/directions/'
+      const endpoint = 'https://api.heigit.org/v2/directions/'
         + parsed.data.profile + '/geojson';
       const upstream = await externalFetch(endpoint, {
         method: 'POST',
