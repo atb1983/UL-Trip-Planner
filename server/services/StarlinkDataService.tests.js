@@ -14,6 +14,9 @@
  *   4. Caching — fleet cache (12h) and per-cell pass cache (6h) serve
  *      subsequent calls without re-fetching.
  *   5. Failure handling — non-JSON / upstream errors surface stable codes.
+ *   5b. Refresh refusals — CelesTrak 403s a GROUP re-request made before its
+ *       ~2h update; the already-parsed group keeps answering, an empty parse
+ *       never replaces it, and the stale bound still surfaces the error.
  *   6. Constructor validation.
  *   7. Time budget — the RPC always ANSWERS before the browser's 60s
  *      API.rpc abort (bounded transport opts + UPSTREAM_TIMEOUT on a
@@ -25,7 +28,15 @@
 
 const assert = require('node:assert/strict');
 
-const { StarlinkDataService, FETCH_TIMEOUT_MS, FETCH_RETRIES, SERVICE_BUDGET_MS } = require('./StarlinkDataService');
+const {
+  StarlinkDataService,
+  FETCH_TIMEOUT_MS,
+  FETCH_RETRIES,
+  SERVICE_BUDGET_MS,
+  TLE_CACHE_MS,
+  TLE_RETRY_MS,
+  TLE_STALE_MAX_MS,
+} = require('./StarlinkDataService');
 
 // A tiny real TLE so SGP4 has something to propagate (STARLINK-1008).
 const TLE_TEXT = [
@@ -132,6 +143,61 @@ async function run() {
   const badJsonService = makeService(async () => ({ text: '<html>404</html>', json: () => { throw new Error('bad json'); } }));
   await assert.rejects(() => badJsonService.getFleet(), (err) => err.code === 'BAD_JSON',
     'non-JSON SATCAT response → BAD_JSON');
+
+  // ── 5b. Refresh refusals keep the group already parsed ────────────
+  // CelesTrak publishes a GROUP's GP data roughly every 2h and REFUSES a
+  // repeat request for unchanged data with 403 ("GP data has not updated
+  // since your last successful download"). Our cache window is the same 2h,
+  // so the first refresh after it is routinely refused while the group is
+  // still one update cycle old — a normal event that must not fail a pass
+  // prediction we can answer.
+  {
+    const tle = { text: TLE_TEXT, json: () => { throw new Error('not json'); } };
+    let mode = 'ok';
+    const svc = new StarlinkDataService({
+      externalFetch: async () => {
+        if (mode === 'ok') return tle;
+        if (mode === 'empty') return { text: '', json: () => [] };
+        throw Object.assign(new Error('refused'), { code: 'HTTP_ERROR', status: 403 });
+      },
+      logger: { log() {}, warn() {} },
+    });
+
+    const first = await svc._loadTleGroup();
+    assert.equal(first.length, 1, 'first fetch parses the group');
+    const fetchedAt = svc._tleFetchedAt;
+
+    mode = 'refused';
+    svc._tleEpoch = 0; // force a refresh
+    const afterRefusal = await svc._loadTleGroup();
+    assert.equal(afterRefusal.length, 1, 'a 403 refusal answers with the group already parsed');
+    assert.ok(Date.now() - svc._tleEpoch < TLE_CACHE_MS - TLE_RETRY_MS + 5000,
+      'the next attempt is scheduled TLE_RETRY_MS out, not a full cache window');
+    assert.equal(svc._tleFetchedAt, fetchedAt,
+      'the retry clock never claims the TLEs are fresher than they are');
+
+    mode = 'empty';
+    svc._tleEpoch = 0;
+    const afterEmpty = await svc._loadTleGroup();
+    assert.equal(afterEmpty.length, 1, 'an empty parse does not replace good TLEs with none');
+
+    // Past the stale bound the error surfaces instead of standing in for data.
+    svc._tleFetchedAt = Date.now() - TLE_STALE_MAX_MS - 1000;
+    svc._tleEpoch = 0;
+    mode = 'refused';
+    await assert.rejects(() => svc._loadTleGroup(), (err) => err.status === 403,
+      'TLEs older than TLE_STALE_MAX_MS surface the upstream error');
+
+    // A first-ever refusal has nothing to serve, so it propagates.
+    const cold = new StarlinkDataService({
+      externalFetch: async () => {
+        throw Object.assign(new Error('refused'), { code: 'HTTP_ERROR', status: 403 });
+      },
+      logger: { log() {}, warn() {} },
+    });
+    await assert.rejects(() => cold._loadTleGroup(), (err) => err.status === 403,
+      'a refusal with no cached group propagates');
+  }
 
   // ── 6. Constructor validation ─────────────────────────────────────
   assert.throws(() => new StarlinkDataService({}), /requires externalFetch/);
