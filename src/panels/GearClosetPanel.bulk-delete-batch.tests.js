@@ -120,12 +120,38 @@ test('a transport failure keeps every intent and re-reads the truth', () => {
     else if (batch[i] === '}') { depth -= 1; if (depth === 0) { catchBody = batch.slice(open + 1, i); break; } }
   }
   assert.ok(catchBody !== null, 'unbalanced batch catch');
-  assert.match(catchBody, /refusedNames/,
-    'a failed batch must not be painted as a finished delete');
+  // A transport failure — including the abort a reload causes — is NOT a
+  // refusal. Routing it to the refusal list restored the rows and released the
+  // tombstones, so the next boot fetched them all back (measured: 12 deleted
+  // offline, reload → 12 rows, 0 tombstones). It goes to `unconfirmedNames`:
+  // the delete stays owed and hidden.
+  assert.match(catchBody, /unconfirmedNames/,
+    'an aborted batch keeps every delete owed — hidden, not restored');
+  assert.doesNotMatch(catchBody, /refusedNames/,
+    'a failed batch must not reach the refusal restore (that releases the tombstones)');
   assert.match(catchBody, /batchIntents\[ci\]\.name/,
     'every selected name must stay owed, not just the first');
   assert.doesNotMatch(catchBody, /remove\(/,
     'a failed batch removes nothing — no intent may be cleared');
+});
+
+test('an unanswered batch is never treated as a confirmation', () => {
+  // The handler answers `{ removed, missing }`. A resolve without that shape
+  // used to default `missing` to [] and confirm EVERY name — wiping the
+  // tombstones and dropping the intents with nothing deleted server-side.
+  assert.match(batch, /!Array\.isArray\(res\.missing\)/,
+    'the client must reject an answer that does not state what it matched');
+  const guard = bodyOf('!Array.isArray(res.missing)');
+  assert.match(guard, /unconfirmedNames/,
+    'an unshaped answer must leave every name owed');
+  assert.match(SRC, /var unconfirmedNames = \[\];/, 'the delete path must track owed-but-unanswered names');
+
+  const unconfirmed = bodyOf('if (unconfirmedNames && unconfirmedNames.length)');
+  assert.match(unconfirmed, /_gearFetched = false/,
+    'an unanswered delete must not claim the data is freshly fetched');
+  assert.doesNotMatch(unconfirmed, /_clearDeleteTombstones/,
+    'an unanswered delete must keep its tombstones — releasing them is the resurrection');
+  assert.match(unconfirmed, /deletePendingSync/, 'the user is told the deletes are queued');
 });
 
 test('the batch branch is gated on MORE THAN ONE item, so single deletes keep their path', () => {
