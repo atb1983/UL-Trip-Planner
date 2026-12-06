@@ -3117,6 +3117,12 @@
         });
       } catch (_) { res = null; }
       if (res && res.ok) {
+        // Distinct check-in sound (only when sound effects are enabled).
+        try {
+          if (window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
+            window.NotificationCenter.playSound('checkin');
+          }
+        } catch (_) { /* sound is best-effort */ }
         // Repaint from the stores immediately: a bare mount may have no window
         // event bus, and the card must not sit on the previous stop's numbers.
         try { _applyCheckinMarks(slotEl, data); } catch (_) {}
