@@ -5438,6 +5438,20 @@
 
           var refusedNames = [];
 
+          // Names whose delete the server REFUSED (an answer arrived and said
+          // the row is not gone) live in `refusedNames` and are restored to the
+          // closet. Names whose delete got NO USABLE ANSWER — a rejected or
+          // aborted request, a timeout, a resolve with no `{ missing }` shape,
+          // or no transport at all — are a different outcome and must NOT be
+          // restored: the delete is still owed, the queued intent is still the
+          // record of it, and the tombstone must keep hiding the row until a
+          // real answer arrives. Treating the two as one is what un-hid a whole
+          // bulk delete at page unload: the pending RPC aborted, the abort was
+          // routed to the refusal restore, and the restore cleared every
+          // tombstone while the server still held all 12 rows (measured: delete
+          // 12 offline, reload → 12 rows back, 0 tombstones, 12 queued intents).
+          var unconfirmedNames = [];
+
 
           var promises = [];
           if (api && itemNames.length > 1) {
@@ -5478,7 +5492,21 @@
             });
             var batchDeletePromise = api.rpc('bulkModifyGearLibraryCsvServer', itemNames, 'delete')
               .then(function (res) {
-                var missing = (res && Array.isArray(res.missing)) ? res.missing : [];
+                // ONLY AN ANSWER THAT STATES WHAT IT MATCHED CAN CONFIRM A
+                // DELETE. The handler answers `{ removed, missing }`; a resolve
+                // without that shape (a transport timeout that resolves empty,
+                // an older server stub answering `{ success: true }`) used to
+                // default `missing` to [] and therefore confirm EVERY name —
+                // clearing the tombstones and dropping the queued intents while
+                // the server had removed nothing.
+                if (!res || typeof res !== 'object' || !Array.isArray(res.missing)) {
+                  for (var uai = 0; uai < batchIntents.length; uai++) {
+                    unconfirmedNames.push(batchIntents[uai].name);
+                  }
+                  updateProgress(itemNames.length);
+                  return;
+                }
+                var missing = res.missing;
                 var missingKeys = {};
                 var confirmedNames = [];
                 for (var mi = 0; mi < missing.length; mi++) {
@@ -5513,11 +5541,14 @@
                 updateProgress(itemNames.length);
               })
               .catch(function () {
-                // Transport failure: nothing was deleted server-side, so every
-                // name stays owed and the panel re-reads the truth below.
+                // Transport failure / abort (closing or reloading the app
+                // mid-flight): nothing was deleted server-side, so every name
+                // stays owed — the intents stay queued AND the tombstones keep
+                // hiding the rows. This is NOT a refusal: restoring the rows
+                // here would clear the record and paint them all back on the
+                // next boot, which is the reported "a few remaining items".
                 for (var ci = 0; ci < batchIntents.length; ci++) {
-                  var refusedBatch = (refusedNames || (refusedNames = []));
-                  refusedBatch.push(batchIntents[ci].name);
+                  unconfirmedNames.push(batchIntents[ci].name);
                 }
                 updateProgress(itemNames.length);
               });
@@ -5549,6 +5580,14 @@
               } catch (_) {}
               var p = api.rpc('deleteGearItemServer', nm)
                 .then(function (res) {
+                  // A resolve with no answer object is not a confirmation: the
+                  // intent stays queued and the tombstone stays put (see
+                  // `unconfirmedNames`). Only an explicit answer is judged.
+                  if (!res || typeof res !== 'object') {
+                    unconfirmedNames.push(nm);
+                    updateProgress();
+                    return;
+                  }
                   // The intent is cleared ONLY when the server actually
                   // removed the row. `persisted: false` means it matched
                   // nothing, so the delete is still owed and the queued intent
@@ -5582,15 +5621,15 @@
                   updateProgress();
                 })
                 .catch(function (err) {
-                  // PR-SEP-5 (D10): identical to the single path, reached
-                  // independently. The enqueue keeps the user's intent; the
-                  // `updateProgress()` that used to follow painted the pruned
-                  // list as though the server had agreed.
+                  // Transport failure / abort. The enqueue keeps the user's
+                  // intent, and the name goes to `unconfirmedNames` rather than
+                  // the refusal list: the row is still OWED a deletion, so the
+                  // tombstone must keep hiding it instead of the finally block
+                  // restoring it and releasing the record.
                   if (typeof window !== 'undefined' && window.OfflineQueueService && typeof window.OfflineQueueService.enqueue === 'function') {
                     try { window.OfflineQueueService.enqueue('gear_item_delete', { name: nm }); } catch (_) {}
                   }
-                  var refused = (refusedNames || (refusedNames = []));
-                  refused.push(nm);
+                  unconfirmedNames.push(nm);
                   updateProgress();
                 });
               promises.push(p);
@@ -5640,6 +5679,26 @@
               }
               if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
                 globalThis._Logger.warn('[GearCloset] bulk delete partially refused; items restored', { count: refusedNames.length });
+              }
+              return;
+            }
+            if (unconfirmedNames && unconfirmedNames.length) {
+              // The delete is still OWED. The local prune and the tombstone that
+              // hides the rows both stay, and the intents stay queued, so the
+              // replay finishes it; nothing is restored and nothing is released.
+              // The re-read is allowed (flag cleared) so a place the server did
+              // delete is reflected, but the tombstone filter keeps every owed
+              // row out of the paint.
+              slotEl._gearFetched = false;
+              mount(slotEl);
+              var pendingLbl = unconfirmedNames.length === 1
+                ? '"' + unconfirmedNames[0] + '"'
+                : unconfirmedNames.length + ' items';
+              if (typeof window.globalShowToast === 'function') {
+                window.globalShowToast(_t('panel.gearCloset.deletePendingSync', 'Could not reach the server yet. The deletes are queued and will finish when it answers. ({lbl})').replace('{lbl}', pendingLbl), 'error');
+              }
+              if (globalThis._Logger && typeof globalThis._Logger.warn === 'function') {
+                globalThis._Logger.warn('[GearCloset] bulk delete unanswered; still owed and hidden', { count: unconfirmedNames.length });
               }
               return;
             }
