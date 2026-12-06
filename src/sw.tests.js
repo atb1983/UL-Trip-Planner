@@ -83,7 +83,14 @@ function makeCaches(opts) {
           stores.get(name).set(typeof req === 'string' ? req : req.url, res);
           return Promise.resolve();
         },
-        delete: async () => true,
+        // A REAL delete: the worker prunes the photo cache by entry count and
+        // forgets a photo the page says it could not paint, so a no-op here
+        // would let both go untested.
+        delete: async (req) => {
+          const key = typeof req === 'string' ? req : req.url;
+          return stores.get(name).delete(key);
+        },
+        keys: async () => [...stores.get(name).keys()],
       };
     },
     async keys() { return [...stores.keys()]; },
@@ -621,10 +628,15 @@ function bodyText(res) {
       && /write\.catch\(\(\) => \{\}\)/.test(SW_SRC),
       'every cache write is guarded (quota must not fail a tile)');
     assert.ok(/function settleWithResponse\(strategy, req\)/.test(SW_SRC)
-      && (SW_SRC.match(/settleWithResponse\(/g) || []).length === 5,
-      'all four strategies are wrapped by the response net (plus its own definition)');
-    assert.ok(SW_SRC.indexOf("res.type === 'opaque'") === -1,
-      'opaque responses are still never cached');
+      && (SW_SRC.match(/settleWithResponse\(/g) || []).length === 6,
+      'all five strategies are wrapped by the response net (plus its own definition)');
+    // Scoped to the TILE strategy (see the photo section below): a tile host
+    // allows CORS, so an opaque tile is unverifiable and never stored. A
+    // product photo is the one exception, and the page evicts it when it cannot
+    // paint — so the generic phrase must not appear in the tile function.
+    const tileBody = (SW_SRC.match(/async function cacheFirst\(request, cacheName\)[\s\S]*?\n\}/) || [''])[0];
+    assert.ok(tileBody.length > 200 && tileBody.indexOf("res.type === 'opaque'") === -1,
+      'opaque responses are still never cached by the TILE strategy');
   });
 
   console.log('\n5. Shell modules: cached outside dev, never behind a dev server');
@@ -978,6 +990,98 @@ function bodyText(res) {
       'it is precached only once this origin is known not to be a dev server');
     assert.ok(SW_SRC.indexOf('console.log') === -1,
       'no bare console.log in the worker (audit:console is a blocking gate)');
+  });
+
+  console.log('\n7. Gear photos: device-cached, bounded, and evictable');
+
+  const PHOTO_URL = 'https://images1.vinted.net/t/04_00936_56QsvxFWdaec7DyP3V3TkiA9/f800/1742117336.jpeg?s=d0e9534b';
+  function remoteImageRequest(url) {
+    // What an <img> from another origin asks for: no-cors, destination image.
+    return { url: url || PHOTO_URL, method: 'GET', mode: 'no-cors', destination: 'image', cache: 'default' };
+  }
+
+  await t('a product photo is stored, then served without touching the network', async () => {
+    const sw = loadSw({});
+    const first = await dispatch(sw, remoteImageRequest()).response;
+    assert.ok(first, 'the photo request is handled by the worker');
+    const cacheName = 'td-images-' + sw.sandbox.CACHE_VERSION;
+    assert.strictEqual(sw.caches._entries(cacheName).size, 1,
+      'the photo is device-cached (a retail CDN answers opaquely — the only shape it gives)');
+    assert.deepStrictEqual(sw.calls.map((c) => c.mode), ['no-cors'],
+      'the photo is fetched the way the <img> asked for it');
+    const second = await dispatch(sw, remoteImageRequest()).response;
+    assert.ok(second, 'the second load answers');
+    assert.strictEqual(sw.calls.length, 1, 'the cached photo is not requested again');
+  });
+
+  await t('a READABLE answer must be an image before it is stored', async () => {
+    const sw = loadSw({ fetchPlan: { cors: 'html' } });
+    const res = await dispatch(sw, {
+      url: PHOTO_URL, method: 'GET', mode: 'cors', destination: 'image', cache: 'default',
+    }).response;
+    assert.strictEqual(await res.text(), '', 'an HTML error page is never handed to the <img>');
+    assert.strictEqual(res.status, 502, 'it is reported as a bad gateway');
+    assert.strictEqual(sw.caches._entries('td-images-' + sw.sandbox.CACHE_VERSION).size, 0,
+      'nothing unverified is stored');
+  });
+
+  await t('offline with no cached photo is an explicit status, not a dead request', async () => {
+    const sw = loadSw({ fetchPlan: { plain: 'throw' } });
+    const res = await dispatch(sw, remoteImageRequest()).response;
+    assert.strictEqual(res.status, 504, 'the <img> fails cleanly, so the page paints the item glyph');
+  });
+
+  await t('the page evicts a photo its <img> could not paint', async () => {
+    const sw = loadSw({});
+    await dispatch(sw, remoteImageRequest()).response;
+    const cacheName = 'td-images-' + sw.sandbox.CACHE_VERSION;
+    assert.strictEqual(sw.caches._entries(cacheName).size, 1, 'precondition: the photo is cached');
+    const waits = [];
+    (sw.listeners.message || []).forEach((fn) => fn({
+      data: { type: 'td-evict-image', url: PHOTO_URL },
+      waitUntil: (p) => waits.push(p),
+    }));
+    await Promise.all(waits);
+    assert.strictEqual(sw.caches._entries(cacheName).size, 0,
+      'an entry that could not decode is forgotten — the next load asks the network instead of repainting a failure');
+  });
+
+  await t('the photo cache is bounded by entry count', async () => {
+    const sw = loadSw({});
+    const cacheName = 'td-images-' + sw.sandbox.CACHE_VERSION;
+    const store = sw.caches._entries(cacheName);
+    for (let i = 0; i < 245; i++) store.set('https://cdn.example.com/p' + i + '.jpg', opaqueResponse(PNG_BYTES));
+    await dispatch(sw, remoteImageRequest()).response;
+    // The prune runs on its own (it must never hold a photo back), so let it land.
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    assert.strictEqual(store.size, 240,
+      'the oldest photos are dropped at the cap instead of growing without limit (got ' + store.size + ')');
+    assert.ok(store.has('https://cdn.example.com/p244.jpg'), 'a recent photo survives the prune');
+    assert.ok(!store.has('https://cdn.example.com/p0.jpg'), 'the oldest is the one that goes');
+  });
+
+  await t('a refused photo fetch while ONLINE stops the worker intercepting photos', async () => {
+    const sw = loadSw({ fetchPlan: { plain: 'throw' } });
+    const first = dispatch(sw, remoteImageRequest());
+    const res = await first.response;
+    assert.strictEqual(res.status, 504, 'the first refused photo answers with a status');
+    // …and the SECOND one is not intercepted at all, so the browser loads it
+    // natively under the page policy (a photo that works today cannot be broken
+    // by this cache).
+    const second = dispatch(sw, remoteImageRequest());
+    assert.strictEqual(second.responded, false,
+      'after a refusal the worker leaves photos to the browser instead of failing them');
+  });
+
+  await t('a same-origin image is NOT photo-cached (it is a static asset)', async () => {
+    const sw = loadSw({});
+    const request = { url: ORIGIN + '/assets/svg/wallpaper%202.svg', method: 'GET', mode: 'no-cors', destination: 'image', cache: 'default' };
+    const out = dispatch(sw, request);
+    assert.ok(out.responded, 'the request is still served by the worker');
+    await out.response;
+    assert.strictEqual(sw.caches._entries('td-images-' + sw.sandbox.CACHE_VERSION).size, 0,
+      'the photo cache holds photos only');
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

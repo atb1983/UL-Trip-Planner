@@ -6365,6 +6365,16 @@
     var u = String(url == null ? '' : url);
     if (!u) return;
     try { if (_gcBadImgUrls) _gcBadImgUrls.add(u); } catch (_) { /* fail open */ }
+    // …and tell the worker to FORGET it. The service worker device-caches remote
+    // product photos, and a retail CDN with no CORS headers answers opaquely, so
+    // the worker cannot tell a photo from an HTML error page before storing it.
+    // The page can: it just failed to paint. Evicting here is what keeps that
+    // cache honest — a poisoned entry never outlives the render that saw it.
+    try {
+      var sw = (typeof navigator !== 'undefined' && navigator && navigator.serviceWorker)
+        ? navigator.serviceWorker.controller : null;
+      if (sw && typeof sw.postMessage === 'function') sw.postMessage({ type: 'td-evict-image', url: u });
+    } catch (_) { /* no worker (dev, Safari private) — the memo above still holds */ }
   }
   // One probe per URL per session. `onFail` runs after the URL is marked, so a
   // caller can swap the rendered banner in place.

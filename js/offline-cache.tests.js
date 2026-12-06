@@ -36,6 +36,28 @@ const OC = load();
 const ORIGIN = 'http://127.0.0.1:3000';
 
 // ── strategyFor: security boundary (API never cached) ─────────────────
+// ── strategyFor: product photos (gear closet images) ──────────
+// The closet shows remote item pictures from retailer CDNs. They belong on the
+// device, so a closet opens with its photos — offline included.
+t('a cross-origin product photo is device-cached (cache-first)', () => {
+  const photo = 'https://images1.vinted.net/t/04_00936_56QsvxFWdaec7DyP3V3TkiA9/f800/1742117336.jpeg?s=d0e9534b';
+  assert.strictEqual(OC.strategyFor('no-cors', photo, 'image', ORIGIN), 'images');
+  assert.strictEqual(OC.strategyFor('no-cors', 'https://ae01.alicdn.com/kf/S5c52bc06.jpg', 'image', ORIGIN), 'images');
+  assert.strictEqual(OC.IMAGE_CACHE, 'td-images-' + OC.CACHE_VERSION,
+    'the image cache has its own name (not shared with tiles, not shared with static)');
+});
+
+t('only an IMAGE load is photo-cached, and only cross-origin', () => {
+  // A stylesheet or a script from the same host keeps its existing verdict.
+  assert.strictEqual(OC.strategyFor('no-cors', 'https://cdn.example.com/x.css', 'style', ORIGIN), 'network-only');
+  // A same-origin image is a static asset (stale-while-revalidate), not a photo.
+  assert.strictEqual(OC.strategyFor('no-cors', ORIGIN + '/assets/svg/wallpaper.svg', 'image', ORIGIN), 'static');
+  // API traffic is still never cached, whatever its destination.
+  assert.strictEqual(OC.strategyFor('no-cors', ORIGIN + '/api/photos/1', 'image', ORIGIN), 'network-only');
+  // A tile host keeps its own (verified) strategy.
+  assert.strictEqual(OC.strategyFor('no-cors', 'https://a.tile.openstreetmap.org/12/2048/1362.png', 'image', ORIGIN), 'tiles');
+});
+
 t('API endpoints are always network-only (auth/session data)', () => {
   assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/api/auth/check', 'json', ORIGIN), 'network-only');
   assert.strictEqual(OC.strategyFor('cors', ORIGIN + '/api/rpc', 'json', ORIGIN), 'network-only');
@@ -52,8 +74,15 @@ t('tile hosts are cache-first regardless of origin', () => {
   assert.strictEqual(OC.strategyFor('cors', 'https://openmeteo.s3.amazonaws.com/data_spatial/icon/12/2048/1362.png', 'image', ORIGIN), 'tiles');
   assert.strictEqual(OC.strategyFor('cors', 'https://tilecache.rainviewer.com/v2/radar/x/256/12/2048/1362/2/1_1.png', 'image', ORIGIN), 'tiles');
 });
-t('non-tile cross-origin requests are network-only', () => {
-  assert.strictEqual(OC.strategyFor('cors', 'https://example.com/logo.png', 'image', ORIGIN), 'network-only');
+// Cross-origin traffic stays network-only with ONE deliberate exception: a
+// product photo (a gear closet item's remote picture), which is device-cached so
+// a closet opens with its images — see the photo cases below. A script, a
+// stylesheet, a document or JSON from another origin is still never cached.
+t('cross-origin requests other than product photos are network-only', () => {
+  assert.strictEqual(OC.strategyFor('cors', 'https://example.com/app.js', 'script', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('cors', 'https://example.com/style.css', 'style', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('no-cors', 'https://example.com/feed.json', '', ORIGIN), 'network-only');
+  assert.strictEqual(OC.strategyFor('navigate', 'https://example.com/', 'document', ORIGIN), 'network-only');
 });
 
 // ── strategyFor: shell navigation ─────────────────────────────────────
@@ -299,8 +328,19 @@ t('src/sw.js tile cacheFirst verifies real images (no opaque caching)', () => {
     'the tile probe sends no credentials to a third-party tile host');
   assert.ok(/isImageContentType\(res\.headers\.get\('content-type'\)\)/.test(swSrc),
     'sw.js validates the tile content-type via the tested isImageContentType helper');
-  assert.ok(swSrc.indexOf("res.type === 'opaque'") === -1,
-    'sw.js no longer caches opaque/unverifiable tile responses (ORB poisoning fix)');
+  // Scoped to the TILE strategy: a tile's host allows CORS, so an opaque answer
+  // is unverifiable and must never be stored. The product-PHOTO strategy is the
+  // one documented exception (a retail CDN sends no CORS headers at all), and it
+  // is bounded by the page's own eviction — asserted right after.
+  const tileFn = (swSrc.match(/async function cacheFirst\(request, cacheName\)[\s\S]*?\n\}/) || [''])[0];
+  assert.ok(tileFn.length > 200, 'precondition: the tile strategy is found in sw.js');
+  assert.ok(tileFn.indexOf("type === 'opaque'") === -1,
+    'the TILE strategy never caches opaque/unverifiable responses (ORB poisoning fix)');
+  const photoFn = (swSrc.match(/async function cacheFirstImage\(request\)[\s\S]*?\n\}/) || [''])[0];
+  assert.ok(photoFn.length > 200 && /isOpaque/.test(photoFn) && /trimImageCache/.test(photoFn),
+    'the photo strategy separates opaque from readable answers and bounds its cache');
+  assert.ok(/td-evict-image/.test(photoFn) === false && /td-evict-image/.test(swSrc),
+    'the worker accepts the page\'s eviction for a photo its <img> could not paint');
   assert.ok(/putQuietly\(cache, request, fresh\.clone\(\)\)/.test(swSrc),
     'sw.js still stores verified tiles for the offline map');
   // The verified tile is REBUILT (`new Response()`, type 'default') before it

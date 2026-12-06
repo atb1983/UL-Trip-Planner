@@ -37,7 +37,15 @@
  *     and the app never starts.
  *   - Shell navigation: network-first, fall back to the cached shell so a
  *     reload offline still boots the app.
- *   - Cross-origin non-tile requests and non-GET requests: never touched.
+ *   - Product PHOTOS (a gear closet item's remote picture, `destination:
+ *     'image'` from another origin): cache-first into their own `td-images-…`
+ *     cache, bounded by entry count. A retailer CDN sends no CORS headers, so
+ *     the response is OPAQUE and cannot be verified before storing — the page
+ *     is the validator instead: an <img> that fails to paint posts
+ *     `td-evict-image` and the worker forgets the entry. A readable answer (a
+ *     host that does allow CORS) must still BE an image, exactly like a tile.
+ *   - Cross-origin non-tile, non-photo requests and non-GET requests: never
+ *     touched.
  *
  * Exposed as ESM named exports AND `window.OfflineCache` (classic bridge for
  * tests/devtools; the worker uses the ESM import).
@@ -86,7 +94,11 @@
   // old copy for whole sessions — the fix would exist and be invisible. One bump
   // publishes the shell at once; a version bump is how a policy fix reaches a
   // worker that is already installed (see the note above).
-  var CACHE_VERSION = '2026-12-05a';    // bump: offline reads never serve a server answer
+  // 2026-12-06a — product photos (the gear closet's remote item pictures) get
+  // their own device cache (`td-images-…`). The classifier and the worker both
+  // changed, so an installed worker has to reinstall for the new fetch branch to
+  // exist at all.
+  var CACHE_VERSION = '2026-12-06a';    // bump: gear photos are device-cached
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches
@@ -107,6 +119,20 @@
 // closet-cache refresh). Earlier: the Packed Items card removal, the tile
 // response rebuild, and the stale gear exporter.
 var TILE_CACHE = 'td-tiles-' + CACHE_VERSION;
+
+/**
+ * Gear/product photos — the remote item pictures a closet row, card and detail
+ * banner show (`item.photoUrl` from a retailer CDN, an import, or a photo the
+ * server's image search resolved).
+ *
+ * Kept apart from TILE_CACHE on purpose: tiles are verified images on hosts that
+ * send CORS headers, photos come from arbitrary retailers that usually send
+ * none; and tiles are purged by a cache-version bump while a photo the user
+ * added to their closet by hand is content they own. The worker caps this cache
+ * by entry count and the page evicts an entry the moment its <img> fails to
+ * paint (see `src/sw.js`), so nothing unrenderable is kept.
+ */
+var IMAGE_CACHE = 'td-images-' + CACHE_VERSION;
 
 // Tile hosts (the base layers declared in src/utils/Config.mjs MAP_CONFIG.tiles
 // + the Open-Meteo rain overlay's S3 endpoint and the radar host). Host-only
@@ -352,7 +378,7 @@ function isSameOrigin(urlStr, baseOrigin) {
  *        worker passes it ONLY once it has established this origin is not
  *        served by a dev server; absent/false keeps the previous verdict for
  *        every /src/ URL, which is what the unit tests for the dev bypass pin.
- * @returns {'tiles'|'static'|'shell'|'network-only'}
+ * @returns {'tiles'|'images'|'static'|'shell'|'network-only'}
  */
 function strategyFor(mode, urlStr, destination, baseOrigin, options) {
   if (!urlStr) return 'network-only';
@@ -366,6 +392,12 @@ function strategyFor(mode, urlStr, destination, baseOrigin, options) {
   if (isApiUrl(urlStr)) return 'network-only';
   // Tiles are cache-first regardless of origin (public content-addressable).
   if (isTileUrl(urlStr)) return 'tiles';
+  // A product PHOTO from another origin (a retailer CDN) is device-cached
+  // cache-first: a closet then opens with its pictures, offline included.
+  // `destination === 'image'` is the browser's own verdict that this is an
+  // image load, so no URL/extension guessing is involved. Same-origin images
+  // are already static assets (below).
+  if (destination === 'image' && !isSameOrigin(urlStr, baseOrigin)) return 'images';
   if (!isSameOrigin(urlStr, baseOrigin)) return 'network-only';
   var opts = options || {};
   var shellModule = isShellModuleUrl(urlStr);
@@ -388,6 +420,7 @@ var OfflineCache = {
   TILE_HOST_PATTERNS: TILE_HOST_PATTERNS,
   CACHE_VERSION: CACHE_VERSION,
   TILE_CACHE: TILE_CACHE,
+  IMAGE_CACHE: IMAGE_CACHE,
   SHELL_MODULE_PATHS: SHELL_MODULE_PATHS,
   SHELL_BACKDROP_ASSETS: SHELL_BACKDROP_ASSETS,
   isTileUrl: isTileUrl,
@@ -410,6 +443,7 @@ export {
   OfflineCache,
   CACHE_VERSION,
   TILE_CACHE,
+  IMAGE_CACHE,
   SHELL_MODULE_PATHS,
   SHELL_BACKDROP_ASSETS,
   isTileUrl,

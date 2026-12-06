@@ -22,7 +22,7 @@
  * showNotification so they work even when the tab is backgrounded.
  */
 
-import { strategyFor, CACHE_VERSION, TILE_CACHE, isImageContentType, isHtmlContentType, safeNotificationUrl, SHELL_MODULE_PATHS, SHELL_BACKDROP_ASSETS } from '/js/offline-cache.mjs';
+import { strategyFor, CACHE_VERSION, TILE_CACHE, IMAGE_CACHE, isImageContentType, isHtmlContentType, safeNotificationUrl, SHELL_MODULE_PATHS, SHELL_BACKDROP_ASSETS } from '/js/offline-cache.mjs';
 
 // Version + tile cache name come from the shared module so page-context
 // warm/check helpers can open the REAL tile cache by name (offline-map
@@ -498,6 +498,135 @@ async function cacheFirst(request, cacheName) {
   }
 }
 
+/**
+ * How many product PHOTOS the device cache keeps. Entry count, not bytes: a
+ * photo request from a retail CDN answers OPAQUE (the host sends no CORS
+ * headers), and an opaque response's size cannot be read. 240 covers a closet
+ * several times over while staying far below any storage quota.
+ */
+const IMAGE_CACHE_MAX_ENTRIES = 240;
+
+/** Drop the oldest photos once the cache is over its entry budget. Insertion
+ *  order is the Cache API's enumeration order, so the first keys are the
+ *  oldest. Never allowed to fail the request that triggered it. */
+function trimImageCache(cache) {
+  if (!cache || typeof cache.keys !== 'function') return;
+  try {
+    const job = (async () => {
+      try {
+        const keys = await cache.keys();
+        const over = keys.length - IMAGE_CACHE_MAX_ENTRIES;
+        for (let i = 0; i < over; i++) {
+          try { await cache.delete(keys[i]); } catch (err) { /* skip this one */ }
+        }
+      } catch (err) { /* keys() unsupported — leave the cache alone */ }
+    })();
+    if (job && typeof job.catch === 'function') job.catch(() => {});
+  } catch (err) { /* pruning must never take a photo down */ }
+}
+
+/**
+ * Cache-first for a PRODUCT PHOTO (a gear closet item's remote picture).
+ *
+ * A retailer CDN sends no CORS headers, so the image request's response is
+ * OPAQUE — unreadable, but the only shape that host will ever produce, and the
+ * Cache API does store it. That is the difference from `cacheFirst` below: a
+ * tile is verified through a CORS re-fetch (its hosts allow it), while a photo
+ * cannot be. The entry is kept honest by the PAGE instead: an <img> that fails
+ * to paint posts `td-evict-image` (see the message listener), so a cached error
+ * page cannot outlive one failed render. A READABLE answer (a host that does
+ * send CORS) must still be a real image before it is stored.
+ *
+ * TOTAL like every other strategy: a cache failure or an offline fetch settles
+ * with a status, never with a rejected respondWith.
+ */
+/**
+ * Whether the worker may intercept a product photo at all.
+ *
+ * The worker fetches the photo itself, so the load is governed by THIS worker's
+ * policy (its script response's CSP) rather than the page's permissive
+ * `img-src https:`. A browser that refuses the worker's fetch for a host would
+ * turn a photo that loads today into a broken one — so the first refusal while
+ * the device is ONLINE disables the whole strategy: every later photo is left to
+ * the browser (native `<img>`, page policy, exactly as before this cache).
+ * Offline photos already in the cache keep working in the next session.
+ */
+let photoCachingUsable = true;
+
+async function cacheFirstImage(request) {
+  const cache = await openCache(IMAGE_CACHE);
+  const hit = await matchQuietly(cache, request);
+  if (hit) return hit;
+  let res;
+  try {
+    res = await fetch(request);
+  } catch (err) {
+    try {
+      // `navigator` is the worker global's own binding (and `self.navigator` in a
+      // real worker); a refusal while ONLINE means the policy, not the network.
+      const nav = (typeof navigator !== 'undefined' && navigator)
+        || (self && self.navigator) || null;
+      if (nav && nav.onLine !== false) photoCachingUsable = false;
+    } catch (probeErr) { /* keep caching; the next request re-tests */ }
+    // Offline (or refused) with nothing cached: the <img> fails cleanly and the
+    // page shows the item's glyph rather than a stalled paint.
+    return new Response('', { status: 504, statusText: 'Offline (photo not cached)' });
+  }
+  let isOpaque = false;
+  try { isOpaque = !!(res && res.type === 'opaque'); } catch (err) { isOpaque = false; }
+  if (isOpaque) {
+    // The host sends no CORS headers — this is the normal retail CDN case. The
+    // body is unreadable, so it is stored as the browser gave it and the PAGE
+    // evicts it if the <img> cannot paint it.
+    try { putQuietly(cache, request, res.clone()); } catch (err) { /* skip */ }
+    trimImageCache(cache);
+    return res;
+  }
+  // A readable answer (the host does allow CORS) has to BE an image: an HTML
+  // error page must never be handed to an <img> (ORB blocks it, and caching it
+  // would make the block permanent) — answer with a status and no body.
+  let contentType = '';
+  try { contentType = res.headers.get('content-type'); } catch (err) { contentType = ''; }
+  const isImage = res.ok === true && isImageContentType(contentType);
+  if (!isImage) {
+    let status = 502;
+    try { if (res && res.ok !== true && res.status) status = res.status; } catch (err) { status = 502; }
+    try {
+      return new Response(null, { status: status, statusText: safeStatusText(res && res.statusText) });
+    } catch (err) {
+      return new Response('', { status: 502, statusText: 'Bad Gateway' });
+    }
+  }
+  // Rebuild as a 'default' response: the <img> that asked is no-cors, and a
+  // 'cors' response may not answer one. The stored copy is the same verified
+  // image, so a cached photo is always a real one.
+  try {
+    const fresh = new Response(await res.arrayBuffer(), {
+      status: 200,
+      headers: { 'Content-Type': contentType },
+    });
+    putQuietly(cache, request, fresh.clone());
+    trimImageCache(cache);
+    return fresh;
+  } catch (err) {
+    return res;
+  }
+}
+
+/** The page's verdict on a photo it could not paint: forget it, so the next
+ *  load asks the network instead of a cached entry known not to decode. */
+self.addEventListener('message', (event) => {
+  const data = event && event.data;
+  if (!data || data.type !== 'td-evict-image' || typeof data.url !== 'string' || !data.url) return;
+  const job = (async () => {
+    const cache = await openCache(IMAGE_CACHE);
+    if (!cache) return;
+    try { await cache.delete(data.url); } catch (err) { /* nothing to evict */ }
+  })();
+  if (event && typeof event.waitUntil === 'function') event.waitUntil(job);
+  else if (job && typeof job.catch === 'function') job.catch(() => {});
+});
+
 /** How long a static asset waits for the network before the CACHED copy (or an
  *  explicit 504) answers instead. Chrome aborts a fetch event whose response has
  *  not started after ~30 s and reports it as "A ServiceWorker intercepted the
@@ -711,6 +840,11 @@ self.addEventListener('fetch', (event) => {
   if (strategy === 'network-only') return;
   if (strategy === 'tiles') {
     event.respondWith(settleWithResponse(cacheFirst(req, TILE_CACHE), req));
+  } else if (strategy === 'images') {
+    // Left to the browser once the worker's own fetch has been refused (see
+    // photoCachingUsable): a native image load is governed by the page's
+    // `img-src`, so a photo that works today keeps working.
+    if (photoCachingUsable) event.respondWith(settleWithResponse(cacheFirstImage(req), req));
   } else if (strategy === 'static') {
     event.respondWith(settleWithResponse(staleWhileRevalidate(req, STATIC_CACHE), req));
   } else {
