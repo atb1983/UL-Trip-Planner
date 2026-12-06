@@ -59,6 +59,16 @@ const SERVICE_BUDGET_MS = 40000;
 const FLEET_CACHE_MS = 12 * 60 * 60 * 1000; // fleet stats / re-entries: 12h
 const PASS_CACHE_MS = 6 * 60 * 60 * 1000;   // passes: 6h (TLEs refresh ~2h)
 const PASS_CACHE_GRID_DEG = 0.5;            // cache passes per 0.5° lat/lon cell
+// CelesTrak publishes a GROUP's GP data roughly every 2h and ANSWERS A REPEAT
+// REQUEST FOR UNCHANGED DATA WITH 403 ("GP data has not updated since your
+// last successful download …"). Our cache window is the same 2h, so the first
+// refresh after it lands is routinely refused while the group is still one
+// update cycle old — worth serving, not worth failing. TLE_CACHE_MS gates the
+// next attempt normally; TLE_RETRY_MS is the shorter gate after a refusal, and
+// TLE_STALE_MAX_MS bounds how long stale data may stand in for a real answer.
+const TLE_CACHE_MS = 2 * 3600 * 1000;
+const TLE_RETRY_MS = 10 * 60 * 1000;
+const TLE_STALE_MAX_MS = 24 * 3600 * 1000;
 
 const COARSE_STEP_S = 300;                  // 5-min coarse grid
 const FINE_STEP_S = 20;                     // 20s fine refinement
@@ -135,7 +145,8 @@ class StarlinkDataService {
     this._budgetMs = (Number.isFinite(budgetMs) && budgetMs > 0) ? budgetMs : SERVICE_BUDGET_MS;
     this._fleetCache = null;   // { at, data }
     this._passCaches = new Map(); // `${lat}|${lon}` -> { at, data }
-    this._tleEpoch = 0;        // ms timestamp of the last TLE fetch
+    this._tleEpoch = 0;        // retry gate: when the next TLE attempt is due
+    this._tleFetchedAt = 0;    // when those TLEs were actually fetched (staleness)
     this._satrecs = null;      // cached parsed TLE records + names
   }
 
@@ -290,16 +301,23 @@ class StarlinkDataService {
   async _loadTleGroup() {
     // Re-fetch TLEs when they're older than 2h (CelesTrak updates ~every 2h)
     // or when force-refreshed via _tleEpoch=0.
-    if (this._satrecs && this._tleEpoch && Date.now() - this._tleEpoch < 2 * 3600 * 1000) {
+    if (this._satrecs && this._tleEpoch && Date.now() - this._tleEpoch < TLE_CACHE_MS) {
       return this._satrecs;
     }
 
-    const res = await this.externalFetch(TLE_URL, {
-      headers: { 'User-Agent': USER_AGENT },
-      timeoutMs: FETCH_TIMEOUT_MS,
-      maxBytes: TLE_MAX_BYTES,
-      retries: FETCH_RETRIES,
-    });
+    let res;
+    try {
+      res = await this.externalFetch(TLE_URL, {
+        headers: { 'User-Agent': USER_AGENT },
+        timeoutMs: FETCH_TIMEOUT_MS,
+        maxBytes: TLE_MAX_BYTES,
+        retries: FETCH_RETRIES,
+      });
+    } catch (err) {
+      const stale = this._keepStaleTles(`refresh refused (${err && err.code ? err.code : 'error'})`);
+      if (stale) return stale;
+      throw err;
+    }
 
     const text = String(res.text || '');
     const lines = text.split(/\r?\n/);
@@ -318,9 +336,36 @@ class StarlinkDataService {
       }
     }
 
+    // An empty parse is a failed refresh too: replacing a good group with []
+    // would turn every pass prediction into "no passes tonight".
+    if (!sats.length) {
+      const stale = this._keepStaleTles('refresh parsed no TLEs');
+      if (stale) return stale;
+    }
+
     this._satrecs = sats;
-    this._tleEpoch = Date.now();
+    this._tleFetchedAt = Date.now();
+    this._tleEpoch = this._tleFetchedAt;
     return sats;
+  }
+
+  /**
+   * Serve the TLEs already parsed when a refresh fails, and retry sooner.
+   *
+   * The retry clock is moved to "expires in TLE_RETRY_MS" — that is a retry
+   * schedule, NOT a claim that the TLEs are fresh (`_tleFetchedAt` stays the
+   * real fetch time). Data older than TLE_STALE_MAX_MS stops standing in, so
+   * a permanently dead feed still surfaces the error instead of predicting
+   * passes from day-old orbits.
+   *
+   * @returns {Array|null} cached satrecs, or null when there is nothing usable
+   */
+  _keepStaleTles(reason) {
+    if (!this._satrecs || !this._satrecs.length) return null;
+    if (!this._tleFetchedAt || Date.now() - this._tleFetchedAt > TLE_STALE_MAX_MS) return null;
+    this._tleEpoch = Date.now() - TLE_CACHE_MS + TLE_RETRY_MS;
+    this.logger?.warn?.(`[starlink] TLE ${reason}; serving cached group (retry in ${Math.round(TLE_RETRY_MS / 60000)}m)`);
+    return this._satrecs;
   }
 
   /**
@@ -474,4 +519,12 @@ class StarlinkDataService {
   }
 }
 
-module.exports = { StarlinkDataService, FETCH_TIMEOUT_MS, FETCH_RETRIES, SERVICE_BUDGET_MS };
+module.exports = {
+  StarlinkDataService,
+  FETCH_TIMEOUT_MS,
+  FETCH_RETRIES,
+  SERVICE_BUDGET_MS,
+  TLE_CACHE_MS,
+  TLE_RETRY_MS,
+  TLE_STALE_MAX_MS,
+};
