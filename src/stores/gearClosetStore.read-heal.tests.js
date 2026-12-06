@@ -22,6 +22,10 @@ const assert = require('node:assert');
 
 const TAX_PATH = path.join(__dirname, '..', 'services', 'GearTaxonomy.mjs');
 const STORE_PATH = path.join(__dirname, 'gearClosetStore.mjs');
+// The closet's ONE detector, loaded exactly as the shell loads it (a classic
+// script publishing `window.globalGearDetection`) — the backpack-repair case
+// below reads the REAL classifier, never a stub of it.
+const DETECT_PATH = path.join(__dirname, '..', 'components', 'gear-detection.mjs');
 
 function stripModuleSyntax(src) {
   return src
@@ -58,6 +62,7 @@ function load(seed) {
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(stripModuleSyntax(fs.readFileSync(TAX_PATH, 'utf8')), sandbox, { filename: 'GearTaxonomy.mjs' });
+  vm.runInContext(fs.readFileSync(DETECT_PATH, 'utf8'), sandbox, { filename: 'gear-detection.mjs' });
   vm.runInContext(stripModuleSyntax(fs.readFileSync(STORE_PATH, 'utf8')), sandbox, { filename: 'gearClosetStore.mjs' });
   return { sandbox, store };
 }
@@ -110,6 +115,60 @@ const TOOTHBRUSH = {
   const items = sandbox.gearClosetStore.read();
   assert.strictEqual(items[0].category, 'Essentials 🧭',
     'without the taxonomy owner the stored pair is left as-is (fail open)');
+}
+
+// ── A backpack that is not a backpack is repaired on read ──
+// User reports 2026-12-06: a "Tick card" and a Kiprun trail running T-SHIRT both
+// imported as Backpack › Pack (the importer used to detect a row from name +
+// description + brand, so one "backpack" in a product blurb decided it), each
+// with a derived comfort weight — and because this category IS the pack's carry
+// role, the shirt also stood in for the trip's backpack. The import path is
+// fixed; these rows were already stored wrong.
+{
+  const MISTYPED_SHIRT = {
+    name: 'Green Kiprun trail running T-shirt, Kiprun Run 500 UL',
+    category: 'Backpack 🎒',
+    subcategory: 'Backpack 🎒>Pack',
+    isBackpack: true,
+    capacityL: 20,
+    comfortWeightG: 12000,
+    weight: 90,
+    productUrl: 'https://example.test/shirt',
+  };
+  const { sandbox } = load({ td_gear_closet: JSON.stringify([MISTYPED_SHIRT]) });
+  const items = sandbox.gearClosetStore.read();
+  assert.strictEqual(items[0].category, 'Clothing 🧥',
+    'a shirt stored as a pack is refiled to the category its OWN NAME detects');
+  assert.strictEqual(items[0].subcategory, 'Clothing 🧥>Active Layer',
+    '…with the detected subcategory');
+  assert.strictEqual(items[0].isBackpack, undefined,
+    'and the backpack flag goes with the category that left');
+  assert.strictEqual(items[0].capacityL, undefined, 'capacity too');
+  assert.strictEqual(items[0].comfortWeightG, undefined, 'and the derived comfort weight');
+  assert.strictEqual(items[0].weight, 90, 'the row\'s own facts are kept');
+  assert.strictEqual(items[0].productUrl, 'https://example.test/shirt', '…including its link');
+  // Idempotent: the row no longer matches the repair.
+  const again = sandbox.gearClosetStore.read();
+  assert.strictEqual(again[0].category, 'Clothing 🧥', 'a second read is the same answer');
+}
+
+// ── …and a REAL pack, a liner and an unplaceable name are left alone ──
+{
+  const realPack = {
+    name: 'Osprey Exos 58 Backpack', category: 'Backpack 🎒',
+    subcategory: 'Backpack 🎒>Pack', isBackpack: true, capacityL: 58,
+  };
+  const liner = {
+    name: 'Nyloflume Pack Liner', category: 'Backpack 🎒',
+    subcategory: 'Backpack 🎒>Pack Liner',
+  };
+  const { sandbox } = load({ td_gear_closet: JSON.stringify([realPack, liner]) });
+  const items = sandbox.gearClosetStore.read();
+  assert.strictEqual(items[0].category, 'Backpack 🎒',
+    'a genuine backpack keeps its category (its name answers the pack rule)');
+  assert.strictEqual(items[0].isBackpack, true, '…and its backpack flag');
+  assert.strictEqual(items[1].subcategory, 'Backpack 🎒>Pack Liner',
+    'a pack LINER is gear IN the pack, not the pack, and is never refiled');
 }
 
 console.log('gearClosetStore.read-heal.tests.js: all assertions passed');

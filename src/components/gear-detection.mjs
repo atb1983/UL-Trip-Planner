@@ -1033,11 +1033,74 @@
     return out;
   }
 
+  /**
+   * REPAIR A ROW THAT WAS FILED AS A BACKPACK BY A DESCRIPTION KEYWORD.
+   *
+   * Rows imported before `detectItem` existed are still stored as Backpack ›
+   * Pack with derived capacity/comfort weight because one "backpack" in a
+   * product blurb decided them: a "Tick card" and a Kiprun trail running
+   * T-SHIRT (user reports 2026-12-06: "this was imported as a backpack, which
+   * is not correct. it is a shirt"). That category is the pack's CARRY role, so
+   * such a row also stands in for the trip's backpack.
+   *
+   * Deliberately narrow, and NAME-only:
+   *   • only a row filed in the Backpack category under the PACK sub — a liner or
+   *     a cover is gear IN the pack and is left alone;
+   *   • only when the row's OWN NAME classifies into another canonical category
+   *     (a genuine pack's name still answers the pack rule);
+   *   • a name the classifier cannot place at all never moves.
+   * The backpack-only facts (isBackpack / capacity / comfort weight) were
+   * derived from the category that is leaving, so they leave with it. Mutates in
+   * place and returns true only when something actually moved, so both callers
+   * (the closet store's read and the one-pass boot heal) can be idempotent and
+   * dirty-detecting.
+   *
+   * @param {Array<object>} items  gear rows (mutated in place)
+   * @returns {boolean} true when at least one row was refiled
+   */
+  function repairMisfiledBackpacks(items) {
+    if (!Array.isArray(items) || !items.length) return false;
+    var tax = null;
+    try { tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { tax = null; }
+    var changed = false;
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      if (!item || !item.name) continue;
+      if (!/^\s*Backpack\b/i.test(String(item.category == null ? '' : item.category))) continue;
+      var sub = String(item.subcategory == null ? '' : item.subcategory);
+      var subTail = (sub.indexOf('>') !== -1) ? sub.split('>').pop().trim() : sub.trim();
+      if (subTail && !/^pack$/i.test(subTail)) continue;
+      var answer = null;
+      try { answer = detectItem(String(item.name), ''); } catch (_) { answer = null; }
+      if (!answer || !answer.category) continue;
+      if (/^\s*Backpack\b/i.test(String(answer.category))) continue;
+      var nextCat = answer.category;
+      if (tax && typeof tax.normalizeCategory === 'function' && typeof tax.isCanonical === 'function') {
+        var canonical = false;
+        try { canonical = tax.isCanonical(tax.normalizeCategory(answer.category)); } catch (_) { canonical = false; }
+        if (!canonical) continue;
+        try {
+          var norm = tax.normalizeCategory(answer.category);
+          nextCat = (typeof tax.storageId === 'function') ? tax.storageId(norm) : answer.category;
+        } catch (_) { nextCat = answer.category; }
+      }
+      item.category = nextCat;
+      item.subcategory = answer.subCategory ? (nextCat + '>' + answer.subCategory) : '';
+      try { delete item.isBackpack; } catch (_) { item.isBackpack = false; }
+      try { delete item.capacityL; } catch (_) { /* noop */ }
+      try { delete item.comfortWeightG; } catch (_) { /* noop */ }
+      changed = true;
+    }
+    return changed;
+  }
+
   window.globalGearDetection = {
     detect: detect,
     // The importer's entry point: the NAME outranks a description keyword (see
     // `detectItem`). `detect` stays the one-string brain both read.
     detectItem: detectItem,
+    // The stored-row repair for the rows the old rule misfiled (see above).
+    repairMisfiledBackpacks: repairMisfiledBackpacks,
     // Same parsers the detector uses — an import column that names a
     // temperature or an activity in the file's words ('11º to 6º',
     // 'Trail running') is normalized instead of stored as prose.
