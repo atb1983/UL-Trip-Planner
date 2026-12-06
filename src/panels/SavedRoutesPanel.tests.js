@@ -724,6 +724,19 @@ async function runTests() {
     t.assert(/globalShowSharedModal\(\{[\s\S]{0,400}?id: 'sr-route-details-modal'/.test(mjsSrc)
       && /title: route\.name && String\(route\.name\) !== AUTO_ROUTE_NAME \? String\(route\.name\) : _t\('panel\.savedRoutes\.routeDetails'/.test(mjsSrc),
       'the modal is the SHARED one and its title names the route being read');
+    // Export to PDF on the directions themselves (user request): the step list
+    // is what a user prints and carries, so the modal's footer owns the export.
+    // It delegates to the ONE route PDF flow (js/route-actions.mjs), whose
+    // report already prints the turn-by-turn steps — a door, not a renderer.
+    t.assert(/footerHtml: _routeDetailsModalFooter\(\)/.test(mjsSrc)
+      && /data-action="export-route-pdf"/.test(mjsSrc)
+      && /panel\.savedRoutes\.exportDirectionsPdf/.test(mjsSrc),
+      'the directions modal ships an Export PDF action in its footer');
+    t.assert(/function _wireRouteDetailsModalExport[\s\S]*?_exportRoutePdf\(route\.id\)/.test(mjsSrc)
+      && /actions\.exportPdfObject\(route\)/.test(mjsSrc),
+      'the export calls the shared route PDF flow (library id, else the route object)');
+    t.assert(/\.smc-footer \.sr-modal-export \{[^}]*?min-height: 44px/.test(cssSrc),
+      'the export control meets the 44px touch target');
     t.assert(/AUTO_ROUTE_NAME = 'Untitled Route'/.test(mjsSrc)
       && /function _routeName\(r\)/.test(mjsSrc),
       "the stored auto-name is recognized at render time (so the title, the course row and the condensed row localize it without a migration)");
