@@ -449,7 +449,17 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
   // "slot-score-at and td-env-score-toggle are again showing different
   // scores"). Same events, same repaint — the widget no longer freezes at its
   // mount-time inputs.
-  var _SCORE_SYNC_EVENTS = ['td:trip-envelope-updated', 'td:weather-updated', 'weather:updated', 'at:draft_saved'];
+  // THE PACK IS AN INPUT TO THE SCORE. The canonical scorer charges the pack
+  // weight (atPackWeightPenalty: the packed CARRY items of the checklist), and
+  // a tick, a pack, a swap or a shelf-weight edit moves it. None of the events
+  // above fire for that, so this card kept the number it computed while the
+  // pack was still empty — a 59 on the card beside the full panel's 49, with
+  // the Pack weight deduction missing from its own breakdown (user report
+  // 2026-12-06: "showing again a different value than"). The two gear
+  // announcements are the ones GearPackCore already fires for every such
+  // change, so the card repaints exactly when its input moved.
+  var _SCORE_SYNC_EVENTS = ['td:trip-envelope-updated', 'td:weather-updated', 'weather:updated', 'at:draft_saved',
+    'td:gear-closet-changed', 'td:gear-used-changed'];
   // On-trail refresh cadence. Long enough to be free, short enough that a score
   // read on a walk is about the walk: the events above only fire when something
   // ELSE moves, and on trail nothing does — which is how the card froze at its
