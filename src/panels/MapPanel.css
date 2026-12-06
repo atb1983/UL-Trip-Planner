@@ -1019,6 +1019,19 @@
   border-color: rgba(167,139,250,0.30);
   color: var(--violet, #a78bfa);
 }
+.mp-toggle-row .mp-toggle-pois {
+  width: 100%; height: auto; padding: 8px 10px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font: inherit; text-transform: none; letter-spacing: normal;
+}
+.mp-toggle-row .mp-toggle-pois .mp-toggle-row-label {
+  font-size: 11px; font-weight: 700; color: var(--text-primary, #f8fafc);
+  text-transform: none; letter-spacing: normal;
+}
+.mp-toggle-row .mp-toggle-pois .mp-toggle-state {
+  font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.4px;
+}
 
 /* ── POI name search (narrows the rows + their pins) ──────────────── */
 /* Sits between the Map-markers toggle and the type chips, so the POI tab reads
