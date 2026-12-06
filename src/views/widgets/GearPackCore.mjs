@@ -7219,10 +7219,20 @@ function _scanTripTemps(dayArr, draft) {
       // Shelter has three alternative SYSTEM layers, not one broad
       // "anything with tent in the name" role. Footprint/groundsheet/stakes
       // must not suppress the primary shelter recommendation.
-      if (nm.indexOf('footprint') >= 0 || nm.indexOf('foot print') >= 0 ||
-          nm.indexOf('groundsheet') >= 0 || nm.indexOf('ground sheet') >= 0 ||
-          nm.indexOf('stake') >= 0) return false;
-      return lyr.cls === 'tent' || nm.indexOf('tent') >= 0 || nm.indexOf('tarp') >= 0 || nm.indexOf('bivy') >= 0 || nm.indexOf('shelter') >= 0;
+      // THE NAME ANSWERS, NOT THE FILING (user report 2026-12-06: "no tent ?"
+      // — a trip whose Shelter section held a footprint, a bike phone holder
+      // and a pair of running tights got NO tent recommendation at all). `nm`
+      // is name + CATEGORY, and its `shelter` test therefore said yes to every
+      // row FILED in Shelter, however wrong that filing was: one misfiled
+      // Stakes row answered the tent ask and the pack stopped asking for a
+      // tent. A shelter system is named by its name or by its own layer.
+      var shelterNm = String(it.name || it.item || '').toLowerCase();
+      if (shelterNm.indexOf('footprint') >= 0 || shelterNm.indexOf('foot print') >= 0 ||
+          shelterNm.indexOf('groundsheet') >= 0 || shelterNm.indexOf('ground sheet') >= 0 ||
+          shelterNm.indexOf('stake') >= 0) return false;
+      return lyr.cls === 'tent' || lyr.cls === 'tarp' || lyr.cls === 'bivy' ||
+        shelterNm.indexOf('tent') >= 0 || shelterNm.indexOf('tarp') >= 0 ||
+        shelterNm.indexOf('bivy') >= 0 || shelterNm.indexOf('shelter') >= 0;
     }
     // Kit-category layers (Companion / Shelter extras / Cook & Hydration /
     // Essentials / Other) — same name matching as _layer, so an owned stove

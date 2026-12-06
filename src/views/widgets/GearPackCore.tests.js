@@ -3734,6 +3734,26 @@ async function runTests() {
       'an owned Any-temperature Sleep Mask satisfies the Sleep accessory recommendation');
     t.assert(names.indexOf('Light Sleeping Pad') !== -1 && names.indexOf('UL Trekking Pole Tent') !== -1,
       'the recommendation catalog rows remain visible together in one scan');
+
+    // A ROW FILED IN SHELTER IS NOT A SHELTER SYSTEM (user report 2026-12-06:
+    // "no tent ?" — a Shelter section holding a footprint, a bike phone holder
+    // and a pair of running tights drew no tent recommendation at all). The
+    // tent ask tested name + CATEGORY for the word "shelter", so anything filed
+    // in the category answered it — the misfiled Stakes rows suppressed the
+    // recommendation. Only a name (or its own shelter layer) may answer now.
+    const misfiled = baseItems.concat(
+      { name: 'Lanshan 1 PRO tent Footprint', category: 'Shelter', subcategory: 'Shelter>Groundsheet' },
+      { name: 'Bike Mobile Holder Clip', category: 'Shelter', subcategory: 'Shelter>Stakes' },
+      { name: 'ASICS Stripe Knee Tight (running tights)', category: 'Shelter', subcategory: 'Shelter>Stakes' });
+    const withMisfiled = win._detectMissingMandatory(misfiled, context, overnight);
+    t.assert(withMisfiled.some((m) => m.category === 'Shelter' && (m.name || m._name) === 'UL Trekking Pole Tent'),
+      'junk rows filed under Shelter do not suppress the tent recommendation');
+    t.assert(win._satisfiesLayer({ name: 'Bike Mobile Holder Clip', category: 'Shelter', subcategory: 'Shelter>Stakes' },
+      'tent', null, 'Shelter') === false,
+      'a Shelter-filed clip does not satisfy the tent ask');
+    t.assert(win._satisfiesLayer({ name: 'Lanshan 1 PRO tent', category: 'Shelter', subcategory: 'Shelter>Tent' },
+      'tent', null, 'Shelter') === true,
+      'an owned tent still satisfies it');
   });
 
   await tester.group('winter fuel is a separate cook role', (t) => {
