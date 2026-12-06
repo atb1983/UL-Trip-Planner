@@ -340,10 +340,6 @@ globalThis.WHERE_TEMPLATE = `
              facts row above, while this card groups the route controls in one row. -->
         <div class="td-route-applied" id="td-route-applied" role="group" aria-label="Applied route" data-i18n-aria-label="designer.where.appliedRouteAria" hidden>
             <span class="td-route-detail-status" id="td-route-detail-status" data-detail-route-status hidden>
-              <span class="td-route-status-item is-calc" title="Directions available" data-i18n-title="designer.route.calcTitle" hidden>
-                <span class="td-route-status-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || '📋'}</span>
-                <span class="td-route-status-label" data-i18n="designer.route.calcBadge">Directions</span>
-              </span>
               <span class="td-route-status-item is-cache" title="Cached offline" data-i18n-title="designer.route.cachedTitle" hidden>
                 <span class="td-route-status-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgDownload || '💾'}</span>
                 <span class="td-route-status-label" data-i18n="designer.route.cached">Cached</span>

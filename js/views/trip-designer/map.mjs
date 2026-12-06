@@ -1876,71 +1876,14 @@ globalThis.tdRefreshRouteDetailsCard = function tdRefreshRouteDetailsCard(canvas
     // Status badges — calculated route + cache state
     var statusEl = chip.querySelector('#td-route-detail-status');
     if (statusEl) {
-      var _srcRU = (typeof window !== 'undefined' && window.RouteUiHelpers)
-        || (typeof globalThis !== 'undefined' && globalThis.RouteUiHelpers)
-        || null;
-      var isCalculatedRoute = false;
-      try {
-        if (_srcRU && typeof _srcRU.routeStatsSource === 'function') {
-          isCalculatedRoute = _srcRU.routeStatsSource(route) === 'calculated';
-        } else if (_srcRU && typeof _srcRU.hasRouteLineGeometry === 'function') {
-          isCalculatedRoute = !!_srcRU.hasRouteLineGeometry(route);
-        } else {
-          var _rfCoords = route && route.routeFeature && route.routeFeature.geometry && route.routeFeature.geometry.coordinates;
-          isCalculatedRoute = (Array.isArray(_rfCoords) && _rfCoords.length >= 2) || (typeof (route && route.gpx) === 'string' && route.gpx.length > 0);
-        }
-      } catch (_) { isCalculatedRoute = false; }
-      // No "Calculated" badge while the Directions CTA is showing (user request
-      // 2026-11-19: the marker is "not needed if showing the directions cta").
-      // The two state the same fact — this line carries a step-by-step list — and
-      // the button is the useful half of the pair. The badge survives only for a
-      // routed route with no steps to open, which is the one case where it says
-      // something the button cannot.
-      var calcItem = statusEl.querySelector('.td-route-status-item.is-calc');
-      var _stepCount = 0;
-      try {
-        var _calcRU = (typeof window !== 'undefined' && window.RouteUiHelpers)
-          || (typeof globalThis !== 'undefined' && globalThis.RouteUiHelpers) || null;
-        if (_calcRU && typeof _calcRU.routeSteps === 'function') {
-          _stepCount = (_calcRU.routeSteps(route) || []).length;
-        }
-      } catch (_) { _stepCount = 0; }
-      // The CTA's own gate is the second signal: tdRefreshRouteFacts owns its
-      // visibility, and a visible button means the steps exist.
-      var dirsBtn = chip.querySelector('#td-route-dirs');
-      var dirsForSteps = _stepCount > 0 || !!(dirsBtn && !dirsBtn.hidden);
-      // The badge never hides: it reports the STATE of the directions — a tick
-      // when the route carries step-by-step directions, grey when it does not
-      // (user request 2026-11-22). Its icon and title follow the same answer, so
-      // a route with geometry but no steps can never wear a checkmark.
-      if (calcItem) {
-        calcItem.hidden = false;
-        if (calcItem.classList) calcItem.classList.toggle('is-missing', !dirsForSteps);
-        var calcIco = calcItem.querySelector ? calcItem.querySelector('.td-route-status-ico') : null;
-        if (calcIco) {
-          var calcIcons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
-          calcIco.innerHTML = dirsForSteps
-            ? (calcIcons.svgCheck || '\u2713')
-            : (calcIcons.svgCopy || '\uD83D\uDCCB');
-        }
-        // Guarded like the icon above: the badge renderer runs in harnesses and
-        // early-boot DOMs whose nodes carry only the attributes under test, and
-        // a missing setter must not take the whole applied-row refresh down.
-        if (calcItem.setAttribute) {
-          var calcTitleKey = dirsForSteps ? 'designer.route.calcTitle' : 'designer.route.calcMissingTitle';
-          calcItem.setAttribute('title', tdResolveBadgeText(calcTitleKey,
-            dirsForSteps ? 'Step-by-step directions' : 'No step-by-step directions yet'));
-          calcItem.setAttribute('data-i18n-title', calcTitleKey);
-        }
-      }
-      // The estimate marker states the ONE thing the number cannot: this
-      // row's distance is a straight line between the points, not a routed
-      // measurement (user request). It reads the shared provenance seam, so
-      // it can never disagree with the Calculated marker — both come from
-      // routeStatsSource(), which also answers 'measured' for an imported
-      // track (neither badge, because a track is neither routed nor an
-      // estimate). The straight-line ESTIMATE marker is not here: the distance
-      // line's own `#td-route-dist-est` states it, once.
+      // No Directions badge here (user request): the applied row already
+      // carries the steps door itself, so a chip restating "Directions" beside
+      // it was a second label for one fact. The route picker's own row keeps
+      // its badge, where the chip is the ONLY directions answer.
+      // The straight-line ESTIMATE marker is not here: the distance line's own
+      // `#td-route-dist-est` states it, once, from the same shared provenance
+      // seam (`routeStatsSource`, which also answers 'measured' for an imported
+      // track — neither routed nor an estimate).
       // No Saved marker (user request 2026-11-19): this row IS a saved route
       // being loaded from the library, so the badge only restated the surface
       // the user came from. A route calculated in place says Calculated; once

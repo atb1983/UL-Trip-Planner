@@ -197,14 +197,12 @@ await check('a missing OfflineMapAction seam early-returns without throwing', as
     'the guard returns early and nothing is painted or synced');
 });
 
-// ── Applied-route row: Calculated + Saved markers ───────────────────────
-// The row under the applied chip states what is UNIQUE to an applied route — a
-// routed line, and that the route now lives in the library. Distance, ascent
-// and the straight-line estimate are NOT here (user request 2026-11-18:
-// "combine all the elements, remove duplications"): they have one home each on
-// the shape/distance line and the facts row, so this row can no longer state a
-// route's numbers twice. The Saved marker lands because tdSaveCalculatedRoute
-// repaints the row from the stored copy (the Save action itself disappears).
+// ── Applied-route row: no Directions badge, no Saved marker ─────────────
+// The row states what is UNIQUE to an applied route. Distance, ascent and the
+// straight-line estimate each have ONE home elsewhere (user request 2026-11-18:
+// "combine all the elements, remove duplications"), and the Directions badge is
+// retired too (user request): the row carries the steps door itself, so a chip
+// restating "Directions" beside it was a second label for one fact.
 const DETAIL_START = 'globalThis.tdRefreshRouteDetailsCard = function';
 const detailFnStart = mapSrc.indexOf(DETAIL_START);
 const detailFnSrc = mapSrc.slice(detailFnStart, mapSrc.indexOf('\n};', detailFnStart) + 3);
@@ -217,15 +215,10 @@ function makeAppliedChip() {
     '#td-route-detail-act': mk(),
     '#td-route-detail-waypoints': mk(),
   };
-  // The directions badge is a STATE now: it never hides, it reports missing
-  // (user request 2026-11-22). The fake keeps the two things the renderer
-  // touches — the class list and the title attribute — so the state is testable.
-  const mkCalcItem = () => ({
-    hidden: true,
-    classList: { isMissing: false, toggle(name, on) { if (name === 'is-missing') this.isMissing = !!on; } },
-    setAttribute(k, v) { this[k] = String(v); },
-  });
-  const items = { calc: mkCalcItem(), saved: { hidden: true } };
+  // The Directions badge is RETIRED. The fake still answers its selector, so a
+  // renderer that started painting it again would flip `hidden` and fail — the
+  // flag stays true only while nothing touches the node.
+  const items = { calc: { hidden: true }, saved: { hidden: true } };
   const status = {
     hidden: true,
     querySelector(sel) {
@@ -267,7 +260,7 @@ function refreshDetails(route, helpers) {
   return h;
 }
 
-process.stdout.write('\napplied-route row: Calculated + Saved markers\n');
+process.stdout.write('\napplied-route row: no Directions badge, no Saved marker\n');
 
 await check('the row no longer restates distance, ascent or the estimate', () => {
   assert.ok(detailFnSrc.length > 0, 'the applied-row renderer was sliced out of map.mjs');
@@ -277,47 +270,34 @@ await check('the row no longer restates distance, ascent or the estimate', () =>
     name: 'Hand-drawn', activity: 'hiking', distance: 10.3,
     waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.4, lon: -3.4 }],
   });
-  assert.equal(h.items.calc.hidden, false,
-    'the directions badge stays on the row instead of vanishing (user request 2026-11-22)');
-  assert.equal(h.items.calc.classList.isMissing, true,
-    '…and says the directions are missing rather than leaving a blank');
+  assert.equal(h.items.calc.hidden, true,
+    'no Directions badge is painted on the applied row');
   assert.equal(h.items.saved.hidden, true, 'an inline route is not saved yet');
 });
 
-await check('a routed route shows the Calculated marker', () => {
-  const h = refreshDetails({
+await check('the Directions badge is gone from the writer itself', () => {
+  // User request: the row has its own steps door, so a chip saying "Directions"
+  // (and its tick / grey "missing" states) only repeated it.
+  assert.equal(/is-calc|svgCheck|calcTitle|calcMissingTitle/.test(detailFnSrc), false,
+    'the renderer neither queries nor paints a Directions badge any more');
+});
+
+await check('a routed route paints no Directions badge either', () => {
+  const routed = {
     name: 'Routed', activity: 'hiking',
     // Three coordinates: the shared provenance rule treats a bare 2-point
     // segment as an inferred estimate, not a routed line.
-    routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-3.1, 40.1], [-3.25, 40.25], [-3.4, 40.4]] } },
-    waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.4, lon: -3.4 }],
-  });
-  assert.equal(h.items.calc.hidden, false, 'the directions badge is shown');
-  assert.equal(h.items.calc.classList.isMissing, true,
-    'a routed line with nothing to open is missing its step-by-step directions');
-});
-
-await check('a routed route with steps wears the directions tick', () => {
-  // User request 2026-11-22 supersedes the 2026-11-19 hide: the badge STATES
-  // the directions — a tick when the line carries a step-by-step list, grey when
-  // it does not — so its absence can no longer mean two different things.
-  const routed = {
-    name: 'Routed', activity: 'hiking',
     routeFeature: { type: 'Feature', geometry: { type: 'LineString', coordinates: [[-3.1, 40.1], [-3.25, 40.25], [-3.4, 40.4]] } },
     waypoints: [{ lat: 40.1, lon: -3.1 }, { lat: 40.4, lon: -3.4 }],
   };
   const withSteps = refreshDetails(routed, {
     routeSteps: () => [{ instruction: 'Head north' }, { instruction: 'Turn right' }],
   });
-  assert.equal(withSteps.items.calc.hidden, false,
-    'the badge stays on the row while Directions is offered');
-  assert.equal(withSteps.items.calc.classList.isMissing, false,
-    '…and wears the tick because the steps exist');
+  assert.equal(withSteps.items.calc.hidden, true,
+    'a route WITH steps gets no badge — the steps door is the signal');
   const noSteps = refreshDetails(routed, { routeSteps: () => [] });
-  assert.equal(noSteps.items.calc.hidden, false,
-    'a routed route with no steps keeps the badge');
-  assert.equal(noSteps.items.calc.classList.isMissing, true,
-    '…greyed, because there is nothing to open');
+  assert.equal(noSteps.items.calc.hidden, true,
+    'and a routed route without steps does not resurrect it either');
 });
 
 await check('a library route no longer restates itself as Saved', () => {

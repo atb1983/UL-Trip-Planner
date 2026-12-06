@@ -16662,14 +16662,10 @@ async function runTests() {
       'applying a route paints the control (controller created + refresh called)');
     const dist = sb.canvas.querySelector('#td-route-dist');
     const asc = sb.canvas.querySelector('#td-route-fact-ascent');
-    const calc = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-calc')
-      || sb.canvas.querySelector('.td-route-status-item.is-calc');
     t.assert(dist && dist.hidden === false && /(km|mi)/.test(dist.textContent || ''),
       'the row states the canonical trip distance (got "' + (dist && dist.textContent) + '")');
     t.assert(asc && asc.hidden === false && /\+/.test(asc.textContent || ''),
       'the row states the canonical ascent (got "' + (asc && asc.textContent) + '")');
-    t.assert(!calc || calc.hidden === true,
-      'a route with no calculated line does not show the Calculated badge');
     const est = sb.canvas.querySelector('#td-route-dist-est');
     t.assert(est && est.hidden === false,
       'the distance line states a straight-line estimate for an unrouted route');
@@ -16685,14 +16681,8 @@ async function runTests() {
       },
     }));
     const dist2 = sb.canvas.querySelector('#td-route-dist');
-    const calc2 = sb.canvas.querySelector('#td-route-detail-status .td-route-status-item.is-calc')
-      || sb.canvas.querySelector('.td-route-status-item.is-calc');
     t.assert(dist2 && dist2.hidden === false && /(km|mi)/.test(dist2.textContent || ''),
       'the canonical distance survives a calculated route');
-    if (calc2) {
-      t.assert(calc2.hidden === false,
-        'a calculated route shows the Calculated badge');
-    }
     const est2 = sb.canvas.querySelector('#td-route-dist-est');
     t.assert(!est2 || est2.hidden === true,
       'a calculated route drops the straight-line estimate marker');
@@ -16970,12 +16960,12 @@ async function runTests() {
       'CSS guard: the load-route trigger resets the legacy button margin leak');
     t.assert(/\.td-route-applied\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-route-applied[hidden] beats its display:flex');
-    // THE APPLIED ROUTE ROW STATES WHAT THE ROUTE IS, not what it lacks (user
-    // request 2026-11-23: don't show the "Directions — none yet" badge in
-    // #td-route-applied). A route WITH directions still says so there; the
-    // detail panel keeps its own missing badge.
-    t.assert(/#td-route-applied \.td-route-status-item\.is-calc\.is-missing\s*\{\s*display:\s*none;?\s*\}/.test(htmlSrc),
-      'CSS guard: the \u201cno directions yet\u201d badge is hidden on the applied-route row');
+    // THE APPLIED ROUTE ROW CARRIES NO "Directions" CHIP (user request): the
+    // row's own steps door already says the route has directions, so the badge
+    // (and its tint + its hide-when-missing guard) is gone rather than styled.
+    t.assert(!/\.td-route-status-item\.is-calc\s*\{/.test(htmlSrc)
+      && !/#td-route-applied \.td-route-status-item\.is-calc/.test(htmlSrc),
+      'CSS guard: the retired Directions badge leaves no rule behind');
     t.assert(/\.td-route-picker-card\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
       'CSS guard: .td-route-picker-card[hidden] is really hidden');
     t.assert(/\.td-canvas-route-details\[hidden\]\s*\{[\s\S]*?display:\s*none/.test(htmlSrc),
