@@ -567,6 +567,10 @@ function loadStore(storage, returnSandbox) {
       td_gear_closet: JSON.stringify([
         { name: 'Green Kiprun trail running T-shirt, Kiprun Run 500 UL', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true, capacityL: 20, comfortWeightG: 12000, weight: 90 },
         { name: 'Tick card', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true },
+        // …and the one whose NOTES said "backpacking" and "hanging from your
+        // backpack": a titanium trowel (user report 2026-12-06: "this was
+        // imported as a bakcpack->pack but is others->hygenine product").
+        { name: 'Titanium Shovel Spade Toilet', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true, comfortWeightG: 12000, weight: 17 },
         { name: 'Osprey Exos 58 Backpack', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true, capacityL: 58 },
         { name: 'Nyloflume Pack Liner', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack Liner' },
       ]),
@@ -580,9 +584,13 @@ function loadStore(storage, returnSandbox) {
     t.assert(list[0].weight === 90, 'the row\'s own weight is untouched');
     t.assert(list[1].category === 'Other 📦' && list[1].subcategory === 'Other 📦>Hygiene',
       'and the tick card goes to Other > Hygiene');
-    t.assert(list[2].category === 'Backpack 🎒' && list[2].capacityL === 58,
+    t.assert(list[2].category === 'Other 📦' && list[2].subcategory === 'Other 📦>Hygiene'
+      && list[2].weight === 17,
+      'a titanium trowel whose NOTES mention backpacking is Other > Hygiene at its own 17 g (got '
+        + list[2].category + ' / ' + list[2].subcategory + ')');
+    t.assert(list[3].category === 'Backpack 🎒' && list[3].capacityL === 58,
       'a genuine backpack keeps its category and its capacity');
-    t.assert(list[3].subcategory === 'Backpack 🎒>Pack Liner',
+    t.assert(list[4].subcategory === 'Backpack 🎒>Pack Liner',
       'a pack liner is gear IN the pack and is never refiled');
     const persisted = JSON.parse(sandbox.localStorage.getItem('td_gear_closet'));
     t.assert(persisted[0].category === 'Clothing 🧥',
