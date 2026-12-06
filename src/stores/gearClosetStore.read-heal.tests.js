@@ -36,7 +36,9 @@ function stripModuleSyntax(src) {
 
 function load(seed) {
   const store = Object.assign({}, seed);
+  const events = [];
   const sandbox = {
+    __events: events,
     console,
     JSON,
     Array,
@@ -57,14 +59,14 @@ function load(seed) {
       this.type = type;
       this.detail = opts && opts.detail;
     },
-    dispatchEvent: () => {},
+    dispatchEvent: function (ev) { events.push(ev && ev.type); },
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
   vm.runInContext(stripModuleSyntax(fs.readFileSync(TAX_PATH, 'utf8')), sandbox, { filename: 'GearTaxonomy.mjs' });
   vm.runInContext(fs.readFileSync(DETECT_PATH, 'utf8'), sandbox, { filename: 'gear-detection.mjs' });
   vm.runInContext(stripModuleSyntax(fs.readFileSync(STORE_PATH, 'utf8')), sandbox, { filename: 'gearClosetStore.mjs' });
-  return { sandbox, store };
+  return { sandbox, store, events };
 }
 
 const TOOTHBRUSH = {
@@ -169,6 +171,34 @@ const TOOTHBRUSH = {
   assert.strictEqual(items[0].isBackpack, true, '…and its backpack flag');
   assert.strictEqual(items[1].subcategory, 'Backpack 🎒>Pack Liner',
     'a pack LINER is gear IN the pack, not the pack, and is never refiled');
+}
+
+// ── A write that stores the bytes already stored is not a change ──
+// The boot freeze (user report 2026-12-06: "too much recursion" in Firefox)
+// was a read persisting a heal it had not actually altered, which announced,
+// which re-mounted the Trip Dialer, which read the closet again. A write of
+// identical bytes must therefore announce nothing.
+{
+  const row = { name: 'Shell', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell' };
+  const { sandbox, store, events } = load({ td_gear_closet: JSON.stringify([row]) });
+  const items = sandbox.gearClosetStore.read();
+  sandbox.gearClosetStore.write(items);
+  assert.strictEqual(events.length, 0,
+    'writing the bytes already stored announces nothing');
+  sandbox.gearClosetStore.write(items.concat([{ name: 'Hat', category: 'Clothing 🧥' }]));
+  assert.strictEqual(events.length, 1, 'a real change still announces exactly once');
+  assert.strictEqual(JSON.parse(store.td_gear_closet).length, 2, 'and lands in storage');
+}
+
+// ── A SILENT write persists without announcing (the read path) ──
+{
+  const dirty = { name: 'Toothbrush', category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Hygiene' };
+  const { sandbox, store, events } = load({});
+  sandbox.gearClosetStore.write([dirty], { silent: true });
+  assert.strictEqual(events.length, 0,
+    'silent: canonicalizing a read heals storage without waking listeners');
+  assert.strictEqual(JSON.parse(store.td_gear_closet)[0].name, 'Toothbrush',
+    '…while the heal still reaches storage');
 }
 
 console.log('gearClosetStore.read-heal.tests.js: all assertions passed');

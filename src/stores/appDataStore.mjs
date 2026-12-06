@@ -264,8 +264,16 @@ var appDataStore = (function () {
 // back (67 deleted, 53 on the next open). The store is preferred; the raw
 // pair remains only as a load-order fallback, so a caller that runs before
 // it still persists rather than dropping the write.
+//
+// SILENT, and only ever called from the read path: this persists the healed
+// list the read is about to return, so the caller already has it and no
+// surface is showing anything older. Announcing from here re-mounted every
+// gear listener from inside a read - mount → gear count → getGearList →
+// persist → announce → mount - and booted into `InternalError: too much
+// recursion` (user report 2026-12-06). A read canonicalizes storage; it does
+// not announce a change it did not make.
       var store = window.gearClosetStore;
-      if (store && typeof store.write === 'function') { store.write(items); return; }
+      if (store && typeof store.write === 'function') { store.write(items, { silent: true }); return; }
       window.localStorage.setItem('td_gear_closet', JSON.stringify(items));
       window.localStorage.setItem('trip_dialed_master_gear_cache', JSON.stringify(items));
     } catch (_) { /* best-effort — never break the read */ }

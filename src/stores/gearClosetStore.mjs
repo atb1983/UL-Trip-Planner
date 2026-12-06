@@ -183,22 +183,48 @@ function read() {
  * in the app now passes through here, which is what makes a single
  * `gear:closet:changed` event sufficient for the surfaces that mirror the
  * closet (the Gear Optimizer, the Gear Pack).
+ *
+ * TWO silences, both load-bearing:
+ *
+ *   • Identical bytes are NOT a change. Storing what is already stored writes
+ *     nothing, bumps no epoch and announces nothing. Without this, any caller
+ *     that persists a list it did not actually alter (a read-side heal that
+ *     found something already fixed, a refresh that fetched the same rows)
+ *     woke every listener for no reason.
+ *   • `{ silent: true }` persists WITHOUT announcing. That is for the read
+ *     path: `appDataStore.getGearList()` canonicalizes storage while answering
+ *     a read, and the caller already has the healed rows, so there is nothing
+ *     for a listener to repaint. Announcing there closed a loop that froze the
+ *     boot: the announce re-mounted the Trip Dialer, the mount read the closet
+ *     for its gear count, the read persisted and announced again — "too much
+ *     recursion" in Firefox (user report 2026-12-06). A read must never
+ *     announce.
  */
-function write(items) {
+function write(items, opts) {
   if (!Array.isArray(items)) return false;
+  const silent = !!(opts && opts.silent);
+  let json = null;
+  try { json = JSON.stringify(items); } catch (_) { json = null; }
+  const ls = _ls();
+  let same = false;
+  try { same = !!(json != null && ls && ls.getItem(KEY) === json); } catch (_) { same = false; }
+  if (same) {
+    // Same contents, possibly a different array: keep the global pointing at
+    // the caller's list, but this is not a change.
+    try { window[GLOBAL] = items; } catch (_) { /* noop */ }
+    return true;
+  }
   // A mutation invalidates every read that is already in flight. See the epoch
   // note above the token helpers.
   epoch += 1;
   try { window[GLOBAL] = items; } catch (_) { /* noop */ }
   try {
-    const ls = _ls();
-    if (ls) {
-      const json = JSON.stringify(items);
+    if (ls && json != null) {
       ls.setItem(KEY, json);
       ls.setItem(MIRROR_KEY, json);
     }
   } catch (_) { /* best-effort - never break the write */ }
-  announce(items.length);
+  if (!silent) announce(items.length);
   return true;
 }
 
