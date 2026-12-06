@@ -5716,10 +5716,14 @@
             // count (user request: a toast after deleting). Partial failures
             // returned above with the restore toast instead.
             if (typeof window.globalShowToast === 'function') {
-              var deletedCount = targetItems.length;
-              window.globalShowToast(deletedCount === 1
+              // NOT named after the server's delete-response count field: the
+              // panel deliberately does not read that field (see the premise in
+              // GearClosetPanel.delete-persisted.tests.js). This is the count of
+              // rows the batch asked to delete.
+              var deletedN = targetItems.length;
+              window.globalShowToast(deletedN === 1
                 ? _t('panel.gearCloset.bulkDeletedOne', '✅ Item deleted')
-                : _t('panel.gearCloset.bulkDeletedMany', '✅ {n} items deleted').replace('{n}', String(deletedCount)),
+                : _t('panel.gearCloset.bulkDeletedMany', '✅ {n} items deleted').replace('{n}', String(deletedN)),
                 'success');
             }
           });
