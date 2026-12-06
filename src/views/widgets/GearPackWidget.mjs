@@ -11557,7 +11557,12 @@ function mountGearPackWidget(slotEl, props) {
           _renderQaPill();
           var qaInp2 = slotEl.querySelector('.gp-qa-input');
           if (qaInp2) {
-            qaInp2.value = addSubLabel;
+            // The pill IS the filter — the same rule the group ✚ follows. The
+            // sub label used to be typed into the box, which made the box a
+            // SECOND, text-based filter: a tent named without the word "Tent"
+            // vanished from the Tent list, while "Tent Stakes" (a name that
+            // contains it) stayed.
+            qaInp2.value = '';
             if (qaInp2.focus) qaInp2.focus();
             if (qaInp2.scrollIntoView) { try { qaInp2.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {} }
             if (typeof renderQaResults === 'function') renderQaResults(qaInp2.value);
@@ -11874,6 +11879,21 @@ function mountGearPackWidget(slotEl, props) {
         // typed term narrows further, and closet items keep their OWN
         // category/subcategory when added (priority).
         if (_qaPill && _catOfItem(it) !== _qaPill.cat) return false;
+        // …and the SUB half of the pill is a FILTER, not just a hint for the
+        // text box (user report 2026-12-06: "in this case it shouldn't show
+        // anything else but shelter->tent subcategory items"). The sub only
+        // prefilled the search, so "Shelter › Tent" narrowed by CATEGORY and
+        // then matched the word "Tent" in every name: tent stakes, a stake
+        // bag and a tent footprint all came back. The comparison is the item's
+        // OWN subcategory tail — the token the result row prints beside its
+        // category — so a Tent filter lists tents and nothing else.
+        if (_qaPill && _qaPill.sub) {
+          var wantSub = _foldSearch(String(_qaPill.sub));
+          var capSub = _foldSearch(_subCaption(it) || '');
+          var rawSub = String(it.subcategory == null ? '' : it.subcategory);
+          var tailSub = _foldSearch(rawSub.indexOf('>') !== -1 ? rawSub.split('>').pop() : rawSub);
+          if (capSub !== wantSub && tailSub !== wantSub) return false;
+        }
         // Trip-fit filter (user request): when the permanent toggle is ON
         // (default), only items GearKit rates for this trip are offered —
         // the SAME matcher as the optimizer / swap ranking, never a private

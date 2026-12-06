@@ -7008,11 +7008,15 @@ async function runTests() {
     // word "Backpack".
     const hAt = mjsSrc.indexOf("e.target.closest('[data-gp-add-sub]");
     t.assert(hAt !== -1, 'the add-chip handler is located');
-    const handler = mjsSrc.slice(hAt, hAt + 1400);
+    const handler = mjsSrc.slice(hAt, hAt + 2400);
     t.assert(/closest\('\[data-gp-add-sub\],\[data-gp-add-cat\]'\)/.test(handler),
       'ONE handler matches both attributes — the category chip is not a second code path');
     t.assert(/isCatAdd \? '' :/.test(handler), 'a category chip sets an EMPTY sub, not the category name');
-    t.assert(/qaInp2\.value = addSubLabel;/.test(handler), 'and the search input is prefilled from the same variable, so it stays empty');
+    // …and a SUB chip leaves the box empty too: the pill filters by the
+    // subcategory itself, so typing the label into the box would be a second,
+    // name-based filter on top of it (user report 2026-12-06).
+    t.assert(/qaInp2\.value = '';/.test(handler),
+      'the sub chip leaves the search input empty — the pill is the filter');
   });
   await tester.group('ONE tier, measured where it is actually read (manual rows + the summary)', (t) => {
     // These two live here rather than in the group above because each needs a
@@ -13721,8 +13725,8 @@ async function runTests() {
     card.fire('click', { target: addBtnTarget });
     t.assert(captured === null,
       'empty-sub + Add does NOT open the create-new-item dialog');
-    t.assert(qaChip._value === 'Stakes' && qaChip._focused === 1 && qaChip._scrolled === 1,
-      'chip prefills the quick-add search with the subcategory + focuses + scrolls it into view');
+    t.assert(qaChip._value === '' && qaChip._focused === 1 && qaChip._scrolled === 1,
+      'chip leaves the quick-add search empty (the pill filters) + focuses + scrolls it into view');
     t.assert(qaPill.hidden === false && qaPill.innerHTML.indexOf('Shelter') !== -1 && qaPill.innerHTML.indexOf('Stakes') !== -1,
       'chip shows the clearable category › sub pill (Shelter › Stakes)');
 
@@ -14305,7 +14309,7 @@ async function runTests() {
     card.fire('click', {
       target: { closest: function (sel) { return String(sel).indexOf('[data-gp-add-sub]') !== -1 ? addBtnNode : null; } },
     });
-    t.assert(qaChip._value === 'Stakes', 'chip prefilled the search with the subcategory');
+    t.assert(qaChip._value === '', 'chip leaves the search empty — the Shelter › Stakes pill is the filter');
 
     // 2. "Pack as new (not in closet)" ghost from that search keeps the
     //    chip's category + subcategory (not 'Other').
@@ -24602,6 +24606,64 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const kept = Object.keys(JSON.parse(own.sandbox.window.localStorage.getItem('td_gear_checklist') || '{}'));
     t.assert(kept.indexOf('My own oat bar') !== -1,
       'gear that merely shares a meal\u2019s neighbourhood is never removed (rows ' + JSON.stringify(kept) + ')');
+  });
+
+  // A SUB-CHIP PILL FILTERS BY SUBCATEGORY (user report 2026-12-06: "in this
+  // case it shouldn't show anything else but shelter->tent subcategory items").
+  // The pill's sub only prefilled the search box, so the results were narrowed
+  // by CATEGORY and then matched the word "Tent" in the NAME — a Tent filter
+  // listed tent stakes, a stake bag and a tent footprint.
+  await tester.group('a Shelter \u203a Tent pill lists tents and nothing else', (t) => {
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_closet': JSON.stringify([
+          { name: 'Lanshan 1 PRO tent', category: 'Shelter', subcategory: 'Shelter>Tent', weight: 690 },
+          { name: 'Zpacks Duplex', category: 'Shelter', subcategory: 'Shelter>Tent', weight: 600 },
+          { name: 'Tent Stakes - Red (Aluminum) 4x', category: 'Shelter', subcategory: 'Shelter>Stakes', weight: 12 },
+          { name: 'Lanshan 1 PRO tent Footprint', category: 'Shelter', subcategory: 'Shelter>Groundsheet', weight: 140 },
+          { name: 'Down jacket', category: 'Clothing', weight: 280 },
+        ]),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    const qaInput = {
+      value: '',
+      _handlers: {},
+      addEventListener(type, fn) { this._handlers[type] = fn; },
+      focus() { this.focused = true; },
+      scrollIntoView() {},
+    };
+    const qaResults = { hidden: true, innerHTML: '' };
+    const qaClear = { hidden: true };
+    const qaPill = { hidden: true, innerHTML: '', title: '', setAttribute() {} };
+    slot._els['.gp-qa-input'] = qaInput;
+    slot._els['.gp-qa-results'] = qaResults;
+    slot._els['.gp-qa-clear'] = qaClear;
+    slot._els['.gp-qa-pill'] = qaPill;
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const groupMock = { getAttribute: function () { return 'Shelter'; } };
+    const chip = {
+      getAttribute: function (k) { return k === 'data-gp-add-sub' ? 'Tent' : null; },
+      closest: function (sel) { return sel === '.gp-group' ? groupMock : null; },
+    };
+    slot._card.fire('click', {
+      target: {
+        closest: function (sel) {
+          if (sel === '[data-gp-add-sub],[data-gp-add-cat]') return chip;
+          return null;
+        },
+      },
+    });
+    t.assert(qaInput.value === '', 'the sub chip leaves the box empty (the pill IS the filter)');
+    t.assert(qaPill.innerHTML.indexOf('Tent') !== -1, 'the pill names Shelter \u203a Tent');
+    t.assert(qaResults.innerHTML.indexOf('Lanshan 1 PRO tent') !== -1, 'the owned tent is listed');
+    t.assert(qaResults.innerHTML.indexOf('Zpacks Duplex') !== -1,
+      'a tent whose NAME never says "tent" is listed too');
+    t.assert(qaResults.innerHTML.indexOf('Tent Stakes') === -1,
+      'tent STAKES are not in the Tent subcategory (they only share the word)');
+    t.assert(qaResults.innerHTML.indexOf('Footprint') === -1, 'nor is a footprint with "tent" in its name');
+    t.assert(qaResults.innerHTML.indexOf('Down jacket') === -1, 'nor any other category');
   });
 
   return tester.report();
