@@ -853,6 +853,8 @@ export function attachRouteLiveHud(opts) {
   }
   var _onResize = function () { _applyLayout(); };
   try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', _onResize); } catch (_) {}
+  function _onCheckin() { try { render(); } catch (_) {} }
+  try { if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('td:waypoint-checkin', _onCheckin); } catch (_) {}
 
   if (elUndo && typeof elUndo.addEventListener === 'function') {
     // The map is where a mis-tap happens, so the map is where it is undone —
@@ -954,6 +956,7 @@ export function attachRouteLiveHud(opts) {
     if (unsub) { try { unsub(); } catch (_) {} unsub = null; }
     try { if (doc && typeof doc.removeEventListener === 'function') doc.removeEventListener('visibilitychange', _onVisibility); } catch (_) {}
     try { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('resize', _onResize); } catch (_) {}
+    try { if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('td:waypoint-checkin', _onCheckin); } catch (_) {}
     _releaseWake();
   }
 
