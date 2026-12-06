@@ -53,6 +53,9 @@ export class InspectorSlot {
     // panel so goBack() can restore it (e.g. SavedRoutes → Map → back).
     this._navStack = [];
     this._activeProps = null;
+    // Last shell mode this sheet was told about (null until the first change).
+    // Read by _isTrailMode so a mount knows whether it is on the trail.
+    this._shellMode = null;
     // Close-listener registry (mirrors ShellMode.onChange). Chrome like
     // the rail subscribes so it can restore its selection state when the
     // right panel closes (e.g. highlight the Dashboard tab when no panel
@@ -372,18 +375,48 @@ export class InspectorSlot {
   }
 
   /**
+   * Is this the Trip Dialer's panel id? It has shipped under two names (the
+   * `TripDialerFull` widget variant and a legacy `trip-dialer` rail panel).
+   * @param {string} panelId
+   * @returns {boolean}
+   */
+  _isTripDialerPanel(panelId) {
+    return panelId === 'TripDialerFull' || panelId === 'trip-dialer';
+  }
+
+  /**
+   * Is the shell on the trail (the Active Trip or its phone companion)?
+   * @param {string} [mode] — defaults to the live ShellMode
+   * @returns {boolean}
+   */
+  _isTrailMode(mode) {
+    // Explicit arg (a transition) → the mode this sheet was last told → the
+    // live ShellMode, for a session that loaded straight into the trail and
+    // never saw a transition.
+    let m = mode;
+    if (m == null) m = this._shellMode;
+    if (m == null || m === '') {
+      try { m = (typeof window !== 'undefined' && window.globalShellMode && window.globalShellMode.currentMode) || ''; } catch (_) { m = ''; }
+    }
+    return m === 'deployed' || m === 'field';
+  }
+
+  /**
    * Notify the active panel of a shell mode change.
    * Called by ShellMode.onChange subscribers.
    * @param {string} newMode — e.g. 'dashboard', 'designing'
    */
   _notifyModeChange(newMode) {
+    // Remembered even with no panel open: mountPanel asks this sheet which mode
+    // it is in (see _isTrailMode), and "no change event while the sheet was
+    // closed" is exactly the case that let the Trip Dialer open on the trail.
+    this._shellMode = newMode || '';
     if (!this._activePanelId) return;
     // A dashboard-only panel does not survive the move to the trail (user
     // request 2026-11-22: the Trip Dialer must never show in Active Trip mode).
     // Closing here — the ONE place shell mode reaches the sheet — covers every
     // way it could have been opened, and runs the panel's own unmount.
-    if ((newMode === 'deployed' || newMode === 'field') &&
-        (this._activePanelId === 'TripDialerFull' || this._activePanelId === 'trip-dialer')) {
+    if (this._isTrailMode(newMode) && this._isTripDialerPanel(this._activePanelId)) {
       try { this.close(); } catch (_) { /* best-effort */ }
       return;
     }
@@ -575,6 +608,18 @@ export class InspectorSlot {
         }
         return false;
       }
+    }
+    // The Trip Dialer is a DASHBOARD panel. On the trail the Active Trip view is
+    // the surface that states the trip, so the sheet refuses to become it
+    // (user request 2026-12-06: "never show the trip dialer right panel if we
+    // are in the active trip"). `_notifyModeChange` closes the sheet when the
+    // mode MOVES onto the trail; this refuses the MOUNT when the sheet is
+    // opened while already there — and every doorway (a rail tab,
+    // globalShowPanel, a widget's ⛶, a card tap) arrives through here, so the
+    // rule cannot be routed around. Checked before the focus capture so a
+    // refused open never steals or restores focus.
+    if (this._isTripDialerPanel(panelId) && this._isTrailMode()) {
+      return false;
     }
     // mobile-shell-audit Phase C — focus restoration: remember the trigger
     // element on the FIRST open only (panel switches keep the original

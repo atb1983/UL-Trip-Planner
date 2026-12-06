@@ -2934,6 +2934,12 @@ function _wireCompanionCard(slotEl) {
       }
       if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
       try {
+        // On the trail the opener REFUSES this panel (user request 2026-12-06:
+        // "never show the trip dialer right panel if we are in the active trip") —
+        // the card is already sitting on the Active Trip view, so a sheet copy
+        // beside it stated the same trip twice. This card's own controls
+        // (check-in, doors, trail actions, blocker) are handled above and still
+        // work; a press on its dead area is a no-op by design.
         if (typeof window.globalOpenWidgetFullPanel === 'function') window.globalOpenWidgetFullPanel('TripDialer');
         else if (typeof window.globalShowPanel === 'function') window.globalShowPanel('activetrip');
       } catch (_) { /* nav is best-effort — never break the panel */ }

@@ -3212,24 +3212,29 @@ async function runTests() {
     t.assert(opened && opened.props && opened.props.expand === true,
       'and it marks the mount as a FULL-VIEW request (expand), which is what reveals the sheet');
 
-    // Trip Dialer opens from the canvas it is ON (user request 2026-11-29: it is
-    // a live Active Trip card again, so its tap must reach the panel) — and asks
-    // for the ACTIVE view of it. The phone companion still refuses it.
+    // The Trip Dialer's right panel NEVER opens from the trail (user request
+    // 2026-12-06: "never show the trip dialer right panel if we are in the active
+    // trip"). It used to open there with `surface: 'active'` (2026-11-29); the
+    // Active Trip view beside the card is the trip, so the sheet was a second
+    // copy of it. Refused in deployed AND field, and still open on the dashboard.
     openCtx.window.WidgetRegistry = { hasMeta: (n) => n === 'TripDialerFull', get: () => ({ mount() {} }) };
     openCtx.window.globalRightInspector.registerPanel = () => {};
     opened = null;
     openCtx.window.globalShellMode = { currentMode: 'deployed' };
-    t.assert(openCtx.__open('TripDialer') === true && opened && opened.id === 'TripDialerFull',
-      'the Trip Dialer opens on the Active Trip');
-    t.assert(opened && opened.props && opened.props.surface === 'active',
-      'and the panel is asked for its ACTIVE surface, not the dashboard one');
-    opened = null;
+    t.assert(openCtx.__open('TripDialer') === false && opened === null,
+      'the Trip Dialer panel is refused while the shell is deployed (Active Trip)');
     openCtx.window.globalShellMode = { currentMode: 'field' };
     t.assert(openCtx.__open('TripDialer') === false && opened === null,
-      'the phone companion (field) still refuses it');
+      'the phone companion (field) refuses it too');
+    openCtx.window.globalShellMode = { currentMode: 'designing' };
+    t.assert(openCtx.__open('TripDialer') === true && opened && opened.id === 'TripDialerFull',
+      'the designer still opens it (the refusal is about the trail)');
+    opened = null;
     openCtx.window.globalShellMode = { currentMode: 'dashboard' };
     t.assert(openCtx.__open('TripDialer') === true && opened && opened.id === 'TripDialerFull',
       'the dashboard still opens it');
+    t.assert(opened && opened.props && opened.props.surface === 'dashboard',
+      'and off the trail it asks for the DASHBOARD surface, not the active one');
 
     // Defensive inputs.
     const empty = runWith({});
