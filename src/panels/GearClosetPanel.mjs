@@ -19,6 +19,25 @@
     return String(s || '').replace(/'/g, "\\'").replace(/\\/g, '\\\\');
   }
 
+  // Broken external gear images (410/blocked host) degrade to the stored glyph.
+  // `error` does not bubble, so listen in capture phase.
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('error', function (e) {
+      var img = e && e.target;
+      if (!img || !img.classList || !img.classList.contains('gc-ext-img')) return;
+      img.style.display = 'none';
+      var fb = img.nextElementSibling;
+      if (fb && fb.classList && fb.classList.contains('gc-img-fallback')) {
+        fb.style.display = '';
+      }
+      var parent = img.parentNode;
+      if (parent && parent.classList) {
+        parent.classList.add('gc-img-failed');
+        if (parent.classList.contains('vis-photo')) parent.classList.add('vis-photo--fallback');
+      }
+    }, true);
+  }
+
   function _gcSvg(name, fallbackSvg) {
     try {
       var icons = (typeof window !== 'undefined' && window.UL_ICONS) || {};
@@ -912,7 +931,7 @@
     if (img) {
       // Single-quoted src so _escUrl's quote/backslash escaping applies
       // (mirrors _cardVisual's XSS-safe img contract, AGENTS.md §3.6).
-      return '<button type="button" class="gc-td-name-ico gc-td-name-ico--img gc-td-name-visual" data-gc-img="' + _esc(img) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '" aria-label="' + _esc(_t('panel.gearCloset.viewImageOf', 'View image of {name}').replace(/\{name\}/g, item.name || item.displayName || _t('panel.gearCloset.item', 'item'))) + '"><img class="gc-td-name-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></button>';
+      return '<button type="button" class="gc-td-name-ico gc-td-name-ico--img gc-td-name-visual" data-gc-img="' + _esc(img) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '" aria-label="' + _esc(_t('panel.gearCloset.viewImageOf', 'View image of {name}').replace(/\{name\}/g, item.name || item.displayName || _t('panel.gearCloset.item', 'item'))) + '"><img class="gc-td-name-img gc-ext-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" /><span class="gc-img-fallback" aria-hidden="true" style="display:none">' + _itemGlyph(item) + '</span></button>';
     }
     return '<span class="gc-td-name-ico" aria-hidden="true">' + _itemGlyph(item) + '</span>';
   }
@@ -927,7 +946,8 @@
       // Single-quoted src so _escUrl's quote/backslash escaping applies
       // (it escapes ' and \\ but NOT " — double-quoting here would let a
       // crafted http(s) URL inject an onerror handler, AGENTS.md §3.6).
-      return '<img class="gc-card-ico-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />';
+      return '<img class="gc-card-ico-img gc-ext-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />'
+        + '<span class="gc-img-fallback" aria-hidden="true" style="display:none">' + _itemGlyph(item) + '</span>';
     }
     return _itemGlyph(item);
   }
@@ -975,7 +995,8 @@
     if (img) {
       // Single-quoted src so _escUrl's quote/backslash escaping applies
       // (mirrors _cardVisual's XSS-safe img contract, AGENTS.md §3.6).
-      photo = '<img class="vis-photo-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />';
+      photo = '<img class="vis-photo-img gc-ext-img" src=\'' + _escUrl(img) + '\' alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />'
+        + '<span class="vis-fallback-emoji gc-img-fallback" aria-hidden="true" style="display:none">' + _itemGlyph(item) + '</span>';
     } else {
       photo = '<span class="vis-fallback-emoji" aria-hidden="true">' + _itemGlyph(item) + '</span>';
     }

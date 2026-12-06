@@ -930,12 +930,22 @@ export function globalShowImagePreview(url, name, event) {
   const wrapper = overlay.querySelector('.preview-img-wrapper');
 
   if (imgEl && titleEl) {
+    imgEl.onerror = function () {
+      imgEl.style.display = 'none';
+      titleEl.innerText = (name || '') + (name ? ' — ' : '') + 'Image unavailable';
+      if (wrapper) wrapper.style.display = 'none';
+    };
+    imgEl.onload = function () {
+      imgEl.style.display = 'block';
+      if (wrapper) wrapper.style.display = '';
+    };
     imgEl.src = url;
     titleEl.innerText = name;
     overlay.style.opacity = '1';
     overlay.style.pointerEvents = 'auto';
     if (wrapper) {
       wrapper.style.transform = 'scale(1)';
+      wrapper.style.display = '';
     }
   }
 
