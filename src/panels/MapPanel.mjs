@@ -2730,6 +2730,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // Rendered from the REMEMBERED state, not a hardcoded ON: the chip is a
       // device preference now, so a mount has to paint where the user left it.
       + '<button type="button" class="mp-toggle-pois' + (_poisVisible ? ' on' : '') + '" id="mp-toggle-pois" aria-pressed="' + String(_poisVisible) + '" data-i18n="' + (_poisVisible ? 'panel.map.showing' : 'panel.map.hidden') + '">' + _escM(_poisVisible ? _t('panel.map.showing', 'Showing') : _t('panel.map.hidden', 'Hidden')) + '</button>'
+      + ((typeof window !== 'undefined' && ((typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) || !!(window.__userIdentity && window.__userIdentity.isDeveloper)))
+        ? '<button type="button" class="mp-toggle-pois" id="mp-import-water-osm" title="Import drinking water points from OpenStreetMap (Overpass)">+ Water OSM</button>'
+        : '')
       + '</div>'
       // Per-type marker filter: the chips are built from the types actually on
       // the map (_renderPoiTypeFilters) and hide those markers only — the rows
@@ -3335,6 +3338,69 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _toast(_t('panel.map.poiAddFailed', 'Could not add the point of interest'), 'warn');
       return null;
     }
+  }
+
+  async function _importWaterPoisFromOsm(slotEl) {
+    try {
+      var isDev = !!(typeof window !== 'undefined' && ((typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) || (window.__userIdentity && window.__userIdentity.isDeveloper)));
+      if (!isDev) return;
+    } catch (_) { return; }
+    if (!_poiStore) {
+      _toast(_t('panel.map.poiSaveUnavailable', 'Points of interest need a signed-in account to be saved'), 'warn');
+      return;
+    }
+    var map = (_mpMap && typeof _mpMap.getMap === 'function') ? _mpMap.getMap() : ((_mpMap && _mpMap.map) ? _mpMap.map : null);
+    if (!map || typeof map.getBounds !== 'function') { _toast('Map is not ready', 'warn'); return; }
+    var b = map.getBounds();
+    if (!b || typeof b.getSouth !== 'function') { _toast('Map bounds unavailable', 'warn'); return; }
+    var s = b.getSouth(), w = b.getWest(), n = b.getNorth(), e = b.getEast();
+    if ((Math.abs(n - s) * Math.abs(e - w)) > 1.5) {
+      _toast('Zoom in closer before importing water points', 'warn');
+      return;
+    }
+    var query = '[out:json][timeout:25];(node["amenity"="drinking_water"](' + s + ',' + w + ',' + n + ',' + e + ');node["natural"="spring"](' + s + ',' + w + ',' + n + ',' + e + '););out body;';
+    var url = 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query);
+    _toast('Importing water points from OSM...', 'info');
+    var res = null;
+    try {
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 20000) : null;
+      res = await fetch(url, { method: 'GET', signal: ctrl ? ctrl.signal : undefined, headers: { 'Accept': 'application/json' } });
+      if (timer) clearTimeout(timer);
+    } catch (err) {
+      _toast('Could not load OSM water points', 'warn');
+      return;
+    }
+    if (!res || !res.ok) { _toast('OSM water points request failed', 'warn'); return; }
+    var data = null;
+    try { data = await res.json(); } catch (_) { data = null; }
+    var els = (data && Array.isArray(data.elements)) ? data.elements : [];
+    var existing = {};
+    var allPois = (_panelState && Array.isArray(_panelState.pois)) ? _panelState.pois : [];
+    for (var i = 0; i < allPois.length; i++) {
+      var p = allPois[i];
+      if (!p || typeof p.lat !== 'number' || typeof p.lon !== 'number') continue;
+      existing[p.lat.toFixed(5) + ',' + p.lon.toFixed(5)] = true;
+    }
+    var added = 0;
+    var skipped = 0;
+    for (var j = 0; j < els.length && added < 200; j++) {
+      var el = els[j];
+      if (!el) continue;
+      var lat = Number(el.lat), lon = Number(el.lon);
+      if (!isFinite(lat) || !isFinite(lon)) continue;
+      var k = lat.toFixed(5) + ',' + lon.toFixed(5);
+      if (existing[k]) { skipped++; continue; }
+      var tags = (el.tags && typeof el.tags === 'object') ? el.tags : {};
+      var name = tags.name || tags['name:en'] || (tags.natural === 'spring' ? 'Spring' : 'Drinking water');
+      _addGlobalPoi({ name: String(name), lat: lat, lon: lon, pointType: 'water' });
+      existing[k] = true;
+      added++;
+    }
+    try { _renderWaypointList(); } catch (_) {}
+    try { _renderPoiMarkers(); } catch (_) {}
+    try { _renderWaypointMarkers(); } catch (_) {}
+    _toast('Imported ' + added + ' water point' + (added === 1 ? '' : 's') + (skipped ? (' (' + skipped + ' already on map)') : ''), added ? 'success' : 'info');
   }
 
   /** Create the POI the armed draft describes, stamped with the type the user
@@ -7770,6 +7836,15 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     }
 
     // (POI filters/search are wired in the shared READ block above — both modes.)
+
+    var importWaterBtn = slotEl.querySelector('#mp-import-water-osm');
+    if (importWaterBtn) {
+      importWaterBtn.addEventListener('click', function (e) {
+        if (e && e.preventDefault) e.preventDefault();
+        if (e && e.stopPropagation) e.stopPropagation();
+        _importWaterPoisFromOsm(slotEl);
+      });
+    }
 
     // Add waypoint — commits the pending draft if one exists, otherwise hints
     var addRouteBtn = slotEl.querySelector('#mp-add-route-stop-btn');
