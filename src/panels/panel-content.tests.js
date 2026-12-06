@@ -8015,6 +8015,43 @@ async function runTests() {
       'no duplicate Photo spec card in the specs grid (hero banner + zoom is the single photo surface)');
     t.assert(html.indexOf('sp-detail-media-zoom-btn') !== -1 && html.indexOf('data-gc-detail="image"') !== -1,
       'hero zoom button still opens the image preview');
+    // A photo the BROWSER refuses is a real case, not a hypothetical: a Vinted
+    // CDN image answered `Cross-Origin-Resource-Policy: same-origin`, Firefox
+    // blocked it ("NS_ERROR_DOM_NETWORK_ERR … OpaqueResponseBlocking") and the
+    // banner sat there empty while the same .jpeg was requested five times
+    // (user report). The banner therefore carries its URL for the probe and a
+    // glyph layer the `--noimg` class reveals.
+    t.assert(html.indexOf('data-gc-photo=') !== -1 && html.indexOf('sp-detail-media-fallback') !== -1,
+      'the photo banner carries its URL and a glyph fallback layer');
+    const gcImgCss = readSrc(path.join(__dirname, 'GearClosetPanel.css'), 'utf8');
+    t.assert(/\.sp-detail-media--noimg\s*\{[^}]*background-image:[^}]*!important/.test(gcImgCss)
+      && /\.sp-detail-media--noimg \.sp-detail-media-fallback\s*\{[^}]*display:\s*flex/.test(gcImgCss),
+      'the blocked-photo state drops the dead background and shows the glyph');
+    // Refused photo → the banner is not rendered again (so it is not REQUESTED
+    // again): the item opens on its glyph hero instead.
+    const blockedHtml = [];
+    const blockedWin = loadPanel('GearClosetPanel.mjs', {
+      cachedGearItems: [{
+        id: '9', name: 'Vinted Tights', weight: 100, category: 'Clothing',
+        photoUrl: 'https://images1.vinted.net/t/04_00936_56QsvxFWdaec7DyP3V3TkiA9/f800/1742117336.jpeg',
+      }],
+      globalRightInspector: { openSubPanel: function (id, opts) { blockedHtml.push(opts.props.html || ''); } },
+      // The browser's own verdict for a blocked image: `error` fires as soon as
+      // the URL is requested.
+      Image: function RefusingImage() {
+        const self = this;
+        Object.defineProperty(self, 'src', {
+          set: function () { if (typeof self.onerror === 'function') self.onerror(); },
+        });
+      },
+    });
+    blockedWin.globalOpenGearItemDetail({ name: 'Vinted Tights' });
+    t.assert(blockedHtml.length === 1 && blockedHtml[0].indexOf('sp-detail-media"') !== -1,
+      'precondition: the first open renders the photo banner (one request)');
+    blockedWin.globalOpenGearItemDetail({ name: 'Vinted Tights' });
+    t.assert(blockedHtml.length === 2 && blockedHtml[1].indexOf('sp-detail-media"') === -1
+      && blockedHtml[1].indexOf('sp-detail-hero-visual') !== -1,
+      'a photo the browser refuses is not asked for again — the hero shows its glyph instead of an empty banner');
     t.assert(html.indexOf('sp-spec-label">Brand<') !== -1 && html.indexOf('>Big Agnes<') !== -1,
       'branded item still renders the Brand spec card with the real brand');
 
