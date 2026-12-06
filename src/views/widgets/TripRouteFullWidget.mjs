@@ -140,9 +140,10 @@
     // sit above nearby places and stay grouped with the row content.
     + '.trf-wp{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"idx body";align-items:center;column-gap:7px;row-gap:0;padding:7px 10px;border:1px solid rgba(255,255,255,0.06);border-radius:10px;background:rgba(255,255,255,0.025)}'
     + '.trf-wp--current{background:rgba(6,182,212,0.08);box-shadow:inset 2px 0 0 rgba(6,182,212,0.75)}'
-    + '.trf-wp--done{background:rgba(16,185,129,0.07)}'
+    + '.trf-wp--done{background:rgba(45,68,62,0.28);border-color:rgba(16,185,129,0.10)}'
+    + '.trf-wp--done .trf-wp-name,.trf-wp--done .trf-wp-meta{opacity:0.72}'
     + '.trf-wp-idx{flex:0 0 auto;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Sora,sans-serif;font-size:9px;font-weight:850;color:var(--text-secondary,#94a3b8);background:rgba(255,255,255,0.07);border:0}'
-    + '.trf-wp--done .trf-wp-idx{color:#d1fae5;background:rgba(16,185,129,0.22)}'
+    + '.trf-wp--done .trf-wp-idx{color:#9fcfbc;background:rgba(16,185,129,0.14)}'
     + '.trf-wp--current .trf-wp-idx{color:#cffafe;background:rgba(6,182,212,0.24)}'
     // Two lines, not three (user request 2026-11-27: "more compact, especially
     // height wise"): the name takes the full first line, and the distance and
