@@ -33,6 +33,7 @@
  */
 
 import { openOnTrailDialog } from '/js/widgets/HydrationOnTrailDialog.mjs';
+import { openResupplyDialog } from '/js/widgets/ResupplyDialog.mjs';
 
 'use strict';
 
@@ -106,6 +107,14 @@ var WR_CSS = ''
   // only appears once the walk has begun — before departure nothing is consumed,
   // so the pair would state a zero nobody earned.
   + '.wr-fuel-prog{font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.25;font-variant-numeric:tabular-nums;}'
+  // A TILE THAT OPENS SOMETHING is a real button now (the resupply one, which
+  // states a shortfall and opens the resupply plan dialog). Buttons bring their
+  // own type, padding and centring, so this restores the tile's own box — and
+  // the press states, which a div never needed.
+  + '.wr-fuel-tile--press{appearance:none;-webkit-appearance:none;font:inherit;text-align:left;color:inherit;cursor:pointer;min-height:44px;box-sizing:border-box;}'
+  + '.wr-fuel-tile--press:hover{background:rgba(255,255,255,0.07);border-color:rgba(56,189,248,0.38);}'
+  + '.wr-fuel-tile--press:active{background:rgba(255,255,255,0.03);}'
+  + '.wr-fuel-tile--press:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;}'
   + '.wr-fuel-tile--water .wr-fuel-val{color:#67e8f9;}'
   + '.wr-fuel-tile--salt .wr-fuel-val{color:#c4b5fd;}'
   + '.wr-fuel-tile--food .wr-fuel-val{color:#fcd34d;}'
@@ -1052,17 +1061,33 @@ var _WR_FUEL_ICO = {
 // TWO LINES per tile (user request 2026-11-26): glyph + figure on the first,
 // the caption on the second. One line put three different weights on a single
 // baseline and the figure lost the eye to the text around it.
-function _fuelTile(cls, value, label, prog) {
+// `opts.press` makes the tile a BUTTON that opens its own door — the resupply
+// tile states a shortfall and opens the resupply plan dialog (user request
+// 2026-12-06: "tapping here should open the same resupply dialog"). Its
+// accessible name is the sentence the card is too small to print.
+function _fuelTile(cls, value, label, prog, opts) {
   var glyph = _WR_FUEL_ICO[cls] || '';
   var progTxt = String(prog || '');
-  return '<div class="wr-fuel-tile wr-fuel-tile--' + cls + '">'
+  var press = (opts && opts.press) === true;
+  var tag = press ? 'button' : 'div';
+  var attrs = ' class="wr-fuel-tile wr-fuel-tile--' + cls + (press ? ' wr-fuel-tile--press"' : '"');
+  if (press) {
+    // The accessible name is stated ONCE, then escaped as one value (an
+    // unescaped concatenation inside the attribute is exactly what
+    // audit:attr-escaping refuses to guess about).
+    var ariaTxt = String((opts && opts.aria) || '');
+    if (!ariaTxt) ariaTxt = String(value) + ' \u00b7 ' + String(label);
+    attrs = ' type="button" class="wr-fuel-tile wr-fuel-tile--' + cls + ' wr-fuel-tile--press"'
+      + ' data-wr-resupply-dialog="1" aria-label="' + _esc(ariaTxt) + '"';
+  }
+  return '<' + tag + attrs + '>'
     + '<span class="wr-fuel-top">'
     + '<span class="wr-fuel-ico" aria-hidden="true">' + glyph + '</span>'
     + '<span class="wr-fuel-val">' + _esc(value) + '</span>'
     + '</span>'
     + '<span class="wr-fuel-lbl">' + _esc(label) + '</span>'
     + (progTxt ? '<span class="wr-fuel-prog">' + _esc(progTxt) + '</span>' : '')
-    + '</div>';
+    + '</' + tag + '>';
 }
 
 /**
@@ -1222,7 +1247,15 @@ function _renderFuelSummary(props) {
         ? ' · ' + _t('widget.nearbyTrails.electrolyteBreaks', '{n} doses').replace('{n}', String(s.electrolyteBreaks))
         : ''), saltProg)
     + _fuelTile('water', waterVal, waterLabel, waterProg)
-    + _fuelTile('resupply', resupplyVal, resupplyLabel)
+    // The resupply tile is the PRESS when it states a shortfall: it opens the
+    // resupply plan dialog (the same dialog the hydration advisory opens). With
+    // no shortfall it states "Not needed" and stays a plain tile — there is
+    // nothing behind it to explain.
+    + _fuelTile('resupply', resupplyVal, resupplyLabel, '', s.resupplyNeeded ? {
+      press: true,
+      aria: _t('widget.nearbyTrails.openResupply', 'Resupply plan: {detail}').replace('{detail}',
+        String(resupplyVal) + ' \u00b7 ' + String(resupplyLabel))
+    } : null)
     + '</div></div>';
 }
 
@@ -1901,6 +1934,33 @@ function _wireBodyControls(slotEl, props, cat) {
       if (!rowEl) return;
       if (typeof ev.preventDefault === 'function') ev.preventDefault();
       _openPoiRow(rowEl, slotEl.__wrPoiProps);
+    });
+  }
+  // The resupply TILE opens the resupply plan dialog — the same one the
+  // hydration widget's "Resupply needed" advisory opens (user request
+  // 2026-12-06). One dialog, two doors, so the two surfaces cannot explain the
+  // same shortfall differently.
+  var rsTile = null;
+  try { rsTile = slotEl.querySelector('[data-wr-resupply-dialog]'); } catch (_) { rsTile = null; }
+  if (rsTile && !rsTile.__wrResupplyBound && typeof rsTile.addEventListener === 'function') {
+    rsTile.__wrResupplyBound = true;
+    rsTile.addEventListener('click', function (ev) {
+      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      var opened = null;
+      try { opened = openResupplyDialog(); } catch (_) { opened = null; }
+      // No plan to state (no trip, or a dialog host that is not up yet): the
+      // tile keeps the door it had before rather than becoming a dead press.
+      if (opened) return;
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalShowPanel === 'function') {
+          if (window.globalShowPanel('hydration-and-nutrition')) return;
+        }
+        if (typeof window !== 'undefined' && window.globalRightInspector
+            && typeof window.globalRightInspector.mountPanel === 'function') {
+          window.globalRightInspector.mountPanel('hydration-and-nutrition');
+        }
+      } catch (_) { /* best-effort */ }
     });
   }
   slotEl.querySelectorAll('[data-wr-cta]').forEach(function (btn) {

@@ -38,6 +38,7 @@ import { mealPlanLineHtml, wireMealPlanLine } from '/js/widgets/MealPlanDoorway.
 // planner's own row list and the consumption store, so the card's count and the
 // dialog's ticks are one log.
 import { openOnTrailDialog, onTrailCardSummary, logOnTrailUse, undoOnTrailUse, onTrailQuickAmounts, toggleOnTrailItem } from '/js/widgets/HydrationOnTrailDialog.mjs';
+import { openResupplyDialog } from '/js/widgets/ResupplyDialog.mjs';
 // The verdict (AUTO owns the rows / MANUAL = checklist presence) and the
 // plugin gate are owned with the keys they read: GearPackCore.
 import { gearPackPlanSyncState, gearPackPlanRowNames, _isPluginEnabled } from '/js/widgets/GearPackCore.mjs';
@@ -187,7 +188,7 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     // 2026-11-20): quiet pills under the doorways.
     + '.ht-ready{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:0}'
     + '.ht-ready-fact{display:inline-flex;align-items:center;gap:5px;min-height:24px;padding:2px 9px;border-radius:999px;border:1px solid rgba(255,255,255,0.09);background:rgba(255,255,255,0.03);font-size:9.5px;font-weight:800;color:var(--text-secondary,#94a3b8)}'
-    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:0;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{display:inline-flex;align-items:center;font-size:13px;flex-shrink:0}.ht-resupply-lead{flex:1;min-width:0;font-size:10px;font-weight:850;color:#fde68a;letter-spacing:0.1px}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
+    + '.ht-resupply-warn{display:flex;align-items:center;gap:6px;margin-top:0;padding:7px 9px;border-radius:9px;background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.22);color:#fde68a;font-size:9.5px;line-height:1.35}.ht-resupply-warn[hidden]{display:none}.ht-resupply-ico{display:inline-flex;align-items:center;font-size:13px;flex-shrink:0}.ht-resupply-lead{flex:1;min-width:0;font-size:10px;font-weight:850;color:#fde68a;letter-spacing:0.1px}.ht-resupply-lead--press{appearance:none;-webkit-appearance:none;background:none;border:0;padding:2px 0;margin:0;font:inherit;font-size:10px;font-weight:850;letter-spacing:0.1px;color:#fde68a;text-align:left;cursor:pointer;min-height:32px}.ht-resupply-lead--press:hover{color:#fff7d6;text-decoration:underline}.ht-resupply-lead--press:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:4px}.ht-resupply-cta{display:inline-block;margin:0 0 0 4px;padding:2px;background:none;border:0;font:inherit;font-weight:800;color:#7dd3fc;text-decoration:underline;cursor:pointer}.ht-resupply-cta:hover{color:#bae6fd}.ht-resupply-cta:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px;border-radius:3px}@media (pointer:coarse){.ht-resupply-cta{min-height:44px;min-width:44px;padding:0 6px}}'
     // The consumption line stays a FACT (no chevron, no hover); the ACTIVE-TRIP
     // count is the card's On-trail door, so only it leans in.
     + '.htw-consumption-row{cursor:default}'
@@ -2063,7 +2064,13 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     return '<div class="ht-resupply-warn" role="status" title="' + _esc(detailTxt) + '" aria-label="' +
         _esc(leadTxt) + ': ' + _esc(detailTxt) + '">' +
       '<span class="ht-resupply-ico" aria-hidden="true">' + _ico('svgAlert') + '</span>' +
-      '<span class="ht-resupply-lead">' + _esc(leadTxt) + '</span>' +
+      // THE SENTENCE IS THE DOOR: pressing "Resupply needed" opens the resupply
+      // plan dialog — the same one the water card's resupply tile opens (user
+      // request 2026-12-06: "we need the same dialog too"). A real button, so
+      // Enter/Space work and the press has an accessible name.
+      '<button type="button" class="ht-resupply-lead ht-resupply-lead--press" data-ht-resupply-dialog aria-label="' +
+        _esc(_t('widget.hydration.resupplyAria', 'Resupply plan')) + '">' +
+        _esc(leadTxt) + '</button>' +
       '<button type="button" class="ht-resupply-cta" data-ht-resupply-route aria-label="' +
         _esc(_t('widget.hydration.resupplyCtaAria', 'Open the trip route to tag resupply stops')) +
         '" title="' + _esc(_t('widget.hydration.resupplyCtaAria', 'Open the trip route to tag resupply stops')) + '">' +
@@ -2131,6 +2138,23 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
    */
   function _wireResupplyRoute(slotEl) {
     if (!slotEl || typeof slotEl.querySelector !== 'function') return;
+    // THE PLAN, explained: pressing the advisory's own sentence opens the
+    // resupply plan dialog — the same dialog the water card's resupply tile
+    // opens (user request 2026-12-06). "Plan stops" below still goes straight
+    // to the route card that owns the tagging.
+    var lead = null;
+    try { lead = slotEl.querySelector('[data-ht-resupply-dialog]'); } catch (_) { lead = null; }
+    if (lead && !lead._wired && typeof lead.addEventListener === 'function') {
+      lead._wired = true;
+      lead.addEventListener('click', function (e) {
+        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        var opened = null;
+        try { opened = openResupplyDialog(); } catch (_) { opened = null; }
+        // No plan to state (or no dialog host yet): the advisory keeps its own
+        // door instead of swallowing the press.
+        if (!opened) _openTripRouteCard();
+      });
+    }
     var btn = null;
     try { btn = slotEl.querySelector('[data-ht-resupply-route]'); } catch (_) { btn = null; }
     if (!btn || btn._wired || typeof btn.addEventListener !== 'function') return;

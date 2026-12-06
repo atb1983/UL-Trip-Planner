@@ -109,16 +109,21 @@ function resupplyPlanHtml(result, t, esc, opts) {
     : (optsIn.simulator === true
       ? tr('widget.hydration.resupplyNoteSim', 'Pick the trip length above \u2014 each restock splits the scenario into legs, and the plan above keys off them.')
       : tr('widget.hydration.resupplyNote', 'Tag your resupply stops on the trip route card \u2014 each tagged stop ends a leg, and the plan above then keys off it.'));
+  // SHORTCUT to where the caps ARE (user request 2026-11-22: "we need a short
+  // cut to the preferences->hydratation->configuration"). The resupply plan is
+  // a consequence of the carry limits, so the block that states it links to the
+  // card that sets them instead of making the user hunt Preferences.
+  // `hideConfig` drops it where the block is rendered OUTSIDE that panel — in
+  // the shared resupply dialog, whose own action row carries the door, and where
+  // `data-htfp-hnp-config` would have no handler to answer it.
+  var configCta = optsIn.hideConfig === true ? ''
+    : '<button type="button" class="htfp-resupply-cta" data-htfp-hnp-config="1">' +
+      escFn(tr('widget.hydration.resupplyConfig', 'Carry limits & resupply settings')) + '</button>';
   return '<div class="htfp-resupply" role="region" aria-label="' + escFn(tr('widget.hydration.resupplyAria', 'Resupply plan')) + '">' +
     '<div class="htfp-section-label"><span>\u26A0\uFE0F ' + escFn(tr('widget.hydration.resupplyTitle', 'Resupply plan')) + '</span></div>' +
     '<div class="htfp-resupply-lines">' + lines.map(function (l) { return '<div class="htfp-resupply-line">' + escFn(l) + '</div>'; }).join('') + '</div>' +
     '<div class="htfp-resupply-note">' + escFn(note) + '</div>' +
-    // SHORTCUT to where the caps ARE (user request 2026-11-22: "we need a short
-    // cut to the preferences->hydratation->configuration"). The resupply plan is
-    // a consequence of the carry limits, so the block that states it links to the
-    // card that sets them instead of making the user hunt Preferences.
-    '<button type="button" class="htfp-resupply-cta" data-htfp-hnp-config="1">' +
-      escFn(tr('widget.hydration.resupplyConfig', 'Carry limits & resupply settings')) + '</button>' +
+    configCta +
   '</div>';
 }
 
