@@ -1261,6 +1261,16 @@
         </div>
         <div id="error-dev-buttons" style="display:none;"></div>
         <div id="error-toggle-details" style="display:none;"></div>
+        <!-- A visible, non-destructive way out. The overlay mounts with
+             noClose (no ✕ in the header) so that a stray backdrop click cannot
+             hide a report the user was reading, but that left Escape as the
+             only way out for anyone who did not know it — the remaining
+             buttons are Copy, Send feedback and (for developers) Clear cache.
+             data-action="close-modal" is the shared-modal delegation hook,
+             the same one the header ✕ uses. -->
+        <div id="error-dismiss-row" style="margin-top:10px;">
+          <button type="button" class="ul-cta ul-cta--ghost" data-action="close-modal" data-i18n="common.error.dismiss">${_gt('common.error.dismiss', 'Dismiss')}</button>
+        </div>
       </div>`;
 
     if (typeof window.globalShowSharedModal !== 'function') {
