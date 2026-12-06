@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "6406eecc2c6a44c7",
+      "dest": "0a351f246bd816e1",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -87,7 +87,7 @@
         "src/onboarding/Onboarding_Handler.html": "442c60179c4c6f3b",
         "src/onboarding/Onboarding_Shell.html": "6bcb4b1e409cf8a2",
         "src/onboarding/Onboarding_Welcome.html": "bd5bcb5754ed07af",
-        "src/panels/AchievementsPanel.mjs": "44215207987dd329",
+        "src/panels/AchievementsPanel.mjs": "3acc99e12302bc55",
         "src/panels/ActivitiesConfigPanel.css": "40a9cb7e87fa1840",
         "src/panels/ActivitiesConfigPanel.mjs": "dc432d98306b1af9",
         "src/panels/ApiKeysPanel.css": "2c63f7226f2acc5a",
@@ -147,7 +147,7 @@
         "src/panels/SkytimePanelRender.mjs": "d6be7ddb16ea8e4c",
         "src/panels/SpaceInvadersPanel.css": "d3bd05b542b163f2",
         "src/panels/SpaceInvadersPanel.mjs": "15ee91b8dcdca9be",
-        "src/panels/StatsPanel.css": "81ebd1224191bdc9",
+        "src/panels/StatsPanel.css": "733f17efc484cf26",
         "src/panels/StatsPanel.mjs": "948ee35eab029b1d",
         "src/panels/TravelHelperPanel.css": "ca06984004e1d5e0",
         "src/panels/TravelHelperPanel.mjs": "d543a56e58e0d60b",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "df45ba2a7bba3ae9",
+        "src/utils/ver.html": "1cf058874497b0ea",
         "src/views/ActiveTripView.html": "2bdc62e6d8af4f71",
         "src/views/ActiveTripView.mjs": "dba7392db9b22c84",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "a928c1f4527f3014",
+      "dest": "7e163cf0e2f3583c",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "29162e3ba06a6e3f",
+      "dest": "087cb3f57ea77202",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"

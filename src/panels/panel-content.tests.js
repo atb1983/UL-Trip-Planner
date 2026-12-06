@@ -21577,6 +21577,21 @@ await tester.group('GearOptimizerPanel: cross-surface parity — the Gear Pack r
 
     // Hero banner & level
     t.assert(slot.querySelector('.ach-hero-v2') !== null, 'reskinned cosmic hero banner rendered');
+    // The ⋯ menu is a CHILD of the hero card. The shared hero contract
+    // (`.panel-hero-tinted > .panel-overflow-wrap` → margin-left:auto +
+    // align-self:center) only applies to a child; as a sibling of the hero the
+    // button matched no rule and drifted outside the card, misaligned
+    // (user request 2026-12-06: "vertically center … placed the very right").
+    const achHero = slot.querySelector('.ach-hero-v2');
+    const achZone = slot.querySelector('.stats-hero-zone');
+    const heroWrap = [].find.call((achHero && achHero.children) || [],
+      (c) => c.classList && c.classList.contains('panel-overflow-wrap'));
+    const zoneWrap = [].find.call((achZone && achZone.children) || [],
+      (c) => c.classList && c.classList.contains('panel-overflow-wrap'));
+    t.assert(heroWrap && heroWrap.getAttribute('id') === 'achievements-overflow-wrap',
+      'the ⋯ overflow sits inside the hero card, so the shared contract places it far right + centred');
+    t.assert(!zoneWrap,
+      'and it is no longer a stray sibling of the hero card (where nothing positioned it)');
 
     // Grid view is the default (the 3D Flow cards view was removed).
     const cardsView = slot.querySelector('#achievements-cards-view');

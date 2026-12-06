@@ -461,8 +461,14 @@ function _apTripKm(rec, fallback) {
       +         '<span class="stats-hero-track"><span class="stats-hero-fill" style="width:' + nPct + '%;"></span></span></div>'
       :       '<div class="stats-hero-next stats-hero-next-max">' + _achSvg('trophy','🏆') + ' ' + _t('panel.stats.maxLevel', 'All achievements unlocked!') + '</div>')
       +   '</div>'
-      + '</div>'
-      + '<div class="panel-overflow-wrap" id="achievements-overflow-wrap">'
+      // The ⋯ sits INSIDE the hero card, as its last flex child. As a sibling of
+      // `.stats-hero` it matched no rule (the shared `.panel-hero-tinted >
+      // .panel-overflow-wrap` contract only applies to a CHILD), so it fell back
+      // to a plain relative block and landed outside the card, unaligned within
+      // the zone. Inside, the primitive gives it `margin-left:auto` (far end of
+      // the row) + `align-self:center` (vertically centred) — user request
+      // 2026-12-06: "move this ⋯ (vertically center) and placed the very right".
+      +   '<div class="panel-overflow-wrap" id="achievements-overflow-wrap">'
       +   '<button class="panel-btn panel-btn-ghost panel-btn-sm panel-overflow-btn" id="achievements-overflow-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="' + _t('panel.stats.moreOptions', 'More options') + '">⋯</button>'
       +   '<div class="panel-overflow-popover" id="achievements-overflow-popover" hidden>'
       +     '<div class="panel-overflow-section">'
@@ -472,6 +478,7 @@ function _apTripKm(rec, fallback) {
       +         '<button type="button" class="panel-overflow-chk' + (viewMode === 'list' ? ' active' : '') + '" data-view="list" data-ach-view role="menuitemradio" aria-checked="' + (viewMode === 'list' ? 'true' : 'false') + '">' + _achSvg('list','☰') + ' ' + _t('panel.stats.listView', 'List') + '</button>'
       +       '</div>'
       +     '</div>'
+      +   '</div>'
       +   '</div>'
       + '</div>'
       + '</div>'
