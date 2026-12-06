@@ -1119,6 +1119,11 @@ const tester = new SimpleTester();
       'the panel is handed the ROUTED geometry the preview read — a stops-only mount draws a straight line');
     t.assert(props.readOnly === true && props.openTab === 'stops',
       'and it is still the read-only viewer, opened on the stops tab');
+    // The map's on-route HUD reads check-ins by ROUTE KEY, so the door hands it
+    // the card's own key — otherwise the HUD searched 'default' and every stop
+    // read as still to do (user report).
+    t.assert(props.routeKey === 'r3',
+      'the map is told which check-in bucket this ride uses (got ' + props.routeKey + ')');
   });
 
   // The preview host is the SHARED one — the same markup contract as the
