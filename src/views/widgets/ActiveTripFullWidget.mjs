@@ -7167,10 +7167,18 @@ function mountActiveTripFull(slotEl, props) {
     if (valEl) valEl.textContent = String(nextBig).replace(/^[^ ]+\s*/, '');
     else statusBigEl.textContent = nextBig;
     statusBigEl.setAttribute('data-at-clock-mode', _atClockMode);
+    // The ROW carries the mode its clock is showing. In lap mode the big clock
+    // already states the lap, so the counter beside it repeated the same
+    // number — the row's mode class hides it (BriefingPanel.css), instead of a
+    // per-tick inline style reaching into a sibling's layout.
+    var topRow = statusBigEl.parentNode;
+    if (topRow && topRow.classList && typeof topRow.classList.toggle === 'function') {
+      topRow.classList.toggle('br-ot-lap-mode', _atClockMode === 'lap');
+    }
     if (_atLapEl) {
       var lapSecs = (state === 'active') ? _atLapElapsedSecs() : null;
       _atLapEl.textContent = lapSecs != null ? ('Lap ' + _fmtClock(lapSecs)) : '';
-      _atLapEl.style.display = lapSecs != null ? '' : 'none';
+      _atLapEl.hidden = lapSecs == null;
     }
   }
   function _atLapLogs() {
@@ -7233,9 +7241,11 @@ function mountActiveTripFull(slotEl, props) {
     try {
       if (state === 'active' && statusBigEl.parentNode && !statusBigEl.parentNode.querySelector('[data-at-lap-counter]')) {
         _atLapEl = document.createElement('span');
+        // Class only — the counter's type, colour and spacing are the row's
+        // CSS (`.atf-lap-counter` in BriefingPanel.css), so it can be themed
+        // and cannot drift from the clock beside it.
         _atLapEl.className = 'atf-lap-counter';
         _atLapEl.setAttribute('data-at-lap-counter', '1');
-        _atLapEl.style.cssText = 'font-size:11px;font-weight:700;color:#94a3b8;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:8px;';
         statusBigEl.parentNode.insertBefore(_atLapEl, statusBigEl.nextSibling);
       } else {
         _atLapEl = statusBigEl.parentNode ? statusBigEl.parentNode.querySelector('[data-at-lap-counter]') : null;
@@ -7251,7 +7261,7 @@ function mountActiveTripFull(slotEl, props) {
         lapBtn.setAttribute('data-at-lap-logs', '1');
         lapBtn.textContent = 'Laps';
         lapBtn.title = 'Lap logs';
-        lapBtn.style.cssText = 'margin-left:8px;font-size:10px;font-weight:700;padding:4px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:#94a3b8;cursor:pointer;';
+        lapBtn.setAttribute('aria-label', 'Lap logs');
         lapBtn.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); _atShowLapLogs(); });
         statusBigEl.parentNode.insertBefore(lapBtn, statusBigEl.nextSibling);
       }
