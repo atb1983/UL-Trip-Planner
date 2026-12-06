@@ -28,11 +28,17 @@ function assert(cond, msg) {
 // [file, the unique opening of the gear-photo <img> tag in that file]
 const SITES = [
   ['src/panels/GearOptimizerPanel.mjs', "'<img class=\"gop-c-img\""],
-  ['src/panels/GearClosetPanel.mjs', '<img class="gc-td-name-img"'],
-  ['src/panels/GearClosetPanel.mjs', "'<img class=\"gc-card-ico-img\""],
-  ['src/panels/GearClosetPanel.mjs', "'<img class=\"vis-photo-img\""],
+  // The needles carry the full class list: the broken-image fallback added
+  // `gc-ext-img` to these three tags, and a needle that stops at the first
+  // class stops matching a tag the moment a second class is added — which is
+  // how this file went from guarding the contract to silently crashing.
+  ['src/panels/GearClosetPanel.mjs', '<img class="gc-td-name-img gc-ext-img"'],
+  ['src/panels/GearClosetPanel.mjs', "'<img class=\"gc-card-ico-img gc-ext-img\""],
+  ['src/panels/GearClosetPanel.mjs', "'<img class=\"vis-photo-img gc-ext-img\""],
   ['src/views/widgets/GearPackCore.mjs', "'<img class=\"' + _esc(cls)"],
-  ['src/legacy/AllGearManagerComponent.mjs', '<img class="gear-thumb"'],
+  // `src/legacy/AllGearManagerComponent.mjs` was removed with the DEPRECATED
+  // tree; the legacy gear dialog is no longer built, so there is no fourth
+  // server-rendered gear photo to pin.
   // The fullscreen "View image" overlay (gearClosetDialogs) and the edit
   // dialog's own previews load the SAME remote photos — the overlay was the
   // surface still reporting OpaqueResponseBlocking after the list ones were
@@ -59,6 +65,18 @@ for (const [file, opening] of SITES) {
     file + ': the photo request carries no Referer (a hotlink-blocking CDN then returns the image, not ORB\'s HTML page)');
   assert(/decoding="async"/.test(tag),
     file + ': the image decodes off the main thread while it is fetched');
+}
+
+// The closet DETAIL drawer is the one photo surface that builds its own <img>
+// (the others carry a `data-*-visual-fallback` attribute read by a shared
+// listener), so it must bind its own failure path — otherwise a 410 or a
+// hotlink-blocked photo leaves an empty box where the item's photo was.
+{
+  const src = fs.readFileSync(path.join(root, 'src/components/gearClosetDialogs.mjs'), 'utf8');
+  const at = src.indexOf('<img src="\' + safeImgSrc');
+  const block = at === -1 ? '' : src.slice(at, at + 1200);
+  assert(/gcdImgEl\.onerror/.test(block),
+    'the detail drawer photo falls back to the gear glyph instead of an empty box');
 }
 
 // The photo popover probes a URL on a DETACHED Image before showing it. That
