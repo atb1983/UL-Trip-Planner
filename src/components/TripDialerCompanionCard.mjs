@@ -559,7 +559,7 @@ function _trailNextStopMeta(draft, wp, index) {
 // the SAME resolver for the trip's stops (`resolveActiveRoute`): a route that
 // lives in the saved library carries no inline `draft.waypoints`, and reading
 // only that list hid places the route passes (user report 2026-12-04).
-function _trailNearbyPlaces(draft) {
+function _trailNearbyPlaces(draft, stopWp) {
   try {
     var RH = (typeof window !== 'undefined') ? window.RouteUiHelpers : null;
     if (!RH || typeof RH.routePoisNearby !== 'function') return [];
@@ -575,7 +575,32 @@ function _trailNearbyPlaces(draft) {
     }
     var line = (typeof RH.routeLineLatLngs === 'function') ? RH.routeLineLatLngs(active, coords) : coords;
     if (!Array.isArray(line) || !line.length) return [];
-    return RH.routePoisNearby(line) || [];
+    var all = RH.routePoisNearby(line) || [];
+    // Scope to the CURRENT/NEXT stop (same rule as TripRouteFullWidget): a place
+    // near the route but far from this stop is not "nearby" for this row.
+    var sw = stopWp || null;
+    var sLat = sw ? Number(sw.lat) : NaN;
+    var sLon = sw ? Number(sw.lon != null ? sw.lon : sw.lng) : NaN;
+    if (isFinite(sLat) && isFinite(sLon) && typeof RH.poisWithinKm === 'function') {
+      var nearStop = RH.poisWithinKm(all, sLat, sLon,
+        (typeof RH.POI_NEARBY_MAX_KM === 'number') ? RH.POI_NEARBY_MAX_KM : 2) || [];
+      var out = [];
+      for (var ni = 0; ni < nearStop.length; ni++) {
+        var hit = nearStop[ni] || {};
+        var poi = hit.poi || null;
+        if (!poi) continue;
+        out.push({
+          name: poi.name,
+          lat: poi.lat,
+          lon: poi.lon,
+          pointType: poi.pointType,
+          customPointType: poi.customPointType,
+          routeKm: (typeof hit.km === 'number' && isFinite(hit.km)) ? hit.km : poi.routeKm
+        });
+      }
+      return out;
+    }
+    return all;
   } catch (_) { return []; }
 }
 
@@ -1247,7 +1272,7 @@ function _renderOnTrailCard(params, phase) {
   // The places the route passes. They ride the NEXT row (user request
   // 2026-12-04), which is the row the walker can act on right now: the stop, its
   // time, its check-in, then what is near it.
-  var poiNearby = _trailNearbyPlaces(draft);
+  var poiNearby = _trailNearbyPlaces(draft, progress && (progress.nextWp || null));
   var poiHtml = '';
   if (poiNearby.length) {
     var poiTitle = _tdccT('widget.tripRouteFull.poisTitle', 'Nearby places', {});
