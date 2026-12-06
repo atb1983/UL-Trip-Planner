@@ -229,6 +229,32 @@ function run() {
     assert.equal(withTax.repairTextRefiledRows(tagged), false, 'and a second pass is a no-op');
   }
 
+  // ── 1g. A phone holder is not a tent stake ─────────────────────
+  // User report 2026-12-06: "this is a ´others´ category not a shelter-> stakes"
+  // — a "Bike Mobile Holder Clip" imported as Shelter › Stakes, because the
+  // Stakes rule used to contain a bare `\bclips?\b`.
+  {
+    const holder = det.detect('Bike Mobile Holder Clip');
+    assert.equal(holder.category, 'Other 📦',
+      'a phone/bike clip is Other (got ' + holder.category + ')');
+    assert.equal(holder.subCategory, 'Electronics', 'and the Electronics bucket, where device accessories live');
+    assert.equal(det.detect('Phone Holder').subCategory, 'Electronics', 'same for a plain phone holder');
+    assert.equal(det.detect('Bike Mount').subCategory, 'Electronics', 'and a bike mount');
+    // The words that actually name pitching gear are untouched.
+    assert.equal(det.detect('Tent pegs x8').subCategory, 'Stakes', 'tent pegs are still Stakes');
+    assert.equal(det.detect('Tent clips').subCategory, 'Stakes', 'so are tent clips (a QUALIFIED clip)');
+
+    // The stored row: the leak word is in its NAME, and it has no notes at all —
+    // which is why the proof now reads the name too.
+    const rows = [{ name: 'Bike Mobile Holder Clip', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Stakes', weight: 0, tags: ['bike'] }];
+    assert.equal(det.repairTextRefiledRows(rows), true, 'the stored clip is refiled');
+    assert.equal(rows[0].subcategory, 'Other 📦>Electronics',
+      '…to Other > Electronics (got ' + rows[0].subcategory + ')');
+    assert.equal(det.repairTextRefiledRows(rows), false, 'a second pass is a no-op');
+    const stakes = [{ name: 'MSR Groundhog Tent Stakes', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Stakes' }];
+    assert.equal(det.repairTextRefiledRows(stakes), false, 'a genuine tent stake is never refiled');
+  }
+
   // ── 2. Brand detection ───────────────────────────────────────────────
   {
     assert.equal(det.detect('Patagonia Nano Puff Jacket').brand, 'Patagonia', 'dictionary brand');
