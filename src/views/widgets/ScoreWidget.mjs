@@ -542,7 +542,7 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     // state is also the FIRST state of a card that later gets a number.
     _wireScoreLiveSync(slotEl, props);
 
-    // Prefer the LIVE designer trip over the persisted draft (user report:
+    // Prefer the LIVE designer trip over the persisted/caller draft (user report:
     // the widget showed 82 while the designer's conditions Trip Score card
     // showed 73 for the same trip — the designer's draft auto-save is a
     // no-op, so the saved draft can be stale vs the trip being edited).
@@ -550,7 +550,11 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     // (trip-designer renderers) normalizes the SAME live designer state into
     // the same input draft the env score card uses — live state wins when
     // the range (startDate) is set; otherwise fall through to the draft.
-    var draft = props.draft || null;
+    var propsDraft = props.draft || null;
+    var draft = null;
+    if (typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function') {
+      try { draft = window.tdEnvScoreDraft(); } catch (_) { draft = null; }
+    }
     // A CALLER'S DRAFT IS NORMALISED TOO (user report: this widget read 100 /
     // "Well dialed" while the designer's Trip Score card, for the same trip, read
     // "No forecast available"). Only the no-draft branch went through the shared
@@ -558,14 +562,14 @@ import { effortGrade } from '/js/services/EffortGrade.mjs';
     // grade, its own route pacing, and (the deciding one here) WITHOUT the
     // position the Conditions card fetched for. ONE input: every draft this
     // widget scores is built by the same tdEnvScoreDraft the card uses.
-    if (draft && typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function') {
+    if (!draft && propsDraft && typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function') {
       try {
-        var _normalized = window.tdEnvScoreDraft(draft);
+        var _normalized = window.tdEnvScoreDraft(propsDraft);
         if (_normalized) draft = _normalized;
-      } catch (_) { /* keep the caller's draft — the resolver refused it */ }
-    }
-    if (!draft && typeof window !== 'undefined' && typeof window.tdEnvScoreDraft === 'function') {
-      try { draft = window.tdEnvScoreDraft(); } catch (_) { draft = null; }
+        else draft = propsDraft;
+      } catch (_) { draft = propsDraft; /* keep the caller's draft — the resolver refused it */ }
+    } else if (!draft && propsDraft) {
+      draft = propsDraft;
     }
     if (!draft && typeof window !== 'undefined' && typeof window.tdGetState === 'function') {
       try {
