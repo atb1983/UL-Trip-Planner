@@ -1007,13 +1007,35 @@ globalThis.tdClampEndToStatedPlan = function tdClampEndToStatedPlan(state, end) 
   return new Date(stated);
 };
 
+/**
+ * Is this trip an OVERNIGHT plan? One predicate, because the shape travels
+ * under more than one name: `durationSource` is what the When pill writes,
+ * `tripType` is what the boot patch writes, and the legacy aliases are what a
+ * restored trip record carries (`trip-itinerary-schedule` reads the same list).
+ *
+ * Reading only `durationSource` was how ONE overnight trip got two windows:
+ * a surface whose state had been restored without that field graded the plan
+ * as a DAY trip and ended it at the same evening's sunset — the Conditions
+ * card's "Dec 7 08:00 → Dec 7 17:26" beside the Trip conditions dialog's
+ * "Dec 7 08:00 → Dec 8 08:35" for a trip the dialog itself called "Overnight"
+ * (user report 2026-12-06: "but here the trip window is wrong").
+ */
+globalThis.tdIsOvernightShape = function tdIsOvernightShape(state) {
+  if (!state || typeof state !== 'object') return false;
+  return state.durationSource === 'overnight'
+    || state.tripType === 'overnight'
+    || state.duration === 'overnight'
+    || state.isOvernight === true
+    || state.stayOvernight === true;
+};
+
 globalThis.tdTripEndDate = function tdTripEndDate(state) {
   if (!state || !state.startDate) return null;
   if (typeof state.durationDays !== 'number' || !(state.durationDays > 0)) return null;
   var start = new Date(state.startDate);
   if (isNaN(start.getTime())) return null;
   var dur = Number(state.durationDays);
-  if (state.durationSource === 'overnight') return tdClampEndToStatedPlan(state, tdOvernightEndDate(start));
+  if (tdIsOvernightShape(state)) return tdClampEndToStatedPlan(state, tdOvernightEndDate(start));
   if (dur < 1) return tdClampEndToStatedPlan(state, new Date(start.getTime() + dur * 86400000));
   var sun = function (d) {
     var s = (typeof tdComputeSunTimes === 'function') ? tdComputeSunTimes(d) : null;

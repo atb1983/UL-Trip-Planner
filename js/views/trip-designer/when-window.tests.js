@@ -78,6 +78,33 @@ check('an overnight plan with no schedule ends at the next sunrise', function ()
   assert.strictEqual(clock(end), '2026-11-19 08:00', 'got ' + clock(end));
 });
 
+// ONE overnight trip must not read as two windows (user report 2026-12-06:
+// "but here the trip window is wrong" — the Conditions card ended the trip at
+// Dec 7 17:26 while the Trip conditions dialog ended it at Dec 8 08:35, and the
+// dialog itself called the trip "Overnight"). The shape travels under more than
+// one name, so the predicate has to accept all of them, not only the When
+// pill's `durationSource`.
+check('the overnight SHAPE is read from any of its names', function () {
+  const sb = buildSandbox();
+  const shapes = [
+    { durationSource: 'overnight' },
+    { tripType: 'overnight' },
+    { duration: 'overnight' },
+    { isOvernight: true },
+    { stayOvernight: true },
+  ];
+  for (const extra of shapes) {
+    const state = Object.assign({ startDate: '2026-11-18T15:37', durationDays: 1.02 }, extra);
+    assert.strictEqual(clock(sb.tdTripEndDate(state)), '2026-11-19 08:00',
+      'an overnight stored as ' + JSON.stringify(extra) + ' ends at the next sunrise (got '
+        + clock(sb.tdTripEndDate(state)) + ')');
+  }
+  // …and a plan that says nothing about a night is still a day trip: the
+  // daylight end, never a sunrise.
+  const day = sb.tdTripEndDate({ startDate: '2026-11-18T09:00', durationDays: 1 });
+  assert.strictEqual(clock(day), '2026-11-18 17:30', 'a plain 1-day plan still ends at sunset (got ' + clock(day) + ')');
+});
+
 check('a stated camp departure later than the window moves the window out', function () {
   const sb = buildSandbox();
   const end = sb.tdTripEndDate({
