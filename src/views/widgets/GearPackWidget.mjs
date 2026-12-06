@@ -5927,9 +5927,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // (`data-gp-action="open-gear-optimizer"`) and the v2 destinations row are
     // still the routes into the optimizer.
     var destButtons = btn('closet', svgCloset, closetLbl, closetLbl, '');
-    // THE TWO REPORTS ARE STAGES NOW (How to Pack, Summary), so the header keeps
-    // only the two DESTINATIONS: a control that leaves this dialog belongs beside
-    // the title, while the views it offers belong in the flow strip below.
+    // THE TWO REPORTS ARE STAGES NOW (How to Pack, Summary), and the Optimizer
+    // is reached from the pack card itself, so the header keeps ONE destination:
+    // a control that leaves this dialog belongs beside the title, while the views
+    // it offers belong in the flow strip below.
     return destButtons;
   }
 

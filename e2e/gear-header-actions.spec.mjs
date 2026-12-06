@@ -39,6 +39,10 @@ async function openEditPack(page) {
   await page.waitForFunction(() => typeof window.mountGearPackWidget === 'function'
     && typeof window.gearPackOpenEditModal === 'function', null, { timeout: 20000 });
   await page.evaluate(() => {
+    // The card's destination buttons are gated on plugin entitlement, which the
+    // harness's demo user has no opinion on. This test owns the ROUTE, not the
+    // gate, so enable the plugins the way a subscribed account would.
+    window.globalIsPluginEnabled = function () { return true; };
     let slot = document.getElementById('gp-e2e-slot');
     if (!slot) {
       slot = document.createElement('div');
@@ -52,7 +56,7 @@ async function openEditPack(page) {
   await expect(page.locator('.gp-em [data-gp-em-act="closet"]')).toBeVisible({ timeout: 15000 });
 }
 
-test('header cluster keeps only the two destination shortcuts', async ({ page }) => {
+test('header cluster keeps only the one destination shortcut', async ({ page }) => {
   test.setTimeout(90_000);
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(String(e)));
@@ -61,8 +65,10 @@ test('header cluster keeps only the two destination shortcuts', async ({ page })
   await stripFirstRunOverlays(page);
   await openEditPack(page);
 
-  // Real DOM shape: the two DESTINATIONS only — How to Pack and Summary are
-  // stages of the pack flow strip now, not header reports.
+  // Real DOM shape: ONE destination. How to Pack and Summary are stages of the
+  // pack flow strip now, and the Optimizer left the header too — the pack card's
+  // own ⚙ and its strategy menu are the routes into the matrix, so the dialog
+  // does not repeat a door the card already carries.
   const shape = await page.evaluate(() => {
     const head = document.querySelector('.gp-em-head-actions');
     if (!head) return null;
@@ -71,8 +77,8 @@ test('header cluster keeps only the two destination shortcuts', async ({ page })
     return { btns, seps: head.querySelectorAll('.gp-em-head-sep').length };
   });
   expect(shape, 'the header action cluster must render').not.toBeNull();
-  expect(shape.btns).toEqual(['closet', 'optimizer']);
-  expect(shape.seps, 'no separator — there is only one pair left').toBe(0);
+  expect(shape.btns).toEqual(['closet']);
+  expect(shape.seps, 'no separator — there is only one destination left').toBe(0);
 
   expect(pageErrors, 'no page errors while rendering the header cluster').toEqual([]);
 });
@@ -113,14 +119,30 @@ test('Gear Closet button closes the dialog and mounts the closet panel fullscree
   expect(pageErrors, 'no page errors while routing to the closet').toEqual([]);
 });
 
-test('Gear Optimizer button closes the dialog and mounts the optimizer panel fullscreen', async ({ page }) => {
+test('the Optimizer is reached from the pack card, not a second header door', async ({ page }) => {
   test.setTimeout(90_000);
   const pageErrors = [];
   page.on('pageerror', (e) => pageErrors.push(String(e)));
 
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await stripFirstRunOverlays(page);
-  await openEditPack(page);
+  // The CARD, not the dialog: this test owns the route the header stopped
+  // offering, and the card's ⚙ is the shipped way in.
+  await page.waitForFunction(
+    () => typeof window.mountGearPackWidget === 'function', null, { timeout: 20000 });
+  await page.evaluate(() => {
+    // The card's destination buttons are gated on plugin entitlement, which the
+    // harness's demo user has no opinion on. This test owns the ROUTE, not the
+    // gate, so enable the plugins the way a subscribed account would.
+    window.globalIsPluginEnabled = function () { return true; };
+    let slot = document.getElementById('gp-e2e-slot');
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.id = 'gp-e2e-slot';
+      document.body.appendChild(slot);
+      window.mountGearPackWidget(slot, {});
+    }
+  });
 
   await page.evaluate(() => {
     window.__hdrCalls = [];
@@ -131,14 +153,19 @@ test('Gear Optimizer button closes the dialog and mounts the optimizer panel ful
     };
   });
 
-  await page.locator('.gp-em [data-gp-em-act="optimizer"]').click();
-
-  await expect(page.locator('.gp-em'), 'the dialog must close before the destination mounts')
-    .toHaveCount(0, { timeout: 10000 });
+  const optBtn = page.locator('#gp-e2e-slot [data-gp-action="open-gear-optimizer"]:visible').first();
+  await expect(optBtn, 'the pack card must still offer the Optimizer').toBeVisible({ timeout: 15000 });
+  // The card sits under the shell's own chrome, so the click is dispatched on
+  // the control itself: this test owns the route, not the stacking order.
+  await page.evaluate(() => {
+    const el = document.querySelector('#gp-e2e-slot [data-gp-action="open-gear-optimizer"]');
+    if (!el) throw new Error('no optimizer control');
+    el.click();
+  });
 
   const calls = await page.evaluate(() => window.__hdrCalls);
   expect(calls.length, 'mountPanel must be called').toBeGreaterThan(0);
-  expect(calls[0].id, 'the optimizer routes to the gear-optimizer panel').toBe('gear-optimizer');
+  expect(calls[0].id, 'the card routes to the gear-optimizer panel').toBe('gear-optimizer');
   expect(calls[0].fullscreen, 'the panel mounts fullscreen').toBe(true);
 
   expect(pageErrors, 'no page errors while routing to the optimizer').toEqual([]);
