@@ -2885,7 +2885,7 @@ export function routeStopRows(opts) {
         : '<span class="trf-wp-state-wait">'
           + escFn(t('widget.tripRoute.stateAhead', 'Ahead')) + '</span>';
       footHtml = '<div class="trf-wp-foot" data-trf-wp-tone="' + footTone + '">'
-        + (footTone !== 'now'
+        + (footTone !== 'now' || inTransitToCurrent
           ? '<span class="trf-wp-state">'
             + (footTone === 'done' ? '' : '<span class="trf-wp-dot" aria-hidden="true"></span>')
             + footStateHtml
