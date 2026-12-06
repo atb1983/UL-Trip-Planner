@@ -40,7 +40,10 @@ test('the grid render wraps each leaf group\'s cards in its own block', () => {
     'the item callback opens a block for the group\'s first card');
   assert.match(gridRender, /if \(_gridBlockOpen\) \{ html \+= '<\/div>'; _gridBlockOpen = false; \}/,
     'the next header closes the open block before it paints');
-  assert.match(gridRender, /if \(_gridBlockOpen\) html \+= '<\/div>';\s*\n\s*html \+= '<\/div>';/,
+  // The close is separated from the grid's own `</div>` by the empty-state
+  // placeholder, so the assertion follows the statement order (block closed
+  // BEFORE the grid's closing tag) rather than demanding adjacency.
+  assert.match(gridRender, /if \(_gridBlockOpen\) html \+= '<\/div>';[\s\S]{0,240}?html \+= '<\/div>';/,
     'the grid closes a block still open on its last card');
   // The header must stay a DIRECT child of the grid: collapse and the header
   // sync walk the grid's children, and a header nested inside a card block is
@@ -169,7 +172,7 @@ test('fold still works on the block as one sibling', () => {
 // filtered list shifted every row after a tombstoned one — edit/delete then
 // acted on the wrong item, but only for closets with a pending delete.
 test('rows are numbered by the FULL closet, so a hidden row cannot shift them', () => {
-  assert.match(PANEL, /var allItems = _readItems\(\);\s*\n\s*var items = _applyDeleteTombstones\(allItems\);/,
+  assert.match(PANEL, /var allItems = _readItems\(\);\s*\n\s*var items = _paintableItems\(\);/,
     'the render keeps the full list beside the paintable one');
   assert.match(PANEL, /html \+= _gcCardHtml\(item, allItems\.indexOf\(item\)\)/,
     'grid cards carry the full-list index');
