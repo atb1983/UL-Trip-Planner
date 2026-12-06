@@ -10600,11 +10600,15 @@ async function runTests() {
     runDesigner(sb);
     sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
     const click = (node) => { (node._clickHandlers.click || []).forEach((fn) => fn({})); };
+    // The Details pill opens the distance popover through its pick button when
+    // the template has one (tdWireDetailPills wires that, and only falls back
+    // to the pill itself when it is absent) — press what the panel wires.
+    const distOpener = () => sb.canvas.querySelector('#td-distance-pick-btn') || sb.canvas.querySelector('#td-distance-pill');
 
     // Open the distance popover (mounts the picker) → capture opts.activity.
-    click(sb.canvas.querySelector('#td-distance-pill'));
+    click(distOpener());
     const host = sb.canvas.querySelector('#td-inline-distance-host');
-    const first = sb.sandbox.window._tripInlinePickers['td-inline-dist'];
+    const first = sb.win._tripInlinePickers['td-inline-dist'];
     t.assert(host && host.getAttribute('data-mounted') === '1',
       'open: distance picker mounted');
     t.assert(first && first.opts && first.opts.activity === '',
@@ -10617,9 +10621,9 @@ async function runTests() {
     // supported by the mock.)
     const runOpt = sb.canvas.querySelector('[data-activity="run"]');
     click(runOpt);
-    click(sb.canvas.querySelector('#td-distance-pill')); // toggle close + reopen
-    click(sb.canvas.querySelector('#td-distance-pill'));
-    const second = sb.sandbox.window._tripInlinePickers['td-inline-dist'];
+    click(distOpener()); // toggle close + reopen
+    click(distOpener());
+    const second = sb.win._tripInlinePickers['td-inline-dist'];
     t.assert(first.api._destroyed, 're-mount: previous distance instance destroyed');
     t.assert(second && second.opts && second.opts.activity === 'run',
       're-mount: activity=run threaded into the rebuilt picker (got: '
@@ -10808,8 +10812,12 @@ async function runTests() {
     t.assert(!/crew: 'alex(,sam)?'/.test(mjsSrc),
       'no preset seeds a demo crew name (alex / alex,sam)');
 
-    // (e) Distance pill — popover contract; Cancel doesn't apply.
-    (distPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    // (e) Distance pill — popover contract; Cancel doesn't apply. The press
+    // goes to the pill's pick button when the template has one (that is what
+    // tdWireDetailPills wires), else to the pill itself.
+    const distOpen = sb.canvas.querySelector('#td-distance-pick-btn') || distPill;
+    const openDist = function () { (distOpen._clickHandlers.click || []).forEach(function (fn) { fn({}); }); };
+    openDist();
     const distPop = sb.canvas.querySelector('#td-inline-distance-picker');
     t.assert(distPop.getAttribute('hidden') === null, 'distance pill opens its popover');
     t.assert(sb.win._tripInlinePickers['td-inline-dist'] !== undefined,
@@ -10820,7 +10828,7 @@ async function runTests() {
 
     // (f) Mutual exclusion — one popover at a time (the 📐 range pill
     //     closes the distance popover).
-    (distPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    openDist();
     t.assert(distPop.getAttribute('hidden') === null, 'distance popover reopens');
     (sb.canvas.querySelector('#td-range-pill')._clickHandlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(sb.canvas.querySelector('#td-inline-range-picker').getAttribute('hidden') === null,
@@ -10828,7 +10836,7 @@ async function runTests() {
     t.assert(distPop.getAttribute('hidden') !== null, 'range pill closes the distance popover');
 
     // (h) Outside click dismisses a detail popover (shared doc handler).
-    (distPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    openDist();
     t.assert(distPop.getAttribute('hidden') === null, 'distance popover reopened');
     const docClick = (target) => {
       const arr = sb.sandbox.document._handlers['click'] || [];
@@ -10838,7 +10846,7 @@ async function runTests() {
     t.assert(distPop.getAttribute('hidden') !== null, 'outside click dismisses the distance popover');
 
     // (i) Confirm applies + refreshes the pill label.
-    (distPill._clickHandlers.click || []).forEach(function (fn) { fn({}); });
+    openDist();
     sb.win._tripInlinePickers['td-inline-dist'].cbs.onConfirm(15);
     t.assert(st.distance === 15, 'distance Confirm → state.distance=15 (got ' + st.distance + ')');
     t.assert(distPillVal.textContent === '15.0 km',
