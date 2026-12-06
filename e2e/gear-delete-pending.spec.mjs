@@ -88,10 +88,19 @@ test.describe('Gear Closet: a delete the server has not confirmed', () => {
     await expect.poll(() => page.evaluate(() => (window.cachedGearItems || []).length), { timeout: 30_000 }).toBe(SEED);
 
     await page.evaluate(() => {
-      const selectAll = document.querySelector('#e2e-pending-host #gc-select-all-search');
-      if (!selectAll) throw new Error('select-all control not found');
-      selectAll.checked = true;
-      selectAll.dispatchEvent(new Event('change', { bubbles: true }));
+      // Select-all lives in the bottom bulk bar, hidden until a row is picked;
+      // the old search-toolbar box (#gc-select-all-search) no longer exists.
+      const host = document.querySelector('#e2e-pending-host');
+      const first = host.querySelector('.gc-item-checkbox[data-idx]');
+      if (!first) throw new Error('no gear row checkbox found');
+      first.checked = true;
+      first.dispatchEvent(new Event('change', { bubbles: true }));
+      const bulkAll = host.querySelector('#gc-bulk-select-all');
+      if (!bulkAll) throw new Error('bulk select-all control not found');
+      if (!bulkAll.checked) {
+        bulkAll.checked = true;
+        bulkAll.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     });
     await page.evaluate(() => {
       window.globalShowDeleteConfirmModal = function (opts) {

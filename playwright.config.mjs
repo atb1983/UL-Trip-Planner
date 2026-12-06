@@ -49,7 +49,24 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium-desktop',
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        // The rail now DEFAULTS to auto-hide (a slide-over revealed on hover /
+        // focus of the 22px peek strip), so on a fresh browser `.rail-tab` is
+        // `visibility:hidden` at rest — every spec that waits for or clicks a
+        // rail tab used to sit out its whole timeout (the 22s failures). Those
+        // specs are about the panel behind the tab, not the reveal affordance,
+        // so this project pins the persisted preference to 'fixed'. The reveal
+        // path keeps its own coverage in e2e/shell.spec.mjs (`rail can be
+        // revealed`).
+        storageState: {
+          cookies: [],
+          origins: [{
+            origin: BASE_URL,
+            localStorage: [{ name: 'td_sidebar_behavior', value: 'fixed' }],
+          }],
+        },
+      },
     },
     {
       name: 'chromium-mobile',
