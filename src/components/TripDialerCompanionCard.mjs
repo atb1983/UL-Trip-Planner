@@ -1334,10 +1334,7 @@ function _renderOnTrailCard(params, phase) {
       +   (_checkinLbl ? '<button type="button" class="br-ot-checkin" data-br-checkin="1" aria-label="'
         + _tdccEsc(_checkinLbl + ' \u00b7 ' + progress.name) + '">'
         + _tdccEsc(_checkinLbl)
-        + '<span class="br-ot-checkin-ico" aria-hidden="true">'
-        + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgCheck
-          || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>')
-        + '</span></button>' : '')
+        + '</button>' : '')
       + '</div>'
       + poiHtml
       + '</div>';
