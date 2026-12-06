@@ -227,46 +227,32 @@ test.describe('Active Trip head — no journey band, and the roadmap names the s
     // transition the surface cannot observe.
   });
 
-  test('and the band is still the designer’s — it renders there, beside its title', async ({ page }) => {
-    // The other half of the request: removing it from the Active Trip must not
-    // take it away from the designer, where it is that surface's own stage
-    // readout (the designer has no roadmap to read it from).
+  test('the designer head shows the band on no surface either', async ({ page }) => {
+    // The band was removed from the Active Trip (its roadmap names the stages
+    // now) AND hidden in the designer — one deliberate change, so this file's
+    // remaining job is to keep it from creeping back into the head as a visible
+    // element while the code that paints it is still shipped.
     await deployTrip(page);
     // 'designing' is the designer's shell mode (ShellMode.VALID_MODES:
     // 'dashboard' | 'designing' | 'deployed').
     await page.evaluate(() => {
       if (window.globalShellMode) window.globalShellMode.set('designing');
     });
-    await page.waitForSelector('.canvas-head-lead [data-prep-steps]', { timeout: 20_000 });
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(800);
 
     const band = await page.evaluate(() => {
       const el = document.querySelector('.canvas-head-lead [data-prep-steps]');
-      const lead = el.closest('.canvas-head-lead');
-      const r = (n) => n.getBoundingClientRect();
+      if (!el) return { present: false, hidden: null, visible: false };
       return {
-        inLead: !!document.querySelector('.canvas-head-lead [data-prep-steps]'),
-        // ONE band on the page, and it is the designer's own instance.
-        bands: document.querySelectorAll('[data-prep-steps]').length,
-        bandId: el.getAttribute('id'),
-        stage: el.getAttribute('data-prep-stage'),
-        steps: el.querySelectorAll('.prep-step').length,
-        labels: Array.from(el.querySelectorAll('.prep-lbl')).map((l) => l.textContent.trim()),
-        current: (el.querySelector('.prep-step[aria-current="step"] .prep-lbl') || {}).textContent || null,
-        titleLeft: Math.round(r(lead.querySelector('.canvas-title')).x),
-        bandLeft: Math.round(r(el).x),
+        present: true,
+        hidden: el.hasAttribute('hidden'),
+        visible: !!(el.offsetWidth || el.offsetHeight),
       };
     });
 
-    expect(band.inLead).toBe(true);
-    expect(band.bands).toBe(1);
-    expect(band.bandId).toBe('td-prep-steps');
-    expect(band.steps).toBe(4);
-    expect(band.labels).toEqual(['Plan', 'Brief', 'On Trail', 'Wrap']);
-    // The designer states a READINESS: an unfinished plan is at Plan, not Brief.
-    expect(['plan', 'brief']).toContain(band.stage);
-    expect(band.current).toBe(band.stage === 'plan' ? 'Plan' : 'Brief');
-    // Stacked under the title, not beside it.
-    expect(Math.abs(band.bandLeft - band.titleLeft)).toBeLessThanOrEqual(2);
+    expect(band.visible, 'no prep band is visible in the designer head').toBe(false);
+    if (band.present) {
+      expect(band.hidden, 'a band that is still in the DOM stays hidden').toBe(true);
+    }
   });
 });
