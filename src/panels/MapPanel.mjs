@@ -6095,7 +6095,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     var wc = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
     if (!wc || typeof wc.checkIn !== 'function') return { ok: false };
     var p = props || {};
-    var routeKey = p.routeKey || 'default';
+    var routeKey = _routeLiveKey(p);
     try {
       if (target && target.kind === 'poi') {
         var pid = String(target.id || target.name || '').trim();
@@ -6126,7 +6126,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     if (!wc || typeof wc.loadCheckins !== 'function' || typeof wc.saveCheckins !== 'function'
         || typeof wc.removeCheckin !== 'function') return false;
     var p = props || {};
-    var key = p.routeKey || 'default';
+    var key = _routeLiveKey(p);
     try {
       var list = wc.loadCheckins(window.localStorage, key) || [];
       if (!list.length) return false;
@@ -6139,14 +6139,29 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     } catch (_) { return false; }
   }
 
+  function _routeLiveKey(props) {
+    var p = props || {};
+    if (p.routeKey != null && String(p.routeKey) !== '' && String(p.routeKey) !== 'default') return String(p.routeKey);
+    try {
+      var draft = (typeof window !== 'undefined' && typeof window.tdGetDraft === 'function') ? window.tdGetDraft() : null;
+      if (draft && window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+        return window.RouteUiHelpers.activeRouteKey(draft);
+      }
+      if (draft && draft.routeId) return String(draft.routeId);
+    } catch (_) {}
+    if (p.routeKey != null && String(p.routeKey) !== '') return String(p.routeKey);
+    return 'default';
+  }
+
   function _routeLiveState(props) {
     var p = props || {};
     var wps = (_panelState && Array.isArray(_panelState.waypoints) && _panelState.waypoints.length)
       ? _panelState.waypoints : (Array.isArray(p.waypoints) ? p.waypoints : []);
     var checkins = Array.isArray(p.checkins) ? p.checkins : [];
     var wc = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+    var routeKey = _routeLiveKey(p);
     if (wc && typeof wc.loadCheckins === 'function') {
-      try { checkins = wc.loadCheckins(null, p.routeKey || 'default') || checkins; } catch (_) {}
+      try { checkins = wc.loadCheckins(null, routeKey) || checkins; } catch (_) {}
     }
     // The progress engine states a remaining DISTANCE only from per-leg km
     // (`legsKm`); the caller's total cannot be split into legs without
