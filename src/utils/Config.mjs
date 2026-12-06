@@ -333,7 +333,9 @@ export const MAP_CONFIG = {
   routing: {
     provider: 'openrouteservice',
     profile: 'foot-hiking',
-    endpoint: 'https://api.heigit.org/v2/directions/foot-hiking/geojson',
+    // HeiGIT addresses each service under its own prefix; without
+    // /openrouteservice the URL is an nginx 404, not a route.
+    endpoint: 'https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson',
     // PR-A3: legacy metadata — the localStorage ORS-key fallback was removed;
     // this constant is retained read-only so old references resolve. Do not
     // revive the localStorage credential store.
