@@ -8829,6 +8829,34 @@ async function runTests() {
     && /'panel\.map\.poiAddedHiddenNearRoute': 'Punto de interés añadido/.test(hdDict),
     '...and so does the nearby-filter notice');
 
+  // ── 3f. On-route HUD: the stop list reads the CHECK-IN store ─────────────
+  // User report: "here it is still saying that I need to check in Ciudad Real,
+  // but we already did it", while the trip panel showed 1/2 checked in. The
+  // HUD's ordered rows decide done/current from real records, so it has to hand
+  // `loadCheckins` a STORE: a null one reads nothing and returns an empty list,
+  // so every render restarted at the first stop.
+  console.log('\n3f. On-route HUD reads the check-in store');
+  var liveSrc = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+  var liveStateSrc = extractFunction(liveSrc, '_routeLiveState');
+  t.assert(liveStateSrc.length > 0, 'the HUD state builder is present to check');
+  t.assert(/var _store = \(typeof window !== 'undefined' && window\.localStorage\) \? window\.localStorage : null;/.test(liveStateSrc),
+    'the HUD resolves the real localStorage store');
+  t.assert(/wc\.loadCheckins\(_store, routeKey\)/.test(liveStateSrc),
+    'and hands it to loadCheckins with the shared route key');
+  // Comments are stripped before the absence checks: the explanations above
+  // quote the broken forms, and a pin that fails on its own comment is noise.
+  var liveCode = liveSrc.replace(/\/\/[^\n]*/g, '');
+  t.assert(!/loadCheckins\(null,/.test(liveCode),
+    'no code path asks the store reader for nothing (that returns an empty list, never the records)');
+  // …and the KEY it reads with is the app's own. `window.tdGetDraft` does not
+  // exist anywhere, so a mount that passed no `routeKey` resolved to 'default'
+  // — a bucket no check-in was ever written under.
+  var liveKeySrc = extractFunction(liveSrc, '_routeLiveKey');
+  t.assert(/window\.atReadTripDraft/.test(liveKeySrc),
+    'the HUD resolves its key from the app\u2019s draft reader (atReadTripDraft)');
+  t.assert(!/typeof window\.tdGetDraft === 'function'/.test(liveCode),
+    'and calls the non-existent window.tdGetDraft nowhere');
+
   // ── Done ──
   const ok = t.report();
   process.exit(ok ? 0 : 1);

@@ -1138,7 +1138,11 @@
       openTab: 'stops',
       waypoints: wps,
       transportMode: (data && data.transportMode) || (live && live.transportMode) || 'walk',
-      routeName: _routeName(data || {}) || String((live && live.routeName) || '')
+      routeName: _routeName(data || {}) || String((live && live.routeName) || ''),
+      // The CHECK-IN bucket this ride uses (the card's own key rule), so the
+      // map's on-route HUD reads the records the card already shows instead of
+      // resolving a key of its own.
+      routeKey: _routeKey(data)
     };
     if (feat) props.routeFeature = feat;
     if (data && data.routeId) props.routeId = data.routeId;

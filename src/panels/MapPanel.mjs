@@ -6206,7 +6206,17 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     var p = props || {};
     if (p.routeKey != null && String(p.routeKey) !== '' && String(p.routeKey) !== 'default') return String(p.routeKey);
     try {
-      var draft = (typeof window !== 'undefined' && typeof window.tdGetDraft === 'function') ? window.tdGetDraft() : null;
+      // The draft comes from the app's OWN reader (`window.atReadTripDraft`, the
+      // seam every other panel uses). It read `window.tdGetDraft`, which nothing
+      // in the codebase defines — so a mount that did not pass `routeKey`
+      // resolved to 'default' and the HUD looked for its check-ins in a bucket
+      // no check-in was ever written to (user report: the trip's stops still
+      // asked to be checked in after the trip said 1/2 checked in).
+      var draft = null;
+      if (typeof window !== 'undefined') {
+        if (typeof window.atReadTripDraft === 'function') draft = window.atReadTripDraft();
+        else if (typeof window.globalGetDesignerDraft === 'function') draft = window.globalGetDesignerDraft();
+      }
       if (draft && window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
         return window.RouteUiHelpers.activeRouteKey(draft);
       }
@@ -6223,8 +6233,17 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     var checkins = Array.isArray(p.checkins) ? p.checkins : [];
     var wc = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
     var routeKey = _routeLiveKey(p);
-    if (wc && typeof wc.loadCheckins === 'function') {
-      try { checkins = wc.loadCheckins(null, routeKey) || checkins; } catch (_) {}
+    // The store, not `null` (user report: the HUD's ordered rows still said
+    // "Heading to Ciudadreal — Check in" after the trip had checked it in,
+    // while the trip panel showed 1/2). `loadCheckins(null, key)` reads no store
+    // at all — it returns an empty list, so every render started from zero
+    // progress and offered the first stop again. Every other caller passes
+    // `window.localStorage`; this one did not, and the shared event
+    // (`td:waypoint-checkin`) could therefore only ever repaint the same empty
+    // answer.
+    var _store = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage : null;
+    if (_store && wc && typeof wc.loadCheckins === 'function') {
+      try { checkins = wc.loadCheckins(_store, routeKey) || checkins; } catch (_) {}
     }
     // The progress engine states a remaining DISTANCE only from per-leg km
     // (`legsKm`); the caller's total cannot be split into legs without
