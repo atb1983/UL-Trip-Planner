@@ -2464,7 +2464,22 @@
               + (typeof oLat === 'number' && typeof oLon === 'number' ? '&origin=' + encodeURIComponent(oLat + ',' + oLon) : '')
               + (typeof dLat === 'number' && typeof dLon === 'number' ? '&destination=' + encodeURIComponent(dLat + ',' + dLon) : '')
               + '&travelmode=walking';
-            try { window.open(url, '_blank', 'noopener,noreferrer'); } catch (_) { location.href = url; }
+            // An anchor click, not `location.href =` (audit:redirect-targets):
+            // the destination is the app's own maps URL, but the app never hands
+            // the browser a bare navigation target — external destinations go
+            // out through a link, exactly as the GPX mail funnel does.
+            try {
+              window.open(url, '_blank', 'noopener,noreferrer');
+            } catch (_) {
+              try {
+                var a = document.createElement('a');
+                a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                try { document.body.removeChild(a); } catch (__) {}
+              } catch (__) {}
+            }
           };
           var gpsApi = (typeof window !== 'undefined') ? window.TripDialedGps : null;
           if (gpsApi && typeof gpsApi.getFix === 'function') {

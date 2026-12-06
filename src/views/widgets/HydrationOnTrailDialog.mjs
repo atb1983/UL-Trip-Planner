@@ -525,7 +525,7 @@
         + ' data-htot-log="' + _esc(singleName) + '"'
         + ' aria-pressed="' + (singleDone ? 'true' : 'false') + '"'
         + ' title="' + _esc(checkAria) + '"'
-        + ' aria-label="' + _esc((singleDone ? '\u2713 ' : '') + checkAria) + '">'
+        + ' aria-label="' + (singleDone ? '\u2713 ' : '') + _esc(checkAria) + '">'
         + '<span class="htot-tick" aria-hidden="true">' + (singleDone ? _checkIconHtml() : '') + '</span>'
         + '</button>'
       : '';
