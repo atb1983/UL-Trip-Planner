@@ -28,6 +28,7 @@ import {
   sandboxCallers,
   sandboxOwnerViolations,
   adjustKeyFindings,
+  maskKeyListEntries,
   rowInputFindings,
   runGrowthGate,
   unguardedFindings,
@@ -200,6 +201,38 @@ test('the stepped-amount key has one reader: the plan answer', () => {
     [OWNER]: "var raw = st.getItem('td_hnp_plan_adjust');",
     'src/panels/HydrationAndNutritionTrackerPanel.mjs': "var _ADJUST_KEY = 'td_hnp_plan_adjust';",
   });
+  // A teardown LIST of trip keys names the key without reading it: the end of a
+  // trip clears the stepped amounts, and that list is not a second reader.
+  const teardown = scanFixture({
+    [OWNER]: "var raw = st.getItem('td_hnp_plan_adjust');",
+    'src/views/ActiveTripView.mjs': [
+      'var AT_TRIP_KEYS = [',
+      "  'td_hnp_frozen_plan',       // the plan this trip started with",
+      "  'td_hnp_plan_adjust',       // this trip's stepped amounts",
+      "  'td_hydration_scenario',",
+      '];',
+    ].join('\n'),
+  });
+  // A file with nothing else to report is not inventoried at all: "no finding"
+  // and "not a reader" are the same answer here.
+  const teardownHit = teardown['src/views/ActiveTripView.mjs'];
+  assert.equal(teardownHit === undefined || teardownHit.adjustKey === false, true,
+    'a key named in a teardown list is not a reader of it');
+  assert.deepEqual(adjustKeyFindings(teardown), [],
+    'the teardown list must not be reported as a surface that reads the key');
+  // …while a real access still is, whichever shape it takes.
+  const stillReads = scanFixture({
+    [OWNER]: "var raw = st.getItem('td_hnp_plan_adjust');",
+    'src/views/widgets/DirectReader.mjs': "var raw = localStorage.getItem('td_hnp_plan_adjust');",
+    'src/views/widgets/HelperReader.mjs': "var raw = readKey('td_hnp_plan_adjust');",
+  });
+  assert.equal(stillReads['src/views/widgets/DirectReader.mjs'].adjustKey, true,
+    'a direct getItem read is still a finding');
+  assert.equal(stillReads['src/views/widgets/HelperReader.mjs'].adjustKey, true,
+    'a helper called with the key is still a finding');
+  assert.equal(maskKeyListEntries("x = ['td_hnp_plan_adjust'];").includes('td_hnp_plan_adjust'), false,
+    'the list-entry mask blanks the literal without changing the line');
+
   assert.deepEqual(adjustKeyFindings(allowed), [],
     'the plan answer (reader) and the planner (writer) are the two allowed homes');
 });
