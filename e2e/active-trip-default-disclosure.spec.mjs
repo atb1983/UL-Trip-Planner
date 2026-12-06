@@ -7,9 +7,12 @@
  * WHY THIS NEEDS A BROWSER
  * ------------------------
  * The requirement is a RENDERED state, not a data fact:
- *   • the Everything-Else section mounts collapsed on a fresh device, and
+ *   • the Everything-Else section mounts EXPANDED on a fresh device (it is the
+ *     user's overview of what else is on the trip; only an explicit collapse is
+ *     remembered), and
  *   • each card inside it is itself collapsed to a one-line summary — the mini
- *     state is per-WIDGET, so expanding the section must NOT expand the cards,
+ *     state is per-WIDGET, so the section's own open/closed state must NOT
+ *     expand the cards,
  *   • while the step's own Focus cards render expanded.
  *
  * The state is applied by the step layout BEFORE the widgets mount and then
@@ -192,9 +195,16 @@ async function readSection(page) {
   });
 }
 
-/** Expand the Everything-Else section and wait for the state, not a sleep. */
-async function expandEverythingElse(page) {
-  await clickCentre(page, '#ov-secondary-head');
+/**
+ * Make sure the Everything-Else section is EXPANDED, waiting for the state
+ * rather than a sleep. It ships expanded (new users), so this only clicks when
+ * the build has it collapsed — an unconditional click would collapse it and
+ * every "reveal the grid" step would then be measuring a hidden grid.
+ */
+async function ensureEverythingElseExpanded(page) {
+  await page.waitForSelector('#ov-secondary-head');
+  if (!(await readSection(page)).collapsed) return;
+  await page.locator('#ov-secondary-head').click();
   await page.waitForFunction(() => {
     const sec = document.getElementById('ov-secondary-section');
     return !!sec && !sec.classList.contains('collapsed');
@@ -229,18 +239,32 @@ test.describe('Active Trip default disclosure (PR-14)', () => {
     //    layout that dumped everything into one grid would pass 1–2.
     expect(focus.filter((c) => c.visible).length, 'at least one Focus card is on screen').toBeGreaterThan(0);
 
-    // 4. The section itself is part of the default disclosure: collapsed.
-    expect((await readSection(page)).collapsed, 'Everything Else mounts collapsed').toBe(true);
+    // 4. The section itself mounts EXPANDED: the one-line summaries are the
+    //    disclosure, and hiding the whole section as well would hide the step's
+    //    "what else is on this trip" answer behind two clicks.
+    const section = await readSection(page);
+    expect(section.collapsed, 'Everything Else mounts expanded').toBe(false);
+    expect(section.aria, 'and says so on its control').toBe('true');
   });
 
-  test('expanding the section does not expand its cards (the summary is per widget)', async ({ page }) => {
+  test('collapsing and re-expanding the section does not expand its cards (the summary is per widget)', async ({ page }) => {
     await openLiveTrip(page);
 
     const before = await readSection(page);
-    expect(before.collapsed, 'Everything Else mounts collapsed').toBe(true);
-    expect(before.aria).toBe('false');
+    expect(before.collapsed, 'Everything Else mounts expanded').toBe(false);
+    expect(before.aria).toBe('true');
 
-    await expandEverythingElse(page);
+    // Close it: the head is the section's own control, and its aria state must
+    // follow the visual state — one click, one answer.
+    await page.locator('#ov-secondary-head').click();
+    await page.waitForFunction(() => {
+      const sec = document.getElementById('ov-secondary-section');
+      return !!sec && sec.classList.contains('collapsed');
+    }, null, { timeout: 10_000 });
+    const closed = await readSection(page);
+    expect(closed.aria, 'the collapsed section reports itself collapsed').toBe('false');
+
+    await ensureEverythingElseExpanded(page);
 
     const after = await readSection(page);
     expect(after.collapsed, 'the section expands on the click').toBe(false);
@@ -259,7 +283,7 @@ test.describe('Active Trip default disclosure (PR-14)', () => {
     await installCardProbe(page);
     // Reveal the grid: a collapsed SECTION gives its cards a zero box, so
     // nothing about their content can be measured until it is open.
-    await expandEverythingElse(page);
+    await ensureEverythingElseExpanded(page);
 
     const cards = await readVisibleCards(page, 'ov-secondary-grid');
     expect(cards.length, 'the Everything-Else grid has mounted cards').toBeGreaterThan(0);
