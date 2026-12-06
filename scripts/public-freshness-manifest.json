@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "1819012ccc424628",
+      "dest": "eec3ded384005241",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -113,7 +113,7 @@
         "src/panels/FontSizePanel.css": "a9f6becaed6b5ca8",
         "src/panels/FontSizePanel.mjs": "a26dace2957a8b17",
         "src/panels/GearClosetPanel.css": "adebb94023f9f83c",
-        "src/panels/GearClosetPanel.mjs": "5502277b8ebdfe8e",
+        "src/panels/GearClosetPanel.mjs": "0cdf1856a867b411",
         "src/panels/GearOptimizerPanel.css": "4743c5d474adb8e8",
         "src/panels/GearOptimizerPanel.mjs": "0aad308187f7f80e",
         "src/panels/HistoryPanel.css": "77fd70ad11d67e3a",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "4acc7f4e8c23799f",
+        "src/utils/ver.html": "ec00029b8088ce8d",
         "src/views/ActiveTripView.html": "2bdc62e6d8af4f71",
         "src/views/ActiveTripView.mjs": "fb7503fdc95cc05c",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "afb9ed957895b02c",
+      "dest": "02876fed73f4765c",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "c9e428803e76b94d",
+      "dest": "571cc839d478e220",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"

@@ -2838,8 +2838,15 @@
     // closets that had a pending delete — the reason it read as random). The
     // DOM index is the index in the full list; `items` stays the source for
     // counts, chips and groups.
+    // `_readItems()` is kept ONLY for the stable global row index: every row's
+    // `data-idx` is a position in the UNFILTERED list (the checkbox/edit
+    // handlers resolve it against `_readItems()`), so filtering before
+    // numbering would shift the index of every row after a hidden one. The
+    // painted list itself comes from the ONE paint seam, the same rule the
+    // fetch applies — a second call to the filter here would be a second rule
+    // that could drift from it.
     var allItems = _readItems();
-    var items = _applyDeleteTombstones(allItems);
+    var items = _paintableItems();
     var totalItems = items.length;
 
     // Activity vocabulary, derived from CONTENT (computed once here so both

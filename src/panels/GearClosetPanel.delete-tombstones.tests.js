@@ -127,7 +127,7 @@ function loadHelpers({ stored, local = [], closetStore = null }) {
     if (typeof it === 'string') return it.trim();
     return String(it.name || it.item || it.displayName || '').trim();
   };
-  const factory = new Function(`return (function (window, _getItemName, _normItemName, _readItems, _closetStore) {
+  const factory = new Function(`return (function (window, _getItemName, _normItemName, _readItems, _closetStore, _bumpGcEpoch) {
     ${HELPER_BLOCK}
     return {
       GC_TOMBSTONE_KEY: GC_TOMBSTONE_KEY,
@@ -139,7 +139,10 @@ function loadHelpers({ stored, local = [], closetStore = null }) {
       _paintableItems: _paintableItems,
     };
   });`)();
-  const api = factory(win, getItemName, normGearName, () => local, () => closetStore);
+  // `_bumpGcEpoch` is a module-scope side effect (it invalidates in-flight
+  // reads), not part of the tombstone algorithm — injected as a no-op so the
+  // extracted helpers run instead of throwing a ReferenceError.
+  const api = factory(win, getItemName, normGearName, () => local, () => closetStore, () => {});
   return { api, backing };
 }
 
@@ -206,9 +209,14 @@ test('the builder paints through the paint seam, not the raw cache', () => {
   const build = bodyOf('function _buildHtml(activityFilter)');
   assert.match(build, /var items = _paintableItems\(\)/,
     '_buildHtml reads the raw closet, so a stale cache is painted until the fetch resolves');
-  assert.doesNotMatch(build, /_readItems\(\)/,
-    'the builder must not read the unfiltered list at all — every total and chip' +
-    ' is derived from the painted rows');
+  // The builder legitimately reads the UNFILTERED list once, for the stable
+  // global row index (`data-idx` resolves against `_readItems()`), so numbering
+  // cannot shift when a row is hidden. What it must never do is derive the
+  // painted rows from that read.
+  assert.equal((build.match(/_readItems\(\)/g) || []).length, 1,
+    'the raw closet is read exactly once, for the global index only');
+  assert.doesNotMatch(build, /var items = _applyDeleteTombstones/,
+    'the painted list must come from the seam, not a second inline copy of the filter rule');
   const seam = bodyOf('function _paintableItems()');
   assert.match(seam, /_applyDeleteTombstones\(_readItems\(\)\)/,
     'the paint seam must be the same filter the fetch uses — two rules would disagree on screen');
