@@ -1436,7 +1436,7 @@ function _renderOnTrailCard(params, phase) {
       + '</div>'
       + '<div class="br-ot-nextfoot">'
       +   (_checkinLbl ? '<button type="button" class="br-ot-checkin" data-br-checkin="1" aria-label="'
-        + _tdccEsc(_checkinLbl + ' \u00b7 ' + progress.name) + '">'
+        + _tdccEsc(_checkinLbl) + ' \u00b7 ' + _tdccEsc(progress.name) + '">'
         + _tdccEsc(_checkinLbl)
         + '</button>' : '')
       + '</div>'

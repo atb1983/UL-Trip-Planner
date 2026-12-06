@@ -148,7 +148,10 @@ function resupplyPlanHtml(result, t, esc, opts) {
         + ' data-resupply-food="' + escFn(String(Number(l.foodShortfallKg) || 0)) + '"'
         + ' data-resupply-stop="' + escFn(String(l.nextStopLabel || '')) + '"'
         + ' aria-label="' + escFn(aria) + '"'
-        + ' title="' + text + '">' + text + '</button>';
+        // The tooltip is the SAME sentence, escaped for the attribute context —
+        // `text` is already escaped for the body, and entity-encoded markup in a
+        // text attribute would render literally (audit:attr-escaping).
+        + ' title="' + escFn(line.text) + '">' + text + '</button>';
     }).join('') + '</div>' +
     '<div class="htfp-resupply-note">' + escFn(note) + '</div>' +
     configCta +
