@@ -200,7 +200,11 @@
       // Underwear / briefs / boxers are worn below the waist: they are Bottoms,
       // not a top layer (user report 2026-11-23: "UL underwear" imported as
       // Active Layer).
-      regex: /pants|shorts|tights|leggings|underwear|underware|boxers?|briefs?|\bpant\b/i
+      // "trousers" was missing entirely, so once the First Aid rule stopped
+      // reading "tapered" as a roll of tape a pair of tapered trousers matched
+      // NOTHING (found while fixing that leak). "pants" also fires inside
+      // "underpants", which belongs here too.
+      regex: /pants|shorts|tights|leggings|trousers?|underwear|underware|boxers?|briefs?|\bpant\b/i
     },
     {
       category: 'Clothing 🧥', subCategory: 'Socks', weightType: 1, bestForTemp: 'range8_12',
@@ -254,9 +258,17 @@
       regex: /sunglass|shades?|goggles?|eyewear|\bglasses\b/i
     },
     {
+      // SHORT WORDS ARE ANCHORED. `top`, `tee` and `bra` used to fire from inside
+      // longer words (a "laptop" sleeve is not a worn top, "teeth" is not a tee,
+      // a "bracelet" is not a bra), which is how a garment name with no other
+      // match fell through to whichever narrow rule DID contain a stray
+      // substring. `long[- ]sleeve` was the gap this rule had: a "long-sleeve
+      // running thumbhole" tee matched NOTHING at all, so the row was open to
+      // the next rule that fired (user report 2026-12-06: "this is a long
+      // sleeve t shirt, and it should be imported as such").
       category: 'Clothing 🧥', subCategory: 'Active Layer', weightType: 1, bestForTemp: 'range8_12',
       tags: ['clothing', 'insulation'],
-      regex: /jacket|hoodie|fleece|puffy|shirt|baselayer|base layer|midlayer|mid layer|bra|sun hoody|vest|pullover|t-shirt|tee|jersey|singlet|top/i
+      regex: /jacket|hoodie|fleece|puffy|shirt|baselayer|base layer|midlayer|mid layer|\bbra\b|sun hoody|vest|pullover|t-shirt|\btees?\b|jersey|singlet|\btops?\b|long[- ]?sleeves?d?|longsleeve|thumbhole/i
     },
     {
       category: 'Cook & Hydration 🍳', subCategory: 'Winter Fuel', weightType: 0,
@@ -271,7 +283,10 @@
     {
       category: 'Cook & Hydration 🍳', subCategory: 'Cookware', weightType: 0,
       tags: ['nutrition', 'kitchen'],
-      regex: /\bpot\b|pan|kettle|mug|cup|spoon|spork|cutlery|bowl|cook/i
+      // Anchored like the garment rule above: unanchored `pan` matched
+      // "panorama" (a map filed as Cookware) and `cook` matched any word
+      // carrying it. A frying pan still matches.
+      regex: /\bpot\b|\bpans?\b|kettle|\bmugs?\b|\bcups?\b|spoon|spork|cutlery|bowl|\bcook(?:ing|ware|ed|s)?\b/i
     },
     {
       category: 'Cook & Hydration 🍳', subCategory: 'Filter', weightType: 0,
@@ -308,7 +323,13 @@
     {
       category: 'Essentials 🧭', subCategory: 'First Aid', weightType: 0,
       tags: ['essentials', 'safety'],
-      regex: /first aid|med kit|medic|bandage|bug spray|deet|picaridin|tape|moleskin|\bmed\b|bear canister|bear bag|ursack|bearvault|bear vault|garcia|body glide|tenacious tape/i
+      // `tape` WAS UNANCHORED, so "tapered fit" — which every running-tee blurb
+      // says — filed the garment as Essentials › First Aid (user report
+      // 2026-12-06: a Reebok ACTIVCHILL long-sleeve tee). A roll of tape still
+      // matches; a tapered anything no longer does.
+      // The compounds matter: anchoring `tape` alone stopped "Leukotape" (one
+      // word, the product's actual name) from filing as First Aid at all.
+      regex: /first aid|med kit|medic|bandage|bug spray|deet|picaridin|\btape\b|leukotape|kinesio ?tape|athletic tape|adhesive tape|duct tape|moleskin|\bmed\b|bear canister|bear bag|ursack|bearvault|bear vault|garcia|body glide|tenacious tape/i
     },
     {
       category: 'Essentials 🧭', subCategory: 'Poles', weightType: 0,
@@ -1079,7 +1100,11 @@
   // backpack cases where a garment's blurb mentioned a pack.
   var LEGACY_LEAK_WORDS = [
     { category: 'Shelter', regex: /\bcords?\b|\bclips?\b/i },
-    { category: 'Backpack', regex: /\bbackpacks?\b|\bbackpacking\b/i }
+    { category: 'Backpack', regex: /\bbackpacks?\b|\bbackpacking\b/i },
+    // `tape` fired from inside "tapered" / "taped" / "taper" and filed the row
+    // First Aid; `pan` fired from inside "panorama" and filed it Cookware.
+    { category: 'Essentials', regex: /\btape[ds]?[a-z]*\b/i },
+    { category: 'Cook & Hydration', regex: /\bpan[a-z]+\b/i }
   ];
 
   function repairTextRefiledRows(items) {
@@ -1129,6 +1154,27 @@
         var sub = String(item.subcategory == null ? '' : item.subcategory);
         var subTail = (sub.indexOf('>') !== -1) ? sub.split('>').pop().trim() : sub.trim();
         proved = !subTail || /^pack$/i.test(subTail);
+      }
+      if (!proved) {
+        // A STORED LABEL can prove it without any notes. `1-layer`, `base layer`,
+        // `pants`, `hat` are a foreign file's words, and the taxonomy maps them
+        // (GearTaxonomy.classifyImportCategory, the same mapper the importer
+        // uses). When one of the row's own tags maps to the category its NAME
+        // answers ‹and the row is stored somewhere else›, the row was labelled as
+        // one thing and filed as another — a Reebok long-sleeve tee carrying the
+        // tag `1-layer` sat in Essentials › First Aid that way.
+        var tagList = Array.isArray(item.tags) ? item.tags
+          : (typeof item.tags === 'string' ? item.tags.split(/[;,|]/) : []);
+        for (var tg = 0; tg < tagList.length && !proved; tg++) {
+          var label = String(tagList[tg] == null ? '' : tagList[tg]).trim();
+          if (!label) continue;
+          var mapped = null;
+          try {
+            mapped = (tax && typeof tax.classifyImportCategory === 'function')
+              ? tax.classifyImportCategory(label, String(item.name)) : null;
+          } catch (_) { mapped = null; }
+          if (mapped && mapped.category && sameCat(mapped.category, answer.category)) proved = true;
+        }
       }
       if (!proved) continue;
       var nextCat = answer.category;
