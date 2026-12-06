@@ -6604,11 +6604,11 @@ async function runTests() {
   // User report: "I already confirmed but I restart the app or go to the
   // dashboard and then back to the active trip it is showing again that I need
   // to confirm the pack". Every closet mirror announces
-  // td:gear-closet-changed, and the READS announce too: the closet panel's
-  // getGearLibraryFull (and appDataStore's cache heal) land through
-  // gearClosetStore.write(), which announces whether or not a byte moved. The
-  // confirmation is about the CHECKLIST, so the announcement must ask whether
-  // that changed before it clears anything.
+  // td:gear-closet-changed. (The reads no longer do — a read-side heal persists
+  // silently and an identical write is not a change, which is what stopped the
+  // boot recursion; this guard stays because a real closet change still is not a
+  // pack change.) The confirmation is about the CHECKLIST, so an announcement
+  // must ask whether that changed before it clears anything.
   await tester.group('a closet re-read does not un-confirm the pack — only a changed checklist does', (t) => {
     const confirmed = JSON.stringify({ weatherConfirmed: true, packedComplete: true, tripState: 'pre-deploy' });
     const checklist = JSON.stringify({ 'Puffy Jacket': true, Quilt: true });

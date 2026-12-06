@@ -515,6 +515,30 @@ function loadStore(storage, returnSandbox) {
       'non-array input returns false');
   });
 
+  // The boot freeze (user report 2026-12-06: `InternalError: too much recursion`
+  // while Firefox booted). `getGearList()` heals and persists on a read; the
+  // persist went through the SHARED writer, which announces — so every gear
+  // listener re-mounted from inside a read, the Trip Dialer's mount asked for
+  // its gear count, and the cycle repeated until the stack died. The read may
+  // still canonicalize storage, but it must not announce: it is about to hand
+  // the caller the healed rows, so no surface is showing anything older.
+  await tester.group('appDataStore: getGearList persists its heal WITHOUT announcing', (t) => {
+    const mispaired = { name: 'Daily Sunscreen SPF50', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Sun Protection' };
+    const loaded = loadStore({ td_gear_closet: JSON.stringify([mispaired]) }, true);
+    const calls = [];
+    loaded.sandbox.window.gearClosetStore = {
+      write: function (items, opts) { calls.push({ items: items, opts: opts }); return true; },
+    };
+    const items = loaded.store.getGearList();
+    t.assert(items[0].category === 'Essentials 🧭', 'the read heals the mispaired row');
+    t.assert(calls.length === 1, 'the heal is persisted once');
+    t.assert(calls[0].opts && calls[0].opts.silent === true,
+      'through a SILENT write — a read must never announce a change it did not make');
+    const before = calls.length;
+    loaded.store.getGearList();
+    t.assert(calls.length === before, 'and a clean second read persists nothing at all');
+  });
+
   // A row stored as the catch-all `Other` with no subcategory says "nothing
   // more specific" — the gear dialog's create fallback, an import whose file
   // named no group, the pack's missing-item rows. Nothing revisited that

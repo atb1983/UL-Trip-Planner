@@ -1884,12 +1884,13 @@ function _ghostRow(name, entry) {
 
   // ── The confirmation is about the CHECKLIST, not about the closet ────────
   //
-  // Every surface that mirrors the closet announces `td:gear-closet-changed`
-  // — and so do the READS. A boot re-read (GearClosetPanel's
-  // `getGearLibraryFull`, appDataStore's cache heal) lands through
-  // `gearClosetStore.write()`, which announces whether or not a byte moved.
-  // Binding the invalidation to the announcement ALONE therefore answered "was
-  // the closet re-read?" as if it were "did the pack change?": a user who
+  // Every surface that changes the closet announces `td:gear-closet-changed`.
+  // (A READ no longer does: `appDataStore`'s cache heal persists through a
+  // silent write, and an identical write is not a change at all — that loop
+  // froze the boot, see `gearClosetStore.write`.) But a genuine closet change
+  // is still not a pack change. Binding the invalidation to the announcement
+  // ALONE therefore answered "did the closet change?" as if it were "did the
+  // pack change?": a user who
   // confirmed the pack and then restarted the app (or went Dashboard → Active
   // Trip, which re-mounts the closet panel) came back to "Confirm gear packed
   // (19/19)" over the very list they had confirmed (user report 2026-11).
