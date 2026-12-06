@@ -2524,6 +2524,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           + '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('trail','') + '</span><span data-i18n="panel.map.gpsTrail">GPS trail</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
           + '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('broom','') + '</span><span data-i18n="panel.map.gpsTrailClear">Clear trail</span></div>'
           + '<div class="mp-popover-item" data-action="export-trail" id="mp-more-trail-export" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('trail','') + '</span><span data-i18n="panel.map.gpsTrailExport">Export trail</span></div>'
+          + '<div class="mp-popover-item" data-action="import-water-osm" id="mp-more-import-water-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('droplet','') + '</span><span>Import water points (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
         : '')
       // A viewer has no pinned Create/Save CTA (see .mp-actions-pin). Map view
       // is view-only, so it does not offer a plan-trip handoff either.
@@ -2730,9 +2731,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // Rendered from the REMEMBERED state, not a hardcoded ON: the chip is a
       // device preference now, so a mount has to paint where the user left it.
       + '<button type="button" class="mp-toggle-pois' + (_poisVisible ? ' on' : '') + '" id="mp-toggle-pois" aria-pressed="' + String(_poisVisible) + '" data-i18n="' + (_poisVisible ? 'panel.map.showing' : 'panel.map.hidden') + '">' + _escM(_poisVisible ? _t('panel.map.showing', 'Showing') : _t('panel.map.hidden', 'Hidden')) + '</button>'
-      + ((typeof window !== 'undefined' && ((typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) || !!(window.__userIdentity && window.__userIdentity.isDeveloper)))
-        ? '<button type="button" class="mp-toggle-pois" id="mp-import-water-osm" title="Import drinking water points from OpenStreetMap (Overpass)">+ Water OSM</button>'
-        : '')
       + '</div>'
       // Per-type marker filter: the chips are built from the types actually on
       // the map (_renderPoiTypeFilters) and hide those markers only — the rows
@@ -7613,6 +7611,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         case 'export-trail':
           _exportRecordedTrail();
           break;
+        case 'import-water-osm':
+          _importWaterPoisFromOsm();
+          break;
       }
     }
 
@@ -7836,15 +7837,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     }
 
     // (POI filters/search are wired in the shared READ block above — both modes.)
-
-    var importWaterBtn = slotEl.querySelector('#mp-import-water-osm');
-    if (importWaterBtn) {
-      importWaterBtn.addEventListener('click', function (e) {
-        if (e && e.preventDefault) e.preventDefault();
-        if (e && e.stopPropagation) e.stopPropagation();
-        _importWaterPoisFromOsm(slotEl);
-      });
-    }
 
     // Add waypoint — commits the pending draft if one exists, otherwise hints
     var addRouteBtn = slotEl.querySelector('#mp-add-route-stop-btn');
