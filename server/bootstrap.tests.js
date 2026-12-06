@@ -33,6 +33,7 @@ assert.deepEqual(Object.keys(rateLimits).sort(), [
   'locationShareView',   // PR-TF.18 safety beacon — public viewer polling (by IP)
   'locationSharesCreate',// PR-TF.18 safety beacon — share creation
   'login',
+  'loginAccount', // per-account login bucket beside the per-IP one
   'logout',
   'oauth',
   'preferences',

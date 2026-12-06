@@ -1051,11 +1051,14 @@ async function startServer() {
     // Phase 106 PR-N — unified path map (name → relative path from project root).
     // Files still at project root keep bare names; files moved to src/ carry their full subpath.
     const MIGRATED_FILES_MAP = {
-      // DEPRECATED/src/legacy/ — legacy compatibility sources kept outside active src tree
       'loader-tips-content':       'fixtures/loader-tips-content.mjs',  // PR-R3.7: migrated from legacy source
-      'Component_Inspiration':     'DEPRECATED/src/legacy/Component_Inspiration.mjs',
-      'AllGearManagerComponent':   'DEPRECATED/src/legacy/AllGearManagerComponent.mjs',
-      'ApiKeyManager':             'DEPRECATED/src/legacy/ApiKeyManager.mjs',
+      // The three DEPRECATED/src/legacy entries (Component_Inspiration,
+      // AllGearManagerComponent, ApiKeyManager) are GONE with that tree. Their
+      // consumers are either migrated (inspiration → src/components/inspirationWidget.js,
+      // gear closet → src/panels/GearClosetPanel.mjs) or already-fallback
+      // stubs (globalRenderInspirationCard / getAllGearHtml return the error
+      // card). A path listed here is imported at boot, so a stale entry is not
+      // a missing feature — it is a server that cannot start.
       // src/presenters/
       'SavedLocationsPresenter':   'src/presenters/SavedLocationsPresenter.mjs',
       'AstroEventsPresenter':      'src/presenters/AstroEventsPresenter.mjs',
@@ -2616,7 +2619,11 @@ try {
     console.error('║          ❌  SERVER STARTUP FAILED  ❌                  ║');
     console.error('╚══════════════════════════════════════════════════════════╝');
     console.error('');
-    bootLog('DB', 'Failed to connect to MongoDB — server cannot start without a database connection.', 'error');
+    // This catch wraps the WHOLE boot, not just the Mongo connect: a missing
+    // module once surfaced here as "Failed to connect to MongoDB" and sent the
+    // search to the database URI. The raw error below is the authority, so the
+    // headline says what actually happened.
+    bootLog('BOOT', 'Server failed to start — see the raw error below.', 'error');
     if (helpText) {
       console.error(helpText);
     }
