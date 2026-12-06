@@ -103,7 +103,7 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
   };
   const hosted = mount({ ...base, onTrail: { clock: '⏱ 01:02:03', returnLabel: 'Nov 17, 08:00', checkinLabel: 'Check in', routeTab: true } });
   assert.match(hosted, /data-trip-dialer-companion="1"/, 'the card still renders');
-  assert.match(hosted, /<div class="br-ot-clock" id="atf-status-big">/,
+  assert.match(hosted, /<button type="button" class="br-ot-clock" id="atf-status-big"[^>]*>/,
     'the running clock is the card\u2019s own hero (the ticker keeps its id)');
   assert.match(hosted, /⏱ 01:02:03/);
   assert.match(hosted, /Back by<\/span> <b>Nov 17, 08:00<\/b>/, 'the planned return rides beside it');

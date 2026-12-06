@@ -508,7 +508,17 @@
   line-height: 1.1;
   color: var(--text-primary, #f8fafc);
   font-variant-numeric: tabular-nums;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
+.br-ot-clock:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; border-radius: 6px; }
 .br-ot-back {
   font-size: 10px;
   font-weight: 700;
