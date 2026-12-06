@@ -842,6 +842,39 @@
     return h;
   }
 
+  /** The directions modal's footer: its ONE action is the export. The step list
+   *  is what a user prints and carries on the trail, so the export lives on the
+   *  surface that shows it rather than only in the route's ⋯ menu. */
+  function _routeDetailsModalFooter() {
+    var aria = _t('panel.savedRoutes.exportDirectionsPdf', 'Export these directions as a PDF');
+    return '<button type="button" class="sr-modal-export" data-action="export-route-pdf"'
+      + ' aria-label="' + _esc(aria) + '" title="' + _esc(aria) + '">'
+      + '<span aria-hidden="true">' + _srSvg('download', '📄') + '</span>'
+      + _esc(_t('panel.savedRoutes.exportPdf', 'Export PDF'))
+      + '</button>';
+  }
+
+  /** Bind the footer's export control. The shared modal is re-created on every
+   *  open and its listeners die with the overlay, so there is no handle to
+   *  release on close. The export itself is the ONE route PDF flow
+   *  (js/route-actions.mjs): it already prints the turn-by-turn steps from the
+   *  shared step reader, so this adds a door, not a second renderer. */
+  function _wireRouteDetailsModalExport(overlay, route) {
+    if (!overlay || typeof overlay.addEventListener !== 'function') return;
+    overlay.addEventListener('click', function (ev) {
+      var target = ev.target;
+      var btn = target && typeof target.closest === 'function'
+        ? target.closest('[data-action="export-route-pdf"]') : null;
+      if (!btn) return;
+      ev.preventDefault();
+      if (route && route.id) { _exportRoutePdf(route.id); return; }
+      // An unsaved draft has no library id to resolve; the same implementation
+      // takes the route OBJECT for exactly this case.
+      var actions = _getRouteActions();
+      if (actions && typeof actions.exportPdfObject === 'function') actions.exportPdfObject(route);
+    });
+  }
+
   /** Open the shared modal for the selected route's steps. Returns false when
    *  there is nothing to show or no modal seam (a partial boot renders the
    *  panel without the shell), so a caller can report instead of dead-ending. */
@@ -855,8 +888,9 @@
       }
       return false;
     }
+    var overlay = null;
     try {
-      window.globalShowSharedModal({
+      overlay = window.globalShowSharedModal({
         id: 'sr-route-details-modal',
         icon: '📋',
         // The route's own name is the title, so the modal says WHICH route is
@@ -865,8 +899,10 @@
         fullscreen: true,
         localMount: true,
         bodyHtml: _routeDetailsModalBody(route),
+        footerHtml: _routeDetailsModalFooter(),
       });
     } catch (_) { return false; }
+    _wireRouteDetailsModalExport(overlay, route);
     return true;
   }
 

@@ -1602,6 +1602,31 @@
   flex: 0 0 auto; color: var(--text-secondary, #94a3b8);
   font-size: 9px; font-weight: 600;
 }
+/* The directions modal's footer action (the shared .smc-footer supplies the bar,
+   the gutter and the right alignment; this is the button only). 44×44 minimum
+   target, accent outline so it reads as the card's actionable half rather than
+   chrome, and the label does the work — the download glyph is decoration. */
+.smc-footer .sr-modal-export {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 18px;
+  font: inherit; font-size: 13px; font-weight: 800; letter-spacing: .2px;
+  color: var(--text-primary, #f8fafc);
+  background: rgba(6, 182, 212, 0.12);
+  border: 1px solid rgba(6, 182, 212, 0.32);
+  border-radius: 10px; cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.smc-footer .sr-modal-export:hover {
+  background: rgba(6, 182, 212, 0.2);
+  border-color: rgba(6, 182, 212, 0.5);
+}
+.smc-footer .sr-modal-export:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .smc-footer .sr-modal-export { transition: none; }
+}
 /* Leg headers + 10 km dividers (user request 2026-11-19): the shared step
    renderer groups a long route, and the modal has to draw those boundaries or
    they land in the middle of the list as plain text. */
