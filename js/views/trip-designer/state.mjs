@@ -632,14 +632,17 @@ globalThis.DETAILS_TEMPLATE = `
         </div>
         <div class="td-details-group">
           <label class="td-field-label" for="td-distance-km-input" data-i18n="designer.details.distance">Distance</label>
-          <!-- Metric-pill: editable distance (km) + picker button opens canonical TripDistancePicker. -->
-          <div class="cp-metric-pill td-metric-pill td-distance-pill" id="td-distance-pill" aria-haspopup="dialog" aria-expanded="false">
+          <!-- Metric-pill: editable distance (km) + picker button opens canonical TripDistancePicker.
+               aria-haspopup/aria-expanded live on the BUTTON: it is the control
+               that opens the dialog, while the wrapper is a plain group a
+               screen reader should not announce as an expandable popup. -->
+          <div class="cp-metric-pill td-metric-pill td-distance-pill" id="td-distance-pill">
             <span class="cp-metric-pill-main">
               <input class="cp-input cp-metric-pill-input" id="td-distance-km-input" name="td-distance-km-input" type="text" inputmode="decimal" maxlength="8"
                      aria-label="Distance (km)" data-i18n-aria-label="designer.details.distance" placeholder="" value="" />
               <span class="cp-metric-pill-unit" aria-hidden="true">km</span>
             </span>
-            <button type="button" class="cp-metric-pill-pick" id="td-distance-pick-btn" aria-label="Distance (km)" title="Distance (km)" data-i18n-aria-label="designer.details.distance" data-i18n-title="designer.details.distance">▾</button>
+            <button type="button" class="cp-metric-pill-pick" id="td-distance-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="td-inline-distance-picker" aria-label="Choose a distance" title="Choose a distance" data-i18n-aria-label="designer.details.distancePick" data-i18n-title="designer.details.distancePick">▾</button>
           </div>
           <!-- Legacy hook kept for label refresh compatibility in tests/wiring paths that read pill value. -->
           <span id="td-distance-pill-val" hidden aria-hidden="true"></span>
@@ -650,13 +653,13 @@ globalThis.DETAILS_TEMPLATE = `
         <!-- Elevation gain (user request): metric-pill style, editable ascent (m) + picker. -->
         <div class="td-details-group">
           <label class="td-field-label" for="td-elevation-m-input" data-i18n="designer.details.elevation">Elevation gain</label>
-          <div class="cp-metric-pill td-metric-pill td-elevation-pill" id="td-elevation-pill" aria-haspopup="dialog" aria-expanded="false">
+          <div class="cp-metric-pill td-metric-pill td-elevation-pill" id="td-elevation-pill">
             <span class="cp-metric-pill-main">
               <input class="cp-input cp-metric-pill-input" id="td-elevation-m-input" name="td-elevation-m-input" type="text" inputmode="numeric" maxlength="8"
                      aria-label="Elevation gain (m)" data-i18n-aria-label="designer.details.elevation" placeholder="" value="" />
               <span class="cp-metric-pill-unit" aria-hidden="true">m</span>
             </span>
-            <button type="button" class="cp-metric-pill-pick" id="td-elevation-pick-btn" aria-label="Elevation gain" title="Elevation gain" data-i18n-aria-label="designer.details.elevation" data-i18n-title="designer.details.elevation">▾</button>
+            <button type="button" class="cp-metric-pill-pick" id="td-elevation-pick-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="td-inline-elevation-picker" aria-label="Choose an elevation gain" title="Choose an elevation gain" data-i18n-aria-label="designer.details.elevationPick" data-i18n-title="designer.details.elevationPick">▾</button>
           </div>
           <!-- Legacy hook kept for label refresh compatibility. -->
           <span id="td-elevation-pill-val" hidden aria-hidden="true"></span>

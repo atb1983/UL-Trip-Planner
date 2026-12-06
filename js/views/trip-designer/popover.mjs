@@ -131,13 +131,26 @@ globalThis.tdRestoreChipFocus = function tdRestoreChipFocus(canvasEl, chipSelect
   }
 };;
 
+/* The metric pill's PICK BUTTON is the control that opens the dialog, so it is
+   the one that carries aria-expanded (and aria-haspopup in the template). The
+   wrapper div is not interactive and must not advertise a popup state. Older
+   hosts that ship only the legacy pill still resolve through the fallback. */
+function _tdDetailTrigger(canvasEl) {
+  return canvasEl.querySelector('#td-distance-pick-btn')
+    || canvasEl.querySelector('#td-distance-pill');
+}
+function _tdElevationTrigger(canvasEl) {
+  return canvasEl.querySelector('#td-elevation-pick-btn')
+    || canvasEl.querySelector('#td-elevation-pill');
+}
+
 globalThis.tdCloseDetailPopover = function tdCloseDetailPopover(canvasEl) {
   if (!canvasEl) return;
   // Restore the popover to the section FIRST so the canvas lookups below can
   // find it again; tdRestoreDetailPopover also forces the closed state.
   tdRestoreDetailPopover();
   tdSetInlineHostVisible(canvasEl, '#td-inline-distance-picker', false);
-  var pill = canvasEl.querySelector('#td-distance-pill');
+  var pill = _tdDetailTrigger(canvasEl);
   if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'false');
 };;
 
@@ -167,7 +180,7 @@ globalThis.tdCloseElevationPopover = function tdCloseElevationPopover(canvasEl) 
   // Restore FIRST so the canvas lookups below can find the popover again.
   tdRestoreElevationPopover();
   tdSetInlineHostVisible(canvasEl, '#td-inline-elevation-picker', false);
-  var pill = canvasEl.querySelector('#td-elevation-pill');
+  var pill = _tdElevationTrigger(canvasEl);
   if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'false');
 };;
 
@@ -178,7 +191,7 @@ globalThis.tdOpenElevationPopover = function tdOpenElevationPopover(canvasEl) {
   tdMountInlineElevationPicker(canvasEl);
   tdSeedInlineElevationPicker(canvasEl);
   tdSetInlineHostVisible(canvasEl, '#td-inline-elevation-picker', true);
-  var pill = canvasEl.querySelector('#td-elevation-pill');
+  var pill = _tdElevationTrigger(canvasEl);
   if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'true');
   // Focus while the popover is still inside the canvas, THEN portal it to
   // <body> — a post-portal canvas lookup for focus would miss it.
@@ -203,7 +216,7 @@ globalThis.tdOpenDetailPopover = function tdOpenDetailPopover(canvasEl) {
   tdMountInlineDetailPicker(canvasEl);
   tdSeedInlineDetailPicker(canvasEl);
   tdSetInlineHostVisible(canvasEl, '#td-inline-distance-picker', true);
-  var pill = canvasEl.querySelector('#td-distance-pill');
+  var pill = _tdDetailTrigger(canvasEl);
   if (pill && pill.setAttribute) pill.setAttribute('aria-expanded', 'true');
   // Focus while the popover is still inside the canvas, THEN portal it to
   // <body> — a post-portal canvas lookup for focus would miss it.
