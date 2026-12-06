@@ -1,0 +1,188 @@
+/*
+ * theme.css — AUTO-GENERATED. DO NOT EDIT.
+ * Source of truth: src/utils/Theme.mjs
+ * Generator: scripts/build-theme-css.mjs
+ * Generated: 2026-12-06T08:12:49.547Z
+ *
+ * To change a token: edit src/utils/Theme.mjs, then run
+ *   npm run build:theme
+ * (or `npm run prebuild` which invokes the same script).
+ */
+
+:root {
+
+  /* PALETTE — base color map (brand + ingredient colors) */
+  --palette-white: #ffffff;
+  --palette-off-white: #f0f4f8;
+  --palette-gray-light: #cbd5e0;
+  --palette-gray-soft: #bdc3c7;
+  --palette-gray-dim: #777;
+  --palette-black-deep: #050505;
+  --palette-black-night: #0b1021;
+  --palette-black-glass: rgba(0,0,0,0.25);
+  --palette-gold: #f1c40f;
+  --palette-orange: #e67e22;
+  --palette-red: #e74c3c;
+  --palette-pink: #ff7675;
+  --palette-teal: #1abc9c;
+  --palette-blue-light: #5dade2;
+  --palette-blue-main: #3498db;
+  --palette-blue-sky: #4faafb;
+  --palette-blue-deep: #1c4595;
+  --palette-violet: #8b5cf6;
+  --palette-purple-soft: #a29bfe;
+  --palette-purple-main: #9b59b6;
+  --palette-green: #2ecc71;
+  --palette-navy: #34495e;
+  --palette-sunset: #ff4500;
+  --palette-sunrise: #ffd700;
+
+  /* SEMANTIC — functional color mapping (text/borders/status/nav) */
+  --semantic-text-main: #ffffff;
+  --semantic-text-dim: rgba(255,255,255,0.4);
+  --semantic-text-mute: #777;
+  --semantic-text-soft: #bdc3c7;
+  --semantic-border-light: rgba(255,255,255,0.05);
+  --semantic-bg-glass: rgba(0,0,0,0.25);
+  --semantic-success: #2ecc71;
+  --semantic-caution: #f1c40f;
+  --semantic-warning: #e67e22;
+  --semantic-critical: #ff7675;
+  --semantic-stable: #2ecc71;
+  --semantic-info: #3498db;
+  --semantic-celestial: #a29bfe;
+  --semantic-highlight: #f1c40f;
+  --semantic-adventure-ready: #2ecc71;
+
+  /* ALPHA — composable translucency tiers (text-muted, border-soft, brand-glow, …) */
+  --alpha-border-soft: 0.06;
+  --alpha-border-medium: 0.1;
+  --alpha-text-muted: 0.5;
+  --alpha-text-soft: 0.6;
+  --alpha-brand-hover-bg: 0.1;
+  --alpha-brand-hover-border: 0.3;
+  --alpha-brand-text-glow: 0.3;
+
+  /* GEAR_CATEGORIES — equipment-specific colors (color + alpha per category) */
+  --gear-strategy-color: #f1c40f;
+  --gear-strategy-alpha: 0.05;
+  --gear-strategy-label: "💡 Planning";
+  --gear-logistics-color: #e67e22;
+  --gear-logistics-alpha: 0.05;
+  --gear-logistics-label: "⚙️ Details";
+  --gear-environment-color: #1abc9c;
+  --gear-environment-alpha: 0.1;
+  --gear-environment-label: "🌍 Environment";
+  --gear-thermal-color: #5dade2;
+  --gear-thermal-alpha: 0.05;
+  --gear-thermal-label: "🌡️ Comfort";
+  --gear-navigation-color: #a29bfe;
+  --gear-navigation-alpha: 0.05;
+  --gear-navigation-label: "🧭 Navigation";
+  --gear-safety-color: #e74c3c;
+  --gear-safety-alpha: 0.05;
+  --gear-safety-label: "🩹 Care";
+  --gear-medical-color: #ff7675;
+  --gear-medical-alpha: 0.05;
+  --gear-medical-label: "⚕️ Health";
+  --gear-intel-color: #34495e;
+  --gear-intel-alpha: 0.05;
+  --gear-intel-label: "🧠 Insights";
+  --gear-nutrition-color: #2ecc71;
+  --gear-nutrition-alpha: 0.05;
+  --gear-nutrition-label: "🍎 Nutrition";
+  --gear-sleep-color: #8b5cf6;
+  --gear-sleep-alpha: 0.05;
+  --gear-sleep-label: "🛌 Sleep";
+  --gear-base-color: #3498db;
+  --gear-base-alpha: 0.05;
+  --gear-base-label: "⚙️ Essentials";
+  --gear-other-color: #9b59b6;
+  --gear-other-alpha: 0.05;
+  --gear-other-label: "📦 Other";
+
+  /* ATMOSPHERE — time-of-day + sky tokens */
+  --atmosphere-night: #0b1021;
+  --atmosphere-sunrise: #ffd700;
+  --atmosphere-day: #4faafb;
+  --atmosphere-sunset: #ff4500;
+
+  /* VISUALIZATION — SVG graph tokens (temp/rain/wind levels) */
+  --viz-temp-hot: #ff7675;
+  --viz-temp-mild: #f1c40f;
+  --viz-temp-cold: #3498db;
+  --viz-rain-low: #3498db;
+  --viz-rain-mod: #2ecc71;
+  --viz-rain-high: #f1c40f;
+  --viz-wind-high: #e74c3c;
+  --viz-wind-mod: #f1c40f;
+  --viz-wind-low: #3498db;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+
+    /* PALETTE — dark UA preference */
+    --palette-white: #ffffff;
+    --palette-off-white: #f0f4f8;
+    --palette-gray-light: #cbd5e0;
+    --palette-gray-soft: #bdc3c7;
+    --palette-gray-dim: #777;
+    --palette-black-deep: #050505;
+    --palette-black-night: #0b1021;
+    --palette-black-glass: rgba(0,0,0,0.25);
+    --palette-gold: #f1c40f;
+    --palette-orange: #e67e22;
+    --palette-red: #e74c3c;
+    --palette-pink: #ff7675;
+    --palette-teal: #1abc9c;
+    --palette-blue-light: #5dade2;
+    --palette-blue-main: #3498db;
+    --palette-blue-sky: #4faafb;
+    --palette-blue-deep: #1c4595;
+    --palette-violet: #8b5cf6;
+    --palette-purple-soft: #a29bfe;
+    --palette-purple-main: #9b59b6;
+    --palette-green: #2ecc71;
+    --palette-navy: #34495e;
+    --palette-sunset: #ff4500;
+    --palette-sunrise: #ffd700;
+
+    /* SEMANTIC — dark UA preference */
+    --semantic-text-main: #ffffff;
+    --semantic-text-dim: rgba(255,255,255,0.4);
+    --semantic-text-mute: #777;
+    --semantic-text-soft: #bdc3c7;
+    --semantic-border-light: rgba(255,255,255,0.05);
+    --semantic-bg-glass: rgba(0,0,0,0.25);
+    --semantic-success: #2ecc71;
+    --semantic-caution: #f1c40f;
+    --semantic-warning: #e67e22;
+    --semantic-critical: #ff7675;
+    --semantic-stable: #2ecc71;
+    --semantic-info: #3498db;
+    --semantic-celestial: #a29bfe;
+    --semantic-highlight: #f1c40f;
+    --semantic-adventure-ready: #2ecc71;
+
+    /* ALPHA — dark UA preference */
+    --alpha-border-soft: 0.06;
+    --alpha-border-medium: 0.1;
+    --alpha-text-muted: 0.5;
+    --alpha-text-soft: 0.6;
+    --alpha-brand-hover-bg: 0.1;
+    --alpha-brand-hover-border: 0.3;
+    --alpha-brand-text-glow: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -3,15 +3,14 @@
  * ================================================
  *
  * Reads the canonical semantic tokens from `src/utils/Theme.mjs`
- * and emits them as CSS custom properties at `proposal/styles/theme.css`.
+ * and emits them as CSS custom properties at `src/styles/theme.css`.
  *
  * Why emit CSS variables from a JS object?
  * ----------------------------------------
- * The mockups (proposal/*_mockup.html) and the production stylesheets
- * (Styles*.html) both hard-code rgba()/hex values. When we want to
- * dark-mode, change brand colors, or run visual regression tests
- * against a single source-of-truth, the hard-codes have to be
- * replaced with `var(--semantic-text-main)` etc. — and those `var()`
+ * The production stylesheets (Styles*.html) hard-code many rgba()/hex
+ * values. When we want to dark-mode, change brand colors, or run visual
+ * regression tests against a single source-of-truth, the hard-codes have
+ * to be replaced with `var(--semantic-text-main)` etc. — and those `var()`
  * references need a file that declares the variables.
  *
  * Right now `src/utils/Theme.mjs` is consumed by JS at runtime (the
@@ -21,7 +20,7 @@
  * a flat `:root { … }` block with `--palette-*` / `--semantic-*` /
  * `--gear-*-color` / `--gear-*-alpha` / `--atmosphere-*` /
  * `--viz-*-*` custom properties, and writes the result to
- * `proposal/styles/theme.css`.
+ * `src/styles/theme.css`.
  *
  * The build pipeline then copies this file to `public/styles/theme.css`
  * (vite.config.mjs#staticFilesPlugin) and injects a
@@ -30,20 +29,13 @@
  * stylesheets can do `color: var(--semantic-text-main)` and the
  * resolution chain is: theme.css → :root → Styles.html selectors.
  *
- * Why proposal/styles/ and not src/styles/ or public/styles/?
- * -----------------------------------------------------------
+ * Why src/styles/theme.css?
+ * -------------------------
  * Per AGENTS.md: `public/` is a build-output directory — never edit
- * manually. `src/` holds domain logic but not generated artifacts
- * (Theme.mjs is the source-of-truth, theme.css is a *derived* artifact
- * that anyone can regenerate). The `proposal/` directory is the
- * "design workspace" — it hosts the mockups + design language. Putting
- * `proposal/styles/theme.css` there makes it discoverable alongside
- * the mockups that consume those tokens, while keeping it clearly
- * marked as auto-generated (see the file header comment).
- *
- * If/when a future PR moves the design tokens into a more permanent
- * home (e.g. as a build artifact in `public/styles/`), this script
- * only needs the OUTPUT_PATH to change.
+ * manually. `src/utils/Theme.mjs` is the source-of-truth; this file is a
+ * derived, regenerable artifact (see the file header comment). It lives in
+ * `src/styles/` alongside other style sources, and the build copies it to
+ * `public/styles/theme.css`.
  *
  * Token-naming convention
  * -----------------------
@@ -82,7 +74,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const THEME_PATH = path.resolve(__dirname, '../src/utils/Theme.mjs');
-const OUTPUT_PATH = path.resolve(__dirname, '../proposal/styles/theme.css');
+const OUTPUT_PATH = path.resolve(__dirname, '../src/styles/theme.css');
 
 // ──────────────────────────────────────────────────────────────────
 // Helpers

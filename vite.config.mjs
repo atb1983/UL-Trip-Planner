@@ -114,7 +114,7 @@ const HTML_BUNDLES = [
 // `<link rel="stylesheet" href="styles/theme.css">` tag injected
 // into <head> immediately before resolution completes, so the
 // generated `public/styles/theme.css` (mirrored by
-// `ul-static-files.closeBundle` from `proposal/styles/theme.css`)
+// `ul-static-files.closeBundle` from `src/styles/theme.css`)
 // loads BEFORE `Styles.html` and any component-level <style>
 // blocks. This is the single load-bearing dependency for the
 // `--palette-*` / `--semantic-*` / `--gear-*-color` /
@@ -590,36 +590,23 @@ const staticFilesPlugin = {
         if (fs.existsSync(src)) atomicCopyFile(src, path.join(brandPublicDir, name));
       });
     }
-    // P0.1 PR-N: proposal/styles/theme.css → public/styles/theme.css.
-    // Lives in `proposal/` (the design-workspace directory, per
-    // AGENTS.md's documentation taxonomy) rather than at the root
-    // because it's an *emitted artifact* derived from
-    // src/utils/Theme.mjs, not a hand-edited source. `scripts/build-theme-css.mjs`
-    // regenerates the source during prebuild; this mirror step ships
-    // it to `public/` so the HTML entries (which get the <link> tag
-    // injected by `ul-html-emit.buildStart`) actually have a real
-    // stylesheet to fetch at runtime. The mkdir -p is defensive — a
-    // brand-new clone without `public/styles/` would otherwise throw
-    // ENOENT on the copyFileSync.
-    const themeSrc = path.join(projectRoot, 'proposal', 'styles', 'theme.css');
+    // P0.1 PR-N: src/styles/theme.css → public/styles/theme.css.
+    // Generated artifact derived from src/utils/Theme.mjs (not hand-edited).
+    // `scripts/build-theme-css.mjs` regenerates it during prebuild; this
+    // mirror step ships it to `public/` so the HTML entries (which get the
+    // <link> tag injected by `ul-html-emit.buildStart`) actually have a real
+    // stylesheet to fetch at runtime.
+    const themeSrc = path.join(projectRoot, 'src', 'styles', 'theme.css');
     if (fs.existsSync(themeSrc)) {
       const themeDest = path.join(PUBLIC_DIR, 'styles', 'theme.css');
       atomicCopyFile(themeSrc, themeDest);
     } else {
-      // P0.1 PR-N code review: warn loudly if source is missing.
-      // Without this, `vite build` alone (skipping `npm run prebuild`)
-      // silently produced HTMLs that reference a 404'd stylesheet.
-      // The proper path is `npm run prebuild` (which runs
-      // `build:theme` first), but we surface a console warning so
-      // anyone running vite build directly sees the regression.
-      // Note: this is intentionally a `console.warn` (not a throw)
-      // because some tooling (CI lint jobs, smoke tests) invokes
-      // `vite build` against a pre-staged `public/` and expects the
-      // pipeline to succeed without source theme.css. Follow-up
-      // tickets can revisit if that use case turns out to be
-      // hypothetical.
+      // Warn loudly if source is missing. Without this, `vite build` alone
+      // (skipping `npm run prebuild`) silently produced HTMLs that reference a
+      // 404'd stylesheet. The proper path is `npm run prebuild` (which runs
+      // `build:theme` first).
       console.warn(
-        '[ul-static-files] proposal/styles/theme.css not found — HTML entries will reference a 404 stylesheet. ' +
+        '[ul-static-files] src/styles/theme.css not found — HTML entries will reference a 404 stylesheet. ' +
         'Run `npm run build:theme` (or `npm run prebuild`) to regenerate.'
       );
     }

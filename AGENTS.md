@@ -35,7 +35,7 @@
 | `fixtures/` | Config/data source files and schemas |
 | `scripts/` | Build, migration, audit, validation, maintenance tooling |
 | `docs/` | Engineering docs, remediation plans, runbooks, decomposition plans |
-| `proposal/` | UX mockups, audits, design proposals, implementation checklists |
+
 | `desktop/` | Electron shell. **Own `package.json`** — excluded from root eslint + web gates |
 | `mobile/` | Capacitor shell. **Own dependency tree** — excluded from root gates |
 | `public/` | **Generated build output; never edit manually** |
@@ -78,7 +78,7 @@ Source HTML uses GAS-style build-time directives (`<?!= include('...'); ?>`) —
 
 ## 2. Change-safety workflow
 
-**Before editing:** read this file + closest source/tests; check `git status --short --branch`; identify pre-existing modifications; find all references before changing exported symbol, route, storage key, RPC method, panel contract, or global; check relevant proposal/audit for known contracts; decide smallest safe change and validation command.
+**Before editing:** read this file + closest source/tests; check `git status --short --branch`; identify pre-existing modifications; find all references before changing exported symbol, route, storage key, RPC method, panel contract, or global; check relevant audit/docs for known contracts; decide smallest safe change and validation command.
 
 **While editing:** use existing helpers/components/stores/repositories/presenters/design tokens; keep route handlers thin + UI modules bounded; preserve public behavior unless request changes it; update tests with behavior changes; add migration logic for persisted-state changes — **never silently rename a user data key**; keep comments on current contracts (no historical phase diaries); document exceptions at call site + in relevant audit/roadmap.
 
@@ -247,7 +247,7 @@ to add a test, not a type system. `npm run lint` is the only static gate.
 lifecycle hooks around it:
 | Stage | Command | Produces |
 |---|---|---|
-| `prebuild` | `gen:version` → `build:theme` → `build:plugins` → `assets:all` | version stamp, `proposal/styles/theme.css`, generated plugin catalogue, static assets |
+| `prebuild` | `gen:version` → `build:theme` → `build:plugins` → `assets:all` | version stamp, `src/styles/theme.css`, generated plugin catalogue, static assets |
 | `build` | `vite build` | everything in `public/` (HTML pages, `public/js/**`, `public/sw.js`) |
 | `postbuild` | `assets:update-static` → `prune:served` → `stamp:public-freshness` | favicon/asset refresh, sourceless-file prune, `scripts/public-freshness-manifest.json` build record |
 
@@ -260,7 +260,7 @@ editing a file that either owns, run its sync; a stale mirror fails
 **What is tracked vs ignored.** `public/*` is **gitignored** — it is build
 output, never committed, never reviewed in a diff. What IS tracked despite
 being generated: `scripts/public-freshness-manifest.json` (the build record
-that `check:public-freshness` compares against), `proposal/styles/theme.css`,
+that `check:public-freshness` compares against), `src/styles/theme.css`,
 and `src/styles/Styles.html`. If a build changed one of those, the diff is
 real and belongs in the commit; if it changed `public/`, that is not a diff.
 
@@ -308,7 +308,7 @@ Do not declare done with newly introduced failing test. If branch starts with pr
 ## 7. Documentation, ADRs, and PR discipline
 
 ### 7.1 When to update docs
-Update when a change introduces/changes: security boundary; persistence key or migration; public route/RPC method; panel/widget contract; build/source-of-truth rule; new global bridge; production operational requirement; user-facing architectural pattern. Use `docs/architecture-security-legacy-audit-2026-08.md` for sequencing, `docs/god-file-decomposition-plan.md` for extraction, `proposal/` for mockups, new `docs/runbooks/*.md` for ops, short ADR for decisions with meaningful future cost.
+Update when a change introduces/changes: security boundary; persistence key or migration; public route/RPC method; panel/widget contract; build/source-of-truth rule; new global bridge; production operational requirement; user-facing architectural pattern. Use `docs/architecture-security-legacy-audit-2026-08.md` for sequencing, `docs/god-file-decomposition-plan.md` for extraction, `docs/` for design/audit notes, new `docs/runbooks/*.md` for ops, short ADR for decisions with meaningful future cost.
 
 ### 7.2 PR shape
 State: problem + user/operational impact; scope + non-goals; files changed; data/security implications; migration/backward-compat; tests/audits run; known failures/warnings; rollback plan; intentional follow-ups. Security PRs: threat impact + regression tests. Persistence migrations: old/new examples + rollback/recovery.
@@ -406,7 +406,7 @@ say what changed and why.
 peer's modified or untracked files out of your commit, and never include
 `TODO`-style scratch edits you did not make. `public/` is gitignored build
 output and is never staged; if the build changed
-`scripts/public-freshness-manifest.json`, `proposal/styles/theme.css` or
+`scripts/public-freshness-manifest.json`, `src/styles/theme.css` or
 `src/styles/Styles.html`, that diff is real and belongs in the commit.
 - **Do not commit** a change whose owning test or gate you broke, a change you
 have not built, or anything at all when the user has said not to.
