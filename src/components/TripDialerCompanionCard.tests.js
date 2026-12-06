@@ -114,13 +114,10 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
   assert.match(hosted, /class="br-ot-prog"/, 'one progress statement');
   assert.doesNotMatch(hosted, /atf-status-strip/, 'no host band inside or beside the card');
   assert.match(hosted, /data-br-checkin="1"/, 'the next stop can be checked in from here');
-  // The action's tick is the shell's STROKE glyph, not an emoji (user request
-  // 2026-12-04), so it inherits the pill's white copy and stays crisp at 11px.
-  // It sits AFTER the label, and the button names the stop it logs.
-  assert.match(hosted, /class="br-ot-checkin" data-br-checkin="1" aria-label="Check in \u00b7 [^"]*">Check in<span class="br-ot-checkin-ico" aria-hidden="true"><svg class="ul-ico-svg"/,
-    'the check-in action carries a stroke svg tick after its label');
-  assert.doesNotMatch(hosted, /data-br-checkin="1"><span aria-hidden="true">\u2705/,
-    'and no emoji stands in for it');
+  assert.match(hosted, /class="br-ot-checkin" data-br-checkin="1" aria-label="Check in \u00b7 [^"]*">Check in<\/button>/,
+    'the check-in action is label-only');
+  assert.doesNotMatch(hosted, /br-ot-checkin-ico/,
+    'no check-in icon is rendered');
   // The row is the route pane's stop row (user request 2026-12-04): name, then a
   // foot that states the walk and carries the action.
   assert.match(hosted, /<b class="br-ot-nextname" id="atf-status-next-name">Meadow<\/b>/,
