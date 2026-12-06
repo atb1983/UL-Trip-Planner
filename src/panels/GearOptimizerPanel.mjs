@@ -6419,7 +6419,7 @@
           '<button type="button" class="gop-mcp-close" id="btn-close-compare" aria-label="' + _t('panel.gearOptimizer.close', 'Close') + '">✕</button>' +
         '</div>' +
         '<div class="gop-score-modal-body">' +
-          '<div class="gop-score-summary">' + _esc(_t('panel.gearOptimizer.compareSummary', 'Skin-out: {ultra} (Ultralight) vs {rec} (Recommended) at {band}, {act}.')
+          '<div class="gop-score-summary">' + _esc(_t('panel.gearOptimizer.compareSummary', 'Skin-out: {rec} (Recommended) vs {ultra} (Ultralight) at {band}, {act}.')
             .replace('{ultra}', _formatSimWeight(ultra.totalWt))
             .replace('{rec}', _formatSimWeight(recommended.totalWt))
             .replace('{band}', model.bandLabel)
