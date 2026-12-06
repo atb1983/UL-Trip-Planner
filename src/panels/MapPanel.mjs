@@ -3347,7 +3347,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _toast(_t('panel.map.poiSaveUnavailable', 'Points of interest need a signed-in account to be saved'), 'warn');
       return;
     }
-    var map = (_mpMap && typeof _mpMap.getMap === 'function') ? _mpMap.getMap() : ((_mpMap && _mpMap.map) ? _mpMap.map : null);
+    var map = (typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance) ? window.mapLeaflet.mapInstance : null;
     if (!map || typeof map.getBounds !== 'function') { _toast('Map is not ready', 'warn'); return; }
     var b = map.getBounds();
     if (!b || typeof b.getSouth !== 'function') { _toast('Map bounds unavailable', 'warn'); return; }
