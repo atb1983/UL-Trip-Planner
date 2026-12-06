@@ -86,6 +86,18 @@
       regex: /\bpad\b|\bmat\b|mattress|neoair|xlite|xtherm|tensor|zlite|switchback|flexmat|air pad|foam pad|sleeping pad/i
     },
     {
+      // A PHONE HOLDER IS NOT A TENT STAKE. The Stakes rule used to carry a bare
+      // `\bclips?\b`, so "Bike Mobile Holder Clip" imported as Shelter › Stakes
+      // (user report 2026-12-06: "this is a ´others´ category not a shelter->
+      // stakes"). A mount/clip that carries a phone, camera or light on a bike,
+      // handlebar or helmet is an accessory for that device — the Electronics
+      // bucket already holds exactly those. Ordered BEFORE Shelter, so the row
+      // never reaches a rule that only saw the word "clip".
+      category: 'Other 📦', subCategory: 'Electronics', weightType: 0,
+      tags: ['electronics'],
+      regex: /\b(?:phone|mobile|smartphone|cell ?phone|camera|gopro|action cam(?:era)?|light)\s+(?:mount|holder|clip|bracket|cradle|clamp)\b|\b(?:bike|bicycle|handlebar|helmet|stem)\s+(?:phone\s+)?(?:mount|holder|clip|bracket|cradle)\b/i
+    },
+    {
       category: 'Shelter ⛺', subCategory: 'Groundsheet', weightType: 0,
       tags: ['sleep', 'shelter'],
       regex: /footprint|groundsheet|ground sheet|polycro|tyvek/i
@@ -1143,11 +1155,17 @@
         var wide = null;
         try { wide = detect(String(item.name) + ' ' + notes); } catch (_) { wide = null; }
         proved = !!(wide && wide.category && sameCat(wide.category, stored));
-        for (var w = 0; !proved && w < LEGACY_LEAK_WORDS.length; w++) {
-          var leak = LEGACY_LEAK_WORDS[w];
-          if (sameCat(leak.category, stored) && leak.regex.test(notes)) proved = true;
-        }
-      } else if (/^\s*Backpack\b/i.test(stored)) {
+      }
+      // A word the OLD rules fired on is proof wherever it appears — the row's
+      // notes OR its own name. "Bike Mobile Holder Clip" has the `clip` that
+      // used to mean "tent stake" in its NAME and no notes at all, and a row
+      // with no notes could not be proved by anything but the pack rule before.
+      var haystack = (String(item.name) + ' ' + notes).trim();
+      for (var w = 0; !proved && w < LEGACY_LEAK_WORDS.length; w++) {
+        var leak = LEGACY_LEAK_WORDS[w];
+        if (sameCat(leak.category, stored) && leak.regex.test(haystack)) proved = true;
+      }
+      if (!proved && !notes && /^\s*Backpack\b/i.test(stored)) {
         // Nothing but a pack is carried IN a pack, so a non-pack name is proof
         // enough there — and only under the PACK sub (a liner or a cover is
         // gear IN the pack and is left exactly as it is).
