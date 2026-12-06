@@ -61,7 +61,7 @@ const body = source
   .replace(/^\s*export\s+/gm, '');
 
 function build({ planResult = null, bodyHtml = '<div class="htfp-resupply">plan</div>', show = true } = {}) {
-  const calls = { planArgs: [], blockArgs: [], dialog: null, routeRows: 0, panelMounts: [] };
+  const calls = { planArgs: [], blockArgs: [], dialog: null, routeRows: 0, panelMounts: [], ledgerArgs: [], overlay: null };
   const sandbox = {
     console,
     window: {},
@@ -72,10 +72,25 @@ function build({ planResult = null, bodyHtml = '<div class="htfp-resupply">plan<
     resupplyPlanHtml: function (result, t, esc, opts) {
       calls.blockArgs.push({ result: result, opts: opts, tType: typeof t, escType: typeof esc });
       return bodyHtml;
-    }
+    },
+    // The dialog's leg rows open the shared on-trail ledger; this records the
+    // call the wiring makes, with the leg it stated.
+    openOnTrailDialog: function (opts) { calls.ledgerArgs.push(opts); return { close() {} }; }
   };
   sandbox.window.globalShowConfirmDialogV2 = show
-    ? function (opts) { calls.dialog = opts; return { close() {}, confirm() {} }; }
+    ? function (opts) {
+      calls.dialog = opts;
+      // A minimal overlay so `onOpen` can be exercised: it records the
+      // delegated listeners and lets the test fire the press the way a tap does.
+      const listeners = {};
+      const overlay = {
+        addEventListener: function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); },
+        __fire: function (type, ev) { (listeners[type] || []).forEach(function (fn) { fn(ev); }); }
+      };
+      calls.overlay = overlay;
+      if (typeof opts.onOpen === 'function') opts.onOpen(overlay);
+      return { close() {}, confirm() {} };
+    }
     : undefined;
   sandbox.window.globalOpenWidgetFullPanel = function (name) { calls.routeRows++; calls.routePanel = name; return true; };
   sandbox.window.globalRightInspector = { mountPanel: function (id) { calls.panelMounts.push(id); } };
@@ -94,6 +109,8 @@ async function runTests() {
     const args = calls.blockArgs[calls.blockArgs.length - 1];
     tt.assert(args && args.opts && args.opts.hideConfig === true,
       'the block is asked with hideConfig:true (the panel\'s settings CTA would be dead in a modal)');
+    tt.assert(args && args.opts && args.opts.legAction === true,
+      'and with legAction:true \u2014 this dialog is the host that wires the leg rows');
     tt.assert(args && args.tType === 'function' && args.escType === 'function',
       'the block is given the dialog\'s own translator and escaper');
   });
@@ -141,6 +158,44 @@ async function runTests() {
     calls.dialog.onConfirm();
     tt.assert(calls.routeRows === 1 && calls.routePanel === 'TripRoute',
       'confirm opens the route card through the canonical opener (got ' + calls.routePanel + ')');
+  });
+
+  // ── A leg row opens the ledger on that leg (build step 1) ─────────────
+  await t.group('a leg row opens the on-trail ledger on that leg', (tt) => {
+    const bodyHtml = '<div class="htfp-resupply-lines">'
+      + '<div class="htfp-resupply-line">You\u2019ll need to gather 2.2 L of water</div>'
+      + '<button type="button" class="htfp-resupply-line htfp-resupply-leg"'
+      + ' data-htfp-resupply-leg="2" data-resupply-leg="2" data-resupply-days="3"'
+      + ' data-resupply-water="2.2" data-resupply-food="0.4" data-resupply-stop="Refugio">'
+      + 'Leg 2 (3d) \u2014 gather 2.2L water \u00b7 0.40kg food before Refugio</button></div>';
+    const { api, calls } = build({
+      planResult: { resupply: { totalResupplyPoints: 2 } },
+      bodyHtml: bodyHtml
+    });
+    api.openResupplyDialog();
+    tt.assert(calls.overlay && typeof calls.overlay.addEventListener === 'function',
+      'the dialog delegates the press from its own overlay');
+
+    const attrs = { 'data-resupply-leg': '2', 'data-resupply-days': '3', 'data-resupply-water': '2.2', 'data-resupply-food': '0.4', 'data-resupply-stop': 'Refugio' };
+    const btn = { getAttribute: (k) => (k in attrs ? attrs[k] : null) };
+    calls.overlay.__fire('click', {
+      target: { closest: (sel) => (sel === '[data-htfp-resupply-leg]' ? btn : null) },
+      preventDefault() {}, stopPropagation() {}
+    });
+    tt.assert(calls.ledgerArgs.length === 1, 'one press opens one ledger');
+    const opts = calls.ledgerArgs[0] || {};
+    tt.assert(opts.group === 'supply', 'focused on the day\'s water supply (the block the shortfall is about)');
+    tt.assert(opts.leg && opts.leg.leg === 2 && opts.leg.days === 3
+      && opts.leg.waterShortfallL === 2.2 && opts.leg.foodShortfallKg === 0.4
+      && opts.leg.stop === 'Refugio',
+      'with that leg\'s own figures \u2014 never a re-derived trip total');
+
+    // A press somewhere else in the body is not a leg press.
+    const before = calls.ledgerArgs.length;
+    calls.overlay.__fire('click', {
+      target: { closest: () => null }, preventDefault() {}, stopPropagation() {}
+    });
+    tt.assert(calls.ledgerArgs.length === before, 'a press that is not on a leg row opens nothing');
   });
 
   await t.group('the host may take the action over (the AT\'s own route tab)', (tt) => {

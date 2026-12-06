@@ -1179,6 +1179,42 @@
   }
 
   /**
+   * THE LEG A CALLER OPENED THIS LEDGER FOR.
+   *
+   * The water card's resupply row states a leg's shortfall and, pressed, opens
+   * this ledger on that leg (user request 2026-12-06, build step 1). The ledger
+   * logs the DAY, not the leg, so the leg is stated as the reason the walker is
+   * here — the same figures the row carried, escaped as one plain sentence —
+   * above the water supply, which is the block the press focuses.
+   *
+   * No shortfall → no banner: a leg note with nothing in it would be a warning
+   * about nothing.
+   */
+  function onTrailLegNoteHtml(leg) {
+    if (!leg || typeof leg !== 'object') return '';
+    var water = Math.max(0, Number(leg.waterShortfallL) || 0);
+    var food = Math.max(0, Number(leg.foodShortfallKg) || 0);
+    if (!(water > 0) && !(food > 0)) return '';
+    var items = [];
+    if (water > 0) items.push(_t('widget.hydration.resupplyLegWater', '{n}L water').replace('{n}', water.toFixed(1)));
+    if (food > 0) items.push(_t('widget.hydration.resupplyLegFood', '{n}kg food').replace('{n}', food.toFixed(2)));
+    var n = Number(leg.leg) || 0;
+    var days = Number(leg.days) || 0;
+    var stop = String(leg.stop || '').trim();
+    var txt = stop
+      ? _t('widget.hydration.onTrailLegNote', 'Leg {n} · {days} d to {stop} — gather {items} before you get there')
+        .replace('{n}', String(n)).replace('{days}', String(days))
+        .replace('{stop}', stop).replace('{items}', items.join(' · '))
+      : _t('widget.hydration.onTrailLegNoteNoStop', 'Leg {n} · {days} d — gather {items} before you get there')
+        .replace('{n}', String(n)).replace('{days}', String(days))
+        .replace('{items}', items.join(' · '));
+    return '<div class="htot-legnote" data-htot-legnote="1" role="note">'
+      + '<span aria-hidden="true">\u26A0\uFE0F</span>'
+      + '<span>' + _esc(txt) + '</span>'
+      + '</div>';
+  }
+
+  /**
    * The dialog's body — ONE card per thing you can log, ONE tap each.
    *
    * It used to state the same facts three or four times: a pair of plan bars
@@ -1240,6 +1276,10 @@
     h += '<div class="htot-head">'
       + '<span class="htot-day">' + _esc(dayLabel) + '</span>'
       + '</div>';
+
+    // WHY THIS LEDGER OPENED: a resupply row named a leg and its shortfall, and
+    // the same sentence is stated here (above the water card the press focuses).
+    h += onTrailLegNoteHtml(options.leg);
 
     // A multi-day trip switches the day it logs here (user request 2026-11-18):
     // one press per day, the chosen one stated, today marked as today.
@@ -1372,6 +1412,10 @@
       + '.htot-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--text-secondary,#94a3b8);font:800 11px/1.3 Inter,system-ui,sans-serif;letter-spacing:.3px;text-transform:uppercase}'
       // THE WATER CARD: one value, one bar, two presses.
       + '.htot-supply{display:grid;gap:9px;padding:12px;border-radius:14px;border:1px solid rgba(56,189,248,.32);background:linear-gradient(180deg,rgba(56,189,248,.14),rgba(56,189,248,.04))}'
+      // THE LEG THE CLOCK OPENED FOR: the same amber the resupply block wears,
+      // so the two surfaces state one shortfall in one colour.
+      + '.htot-legnote{display:flex;align-items:flex-start;gap:6px;padding:7px 9px;border-radius:9px;border:1px solid rgba(251,191,36,.22);background:rgba(251,191,36,.1);color:#fde68a;font:600 10.5px/1.4 Inter,system-ui,sans-serif}'
+      + '.htot-legnote span:last-child{min-width:0}'
       + '.htot-group.is-focus,.htot-supply.is-focus{box-shadow:inset 0 0 0 2px rgba(56,189,248,.6)}'
       + '.htot-supply-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}'
       + '.htot-supply-head{display:flex;align-items:center;gap:6px;color:#7dd3fc;font:850 11.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase}'
@@ -2081,6 +2125,9 @@
       // ("water carry" for a drink, "supply" for a resupply). A group is the
       // honest answer there: there is no one row the door could claim.
       var focusGroup = String((opts && opts.group) || '').trim();
+      // …and the LEG a resupply row named: a statement of why this ledger
+      // opened, over the same figures the row carried (see onTrailLegNoteHtml).
+      var legFocus = (opts && opts.leg && typeof opts.leg === 'object') ? opts.leg : null;
       // …and an optional RECIPE: the compact card's meal recommendation shows
       // the same step-by-step the row's 👣 opens, without making the reader
       // find the row first (user request 2026-11-25).
@@ -2097,7 +2144,8 @@
           // millilitres and the units go into that day's journal bucket.
           parts: true,
           supply: _supplyFor(day),
-          openPart: openPart
+          openPart: openPart,
+          leg: legFocus
         }),
         closeOnly: true,
         confirmLabel: _t('widget.hydration.onTrailDone', 'Done'),
@@ -2124,7 +2172,8 @@
               dayLabel: day === todayISO() ? _t('widget.hydration.onTrailToday', 'Today') : _dayLabel(day),
               parts: true,
               supply: _supplyFor(day),
-              openPart: openPart
+              openPart: openPart,
+              leg: legFocus
             });
             if (tmp.firstChild && typeof holder.replaceChild === 'function') {
               holder.replaceChild(tmp.firstChild, body);
@@ -2474,7 +2523,7 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
 }
 
 export {
-  openOnTrailDialog, onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
+  openOnTrailDialog, onTrailBodyHtml, onTrailLegNoteHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailDayKeyFor,
   onTrailCategory, onTrailCss, todayISO, toggleOnTrailItem, toggleOnTrailWaterRow,
   logOnTrailPart, onTrailPartAmounts, onTrailCustomMl, sumRowLitres,

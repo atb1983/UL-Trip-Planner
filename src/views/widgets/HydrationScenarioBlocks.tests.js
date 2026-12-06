@@ -95,6 +95,31 @@ function result(over) {
     assert.ok(html.indexOf('<button type="button" class="htfp-resupply-cta"') !== -1,
       'it is a real button, so it is reachable from the keyboard');
   }
+  // ── 1a. A LEG ROW IS A PRESS when the host asks for one ─────────────────
+  {
+    const plain = mod.resupplyPlanHtml(result(), t, esc);
+    assert.ok(plain.indexOf('data-htfp-resupply-leg') === -1,
+      'without legAction the panel keeps plain sentences (no press its host cannot answer)');
+    const pressable = mod.resupplyPlanHtml(result(), t, esc, { legAction: true });
+    assert.ok(pressable.indexOf('<button type="button" class="htfp-resupply-line htfp-resupply-leg"') !== -1,
+      'legAction renders the leg line as a real button');
+    assert.ok(pressable.indexOf('data-htfp-resupply-leg="1"') !== -1
+      && pressable.indexOf('data-resupply-water="2.4"') !== -1
+      && pressable.indexOf('data-resupply-stop="Pine hut"') !== -1,
+      'the button carries the leg\u2019s own figures');
+    assert.ok(/aria-label="[^"]*leg 1[^"]*"/.test(pressable),
+      'with an accessible name that says what the press does');
+    assert.strictEqual((pressable.match(/<button[^>]*htfp-resupply-leg/g) || []).length, 1,
+      'only a tagged leg is a press \u2014 the totals have nowhere to go');
+    // The stop is user data: it rides the attribute and the face as TEXT.
+    const hostile = result();
+    hostile.resupply.legsNeedingResupply = [
+      { leg: 1, days: 1, waterShortfallL: 1, foodShortfallKg: 0, nextStopLabel: '<b>x</b>' },
+    ];
+    const out = mod.resupplyPlanHtml(hostile, t, esc, { legAction: true });
+    assert.ok(out.indexOf('<b>') === -1 && out.indexOf('data-resupply-stop="&lt;b&gt;x&lt;/b&gt;"') !== -1,
+      'the stop is escaped once, in the attribute and the sentence');
+  }
   {
     // A leg running to the trip's own end has no stop: the totals still state it
     // and the note explains how to give it one.

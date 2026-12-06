@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 import {
-  onTrailBodyHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
+  onTrailBodyHtml, onTrailLegNoteHtml, onTrailGuideHtml, onTrailNotStartedHtml, onTrailGroups, onTrailTotals, onTrailLitres,
   onTrailCategory, onTrailCss, todayISO, onTrailPartAmounts, sumRowLitres,
   onTrailUnits, onTrailUnitAmounts, onTrailRowUnits, sumRowUnits, onTrailTripTotals, onTrailTripHtml,
   toggleOnTrailUnitsRow, toggleOnTrailItem, onTrailGrams, onTrailGramAmounts, sumRowGrams, logOnTrailGrams, onTrailCustomGrams,
@@ -46,6 +46,32 @@ test('a water row takes any typed amount, not only its fractions', () => {
     'the open water row offers a millilitre field');
   assert.ok(/data-htot-ml-go="Water Carry 0\.4L"/.test(html), 'and the press that logs it');
   assert.ok(/type="number"/.test(html), 'the field is numeric — a phone opens its keypad');
+});
+
+// User request 2026-12-06 (build step 1): the water card's resupply row opens
+// this ledger "focused on that leg with its shortfall". The ledger logs the
+// DAY, so the leg is stated as the reason the reader is here — the same figures
+// the row carried, never a trip total re-derived at press time.
+test('a resupply row opens the ledger with its leg and that leg’s shortfall', () => {
+  const leg = { leg: 2, days: 3, stop: 'Refugio', waterShortfallL: 2.2, foodShortfallKg: 0.4 };
+  const html = onTrailBodyHtml(ITEMS, {}, { leg: leg });
+  assert.match(html, /data-htot-legnote="1"/, 'the leg is stated above the day’s rows');
+  assert.match(html, /Leg 2/, 'the leg number');
+  assert.match(html, /3 d to Refugio/, 'how long it runs and the stop it ends at');
+  assert.match(html, /2\.2L water/);
+  assert.match(html, /0\.40kg food/);
+
+  // A leg with nothing short states no banner — a warning about nothing is not
+  // a state this ledger has. A leg with no tagged stop still says its shortfall.
+  assert.doesNotMatch(onTrailBodyHtml(ITEMS, {}, { leg: { leg: 1, days: 1 } }), /data-htot-legnote/);
+  assert.doesNotMatch(onTrailBodyHtml(ITEMS, {}, {}), /data-htot-legnote/);
+  assert.match(onTrailBodyHtml(ITEMS, {}, { leg: { leg: 4, days: 0.5, waterShortfallL: 1 } }),
+    /Leg 4[\s\S]*gather/);
+
+  // The stop comes from the plan (user data): it is TEXT, escaped once.
+  const hostile = onTrailLegNoteHtml({ leg: 1, days: 1, stop: '<img src=x>', waterShortfallL: 1 });
+  assert.doesNotMatch(hostile, /<img/);
+  assert.match(hostile, /&lt;img/);
 });
 
 test('a row states its litres, never its share of a budget', () => {
