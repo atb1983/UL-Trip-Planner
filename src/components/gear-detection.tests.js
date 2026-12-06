@@ -18,10 +18,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-/** Load the service in a fresh vm sandbox, optionally with a fixture stub. */
-function loadService(gearEstimates) {
+/** Load the service in a fresh vm sandbox, optionally with a fixture stub and
+ *  extra window globals (e.g. a GearTaxonomy stand-in — the stored-row repair
+ *  asks the taxonomy's import-label mapper). */
+function loadService(gearEstimates, extraWindow) {
   const source = fs.readFileSync(path.join(__dirname, 'gear-detection.mjs'), 'utf8');
-  const window = { GEAR_WEIGHT_ESTIMATES: gearEstimates || null };
+  const window = Object.assign({ GEAR_WEIGHT_ESTIMATES: gearEstimates || null }, extraWindow || {});
   window.window = window;
   const sandbox = { window, console };
   vm.createContext(sandbox);
@@ -160,6 +162,71 @@ function run() {
       'a row with no notes and no pack claim is left exactly as it is');
     assert.equal(det.repairTextRefiledRows(items), false, 'a second pass is a no-op');
     assert.equal(det.repairTextRefiledRows(null), false, 'non-array input returns false');
+  }
+
+  // ── 1f. A short word may not fire from inside a longer one ──────────
+  // User report 2026-12-06: "this is a long sleeve t shirt, and it should be
+  // imported as such" — a Reebok ACTIVCHILL long-sleeve thumbhole tee imported
+  // as Essentials › First Aid. Two causes, both short-word leaks: the First Aid
+  // rule carried unanchored `tape` (every running-tee blurb says "tapered fit")
+  // and the garment rule had NO form of "long-sleeve", so nothing claimed the
+  // row before that leak did.
+  {
+    const tee = 'Grey Reebok ACTIVCHILL long-sleeve running thumbhole';
+    assert.equal(det.detect(tee).category, 'Clothing 🧥',
+      'a long-sleeve tee is a garment (got ' + det.detect(tee).category + ')');
+    assert.equal(det.detect(tee).subCategory, 'Active Layer', '...the worn top layer');
+    assert.equal(det.detect('Merino long sleeve').subCategory, 'Active Layer', 'any long-sleeve top');
+
+    // The leak itself, on the phrase every product description uses.
+    assert.equal(det.detect('Tapered fit running tee').category, 'Clothing 🧥',
+      '"tapered" is not a roll of tape');
+    assert.equal(det.detect('Tapered trousers').subCategory, 'Bottoms',
+      'and a pair of tapered trousers is a bottom (trousers was missing from the Bottoms rule)');
+    // A real roll of tape — including the one-word brand name — still files.
+    assert.equal(det.detect('Adhesive tape').subCategory, 'First Aid', 'a roll of tape is still First Aid');
+    assert.equal(det.detect('Leukotape').subCategory, 'First Aid', 'and so is Leukotape, which is one word');
+
+    // The same class, in the cookware rule: unanchored `pan` fired from inside
+    // "panorama" and filed a map as Cookware.
+    assert.equal(det.detect('Panorama map').category, 'Essentials 🧭', '"panorama" is not cookware');
+    assert.equal(det.detect('Frying pan').subCategory, 'Cookware', 'a frying pan still is');
+    // …and the garment rule's own short words are anchored too.
+    assert.ok(!det.detect('Laptop sleeve').category, '"laptop" is not a worn top');
+    assert.ok(!det.detect('Bracelet').category, '"bracelet" is not a bra');
+
+    // The stored row: its notes say "tapered", so the old rule filed it First
+    // Aid. The repair recognises the word the rule no longer fires on.
+    const stored = [{
+      name: tee, category: 'Essentials 🧭', subcategory: 'Essentials 🧭>First Aid',
+      weight: 173, notes: 'Tapered fit with thumbholes.',
+    }];
+    assert.equal(det.repairTextRefiledRows(stored), true, 'the stored tee is refiled');
+    assert.equal(stored[0].subcategory, 'Clothing 🧥>Active Layer',
+      'and lands in Clothing > Active Layer (got ' + stored[0].subcategory + ')');
+    assert.equal(stored[0].weight, 173, 'its own 173 g is untouched');
+
+    // NO NOTES, but the row still carries the file's label: `1-layer` maps to
+    // Clothing › Active Layer through the taxonomy's own import mapper, which is
+    // the same answer the NAME gives — so the row was labelled clothing and
+    // filed elsewhere. (The real taxonomy is not loaded here; this stands in for
+    // the mapper's contract.)
+    const withTax = loadService(null, {
+      GearTaxonomy: {
+        classifyImportCategory: (raw) => (/^\s*1-layer\s*$/i.test(String(raw))
+          ? { category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer' } : null),
+        normalizeCategory: (v) => v,
+        isCanonical: () => true,
+      },
+    });
+    const tagged = [{
+      name: tee, category: 'Essentials 🧭', subcategory: 'Essentials 🧭>First Aid',
+      weight: 173, tags: ['1-layer', 'running'],
+    }];
+    assert.equal(withTax.repairTextRefiledRows(tagged), true,
+      'a stored label that maps to the name\'s own category also proves the misfile');
+    assert.equal(tagged[0].subcategory, 'Clothing 🧥>Active Layer', '— refiled to where the label and the name agree');
+    assert.equal(withTax.repairTextRefiledRows(tagged), false, 'and a second pass is a no-op');
   }
 
   // ── 2. Brand detection ───────────────────────────────────────────────
