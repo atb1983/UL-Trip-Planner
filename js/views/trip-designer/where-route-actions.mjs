@@ -376,13 +376,12 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
     var moreBtn = (typeof canvasEl.querySelector === 'function')
       ? canvasEl.querySelector('#td-route-more-btn') : null;
     var slot = box || null;
-    // Calculate directions lives in the ⋯ menu (not a primary row action).
-    var candidates = [saveBtn, viewBtn];
+    // Calculate directions and Save live in the ⋯ menu (not primary row actions).
+    var candidates = [viewBtn];
     var primary = null;
     for (var pi = 0; pi < candidates.length; pi++) {
       var cand = candidates[pi];
       if (!cand || cand.hidden) continue;
-      if (cand === saveBtn && saveMode === 'saved') continue;
       primary = cand;
       break;
     }
