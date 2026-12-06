@@ -74,7 +74,7 @@ function request(port, options, body) {
     }),
     externalFetch: async (url, options) => {
       calls.push({ url, options });
-      if (routeFailure && url.includes('openrouteservice.org/v2/directions')) {
+      if (routeFailure && url.includes('/openrouteservice/v2/directions')) {
         throw Object.assign(new Error(routeFailure.message || 'route failed'), routeFailure);
       }
       if (url.includes('personalapitoken-service')) {
@@ -152,6 +152,14 @@ function request(port, options, body) {
     assert.equal(valid.body.route.type, 'FeatureCollection');
     assert.equal(calls.length, 2);
     assert.equal(calls[1].options.headers.Authorization, 'user-secret-route-key');
+    // The URL is the contract with the provider. HeiGIT serves every API under
+    // its own prefix, and the directions path WITHOUT /openrouteservice is an
+    // nginx HTML 404 — which the failure mapping used to report as "these
+    // points are unroutable" while the trip was perfectly fine (2026-12-06).
+    // Pinning the exact endpoint is what makes a base-URL edit fail here
+    // instead of in the user's route calculation.
+    assert.equal(calls[0].url, 'https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson');
+    assert.equal(calls[1].url, 'https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson');
     assert.ok(!JSON.stringify(valid.body).includes('user-secret-route-key'));
     assert.ok(!JSON.stringify(verification.body).includes('user-secret-route-key'));
 
@@ -172,6 +180,13 @@ function request(port, options, body) {
     assert.match(unroutable.body.error, /could not route between these points/);
     assert.ok(!JSON.stringify(unroutable.body).includes('user-secret-route-key'),
       'and nothing about the key travels with it');
+
+    // A bare 404 (no provider code) is a wrong/retired endpoint, not a trip the
+    // router cannot walk: it must read as an outage, never as "move a waypoint".
+    routeFailure = { code: 'HTTP_ERROR', status: 404 };
+    const endpointGone = await request(port, { path: '/api/providers/openrouteservice/route' }, routeBody);
+    assert.equal(endpointGone.status, 502, 'an endpoint 404 is not blamed on the user\u2019s waypoints');
+    assert.equal(endpointGone.body.code, 'PROVIDER_UNAVAILABLE');
 
     routeFailure = { code: 'HTTP_ERROR', status: 401 };
     const rejectedKey = await request(port, { path: '/api/providers/openrouteservice/route' }, routeBody);

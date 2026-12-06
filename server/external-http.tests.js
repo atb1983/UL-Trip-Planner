@@ -204,7 +204,7 @@ assert.equal(redactUrl('not a url'), '<unparseable-url>', 'redactUrl handles unp
   // "could not find a routable point"), and the provider's body never does: a
   // failure body can echo request content, a code names the reason without it.
   await assert.rejects(
-    () => externalFetch('https://api.heigit.org/v2/directions/foot-hiking/geojson', {
+    () => externalFetch('https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson', {
       method: 'POST',
       fetchImpl: async () => new Response(
         JSON.stringify({ error: { code: 2010, message: 'Could not find routable point' }, info: {} }),

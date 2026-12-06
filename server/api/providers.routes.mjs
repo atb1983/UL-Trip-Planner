@@ -118,6 +118,14 @@ function routeProviderError(error) {
   if (error && error.code === 'HTTP_ERROR' && (error.status === 401 || error.status === 403)) {
     return { status: 502, body: { error: 'The routing provider rejected the configured key.', code: 'PROVIDER_AUTH_FAILED' } };
   }
+  // A 4xx WITHOUT a provider code is not the router refusing this geometry: a
+  // routing failure always carries OpenRouteService's own code in the body
+  // (2010 "could not find a routable point", 2009, …). A bare 404 is what a
+  // wrong or retired endpoint answers, and blaming the user's waypoints for a
+  // URL the app got wrong is the misdiagnosis this branch exists to prevent.
+  if (error && error.code === 'HTTP_ERROR' && error.status === 404 && !error.providerCode) {
+    return providerError(error);
+  }
   if (error && error.code === 'HTTP_ERROR' && error.status >= 400 && error.status < 500) {
     return {
       status: 422,
@@ -218,7 +226,11 @@ export function createProvidersRouter({
 
     try {
       const upstream = await externalFetch(
-        'https://api.heigit.org/v2/directions/foot-hiking/geojson',
+        // Every HeiGIT service lives under its own prefix: the directions API is
+        // https://api.heigit.org/openrouteservice/v2/directions/<profile>. The
+        // path WITHOUT /openrouteservice is an nginx 404, which a key probe can
+        // only read as a failed verification.
+        'https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson',
         {
           method: 'POST',
           headers: {
@@ -353,7 +365,14 @@ export function createProvidersRouter({
         });
       }
 
-      const endpoint = 'https://api.heigit.org/v2/directions/'
+      // `/openrouteservice/` is part of the address, not decoration: HeiGIT
+      // moved all APIs to api.heigit.org/<service>/<version>/ (2026). The old
+      // api.openrouteservice.org path translated 1:1 minus the host, which is
+      // not true for the new host — https://api.heigit.org/v2/directions/…
+      // answers nginx's HTML 404, and a 4xx without a provider code is what the
+      // old mapping called "these points are unroutable" (user report
+      // 2026-12-06: every route calculation failed with "move a waypoint").
+      const endpoint = 'https://api.heigit.org/openrouteservice/v2/directions/'
         + parsed.data.profile + '/geojson';
       const upstream = await externalFetch(endpoint, {
         method: 'POST',
