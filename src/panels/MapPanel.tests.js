@@ -8883,6 +8883,15 @@ async function runTests() {
     && /took too long to answer/.test(mpTypeSrc)
     && /check your connection/.test(mpTypeSrc),
     'the three failure kinds each say what happened (busy / timeout / network)');
+  // The client's abort and the query's own server budget have to be ordered the
+  // right way round: a 20 s abort beside `[timeout:25]` gave up on a query the
+  // server was still allowed to finish, and reported it as "took too long".
+  t.assert(/\[out:json\]\[timeout:15\]/.test(mpTypeSrc),
+    'the query budget (15 s) sits INSIDE the client abort (20 s)');
+  t.assert(/_OVERPASS_ATTEMPT_MS = 20000/.test(mpTypeSrc)
+    && /_OVERPASS_TOTAL_MS = 45000/.test(mpTypeSrc)
+    && /Math\.min\(_OVERPASS_ATTEMPT_MS, deadline - Date\.now\(\)\)/.test(waterSrc),
+    'the ladder has a total deadline, so the import cannot sit for two minutes');
 
   // ── Done ──
   const ok = t.report();

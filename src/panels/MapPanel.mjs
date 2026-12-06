@@ -3343,15 +3343,26 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
    * used to hardcode — but it answers **502 "at capacity"** (an HTML page, not
    * JSON) whenever its query queue is full, which is a normal load state, not an
    * outage (user report 2026-12-06: the water-point import died on that page).
-   * The ladder mirrors `server/overpass-discovery.mjs`, which has carried these
-   * fallbacks since PR-N; kumi.systems sits first because the server-side code
-   * measured it as the faster of the two.
+   * The ladder carries the same three hosts as `server/overpass-discovery.mjs`
+   * (which asks them in PARALLEL; this one walks them, one at a time).
+   * kumi.systems sits first here because overpass-api.de is the instance that
+   * answered the reported 502 — the server list is polled together, so its
+   * order is not a preference and must not be read as one.
    */
   var _OVERPASS_ENDPOINTS = [
     'https://overpass.kumi.systems/api/interpreter',
     'https://overpass-api.de/api/interpreter',
     'https://lz4.overpass-api.de/api/interpreter'
   ];
+
+  /* THE CLIENT'S BUDGET, and the one rule it must respect: the query's own
+   * `[timeout:15]` has to sit INSIDE the abort. The old pair aborted at 20 s
+   * beside a `[timeout:25]`, so the client reported "took too long" about a
+   * query Overpass was still allowed to finish — a timeout the user could never
+   * wait out. The ladder also has a total deadline: three hosts x two attempts
+   * of a 20 s abort is two minutes of "Importing…" with no way to stop. */
+  var _OVERPASS_ATTEMPT_MS = 20000;
+  var _OVERPASS_TOTAL_MS = 45000;
 
   /** Jittered exponential backoff — the same shape `js/offline-aware-fetch.mjs`
    *  and `server/external-http.js` use (50–100% of 2^attempt × base, capped at
@@ -3376,11 +3387,16 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     var lastError = 'network';
     var lastStatus = 0;
     var busy = false;
+    var deadline = Date.now() + _OVERPASS_TOTAL_MS;
     for (var host = 0; host < _OVERPASS_ENDPOINTS.length; host++) {
       for (var attempt = 0; attempt < 2; attempt++) {
         if (attempt) await new Promise(function (r) { setTimeout(r, _overpassRetryDelay(attempt)); });
+        // The attempt never outlives the ladder's total budget, so a slow first
+        // host cannot spend the time the fallbacks were added for.
+        var budget = Math.min(_OVERPASS_ATTEMPT_MS, deadline - Date.now());
+        if (!(budget > 0)) break;
         var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-        var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 20000) : null;
+        var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, budget) : null;
         try {
           var res = await fetch(_OVERPASS_ENDPOINTS[host] + '?data=' + encodeURIComponent(query), {
             method: 'GET',
@@ -3433,7 +3449,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _toast('Zoom in closer before importing water points', 'warn');
       return;
     }
-    var query = '[out:json][timeout:25];(node["amenity"="drinking_water"](' + s + ',' + w + ',' + n + ',' + e + ');node["natural"="spring"](' + s + ',' + w + ',' + n + ',' + e + '););out body;';
+    // `[timeout:15]` is the SERVER's budget and it must be shorter than the
+    // client's 20 s abort (see _OVERPASS_ATTEMPT_MS), or the client gives up on
+    // a query the server is still entitled to answer.
+    var query = '[out:json][timeout:15];(node["amenity"="drinking_water"](' + s + ',' + w + ',' + n + ',' + e + ');node["natural"="spring"](' + s + ',' + w + ',' + n + ',' + e + '););out body;';
     _toast('Importing water points from OSM...', 'info');
     var out = await _overpassQuery(query);
     if (!out || !out.data) {
