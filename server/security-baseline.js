@@ -91,7 +91,7 @@ const CONNECT_HOSTS = [
   'https://api.mapbox.com',
   'https://api.open-meteo.com',
   'https://api.openstreetmap.org',
-  'https://api.openrouteservice.org',
+  'https://api.heigit.org',
   'https://api.openweathermap.org',
   'https://api.resend.com',
   'https://api.unsplash.com',
