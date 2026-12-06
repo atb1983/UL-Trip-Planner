@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "0e7dfffc6f9ceb8e",
+      "dest": "f50bdc776307d3bf",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -71,7 +71,7 @@
         "src/components/WidgetsPanel.html": "0b76239e853c0f60",
         "src/components/component_stats.html": "73168d1f54e2a48c",
         "src/components/filterEngine.js": "89a2cc6900ca70f9",
-        "src/components/gear-detection.mjs": "277e6e5ed7d9f404",
+        "src/components/gear-detection.mjs": "e8f8fd6b5ace7e32",
         "src/components/gearClosetDialogs.mjs": "e4ca1e4328e41173",
         "src/components/gearDialogs.mjs": "c16922508072f90a",
         "src/components/gearImporter.js": "15cd3456c7f7b6e0",
@@ -182,8 +182,8 @@
         "src/shell/globalMountShell.mjs": "ffae0577a82b89e3",
         "src/shell/registry.mjs": "ba1b0e5f37cb265f",
         "src/shell/shellMode.mjs": "457d072eff931c19",
-        "src/stores/appDataStore.mjs": "d4b244162a507cc7",
-        "src/stores/gearClosetStore.mjs": "8f05f5668050d433",
+        "src/stores/appDataStore.mjs": "74e655617eabb3e0",
+        "src/stores/gearClosetStore.mjs": "83cac2013c652246",
         "src/stores/pendingDeletes.mjs": "521ebefd2695494a",
         "src/stores/userPreferencesStore.js": "6d09bfde810d7f54",
         "src/styles/JournalWidget.css": "e0b285502c947fd0",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "4b7b0a8d1f795679",
+        "src/utils/ver.html": "9e64c815eabc7ad7",
         "src/views/ActiveTripView.html": "2bdc62e6d8af4f71",
         "src/views/ActiveTripView.mjs": "dba7392db9b22c84",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "ee3b4bc98ab7aab5",
+      "dest": "4c37b5b05baad76b",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "077fbc90fc342000",
+      "dest": "afddadf53536a8ae",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"

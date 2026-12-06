@@ -287,6 +287,9 @@ var appDataStore = (function () {
           // …and a row that says "nothing more specific" but whose NAME names
           // a group (e.g. a windbreaker stored as Other).
           if (healUnfiledGearCategories(window.cachedGearItems)) healedMem = true;
+          // …and a row a description keyword filed as a backpack (a T-shirt, a
+          // tick card) — the import bug's stored rows.
+          if (healMisfiledBackpacks(window.cachedGearItems)) healedMem = true;
           // …and a starter-gear row that was seeded before its catalog layer
           // had a subcategory mapping (Backpack).
           if (healSampleGearSubcategories(window.cachedGearItems)) healedMem = true;
@@ -311,6 +314,7 @@ var appDataStore = (function () {
           if (healGearActivities(p)) healedStored = true;
             if (healGearCategories(p)) healedStored = true;
             if (healUnfiledGearCategories(p)) healedStored = true;
+            if (healMisfiledBackpacks(p)) healedStored = true;
             if (healSampleGearSubcategories(p)) healedStored = true;
             if (healSampleGearBands(p)) healedStored = true;
             if (healedStored) {
@@ -553,6 +557,35 @@ var appDataStore = (function () {
       changed = true;
     }
     return changed;
+  }
+
+  /**
+   * Heal rows the OLD importer filed as a backpack because a description
+   * keyword said so (user reports 2026-12-06: a Kiprun trail running T-SHIRT
+   * and a "Tick card" both imported as Backpack › Pack, with a derived comfort
+   * weight — and that category is the pack's CARRY role, so a shirt stood in
+   * for the trip's backpack).
+   *
+   * The RULE lives with the classifier that caused it
+   * (`globalGearDetection.repairMisfiledBackpacks`): name-only, Backpack › Pack
+   * rows only, and only when the row's own name classes into another canonical
+   * category — so a real pack, a liner and a cover are all left alone. This
+   * function is the ONE-PASS, PERSISTING half: the import path now classifies
+   * from the name, and rows already stored keep their bad category until
+   * something rewrites them.
+   *
+   * Dirty-detecting like its siblings: a clean load never rewrites storage and
+   * a second pass is a no-op. Fail-open without the detector bridge.
+   *
+   * @param {Array<object>} items  gear items (mutated in place)
+   * @returns {boolean} true when at least one row was refiled
+   */
+  function healMisfiledBackpacks(items) {
+    if (!Array.isArray(items) || !items.length) return false;
+    var det = null;
+    try { det = (typeof window !== 'undefined' && window.globalGearDetection) ? window.globalGearDetection : null; } catch (_) { det = null; }
+    if (!det || typeof det.repairMisfiledBackpacks !== 'function') return false;
+    try { return det.repairMisfiledBackpacks(items) === true; } catch (_) { return false; }
   }
 
   /**
@@ -1013,6 +1046,7 @@ var appDataStore = (function () {
     healGearSubcategories: healGearSubcategories,
     healGearCategories: healGearCategories,
     healUnfiledGearCategories: healUnfiledGearCategories,
+    healMisfiledBackpacks: healMisfiledBackpacks,
     healSampleGearBands: healSampleGearBands,
     healSampleGearSubcategories: healSampleGearSubcategories,
     getCrewMembers: getCrewMembers,

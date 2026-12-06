@@ -97,6 +97,12 @@ function loadStore(storage, returnSandbox) {
     .replace(/\bexport\s+/g, '');
   vm.runInContext(kitSrc, sandbox, { filename: 'GearKit.mjs' });
   vm.runInContext('if (!window.GearKit && typeof GearKit !== "undefined") window.GearKit = GearKit;', sandbox);
+  // The REAL gear detector too: `healMisfiledBackpacks` delegates its rule to
+  // `globalGearDetection.repairMisfiledBackpacks`, so a stub here would keep
+  // passing after the classifier changed (the drift this test exists to catch).
+  const detSrc = fs.readFileSync(
+    path.join(__dirname, '..', 'components', 'gear-detection.mjs'), 'utf8');
+  vm.runInContext(detSrc, sandbox, { filename: 'gear-detection.mjs' });
   vm.runInContext(src, sandbox, { filename: 'appDataStore.mjs' });
   const api = sandbox.window.appDataStore;
   // Optional: return { store, sandbox } so tests can inspect persisted
@@ -546,6 +552,45 @@ function loadStore(storage, returnSandbox) {
       'a second pass is a no-op (clean loads never rewrite storage)');
     t.assert(store.healUnfiledGearCategories(null) === false && store.healUnfiledGearCategories('nope') === false,
       'non-array input returns false');
+  });
+
+  // ── One-time BACKPACK misfile heal (user reports 2026-12-06) ──────────────
+  // The old importer detected a row from name + description + brand together,
+  // so one "backpack" in a product blurb filed the item as Backpack › Pack with
+  // a derived comfort weight — a Kiprun trail running T-SHIRT and a "Tick
+  // card" both came in that way ("this was imported as a backpack, which is not
+  // correct. it is a shirt"). That category is the pack's CARRY role, so the
+  // shirt also stood in for the trip's backpack. The import path is fixed; this
+  // is the one-pass repair of rows already stored.
+  await tester.group('appDataStore: healMisfiledBackpacks refiles a shirt stored as a pack', (t) => {
+    const { store, sandbox } = loadStore({
+      td_gear_closet: JSON.stringify([
+        { name: 'Green Kiprun trail running T-shirt, Kiprun Run 500 UL', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true, capacityL: 20, comfortWeightG: 12000, weight: 90 },
+        { name: 'Tick card', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true },
+        { name: 'Osprey Exos 58 Backpack', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true, capacityL: 58 },
+        { name: 'Nyloflume Pack Liner', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack Liner' },
+      ]),
+    }, true);
+    const list = store.getGearList();
+    t.assert(list[0].category === 'Clothing 🧥' && list[0].subcategory === 'Clothing 🧥>Active Layer',
+      'the shirt is refiled to Clothing > Active Layer (got ' + list[0].category + ' / ' + list[0].subcategory + ')');
+    t.assert(list[0].isBackpack === undefined && list[0].comfortWeightG === undefined
+      && list[0].capacityL === undefined,
+      'the backpack-only facts leave with the category that was wrong');
+    t.assert(list[0].weight === 90, 'the row\'s own weight is untouched');
+    t.assert(list[1].category === 'Other 📦' && list[1].subcategory === 'Other 📦>Hygiene',
+      'and the tick card goes to Other > Hygiene');
+    t.assert(list[2].category === 'Backpack 🎒' && list[2].capacityL === 58,
+      'a genuine backpack keeps its category and its capacity');
+    t.assert(list[3].subcategory === 'Backpack 🎒>Pack Liner',
+      'a pack liner is gear IN the pack and is never refiled');
+    const persisted = JSON.parse(sandbox.localStorage.getItem('td_gear_closet'));
+    t.assert(persisted[0].category === 'Clothing 🧥',
+      'the repair is PERSISTED — the pack reads the stored closet, not only this store');
+    const before = sandbox.localStorage.getItem('td_gear_closet');
+    store.getGearList();
+    t.assert(sandbox.localStorage.getItem('td_gear_closet') === before,
+      'a clean second read does not rewrite storage (one-time migration)');
   });
 
   // ── One-time BAND heal for the app's own seeded gear ──────────────────────
