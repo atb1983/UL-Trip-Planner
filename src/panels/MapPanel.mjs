@@ -1841,6 +1841,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // (a control that toggled would close the note it belongs to).
       _nearRouteOnly = false;
       _persistNearRouteOnly(false);
+      _renderPoiNearControl();
       _renderWaypointList();
       _renderPoiMarkers();
       _renderWaypointMarkers();
@@ -1853,6 +1854,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     if (nearBtn) {
       _nearRouteOnly = !_nearRouteOnly;
       _persistNearRouteOnly(_nearRouteOnly);
+      _renderPoiNearControl();
       _renderWaypointList();
       _renderPoiMarkers();
       _renderWaypointMarkers();
