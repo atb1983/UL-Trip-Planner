@@ -1177,6 +1177,7 @@
       // AT the trailhead, so the button says that; later stops keep the plain
       // "Check in · stop", where the question is progress, not departure.
       var isDeparture = idx === 0 && doneN === 0;
+      var isFinal = !isDeparture && wps.length > 1 && idx === wps.length - 1;
       var label;
       if (isDeparture) {
         if (named) {
@@ -1189,17 +1190,24 @@
         } else {
           label = _t('widget.tripRoute.startFromHere', 'Start from here');
         }
+      } else if (isFinal) {
+        label = _t('widget.tripRoute.checkInFinal', 'Check in \u00b7 Final destination \u00b7 {name}').replace('{name}', rawName);
       } else {
         label = _t('widget.tripRoute.checkIn', 'Check in') + ' \u00b7 ' + rawName;
       }
       var hint = isDeparture
         ? _t('widget.tripRoute.checkInStartHint', 'Confirm you are at the departure point')
-        : _t('widget.tripRoute.checkInHint', 'Record that you reached this stop');
+        : (isFinal
+          ? _t('widget.tripRoute.checkInFinalHint', 'Record that you reached the final destination')
+          : _t('widget.tripRoute.checkInHint', 'Record that you reached this stop'));
+      var checkinIcon = isFinal
+        ? '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true"><path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>'
+        : '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.5 2.6 2.6L16 9.6"></path></svg>';
       out += '<button type="button" class="tr-checkin" data-tr-checkin data-tr-wp-idx="' + idx + '"'
         + ' aria-label="' + _esc(label) + '"'
         + ' title="' + _esc(hint) + '">'
         + '<span class="tr-checkin-ico" aria-hidden="true">'
-        + '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.5 2.6 2.6L16 9.6"></path></svg>'
+        + checkinIcon
         + '</span><span class="tr-checkin-txt">' + _esc(label) + '</span></button>';
     }
     // Directions sit beside the check-in: what is left of this leg, and how to

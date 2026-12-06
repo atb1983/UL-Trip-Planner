@@ -2315,6 +2315,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // moved onto this card's current-waypoint row).
     'widget.tripRoute.currentAria': 'Current waypoint',
     'widget.tripRoute.checkIn': 'Check in',
+    'widget.tripRoute.checkInFinal': 'Check in · Final destination · {name}',
+    'widget.tripRoute.checkInFinalHint': 'Record that you reached the final destination',
     // The departure is its own question: the trip's first act is confirming you
     // are AT the trailhead, not reporting progress along the route.
     'widget.tripRoute.startFromHere': 'Start from here',
@@ -16126,6 +16128,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.tripRouteFull.poiRowMapAria': 'Mostrar {name} en el mapa',
     'widget.tripRoute.currentAria': 'Punto de ruta actual',
     'widget.tripRoute.checkIn': 'Registrar',
+    'widget.tripRoute.checkInFinal': 'Registrar · Destino final · {name}',
+    'widget.tripRoute.checkInFinalHint': 'Registra que llegaste al destino final',
     'widget.tripRoute.startFromHere': 'Sal desde aquí',
     'widget.tripRoute.startFromHereAt': 'Sal desde aquí · {at}',
     'widget.tripRoute.startFromHereNamed': 'Sal desde aquí \u00b7 {name}',
