@@ -93,7 +93,14 @@
     {
       category: 'Shelter ⛺', subCategory: 'Stakes', weightType: 0,
       tags: ['sleep', 'shelter'],
-      regex: /\bstakes?\b|\btent stakes?\b|\bpegs?\b|\bshepherd'?s? hooks?\b|\bguylines?\b|\bguy lines?\b|\bshock cords?\b|\bcords?\b|\bclips?\b|\btensioners?\b/i
+      // A BARE "cord" OR "clip" IS NOT A TENT STAKE. `\bcords?\b` / `\bclips?\b`
+      // matched any product blurb that mentioned a drawcord or a phone clip, and
+      // this rule sits near the TOP of the table, so a pair of running tights
+      // whose notes said "an elastic belt with a cord" imported as
+      // Shelter › Stakes (user report 2026-12-06: "this was imported as a
+      // shelter->stakes. but it is a clothing->bottom item"). The words that
+      // name PITCHING GEAR stay; the generic nouns have to be qualified.
+      regex: /\bstakes?\b|\btent stakes?\b|\bpegs?\b|\bshepherd'?s? hooks?\b|\bguylines?\b|\bguy lines?\b|\b(guy|shock|bungee)\s+cords?\b|\btent clips?\b|\b(guy|tent|line)\s+clips?\b|\btensioners?\b/i
     },
     {
       category: 'Shelter ⛺', subCategory: 'Bivy', weightType: 0,
@@ -1034,46 +1041,96 @@
   }
 
   /**
-   * REPAIR A ROW THAT WAS FILED AS A BACKPACK BY A DESCRIPTION KEYWORD.
+   * REPAIR A ROW A DESCRIPTION KEYWORD REFILED.
    *
-   * Rows imported before `detectItem` existed are still stored as Backpack ›
-   * Pack with derived capacity/comfort weight because one "backpack" in a
-   * product blurb decided them: a "Tick card" and a Kiprun trail running
-   * T-SHIRT (user reports 2026-12-06: "this was imported as a backpack, which
-   * is not correct. it is a shirt"). That category is the pack's CARRY role, so
-   * such a row also stands in for the trip's backpack.
+   * The importer used to classify on name + description + brand joined together,
+   * so ONE word anywhere in a product blurb decided the row and the stored copy
+   * kept that answer. Four reports, all the same shape (2026-12-06): a "Tick
+   * card" and a Kiprun trail running T-SHIRT as Backpack › Pack ("this was
+   * imported as a backpack, which is not correct. it is a shirt"), a titanium
+   * trowel as a pack (its notes said "backpacking"), and a pair of ASICS running
+   * tights as Shelter › Stakes because the notes mentioned "an elastic belt with
+   * a cord".
    *
-   * Deliberately narrow, and NAME-only:
-   *   • only a row filed in the Backpack category under the PACK sub — a liner or
-   *     a cover is gear IN the pack and is left alone;
-   *   • only when the row's OWN NAME classifies into another canonical category
-   *     (a genuine pack's name still answers the pack rule);
-   *   • a name the classifier cannot place at all never moves.
+   * The rule is the DIAGNOSIS, not a list of categories: a row is refiled when
+   *   • its NAME, read on its own, classes into a canonical category that is not
+   *     the stored one; and
+   *   • the stored category is exactly what the row's NAME + NOTES reproduce —
+   *     i.e. the description is what filed it. Without notes, the one case that
+   *     still proves itself is a row filed Backpack › Pack, where nothing but a
+   *     pack belongs and the name is the only possible evidence.
+   * A name the classifier cannot place at all never moves, and neither does a
+   * row whose notes agree with its name (that is the user's own filing).
+   *
    * The backpack-only facts (isBackpack / capacity / comfort weight) were
    * derived from the category that is leaving, so they leave with it. Mutates in
    * place and returns true only when something actually moved, so both callers
-   * (the closet store's read and the one-pass boot heal) can be idempotent and
+   * (the closet store's read and the one-pass boot heal) stay idempotent and
    * dirty-detecting.
    *
    * @param {Array<object>} items  gear rows (mutated in place)
    * @returns {boolean} true when at least one row was refiled
    */
-  function repairMisfiledBackpacks(items) {
+  // THE WORDS THE OLD RULES FIRED ON that no longer do, kept ONLY so the
+  // repair can still recognise the rows they wrote. A row stored in one of
+  // these categories whose notes contain the word was filed by that word —
+  // the tights case ("an elastic belt with a cord" → Shelter › Stakes) after
+  // `\bcords?\b` and `\bclips?\b` were removed from the Stakes rule, and the
+  // backpack cases where a garment's blurb mentioned a pack.
+  var LEGACY_LEAK_WORDS = [
+    { category: 'Shelter', regex: /\bcords?\b|\bclips?\b/i },
+    { category: 'Backpack', regex: /\bbackpacks?\b|\bbackpacking\b/i }
+  ];
+
+  function repairTextRefiledRows(items) {
     if (!Array.isArray(items) || !items.length) return false;
     var tax = null;
     try { tax = (typeof window !== 'undefined' && window.GearTaxonomy) ? window.GearTaxonomy : null; } catch (_) { tax = null; }
+    // Categories are stored decorated ('Shelter ⛺', 'Backpack 🎒') and the
+    // taxonomy may or may not be loaded, so compare the words, not the emoji.
+    var catKey = function (v) {
+      return String(v == null ? '' : v).replace(/[^A-Za-z& ]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    };
+    var sameCat = function (a, b) {
+      if (catKey(a) === catKey(b)) return true;
+      try {
+        if (tax && typeof tax.normalizeCategory === 'function') {
+          return catKey(tax.normalizeCategory(a)) === catKey(tax.normalizeCategory(b));
+        }
+      } catch (_) { /* the raw comparison stands */ }
+      return false;
+    };
     var changed = false;
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
       if (!item || !item.name) continue;
-      if (!/^\s*Backpack\b/i.test(String(item.category == null ? '' : item.category))) continue;
-      var sub = String(item.subcategory == null ? '' : item.subcategory);
-      var subTail = (sub.indexOf('>') !== -1) ? sub.split('>').pop().trim() : sub.trim();
-      if (subTail && !/^pack$/i.test(subTail)) continue;
+      var stored = String(item.category == null ? '' : item.category);
+      if (!stored) continue;
+      // WHAT THE NAME SAYS, on its own.
       var answer = null;
-      try { answer = detectItem(String(item.name), ''); } catch (_) { answer = null; }
+      try { answer = detect(String(item.name)); } catch (_) { answer = null; }
       if (!answer || !answer.category) continue;
-      if (/^\s*Backpack\b/i.test(String(answer.category))) continue;
+      if (sameCat(answer.category, stored)) continue;
+      // DID THE DESCRIPTION FILE IT?
+      var notes = String(item.notes || item.description || item.desc || '').trim();
+      var proved = false;
+      if (notes) {
+        var wide = null;
+        try { wide = detect(String(item.name) + ' ' + notes); } catch (_) { wide = null; }
+        proved = !!(wide && wide.category && sameCat(wide.category, stored));
+        for (var w = 0; !proved && w < LEGACY_LEAK_WORDS.length; w++) {
+          var leak = LEGACY_LEAK_WORDS[w];
+          if (sameCat(leak.category, stored) && leak.regex.test(notes)) proved = true;
+        }
+      } else if (/^\s*Backpack\b/i.test(stored)) {
+        // Nothing but a pack is carried IN a pack, so a non-pack name is proof
+        // enough there — and only under the PACK sub (a liner or a cover is
+        // gear IN the pack and is left exactly as it is).
+        var sub = String(item.subcategory == null ? '' : item.subcategory);
+        var subTail = (sub.indexOf('>') !== -1) ? sub.split('>').pop().trim() : sub.trim();
+        proved = !subTail || /^pack$/i.test(subTail);
+      }
+      if (!proved) continue;
       var nextCat = answer.category;
       if (tax && typeof tax.normalizeCategory === 'function' && typeof tax.isCanonical === 'function') {
         var canonical = false;
@@ -1099,8 +1156,8 @@
     // The importer's entry point: the NAME outranks a description keyword (see
     // `detectItem`). `detect` stays the one-string brain both read.
     detectItem: detectItem,
-    // The stored-row repair for the rows the old rule misfiled (see above).
-    repairMisfiledBackpacks: repairMisfiledBackpacks,
+    // The stored-row repair for the rows the old rule refiled (see above).
+    repairTextRefiledRows: repairTextRefiledRows,
     // Same parsers the detector uses — an import column that names a
     // temperature or an activity in the file's words ('11º to 6º',
     // 'Trail running') is normalized instead of stored as prose.

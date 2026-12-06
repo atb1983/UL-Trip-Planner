@@ -132,27 +132,28 @@ function _healPairs(items) {
 }
 
 /**
- * A BACKPACK THAT IS NOT A BACKPACK.
+ * A ROW A DESCRIPTION KEYWORD REFILED.
  *
- * The ONE owner of the rule is `globalGearDetection.repairMisfiledBackpacks`,
+ * The ONE owner of the rule is `globalGearDetection.repairTextRefiledRows`,
  * beside the classifier whose old importer input caused it: a row detected from
- * name + description + brand was filed Backpack › Pack whenever a product blurb
- * mentioned a backpack, so a "Tick card" and a Kiprun trail running T-SHIRT
- * landed there (user reports 2026-12-06: "this was imported as a backpack, which
- * is not correct. it is a shirt"). That category is the pack's CARRY role, so a
- * shirt also stood in for the trip's backpack.
+ * name + description + brand took its category from any single keyword in a
+ * product blurb, so a "Tick card" and a Kiprun trail running T-SHIRT became
+ * Backpack › Pack ("this was imported as a backpack, which is not correct. it
+ * is a shirt") — and that category is the pack's CARRY role, so a shirt stood
+ * in for the trip's backpack. A pair of running tights whose notes mentioned "an
+ * elastic belt with a cord" became Shelter › Stakes.
  *
  * The repair has to reach THIS store and not only the boot heal: the closet
  * panel, the optimizer and the pack read the one list here, while
  * `appDataStore.getGearList()` runs the same rule and persists the stored copy.
  * Fail-open: without the detector bridge the rows are left exactly as they are.
  */
-function _healBackpackMisfiles(items) {
+function _healTextRefiledRows(items) {
   if (!Array.isArray(items) || !items.length) return items;
   let det = null;
   try { det = (typeof window !== 'undefined') ? window.globalGearDetection : null; } catch (_) { det = null; }
-  if (!det || typeof det.repairMisfiledBackpacks !== 'function') return items;
-  try { det.repairMisfiledBackpacks(items); } catch (_) { /* fail open */ }
+  if (!det || typeof det.repairTextRefiledRows !== 'function') return items;
+  try { det.repairTextRefiledRows(items); } catch (_) { /* fail open */ }
   return items;
 }
 
@@ -165,11 +166,11 @@ function _healBackpackMisfiles(items) {
 function read() {
   if (typeof window === 'undefined') return [];
   let cur = window[GLOBAL];
-  if (Array.isArray(cur) && cur.length) return _healBackpackMisfiles(_healPairs(cur));
+  if (Array.isArray(cur) && cur.length) return _healTextRefiledRows(_healPairs(cur));
   const persisted = readPersisted();
   if (persisted && persisted.length) {
     try { window[GLOBAL] = persisted; } catch (_) { /* noop */ }
-    return _healBackpackMisfiles(_healPairs(persisted));
+    return _healTextRefiledRows(_healPairs(persisted));
   }
   // Nothing anywhere. An empty closet is a real state, not a missing read.
   try { if (!Array.isArray(cur)) window[GLOBAL] = []; } catch (_) { /* noop */ }

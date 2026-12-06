@@ -289,7 +289,7 @@ var appDataStore = (function () {
           if (healUnfiledGearCategories(window.cachedGearItems)) healedMem = true;
           // …and a row a description keyword filed as a backpack (a T-shirt, a
           // tick card) — the import bug's stored rows.
-          if (healMisfiledBackpacks(window.cachedGearItems)) healedMem = true;
+          if (healTextRefiledGear(window.cachedGearItems)) healedMem = true;
           // …and a starter-gear row that was seeded before its catalog layer
           // had a subcategory mapping (Backpack).
           if (healSampleGearSubcategories(window.cachedGearItems)) healedMem = true;
@@ -314,7 +314,7 @@ var appDataStore = (function () {
           if (healGearActivities(p)) healedStored = true;
             if (healGearCategories(p)) healedStored = true;
             if (healUnfiledGearCategories(p)) healedStored = true;
-            if (healMisfiledBackpacks(p)) healedStored = true;
+            if (healTextRefiledGear(p)) healedStored = true;
             if (healSampleGearSubcategories(p)) healedStored = true;
             if (healSampleGearBands(p)) healedStored = true;
             if (healedStored) {
@@ -560,19 +560,20 @@ var appDataStore = (function () {
   }
 
   /**
-   * Heal rows the OLD importer filed as a backpack because a description
-   * keyword said so (user reports 2026-12-06: a Kiprun trail running T-SHIRT
-   * and a "Tick card" both imported as Backpack › Pack, with a derived comfort
-   * weight — and that category is the pack's CARRY role, so a shirt stood in
-   * for the trip's backpack).
+   * Heal rows the OLD importer refiled from a description keyword (user reports
+   * 2026-12-06: a Kiprun trail running T-SHIRT and a "Tick card" both imported
+   * as Backpack › Pack with a derived comfort weight — that category is the
+   * pack's CARRY role, so a shirt stood in for the trip's backpack — and a pair
+   * of running tights imported as Shelter › Stakes because its notes mentioned
+   * "an elastic belt with a cord").
    *
    * The RULE lives with the classifier that caused it
-   * (`globalGearDetection.repairMisfiledBackpacks`): name-only, Backpack › Pack
-   * rows only, and only when the row's own name classes into another canonical
-   * category — so a real pack, a liner and a cover are all left alone. This
-   * function is the ONE-PASS, PERSISTING half: the import path now classifies
-   * from the name, and rows already stored keep their bad category until
-   * something rewrites them.
+   * (`globalGearDetection.repairTextRefiledRows`): the row is refiled only when
+   * its own NAME classes into another canonical category AND the stored one is
+   * what the row's notes reproduce — so a real pack, a liner, a cover and a row
+   * whose notes agree with its name are all left alone. This function is the
+   * ONE-PASS, PERSISTING half: the import path now classifies from the name, and
+   * rows already stored keep their bad category until something rewrites them.
    *
    * Dirty-detecting like its siblings: a clean load never rewrites storage and
    * a second pass is a no-op. Fail-open without the detector bridge.
@@ -580,12 +581,12 @@ var appDataStore = (function () {
    * @param {Array<object>} items  gear items (mutated in place)
    * @returns {boolean} true when at least one row was refiled
    */
-  function healMisfiledBackpacks(items) {
+  function healTextRefiledGear(items) {
     if (!Array.isArray(items) || !items.length) return false;
     var det = null;
     try { det = (typeof window !== 'undefined' && window.globalGearDetection) ? window.globalGearDetection : null; } catch (_) { det = null; }
-    if (!det || typeof det.repairMisfiledBackpacks !== 'function') return false;
-    try { return det.repairMisfiledBackpacks(items) === true; } catch (_) { return false; }
+    if (!det || typeof det.repairTextRefiledRows !== 'function') return false;
+    try { return det.repairTextRefiledRows(items) === true; } catch (_) { return false; }
   }
 
   /**
@@ -1046,7 +1047,7 @@ var appDataStore = (function () {
     healGearSubcategories: healGearSubcategories,
     healGearCategories: healGearCategories,
     healUnfiledGearCategories: healUnfiledGearCategories,
-    healMisfiledBackpacks: healMisfiledBackpacks,
+    healTextRefiledGear: healTextRefiledGear,
     healSampleGearBands: healSampleGearBands,
     healSampleGearSubcategories: healSampleGearSubcategories,
     getCrewMembers: getCrewMembers,
