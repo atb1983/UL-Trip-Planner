@@ -968,10 +968,26 @@ async function runTests() {
     t.assert((sb.winListeners['td:trip-envelope-updated'] || []).length === 1,
       'the repaint re-wires WITHOUT stacking a second subscription');
 
+    // THE PACK IS AN INPUT (user report 2026-12-06: "showing again a different
+    // value than" — this card read 59 while the full panel read 49, and the
+    // card's own breakdown had no Pack weight row at all, because it computed
+    // its number while the pack was still empty and nothing told it the pack
+    // had changed). Both gear announcements must repaint it.
+    t.assert((sb.winListeners['td:gear-closet-changed'] || []).length === 1,
+      'mount subscribes to the gear checklist / closet announcement');
+    t.assert((sb.winListeners['td:gear-used-changed'] || []).length === 1,
+      'and to the used-state announcement (both move the packed weight)');
+    envelopeLanded = false;
+    const beforePack = calls;
+    sb.dispatch('td:gear-closet-changed');
+    t.assert(calls === beforePack + 1, 'ticking gear re-runs the canonical scorer');
+
     const before = calls;
     sb.sandbox.window.unmountScoreWidget(slot);
     t.assert((sb.winListeners['td:trip-envelope-updated'] || []).length === 0,
       'unmount detaches the live sync');
+    t.assert((sb.winListeners['td:gear-closet-changed'] || []).length === 0,
+      'including the gear announcement');
     sb.dispatch('td:trip-envelope-updated');
     t.assert(calls === before, 'a detached widget does not recompute');
   });
