@@ -771,14 +771,17 @@
 }
 
 /* ── POI list ────────────────────────────────────────────────────── */
+/* The list takes the height its rows need (user request 2026-12-06: "extend
+   the height of the list if space is available"). It used to stop at a fixed
+   180px and scroll inside that box, so a handful of places sat in a scroller
+   while the sidebar below them stayed empty. The sidebar COLUMN
+   (.mp-sidebar-content) is the one scroll container — the same contract its
+   sibling Stops list already follows — so the rows now extend into whatever
+   height the panel has and the column scrolls once they outgrow it. */
 .mp-poi-list {
   display: flex; flex-direction: column; gap: 3px;
-  max-height: 180px; overflow-y: auto;
+  flex-shrink: 0;
 }
-/* An empty POI list carries the empty-state block (icon + title + hint), which
-   is taller than the 180px cap above — the cap is there to scroll a LONG list
-   inside the panel, so it is lifted while the list has no rows. */
-.mp-poi-list.mp-list-empty { max-height: none; overflow: visible; }
 /* The remembered "Map markers are off" explainer. The switch is a device
    preference, so a mount can open with the list hidden and nothing on screen
    saying why — this stands where the rows would be and names the switch. It is
