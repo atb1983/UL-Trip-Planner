@@ -93,6 +93,7 @@ const CONNECT_HOSTS = [
   'https://api.openstreetmap.org',
   'https://api.heigit.org',
   'https://api.openweathermap.org',
+  'https://overpass-api.de',
   'https://api.resend.com',
   'https://api.unsplash.com',
   'https://api.weather.gov',
