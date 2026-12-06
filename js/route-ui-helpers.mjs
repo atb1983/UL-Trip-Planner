@@ -2887,7 +2887,7 @@ export function routeStopRows(opts) {
       footHtml = '<div class="trf-wp-foot" data-trf-wp-tone="' + footTone + '">'
         + (footTone !== 'now'
           ? '<span class="trf-wp-state">'
-            + '<span class="trf-wp-dot" aria-hidden="true"></span>'
+            + (footTone === 'done' ? '' : '<span class="trf-wp-dot" aria-hidden="true"></span>')
             + footStateHtml
           + '</span>'
           : '')
