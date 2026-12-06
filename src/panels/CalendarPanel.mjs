@@ -1788,9 +1788,16 @@
       + _esc(label)
       + '<span class="cp-nav-caret" aria-hidden="true">&#9662;</span></button>'
       + '<button type="button" class="cp-icon-btn" data-cp-next aria-label="' + _escAttr(nextLbl) + '" title="' + _escAttr(nextLbl) + '">&rsaquo;</button>'
+      + '</div>'
+      // TODAY IS NOT PART OF THE STEPPER. The step group is prev / label / next
+      // (the label opens the month-year picker, which owns the year steps), and
+      // its role="group" + aria-label describe exactly those three controls.
+      // It sat INSIDE the group, which made it a fourth step target for a
+      // screen reader — and on a coarse pointer, where every control grows to
+      // the 44px floor, the extra body pushed the row past a 375px sheet and it
+      // wrapped to two rows (measured: 2 rows where the layout allows 1).
       + '<span class="cp-nav-sep" aria-hidden="true"></span>'
       + '<button type="button" class="cp-nav-today" data-cp-today title="' + _escAttr(todayLbl) + '">' + _ico('sun') + _esc(todayLbl) + '</button>'
-      + '</div>'
       + _pickerHtml()
       + '</div>';
   }
