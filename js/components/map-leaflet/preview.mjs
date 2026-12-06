@@ -224,9 +224,13 @@ export function locationPinIcon(L, opts) {
   // The selected pin never pulses: the halo pulse says "this is where you
   // live", which is precisely the statement a selected point must not make.
   var pulse = opts.pulse !== false && !selected;
+  var homeBody = '<span class="mapview-loc-pin-body mapview-loc-pin-body--home" aria-hidden="true">'
+    + '<svg class="mapview-loc-pin-home" viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false" aria-hidden="true">'
+    + '<path d="M3 10.5 12 3l9 7.5"></path><path d="M5.5 9.8V21h13V9.8"></path><path d="M10 21v-5h4v5"></path>'
+    + '</svg></span>';
   return L.divIcon({
     className: LOCATION_PIN_CLASS + (selected ? ' mapview-loc-pin--selected' : '') + (pulse ? ' mapview-loc-pin--pulse' : ''),
-    html: '<span class="mapview-loc-pin-body" aria-hidden="true"></span>'
+    html: (selected ? '<span class="mapview-loc-pin-body" aria-hidden="true"></span>' : homeBody)
       + '<span class="mapview-loc-pin-halo" aria-hidden="true"></span>',
     iconSize: [22, 27],
     // Anchor the TIP of the tail on the coordinate, like a real map pin.

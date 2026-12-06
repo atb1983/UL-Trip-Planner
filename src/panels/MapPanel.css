@@ -1528,6 +1528,13 @@
   content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px;
   margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: #06222b;
 }
+.mapview-loc-pin-body--home::after { display: none; }
+.mapview-loc-pin-home {
+  position: absolute; left: 50%; top: 50%; width: 10px; height: 10px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  color: #06222b;
+  display: block;
+}
 .mapview-loc-pin-halo {
   position: absolute; left: 50%; bottom: -2px; width: 9px; height: 9px; margin-left: -4.5px;
   border-radius: 50%; background: rgba(6,182,212,0.32);
