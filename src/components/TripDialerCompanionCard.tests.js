@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { computeCompanionReadiness, renderCompanionCardHtml, collectCompanionParams, renderTrailSunWarningHtml, TripDialerCompanionCard } from './TripDialerCompanionCard.mjs';
 // The card itself carries NO `import` on purpose: in the served app it is an
 // inlined include that closes over `TrailProgress.mjs`, which `index-shell.html`
@@ -1662,4 +1665,119 @@ test('TripDialerCompanionCard: with no solar seam at all there is no sun window'
   const { html } = sunWindowHtml({ TripTimeAdvisor: undefined }, BEFORE_RISE, { weatherData: caseWeather({}) });
   assert.doesNotMatch(html, /br-ot-sunrise/, 'no calculator ⇒ no window (never a guessed sunrise)');
   assert.doesNotMatch(html, /br-ot-sun/, 'and no daylight row either');
+});
+
+// ── The card's check-in is the route card's check-in ─────────────────────
+//
+// User report 2026-12-06: pressing the on-trail card's "Check in" did nothing
+// (on the Briefing host it bubbled to the card's own activation instead of
+// logging the stop), while the route card's "Start from here" advanced the
+// trip. ONE resolver now performs the SAME store write, so these assertions are
+// about the write — the index, the route key, the trip start — and about the
+// recovery the confirmation carries.
+test('TripDialerCompanionCard: runCheckin logs the NEXT stop through the route store', () => {
+  const calls = { checkIn: [], toasts: [] };
+  const w = onTrailWindow({
+    WaypointCheckins: {
+      checkIn: (store, draft, opts) => { calls.checkIn.push(opts); return { ok: true, wpId: 'w3' }; },
+      tripStartMs: () => 1700000000000,
+      EVENT: 'td:waypoint-checkin',
+    },
+    RouteUiHelpers: { activeRouteKey: () => 'route-42' },
+    globalShowToast: (msg, tone) => { calls.toasts.push({ msg: msg, tone: tone }); },
+    tdDraftKey: () => 'td_shell_designer_draft',
+  });
+  w.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ ...READY_DRAFT, startDate: new Date(Date.now() - 3600000).toISOString() }));
+
+  const ok = withWindow(w, () => TripDialerCompanionCard.runCheckin());
+  assert.equal(ok, true, 'the check-in reported success');
+  assert.equal(calls.checkIn.length, 1, 'exactly one store write');
+  const opts = calls.checkIn[0];
+  assert.equal(opts.index, 2, 'the index is the stop the card names (Refugio, the third)');
+  assert.deepEqual(opts.waypoints, ON_TRAIL_WPS, 'the store gets the route the card projected');
+  assert.equal(opts.routeKey, 'route-42', 'the route key comes from the shared helper, not a local guess');
+  assert.equal(opts.since, 1700000000000, 'and the trip start is the store\'s own, so the pace sample is honest');
+  assert.equal(calls.toasts.length, 1, 'one confirmation');
+  assert.match(calls.toasts[0].msg, /Checked in/, 'it says what happened');
+  assert.equal(calls.toasts[0].tone, 'success', 'and it is a success toast');
+});
+
+test('TripDialerCompanionCard: the confirmation carries an Undo for the record it just wrote', () => {
+  const removed = [];
+  const list = [{ wpId: 'w3', routeKey: 'route-42' }, { wpId: 'w1', routeKey: 'route-42' }];
+  let toastOpts = null;
+  const w = onTrailWindow({
+    WaypointCheckins: {
+      checkIn: () => ({ ok: true, wpId: 'w3' }),
+      loadCheckins: () => list,
+      removeCheckin: (l, sel) => { removed.push(sel); return l.filter((r) => r.wpId !== sel.wpId); },
+      saveCheckins: (next) => { w.__saved = next; },
+      EVENT: 'td:waypoint-checkin',
+    },
+    globalShowToast: (msg, tone, opts) => { toastOpts = opts; },
+    tdDraftKey: () => 'td_shell_designer_draft',
+  });
+  w.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ ...READY_DRAFT, startDate: new Date(Date.now() - 3600000).toISOString() }));
+
+  withWindow(w, () => TripDialerCompanionCard.runCheckin());
+  assert.ok(toastOpts && toastOpts.action && typeof toastOpts.action.onPress === 'function',
+    'the toast offers the store\'s own removal');
+  toastOpts.action.onPress();
+  assert.equal(removed.length, 1, 'pressing Undo removes the check-in it announced');
+  assert.equal(removed[0].wpId, 'w3', 'the record is the one the store returned');
+  assert.equal(w.__saved.length, 1, 'and the shortened list is written back');
+});
+
+test('TripDialerCompanionCard: a refused write says so and reports failure', () => {
+  const toasts = [];
+  const w = onTrailWindow({
+    WaypointCheckins: { checkIn: () => ({ ok: false }), EVENT: 'td:waypoint-checkin' },
+    globalShowToast: (msg, tone) => { toasts.push({ msg: msg, tone: tone }); },
+    tdDraftKey: () => 'td_shell_designer_draft',
+  });
+  w.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ ...READY_DRAFT, startDate: new Date(Date.now() - 3600000).toISOString() }));
+
+  assert.equal(withWindow(w, () => TripDialerCompanionCard.runCheckin()), false,
+    'a refused write is a failure, not a silent success');
+  assert.equal(toasts.length, 1, 'and it is announced');
+  assert.equal(toasts[0].tone, 'warning', 'as a warning');
+});
+
+test('TripDialerCompanionCard: nothing to check in to is a no-op, never a toast', () => {
+  const toasts = [];
+  const base = {
+    globalShowToast: (msg, tone) => { toasts.push(tone); },
+    tdDraftKey: () => 'td_shell_designer_draft',
+    WaypointCheckins: { checkIn: () => ({ ok: true }), EVENT: 'td:waypoint-checkin' },
+  };
+  const wNoStore = onTrailWindow({ ...base, WaypointCheckins: undefined });
+  wNoStore.localStorage.setItem('td_shell_designer_draft', JSON.stringify(READY_DRAFT));
+  assert.equal(withWindow(wNoStore, () => TripDialerCompanionCard.runCheckin()), false,
+    'no store seam (pre-boot) → false, not a crash');
+
+  // The chain is complete: the card offers no check-in, so the resolver must
+  // not write one either.
+  const wDone = onTrailWindow({
+    ...base,
+    atCurrentLocation: () => ({
+      waypoints: ON_TRAIL_WPS, current: null, complete: true, total: ON_TRAIL_WPS.length,
+      visitedIds: ON_TRAIL_WPS.map((w2) => w2.id), arrivedCount: ON_TRAIL_WPS.length,
+    }),
+  });
+  wDone.localStorage.setItem('td_shell_designer_draft', JSON.stringify({ ...READY_DRAFT, startDate: new Date(Date.now() - 3600000).toISOString() }));
+  assert.equal(withWindow(wDone, () => TripDialerCompanionCard.runCheckin()), false,
+    'a completed chain has nothing to advance');
+  assert.equal(toasts.length, 0, 'and neither case shows a toast');
+});
+
+test('TripDialerCompanionCard: both hosts route the check-in through the one resolver', () => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const briefing = fs.readFileSync(path.join(here, '..', 'panels', 'BriefingPanel.mjs'), 'utf8');
+  const at = fs.readFileSync(path.join(here, '..', 'views', 'widgets', 'ActiveTripFullWidget.mjs'), 'utf8');
+  assert.match(briefing, /closest\('\[data-br-checkin\]'\)/,
+    'the Briefing host claims the press before card activation');
+  assert.match(briefing, /TripDialerCompanionCard\.runCheckin\(\)/,
+    '…and runs the shared resolver');
+  assert.match(at, /TripDialerCompanionCard\.runCheckin\(\)/,
+    'the Active Trip host falls back to the same resolver when its route button is absent');
 });
