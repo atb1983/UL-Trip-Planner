@@ -12538,10 +12538,6 @@
     line-height: 1;
     white-space: nowrap;
   }
-  .td-route-status-item.is-calc {
-    color: var(--td-success, #10b981);
-    background: color-mix(in srgb, var(--td-success, #10b981) 12%, transparent);
-  }
   .td-route-status-item.is-cache {
     color: var(--td-accent, #06b6d4);
     background: color-mix(in srgb, var(--td-accent, #06b6d4) 12%, transparent);
@@ -12577,14 +12573,6 @@
     opacity: 0.55;
     color: var(--text-tertiary);
   }
-  /* THE APPLIED ROUTE ROW STATES WHAT THE ROUTE IS, not what it lacks. A
-     "Directions" badge reading "No step-by-step directions yet" is an absence
-     sitting beside the route it just applied, and it is the one state the row
-     could do nothing about (user request 2026-11-23: don't show it in
-     #td-route-applied). The badge stays in the route DETAIL panel, where the
-     question "are there directions?" is actually being asked, and a route WITH
-     directions still states so here (`.is-calc` without `.is-missing`). */
-  #td-route-applied .td-route-status-item.is-calc.is-missing { display: none; }
   .td-route-status-item[hidden] {
     display: none;
   }
