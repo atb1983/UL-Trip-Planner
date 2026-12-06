@@ -7107,20 +7107,143 @@ function mountActiveTripFull(slotEl, props) {
   // (active) hero keeps ticking every 30s while the panel is open, so the
   // widget reads as a live mission status. Cleaned up on unmount / re-mount.
   var statusBigEl = slotEl.querySelector ? slotEl.querySelector('#atf-status-big') : null;
+  var _atClockMode = 'total'; // 'total' | 'lap'
+  function _atTripStartMs() {
+    try {
+      var d = (draft && (draft.tripStartAt || draft.startDate || draft.start)) || null;
+      if (!d) return 0;
+      var ms = (typeof d === 'number') ? d : Date.parse(String(d));
+      return (typeof ms === 'number' && isFinite(ms)) ? ms : 0;
+    } catch (_) { return 0; }
+  }
+  function _atRouteKey() {
+    try { return String((draft && (draft.routeId || draft.routeKey || draft.id)) || 'default'); } catch (_) { return 'default'; }
+  }
+  function _atLapBoundaryMs() {
+    var best = _atTripStartMs();
+    var key = _atRouteKey();
+    try {
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      if (WC && typeof WC.loadCheckins === 'function') {
+        var list = WC.loadCheckins(window.localStorage, key) || [];
+        for (var i = 0; i < list.length; i++) {
+          var ts = list[i] && list[i].timestamp;
+          if (typeof ts === 'number' && isFinite(ts) && ts > best) best = ts;
+        }
+      }
+      if (WC && typeof WC.loadBreaks === 'function') {
+        var breaks = WC.loadBreaks(window.localStorage, key) || [];
+        for (var j = 0; j < breaks.length; j++) {
+          var b = breaks[j] || {};
+          if (typeof b.startedAt === 'number' && isFinite(b.startedAt) && b.startedAt > best) best = b.startedAt;
+          if (typeof b.endedAt === 'number' && isFinite(b.endedAt) && b.endedAt > best) best = b.endedAt;
+        }
+      }
+    } catch (_) {}
+    return best;
+  }
+  function _atLapElapsedSecs() {
+    var b = _atLapBoundaryMs();
+    if (!(b > 0)) return _getElapsedSecs();
+    var secs = Math.floor((Date.now() - b) / 1000);
+    return secs >= 0 ? secs : 0;
+  }
+  function _atClockText() {
+    var nextSecs = state === 'active'
+      ? (_atClockMode === 'lap' ? _atLapElapsedSecs() : _getElapsedSecs())
+      : _getStartsInSecs(draft);
+    var txt = nextSecs != null
+      ? (state === 'active' ? _fmtClock(nextSecs) : _fmtCountdown(nextSecs))
+      : '';
+    if (state !== 'active') return '⏳ ' + (txt || _t('widget.activeTrip.status.readyToDepart', 'Ready to depart'));
+    var prefix = _atClockMode === 'lap' ? '◷ ' : '⏱ ';
+    return prefix + (txt || _t('widget.activeTrip.status.liveNow', 'Live'));
+  }
+  function _atRenderClock() {
+    if (!statusBigEl) return;
+    var nextBig = _atClockText();
+    var valEl = statusBigEl.querySelector ? statusBigEl.querySelector('[data-at-clock-value]') : null;
+    if (valEl) valEl.textContent = String(nextBig).replace(/^[^ ]+\s*/, '');
+    else statusBigEl.textContent = nextBig;
+    statusBigEl.setAttribute('data-at-clock-mode', _atClockMode);
+  }
+  function _atLapLogs() {
+    var key = _atRouteKey();
+    var start = _atTripStartMs();
+    var logs = [];
+    if (start > 0) logs.push({ type: 'start', at: start, label: _t('widget.activeTrip.lap.start', 'Trip start') });
+    try {
+      var WC = (typeof window !== 'undefined') ? window.WaypointCheckins : null;
+      if (WC && typeof WC.loadCheckins === 'function') {
+        var checks = WC.loadCheckins(window.localStorage, key) || [];
+        for (var i = 0; i < checks.length; i++) {
+          var c = checks[i] || {};
+          if (typeof c.timestamp === 'number') {
+            logs.push({ type: 'checkin', at: c.timestamp, label: _t('widget.activeTrip.lap.checkin', 'Check-in') + (c.name ? (' · ' + c.name) : (c.wpId ? (' · ' + c.wpId) : '')) });
+          }
+        }
+      }
+      if (WC && typeof WC.loadBreaks === 'function') {
+        var breaks = WC.loadBreaks(window.localStorage, key) || [];
+        for (var j = 0; j < breaks.length; j++) {
+          var b = breaks[j] || {};
+          if (typeof b.startedAt === 'number') logs.push({ type: 'break-start', at: b.startedAt, label: _t('widget.activeTrip.lap.breakStart', 'Break start') });
+          if (typeof b.endedAt === 'number') logs.push({ type: 'break-end', at: b.endedAt, label: _t('widget.activeTrip.lap.breakEnd', 'Break end') });
+        }
+      }
+    } catch (_) {}
+    logs.sort(function (a, b) { return a.at - b.at; });
+    return logs;
+  }
+  function _atShowLapLogs() {
+    var logs = _atLapLogs();
+    var lines = [];
+    for (var i = 0; i < logs.length; i++) {
+      var cur = logs[i];
+      var next = logs[i + 1];
+      var durMs = (next ? next.at : Date.now()) - cur.at;
+      var secs = Math.max(0, Math.floor(durMs / 1000));
+      var when = '';
+      try { when = new Date(cur.at).toLocaleString(); } catch (_) { when = String(cur.at); }
+      lines.push((i + 1) + '. ' + when + ' — ' + cur.label + ' — ' + _fmtClock(secs));
+    }
+    var body = lines.length ? lines.join('\n') : _t('widget.activeTrip.lap.none', 'No laps yet.');
+    if (typeof window.globalShowModal === 'function') {
+      window.globalShowModal({ title: _t('widget.activeTrip.lap.logsTitle', 'Lap logs'), content: '<pre style="white-space:pre-wrap;font:12px/1.5 ui-monospace,monospace;margin:0">' + _esc(body) + '</pre>', buttons: [{ label: _t('common.close', 'Close'), value: 'close' }] });
+    } else {
+      try { window.alert(body); } catch (_) {}
+    }
+  }
   if (statusBigEl && (state === 'active' || state === 'pre-deploy')) {
+    statusBigEl.style.cursor = 'pointer';
+    statusBigEl.addEventListener('click', function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (ev && ev.target && ev.target.closest && ev.target.closest('[data-at-lap-logs]')) return;
+      if (state !== 'active') return;
+      _atClockMode = (_atClockMode === 'lap') ? 'total' : 'lap';
+      _atRenderClock();
+    });
+    // Dev-only lap logs CTA.
+    try {
+      var isDev = !!(typeof window !== 'undefined' && ((typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) || (window.__userIdentity && window.__userIdentity.isDeveloper)));
+      if (isDev && statusBigEl.parentNode && !statusBigEl.parentNode.querySelector('[data-at-lap-logs]')) {
+        var lapBtn = document.createElement('button');
+        lapBtn.type = 'button';
+        lapBtn.className = 'atf-lap-logs-btn';
+        lapBtn.setAttribute('data-at-lap-logs', '1');
+        lapBtn.textContent = 'Laps';
+        lapBtn.title = 'Lap logs';
+        lapBtn.style.cssText = 'margin-left:8px;font-size:10px;font-weight:700;padding:4px 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.04);color:#94a3b8;cursor:pointer;';
+        lapBtn.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); _atShowLapLogs(); });
+        statusBigEl.parentNode.insertBefore(lapBtn, statusBigEl.nextSibling);
+      }
+    } catch (_) {}
     // 1s cadence (user request): the elapsed hero must tick in lockstep with
     // the Timer widget's clock, not lag it by up to 30s. The active reading
     // uses the timer row's HH:MM:SS format; the pre-deploy countdown keeps
     // the friendlier "2d 4h 12m" shape.
     var ticker = setInterval(function () {
-      var nextSecs = state === 'active' ? _getElapsedSecs() : _getStartsInSecs(draft);
-      var txt = nextSecs != null
-        ? (state === 'active' ? _fmtClock(nextSecs) : _fmtCountdown(nextSecs))
-        : '';
-      var nextBig = state === 'active'
-        ? ('⏱ ' + (txt || _t('widget.activeTrip.status.liveNow', 'Live')))
-        : ('⏳ ' + (txt || _t('widget.activeTrip.status.readyToDepart', 'Ready to depart')));
-      statusBigEl.textContent = nextBig;
+      _atRenderClock();
       // Remaining-daylight countdown keeps ticking too (user request 2026-09
       // audit): re-query each tick — a late weather fill re-renders the cond
       // card in place and replaces the chip node.
