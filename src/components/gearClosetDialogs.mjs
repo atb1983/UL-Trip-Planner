@@ -690,6 +690,16 @@ export function globalOpenGcDrawer(rowEl) {
       // request with an HTML 403 — which Chrome reports as
       // OpaqueResponseBlocking and the drawer shows as no image at all.
       gcdImg.innerHTML = '<img src="' + safeImgSrc + '" referrerpolicy="no-referrer" decoding="async" style="max-width:100%; max-height:100%; border-radius:8px;">';
+      // A dead or hotlink-blocked photo (Decathlon answers 410, brand CDNs
+      // answer an HTML 403 that the browser blocks as OpaqueResponseBlocking)
+      // must not leave an empty box: fall back to the same package glyph the
+      // "no photo" branch renders. Every other photo surface does this from a
+      // `data-*-visual-fallback` attribute; the drawer builds its own <img>, so
+      // it binds its own handler.
+      var gcdImgEl = gcdImg.querySelector('img');
+      if (gcdImgEl) {
+        gcdImgEl.onerror = function () { gcdImg.textContent = '\uD83D\uDCE6'; };
+      }
     } else {
       gcdImg.innerHTML = '\uD83D\uDCE6';
     }
