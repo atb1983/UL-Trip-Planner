@@ -6,12 +6,18 @@
  * User report: tapping Gear Optimizer, Gear Closet or ✕ freezes the app.
  *
  * The dialog is a body-mounted overlay that inerts everything else and locks
- * scrolling. Its two destination buttons close it through the controller and
- * then mount a FULLSCREEN inspector panel (that is why the rail is covered
+ * scrolling. A destination button closes it through the controller and then
+ * mounts a FULLSCREEN inspector panel (that is why the rail is covered
  * afterwards — expected, not the bug). What must hold is that the destination
  * is reachable, its own ✕ closes it, and the page underneath is interactive
  * again. ✕ alone is covered by gear-edit-close.spec.mjs; this spec drives the
  * destinations, which take a second path through the same teardown.
+ *
+ * THE DESTINATIONS ARE TWO DIFFERENT DOORS NOW. The dialog header keeps only
+ * the Closet (the reports became stages of the flow strip), and the Optimizer
+ * is reached from the pack card's own ⚙ — so the optimizer cases start on the
+ * card rather than clicking a header button that no longer exists. Both doors
+ * end in the same FULLSCREEN panel, which is what this file measures.
  */
 
 import { test, expect } from '@playwright/test';
@@ -49,14 +55,46 @@ async function provesResponsive(page, label) {
   expect(answer, label + ' leaves the main thread able to evaluate').not.toBe('timeout');
 }
 
-for (const [label, action] of [
-  ['Gear Closet', 'closet'],
-  ['Gear Optimizer', 'optimizer'],
-]) {
-  for (const [shape, props] of [
-    ['card props', {}],
-    ['AT props (confirm gate + compact)', { showConfirm: true, compact: true }],
-  ]) {
+async function openCard(page) {
+  await page.waitForFunction(() => typeof window.mountGearPackWidget === 'function',
+    null, { timeout: 20000 });
+  await page.evaluate(() => {
+    // The card's destination buttons are gated on plugin entitlement, which the
+    // harness's demo user has no opinion on. These cases own the hand-off, not
+    // the gate, so the plugins are enabled the way a subscribed account has them.
+    window.globalIsPluginEnabled = function () { return true; };
+    let slot = document.getElementById('gp-dest-e2e-slot');
+    if (!slot) {
+      slot = document.createElement('div');
+      slot.id = 'gp-dest-e2e-slot';
+      document.body.appendChild(slot);
+      window.mountGearPackWidget(slot, {});
+    }
+  });
+}
+
+/** Open a destination the way the shipped UI offers it. */
+async function openDestination(page, action, props) {
+  if (action === 'closet') {
+    await openEditPack(page, props);
+    await page.locator('.gp-em [data-gp-em-act="closet"]').click();
+    return;
+  }
+  await openCard(page);
+  await page.evaluate(() => {
+    const el = document.querySelector('#gp-dest-e2e-slot [data-gp-action="open-gear-optimizer"]');
+    if (!el) throw new Error('no optimizer control on the pack card');
+    el.click();
+  });
+}
+
+const CASES = [
+  { label: 'Gear Closet', action: 'closet', shape: 'card props', props: {} },
+  { label: 'Gear Closet', action: 'closet', shape: 'AT props (confirm gate + compact)', props: { showConfirm: true, compact: true } },
+  { label: 'Gear Optimizer', action: 'optimizer', shape: 'pack card ⚙', props: {} },
+];
+
+for (const { label, action, shape, props } of CASES) {
   test(label + ' opens a dismissible destination and releases the app — ' + shape, async ({ page }) => {
     test.setTimeout(120_000);
     const pageErrors = [];
@@ -64,11 +102,10 @@ for (const [label, action] of [
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await stripFirstRunOverlays(page);
-    await openEditPack(page, props);
+    await openDestination(page, action, props);
 
-    await page.locator('.gp-em [data-gp-em-act="' + action + '"]').click();
-
-    // The gear dialog is gone; the destination panel took over.
+    // The gear dialog is gone (empty when this door was never the dialog);
+    // the destination panel took over.
     await expect(page.locator('.gp-em'), 'the dialog must close before the destination opens')
       .toHaveCount(0, { timeout: 15000 });
     await expect(page.locator('#shell-inspector.inspector-open'), 'the destination mounts')
@@ -102,5 +139,4 @@ for (const [label, action] of [
 
     expect(pageErrors, 'no page errors during the handoff').toEqual([]);
   });
-  }
 }
