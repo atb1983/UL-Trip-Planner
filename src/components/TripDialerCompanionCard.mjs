@@ -282,6 +282,110 @@ function runBlockerAction(action) {
 // the table's value at evaluation time: a `var` further down the file would be
 // hoisted as undefined and every host would receive an empty action table.
 
+// ── Check-in ────────────────────────────────────────────────────────────
+//
+// The card's "Check in" is the SAME act as the route card's "Start from
+// here": one store write, one stop. It used to depend on the HOST clicking the
+// Active Trip's own `#atf-route-checkin`, which the Briefing host does not have
+// — so there the press fell through to the card's activation and opened the Trip
+// Dialer over the trip instead of advancing it (user report 2026-12-06: "tapping
+// here should do the same as tapping here").
+//
+// ONE resolver, asked by both hosts, over the store the route pane asks:
+// `WaypointCheckins.checkIn` with the same index, route key and trip start. The
+// store announces the write with its own event, which every surface already
+// repaints on, so the card cannot state "next stop" beside a route that moved.
+function _cardTripDraft() {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    var key = (typeof window.tdDraftKey === 'function')
+      ? window.tdDraftKey()
+      : (window.__tdDesignerDraftKey || window.AT_DRAFT_KEY || 'td_shell_designer_draft');
+    var raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === 'object') ? parsed : null;
+  } catch (_) { return null; }
+}
+
+function runCheckin() {
+  try {
+    if (typeof window === 'undefined') return false;
+    var WC = window.WaypointCheckins;
+    if (!WC || typeof WC.checkIn !== 'function' || !window.localStorage) return false;
+    // Captured AT THE PRESS: the toast's Undo runs after this call has returned,
+    // and by then `window` may be gone (a host that swaps its window, a unit
+    // harness that restores it). The store and the record are carried by the
+    // closure; the storage is the only thing it still needs.
+    var storage = window.localStorage;
+    var draft = _cardTripDraft() || {};
+    var loc = (typeof window.atCurrentLocation === 'function') ? window.atCurrentLocation(draft) : null;
+    if (!loc || !Array.isArray(loc.waypoints) || !loc.waypoints.length) return false;
+    var progress = _trailProgress(draft);
+    // Nothing to advance: the chain is complete (or unreadable), so the card is
+    // not offering a check-in either.
+    if (!progress || progress.complete || !(progress.nextIndex >= 0)) return false;
+    var wps = loc.waypoints;
+    if (!wps[progress.nextIndex]) return false;
+    var routeKey = 'default';
+    try {
+      if (window.RouteUiHelpers && typeof window.RouteUiHelpers.activeRouteKey === 'function') {
+        routeKey = window.RouteUiHelpers.activeRouteKey(draft);
+      } else if (draft && draft.routeId) {
+        routeKey = String(draft.routeId);
+      }
+    } catch (_) { routeKey = 'default'; }
+    var since = null;
+    try { if (typeof WC.tripStartMs === 'function') since = WC.tripStartMs(draft); } catch (_) { since = null; }
+    var res = null;
+    try {
+      res = WC.checkIn(storage, null, {
+        waypoints: wps, index: progress.nextIndex, routeKey: routeKey, since: since
+      });
+    } catch (_) { res = null; }
+    if (!res || !res.ok) {
+      if (typeof window.globalShowToast === 'function') {
+        window.globalShowToast(_tdccT('widget.tripRoute.checkInFail', 'Could not record the check-in', {}), 'warning');
+      }
+      return false;
+    }
+    // The check-in sound, only when sound effects are on (same seam the route
+    // card's own check-in uses).
+    try {
+      if (window.NotificationCenter && typeof window.NotificationCenter.playSound === 'function') {
+        window.NotificationCenter.playSound('checkin');
+      }
+    } catch (_) { /* sound is best-effort */ }
+    var name = String(progress.name || '') || ('#' + (progress.nextIndex + 1));
+    if (typeof window.globalShowToast === 'function') {
+      // The confirmation carries the recovery, for the record the store just
+      // wrote — never a re-derived guess (same rule as the route card).
+      var undoWp = (res && res.wpId) ? String(res.wpId) : '';
+      window.globalShowToast(
+        _tdccT('widget.tripRoute.checkInDone', 'Checked in \u00b7 {name}', { name: name }),
+        'success',
+        {
+          action: {
+            label: _tdccT('at.trail.undo', 'Undo', {}),
+            ariaLabel: _tdccT('at.trail.undoAria', 'Undo this check-in', {}),
+            onPress: function () {
+              try {
+                if (!undoWp || typeof WC.loadCheckins !== 'function'
+                    || typeof WC.removeCheckin !== 'function' || typeof WC.saveCheckins !== 'function') return;
+                var list = WC.loadCheckins(storage, routeKey) || [];
+                var next = WC.removeCheckin(list, { wpId: undoWp, routeKey: routeKey });
+                if (!next || next.length === list.length) return;
+                WC.saveCheckins(next, storage);
+              } catch (_) { /* nothing to undo — the toast is gone already */ }
+            }
+          }
+        }
+      );
+    }
+    return true;
+  } catch (_) { return false; }
+}
+
 // Open a widget's own full panel through the shell seam the widget itself uses
 // (`globalOpenWidgetFullPanel`), then the inspector fallback that seam resolves
 // to. Deliberately the SAME sequence ForecastWidget/HydrationTrackerWidget use
@@ -1731,7 +1835,10 @@ export const TripDialerCompanionCard = {
   // The on-trail controls take the SAME shape, for the same reason: both hosts
   // delegate `data-br-trail-action` to this one resolver.
   runTrailAction: runTrailAction,
-  trailActions: TRAIL_ACTIONS
+  trailActions: TRAIL_ACTIONS,
+  // The card's check-in, for BOTH hosts (see runCheckin above): the same store
+  // write the route card's "Start from here" performs.
+  runCheckin: runCheckin
 };
 
 if (typeof window !== 'undefined') window.TripDialerCompanionCard = TripDialerCompanionCard;

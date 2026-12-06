@@ -1240,6 +1240,27 @@ function _brLiveSync(slotEl) {
     // activation and the blocker branch below — each is a real <button> nested
     // inside this role="button" card, so without this a tap that opens the
     // weather panel would ALSO open the Trip Dialer on top of it.
+    // THE CHECK-IN advances the trip, so it must run as ITSELF — not as card
+    // activation. Without this branch the press bubbled to the activation below
+    // and opened the Trip Dialer over the trip instead of logging the stop (user
+    // report 2026-12-06: "tapping here should do the same as tapping" the route
+    // card's "Start from here"). ONE resolver, shared with the Active Trip host.
+    var checkinEl = target.closest('[data-br-checkin]');
+    if (checkinEl) {
+      if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
+      if (ev.type === 'keydown' && typeof ev.preventDefault === 'function') ev.preventDefault();
+      try {
+        if (window.TripDialerCompanionCard && typeof window.TripDialerCompanionCard.runCheckin === 'function') {
+          if (window.TripDialerCompanionCard.runCheckin()) {
+            // A same-tab write does not fire `storage`, so the card that names
+            // the next stop repaints from here; every other surface hears the
+            // store's own event.
+            onSync();
+          }
+        }
+      } catch (_) { /* never break the card */ }
+      return;
+    }
     var trailActionEl = target.closest('[data-br-trail-action]');
     if (trailActionEl) {
       if (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ') return;
@@ -1314,6 +1335,10 @@ function _brLiveSync(slotEl) {
     // announces a same-tab save with this one, so setting an SOS contact from
     // the profile refreshes the card that reports it as missing (user report).
     window.addEventListener('td:user-profile-changed', onSync);
+    // A check-in changes which stop is next, so the card that states it repaints
+    // on the store's OWN announcement (its constant when loaded, so a rename
+    // there cannot silently unsync this).
+    window.addEventListener((window.WaypointCheckins && window.WaypointCheckins.EVENT) || 'td:waypoint-checkin', onSync);
   } catch (_) {}
 }
 
@@ -1338,6 +1363,10 @@ function _brCleanupLiveSync(slotEl) {
       window.removeEventListener('weather:updated', slotEl.__brSyncHandler);
       window.removeEventListener('td:weather-updated', slotEl.__brSyncHandler);
       window.removeEventListener('td:user-profile-changed', slotEl.__brSyncHandler);
+      // The check-in listener is removed with the rest: the slot is gone, so a
+      // stale handler would run `onSync` against a detached slot on every
+      // check-in for the rest of the session (same constant as the add above).
+      window.removeEventListener((window.WaypointCheckins && window.WaypointCheckins.EVENT) || 'td:waypoint-checkin', slotEl.__brSyncHandler);
     }
   } catch (_) {}
   slotEl.__brSyncWired = false;

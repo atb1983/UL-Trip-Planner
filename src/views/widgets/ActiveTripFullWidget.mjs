@@ -2883,6 +2883,13 @@ function _wireCompanionCard(slotEl) {
         try {
           var routeBtn = slotEl.querySelector ? slotEl.querySelector('#atf-route-checkin') : null;
           if (routeBtn && typeof routeBtn.click === 'function') routeBtn.click();
+          // The route tab's own button is not mounted on every surface (a
+          // collapsed tab, a different AT section). The card's check-in then
+          // runs through the ONE resolver both hosts share — the same store
+          // write, never a dead press (user report 2026-12-06).
+          else if (window.TripDialerCompanionCard && typeof window.TripDialerCompanionCard.runCheckin === 'function') {
+            window.TripDialerCompanionCard.runCheckin();
+          }
         } catch (_) { /* best-effort — never break the card */ }
         try {
           if (typeof slotEl.__atfCompanionRefresh === 'function') slotEl.__atfCompanionRefresh();
