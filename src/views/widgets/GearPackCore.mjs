@@ -5505,7 +5505,7 @@ function _scanTripTemps(dayArr, draft) {
     return false;
   }
 
-  function _ownedRowForSlot(category, slotCls, plan, mode, slotLayer, slotRequired) {
+  function _ownedRowForSlot(category, slotCls, plan, mode, slotLayer, slotRequired, accSub) {
     var gk = _gk();
     if (!gk || typeof gk.matchAxes !== 'function') return null;
     var items = [];
@@ -5518,6 +5518,15 @@ function _scanTripTemps(dayArr, draft) {
       var it = items[i];
       if (!it) continue;
       if (!_satisfiesLayer(it, slotCls, plan.bandKey, category)) continue;
+      // THE SECTION IS PART OF THE SLOT (user report 2026-12-06: "neck too" —
+      // no Neck section in the trip). `_satisfiesLayer(it, 'accessory')` admits
+      // ANY accessory, so the Neck slot took the beanie the Head slot had just
+      // answered with, found it already used up, and dropped the row — the
+      // optimizer's 1–4 °C row named both the beanie and the buff while the
+      // pack carried only the beanie. A Head slot admits headwear, a Neck slot
+      // neckwear, nothing else (the same narrower gate the missing-row
+      // promotion already applies).
+      if (accSub && slotCls === 'accessory' && _accessorySubForName(it) !== accSub) continue;
       // …AND IT MUST BE A ROW THIS MODE'S LIST CAN ANSWER AT ALL (see
       // `_ownsMode`): the user's copy of an ultralight-only row does not
       // stand in for the recommended pick.
@@ -5668,7 +5677,7 @@ function _scanTripTemps(dayArr, draft) {
         if (slotReqList && !Array.isArray(slotReqList)) slotReqList = slotReqList.req || [];
         slotReq = Array.isArray(slotReqList) && slotReqList.indexOf(pick.layer) !== -1;
       } catch (_) { slotReq = false; }
-      var ownedRow = _ownedRowForSlot(slotCatKey, pLayerCls, plan, mode, pick.layer, slotReq);
+      var ownedRow = _ownedRowForSlot(slotCatKey, pLayerCls, plan, mode, pick.layer, slotReq, pAccSub || '');
       var ownedIt = ownedRow ? ownedRow.item : null;
       var ownedName = ownedIt ? String(ownedIt.name || ownedIt.item || '') : '';
       if (ownedName && seen[ownedName]) continue;
@@ -7088,6 +7097,34 @@ function _scanTripTemps(dayArr, draft) {
   // (user report 2026-11-24: "shows 2 items of socks, shoes is missing").
   var WORN_ROLE_CLS = { shoes: 1, socks: 1, gloves: 1 };
 
+  // A GARMENT WORD IS A WORD, AND A FIBRE IS NOT A GARMENT.
+  //
+  // The layer matches below used bare substrings, so "short" answered BOTTOMS
+  // inside "short-sleeve running shirt" and "merino" answered ACTIVE inside
+  // "Blue Hat Bennie - Merino" (and inside merino gloves / socks / buff). The
+  // pack therefore answered a cold trip's Clothing plan with a hat as the base
+  // layer and the tee as the pants; because the hat had already been used up by
+  // the Active slot, the Head and Neck rows were then skipped as duplicates —
+  // "✚ Bottoms" and "✚ Neck" left empty beside a checklist that carried neither
+  // (user report 2026-12-06: "1-4º degrees clothing for a hiking activity … in
+  // the real trip we show, which it doesn't match. and bottom category is
+  // missing and neck too"). The Gear Optimizer's own 1–4 °C row named a merino
+  // base, the pants, the beanie and the buff — one plan, two lists.
+  //
+  // ONE copy of the two predicates, read by the layer MATCH and by the
+  // presence scan, so the two halves cannot drift back apart.
+  function _isActiveName(nm) {
+    if (/\b(shirts?|tees?|t-?shirts?|tank tops?|hoodies?|hoodys?|baselayers?|base[ -]layers?|jerseys?|midlayers?)\b/.test(nm)) return true;
+    // "Merino" names a FIBRE: a merino hat, buff, gloves or socks are not base
+    // layers, so the fibre counts only beside a garment word.
+    return /\bmerino\b/.test(nm) && /\b(tee|shirt|base|zip|crew|long[ -]?sleeve|short[ -]?sleeve)\b/.test(nm);
+  }
+  function _isBottomName(nm) {
+    // `shorts` is the garment; "short-sleeve" / "short sleeve" is a sleeve
+    // length and never a leg covering, which is what `indexOf('short')` read.
+    return /\b(pants?|shorts|leggings?|trousers?|tights|joggers?|bottoms?)\b/.test(nm);
+  }
+
   // THE ESTIMATE IS ASKED OF THE ENGINE. This module used to carry its own
   // `TYPICAL_LAYER_WEIGHTS` — a 31-key duplicate of `GearKit`'s
   // `TYPICAL_LAYER_ESTIMATE` that had already drifted (the engine's carry
@@ -7169,8 +7206,8 @@ function _scanTripTemps(dayArr, draft) {
     // surfaces a CONCRETE item as the answer to a requirement, so bare 'base'
     // ('tent base plate') and bare 'hat' ('sun hat') must not match. Keep this
     // in lockstep with the requirement checks in _detectMissingMandatory.
-    if (cls === 'active') return lyr.cls === 'active' || nm.indexOf('shirt') >= 0 || nm.indexOf('hoody') >= 0 || nm.indexOf('base layer') >= 0 || nm.indexOf('baselayer') >= 0 || nm.indexOf('base-layer') >= 0 || nm.indexOf('merino') >= 0;
-    if (cls === 'bottom') return lyr.cls === 'bottom' || nm.indexOf('pant') >= 0 || nm.indexOf('short') >= 0 || nm.indexOf('legging') >= 0 || nm.indexOf('trouser') >= 0;
+    if (cls === 'active') return lyr.cls === 'active' || _isActiveName(nm);
+    if (cls === 'bottom') return lyr.cls === 'bottom' || _isBottomName(nm);
     if (cls === 'shoes') return lyr.cls === 'shoes' || nm.indexOf('shoe') >= 0 || nm.indexOf('boot') >= 0 || nm.indexOf('runner') >= 0;
     if (cls === 'socks') return lyr.cls === 'socks' || nm.indexOf('sock') >= 0;
     if (cls === 'gloves') return lyr.cls === 'gloves' || nm.indexOf('glove') >= 0 || nm.indexOf('mitten') >= 0 || nm.indexOf('mitt') >= 0;
@@ -9092,8 +9129,12 @@ function _scanTripTemps(dayArr, draft) {
       // therefore ask the SAME question the match does (`_satisfiesLayer`) —
       // category guard, worn-role guard — instead of carrying a second, looser
       // name test that only the presence scan believes.
-      if (lyr.cls === 'active' || nm.indexOf('shirt') >= 0 || nm.indexOf('hoody') >= 0 || nm.indexOf('base') >= 0 || nm.indexOf('merino') >= 0) hasActive = true;
-      if (lyr.cls === 'bottom' || nm.indexOf('pant') >= 0 || nm.indexOf('short') >= 0 || nm.indexOf('legging') >= 0 || nm.indexOf('trouser') >= 0) hasBottom = true;
+      // The SAME two predicates the layer match reads (`_isActiveName` /
+      // `_isBottomName`): this scan used to test bare substrings too, so a
+      // short-sleeved tee marked BOTTOMS present and the pack never drew the
+      // Bottoms row it was missing (user report 2026-12-06).
+      if (lyr.cls === 'active' || _isActiveName(nm)) hasActive = true;
+      if (lyr.cls === 'bottom' || _isBottomName(nm)) hasBottom = true;
       if (_satisfiesLayer(it, 'shoes', null, 'Clothing')) hasShoes = true;
       if (_satisfiesLayer(it, 'socks', null, 'Clothing')) hasSocks = true;
       if (_satisfiesLayer(it, 'gloves', null, 'Clothing')) hasGloves = true;
