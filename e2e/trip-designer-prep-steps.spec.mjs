@@ -3,6 +3,14 @@
  * the trip is really at, not the stage the surface wishes it were
  * ============================================================================
  *
+ * THE BAND SHIPS HIDDEN (96be4aea7 hid it on every surface; the Active Trip's
+ * roadmap names the stages now). What is left to test is the part that is still
+ * LIVE: the designer's completion pass calls `tdRefreshPrepSteps` on every field
+ * edit, so the band still recomputes the stage the trip is really at. This file
+ * asserts that computation through the DOM — the stage attribute, the current
+ * step, the swap keeping the element in place and answering the shared hook —
+ * and no longer asserts where it sits on screen, because it is not on screen.
+ *
  * WHY THIS LIVES IN THE BROWSER SUITE
  * -----------------------------------
  * The band (Plan → Brief → Depart) is a readout of the trip's readiness, and
@@ -39,7 +47,9 @@ test.describe('Trip Designer journey band', () => {
       }
     });
     await page.waitForSelector('#tripdesigner-view', { timeout: 20_000 });
-    await page.waitForSelector('#td-prep-steps', { timeout: 20_000 });
+    // `state: 'attached'`: the band is in the head, hidden. Its computation is
+    // what this file measures.
+    await page.waitForSelector('#td-prep-steps', { state: 'attached', timeout: 20_000 });
 
     const readBand = () =>
       page.evaluate(() => {
@@ -112,30 +122,6 @@ test.describe('Trip Designer journey band', () => {
     // a swap that left the old element behind would double the band.
     expect(ready.hookCount).toBe(1);
     expect(ready.hasHook).toBe(true);
-
-    // (c2) FOUR stages fit a phone. The band is 324px at desktop against a
-    //      303px head group at 375px, so the phone treatment drops the ordinal
-    //      numbers (222px) — the labels and separators stay, so the stage names
-    //      still read. Only a real layout can catch this; a unit test measures
-    //      no pixels.
-    for (const width of [1280, 768, 375, 320]) {
-      await page.setViewportSize({ width, height: 800 });
-      await page.waitForTimeout(250);
-      const fit = await page.evaluate(() => {
-        const head = document.querySelector('.canvas-head');
-        const lead = document.querySelector('.canvas-head-lead');
-        const band = document.querySelector('.canvas-head-lead [data-prep-steps]');
-        return {
-          band: Math.round(band.getBoundingClientRect().width),
-          overflowsLead: band.getBoundingClientRect().right > lead.getBoundingClientRect().right + 1,
-          horizOverflow: head.scrollWidth > head.clientWidth + 1,
-        };
-      });
-      expect(fit.horizOverflow, `head does not scroll sideways at ${width}px`).toBe(false);
-      expect(fit.overflowsLead, `band fits its head group at ${width}px (got ${fit.band}px)`).toBe(false);
-    }
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.waitForTimeout(250);
 
     // (c) …and it is not one-way: an unanswered required field puts the trip
     //     back at Plan, with no green step to claim otherwise.

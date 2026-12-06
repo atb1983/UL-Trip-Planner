@@ -638,9 +638,12 @@ test('a dog on the MISSION RESULT still gets its own branch in I have a problem'
 
   // The location is offered: without the flag fix this list was 7 long and the
   // dog was the one missing entry.
-  const dog = page.locator('.tvh-triage [data-tvh-triage-loc="dog"]');
+  // The catalogue's id for that branch is `companionPet` (it covers a pet's
+  // ticks, digestion and wounds); "dog" is the record tag and the user-facing
+  // name, never the location key.
+  const dog = page.locator('.tvh-triage [data-tvh-triage-loc="companionPet"]');
   await expect(dog, 'the Dog branch is offered when the mission result has a dog').toHaveCount(1);
-  expect(await press(page, '.tvh-triage [data-tvh-triage-loc="dog"]'), 'choosing Dog').toBe(true);
+  expect(await press(page, '.tvh-triage [data-tvh-triage-loc="companionPet"]'), 'choosing Dog').toBe(true);
 
   // ...and it asks the dog's OWN questions, including the ones the catalogue had
   // records for with no question pointing at them.
