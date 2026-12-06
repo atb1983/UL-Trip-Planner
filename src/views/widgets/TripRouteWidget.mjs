@@ -1125,6 +1125,14 @@
       ? data.waypoints
       : ((live && Array.isArray(live.waypoints)) ? live.waypoints : []);
     if (!wps.length) return false;
+    // The ROUTED line rides along (user report: "it shows a straight line in the
+    // map view"). Handing the map only the stops left it to join them with a
+    // chord, while the card's own preview drew the calculated geometry. The
+    // panel's viewer mount already accepts `routeFeature` — Active Trip and the
+    // full Trip Route panel pass it — so this is that contract, not a new one.
+    var feat = (data && data.routeFeature && data.routeFeature.geometry)
+      ? data.routeFeature
+      : ((live && live.routeFeature && live.routeFeature.geometry) ? live.routeFeature : null);
     var props = {
       readOnly: true,
       openTab: 'stops',
@@ -1132,6 +1140,7 @@
       transportMode: (data && data.transportMode) || (live && live.transportMode) || 'walk',
       routeName: _routeName(data || {}) || String((live && live.routeName) || '')
     };
+    if (feat) props.routeFeature = feat;
     if (data && data.routeId) props.routeId = data.routeId;
     try { ri.mountPanel('map', props, { push: true, fullscreen: true }); return true; }
     catch (_) { return false; }
