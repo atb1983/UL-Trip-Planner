@@ -296,6 +296,7 @@
     + '.tr-plan-chip:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
     + '.tr-plan-chip-ico{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--accent,#06b6d4)}'
     + '.tr-plan-chip-ico svg{width:16px;height:16px}'
+    + '.tr-plan-chip-count{display:inline-block;margin-left:3px;min-width:14px;padding:0 4px;border-radius:999px;background:rgba(255,255,255,0.08);color:var(--text-primary,#f8fafc);font-size:9px;font-weight:800;line-height:1.4;text-align:center;vertical-align:middle}'
     // ── The briefing dialog body (shared modal) ────────────────────
     + '.tr-brief{display:flex;flex-direction:column;gap:12px;color:var(--text-primary,#f8fafc);font-family:Inter,system-ui,sans-serif}'
     + '.tr-brief-sum{font-size:11px;font-weight:800;color:var(--text-secondary,#94a3b8);letter-spacing:0.3px}'
@@ -1928,10 +1929,11 @@
     return out;
   }
 
-  function _planChip(label, section, ico) {
+  function _planChip(label, section, ico, count) {
+    var n = (typeof count === 'number' && isFinite(count) && count > 0) ? Math.floor(count) : 0;
     return '<button type="button" class="tr-plan-chip" data-tr-plan-open="' + _esc(section) + '">'
       + '<span class="tr-plan-chip-ico" aria-hidden="true">' + (ico || '') + '</span>'
-      + '<span class="tr-plan-chip-lbl">' + _esc(label) + '</span></button>';
+      + '<span class="tr-plan-chip-lbl">' + _esc(label) + (n ? ' <span class="tr-plan-chip-count">' + n + '</span>' : '') + '</span></button>';
   }
 
   /** Only the doors that have something behind them: a chip for an empty
@@ -1955,8 +1957,9 @@
     if (wps.length >= 2 && hasSteps) {
       chips.push(_planChip(_t('widget.tripRoute.detail.chipStops', 'Stops'), 'stops', ICON.svgPin || ''));
     }
-    if (_planPois(points).length) {
-      chips.push(_planChip(_t('widget.tripRoute.detail.chipNearby', 'Nearby'), 'poi', ICON.svgCompass || ''));
+    var poisCount = _planPois(points).length;
+    if (poisCount) {
+      chips.push(_planChip(_t('widget.tripRoute.detail.chipNearby', 'Nearby'), 'poi', ICON.svgCompass || '', poisCount));
     }
     if (!chips.length) return '';
     return '<div class="tr-plan-chips">' + chips.join('') + '</div>';
