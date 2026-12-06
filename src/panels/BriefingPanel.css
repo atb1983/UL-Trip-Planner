@@ -493,13 +493,18 @@
   border-radius: var(--radius-lg, 14px);
 }
 .br-ot-body { display: flex; flex-direction: column; gap: 10px; }
+/* The clock is this row's SUBJECT and the planned return is its reference
+   point on the far right; the lap cluster belongs to the clock. `space-between`
+   spread all four children, so as soon as the Laps button and the lap counter
+   were injected the two numbers ended up half a card apart. The back-by takes
+   the slack instead, and the row wraps as a unit on a narrow card. */
 .br-ot-top {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 6px 10px;
   flex-wrap: wrap;
 }
+.br-ot-top > .br-ot-back { margin-left: auto; }
 .br-ot-clock {
   font-family: 'Sora', sans-serif;
   font-size: 20px;
@@ -519,11 +524,68 @@
   gap: 6px;
 }
 .br-ot-clock:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; border-radius: 6px; }
+/* The clock's glyph is a quiet companion to the number, not a second colour in
+   the row. It was tinted inline at render time. */
+.br-ot-clock > span[aria-hidden] { display: inline-flex; color: var(--text-tertiary, #94a3b8); }
 .br-ot-back {
   font-size: 10px;
   font-weight: 700;
   color: var(--text-secondary, #94a3b8);
   white-space: nowrap;
+  /* The projected return and its delta ride this same line; when the card is
+     narrow they wrap under the plan instead of shoving it off the row. */
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0 4px;
+  text-align: right;
+}
+/* ── Lap cluster (dev diagnostics that share the clock's row) ──────────
+   Both nodes are injected at render time and used to carry their own
+   style.cssText, so nothing here could theme or resize them. Class-scoped now. */
+.atf-lap-logs-btn {
+  position: relative;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  padding: 4px 8px;
+  margin: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-tertiary, #94a3b8);
+  cursor: pointer;
+  white-space: nowrap;
+}
+/* 44 px press target without growing the chip (same pattern as the Gear Pack
+   sub-chips): the pill stays 22 px tall, the area you can hit does not. */
+.atf-lap-logs-btn::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
+.atf-lap-logs-btn:hover { color: var(--text-primary, #f8fafc); border-color: rgba(255, 255, 255, 0.30); }
+.atf-lap-logs-btn:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }
+.atf-lap-counter {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-tertiary, #94a3b8);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* ONE lap reading at a time: with the clock switched to LAP it already states
+   the lap, so the counter beside it printed the same number twice. The row
+   carries the mode (`br-ot-lap-mode`, set by the clock's own render). */
+.br-ot-top.br-ot-lap-mode .atf-lap-counter { display: none; }
+@media (max-width: 380px) {
+  .br-ot-top { gap: 4px 8px; }
+  .br-ot-clock { font-size: 18px; }
 }
 .br-ot-back b {
   color: var(--text-primary, #f8fafc);
