@@ -5007,6 +5007,12 @@ const TD_ATTR_BRIDGE_DICT = {
 
     'widget.activeTrip.status.title': 'Trip Status',
     'widget.activeTrip.card.toggleAria': 'Collapse or expand this card',
+    'widget.activeTrip.lap.start': 'Trip start',
+    'widget.activeTrip.lap.checkin': 'Check-in',
+    'widget.activeTrip.lap.breakStart': 'Break start',
+    'widget.activeTrip.lap.breakEnd': 'Break end',
+    'widget.activeTrip.lap.logsTitle': 'Lap logs',
+    'widget.activeTrip.lap.none': 'No laps yet.',
     'widget.activeTrip.card.toggleTitle': 'Collapse/Expand',
     'widget.activeTrip.status.startsIn': 'Starts in',
     // Hero countdown wording — words, not a clock face (atFormatHeroCountdown).
@@ -9562,6 +9568,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerFull.readinessWeatherDescSet': 'Hourly forecast & departure window ready',
     'dashboard.widget.tripDialerFull.readinessWeatherDescMissing': 'Open the forecast to plan around the weather',
     'dashboard.widget.tripDialerCompanion.expandAria': 'Open full view',
+    'dashboard.widget.tripDialerCompanion.clockToggle': 'Toggle total/lap time',
     // Logic Rules box (dashboard tab). The count is read from the OWNER
     // (getUserLogicRules), so the box has three real states and the two
     // unknown ones must never be phrased as a zero — "0 Active" told users
@@ -18613,6 +18620,12 @@ const TD_ATTR_BRIDGE_DICT = {
 
     'widget.activeTrip.status.title': 'Estado del viaje',
     'widget.activeTrip.card.toggleAria': 'Contraer o expandir esta tarjeta',
+    'widget.activeTrip.lap.start': 'Inicio del viaje',
+    'widget.activeTrip.lap.checkin': 'Registro',
+    'widget.activeTrip.lap.breakStart': 'Inicio de la pausa',
+    'widget.activeTrip.lap.breakEnd': 'Fin de la pausa',
+    'widget.activeTrip.lap.logsTitle': 'Registros de parciales',
+    'widget.activeTrip.lap.none': 'Aún no hay parciales.',
     'widget.activeTrip.card.toggleTitle': 'Contraer/Expandir',
     'widget.activeTrip.status.startsIn': 'Comienza en',
     // Texto de la cuenta atrás del héroe: palabras, no un reloj.
@@ -22598,6 +22611,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'dashboard.widget.tripDialerFull.readinessWeatherDescSet': 'Pronóstico por horas y ventana de salida listos',
     'dashboard.widget.tripDialerFull.readinessWeatherDescMissing': 'Abre el pronóstico para planificar según el tiempo',
     'dashboard.widget.tripDialerCompanion.expandAria': 'Abrir vista completa',
+    'dashboard.widget.tripDialerCompanion.clockToggle': 'Cambiar entre tiempo total y parcial',
     // Logic Rules box — see the EN note above: the two unknown states must
     // read as "unknown", never as a localized zero.
     'dashboard.widget.tripDialerFull.rulesHead': '⚡ Automatizaciones y Disparadores Activos',
