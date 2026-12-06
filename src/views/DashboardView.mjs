@@ -1836,12 +1836,15 @@ function globalOpenWidgetFullPanel(widgetName, extraProps) {
     shellMode = (window.globalShellMode && window.globalShellMode.currentMode) || '';
   } catch (_) {}
   var surfaceProp = shellMode === 'deployed' ? 'active' : 'dashboard';
-  // Trip Dialer opens from the canvas it is ON (user request 2026-11-29: the
-  // card is a live Active Trip surface again, so its tap has to reach the
-  // panel). The `surface` prop above already asks the panel for its active
-  // view, so this is one behaviour, not a second surface. The PHONE COMPANION
-  // still refuses it: that shell is the field card, not a planning surface.
-  if (widgetName === 'TripDialer' && shellMode === 'field') return false;
+  // Trip Dialer NEVER opens its right panel from the trail (user request
+  // 2026-12-06: "never show the trip dialer right panel if we are in the active
+  // trip"). The canvas card's tap used to reach it with `surface: 'active'`
+  // (user request 2026-11-29) — but the Active Trip view already states the trip
+  // in full beside the card, so the sheet was a second, native-looking copy of
+  // the same trip on the same screen. The PHONE COMPANION refuses it too: that
+  // shell is the field card, not a planning surface. InspectorSlot.mountPanel
+  // refuses the same ids as a backstop, so no other caller can reopen it.
+  if (widgetName === 'TripDialer' && (shellMode === 'deployed' || shellMode === 'field')) return false;
 
   // ── Step 1: known dedicated inspector panels ────────────────
   var panelId = PANEL_MAP[widgetName];

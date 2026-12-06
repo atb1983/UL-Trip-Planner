@@ -6379,6 +6379,29 @@ async function runTests() {
     i._notifyModeChange('deployed');
     t.assert(i.isOpen === false && i.activePanelId === null,
       'entering deployed closes the Trip Dialer panel');
+    // …and a sheet OPENED while already on the trail refuses the mount, however
+    // the caller reached it (user report 2026-12-06: the Trip Dialer sheet was
+    // showing over the Active Trip, badge and all). A mode *change* guard never
+    // fires for that case — there is no change to react to, which is why the
+    // sheet tracked mode only at transition time before.
+    const refused = i.mountPanel('TripDialerFull');
+    t.assert(refused === false && i.isOpen === false && i.activePanelId === null,
+      'mountPanel refuses the Trip Dialer while the shell is deployed (no transition to react to)');
+    i.registerPanel('trip-dialer', stubPanel);
+    t.assert(i.mountPanel('trip-dialer') === false,
+      'the legacy trip-dialer id is refused on the trail too');
+    // A trail panel that IS wanted still opens: the refusal names one panel, it
+    // does not make the sheet unusable on the trail.
+    i.registerPanel('active', stubPanel);
+    t.assert(i.mountPanel('active') === true && i.isOpen === true,
+      'an ordinary trail panel still mounts');
+    i.close();
+    // Back on the dashboard the same panel opens again — the guard reads the
+    // mode, it does not latch.
+    i._notifyModeChange('dashboard');
+    t.assert(i.mountPanel('TripDialerFull') === true && i.isOpen === true,
+      'the dashboard still opens the Trip Dialer after a trail visit');
+    i.close();
     // Same rule for the notes panel (user request: the head said "Notes Full"):
     // the widget and its inspector head both call it "My Notes".
     i.registerPanel('NotesFull', stubPanel);
