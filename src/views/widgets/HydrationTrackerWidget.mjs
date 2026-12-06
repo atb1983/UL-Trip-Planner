@@ -223,7 +223,8 @@ import { getConsumptionCount, getConsumptionState, subscribe as _consumeSubscrib
     + '.ht-meter-ask{position:absolute;top:0;bottom:0;border-radius:inherit;background:repeating-linear-gradient(135deg,rgba(248,250,252,.92) 0 3px,rgba(248,250,252,.35) 3px 6px)}'
     // A hovered/focused amount PREVIEWS the drop: the fill becomes what would be
     // left and the hatched "next" slice steps aside (user request 2026-12-04).
-    + '.ht-meter.is-preview .ht-meter-fill{width:var(--ht-preview-w,0%)}'
+    // !important overrides the inline default width on .ht-meter-fill.
+    + '.ht-meter.is-preview .ht-meter-fill{width:var(--ht-preview-w,0%) !important}'
     + '.ht-meter.is-preview .ht-meter-ask{display:none}'
     + '.ht-meter--low .ht-meter-fill{background:linear-gradient(90deg,rgba(248,113,113,.9),rgba(252,165,165,.95))}'
     + '.ht-meter-cap{display:flex;justify-content:space-between;gap:8px;font-size:9.5px;font-weight:750;color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums}'
