@@ -16611,13 +16611,13 @@ async function runTests() {
     // bounce keyframes, reduced-motion).
     t.assert(hint && /data-i18n="designer\.presets\.startHere"/.test(mjsSrc),
       'banner header includes the Start here hint (data-i18n key)');
-    t.assert(/\.td-canvas-grid:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \{[\s\S]*?box-shadow/.test(htmlSrc),
+    t.assert(/\#tripdesigner-view:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \{[\s\S]*?box-shadow/.test(htmlSrc),
       'gate-active banner gets the stronger accent glow (CSS :has gate)');
-    t.assert(/\.td-canvas-grid:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \{[\s\S]*?inset 0 1px 0 rgba\(255, 255, 255, 0\.07\)/.test(htmlSrc),
+    t.assert(/\#tripdesigner-view:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \{[\s\S]*?inset 0 1px 0 rgba\(255, 255, 255, 0\.07\)/.test(htmlSrc),
       'gate glow ADDS to the banner base glass edge (inset top highlight preserved)');
-    t.assert(/\.td-canvas-grid:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \.td-gate-hint \{[\s\S]*?position: absolute[\s\S]*?bottom: calc\(100% - 6px\)/.test(htmlSrc),
+    t.assert(/\#tripdesigner-view:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \.td-gate-hint \{[\s\S]*?position: absolute[\s\S]*?bottom: calc\(100% - 6px\)/.test(htmlSrc),
       'gate-active hint is an overlay floating ABOVE the banner (absolute, straddles its top edge)');
-    t.assert(/\.td-canvas-grid:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \.td-gate-hint \{[\s\S]*?font-size: 12\.5px/.test(htmlSrc),
+    t.assert(/\#tripdesigner-view:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \.td-gate-hint \{[\s\S]*?font-size: 12\.5px/.test(htmlSrc),
       'the overlay hint is bigger than the old header pill (12.5px)');
     t.assert(/@keyframes tdGateHintBounce/.test(htmlSrc) &&
       /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.td-gate-hint \{ animation: none/.test(htmlSrc),
@@ -16631,7 +16631,7 @@ async function runTests() {
     // its first frame — the entry animation sat on the higher-specificity
     // gate rule and outranked out's `animation: none`. So: not painted by
     // default, painted only while armed.
-    t.assert(/\.td-canvas-grid:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \.td-gate-hint \{[\s\S]*?opacity: 0/.test(htmlSrc),
+    t.assert(/\#tripdesigner-view:has\(\.td-canvas-forms:not\(\.td-start-chosen\)\) \.presets-banner:not\(\.collapsed\) \.td-gate-hint \{[\s\S]*?opacity: 0/.test(htmlSrc),
       'an UNARMED hint is never painted (opacity 0 default — no first-frame flash)');
     t.assert(/\.presets-banner:not\(\.collapsed\) \.td-gate-hint\.td-gate-hint-on:not\(\.td-gate-hint-out\) \{[\s\S]*?opacity: 1[\s\S]*?animation: tdGateHintFadeIn/.test(htmlSrc),
       'only the ARMED hint paints (opacity 1 + entry animation on -on), and -out stays terminal');
