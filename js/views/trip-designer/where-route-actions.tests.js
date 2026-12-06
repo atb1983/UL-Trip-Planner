@@ -328,13 +328,13 @@ await check('the menu reads the route lifecycle in ONE order, ✕ last under its
 });
 
 await check('a new primary re-places without leaving its old slot behind', () => {
-  // Calculate available again: it takes the row and Save moves into the menu —
-  // BEFORE the offline copy, never appended after the ⨯ at the bottom.
+  // Calculate directions lives in the menu; Save takes the row. Re-placing
+  // leaves no stale slot behind and keeps the destructive row last.
   const h = menuHarness({ applied: false, canCalculate: true, saveHidden: false, state: {} });
-  assert.equal(h.box.children[0].id, 'td-route-calc', 'Calculate is the next step again');
+  assert.equal(h.box.children[0].id, 'td-route-save', 'Save is the next step in the row');
   const order = idsIn(h.menu);
-  assert.ok(order.indexOf('td-route-save') < order.indexOf('cache'),
-    'Save sits above the offline copy, got ' + JSON.stringify(order));
+  assert.ok(order.indexOf('td-route-calc') < order.indexOf('cache'),
+    'Calculate sits above the offline copy, got ' + JSON.stringify(order));
   assert.equal(order[order.length - 1], 'td-route-clear', 'the destructive row is always last');
 });
 
