@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "6850f0f475fe79ef",
+      "dest": "9919e39dd84da6c6",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -94,7 +94,7 @@
         "src/panels/ApiKeysPanel.mjs": "a31bd29f7a5cb76a",
         "src/panels/BriefingPanel.css": "cbc2bfff5a0af89b",
         "src/panels/BriefingPanel.mjs": "dfcae727211e80a1",
-        "src/panels/CalendarPanel.css": "598fbfbac9b12479",
+        "src/panels/CalendarPanel.css": "2978d7774c0b4dd9",
         "src/panels/CalendarPanel.mjs": "890cc5cc922957a4",
         "src/panels/CelestialOutlookConfigPanel.css": "a2c66704e00f5366",
         "src/panels/CelestialOutlookConfigPanel.mjs": "368a963e440fe57f",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "dcceb1b3dd3a0c34",
+        "src/utils/ver.html": "a2f6c43d714c2430",
         "src/views/ActiveTripView.html": "2bdc62e6d8af4f71",
         "src/views/ActiveTripView.mjs": "fb7503fdc95cc05c",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "9fe6a0ed108a9f62",
+      "dest": "1aa9daf35ded4f2b",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "23f13ce4f968747c",
+      "dest": "e7e4a74ba234c115",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"

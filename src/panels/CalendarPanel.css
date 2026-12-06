@@ -206,6 +206,18 @@
 }
 .cp-nav-today:hover { background: rgba(167, 139, 250, 0.24); }
 
+/* The row's width budget, stated where it can be seen. With the thumb floor on
+   (44 + the month label + 44 inside the stepper) and an always-visible Today,
+   the row needs ~355px. A 375px sheet leaves ~351px of content, so the two
+   groups were wrapping to a second line by a handful of pixels — the sheet was
+   not overflowing, it was just taller than the design's one-line row. Tightening
+   the gap and Today's padding (not the 44px targets) buys the ~10px back. 320px
+   still wraps by design: there the stepper alone is wider than the sheet. */
+@media (max-width: 420px) {
+  .cp-nav { gap: 6px; }
+  .cp-nav-today { padding: 0 9px; }
+}
+
 /* A thumb gets 44×44 (AGENTS.md §5.2). The boxes GROW rather than being padded
    with an invisible ::after target, because these three controls sit 4px apart
    and overlapping hit areas would put one arrow's tap on its neighbour. The row
