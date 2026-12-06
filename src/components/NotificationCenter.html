@@ -320,6 +320,10 @@
     // `warning` start at 392/440 Hz), so a meal logged can never be heard as a
     // trip discarded or a warning.
     eat:     [{ t: 0,    f: 164.81, d: 0.10 }, { t: 0.11, f: 196.00, d: 0.14 }],
+    // A WAYPOINT CHECK-IN (user request): a distinct "stamp" — two quick taps on
+    // the same note then a firm confirmation, so it reads as a recorded arrival
+    // and not a generic success/click.
+    checkin: [{ t: 0,    f: 587.33, d: 0.06 }, { t: 0.08, f: 587.33, d: 0.06 }, { t: 0.18, f: 880.00, d: 0.22 }],
     // Gear confirmed / saved: two quick rising notes.
     success: [{ t: 0,    f: 659.25, d: 0.10 }, { t: 0.09, f: 987.77, d: 0.22 }],
     // Overdue / attention: a descending pair, deliberately not pretty.
