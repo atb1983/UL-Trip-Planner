@@ -216,6 +216,34 @@ async function main() {
   assert.ok(String(on[gridHeaders.indexOf('tags')]).split(';').indexOf('waterproof') !== -1,
     'autofill on adds the waterproof tag');
 
+  // A FILE'S CONSUMABLE DEFAULT IS NOT A FACT ABOUT THE ITEM (user report
+  // 2026-12-06: a "Naturehike Sleeping bag liner gray UL" imported as
+  // Consumable — "this not a consumable item. fix it when importing").
+  const linerCells = gridHeaders.map(() => '');
+  const putL = (key, value) => { linerCells[gridHeaders.indexOf(key)] = value; };
+  putL('item', 'Naturehike Sleeping bag liner gray UL');
+  putL('markedAsWeightType', '2');
+  const liner = dialogs.classifyImportRows([linerCells], gridHeaders)[0];
+  assert.equal(liner[gridHeaders.indexOf('markedAsWeightType')], '0',
+    'a sleeping bag liner imported with the file\u2019s consumable default keeps the detector\u2019s Carry type');
+
+  // A real consumable keeps the stated 2: the import still trusts the file
+  // wherever the item itself says it is eaten.
+  const foodCells = gridHeaders.map(() => '');
+  foodCells[gridHeaders.indexOf('item')] = 'Oat porridge';
+  foodCells[gridHeaders.indexOf('markedAsWeightType')] = '2';
+  const food = dialogs.classifyImportRows([foodCells], gridHeaders)[0];
+  assert.equal(food[gridHeaders.indexOf('markedAsWeightType')], '2',
+    'food stays consumable — the clamp is about names that are not eaten');
+
+  // …and a file that explicitly says WORN is never second-guessed.
+  const wornCells = gridHeaders.map(() => '');
+  wornCells[gridHeaders.indexOf('item')] = 'Merino Long Sleeve';
+  wornCells[gridHeaders.indexOf('markedAsWeightType')] = '1';
+  const worn = dialogs.classifyImportRows([wornCells], gridHeaders)[0];
+  assert.equal(worn[gridHeaders.indexOf('markedAsWeightType')], '1',
+    'a stated worn row keeps its 1');
+
   console.log('gearClosetDialogs.import.tests.js: settings-file CSV + JSON import classification verified');
 }
 

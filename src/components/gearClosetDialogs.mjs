@@ -179,6 +179,17 @@ function _gcClassifyImportRow(record, autofill) {
   };
 }
 
+// The categories where a file's consumable default is simply wrong: a sleep
+// system, a garment, a shelter and the pack itself are carried, never eaten.
+// Deliberately NARROW — Cook & Hydration (gas, food, tablets), Essentials and
+// Other keep whatever the file states, because there the item may genuinely be
+// consumed, and an unknown name (the detector matched no rule at all) proves
+// nothing either way.
+function _gcDurableImportCategory(category) {
+  var c = String(category == null ? '' : category);
+  return /Sleep|Clothing|Shelter|Backpack/.test(c);
+}
+
 function _gcClassifyImportRows(rows, targetHeaders, opts) {
   var idx = {};
   targetHeaders.forEach(function (h, i) { idx[h] = i; });
@@ -224,6 +235,19 @@ function _gcClassifyImportRows(rows, targetHeaders, opts) {
     }
     var wt = String(cells[idx.markedAsWeightType] == null ? '' : cells[idx.markedAsWeightType]).trim();
     if (wt === '' && res.detected && res.detected.weightType != null) {
+      cells[idx.markedAsWeightType] = String(res.detected.weightType);
+    } else if (wt === '2' && res.detected && res.detected.weightType != null
+        && res.detected.weightType !== 2 && _gcDurableImportCategory(res.detected.category)) {
+      // A FILE'S CONSUMABLE DEFAULT IS NOT A FACT ABOUT THE ITEM (user report
+      // 2026-12-06: a "Naturehike Sleeping bag liner gray UL" imported as
+      // Consumable — "this not a consumable item. fix it when importing").
+      // Scraped order lists write the consumable default (2) on every row, so a
+      // sleeping bag read as something you eat and its grams left the packable
+      // base. The DETECTOR's answer — from the row's own name — wins over that
+      // one value, but only inside the categories where the claim is impossible
+      // (see `_gcDurableImportCategory`): no sleeping bag, liner, tent or shirt
+      // is consumed, while food, gas and tablets keep whatever the file says. A
+      // stated worn (1) or carry (0) is never second-guessed.
       cells[idx.markedAsWeightType] = String(res.detected.weightType);
     }
     // Backpack specs travel with the row too. The detector parses the size out
