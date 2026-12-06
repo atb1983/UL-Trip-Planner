@@ -5454,7 +5454,13 @@
   .td-gate-hint {
     display: none;
   }
-  .td-canvas-grid:has(.td-canvas-forms:not(.td-start-chosen)) .presets-banner:not(.collapsed) {
+  /* THE BANNER IS NOT INSIDE THE GRID ANY MORE (state.mjs: it moved between
+     the identity band and the grid so the two sections share one card edge),
+     so the gate has to be asked of the view that owns BOTH: the forms host
+     still carries `.td-start-chosen`, and the banner is still its sibling in
+     `#tripdesigner-view`. Keyed on the grid, these rules matched nothing — the
+     "Start here" hint was armed by JS and never painted at all. */
+  #tripdesigner-view:has(.td-canvas-forms:not(.td-start-chosen)) .presets-banner:not(.collapsed) {
     /* Keep the banner's base glass edge (inset top highlight) — the glow
        layers are ADDED to it, not replacing it. */
     box-shadow:
@@ -5464,7 +5470,7 @@
       0 0 40px color-mix(in srgb, var(--td-accent, #06b6d4) 10%, transparent),
       inset 0 1px 0 rgba(255, 255, 255, 0.07);
   }
-  .td-canvas-grid:has(.td-canvas-forms:not(.td-start-chosen)) .presets-banner:not(.collapsed) .td-gate-hint {
+  #tripdesigner-view:has(.td-canvas-forms:not(.td-start-chosen)) .presets-banner:not(.collapsed) .td-gate-hint {
     /* Overlay ABOVE the banner title: the banner is position: relative +
        overflow: visible, so the hint hangs off its top edge, straddling it
        and floating over the title. Bigger than the old header pill; the
@@ -5509,7 +5515,7 @@
   /* Armed = the only state that paints the badge (entry fade + bounce).
      :not(-out) keeps the dismissed class terminal: whatever else is on the
      element, a badge that carries -out is not painted. */
-  .td-canvas-grid:has(.td-canvas-forms:not(.td-start-chosen)) .presets-banner:not(.collapsed) .td-gate-hint.td-gate-hint-on:not(.td-gate-hint-out) {
+  #tripdesigner-view:has(.td-canvas-forms:not(.td-start-chosen)) .presets-banner:not(.collapsed) .td-gate-hint.td-gate-hint-on:not(.td-gate-hint-out) {
     opacity: 1;
     animation: tdGateHintFadeIn 0.35s ease-out, tdGateHintBounce 1.8s ease-in-out 0.5s infinite;
   }

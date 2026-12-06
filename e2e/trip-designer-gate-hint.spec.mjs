@@ -22,9 +22,17 @@ const START_SAMPLING = () => {
     if (window.__hintSamples.length > 6000) return;
     const h = document.querySelector('#td-gate-hint');
     const cs = h ? getComputedStyle(h) : null;
+    // OPACITY ALONE IS NOT A PAINT. Under `display: none` the computed opacity
+    // is still the specified value (1 when nothing overrides it), so a
+    // display:none badge used to read as "painted, opacity 1, never armed".
+    // `shown` is whether the element has a rendered box at all, so the samples
+    // measure what the eye gets, not what the cascade says.
+    const shown = !!h && cs && cs.display !== 'none' && (h.offsetWidth > 0 || h.offsetHeight > 0);
     window.__hintSamples.push({
       t: Math.round(performance.now() - t0),
       present: !!h,
+      display: cs ? cs.display : null,
+      shown,
       op: cs ? Number(cs.opacity) : null,
       armed: h ? h.classList.contains('td-gate-hint-on') : null,
     });
@@ -62,7 +70,7 @@ test('a new user: the badge paints, stays readable, then dismisses itself', asyn
   expect(samples.length, 'the sampling window was covered').toBeGreaterThan(60);
 
   // It was genuinely painted (not merely classed as armed)…
-  const painted = samples.filter((s) => s.op !== null && s.op > 0.9);
+  const painted = samples.filter((s) => s.shown && s.op !== null && s.op > 0.9);
   expect(painted.length, 'the badge must be fully painted for a new user').toBeGreaterThan(0);
 
   // …from early on, and for a window long enough to read.
@@ -85,9 +93,9 @@ test('a user past the show cap: the badge is never painted, not even one frame',
   // The markup is there — this is a hide, not a missing element.
   expect(samples.some((s) => s.present), 'the badge element exists in the gate markup').toBe(true);
 
-  const painted = samples.filter((s) => s.op !== null && s.op > 0.05);
+  const painted = samples.filter((s) => s.shown && s.op !== null && s.op > 0.05);
   expect(
-    painted.map((s) => ({ t: s.t, op: s.op, armed: s.armed })),
+    painted.map((s) => ({ t: s.t, op: s.op, armed: s.armed, display: s.display })),
     'a retired badge must never be painted — the old code flashed ~0.35s of entry animation here'
   ).toEqual([]);
   expect(samples.some((s) => s.armed), 'and it is never armed').toBe(false);
