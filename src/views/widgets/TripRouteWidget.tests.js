@@ -1915,7 +1915,9 @@ const tester = new SimpleTester();
   await tester.group('17. Whole-card tap → the full Trip Route panel', (t) => {
     t.assert(/globalOpenWidgetFullPanel\('TripRoute'\)/.test(widgetSrc),
       "opens via the canonical globalOpenWidgetFullPanel('TripRoute')");
-    t.assert(/widget\.tripRoute\.openFull/.test(widgetSrc),
+    // The hero's accessible name is the MAP's (user request), not the panel's:
+    // the label states where the target goes.
+    t.assert(/widget\.tripRoute\.openMap/.test(widgetSrc),
       'the keyboard affordance takes its accessible name from an i18n key');
     // The earlier user request removed the open-full-MAP control; this opens a
     // different destination (the route panel), so those names stay retired.
@@ -1924,7 +1926,7 @@ const tester = new SimpleTester();
     // The root must NOT become a button: its body holds real buttons, and
     // nesting them inside role="button" is invalid ARIA. The keyboard path
     // lives on the map hero, which contains no controls.
-    t.assert(/var hero = slotEl\.querySelector\('\.tr-map-stack'\);[\s\S]{0,700}?setAttribute\('role', 'button'\)/.test(widgetSrc),
+    t.assert(/var hero = slotEl\.querySelector\('\.tr-map-stack'\);[\s\S]{0,1600}?setAttribute\('role', 'button'\)/.test(widgetSrc),
       'the map hero carries role="button" (the valid focusable target)');
     t.assert(!/var root = slotEl\.querySelector\('\.tr-widget-root'\);[\s\S]{0,700}?setAttribute\('role', 'button'\)/.test(widgetSrc),
       'the card ROOT never takes role="button" (invalid with nested buttons)');
@@ -1936,9 +1938,13 @@ const tester = new SimpleTester();
 
     // ── Pointer: card background opens; a real control does not ──────────
     var opened = [];
+    var maps = [];
     const s1 = runSandbox({
       mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
-      globalOpenWidgetFullPanel: function (name) { opened.push(name); return true; }
+      globalOpenWidgetFullPanel: function (name) { opened.push(name); return true; },
+      globalRightInspector: {
+        mountPanel: function (id) { maps.push(id); return true; }
+      }
     });
     const slot1 = createMockElement('div');
     slot1.setAttribute('data-widget-state', 'expanded');
@@ -1953,20 +1959,32 @@ const tester = new SimpleTester();
     t.assert(opened.length === 0,
       'a tap on a real control (waypoint pill / check-in / ⋯ trigger) does NOT open the panel');
 
-    // ── Keyboard: the map hero is the valid focusable button ─────────────
+    // ── Pointer + keyboard: the MAP HERO opens the full MAP ──────────────
+    // User request: tapping the preview went to the Trip Route panel, so the
+    // map itself took a second tap on that panel's own map control. The hero
+    // IS the map, so it opens the map; the panel stays on the rest of the card.
     const hero = slot1.querySelector('.tr-map-stack');
     t.assert(hero.getAttribute('tabindex') === '0', 'the map hero is focusable');
     t.assert(hero.getAttribute('role') === 'button', 'the map hero is a button (no controls inside it)');
     t.assert(!!hero.getAttribute('aria-label'), 'the map hero has an accessible name');
-    opened.length = 0;
+    maps.length = 0; opened.length = 0;
+    hero.trigger('click', { target: { closest: function () { return null; } }, stopPropagation() {} });
+    t.assert(maps.length === 1 && maps[0] === 'map',
+      'a tap on the map preview opens the FULL MAP directly');
+    t.assert(opened.length === 0, 'and no longer the Trip Route panel behind it');
+    maps.length = 0;
     hero.trigger('keydown', { key: 'Enter', preventDefault() {} });
-    t.assert(opened.length === 1, 'Enter on the hero opens the full panel');
-    opened.length = 0;
+    t.assert(maps.length === 1, 'Enter on the hero opens the full map');
+    maps.length = 0;
     hero.trigger('keydown', { key: ' ', preventDefault() {} });
-    t.assert(opened.length === 1, 'Space on the hero opens the full panel');
-    opened.length = 0;
+    t.assert(maps.length === 1, 'Space on the hero opens the full map');
+    maps.length = 0;
     hero.trigger('keydown', { key: 'a' });
-    t.assert(opened.length === 0, 'other keys are ignored');
+    t.assert(maps.length === 0, 'other keys are ignored');
+    // Nothing to frame (no stops) → the panel stays the destination, so the
+    // tap is never dead: the fallback lives in the same handler.
+    t.assert(/if \(_openTripMapModal\(data\)\) return;[\s\S]{0,80}?_openTripRouteFullPanel\(\)/.test(widgetSrc),
+      'a hero with nothing to frame falls back to the Trip Route panel');
 
     // ── Fallback: no shared opener yet (pre-load race / sandbox) ─────────
     var mounted = [];

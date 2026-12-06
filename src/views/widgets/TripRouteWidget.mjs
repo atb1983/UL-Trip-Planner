@@ -3024,7 +3024,7 @@
    * on the map hero instead — no controls inside it, so it CAN be a button,
    * and Enter/Space on a focused pill still jumps to that pill's waypoint.
    */
-  function _wireCardTap(slotEl) {
+  function _wireCardTap(slotEl, data) {
     if (!slotEl || typeof slotEl.addEventListener !== 'function') return;
     var root = slotEl.querySelector('.tr-widget-root');
     if (root && !root.__trCardTap) {
@@ -3042,15 +3042,30 @@
     var hero = slotEl.querySelector('.tr-map-stack');
     if (hero && !hero.__trHeroWired && typeof hero.addEventListener === 'function') {
       hero.__trHeroWired = true;
+      // TAPPING THE MAP OPENS THE MAP (user request). The hero used to open the
+      // whole Trip Route PANEL, which then needed a second tap on its own map
+      // control to reach the thing the reader had pointed at. The panel is still
+      // one tap away on the rest of the card; the map is what this target says.
+      // With nothing to frame (no stops) the panel stays the destination, so the
+      // tap is never a dead one.
+      var openMap = function () {
+        if (_openTripMapModal(data)) return;
+        _openTripRouteFullPanel();
+      };
+      hero.addEventListener('click', function (ev) {
+        if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+        openMap();
+      });
       hero.addEventListener('keydown', function (ev) {
         if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
         if (typeof ev.preventDefault === 'function') ev.preventDefault();
-        _openTripRouteFullPanel();
+        openMap();
       });
       if (hero.setAttribute) {
         hero.setAttribute('tabindex', '0');
         hero.setAttribute('role', 'button');
-        hero.setAttribute('aria-label', _t('widget.tripRoute.openFull', 'Open the full trip route panel'));
+        // The accessible name states the destination, which is now the map.
+        hero.setAttribute('aria-label', _t('widget.tripRoute.openMap', 'Open the full map'));
       }
       if (hero.style) hero.style.cursor = 'pointer';
     }
@@ -3181,7 +3196,7 @@
   function _wire(slotEl, props, data, opts) {
     if (!slotEl) return;
     _watchExpand(slotEl, data, opts);
-    _wireCardTap(slotEl);
+    _wireCardTap(slotEl, data);
     _wireCheckinCta(slotEl, data);
   }
   // The announcement the check-ins store fires on every write (its own
