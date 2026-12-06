@@ -1230,6 +1230,20 @@
       const det = window.globalGearDetection;
       return (text && det && typeof det.detect === 'function') ? det.detect(text) : null;
     };
+    // THE NAME ANSWERS FIRST (user report 2026-12-06: "this was imported as a
+    // backpack->pack. which is not correct. this is more like a Other").
+    // `detectText` is name + description + brand + the file's category label, so
+    // ONE keyword in a product blurb decided the row: a "Tick card" whose
+    // description said "… backpack …" was filed Backpack › Pack with a derived
+    // 12 kg comfort weight, although its own name has an explicit rule (Other ›
+    // Hygiene). `detectItem` gives the name the identity fields (category, sub,
+    // backpack flag, capacity, comfort weight, weight estimate) and keeps the
+    // wider text for the temp/activity hints only the description states.
+    const _detectRow = (name, text) => {
+      const det = window.globalGearDetection;
+      if (det && typeof det.detectItem === 'function') return det.detectItem(name, text);
+      return _detectFor(text);
+    };
     // Classify one item (an object from the parser OR a row projected into the
     // same shape) and write the canonical pair + tag back onto it. Returns the
     // detector's answer so the caller can still fill weight/temp/isBackpack.
@@ -1240,7 +1254,8 @@
       let finalSub = String(item.subCategory || item.subcategory || item.SubCategory || '').trim();
       finalSub = _subToken(finalSub, finalCategory);
 
-      const detected = _detectFor(detectText);
+      const ownName = String(item.name || item.Name || item.item || item.Item || '').trim();
+      const detected = _detectRow(ownName, detectText);
 
       // THE NAME OUTRANKS A COARSE FILE LABEL. Exporting apps group the Big 3
       // under one heading ("Pack, Tent, Sleep System"), and that heading maps

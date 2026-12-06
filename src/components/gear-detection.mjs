@@ -988,8 +988,56 @@
     };
   }
 
+  /**
+   * Detect an IMPORT ROW: the item's NAME decides what the thing IS, and the
+   * wider row text only adds the hints a name cannot carry.
+   *
+   * `detect()` reads ONE string, and the importers hand it name + description +
+   * brand + the file's own category label joined together — so a single keyword
+   * anywhere in a product description decided the whole row. A "Tick card"
+   * whose description said "... backpack ..." imported as Backpack › Pack, with
+   * a derived 12 kg comfort weight, when its OWN name has an explicit rule
+   * (Other › Hygiene) (user report 2026-12-06: "this was imported as a
+   * backpack->pack. which is not correct. this is more like a Other").
+   *
+   * The identity fields — category, subcategory, backpack flag, capacity,
+   * comfort weight, weight estimate, product link — come from the NAME whenever
+   * the name answers. The temperature/activity/tag hints keep reading the
+   * widest text, because a stated "0–5 °C" or "trail running" only ever lives
+   * in the description and is evidence the name cannot carry.
+   */
+  function detectItem(name, contextText) {
+    var own = detect(name);
+    var text = String(contextText == null ? '' : contextText).trim();
+    var wide = (text && text !== String(name == null ? '' : name).trim()) ? detect(text) : null;
+    if (!own) return wide;
+    if (!wide || !own.category) return wide || own;
+    // A DESCRIPTION MAY REFINE THE NAME, NOT REFILE IT. When the row's text
+    // lands in the SAME category as its name, the text is the better answer: a
+    // "jacket" described as 3-layer is a Shell rather than an Active Layer, and
+    // a stated waterproof construction is the row's tag. Only a DISAGREEMENT
+    // ("Tick card" named Other, described as a backpack) is the keyword leak
+    // this function exists to stop.
+    if (String(wide.category || '') === String(own.category || '')) return wide;
+    var out = {};
+    var key;
+    for (key in wide) { if (Object.prototype.hasOwnProperty.call(wide, key)) out[key] = wide[key]; }
+    for (key in own) { if (Object.prototype.hasOwnProperty.call(own, key)) out[key] = own[key]; }
+    // The wider text's tags belong to the category the name just overruled (a
+    // "backpack" mention brought `essentials` + `carry` onto a Tick card), so
+    // they are NOT carried over. What a description can still add is a fact the
+    // name omits and the detector derives from the row's own words.
+    var tags = own.tags ? own.tags.slice() : [];
+    if (wide.waterproof === true && tags.indexOf('waterproof') === -1) tags.push('waterproof');
+    out.tags = tags;
+    return out;
+  }
+
   window.globalGearDetection = {
     detect: detect,
+    // The importer's entry point: the NAME outranks a description keyword (see
+    // `detectItem`). `detect` stays the one-string brain both read.
+    detectItem: detectItem,
     // Same parsers the detector uses — an import column that names a
     // temperature or an activity in the file's words ('11º to 6º',
     // 'Trail running') is normalized instead of stored as prose.
