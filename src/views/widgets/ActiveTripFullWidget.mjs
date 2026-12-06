@@ -7159,6 +7159,7 @@ function mountActiveTripFull(slotEl, props) {
     var prefix = _atClockMode === 'lap' ? '◷ ' : '⏱ ';
     return prefix + (txt || _t('widget.activeTrip.status.liveNow', 'Live'));
   }
+  var _atLapEl = null;
   function _atRenderClock() {
     if (!statusBigEl) return;
     var nextBig = _atClockText();
@@ -7166,6 +7167,11 @@ function mountActiveTripFull(slotEl, props) {
     if (valEl) valEl.textContent = String(nextBig).replace(/^[^ ]+\s*/, '');
     else statusBigEl.textContent = nextBig;
     statusBigEl.setAttribute('data-at-clock-mode', _atClockMode);
+    if (_atLapEl) {
+      var lapSecs = (state === 'active') ? _atLapElapsedSecs() : null;
+      _atLapEl.textContent = lapSecs != null ? ('Lap ' + _fmtClock(lapSecs)) : '';
+      _atLapEl.style.display = lapSecs != null ? '' : 'none';
+    }
   }
   function _atLapLogs() {
     var key = _atRouteKey();
@@ -7223,6 +7229,18 @@ function mountActiveTripFull(slotEl, props) {
       _atClockMode = (_atClockMode === 'lap') ? 'total' : 'lap';
       _atRenderClock();
     });
+    // Current lap elapsed counter.
+    try {
+      if (state === 'active' && statusBigEl.parentNode && !statusBigEl.parentNode.querySelector('[data-at-lap-counter]')) {
+        _atLapEl = document.createElement('span');
+        _atLapEl.className = 'atf-lap-counter';
+        _atLapEl.setAttribute('data-at-lap-counter', '1');
+        _atLapEl.style.cssText = 'font-size:11px;font-weight:700;color:#94a3b8;font-variant-numeric:tabular-nums;white-space:nowrap;margin-left:8px;';
+        statusBigEl.parentNode.insertBefore(_atLapEl, statusBigEl.nextSibling);
+      } else {
+        _atLapEl = statusBigEl.parentNode ? statusBigEl.parentNode.querySelector('[data-at-lap-counter]') : null;
+      }
+    } catch (_) {}
     // Dev-only lap logs CTA.
     try {
       var isDev = !!(typeof window !== 'undefined' && ((typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) || (window.__userIdentity && window.__userIdentity.isDeveloper)));
@@ -7238,6 +7256,7 @@ function mountActiveTripFull(slotEl, props) {
         statusBigEl.parentNode.insertBefore(lapBtn, statusBigEl.nextSibling);
       }
     } catch (_) {}
+    _atRenderClock();
     // 1s cadence (user request): the elapsed hero must tick in lockstep with
     // the Timer widget's clock, not lag it by up to 30s. The active reading
     // uses the timer row's HH:MM:SS format; the pre-deploy countdown keeps
