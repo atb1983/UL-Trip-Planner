@@ -1045,6 +1045,82 @@ const tester = new SimpleTester();
       'and the dialog says why the sketch is absent (got ' + body.slice(0, 160) + ')');
   });
 
+  // User report: the card preview drew the CALCULATED line, but the briefing's
+  // "Open the full map" opened the panel with only the stops, so the map joined
+  // them with a straight chord. The door must hand the panel the same
+  // routeFeature the preview read (the contract Active Trip and the full Trip
+  // Route panel already use).
+  await tester.group('2a5. The full map door opens the routed line, not a chord', (t) => {
+    const g = checkinGlobals(null);
+    const modals = [];
+    const mounts = [];
+    const doorHandlers = [];
+    const { sandbox } = runSandbox({
+      mapLeaflet: { ensureLeaflet: () => Promise.resolve(), mapPreviewHtml: realMapPreviewHtml() },
+      localStorage: g.localStorage, WaypointCheckins: g.WaypointCheckins,
+      globalCloseSharedModal: function () {},
+      globalShowSharedModal: function (opts) {
+        modals.push(opts);
+        return {
+          querySelector: function (sel) {
+            if (sel !== '[data-tr-brief-map]') return null;
+            return { addEventListener: function (ev, fn) { doorHandlers.push(fn); } };
+          }
+        };
+      },
+      globalRightInspector: {
+        mountPanel: function (id, props, opts) { mounts.push({ id: id, props: props, opts: opts }); return true; }
+      },
+      UL_ICONS: {},
+      RouteUiHelpers: {
+        computeRouteStats: function () {
+          return { dist: 12.4, ascent: 640, descent: 120, duration: 14400, legs: [0, 12.4] };
+        },
+        projectRouteSvg: function () {
+          return { pathD: 'M10 10 L90 90', start: { x: 10, y: 10 }, end: { x: 90, y: 90 }, dots: [], empty: false };
+        },
+        routeStepsHtml: function () {
+          return '<ol class="tr-brief-step-list"><li class="tr-brief-step-row">Turn left</li></ol>';
+        }
+      }
+    });
+    sandbox.atComposePreStartBriefing = function () {
+      return { beforeStart: true, durationLabel: '2h', nextLabel: 'Weather warnings to review' };
+    };
+    const feature = {
+      type: 'Feature',
+      properties: { segments: [{ steps: [{ instruction: 'Turn left' }] }] },
+      geometry: { type: 'LineString', coordinates: [[-3.931, 38.984], [-3.934, 38.986], [-3.938, 38.989]] }
+    };
+    const slot = createMockElement('div');
+    slot.setAttribute('data-widget-state', 'expanded');
+    sandbox.mountTripRouteWidget(slot, {
+      routeData: {
+        routeId: 'r3', routeName: 'Ciudadreal → Miguelturra', transportMode: 'walk',
+        waypoints: [
+          { lat: 38.984, lon: -3.931, name: 'Start' },
+          { lat: 38.989, lon: -3.938, name: 'End' }
+        ],
+        routeFeature: feature
+      }
+    });
+    const root = slot.querySelector('.tr-widget-root');
+    const planBtn = createMockElement('button', { 'data-tr-plan-open': 'map' });
+    root.trigger('click', {
+      target: { closest: (sel) => (sel === '[data-tr-plan-open]' ? planBtn : null) },
+      stopPropagation() {}
+    });
+    t.assert(modals.length === 1 && doorHandlers.length === 1,
+      'the briefing dialog wires its full-map door');
+    doorHandlers[0]({ stopPropagation() {} });
+    t.assert(mounts.length === 1, 'the door opens the shared map panel');
+    const props = (mounts[0] && mounts[0].props) || {};
+    t.assert(props.routeFeature === feature,
+      'the panel is handed the ROUTED geometry the preview read — a stops-only mount draws a straight line');
+    t.assert(props.readOnly === true && props.openTab === 'stops',
+      'and it is still the read-only viewer, opened on the stops tab');
+  });
+
   // The preview host is the SHARED one — the same markup contract as the
   // location picker's preview and the Saved Routes route preview, so the app
   // has one preview box instead of a per-widget copy (user request).
