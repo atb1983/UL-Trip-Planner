@@ -93,7 +93,14 @@ const CONNECT_HOSTS = [
   'https://api.openstreetmap.org',
   'https://api.heigit.org',
   'https://api.openweathermap.org',
+  // Overpass: the map's water-point import asks these directly (the ladder in
+  // `src/panels/MapPanel.mjs`), so every mirror has to be reachable — a missing
+  // host is not a warning, it is a "busy" answer the user never sent. The
+  // canonical instance answers 502 "at capacity" on its own queue, which is
+  // exactly why the fallbacks exist.
   'https://overpass-api.de',
+  'https://lz4.overpass-api.de',
+  'https://overpass.kumi.systems',
   'https://api.resend.com',
   'https://api.unsplash.com',
   'https://api.weather.gov',

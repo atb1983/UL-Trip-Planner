@@ -3337,6 +3337,84 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     }
   }
 
+  /* Overpass mirrors, in the order we try them.
+   *
+   * `overpass-api.de` is the canonical public instance and the one a single URL
+   * used to hardcode — but it answers **502 "at capacity"** (an HTML page, not
+   * JSON) whenever its query queue is full, which is a normal load state, not an
+   * outage (user report 2026-12-06: the water-point import died on that page).
+   * The ladder mirrors `server/overpass-discovery.mjs`, which has carried these
+   * fallbacks since PR-N; kumi.systems sits first because the server-side code
+   * measured it as the faster of the two.
+   */
+  var _OVERPASS_ENDPOINTS = [
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass-api.de/api/interpreter',
+    'https://lz4.overpass-api.de/api/interpreter'
+  ];
+
+  /** Jittered exponential backoff — the same shape `js/offline-aware-fetch.mjs`
+   *  and `server/external-http.js` use (50–100% of 2^attempt × base, capped at
+   *  8×). A busy Overpass asks for BACKOFF, not persistence: one retry per host,
+   *  then the next host, and give up rather than hammer a shared public queue. */
+  function _overpassRetryDelay(attempt) {
+    var exp = Math.min(Math.pow(2, attempt), 8) * 700;
+    return Math.floor(exp * (0.5 + Math.random() * 0.5));
+  }
+
+  /**
+   * Ask Overpass for a query, surviving a busy instance.
+   *
+   * Returns `{ data }` on success or `{ error, status }` where `error` is one of
+   * 'busy' (429/502/503/504 everywhere we tried), 'timeout' (aborted after the
+   * request budget), 'network' (the fetch itself threw) or 'refused' (a 4xx —
+   * OUR query is wrong, so retrying it would only annoy the host).
+   *
+   * Never throws: the caller turns the reason into copy the user can act on.
+   */
+  async function _overpassQuery(query) {
+    var lastError = 'network';
+    var lastStatus = 0;
+    var busy = false;
+    for (var host = 0; host < _OVERPASS_ENDPOINTS.length; host++) {
+      for (var attempt = 0; attempt < 2; attempt++) {
+        if (attempt) await new Promise(function (r) { setTimeout(r, _overpassRetryDelay(attempt)); });
+        var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 20000) : null;
+        try {
+          var res = await fetch(_OVERPASS_ENDPOINTS[host] + '?data=' + encodeURIComponent(query), {
+            method: 'GET',
+            signal: ctrl ? ctrl.signal : undefined,
+            headers: { 'Accept': 'application/json' }
+          });
+          lastStatus = (res && res.status) ? res.status : 0;
+          if (res && res.ok) {
+            var data = null;
+            try { data = await res.json(); } catch (_) { data = null; }
+            // A 200 that is not Overpass JSON (a captive portal, a proxy page)
+            // is a failure, but not a busy one: try the next host.
+            if (data && Array.isArray(data.elements)) return { data: data };
+            lastError = 'network';
+            break;
+          }
+          busy = lastStatus === 429 || lastStatus === 502 || lastStatus === 503 || lastStatus === 504;
+          lastError = busy ? 'busy' : 'refused';
+          if (!busy) break;   // 400/401 is the query, not the host
+        } catch (err) {
+          lastError = (err && err.name === 'AbortError') ? 'timeout' : 'network';
+          busy = false;
+          if (!ctrl) break;   // no way to time out: don't retry blindly
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      // A refused query is refused by every mirror; a timeout or a network
+      // failure may still be host-specific, so those keep walking the ladder.
+      if (lastError === 'refused') break;
+    }
+    return { error: lastError, status: lastStatus };
+  }
+
   async function _importWaterPoisFromOsm(slotEl) {
     try {
       var isDev = !!(typeof window !== 'undefined' && ((typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) || (window.__userIdentity && window.__userIdentity.isDeveloper)));
@@ -3356,21 +3434,24 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       return;
     }
     var query = '[out:json][timeout:25];(node["amenity"="drinking_water"](' + s + ',' + w + ',' + n + ',' + e + ');node["natural"="spring"](' + s + ',' + w + ',' + n + ',' + e + '););out body;';
-    var url = 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(query);
     _toast('Importing water points from OSM...', 'info');
-    var res = null;
-    try {
-      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
-      var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, 20000) : null;
-      res = await fetch(url, { method: 'GET', signal: ctrl ? ctrl.signal : undefined, headers: { 'Accept': 'application/json' } });
-      if (timer) clearTimeout(timer);
-    } catch (err) {
-      _toast('Could not load OSM water points', 'warn');
+    var out = await _overpassQuery(query);
+    if (!out || !out.data) {
+      // Say WHAT went wrong. "Request failed" on a 502 capacity page told the
+      // user nothing; these three are the actionable cases.
+      var reason = out && out.error;
+      if (reason === 'busy') {
+        _toast('OpenStreetMap is at capacity right now (all Overpass mirrors are busy) — try again in a minute', 'warn');
+      } else if (reason === 'timeout') {
+        _toast('OpenStreetMap took too long to answer — try again', 'warn');
+      } else if (reason === 'refused') {
+        _toast('OpenStreetMap refused the water-point query (HTTP ' + ((out && out.status) || '?') + ')', 'warn');
+      } else {
+        _toast('Could not reach OpenStreetMap — check your connection and try again', 'warn');
+      }
       return;
     }
-    if (!res || !res.ok) { _toast('OSM water points request failed', 'warn'); return; }
-    var data = null;
-    try { data = await res.json(); } catch (_) { data = null; }
+    var data = out.data;
     var els = (data && Array.isArray(data.elements)) ? data.elements : [];
     var existing = {};
     var allPois = (_panelState && Array.isArray(_panelState.pois)) ? _panelState.pois : [];
