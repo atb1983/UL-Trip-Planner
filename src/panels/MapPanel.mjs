@@ -6997,6 +6997,43 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     // relabels the panel's place.
     _wireSearch(slotEl);
 
+    // POI filters/search are read interactions (filter what the map shows), so
+    // they work in VIEW ONLY mode too.
+    var poiFilterRow = slotEl.querySelector('#mp-poi-filters');
+    if (poiFilterRow) {
+      poiFilterRow.addEventListener('click', function (e) { _onPoiFilterClick(e, poiFilterRow); });
+    }
+    var poiNearRow = slotEl.querySelector('#mp-poi-near');
+    if (poiNearRow) {
+      poiNearRow.addEventListener('click', function (e) { _onPoiFilterClick(e, poiNearRow); });
+    }
+    var poiSearchInput = slotEl.querySelector('#mp-poi-search');
+    if (poiSearchInput) {
+      poiSearchInput.value = _poiQuery;
+      poiSearchInput.addEventListener('input', function () { _onPoiSearchInput(poiSearchInput); });
+      poiSearchInput.addEventListener('keydown', function (e) {
+        if (e.key !== 'Escape' || !poiSearchInput.value) return;
+        e.preventDefault();
+        e.stopPropagation();
+        poiSearchInput.value = '';
+        _onPoiSearchInput(poiSearchInput);
+      });
+    }
+    var poiSearchClearBtn = slotEl.querySelector('#mp-poi-search-clear');
+    if (poiSearchClearBtn) {
+      poiSearchClearBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (poiSearchInput) poiSearchInput.value = '';
+        _onPoiSearchInput(poiSearchInput);
+        if (poiSearchInput && typeof poiSearchInput.focus === 'function') {
+          try { poiSearchInput.focus({ preventScroll: true }); } catch (_) {}
+        }
+      });
+    }
+    _syncPoiSearchClear();
+    _syncPoiSearchVisibility();
+
     // Simple viewer mounts deliberately expose no waypoint, route,
     // import/export, or trip-creation interactions. Leaflet still provides its
     // normal pan/zoom gestures and the supplied markers remain visible.
@@ -7715,54 +7752,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       });
     }
 
-    // Marker-type filter chips — ONE delegated listener, so re-rendering the
-    // row (which happens on every add / remove / retype) never re-wires it.
-    var poiFilterRow = slotEl.querySelector('#mp-poi-filters');
-    if (poiFilterRow) {
-      poiFilterRow.addEventListener('click', function (e) { _onPoiFilterClick(e, poiFilterRow); });
-    }
-    // The proximity scope is its own row, with its own delegated listener.
-    var poiNearRow = slotEl.querySelector('#mp-poi-near');
-    if (poiNearRow) {
-      poiNearRow.addEventListener('click', function (e) { _onPoiFilterClick(e, poiNearRow); });
-    }
-
-    // POI NAME search — one delegated-free pair of listeners: the input is a
-    // sibling of #mp-poi-list, so a list re-render never rebuilds it and the
-    // wiring holds for the panel's whole life. Its value is restored from the
-    // module state, because a full _render replaces the node without the query.
-    var poiSearchInput = slotEl.querySelector('#mp-poi-search');
-    if (poiSearchInput) {
-      poiSearchInput.value = _poiQuery;
-      poiSearchInput.addEventListener('input', function () { _onPoiSearchInput(poiSearchInput); });
-      // Escape empties the box first — and only then is the key allowed to
-      // reach the sheet, which owns Escape-to-close. Swallowing it while there
-      // is nothing to clear would trap a user who expects the panel to close.
-      poiSearchInput.addEventListener('keydown', function (e) {
-        if (e.key !== 'Escape' || !poiSearchInput.value) return;
-        e.preventDefault();
-        e.stopPropagation();
-        poiSearchInput.value = '';
-        _onPoiSearchInput(poiSearchInput);
-      });
-    }
-    var poiSearchClearBtn = slotEl.querySelector('#mp-poi-search-clear');
-    if (poiSearchClearBtn) {
-      poiSearchClearBtn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        if (poiSearchInput) poiSearchInput.value = '';
-        _onPoiSearchInput(poiSearchInput);
-        // The box is the thing that was cleared, so the caret goes back to it.
-        if (poiSearchInput && typeof poiSearchInput.focus === 'function') {
-          try { poiSearchInput.focus({ preventScroll: true }); } catch (_) {}
-        }
-      });
-    }
-    _syncPoiSearchClear();
-    _syncPoiSearchVisibility();
-
-    // (The search bar is wired in the shared READ block above — both modes.)
+    // (POI filters/search are wired in the shared READ block above — both modes.)
 
     // Add waypoint — commits the pending draft if one exists, otherwise hints
     var addRouteBtn = slotEl.querySelector('#mp-add-route-stop-btn');
