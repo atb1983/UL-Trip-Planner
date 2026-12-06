@@ -1411,10 +1411,9 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
   // control in the applied row states the cache on its own label, and the
   // applied row's waypoint counter owns the count — two copies of the same
   // fact in one column is what this row used to be.
-  // Directions — only a routed line carries steps.
-  var steps = (route && RU && typeof RU.routeSteps === 'function') ? RU.routeSteps(route) : [];
-  var dirs = canvasEl.querySelector('#td-route-dirs');
-  if (dirs) dirs.hidden = !(steps && steps.length);
+  // Directions are NOT a fact of this row (user request): the route bar's ⋯
+  // menu states them once ("Directions calculated · N steps") and that same
+  // row opens the sheet, so no third control is unhidden from here.
   // Keep the facts row visible for ascent/POIs, travel time, or the applied
   // route's explicit change control.
   var timeEl = canvasEl.querySelector('#td-route-time');

@@ -360,11 +360,6 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
   // only decides WHICH of them the row shows and re-parents the rest into the
   // menu. A SAVED record is a statement (disabled), so it is never the primary.
   (function _tdPlaceRouteActions() {
-    var dirsBtn = (typeof canvasEl.querySelector === 'function')
-      ? canvasEl.querySelector('#td-route-dirs') : null;
-    // dirsStatus is the clickable directions indicator; keep the separate
-    // Directions button hidden to avoid duplication.
-    if (dirsBtn) dirsBtn.hidden = true;
     var viewBtn = (typeof canvasEl.querySelector === 'function')
       ? canvasEl.querySelector('#td-route-view-map') : null;
     var clearBtn = (typeof canvasEl.querySelector === 'function')
@@ -412,7 +407,7 @@ globalThis.tdRefreshRouteActions = function tdRefreshRouteActions(canvasEl, stat
     // came for. This used to be APPEND order: the list read whatever order the
     // buttons happened to have been re-parented in, which put ✕ between
     // Directions and Save.
-    var MENU_ORDER = [calcBtn, dirsStatus, dirsBtn, viewBtn, saveBtn, cacheWrap];
+    var MENU_ORDER = [calcBtn, dirsStatus, viewBtn, saveBtn, cacheWrap];
     var menuList = [];
     for (var pj = 0; pj < MENU_ORDER.length; pj++) {
       var el = MENU_ORDER[pj];
