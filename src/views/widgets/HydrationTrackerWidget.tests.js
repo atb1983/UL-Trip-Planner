@@ -281,7 +281,7 @@ async function runTests() {
     const imports = (mjsSrc.match(/^\s*import\s+[^;]+;/gm) || []).map(function (s) {
       return s.replace(/\s+/g, ' ').trim();
     });
-    t.assert(imports.length === 7
+    t.assert(imports.length === 8
       && imports.some(function (i) { return /from '\/js\/services\/EffortGrade\.mjs';$/.test(i); })
       && imports.some(function (i) { return /from '\/js\/services\/HydrationScenario\.mjs';$/.test(i) && /deriveHydrationRows/.test(i); })
       && imports.some(function (i) { return /from '\/js\/services\/MealPlanBrief\.mjs';$/.test(i) && /mealPlanBrief/.test(i); })
@@ -290,6 +290,9 @@ async function runTests() {
       // The On-trail dialog is the card's own logging surface: a module in the
       // same shared tree, not a private copy of the planner's list.
       && imports.some(function (i) { return /from '\/js\/widgets\/HydrationOnTrailDialog\.mjs';$/.test(i) && /openOnTrailDialog/.test(i); })
+      // The resupply plan dialog is the SAME dialog the water card's resupply
+      // tile opens (user request 2026-12-06) — one module, two doors.
+      && imports.some(function (i) { return /from '\/js\/widgets\/ResupplyDialog\.mjs';$/.test(i) && /openResupplyDialog/.test(i); })
       && imports.some(function (i) { return /from '\/js\/stores\/hnpConsumptionStore\.mjs';$/.test(i) && /getConsumptionCount/.test(i); }),
       'imports are the sanctioned shared seams only (' + imports.join(' | ') + ')');
     // The verdict has exactly ONE owner: this card reads it, never re-derives
@@ -595,8 +598,11 @@ async function runTests() {
       'the shortfall + carry limit ride the advisory tooltip');
     t.assert(/class="ht-resupply-warn" role="status" title="[^"]*no restock stops tagged yet/.test(html),
       'and so does the restock state');
-    t.assert(html.indexOf('class="ht-resupply-lead">Resupply needed<') !== -1,
-      'the visible line is the short lead, not the whole paragraph');
+    // The lead is a PRESS now, not a span: it opens the resupply plan dialog
+    // (user request 2026-12-06: "we need the same dialog too"). Still the short
+    // sentence — the paragraph stays in the tooltip and the region's name.
+    t.assert(/class="ht-resupply-lead ht-resupply-lead--press" data-ht-resupply-dialog aria-label="[^"]*">Resupply needed</.test(html),
+      'the visible line is the short lead, and it is the door to the plan dialog');
     t.assert(html.indexOf('role="status"') !== -1 && html.indexOf('role="alert"') === -1,
       'a standing fact about the plan is role=status, not an alert fired on every repaint');
 

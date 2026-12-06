@@ -531,11 +531,22 @@ const tester = new SimpleTester();
     const slotU = createMockElement('div');
     su.mountNearbyTrailsWidget(slotU, {});
     const fuelU = slotU.innerHTML;
-    const tileStart = fuelU.indexOf('class="wr-fuel-tile wr-fuel-tile--resupply"');
-    const tileEnd = tileStart === -1 ? -1 : fuelU.indexOf('</div></div>', tileStart);
+    // The tile carries extra classes now (it is a BUTTON when it states a
+    // shortfall), so this locates it by its own class rather than by an exact
+    // attribute string — and reads to its own closing tag, which is </button>
+    // on a pressable tile and </div> on a plain one.
+    const tileStart = fuelU.search(/class="wr-fuel-tile wr-fuel-tile--resupply\b/);
+    let tileEnd = -1;
+    if (tileStart !== -1) {
+      const btnEnd = fuelU.indexOf('</button>', tileStart);
+      const divEnd = fuelU.indexOf('</div>', tileStart);
+      tileEnd = (btnEnd !== -1 && (divEnd === -1 || btnEnd < divEnd)) ? btnEnd : divEnd;
+    }
     const tileU = tileStart === -1 ? '' : fuelU.slice(tileStart, tileEnd === -1 ? undefined : tileEnd);
     t.assert(fuelU.indexOf('wr-fuel-grid') !== -1 && tileU !== '',
       'the resupply tile renders (len=' + fuelU.length + ')');
+    t.assert(/data-wr-resupply-dialog="1"/.test(tileU),
+      'a shortfall tile is a real button: it opens the resupply plan dialog');
     t.assert(tileU.indexOf('Not needed') === -1,
       'a shortfall with no stop tagged is never reported as not needed (tile: ' + tileU + ')');
     t.assert(/Resupply needed/.test(tileU), 'it states that resupply is needed');
