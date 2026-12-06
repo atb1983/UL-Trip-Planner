@@ -7026,6 +7026,25 @@ tester.group('Group 24-Z — pack weight reads the packed checklist, not the clo
   tester.assert(sc.sb.window.atTripRangeLabel({ durationDays: 3 }) === null,
     'range label is null without a start date (badge hidden)');
 
+  // THE LABEL ASKS FOR THE TRIP'S OWN END (user report 2026-12-06: "but here
+  // the trip window is wrong" — an overnight 1-day trip read "Dec 7 08:00 –
+  // 18:00" on the Score badge while the Trip conditions dialog said the trip
+  // ran to Dec 8 08:35). With the designer's end owner loaded the label follows
+  // it, so an overnight's return is the next sunrise, not a rounded 18:00.
+  // The sandbox's global object IS `sc.sb`, so the seam is installed there.
+  sc.sb.tdTripEndDate = function (state) {
+    var s = new Date(state.startDate);
+    var overnight = state.durationSource === 'overnight' || state.tripType === 'overnight';
+    if (!overnight) return null;
+    var next = new Date(s.getFullYear(), s.getMonth(), s.getDate() + 1, 8, 35, 0, 0);
+    return next;
+  };
+  tester.assert(sc.sb.window.atTripRangeLabel({ startDate: '2026-12-07T08:00', durationDays: 1.02, tripType: 'overnight' })
+      === 'Dec 7 08:00 – Dec 8 08:35',
+    'an overnight range label ends at the trip\'s own return (got '
+      + sc.sb.window.atTripRangeLabel({ startDate: '2026-12-07T08:00', durationDays: 1.02, tripType: 'overnight' }) + ')');
+  delete sc.sb.tdTripEndDate;
+
   // ── Out-of-range honesty (bug 2026-08 audit) ────────────────────────
   // The score covers ONLY the trip's range: when the draft HAS a start
   // date but NO forecast day falls inside it (trip beyond the 5-day

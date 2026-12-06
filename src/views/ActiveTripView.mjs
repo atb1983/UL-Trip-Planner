@@ -1011,8 +1011,20 @@ function atTripWindowDays(days, draft) {
 }
 
 // Human trip-window label for the score/insights badges — e.g. a 3-day trip
-// starting Aug 23 reads "Aug 23 06:00 – Aug 25 18:00". Single-day trips read "Aug 23 06:00 – 18:00".
+// starting Aug 23 reads "Aug 23 06:00 – Aug 25 18:00". Single-day trips read
+// "Aug 23 06:00 – 18:00".
 // Returns null when the draft has no usable start date (badge stays hidden).
+//
+// THE END IS THE TRIP'S OWN END, NOT A ROUND NUMBER (user report 2026-12-06:
+// "but here the trip window is wrong" — an overnight 1-day trip read
+// "Dec 7 08:00 – 18:00" here while the Trip conditions dialog said
+// "Dec 7 08:00 → Dec 8 08:35" and the Conditions card said "… → Dec 7 17:26").
+// This label carried its own third rule: rounded whole days ending at a
+// hardcoded 18:00, so an overnight's next-morning return and a day trip's
+// sunset both collapsed to a clock time nobody planned. It asks
+// `atTripEndMs` now — the ONE planned end (tdTripEndDate: next sunrise for an
+// overnight, sunset for daylight, start + duration for a quick trip) — and
+// only falls back to its old arithmetic when that seam has nothing to say.
 function atTripRangeLabel(draft) {
   try {
     draft = draft || {};
@@ -1023,20 +1035,30 @@ function atTripRangeLabel(draft) {
     // Sub-day trips (Quick Trip · 2h, durationDays < 1): the end is
     // start + duration, NOT a hardcoded "end of day" — otherwise a
     // 20:23 start would read "Aug 24 20:23 – 18:00" with the end BEFORE
-    // the start (user report). The fractional end is computed on the
-    // clock; the date part uses the same DST-safe calendar math below.
+    // the start (user report).
     var fracDays = (isFinite(durDays) && durDays > 0 && durDays < 1) ? durDays : 0;
-    var end;
-    if (fracDays) {
+    var end = null;
+    var plannedEndMs = 0;
+    // Only when the owner is loaded: atTripEndMs falls back to `start + N days`
+    // arithmetic without it, and that is a worse answer than this function's
+    // own ladder for a partial boot.
+    if (typeof globalThis.tdTripEndDate === 'function') {
+      try { plannedEndMs = atTripEndMs(draft); } catch (_) { plannedEndMs = 0; }
+    }
+    if (plannedEndMs > 0) {
+      end = new Date(plannedEndMs);
+      if (isNaN(end.getTime())) end = null;
+    }
+    if (!end && fracDays) {
       end = new Date(start.getTime() + fracDays * 86400000);
-    } else {
+    } else if (!end) {
       // Local-calendar end date: add whole days via setDate (DST-safe — a
       // 23:00 start crossing a spring-forward must still land on the right
       // calendar day, not drift an hour off 86400000 arithmetic).
       end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + (wholeDays - 1));
-      // End time defaults to 18:00 (end of day) rather than copying start
-      // time — avoids "Aug 24 08:00 – 08:00" and matches the documented
-      // example (whole-day trips end at end-of-day).
+      // Last-resort end time: end of day rather than copying the start, so
+      // "Aug 24 08:00 – 08:00" can never happen. Only reached when the trip
+      // states no duration at all (atTripEndMs answers 0).
       end.setHours(18, 0, 0, 0);
     }
     var fmt = function (d) {
