@@ -390,7 +390,7 @@ globalThis.WHERE_TEMPLATE = `
                    an unlabelled square told the user nothing about where it
                    went (user request 2026-11-26). -->
               <span class="td-route-preview-label">
-                <span class="td-route-preview-label-ico" aria-hidden="true"><svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M15 3h6v6"></path><path d="M9 21H3v-6"></path><path d="M21 3l-7 7"></path><path d="M3 21l7-7"></path></svg></span>
+                <span class="td-route-preview-label-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgMap || '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M9 3 3 5.5v15L9 18l6 3 6-2.5v-15L15 6 9 3z"></path><path d="M9 3v15"></path><path d="M15 6v15"></path></svg>'}</span>
                 <span class="td-route-preview-text" data-i18n="designer.where.viewOnMap">View on map</span>
               </span>
             </button>
