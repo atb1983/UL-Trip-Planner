@@ -61,10 +61,21 @@ test.describe('Gear Closet: select-all delete survives a reload', () => {
     // Select all through the panel's own control, then delete through its own
     // button (the confirm dialog is stubbed for the click only).
     await page.evaluate(() => {
-      const selectAll = document.querySelector('#e2e-gear-host #gc-select-all-search');
-      if (!selectAll) throw new Error('select-all control not found');
-      selectAll.checked = true;
-      selectAll.dispatchEvent(new Event('change', { bubbles: true }));
+      // The panel's select-all now lives in the bottom bulk bar, which stays
+      // hidden until something is selected — the search-toolbar box this spec
+      // used to reach for (#gc-select-all-search) has no markup any more. Tick
+      // one row to reveal the bar, then tick the bar's own select-all.
+      const host = document.querySelector('#e2e-gear-host');
+      const first = host.querySelector('.gc-item-checkbox[data-idx]');
+      if (!first) throw new Error('no gear row checkbox found');
+      first.checked = true;
+      first.dispatchEvent(new Event('change', { bubbles: true }));
+      const bulkAll = host.querySelector('#gc-bulk-select-all');
+      if (!bulkAll) throw new Error('bulk select-all control not found');
+      if (!bulkAll.checked) {
+        bulkAll.checked = true;
+        bulkAll.dispatchEvent(new Event('change', { bubbles: true }));
+      }
     });
     await page.evaluate(() => {
       window.__e2eDeleteOpts = null;
