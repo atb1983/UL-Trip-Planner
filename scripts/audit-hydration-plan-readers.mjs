@@ -80,6 +80,28 @@ export const PLAN_ADJUST_ALLOWED = new Set([
 ]);
 const PLAN_ADJUST = new RegExp(PLAN_ADJUST_KEY_LITERAL);
 
+/**
+ * A teardown list NAMES a storage key without reading it.
+ *
+ * ActiveTripView keeps an array of keys the end of a trip must clear, and
+ * `td_hnp_plan_adjust` is one of them — the plan it started with, the amounts
+ * stepped during it and the simulator patch are facts about the trip that is
+ * ending, so a fresh trip must not inherit them. Matching that list entry as a
+ * "reader" failed the gate on a file that never opens the key, which is the
+ * shape of a gate people learn to ignore.
+ *
+ * So membership in a key list is masked out before the read check: the literal
+ * is only counted when it is NOT a bare element of an array literal (preceded
+ * by `[` or `,` and followed by `,` or `]`). Every real access — `getItem`,
+ * `setItem`, `removeItem`, or a helper called with the key — has a `(` before
+ * it, and stays a finding. Blanked to the same length so reported line numbers
+ * survive.
+ */
+export function maskKeyListEntries(src) {
+  const re = /([\[,]\s*)(['"])td_hnp_plan_adjust\2(\s*[,\]])/g;
+  return src.replace(re, (m, pre, q, post) => pre + q + '_'.repeat(PLAN_ADJUST_KEY_LITERAL.length) + q + post);
+}
+
 const SCAN_ROOTS = ['src', 'js', 'Utils', 'server'];
 const SKIP_DIRS = new Set([
   'node_modules', 'public', 'vendor', '.git', '.freebuff', '.kilo',
@@ -230,8 +252,9 @@ export function collectPlanReads(root = ROOT) {
     while ((m = SANDBOX_CALL.exec(masked)) !== null) sandboxCalls++;
     // The stepped-amount key is tracked even in a file with no recomputation:
     // reading it is its own way to state a plan figure, and one copy of it in a
-    // surface is exactly the divergence this gate exists to stop.
-    const adjustKey = PLAN_ADJUST.test(masked);
+    // surface is exactly the divergence this gate exists to stop. A key named in
+    // a teardown LIST is not a read (see `maskKeyListEntries`).
+    const adjustKey = PLAN_ADJUST.test(maskKeyListEntries(masked));
     if (!occurrences.length && !rowLines.length && !adjustKey && !sandboxLines.length && !sandboxCalls) continue;
     findings[rel] = {
       owner: rel === OWNER,
