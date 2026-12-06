@@ -66,6 +66,43 @@ function run() {
       'shoe covers file under Other, not Clothing > Shoes');
   }
 
+  // ── 1c. A description keyword may not refile the row ─────────────────
+  // User report 2026-12-06: "this was imported as a backpack->pack. which is
+  // not correct. this is more like a Other". The importer detects on name +
+  // description + brand joined together, so one keyword in a product blurb
+  // decided the whole row: "Tick card" with "… backpack …" in its description
+  // became Backpack › Pack WITH a derived 12 kg comfort weight, although its
+  // own name has an explicit rule (Other › Hygiene).
+  {
+    assert.equal(typeof det.detectItem, 'function',
+      'the importer entry point (name first, text second) is exposed');
+    const tick = det.detectItem('Tick card',
+      'Tick card survival tick remover for hiking backpack camping');
+    assert.equal(tick.category, 'Other 📦',
+      'the item NAME decides the category (got ' + tick.category + ')');
+    assert.equal(tick.subCategory, 'Hygiene', 'and its subcategory (Other › Hygiene)');
+    assert.equal(tick.isBackpack, false,
+      'a keyword in the DESCRIPTION does not make it a backpack');
+    assert.equal(tick.comfortWeightG, undefined,
+      'so no backpack comfort weight is derived for it');
+    assert.deepEqual(norm(tick.tags), ['other', 'hygiene'],
+      'and the overruled category\'s tags are not carried over');
+
+    // …while a name that says NOTHING still reads the row text: a bare SKU with
+    // a real description must keep detecting, or the fix would blind the importer.
+    const sku = det.detectItem('1005005576156458', 'Ultralight 20L backpack for hiking');
+    assert.equal(sku.category, 'Backpack 🎒',
+      'an unhelpful name falls back to the description (got ' + sku.category + ')');
+    assert.equal(sku.isBackpack, true, 'and the backpack extras still derive');
+
+    // A stated range in the description is still evidence the name cannot carry.
+    const stated = det.detectItem('Insulated pants', 'rated -4 to 0 degrees');
+    assert.equal(stated.category, 'Clothing 🧥',
+      'the name files the garment (got ' + stated.category + ')');
+    assert.ok(/range0_2|lt0/.test(String(stated.bestForTemp)),
+      'the description\'s stated band is kept (' + stated.bestForTemp + ')');
+  }
+
   // ── 2. Brand detection ───────────────────────────────────────────────
   {
     assert.equal(det.detect('Patagonia Nano Puff Jacket').brand, 'Patagonia', 'dictionary brand');

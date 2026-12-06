@@ -113,8 +113,17 @@ function _gcClassifyImportRow(record, autofill) {
   // glasses all filed under Shelter>Tent). Detection reads the item itself.
   var text = [record.name, record.description, record.brand]
     .filter(Boolean).join(' ').trim() || record.name;
-  var detected = (autofill !== false && det && typeof det.detect === 'function')
-    ? det.detect(text) : null;
+  // THE NAME OUTRANKS A DESCRIPTION KEYWORD. `text` is name + description +
+  // brand, so one word in a product blurb decided the whole row: a "Tick card"
+  // whose description said "… backpack …" imported as Backpack › Pack with a
+  // derived 12 kg comfort weight, when its own name has an explicit rule
+  // (Other › Hygiene) (user report 2026-12-06). `detectItem` reads the name
+  // first and keeps the wider text only for the hints a name cannot carry.
+  var detected = (autofill !== false && det)
+    ? ((typeof det.detectItem === 'function')
+      ? det.detectItem(record.name, text)
+      : (typeof det.detect === 'function' ? det.detect(text) : null))
+    : null;
 
   var known = !!(tax && typeof tax.isCanonical === 'function' && raw
     && tax.isCanonical(tax.normalizeCategory(raw)));
