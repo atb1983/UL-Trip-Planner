@@ -8857,6 +8857,33 @@ async function runTests() {
   t.assert(!/typeof window\.tdGetDraft === 'function'/.test(liveCode),
     'and calls the non-existent window.tdGetDraft nowhere');
 
+  // ── Overpass water-point import: a busy mirror is not an outage ──────
+  // User report 2026-12-06: the browser logged a 502 from overpass-api.de —
+  // "This Overpass API server is currently at capacity. All query workers are
+  // busy and the request queue is full" — and the import said only "request
+  // failed". One hardcoded URL meant one busy host could end the action.
+  var waterSrc = extractFunction(mpTypeSrc, '_overpassQuery');
+  t.assert(waterSrc.length > 200, 'the water-point import has ONE Overpass helper');
+  t.assert(/overpass\.kumi\.systems/.test(mpTypeSrc)
+    && /overpass-api\.de/.test(mpTypeSrc)
+    && /lz4\.overpass-api\.de/.test(mpTypeSrc),
+    'it walks the same mirror ladder server/overpass-discovery.mjs uses (kumi, api, lz4)');
+  t.assert(/_OVERPASS_ENDPOINTS/.test(mpTypeSrc)
+    && !/'https:\/\/overpass-api\.de\/api\/interpreter\?data='/.test(mpTypeSrc),
+    'there is no single hardcoded Overpass URL left to strand the import on one host');
+  t.assert(/function _overpassRetryDelay\(attempt\)[\s\S]{0,200}Math\.pow\(2, attempt\)/.test(mpTypeSrc)
+    && /_overpassRetryDelay\(attempt\)/.test(waterSrc),
+    'a busy answer is retried with jittered exponential backoff (the documented remedy)');
+  t.assert(/lastStatus === 429 \|\| lastStatus === 502 \|\| lastStatus === 503 \|\| lastStatus === 504/.test(waterSrc),
+    '429/502/503/504 are treated as BUSY (retry + next mirror), not as a dead query');
+  t.assert(/lastError = busy \? 'busy' : 'refused'/.test(waterSrc)
+    && /if \(lastError === 'refused'\) break;/.test(waterSrc),
+    'a 4xx is our query, so it is never retried against every mirror');
+  t.assert(/at capacity right now/.test(mpTypeSrc)
+    && /took too long to answer/.test(mpTypeSrc)
+    && /check your connection/.test(mpTypeSrc),
+    'the three failure kinds each say what happened (busy / timeout / network)');
+
   // ── Done ──
   const ok = t.report();
   process.exit(ok ? 0 : 1);
