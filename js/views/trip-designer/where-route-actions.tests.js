@@ -317,10 +317,10 @@ const idsIn = (node) => node.children.filter((c) => !c.hidden).map((c) => c.id |
 await check('the menu reads the route lifecycle in ONE order, ✕ last under its own rule', () => {
   const h = menuHarness({ applied: true, calcHidden: true, canCalculate: false, state: { routeId: '', route: null } });
   assert.equal(h.box.children.length, 1, 'the row keeps one primary action');
-  assert.equal(h.box.children[0].id, 'td-route-save', 'the available action is the primary');
+  assert.equal(h.box.children[0].id, 'td-route-view-map', 'the available action is the primary');
   assert.deepEqual(idsIn(h.menu),
-    ['td-route-view-map', 'cache', 'td-route-menu-sep', 'td-route-clear'],
-    'then map → offline copy → rule → ✕ (no Directions without calculated steps), got ' + JSON.stringify(idsIn(h.menu)));
+    ['td-route-save', 'cache', 'td-route-menu-sep', 'td-route-clear'],
+    'then save → offline copy → rule → ✕ (no Directions without calculated steps), got ' + JSON.stringify(idsIn(h.menu)));
   const sep = h.menu.children.find((c) => c.className === 'td-route-menu-sep');
   assert.ok(sep && sep.attrs.role === 'separator' && sep.attrs['aria-orientation'] === 'horizontal',
     'the rule is a real separator, not a styled gap');
@@ -328,13 +328,15 @@ await check('the menu reads the route lifecycle in ONE order, ✕ last under its
 });
 
 await check('a new primary re-places without leaving its old slot behind', () => {
-  // Calculate directions lives in the menu; Save takes the row. Re-placing
-  // leaves no stale slot behind and keeps the destructive row last.
+  // Calculate directions and Save live in the menu; View on map takes the row.
+  // Re-placing leaves no stale slot behind and keeps the destructive row last.
   const h = menuHarness({ applied: false, canCalculate: true, saveHidden: false, state: {} });
-  assert.equal(h.box.children[0].id, 'td-route-save', 'Save is the next step in the row');
+  assert.equal(h.box.children[0].id, 'td-route-view-map', 'View on map is the row action');
   const order = idsIn(h.menu);
   assert.ok(order.indexOf('td-route-calc') < order.indexOf('cache'),
     'Calculate sits above the offline copy, got ' + JSON.stringify(order));
+  assert.ok(order.indexOf('td-route-save') < order.indexOf('cache'),
+    'Save sits above the offline copy, got ' + JSON.stringify(order));
   assert.equal(order[order.length - 1], 'td-route-clear', 'the destructive row is always last');
 });
 
