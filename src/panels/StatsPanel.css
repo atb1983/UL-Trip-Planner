@@ -868,6 +868,11 @@
 .stats-hero-zone {
   position: relative;
   margin-bottom: 10px;
+  /* The ⋯ menu lives inside the hero card and drops BELOW it, over the toolbar
+     that follows. The hero paints its own stacking context (`backdrop-filter`),
+     and a later sibling paints above it — so the zone is lifted just enough to
+     keep an open menu clickable instead of half-covered. */
+  z-index: 5;
 }
 /* The hero's own bottom margin stacked on the zone's: 20px of air between
    the hero and the toolbar, for two cards that belong together. */
