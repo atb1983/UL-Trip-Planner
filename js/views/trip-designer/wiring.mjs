@@ -1727,15 +1727,6 @@ globalThis.tdWireAddStop = function tdWireAddStop(canvasEl) {
       tdOpenLocationPicker(canvasEl, 'destination-' + (childCount + 1));
     });
   }
-  // The road's Directions chip opens the step sheet (the button is static
-  // markup and only shows when the loaded route carries steps).
-  var dirsBtn = canvasEl.querySelector('#td-route-dirs');
-  if (dirsBtn && !dirsBtn._tdWired) {
-    dirsBtn._tdWired = true;
-    dirsBtn.addEventListener('click', function () {
-      if (typeof tdOpenRouteDirections === 'function') tdOpenRouteDirections(canvasEl);
-    });
-  }
   // The applied route's map shortcut (user request 2026-11-19: "we need a
   // shortcut so we can see the route in the map modal view"). The road shows the
   // ORDER; the line, tiles and elevation live in the map modal — so this opens

@@ -230,7 +230,6 @@ function menuHarness(opts) {
   const box = menuNode('div', 'td-route-actions');
   const menu = menuNode('div', 'td-route-more-menu');
   const calcBtn = menuNode('button', 'td-route-calc');
-  const dirsBtn = menuNode('button', 'td-route-dirs');
   const viewBtn = menuNode('button', 'td-route-view-map');
   const saveBtn = menuNode('button', 'td-route-save');
   const clearBtn = menuNode('button', 'td-route-clear');
@@ -247,7 +246,6 @@ function menuHarness(opts) {
     '#td-route-more-btn': moreBtn,
     '#td-route-calc': calcBtn,
     '#td-route-save': saveBtn,
-    '#td-route-dirs': dirsBtn,
     '#td-route-view-map': viewBtn,
     '#td-route-clear': clearBtn,
     '.td-route-applied-actions': cacheWrap,
@@ -307,7 +305,7 @@ function menuHarness(opts) {
   const from = src.indexOf(START);
   vm.runInContext(src.slice(from, src.indexOf('\n};', from) + 3), ctx);
   ctx.globalThis.tdRefreshRouteActions(canvas, opts.state || {});
-  return { box, menu, calcBtn, dirsBtn, viewBtn, saveBtn, clearBtn, cacheWrap, captured };
+  return { box, menu, calcBtn, viewBtn, saveBtn, clearBtn, cacheWrap, captured };
 }
 
 // What the READER sees: hidden actions keep their home in the DOM (so they can

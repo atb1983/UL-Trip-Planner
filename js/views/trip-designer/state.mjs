@@ -357,14 +357,10 @@ globalThis.WHERE_TEMPLATE = `
               </button>
             </div>
 
-            <!-- THE STEPS DOOR is one action among the actions, not a facts chip
-                 (user request 2026-11-26: the bar stated the same directions
-                 three times). It sits OUTSIDE #td-route-actions so the strip
-                 hiding itself never takes the door with it. -->
-            <button type="button" class="td-route-action td-route-action--dirs" id="td-route-dirs" hidden data-i18n-aria-label="designer.where.dirs" aria-label="Directions">
-              <span class="td-route-action-ico" aria-hidden="true">${(window.UL_ICONS || {}).svgList || (window.UL_ICONS || {}).svgCopy || ''}</span>
-              <span data-i18n="designer.where.dirs">Directions</span>
-            </button>
+            <!-- NO second Directions control (user request): the ⋯ menu's
+                 "Directions calculated · N steps" row IS the steps door — it
+                 carries the count and opens the sheet — so a plain "Directions"
+                 button beside it was one label too many. -->
 
             <span class="td-route-applied-actions">
               <span class="td-cma-est" data-bind="td-route-cache-hint" aria-hidden="true" hidden></span>
