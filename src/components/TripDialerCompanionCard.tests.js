@@ -105,7 +105,8 @@ test('TripDialerCompanionCard: the on-trail card owns the clock, next stop and c
   assert.match(hosted, /data-trip-dialer-companion="1"/, 'the card still renders');
   assert.match(hosted, /<button type="button" class="br-ot-clock" id="atf-status-big"[^>]*>/,
     'the running clock is the card\u2019s own hero (the ticker keeps its id)');
-  assert.match(hosted, /⏱ 01:02:03/);
+  assert.match(hosted, /01:02:03/);
+  assert.doesNotMatch(hosted, /data-at-clock-value="1">⏱/);
   assert.match(hosted, /Back by<\/span> <b>Nov 17, 08:00<\/b>/, 'the planned return rides beside it');
   assert.match(hosted, /br-ot-back-proj/, 'the projected return rides the same row as the plan');
   assert.match(hosted, /proj\. <b>Nov 17, 15:34<\/b>/, 'with the projected clock time');
