@@ -21,6 +21,9 @@
 
 import { tripPlanResult } from '/js/services/HydrationScenario.mjs';
 import { resupplyPlanHtml } from '/js/widgets/HydrationScenarioBlocks.mjs';
+// The leg row's door: the same ledger the water card's tile opens, so a
+// shortfall explained here can be acted on in one press.
+import { openOnTrailDialog } from '/js/widgets/HydrationOnTrailDialog.mjs';
 
 var CSS_ID = 'td-resupply-dialog-css';
 
@@ -73,7 +76,9 @@ export function resupplyDialogHasPlan(result) {
  * @returns {string} markup, or '' when the plan states no shortfall
  */
 export function resupplyDialogBodyHtml(result) {
-  return resupplyPlanHtml(result, _t, _esc, { hideConfig: true });
+  // `legAction` asks the block for pressable LEG rows — this is the host that
+  // wires them (see `onOpen` in openResupplyDialog).
+  return resupplyPlanHtml(result, _t, _esc, { hideConfig: true, legAction: true });
 }
 
 function _ensureCss() {
@@ -153,6 +158,36 @@ export function openResupplyDialog(opts) {
       confirmLabel: _t('widget.hydration.resupplyCtaShort', 'Plan stops'),
       cancelLabel: _t('common.close', 'Close'),
       type: 'warning',
+      // A LEG ROW OPENS THE LEDGER ON THAT LEG (user request 2026-12-06, build
+      // step 1): the row states the shortfall; this is where it is acted on.
+      // Delegated from the overlay, so the rows survive a re-render, and the
+      // figures travel on the button the block rendered.
+      onOpen: function (overlay) {
+        if (!overlay || typeof overlay.addEventListener !== 'function') return;
+        overlay.addEventListener('click', function (ev) {
+          var btn = null;
+          try {
+            var target = ev && ev.target;
+            btn = (target && typeof target.closest === 'function')
+              ? target.closest('[data-htfp-resupply-leg]') : null;
+          } catch (_) { btn = null; }
+          if (!btn) return;
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          var leg = {
+            leg: Number(btn.getAttribute('data-resupply-leg')) || 0,
+            days: Number(btn.getAttribute('data-resupply-days')) || 0,
+            stop: String(btn.getAttribute('data-resupply-stop') || ''),
+            waterShortfallL: Number(btn.getAttribute('data-resupply-water')) || 0,
+            foodShortfallKg: Number(btn.getAttribute('data-resupply-food')) || 0
+          };
+          try {
+            // The shared dialog is a singleton, so opening this one replaces the
+            // plan the reader is looking at rather than stacking on it.
+            if (typeof openOnTrailDialog === 'function') openOnTrailDialog({ group: 'supply', leg: leg });
+          } catch (_) { /* no dialog host: the press is simply not carried out */ }
+        });
+      },
       onConfirm: function () {
         if (opts && typeof opts.onPlanStops === 'function') {
           try { opts.onPlanStops(); return; } catch (_) { /* fall through */ }

@@ -78,9 +78,12 @@ function resupplyPlanHtml(result, t, esc, opts) {
   // Nothing to gather is still "no block": the section exists to state a
   // shortfall, and the cap alone is already on the carry bars that own it.
   if (waterShort <= 0 && foodShort <= 0) return '';
+  // A line is TEXT plus, for a leg, the leg it states. The dialog turns the leg
+  // lines into presses (see `legAction`); every other surface renders all of
+  // them as the plain sentences they have always been.
   var lines = [];
-  if (waterShort > 0) lines.push(tr('widget.hydration.resupplyWaterPlan', 'You\u2019ll need to gather {n} L of water between resupply stops').replace('{n}', waterShort.toFixed(1)));
-  if (foodShort > 0) lines.push(tr('widget.hydration.resupplyFoodPlan', 'You\u2019ll need to gather {n} kg of food between resupply stops').replace('{n}', foodShort.toFixed(2)));
+  if (waterShort > 0) lines.push({ text: tr('widget.hydration.resupplyWaterPlan', 'You\u2019ll need to gather {n} L of water between resupply stops').replace('{n}', waterShort.toFixed(1)) });
+  if (foodShort > 0) lines.push({ text: tr('widget.hydration.resupplyFoodPlan', 'You\u2019ll need to gather {n} kg of food between resupply stops').replace('{n}', foodShort.toFixed(2)) });
   // WHERE, leg by leg: a leg that ends at a TAGGED stop names it, so the
   // shortfall has an address. Legs running to the trip's own end have no stop to
   // name and add nothing here — the totals above already state them.
@@ -91,11 +94,14 @@ function resupplyPlanHtml(result, t, esc, opts) {
     if (leg.waterShortfallL > 0) items.push(tr('widget.hydration.resupplyLegWater', '{n}L water').replace('{n}', leg.waterShortfallL.toFixed(1)));
     if (leg.foodShortfallKg > 0) items.push(tr('widget.hydration.resupplyLegFood', '{n}kg food').replace('{n}', leg.foodShortfallKg.toFixed(2)));
     if (!items.length) continue;
-    lines.push(tr('widget.hydration.resupplyLegLine', 'Leg {n} ({days}d) \u2014 gather {items} before {stop}')
-      .replace('{n}', String(leg.leg))
-      .replace('{days}', String(leg.days))
-      .replace('{items}', items.join(' \u00b7 '))
-      .replace('{stop}', leg.nextStopLabel));
+    lines.push({
+      leg: leg,
+      text: tr('widget.hydration.resupplyLegLine', 'Leg {n} ({days}d) \u2014 gather {items} before {stop}')
+        .replace('{n}', String(leg.leg))
+        .replace('{days}', String(leg.days))
+        .replace('{items}', items.join(' \u00b7 '))
+        .replace('{stop}', leg.nextStopLabel)
+    });
   }
   // Which plan is on screen, by name when the user's own stops made it: their
   // plan is not a request for tags they already saved.
@@ -121,7 +127,29 @@ function resupplyPlanHtml(result, t, esc, opts) {
       escFn(tr('widget.hydration.resupplyConfig', 'Carry limits & resupply settings')) + '</button>';
   return '<div class="htfp-resupply" role="region" aria-label="' + escFn(tr('widget.hydration.resupplyAria', 'Resupply plan')) + '">' +
     '<div class="htfp-section-label"><span>\u26A0\uFE0F ' + escFn(tr('widget.hydration.resupplyTitle', 'Resupply plan')) + '</span></div>' +
-    '<div class="htfp-resupply-lines">' + lines.map(function (l) { return '<div class="htfp-resupply-line">' + escFn(l) + '</div>'; }).join('') + '</div>' +
+    '<div class="htfp-resupply-lines">' + lines.map(function (line) {
+      var text = escFn(line.text);
+      // THE ROW IS THE DOOR when the host asks for it (`legAction`): a leg row
+      // opens the on-trail ledger focused on that leg, with the figures the row
+      // itself states (user request 2026-12-06, build step 1). The panel does
+      // not ask, so its rows stay plain sentences — a press with no handler on
+      // its host would be a dead control.
+      if (optsIn.legAction !== true || !line.leg) {
+        return '<div class="htfp-resupply-line">' + text + '</div>';
+      }
+      var l = line.leg;
+      var aria = tr('widget.hydration.resupplyLegOpenAria', 'Open the on-trail water ledger for leg {n}: {detail}')
+        .replace('{n}', String(l.leg)).replace('{detail}', line.text);
+      return '<button type="button" class="htfp-resupply-line htfp-resupply-leg"'
+        + ' data-htfp-resupply-leg="' + escFn(String(l.leg)) + '"'
+        + ' data-resupply-leg="' + escFn(String(l.leg)) + '"'
+        + ' data-resupply-days="' + escFn(String(l.days)) + '"'
+        + ' data-resupply-water="' + escFn(String(Number(l.waterShortfallL) || 0)) + '"'
+        + ' data-resupply-food="' + escFn(String(Number(l.foodShortfallKg) || 0)) + '"'
+        + ' data-resupply-stop="' + escFn(String(l.nextStopLabel || '')) + '"'
+        + ' aria-label="' + escFn(aria) + '"'
+        + ' title="' + text + '">' + text + '</button>';
+    }).join('') + '</div>' +
     '<div class="htfp-resupply-note">' + escFn(note) + '</div>' +
     configCta +
   '</div>';
