@@ -2885,10 +2885,12 @@ export function routeStopRows(opts) {
         : '<span class="trf-wp-state-wait">'
           + escFn(t('widget.tripRoute.stateAhead', 'Ahead')) + '</span>';
       footHtml = '<div class="trf-wp-foot" data-trf-wp-tone="' + footTone + '">'
-        + '<span class="trf-wp-state">'
-          + '<span class="trf-wp-dot" aria-hidden="true"></span>'
-          + footStateHtml
-        + '</span>'
+        + (footTone !== 'now'
+          ? '<span class="trf-wp-state">'
+            + '<span class="trf-wp-dot" aria-hidden="true"></span>'
+            + footStateHtml
+          + '</span>'
+          : '')
         + (doneMark && lastDoneIdx === i
           ? '<button type="button" class="trf-wp-undo" data-trf-wp-undo="' + i + '"'
             + ' aria-label="' + escFn(t('widget.tripRoute.undoCheckInAria', 'Undo the last check-in \u00b7 {name}')

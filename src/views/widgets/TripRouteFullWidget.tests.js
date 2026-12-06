@@ -975,11 +975,10 @@ async function runTests() {
       'and each action names the stop it belongs to');
     t.assert(/aria-label="Check in · Canyon View(?: — [^"]*)?"/.test(rows()),
       'the accessible name starts with the visible label (WCAG 2.5.3)');
-    // The foot states WHAT the stop is (a chip with a dot) and offers ONE
-    // action; the tone rides a data attribute, so one rule paints every stop.
-    t.assert(/data-trf-wp-tone="now"/.test(rows()), 'the current stop’s chip is its own tone');
-    t.assert(/class="trf-wp-state"><span class="trf-wp-dot"/.test(rows()),
-      'and the chip carries the dot beside the word');
+    // The foot carries the tone; the "You are here" state chip is hidden for the current stop.
+    t.assert(/data-trf-wp-tone="now"/.test(rows()), 'the current stop’s foot carries its tone');
+    t.assert(!/data-trf-wp-tone="now"[^>]*>\s*<span class="trf-wp-state"/.test(rows()),
+      'the current stop does not show the "You are here" state chip');
 
     // Out of order is refused (user request 2026-11-21: "don't allow check in
     // the next check in row if the first one hasn't been checked in") — on the
