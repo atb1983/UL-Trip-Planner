@@ -3530,6 +3530,19 @@ function globalMountDashboardView(canvasEl, props) {
                   st.crew = draft.crew || '';
                   st.startDate = draft.startDate || '';
                   st.durationDays = typeof draft.durationDays === 'number' ? draft.durationDays : 4;
+                  // …and the SHAPE travels with the length (the canonical
+                  // reader, with its rule inlined for a partial boot). An
+                  // overnight trip's stored length is the fractional distance
+                  // to the next sunrise, so seeding only the number restored it
+                  // as a day trip: the Conditions card ended it at that evening's
+                  // sunset ("Dec 7 08:00 → Dec 7 17:26") while the Active Trip,
+                  // which reads the draft, ended it at the next sunrise
+                  // ("Dec 7 08:00 → Dec 8 08:35") — one trip, two windows, for a
+                  // plan the dialog itself called Overnight (user report
+                  // 2026-12-06).
+                  st.durationSource = (typeof window.tdDraftDurationSource === 'function')
+                    ? window.tdDraftDurationSource(draft)
+                    : ((draft.durationSource === 'overnight' || draft.tripType === 'overnight') ? 'overnight' : '');
                   st.forecastSource = draft.forecastSource || '';
                 }
               }

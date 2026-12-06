@@ -335,6 +335,25 @@ globalThis.globalMountTripDesignerView = function globalMountTripDesignerView(ca
     tdSetDuration(canvasEl, 0.1);
   }
 
+  // A RESUMED trip keeps its SHAPE, not just its length (user report
+  // 2026-12-06). The Dashboard's Resume seed populates the form before this
+  // mount (see DashboardView) with the draft's `durationDays` — and an
+  // overnight plan's length is the FRACTIONAL distance to the next sunrise, so
+  // a shape-less seed graded the night as a day trip: the Conditions card ended
+  // it at that evening's sunset ("Dec 7 08:00 → Dec 7 17:26") while the Active
+  // Trip, which reads the draft, ended it at the next sunrise ("Dec 7 08:00 →
+  // Dec 8 08:35") — for a plan the dialog itself called Overnight. Re-applying
+  // the canonical restore here means ANY resume seed (current or future) gets
+  // the shape right; it is the same helper the full draft restores use.
+  if (resumePending && state && state.startDate) {
+    try {
+      var _resumeDraft = (typeof tdReadCreatedDraft === 'function') ? tdReadCreatedDraft() : null;
+      if (_resumeDraft && typeof tdRestoreDuration === 'function') {
+        state.durationDays = tdRestoreDuration(canvasEl, _resumeDraft, state.durationDays);
+      }
+    } catch (_) { /* an unreadable draft leaves the seed as it is */ }
+  }
+
   // Always-LIVE forecast source — no manual picker. Set on state + refresh UI.
   if (state && !state.forecastSource) {
     state.forecastSource = 'live';
