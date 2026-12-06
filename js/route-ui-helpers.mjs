@@ -2905,7 +2905,6 @@ export function routeStopRows(opts) {
               + ' aria-label="' + escFn(checkInAriaFull) + '">'
               + (allPrevDone ? '' : '<span class="trf-wp-lock" aria-hidden="true">\uD83D\uDD12</span>')
               + escFn(rowCheckInText)
-              + (allPrevDone ? '<span class="trf-wp-checkin-ico" aria-hidden="true">\u2713</span>' : '')
               + '</button>'))
         + '</div>';
     }
