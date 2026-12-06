@@ -103,6 +103,65 @@ function run() {
       'the description\'s stated band is kept (' + stated.bestForTemp + ')');
   }
 
+  // ── 1d. A bare "cord" / "clip" is not a tent stake ────────────────
+  // User report 2026-12-06: "this was imported as a shelter->stakes. but is is
+  // a clothing->bottom item" — a pair of ASICS running tights. The Stakes rule
+  // contained `\bcords?\b` and `\bclips?\b` and sits near the TOP of the table,
+  // so the notes' "an elastic belt with a cord will help to perfectly fit the
+  // size of your figure" decided the row. The generic nouns are now qualified
+  // (guy/shock/bungee cord, tent/guy/line clip) while every word that actually
+  // names pitching gear still fires.
+  {
+    assert.notEqual(det.detect('a cord').category, 'Shelter ⛺',
+      'a bare "cord" is not shelter gear (got ' + det.detect('a cord').category + ')');
+    assert.notEqual(det.detect('a clip').category, 'Shelter ⛺',
+      'a bare "clip" is not shelter gear (got ' + det.detect('a clip').category + ')');
+    assert.equal(det.detect('MSR Groundhog Tent Stakes').subCategory, 'Stakes', 'tent stakes still file as Stakes');
+    assert.equal(det.detect('Tent pegs x8').subCategory, 'Stakes', 'pegs still file as Stakes');
+    assert.equal(det.detect('Guy lines').subCategory, 'Stakes', 'guy lines still file as Stakes');
+    assert.equal(det.detect('Shock cord for tent pole').subCategory, 'Stakes', 'shock cord still files as Stakes');
+
+    const tights = 'Black Green ASICS Stripe Knee Tight (3/4-length running tights) in black with neon/lime green tights';
+    const notes = 'An elastic belt with a cord will help to perfectly fit the size of your figure. '
+      + 'In the lumbar region there is a small pocket with a zipper for keys or a phone.';
+    const row = det.detectItem(tights, tights + ' ' + notes);
+    assert.equal(row.category, 'Clothing 🧥', 'the tights are clothing even with a cord in the notes (got ' + row.category + ')');
+    assert.equal(row.subCategory, 'Bottoms', 'and a bottom (got ' + row.subCategory + ')');
+  }
+
+  // ── 1e. The stored-row repair covers any row a description refiled ───
+  // The import fix only helps NEW rows. Rows already in the closet keep the
+  // answer the old rule wrote, so the repair takes its rule from the diagnosis
+  // (name contradicts the stored category, and the name + notes reproduce the
+  // stored one) instead of from a list of categories.
+  {
+    assert.equal(typeof det.repairTextRefiledRows, 'function',
+      'the stored-row repair is exposed on the detector bridge');
+    const items = [
+      { name: 'Black Green ASICS Stripe Knee Tight (3/4-length running tights) in black with neon/lime green tights',
+        category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Stakes', weight: 100,
+        notes: 'An elastic belt with a cord will help to perfectly fit the size of your figure.' },
+      { name: 'Green Kiprun trail running T-shirt, Kiprun Run 500 UL',
+        category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true, comfortWeightG: 12000, weight: 90 },
+      { name: 'Osprey Exos 58 Backpack', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true, capacityL: 58 },
+      // No notes ⇒ no proof for a non-pack category: the row is left alone.
+      { name: 'Silk Sleeping Bag Liner', category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Stakes', weight: 120 },
+    ];
+    assert.equal(det.repairTextRefiledRows(items), true, 'the repair reports that it moved something');
+    assert.equal(items[0].category, 'Clothing 🧥',
+      'the tights leave Shelter > Stakes (got ' + items[0].category + ')');
+    assert.equal(items[0].subcategory, 'Clothing 🧥>Bottoms', 'and land in Clothing > Bottoms');
+    assert.equal(items[0].weight, 100, 'their own weight is untouched');
+    assert.equal(items[1].category, 'Clothing 🧥', 'the shirt still leaves the pack category');
+    assert.equal(items[1].isBackpack, undefined, 'and gives up the backpack flag');
+    assert.equal(items[2].category, 'Backpack 🎒', 'a real pack is never refiled');
+    assert.equal(items[2].capacityL, 58, 'nor loses its capacity');
+    assert.equal(items[3].category, 'Shelter ⛺',
+      'a row with no notes and no pack claim is left exactly as it is');
+    assert.equal(det.repairTextRefiledRows(items), false, 'a second pass is a no-op');
+    assert.equal(det.repairTextRefiledRows(null), false, 'non-array input returns false');
+  }
+
   // ── 2. Brand detection ───────────────────────────────────────────────
   {
     assert.equal(det.detect('Patagonia Nano Puff Jacket').brand, 'Patagonia', 'dictionary brand');
@@ -430,7 +489,7 @@ function run() {
     assert.equal(det.detect('Small battery pack - powerbank').subCategory, 'Electronics', 'battery pack/powerbank is Electronics');
   }
 
-  console.log('gear-detection.tests.js: 116 assertions passed');
+  console.log('gear-detection.tests.js: all assertions passed');
 }
 
 if (require.main === module) run();

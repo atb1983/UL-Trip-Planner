@@ -97,8 +97,8 @@ function loadStore(storage, returnSandbox) {
     .replace(/\bexport\s+/g, '');
   vm.runInContext(kitSrc, sandbox, { filename: 'GearKit.mjs' });
   vm.runInContext('if (!window.GearKit && typeof GearKit !== "undefined") window.GearKit = GearKit;', sandbox);
-  // The REAL gear detector too: `healMisfiledBackpacks` delegates its rule to
-  // `globalGearDetection.repairMisfiledBackpacks`, so a stub here would keep
+  // The REAL gear detector too: `healTextRefiledGear` delegates its rule to
+  // `globalGearDetection.repairTextRefiledRows`, so a stub here would keep
   // passing after the classifier changed (the drift this test exists to catch).
   const detSrc = fs.readFileSync(
     path.join(__dirname, '..', 'components', 'gear-detection.mjs'), 'utf8');
@@ -562,7 +562,7 @@ function loadStore(storage, returnSandbox) {
   // correct. it is a shirt"). That category is the pack's CARRY role, so the
   // shirt also stood in for the trip's backpack. The import path is fixed; this
   // is the one-pass repair of rows already stored.
-  await tester.group('appDataStore: healMisfiledBackpacks refiles a shirt stored as a pack', (t) => {
+  await tester.group('appDataStore: healTextRefiledGear refiles rows a description filed', (t) => {
     const { store, sandbox } = loadStore({
       td_gear_closet: JSON.stringify([
         { name: 'Green Kiprun trail running T-shirt, Kiprun Run 500 UL', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true, capacityL: 20, comfortWeightG: 12000, weight: 90 },
@@ -573,6 +573,15 @@ function loadStore(storage, returnSandbox) {
         { name: 'Titanium Shovel Spade Toilet', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true, comfortWeightG: 12000, weight: 17 },
         { name: 'Osprey Exos 58 Backpack', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true, capacityL: 58 },
         { name: 'Nyloflume Pack Liner', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack Liner' },
+        // …and one filed by a DIFFERENT leak, in another category: the notes said
+        // "an elastic belt with a cord", and `\bcords?\b` was a tent-stake rule
+        // (user report 2026-12-06: "this was imported as a shelter->stakes. but
+        // is is a clothing->bottom item").
+        {
+          name: 'Black Green ASICS Stripe Knee Tight (3/4-length running tights) in black with neon/lime green tights',
+          category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Stakes', weight: 100,
+          notes: 'An elastic belt with a cord will help to perfectly fit the size of your figure.',
+        },
       ]),
     }, true);
     const list = store.getGearList();
@@ -592,6 +601,10 @@ function loadStore(storage, returnSandbox) {
       'a genuine backpack keeps its category and its capacity');
     t.assert(list[4].subcategory === 'Backpack 🎒>Pack Liner',
       'a pack liner is gear IN the pack and is never refiled');
+    t.assert(list[5].category === 'Clothing 🧥' && list[5].subcategory === 'Clothing 🧥>Bottoms'
+      && list[5].weight === 100,
+      'running tights filed as Shelter > Stakes come back as Clothing > Bottoms at their own 100 g '
+        + '(got ' + list[5].category + ' / ' + list[5].subcategory + ')');
     const persisted = JSON.parse(sandbox.localStorage.getItem('td_gear_closet'));
     t.assert(persisted[0].category === 'Clothing 🧥',
       'the repair is PERSISTED — the pack reads the stored closet, not only this store');
