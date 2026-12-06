@@ -2182,6 +2182,33 @@
   margin-bottom: 2px;
 }
 
+/* A photo the browser REFUSES (a CDN that answers
+   `Cross-Origin-Resource-Policy: same-origin`, which Firefox reports as
+   "blocked by OpaqueResponseBlocking", or a dead host/410) must not leave an
+   empty frame holding the item's name. The glyph layer sits under the photo and
+   `--noimg` — set in place by the panel's image probe — drops the dead
+   background, keeps a soft surface and reveals the glyph. The zoom button goes
+   with the photo: the viewer would only show its own placeholder. */
+.sp-detail-media-fallback {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.4rem;
+  line-height: 1;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.sp-detail-media--noimg {
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)) !important;
+}
+
+.sp-detail-media--noimg .sp-detail-media-fallback { display: flex; }
+
+.sp-detail-media--noimg .sp-detail-media-zoom-btn { display: none; }
+
 .sp-detail-media-overlay {
   position: absolute;
   inset: 0;

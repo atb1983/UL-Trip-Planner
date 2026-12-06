@@ -25,6 +25,10 @@
     document.addEventListener('error', function (e) {
       var img = e && e.target;
       if (!img || !img.classList || !img.classList.contains('gc-ext-img')) return;
+      // Remember the dead/blocked URL so the next render asks for the glyph
+      // instead of requesting the same image again (the report showed one
+      // blocked .jpeg fetched on every re-render).
+      _gcMarkImgBad(img.getAttribute('src'));
       img.style.display = 'none';
       var fb = img.nextElementSibling;
       if (fb && fb.classList && fb.classList.contains('gc-img-fallback')) {
@@ -928,6 +932,9 @@
   // request — the td used to render only the category emoji).
   function _tdNameVisual(item) {
     var img = _itemPhoto(item);
+    // A blocked photo is not requested a second time: the row shows the glyph
+    // the fallback would have swapped in anyway.
+    if (img && _gcImgKnownBad(img)) return '<span class="gc-td-name-ico" aria-hidden="true">' + _itemGlyph(item) + '</span>';
     if (img) {
       // Single-quoted src so _escUrl's quote/backslash escaping applies
       // (mirrors _cardVisual's XSS-safe img contract, AGENTS.md §3.6).
@@ -942,6 +949,7 @@
   // .gc-card-ico-wrap.
   function _cardVisual(item) {
     var img = _itemPhoto(item);
+    if (img && _gcImgKnownBad(img)) return _itemGlyph(item);
     if (img) {
       // Single-quoted src so _escUrl's quote/backslash escaping applies
       // (it escapes ' and \\ but NOT " — double-quoting here would let a
@@ -4544,6 +4552,8 @@
     function _onNameImgError(ev) {
       var img = ev && ev.target;
       if (!img || !img.classList || !img.classList.contains('gc-td-name-img')) return;
+      // Remember the dead URL so the next render does not request it again.
+      _gcMarkImgBad(img.getAttribute('src'));
       var btn = img.parentNode;
       if (!btn || !btn.classList || !btn.classList.contains('gc-td-name-visual')) return;
       // A re-render can detach the button before this handler runs (and a
@@ -6329,6 +6339,70 @@
     }
   }
 
+  /* ── Product photos the browser refuses to load ──────────────────────
+   * A retailer CDN can answer with `Cross-Origin-Resource-Policy: same-origin`
+   * (Vinted does), and Firefox then refuses the image — reported in the console
+   * as "blocked by OpaqueResponseBlocking" (NS_ERROR_DOM_NETWORK_ERR) — while a
+   * dead host or a 410 looks identical from here. A CSS background-image has no
+   * error event, so the detail banner painted an EMPTY gradient and every
+   * re-render requested the same .jpeg again (the report showed five GETs of
+   * one blocked URL and nothing on screen explaining it).
+   *
+   * The memo below remembers, for the session, which URLs are unreachable. The
+   * banner then renders its icon hero instead of an image it knows is blocked,
+   * and the list/card thumbnails render their glyph, so a blocked photo costs
+   * one request and NEVER a blank tile. Fail-open everywhere: an absent Image
+   * constructor or a thrown probe leaves the markup exactly as it renders.
+   */
+  var _gcBadImgUrls = (typeof Set === 'function') ? new Set() : null;
+  var _gcImgProbing = (typeof Map === 'function') ? new Map() : null;
+  function _gcImgKnownBad(url) {
+    var u = String(url == null ? '' : url);
+    if (!u) return false;
+    try { return !!(_gcBadImgUrls && _gcBadImgUrls.has(u)); } catch (_) { return false; }
+  }
+  function _gcMarkImgBad(url) {
+    var u = String(url == null ? '' : url);
+    if (!u) return;
+    try { if (_gcBadImgUrls) _gcBadImgUrls.add(u); } catch (_) { /* fail open */ }
+  }
+  // One probe per URL per session. `onFail` runs after the URL is marked, so a
+  // caller can swap the rendered banner in place.
+  function _gcProbeImg(url, onFail) {
+    var u = String(url == null ? '' : url);
+    if (!u) return;
+    var ImgCtor = (typeof Image === 'function') ? Image
+      : (typeof window !== 'undefined' && typeof window.Image === 'function' ? window.Image : null);
+    if (!ImgCtor || _gcImgKnownBad(u)) return;
+    try { if (_gcImgProbing && _gcImgProbing.has(u)) return; } catch (_) { /* probe anyway */ }
+    try {
+      var probe = new ImgCtor();
+      if (_gcImgProbing) _gcImgProbing.set(u, true);
+      var release = function () { try { if (_gcImgProbing) _gcImgProbing.delete(u); } catch (_) { /* noop */ } };
+      probe.onload = release;
+      probe.onerror = function () {
+        release();
+        _gcMarkImgBad(u);
+        try { if (typeof onFail === 'function') onFail(u); } catch (_) { /* fail open */ }
+      };
+      if ('referrerPolicy' in probe) probe.referrerPolicy = 'no-referrer';
+      probe.src = u;
+    } catch (_) { /* fail open — the banner stays as rendered */ }
+  }
+  // In-place swap for a banner already on screen (no re-render, so focus and
+  // scroll in the subpanel are untouched): the CSS keeps the gradient, drops
+  // the dead background and reveals the glyph layer.
+  function _gcApplyPhotoFallback() {
+    if (typeof document === 'undefined' || !document.querySelectorAll) return;
+    try {
+      var banners = document.querySelectorAll('.sp-detail-media[data-gc-photo]');
+      for (var i = 0; i < banners.length; i++) {
+        var b = banners[i];
+        if (_gcImgKnownBad(b.getAttribute('data-gc-photo'))) b.classList.add('sp-detail-media--noimg');
+      }
+    } catch (_) { /* fail open */ }
+  }
+
   // Detail HTML builder — shared by _openDetailPanel (initial open) and
   // _refreshDetailSubpanel (post-edit re-render) so the read-only detail
   // always reflects the latest saved item data. Returns { html, icon }.
@@ -6357,7 +6431,9 @@
     // and the href/text are escaped (AGENTS.md §3.6).
     var urlVal = (typeof item.url === 'string' && /^https?:\/\//i.test(item.url)) ? item.url : '';
     var itemImg = _itemPhoto(item);
-    var hasImg = !!itemImg;
+    // A photo known unreachable renders the icon hero instead — that is the
+    // difference between one failed request and an empty banner.
+    var hasImg = !!itemImg && !_gcImgKnownBad(itemImg);
     // Best-for-temp / activity — same pill vocabulary as the dialog. The
     // values are multi-select (';'-joined), so each selected range renders
     // its own badge chip (same chips the dialog shows when it opens). 'any'
@@ -6428,7 +6504,11 @@
     var badgeHtml = badgeChips ? '<div class="sp-detail-badges" role="list" aria-label="' + _esc(_t('panel.gearCloset.bestForBadges', 'Best for temperature and activity')) + '">' + badgeChips + '</div>' : '';
 
     var heroHtml = hasImg
-      ? '<div class="sp-detail-media" style="background-image:url(\'' + _escUrl(itemImg) + '\')">'
+      ? '<div class="sp-detail-media" data-gc-photo="' + _esc(itemImg) + '" style="background-image:url(\'' + _escUrl(itemImg) + '\')">'
+        // Glyph layer under the photo: revealed by `--noimg` when the image
+        // turns out to be blocked, so a failed banner still says what the item
+        // is instead of holding an empty frame.
+        + '<div class="sp-detail-media-fallback" aria-hidden="true"><span class="sp-detail-hero-ico">' + iconHtml + '</span></div>'
         + '<div class="sp-detail-media-overlay">'
         + '<div class="sp-detail-hero-name sp-detail-media-name">' + itemName + '</div>'
         + '<button type="button" class="sp-detail-media-zoom-btn" data-gc-detail="image" data-gc-img="' + _esc(itemImg) + '" data-gc-img-name="' + _esc(item.name || item.displayName || '') + '" title="' + _esc(_t('panel.gearCloset.viewFullImage', 'View image')) + '"><span aria-hidden="true">' + _gcSearchSvg + '</span> ' + _esc(_t('panel.gearCloset.viewImage', 'View image')) + '</button>'
@@ -6579,6 +6659,10 @@
       // request: ⋯ moved from the head to the far right of Edit; the head
       // keeps only the ✕ close button).
       window.globalRightInspector.openSubPanel('gear-detail', { title: item.name || 'Gear Item', icon: built.icon, headerActions: built.headerActions, footerActions: built.footerActions, props: { html: built.html } });
+      // Prove the photo while the banner is up: a blocked/dead URL swaps the
+      // banner to its glyph layer in place and is not requested again.
+      var photo = _itemPhoto(item);
+      if (photo && !_gcImgKnownBad(photo)) _gcProbeImg(photo, _gcApplyPhotoFallback);
     }
   }
 
