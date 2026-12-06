@@ -6229,7 +6229,7 @@ async function runTests() {
   // as turning POIs on.
   // The switch STATES the condition now (user request 2026-11-27: it should
   // read "Mostrando"/"Showing"), so an ON switch is labelled Showing.
-  t.assert(/class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true" data-i18n="panel.map.showing">Showing<\/button>/.test(String(offSetup.slot.innerHTML)),
+  t.assert(/id="mp-toggle-pois"[^>]*aria-pressed="true"[\s\S]*data-poi-toggle-state[^>]*>Showing<\/span>/.test(String(offSetup.slot.innerHTML)),
     'the Map markers switch renders ON (POIs visible by default)');
   offSetup.slot._els['#mp-toggle-pois'].classList.add('on');
   // The toggle handler stops propagation (it sits in a row of its own controls),
@@ -6566,7 +6566,7 @@ async function runTests() {
   await flushMap();
   var poiDefaultHtml = String(poiDefault.slot.innerHTML);
   var poiChip = poiDefault.slot._els['#mp-toggle-pois'];
-  t.assert(/class="mp-toggle-pois on" id="mp-toggle-pois" aria-pressed="true" data-i18n="panel.map.showing">Showing<\/button>/.test(poiDefaultHtml),
+  t.assert(/id="mp-toggle-pois"[^>]*aria-pressed="true"[\s\S]*data-poi-toggle-state[^>]*>Showing<\/span>/.test(poiDefaultHtml),
     'with nothing stored, the switch opens ON (its own visible default)');
   t.equal(poiDefault.slot._els['#mp-poi-list'].style.display, '',
     '...and the list is not hidden on the way in');
@@ -6581,7 +6581,7 @@ async function runTests() {
   var poiOff = makeFilterWindow(POI_SEED, POI_STOPS, { td_map_pois_visible: false });
   await flushMap();
   var poiOffHtml = String(poiOff.slot.innerHTML);
-  t.assert(/class="mp-toggle-pois" id="mp-toggle-pois" aria-pressed="false" data-i18n="panel.map.hidden">Hidden<\/button>/.test(poiOffHtml),
+  t.assert(/id="mp-toggle-pois"[^>]*aria-pressed="false"[\s\S]*data-poi-toggle-state[^>]*>Hidden<\/span>/.test(poiOffHtml),
     'a stored false paints the switch OFF in the markup itself (no flash of the wrong label)');
   t.equal(poiOff.slot._els['#mp-poi-list'].style.display, 'none',
     '...with the POI list already hidden');
