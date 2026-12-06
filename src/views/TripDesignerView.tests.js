@@ -6737,6 +6737,44 @@ async function runTests() {
       'resume: __tdResumePending consumed by the mount');
   });
 
+  // Group 23c5c — Resume restores the trip's SHAPE, not just its length.
+  // ====================================================================
+  // User report 2026-12-06: one overnight trip read two windows. The Conditions
+  // card ended it at "Dec 7 08:00 → Dec 7 17:26" (that evening's sunset) while
+  // the Active Trip, which reads the draft, ended it at "Dec 7 08:00 →
+  // Dec 8 08:35" (the next sunrise) — for a plan the dialog itself called
+  // "Overnight". The Dashboard's Resume seed pre-populates the form with the
+  // draft's `durationDays` and nothing else, and an overnight plan's stored
+  // length is the FRACTIONAL distance to sunrise, so the designer graded the
+  // night as a day trip. The mount now re-applies the canonical shape restore
+  // (`tdRestoreDuration`) from the same draft the seed came from.
+  await tester.group('resume restores the overnight SHAPE from the stored draft', async (t) => {
+    const sb = buildSandbox({ overrides: { i18nDict: minimalI18nDict() } });
+    runDesigner(sb);
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    sb.sandbox.window.localStorage.setItem('td_shell_designer_draft', JSON.stringify({
+      created: true,
+      savedAt: '2026-12-06T10:00:00.000Z',
+      origin: 'Ciudad Real', activity: 'walk',
+      startDate: '2026-12-07T08:00', durationDays: 1.02,
+      durationSource: 'overnight', tripType: 'overnight',
+    }));
+    // Exactly the Dashboard's Resume seed: the length, with no shape.
+    const st = sb.sandbox.tdGetState();
+    st.startDate = '2026-12-07T08:00';
+    st.durationDays = 1.02;
+    st.durationSource = '';
+    sb.sandbox.window.__tdResumePending = true;
+    sb.sandbox.window.globalMountTripDesignerView(sb.canvas);
+    const after = sb.sandbox.window.__tripDesignerState;
+    t.assert(after && after.durationSource === 'overnight',
+      'the resumed state carries the overnight shape (got: ' + (after && after.durationSource) + ')');
+    const end = (typeof sb.sandbox.tdTripEndDate === 'function') ? sb.sandbox.tdTripEndDate(after) : null;
+    t.assert(end && end.getDate() === 8,
+      'the trip window ends on the NEXT day (the sunrise), not the same evening (got: '
+        + (end && end.toString()) + ')');
+  });
+
   // Group 23c5d — Create Trip must not wipe the canvas (user report: after
   // creating a trip the workspace went blank). The designer's mode
   // subscriber fires on 'deployed' — a transition ActiveTripView OWNS — so
