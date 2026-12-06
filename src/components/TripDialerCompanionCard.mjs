@@ -1478,7 +1478,7 @@ function _renderOnTrailCard(params, phase) {
     +   '<div class="br-card-sep"></div>'
     +   '<div class="br-ot-body">'
     +     '<div class="br-ot-top">'
-    +       (clockTxt ? '<button type="button" class="br-ot-clock" id="atf-status-big" data-at-clock-toggle="1" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.clockToggle', 'Toggle total/lap time', {})) + '"><span aria-hidden="true" style="color:#94a3b8">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgClock || '') + '</span> <span data-at-clock-value="1">' + _tdccEsc(clockTxt) + '</span></button>' : '')
+    +       (clockTxt ? '<button type="button" class="br-ot-clock" id="atf-status-big" data-at-clock-toggle="1" aria-label="' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.clockToggle', 'Toggle total/lap time', {})) + '"><span aria-hidden="true" style="color:#94a3b8">' + (((typeof window !== 'undefined' && window.UL_ICONS) || {}).svgClock || '') + '</span> <span data-at-clock-value="1">' + _tdccEsc(clockTxt.replace(/^[^\d]+/, '')) + '</span></button>' : '')
     +       (retTxt ? '<div class="br-ot-back' + (windowPast ? ' is-past' : '') + '"><span>' + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.trailBackBy', 'Back by', {})) + '</span> <b>' + _tdccEsc(retTxt) + '</b>' + projHtml + windowOverHtml + '</div>' : '')
     +     '</div>'
     +     progressHtml
