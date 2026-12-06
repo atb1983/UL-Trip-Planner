@@ -2401,6 +2401,23 @@ async function runTests() {
       'and a shoe does not satisfy the socks layer');
     t.assert(!api._satisfiesLayer({ name: 'Sun Hat', category: 'Clothing' }, 'active'),
       'sun hat does NOT satisfy the active layer');
+    // A GARMENT WORD IS A WORD, AND A FIBRE IS NOT A GARMENT (user report
+    // 2026-12-06: "1-4º degrees clothing for a hiking activity … in the real
+    // trip we show, which it doesn't match. and bottom category is missing and
+    // neck too"). The bare substrings read "short" inside "short-sleeve" and
+    // "merino" inside a merino HAT, so the pack's autofill put a beanie in the
+    // Active slot and the tee in the Bottoms slot — and then dropped the Head
+    // and Neck rows as duplicates of that beanie.
+    t.assert(!api._satisfiesLayer({ name: 'Blue Hat Bennie - Merino', category: 'Clothing', subcategory: 'Clothing 🧥>Head' }, 'active'),
+      'a merino HAT does not satisfy the active layer (a fibre is not a garment)');
+    t.assert(!api._satisfiesLayer({ name: 'Gray Brown Socks - Warm - Merino', category: 'Clothing', subcategory: 'Clothing 🧥>Socks' }, 'active'),
+      'nor do merino socks');
+    t.assert(!api._satisfiesLayer({ name: 'Grey Nike short-sleeve running shirt', category: 'Clothing', subcategory: 'Clothing 🧥>Active Layer' }, 'bottom'),
+      '"short-sleeve" is a sleeve length: a tee does not satisfy the bottoms layer');
+    t.assert(api._satisfiesLayer({ name: 'Beige Pants 2 in 1', category: 'Clothing', subcategory: 'Clothing 🧥>Bottoms' }, 'bottom'),
+      'the pants do satisfy it');
+    t.assert(api._satisfiesLayer({ name: 'Trail Shorts', category: 'Clothing' }, 'bottom'),
+      'and "shorts" on its own is still the garment');
     // Band-aware headwear: sub-freezing (band ≤ 1) needs a WARM hat.
     t.assert(!api._satisfiesLayer({ name: 'Sun Hat', category: 'Clothing' }, 'accessory', 1),
       'sun cap does NOT satisfy accessory at sub-freezing band');
@@ -2522,6 +2539,47 @@ async function runTests() {
     const nameless = api._layer({ name: 'Trail Pants' });
     t.assert(nameless && nameless.cls === 'bottom',
       'a category-less synthetic row keeps its name answer (got "' + (nameless && nameless.cls) + '")');
+  });
+
+  // THE AUTOFILL LIST ANSWERS THE SLOTS THE ENGINE PLANS — the whole reported
+  // mismatch, end to end: a 1–4 °C hiking trip with a real closet produced a hat
+  // as its Active row, a tee as its Bottoms row and no Head/Neck rows at all,
+  // while the Gear Optimizer's own 1–4 °C row named the base layer, the pants,
+  // the beanie and the buff (user report 2026-12-06).
+  await tester.group('autofill answers bottoms, head and neck with the closet items that do those jobs', (t) => {
+    const closet = [
+      { name: 'Grey Nike short-sleeve running shirt', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Active Layer', bestForTemp: 'range2_5;range5_8;range8_12', bestForActivity: 'any', weight: 113 },
+      { name: 'Beige Pants 2 in 1', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Bottoms', bestForTemp: 'range2_5;range5_8;range8_12', bestForActivity: 'any', weight: 314 },
+      { name: 'Black Merino Inner Gloves', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Gloves', bestForTemp: 'range2_5;range5_8;range8_12', bestForActivity: 'any', weight: 39 },
+      { name: 'Blue Hat Bennie - Merino', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Head', bestForTemp: 'range2_5;range5_8;range8_12', bestForActivity: 'any', weight: 38 },
+      { name: 'Blue Neck Warmer Merino', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Neck', bestForTemp: 'range2_5;range5_8;range8_12', bestForActivity: 'any', weight: 54 },
+      { name: 'Dark Blue Kiprun Windbreaker', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Shell', bestForTemp: 'range2_5;range5_8;range8_12', bestForActivity: 'any', weight: 120 },
+      { name: 'Gray Brown Socks - Warm - Merino', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Socks', bestForTemp: 'range2_5;range5_8;range8_12', bestForActivity: 'any', weight: 80 },
+      { name: 'Polar Fleece Orange', category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Static', bestForTemp: 'range2_5;range5_8;range8_12', bestForActivity: 'any', weight: 222 },
+    ];
+    const { api, storage } = buildCore();
+    storage.td_gear_closet = JSON.stringify(closet);
+    const draft = { activity: 'hiking', durationDays: 1, nights: 0 };
+    api.window.draftTripData = draft;
+    const wx = { tempLow: 3, tempHigh: 8, rain: 0, windKmh: 10, tripTempKnown: true, hasLive: true };
+    const rows = (api.strategyPickRows('recommended', wx, draft) || []).filter((r) => r.cat === 'Clothing');
+    const names = rows.map((r) => r.layerCls + ':' + r.name);
+    const bySlot = {};
+    for (const r of rows) {
+      if (r.layerCls !== 'accessory') { bySlot[r.layerCls] = r.name; continue; }
+      // The acc rows are two SECTIONS (Head, Neck); `_accessorySubForName` is the
+      // one owner of that split, so the test reads it rather than a name guess.
+      const sub = api._accessorySubForName({ name: r.name });
+      bySlot['acc:' + sub] = r.name;
+    }
+    t.assert(bySlot.active === 'Grey Nike short-sleeve running shirt',
+      'the Active slot takes the base layer (got ' + bySlot.active + ' of ' + JSON.stringify(names) + ')');
+    t.assert(bySlot.bottom === 'Beige Pants 2 in 1',
+      'the Bottoms slot takes the pants (got ' + bySlot.bottom + ')');
+    t.assert(bySlot['acc:Head'] === 'Blue Hat Bennie - Merino',
+      'the Head section takes the beanie (got ' + bySlot['acc:Head'] + ')');
+    t.assert(bySlot['acc:Neck'] === 'Blue Neck Warmer Merino',
+      'and the Neck section takes the neck warmer — one slot does not answer both (got ' + bySlot['acc:Neck'] + ')');
   });
 
   await tester.group('_layer: the stored Category>Sub resolves the SUB, in step with GearKit.layerFor', (t) => {
