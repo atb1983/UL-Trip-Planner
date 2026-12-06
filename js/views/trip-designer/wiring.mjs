@@ -550,10 +550,20 @@ globalThis.tdWireHeader = function tdWireHeader(canvasEl) {
           // origin the weather lookup cannot place (user report 2026-11: start
           // right away and the Active Trip takes the wrong location/forecast).
           if (typeof state.originLat !== 'number' || typeof state.originLon !== 'number') {
-            var _originPair = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(String(state.origin || '').trim());
+            // The ONE parse of a "lat, lon" label (`RouteUiHelpers.coordinatePair`,
+            // a documented bridge). This used to carry a private regex whose
+            // separator was comma-only, so a start the user typed as
+            // "40.4 -3.7" — the shape the canonical parser accepts — deployed
+            // with no numbers at all and the Active Trip anchored its forecast
+            // nowhere. `audit:coordinate-pair-ownership` keeps the second copy
+            // from coming back.
+            var _UH = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+            var _originPair = (_UH && typeof _UH.coordinatePair === 'function')
+              ? _UH.coordinatePair(String(state.origin || ''))
+              : null;
             if (_originPair) {
-              state.originLat = parseFloat(_originPair[1]);
-              state.originLon = parseFloat(_originPair[2]);
+              state.originLat = _originPair.lat;
+              state.originLon = _originPair.lon;
             }
           }
         } catch (_) { /* best-effort — deploy proceeds with what state has */ }
