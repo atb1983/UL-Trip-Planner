@@ -543,6 +543,12 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const sim = page.locator('.hnp-card--sim');
     await expect(sim).toBeVisible();
     await expect(sim).toContainText('Try a scenario');
+    // Pin the length to 2 days first: the per-day/trip-total pair below is the
+    // MULTI-DAY shape, and the scenario's default length is the draft's own
+    // (one day when there is no draft at all).
+    await page.locator('[data-hnp-pill="days"]').click();
+    await page.locator('[data-hnp-sim="days"][data-hnp-sim-value="2"]').click();
+    await page.locator('[data-hnp-pill="days"]').click();
     // The hero's four targets are the SIMULATOR's numbers, not dashes: the
     // banner used to sit empty while the card below computed the same totals.
     const hero = page.locator('.hnp-hero-stat-val');
@@ -555,6 +561,12 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     // which stopped being true when the hero took its current order.
     const heroWater = page.locator('.hnp-hero-stat', { hasText: 'Total fluids' }).locator('.hnp-hero-stat-val');
     await expect(heroWater).toHaveText(/^[\d.]+ L$/);
+    // The simulator is a 2-day trip, so the pills state the DAY and keep the
+    // trip total under it (user instruction 2026-12-07: a two-day total read as
+    // a day's food).
+    await expect(page.locator('.hnp-hero-stat', { hasText: 'Total kcal / day' }),
+      'the kcal pill names the per-day basis').toHaveCount(1);
+    await expect(page.locator('.hnp-hero-stat-total').first()).toContainText('for the trip');
     // Turning a scenario dial moves those numbers: the hero is not a stale
     // snapshot of the defaults.
     await page.locator('[data-hnp-pill="people"]').click();
@@ -651,6 +663,8 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(footCov, 'the measurement strip states the day').toBeVisible();
     await expect(footCov).toContainText(/0 \/ [\d,]+ kcal · day/);
     await expect(footCov.locator('.hnp-coverage-pct')).toHaveText('0%');
+    // …and it says what the bars are measured over: this is a multi-day trip.
+    await expect(footCov.locator('.hnp-coverage-basis')).toContainText('2-day trip');
     // Reset stays on the card even with nothing picked: it is the trip's list
     // control, not a control about the picks (the panel suite pins the same
     // rule), and it names itself "Reset" rather than a second word for it.
