@@ -19,7 +19,7 @@
 | Height / age / sex | profile (optional) | **resting kcal rate only** (Mifflin-St Jeor) | height 50–250 cm, age 1–120, adult ≥ 18 to refine; rate clamped 0.5–1.6 kcal/kg/h, else flat 1.0 |
 | Temperature | live weather, else band | **water only** | >25 °C 1.1 · ≥28 °C 1.3 · ≥35 °C 1.5 · else 1.0 |
 | Mean elevation | draft `altitudeM` / `meanElevationM` / `elevationM` | **water only** | 2,500 m 1.10 · 4,000 m 1.25 · absent 1.0 |
-| Pet companion | `participants[type=pet].selected` | own water/kcal rows | weight 1–300 kg, default 25; life stage ×1.5 / 1.0 / 0.85 on the resting kcal rate |
+| Pet companion | `participants[type=pet].selected`, filled from the crew roster when one is recorded | own water/kcal rows | weight 1–300 kg (the crew dog's own kg), default 25 only when the roster has no animal; energy allometric `70·kg^0.75`; life stage ×1.5 / 1.0 / 0.85 on the resting kcal |
 | Duration | draft hours/days | active + rest split | 0.5–24 h, 0.5 h steps |
 | Route | distance/ascent | active hours (overrides the split), distance-priced kcal | — |
 
@@ -49,14 +49,17 @@ Single outing (`durationDays < 2`) uses the window; a trip of two or more days u
 | Who | Formula (litres) |
 |---|---|
 | Human | `(hWR · intensityMult · kg · activeH) + (human.restWater · kg · restH)`, × tempMult × altMult ÷ 1000 |
-| Pet | `(dWR · intensityMult · kg · activeH) + (dog.restWater · kg · restH)`, × tempMult × altMult ÷ 1000 |
+| Pet | `(RER/24 · activeFactor · activeH + RER/24 · stage · restH) · waterMlPerKcal`, × tempMult × altMult ÷ 1000, where `RER = 70 · kg^0.75`; the linear `dWR` formula is the fallback only for a config without `dog.rer` |
 | Totals | `human + pet`, rounded to 0.1 L |
 
 | Constant | Value | Note |
 |---|---|---|
 | `hWR` (low / standard / aerobic) | 3.5 / 5 / 8 ml/kg/h | active term |
 | `human.restWater` | 0.6 ml/kg/h | insensible loss; **no** intensity multiplier, but temperature and altitude apply |
-| `dWR` (low / standard / aerobic) | 5 / 9 / 12 ml/kg/h | standard raised from 8 so an 8 kg dog on a 9.5 h outing plans ~0.3 L, not 0.2 |
+| `dog.rer` | `70 · kg^0.75` kcal/day | canine resting energy, NRC allometric scaling |
+| `dog.activeFactor` (low / standard / aerobic) | 2.0 / 2.6 / 3.5 | moving costs this multiple of RER per hour |
+| `dog.waterMlPerKcal` | 1.0 ml/kcal | dog water tracks the allometric energy figure |
+| `dWR` fallback (low / standard / aerobic) | 5 / 9 / 12 ml/kg/h | used only when `dog.rer` is absent |
 | `human.minAwakeDayWaterL` | 1.5 L per person per day, **scaled** | a long day out (≥ `minAwakeDayHours` awake) floors each person's share at the base × heat (`environment.tiers`) × altitude (`altitude.tiers`) × the un-resupplied stretch (`+10 %` per day beyond the first, max 1.3 per `minAwakeDayNoResupplyPerDay` / `..MaxMult`). Measured per day, applied to every day of the trip, never a reduction. The result states `waterFloorPerDayL` / `waterFloorMult` / `waterFloorApplied`. |
 | `dog.restWater` | 1.5 ml/kg/h (≈36 ml/kg/day) | under the 50–60 ml/kg/day maintenance figure on purpose: the trip is not the dog's whole day |
 | `dog.minAwakeDayMlPerKg` | 45 ml/kg on a single day of ≥ `dog.minAwakeDayHours` (6) awake | the dog's version of the human floor, stated per **kilogram** because the human one is litres per person; it follows each animal's own weight, rounds **up** to 0.1 L, and never lowers a figure |
@@ -71,7 +74,7 @@ Single outing (`durationDays < 2`) uses the window; a trip of two or more days u
 | Human kcal, route known | `kcalPerKgKm · kg · km + 0.9 · kg · (ascent/100) + restKcal · kg · restH` | hike 0.6 · walk 0.5 · run 1.0 · cycle 0.35 · fallback 0.55 kcal/kg/km |
 | Human kcal, no route | `hCR · intensityMult · kg · activeH + restKcal · kg · restH` | hCR 3.5 / 5.5 / 10 kcal/kg/h |
 | Resting kcal rate | flat `1.0`, or Mifflin `(10·kg + 6.25·cm − 5·age + sexOffset)/24/kg` | male +5, female −161; only when height+age+sex are stated, adult, and inside 0.5–1.6 |
-| Pet kcal | `dCR · intensityMult · kg · activeH + (1.6 · stage) · kg · restH` | dCR 4.5 / 7 / 12 kcal/kg/h |
+| Pet kcal | `RER/24 · activeFactor · activeH + RER/24 · stage · restH` | `RER = 70 · kg^0.75`; stage 1.5 / 1.0 / 0.85 on the rest term; linear `dCR` only as the fallback |
 | Protein | `humanCalories · 0.15 / 4`, rounded to 5 g | — |
 
 `stressCal.bonus` is deliberately **1.0**: heat already slows the pace, so a bonus on top would double-count. Altitude is not applied to calories for the same reason (see §8).
@@ -122,7 +125,7 @@ Fuel is sized as `ceil(days) × boilsPerDay × 4 g` with 10 % headroom, and the 
 1. **Altitude has no source on most paths.** The tiers are wired, but only an explicit `altitudeM` / `meanElevationM` / `elevationM` on the draft feeds them. Routes carry ascent, not mean elevation, so until a route or the designer supplies an elevation the multiplier stays 1.0.
 2. **Altitude is not applied to calories.** `stressCal.bonus` is 1.0 for the same reason: the model avoids stacking corrections on an already-estimated effort. Revisit as one decision, not two.
 3. **Sex is only an offset**, so a small-framed person and a tall one differ only through weight and the optional Mifflin rate. Water has no body-composition term at all.
-4. **Pet weight is linear.** Canine resting energy scales with `kg^0.75` and water with surface area; the model says so in the config and has not been re-based, because that moves every dog at once.
+4. **Pet weight is allometric now** (`70·kg^0.75` plus an activity factor, water at ~1 ml/kcal), read from the dog's own crew record. The remaining approximation is the activity factor band, not the size scaling. A dog's water is not sized by body surface area separately — it follows energy.
 5. **Legacy twin.** `src/services/NutritionService.mjs` still carries its own copy of the formulas for its callers. It reads the same fixture, so the constants cannot diverge, but the arithmetic can.
 
 ## 9. One plan, one answer — who reads what

@@ -257,19 +257,31 @@
   // `restCal` is the FLAT fallback, so a dog with no stated life stage keeps
   // the figure this engine produced before stages existed.
   //
-  // KNOWN APPROXIMATION, stated so it is not mistaken for physiology: this rate
-  // is linear in kg, while canine resting energy is not — NRC RER =
-  // 70 · kg^0.75, which is ~1.30 kcal/kg/hr at 25 kg but ~1.95 at 5 kg. The
-  // flat 1.6 is a maintenance-scale figure that happens to sit near the RER of
-  // a mid-size dog. Correcting the SIZE scaling is a separate change to the
-  // base rate (it would move every dog, stage or no stage); this block only
-  // adds the LIFE-STAGE axis, which the model had no way to express at all.
+  // SIZE SCALING IS ALLOMETRIC, not linear (user request 2026-12-07: "calculate
+  // correctly the pet water and pet food … use the crew dog's own values"). A
+  // dog's resting energy follows NRC RER = 70 · kg^0.75, so a 5 kg dog needs
+  // ~1.95 kcal/kg/h at rest while a 25 kg dog needs ~1.30; the flat per-kg rate
+  // below overstated small dogs and understated large ones. The `rer` block is
+  // the model now. It is read from the animal's OWN crew record (weight, life
+  // stage), so the dog the user created is the dog that is priced.
   dog: {
-    // 1.5 ml/kg/hr ≈ 36 ml/kg/day at rest — the canine maintenance band's
-    // share. 0.9 (≈22 ml/kg/day) under-watered every animal: an 8 kg dog on a
-    // 9.5 h day out was planned 0.2 L. It stays BELOW the full 50–60 ml/kg/day
-    // on purpose, because the trip is not the dog's whole day — home intake is
-    // not a pack row.
+    // THE MODEL (used whenever this block is present).
+    rer: {
+      kcalPerDayCoef: 70,   // NRC resting energy requirement, kcal/day
+      exponent: 0.75,       // …at kg^0.75
+    },
+    // Moving costs a multiple of RER per hour. NRC maintenance factors: an
+    // inactive adult sits at ~1.6, an active one at ~2.0, a working dog at
+    // 3.0+. The trip's own intensity profile picks the factor, so a hilly hike
+    // prices a working dog's day and a short walk prices a walking one.
+    activeFactor: { low: 2.0, standard: 2.6, aerobic: 3.5 },
+    // Dogs drink about 1 ml per kcal spent. Water therefore tracks the SAME
+    // allometric energy figure instead of a second linear rate, and the
+    // temperature/altitude multipliers still ride on top.
+    waterMlPerKcal: 1.0,
+    // LINEAR FALLBACK — used only by a configuration that predates `rer`.
+    // 1.5 ml/kg/hr ≈ 36 ml/kg/day at rest; the flat 1.6 kcal/kg/hr sits near
+    // the RER of a mid-size dog.
     restWater: 1.5,   // ml/kg/hr — pant factor over the human baseline
     restCal:   1.6,   // kcal/kg/hr — flat fallback (see note above)
 
