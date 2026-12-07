@@ -1767,6 +1767,10 @@ const TD_ATTR_BRIDGE_DICT = {
     // What the bag really carries per leg, and what is picked up on the way.
     'panel.hydrationNutrition.resupplyGather': 'carry up to {pack} L · gather {gather} L',
     'panel.hydrationNutrition.resupplyGatherHint': 'The heaviest leg carries {pack} L; {gather} L is picked up on the way.',
+    // The carry row itself wears the overflow: what is over the limit on a leg.
+    'panel.hydrationNutrition.packGatherChip': '⚠ gather {gather} {unit}',
+    'panel.hydrationNutrition.packOverLimit': 'Over the {cap} {unit} carry limit — gather {gather} {unit} at the resupply stop',
+    'panel.hydrationNutrition.packOverLimitNoCap': 'Gather {gather} {unit} at the resupply stop — more than one leg can carry',
     // FOOD resupply is its own distance: a food cap is kilograms, a water cap is
     // litres, so the meals bar marks where the FOOD runs short.
     'panel.hydrationNutrition.resupplyStopMarkFood': 'Resupply stop {n} of {total} — gather food here',
@@ -15517,6 +15521,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.resupplyAria': '{n} paradas de reavituallamiento marcadas',
     'panel.hydrationNutrition.resupplyGather': 'llevas hasta {pack} L · recoges {gather} L',
     'panel.hydrationNutrition.resupplyGatherHint': 'El tramo más exigente lleva {pack} L; recoges {gather} L por el camino.',
+    'panel.hydrationNutrition.packGatherChip': '⚠ recoge {gather} {unit}',
+    'panel.hydrationNutrition.packOverLimit': 'Supera el límite de {cap} {unit} — recoge {gather} {unit} en la parada de reavituallamiento',
+    'panel.hydrationNutrition.packOverLimitNoCap': 'Recoge {gather} {unit} en la parada de reavituallamiento — más de lo que cabe en un tramo',
     'panel.hydrationNutrition.resupplyFoodAriaOne': '1 parada de reavituallamiento de comida marcada',
     'panel.hydrationNutrition.resupplyFoodAria': '{n} paradas de reavituallamiento de comida marcadas',
     'panel.hydrationNutrition.resupplyFoodGather': 'llevas hasta {pack} kg · recoges {gather} kg',

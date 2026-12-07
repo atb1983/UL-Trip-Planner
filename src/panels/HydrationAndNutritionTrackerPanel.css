@@ -913,6 +913,11 @@
    everything a bit more similar so it is not so disconnected"). The nested
    dashed box is gone — these rows sit on the card like every other row, and
    only the caption keeps the amber "yours to choose" tint. */
+/* THE ROW SAYS IT TOO (user instruction 2026-12-07: "here too we need to
+   indicate when the user adds more water than the carrying limit"). An amber
+   chip on the Water Carry / Food Rations row, the same colour as the stop mark
+   on the bar: how much has to be gathered, with the limit in its tooltip. */
+.hnp-row-limit{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(245,158,11,.16);color:var(--warning,#f59e0b);font-size:9.5px;font-weight:850;letter-spacing:.02em;white-space:nowrap;cursor:help}
 .hnp-pack-adj-val{min-width:58px;padding:3px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.2);color:#38bdf8;font:850 11px/1.45 Sora,Inter,system-ui,sans-serif;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 32px visually, 44px of touch: the ::before is the target, so the row stays
    compact inside the strip without the two steppers landing on each other. */

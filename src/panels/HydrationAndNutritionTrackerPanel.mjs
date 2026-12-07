@@ -6680,6 +6680,25 @@
     if (!res) return [];
     var tagged = Array.isArray(res.stops) ? res.stops : [];
     var legCount = Math.max(1, Math.round(Number(res.numLegs) || 0) || 1);
+    // THE TRIP'S BOUNDARIES, in the engine's own rule: the user's tagged stops
+    // when there are any, else `j / numLegs` even legs. Every leg spans two
+    // consecutive boundaries, and boundaries[last] is the trip's own end.
+    var bounds = [0];
+    var labels = [null];
+    for (var t = 0; t < tagged.length; t++) {
+      var tf = Number(tagged[t] && tagged[t].fraction);
+      if (!isFinite(tf) || tf <= 0 || tf >= 1) continue;
+      if (tf <= bounds[bounds.length - 1]) continue;
+      bounds.push(tf);
+      labels.push(tagged[t]);
+    }
+    if (bounds.length < 2) {
+      for (var bj = 1; bj < legCount; bj++) { bounds.push(bj / legCount); labels.push(null); }
+    }
+    bounds.push(1);
+    labels.push(null);
+    legCount = bounds.length - 1;
+
     // FOOD AND WATER RUN OUT AT DIFFERENT POINTS — a food cap is KILOGRAMS, a
     // water cap is LITRES — so each bar marks its OWN resource (user instruction
     // 2026-12-07: "resupply meals depends on the kgs … it is independent from
@@ -6693,10 +6712,19 @@
       for (var i = 0; i < short.length; i++) {
         if (!(Number(short[i] && short[i][field]) > 0)) continue;
         var leg = Math.round(Number(short[i].leg) || 0);
-        // The LAST leg runs to the trip's own end: there is no stop to gather at.
-        if (!(leg > 0) || leg >= legCount) continue;
-        var stop = tagged.length ? tagged[leg - 1] : null;
-        var at = tagged.length ? Number(stop && stop.fraction) : (legCount > 1 ? leg / legCount : NaN);
+        if (!(leg > 0) || leg > legCount) continue;
+        var spanStart = bounds[leg - 1];
+        var spanEnd = bounds[leg];
+        // A STOP is where a leg ends, so that is where the mark goes. The LAST
+        // leg ends at the trip itself — there is no stop there — and a trip with
+        // one leg has none either; the shortfall then has to be gathered ALONG
+        // that stretch, so the mark sits at its middle. Without this, adding
+        // more water than the limit on a day trip showed no indicator at all
+        // (user report 2026-12-07: "we are missing the resupply indicator if we
+        // pass the limit").
+        var hasStop = leg < bounds.length - 1;
+        var at = hasStop ? spanEnd : (spanStart + spanEnd) / 2;
+        var stop = hasStop ? labels[leg] : null;
         if (!isFinite(at) || at <= 0 || at >= 1) continue;
         found.push({ fraction: at, label: (stop && stop.label) ? String(stop.label) : '' });
       }
@@ -6707,15 +6735,10 @@
     // No per-leg record (an older answer, or a surface that only states stops):
     // mark the trip's own boundaries on both bars.
     var out = [];
-    for (var t = 0; t < tagged.length; t++) {
-      var f = Number(tagged[t] && tagged[t].fraction);
-      if (!isFinite(f) || f <= 0 || f >= 1) continue;
-      out.push({ fraction: f, label: (tagged[t] && tagged[t].label) ? String(tagged[t].label) : '' });
+    for (var oi = 1; oi < bounds.length - 1; oi++) {
+      var lab = labels[oi];
+      out.push({ fraction: bounds[oi], label: (lab && lab.label) ? String(lab.label) : '' });
     }
-    if (out.length) return out;
-    if (!(Number(res.totalResupplyPoints) > 0)) return [];
-    var legs = Math.max(2, legCount);
-    for (var j = 1; j < legs; j++) out.push({ fraction: j / legs, label: '' });
     return out;
   }
 
@@ -6792,6 +6815,17 @@
       pack = Math.max(pack, need - cut);
     }
     if (!(gather > 0) || !(pack > 0)) return null;
+    // ONLY WHEN THE AMOUNT ITSELF IS OVER THE LIMIT (user instruction
+    // 2026-12-07: "those carry limits should only shown if we add more food
+    // weight than the limit, otherwise don't show it. same with the water").
+    // A leg can be long enough to overflow the cap while the figure on the row
+    // still fits inside it — the cap is only news once what a person CARRIES
+    // passes it, so the line (and the row's chip) stay off screen until then.
+    var capField = kind === 'food' ? 'foodCarryCapacityKg' : 'waterCarryCapacityL';
+    var carryField = kind === 'food' ? 'foodToCarryKg' : 'waterToCarryL';
+    var cap = Number(res[capField]);
+    var carried = Number(res[carryField]);
+    if (!(isFinite(cap) && cap > 0 && isFinite(carried) && carried > cap)) return null;
     var one = function (n) { return String(Math.round(n * 10) / 10); };
     return { pack: one(pack), gather: one(gather) };
   }
@@ -8288,6 +8322,42 @@
    * Carry"), never a bare +/−, and each row's value is a live region so a
    * stepping press is announced rather than silently repainting.
    */
+  /**
+   * The scenario the current paint is measuring — the trip's frozen plan when
+   * there is a trip, the sandbox's own answer otherwise. One reader, the same
+   * one `_derivedPackRows` uses, so a row and the strip cannot describe two
+   * different trips.
+   */
+  function _currentScenario() {
+    try { return _hasTrip() ? _scenario() : _simScenario(); } catch (_) { return null; }
+  }
+
+  /** The over-the-limit chip a Water Carry / Food Rations row wears, or ''. */
+  function _packLimitHtml(hydKey) {
+    var kind = hydKey === 'water' ? 'water' : (hydKey === 'food' ? 'food' : '');
+    if (!kind) return '';
+    var scen = _currentScenario();
+    var figs = _resupplyFigures(scen, kind);
+    if (!figs) return '';
+    var res = (scen && scen.resupply) || {};
+    var cap = kind === 'water' ? res.waterCarryCapacityL : res.foodCarryCapacityKg;
+    var unit = kind === 'water' ? 'L' : 'kg';
+    // `null` is UNLIMITED in the engine, and an unlimited cap cannot overflow —
+    // the figures only exist when a leg did, so a missing cap states the packed
+    // figure instead of inventing a limit.
+    var hint = (cap != null && isFinite(Number(cap)))
+      ? _t('panel.hydrationNutrition.packOverLimit',
+        'Over the {cap} {unit} carry limit — gather {gather} {unit} at the resupply stop')
+        .replace('{cap}', String(cap)).replace('{gather}', figs.gather).replace('{unit}', unit)
+      : _t('panel.hydrationNutrition.packOverLimitNoCap',
+        'Gather {gather} {unit} at the resupply stop — more than one leg can carry')
+        .replace('{gather}', figs.gather).replace('{unit}', unit);
+    var chip = _t('panel.hydrationNutrition.packGatherChip', '⚠ gather {gather} {unit}')
+      .replace('{gather}', figs.gather).replace('{unit}', unit);
+    return '<span class="hnp-row-limit" title="' + _esc(hint) + '" aria-label="' + _esc(hint) + '">'
+      + _esc(chip) + '</span>';
+  }
+
   function _packRowsHtml(rows, canStep) {
     var icons = { water: _hnpUiIcon('water','💧'), food: _hnpUiIcon('fruit','🍎'), electrolytes: _hnpUiIcon('salt','🧂'), petWater: _hnpUiIcon('paw','🐕'), petFood: _hnpUiIcon('bone','🦴') };
     var steps = { water: 'water', food: 'food', electrolytes: 'tabs', petWater: 'petWater', petFood: 'petFood' };
@@ -8343,6 +8413,13 @@
         var wt = _fmtRowWeight(Number(row.weight != null ? row.weight : row.wt));
         return wt ? '<span class="hnp-row-wt">' + _esc(wt) + '</span>' : '';
       })();
+      // OVER THE CARRY LIMIT, stated ON THE ROW (user instruction 2026-12-07:
+      // "here too we need to indicate when the user adds more water than the
+      // carrying limit"). The strip's mark says where the trip re-supplies; the
+      // row that will exceed the limit says HOW MUCH has to be gathered, with
+      // the limit itself in the tooltip. Water and food only — the animals'
+      // rows are not measured against the walker's carry caps.
+      var limitHtml = _packLimitHtml(hydKey);
       // NOT `.hnp-row-ready`: that is the pick row's ready DOT (a 14px box with
       // its own opacity), so a row wearing the class was drawn as a 14×14 dot
       // and the whole "Carried with the pack" block collapsed (user report:
@@ -8356,7 +8433,7 @@
         // button onto its own line (user request: "it should try to keep it in
         // 1 row"). The name cell already truncates, so a long label loses its
         // tail rather than the row losing its shape.
-        + '<span class="hnp-row-name">' + _esc(label) + wand + rowWeightHtml + '</span>'
+        + '<span class="hnp-row-name">' + _esc(label) + wand + rowWeightHtml + limitHtml + '</span>'
         + '<span class="hnp-row-acts">'
         + (adjustable
           ? '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
