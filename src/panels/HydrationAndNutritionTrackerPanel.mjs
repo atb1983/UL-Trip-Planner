@@ -6690,6 +6690,26 @@
    * bars' accessible names state the count (the marks themselves are hidden
    * from assistive tech — a mark is a shape, not a second control).
    */
+  /**
+   * IS THERE FOOD IN THE BAG TO SPLIT?
+   *
+   * The engine states a food REQUIREMENT for any trip (calories ÷ density), so
+   * its resupply legs overflow even when the reader has picked nothing: the
+   * meals bar read 0% of the trip with a food stop and a gather line beside it
+   * (user report 2026-12-07: "if food is 0 why are we showing the resupply
+   * marker"). A carry limit is about what is CARRIED, so with no food picked
+   * there is nothing that can exceed it. Unanswerable reads as carried — a
+   * renderer must not hide advice on a missing plan.
+   */
+  function _foodIsCarried() {
+    try {
+      var result = _planResult();
+      var chosen = result && result.plan && result.plan.chosen;
+      if (!chosen) return true;
+      return (Number(chosen.kcalPerDay) || 0) > 0;
+    } catch (_) { return true; }
+  }
+
   /** THE TRIP'S BOUNDARIES, in the engine's own rule: the user's tagged stops
    *  when there are any, else `j / numLegs` even legs. Every leg spans two
    *  consecutive boundaries, and `bounds[last]` is the trip's own end. One
@@ -6717,6 +6737,7 @@
   function _resupplyStops(scen, kind) {
     var res = scen && scen.resupply;
     if (!res) return [];
+    if (kind === 'food' && !_foodIsCarried()) return [];
     var bset = _resupplyBounds(res);
     var bounds = bset.bounds;
     var labels = bset.labels;
@@ -6789,6 +6810,7 @@
   function _resupplyFillHtml(scen, kind) {
     var res = scen && scen.resupply;
     if (!res) return '';
+    if (kind === 'food' && !_foodIsCarried()) return '';
     var short = Array.isArray(res.legsNeedingResupply) ? res.legsNeedingResupply : [];
     if (!short.length) return '';
     var food = kind === 'food';
@@ -6874,6 +6896,7 @@
   function _resupplyFigures(scen, kind) {
     var res = scen && scen.resupply;
     if (!res) return null;
+    if (kind === 'food' && !_foodIsCarried()) return null;
     var short = Array.isArray(res.legsNeedingResupply) ? res.legsNeedingResupply : [];
     if (!short.length) return null;
     var legs = Array.isArray(res.legs) ? res.legs : [];
@@ -7136,7 +7159,11 @@
         ? blocks.carryLimitsHtml(scen, _t, _esc)
         : '';
       var detail = (blocks && typeof blocks.resupplyPlanHtml === 'function')
-        ? blocks.resupplyPlanHtml(scen, _t, _esc, { simulator: !hasTrip })
+        ? blocks.resupplyPlanHtml(scen, _t, _esc, {
+          simulator: !hasTrip,
+          // No picked food → no food line: the bag carries none to split.
+          foodCarriedKg: _foodIsCarried() ? undefined : 0,
+        })
         : '';
       // A plan that fits says so with its bars alone: no ⚠️, no copy that reads
       // like an alarm the trip never tripped.
@@ -7246,7 +7273,10 @@
       if (!(cap > 0) && !(capFood > 0)) return '';
       var blocks = typeof _blocks === 'function' ? _blocks() : null;
       var detail = (blocks && typeof blocks.resupplyPlanHtml === 'function')
-        ? blocks.resupplyPlanHtml(scen, _t, _esc, { simulator: !_hasTrip() })
+        ? blocks.resupplyPlanHtml(scen, _t, _esc, {
+          simulator: !_hasTrip(),
+          foodCarriedKg: _foodIsCarried() ? undefined : 0,
+        })
         : '';
       // Carry limits are a conditional alert — rendered by the shared renderer
       // so its output cannot drift, but only painted when over limit or

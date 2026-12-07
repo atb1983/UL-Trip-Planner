@@ -84,7 +84,21 @@ function resupplyPlanHtml(result, t, esc, opts) {
   var capWater = Number(rs.waterCarryCapacityL);
   var capFood = Number(rs.foodCarryCapacityKg);
   var carriedWater = Number(rs.waterToCarryL);
-  var carriedFood = Number(result.foodKg);
+  // A host that KNOWS what the bag actually carries states it (`foodCarriedKg`):
+  // the panel's meal list can be empty while the engine still prices a food
+  // requirement, and a resupply claim about food nobody picked is noise (user
+  // report 2026-12-07: "if food is 0 why are we showing the resupply marker").
+  var carriedFood = (optsIn.foodCarriedKg != null) ? Number(optsIn.foodCarriedKg) : Number(result.foodKg);
+  // A payload written before the plan stated its loads still names the trip's
+  // own totals: `waterToCarryL` is what the legs were measured against, and the
+  // scenario total is the same figure on every surface that carries the plan.
+  if (!isFinite(carriedWater)) carriedWater = Number(result.totalWater);
+  if (!isFinite(carriedFood)) {
+    var perLegFood = Number(rs.foodPerLegKg);
+    carriedFood = isFinite(perLegFood)
+      ? perLegFood * Math.max(1, Math.round(Number(rs.numLegs) || 0) || 1)
+      : NaN;
+  }
   var waterOver = waterShort > 0 && capWater > 0 && isFinite(carriedWater) && carriedWater > capWater;
   var foodOver = foodShort > 0 && capFood > 0 && isFinite(carriedFood) && carriedFood > capFood;
   if (!waterOver && !foodOver) return '';

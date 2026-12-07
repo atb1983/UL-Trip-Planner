@@ -2014,7 +2014,13 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   // bar it describes, at the engine's own boundary, so the strip needs no
   // caption under it to say the trip re-supplies.
   const marks = (html) => (html.match(/data-hnp-stop=/g) || []).length;
-  const mk = (resupply) => {
+  // A plan with food PICKED: the food figures below are about a trip that
+  // carries food (with none picked there is nothing to split, see the empty
+  // list case further down).
+  const fedPlan = () => Object.assign({}, mkPlan(), {
+    chosen: { kcalPerDay: 2100, coversDay: false, grams: 500 },
+  });
+  const mk = (resupply, plan) => {
     const scen = Object.assign(scenarioBridge(), {
       // The water bar reads the engine's own rows, so the scenario has to answer
       // one: 6.7 L, the trip's Water Carry.
@@ -2043,7 +2049,7 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
       storage: withTrip(),
       bridges: {
         MealLibrary: mkMealLibrary(),
-        MealPlanner: mkMealPlanner(() => mkPlan()),
+        MealPlanner: mkMealPlanner(() => plan || fedPlan()),
         HydrationScenarioCalculator: scen,
         globalIsPluginEnabled() { return true; },
         gearPackChecklistProgress: packBridge,
@@ -2242,6 +2248,28 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   t.assert(twoLegs.indexOf('--hnp-gather-start:25%') !== -1
     && twoLegs.indexOf('--hnp-gather-start:75%') !== -1,
     'one ending at the tagged stop and one at the trip\u2019s own end');
+
+  // AN EMPTY MEAL LIST CARRIES NO FOOD (user report 2026-12-07: "if food is 0
+  // why are we showing the resupply marker in the meals progress bar as well?").
+  // The engine still states a food requirement, but a carry limit is about what
+  // is carried, so the meals bar states none of it: no mark, no band, no line.
+  const noFoodPicked = mk({
+    numLegs: 2, totalResupplyPoints: 1, stops: [{ fraction: 0.5 }],
+    waterCarryCapacityL: 3, waterToCarryL: 6.7,
+    foodCarryCapacityKg: 1.5,
+    legsNeedingResupply: [
+      { leg: 1, waterNeededL: 3, foodNeededKg: 2.2, waterShortfallL: 0, foodShortfallKg: 0.7 },
+    ],
+  }, mkPlan());
+  t.assert(noFoodPicked.indexOf('hnp-cov-stop') === -1,
+    'with nothing picked the meals bar carries no resupply marker');
+  t.assert(noFoodPicked.indexOf('hnp-coverage-food-gather') === -1,
+    'and no pack/gather line');
+  t.assert(noFoodPicked.indexOf('data-hnp-gather-band="food"') === -1,
+    'and no gather band');
+  t.assert(noFoodPicked.indexOf('hnp-coverage-water-gather') === -1
+    && noFoodPicked.indexOf('hnp-cov-gather') === -1,
+    'nor does the water bar invent one');
 });
 
 tester.group('the menu is planned against the people, not the dog', (t) => {

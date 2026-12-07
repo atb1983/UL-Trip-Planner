@@ -165,6 +165,13 @@ function result(over) {
     ];
     assert.strictEqual(mod.resupplyPlanHtml(insideCap, t, esc), '',
       'a carried figure inside the cap → no plan, even with a long leg');
+    // The host can state that the bag carries NO food (an empty meal list)
+    // while the engine still prices a requirement: the food line goes, the
+    // water line stays (user report 2026-12-07: "if food is 0 why are we
+    // showing the resupply marker").
+    const noFood = mod.resupplyPlanHtml(result(), t, esc, { foodCarriedKg: 0 });
+    assert.ok(noFood.indexOf('of water') !== -1, 'the water line survives an empty meal list');
+    assert.ok(noFood.indexOf('of food') === -1, 'and the food line is not stated');
   }
   {
     const html = mod.resupplyPlanHtml(result(), t, esc);
