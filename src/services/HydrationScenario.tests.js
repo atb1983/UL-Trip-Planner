@@ -3063,5 +3063,93 @@ function loadDashboardSandbox(store, extraWindow) {
     'with no stated carry the bag is still the plan\u2019s total, dog included');
 })();
 
+(function canineEnergyScalesWithTheAnimal() {
+  // User request 2026-12-07: "calculate correctly the pet water and pet food".
+  // NRC RER = 70 · kg^0.75, so the crew's own dog is priced as the animal it
+  // is — a terrier is not a scaled-down retriever.
+  const dogCfg = Object.assign({}, NUTRITION_CONFIG.dog, {
+    rer: { kcalPerDayCoef: 70, exponent: 0.75 },
+    activeFactor: { low: 2.0, standard: 2.6, aerobic: 3.5 },
+    waterMlPerKcal: 1,
+    minAwakeDayMlPerKg: 0,
+  });
+  const config = Object.assign({}, NUTRITION_CONFIG, { dog: dogCfg });
+  const window = { NUTRITION_CONFIG: config, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const dog = (kg) => ({ id: 'dog-' + kg, name: 'Dog', type: 'pet', weight: kg, selected: true });
+  const at = (kg) => sandbox.calculateScenario({
+    duration: 8, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68,
+    participants: [dog(kg)],
+  });
+  const small = at(8);
+  const big = at(25);
+  assert(small.petCalories > 0 && big.petCalories > small.petCalories,
+    'a heavier dog eats more (' + small.petCalories + ' vs ' + big.petCalories + ' kcal)');
+  const ratio = big.petWater / small.petWater;
+  assert(Math.abs(ratio - Math.pow(25 / 8, 0.75)) < 0.05,
+    'but the scaling is allometric (kg^0.75), not linear (got ratio ' + ratio.toFixed(2) + ')');
+  assert(small.petWater === 0.3 && big.petWater === 0.7,
+    'an 8 kg dog plans 0.3 L and a 25 kg dog 0.7 L for the same eight-hour hike (got '
+      + small.petWater + ' / ' + big.petWater + ')');
+  assert(Math.abs(small.petWater * 1000 - small.petCalories) < 30,
+    'dog water tracks energy at about 1 ml per kcal (got ' + small.petWater + ' L for '
+      + small.petCalories + ' kcal)');
+})();
+
+(function simulatorPlatesTheCrewsOwnDog() {
+  // User request 2026-12-07: a dog the user added to the crew is the reference
+  // for the simulator's "+1 pet", not a generic 25 kg animal.
+  const roster = {
+    crew_partners_list: JSON.stringify([
+      { memberId: 'prt-1', name: 'Rex', type: 'partner', weight: 8, lifeStage: 'adult' },
+    ]),
+  };
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: (k) => roster[k] || null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const petsOf = (scen) => scen.participants.filter((m) => m.type === 'pet');
+
+  const added = sandbox.dashboardScenario({}, { patch: { petCount: 1 } });
+  assert(petsOf(added).length === 1 && petsOf(added)[0].name === 'Rex'
+    && petsOf(added)[0].weight === 8,
+    'the crew dog is plated with its own weight (got '
+      + JSON.stringify(petsOf(added).map((m) => [m.name, m.weight])) + ')');
+
+  const ticked = sandbox.dashboardScenario({}, { patch: { petCount: 1, crew: { 'prt-1': { selected: true } } } });
+  assert(petsOf(ticked).length === 1,
+    'a ticked dog counts toward the pet total instead of being duplicated (got '
+      + petsOf(ticked).length + ')');
+
+  // The same reference rule for PEOPLE: a what-if for two prices the roster's
+  // own body (kg, plus the stature that refines its resting rate), not a
+  // generic 68 kg companion.
+  const crewPeople = {
+    crew_explorers_list: JSON.stringify([
+      { memberId: 'exp-1', name: 'Ada', type: 'explorer', weight: 80, height: 160, age: 45, sex: 'female' },
+    ]),
+  };
+  const peopleWin = { NUTRITION_CONFIG, localStorage: { getItem: (k) => crewPeople[k] || null } };
+  const peopleSb = { window: peopleWin, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(peopleSb);
+  loadScenario(peopleSb);
+  const two = peopleSb.dashboardScenario({}, { patch: { partySize: 2 } });
+  const ada = two.participants.filter((m) => m.name === 'Ada')[0];
+  assert(ada && ada.weight === 80 && ada.height === 160 && ada.sex === 'female',
+    'the party slot borrows the crew person\u2019s own body (got '
+      + JSON.stringify(two.participants.map((m) => [m.name, m.weight])) + ')');
+
+  const empty = { crew_partners_list: JSON.stringify([]) };
+  const emptyWin = { NUTRITION_CONFIG, localStorage: { getItem: (k) => empty[k] || null } };
+  const emptySb = { window: emptyWin, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(emptySb);
+  loadScenario(emptySb);
+  const synthetic = emptySb.dashboardScenario({}, { patch: { petCount: 1 } });
+  assert(petsOf(synthetic).length === 1 && petsOf(synthetic)[0].weight === 25,
+    'with no crew animal the simulator still invents its default pet');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

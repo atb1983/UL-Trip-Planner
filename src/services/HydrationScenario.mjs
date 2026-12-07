@@ -915,10 +915,39 @@ function calculateScenario(input) {
   }
   var petWater = 0;
   var petCalories = 0;
+  // CANINE ENERGY IS ALLOMETRIC (user request 2026-12-07: "calculate correctly
+  // the pet water and pet food"). A dog's requirement scales as `kg^0.75`, not
+  // linearly: NRC RER = 70 · kg^0.75, so a 5 kg dog needs ~1.95 kcal/kg/h at
+  // rest while a 25 kg dog needs ~1.30 — the old flat `dCR · kg` priced both at
+  // the same per-kilo rate and overstated small dogs while understating large
+  // ones. Water follows the same metabolism at ~1 ml per kcal (the veterinary
+  // rule of thumb), so both figures now track the animal the crew actually
+  // states. The linear rates remain as the fallback for a config that predates
+  // this block, so a partial deployment is not silently repriced.
+  var rerCfg = dog && dog.rer;
+  var rerCoef = rerCfg ? toNumber(rerCfg.kcalPerDayCoef, 0) : 0;
+  var rerExp = rerCfg ? toNumber(rerCfg.exponent, 0.75) : 0.75;
+  var dogFactors = dog && dog.activeFactor;
+  var dogWaterPerKcal = toNumber(dog && dog.waterMlPerKcal, 1);
   pets.forEach(function (member) {
     var rest = _dogRestRate(member, dog);
-    var pw = ((rates.dWR * intensity.multiplier * member.weight * activeHours) + (dog.restWater * member.weight * restHours)) * temperatureMultiplier * altitudeMultiplier / 1000;
-    var pc = (rates.dCR * intensity.multiplier * member.weight * activeHours) + (rest.perKgHr * member.weight * restHours);
+    var pw;
+    var pc;
+    if (rerCoef > 0 && rerExp > 0 && member.weight > 0) {
+      var perHour = (rerCoef * Math.pow(member.weight, rerExp)) / 24;
+      var factor = Number(dogFactors && dogFactors[activity.profile]);
+      if (!(factor > 0)) factor = 2.6;   // a working dog's day, the hiking case
+      // The life-stage factor refines REST only — it is a metabolic-rate claim
+      // about an animal at rest, exactly as the human Mifflin model is.
+      var stage = (dog.restCal > 0 && rest.refined) ? (rest.perKgHr / Number(dog.restCal)) : 1;
+      var activeKcal = perHour * factor * activeHours;
+      var restKcal = perHour * stage * restHours;
+      pc = activeKcal + restKcal;
+      pw = (activeKcal + restKcal) * dogWaterPerKcal * temperatureMultiplier * altitudeMultiplier / 1000;
+    } else {
+      pw = ((rates.dWR * intensity.multiplier * member.weight * activeHours) + (dog.restWater * member.weight * restHours)) * temperatureMultiplier * altitudeMultiplier / 1000;
+      pc = (rates.dCR * intensity.multiplier * member.weight * activeHours) + (rest.perKgHr * member.weight * restHours);
+    }
     member.restCalPerKgHr = Math.round(rest.perKgHr * 1000) / 1000;
     member.restRefined = rest.refined;
     member.waterL = Math.round(pw * 10) / 10;
@@ -2017,9 +2046,11 @@ function dashboardScenario(draft, opts) {
   var crewPatch = patch.crew || {};
   var roster = readCrewMembers();
   var participants = [];
+  var onTripIds = {};
   roster.forEach(function (member) {
     var rec = crewPatch[member.id];
     if (!rec || !rec.selected) return;
+    onTripIds[member.id] = true;
     participants.push(Object.assign({}, member, {
       selected: true,
       weight: rec.weight != null ? rec.weight : member.weight
@@ -2029,7 +2060,19 @@ function dashboardScenario(draft, opts) {
   // selected crew. Pets are not people: a ticked dog does not consume a slot.
   var crewPeople = participants.filter(function (m) { return m.type !== 'pet'; }).length;
   var people = Math.max(partySize, 1 + crewPeople);
+  // …AND THE CREW'S OWN BODIES FILL THE SLOTS FIRST (user request 2026-12-07:
+  // "the same with the water and food for the person, if the user has added the
+  // kgs, height and sex"). A what-if for three people should price the people
+  // the roster records — their kg, and the stature that refines their resting
+  // rate — before falling back to a generic 68 kg companion. Selected crew are
+  // already in; these are the remaining roster people, in roster order.
+  var sparePeople = roster.filter(function (m) { return m.type !== 'pet' && !onTripIds[m.id]; });
   for (var i = 1 + crewPeople; i < people; i++) {
+    var sparePerson = sparePeople.shift();
+    if (sparePerson) {
+      participants.push(Object.assign({}, sparePerson, { selected: true }));
+      continue;
+    }
     participants.push({
       id: 'companion-' + i,
       name: 'Companion ' + i,
@@ -2042,15 +2085,35 @@ function dashboardScenario(draft, opts) {
   // (the simulator's "1 person + 1 pet" case). A pet is not a person: it takes
   // no party slot, but it does drink and eat, which is what puts the pet rows on
   // the plan and gives them something to count.
+  //
+  // THE CREW'S OWN DOG IS THE REFERENCE (user request 2026-12-07: "if the user
+  // has added a crew member dog, we can use that as reference"). A pet the
+  // roster records arrives with its REAL weight and life stage, so a what-if
+  // with a terrier is not priced as a 25 kg retriever. Only when the roster has
+  // no animal left to plate does the simulator invent one at the default — and
+  // a ticked crew pet already counts toward the requested total instead of
+  // being repeated beside a synthetic twin.
   var petCount = Math.round(_boundedNumber(patch.petCount, 0, DASHBOARD_PET_MAX, 0));
-  for (var p = 1; p <= petCount; p++) {
-    participants.push({
-      id: 'pet-' + p,
-      name: 'Pet ' + p,
-      type: 'pet',
-      selected: true,
-      weight: DEFAULT_PET_WEIGHT
-    });
+  var selectedPets = participants.filter(function (m) { return m.type === 'pet'; }).length;
+  var petsWanted = Math.max(petCount, selectedPets);
+  var sparePets = roster.filter(function (m) { return m.type === 'pet' && !onTripIds[m.id]; });
+  var syntheticPet = 1;
+  var petsNow = participants.filter(function (m) { return m.type === 'pet'; }).length;
+  while (petsNow < petsWanted) {
+    var spare = sparePets.shift();
+    if (spare) {
+      participants.push(Object.assign({}, spare, { selected: true }));
+    } else {
+      participants.push({
+        id: 'pet-' + syntheticPet,
+        name: 'Pet ' + syntheticPet,
+        type: 'pet',
+        selected: true,
+        weight: DEFAULT_PET_WEIGHT
+      });
+      syntheticPet++;
+    }
+    petsNow++;
   }
   scenario.participants = participants;
   // THE CARD'S DAY OCCUPIES ITS DRAFT'S WINDOW TOO. The dashboard prices a flat
