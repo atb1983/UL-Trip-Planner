@@ -1163,6 +1163,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     } catch (_) { /* storage is best-effort */ }
   }
   var _hikingTrailsVisible = _readHikingTrailsVisible();
+  // Trace mode: each map click commits a routing waypoint immediately so the
+  // user can follow a visible path by clicking along it (offline, no routing API).
+  var _traceMode = false;
 
   /** Add/remove the ALREADY-BUILT step-marker group on the live map.
    *  `_drawRoutePolyline` builds the group whether or not it is visible (see the
@@ -2552,6 +2555,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-label" data-i18n="panel.map.layers">Map</div>'
       + '<div class="mp-popover-item' + (_hikingTrailsVisible ? ' active' : '') + '" data-action="hiking-trails" id="mp-more-hiking-trails" role="menuitemcheckbox" aria-checked="' + (_hikingTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.hikingTrails">Hiking trails</span></div>'
+      + '<div class="mp-popover-item' + (_traceMode ? ' active' : '') + '" data-action="trace-path" id="mp-more-trace-path" role="menuitemcheckbox" aria-checked="' + (_traceMode ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.tracePath">Trace path (click to add points)</span></div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-label" data-i18n="panel.map.openIn">Open in</div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('external','') + '</span><span data-i18n="panel.map.googleMaps">Google Maps</span></div>'
@@ -7745,6 +7749,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         case 'hiking-trails':
           _toggleHikingTrails();
           break;
+        case 'trace-path':
+          _toggleTracePath();
+          break;
         // PR-TF.2 slices 2–3: GPS breadcrumb trail — record on/off + clear.
         case 'gps-trail':
           _toggleGpsTrail();
@@ -7888,6 +7895,29 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _persistHikingTrailsVisible(_hikingTrailsVisible);
       _setHikingTrailsToggleItem(slotEl, _hikingTrailsVisible);
       _applyHikingTrailsLayer();
+    }
+
+    function _setTracePathToggleItem(hostEl, on) {
+      var root = _headerRoot() || hostEl;
+      var item = root && root.querySelector ? root.querySelector('#mp-more-trace-path') : null;
+      if (!item && hostEl && hostEl.querySelector) item = hostEl.querySelector('#mp-more-trace-path');
+      if (!item) return;
+      item.setAttribute('aria-checked', String(!!on));
+      item.classList.toggle('active', !!on);
+    }
+
+    function _toggleTracePath(force) {
+      var wantOn = force === undefined ? !_traceMode : !!force;
+      _traceMode = !!wantOn;
+      _setTracePathToggleItem(slotEl, _traceMode);
+      if (_traceMode) {
+        _clearPendingMarker();
+        _pendingWaypoint = null;
+        _updateAddWpBtn();
+        _toast(_t('panel.map.tracePathOn', 'Trace mode on — click the map to add points along the path.'), 'info');
+      } else {
+        _toast(_t('panel.map.tracePathOff', 'Trace mode off.'), 'info');
+      }
     }
 
     function _setTrailToggleItem(hostEl, on) {
@@ -10154,6 +10184,20 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       if (typeof lat !== 'number' || typeof lon !== 'number') return;
       if (!_mounted) return;  // panel not active — don't draft on another panel's map
       if (_readOnlyMode || _panelState.view === 'condensed') return;  // read-only preview — no drafting
+      // Trace mode: each click commits a routing waypoint immediately so the
+      // user can follow a visible path by clicking along it (no routing API).
+      if (_traceMode) {
+        _clearPendingMarker();
+        _pendingWaypoint = null;
+        if (!_canAddRoutingStop()) { _toast(_t('panel.map.waypointLimitReached', 'Waypoint limit reached for this plan.'), 'warn'); return; }
+        var n = _panelState.waypoints.length;
+        _panelState.waypoints.push({ lat: lat, lon: lon, name: 'Waypoint ' + (n + 1), type: 'waypt' });
+        _syncRouteRoles();
+        if (_slotEl) { _renderWaypointList(); _updateStats(); _highlightWaypointSection(); }
+        _scheduleAutoRoute();
+        _drawRoutePolyline();
+        return;
+      }
       // Remove previous pending marker from the Leaflet map
       _clearPendingMarker();
       _pendingWaypoint = { lat: lat, lon: lon };
