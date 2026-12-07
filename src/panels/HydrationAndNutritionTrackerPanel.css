@@ -256,7 +256,6 @@
      right padding"). */
   padding:0 5px}
 .hnp-idea-cart.is-ready{opacity:1;color:#34d399}
-.hnp-idea-cart-n{position:absolute;right:-6px;top:-5px;display:grid;place-items:center;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:rgba(56,189,248,.92);color:#06202b;font:850 9px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 /* ONE cart glyph, with the tick as an OVERLAY on its corner.
    "🛒✅" was two emoji and their own spacing: the tick floated beside the cart
    at the emoji's baseline instead of marking it, and its size could not be
@@ -290,7 +289,10 @@
    `.hnp-row` steppers are 28px for the same reason and go to 44px on a coarse
    pointer). The select strip is still a 24px+ target (WCAG 2.5.8) across the
    copy column, and the checkbox keeps an 18px box inside a 30px-wide label. */
-.hnp-idea-row{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto;grid-template-rows:auto auto;align-items:center;gap:1px;min-width:0;padding:2px 6px 2px 8px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
+/* No trailing inset (user request 2026-12-07: "remove the right gap" of the
+   row's ⋯ button): the last column is the kebab, so the row's right padding was
+   empty space between it and the border. */
+.hnp-idea-row{display:grid;grid-template-columns:auto auto auto minmax(0,1fr) auto auto;grid-template-rows:auto auto;align-items:center;gap:1px;min-width:0;padding:2px 0 2px 8px;border:1px solid rgba(255,255,255,.07);border-radius:10px;background:rgba(255,255,255,.025);transition:background .15s ease,border-color .15s ease}
 .hnp-idea-row:hover{background:rgba(56,189,248,.08);border-color:rgba(56,189,248,.35)}
 .hnp-idea-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-idea.is-selected .hnp-idea-row{border-color:rgba(56,189,248,.65);background:rgba(56,189,248,.14)}

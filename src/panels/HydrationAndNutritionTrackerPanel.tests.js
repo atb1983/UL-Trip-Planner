@@ -3031,11 +3031,13 @@ tester.group('plan options: a sweet option is always offered, fit-only narrows t
     'each switch carries its own tone, so the rows are not identical greys');
   t.assert(/role="switch" aria-checked="true" data-hnp-plan-resupply="1"/.test(html),
     'resupply planning is a switch too, and on by default');
-  // THE CART'S COUNT IS VISIBLE (audit 2026-12-07): "to buy" lived only in the
-  // button's title/aria-label, so a touch reader saw an unnumbered cart. The
-  // numeral is decorative — the accessible name still states the count.
-  t.assert(/data-hnp-open-shop="1"[\s\S]{0,900}hnp-idea-cart-n[^>]*>2</.test(html),
-    'the cart carries the to-buy count as a visible badge');
+  // THE CART STATES NO NUMBER (user request 2026-12-07: "hide
+  // <span class=\"hnp-idea-cart-n\">3</span>"). The count is not lost: the
+  // button's title and accessible name still state it.
+  t.assert(html.indexOf('hnp-idea-cart-n') === -1,
+    'the cart carries no visible to-buy badge');
+  t.assert(/data-hnp-open-shop="1"[\s\S]{0,500}aria-label="Open the shopping list · 2 to buy"/.test(html),
+    'while its accessible name still states the count');
 
   // The create-the-trip switch belongs to a surface that CREATES trips. In the
   // dashboard's live simulator it would arm a fill that never runs, so it is
@@ -3071,8 +3073,14 @@ tester.group('plan options: a sweet option is always offered, fit-only narrows t
   slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-plan-fit-only]' ? {} : null) } });
   t.assert(win.localStorage.getItem('td_hnp_plan_fit_only') === 'on',
     'the fit switch persists its choice');
-  t.assert(has('t_savoury') && !has('t_sweet'),
-    'fit-only hides the off-target sweet while the sweet switch is off');
+  t.assert(has('t_savoury'),
+    'fit-only keeps the meal that fits what the meal time still needs');
+  // THE ROW'S VERDICT IS THE FILTER (audit 2026-12-07). A 330 kcal sweet in a
+  // 900 kcal gap reads "fits" on its own row, so the fit filter keeps it — what
+  // that switch hides is a row marked over, which is the state the user saw
+  // survive it ("+250 over" under a switch promising to hide off-target food).
+  t.assert(has('t_sweet'),
+    'a sweet that fits the open gap survives the fit filter, not only the sweet switch');
 
   slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-plan-sweet]' ? {} : null) } });
   t.assert(win.localStorage.getItem('td_hnp_plan_sweet') === 'on',
@@ -3099,7 +3107,10 @@ tester.group('plan options: the sweet switch reads tag synonyms and the reader�
   const ownLabel = { id: 't_own', name: 'Date bites', icon: '🌴', tags: [], bestFor: ['Hike', 'Sugar'] };
   const notSweet = { id: 't_free', name: 'Sugar-free jelly', icon: '🍮', tags: ['sugar-free'], bestFor: [] };
   const potato = { id: 't_potato', name: 'Sweet potato mash', icon: '🍠', tags: ['sweet-potato'], bestFor: [] };
-  const idea = (meal) => ({ meal, fit: 'stretch', servings: 1, kcalTotal: 300, needsFuel: false });
+  // 400 kcal against the 300 kcal the trail meal time still needs is "+100
+  // over" on the row, which is what the fit switch acts on; the savoury meal
+  // fills the gap exactly, so it is the one row that stays fitting.
+  const idea = (meal, kcalTotal) => ({ meal, fit: 'stretch', servings: 1, kcalTotal: kcalTotal || 400, needsFuel: false });
   const { api } = loadPanel({
     // Both switches ON: every recognised sweet is exempt from "only food that
     // fits", which is the state the user reported as doing nothing.
@@ -3112,8 +3123,8 @@ tester.group('plan options: the sweet switch reads tag synonyms and the reader�
         chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
         slots: [
           { key: 'breakfast', kcalTarget: 600, ideas: [] },
-          { key: 'trail', kcalTarget: 900, ideas: [
-            Object.assign(idea(savoury), { fit: 'spot' }),
+          { key: 'trail', kcalTarget: 300, ideas: [
+            Object.assign(idea(savoury, 300), { fit: 'spot' }),
             idea(sugarTag), idea(ownLabel), idea(notSweet), idea(potato),
           ] },
           { key: 'dinner', kcalTarget: 600, ideas: [] },
@@ -6793,6 +6804,112 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'the empty slot says which mode emptied it');
     t.assert(planBody.innerHTML.indexOf('switch to Hot or Any') !== -1,
       'and offers the way back');
+  });
+
+  tester.group('“Show only food that fits” hides every row it marks over, not only the planner’s band', (t) => {
+    // User question 2026-12-07: the switch was on and rows still read "+250
+    // over" and "+297 over". The list filtered on `idea.fit` (the meal against
+    // the WHOLE meal-time target) while the chip printed its own verdict against
+    // the gap still open, so a row the panel itself labelled off target could
+    // survive the switch that promises to hide exactly those rows.
+    const FIT_MEAL = { id: 'fit1', name: 'Fits dinner', slot: 'dinner', kind: 'nocook', kcal: 600, grams: 200, icon: '🥜' };
+    const OVER_MEAL = { id: 'over1', name: 'Over dinner', slot: 'dinner', kind: 'nocook', kcal: 950, grams: 300, icon: '🍰' };
+    const plan = () => ({
+      days: 1, kcalPerDay: 2000,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [{ key: 'dinner', kcalTarget: 700, ideas: [
+        // The planner calls BOTH of them spot: 950 g is the closest thing it
+        // has to a 700 kcal dinner. Only the row's own verdict sees the gap.
+        { meal: FIT_MEAL, fit: 'spot', servings: 1, kcalTotal: 600, needsFuel: false },
+        { meal: OVER_MEAL, fit: 'spot', servings: 1, kcalTotal: 950, needsFuel: false },
+      ] }],
+    });
+    const mount = (pref) => {
+      const { api } = loadPanel({
+        storage: withTrip(pref),
+        bridges: {
+          MealLibrary: mkMealLibrary({ listLibrary() { return [FIT_MEAL, OVER_MEAL]; }, getSelection() { return {}; } }),
+          MealPlanner: mkMealPlanner(plan), HydrationScenarioCalculator: scenarioBridge(),
+        },
+      });
+      const slot = mkSlot();
+      api.mount(slot);
+      return slot;
+    };
+    const off = mount({});
+    t.assert(off._html.indexOf('Over dinner') !== -1 && off._html.indexOf('+250 over') !== -1,
+      'off, the overfilling meal is listed with its own +over verdict');
+    const on = mount({ td_hnp_plan_fit_only: 'on' });
+    t.assert(on._html.indexOf('Over dinner') === -1,
+      'on, a row marked +250 over is gone');
+    t.assert(on._html.indexOf('Fits dinner') !== -1,
+      'while the meal that fits the open gap stays');
+  });
+
+  tester.group('an all-over meal time offers the tap back from the fit switch', (t) => {
+    const OVER = { id: 'over1', name: 'Over dinner', slot: 'dinner', kind: 'nocook', kcal: 950, grams: 300, icon: '🍰' };
+    const plan = () => ({
+      days: 1, kcalPerDay: 2000,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [{ key: 'dinner', kcalTarget: 700, ideas: [
+        { meal: OVER, fit: 'spot', servings: 1, kcalTotal: 950, needsFuel: false },
+      ] }],
+    });
+    const slot = mkFilterSlot();
+    const { api, win } = loadPanel({
+      storage: withTrip({ td_hnp_plan_fit_only: 'on' }),
+      bridges: {
+        MealLibrary: mkMealLibrary({ listLibrary() { return [OVER]; }, getSelection() { return {}; } }),
+        MealPlanner: mkMealPlanner(plan), HydrationScenarioCalculator: scenarioBridge(),
+      },
+    });
+    api.mount(slot);
+    t.assert(slot._html.indexOf('data-hnp-fit-reset="1"') !== -1,
+      'the empty meal time offers a way out instead of naming a switch above the list');
+    t.assert(slot._html.indexOf('Nothing here fits what this meal time still needs') !== -1,
+      'and says why it is empty');
+    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-fit-reset]' ? {} : null) } });
+    t.assert(win.localStorage.getItem('td_hnp_plan_fit_only') === 'off',
+      'one tap turns the switch off');
+    t.assert(slot.body.innerHTML.indexOf('Over dinner') !== -1,
+      'and the list comes back');
+  });
+
+  tester.group('a run leads with food it can eat, and Stove is not argued with', (t) => {
+    // User instruction 2026-12-07: "if running or cycling I'm not expected to
+    // cook or even soak too much". `MealPlanner.suitabilityFor` already ranks
+    // those meals last, but this panel's own "Best fit" pass re-sorted by the
+    // kcal gap alone and put the hot meal back on top because it landed closer.
+    const HOT = { id: 'hot1', name: 'Miso noodles', slot: 'dinner', kind: 'hot', kcal: 700, grams: 150, icon: '🍜' };
+    const SHELF = { id: 'shelf1', name: 'Trail mix', slot: 'dinner', kind: 'nocook', kcal: 600, grams: 200, icon: '🥜' };
+    const plan = () => ({
+      days: 1, kcalPerDay: 2000,
+      chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+      slots: [{ key: 'dinner', kcalTarget: 700, ideas: [
+        { meal: HOT, fit: 'spot', servings: 1, kcalTotal: 700, needsFuel: true, suitable: false, reasons: ['prep'] },
+        { meal: SHELF, fit: 'close', servings: 1, kcalTotal: 600, needsFuel: false, suitable: true, reasons: [] },
+      ] }],
+    });
+    const planBody = { innerHTML: '' };
+    const slot = mkSlot();
+    slot.querySelector = (sel) => (sel === '[data-hnp-plan-body]' ? planBody : null);
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary({ listLibrary() { return [HOT, SHELF]; }, getSelection() { return {}; } }),
+        MealPlanner: mkMealPlanner(plan), HydrationScenarioCalculator: scenarioBridge(),
+      },
+    });
+    api.mount(slot);
+    t.assert(slot._html.indexOf('Hot meals need a stove') !== -1,
+      'with Any, a hot meal the pack cannot cook is flagged');
+    t.assert(slot._html.indexOf('Trail mix') < slot._html.indexOf('Miso noodles'),
+      'and the meal the trip can eat leads the list');
+    slot.handlers.change({ target: { closest: (s) => (s === '[data-hnp-plan-fuel]' ? { value: 'hot' } : null) } });
+    t.assert(planBody.innerHTML.indexOf('Miso noodles') !== -1,
+      'Stove keeps the cooked meal');
+    t.assert(planBody.innerHTML.indexOf('Hot meals need a stove') === -1,
+      'and stops telling a trip that chose Stove that it has no stove');
   });
 
   // ── Auto-fill: the whole plan in one tap ───────────────────────────────────
