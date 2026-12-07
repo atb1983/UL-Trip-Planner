@@ -3152,7 +3152,11 @@ function _ghostRow(name, entry) {
   // so a re-plan leaves "Food Rations 0.10kg" behind with no row to draw — the
   // last stray in a pack whose every on-screen row was ticked (user report
   // 2026-11-22: "30/34 packed" beside a fully ticked 30-row list).
-  var HYDRATION_PLAN_BASES = ['water carry', 'electrolyte tabs', 'pet water', 'pet food', 'food rations'];
+  // The meals' water is its own family (`Cook & soak water 0.4L`): the plan
+  // states it beside the drinking carry, and a row nothing recognised was the
+  // one plan row the pack could not count, dedupe or file (user report
+  // 2026-12-07: "add an extra line with the water that is for food").
+  var HYDRATION_PLAN_BASES = ['water carry', 'electrolyte tabs', 'pet water', 'pet food', 'food rations', 'cook soak water'];
   // The same families in the language a row was STORED in. A checklist row is a
   // NAME in `td_gear_checklist`, so the plan's row written while the app was in
   // Spanish reads 'Agua para llevar 0.3L'. Comparing only the English constants
@@ -3167,7 +3171,8 @@ function _ghostRow(name, entry) {
     ['widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'],
     ['widget.gearPack.petWater', 'Pet Water'],
     ['widget.gearPack.petFood', 'Pet Food'],
-    ['widget.gearPack.foodRations', 'Food Rations']
+    ['widget.gearPack.foodRations', 'Food Rations'],
+    ['widget.gearPack.cookWater', 'Cook & soak water']
   ];
   function _hydPlanBaseAt(i) {
     var def = HYDRATION_PLAN_BASE_LABELS[i] || [];
@@ -3205,7 +3210,7 @@ function _ghostRow(name, entry) {
   function gearPackHydrationKeyForName(name) {
     var idx = _hydPlanBaseIndex(name);
     if (idx === -1) return '';
-    return ['water', 'electrolytes', 'petWater', 'petFood', 'food'][idx] || '';
+    return ['water', 'electrolytes', 'petWater', 'petFood', 'food', 'cookWater'][idx] || '';
   }
 
   // ── THE PLAN'S SECTION: one key, one name, one glyph, one predicate ───────
@@ -6598,7 +6603,9 @@ function _scanTripTemps(dayArr, draft) {
   // carrying a copy, so a row's picture cannot differ between the tab that
   // paints it and the popover that describes it.
   function _derivedHydrationGlyph(hydKey) {
-    return { water: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' }[String(hydKey || '')] || '';
+    // The meals' water is water (same bottle, same glyph); it is a separate
+    // ROW because it is a separate figure, not a different supply.
+    return { water: '💧', cookWater: '💧', food: '🍎', electrolytes: '🧂', petWater: '🐕', petFood: '🦴' }[String(hydKey || '')] || '';
   }
 
   /* IS THIS NAME ONE THE HYDRATION & NUTRITION PLAN DERIVES?
