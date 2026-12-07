@@ -3455,24 +3455,34 @@
       if (!rows || !rows.length) return out;
       var carried = function (key) {
         for (var i = 0; i < rows.length; i++) {
-          if (_adjustKeyForRow(rows[i]) !== key) continue;
+          // Rows without a stepper still state a figure: the cook water is a
+          // derived row, so it has no `_packAdjust` key and its own amount is
+          // the answer. Without this fallback it read as no water at all.
+          var rowKey = _adjustKeyForRow(rows[i]) || (rows[i] && rows[i]._hydKey);
+          if (rowKey !== key) continue;
           // The user's OWN step, else the PLAN's own row amount. The checklist's
           // spelling is not restated here: a stale pack row (0.3 L) became the
           // hero's "0.4 L Total fluids" beside the card's 1.1 L, and the tile
           // is labelled as the recommendation, not as what the bag holds (user
           // report 2026-11-22). `_planDriftedFromPack` moves the bag onto the
           // plan; the plan does not move onto the bag.
-          var v = (_packAdjust[key] != null) ? Number(_packAdjust[key]) : _rowAmount(rows[i]);
+          var stepped = _packAdjust[key];
+          var own = _rowAmount(rows[i]);
+          if (own == null) own = Number(rows[i] && rows[i].weight) / 1000 || 0;
+          var v = (stepped != null) ? Number(stepped) : own;
           return (isFinite(v) && v > 0) ? v : null;
         }
         return null;
       };
       var w = carried('water');
       var pw = carried('petWater');
+      var cw = carried('cookWater');
       var tabs = carried('tabs');
-      // The animals' water is part of the fluids total, so the tile adds the two
-      // rows beneath it rather than restating the scenario's own split.
-      if (w != null) out.water = Math.round((w + (pw != null ? pw : out.petWater)) * 10) / 10;
+      // ONE CARRIED TOTAL: the person's Water Carry, the animal's bottle and the
+      // water the meals need all ride the same bag, so the tile adds the three
+      // rows beneath it rather than restating the scenario's own split (the
+      // rows stay separate below, because each is packed and stepped on its own).
+      if (w != null) out.water = Math.round((w + (pw != null ? pw : out.petWater) + (cw || 0)) * 10) / 10;
       if (pw != null) out.petWater = pw;
       if (tabs != null) out.tabs = Math.round(tabs);
     } catch (_) { /* the scenario's own figures stand */ }
@@ -6704,7 +6714,10 @@
     for (var i = 0; i < rows.length; i++) {
       var key = String((rows[i] && rows[i]._hydKey) || '');
       if (keys.indexOf(key) < 0) continue;
-      var amount = Number(_rowAmount(rows[i])) || 0;
+      var amount = _rowAmount(rows[i]);
+      // A derived row with no stepper (cook water) states its own litres.
+      if (amount == null) amount = Number(rows[i] && rows[i].weight) / 1000 || 0;
+      amount = Number(amount) || 0;
       out.target += amount;
       out.carried += (_packAdjust[key] != null) ? (Number(_packAdjust[key]) || 0) : amount;
     }
