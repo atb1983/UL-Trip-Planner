@@ -1090,6 +1090,15 @@
       mapInstance._mvMeasureGroup = L.layerGroup().addTo(mapInstance);
       mapInstance._mvLocateGroup = L.layerGroup().addTo(mapInstance);
       mapInstance._mvDraftGroup = L.layerGroup().addTo(mapInstance);
+      // Apply persisted map overlays (trails / place labels) for this map instance.
+      try {
+        var _ml = window.mapLeaflet;
+        var _st = window.TripDialedStorage;
+        var _trailsOn = !(_st && typeof _st.get === 'function') ? true : _st.get('td_map_hiking_trails', true) !== false;
+        var _labelsOn = !(_st && typeof _st.get === 'function') ? true : _st.get('td_map_place_labels', true) !== false;
+        if (_ml && typeof _ml.toggleHikingTrailsLayer === 'function') _ml.toggleHikingTrailsLayer(_trailsOn);
+        if (_ml && typeof _ml.togglePlaceLabelsLayer === 'function') _ml.togglePlaceLabelsLayer(_labelsOn);
+      } catch (_) {}
       // The ownership registry invokes this hook from clearConsumerOverlays()
       // on every open, so the seam can reset this opener's tool output without
       // knowing anything about it (the closures below are private here).
