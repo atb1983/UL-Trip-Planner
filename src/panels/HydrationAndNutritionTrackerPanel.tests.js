@@ -2213,10 +2213,14 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   // the heaviest leg's carry, and the trip total moves into its tooltip.
   t.assert(overCap.indexOf('>3.0 L</span>') !== -1,
     'the row states the 3 L it packs, not the 6.7 L the trip needs');
-  t.assert(overCap.indexOf('>3.00 kg</span>') !== -1,
-    'and weighs what is packed');
-  t.assert(overCap.indexOf('the trip needs 6.7 L') !== -1,
-    'with the trip total in the figure tooltip');
+  // Water is stated in litres, not kilograms (1 L ≈ 1 kg): "3.00 kg" beside
+  // "3.0 L" was the same fact twice, and the kg read as a second amount.
+  t.assert(overCap.indexOf('>3.00 L</span>') !== -1,
+    'and weighs what is packed, in the unit it is packed in');
+  // The tooltip states the resupply split only. It used to add "the trip needs
+  // 6.7 L", which contradicted the 3.7 L it says to gather (audit 2026-12-07).
+  t.assert(/packed for the heaviest leg; gather 3\.7 L on the way/.test(overCap),
+    'with the resupply split in the figure tooltip, and no contradictory trip total');
   // THE GATHERED PORTION IS PAINTED (user instruction 2026-12-07: "if resupply
   // paint the resupply portion needed with a different colour"): 3.7 of the
   // leg's 6.7 L = 55.2% of the bar, ending at the trip's own end.

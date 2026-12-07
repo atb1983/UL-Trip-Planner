@@ -8776,10 +8776,15 @@
       var valueTitle = '';
       if (overPack != null) {
         var unit = hydKey === 'water' ? 'L' : 'kg';
-        var needText = String(Math.round(_rowAmount(row) * 10) / 10);
-        valueTitle = ' title="' + _esc(_t('panel.hydrationNutrition.packCarryValueHint',
-          '{pack} {unit} packed for the heaviest leg — the trip needs {need} {unit}; gather {gather} {unit} on the way.')
-          .split('{pack}').join(figs.pack).split('{need}').join(needText)
+        // NO "the trip needs N" CLAUSE HERE. It quoted the plan's own row
+        // amount, which on an over-cap leg is neither the packed figure beside
+        // it nor the leg total — the row read "3 L packed … the trip needs 4.3 L;
+        // gather 5.8 L", three numbers that cannot all describe one leg (audit
+        // 2026-12-07). The resupply split is the honest pair: what rides the
+        // bag, and what is collected.
+        valueTitle = ' title="' + _esc(_t('panel.hydrationNutrition.packCarryValueHintGather',
+          '{pack} {unit} packed for the heaviest leg; gather {gather} {unit} on the way.')
+          .split('{pack}').join(figs.pack)
           .split('{gather}').join(figs.gather).split('{unit}').join(unit)) + '"';
       }
       var dec = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
@@ -8810,6 +8815,16 @@
         var grams = overPack != null
           ? Math.round(overPack * 1000)
           : Number(row.weight != null ? row.weight : row.wt) || 0;
+        // WATER IS MEASURED IN LITRES, and its weight IS its volume (1 L ≈ 1
+        // kg): "3.00 kg" beside "3.0 L" states one fact twice, and the kg
+        // read as a second, different amount. The water rows keep the unit they
+        // are packed and stepped in.
+        if (hydKey === 'water' || hydKey === 'cookWater' || hydKey === 'petWater') {
+          var litres = grams / 1000;
+          return litres > 0
+            ? '<span class="hnp-row-wt">' + _esc(litres.toFixed(2) + ' L') + '</span>'
+            : '';
+        }
         // DOG FOOD IS BOUGHT IN ENERGY, NOT GRAMS (user request 2026-12-07:
         // "dont repeat the kg, we could show the kcal instead of that 80 g").
         // The acts slot already states the packed weight, so the chip states the
