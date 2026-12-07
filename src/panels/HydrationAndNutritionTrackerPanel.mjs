@@ -3482,10 +3482,10 @@
         // the sub-line directly above it — three lines to introduce one row.
         // The pills carry their own labels; the sub-line carries the basis.
         _heroStatsOpenTag() +
-          _heroStat(_hnpUiIcon('water','💧'), water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
           _heroStat(_hnpUiIcon('flame','🔥'), kcal, _t('panel.hydrationNutrition.needsKcal', 'Total kcal')) +
           _heroStat(_hnpUiIcon('bolt','⚡'), tabs, _t('panel.hydrationNutrition.needsTabs', 'Electrolyte tabs')) +
           _heroStat(_hnpUiIcon('foodPack','🥣'), food, _t('panel.hydrationNutrition.needsFood', 'Food to pack')) +
+          _heroStat(_hnpUiIcon('water','💧'), water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
           // Pet companion pills — only when the trip has pets, so the numbers
           // don't read as "extra baggage" on a human-only trip.
           (hasPets && petWater ? _heroStat(_hnpUiIcon('paw','🐕'), petWater, _t('panel.hydrationNutrition.petWater', 'Pet water')) : '') +
