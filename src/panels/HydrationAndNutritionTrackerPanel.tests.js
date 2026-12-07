@@ -692,7 +692,8 @@ tester.group('no trip: the header explains it, the targets follow the scenario',
   const cells = needsCells(planHtml);
   t.assert(cells.length === 4 && cells.every((c) => c !== '—'),
     'all four targets carry the scenario’s numbers, not dashes (got ' + JSON.stringify(cells) + ')');
-  t.assert(cells[0] === '2.1 L' && cells[1] === '2,350' && cells[2] === '4' && cells[3] === '0.59 kg',
+  // Order: kcal, electrolytes, food, water (water sits to the right of food/electrolytes).
+  t.assert(cells[0] === '2,350' && cells[1] === '4' && cells[2] === '0.59 kg' && cells[3] === '2.1 L',
     'and they are the simulator scenario’s four numbers (got ' + JSON.stringify(cells) + ')');
   const heroStart = html.indexOf('hnp-hero');
   // `hnp-body` may carry a modifier (`hnp-body--sim`), so match the class prefix
@@ -796,7 +797,7 @@ tester.group('trip with no engine: the loading line, and nothing about the trip'
   const pStart = html.indexOf('data-hnp-hero-tab="plan"');
   const pEnd = html.indexOf('data-hnp-hero-tab="shop"');
   const pHtml = pStart !== -1 && pEnd !== -1 && pEnd > pStart ? html.slice(pStart, pEnd) : html;
-  t.assert(needsCells(pHtml)[0] === '2.1 L', 'the trip’s targets still render (got ' + JSON.stringify(needsCells(pHtml)) + ')');
+  t.assert(needsCells(pHtml)[3] === '2.1 L', 'the trip’s targets still render (got ' + JSON.stringify(needsCells(pHtml)) + ')');
   t.assert(html.indexOf('hnp-sub') === -1, 'no sub-line guessing at a basis');
   t.assert(html.indexOf('hnp-card--shop') === -1, 'and no second empty box under the first');
 });
@@ -9607,14 +9608,15 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // must read it too.
     first.win.gearPackChecklistProgress = checklist;
     const cells = needsCells(first.api.getContent());
-    t.assert(cells[0] === '0.8 L',
-      'Total fluids is the water + pet water rows (0.7 + 0.1), not the scenario’s 1.2 (got "' + cells[0] + '")');
+    // Order: kcal, electrolytes, food, water, pet water, pet food.
+    t.assert(cells[3] === '0.8 L',
+      'Total fluids is the water + pet water rows (0.7 + 0.1), not the scenario’s 1.2 (got "' + cells[3] + '")');
     t.assert(cells[4] === '0.1 L', 'and Pet water states the row it sits above (got "' + cells[4] + '")');
-    t.assert(cells[2] === '2', 'while Electrolyte tabs still state the plan’s two (got "' + cells[2] + '")');
+    t.assert(cells[1] === '2', 'while Electrolyte tabs still state the plan’s two (got "' + cells[1] + '")');
     // A figure NO row states still comes from the scenario: food is the meals'
     // own subject, so the tile must not have gone looking for a pack row.
-    t.assert(cells[3] === '0.33 kg',
-      'while Food to pack still reads the scenario (got "' + cells[3] + '")');
+    t.assert(cells[2] === '0.33 kg',
+      'while Food to pack still reads the scenario (got "' + cells[2] + '")');
   });
 
   // ── A trip freezes the TRIP's plan, never the sandbox's ──────────────────
