@@ -1859,8 +1859,6 @@ tester.group('a multi-day hero states the day, and keeps the trip total', (t) =>
     'a daily tab count keeps its half (11 over 2 days) instead of rounding the day away');
   t.assert(html.indexOf('Total kcal / day') !== -1 && html.indexOf('Total fluids / day') !== -1,
     'the labels name the per-day basis');
-  t.assert(/hnp-coverage-basis">2-day trip · resupply at 1 stop</.test(html),
-    'the strip says how long the trip is AND that it re-supplies');
 
   // A day trip is its own total: no second line, and the original labels.
   const one = Object.assign(scenarioBridge(), {

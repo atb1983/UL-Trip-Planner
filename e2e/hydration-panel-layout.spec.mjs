@@ -663,8 +663,6 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(footCov, 'the measurement strip states the day').toBeVisible();
     await expect(footCov).toContainText(/0 \/ [\d,]+ kcal · day/);
     await expect(footCov.locator('.hnp-coverage-pct')).toHaveText('0%');
-    // …and it says what the bars are measured over: this is a multi-day trip.
-    await expect(footCov.locator('.hnp-coverage-basis')).toContainText('2-day trip');
     // Reset stays on the card even with nothing picked: it is the trip's list
     // control, not a control about the picks (the panel suite pins the same
     // rule), and it names itself "Reset" rather than a second word for it.

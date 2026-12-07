@@ -6609,40 +6609,6 @@
    * question ("how much of the day do we have?") in one frame instead of two
    * competing progress tracks.
    */
-  /**
-   * WHAT THE BARS ARE MEASURED OVER: how long the trip is, and whether the plan
-   * stops for supplies.
-   *
-   * A multi-day trip's meals bar divides the trip by its days, so a bare "of the
-   * day" beside a 2-day trip never says which day it means; and a resupply stop
-   * is the one fact that changes what the water figure can mean, because the
-   * trip carries legs rather than the whole amount at once (user instruction
-   * 2026-12-07: "in the progress bar we need indications if multiday … also if
-   * resupply we need to indicate it").
-   *
-   * Rendered only when it has something to say: a day trip with no stops keeps
-   * the strip it already had. The stop count is the user's own tagged stops
-   * when they tagged any, else the legs the plan says must be re-supplied.
-   */
-  function _coverageBasisHtml(scen) {
-    var parts = [];
-    var days = Math.round(Number(scen && scen.tripDays) || 0);
-    if (days > 1) {
-      parts.push(_t('panel.hydrationNutrition.coverageDays', '{n}-day trip').replace('{n}', String(days)));
-    }
-    var res = scen && scen.resupply;
-    var tagged = (res && Array.isArray(res.stops)) ? res.stops.length : 0;
-    var needed = Number(res && res.totalResupplyPoints) || 0;
-    var stops = Math.max(tagged, needed);
-    if (stops > 0) {
-      parts.push(stops === 1
-        ? _t('panel.hydrationNutrition.coverageResupplyOne', 'resupply at 1 stop')
-        : _t('panel.hydrationNutrition.coverageResupply', 'resupply at {n} stops').replace('{n}', String(stops)));
-    }
-    if (!parts.length) return '';
-    return '<span class="hnp-coverage-basis">' + _esc(parts.join(' · ')) + '</span>';
-  }
-
   function _coverageBlockHtml(plan, scen) {
     var rawPct = 0;
     var fillPct = 0;
@@ -6739,8 +6705,6 @@
         '<span class="hnp-coverage-water-label">' + _esc(_t('panel.hydrationNutrition.waterOfPlan', 'of {target} L planned').replace('{target}', Number(waterTarget).toFixed(1))) + '</span>' +
         '</div>';
     }
-    // The trip's SHAPE rides under both bars: multi-day, and where it re-supplies.
-    html += _coverageBasisHtml(scen);
     return html;
   }
 
