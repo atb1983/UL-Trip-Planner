@@ -758,6 +758,11 @@
 .hnp-progress.hnp-progress--water.is-full .hnp-progress-fill{background:linear-gradient(90deg,#38bdf8,#22d3ee);box-shadow:0 0 8px rgba(34,211,238,.4)}
 .hnp-progress-meta--water{margin-top:3px;font-size:9.5px;opacity:.9}
 .hnp-row--pack.is-auto .hnp-row-acts{opacity:.92}
+/* A share of the row above, not a sibling: the meals' cook water sits indented
+   under Water Carry (one bag, one headline, a breakdown beneath). The frame
+   recedes so the indent reads as a hierarchy rather than another consumable. */
+.hnp-row--pack.is-sub{margin-left:16px;padding-left:8px;background:rgba(255,255,255,.012);border-color:rgba(255,255,255,.04)}
+.hnp-row--pack.is-sub .hnp-row-ico{font-size:11px;opacity:.8}
 
 /* When the head carries both, the chip takes the free space and the count sits
    beside it; on its own the count keeps the right edge (its base rule). */

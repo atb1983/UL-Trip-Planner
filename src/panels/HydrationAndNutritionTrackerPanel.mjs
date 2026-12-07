@@ -8642,7 +8642,11 @@
       // its own opacity), so a row wearing the class was drawn as a 14×14 dot
       // and the whole "Carried with the pack" block collapsed (user report:
       // "the layout seems broken"). The row's own frame is `.hnp-row--pack`.
-      html += '<div class="hnp-row hnp-row--pack' + (planRec ? ' is-auto' : '') + '"'
+      // The cook water is a SHARE of the water above it, not a third bottle:
+      // it is indented under Water Carry so the pair reads as one bag with a
+      // breakdown, while Pet Water stays a sibling (the dog's own bottle).
+      var subRow = hydKey === 'cookWater';
+      html += '<div class="hnp-row hnp-row--pack' + (planRec ? ' is-auto' : '') + (subRow ? ' is-sub' : '') + '"'
         + (hydKey ? ' data-sync-id="hyd:' + _esc(hydKey) + '"' : '')
         + (adjustable ? ' data-hnp-adj="' + stepKey + '"' : '') + '>'
         + '<span class="hnp-row-ico" aria-hidden="true">' + (icons[hydKey] || '🎒') + '</span>'
