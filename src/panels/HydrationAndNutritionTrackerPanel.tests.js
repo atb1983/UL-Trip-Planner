@@ -2213,10 +2213,11 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   // the heaviest leg's carry, and the trip total moves into its tooltip.
   t.assert(overCap.indexOf('>3.0 L</span>') !== -1,
     'the row states the 3 L it packs, not the 6.7 L the trip needs');
-  // Water is stated in litres, not kilograms (1 L ≈ 1 kg): "3.00 kg" beside
-  // "3.0 L" was the same fact twice, and the kg read as a second amount.
-  t.assert(overCap.indexOf('>3.00 L</span>') !== -1,
-    'and weighs what is packed, in the unit it is packed in');
+  // The row states its amount ONCE: "3.0 L" beside the stepper is already the
+  // packed figure, so it is no longer repeated as "3.00 kg/L" on the same line
+  // (audit 2026-12-07). Cook & soak water, which has no stepper, keeps its litres.
+  t.assert(!/data-sync-id="hyd:water"[\s\S]*?hnp-row-wt/.test(overCap),
+    'and does not restate the packed litres as a weight beside the stepper');
   // The tooltip states the resupply split only. It used to add "the trip needs
   // 6.7 L", which contradicted the 3.7 L it says to gather (audit 2026-12-07).
   t.assert(/packed for the heaviest leg; gather 3\.7 L on the way/.test(overCap),
@@ -10513,6 +10514,32 @@ tester.group('the picked meals cook water is handed to the plan', (t) => {
   t.assert(seen.some((s) => s && Math.abs(Number(s.cookWaterL) - 0.6) < 1e-9),
     'the scenario states 2 hot servings as 0.6 L of cook water (got '
       + JSON.stringify(seen.map((s) => s && s.cookWaterL)) + ')');
+});
+
+tester.group('the fill action names the surface it writes to', (t) => {
+  // Audit 2026-12-07: on the dashboard the card says "In this scenario" and the
+  // rows say "What this scenario carries", but the button offered to fill "the
+  // trip" — a thing the reader has not created.
+  const bridges = () => ({
+    MealLibrary: mkMealLibrary(),
+    MealPlanner: mkMealPlanner(),
+    HydrationScenarioCalculator: scenarioBridge(),
+  });
+  const dash = loadPanel({
+    storage: {},
+    bridges: Object.assign(bridges(), { globalShellMode: { currentMode: 'dashboard' } }),
+  });
+  const dashSlot = mkSlot();
+  dash.api.mount(dashSlot);
+  const dashHtml = dashSlot._html;
+  t.assert(dashHtml.indexOf('Auto-fill the scenario') !== -1
+    && dashHtml.indexOf('Auto-fill the trip') === -1,
+    'the dashboard offers to auto-fill the scenario, never a trip');
+  const live = loadPanel({ storage: withTrip(), bridges: bridges() });
+  const liveSlot = mkSlot();
+  live.api.mount(liveSlot);
+  t.assert(liveSlot._html.indexOf('Auto-fill the trip') !== -1,
+    'and a real trip still says Auto-fill the trip');
 });
 
 tester.group('the carried total is the sum of the rows it sits above', (t) => {

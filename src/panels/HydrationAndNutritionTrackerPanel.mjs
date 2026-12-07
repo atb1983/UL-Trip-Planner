@@ -6658,7 +6658,14 @@
    */
   function _planBarHtml(plan) {
     var canFill = !!(plan && plan.slots && plan.slots.length);
-    var fillLabel = _t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time');
+    // THE NOUN FOLLOWS THE SURFACE. On the dashboard there is no trip: the card
+    // says "In this scenario" and the rows say "What this scenario carries", so
+    // a button promising to fill "the trip" named something the reader has not
+    // made (audit 2026-12-07). The action is the same; the subject is not.
+    var simSurface = _dashboardSurface();
+    var fillLabel = simSurface
+      ? _t('panel.hydrationNutrition.autoFillAriaSim', 'Add the best meals for every day of this scenario')
+      : _t('panel.hydrationNutrition.autoFillAria', 'Add the best meal for each meal time');
     var open = '<div class="hnp-plan-bar">';
     var bar = open;
     // The mode belongs to the GEAR PACK (`htfp_pack_mode`), not to a trip, so
@@ -6674,7 +6681,9 @@
     bar += '<button type="button" class="hnp-btn hnp-btn--quiet hnp-autofill hnp-autofill--plan" data-hnp-autofill="1"' +
       (canFill ? '' : ' disabled') +
       ' title="' + _esc(fillLabel) + '" aria-label="' + _esc(fillLabel) + '">' +
-      '<span aria-hidden="true">✨</span> ' + _esc(_t('panel.hydrationNutrition.autoFill', 'Auto-fill the trip')) +
+      '<span aria-hidden="true">✨</span> ' + _esc(simSurface
+        ? _t('panel.hydrationNutrition.autoFillSim', 'Auto-fill the scenario')
+        : _t('panel.hydrationNutrition.autoFill', 'Auto-fill the trip')) +
     '</button>';
     // Reset closes the row (user request): the fill leads on the left and the
     // action that empties the trip sits at the FAR RIGHT — the same two actions
@@ -8816,9 +8825,11 @@
           ? Math.round(overPack * 1000)
           : Number(row.weight != null ? row.weight : row.wt) || 0;
         // WATER IS MEASURED IN LITRES, and its weight IS its volume (1 L ≈ 1
-        // kg): "3.00 kg" beside "3.0 L" states one fact twice, and the kg
-        // read as a second, different amount. The water rows keep the unit they
-        // are packed and stepped in.
+        // kg). A row that already shows its amount beside a stepper does not
+        // need it again as a weight — "3.00 L" and "3.0 L" were the same
+        // number twice on the same line (audit 2026-12-07). The weight stays
+        // where it is the ONLY figure (Cook & soak water has no stepper).
+        if ((hydKey === 'water' || hydKey === 'petWater') && adjustable) return '';
         if (hydKey === 'water' || hydKey === 'cookWater' || hydKey === 'petWater') {
           var litres = grams / 1000;
           return litres > 0
@@ -13288,9 +13299,10 @@ function _packOpenHtml() {
         }
         if (typeof window.globalShowToast === 'function') {
           if (filled > 0) {
+            var toastWhere = _dashboardSurface() ? 'Sim' : '';
             window.globalShowToast('✓ ' + (filled === 1
-              ? _t('panel.hydrationNutrition.autoFillOne', 'Added 1 meal to this trip')
-              : _t('panel.hydrationNutrition.autoFillMany', 'Added {n} meals to this trip').replace('{n}', String(filled))), 'success');
+              ? _t('panel.hydrationNutrition.autoFillOne' + toastWhere, 'Added 1 meal to this trip')
+              : _t('panel.hydrationNutrition.autoFillMany' + toastWhere, 'Added {n} meals to this trip').replace('{n}', String(filled))), 'success');
           } else {
             // Nothing was added — and the count alone cannot say why. TWO
             // different states land here: every meal time is already filled,
