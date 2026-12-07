@@ -3012,5 +3012,34 @@ function loadDashboardSandbox(store, extraWindow) {
   assert(sb.resetTripPlan() === false, 'a second discard has nothing to remove');
 })();
 
+(function cookingWaterIsCarriedButNotDrunk() {
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const base = { duration: 4, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68 };
+  const drank = sandbox.calculateScenario(base);
+  const withCook = sandbox.calculateScenario(Object.assign({}, base, { cookWaterL: 0.9 }));
+  assert(withCook.totalWater === drank.totalWater,
+    'cooking water is not drinking water: the body estimate is unchanged (got '
+      + withCook.totalWater + ' vs ' + drank.totalWater + ')');
+  assert(withCook.cookWaterL === 0.9, 'the plan states the cook water it priced');
+  assert(Math.abs(withCook.resupply.waterToCarryL - (drank.resupply.waterToCarryL + 0.9)) < 0.001,
+    'and the load the legs must survive rises by exactly that (got '
+      + withCook.resupply.waterToCarryL + ' vs ' + drank.resupply.waterToCarryL + ')');
+
+  const rows = sandbox.deriveHydrationRows(withCook, (key, fallback) => fallback);
+  const cookRow = rows.filter((r) => r._hydKey === 'cookWater')[0];
+  assert(!!cookRow, 'the pack gets a Cook Water row beside Water Carry');
+  assert(cookRow && cookRow.weight === 900, 'carrying the figure in grams');
+  assert(cookRow && cookRow.category === 'Cook & Hydration' && cookRow._derivedHydration === true,
+    'filed with the trip\u2019s other consumables');
+  assert(sandbox.resultFromRows(rows, withCook).cookWaterL === 0.9,
+    'and a plan rebuilt from those rows keeps the cook water');
+  const plainRows = sandbox.deriveHydrationRows(drank, (key, fallback) => fallback);
+  assert(!plainRows.some((r) => r._hydKey === 'cookWater'),
+    'a trip with no cook water gets no phantom row');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

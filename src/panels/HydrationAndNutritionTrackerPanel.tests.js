@@ -10472,3 +10472,33 @@ tester.group('the plan is one live mirror: the band and the card hear every plan
   t.assert(/window\.removeEventListener\('at:draft_saved', onDraftChanged\)/.test(MJS),
     'and unmount drops every one of those listeners');
 });
+
+tester.group('the picked meals cook water is handed to the plan', (t) => {
+  // User report 2026-12-07: the bottles were sized from the body alone, so a
+  // freeze-dried dinner's 300 ml never reached the carry or the resupply legs.
+  const seen = [];
+  const bridge = scenarioBridge();
+  const inner = bridge.calculate;
+  bridge.calculate = (scenario) => {
+    seen.push(scenario || null);
+    return inner(scenario);
+  };
+  const lib = [{ id: 'hot1', name: 'Miso noodles', kind: 'hot', kcal: 600, grams: 150 }];
+  const load = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({
+        listLibrary() { return lib; },
+        getSelection() { return { hot1: 2 }; },
+      }),
+      MealPlanner: Object.assign(mkMealPlanner(), {
+        cookWaterForSelection() { return 0.6; },
+      }),
+      HydrationScenarioCalculator: bridge,
+    },
+  });
+  load.api.mount(mkSlot());
+  t.assert(seen.some((s) => s && Math.abs(Number(s.cookWaterL) - 0.6) < 1e-9),
+    'the scenario states 2 hot servings as 0.6 L of cook water (got '
+      + JSON.stringify(seen.map((s) => s && s.cookWaterL)) + ')');
+});

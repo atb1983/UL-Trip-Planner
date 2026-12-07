@@ -17,8 +17,8 @@ const assert = require('node:assert');
 
 (async () => {
   const { BUNDLED_MEALS } = await import('./MealCatalog.mjs');
-  const { rankIdeas, deriveMealPlan, dailyTargets, slotSharesFor, activityKind, suitabilityFor } =
-    await import('./MealPlanner.mjs');
+  const { rankIdeas, deriveMealPlan, dailyTargets, slotSharesFor, activityKind, suitabilityFor,
+    mealWaterMl, cookWaterForSelection } = await import('./MealPlanner.mjs');
 
   // THE PEOPLE'S CALORIES ARE THE TARGET. `totalCalories` is the human + pet
   // aggregate on every scenario the engine answers, so a menu planned against it
@@ -206,6 +206,38 @@ const assert = require('node:assert');
   const plainTrail = plainPlan.slots.filter((sl) => sl.key === 'trail')[0];
   assert.ok(plainTrail.ideas[0].sweet !== true || plainTrail.ideas[0].kcalTotal >= trailSlot.ideas[0].kcalTotal,
     'with the switch off the fit order is untouched');
+
+  // ── THE WATER THE MEALS NEED ────────────────────────────────────────────
+  // User report 2026-12-07: a hot dinner adds its dry weight but the water it
+  // takes to cook was counted nowhere, so the trip's bottles were sized as if
+  // every meal were a bar. The KIND supplies the default and an explicit figure
+  // (the editor's own) always wins, including an explicit zero.
+  assert.strictEqual(mealWaterMl({ kind: 'hot' }), 300, 'a hot meal defaults to 300 ml a serving');
+  assert.strictEqual(mealWaterMl({ kind: 'cold' }), 200, 'a cold-soak meal defaults to 200 ml');
+  assert.strictEqual(mealWaterMl({ kind: 'nocook' }), 0, 'a no-cook snack needs none');
+  assert.strictEqual(mealWaterMl({ kind: 'hot', waterMl: 450 }), 450, 'an explicit amount wins over the kind');
+  assert.strictEqual(mealWaterMl({ kind: 'hot', waterMl: 0 }), 0, 'including an explicit zero');
+  assert.strictEqual(mealWaterMl({ kind: 'hot', waterMl: null }), 300,
+    'a cleared field falls back to the kind rather than pinning the meal at zero');
+  assert.strictEqual(
+    cookWaterForSelection(
+      [{ id: 'a', kind: 'hot' }, { id: 'b', kind: 'cold' }, { id: 'c', kind: 'nocook' }],
+      { a: 2, b: 1, c: 5 }),
+    0.8, 'two hot servings and one cold-soak serving are 0.8 L');
+  const hotMeal = BUNDLED_MEALS.filter((m) => m.kind === 'hot')[0];
+  const cookPlan = deriveMealPlan({
+    totalCalories: 2000, tripDays: 2, activity: 'Hike', durationHours: 6,
+    hotAvailable: true, library: BUNDLED_MEALS, chosen: { [hotMeal.id]: 2 }
+  });
+  assert.strictEqual(cookPlan.chosen.cookWaterL, 0.6,
+    'the plan states the picks\u2019 cook water (2 hot servings = 0.6 L)');
+  assert.strictEqual(cookPlan.chosen.cookWaterPerDayL, 0.3,
+    'and spreads it over the trip\u2019s days');
+  const noPick = deriveMealPlan({
+    totalCalories: 2000, tripDays: 2, activity: 'Hike', durationHours: 6,
+    hotAvailable: true, library: BUNDLED_MEALS, chosen: {}
+  });
+  assert.strictEqual(noPick.chosen.cookWaterL, 0, 'no picks carry no cook water');
 
   console.log('✓ MealPlanner: meal suitability is declarative and the day\u2019s split follows the trip');
 })().catch((err) => {

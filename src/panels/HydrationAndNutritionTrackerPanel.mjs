@@ -1396,14 +1396,44 @@
   function _withCarriedWater(scenario) {
     try {
       var litres = Number(_packAdjust && _packAdjust.water);
-      if (!(litres > 0) || !scenario || typeof scenario !== 'object') return scenario;
+      var cook = _cookWaterL();
+      if (!scenario || typeof scenario !== 'object') return scenario;
+      if (!(litres > 0) && !(cook > 0)) return scenario;
       var out = {};
       for (var k in scenario) {
         if (Object.prototype.hasOwnProperty.call(scenario, k)) out[k] = scenario[k];
       }
-      out.carriedWaterL = litres;
+      if (litres > 0) out.carriedWaterL = litres;
+      if (cook > 0) out.cookWaterL = cook;
       return out;
     } catch (_) { return scenario; }
+  }
+
+  /**
+   * The water the picked meals need to be cooked or rehydrated, in litres.
+   *
+   * Read from the picks directly (`cookWaterForSelection` is the planner's own
+   * sum), never from `_planResult`: the plan is what this figure is handed TO,
+   * so asking it back would be the loop this avoids.
+   */
+  function _cookWaterL() {
+    try {
+      var M = _meals();
+      var P = _planner();
+      if (!M || !P || typeof P.cookWaterForSelection !== 'function') return 0;
+      var chosen = M.getSelection(_tripKey()) || {};
+      var lib = M.listLibrary() || [];
+      return Math.max(0, Number(P.cookWaterForSelection(lib, chosen)) || 0);
+    } catch (_) { return 0; }
+  }
+
+  /** One meal's water, through the planner's own reading (override, then kind). */
+  function _mealWaterMl(meal) {
+    try {
+      var P = _planner();
+      if (P && typeof P.mealWaterMl === 'function') return P.mealWaterMl(meal);
+    } catch (_) { /* no planner → no figure */ }
+    return null;
   }
 
   // ── ONE ENGINE PASS PER PAINT ────────────────────────────────────────────
@@ -1447,7 +1477,7 @@
       // A plan frozen from another draft than the trip was created with is the
       // drift the user reports (2026-12-05).
       if (typeof calc.tripPlanResult === 'function') {
-        var plan = calc.tripPlanResult(_draft());
+        var plan = calc.tripPlanResult(_draft(), undefined, { cookWaterL: _cookWaterL() });
         if (plan) return plan;
       }
       var _adj = (typeof calc.readPlanAdjust === 'function') ? calc.readPlanAdjust() : {};
@@ -4989,7 +5019,7 @@
     var draft = {};
     try { draft = _draft() || {}; } catch (_) { draft = {}; }
     var plan = null;
-    try { plan = (typeof calc.tripPlanResult === 'function') ? calc.tripPlanResult() : null; } catch (_) { plan = null; }
+    try { plan = (typeof calc.tripPlanResult === 'function') ? calc.tripPlanResult(null, null, { cookWaterL: _cookWaterL() }) : null; } catch (_) { plan = null; }
     var scen = (plan && plan.scenario) ? plan.scenario : null;
     if (!scen) {
       try { scen = (typeof calc.readTripDraftScenario === 'function') ? calc.readTripDraftScenario() : null; } catch (_) { scen = null; }
@@ -7080,7 +7110,9 @@
     var recRows = _derivedPackRows() || [];
     // BOTH bottles: the walker's and the animal's. The bag carries them
     // together, so the bar measures them together.
-    var waterSum = _coverageSum(recRows, ['water', 'petWater']);
+    // The cook water rides the same bag, so it belongs in the water total this
+    // bar measures the covered share against.
+    var waterSum = _coverageSum(recRows, ['water', 'petWater', 'cookWater']);
     var waterTarget = Math.round(waterSum.target * 100) / 100;
     var waterCarried = Math.round(waterSum.carried * 100) / 100;
     if (waterTarget > 0 && waterCarried > 0) {
@@ -7725,7 +7757,7 @@
     if (!before) return;   // not deployed: the live plan is already current
     var run = function () {
       var next = null;
-      try { next = hsc.recalculateTripPlan(); } catch (_) { next = null; }
+      try { next = hsc.recalculateTripPlan(null, null, { cookWaterL: _cookWaterL() }); } catch (_) { next = null; }
       if (!next || typeof next !== 'object') return;
       try {
         if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function'
@@ -11231,6 +11263,8 @@ function _packOpenHtml() {
     ];
     var kcalVal = meal && meal.kcal ? String(meal.kcal) : '';
     var gramsVal = meal && meal.grams ? String(meal.grams) : '';
+    var waterMl = _mealWaterMl(meal);
+    var waterVal = waterMl == null ? '' : String(waterMl);
     var portionsVal = String((meal && meal.portions) || 1);
     // The default copy opens with a literal "+"; computing it here keeps that
     // "+" out of the attribute expression (the attr-escaping gate splits a
@@ -11261,6 +11295,16 @@ function _packOpenHtml() {
           '<span class="hnp-input-wrap">' +
             '<input id="hnp-m-grams" type="number" min="1" max="5000" inputmode="numeric" value="' + _esc(gramsVal) + '" />' +
             '<span class="hnp-input-unit" aria-hidden="true">g</span></span></label>' +
+      '</div>' +
+      // WATER IS A PLAN FIGURE, not a recipe detail: it is what the bottles
+      // carry. The value starts at the kind's default (hot 300, cold-soak 200,
+      // no-cook 0 ml), so leaving it alone is a real answer.
+      '<div class="hnp-field">' +
+        '<label for="hnp-m-water">' + _esc(_t('panel.hydrationNutrition.fieldWater', 'Water for one serving')) + '</label>' +
+        '<span class="hnp-input-wrap">' +
+          '<input id="hnp-m-water" type="number" min="0" max="2000" inputmode="numeric" value="' + _esc(waterVal) + '" aria-describedby="hnp-m-water-hint" />' +
+          '<span class="hnp-input-unit" aria-hidden="true">ml</span></span>' +
+        '<div class="hnp-hint" id="hnp-m-water-hint">' + _esc(_t('panel.hydrationNutrition.fieldWaterHint', 'To cook or rehydrate ONE serving. Empty uses the type\u2019s default: 300 ml hot, 200 ml cold-soak, 0 for no-cook.')) + '</div>' +
       '</div>' +
       // OPTIONAL DEPTH IN ONE DISCLOSURE (user request 2026-11-20: "hide the
       // tags, icons, serving, and the recipe, all of those in a collapsible /
@@ -11550,6 +11594,8 @@ function _packOpenHtml() {
       var kcal = Math.round(Number(val('hnp-m-kcal')));
       var grams = Math.round(Number(val('hnp-m-grams')));
       var portions = Math.round(Number(val('hnp-m-portions')));
+      var waterRaw = String(val('hnp-m-water') || '').trim();
+      var waterMl = waterRaw === '' ? null : Math.round(Number(waterRaw));
       var err = overlay.querySelector('#hnp-m-err');
       var fail = function (msg, focusId) {
         if (err) err.textContent = msg;
@@ -11559,6 +11605,7 @@ function _packOpenHtml() {
       if (!name) return fail(_t('panel.hydrationNutrition.errName', 'Give the meal a name.'), 'hnp-m-name');
       if (!isFinite(kcal) || kcal < 1 || kcal > 10000) return fail(_t('panel.hydrationNutrition.errKcal', 'Enter calories between 1 and 10000.'), 'hnp-m-kcal');
       if (!isFinite(grams) || grams < 1 || grams > 5000) return fail(_t('panel.hydrationNutrition.errGrams', 'Enter a weight between 1 and 5000 g.'), 'hnp-m-grams');
+      if (waterRaw !== '' && (!isFinite(waterMl) || waterMl < 0 || waterMl > 2000)) return fail(_t('panel.hydrationNutrition.errWater', 'Enter water between 0 and 2000 ml, or leave it empty.'), 'hnp-m-water');
       if (!isFinite(portions) || portions < 1 || portions > 50) portions = 1;
       var patch = {
         slot: choice('hnp-m-slot', 'breakfast') || 'breakfast',
@@ -11569,6 +11616,8 @@ function _packOpenHtml() {
         kcal: kcal,
         grams: grams,
         portions: portions,
+        // null clears the override back to the kind's default.
+        waterMl: waterMl,
         icon: val('hnp-m-icon').trim(),
         bestFor: bestFor.slice(),
         en: { name: name, ingredients: _splitLines(val('hnp-m-ing')), steps: _splitLines(val('hnp-m-steps')) },
@@ -13897,7 +13946,7 @@ function _packOpenHtml() {
         if (!calc) return null;
         // `tripPlanResult` is the shared precedence (frozen plan, else the
         // engine on the trip draft): one reader, never a second calculation.
-        var plan = (typeof calc.tripPlanResult === 'function') ? calc.tripPlanResult() : null;
+        var plan = (typeof calc.tripPlanResult === 'function') ? calc.tripPlanResult(null, null, { cookWaterL: _cookWaterL() }) : null;
         if (!plan && typeof calc.frozenTripResult === 'function') plan = calc.frozenTripResult();
         var carry = Number(plan && plan.waterCarryL);
         if (isFinite(carry) && carry > 0) return Math.round(carry * 100) / 100;

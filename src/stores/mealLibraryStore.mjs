@@ -175,6 +175,12 @@ export function normalizeMeal(raw, idPrefix) {
   }
   var en = side('en');
   if (!en.name) en.name = _str(raw.name, 80) || 'Untitled meal';
+  // Water ONE serving takes to cook or rehydrate, in millilitres. OPTIONAL on
+  // purpose: absent means "use the kind's own default" (`MealPlanner`), so an
+  // empty field must clear the override rather than pin the meal at 0.
+  var rawWater = raw.waterMl;
+  var waterNum = rawWater == null || rawWater === '' ? NaN : Number(rawWater);
+  var waterMl = (isFinite(waterNum) && waterNum >= 0) ? Math.min(2000, Math.round(waterNum)) : undefined;
   return {
     id: id,
     slot: slot,
@@ -185,6 +191,8 @@ export function normalizeMeal(raw, idPrefix) {
     // serving, so a four-bite batch says 4 here and keeps an honest per-portion
     // weight — the field exists because the carried weight depends on it.
     portions: Math.round(_positive(raw.portions, 1, 50) || 1),
+    // undefined = no override (JSON drops it), 0 = an explicit dry meal.
+    waterMl: waterMl,
     temps: _strList(raw.temps).slice(0, 8),
     tags: _strList(raw.tags).slice(0, 8),
     // What the meal suits: the four activity kinds the planner reads, plus any
