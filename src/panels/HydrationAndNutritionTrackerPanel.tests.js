@@ -5455,14 +5455,16 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     // …but the ROWS are shown (user request: "this should be shown in the
     // dashboard mode as well (without the add to pack or in pack buttons)").
     const dash = mount('MANUAL', 'dashboard');
-    // AN UNTOUCHED SANDBOX CARRIES NOTHING (user report 2026-11-30: "restart
-    // doesn't work (dashboard simulator mode)"): the rows are the scenario's
-    // projection, so with no pick and no stepped amount Reset had nothing to
-    // clear and the card looked stuck. The empty card is the simulator's
-    // starting point.
-    t.assert(dash.html.indexOf('data-hnp-sec="pack"') === -1,
-      'an untouched simulator paints no carried rows (got '
+    // THE CARRIED ROWS ARE THE SCENARIO'S, NOT THE FILL'S (user instruction
+    // 2026-12-07: "this is not part of the autofill, so it should always shown,
+    // even if we reset"). The section used to be suppressed on the dashboard
+    // until something was picked or stepped, which read as it vanishing on
+    // Reset; what it states is true of the scenario before any pick.
+    t.assert(dash.html.indexOf('data-hnp-sec="pack"') !== -1,
+      'an untouched simulator still paints the carried rows (got '
         + (dash.html.match(/data-hnp-sec="pack"/) || ['none'])[0] + ')');
+    t.assert(dash.html.indexOf('What this scenario carries') !== -1,
+      'under the scenario\u2019s own heading');
     t.assert(/class="hnp-plan-bar-mode"/.test(dash.html) === false && dash.html.indexOf('data-hnp-pack-mode') === -1,
       'and no pack-sync switch beside the plan bar');
     t.assert(dash.html.indexOf('data-hnp-pack-row=') === -1 && dash.html.indexOf('data-hnp-adj=') === -1,
