@@ -23727,6 +23727,49 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'no recommended row repeats a row the list already carries (twins ' + JSON.stringify(twins) + ')');
   });
 
+  await tester.group('a checklist key nothing draws does not silence its recommendation', (t) => {
+    // User report 2026-12-07: "bottom subcategory is not added" — the Sleep
+    // group listed its bag, pad, top and accessories and still offered an EMPTY
+    // "✚ Bottoms" chip, on every trip. The keyspace test had made every
+    // checklist ENTRY the list: the removal record outlives the row that wrote
+    // it (`\"Sleep Leggings\": false` left behind by an unpacked plan row), and
+    // because that name was never in the closet nothing rendered it and nothing
+    // cleared it — so the gap row for the role could never be drawn again. The
+    // guard only owes us "a row drawn TWICE": `_itemAlreadyVisible` answers
+    // that, and `_gpDropOnList` may only compare against rows that are ON
+    // SCREEN.
+    const DRAFT = { origin: 'Sierra', activity: 'hiking', tempLow: 3, tempHigh: 8 };
+    const renderWith = (extraStorage) => {
+      const sb = buildSandbox({
+        gear: [],
+        storage: Object.assign({
+          'td_gear_pack_strategy': 'recommended',
+          'td_shell_designer_draft': JSON.stringify(DRAFT),
+        }, extraStorage || {}),
+      });
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return String(slot._innerHTML || '');
+    };
+    const missingNames = (html) => (html.match(/data-gp-missing="([^"]+)"/g) || [])
+      .map((m) => m.slice(17, -1));
+    const baseline = renderWith({});
+    const bottoms = missingNames(groupHtml(baseline, 'Clothing'))
+      .filter((n) => /pants|shorts|leggings|trousers|tights/i.test(n));
+    t.assert(bottoms.length > 0,
+      'precondition: the trip recommends a Clothing bottom the closet lacks (got '
+        + JSON.stringify(missingNames(baseline)) + ')');
+    const staleName = bottoms[0];
+    // The stale entry: on the checklist, unpacked, and nothing on screen
+    // carries it — exactly the state an old plan row leaves behind.
+    const stale = renderWith({ 'td_gear_checklist': JSON.stringify({ [staleName]: false }) });
+    t.assert(stale.indexOf('data-gp-missing="' + staleName + '"') !== -1,
+      'an undrawn checklist entry does not suppress its role\u2019s recommendation (' + staleName + ')');
+    t.assert(groupHtml(stale, 'Clothing').indexOf('data-gp-add-sub="Bottoms"') === -1,
+      'and the Bottoms section is filled rather than collapsing to an add chip');
+  });
+
   // ONE PLAN, ONE LIST (user report 2026-12-01: the plan band drew the card's
   // water and tabs and NOT its meal — "is not matching . we need 1 source of
   // truth"; and again 2026-12-03: "it is not synch correctly with the hydration

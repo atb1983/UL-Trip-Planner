@@ -7578,7 +7578,17 @@ function mountGearPackWidget(slotEl, props) {
     // duplicated subcategory, and the ticket beside them counts both.
     // The filter is by NAME on the checklist (the list's own key space), so it
     // cannot hide a row the user does not already have on the list.
-    var _gpDropOnList = function (list) {
+    // …AND THE KEY MUST BE ON SCREEN, not merely in the checklist's keyspace.
+    // A checklist entry is the LIST's record, and it outlives the row that
+    // wrote it: unpacking a plan row leaves `"Sleep Leggings": false` behind
+    // once the name is no longer drawn (it was never in the closet, so nothing
+    // renders it and nothing clears it). Suppressing the gap row for that name
+    // then left the Sleep group with an EMPTY "✚ Bottoms" section for ever —
+    // the pack could not recommend a sleep bottom again on any trip (user
+    // report 2026-12-07: "bottom subcategory is not added"). The duplicate the
+    // filter exists to prevent is a row drawn TWICE (the checklist row beside
+    // its own ✨ row), so the drawn rows are the set it may compare against.
+    var _gpDropOnList = function (list, drawnRows) {
       if (!list || !list.length) return list || [];
       var keys = {};
       try {
@@ -7589,11 +7599,19 @@ function mountGearPackWidget(slotEl, props) {
           if (nk) keys[nk] = true;
         }
       } catch (_) { return list; }
+      var onList = {};
+      var drawn = Array.isArray(drawnRows) ? drawnRows : [];
+      for (var di = 0; di < drawn.length; di++) {
+        var drow = drawn[di] || {};
+        var dk = _normGearName(drow._name || drow.name || drow.item || '');
+        if (dk) onList[dk] = true;
+      }
       var out = [];
       for (var ri = 0; ri < list.length; ri++) {
         var row = list[ri] || {};
         var nm = String(row.name || row._name || row.item || '');
-        if (keys[_normGearName(nm)]) continue;
+        var nk2 = _normGearName(nm);
+        if (nk2 && keys[nk2] && onList[nk2]) continue;
         out.push(list[ri]);
       }
       return out;
@@ -7858,7 +7876,7 @@ function mountGearPackWidget(slotEl, props) {
     // user already answered. Unpacking any row releases the confirmation
     // (`_invalidateGearConfirmation`), and the suggestions come back with it.
     var missingItems = _gpRecScope(gearPackVisibleRecommendations(
-      currentStrategy === 'manual' ? [] : _gpDropOnList(_detectMissingMandatory(allItems, wxCtx, draft) || []),
+      currentStrategy === 'manual' ? [] : _gpDropOnList(_detectMissingMandatory(allItems, wxCtx, draft) || [], allItems),
       { allowNew: _recBypass }
     ));
     // Same reasoning as strategySource: a switch OUT of manual needs the
@@ -8515,7 +8533,7 @@ function mountGearPackWidget(slotEl, props) {
         // recommendation — a required Sleep role disappeared entirely.
         if (currentStrategy !== 'manual') {
           // Frozen (confirmed) → no gap-fill rows, same rule as the scan above.
-          missingItems = _gpRecScope(gearPackVisibleRecommendations(_gpDropOnList(_detectMissingMandatory(filtered, wxCtx, draft) || []), { allowNew: _recBypass }));
+          missingItems = _gpRecScope(gearPackVisibleRecommendations(_gpDropOnList(_detectMissingMandatory(filtered, wxCtx, draft) || [], filtered), { allowNew: _recBypass }));
 
           // The gap-fill rows are the same strategy projection as the owned
           // rows above. Before this pass the missing scan kept every catalog
