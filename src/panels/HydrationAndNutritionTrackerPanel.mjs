@@ -3465,33 +3465,6 @@
         // itself something the tab beside it never says.
         '<div class="hnp-hero-title">' + _esc(_t('panel.hydrationNutrition.title', 'Hydration & Nutrition Planner')) + '</div>' +
         (sub ? '<div class="hnp-hero-sub">' + _esc(sub) + '</div>' : '') +
-        // The four numbers are the PLAN's RECOMMENDATION, not a record of what
-        // is packed (user request: "we need to have some prefix saying
-        // Recommendation"). The caption says so once, above them, and is left
-        // out when the engine has no scenario to recommend from — a label over
-        // four dashes would claim a recommendation nobody computed.
-        // TWO lines, and the second is the one `.hnp-hero-totals-caption`
-        // already styles: the label names the group ("Recommendation"), the
-        // caption under it states the BASIS (trip totals, people + pets). Run
-        // together on one line they read as a single 50-character label, which
-        // is how the caption stopped being read as the explanation it is.
-        // NO group label and NO basis caption (user request: "remove duplicated
-        // info … perhaps we could reduce the number of lines combining some
-        // elements"). "Recommendation" was a second title over four numbers
-        // that already sit under the hero's own title, and the caption restated
-        // the sub-line directly above it — three lines to introduce one row.
-        // The pills carry their own labels; the sub-line carries the basis.
-        _heroStatsOpenTag() +
-          _heroStat(_hnpUiIcon('flame','🔥'), kcal, _t('panel.hydrationNutrition.needsKcal', 'Total kcal')) +
-          _heroStat(_hnpUiIcon('bolt','⚡'), tabs, _t('panel.hydrationNutrition.needsTabs', 'Electrolyte tabs')) +
-          _heroStat(_hnpUiIcon('foodPack','🥣'), food, _t('panel.hydrationNutrition.needsFood', 'Food to pack')) +
-          _heroStat(_hnpUiIcon('water','💧'), water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
-          // Pet companion pills — only when the trip has pets, so the numbers
-          // don't read as "extra baggage" on a human-only trip.
-          (hasPets && petWater ? _heroStat(_hnpUiIcon('paw','🐕'), petWater, _t('panel.hydrationNutrition.petWater', 'Pet water')) : '') +
-          (hasPets && petFood ? _heroStat(_hnpUiIcon('bone','🦴'), petFood, _t('panel.hydrationNutrition.petFood', 'Pet food')) : '') +
-          _devBasisChipHtml() +
-        '</div>' +
       '</div>' +
       // The two surfaces this panel shares its subject with: the library it
       // reads (add/edit/delete a meal) and the pack those meals are carried in.
