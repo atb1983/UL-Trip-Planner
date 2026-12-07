@@ -35,11 +35,15 @@ function makeDb(seed = []) {
           calls.push(['updateOne', filter, update, options]);
           let doc = docs.find((d) => d.userId === filter.userId);
           if (!doc) {
-            doc = { ...(update.$setOnInsert || {}), ...filter, domains: {} };
+            doc = { ...(update.$setOnInsert || {}), ...filter, domains: { ...(update.$setOnInsert && update.$setOnInsert.domains || {}) } };
             docs.push(doc);
           }
-          for (const [key, amount] of Object.entries((update.$inc && update.$inc.domains) || {})) {
-            doc.domains[key] = (doc.domains[key] || 0) + amount;
+          // Mirror real Mongo $inc semantics for dot-paths like "domains.crew".
+          for (const [key, amount] of Object.entries(update.$inc || {})) {
+            if (!key.startsWith('domains.')) continue;
+            const domain = key.slice('domains.'.length);
+            if (!domain) continue;
+            doc.domains[domain] = (Number(doc.domains[domain]) || 0) + Number(amount);
           }
           return { acknowledged: true };
         },
@@ -78,6 +82,14 @@ async function main() {
     await bumpSyncRevision(db, 'user-a', 'crew', new Date('2026-01-01T00:00:00Z'));
     await bumpSyncRevision(db, 'user-a', 'crew');
     await bumpSyncRevision(db, 'user-a', 'gear');
+
+    // Pin the real Mongo $inc shape: dot-path ("domains.crew"), not a nested
+    // object ({ domains: { crew: 1 } }) which Mongo rejects as non-numeric.
+    const bumpCalls = db.calls.filter((c) => c[0] === 'updateOne');
+    assert.equal(bumpCalls.length, 3);
+    assert.deepEqual(bumpCalls[0][2].$inc, { 'domains.crew': 1 });
+    assert.deepEqual(bumpCalls[2][2].$inc, { 'domains.gear': 1 });
+
     const handler = createSyncRevisionsHandler({ getDb: () => db });
     const revisions = await handler.execute('getSyncRevisions', [], 'user-a');
     assert.equal(revisions.crew, 2);

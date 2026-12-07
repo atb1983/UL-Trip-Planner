@@ -94,11 +94,9 @@ function mutationDomainFor(method) {
  */
 async function bumpSyncRevision(db, userId, domain, now = new Date()) {
   if (!db || typeof userId !== 'string' || !userId || !domain) return false;
-  const domains = {};
-  domains[domain] = 1;
   await db.collection(SYNC_REVISIONS_COLLECTION).updateOne(
     { userId },
-    { $inc: { domains }, $set: { updatedAt: now }, $setOnInsert: { userId } },
+    { $inc: { [`domains.${domain}`]: 1 }, $set: { updatedAt: now }, $setOnInsert: { userId } },
     { upsert: true },
   );
   return true;
