@@ -2119,6 +2119,19 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
     'the meals line states its own kg figures');
   t.assert(split.indexOf('carry up to 4.8 L · gather 2.2 L') !== -1,
     'and the water line its own litres');
+  // EACH BAR PAINTS ITS OWN LEG (user request 2026-12-07: "per leg bands"):
+  // food 1.4 of leg 1's own 3.4 kg (the shortfall entry's figure) = the last
+  // 41.2% of 0–0.4; water 2.2 of leg 2's 7 L = the last 31.4% of 0.4–0.8.
+  t.assert(split.indexOf('data-hnp-gather-band="food"') !== -1
+    && split.indexOf('--hnp-gather-start:23.5%') !== -1
+    && split.indexOf('--hnp-gather-size:16.5%') !== -1,
+    'the meals bar paints the food leg that runs short (got '
+      + JSON.stringify((split.match(/hnp-cov-gather[^>]*style="([^"]*)"/g) || []).join(' | ')) + ')');
+  t.assert(split.indexOf('Gathered on the way: 1.4 kg') !== -1,
+    'with its kg amount in the tooltip');
+  t.assert(split.indexOf('data-hnp-gather-band="water"') !== -1
+    && split.indexOf('--hnp-gather-start:67.4%') !== -1,
+    'and the water bar paints the water leg, in its own place');
 
   // …AND THE CARRY ROW SAYS IT TOO (user instruction 2026-12-07: "here too we
   // need to indicate when the user adds more water than the carrying limit"):
@@ -2211,6 +2224,24 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
     'and the amount stated in the bar name, so colour is not the only signal');
   t.assert(none.indexOf('hnp-cov-gather') === -1,
     'a trip that fits paints no gather band');
+
+  // TWO OVERFLOWING LEGS, TWO BANDS — a multi-stop plan reads stop by stop
+  // rather than as one long stretch.
+  const twoLegs = mk({
+    numLegs: 2, totalResupplyPoints: 2, stops: [{ fraction: 0.5 }],
+    waterCarryCapacityL: 3, waterToCarryL: 9,
+    legs: [{ leg: 1, waterNeededL: 6 }, { leg: 2, waterNeededL: 6 }],
+    legsNeedingResupply: [
+      { leg: 1, waterNeededL: 6, waterShortfallL: 3 },
+      { leg: 2, waterNeededL: 6, waterShortfallL: 3 },
+    ],
+  });
+  t.assert((twoLegs.match(/class="hnp-cov-gather"/g) || []).length === 2,
+    'each leg that overflows gets its own band (got '
+      + ((twoLegs.match(/--hnp-gather-start:[\d.]+%/g) || []).join(', ') || 'none') + ')');
+  t.assert(twoLegs.indexOf('--hnp-gather-start:25%') !== -1
+    && twoLegs.indexOf('--hnp-gather-start:75%') !== -1,
+    'one ending at the tagged stop and one at the trip\u2019s own end');
 });
 
 tester.group('the menu is planned against the people, not the dog', (t) => {
