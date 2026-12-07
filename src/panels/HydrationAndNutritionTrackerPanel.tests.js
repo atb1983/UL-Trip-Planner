@@ -1661,8 +1661,8 @@ tester.group('the journey holds the plan, the picks and the library; Shopping is
   // ORDER, pinned: the broadest scope first, then the constraint, then the two
   // fields that arrange what is left (user request: "I'm not sure if the order
   // is right … we have like 4 components with different pills").
-  t.assert(planPanel.indexOf('hnp-plan-mode-wrap') < planPanel.indexOf('hnp-seg--fuel')
-    && planPanel.indexOf('hnp-seg--fuel') < planPanel.indexOf('hnp-plan-search-wrap')
+  t.assert(planPanel.indexOf('hnp-plan-mode-wrap') < planPanel.indexOf('hnp-plan-fuel-wrap')
+    && planPanel.indexOf('hnp-plan-fuel-wrap') < planPanel.indexOf('hnp-plan-search-wrap')
     && planPanel.indexOf('hnp-plan-search-wrap') < planPanel.indexOf('hnp-plan-sort-wrap'),
     'the toolbar reads scope → constraint → search → sort');
 
@@ -4303,7 +4303,7 @@ tester.group('the Shop and Log grouping and the shared layout are persisted', (t
   const slot4 = mkSlot();
   tools.api.mount(slot4);
   const toolsHtml = tools.api.getContent();
-  t.assert(/data-hnp-fuel="cold" aria-pressed="true"/.test(toolsHtml),
+  t.assert(/<option value="cold" selected>/.test(toolsHtml),
     'the cooking mode reopens where it was left');
   t.assert(/<option value="myMealsOnly" selected>/.test(toolsHtml),
     'so does the source mode');
@@ -4312,8 +4312,8 @@ tester.group('the Shop and Log grouping and the shared layout are persisted', (t
   t.assert(/<option value="name" selected>/.test(toolsHtml),
     'and the sort order');
   // A press writes the choice back, so the next visit opens the same way.
-  slot4.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fuel]'
-    ? { getAttribute: (k) => (k === 'data-hnp-fuel' ? 'hot' : null) } : null) } });
+  slot4.handlers.change({ target: { closest: (sel) => (sel === '[data-hnp-plan-fuel]'
+    ? { value: 'hot' } : null) } });
   t.assert(tools.win.localStorage.getItem('td_hnp_plan_fuel') === 'hot',
     'a press on the cooking mode is written to its key (got '
       + JSON.stringify(tools.win.localStorage.getItem('td_hnp_plan_fuel')) + ')');
@@ -6693,32 +6693,35 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
   tester.group('the plan scopes to cold-soak or hot, and every row states which', (t) => {
     const hotMeal = { id: 'hot1', name: 'Miso noodles', kind: 'hot', kcal: 600, grams: 150, icon: '🍜' };
     const coldMeal = { id: 'cold1', name: 'Overnight oats', kind: 'cold', kcal: 500, grams: 200, icon: '🥣' };
+    const noCookMeal = { id: 'nocook1', name: 'Trail mix', kind: 'nocook', kcal: 400, grams: 120, icon: '🥜' };
     const plan = () => ({
       days: 1, kcalPerDay: 2000,
       chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
       slots: [{ key: 'dinner', kcalTarget: 700, ideas: [
         { meal: hotMeal, fit: 'spot', servings: 1, kcalTotal: 600, needsFuel: false },
         { meal: coldMeal, fit: 'close', servings: 1, kcalTotal: 500, needsFuel: false },
+        { meal: noCookMeal, fit: 'close', servings: 1, kcalTotal: 400, needsFuel: false },
       ] }],
     });
     const planBody = { innerHTML: '' };
     const slot = mkSlot();
     // The list repaint targets [data-hnp-plan-body]; the toolbar is not rebuilt
-    // (that is what keeps the search caret and these buttons' focus).
+    // (that is what keeps the search caret and these selects' focus).
     slot.querySelector = (sel) => (sel === '[data-hnp-plan-body]' ? planBody : null);
     const { api } = loadPanel({
       storage: withTrip(),
       bridges: {
-        MealLibrary: mkMealLibrary({ listLibrary() { return [hotMeal, coldMeal]; }, getSelection() { return {}; } }),
+        MealLibrary: mkMealLibrary({ listLibrary() { return [hotMeal, coldMeal, noCookMeal]; }, getSelection() { return {}; } }),
         MealPlanner: mkMealPlanner(plan), HydrationScenarioCalculator: scenarioBridge(),
       },
     });
     api.mount(slot);
     const html = slot._html;
-    t.assert(/data-hnp-fuel="any"[^>]*aria-pressed="true"/.test(html),
+    t.assert(/<option value="any" selected>/.test(html),
       'the toolbar states the mode, and Any is the default');
-    t.assert(html.indexOf('data-hnp-fuel="cold"') !== -1 && html.indexOf('data-hnp-fuel="hot"') !== -1,
-      'No stove and Stove are each one tap');
+    t.assert(html.indexOf('<option value="cold"') !== -1 && html.indexOf('<option value="hot"') !== -1
+      && html.indexOf('<option value="nocook"') !== -1,
+      'No stove, Stove and No-cook meals are each one choice');
     t.assert(html.indexOf('hnp-idea-cook is-hot') !== -1 && html.indexOf('hnp-idea-cook is-cold') !== -1,
       'every row states hot or cold');
     // The ROW's own word is Hot/Cold — the meal, not the trip's gear. "Cold
@@ -6726,17 +6729,24 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(html.indexOf('</span> Cold soak</span>') !== -1 && html.indexOf('</span> Hot</span>') !== -1,
       'in words, not colour alone');
 
-    const pick = (value) => slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fuel]'
-      ? { getAttribute: (k) => (k === 'data-hnp-fuel' ? value : null) } : null) } });
+    const pick = (value) => slot.handlers.change({ target: { closest: (sel) => (sel === '[data-hnp-plan-fuel]'
+      ? { value } : null) } });
     pick('cold');
     t.assert(planBody.innerHTML.indexOf('Miso noodles') === -1 && planBody.innerHTML.indexOf('Overnight oats') !== -1,
       'No stove drops the meal that needs a stove');
     pick('hot');
     t.assert(planBody.innerHTML.indexOf('Miso noodles') !== -1 && planBody.innerHTML.indexOf('Overnight oats') === -1,
-      'Hot keeps only the cooked meal');
+      'Stove keeps only the cooked meal');
+    pick('nocook');
+    t.assert(planBody.innerHTML.indexOf('Trail mix') !== -1
+      && planBody.innerHTML.indexOf('Miso noodles') === -1
+      && planBody.innerHTML.indexOf('Overnight oats') === -1,
+      'No-cook meals keeps only the shelf that needs neither heat nor soaking');
     pick('any');
-    t.assert(planBody.innerHTML.indexOf('Miso noodles') !== -1 && planBody.innerHTML.indexOf('Overnight oats') !== -1,
-      'Any brings both back');
+    t.assert(planBody.innerHTML.indexOf('Miso noodles') !== -1
+      && planBody.innerHTML.indexOf('Overnight oats') !== -1
+      && planBody.innerHTML.indexOf('Trail mix') !== -1,
+      'Any brings all three back');
   });
 
   tester.group('a cooking mode that empties a slot names itself in the empty state', (t) => {
@@ -6759,8 +6769,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       },
     });
     api.mount(slot);
-    slot.clickHandler({ target: { closest: (sel) => (sel === '[data-hnp-fuel]'
-      ? { getAttribute: () => 'cold' } : null) } });
+    slot.handlers.change({ target: { closest: (sel) => (sel === '[data-hnp-plan-fuel]'
+      ? { value: 'cold' } : null) } });
     t.assert(planBody.innerHTML.indexOf('No cold-soak meals for this meal time') !== -1,
       'the empty slot says which mode emptied it');
     t.assert(planBody.innerHTML.indexOf('switch to Hot or Any') !== -1,
@@ -6914,8 +6924,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const slot = mkSlot();
     api.mount(slot);
     // Cold soak: the hot breakfast is no longer the best option, the cold one is.
-    slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-fuel]'
-      ? { getAttribute: () => 'cold' } : null) } });
+    slot.handlers.change({ target: { closest: (s) => (s === '[data-hnp-plan-fuel]'
+      ? { value: 'cold' } : null) } });
     slot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) } });
     t.assert(writes.length === 2 && writes[0][0] === 'cold1',
       'a cold-soak plan is filled with the cold meal (got ' + JSON.stringify(writes) + ')');
@@ -7000,8 +7010,8 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const clickFill = (slot) => slot.clickHandler({
       target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) },
     });
-    const clickFuel = (slot, fuel) => slot.clickHandler({
-      target: { closest: (s) => (s === '[data-hnp-fuel]' ? { getAttribute: () => fuel } : null) },
+    const clickFuel = (slot, fuel) => slot.handlers.change({
+      target: { closest: (s) => (s === '[data-hnp-plan-fuel]' ? { value: fuel } : null) },
     });
 
     // 1. A hot breakfast on a cold-soak trip is REPLACED, not doubled: the pick
