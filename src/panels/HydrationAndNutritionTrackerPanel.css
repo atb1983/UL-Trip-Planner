@@ -453,9 +453,11 @@
    track/knob states the value without colour; the hint is a title on the whole
    control. 28px so the row keeps its rhythm, 44px on a finger. */
 .hnp-plan-toggles{display:flex;flex-wrap:wrap;gap:6px}
+.hnp-plan-toggles-group{display:flex;flex-wrap:wrap;gap:6px;padding:4px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:rgba(255,255,255,.03)}
 /* The plan switches live in the hero ⋯ menu (user request), where they read as
    menu rows: full width, label left, no pill chrome fighting the menu items. */
 .hnp-more-list .hnp-plan-toggles{flex-direction:column;flex-wrap:nowrap;gap:2px;padding:2px 0}
+.hnp-more-list .hnp-plan-toggles-group{flex-direction:column;flex-wrap:nowrap;gap:2px;padding:4px;border-radius:10px}
 .hnp-more-list .hnp-toggle{width:100%;justify-content:flex-start;min-height:34px;padding:6px 8px;border:0;border-radius:8px;background:transparent;color:var(--text-secondary,#94a3b8);font:600 11px/1.3 Inter,system-ui,sans-serif;text-align:left}
 .hnp-more-list .hnp-toggle:hover{background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 10%,rgba(148,163,184,.14));border-color:transparent;color:var(--text-primary,#f8fafc)}
 .hnp-more-list .hnp-toggle.is-on{background:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 16%,transparent);border-color:transparent;color:color-mix(in srgb,var(--panel-hero-tint,#38bdf8) 30%,#f8fafc)}

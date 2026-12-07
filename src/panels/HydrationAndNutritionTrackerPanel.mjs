@@ -5315,9 +5315,15 @@
     };
     return '<div class="hnp-plan-toggles" role="group" aria-label="' +
         _esc(_t('panel.hydrationNutrition.planOptions', 'Plan options')) + '">' +
-      toggle('data-hnp-plan-sweet="1"', _sweet,
-        _t('panel.hydrationNutrition.planSweet', 'Always include something sweet'),
-        _t('panel.hydrationNutrition.planSweetHint', 'Keeps one sweet option at the top of each meal time.'), 'sweet', _hnpUiIcon('fruit')) +
+      '<div class="hnp-plan-toggles-group" role="group" aria-label="' +
+        _esc(_t('panel.hydrationNutrition.planAutoFillGroup', 'Autofill options')) + '">' +
+        toggle('data-hnp-plan-autofill="1"', _autoFillOnCreate,
+          _t('panel.hydrationNutrition.planAutoFill', 'Apply autofill when creating the trip'),
+          _t('panel.hydrationNutrition.planAutoFillHint', 'Automatically apply autofill to the meal plan when a new trip is created.'), 'autofill', _hnpUiIcon('bolt')) +
+        toggle('data-hnp-plan-sweet="1"', _sweet,
+          _t('panel.hydrationNutrition.planSweet', 'Always include something sweet'),
+          _t('panel.hydrationNutrition.planSweetHint', 'Keeps one sweet option at the top of each meal time.'), 'sweet', _hnpUiIcon('fruit')) +
+      '</div>' +
       toggle('data-hnp-plan-fit-only="1"', _fitOnly,
         _t('panel.hydrationNutrition.planFitOnly', 'Show only food that fits the trip'),
         _t('panel.hydrationNutrition.planFitOnlyHint', 'Hides meals marked off target for this meal time.'), 'fit', _hnpUiIcon('leaf')) +
@@ -5327,9 +5333,6 @@
       toggle('data-hnp-plan-resupply="1"', _resupplyPlan,
         _t('panel.hydrationNutrition.planResupply', 'Plan resupply stops'),
         _t('panel.hydrationNutrition.planResupplyHint', 'Adds the gather-between-stops plan under your picks when a leg carries more than you can.'), 'resupply', _hnpUiIcon('pin')) +
-      toggle('data-hnp-plan-autofill="1"', _autoFillOnCreate,
-        _t('panel.hydrationNutrition.planAutoFill', 'Apply autofill when creating the trip'),
-        _t('panel.hydrationNutrition.planAutoFillHint', 'Automatically apply autofill to the meal plan when a new trip is created.'), 'autofill', _hnpUiIcon('bolt')) +
     '</div>';
   }
 
