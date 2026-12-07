@@ -23770,6 +23770,63 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and the Bottoms section is filled rather than collapsing to an add chip');
   });
 
+  await tester.group('the water the picked meals need is its own plan row', (t) => {
+    // User report 2026-12-07: "add an extra line with the water that is for
+    // food". The drinking estimate is priced from the BODY; the water poured
+    // into a bag of freeze-dried dinner is a supply figure the caller states
+    // (`tripPlanResult` → `opts.cookWaterL`), and only the planner passed it —
+    // so every other surface derived a plan without it and the pack listed the
+    // meals' dry weight with none of the water they drink.
+    const mealBriefSrc = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'services', 'MealPlanBrief.mjs'), 'utf8');
+    const renderWith = (waterMl) => {
+      const sb = buildSandbox({
+        gear: [],
+        storage: {
+          'td_gear_pack_strategy': 'recommended',
+          'td_shell_designer_draft': JSON.stringify({ origin: 'Sierra', activity: 'hiking', tempLow: 3, tempHigh: 8 }),
+        },
+      });
+      vm.runInContext(stripEsm(mealBriefSrc), sb.sandbox);
+      vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+      // The meal store + the planner's own water reading, as the shell
+      // publishes them: two servings of one hot meal, per-serving ml.
+      sb.sandbox.window.MealLibrary = {
+        DASHBOARD_TRIP_KEY: 'sim:current',
+        surfaceTripKey() { return 'trip:1'; },
+        mealTripKey() { return 'trip:1'; },
+        getSelection(key) { return key === 'trip:1' ? { oatmeal: 2 } : {}; },
+        listLibrary() {
+          return [{ id: 'oatmeal', kind: 'hot', grams: 100, icon: '\uD83E\uDD63', en: { name: 'Oatmeal' }, es: { name: 'Avena' } }];
+        },
+      };
+      sb.sandbox.window.MealPlanner = {
+        mealText(entry, locale, field) {
+          return (entry[locale] && entry[locale][field]) || (entry.en && entry.en[field]) || '';
+        },
+        mealWaterMl() { return waterMl; },
+        cookWaterForSelection(lib, chosen) {
+          let ml = 0;
+          for (let i = 0; i < lib.length; i++) ml += waterMl * Math.max(0, Number(chosen[lib[i].id]) || 0);
+          return ml / 1000;
+        },
+      };
+      const slot = buildMockSlot();
+      sb.sandbox.window.mountGearPackWidget(slot);
+      return String(slot._innerHTML || '');
+    };
+    const withWater = renderWith(250);
+    t.assert(withWater.indexOf('data-gp-item="Cook &amp; soak water 0.5L"') !== -1,
+      'the food\u2019s water is listed as its own row at the picks\u2019 own figure');
+    t.assert(withWater.indexOf('data-sync-id="hyd:cookWater"') !== -1,
+      'and it is a PLAN row (one sync id, not a hand-made item)');
+    t.assert(withWater.indexOf('data-gp-item="Water Carry') !== -1,
+      'beside the drinking carry, which stays its own figure rather than absorbing it');
+    const dry = renderWith(0);
+    t.assert(dry.indexOf('Cook &amp; soak water') === -1,
+      'a pick that needs no water adds no water row (0 L is not a line item)');
+  });
+
   // ONE PLAN, ONE LIST (user report 2026-12-01: the plan band drew the card's
   // water and tabs and NOT its meal — "is not matching . we need 1 source of
   // truth"; and again 2026-12-03: "it is not synch correctly with the hydration

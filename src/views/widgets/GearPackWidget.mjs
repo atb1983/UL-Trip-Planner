@@ -153,7 +153,7 @@ function gearPackMissingMandatory() {
 // the derived Water/Food/Electrolytes rows use the SAME calculateScenario the
 // Hydration & Nutrition planner runs, so checklist and card never drift.
 import { readTripDraftScenario, calculateScenario, deriveHydrationRows, frozenTripResult, tripPlanResult, tripRunning, readPlanAdjust, applyPlanAdjust } from '/js/services/HydrationScenario.mjs';
-import { mealPlanRows } from '/js/services/MealPlanBrief.mjs';
+import { mealPlanRows, mealCookWaterL } from '/js/services/MealPlanBrief.mjs';
 import { readGateSection } from '/js/trip-gate.mjs';
 import { FocusTrap } from '/js/focus-trap.mjs';
 import { cardToggleButtonHtml, wireCardToggle } from '/js/card-toggle.mjs';
@@ -362,6 +362,46 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
    * current one, else a live calculation from the trip draft. One read per
    * render (the scenario is parsed once).
    */
+  /**
+   * The water the PICKED MEALS need, in litres — the food's share of the bag.
+   *
+   * The plan prices the drinking estimate from the body, so the water poured
+   * into a bag of freeze-dried dinner is a supply figure the caller states
+   * (`HydrationScenario.tripPlanResult` → `opts.cookWaterL`). Only the planner
+   * passed it, so every other surface derived a plan without it and the pack
+   * listed no cook-water row at all — the meals added their dry weight and the
+   * water they need went unstated (user report 2026-12-07: "add an extra line
+   * with the water that is for food"). `mealCookWaterL` is the same sum over
+   * the same picks the meal rows are drawn from (one owner: the planner prices
+   * a meal, the store says which meals), so the extra line and the meals above
+   * it can never describe different bags.
+   */
+  function _gpCookWaterL(draft) {
+    try {
+      var fn = (typeof mealCookWaterL === 'function') ? mealCookWaterL
+        : ((typeof window !== 'undefined' && window.MealPlanBrief && window.MealPlanBrief.mealCookWaterL) || null);
+      if (!fn) return 0;
+      var litres = Number(fn(draft));
+      return (isFinite(litres) && litres > 0) ? litres : 0;
+    } catch (_) { return 0; }
+  }
+
+  /** The scenario with the meals' water priced in, when it is not there yet.
+   *  `calculate` takes it as an INPUT (the body prices the drinking estimate;
+   *  the bag carries both), and a scenario an older caller built has no such
+   *  field — so it is added on a COPY, never by mutating the shared read. */
+  function _gpWithCookWater(scen, cookWaterL) {
+    if (!(Number(cookWaterL) > 0) || !scen || typeof scen !== 'object') return scen;
+    var already = Number(scen.cookWaterL);
+    if (isFinite(already) && already > 0) return scen;
+    var out = {};
+    for (var k in scen) {
+      if (Object.prototype.hasOwnProperty.call(scen, k)) out[k] = scen[k];
+    }
+    out.cookWaterL = Number(cookWaterL);
+    return out;
+  }
+
   function _gpHydResult() {
     var scen = readTripDraftScenario();
     var sig = _gpHydScenarioSig(scen);
@@ -401,10 +441,14 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     // order, against the same draft — and applies the reader's stepped amounts
     // on top of whichever answer wins (the card's `_readPlanAdjust`).
     var draft = _gpPlanDraft();
+    var cookWaterL = _gpCookWaterL(draft);
     try {
       var frozen = frozenTripResult();
       if (frozen) {
-        var frozenPlan = tripPlanResult(draft);
+        // A frozen plan already carries the cook water it was priced with, so
+        // the option is a no-op there; a plan frozen by a build that had no
+        // such figure is the case it rescues.
+        var frozenPlan = tripPlanResult(draft, null, { cookWaterL: cookWaterL });
         return frozenPlan || applyPlanAdjust(frozen, readPlanAdjust(draft));
       }
       // …AND IN A TRIP THE ANSWER STOPS HERE. Questions 1 and 2 above are a
@@ -425,10 +469,10 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // that offers the controls (`HydrationTrackerFullWidget`), and a gear list
       // follows the TRIP's plan (`tripPlanResult`), which on a dashboard is the
       // engine on this draft — the same answer the card states there.
-      var plan = tripPlanResult(draft);
+      var plan = tripPlanResult(draft, null, { cookWaterL: cookWaterL });
       if (plan && typeof plan === 'object') return plan;
     } catch (_) { /* no plan seam → the engine on the scenario below */ }
-    return applyPlanAdjust(calculateScenario(scen), readPlanAdjust(draft));
+    return applyPlanAdjust(calculateScenario(_gpWithCookWater(scen, cookWaterL)), readPlanAdjust(draft));
   }
 
   /**
@@ -555,7 +599,9 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
       // The stepped amounts ride on this path too (`applyPlanAdjust`, the same
       // pair `_gpHydResult` applies): a fallback that answered the engine's bare
       // requirement would state a Water Carry the card beside it does not.
-      var scenPlan = applyPlanAdjust(calculateScenario(readTripDraftScenario()), readPlanAdjust());
+      var scenPlan = applyPlanAdjust(
+        calculateScenario(_gpWithCookWater(readTripDraftScenario(), _gpCookWaterL(_gpPlanDraft()))),
+        readPlanAdjust());
       var scenRows = deriveHydrationRows(scenPlan, _tGp) || [];
       if (scenRows.length) return _gpMergePlannerRows(scenRows);
     } catch (_) { /* no engine → no rows, exactly as before */ }

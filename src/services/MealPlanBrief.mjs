@@ -294,10 +294,19 @@ export function mealPlanRows(draft, opts) {
     } catch (_) { name = ''; }
     if (!name) name = (entry[locale] && entry[locale].name) || (entry.en && entry.en.name) || '';
     if (!name) continue;
+    // THE WATER THIS SERVING ASKS FOR, in ml through the planner's own reading
+    // (`mealWaterMl`: the meal's override, else its kind). It rides the row so
+    // the row and the water figure can only ever describe the same picks —
+    // `mealCookWaterL` below sums exactly these.
+    var perWaterMl = 0;
+    try {
+      perWaterMl = (P && typeof P.mealWaterMl === 'function') ? (Number(P.mealWaterMl(entry)) || 0) : 0;
+    } catch (_) { perWaterMl = 0; }
     var row = {
       name: name,
       item: name,
       weight: Math.round((Number(entry.grams) || 0) * count),
+      _waterMl: perWaterMl * count,
       category: 'Cook & Hydration',
       subcategory: 'Cook & Hydration>Food',
       sub: 'Food',
@@ -316,5 +325,35 @@ export function mealPlanRows(draft, opts) {
     rows.push(row);
   }
   return rows;
+}
+
+/**
+ * The water the picked meals need to be cooked or rehydrated, in litres.
+ *
+ * The hydrate/cook share of the trip's water is a SUPPLY figure, not a body
+ * one: `HydrationScenario.calculate` prices the drinking estimate from the
+ * body and takes this figure as an input (`cookWaterL`) for what the bag
+ * carries, and the Gear Pack lists it as its own row — otherwise the meals add
+ * dry weight to the pack and the water they drink disappears into the drinking
+ * estimate (or is missing from the pack entirely, user report 2026-12-07: "add
+ * an extra line with the water that is for food").
+ *
+ * It is the SAME sum as `MealPlanner.cookWaterForSelection` — the planner's own
+ * reading of an override, else the meal kind — taken over the rows this module
+ * already resolved, so the water line and the meal lines can never describe
+ * different picks (§4.3 one owner per domain: the picks are the store's, the
+ * millilitres are the planner's).
+ *
+ * @param {Object} draft — the trip draft
+ * @returns {number} litres (0 without the seams or without picks)
+ */
+export function mealCookWaterL(draft, opts) {
+  var rows = mealPlanRows(draft, opts);
+  var ml = 0;
+  for (var i = 0; i < rows.length; i++) {
+    var w = Number(rows[i] && rows[i]._waterMl);
+    if (isFinite(w) && w > 0) ml += w;
+  }
+  return Math.max(0, Math.round(ml) / 1000);
 }
 
