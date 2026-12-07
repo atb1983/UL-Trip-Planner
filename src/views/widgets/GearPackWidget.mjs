@@ -9523,10 +9523,10 @@ function mountGearPackWidget(slotEl, props) {
       + (hasWeather
         ? ''
         : '<p class="gp-af-note">' + _esc(_tGp('widget.gearpack.strategy.needsForecast', 'Needs a forecast')) + '</p>')
-      + '<button type="button" class="gp-af-cancel" data-gp-af-cancel="1">'
-      + _gpModalIcon('svgX', 'gp-af-cancel-ico')
-      + _esc(_tGp('widget.gearpack.autofill.cancel', 'Cancel'))
-      + '</button>'
+      // NO CANCEL ROW (user request 2026-12-07): the sheet decides nothing until
+      // one of the two lists is pressed, and a press on the CTA that opened it —
+      // or Escape — closes it again, so the row was a second way out of a
+      // question that had not been answered.
       + '</div>';
     var stratAria = _tGpFormat('widget.gearpack.strategy.chipAria', 'Pack strategy: {mode}', { mode: pcModeLbl });
     body += '<div class="gp-pc-row1 gp-pc-row1--combined">' +
@@ -10128,12 +10128,6 @@ function mountGearPackWidget(slotEl, props) {
           _closeAfPop(slotEl, false);
           _gpApplyStrategyConfirmed(slotEl, props, afSheetMode);
         }
-        return;
-      }
-      var afSheetCancel = e.target.closest('[data-gp-af-cancel]');
-      if (afSheetCancel) {
-        if (e.stopPropagation) e.stopPropagation();
-        _closeAfPop(slotEl, true);
         return;
       }
       var afBar = e.target.closest('[data-gp-autofill]');
@@ -13369,10 +13363,6 @@ function mountGearPackWidget(slotEl, props) {
       // Carried and consumables on their OWN lines (user request 2026-12-01:
       // "add a breakline between carried and consumibles").
       '.gp-af-opt-w .gp-af-net, .gp-af-opt-w .gp-af-wt-rest { display:block; } ' +
-      '.gp-af-cancel { display:flex; align-items:center; justify-content:center; gap:6px; width:100%; min-height:44px; padding:8px 11px; border-radius:9px; border:1px solid rgba(255,255,255,0.16); background:transparent; color:#a3b2c6; font:700 11px/1 Inter,system-ui,sans-serif; cursor:pointer; } ' +
-      '.gp-af-cancel-ico { display:inline-flex; align-items:center; font-size:12px; color:#94a3b8; } ' +
-      '.gp-af-cancel:hover { color:#f8fafc; border-color:rgba(255,255,255,0.3); } ' +
-      '.gp-af-cancel:hover .gp-af-cancel-ico { color:#f8fafc; } ' +
       '.gp-af-note { margin:0; color:#a3b2c6; font:600 11px/1.3 Inter,system-ui,sans-serif; } ' +
       // The DEV preview: a quiet chip under each Apply row that names how many
       // rows the list holds, and the list itself once pressed. Deliberately
