@@ -51,10 +51,15 @@ const esc = (v) => String(v == null ? '' : v)
 
 function result(over) {
   return Object.assign({
+    // The trip's own load, which is what the cap is compared with: the plan
+    // states its pack/gather line only when what is CARRIED passes the cap.
+    waterToCarryL: 6.7,
+    foodKg: 2.4,
     resupply: {
       totalResupplyPoints: 2,
       waterCarryCapacityL: 3,
       foodCarryCapacityKg: 1.5,
+      waterToCarryL: 6.7,
       // The engine's whole leg split (`legs`), so the carry bars can measure the
       // HEAVIEST leg against the cap without re-deriving the boundary rule.
       legs: [
@@ -148,6 +153,18 @@ function result(over) {
     }), t, esc), '', 'a leg with no shortfall → no block (nothing to gather)');
     assert.strictEqual(mod.resupplyPlanHtml(null, t, esc), '', 'no result → no block');
     assert.strictEqual(mod.resupplyPlanHtml({}, t, esc), '', 'no resupply → no block');
+    // A leg overflows its cap but the trip's load fits inside it: the plan has
+    // nothing to gather that the reader is not carrying (user instruction
+    // 2026-12-07: only show the line when we go over the limit).
+    const insideCap = result();
+    insideCap.waterToCarryL = 2.4;
+    insideCap.resupply.waterToCarryL = 2.4;
+    insideCap.foodKg = 1.0;
+    insideCap.resupply.legsNeedingResupply = [
+      { leg: 1, days: 2, waterShortfallL: 0.8, foodShortfallKg: 0, nextStopLabel: '' },
+    ];
+    assert.strictEqual(mod.resupplyPlanHtml(insideCap, t, esc), '',
+      'a carried figure inside the cap → no plan, even with a long leg');
   }
   {
     const html = mod.resupplyPlanHtml(result(), t, esc);
