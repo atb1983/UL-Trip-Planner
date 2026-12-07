@@ -549,6 +549,14 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   { re: /\b(sleeping bags?|quilts?|sleep(?:ing)? liners?|sleep sacks?|bivy (?:bag|cover))\b/, category: 'Sleep', sub: 'Bag' },
   { re: /\b(sleeping pads?|sleep(?:ing)? mats?|air ?mats?|mattress|pads?)\b/, category: 'Sleep', sub: 'Pad' },
   { re: /\bpillows?\b/, category: 'Sleep', sub: 'Accessories' },
+  // AN ACCESSORY THAT HOLDS A DEVICE IS NOT THE THING IT ATTACHES TO (user
+  // report 2026-12-07: "this is not a backpack, this is a 'other' category" for
+  // a "Backpack Camera Holder Clip"). The row is a 70 g clip that carries a
+  // camera on a pack strap: 'backpack' names where it goes, not what it is, and
+  // the bare 'clip' in it used to mean a tent stake. It files where the name
+  // detector already puts it, so the two import paths agree.
+  { re: /^(?=[\s\S]*\b(?:cameras?|phones?|smartphones?|mobiles?|gps|radios?|tripods?|bottles?|flasks?|keys?|packs?|backpacks?|bags?)\b)(?=[\s\S]*\b(?:holders?|clips?|clamps?|mounts?|brackets?|adapters?|attachments?)\b)/,
+    category: 'Other', sub: 'Electronics' },
   // Shelter. Stakes before tents: 'tent stakes' names the stakes, and the tent
   // rule would otherwise claim it on the strength of the first word.
   { re: /\b(stakes?|pegs?|guylines?|guy lines?|clips?)\b/, category: 'Shelter', sub: 'Stakes' },

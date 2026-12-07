@@ -1160,7 +1160,19 @@
       if (raw.indexOf(',') !== -1 || raw.indexOf(';') !== -1) return false; // tag/list, not a single category
       if (_knownMainCats.includes(raw)) return true;
       const norm = _stripCat(raw);
-      return _knownMainCats.some(c => _stripCat(c) === norm || norm.indexOf(_stripCat(c)) === 0 || _stripCat(c).indexOf(norm) === 0);
+      // A CATEGORY IS A NAME, NOT A SENTENCE (user report 2026-12-07: a row named
+      // "Backpack Camera Holder Clip" imported as Backpack>Pack because the file's
+      // category cell carried the product name). The prefix test is for a stored
+      // `Parent>Sub` token and for a truncated cell ('cook' → Cook & Hydration);
+      // it used to accept ANY value that merely BEGAN with a group name, which is
+      // how a whole product name was read as its category.
+      return _knownMainCats.some(c => {
+        const catNorm = _stripCat(c);
+        return norm === catNorm
+          || norm.indexOf(catNorm + '>') === 0
+          || norm.indexOf(catNorm + ' >') === 0
+          || catNorm.indexOf(norm) === 0;
+      });
     };
     const _canonicalizeCatValue = (val) => {
       const raw = String(val == null ? '' : val).trim();
