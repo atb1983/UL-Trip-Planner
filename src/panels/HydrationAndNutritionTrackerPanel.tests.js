@@ -1879,6 +1879,40 @@ tester.group('a multi-day hero states the day, and keeps the trip total', (t) =>
     'and keeps the trip-total label (got ' + JSON.stringify(needsCells(oneHtml)) + ')');
 });
 
+tester.group('the menu is planned against the people, not the dog', (t) => {
+  // A MEAL PLAN IS HUMAN FOOD. The panel used to hand the planner
+  // `totalCalories`, which is the human + pet aggregate, so a 2-day walk with one
+  // dog planned its menu against 6,113 kcal a day and the picks read 155% of the
+  // walker's day (user report 2026-12-07). The people's share is the target; the
+  // animals keep their own Pet Food row.
+  let seen = null;
+  const scen = Object.assign(scenarioBridge(), {
+    calculate() {
+      return {
+        humanWater: 6.7, petWater: 4.8, totalWater: 11.5,
+        totalCalories: 12225, humanCalories: 8150, petCalories: 4075,
+        electrolytes: 11, foodKg: 3.06, tripDays: 2, protein: 305,
+        pets: [{ id: 'dog', type: 'pet', weight: 25 }],
+      };
+    },
+  });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary(),
+      MealPlanner: mkMealPlanner((input) => { seen = input; return mkPlan(); }),
+      HydrationScenarioCalculator: scen,
+    },
+  });
+  api.getContent();
+  t.assert(!!seen, 'the panel derived a meal plan');
+  t.assert(seen && seen.totalCalories === 8150,
+    'the planner is given the PEOPLE\u2019S kcal, not the aggregate (got '
+      + (seen && seen.totalCalories) + ')');
+  t.assert(seen && seen.humanCalories === 8150, 'the people\u2019s share travels with it');
+  t.assert(seen && seen.tripDays === 2, 'and the trip\u2019s own day count');
+});
+
 tester.group('the library, the inspector doorway and the hero actions', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
@@ -7224,13 +7258,19 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
   });
 
   // ── The meals card's newer controls ─────────────────────────────────
-  tester.group('auto-fill feeds each day to its target, with a different meal a day', (t) => {
-    // User: "if multiple days, try to add a bit of variation so the meals aren´t
-    // always the same" — and, later and decisively, "should try to ffill food at
-    // the very least at 100% ... it is ok if we go over a bit. but it is worse
-    // to not get at that 100%". So the day is fed TO its target (not stopped
-    // politely under it), the overshoot is bounded by one serving, and day two
-    // must not repeat day one's breakfast while the library offers another.
+  tester.group('auto-fill feeds each day to its target, and one meal covers the whole trip', (t) => {
+    // "should try to ffill food at the very least at 100% ... it is ok if we go
+    // over a bit. but it is worse to not get at that 100%": the day is fed TO its
+    // target (not stopped politely under it) and the overshoot is bounded by one
+    // serving.
+    //
+    // The fill used to rotate to the next best idea each day (an earlier request
+    // for variety). That made every row a SINGLE day's meal — a 2-day trip read
+    // 4 + 0, 0 + 3 — so the list never held the trip's provisions. User
+    // instruction 2026-12-07, pointing at the row's own per-day split: "we
+    // should add all the meals for the whole trip, that is the reason of having
+    // that multiday support". Every day now takes the same meal for its meal
+    // time, and the split adds up to the trip total.
     const meals = [
       { id: 'b1', name: 'Oats', slot: 'breakfast', kcal: 400, grams: 120, icon: '🥣' },
       { id: 'b2', name: 'Muesli', slot: 'breakfast', kcal: 380, grams: 110, icon: '🥣' },
@@ -7312,8 +7352,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + JSON.stringify(dayKcal) + ' against ' + plan.kcalPerDay + ')');
     t.assert(writes.some((w) => w.day === 0 && w.id === 'b1'),
       'day one takes the best breakfast');
-    t.assert(writes.some((w) => w.day === 1 && w.id === 'b2'),
-      'day two takes the NEXT best, so the days are not identical (got ' + JSON.stringify(writes) + ')');
+    t.assert(writes.some((w) => w.day === 1 && w.id === 'b1'),
+      'day two takes the SAME breakfast: the row is the trip\u2019s food, not one day\u2019s (got '
+        + JSON.stringify(writes) + ')');
+    t.assert(Array.isArray(days.b1) && days.b1[0] === days.b1[1]
+      && days.b1.reduce((a, b) => a + b, 0) === sel.b1,
+      'and its per-day split adds up to the trip total (got ' + JSON.stringify(days.b1) + ')');
   });
 
   tester.group('auto-fill tops a day up with servings until it reaches 100%', (t) => {

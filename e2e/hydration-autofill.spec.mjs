@@ -71,8 +71,13 @@ test.describe('auto-fill', () => {
     await page.waitForTimeout(1500);
 
     const result = await page.evaluate(() => {
+      // The day's coverage lives in the SHEET STRIP now (it was moved out of
+      // the card), so reading `.hnp-progress-pct` inside the card returned null
+      // and this spec could never see the figure it was asserting.
       const card = document.querySelector('.hnp-card--chosen');
-      const pctEl = card ? card.querySelector('.hnp-progress-pct') : null;
+      const pctEl = document.querySelector('.rail-sheet-foot .hnp-coverage-pct')
+        || document.querySelector('[data-hnp] .hnp-coverage-pct')
+        || (card ? card.querySelector('.hnp-progress-pct') : null);
       const pctText = pctEl ? pctEl.textContent.replace(/[^0-9]/g, '') : '';
       const picks = Array.from(document.querySelectorAll('.hnp-card--chosen [data-hnp-select]'))
         .map((b) => b.getAttribute('data-hnp-select'));
