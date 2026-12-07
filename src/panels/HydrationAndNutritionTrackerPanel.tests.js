@@ -7536,13 +7536,12 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'Plan stops opens the route card (got ' + JSON.stringify(opened) + ')');
   });
 
-  // User request: "hide [Resupply plan] … if dashboard mode". The card is an
-  // instruction to a hiker who already has a route and stops to tag — the
-  // dashboard is where scenarios are explored, not a view of the trip under way,
-  // which is the same reading that gives it the simulator's own meal bucket and
-  // that already stands its gear-pack section down (_packSection). So the card
-  // renders on any surface that plans a real trip and on NONE that simulates.
-  tester.group('the dashboard paints no resupply plan', (t) => {
+  // User request 2026-12-07: "show the resupply card in the dashboard mode too".
+  // The card used to stand down in the dashboard because its closing sentence
+  // pointed at a trip route; the shared block already swaps that sentence for a
+  // surface with no trip, so the simulator keeps the shortfall and loses only
+  // the route CTA.
+  tester.group('the dashboard states its simulator resupply plan', (t) => {
     const shortfall = {
       totalResupplyPoints: 1,
       waterCarryCapacityL: 3,
@@ -7577,14 +7576,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     };
 
     // The dashboard, WITH a created trip in storage — the strongest case: the
-    // trip exists, its scenario has a shortfall, and the card is still absent.
+    // trip exists, and the simulator still states the scenario's own shortfall.
     const dashHtml = htmlFor('dashboard', withTrip());
-    t.assert(dashHtml.indexOf('hnp-card--resupply') === -1,
-      'the dashboard paints no resupply card');
-    t.assert(dashHtml.indexOf('htfp-resupply') === -1,
-      'and no resupply markup reaches the surface at all');
-    t.assert(dashHtml.indexOf('between resupply stops') === -1,
-      'and its "gather X between stops" sentence is gone with it');
+    t.assert(dashHtml.indexOf('hnp-card--resupply') !== -1,
+      'the dashboard paints the resupply card');
+    t.assert(dashHtml.indexOf('STUB RESUPPLY') !== -1,
+      'with the shared renderer\u2019s block inside it');
+    t.assert(dashHtml.indexOf('data-hnp-resupply-route') === -1,
+      'and no route CTA — the simulator has no trip route to tag');
 
     // The same trip in the Active Trip keeps it: this is a surface rule, not a
     // removal of the feature.
