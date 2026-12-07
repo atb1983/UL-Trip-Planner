@@ -405,6 +405,45 @@ export function clearConsumerOverlays(map) {
   return removed;
 }
 
+// ─── Waymarked Trails hiking overlay (no API key) ─────────────────────
+// Transparent raster overlay (OSM-based) toggled above the base map. Free,
+// no key; attribution required and added by Leaflet when the layer is on.
+var HIKING_TRAILS_URL = 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png';
+var HIKING_TRAILS_ATTR = 'Trails: &copy; <a href="https://hiking.waymarkedtrails.org/">Waymarked Trails</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>), data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+var _hikingTrailsLayer = null;
+var _hikingTrailsMap = null;
+var _hikingTrailsEnabled = false;
+
+export function toggleHikingTrailsLayer(force) {
+  var map = window.mapLeaflet.mapInstance;
+  if (!map) return false;
+  var wantOn = force === undefined ? !_hikingTrailsEnabled : !!force;
+  // Map was re-created since the layer was added → drop the stale reference.
+  if (_hikingTrailsLayer && _hikingTrailsMap !== map) { _hikingTrailsLayer = null; _hikingTrailsMap = null; }
+  if (!wantOn) {
+    if (_hikingTrailsLayer && map.hasLayer && map.hasLayer(_hikingTrailsLayer)) map.removeLayer(_hikingTrailsLayer);
+    _hikingTrailsEnabled = false;
+    return false;
+  }
+  if (_hikingTrailsLayer && map.hasLayer && map.hasLayer(_hikingTrailsLayer)) {
+    _hikingTrailsEnabled = true;
+    return true;
+  }
+  if (!window.L || !window.L.tileLayer) return false;
+  _hikingTrailsLayer = window.L.tileLayer(HIKING_TRAILS_URL, {
+    maxZoom: 18,
+    maxNativeZoom: 18,
+    opacity: 0.85,
+    attribution: HIKING_TRAILS_ATTR
+  });
+  _hikingTrailsMap = map;
+  _hikingTrailsLayer.addTo(map);
+  _hikingTrailsEnabled = true;
+  return true;
+}
+
+export function hikingTrailsLayerState() { return _hikingTrailsEnabled; }
+
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
 provide({
   toggleOmRainLayer: toggleOmRainLayer,
@@ -414,6 +453,8 @@ provide({
   omRainLayerState: omRainLayerState,
   toggleRainViewerLayer: toggleRainViewerLayer,
   rainViewerLayerState: rainViewerLayerState,
+  toggleHikingTrailsLayer: toggleHikingTrailsLayer,
+  hikingTrailsLayerState: hikingTrailsLayerState,
   renderGpsTrail: renderGpsTrail,
   clearGpsTrail: clearGpsTrail,
   renderSightLines: renderSightLines,
