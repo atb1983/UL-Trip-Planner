@@ -21084,6 +21084,27 @@ tester.group('Group 40b4 — multi-day hazards group under per-day headers', fun
   const windIdx = opts.items.indexOf(firstWind[0]);
   const rainIdx = opts.items.indexOf(firstRain[0]);
   tester.assert(windIdx < rainIdx, 'day 1 hazard lists before day 2 hazard');
+
+  // Regression (2026-12-07): day groups must be chronological even when a
+  // higher-severity hazard lands on a LATER day. Severity-sorted items would
+  // otherwise make the later (HIGH) day be encountered first.
+  const outOfOrder = openDialog(makeDefaultSandboxWindow(), [
+    day(10, { wind: 8, rain: 0, uvi: 9 }),   // MED (High UV), earlier day
+    day(11, { wind: 45, rain: 0, uvi: 2 }),  // HIGH (strong wind), later day
+  ]);
+  tester.assert(!!outOfOrder && Array.isArray(outOfOrder.items),
+    'chronological-order regression case produced a dialog');
+  const dayHeaders = (outOfOrder.items || []).filter(function (it) { return it.dayHeader; });
+  tester.assert(dayHeaders.length >= 2,
+    'chronological-order regression case spans two day groups (got ' + dayHeaders.length + ')');
+  const keys = dayHeaders.map(function (it) { return it.dayKey; });
+  const sorted = keys.slice().sort();
+  tester.assert(JSON.stringify(keys) === JSON.stringify(sorted),
+    'day headers render in chronological order (got ' + keys.join(', ') + ')');
+  const idx10 = outOfOrder.items.findIndex(function (it) { return it.dayKey === '2026-09-10'; });
+  const idx11 = outOfOrder.items.findIndex(function (it) { return it.dayKey === '2026-09-11'; });
+  tester.assert(idx10 !== -1 && idx11 !== -1 && idx10 < idx11,
+    'earlier day (Sep 10, MED) lists before later day (Sep 11, HIGH)');
 });
 
 // ─── Group 40b5: dialog tone + copy follow the WORST listed tier ─────
