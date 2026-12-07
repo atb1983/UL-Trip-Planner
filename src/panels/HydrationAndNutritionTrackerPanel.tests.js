@@ -681,9 +681,28 @@ tester.group('no trip: the header explains it, the targets follow the scenario',
   t.assert(html.indexOf('meal planner has not loaded') === -1,
     'the engine line is NOT printed (the engine is loaded — it was the reported lie)');
   t.assert(html.indexOf('planFailed') === -1);
-  // Hero stat pills were removed (user request).
-  t.assert(html.indexOf('class="hnp-hero-stats"') === -1 && html.indexOf('class="hnp-hero-stat-val"') === -1,
-    'the hero stat pills are not rendered');
+  // The hero is the SIMULATOR's answer, not dashes: the banner used to sit
+  // blank while the simulator below computed the same totals from the same
+  // engine. Four dashes here were the reported bug.
+  const planStart = html.indexOf('data-hnp-hero-tab="plan"');
+  const planEnd = html.indexOf('data-hnp-hero-tab="shop"');
+  const planHtml = planStart !== -1 && planEnd !== -1 && planEnd > planStart
+    ? html.slice(planStart, planEnd)
+    : html;
+  const cells = needsCells(planHtml);
+  t.assert(cells.length === 4 && cells.every((c) => c !== '—'),
+    'all four targets carry the scenario’s numbers, not dashes (got ' + JSON.stringify(cells) + ')');
+  // Order: kcal, electrolytes, food, water (water sits to the right of food/electrolytes).
+  t.assert(cells[0] === '2,350' && cells[1] === '4' && cells[2] === '0.59 kg' && cells[3] === '2.1 L',
+    'and they are the simulator scenario’s four numbers (got ' + JSON.stringify(cells) + ')');
+  const heroStart = html.indexOf('hnp-hero');
+  // `hnp-body` may carry a modifier (`hnp-body--sim`), so match the class prefix
+  // rather than the exact attribute: a miss here silently widened the slice to
+  // the whole panel and failed on numbers that were never in the hero.
+  const bodyStart = html.indexOf('class="hnp-body');
+  const heroSlice = heroStart !== -1 && bodyStart > heroStart ? html.slice(heroStart, bodyStart) : html;
+  t.assert(heroSlice.indexOf('2.1 L') !== -1,
+    'the numbers are in the HERO pills, where the reader looks first');
   t.assert((html.match(/No trip plan yet/g) || []).length === 1,
     'no empty box repeats what the header already said');
   t.assert(html.indexOf('data-hnp-pill="days"') !== -1 && html.indexOf('data-hnp-pill="people"') !== -1,
@@ -774,12 +793,11 @@ tester.group('trip with no engine: the loading line, and nothing about the trip'
   t.assert(html.indexOf('could not load') === -1, 'a load still in flight is not reported as a failure');
   t.assert(html.indexOf('No trip plan yet') === -1, 'and the no-trip line is not');
   t.assert(emptyStates(html) === 1, 'exactly one empty box (got ' + emptyStates(html) + ')');
-  // Hero stat pills removed (user request).
+  // The trip's own targets are still real: only the MEAL side is unavailable.
   const pStart = html.indexOf('data-hnp-hero-tab="plan"');
   const pEnd = html.indexOf('data-hnp-hero-tab="shop"');
   const pHtml = pStart !== -1 && pEnd !== -1 && pEnd > pStart ? html.slice(pStart, pEnd) : html;
-  t.assert(pHtml.indexOf('class="hnp-hero-stat-val"') === -1,
-    'the hero stat pills are removed (got ' + JSON.stringify(needsCells(pHtml)) + ')');
+  t.assert(needsCells(pHtml)[3] === '2.1 L', 'the trip’s targets still render (got ' + JSON.stringify(needsCells(pHtml)) + ')');
   t.assert(html.indexOf('hnp-sub') === -1, 'no sub-line guessing at a basis');
   t.assert(html.indexOf('hnp-card--shop') === -1, 'and no second empty box under the first');
 });
@@ -815,9 +833,12 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
     },
   });
   const body = api.getContent();
-  // Hero stat pills were removed (user request).
-  t.assert(body.indexOf('class="hnp-hero-stats"') === -1 && body.indexOf('hnp-hero-stat-val') === -1,
-    'the hero stat pills are not rendered');
+  // All three heroes are rendered; check the plan hero's stat pills appear.
+  t.assert(body.indexOf('hnp-hero-stat-val">2.1 L') !== -1 &&
+    body.indexOf('hnp-hero-stat-val">2,350') !== -1 &&
+    body.indexOf('hnp-hero-stat-val">4') !== -1 &&
+    body.indexOf('hnp-hero-stat-val">0.59 kg') !== -1,
+    'the four targets carry this trip’s numbers');
   t.assert(body.indexOf('On this trip') !== -1, 'the picked-meals card renders');
   t.assert(body.indexOf('role="status"') === -1, 'no state box while the plan and the list are present');
   // A slot with no ideas is the plan's own line, not a panel state box.
@@ -865,8 +886,8 @@ tester.group('a planned trip: real targets, the plan, the list and the CTA', (t)
     body.indexOf('class="hnp-card hnp-card--chosen"') !== -1 &&
     body.indexOf('class="hnp-card hnp-card--shop"') !== -1,
     'each body card carries its layout modifier');
-  t.assert(body.indexOf('class="hnp-hero-stats"') === -1,
-    'the hero stat pills are removed');
+  t.assert(/class="hnp-hero-stats">[\s\S]*class="hnp-hero-stat"/.test(body),
+    'the four targets render as hero pills');
   // The label and the basis caption are GONE (user request: "remove duplicated
   // info … reduce the number of lines"): "Recommendation" was a second title
   // over four self-labelled pills, and the caption restated the sub-line.
@@ -9560,11 +9581,42 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
   // card answered one question twice. The tiles now add up the rows; the
   // scenario answers only for a figure no row states.
   tester.group('the plan hero adds up the pack rows instead of restating the scenario', (t) => {
-    // Hero stat pills were removed (user request).
-    const { api } = loadPanel({ storage: withTrip(), bridges: { HydrationScenarioCalculator: scenarioBridge() } });
-    const html = api.getContent();
-    t.assert(html.indexOf('class="hnp-hero-stats"') === -1 && html.indexOf('class="hnp-hero-stat-val"') === -1,
-      'hero stat pills removed (user request)');
+    const ROWS = [
+      { name: 'Water Carry 0.7L', item: 'Water Carry', weight: 700, _hydKey: 'water' },
+      { name: 'Electrolyte Tabs x2', item: 'Electrolyte Tabs', weight: 10, _hydKey: 'electrolytes' },
+      { name: 'Pet Water 0.1L', item: 'Pet Water', weight: 100, _hydKey: 'petWater' },
+      { name: 'Pet Food 0.04kg', item: 'Pet Food', weight: 40, _hydKey: 'petFood' }
+    ];
+    // `pets` is what makes the two animal tiles render at all — the hero gates
+    // them on a party that has one.
+    const PLAN = {
+      totalWater: 1.2, totalCalories: 1325, electrolytes: 2, foodKg: 0.33,
+      petWater: 0.2, petCalories: 225, pets: [{ id: 'milo', type: 'pet', weight: 25 }]
+    };
+    const bridge = () => ({
+      readTripDraftScenario() { return {}; },
+      calculate() { return PLAN; },
+      deriveHydrationRows() { return ROWS; }
+    });
+    const checklist = { carriedRowFor(item) {
+      if (item === 'Water Carry') return { name: 'Water Carry 0.7L', grams: 700 };
+      if (item === 'Pet Water') return { name: 'Pet Water 0.1L', grams: 100 };
+      return null;
+    } };
+    const first = loadPanel({ storage: withTrip(), bridges: { HydrationScenarioCalculator: bridge() } });
+    // The checklist is the newer figure for a row it carries, so the tile above
+    // must read it too.
+    first.win.gearPackChecklistProgress = checklist;
+    const cells = needsCells(first.api.getContent());
+    // Order: kcal, electrolytes, food, water, pet water, pet food.
+    t.assert(cells[3] === '0.8 L',
+      'Total fluids is the water + pet water rows (0.7 + 0.1), not the scenario’s 1.2 (got "' + cells[3] + '")');
+    t.assert(cells[4] === '0.1 L', 'and Pet water states the row it sits above (got "' + cells[4] + '")');
+    t.assert(cells[1] === '2', 'while Electrolyte tabs still state the plan’s two (got "' + cells[1] + '")');
+    // A figure NO row states still comes from the scenario: food is the meals'
+    // own subject, so the tile must not have gone looking for a pack row.
+    t.assert(cells[2] === '0.33 kg',
+      'while Food to pack still reads the scenario (got "' + cells[2] + '")');
   });
 
   // ── A trip freezes the TRIP's plan, never the sandbox's ──────────────────

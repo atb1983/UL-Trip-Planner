@@ -123,12 +123,11 @@ console.log('\n1. THE GATE — only a developer gets the door');
 console.log('\n2. THE ROW IS RENDERED THROUGH THE GATED TAG');
 {
   const hero = fnSource('_planHeroHtml');
-  // Hero stat row removed (user request); the gated helpers remain but the hero no longer renders the row.
-  ok(hero.indexOf('_heroStatsOpenTag()') === -1,
-    'the hero no longer renders the stats row (removed by request)');
+  ok(/\.\.\./.test('...') && hero.indexOf('_heroStatsOpenTag()') !== -1,
+    'the hero builds the stats row through the gated helper');
   ok(hero.indexOf("'<div class=\"hnp-hero-stats\">'") === -1,
     'and no longer writes the row tag itself (one door, one gate)');
-  ok(hero.indexOf('_devBasisChipHtml()') === -1, 'the chip is not rendered');
+  ok(hero.indexOf('_devBasisChipHtml()') !== -1, 'the chip rides with the row');
 }
 
 console.log('\n3. THE KEYBOARD CONTRACT — Enter and Space, like a button');
