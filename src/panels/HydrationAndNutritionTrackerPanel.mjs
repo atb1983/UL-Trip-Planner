@@ -5282,7 +5282,7 @@
   }
 
   /**
-   * The plan's two switches, inside the meals hero's ⋯ menu.
+   * The plan's five switches, inside the meals hero's ⋯ menu.
    *
    * They are SWITCHES, not chips: each one is a standing choice about what the
    * list is allowed to offer, so `role="switch"` + `aria-checked` is the
@@ -5291,15 +5291,19 @@
    * visible label is the switch's accessible name, so no icon-only control.
    *
    * They moved OUT of the filter row (user request: move the plan toggles into
-   * the ⋯ menu): four filter controls plus two standing switches in one strip
-   * read as six peers, and these two are not filters over the current list —
-   * they are choices about how the plan is built, which is what the menu is
-   * for. `_heroMenuHtml` is their one home; nothing renders this group twice.
+   * the ⋯ menu): filter controls plus standing switches in one strip read as
+   * peers, and these are not filters over the current list — they are choices
+   * about how the plan is built, which is what the menu is for. `_heroMenuHtml`
+   * is their one home; nothing renders this group twice.
+   *
+   * The autofill switch and the sweet guarantee share a labeled SUBGROUP
+   * ("Autofill options"): both answer how a new trip's plan is filled, while
+   * fit-only, spread-over-days and resupply shape the list being read now.
    */
   function _planTogglesHtml() {
-    // Each switch carries its own tone + glyph: four identical grey rows were a
-    // wall you had to read word by word, and a tinted row says which switch is
-    // which before the label is read. The tone is a CSS variable, never an
+    // Each switch carries its own tone + glyph: five identical grey rows were
+    // a wall you had to read word by word, and a tinted row says which switch
+    // is which before the label is read. The tone is a CSS variable, never an
     // inline colour, so the tint stays in the stylesheet. The glyph is a stroke
     // SVG from this panel's own palette (`_hnpUiIcon`) — an emoji here would be
     // drawn by whichever font the OS carries, and reads as a colour blob beside
@@ -5313,13 +5317,21 @@
         '<span class="hnp-toggle-label">' + _esc(label) + '</span>' +
       '</button>';
     };
+    // THE CREATE-THE-TRIP SWITCH IS NOT FOR THE LIVE SIMULATOR (user request
+    // 2026-12-07: "hide this if we are in the dashboard live simulator mode").
+    // It arms a one-time fill for a trip that is about to exist; the dashboard
+    // creates nothing, so the row would state a promise that surface cannot
+    // keep. The sweet guarantee stays — it shapes the list being read right
+    // now, not the first paint of a future trip.
+    var autoFillToggle = _dashboardSurface() ? '' :
+      toggle('data-hnp-plan-autofill="1"', _autoFillOnCreate,
+        _t('panel.hydrationNutrition.planAutoFill', 'Apply autofill when creating the trip'),
+        _t('panel.hydrationNutrition.planAutoFillHint', 'Automatically apply autofill to the meal plan when a new trip is created.'), 'autofill', _hnpUiIcon('bolt'));
     return '<div class="hnp-plan-toggles" role="group" aria-label="' +
         _esc(_t('panel.hydrationNutrition.planOptions', 'Plan options')) + '">' +
       '<div class="hnp-plan-toggles-group" role="group" aria-label="' +
         _esc(_t('panel.hydrationNutrition.planAutoFillGroup', 'Autofill options')) + '">' +
-        toggle('data-hnp-plan-autofill="1"', _autoFillOnCreate,
-          _t('panel.hydrationNutrition.planAutoFill', 'Apply autofill when creating the trip'),
-          _t('panel.hydrationNutrition.planAutoFillHint', 'Automatically apply autofill to the meal plan when a new trip is created.'), 'autofill', _hnpUiIcon('bolt')) +
+        autoFillToggle +
         toggle('data-hnp-plan-sweet="1"', _sweet,
           _t('panel.hydrationNutrition.planSweet', 'Always include something sweet'),
           _t('panel.hydrationNutrition.planSweetHint', 'Keeps one sweet option at the top of each meal time.'), 'sweet', _hnpUiIcon('fruit')) +
@@ -6707,9 +6719,15 @@
     // 2026-12-07: "resupply meals depends on the kgs … it is independent from
     // the water resupply"). A leg's shortfall is where that resource has to be
     // gathered, and it is gathered at the stop the leg ENDS at.
-    var hasLegs = Array.isArray(res.legs) && res.legs.length > 0;
-    if (hasLegs) {
-      var short = Array.isArray(res.legsNeedingResupply) ? res.legsNeedingResupply : [];
+    //
+    // The SHORTFALL LIST decides, not `legs`: every engine answer states which
+    // legs overflow (`legsNeedingResupply`, with a per-resource figure), while
+    // `legs` only helps a carry bar measure the heaviest leg. Reading `legs`
+    // first meant an answer without it marked the same boundaries on BOTH bars
+    // — meals told to gather at a stop where only water ran short (user report
+    // 2026-12-07). A bar whose resource has no shortfall carries no mark.
+    var short = Array.isArray(res.legsNeedingResupply) ? res.legsNeedingResupply : null;
+    if (short) {
       var field = kind === 'food' ? 'foodShortfallKg' : 'waterShortfallL';
       var found = [];
       for (var i = 0; i < short.length; i++) {
@@ -6731,12 +6749,13 @@
         if (!isFinite(at) || at <= 0 || at >= 1) continue;
         found.push({ fraction: at, label: (stop && stop.label) ? String(stop.label) : '' });
       }
-      // An answer with legs is AUTHORITATIVE: this resource may genuinely need
-      // nothing, and then this bar carries no mark while the other one does.
+      // An answer with a shortfall list is AUTHORITATIVE: this resource may
+      // genuinely need nothing, and then this bar carries no mark while the
+      // other one does.
       return found;
     }
-    // No per-leg record (an older answer, or a surface that only states stops):
-    // mark the trip's own boundaries on both bars.
+    // No per-leg record at all (an older answer, or a surface that only states
+    // stops): the trip's own boundaries are all the placement there is.
     var out = [];
     for (var oi = 1; oi < bounds.length - 1; oi++) {
       var lab = labels[oi];
@@ -6817,7 +6836,9 @@
       }
       pack = Math.max(pack, need - cut);
     }
-    if (!(gather > 0) || !(pack > 0)) return null;
+    // `pack` may still be 0 here when the answer states no leg split; it falls
+    // back to the cap once the cap is known, so only `gather` can end this.
+    if (!(gather > 0)) return null;
     // ONLY WHEN THE AMOUNT ITSELF IS OVER THE LIMIT (user instruction
     // 2026-12-07: "those carry limits should only shown if we add more food
     // weight than the limit, otherwise don't show it. same with the water").
@@ -6828,7 +6849,17 @@
     var carryField = kind === 'food' ? 'foodToCarryKg' : 'waterToCarryL';
     var cap = Number(res[capField]);
     var carried = Number(res[carryField]);
+    // FOOD IS MEASURED IN KILOGRAMS THE BAG CARRIES, and the engine states that
+    // as the scenario's own `foodKg` — there is no `foodToCarryKg` analogue of
+    // `waterToCarryL` in its answer. Reading that missing field as NaN hid the
+    // meals gather line on every trip while water's showed (user report
+    // 2026-12-07: "make the meals resupply indicator independent from water
+    // resupply"). The row's own figure is the one the cap applies to.
+    if (kind === 'food' && !isFinite(carried)) carried = Number(scen && scen.foodKg);
     if (!(isFinite(cap) && cap > 0 && isFinite(carried) && carried > cap)) return null;
+    // The heaviest leg states what is packed; without a leg split the cap IS
+    // the carry (a leg over it takes everything the bag allows).
+    if (!(pack > 0)) pack = cap;
     var one = function (n) { return String(Math.round(n * 10) / 10); };
     return { pack: one(pack), gather: one(gather) };
   }
@@ -8348,15 +8379,25 @@
     // `null` is UNLIMITED in the engine, and an unlimited cap cannot overflow —
     // the figures only exist when a leg did, so a missing cap states the packed
     // figure instead of inventing a limit.
+    // EVERY placeholder, EVERY time: a string `.replace` swaps only the first
+    // `{unit}`, so the boundary copy rendered a literal `{unit}` in its second
+    // sentence (user report 2026-12-07). Fill by split/join instead.
+    var fill = function (tpl, vars) {
+      var out = String(tpl);
+      for (var key in vars) {
+        if (Object.prototype.hasOwnProperty.call(vars, key)) out = out.split('{' + key + '}').join(vars[key]);
+      }
+      return out;
+    };
     var hint = (cap != null && isFinite(Number(cap)))
-      ? _t('panel.hydrationNutrition.packOverLimit',
-        'Over the {cap} {unit} carry limit — gather {gather} {unit} at the resupply stop')
-        .replace('{cap}', String(cap)).replace('{gather}', figs.gather).replace('{unit}', unit)
-      : _t('panel.hydrationNutrition.packOverLimitNoCap',
-        'Gather {gather} {unit} at the resupply stop — more than one leg can carry')
-        .replace('{gather}', figs.gather).replace('{unit}', unit);
-    var chip = _t('panel.hydrationNutrition.packGatherChip', '⚠ gather {gather} {unit}')
-      .replace('{gather}', figs.gather).replace('{unit}', unit);
+      ? fill(_t('panel.hydrationNutrition.packOverLimit',
+        'Over the {cap} {unit} carry limit — pack {pack} {unit} and gather {gather} {unit} along the way'),
+        { cap: String(cap), pack: figs.pack, gather: figs.gather, unit: unit })
+      : fill(_t('panel.hydrationNutrition.packOverLimitNoCap',
+        'Pack {pack} {unit} and gather {gather} {unit} — more than one leg can carry'),
+        { pack: figs.pack, gather: figs.gather, unit: unit });
+    var chip = fill(_t('panel.hydrationNutrition.packGatherChip', '⚠ pack {pack} {unit} · gather {gather} {unit}'),
+      { pack: figs.pack, gather: figs.gather, unit: unit });
     return '<span class="hnp-row-limit" title="' + _esc(hint) + '" aria-label="' + _esc(hint) + '">'
       + _esc(chip) + '</span>';
   }
