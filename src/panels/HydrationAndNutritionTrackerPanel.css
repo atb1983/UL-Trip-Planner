@@ -974,6 +974,7 @@
    reader can tell "this card is waiting for input" from "this surface has no
    data at all", and the state-box count in the tests stays meaningful. */
 .hnp-hint{padding:9px 10px;border-radius:9px;background:rgba(255,255,255,.02);border:1px dashed rgba(255,255,255,.1);color:var(--text-tertiary,#64748b);font-size:10.5px;line-height:1.45}
+.hnp-hint--limit{border-style:solid;border-color:rgba(245,158,11,.34);background:rgba(245,158,11,.1);color:#fcd34d}
 /* "On this trip": how much of a day the picks cover, as a bar. The fill is
    driven by `--hnp-pct` (set per render); the tone changes at 60% and 100% so a
    short list reads as short before the number is read. */
