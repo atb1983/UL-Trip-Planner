@@ -256,6 +256,7 @@
      right padding"). */
   padding:0 5px}
 .hnp-idea-cart.is-ready{opacity:1;color:#34d399}
+.hnp-idea-cart-n{position:absolute;right:-6px;top:-5px;display:grid;place-items:center;min-width:15px;height:15px;padding:0 3px;border-radius:999px;background:rgba(56,189,248,.92);color:#06202b;font:850 9px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
 /* ONE cart glyph, with the tick as an OVERLAY on its corner.
    "🛒✅" was two emoji and their own spacing: the tick floated beside the cart
    at the emoji's baseline instead of marking it, and its size could not be
@@ -1091,12 +1092,11 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    spans the row's grid so it reads as the row's own second line, and it is a
    disclosure (one press) rather than a permanent block: most readers only need
    the total, and five days of steppers under every meal is not "compact". */
-.hnp-days-toggle{grid-column:1 / -1;display:flex;align-items:center;gap:6px;min-height:28px;margin:0;padding:1px 6px;border:0;border-radius:7px;background:none;color:var(--text-tertiary,#64748b);font:750 9.5px/1.4 Inter,system-ui,sans-serif;cursor:pointer;text-align:left}
+.hnp-days-toggle{grid-column:1 / -1;display:flex;align-items:center;gap:5px;width:fit-content;min-height:22px;margin:-3px 0 1px;padding:1px 5px;border:0;border-radius:7px;background:none;color:var(--text-tertiary,#64748b);font:750 10px/1.3 Inter,system-ui,sans-serif;cursor:pointer;text-align:left}
 .hnp-days-toggle:hover{background:rgba(56,189,248,.1);color:#bae6fd}
 .hnp-days-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:1px}
 .hnp-days-label{text-transform:uppercase;letter-spacing:.04em}
 .hnp-days-split{padding:1px 6px;border-radius:999px;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.24);color:#bae6fd;font-variant-numeric:tabular-nums}
-.hnp-days-eq{padding:0 5px;border-radius:999px;background:rgba(148,163,184,.12);color:var(--text-secondary,#cbd5e1);font-variant-numeric:tabular-nums}
 .hnp-days-body{grid-column:1 / -1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:1px 0 2px}
 .hnp-days-caption{flex:0 0 100%;margin:0 0 1px;color:var(--text-tertiary,#64748b);font:700 9.5px/1.4 Inter,system-ui,sans-serif}
 .hnp-days-day{display:inline-flex;align-items:center;gap:5px;padding:1px 6px;border-radius:8px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}

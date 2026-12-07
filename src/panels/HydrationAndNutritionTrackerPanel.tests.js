@@ -3031,6 +3031,11 @@ tester.group('plan options: a sweet option is always offered, fit-only narrows t
     'each switch carries its own tone, so the rows are not identical greys');
   t.assert(/role="switch" aria-checked="true" data-hnp-plan-resupply="1"/.test(html),
     'resupply planning is a switch too, and on by default');
+  // THE CART'S COUNT IS VISIBLE (audit 2026-12-07): "to buy" lived only in the
+  // button's title/aria-label, so a touch reader saw an unnumbered cart. The
+  // numeral is decorative — the accessible name still states the count.
+  t.assert(/data-hnp-open-shop="1"[\s\S]{0,900}hnp-idea-cart-n[^>]*>2</.test(html),
+    'the cart carries the to-buy count as a visible badge');
 
   // The create-the-trip switch belongs to a surface that CREATES trips. In the
   // dashboard's live simulator it would arm a fill that never runs, so it is
@@ -3453,8 +3458,10 @@ tester.group('a multi-day pick states its split, and stepping one day writes tha
     'the pick row offers the per-day split of its trip total');
   t.assert(html.indexOf('Per day') !== -1 && /hnp-days-split[^>]*>2 \+ 2 \+ 2</.test(html),
     'the chip states the split the store holds, not a recomputed one');
-  t.assert(/hnp-days-eq[^>]*>= 6</.test(html),
-    'and writes it as arithmetic, so the day counts visibly account for the 6 servings');
+  t.assert(/aria-label="[^"]*Per day: 2 \+ 2 \+ 2 = 6/.test(html),
+    'and states it as an equation in the accessible name, so the day counts account for the 6 servings');
+  t.assert(html.indexOf('hnp-days-eq') === -1,
+    'the chip stays compact — the total it adds to is already in the stepper beside it');
   t.assert(html.indexOf('hnp-days-body') === -1,
     'the day steppers stay shut until the reader opens them (got a split body on first paint)');
 
@@ -10540,6 +10547,105 @@ tester.group('the fill action names the surface it writes to', (t) => {
   live.api.mount(liveSlot);
   t.assert(liveSlot._html.indexOf('Auto-fill the trip') !== -1,
     'and a real trip still says Auto-fill the trip');
+});
+
+tester.group('the resupply switch hides every resupply surface, not just its card', (t) => {
+  // The switch is "Plan resupply stops". With it off the reader is not planning
+  // resupply, so the panel states none of it: no gather line, no cap chip, no
+  // stop mark, no over-cap row warning. Before this, only the card obeyed.
+  const result = Object.assign(scenarioBridge().calculate(), {
+    totalWater: 6, totalCalories: 3000, humanCalories: 3000, petCalories: 0,
+    electrolytes: 6, foodKg: 1, tripDays: 2,
+    resupply: {
+      numLegs: 2, days: 2, source: 'derived', stops: [], waterPerLegL: 4.5,
+      waterToCarryL: 4.5, foodToCarryKg: 2, foodPerLegKg: 1,
+      waterCarryCapacityL: 3, foodCarryCapacityKg: 1.5,
+      waterUnlimited: false, foodUnlimited: false,
+      legs: [
+        { leg: 1, days: 1, waterNeededL: 4.5, foodNeededKg: 1 },
+        { leg: 2, days: 1, waterNeededL: 4.5, foodNeededKg: 1 },
+      ],
+      legsNeedingResupply: [
+        { leg: 1, days: 1, waterNeededL: 4.5, waterShortfallL: 1.5, foodNeededKg: 1, foodShortfallKg: 0 },
+        { leg: 2, days: 1, waterNeededL: 4.5, waterShortfallL: 1.5, foodNeededKg: 1, foodShortfallKg: 0 },
+      ],
+      totalResupplyPoints: 2,
+    },
+  });
+  const ROWS = [
+    { name: 'Water Carry', item: 'Water Carry', weight: 4500, _hydKey: 'water' },
+    { name: 'Electrolyte Tabs', item: 'Electrolyte Tabs', weight: 35, _hydKey: 'electrolytes' },
+  ];
+  const mount = (pref) => {
+    const slot = mkSlot();
+    const { api } = loadPanel({
+      storage: withTrip({ td_hnp_plan_resupply: pref }),
+      bridges: {
+        MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+        MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(result), {
+          deriveHydrationRows() { return ROWS.slice(); },
+        }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: Object.assign(function packProgress() { return { total: 0, packed: 0 }; }, {
+          addMealRow() { return { changed: true }; },
+          hasRow() { return false; },
+          planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
+          setPlanMode(next) { return next; },
+          syncPlanRows() { return { changed: true }; },
+          removeMealRow() { return { changed: true }; },
+        }),
+      },
+    });
+    api.mount(slot);
+    return slot._html;
+  };
+  const off = mount('off');
+  t.assert(off.indexOf('hnp-row-limit') === -1,
+    'no over-cap chip when resupply planning is off');
+  t.assert(off.indexOf('hnp-coverage-gather') === -1 && !/gather \d/.test(off),
+    'no gather figures or bands');
+  t.assert(off.indexOf('data-hnp-stop=') === -1, 'no resupply stop markers on the bars');
+  t.assert(off.indexOf('data-hnp-resupply') === -1, 'and no resupply card or its controls');
+  t.assert(off.indexOf('Carrying') !== -1,
+    'the carried total stays — it is what the bag holds, not a resupply plan');
+  const on = mount('on');
+  t.assert(on.indexOf('hnp-row-limit') !== -1,
+    'turning it on brings the cap chip back (got '
+      + JSON.stringify((on.match(/hnp-row-limit[^>]*>([^<]*)/) || [])[1] || null) + ')');
+  t.assert(/gather 3 L/.test(on), 'and the gather split with it');
+  // …AND THE SWITCH REACHES THE CARD BELOW IT. Toggling off used to repaint
+  // only the idea list, so the picks card kept its gather lines until a reload.
+  const live = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: Object.assign(scenarioBridge(result), {
+        deriveHydrationRows() { return ROWS.slice(); },
+      }),
+      globalIsPluginEnabled() { return true; },
+      gearPackChecklistProgress: Object.assign(function packProgress() { return { total: 0, packed: 0 }; }, {
+        addMealRow() { return { changed: true }; },
+        hasRow() { return false; },
+        planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
+        setPlanMode(next) { return next; },
+        syncPlanRows() { return { changed: true }; },
+        removeMealRow() { return { changed: true }; },
+      }),
+    },
+  });
+  const liveSlot = mkSlot();
+  live.api.mount(liveSlot);
+  // The full repaint the switch asks for writes into the panel root; the stub
+  // has to answer that lookup or the refresh is a no-op.
+  liveSlot.querySelector = (sel) => (sel === '[data-hnp]' ? liveSlot : null);
+  t.assert(liveSlot._html.indexOf('hnp-row-limit') !== -1, 'the live card starts with the cap chip');
+  liveSlot.clickHandler({ target: { closest: (s) => (s === '[data-hnp-plan-resupply]' ? {} : null) } });
+  t.assert(liveSlot._html.indexOf('hnp-row-limit') === -1 && !/gather \d/.test(liveSlot._html),
+    'and the switch removes it from the card on the spot, not after a reload (chip: '
+      + JSON.stringify((liveSlot._html.match(/hnp-row-limit[^>]*>([^<]*)/) || [])[1] || null)
+      + ', switch: ' + JSON.stringify((liveSlot._html.match(/data-hnp-plan-resupply="1"[^>]*aria-checked="[a-z]*"/) || [])[0] || null) + ')');
 });
 
 tester.group('the carried total is the sum of the rows it sits above', (t) => {

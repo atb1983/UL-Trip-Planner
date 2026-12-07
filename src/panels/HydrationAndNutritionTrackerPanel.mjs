@@ -5941,6 +5941,10 @@
       btn.setAttribute('aria-checked', on ? 'true' : 'false');
       if (btn.classList && typeof btn.classList.toggle === 'function') btn.classList.toggle('is-on', on);
     }
+    // TWO SWITCHES PAINT THE PICKS CARD, not just the idea list: the day split
+    // and every resupply figure live below it. Repainting only the plan body
+    // left the card stating gather lines the switch had just turned off until
+    // the next full repaint (audit 2026-12-07).
     _applyPlanFilter(slotEl);
   }
 
@@ -6482,7 +6486,15 @@
                       ' data-hnp-open-shop="1"' +
                       ' aria-label="' + _esc(pantryNote
                         ? _t('panel.hydrationNutrition.openShopAria', 'Open the shopping list · {note}').replace('{note}', pantryNote)
-                        : _t('panel.hydrationNutrition.openShop', 'Open the shopping list')) + '">' + _hnpUiIcon('cart','🛒') + '</button>' +
+                        : _t('panel.hydrationNutrition.openShop', 'Open the shopping list')) + '">' + _hnpUiIcon('cart','🛒') +
+                      // THE COUNT IS VISIBLE (audit 2026-12-07): "5 to buy" lived
+                      // only in the title/aria-label, so on a touch screen the
+                      // cart was a tinted glyph with no number. The numeral is
+                      // decorative — the accessible name already states it.
+                      (stock.missing > 0
+                        ? '<span class="hnp-idea-cart-n" aria-hidden="true">' + String(stock.missing) + '</span>'
+                        : '') +
+                    '</button>' +
                 '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
                   ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
                   // The accessible name carries the states a screen reader would
@@ -6934,6 +6946,7 @@
    * meaning on both, so one builder serves both bars.
    */
   function _resupplyFillHtml(scen, kind) {
+    if (!_resupplyPlan) return '';
     var res = scen && scen.resupply;
     if (!res) return '';
     if (kind === 'food' && !_foodIsCarried()) return '';
@@ -6991,6 +7004,7 @@
   }
 
   function _resupplyMarksHtml(scen, kind) {
+    if (!_resupplyPlan) return '';
     var stops = _resupplyStops(scen, kind);
     var html = '';
     for (var i = 0; i < stops.length; i++) {
@@ -7020,6 +7034,12 @@
    * straight from the engine's own legs — no second derivation of the split.
    */
   function _resupplyFigures(scen, kind) {
+    // THE SWITCH OWNS EVERY RESUPPLY SURFACE, not only the card below the
+    // picks: with "Plan resupply stops" off the panel states no gather line,
+    // no cap chip, no pack split, no stop mark and no over-cap row warning.
+    // Gating only the card left the reader who asked not to plan resupply
+    // still being advised about it in five other places.
+    if (!_resupplyPlan) return null;
     var res = scen && scen.resupply;
     if (!res) return null;
     if (kind === 'food' && !_foodIsCarried()) return null;
@@ -7076,6 +7096,7 @@
 
   /** The same stops, said in words, for each bar's accessible name. */
   function _resupplyAriaSuffix(scen, kind) {
+    if (!_resupplyPlan) return '';
     var n = _resupplyStops(scen, kind).length;
     var out = '';
     if (n) {
@@ -7281,6 +7302,7 @@
 
   function _resupplyBlockHtml(scen) {
     try {
+      if (!_resupplyPlan) return '';
       var rs = scen && scen.resupply;
       if (!rs) return '';
       var cap = Number(rs.waterCarryCapacityL);
@@ -7330,6 +7352,7 @@
    */
   function _carryLimitsHtml(plan, chosen) {
     try {
+      if (!_resupplyPlan) return '';
       if (!plan) return '';
       var rows = _adjustedDerivedRows() || [];
       var names = [];
@@ -7627,8 +7650,11 @@
               + ' ' + _t('panel.hydrationNutrition.perDayShort', 'Per day: {split} = {total}.')
                 .split('{split}').join(splitArr.join(' + ')).split('{total}').join(String(splitTotal))) + '">' +
             '<span class="hnp-days-label" aria-hidden="true">' + _esc(_t('panel.hydrationNutrition.perDay', 'Per day')) + '</span>' +
+            // COMPACT (audit 2026-12-07): the chip states only the split. The
+            // total it adds up to is already in the stepper on the same row, so
+            // "= 4" repeated the number beside it and the extra pill made every
+            // pick row a line taller. The total stays in the accessible name.
             '<span class="hnp-days-split" aria-hidden="true">' + _esc(splitText) + '</span>' +
-            '<span class="hnp-days-eq" aria-hidden="true">' + _esc(_t('panel.hydrationNutrition.splitEquals', '= {n}').replace('{n}', String(splitTotal))) + '</span>' +
           '</button>';
         if (splitOpen) {
           var captionKey = (splitTotal === 1) ? 'panel.hydrationNutrition.daysCaptionOne' : 'panel.hydrationNutrition.daysCaption';
