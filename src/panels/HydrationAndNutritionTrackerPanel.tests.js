@@ -1762,6 +1762,60 @@ tester.group('\u201cOn this trip\u201d shows coverage as a bar, not arithmetic',
   t.assert(/hnp-coverage-pct">12\d%</.test(full), 'while the label keeps the real percentage');
 });
 
+tester.group('the meals bar measures picked meals — not the dog’s dinner', (t) => {
+  // A 2-day hike, one walker and one 25 kg dog: 8,150 kcal for the person and
+  // 4,075 for the animal. The planner’s day target is the TOTAL (6,112) because
+  // the panel hands it `totalCalories`; the bar used to add the dog’s 2,038 on
+  // top (8,151) AND file it as chosen energy, so a RESET list still read “25%
+  // of the day’s calories covered” (user report 2026-12-07: “this simulation
+  // trip feels very high”, straight after pressing Reset).
+  const plan = mkPlan();
+  plan.kcalPerDay = 6112;
+  plan.chosen = { count: 0, kcalPerDay: 0, gramsPerDay: 0, gramsTotal: 0, coverage: 0, coversDay: false };
+  const scen = Object.assign(scenarioBridge(), {
+    calculate() {
+      return {
+        humanWater: 6.7, petWater: 4.8, totalWater: 11.5,
+        totalCalories: 12225, humanCalories: 8150, petCalories: 4075,
+        electrolytes: 11, foodKg: 3.06, tripDays: 2, protein: 305,
+      };
+    },
+  });
+  // The DASHBOARD is the surface the report came from: a simulated trip, no
+  // pack, so the animals' share is a requirement the bar does not pretend to
+  // have packed.
+  const bridges = {
+    MealLibrary: mkMealLibrary(),
+    MealPlanner: mkMealPlanner(() => plan),
+    HydrationScenarioCalculator: scen,
+    globalShellMode: { currentMode: 'dashboard' },
+  };
+  const { api } = loadPanel({ storage: {}, bridges });
+  const slot = mkSlot();
+  api.mount(slot);
+  const html = String(slot.innerHTML);
+  t.assert(/hnp-card-meta">0 \/ 4,075 kcal · day</.test(html),
+    'an empty list reads 0 of the humans’ day (got '
+      + ((/hnp-card-meta">[^<]+/.exec(html) || [])[0] || 'none') + ')');
+  t.assert(/hnp-coverage-pct">0%</.test(html), 'and 0% of the day is covered');
+  t.assert(html.indexOf('8,151') === -1 && html.indexOf('6,112') === -1,
+    'the animals’ food is neither doubled onto the day nor counted as a pick');
+
+  // The same target once meals are picked: the fill clamps, the label does not.
+  plan.chosen = { count: 4, kcalPerDay: 4900, gramsPerDay: 500, gramsTotal: 1000, coverage: 0.8, coversDay: false };
+  const full = loadPanel({
+    storage: {},
+    bridges: Object.assign({}, bridges, {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 2 }; } }),
+    }),
+  });
+  const fullSlot = mkSlot();
+  full.api.mount(fullSlot);
+  const covered = String(fullSlot.innerHTML);
+  t.assert(/hnp-coverage-pct">120%/.test(covered) && covered.indexOf('--hnp-pct:100%') !== -1,
+    'a picked day is measured against the same 4,075 kcal target');
+});
+
 tester.group('the library, the inspector doorway and the hero actions', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),
@@ -5744,8 +5798,14 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
         + ((html.match(/hnp-coverage-water-meta[\s\S]{0,200}/) || ['none'])[0]) + ')');
     t.assert(html.indexOf('hnp-coverage-water-val">1.1 L') !== -1,
       'and states 1.1 L carried, both bottles together');
-    t.assert(/1[,.]?200 kcal/.test(html),
-      'the meals bar counts the pet food in the day\u2019s target (got '
+    // ONE day, counted ONCE. `totalCalories` is the human + pet aggregate (the
+    // engine returns `humanCalories + petCalories`), so the old `1,000 + 200`
+    // expectation was the animals' share added twice — the bug that made a
+    // 2-day simulation state 8,151 kcal a day instead of 6,112 (user report
+    // 2026-12-07). The pet's 200 still rides the bar: it is part of the 1,000 the
+    // pack must carry, and it is the only energy chosen here.
+    t.assert(/hnp-card-meta">200 \/ 1,000 kcal · day/.test(html),
+      'the meals bar counts the pet food once, in the day it is carried (got '
         + ((html.match(/hnp-card-meta">([^<]*)</) || ['none'])[0]) + ')');
   });
 
