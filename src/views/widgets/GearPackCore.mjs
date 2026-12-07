@@ -1635,12 +1635,27 @@ function _ghostRow(name, entry) {
       var st = String(cs.tripState);
       if (st === 'active' || st === 'deployed' || st === 'live') return 'active';
       if (st === 'complete' || st === 'completed' || st === 'finished') return 'complete';
-      if (st === 'pre-deploy') return 'pre-deploy';
+      // A STORED 'pre-deploy' IS A CACHE, NOT A FACT, SO IT DOES NOT WIN.
+      // The confirm document is written while the trip is being PLANNED and is
+      // re-stamped to 'active' by the Active Trip's own loader
+      // (`atLoadConfirmState`) when it resumes. This read happens before that
+      // reconciliation, so trusting the cached spelling answered "still being
+      // planned" for a trip already under way: the mount repairs and the
+      // closet-drift check then ran on a bag being carried and PURGED packed
+      // rows whose closet lookup came back empty (a closet still syncing looks
+      // exactly like a deleted item), with the toast to match — the repeated
+      // "when I resumed the trip the gear checklist changed" report
+      // (2026-12-07). The deploy stamp is written at deploy and removed by the
+      // teardown, so it is the durable statement; fall through and let it
+      // answer, exactly as `atLoadConfirmState` does.
     }
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
         if (window.localStorage.getItem('mission_completed_at')) return 'complete';
         if (window.localStorage.getItem('mission_deployed_at')) return 'active';
+        // The lock mirror is the second stamp the Active Trip's loader accepts
+        // for a started trip; the two readers must agree on what "running" is.
+        if (window.localStorage.getItem('is_mission_locked') === 'true') return 'active';
       }
     } catch (_) { /* no stamps → the pack is still being planned */ }
     return 'pre-deploy';

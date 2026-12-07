@@ -884,6 +884,28 @@ async function runTests() {
     t.assert(stamped.c.api._gearPackFrozen() === true,
       'the deploy stamp alone marks the trip started');
 
+    // 2b. THE SAME RESUME WITH A STALE SPELLING (user report 2026-12-07: "when I
+    // resumed the trip I saw a toast saying that the gear closet has changed and
+    // the gear checklist was updated"). The confirm document is written while
+    // the trip is PLANNED and the Active Trip's loader re-stamps it to 'active'
+    // on resume — but the pack can read it BEFORE that reconciliation, and then
+    // it answered "still being planned" for a bag already on someone's back, ran
+    // the drift check and PURGED the row whose closet read came back empty (a
+    // closet still syncing looks exactly like a deleted item). The deploy stamp
+    // is the durable fact, so it answers.
+    const resumed = mk(
+      { weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' },
+      { mission_deployed_at: '1700000000000' });
+    t.assert(resumed.c.api._gearPackFrozen() === true,
+      'a stale pre-deploy spelling does not out-vote the deploy stamp');
+    resumed.storage['td_gear_closet'] = JSON.stringify([{ name: 'Fleece', category: 'Clothing', weight: 300 }]);
+    const dResume = resumed.c.api.gearPackCheckClosetDrift();
+    t.assert(dResume.removed.length === 0 && dResume.weight.length === 0
+      && dResume.fit.length === 0 && dResume.ghosts.length === 0,
+      'so a resume reports no closet drift at all (got ' + JSON.stringify(dResume) + ')');
+    t.assert(resumed.c.api._getPackedState()['Puffy Jacket'] === true,
+      'and no packed row is purged from the running trip\u2019s checklist');
+
     // 3. The gate is the TRIP, not a dead path: the same data before departure
     //    still reconciles.
     const planning = mk({ weatherConfirmed: true, packedComplete: false, tripState: 'pre-deploy' });
