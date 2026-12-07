@@ -65,6 +65,12 @@
 .hnp .hnp-hero .hnp-hero-stat{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;border-radius:0;background:none;line-height:normal;white-space:nowrap}
 .hnp .hnp-hero .hnp-hero-stat + .hnp-hero-stat{padding-left:8px;box-shadow:inset 1px 0 0 rgba(255,255,255,.10)}
 .hnp .hnp-hero .hnp-hero-stat strong{font-family:Inter,system-ui,sans-serif;font-size:10px;font-weight:700;color:var(--text-secondary,#cbd5e1);font-variant-numeric:tabular-nums}
+/* A multi-day trip states the DAY first and the trip total under it: two lines
+   inside one pill, so the row keeps its single-line rhythm while the total the
+   trip actually packs is never lost (user request 2026-12-07). */
+.hnp .hnp-hero .hnp-hero-stat-body{display:inline-flex;flex-direction:column;gap:1px;min-width:0}
+.hnp .hnp-hero .hnp-hero-stat-line{display:inline-flex;align-items:baseline;gap:4px}
+.hnp .hnp-hero .hnp-hero-stat-total{font-size:9px;font-weight:600;color:var(--text-tertiary,#64748b);font-variant-numeric:tabular-nums;white-space:nowrap}
 .hnp-hero-stat-ico{display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1;opacity:.9}
 .hnp-hero-stat-ico .hnp-svg{width:1em;height:1em;display:block}
 /* Stat order: kcal, electrolytes, food, water (water sits right of food/electrolytes). */
@@ -1313,6 +1319,10 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    (the kcal line) — right-aligning inside it floated the short water line away
    from the bar it describes, which read as a third, unrelated statement. */
 .hnp-gf-cov>.hnp-coverage-meta,.hnp-gf-cov>.hnp-coverage-water-meta{grid-column:3;margin-top:0;justify-content:flex-start;white-space:nowrap}
+/* The trip's SHAPE under both bars (multi-day, resupply stops): a caption, not a
+   third bar — it explains what the pair above is measured over. It spans the
+   grid so it can never push either bar narrower. */
+.hnp-gf-cov>.hnp-coverage-basis{grid-column:1/-1;margin-top:0;color:var(--text-tertiary,#64748b);font-size:9.5px;font-weight:700;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hnp-gf-status{display:inline-flex;align-items:center;gap:6px;min-width:0;font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
 .hnp-gf-ico{flex:0 0 auto;font-size:13px;line-height:1}
 .hnp-gf-track{flex:1 1 80px;min-width:48px;height:6px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}

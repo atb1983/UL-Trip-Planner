@@ -3443,18 +3443,54 @@
   /** Plan tab hero: recommendation targets and pack actions. */
   function _planHeroHtml(sub, scen, chosen) {
     var fig = _heroFigures(scen);
-    var water = scen ? Number(fig.water).toFixed(1) + ' L' : '—';
+    // PER DAY IS THE TILE; THE TRIP TOTAL RIDES BENEATH IT.
+    //
+    // The pills are a trip's TOTAL demand, so a 2-day trip for a walker and a
+    // dog read "12,225 kcal" — a number a reader takes for a day's food (user
+    // report 2026-12-07: "feels very high"). A multi-day trip now states the
+    // day first and keeps the trip total under it, so neither reading is lost
+    // (user instruction: "we need per day hero … and we need to show the totals
+    // for the trip"). A one-day trip IS its own total, so it keeps the single
+    // line it always had, and the no-scenario state keeps its dashes.
+    var days = Math.max(1, Math.round(Number(scen && scen.tripDays) || 1));
+    var multi = !!scen && days > 1;
+    var perDay = function (value) {
+      var n = Number(value) || 0;
+      return multi ? n / days : n;
+    };
+    var tripLine = function (text) {
+      if (!multi || !text) return '';
+      return _t('panel.hydrationNutrition.heroTripTotal', '{value} for the trip').replace('{value}', text);
+    };
+    // A daily tab count is a real fraction (11 tabs over 2 days is 5.5 a day),
+    // so it keeps one decimal rather than rounding the day away.
+    var perDayNum = function (value) {
+      return String(Math.round(perDay(value) * 10) / 10);
+    };
+    var water = scen ? Number(perDay(fig.water)).toFixed(1) + ' L' : '—';
     // ZERO KILOCALORIES IS NOT A RECOMMENDATION. A trip with nothing to eat is
     // an uncomputed scenario, not a plan for 0 kcal, so the tile says so the
     // way it already does when there is no scenario at all — a bare "0" read
     // as an answer (user report 2026-11-22: "0 total kcal ??").
     var kcalNum = Math.round(Number(fig.kcal) || 0);
-    var kcal = (scen && kcalNum > 0) ? kcalNum.toLocaleString() : '—';
-    var tabs = scen ? String(fig.tabs) : '—';
-    var food = scen ? Number(fig.foodKg).toFixed(2) + ' kg' : '—';
-    var petWater = scen && fig.petWater ? Number(fig.petWater).toFixed(1) + ' L' : null;
-    var petFood = scen && fig.petKcal ? Math.round(Number(fig.petKcal)) + ' kcal' : null;
+    var kcal = (scen && kcalNum > 0) ? Math.round(perDay(kcalNum)).toLocaleString() : '—';
+    var tabs = scen ? perDayNum(fig.tabs) : '—';
+    var food = scen ? Number(perDay(fig.foodKg)).toFixed(2) + ' kg' : '—';
+    var petWater = scen && fig.petWater ? Number(perDay(fig.petWater)).toFixed(1) + ' L' : null;
+    var petFood = scen && fig.petKcal ? Math.round(perDay(fig.petKcal)).toLocaleString() + ' kcal' : null;
     var hasPets = scen && Array.isArray(scen.pets) && scen.pets.length > 0;
+    // The TRIP totals, under each pill — the same figures the pills used to
+    // carry alone, stated once the day's share leads.
+    var kcalTotal = (scen && kcalNum > 0) ? tripLine(kcalNum.toLocaleString()) : '';
+    var tabsTotal = scen ? tripLine(String(fig.tabs)) : '';
+    var foodTotal = scen ? tripLine(Number(fig.foodKg).toFixed(2) + ' kg') : '';
+    var waterTotal = scen ? tripLine(Number(fig.water).toFixed(1) + ' L') : '';
+    var petWaterTotal = (scen && fig.petWater) ? tripLine(Number(fig.petWater).toFixed(1) + ' L') : '';
+    var petFoodTotal = (scen && fig.petKcal)
+      ? tripLine(Math.round(Number(fig.petKcal)).toLocaleString() + ' kcal') : '';
+    var label = function (dayKey, dayText, totalKey, totalText) {
+      return multi ? _t(dayKey, dayText) : _t(totalKey, totalText);
+    };
     var h = '<div class="hnp-hero panel-hero-tinted panel-hero-tint--cyan">' +
       '<div class="hnp-hero-ico" aria-hidden="true">' +
         '<img class="hnp-hero-ico-img" src="assets/svg/plugins/hidratation.svg" alt="" />' +
@@ -3482,14 +3518,20 @@
         // the sub-line directly above it — three lines to introduce one row.
         // The pills carry their own labels; the sub-line carries the basis.
         _heroStatsOpenTag() +
-          _heroStat(_hnpUiIcon('flame','🔥'), kcal, _t('panel.hydrationNutrition.needsKcal', 'Total kcal')) +
-          _heroStat(_hnpUiIcon('bolt','⚡'), tabs, _t('panel.hydrationNutrition.needsTabs', 'Electrolyte tabs')) +
-          _heroStat(_hnpUiIcon('foodPack','🥣'), food, _t('panel.hydrationNutrition.needsFood', 'Food to pack')) +
-          _heroStat(_hnpUiIcon('water','💧'), water, _t('panel.hydrationNutrition.needsWater', 'Total fluids')) +
+          _heroStat(_hnpUiIcon('flame','🔥'), kcal,
+            label('panel.hydrationNutrition.needsKcalDay', 'Total kcal / day', 'panel.hydrationNutrition.needsKcal', 'Total kcal'), kcalTotal) +
+          _heroStat(_hnpUiIcon('bolt','⚡'), tabs,
+            label('panel.hydrationNutrition.needsTabsDay', 'Electrolyte tabs / day', 'panel.hydrationNutrition.needsTabs', 'Electrolyte tabs'), tabsTotal) +
+          _heroStat(_hnpUiIcon('foodPack','🥣'), food,
+            label('panel.hydrationNutrition.needsFoodDay', 'Food to pack / day', 'panel.hydrationNutrition.needsFood', 'Food to pack'), foodTotal) +
+          _heroStat(_hnpUiIcon('water','💧'), water,
+            label('panel.hydrationNutrition.needsWaterDay', 'Total fluids / day', 'panel.hydrationNutrition.needsWater', 'Total fluids'), waterTotal) +
           // Pet companion pills — only when the trip has pets, so the numbers
           // don't read as "extra baggage" on a human-only trip.
-          (hasPets && petWater ? _heroStat(_hnpUiIcon('paw','🐕'), petWater, _t('panel.hydrationNutrition.petWater', 'Pet water')) : '') +
-          (hasPets && petFood ? _heroStat(_hnpUiIcon('bone','🦴'), petFood, _t('panel.hydrationNutrition.petFood', 'Pet food')) : '') +
+          (hasPets && petWater ? _heroStat(_hnpUiIcon('paw','🐕'), petWater,
+            label('panel.hydrationNutrition.petWaterDay', 'Pet water / day', 'panel.hydrationNutrition.petWater', 'Pet water'), petWaterTotal) : '') +
+          (hasPets && petFood ? _heroStat(_hnpUiIcon('bone','🦴'), petFood,
+            label('panel.hydrationNutrition.petFoodDay', 'Pet food / day', 'panel.hydrationNutrition.petFood', 'Pet food'), petFoodTotal) : '') +
           _devBasisChipHtml() +
         '</div>' +
       '</div>' +
@@ -5109,10 +5151,21 @@
     } catch (_) { /* the shared modal is unavailable — the numbers stand alone */ }
   }
 
-  function _heroStat(icon, value, label) {
+  /**
+   * One hero pill: the icon, the figure and its label, and — on a multi-day
+   * trip — the TRIP total under them. The total is a separate line inside the
+   * pill rather than a second `.hnp-hero-stat-val`, so the rule "one value per
+   * pill" keeps holding for anything that reads the row.
+   */
+  function _heroStat(icon, value, label, total) {
     return '<span class="hnp-hero-stat">' +
       '<span class="hnp-hero-stat-ico" aria-hidden="true">' + icon + '</span>' +
-      '<strong class="hnp-hero-stat-val">' + _esc(value) + '</strong> ' + _esc(label) +
+      '<span class="hnp-hero-stat-body">' +
+        '<span class="hnp-hero-stat-line">' +
+          '<strong class="hnp-hero-stat-val">' + _esc(value) + '</strong> ' + _esc(label) +
+        '</span>' +
+        (total ? '<span class="hnp-hero-stat-total">' + _esc(total) + '</span>' : '') +
+      '</span>' +
       '</span>';
   }
 
@@ -6546,6 +6599,40 @@
    * question ("how much of the day do we have?") in one frame instead of two
    * competing progress tracks.
    */
+  /**
+   * WHAT THE BARS ARE MEASURED OVER: how long the trip is, and whether the plan
+   * stops for supplies.
+   *
+   * A multi-day trip's meals bar divides the trip by its days, so a bare "of the
+   * day" beside a 2-day trip never says which day it means; and a resupply stop
+   * is the one fact that changes what the water figure can mean, because the
+   * trip carries legs rather than the whole amount at once (user instruction
+   * 2026-12-07: "in the progress bar we need indications if multiday … also if
+   * resupply we need to indicate it").
+   *
+   * Rendered only when it has something to say: a day trip with no stops keeps
+   * the strip it already had. The stop count is the user's own tagged stops
+   * when they tagged any, else the legs the plan says must be re-supplied.
+   */
+  function _coverageBasisHtml(scen) {
+    var parts = [];
+    var days = Math.round(Number(scen && scen.tripDays) || 0);
+    if (days > 1) {
+      parts.push(_t('panel.hydrationNutrition.coverageDays', '{n}-day trip').replace('{n}', String(days)));
+    }
+    var res = scen && scen.resupply;
+    var tagged = (res && Array.isArray(res.stops)) ? res.stops.length : 0;
+    var needed = Number(res && res.totalResupplyPoints) || 0;
+    var stops = Math.max(tagged, needed);
+    if (stops > 0) {
+      parts.push(stops === 1
+        ? _t('panel.hydrationNutrition.coverageResupplyOne', 'resupply at 1 stop')
+        : _t('panel.hydrationNutrition.coverageResupply', 'resupply at {n} stops').replace('{n}', String(stops)));
+    }
+    if (!parts.length) return '';
+    return '<span class="hnp-coverage-basis">' + _esc(parts.join(' · ')) + '</span>';
+  }
+
   function _coverageBlockHtml(plan, scen) {
     var rawPct = 0;
     var fillPct = 0;
@@ -6642,6 +6729,8 @@
         '<span class="hnp-coverage-water-label">' + _esc(_t('panel.hydrationNutrition.waterOfPlan', 'of {target} L planned').replace('{target}', Number(waterTarget).toFixed(1))) + '</span>' +
         '</div>';
     }
+    // The trip's SHAPE rides under both bars: multi-day, and where it re-supplies.
+    html += _coverageBasisHtml(scen);
     return html;
   }
 

@@ -1816,6 +1816,69 @@ tester.group('the meals bar measures picked meals — not the dog’s dinner', (
     'a picked day is measured against the same 4,075 kcal target');
 });
 
+tester.group('a multi-day hero states the day, and keeps the trip total', (t) => {
+  // User instruction 2026-12-07: "we need per day hero … and we need to show the
+  // totals for the trip". The day leads, the total rides under it, and a one-day
+  // trip (which IS its own total) keeps the single line it always had.
+  const plan = mkPlan();
+  plan.kcalPerDay = 6113;
+  plan.chosen = { count: 0, kcalPerDay: 0, gramsPerDay: 0, gramsTotal: 0, coverage: 0, coversDay: false };
+  const scen = Object.assign(scenarioBridge(), {
+    calculate() {
+      return {
+        humanWater: 6.7, petWater: 4.8, totalWater: 11.5,
+        totalCalories: 12225, humanCalories: 8150, petCalories: 4075,
+        electrolytes: 11, foodKg: 3.06, tripDays: 2, protein: 305,
+        pets: [{ id: 'dog', type: 'pet', weight: 25 }],
+        resupply: { stops: [{ fraction: 0.5 }], totalResupplyPoints: 1, numLegs: 2 },
+      };
+    },
+  });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary(),
+      MealPlanner: mkMealPlanner(() => plan),
+      HydrationScenarioCalculator: scen,
+      globalIsPluginEnabled() { return true; },
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const html = String(slot.innerHTML);
+
+  t.assert(/hnp-hero-stat-val">6,113</.test(html),
+    'the DAY leads the kcal pill: 12,225 over 2 days (got ' + JSON.stringify(needsCells(html)) + ')');
+  t.assert(/hnp-hero-stat-total">12,225 for the trip</.test(html),
+    'and the trip total sits under it');
+  t.assert(/hnp-hero-stat-val">5.8 L</.test(html),
+    'fluids are per day too (11.5 / 2), not the trip figure again');
+  t.assert(/hnp-hero-stat-total">11.5 L for the trip</.test(html),
+    'with the trip total under them');
+  t.assert(/hnp-hero-stat-val">5.5</.test(html),
+    'a daily tab count keeps its half (11 over 2 days) instead of rounding the day away');
+  t.assert(html.indexOf('Total kcal / day') !== -1 && html.indexOf('Total fluids / day') !== -1,
+    'the labels name the per-day basis');
+  t.assert(/hnp-coverage-basis">2-day trip · resupply at 1 stop</.test(html),
+    'the strip says how long the trip is AND that it re-supplies');
+
+  // A day trip is its own total: no second line, and the original labels.
+  const one = Object.assign(scenarioBridge(), {
+    calculate() {
+      return { totalWater: 4, totalCalories: 4700, humanCalories: 4700, petCalories: 0,
+        electrolytes: 6, foodKg: 1.18, tripDays: 1 };
+    },
+  });
+  const oneLoad = loadPanel({
+    storage: withTrip(),
+    bridges: { MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(() => plan), HydrationScenarioCalculator: one },
+  });
+  const oneHtml = String(oneLoad.api.getContent());
+  t.assert(oneHtml.indexOf('hnp-hero-stat-total') === -1, 'a one-day trip adds no second line');
+  t.assert(/hnp-hero-stat-val">4,700</.test(oneHtml) && oneHtml.indexOf('Total kcal<') !== -1,
+    'and keeps the trip-total label (got ' + JSON.stringify(needsCells(oneHtml)) + ')');
+});
+
 tester.group('the library, the inspector doorway and the hero actions', (t) => {
   const { api } = loadPanel({
     storage: withTrip(),

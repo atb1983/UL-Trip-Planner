@@ -1140,6 +1140,15 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.needsKcal': 'Total kcal',
     'panel.hydrationNutrition.needsTabs': 'Electrolyte tabs',
     'panel.hydrationNutrition.needsFood': 'Food to pack',
+    // A MULTI-DAY trip states the day first and the trip total beneath it, so
+    // the pill needs both labels: the day's share and the total it sums to.
+    'panel.hydrationNutrition.needsKcalDay': 'Total kcal / day',
+    'panel.hydrationNutrition.needsTabsDay': 'Electrolyte tabs / day',
+    'panel.hydrationNutrition.needsFoodDay': 'Food to pack / day',
+    'panel.hydrationNutrition.needsWaterDay': 'Total fluids / day',
+    'panel.hydrationNutrition.petWaterDay': 'Pet water / day',
+    'panel.hydrationNutrition.petFoodDay': 'Pet food / day',
+    'panel.hydrationNutrition.heroTripTotal': '{value} for the trip',
     // The four hero pills state TRIP totals (all people + pets combined), not
     // per-person amounts — a companion caption makes that explicit so nobody
     // reads "8.8 L" as "8.8 L each".
@@ -1744,6 +1753,11 @@ const TD_ATTR_BRIDGE_DICT = {
     // meals/nutrition, the second is hydration).
     'panel.hydrationNutrition.covMeals': 'Meals',
     'panel.hydrationNutrition.covWater': 'Water',
+    // What the two bars are measured over: a trip's length, and whether the
+    // plan stops for supplies (shown under them in the strip).
+    'panel.hydrationNutrition.coverageDays': '{n}-day trip',
+    'panel.hydrationNutrition.coverageResupplyOne': 'resupply at 1 stop',
+    'panel.hydrationNutrition.coverageResupply': 'resupply at {n} stops',
     'panel.hydrationNutrition.coverageAria': '{pct}% of the day’s calories covered',
     'panel.hydrationNutrition.sectionRecipe': 'Recipe',
     'panel.hydrationNutrition.sectionMore': 'More details',
@@ -14909,6 +14923,13 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.needsKcal': 'Kcal totales',
     'panel.hydrationNutrition.needsTabs': 'Pastillas de electrolitos',
     'panel.hydrationNutrition.needsFood': 'Comida para llevar',
+    'panel.hydrationNutrition.needsKcalDay': 'Kcal totales / día',
+    'panel.hydrationNutrition.needsTabsDay': 'Pastillas de electrolitos / día',
+    'panel.hydrationNutrition.needsFoodDay': 'Comida para llevar / día',
+    'panel.hydrationNutrition.needsWaterDay': 'Líquidos totales / día',
+    'panel.hydrationNutrition.petWaterDay': 'Agua de la mascota / día',
+    'panel.hydrationNutrition.petFoodDay': 'Comida de la mascota / día',
+    'panel.hydrationNutrition.heroTripTotal': '{value} para el viaje',
     'panel.hydrationNutrition.totalsCaption': 'Totales del viaje · todas las personas + mascotas',
     'panel.hydrationNutrition.petWater': 'Agua de la mascota',
     'panel.hydrationNutrition.petFood': 'Comida de la mascota',
@@ -15471,6 +15492,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.coverageOfDay': 'del día',
     'panel.hydrationNutrition.covMeals': 'Comidas',
     'panel.hydrationNutrition.covWater': 'Agua',
+    'panel.hydrationNutrition.coverageDays': '{n} días de viaje',
+    'panel.hydrationNutrition.coverageResupplyOne': 'reavituallamiento en 1 parada',
+    'panel.hydrationNutrition.coverageResupply': 'reavituallamiento en {n} paradas',
     'panel.hydrationNutrition.coverageAria': '{pct}% de las calorías del día cubiertas',
     'panel.hydrationNutrition.sectionRecipe': 'Receta',
     'panel.hydrationNutrition.sectionMore': 'Más detalles',
