@@ -1877,6 +1877,137 @@ tester.group('a multi-day hero states the day, and keeps the trip total', (t) =>
     'and keeps the trip-total label (got ' + JSON.stringify(needsCells(oneHtml)) + ')');
 });
 
+tester.group('the sweet switch puts a sweet in every day the fill builds', (t) => {
+  // User report 2026-12-07: the switch was on and the fill still came back with
+  // no snack. Two things defeated it — the nearest-target choice re-picked over
+  // the sweet the planner led with, and a meal time the user had already
+  // answered skipped the sweet entirely. Any day the fill leaves without one
+  // now gets a serving of the plan's best sweet.
+  const meals = [
+    { id: 's_oat', name: 'Oats', slot: 'breakfast', kcal: 400, grams: 120, icon: '🥣' },
+    { id: 's_choc', name: 'Dark chocolate', slot: 'breakfast', kcal: 260, grams: 60, icon: '🍫', tags: ['sweet'] },
+    { id: 's_mix', name: 'Trail mix', slot: 'trail', kcal: 500, grams: 110, icon: '🥜' },
+    { id: 's_cous', name: 'Couscous', slot: 'dinner', kcal: 450, grams: 130, icon: '🍲' },
+  ];
+  const plan = {
+    days: 2,
+    kcalPerDay: 2100,
+    chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+    slots: [
+      { key: 'breakfast', kcalTarget: 700, ideas: [
+        { meal: meals[0], fit: 'spot', servings: 1 },
+        { meal: meals[1], fit: 'stretch', servings: 1 }] },
+      { key: 'trail', kcalTarget: 700, ideas: [{ meal: meals[2], fit: 'spot', servings: 1 }] },
+      { key: 'dinner', kcalTarget: 700, ideas: [{ meal: meals[3], fit: 'spot', servings: 1 }] },
+    ],
+  };
+  // The user's own breakfast on day one: the fill leaves that meal time alone,
+  // which is exactly the case that used to end with no sweet at all.
+  const fill = (sweetPref) => {
+    const sel = { s_oat: 1 };
+    const days = {};
+    const store = mkMealLibrary({
+      listLibrary: () => meals.slice(),
+      getSelection: () => Object.assign({}, sel),
+      getDayPlan: () => {
+        const out = {};
+        Object.keys(sel).forEach((id) => {
+          out[id] = days[id] ? days[id].slice() : [sel[id], 0].slice(0, plan.days);
+        });
+        return out;
+      },
+      setDayServings(trip, id, day, count) {
+        const arr = days[id] ? days[id].slice() : new Array(plan.days).fill(0);
+        arr[day] = count;
+        days[id] = arr;
+        sel[id] = arr.reduce((a, b) => a + b, 0);
+        return true;
+      },
+      setSelectionCount() { return true; },
+    });
+    const { api } = loadPanel({
+      storage: withTrip({ td_hnp_plan_sweet: sweetPref }),
+      bridges: {
+        MealLibrary: store,
+        MealPlanner: mkMealPlanner(() => plan),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled: () => false,
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({
+      target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) },
+    });
+    return days;
+  };
+
+  const on = fill('on');
+  t.assert(Array.isArray(on.s_choc) && on.s_choc[0] >= 1 && on.s_choc[1] >= 1,
+    'both days carry the sweet (got ' + JSON.stringify(on.s_choc || null) + ')');
+  const off = fill('off');
+  t.assert(!(off.s_choc && off.s_choc.some((n) => Number(n) > 0)),
+    'and with the switch off the fill adds none (got ' + JSON.stringify(off.s_choc || null) + ')');
+});
+
+tester.group('"only food that fits" binds the fill as well as the list', (t) => {
+  // The switch hides off-target ideas from the list; the fill used to place one
+  // anyway, so the trip could carry a meal the reader cannot see (user question
+  // 2026-12-07: "is working ?").
+  const stretch = { id: 'f_stretch', name: 'Heavy stew', slot: 'trail', kcal: 500, grams: 200, icon: '🍲' };
+  const spot = { id: 'f_spot', name: 'Bites', slot: 'trail', kcal: 300, grams: 90, icon: '🍪' };
+  const mkPlan = (ideas) => ({
+    days: 1,
+    kcalPerDay: 600,
+    chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+    slots: [{ key: 'trail', kcalTarget: 600, ideas: ideas }],
+  });
+  const fill = (pref, ideas) => {
+    const sel = {};
+    const days = {};
+    const store = mkMealLibrary({
+      listLibrary: () => [stretch, spot],
+      getSelection: () => Object.assign({}, sel),
+      getDayPlan: () => ({}),
+      setDayServings(trip, id, day, count) {
+        const arr = days[id] ? days[id].slice() : [0];
+        arr[day] = count;
+        days[id] = arr;
+        sel[id] = count;
+        return true;
+      },
+      setSelectionCount() { return true; },
+    });
+    const { api } = loadPanel({
+      storage: withTrip({ td_hnp_plan_fit_only: pref }),
+      bridges: {
+        MealLibrary: store,
+        MealPlanner: mkMealPlanner(() => mkPlan(ideas)),
+        HydrationScenarioCalculator: scenarioBridge(),
+        globalIsPluginEnabled: () => false,
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    slot.clickHandler({
+      target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) },
+    });
+    return days;
+  };
+
+  const onlyStretch = [{ meal: stretch, fit: 'stretch', servings: 1 }];
+  const strict = fill('on', onlyStretch);
+  t.assert(!(strict.f_stretch && strict.f_stretch.some((n) => Number(n) > 0)),
+    'with the switch on, an off-target meal is not placed (got '
+      + JSON.stringify(strict.f_stretch || null) + ')');
+  const loose = fill('off', onlyStretch);
+  t.assert(loose.f_stretch && loose.f_stretch[0] > 0,
+    'and with it off the same meal is placed (got ' + JSON.stringify(loose.f_stretch || null) + ')');
+  const mixed = fill('on', [{ meal: stretch, fit: 'stretch', servings: 1 }, { meal: spot, fit: 'spot', servings: 1 }]);
+  t.assert(mixed.f_spot && !mixed.f_stretch,
+    'a slot with a fitting idea keeps filling from it (got ' + JSON.stringify(mixed) + ')');
+});
+
 tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   // User instruction 2026-12-07: "if resupply is needed, modify the progressbar
   // adding some kind of visual indicator with a tooltip". The stop lives ON the
@@ -1944,6 +2075,33 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   t.assert(gathered.indexOf('carry up to 5.7 L · gather 1.4 L') !== -1,
     'with the heaviest leg\u2019s carry and the total gathered (got '
       + ((gathered.match(/hnp-coverage-water-gather[^>]*>([^<]*)/) || [])[1] || 'none') + ')');
+
+  // FOOD AND WATER RUN OUT AT DIFFERENT POINTS (user instruction 2026-12-07:
+  // "resupply meals depends on the kgs … it is independent from the water
+  // resupply"). Leg one is over the FOOD cap, leg two over the WATER cap, so the
+  // meals bar marks the first stop and the water bar the second — each bar on
+  // its own resource, not on a shared boundary.
+  const split = mk({
+    numLegs: 3, totalResupplyPoints: 2,
+    stops: [{ fraction: 0.4, label: 'A' }, { fraction: 0.8, label: 'B' }],
+    legs: [
+      { leg: 1, waterNeededL: 4, foodNeededKg: 3.4 },
+      { leg: 2, waterNeededL: 7, foodNeededKg: 3.2 },
+      { leg: 3, waterNeededL: 3, foodNeededKg: 3.0 },
+    ],
+    legsNeedingResupply: [
+      { leg: 1, waterNeededL: 4, foodNeededKg: 3.4, waterShortfallL: 0, foodShortfallKg: 1.4 },
+      { leg: 2, waterNeededL: 7, foodNeededKg: 3.2, waterShortfallL: 2.2, foodShortfallKg: 0 },
+    ],
+  });
+  t.assert((split.match(/--hnp-stop:40%/g) || []).length === 1
+    && (split.match(/--hnp-stop:80%/g) || []).length === 1,
+    'food is marked where FOOD runs short, water where WATER does (got '
+      + ((split.match(/--hnp-stop:[\d.]+%/g) || []).join(', ') || 'none') + ')');
+  t.assert(split.indexOf('carry up to 3.2 kg · gather 1.4 kg') !== -1,
+    'the meals line states its own kg figures');
+  t.assert(split.indexOf('carry up to 4.8 L · gather 2.2 L') !== -1,
+    'and the water line its own litres');
 });
 
 tester.group('the menu is planned against the people, not the dog', (t) => {

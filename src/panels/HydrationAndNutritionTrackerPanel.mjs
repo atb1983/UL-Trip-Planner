@@ -5540,6 +5540,17 @@
       // the full list a person browses still shows the rest, sorted last.
       var usable = ideas.filter(function (idea) { return idea.suitable !== false; });
       if (usable.length) ideas = usable;
+      // "ONLY FOOD THAT FITS" BINDS THE FILL TOO. The switch hides off-target
+      // ideas from the list, and the fill used to place one anyway — a trip could
+      // carry a meal the reader cannot see (user question 2026-12-07: "is
+      // working ?"). Same exemption as the list: a recognised sweet while the
+      // sweet switch is on, because "always" is the stronger promise.
+      if (_fitOnly) {
+        ideas = ideas.filter(function (idea) {
+          var m = idea && idea.meal;
+          return idea.fit !== 'stretch' || (_sweet && _isSweet(m));
+        });
+      }
       ideas.sort(function (a, b) { return _fitRank(a.fit) - _fitRank(b.fit); });
       // "ALWAYS INCLUDE SOMETHING SWEET" IS A PICK (user report 2026-12-03: the
       // switch was on and the fill still chose potatoes). The fill takes the
@@ -5712,6 +5723,50 @@
           dayPlan[cand.id][d] = had + 1;
           dayKcal[d] += cand.kcal;
           added++;
+        }
+      }
+    }
+
+    // ── SOMETHING SWEET, GUARANTEED ────────────────────────────────────
+    // The switch is a PICK, not a hint (user report 2026-12-07: "not working, it
+    // should add a snack or chocolate or sugary thing to the trip"). The
+    // planner leads each meal time with a sweet, but the nearest-target rule
+    // above re-chooses from the WHOLE pool — undoing that lead — and a trip
+    // whose only sweet sits in a meal time the user had already answered got
+    // none at all. So: if the finished trip holds no sweet, one serving of the
+    // best sweet the plan offers is added to every day. Over the target is the
+    // accepted side of that error; "always" is what the switch says.
+    if (_sweet) {
+      var sweetPerDay = [];
+      for (var sp = 0; sp < days; sp++) sweetPerDay.push(0);
+      Object.keys(dayPlan).forEach(function (id) {
+        var m = _mealById(id);
+        if (!m || !_isSweet(m)) return;
+        for (var dq = 0; dq < days; dq++) sweetPerDay[dq] += Number((dayPlan[id] || [])[dq]) || 0;
+      });
+      var lacking = [];
+      for (var dl = 0; dl < days; dl++) if (!(sweetPerDay[dl] > 0)) lacking.push(dl);
+      if (lacking.length) {
+        var sweetIdea = null;
+        for (var si = 0; si < slots.length && !sweetIdea; si++) {
+          var sIdeas = bestIdeas(slots[si]);
+          for (var sj = 0; sj < sIdeas.length; sj++) {
+            var sm = sIdeas[sj] && sIdeas[sj].meal;
+            if (sm && _isSweet(sm)) { sweetIdea = sIdeas[sj]; break; }
+          }
+        }
+        if (sweetIdea) {
+          var sweetId = sweetIdea.meal.id;
+          var sweetKcal = Number(sweetIdea.meal.kcal) || 0;
+          for (var sl = 0; sl < lacking.length; sl++) {
+            var sd = lacking[sl];
+            var hadSweet = Number((dayPlan[sweetId] || [])[sd]) || 0;
+            M.setDayServings(tripKey, sweetId, sd, hadSweet + 1, days);
+            if (!dayPlan[sweetId]) dayPlan[sweetId] = [];
+            dayPlan[sweetId][sd] = hadSweet + 1;
+            dayKcal[sd] += sweetKcal;
+          }
+          added += lacking.length;
         }
       }
     }
@@ -6620,43 +6675,81 @@
    * bars' accessible names state the count (the marks themselves are hidden
    * from assistive tech — a mark is a shape, not a second control).
    */
-  function _resupplyStops(scen) {
+  function _resupplyStops(scen, kind) {
     var res = scen && scen.resupply;
     if (!res) return [];
     var tagged = Array.isArray(res.stops) ? res.stops : [];
+    var legCount = Math.max(1, Math.round(Number(res.numLegs) || 0) || 1);
+    // FOOD AND WATER RUN OUT AT DIFFERENT POINTS — a food cap is KILOGRAMS, a
+    // water cap is LITRES — so each bar marks its OWN resource (user instruction
+    // 2026-12-07: "resupply meals depends on the kgs … it is independent from
+    // the water resupply"). A leg's shortfall is where that resource has to be
+    // gathered, and it is gathered at the stop the leg ENDS at.
+    var hasLegs = Array.isArray(res.legs) && res.legs.length > 0;
+    if (hasLegs) {
+      var short = Array.isArray(res.legsNeedingResupply) ? res.legsNeedingResupply : [];
+      var field = kind === 'food' ? 'foodShortfallKg' : 'waterShortfallL';
+      var found = [];
+      for (var i = 0; i < short.length; i++) {
+        if (!(Number(short[i] && short[i][field]) > 0)) continue;
+        var leg = Math.round(Number(short[i].leg) || 0);
+        // The LAST leg runs to the trip's own end: there is no stop to gather at.
+        if (!(leg > 0) || leg >= legCount) continue;
+        var stop = tagged.length ? tagged[leg - 1] : null;
+        var at = tagged.length ? Number(stop && stop.fraction) : (legCount > 1 ? leg / legCount : NaN);
+        if (!isFinite(at) || at <= 0 || at >= 1) continue;
+        found.push({ fraction: at, label: (stop && stop.label) ? String(stop.label) : '' });
+      }
+      // An answer with legs is AUTHORITATIVE: this resource may genuinely need
+      // nothing, and then this bar carries no mark while the other one does.
+      return found;
+    }
+    // No per-leg record (an older answer, or a surface that only states stops):
+    // mark the trip's own boundaries on both bars.
     var out = [];
-    for (var i = 0; i < tagged.length; i++) {
-      var f = Number(tagged[i] && tagged[i].fraction);
+    for (var t = 0; t < tagged.length; t++) {
+      var f = Number(tagged[t] && tagged[t].fraction);
       if (!isFinite(f) || f <= 0 || f >= 1) continue;
-      out.push({ fraction: f, label: (tagged[i] && tagged[i].label) ? String(tagged[i].label) : '' });
+      out.push({ fraction: f, label: (tagged[t] && tagged[t].label) ? String(tagged[t].label) : '' });
     }
     if (out.length) return out;
     if (!(Number(res.totalResupplyPoints) > 0)) return [];
-    var legs = Math.max(2, Math.round(Number(res.numLegs) || 0) || 2);
+    var legs = Math.max(2, legCount);
     for (var j = 1; j < legs; j++) out.push({ fraction: j / legs, label: '' });
     return out;
   }
 
-  /** The resupply half of the water line: what is packed, what is gathered. */
-  function _waterGatherHtml(scen) {
-    var wf = _resupplyWaterFigures(scen);
-    if (!wf) return '';
-    var hint = _t('panel.hydrationNutrition.resupplyGatherHint',
-      'The heaviest leg carries {pack} L; {gather} L is picked up on the way.')
-      .replace('{pack}', wf.pack).replace('{gather}', wf.gather);
-    var label = _t('panel.hydrationNutrition.resupplyGather',
-      'carry up to {pack} L · gather {gather} L')
-      .replace('{pack}', wf.pack).replace('{gather}', wf.gather);
-    return '<span class="hnp-coverage-water-gather" title="' + _esc(hint) + '">'
-      + _esc(label) + '</span>';
+  /** The resupply half of a line: what is packed for the heaviest leg, what is gathered. */
+  function _resupplyGatherHtml(scen, kind) {
+    var figs = _resupplyFigures(scen, kind);
+    if (!figs) return '';
+    var food = kind === 'food';
+    var hint = (food
+      ? _t('panel.hydrationNutrition.resupplyFoodGatherHint',
+        'The heaviest food leg carries {pack} kg; {gather} kg is picked up on the way.')
+      : _t('panel.hydrationNutrition.resupplyGatherHint',
+        'The heaviest leg carries {pack} L; {gather} L is picked up on the way.'))
+      .replace('{pack}', figs.pack).replace('{gather}', figs.gather);
+    var label = (food
+      ? _t('panel.hydrationNutrition.resupplyFoodGather',
+        'carry up to {pack} kg · gather {gather} kg')
+      : _t('panel.hydrationNutrition.resupplyGather',
+        'carry up to {pack} L · gather {gather} L'))
+      .replace('{pack}', figs.pack).replace('{gather}', figs.gather);
+    return '<span class="hnp-coverage-gather' + (food ? ' hnp-coverage-food-gather' : ' hnp-coverage-water-gather')
+      + '" data-hnp-gather="' + (food ? 'food' : 'water')
+      + '" title="' + _esc(hint) + '">' + _esc(label) + '</span>';
   }
 
-  function _resupplyMarksHtml(scen) {
-    var stops = _resupplyStops(scen);
+  function _resupplyMarksHtml(scen, kind) {
+    var stops = _resupplyStops(scen, kind);
     var html = '';
     for (var i = 0; i < stops.length; i++) {
-      var mark = _t('panel.hydrationNutrition.resupplyStopMark',
-        'Resupply stop {n} of {total} — gather water and food here')
+      var mark = (kind === 'food'
+        ? _t('panel.hydrationNutrition.resupplyStopMarkFood',
+          'Resupply stop {n} of {total} — gather food here')
+        : _t('panel.hydrationNutrition.resupplyStopMark',
+          'Resupply stop {n} of {total} — gather water here'))
         .replace('{n}', String(i + 1)).replace('{total}', String(stops.length));
       var title = (stops[i].label ? stops[i].label + ' · ' : '') + mark;
       html += '<span class="hnp-cov-stop" data-hnp-stop="' + (i + 1) + '"'
@@ -6677,22 +6770,24 @@
    * the bag ever weighs) plus everything gathered along the way. Both come
    * straight from the engine's own legs — no second derivation of the split.
    */
-  function _resupplyWaterFigures(scen) {
+  function _resupplyFigures(scen, kind) {
     var res = scen && scen.resupply;
     if (!res) return null;
     var short = Array.isArray(res.legsNeedingResupply) ? res.legsNeedingResupply : [];
     if (!short.length) return null;
     var legs = Array.isArray(res.legs) ? res.legs : [];
+    var shortField = kind === 'food' ? 'foodShortfallKg' : 'waterShortfallL';
+    var needField = kind === 'food' ? 'foodNeededKg' : 'waterNeededL';
     var gather = 0;
     for (var i = 0; i < short.length; i++) {
-      gather += Math.max(0, Number(short[i].waterShortfallL) || 0);
+      gather += Math.max(0, Number(short[i][shortField]) || 0);
     }
     var pack = 0;
     for (var j = 0; j < legs.length; j++) {
-      var need = Math.max(0, Number(legs[j].waterNeededL) || 0);
+      var need = Math.max(0, Number(legs[j][needField]) || 0);
       var cut = 0;
       for (var k = 0; k < short.length; k++) {
-        if (short[k].leg === legs[j].leg) cut = Math.max(0, Number(short[k].waterShortfallL) || 0);
+        if (short[k].leg === legs[j].leg) cut = Math.max(0, Number(short[k][shortField]) || 0);
       }
       pack = Math.max(pack, need - cut);
     }
@@ -6701,10 +6796,15 @@
     return { pack: one(pack), gather: one(gather) };
   }
 
-  /** The same stops, said in words, for the bars' accessible names. */
-  function _resupplyAriaSuffix(scen) {
-    var n = _resupplyStops(scen).length;
+  /** The same stops, said in words, for each bar's accessible name. */
+  function _resupplyAriaSuffix(scen, kind) {
+    var n = _resupplyStops(scen, kind).length;
     if (!n) return '';
+    if (kind === 'food') {
+      return ' · ' + (n === 1
+        ? _t('panel.hydrationNutrition.resupplyFoodAriaOne', '1 food resupply stop marked')
+        : _t('panel.hydrationNutrition.resupplyFoodAria', '{n} food resupply stops marked').replace('{n}', String(n)));
+    }
     return ' · ' + (n === 1
       ? _t('panel.hydrationNutrition.resupplyAriaOne', '1 resupply stop marked')
       : _t('panel.hydrationNutrition.resupplyAria', '{n} resupply stops marked').replace('{n}', String(n)));
@@ -6787,9 +6887,9 @@
         _esc((multiDay
           ? _t('panel.hydrationNutrition.coverageAriaTrip', '{pct}% of the trip\u2019s calories covered')
           : _t('panel.hydrationNutrition.coverageAria', '{pct}% of the day\'s calories covered')).replace('{pct}', String(rawPct))
-          + _resupplyAriaSuffix(scen)) + '">' +
+          + _resupplyAriaSuffix(scen, 'food')) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + fillPct + '%"></span>' +
-        _resupplyMarksHtml(scen) +
+        _resupplyMarksHtml(scen, 'food') +
         '</div>' +
         '<div class="hnp-coverage-meta">' +
         '<span class="hnp-coverage-pct">' + rawPct + '%</span>' +
@@ -6801,6 +6901,7 @@
           : _t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day'))
           .replace('{chosen}', (multiDay ? kcalChosen * tripDays : kcalChosen).toLocaleString())
           .replace('{target}', (multiDay ? kcalTarget * tripDays : kcalTarget).toLocaleString())) + '</strong>' +
+        _resupplyGatherHtml(scen, 'food') +
         '</div>';
     }
     // Water as a stat line, not a second bar: litres carried vs planned.
@@ -6817,14 +6918,14 @@
         + _hnpUiIcon('water', '') + _esc(_t('panel.hydrationNutrition.covWater', 'Water')) + '</span>' +
         '<div class="hnp-coverage-water hnp-coverage-water--' + (wtone.replace(' is-', '')) + '" role="img" aria-label="' +
         _esc(_t('panel.hydrationNutrition.waterCoverageAria', '{pct}% of the recommended water carried').replace('{pct}', String(wpct))
-          + _resupplyAriaSuffix(scen)) + '">' +
+          + _resupplyAriaSuffix(scen, 'water')) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + wpct + '%"></span>' +
-        _resupplyMarksHtml(scen) +
+        _resupplyMarksHtml(scen, 'water') +
         '</div>' +
         '<div class="hnp-coverage-water-meta">' +
         '<span class="hnp-coverage-water-val">' + _esc(Number(waterCarried).toFixed(1)) + ' L</span>' +
         '<span class="hnp-coverage-water-label">' + _esc(_t('panel.hydrationNutrition.waterOfPlan', 'of {target} L planned').replace('{target}', Number(waterTarget).toFixed(1))) + '</span>' +
-        _waterGatherHtml(scen) +
+        _resupplyGatherHtml(scen, 'water') +
         '</div>';
     }
     return html;

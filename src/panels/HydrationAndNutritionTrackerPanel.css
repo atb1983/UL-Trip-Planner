@@ -997,7 +997,7 @@
 /* What the bag actually carries when the trip re-supplies, and what is gathered
    (user request 2026-12-07): own line under the water figures, amber like the
    mark on the bar it belongs to. `flex-basis:100%` wraps it under them. */
-.hnp-coverage-water-gather{flex:0 0 100%;color:var(--warning,#f59e0b);font-size:9.5px;font-weight:850;letter-spacing:.02em;white-space:normal;cursor:help}
+.hnp-coverage-gather{flex:0 0 100%;color:var(--warning,#f59e0b);font-size:9.5px;font-weight:850;letter-spacing:.02em;white-space:normal;cursor:help}
 .hnp-coverage-block .hnp-progress-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#34d399);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left;transition:width .25s ease}
 .hnp-coverage-block.is-full .hnp-progress-fill{background:linear-gradient(90deg,#34d399,#a3e635)}
 .hnp-coverage-meta{display:flex;align-items:baseline;gap:6px;margin-top:5px}
@@ -1337,8 +1337,9 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    (the kcal line) — right-aligning inside it floated the short water line away
    from the bar it describes, which read as a third, unrelated statement. */
 .hnp-gf-cov>.hnp-coverage-meta,.hnp-gf-cov>.hnp-coverage-water-meta{grid-column:3;margin-top:0;justify-content:flex-start;white-space:nowrap}
-/* …and the water line may take a second row for the resupply figures. */
-.hnp-gf-cov>.hnp-coverage-water-meta{flex-wrap:wrap}
+/* …and either line may take a second row for the resupply figures: the meals
+   line states FOOD (kg), the water line states WATER (litres), independently. */
+.hnp-gf-cov>.hnp-coverage-water-meta,.hnp-gf-cov>.hnp-coverage-meta{flex-wrap:wrap}
 .hnp-gf-status{display:inline-flex;align-items:center;gap:6px;min-width:0;font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
 .hnp-gf-ico{flex:0 0 auto;font-size:13px;line-height:1}
 .hnp-gf-track{flex:1 1 80px;min-width:48px;height:6px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
