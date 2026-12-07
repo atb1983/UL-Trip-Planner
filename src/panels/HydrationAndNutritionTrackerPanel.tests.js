@@ -1794,8 +1794,8 @@ tester.group('the meals bar measures picked meals — not the dog’s dinner', (
   const slot = mkSlot();
   api.mount(slot);
   const html = String(slot.innerHTML);
-  t.assert(/hnp-card-meta">0 \/ 4,075 kcal · day</.test(html),
-    'an empty list reads 0 of the humans’ day (got '
+  t.assert(/hnp-card-meta">0 \/ 8,150 kcal · trip</.test(html),
+    'an empty list reads 0 of the humans’ TRIP — the same scope as the water bar (got '
       + ((/hnp-card-meta">[^<]+/.exec(html) || [])[0] || 'none') + ')');
   t.assert(/hnp-coverage-pct">0%</.test(html), 'and 0% of the day is covered');
   t.assert(html.indexOf('8,151') === -1 && html.indexOf('6,112') === -1,

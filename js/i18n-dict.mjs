@@ -1754,6 +1754,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.covMeals': 'Meals',
     'panel.hydrationNutrition.covWater': 'Water',
     'panel.hydrationNutrition.coverageAria': '{pct}% of the day’s calories covered',
+    // A trip longer than a day states the whole trip on both bars — the water
+    // row is one amount for the whole carry, so the meals line matches it.
+    'panel.hydrationNutrition.coverageOfTrip': 'of the trip',
+    'panel.hydrationNutrition.chosenKcalTrip': '{chosen} / {target} kcal · trip',
+    'panel.hydrationNutrition.coverageAriaTrip': '{pct}% of the trip’s calories covered',
     // A resupply stop, marked on the coverage bars: its tooltip, and the count
     // the bars state to a screen reader (the marks themselves are shapes).
     'panel.hydrationNutrition.resupplyStopMark': 'Resupply stop {n} of {total} — gather water and food here',
@@ -15493,6 +15498,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.covMeals': 'Comidas',
     'panel.hydrationNutrition.covWater': 'Agua',
     'panel.hydrationNutrition.coverageAria': '{pct}% de las calorías del día cubiertas',
+    'panel.hydrationNutrition.coverageOfTrip': 'del viaje',
+    'panel.hydrationNutrition.chosenKcalTrip': '{chosen} / {target} kcal · viaje',
+    'panel.hydrationNutrition.coverageAriaTrip': '{pct}% de las calorías del viaje cubiertas',
     'panel.hydrationNutrition.resupplyStopMark': 'Parada de reavituallamiento {n} de {total} — recoge agua y comida aquí',
     'panel.hydrationNutrition.resupplyAriaOne': '1 parada de reavituallamiento marcada',
     'panel.hydrationNutrition.resupplyAria': '{n} paradas de reavituallamiento marcadas',

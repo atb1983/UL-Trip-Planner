@@ -6676,6 +6676,16 @@
     // with no Meals beside it (user report: "we are missing the food's progress
     // bar"). One bar missing from a pair reads as a bug, not as a shortfall.
     var scenDays = Math.max(1, Number(scen && scen.tripDays) || 1);
+    // ONE BASIS PER STRIP. A multi-day trip's water bar is the whole trip's
+    // Water Carry (one row, one amount), while the meals line used to divide the
+    // SAME strip by its days — so a 2-day trip read "4,280 / 4,075 kcal · day"
+    // beside "6.7 L of 6.7 L planned", two different scopes in one pair of bars
+    // (user report 2026-12-07: "here we say the total per day. but here: it is
+    // supposedly adding meals and water for the whole trip"). Past one day the
+    // meals line states the TRIP too; a single day is its own total and keeps
+    // the "· day" wording.
+    var tripDays = Math.max(1, Math.round(scenDays));
+    var multiDay = tripDays > 1;
     // THE ANIMALS' SHARE COUNTS ONCE, AND ONLY WHERE A PACK CARRIES IT.
     //
     // `totalCalories` — and therefore `plan.kcalPerDay`, which this panel builds
@@ -6725,17 +6735,23 @@
       html += '<span class="hnp-coverage-tag">'
         + _hnpUiIcon('mealBox', '') + _esc(_t('panel.hydrationNutrition.covMeals', 'Meals')) + '</span>' +
         '<div class="hnp-coverage-block' + tone + '" role="img" aria-label="' +
-        _esc(_t('panel.hydrationNutrition.coverageAria', '{pct}% of the day\'s calories covered').replace('{pct}', String(rawPct))
+        _esc((multiDay
+          ? _t('panel.hydrationNutrition.coverageAriaTrip', '{pct}% of the trip\u2019s calories covered')
+          : _t('panel.hydrationNutrition.coverageAria', '{pct}% of the day\'s calories covered')).replace('{pct}', String(rawPct))
           + _resupplyAriaSuffix(scen)) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + fillPct + '%"></span>' +
         _resupplyMarksHtml(scen) +
         '</div>' +
         '<div class="hnp-coverage-meta">' +
         '<span class="hnp-coverage-pct">' + rawPct + '%</span>' +
-        '<span class="hnp-coverage-label">' + _esc(_t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
-        '<strong class="hnp-card-meta">' + _esc(_t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day')
-          .replace('{chosen}', kcalChosen.toLocaleString())
-          .replace('{target}', kcalTarget.toLocaleString())) + '</strong>' +
+        '<span class="hnp-coverage-label">' + _esc(multiDay
+          ? _t('panel.hydrationNutrition.coverageOfTrip', 'of the trip')
+          : _t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
+        '<strong class="hnp-card-meta">' + _esc((multiDay
+          ? _t('panel.hydrationNutrition.chosenKcalTrip', '{chosen} / {target} kcal · trip')
+          : _t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day'))
+          .replace('{chosen}', (multiDay ? kcalChosen * tripDays : kcalChosen).toLocaleString())
+          .replace('{target}', (multiDay ? kcalTarget * tripDays : kcalTarget).toLocaleString())) + '</strong>' +
         '</div>';
     }
     // Water as a stat line, not a second bar: litres carried vs planned.
