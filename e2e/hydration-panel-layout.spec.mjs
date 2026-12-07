@@ -662,9 +662,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const footCov = page.locator('.rail-sheet-foot .hnp-gear-foot');
     await expect(footCov, 'the measurement strip states the day').toBeVisible();
     // TWO days: the strip states the whole trip, the same scope as the water
-    // bar beside it (the hero above is where the day lives).
-    await expect(footCov).toContainText('of the trip');
+    // bar beside it (the hero above is where the day lives). The gather figures
+    // stand where the basis label would be — "kcal · trip" already says it —
+    // and they are the engine's own legs, in kilograms.
     await expect(footCov).toContainText(/0 \/ [\d,]+ kcal · trip/);
+    await expect(footCov).toContainText(/carry up to [\d.]+ kg · gather [\d.]+ kg/);
     await expect(footCov.locator('.hnp-coverage-pct')).toHaveText('0%');
     // Reset stays on the card even with nothing picked: it is the trip's list
     // control, not a control about the picks (the panel suite pins the same

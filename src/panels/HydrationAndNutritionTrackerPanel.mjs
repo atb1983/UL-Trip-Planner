@@ -6881,6 +6881,10 @@
       // justify left"). The word is its OWN grid cell in the strip's first
       // column, so it lines up with the bar's leading edge — one row of label,
       // track, numbers — instead of riding inside the figures at the right end.
+      // ONE LINE PER BAR (user request 2026-12-07: "try to keep it in 2 lines
+      // max"). The gather figures take the label's place rather than a line of
+      // their own: "kcal · trip" already says the basis the label would repeat.
+      var foodGather = _resupplyGatherHtml(scen, 'food');
       html += '<span class="hnp-coverage-tag">'
         + _hnpUiIcon('mealBox', '') + _esc(_t('panel.hydrationNutrition.covMeals', 'Meals')) + '</span>' +
         '<div class="hnp-coverage-block' + tone + '" role="img" aria-label="' +
@@ -6893,15 +6897,15 @@
         '</div>' +
         '<div class="hnp-coverage-meta">' +
         '<span class="hnp-coverage-pct">' + rawPct + '%</span>' +
-        '<span class="hnp-coverage-label">' + _esc(multiDay
+        (foodGather ? '' : '<span class="hnp-coverage-label">' + _esc(multiDay
           ? _t('panel.hydrationNutrition.coverageOfTrip', 'of the trip')
-          : _t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>' +
+          : _t('panel.hydrationNutrition.coverageOfDay', 'of the day')) + '</span>') +
         '<strong class="hnp-card-meta">' + _esc((multiDay
           ? _t('panel.hydrationNutrition.chosenKcalTrip', '{chosen} / {target} kcal · trip')
           : _t('panel.hydrationNutrition.chosenKcal', '{chosen} / {target} kcal · day'))
           .replace('{chosen}', (multiDay ? kcalChosen * tripDays : kcalChosen).toLocaleString())
           .replace('{target}', (multiDay ? kcalTarget * tripDays : kcalTarget).toLocaleString())) + '</strong>' +
-        _resupplyGatherHtml(scen, 'food') +
+        foodGather +
         '</div>';
     }
     // Water as a stat line, not a second bar: litres carried vs planned.
@@ -6912,6 +6916,7 @@
     var waterTarget = Math.round(waterSum.target * 100) / 100;
     var waterCarried = Math.round(waterSum.carried * 100) / 100;
     if (waterTarget > 0 && waterCarried > 0) {
+      var waterGather = _resupplyGatherHtml(scen, 'water');
       var wpct = Math.round((waterCarried / waterTarget) * 100);
       var wtone = wpct >= 100 ? ' is-full' : (wpct >= 60 ? '' : ' is-low');
       html += '<span class="hnp-coverage-tag hnp-coverage-tag--water">'
@@ -6924,8 +6929,10 @@
         '</div>' +
         '<div class="hnp-coverage-water-meta">' +
         '<span class="hnp-coverage-water-val">' + _esc(Number(waterCarried).toFixed(1)) + ' L</span>' +
-        '<span class="hnp-coverage-water-label">' + _esc(_t('panel.hydrationNutrition.waterOfPlan', 'of {target} L planned').replace('{target}', Number(waterTarget).toFixed(1))) + '</span>' +
-        _resupplyGatherHtml(scen, 'water') +
+        // The same trade on the water line: the carried figure is already there,
+        // so "of 6.7 L planned" gives way to the packed/gathered pair.
+        (waterGather ? '' : '<span class="hnp-coverage-water-label">' + _esc(_t('panel.hydrationNutrition.waterOfPlan', 'of {target} L planned').replace('{target}', Number(waterTarget).toFixed(1))) + '</span>') +
+        waterGather +
         '</div>';
     }
     return html;
