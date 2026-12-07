@@ -3376,8 +3376,8 @@ function deriveHydrationRows(result, t) {
   var cookWaterL = Math.round((Number(result.cookWaterL) || 0) * 100) / 100;
   if (cookWaterL > 0) {
     rows.push({
-      name: t('widget.gearPack.cookWater', 'Cook Water') + ' ' + _litresTxt(cookWaterL),
-      item: t('widget.gearPack.cookWater', 'Cook Water'),
+      name: t('widget.gearPack.cookWater', 'Cook & soak water') + ' ' + _litresTxt(cookWaterL),
+      item: t('widget.gearPack.cookWater', 'Cook & soak water'),
       weight: Math.round(cookWaterL * 1000),
       category: 'Cook & Hydration',
       subcategory: 'Cook & Hydration>Hydration',
