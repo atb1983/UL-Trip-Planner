@@ -1055,7 +1055,7 @@ async function runTests() {
     'download-map removal is documented in source');
   const dlCss = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
   const moreMenu = dlSrc.slice(dlSrc.indexOf('id="mp-more-popover"'),
-    dlSrc.indexOf('id="mp-more-popover"') + 4400);
+    dlSrc.indexOf('id="mp-more-popover"') + 5000);
   t.assert(/mp-popover-separator/.test(moreMenu)
     && moreMenu.indexOf('mp-popover-separator') < moreMenu.indexOf('data-action="google-maps"'),
     'the More menu separates route actions from external links');

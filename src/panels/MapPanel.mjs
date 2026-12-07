@@ -1146,6 +1146,24 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   }
   var _stepMarkersVisible = _readStepMarkersVisible();
 
+  // Hiking trails overlay (Waymarked Trails, OSM-based, no API key). Off by
+  // default; the user's choice is remembered like other map UI prefs.
+  var HIKING_TRAILS_KEY = 'td_map_hiking_trails';
+  function _readHikingTrailsVisible() {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (!st || typeof st.get !== 'function') return false;
+      return st.get(HIKING_TRAILS_KEY, false) === true;
+    } catch (_) { return false; }
+  }
+  function _persistHikingTrailsVisible(on) {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (st && typeof st.set === 'function') st.set(HIKING_TRAILS_KEY, on === true);
+    } catch (_) { /* storage is best-effort */ }
+  }
+  var _hikingTrailsVisible = _readHikingTrailsVisible();
+
   /** Add/remove the ALREADY-BUILT step-marker group on the live map.
    *  `_drawRoutePolyline` builds the group whether or not it is visible (see the
    *  gate there), so this is a layer add/remove — never a rebuild, and never a
@@ -2531,6 +2549,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // links (map sidebar v2 mockup). The rule went away when the standalone
       // Export button moved into this menu, which left the items reading as
       // one flat list.
+      + '<div class="mp-popover-separator" role="separator"></div>'
+      + '<div class="mp-popover-label" data-i18n="panel.map.layers">Map</div>'
+      + '<div class="mp-popover-item' + (_hikingTrailsVisible ? ' active' : '') + '" data-action="hiking-trails" id="mp-more-hiking-trails" role="menuitemcheckbox" aria-checked="' + (_hikingTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.hikingTrails">Hiking trails</span></div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-label" data-i18n="panel.map.openIn">Open in</div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('external','') + '</span><span data-i18n="panel.map.googleMaps">Google Maps</span></div>'
@@ -6843,6 +6864,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           // viewer still shows the real route taken; drawing here also covers a
           // host that mounts without a HUD.
           try { _renderTrailFromFixes(); } catch (_) {}
+          try { _applyHikingTrailsLayer(); } catch (_) {}
+          try { _setHikingTrailsToggleItem(_slotEl, _hikingTrailsVisible); } catch (_) {}
           if (window.mapLeaflet && window.mapLeaflet.mapInstance && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 50);
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 200);
@@ -7719,6 +7742,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         case 'plan-trip':
           if (_viewerRouteId) _planTripWithRoute(_viewerRouteId);
           break;
+        case 'hiking-trails':
+          _toggleHikingTrails();
+          break;
         // PR-TF.2 slices 2–3: GPS breadcrumb trail — record on/off + clear.
         case 'gps-trail':
           _toggleGpsTrail();
@@ -7839,6 +7865,29 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         return;
       }
       window.GpsTrail.exportTrackGpx({ name: _currentRouteForExport().name });
+    }
+
+    function _setHikingTrailsToggleItem(hostEl, on) {
+      var root = _headerRoot() || hostEl;
+      var item = root && root.querySelector ? root.querySelector('#mp-more-hiking-trails') : null;
+      if (!item && hostEl && hostEl.querySelector) item = hostEl.querySelector('#mp-more-hiking-trails');
+      if (!item) return;
+      item.setAttribute('aria-checked', String(!!on));
+      item.classList.toggle('active', !!on);
+    }
+
+    function _applyHikingTrailsLayer() {
+      if (typeof window === 'undefined' || !window.mapLeaflet
+          || typeof window.mapLeaflet.toggleHikingTrailsLayer !== 'function') return false;
+      return !!window.mapLeaflet.toggleHikingTrailsLayer(!!_hikingTrailsVisible);
+    }
+
+    function _toggleHikingTrails(force) {
+      var wantOn = force === undefined ? !_hikingTrailsVisible : !!force;
+      _hikingTrailsVisible = !!wantOn;
+      _persistHikingTrailsVisible(_hikingTrailsVisible);
+      _setHikingTrailsToggleItem(slotEl, _hikingTrailsVisible);
+      _applyHikingTrailsLayer();
     }
 
     function _setTrailToggleItem(hostEl, on) {
