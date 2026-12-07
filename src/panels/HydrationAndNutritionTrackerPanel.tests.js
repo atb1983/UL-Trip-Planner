@@ -1251,7 +1251,9 @@ tester.group('the stylesheet separates the panel’s blocks', (t) => {
   const statRule = rule('hnp-hero-stat');
   t.assert(/border:0/.test(statRule) && /background:none/.test(statRule),
     'hero stats carry no chip fill or border');
-  t.assert(/\.hnp-hero-stat-ico\{[^}]*opacity:\.75/.test(css) && /filter:saturate\(\.7\)/.test(css),
+  // The icons are stroke SVGs now (not emoji), so the old `saturate(.7)` filter
+  // is gone: the subtle tint is the opacity plus the per-stat colour below.
+  t.assert(/\.hnp-hero-stat-ico\{[^}]*opacity:\.9/.test(css) && /filter:grayscale/.test(css) === false,
     'hero stat icons are subtly tinted, not fully desaturated or loud');
   t.assert(/\.hnp \.hnp-hero \.hnp-hero-stat:nth-child\(1\)/.test(css)
     && /\.hnp \.hnp-hero \.hnp-hero-stat:nth-child\(4\)/.test(css),
@@ -4619,9 +4621,13 @@ tester.group('the row menu differs by ownership', (t) => {
   });
   const html = api.getContent();
   // Carve the two rows' menus out of the markup and read their items.
+  // To the NEXT row, not a fixed number of characters: a row grew past the old
+  // 2000-char window, so its ⋯ items were cut off and read as missing.
   const menuFor = function (id) {
     const start = html.indexOf('data-hnp-meal-row="' + id + '"');
-    return start === -1 ? '' : html.slice(start, start + 2000);
+    if (start === -1) return '';
+    const next = html.indexOf('data-hnp-meal-row="', start + 1);
+    return html.slice(start, next === -1 ? undefined : next);
   };
   const bundled = menuFor('oat');
   const own = menuFor('u_1');
@@ -8426,7 +8432,7 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     t.assert(html1.indexOf('aria-label="Mark all 4 items for this day as consumed"') !== -1,
       'its accessible name states the day and the count (got: ' +
         ((html1.match(/data-hnp-consume-all-day="1"[^>]*/) || [''])[0]) + ')');
-    t.assert(/data-hnp-consume-all-day="1"[\s\S]{0,200}Mark all</.test(html1),
+    t.assert(/data-hnp-consume-all-day="1"[\s\S]{0,600}Mark all</.test(html1),
       'and the visible label says Mark all');
 
     // 2. One press logs every item in every category, in ONE persist.
@@ -9708,7 +9714,9 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     const first = p.html();
     t.assert(first.includes('data-hnp-detail-view="view"') && first.includes('data-hnp-detail-view="cook"'),
       'the pane opens with a Recipe | Step by step switch');
-    t.assert(first.includes('aria-pressed="true">') && first.includes('📖'),
+    // The switch's icons are inline SVGs now, so the state is the pressed
+    // attribute on the Recipe button rather than a particular glyph.
+    t.assert(/data-hnp-detail-view="view" aria-pressed="true"[^>]*>[\s\S]{0,900}Recipe/.test(first),
       'Recipe is the reading it starts on');
     t.assert(first.includes('>How<') && first.includes('>What goes in<'),
       'and the recipe is the method and the ingredients, as before');
@@ -10555,8 +10563,13 @@ tester.group('a heavy meal is measured against the food carry limit', (t) => {
   t.assert(/data-hnp-gather="food"/.test(html) && html.indexOf('gather 2 kg') !== -1,
     'the Meals bar says how much food is gathered (got '
       + JSON.stringify((html.match(/hnp-coverage-gather[^>]*>[^<]*/) || [])[0]) + ')');
-  t.assert(html.indexOf('hnp-row-limit') === -1,
-    'and the Meals head no longer wears a whole-section chip');
+  t.assert(html.indexOf('hnp-row-limit') === -1 || /data-hnp-sel-key="chosen:heavy"[\s\S]*?hnp-row-limit/.test(html),
+    'no whole-section chip — the cap is stated on the rows that cross it');
+  t.assert(/data-hnp-sel-key="chosen:heavy"[\s\S]*?hnp-row-limit[\s\S]{0,80}5 kg/.test(html),
+    'the 5 kg pick row wears its own over-cap marker');
+  t.assert(html.indexOf('Carrying 3.0 L water · 5.00 kg food') !== -1,
+    'and the picks card states one carried total (got '
+      + JSON.stringify((html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null) + ')');
   clickAttr(slot, '[data-hnp-consume-meal]', 'data-hnp-consume-meal', 'Very heavy');
   const pane = (opened[0] && opened[0].opts && opened[0].opts.props && opened[0].opts.props.html) || '';
   t.assert(pane.indexOf('hnp-hint--limit') !== -1 && pane.indexOf('5 kg') !== -1

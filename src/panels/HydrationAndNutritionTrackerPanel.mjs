@@ -3106,7 +3106,7 @@
         var mealKgText = String(Math.round(mealKg * 100) / 100);
         var capKgText = String(Math.round(foodCapKg * 100) / 100);
         mealBagHtml = '<div class="hnp-details-block hnp-details-block--limit">' +
-          '<div class="hnp-hint hnp-hint--limit">' +
+          '<div class="hnp-hint hnp-hint--limit" role="note">' +
           _esc(_t('panel.hydrationNutrition.mealOverFoodCap',
             '⚠ This meal alone is {kg} kg — over the {cap} kg food carry limit. Pack less of it or plan a resupply.')
             .split('{kg}').join(mealKgText).split('{cap}').join(capKgText)) +
@@ -6171,6 +6171,9 @@
   }
 
   function _slotListHtml(plan, rotate, hidden, pantry, chosen) {
+    // Read once: the food cap every row is measured against (NaN when the plan
+    // states none, which marks nothing).
+    var _rowFoodCapKg = _foodCapKg();
     var off = hidden || {};
     var slotNames = {
       breakfast: _t('panel.hydrationNutrition.slotBreakfast', 'Breakfast'),
@@ -6526,6 +6529,14 @@
                 ' aria-label="' + _esc(_t('panel.hydrationNutrition.detailsAria', 'Show details for {name}').replace('{name}', name)) + '"' +
                 ' tabindex="0" role="button">' +
                 '<span class="hnp-idea-amt">' + idea.kcalTotal + ' kcal · ' + gramsTxt + ' g · ' + _esc(servingsTxt) + '</span>' +
+                // The row that would put the bag over the limit says so here, so
+                // the cap is visible before the meal is picked.
+                ((_rowFoodCapKg > 0 && gramsTxt > _rowFoodCapKg * 1000)
+                  ? '<span class="hnp-row-limit" title="' + _esc(_t('panel.hydrationNutrition.rowOverFoodCap',
+                      'This meal is {kg} kg in this trip — over the {cap} kg food carry limit')
+                      .split('{kg}').join(_fmtRowWeight(gramsTxt).replace(/ kg$| g$/, ''))
+                      .split('{cap}').join(String(Math.round(_rowFoodCapKg * 100) / 100))) + '">⚠ ' + _esc(_fmtRowWeight(gramsTxt)) + '</span>'
+                  : '') +
                 (picked
                   ? '<span class="hnp-idea-picked">' + _esc(_t('panel.hydrationNutrition.inTrip', '{n} in trip').replace('{n}', String(picked))) + '</span>'
                   : '') +
@@ -7356,6 +7367,13 @@
   function _openHnpPreferences() {
     try {
       if (typeof window === 'undefined') return;
+      // OPEN THE CONTAINER FIRST, then the card: the plugin detail lives inside
+      // Preferences at Extensions, so opening only the card left the reader on
+      // a surface with no Preferences behind it (the shortcut's own promise —
+      // close the card and the section is still there — was never kept).
+      if (typeof window.globalOpenPreferencesModal === 'function') {
+        window.globalOpenPreferencesModal('sec-plugins');
+      }
       if (typeof window.globalOpenPluginDetail === 'function') {
         window.globalOpenPluginDetail('hydrationNutrition');
       }
@@ -7498,6 +7516,9 @@
     // Read ONCE per paint: the plan's servings for every pick (see
     // `_planPickServings`), so a row can say whether its number is the plan's.
     var planServings = _planPickServings(plan);
+    // ONE read of the food cap for the whole list: the rows below each state
+    // whether they cross it, and the scenario is not recomputed per row.
+    var _pickFoodCapKg = _foodCapKg();
     // MULTI-DAY. Auto-fill fills the WHOLE trip — every day of it — so the store
     // already holds a per-day split for these picks; the card only ever showed
     // the total. Read the split once per paint, on a multi-day trip only: a
@@ -7538,7 +7559,18 @@
       // The row's own weight for the servings it holds (user request: "include
       // how many grams or kgs does the meal"). Shown in the name cell, because a
       // fourth grid child pushes the stepper onto its own line.
-      var rowWeight = _fmtRowWeight(Number(meal.grams) * Number(chosen[id] || 0));
+      var rowGrams = Number(meal.grams) * Number(chosen[id] || 0);
+      var rowWeight = _fmtRowWeight(rowGrams);
+      // ONE ROW AGAINST THE BAG (user request: the cap warning belongs on the
+      // meal that crosses it, not only in the pane). A 5 kg dinner is over a
+      // 1.5 kg carry limit by itself, so the row says so beside its weight.
+      var rowOverCap = (_pickFoodCapKg > 0 && rowGrams / 1000 > _pickFoodCapKg);
+      var rowCapNote = rowOverCap
+        ? _t('panel.hydrationNutrition.rowOverFoodCap',
+          'This meal is {kg} kg in this trip — over the {cap} kg food carry limit')
+          .split('{kg}').join(_fmtRowWeight(rowGrams).replace(/ kg$| g$/, ''))
+          .split('{cap}').join(String(Math.round(_pickFoodCapKg * 100) / 100))
+        : '';
       // THE PLAN'S OWN NUMBER, said the way the pack rows say it (user request:
       // the ✨ wand). Only a row still holding exactly what the plan wrote wears
       // it: the moment the servings are stepped the row is the user's figure,
@@ -7616,6 +7648,8 @@
             : '') +
           '<span class="hnp-row-name">' + _esc(displayLabel) + planWand +
             (rowWeight ? '<span class="hnp-row-wt">' + _esc(rowWeight) + '</span>' : '') +
+            (rowOverCap ? '<span class="hnp-row-limit" title="' + _esc(rowCapNote) + '"' +
+              ' aria-label="' + _esc(rowCapNote) + '">⚠ ' + _esc(rowWeight) + '</span>' : '') +
           '</span>' +
           '<span class="hnp-row-chevron" aria-hidden="true">›</span>' +
         '</button>' +
@@ -7656,7 +7690,7 @@
       h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.gapNote', 'Still short of the day — add another meal to cover the rest.')) + '</div>';
     }
     return _cardHtml('chosen', _chosenTitle(), '',
-      planBar + _mealsSectionHtml(h, ids.length)
+      planBar + _carriedSummaryHtml(scen, ids.length) + _mealsSectionHtml(h, ids.length)
         + (pack ? pack.html : '') + carryLimits);
   }
 
@@ -7673,6 +7707,43 @@
     return _dashboardSurface()
       ? _t('panel.hydrationNutrition.chosenTitleSim', 'In this scenario')
       : _t('panel.hydrationNutrition.chosenTitle', 'On this trip');
+  }
+
+  /**
+   * ONE line for the bag: the water (person + pets + cook), the food and the
+   * tabs the trip carries, added up where the reader is already looking.
+   *
+   * The same facts exist as rows below and as pills in the hero, and the rows
+   * are the breakdown — but a reader who has just picked meals should not have
+   * to add three rows in their head to answer "how heavy is this?". The food
+   * figure is the bag's own (the picks' dry weight) when the plan states one.
+   */
+  function _carriedSummaryHtml(scen, pickedCount) {
+    if (!scen || !(Number(pickedCount) > 0)) return '';
+    var fig = _heroFigures(scen);
+    var res = scen.resupply || {};
+    var foodKg = Number(res.foodToCarryKg);
+    if (!isFinite(foodKg) || foodKg <= 0) foodKg = Number(fig.foodKg) || 0;
+    var parts = [];
+    if (fig.water > 0) {
+      parts.push(_t('panel.hydrationNutrition.carrySumWater', '{n} L water')
+        .split('{n}').join(Number(fig.water).toFixed(1)));
+    }
+    if (foodKg > 0) {
+      parts.push(_t('panel.hydrationNutrition.carrySumFood', '{n} kg food')
+        .split('{n}').join(foodKg.toFixed(2)));
+    }
+    if (fig.tabs > 0) {
+      parts.push(_t('panel.hydrationNutrition.carrySumTabs', '{n} electrolyte tabs')
+        .split('{n}').join(String(Math.round(fig.tabs))));
+    }
+    if (!parts.length) return '';
+    var sentence = _t('panel.hydrationNutrition.carrySummary', 'Carrying {items}')
+      .split('{items}').join(parts.join(' · '));
+    return '<div class="hnp-carry-sum">' +
+      '<span class="hnp-carry-sum-ico" aria-hidden="true">' + _hnpUiIcon('backpack', '🎒') + '</span>' +
+      '<span class="hnp-carry-sum-text">' + _esc(sentence) + '</span>' +
+    '</div>';
   }
 
   /**
