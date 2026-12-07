@@ -78,12 +78,48 @@ function resupplyPlanHtml(result, t, esc, opts) {
   // Nothing to gather is still "no block": the section exists to state a
   // shortfall, and the cap alone is already on the carry bars that own it.
   if (waterShort <= 0 && foodShort <= 0) return '';
+  // WHAT IS PACKED vs WHAT IS GATHERED, per resource (user request 2026-12-07:
+  // "align resupply card"). The card used to state only the gather, so its
+  // litres and kilograms could not be checked against the carry lines on the
+  // coverage bars. `packed` is the same rule the panel's gather line uses: the
+  // heaviest leg carries its need minus the part it gathers, which is the cap
+  // when a leg overflows. Older payloads without `legs` fall back to the cap.
+  var allLegs = Array.isArray(rs.legs) ? rs.legs : [];
+  function packed(kind) {
+    var needField = kind === 'water' ? 'waterNeededL' : 'foodNeededKg';
+    var shortField = kind === 'water' ? 'waterShortfallL' : 'foodShortfallKg';
+    var cap = Number(kind === 'water' ? rs.waterCarryCapacityL : rs.foodCarryCapacityKg);
+    var pack = 0;
+    for (var ai = 0; ai < allLegs.length; ai++) {
+      var need = Math.max(0, Number(allLegs[ai] && allLegs[ai][needField]) || 0);
+      var cut = 0;
+      for (var bi = 0; bi < legs.length; bi++) {
+        if (legs[bi].leg === allLegs[ai].leg) cut = Math.max(0, Number(legs[bi][shortField]) || 0);
+      }
+      pack = Math.max(pack, need - cut);
+    }
+    if (!(pack > 0) && cap > 0) pack = cap;
+    return pack;
+  }
+  var trim = function (n) { return String(Math.round(n * 100) / 100); };
   // A line is TEXT plus, for a leg, the leg it states. The dialog turns the leg
   // lines into presses (see `legAction`); every other surface renders all of
   // them as the plain sentences they have always been.
   var lines = [];
-  if (waterShort > 0) lines.push({ text: tr('widget.hydration.resupplyWaterPlan', 'You\u2019ll need to gather {n} L of water between resupply stops').replace('{n}', waterShort.toFixed(1)) });
-  if (foodShort > 0) lines.push({ text: tr('widget.hydration.resupplyFoodPlan', 'You\u2019ll need to gather {n} kg of food between resupply stops').replace('{n}', foodShort.toFixed(2)) });
+  if (waterShort > 0) {
+    var waterPack = packed('water');
+    lines.push({ text: waterPack > 0
+      ? tr('widget.hydration.resupplyWaterPlan', 'Pack up to {pack} L of water \u00b7 gather {gather} L between resupply stops')
+        .split('{pack}').join(trim(waterPack)).split('{gather}').join(trim(waterShort))
+      : tr('widget.hydration.resupplyWaterNeed', 'You\u2019ll need to gather {n} L of water between resupply stops').replace('{n}', trim(waterShort)) });
+  }
+  if (foodShort > 0) {
+    var foodPack = packed('food');
+    lines.push({ text: foodPack > 0
+      ? tr('widget.hydration.resupplyFoodPlan', 'Pack up to {pack} kg of food \u00b7 gather {gather} kg between resupply stops')
+        .split('{pack}').join(trim(foodPack)).split('{gather}').join(trim(foodShort))
+      : tr('widget.hydration.resupplyFoodNeed', 'You\u2019ll need to gather {n} kg of food between resupply stops').replace('{n}', trim(foodShort)) });
+  }
   // WHERE, leg by leg: a leg that ends at a TAGGED stop names it, so the
   // shortfall has an address. Legs running to the trip's own end have no stop to
   // name and add nothing here — the totals above already state them.

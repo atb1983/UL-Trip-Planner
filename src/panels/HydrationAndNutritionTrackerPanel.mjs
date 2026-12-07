@@ -7163,15 +7163,12 @@
 
   function _resupplyCardHtml(scen) {
     try {
-      // THE DASHBOARD PAINTS NO RESUPPLY PLAN (user request: "hide [Resupply
-      // plan] … if dashboard mode"). The card is a claim about a trip that is
-      // already under way — "you'll need to gather 5.8 L between resupply
-      // stops" is an instruction to a hiker on a route with stops to tag, and
-      // the dashboard is where scenarios are explored, not a view of the trip
-      // under way (the same reading that makes it read the simulator's own
-      // meal bucket). Same seam and same rule as _packSection: the sandbox
-      // keeps its numbers, the trip-operations surfaces stand down.
-      if (_dashboardSurface()) return '';
+      // THE DASHBOARD STATES THE SIMULATOR'S PLAN TOO (user request 2026-12-07:
+      // "show the resupply card in the dashboard mode too"). The card used to
+      // stand down here because its closing sentence pointed at a trip route;
+      // the shared block already switches that sentence for a surface with no
+      // trip, so the dashboard gets the shortfall and the simulator's own note
+      // — the one reading that made it hide no longer applies.
       if (!_resupplyPlan) return '';
       var rs = scen && scen.resupply;
       if (!rs) return '';

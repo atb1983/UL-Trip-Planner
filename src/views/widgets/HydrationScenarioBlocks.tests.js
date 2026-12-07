@@ -80,8 +80,14 @@ function result(over) {
     // sentence — one fact, one home.
     assert.ok(html.indexOf('carry limit') === -1,
       'the plan states the SHORTFALL, not the cap the bars already draw');
-    assert.ok(html.indexOf('gather 2.4 L of water') !== -1, 'the water shortfall is summed');
-    assert.ok(html.indexOf('gather 0.80 kg of food') !== -1, 'the food shortfall is summed');
+    // Both halves of each resource are stated (user request 2026-12-07: "align
+    // resupply card"): what the bag packs per leg, and what is gathered on the
+    // way. Water packs 5.4 − 2.4 = 3 L and gathers 2.4 L; food packs 1.9 − 0.8 =
+    // 1.1 kg and gathers 0.8 kg.
+    assert.ok(html.indexOf('Pack up to 3 L of water \u00b7 gather 2.4 L between resupply stops') !== -1,
+      'the water line states the carry and the gather');
+    assert.ok(html.indexOf('Pack up to 1.1 kg of food \u00b7 gather 0.8 kg between resupply stops') !== -1,
+      'and the food line does the same in kilograms');
     assert.ok(html.indexOf('before Pine hut') !== -1, 'a tagged stop gives the shortfall an address');
     assert.ok(html.indexOf('restock at Pine hut') !== -1,
       'the plan names WHICH plan it is when the user tagged stops');
