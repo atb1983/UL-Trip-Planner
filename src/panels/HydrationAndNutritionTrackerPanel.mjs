@@ -1997,6 +1997,30 @@
     return 'hnp-fit--' + (fit === 'spot' ? 'spot' : (fit === 'close' ? 'close' : 'stretch'));
   }
 
+  /**
+   * A row's verdict against what this meal time STILL needs.
+   *
+   * ONE function, because the switch that offers to show "only food that fits"
+   * and the chip that says whether a row fits must reach the same answer. The
+   * planner's `idea.fit` compares a meal with the WHOLE slot target, so on a
+   * half-fed meal time it calls an overfilling row "close" while the row itself
+   * prints "+250 over" — and the switch, reading the planner, kept showing rows
+   * it had just labelled off target (user question 2026-12-07: "is this really
+   * working?").
+   *
+   * @returns {'spot'|'close'|'stretch'|'extra'} `spot` fits the open gap, `close`
+   *   exceeds it by at most a quarter, `stretch` beyond that, `extra` a meal time
+   *   already full. A slot that states no target answers the planner's band.
+   */
+  function _rowFitBand(idea, slotTarget, slotPicked) {
+    var kcal = Number(idea && idea.kcalTotal) || 0;
+    if (!(slotTarget > 0)) return String((idea && idea.fit) || 'stretch');
+    var gap = slotTarget - (Number(slotPicked) || 0);
+    if (gap <= 0) return 'extra';
+    if (kcal <= gap) return 'spot';
+    return (kcal <= gap * 1.25) ? 'close' : 'stretch';
+  }
+
   // ── Traits and the derived weight band ────────────────────────────────
   // The catalog documents a CLOSED tag vocabulary and derives the weight band
   // from `grams`; this panel is a classic include, so the band comes from the
@@ -6228,6 +6252,11 @@
       // The SOURCE MODE is independent of the search and runs on every render.
       // It used to sit inside this branch, which is how a control labelled "My
       // meals only" did nothing until the user also typed a query.
+      // What this meal time still needs, computed BEFORE the filter: the fit
+      // switch judges a row by the same verdict the row prints (see
+      // `_rowFitBand`), so the two can never disagree.
+      var slotTarget = Number(slot.kcalTarget) || 0;
+      var slotPicked = _slotPickedKcal(slot, chosen, plan.days);
       ideas = ideas.filter(function (idea) {
         var meal = idea && idea.meal;
         if (!meal) return false;
@@ -6238,10 +6267,11 @@
         if (off[meal.id]) return false;
         if (!_modeAllows(meal)) return false;
         if (!_mealMatchesQuery(meal, query)) return false;
-        // "Only food that fits": the planner's own verdict, not a second
-        // calorie estimate. A sweet option is exempt while the sweet switch
-        // is on — that switch is the stronger promise ("always").
-        if (_fitOnly && idea.fit === 'stretch' && !(_sweet && _isSweet(meal))) return false;
+        // "Only food that fits": the ROW's verdict against the open gap, which
+        // is what the reader sees. Filtering on `idea.fit` alone let a row
+        // marked "+250 over" survive the switch. A sweet option is exempt while
+        // the sweet switch is on — that switch is the stronger promise.
+        if (_fitOnly && _rowFitBand(idea, slotTarget, slotPicked) !== 'spot' && !(_sweet && _isSweet(meal))) return false;
         return true;
       });
       if (_planSort === 'kcal') {
@@ -6264,8 +6294,6 @@
       // rather than an overshoot. `slotLeft` is the target MINUS what the trip
       // already holds here, on the same per-day basis the picks are counted on,
       // so an added meal moves the number the user is being told to fill.
-      var slotTarget = Number(slot.kcalTarget) || 0;
-      var slotPicked = _slotPickedKcal(slot, chosen, plan.days);
       var slotLeft = Math.max(0, slotTarget - slotPicked);
       var slotOver = Math.max(0, slotPicked - slotTarget);
       var chipTxt = '', chipCls = '', chipTitle = '';
@@ -6299,6 +6327,16 @@
           var af = _isFav(a.meal && a.meal.id) ? 0 : 1;
           var cf = _isFav(c.meal && c.meal.id) ? 0 : 1;
           if (af !== cf) return af - cf;
+          // THE ENGINE'S SUITABILITY OUTRANKS THE OVERSHOOT. Sorting on the gap
+          // alone put a hot meal ahead of a shelf meal on a run because it
+          // landed closer to the target, so the plan led with food the trip
+          // cannot cook (user: "if running or cycling I'm not expected to cook
+          // or even soak too much"). Unsuitable rows keep the back of the list,
+          // exactly where `rankIdeas` put them, while still stating their own
+          // fit — nothing is hidden by this.
+          var as = a.suitable === false ? 1 : 0;
+          var cs = c.suitable === false ? 1 : 0;
+          if (as !== cs) return as - cs;
           var ak = Number(a.kcalTotal) || 0, ck = Number(c.kcalTotal) || 0;
           var ao = Math.max(0, ak - _sortGap), co = Math.max(0, ck - _sortGap);
           if (ao !== co) return ao - co;
@@ -6345,9 +6383,7 @@
         // mode excluded them.
         var emptyCopy = filtered
           ? _t('panel.hydrationNutrition.planNoMatch', 'No meals match this search.')
-          : (_fitOnly
-            ? _t('panel.hydrationNutrition.planNoFit', 'Nothing here fits this meal time’s target — turn off “Only food that fits”.')
-            : (_fuel === 'cold'
+          : (_fuel === 'cold'
             ? _t('panel.hydrationNutrition.planNoCold', 'No cold-soak meals for this meal time — switch to Hot or Any.')
             : (_fuel === 'hot'
               ? _t('panel.hydrationNutrition.planNoHot', 'No hot meals for this meal time — switch to No stove or Any.')
@@ -6355,8 +6391,20 @@
                 ? _t('panel.hydrationNutrition.planNoOwnMeals', 'No meals of your own for this meal time yet.')
                 : (_mode === 'recommendations'
                   ? _t('panel.hydrationNutrition.planNoRecommendations', 'No recommendations left for this meal time.')
-                  : _t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.'))))));
-        h += '<div class="hnp-empty">' + _esc(emptyCopy) + '</div>';
+                  : _t('panel.hydrationNutrition.slotNoIdeas', 'Nothing in your library for this slot yet.')))));
+        // "Only food that fits" can empty a meal time by itself, so it gets its
+        // own way out: the switch sits above the list and is easy to miss, and
+        // the old sentence only told the reader to go find it. Same shape as the
+        // source mode's empty state — one tap back to the whole list.
+        if (_fitOnly && !filtered) {
+          h += '<div class="hnp-empty hnp-empty--cta">' +
+            '<span>' + _esc(_t('panel.hydrationNutrition.planNoFit', 'Nothing here fits what this meal time still needs.')) + '</span>' +
+            '<button type="button" class="hnp-btn hnp-btn--quiet" data-hnp-fit-reset="1">' +
+              _esc(_t('panel.hydrationNutrition.showAllMeals', 'Show all meals')) + '</button>' +
+            '</div>';
+        } else {
+          h += '<div class="hnp-empty">' + _esc(emptyCopy) + '</div>';
+        }
       } else {
         h += '<div class="hnp-ideas' + (_viewMode === 'grid' ? ' hnp-ideas--grid' : '') + '">';
         for (var j = 0; j < ideas.length; j++) {
@@ -6436,19 +6484,23 @@
           // "off target" and none said what it would cost beyond the gap. With
           // the head's gap known, the row states it: "fits" inside the gap, or
           // "+275 over" — and a full slot marks the row "extra".
+          // The band comes from `_rowFitBand` — the same call the fit switch
+          // filters on, so a hidden row is never one the list would have shown
+          // as fitting and a kept row is never one it marks over.
+          var rowBand = _rowFitBand(idea, slotTarget, slotPicked);
+          var _rowGap = slotTarget - slotPicked;
+          var _rowKcal = Number(idea.kcalTotal) || 0;
           var rowFitCls = idea.fit;
           var rowFitTxt = fitNames[idea.fit] || '';
           if (slotTarget > 0) {
-            var _rowGap = slotTarget - slotPicked;
-            var _rowKcal = Number(idea.kcalTotal) || 0;
-            if (_rowGap <= 0) {
+            if (rowBand === 'extra') {
               rowFitCls = 'close';
               rowFitTxt = _t('panel.hydrationNutrition.fitExtra', 'extra');
-            } else if (_rowKcal <= _rowGap) {
+            } else if (rowBand === 'spot') {
               rowFitCls = 'spot';
               rowFitTxt = _t('panel.hydrationNutrition.fitFits', 'fits');
             } else {
-              rowFitCls = (_rowKcal <= _rowGap * 1.25) ? 'close' : 'stretch';
+              rowFitCls = rowBand;
               rowFitTxt = _t('panel.hydrationNutrition.fitOver', '+{n} over')
                 .replace('{n}', String(Math.round(_rowKcal - _rowGap)));
             }
@@ -6487,13 +6539,10 @@
                       ' aria-label="' + _esc(pantryNote
                         ? _t('panel.hydrationNutrition.openShopAria', 'Open the shopping list · {note}').replace('{note}', pantryNote)
                         : _t('panel.hydrationNutrition.openShop', 'Open the shopping list')) + '">' + _hnpUiIcon('cart','🛒') +
-                      // THE COUNT IS VISIBLE (audit 2026-12-07): "5 to buy" lived
-                      // only in the title/aria-label, so on a touch screen the
-                      // cart was a tinted glyph with no number. The numeral is
-                      // decorative — the accessible name already states it.
-                      (stock.missing > 0
-                        ? '<span class="hnp-idea-cart-n" aria-hidden="true">' + String(stock.missing) + '</span>'
-                        : '') +
+                      // NO COUNT ON THE GLYPH (user request 2026-12-07: "hide
+                      // <span class=\"hnp-idea-cart-n\">3</span>"). The count is
+                      // not lost: the title and the accessible name still state
+                      // "3 to buy", and the details pane says it once with room.
                     '</button>' +
                 '<button type="button" class="hnp-idea-main" data-hnp-select="' + _esc(meal.id) + '"' +
                   ' data-hnp-sel-key="idea:' + _esc(meal.id) + '"' +
@@ -6570,7 +6619,10 @@
       }
       h += '</div>';
     }
-    if (hotIdea) {
+    // The note states a fact about the PACK (no stove), so an explicit Stove
+    // scope answers it: telling a trip that chose to cook that it has no stove
+    // contradicts the control two rows above (user report 2026-12-07).
+    if (hotIdea && _fuel !== 'hot') {
       h += '<div class="hnp-note">' + _esc(_t('panel.hydrationNutrition.fuelNote', 'Hot meals need a stove and fuel. A day trip’s pack leaves both out, so treat these as a shopping list, not a suggestion.')) + '</div>';
     }
     return h;
@@ -12809,6 +12861,12 @@ function _packOpenHtml() {
       // offers this button, so the empty state is never a dead end.
       if (target.closest('[data-hnp-mode-reset]')) {
         _setMode('blend', slotEl);
+        return;
+      }
+      // The fit switch's own way out (a meal time holding only over-target
+      // meals offers the tap instead of naming a switch above the list).
+      if (target.closest('[data-hnp-fit-reset]')) {
+        _setPlanToggle('fitOnly', slotEl);
         return;
       }
       // "Don't recommend this" — stored, so it survives the reload, and
