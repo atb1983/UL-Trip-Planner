@@ -1754,6 +1754,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.covMeals': 'Meals',
     'panel.hydrationNutrition.covWater': 'Water',
     'panel.hydrationNutrition.coverageAria': '{pct}% of the day’s calories covered',
+    // A resupply stop, marked on the coverage bars: its tooltip, and the count
+    // the bars state to a screen reader (the marks themselves are shapes).
+    'panel.hydrationNutrition.resupplyStopMark': 'Resupply stop {n} of {total} — gather water and food here',
+    'panel.hydrationNutrition.resupplyAriaOne': '1 resupply stop marked',
+    'panel.hydrationNutrition.resupplyAria': '{n} resupply stops marked',
     'panel.hydrationNutrition.sectionRecipe': 'Recipe',
     'panel.hydrationNutrition.sectionMore': 'More details',
     'panel.hydrationNutrition.fieldNameHint': 'e.g. Overnight oats & nut butter',
@@ -15488,6 +15493,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.covMeals': 'Comidas',
     'panel.hydrationNutrition.covWater': 'Agua',
     'panel.hydrationNutrition.coverageAria': '{pct}% de las calorías del día cubiertas',
+    'panel.hydrationNutrition.resupplyStopMark': 'Parada de reavituallamiento {n} de {total} — recoge agua y comida aquí',
+    'panel.hydrationNutrition.resupplyAriaOne': '1 parada de reavituallamiento marcada',
+    'panel.hydrationNutrition.resupplyAria': '{n} paradas de reavituallamiento marcadas',
     'panel.hydrationNutrition.sectionRecipe': 'Receta',
     'panel.hydrationNutrition.sectionMore': 'Más detalles',
     'panel.hydrationNutrition.fieldNameHint': 'p. ej. Avena nocturna con crema de cacahuete',
