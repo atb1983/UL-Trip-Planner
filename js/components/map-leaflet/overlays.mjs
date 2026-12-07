@@ -444,6 +444,43 @@ export function toggleHikingTrailsLayer(force) {
 
 export function hikingTrailsLayerState() { return _hikingTrailsEnabled; }
 
+// ─── Esri place labels overlay (no API key) ───────────────────────────
+// Transparent reference tiles (cities/towns/place names) over the basemap.
+var PLACE_LABELS_URL = 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
+var PLACE_LABELS_ATTR = 'Labels &copy; <a href="https://www.esri.com/">Esri</a>';
+var _placeLabelsLayer = null;
+var _placeLabelsMap = null;
+var _placeLabelsEnabled = false;
+
+export function togglePlaceLabelsLayer(force) {
+  var map = window.mapLeaflet.mapInstance;
+  if (!map) return false;
+  var wantOn = force === undefined ? !_placeLabelsEnabled : !!force;
+  if (_placeLabelsLayer && _placeLabelsMap !== map) { _placeLabelsLayer = null; _placeLabelsMap = null; }
+  if (!wantOn) {
+    if (_placeLabelsLayer && map.hasLayer && map.hasLayer(_placeLabelsLayer)) map.removeLayer(_placeLabelsLayer);
+    _placeLabelsEnabled = false;
+    return false;
+  }
+  if (_placeLabelsLayer && map.hasLayer && map.hasLayer(_placeLabelsLayer)) {
+    _placeLabelsEnabled = true;
+    return true;
+  }
+  if (!window.L || !window.L.tileLayer) return false;
+  _placeLabelsLayer = window.L.tileLayer(PLACE_LABELS_URL, {
+    maxZoom: 19,
+    maxNativeZoom: 19,
+    opacity: 1,
+    attribution: PLACE_LABELS_ATTR
+  });
+  _placeLabelsMap = map;
+  _placeLabelsLayer.addTo(map);
+  _placeLabelsEnabled = true;
+  return true;
+}
+
+export function placeLabelsLayerState() { return _placeLabelsEnabled; }
+
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
 provide({
   toggleOmRainLayer: toggleOmRainLayer,
@@ -455,6 +492,8 @@ provide({
   rainViewerLayerState: rainViewerLayerState,
   toggleHikingTrailsLayer: toggleHikingTrailsLayer,
   hikingTrailsLayerState: hikingTrailsLayerState,
+  togglePlaceLabelsLayer: togglePlaceLabelsLayer,
+  placeLabelsLayerState: placeLabelsLayerState,
   renderGpsTrail: renderGpsTrail,
   clearGpsTrail: clearGpsTrail,
   renderSightLines: renderSightLines,

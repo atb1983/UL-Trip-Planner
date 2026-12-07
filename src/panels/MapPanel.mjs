@@ -1163,6 +1163,24 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     } catch (_) { /* storage is best-effort */ }
   }
   var _hikingTrailsVisible = _readHikingTrailsVisible();
+
+  // Place names overlay (Esri reference labels, no API key). On by default for
+  // new users; shows cities/towns/places visible in the current map view.
+  var PLACE_LABELS_KEY = 'td_map_place_labels';
+  function _readPlaceLabelsVisible() {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (!st || typeof st.get !== 'function') return true;
+      return st.get(PLACE_LABELS_KEY, true) !== false;
+    } catch (_) { return true; }
+  }
+  function _persistPlaceLabelsVisible(on) {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (st && typeof st.set === 'function') st.set(PLACE_LABELS_KEY, on === true);
+    } catch (_) { /* storage is best-effort */ }
+  }
+  var _placeLabelsVisible = _readPlaceLabelsVisible();
   // Trace mode: each map click commits a routing waypoint immediately so the
   // user can follow a visible path by clicking along it (offline, no routing API).
   var _traceMode = false;
@@ -2555,6 +2573,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-label" data-i18n="panel.map.layers">Map</div>'
       + '<div class="mp-popover-item' + (_hikingTrailsVisible ? ' active' : '') + '" data-action="hiking-trails" id="mp-more-hiking-trails" role="menuitemcheckbox" aria-checked="' + (_hikingTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.hikingTrails">Hiking trails</span></div>'
+      + '<div class="mp-popover-item' + (_placeLabelsVisible ? ' active' : '') + '" data-action="place-labels" id="mp-more-place-labels" role="menuitemcheckbox" aria-checked="' + (_placeLabelsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.placeLabels">Cities &amp; towns</span></div>'
       + '<div class="mp-popover-item' + (_traceMode ? ' active' : '') + '" data-action="trace-path" id="mp-more-trace-path" role="menuitemcheckbox" aria-checked="' + (_traceMode ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.tracePath">Trace path (click to add points)</span></div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-label" data-i18n="panel.map.openIn">Open in</div>'
@@ -6870,6 +6889,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           try { _renderTrailFromFixes(); } catch (_) {}
           try { _applyHikingTrailsLayer(); } catch (_) {}
           try { _setHikingTrailsToggleItem(_slotEl, _hikingTrailsVisible); } catch (_) {}
+          try { _applyPlaceLabelsLayer(); } catch (_) {}
+          try { _setPlaceLabelsToggleItem(_slotEl, _placeLabelsVisible); } catch (_) {}
           if (window.mapLeaflet && window.mapLeaflet.mapInstance && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 50);
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 200);
@@ -7749,6 +7770,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         case 'hiking-trails':
           _toggleHikingTrails();
           break;
+        case 'place-labels':
+          _togglePlaceLabels();
+          break;
         case 'trace-path':
           _toggleTracePath();
           break;
@@ -7895,6 +7919,29 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _persistHikingTrailsVisible(_hikingTrailsVisible);
       _setHikingTrailsToggleItem(slotEl, _hikingTrailsVisible);
       _applyHikingTrailsLayer();
+    }
+
+    function _setPlaceLabelsToggleItem(hostEl, on) {
+      var root = _headerRoot() || hostEl;
+      var item = root && root.querySelector ? root.querySelector('#mp-more-place-labels') : null;
+      if (!item && hostEl && hostEl.querySelector) item = hostEl.querySelector('#mp-more-place-labels');
+      if (!item) return;
+      item.setAttribute('aria-checked', String(!!on));
+      item.classList.toggle('active', !!on);
+    }
+
+    function _applyPlaceLabelsLayer() {
+      if (typeof window === 'undefined' || !window.mapLeaflet
+          || typeof window.mapLeaflet.togglePlaceLabelsLayer !== 'function') return false;
+      return !!window.mapLeaflet.togglePlaceLabelsLayer(!!_placeLabelsVisible);
+    }
+
+    function _togglePlaceLabels(force) {
+      var wantOn = force === undefined ? !_placeLabelsVisible : !!force;
+      _placeLabelsVisible = !!wantOn;
+      _persistPlaceLabelsVisible(_placeLabelsVisible);
+      _setPlaceLabelsToggleItem(slotEl, _placeLabelsVisible);
+      _applyPlaceLabelsLayer();
     }
 
     function _setTracePathToggleItem(hostEl, on) {
