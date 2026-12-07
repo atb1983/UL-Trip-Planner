@@ -1033,7 +1033,14 @@ function calculateScenario(input) {
   // a statement about the load.
   var carriedWater = toNumber(
     input && (input.carriedWaterL != null ? input.carriedWaterL : input.waterCarryL), 0);
-  var waterToCarry = carriedWater > totalWater ? carriedWater : totalWater;
+  // THE WATER THE MEALS NEED IS CARRIED TOO (user report 2026-12-07: meals add
+  // weight but their cooking/rehydration water was in neither the target nor
+  // the pack). It is a supply figure, not a body one: `totalWater` stays the
+  // drinking estimate the bars and the floor are priced from, while the LOAD
+  // the legs must survive — and the caps they are measured against — include
+  // it. A caller that cannot price the meals leaves it at 0.
+  var cookWater = Math.max(0, toNumber(input && input.cookWaterL, 0));
+  var waterToCarry = (carriedWater > totalWater ? carriedWater : totalWater) + cookWater;
   var waterPerDay = waterToCarry / tripDays;
   var foodPerDay = foodKg / tripDays;
   // THE CAP COMES FROM THE USER'S SETTING (see `readCarryLimits`), unless the
@@ -1099,6 +1106,10 @@ function calculateScenario(input) {
     humanWater: humanWater,
     petWater: petWater,
     totalWater: totalWater,
+    // The cooking/rehydration water the meal picks need, in litres. `totalWater`
+    // remains the drinking figure; `waterToCarryL` (below) is the bag's load and
+    // includes this one.
+    cookWaterL: Math.round(cookWater * 100) / 100,
     humanCalories: humanCalories,
     petCalories: petCalories,
     totalCalories: totalCalories,
@@ -2940,16 +2951,20 @@ function applyPlanAdjust(result, adj) {
  * `applyPlanAdjust` can only restate the totals afterwards, which is why the
  * stepped amount used to move the headline and leave the plan behind.
  */
-function _carriedScenario(scenario, adj) {
+function _carriedScenario(scenario, adj, cookWaterL) {
   try {
     if (!scenario || typeof scenario !== 'object') return scenario;
     var litres = Number(adj && adj.water);
-    if (!(litres > 0)) return scenario;
+    var cook = Number(cookWaterL);
+    var hasWater = litres > 0;
+    var hasCook = cook > 0;
+    if (!hasWater && !hasCook) return scenario;
     var out = {};
     for (var k in scenario) {
       if (Object.prototype.hasOwnProperty.call(scenario, k)) out[k] = scenario[k];
     }
-    out.carriedWaterL = litres;
+    if (hasWater) out.carriedWaterL = litres;
+    if (hasCook) out.cookWaterL = cook;
     return out;
   } catch (_) { return scenario; }
 }
@@ -2978,14 +2993,18 @@ function _planPartyIsGuessed(draft) {
   } catch (_) { return false; }
 }
 
-function tripPlanResult(draft, store) {
+function tripPlanResult(draft, store, opts) {
   try {
     var adj = readPlanAdjust(draft, store);
     var base = null;
     var frozen = frozenTripResult(store);
+    // `opts.cookWaterL` is the meal picks' water (see `MealPlanner`): the caller
+    // that owns the meal list states it, and the plan then prices the bottles
+    // and the resupply legs with it. A frozen plan already carries its own.
+    var cook = Number(opts && opts.cookWaterL) || 0;
     if (frozen) base = frozen;
-    else if (draft && typeof draft === 'object') base = calculateScenario(_carriedScenario(tripDraftScenario(draft), adj));
-    else base = calculateScenario(_carriedScenario(readTripDraftScenario(), adj));
+    else if (draft && typeof draft === 'object') base = calculateScenario(_carriedScenario(tripDraftScenario(draft), adj, cook));
+    else base = calculateScenario(_carriedScenario(readTripDraftScenario(), adj, cook));
     // The user's own stepped amounts outrank the engine's requirement and the
     // snapshot alike (see `applyPlanAdjust`): they are the figure every surface
     // has to state, with the planner open or closed.
@@ -3079,7 +3098,7 @@ function sandboxScenario(draft, store) {
  * Returns the new result, or null when there is nothing to recalculate (the
  * trip has not started, or no plan was ever recorded for it).
  */
-function recalculateTripPlan(draft, store) {
+function recalculateTripPlan(draft, store, opts) {
   try {
     var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
     if (!st) return null;
@@ -3095,9 +3114,10 @@ function recalculateTripPlan(draft, store) {
     if (!data || !data.result || Number(data.deployStamp) !== Number(stamp)
         || Number(data.v) !== FROZEN_PLAN_VERSION) return null;
     var adj = readPlanAdjust(draft, store);
+    var cook = Number(opts && opts.cookWaterL) || 0;
     var next = (draft && typeof draft === 'object')
-      ? calculateScenario(_carriedScenario(tripDraftScenario(draft), adj))
-      : calculateScenario(_carriedScenario(readTripDraftScenario(), adj));
+      ? calculateScenario(_carriedScenario(tripDraftScenario(draft), adj, cook))
+      : calculateScenario(_carriedScenario(readTripDraftScenario(), adj, cook));
     next = applyPlanAdjust(next, adj);
     if (!next || typeof next !== 'object') return null;
     // `at` stays the freeze's own stamp — when the trip's plan was recorded.
@@ -3145,6 +3165,7 @@ function resultFromRows(rows, base) {
     var row = rows[i] || {};
     var weight = toNumber(row.weight, 0);
     if (row._hydKey === 'water') water = weight / 1000;
+    else if (row._hydKey === 'cookWater') out.cookWaterL = weight / 1000;
     else if (row._hydKey === 'petWater') petWater = weight / 1000;
     else if (row._hydKey === 'electrolytes') tabs = Math.round(weight / 5);
     else if (row._hydKey === 'petFood') petFood = weight / 1000;
@@ -3254,6 +3275,25 @@ function deriveHydrationRows(result, t) {
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'water',
+      _badge: 'auto'
+    });
+  }
+  // THE COOK WATER IS A PACK ROW, NOT A SECOND WATER BOTTLE. One bag carries
+  // both, so the row rides beside Water Carry under Hydration and states only
+  // the meal share — the reader can see what the food asked for without
+  // reading it as extra drinking water.
+  var cookWaterL = Math.round((Number(result.cookWaterL) || 0) * 100) / 100;
+  if (cookWaterL > 0) {
+    rows.push({
+      name: t('widget.gearPack.cookWater', 'Cook Water') + ' ' + _litresTxt(cookWaterL),
+      item: t('widget.gearPack.cookWater', 'Cook Water'),
+      weight: Math.round(cookWaterL * 1000),
+      category: 'Cook & Hydration',
+      subcategory: 'Cook & Hydration>Hydration',
+      sub: 'Hydration',
+      weightType: 'consumable',
+      _derivedHydration: true,
+      _hydKey: 'cookWater',
       _badge: 'auto'
     });
   }

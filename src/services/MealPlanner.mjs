@@ -92,6 +92,48 @@ function _gramsOf(meal) {
   return isFinite(n) && n > 0 ? n : 0;
 }
 
+/**
+ * Water a serving takes to make, in millilitres.
+ *
+ * A meal's DRY weight says nothing about the water it needs: a freeze-dried
+dinner is about 0.3 L of water a serving, a cold-soak breakfast about 0.2 L, a
+bar none. Those amounts existed only as prose in the recipes, so the trip's
+water plan never saw them and a hot-food trip priced its water as if it drank
+nothing while cooking. The KIND supplies the default (the catalog's own
+categories already say hot / cold / no-cook); an explicit `waterMl` from the
+meal editor always wins, including an explicit 0.
+ */
+export const MEAL_WATER_ML = Object.freeze({ hot: 300, cold: 200, nocook: 0 });
+
+export function mealWaterMl(meal) {
+  const raw = meal ? meal.waterMl : null;
+  const stated = raw == null || raw === '' ? NaN : Number(raw);
+  if (isFinite(stated) && stated >= 0) return stated;
+  const kind = String((meal && meal.kind) || '').toLowerCase();
+  return MEAL_WATER_ML[kind] || 0;
+}
+
+/**
+ * The cook water the PICKS add up to, in litres.
+ *
+ * ONE sum, called by the planner's own `chosen` figures and by the hydration
+ * plan that has to size the bottles before (or without) a full plan render.
+ * Servings are the trip's total, so the figure is the trip's total too.
+ */
+export function cookWaterForSelection(library, chosen) {
+  const lib = Array.isArray(library) ? library : [];
+  const sel = chosen && typeof chosen === 'object' ? chosen : {};
+  let ml = 0;
+  for (let i = 0; i < lib.length; i++) {
+    const entry = lib[i];
+    const n = Number(entry && entry.id != null ? sel[entry.id] : 0);
+    if (!isFinite(n) || n <= 0) continue;
+    ml += mealWaterMl(entry) * n;
+  }
+  // 0.01 L: half a cup of rounding is a real mouthful over a week.
+  return Math.round(ml) / 1000;
+}
+
 /** The meal's words in the active locale, English as the fallback (every entry has it). */
 export function mealText(meal, locale, field) {
   if (!meal) return '';
@@ -513,6 +555,9 @@ export function deriveMealPlan(input) {
   }
   const chosenKcalPerDay = Math.round(chosenKcal / targets.days);
   const coverage = targets.kcalPerDay > 0 ? chosenKcalPerDay / targets.kcalPerDay : 0;
+  // THE WATER THE MEALS NEED (see `mealWaterMl`): stated with the picks, so the
+  // hydration plan can add it to the trip's bottles and the resupply legs.
+  const cookWaterL = cookWaterForSelection(library, chosen);
 
   return {
     days: targets.days,
@@ -533,6 +578,11 @@ export function deriveMealPlan(input) {
       // (the user's meals AND a total that no longer describes them).
       coverage: coverage,
       coversDay: coverage >= 1,
+      // Cooking water, in litres for the whole trip and per day. It is not part
+      // of the dry weight and not part of the drinking estimate — it is the
+      // water poured into the bag.
+      cookWaterL: cookWaterL,
+      cookWaterPerDayL: Math.round((cookWaterL / targets.days) * 100) / 100,
     },
   };
 }
@@ -557,6 +607,9 @@ export default {
   dailyTargets,
   deriveMealPlan,
   fitBand,
+  mealWaterMl,
+  cookWaterForSelection,
+  MEAL_WATER_ML,
   mealText,
   rankIdeas,
   slotSharesFor,
