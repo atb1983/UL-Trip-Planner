@@ -550,7 +550,11 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     const heroBefore = await hero.allTextContents();
     expect(heroBefore.every((v) => v.trim() !== '—'),
       `every hero target carries a number (got ${JSON.stringify(heroBefore)})`).toBe(true);
-    expect(heroBefore[0]).toMatch(/^[\d.]+ L$/);
+    // The pills are calories | tabs | food | fluids, so the water target is found
+    // by its own label — reading index 0 asserted "the first pill is litres",
+    // which stopped being true when the hero took its current order.
+    const heroWater = page.locator('.hnp-hero-stat', { hasText: 'Total fluids' }).locator('.hnp-hero-stat-val');
+    await expect(heroWater).toHaveText(/^[\d.]+ L$/);
     // Turning a scenario dial moves those numbers: the hero is not a stale
     // snapshot of the defaults.
     await page.locator('[data-hnp-pill="people"]').click();
@@ -633,16 +637,20 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     expect(simCols.inBody, 'every row lives in the list the search repaints')
       .toBe(simCols.rows);
 
-    // The picks card is the TRIP's card, not a mock of one: it measures the
-    // scenario's picks against the scenario's target, and its empty line points
-    // at the ideas above — because they can be added. (The pick made above was
-    // cleared, so it is empty here.)
+    // The picks card is the TRIP's card, not a mock of one: its empty line
+    // points at the ideas above — because they can be added. (The pick made
+    // above was cleared, so it is empty here.) The day's coverage itself lives
+    // in the SHEET FOOT now, not in the card (user request: move the bars into
+    // the strip), and an empty list must read as empty there: 0 kcal, 0%.
     const chosen = page.locator('.hnp-card--chosen');
     await expect(chosen).toBeVisible();
-    await expect(chosen).toContainText('On this trip');
-    await expect(chosen).toContainText(/0 \/ [\d,]+ kcal · day/);
-    await expect(chosen.locator('.hnp-coverage-pct')).toHaveText('0%');
+    // No trip → the card is the SCENARIO's ("In this scenario"), not the trip's.
+    await expect(chosen).toContainText('In this scenario');
     await expect(chosen).toContainText('tap one of the ideas above');
+    const footCov = page.locator('.rail-sheet-foot .hnp-gear-foot');
+    await expect(footCov, 'the measurement strip states the day').toBeVisible();
+    await expect(footCov).toContainText(/0 \/ [\d,]+ kcal · day/);
+    await expect(footCov.locator('.hnp-coverage-pct')).toHaveText('0%');
     // Reset stays on the card even with nothing picked: it is the trip's list
     // control, not a control about the picks (the panel suite pins the same
     // rule), and it names itself "Reset" rather than a second word for it.

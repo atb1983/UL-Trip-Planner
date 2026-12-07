@@ -6561,19 +6561,38 @@
     // with no Meals beside it (user report: "we are missing the food's progress
     // bar"). One bar missing from a pair reads as a bug, not as a shortfall.
     var scenDays = Math.max(1, Number(scen && scen.tripDays) || 1);
-    var scenDayKcal = Math.round((Number(scen && scen.totalCalories) || 0) / scenDays);
-    // The pet's food is food the trip carries, so its energy belongs in BOTH
-    // sides of the day: it is a requirement (the plan computed `petCalories`)
-    // and it is carried (the Pet Food row). Measured on the human half alone, a
-    // trip feeding a dog read its 200 kcal as if they were not on the trip.
+    // THE ANIMALS' SHARE COUNTS ONCE, AND ONLY WHERE A PACK CARRIES IT.
+    //
+    // `totalCalories` — and therefore `plan.kcalPerDay`, which this panel builds
+    // from it — is the HUMAN + PET aggregate, so adding `petCalories` on top of
+    // it counted the dog's food twice: a 2-day hike for one walker and one 25 kg
+    // dog stated 8,151 kcal a day instead of 6,112 (user report 2026-12-07: the
+    // per-day target "feels very high"). Split from the engine's own halves.
     var petDayKcal = Math.round((Number(scen && scen.petCalories) || 0) / scenDays);
+    var humanDayKcal = Math.round((Number(scen && scen.humanCalories) || 0) / scenDays);
+    if (!(humanDayKcal > 0)) {
+      // A scenario that states only the aggregate: take the animals' share out
+      // of it rather than adding them on top of it.
+      var aggDayKcal = Math.round(Number(plan && plan.kcalPerDay) || 0)
+        || Math.round((Number(scen && scen.totalCalories) || 0) / scenDays);
+      humanDayKcal = Math.max(0, aggDayKcal - petDayKcal);
+    }
+    // …AND THE SAME FOR THE NUMERATOR. The dog's dinner used to be filed as
+    // CHOSEN energy unconditionally, so on the dashboard — a simulated trip with
+    // no pack at all — a meal list the user had just RESET still read "25% of
+    // the day's calories covered" (same report). A surface with no pack cannot
+    // say the animals' food is carried: the bar there measures the picked meals
+    // against the humans' day, and the animals keep their own hero pills. Where
+    // there IS a pack, the pet row is auto-derived into it, so it counts on both
+    // sides exactly as before.
+    var petInDayKcal = _packAvailable() ? petDayKcal : 0;
     var petPlanKg = Math.max(0, Number(scen && scen.foodKg) || 0) - Math.max(0, Number(scen && scen.humanFoodKg) || 0);
     var petCarriedKg = (_packAdjust.petFood != null) ? Number(_packAdjust.petFood) : petPlanKg;
-    var petCarriedKcal = petDayKcal;
-    if (petDayKcal > 0 && petPlanKg > 0 && isFinite(petCarriedKg)) {
-      petCarriedKcal = Math.round(petDayKcal * Math.max(0, petCarriedKg / petPlanKg));
+    var petCarriedKcal = petInDayKcal;
+    if (petInDayKcal > 0 && petPlanKg > 0 && isFinite(petCarriedKg)) {
+      petCarriedKcal = Math.round(petInDayKcal * Math.max(0, petCarriedKg / petPlanKg));
     }
-    kcalTarget = (Math.round(Number(plan && plan.kcalPerDay) || 0) || scenDayKcal) + petDayKcal;
+    kcalTarget = humanDayKcal + petInDayKcal;
     if (kcalTarget > 0) {
       kcalChosen = Math.round(Number(plan && plan.chosen && plan.chosen.kcalPerDay) || 0) + petCarriedKcal;
       rawPct = Math.round((kcalChosen / kcalTarget) * 100);
