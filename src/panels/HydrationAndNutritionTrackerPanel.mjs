@@ -1397,14 +1397,16 @@
     try {
       var litres = Number(_packAdjust && _packAdjust.water);
       var cook = _cookWaterL();
+      var foodKg = _pickedFoodKg();
       if (!scenario || typeof scenario !== 'object') return scenario;
-      if (!(litres > 0) && !(cook > 0)) return scenario;
+      if (!(litres > 0) && !(cook > 0) && !(foodKg > 0)) return scenario;
       var out = {};
       for (var k in scenario) {
         if (Object.prototype.hasOwnProperty.call(scenario, k)) out[k] = scenario[k];
       }
       if (litres > 0) out.carriedWaterL = litres;
       if (cook > 0) out.cookWaterL = cook;
+      if (foodKg > 0) out.foodKgCarried = foodKg;
       return out;
     } catch (_) { return scenario; }
   }
@@ -1424,6 +1426,26 @@
       var chosen = M.getSelection(_tripKey()) || {};
       var lib = M.listLibrary() || [];
       return Math.max(0, Number(P.cookWaterForSelection(lib, chosen)) || 0);
+    } catch (_) { return 0; }
+  }
+
+  /**
+   * The picked meals' DRY weight, in kg — what the food carry limit measures.
+   *
+   * The engine's `foodKg` is the requirement (kcal ÷ density), so a heavy meal
+   * never moved it: a 5 kg dinner on a 3,000 kcal day still priced the bag at
+   * 0.75 kg and no cap could fire (user report 2026-12-07). The picks' own
+   * `gramsTotal` is the figure the rows show, so that is the figure the legs, the
+   * cap and the gather line measure.
+   */
+  function _pickedFoodKg() {
+    try {
+      var M = _meals();
+      var P = _planner();
+      if (!M || !P || typeof P.pickedFoodKg !== 'function') return 0;
+      var chosen = M.getSelection(_tripKey()) || {};
+      var lib = M.listLibrary() || [];
+      return Math.max(0, Number(P.pickedFoodKg(lib, chosen)) || 0);
     } catch (_) { return 0; }
   }
 
@@ -1477,7 +1499,7 @@
       // A plan frozen from another draft than the trip was created with is the
       // drift the user reports (2026-12-05).
       if (typeof calc.tripPlanResult === 'function') {
-        var plan = calc.tripPlanResult(_draft(), undefined, { cookWaterL: _cookWaterL() });
+        var plan = calc.tripPlanResult(_draft(), undefined, { cookWaterL: _cookWaterL(), foodKgCarried: _pickedFoodKg() });
         if (plan) return plan;
       }
       var _adj = (typeof calc.readPlanAdjust === 'function') ? calc.readPlanAdjust() : {};
@@ -6654,6 +6676,10 @@
       + '<span class="hnp-sec-ico" aria-hidden="true">🍱</span>'
       + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.mealsSecTitle', 'Meals')) + '</span>'
       + '<span class="hnp-sec-count">' + Number(count || 0) + '</span>'
+      // THE FOOD CAP, where the food is listed. The water row carries its own
+      // chip because it is one row; the meals are many, so the section states
+      // the over-limit figure once, beside their count.
+      + _packLimitHtml('food')
       + '</div>'
       + inner
       // The meals a PACKED trip cannot cook yet: one note, at the foot of the
@@ -6987,6 +7013,11 @@
     // 2026-12-07: "make the meals resupply indicator independent from water
     // resupply"). The row's own figure is the one the cap applies to.
     if (kind === 'food' && !isFinite(carried)) carried = Number(scen && scen.foodKg);
+    // …and the picked meals' real weight is what the cap applies to when the
+    // engine was told it (see `foodToCarryKg`).
+    if (kind === 'food' && isFinite(Number(res.foodToCarryKg)) && Number(res.foodToCarryKg) > 0) {
+      carried = Number(res.foodToCarryKg);
+    }
     if (!(isFinite(cap) && cap > 0 && isFinite(carried) && carried > cap)) return null;
     // The heaviest leg states what is packed; without a leg split the cap IS
     // the carry (a leg over it takes everything the bag allows).
@@ -7770,7 +7801,7 @@
     if (!before) return;   // not deployed: the live plan is already current
     var run = function () {
       var next = null;
-      try { next = hsc.recalculateTripPlan(null, null, { cookWaterL: _cookWaterL() }); } catch (_) { next = null; }
+      try { next = hsc.recalculateTripPlan(null, null, { cookWaterL: _cookWaterL(), foodKgCarried: _pickedFoodKg() }); } catch (_) { next = null; }
       if (!next || typeof next !== 'object') return;
       try {
         if (typeof window !== 'undefined' && typeof window.CustomEvent === 'function'
@@ -8517,6 +8548,16 @@
   }
 
   /** The over-the-limit chip a Water Carry / Food Rations row wears, or ''. */
+  /** Energy a packed weight buys, from the same density the plan uses. */
+  function _foodKcal(kg) {
+    var perKg = 4000;
+    try {
+      var cfg = (typeof window !== 'undefined') ? window.NUTRITION_CONFIG : null;
+      perKg = Number(cfg && cfg.consumables && cfg.consumables.kcalPerKg) || perKg;
+    } catch (_) { /* the config's default is the fallback */ }
+    return Math.round(Math.max(0, Number(kg) || 0) * perKg);
+  }
+
   function _packLimitHtml(hydKey, figsIn) {
     var kind = hydKey === 'water' ? 'water' : (hydKey === 'food' ? 'food' : '');
     if (!kind) return '';
@@ -8626,9 +8667,21 @@
       var rowWeightHtml = (function () {
         // The weight follows the figure beside it: a row that states 3 L packed
         // must not still weigh 6.70 kg (water is 1 L ≈ 1 kg).
-        var wt = _fmtRowWeight(overPack != null
+        var grams = overPack != null
           ? Math.round(overPack * 1000)
-          : Number(row.weight != null ? row.weight : row.wt));
+          : Number(row.weight != null ? row.weight : row.wt) || 0;
+        // DOG FOOD IS BOUGHT IN ENERGY, NOT GRAMS (user request 2026-12-07:
+        // "dont repeat the kg, we could show the kcal instead of that 80 g").
+        // The acts slot already states the packed weight, so the chip states the
+        // energy that weight buys — the figure the rest of the card is planned
+        // around.
+        if (hydKey === 'petFood' && grams > 0) {
+          var kcal = _foodKcal(grams / 1000);
+          return kcal > 0
+            ? '<span class="hnp-row-wt">' + _esc(kcal.toLocaleString()) + ' kcal</span>'
+            : '';
+        }
+        var wt = _fmtRowWeight(grams);
         return wt ? '<span class="hnp-row-wt">' + _esc(wt) + '</span>' : '';
       })();
       // OVER THE CARRY LIMIT, stated ON THE ROW (user instruction 2026-12-07:

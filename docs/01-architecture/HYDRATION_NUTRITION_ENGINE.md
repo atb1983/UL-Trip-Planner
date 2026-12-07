@@ -76,6 +76,7 @@ Single outing (`durationDays < 2`) uses the window; a trip of two or more days u
 | Resting kcal rate | flat `1.0`, or Mifflin `(10·kg + 6.25·cm − 5·age + sexOffset)/24/kg` | male +5, female −161; only when height+age+sex are stated, adult, and inside 0.5–1.6 |
 | Pet kcal | `RER/24 · activeFactor · activeH + RER/24 · stage · restH` | `RER = 70 · kg^0.75`; stage 1.5 / 1.0 / 0.85 on the rest term; linear `dCR` only as the fallback |
 | Protein | `humanCalories · 0.15 / 4`, rounded to 5 g | — |
+| Food carried | `resupply.foodToCarryKg` = the picked meals' real dry weight (`foodKgCarried` input) when stated, else `foodKg` | the food cap and every leg measure THIS; `foodKg` stays the calorie requirement, so a heavy low-energy meal cannot hide behind a density estimate |
 
 `stressCal.bonus` is deliberately **1.0**: heat already slows the pace, so a bonus on top would double-count. Altitude is not applied to calories for the same reason (see §8).
 

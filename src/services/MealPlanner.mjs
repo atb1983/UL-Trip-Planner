@@ -120,6 +120,28 @@ export function mealWaterMl(meal) {
  * plan that has to size the bottles before (or without) a full plan render.
  * Servings are the trip's total, so the figure is the trip's total too.
  */
+/**
+ * The picked meals' DRY weight, in kilograms.
+ *
+ * The plan's `foodKg` is a REQUIREMENT (kcal ÷ density), so a heavy, low-energy
+ * meal never moves it — a 5 kg dinner on a 3,000 kcal day still priced the bag at
+ * 0.75 kg. This is what the pack actually weighs, which is what a carry limit
+ * measures. Same sum as `deriveMealPlan`'s `gramsTotal`, exposed for a caller
+ * that must size the bag before (or without) a plan render.
+ */
+export function pickedFoodKg(library, chosen) {
+  const lib = Array.isArray(library) ? library : [];
+  const sel = chosen && typeof chosen === 'object' ? chosen : {};
+  let grams = 0;
+  for (let i = 0; i < lib.length; i++) {
+    const entry = lib[i];
+    const n = Number(entry && entry.id != null ? sel[entry.id] : 0);
+    if (!isFinite(n) || n <= 0) continue;
+    grams += _gramsOf(entry) * n;
+  }
+  return Math.round(grams) / 1000;
+}
+
 export function cookWaterForSelection(library, chosen) {
   const lib = Array.isArray(library) ? library : [];
   const sel = chosen && typeof chosen === 'object' ? chosen : {};
@@ -609,6 +631,7 @@ export default {
   fitBand,
   mealWaterMl,
   cookWaterForSelection,
+  pickedFoodKg,
   MEAL_WATER_ML,
   mealText,
   rankIdeas,
