@@ -8364,11 +8364,11 @@
   }
 
   /** The over-the-limit chip a Water Carry / Food Rations row wears, or ''. */
-  function _packLimitHtml(hydKey) {
+  function _packLimitHtml(hydKey, figsIn) {
     var kind = hydKey === 'water' ? 'water' : (hydKey === 'food' ? 'food' : '');
     if (!kind) return '';
     var scen = _currentScenario();
-    var figs = _resupplyFigures(scen, kind);
+    var figs = figsIn || _resupplyFigures(scen, kind);
     if (!figs) return '';
     var res = (scen && scen.resupply) || {};
     var cap = kind === 'water' ? res.waterCarryCapacityL : res.foodCarryCapacityKg;
@@ -8427,7 +8427,27 @@
       // rather than being restated with a figure nobody computed.
       var label = String(row.item || row.name || '');
       if (!label) continue;
-      var valueText = stepKey ? _fmtAdjustValue(stepKey, _rowAmount(row)) : '';
+      // WHAT THE BAG ACTUALLY CARRIES (user request 2026-12-07: "it should only
+      // pack 3L … so show 3L here"). Over a leg's cap the row's figure is the
+      // trip's REQUIREMENT (6.7 L); the bag cannot hold it in one go, so the
+      // amount and weight on the row state what is packed (the cap) and the
+      // trip's need moves into the tooltip. The gather chip beside it already
+      // states the rest. Water and food only — the animals are not measured
+      // against the walker's caps.
+      var figs = (hydKey === 'water' || hydKey === 'food')
+        ? _resupplyFigures(_currentScenario(), hydKey) : null;
+      var packAmount = figs ? Number(figs.pack) : NaN;
+      var overPack = (isFinite(packAmount) && packAmount > 0) ? packAmount : null;
+      var valueText = stepKey ? _fmtAdjustValue(stepKey, overPack != null ? overPack : _rowAmount(row)) : '';
+      var valueTitle = '';
+      if (overPack != null) {
+        var unit = hydKey === 'water' ? 'L' : 'kg';
+        var needText = String(Math.round(_rowAmount(row) * 10) / 10);
+        valueTitle = ' title="' + _esc(_t('panel.hydrationNutrition.packCarryValueHint',
+          '{pack} {unit} packed for the heaviest leg — the trip needs {need} {unit}; gather {gather} {unit} on the way.')
+          .split('{pack}').join(figs.pack).split('{need}').join(needText)
+          .split('{gather}').join(figs.gather).split('{unit}').join(unit)) + '"';
+      }
       var dec = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
       var inc = _t('widget.hydration.packIncreaseAria', 'Increase {item}').replace('{item}', label);
       // The row states the plan's amount and nothing about the bag: presence is
@@ -8451,7 +8471,11 @@
       // same water said two ways, and "25 g" is the only place a tab count
       // becomes a weight the pack can add up.
       var rowWeightHtml = (function () {
-        var wt = _fmtRowWeight(Number(row.weight != null ? row.weight : row.wt));
+        // The weight follows the figure beside it: a row that states 3 L packed
+        // must not still weigh 6.70 kg (water is 1 L ≈ 1 kg).
+        var wt = _fmtRowWeight(overPack != null
+          ? Math.round(overPack * 1000)
+          : Number(row.weight != null ? row.weight : row.wt));
         return wt ? '<span class="hnp-row-wt">' + _esc(wt) + '</span>' : '';
       })();
       // OVER THE CARRY LIMIT, stated ON THE ROW (user instruction 2026-12-07:
@@ -8460,7 +8484,7 @@
       // row that will exceed the limit says HOW MUCH has to be gathered, with
       // the limit itself in the tooltip. Water and food only — the animals'
       // rows are not measured against the walker's carry caps.
-      var limitHtml = _packLimitHtml(hydKey);
+      var limitHtml = _packLimitHtml(hydKey, figs);
       // NOT `.hnp-row-ready`: that is the pick row's ready DOT (a 14px box with
       // its own opacity), so a row wearing the class was drawn as a 14×14 dot
       // and the whole "Carried with the pack" block collapsed (user report:
@@ -8480,7 +8504,7 @@
           ? '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
           : '')
         + (valueText
-          ? '<span class="hnp-pack-adj-val"' + (adjustable ? ' aria-live="polite"' : '') + '>'
+          ? '<span class="hnp-pack-adj-val"' + (adjustable ? ' aria-live="polite"' : '') + valueTitle + '>'
             + _esc(valueText) + '</span>'
           : '')
         + (adjustable

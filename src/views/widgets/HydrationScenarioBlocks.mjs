@@ -75,9 +75,19 @@ function resupplyPlanHtml(result, t, esc, opts) {
     waterShort += legs[i].waterShortfallL || 0;
     foodShort += legs[i].foodShortfallKg || 0;
   }
-  // Nothing to gather is still "no block": the section exists to state a
-  // shortfall, and the cap alone is already on the carry bars that own it.
-  if (waterShort <= 0 && foodShort <= 0) return '';
+  // ONLY WHEN THE LOAD ITSELF IS OVER THE CAP (user instruction 2026-12-07:
+  // "only show [the pack and gather line] … if we go over the limit"). A leg
+  // can be long enough to overflow its cap while the trip's own figure still
+  // fits inside it; the plan then has nothing to gather that the reader is not
+  // already carrying, so it states nothing. Same rule as the coverage line and
+  // the row chip: the cap is news only once what is CARRIED passes it.
+  var capWater = Number(rs.waterCarryCapacityL);
+  var capFood = Number(rs.foodCarryCapacityKg);
+  var carriedWater = Number(rs.waterToCarryL);
+  var carriedFood = Number(result.foodKg);
+  var waterOver = waterShort > 0 && capWater > 0 && isFinite(carriedWater) && carriedWater > capWater;
+  var foodOver = foodShort > 0 && capFood > 0 && isFinite(carriedFood) && carriedFood > capFood;
+  if (!waterOver && !foodOver) return '';
   // WHAT IS PACKED vs WHAT IS GATHERED, per resource (user request 2026-12-07:
   // "align resupply card"). The card used to state only the gather, so its
   // litres and kilograms could not be checked against the carry lines on the
@@ -106,14 +116,14 @@ function resupplyPlanHtml(result, t, esc, opts) {
   // lines into presses (see `legAction`); every other surface renders all of
   // them as the plain sentences they have always been.
   var lines = [];
-  if (waterShort > 0) {
+  if (waterOver) {
     var waterPack = packed('water');
     lines.push({ text: waterPack > 0
       ? tr('widget.hydration.resupplyWaterPlan', 'Pack up to {pack} L of water \u00b7 gather {gather} L between resupply stops')
         .split('{pack}').join(trim(waterPack)).split('{gather}').join(trim(waterShort))
       : tr('widget.hydration.resupplyWaterNeed', 'You\u2019ll need to gather {n} L of water between resupply stops').replace('{n}', trim(waterShort)) });
   }
-  if (foodShort > 0) {
+  if (foodOver) {
     var foodPack = packed('food');
     lines.push({ text: foodPack > 0
       ? tr('widget.hydration.resupplyFoodPlan', 'Pack up to {pack} kg of food \u00b7 gather {gather} kg between resupply stops')

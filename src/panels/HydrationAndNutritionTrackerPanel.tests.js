@@ -2187,6 +2187,15 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
       + ((overCap.match(/--hnp-stop:[\d.]+%/g) || []).join(', ') || 'none') + ')');
   t.assert(overCap.indexOf('hnp-row-limit') !== -1 && overCap.indexOf('gather 3.7 L') !== -1,
     'and the row states what has to be gathered');
+  // WHAT THE BAG HOLDS, not what the trip needs (user request 2026-12-07: "it
+  // should only pack 3L . so show 3L here"): the row's figure and weight are
+  // the heaviest leg's carry, and the trip total moves into its tooltip.
+  t.assert(overCap.indexOf('>3.0 L</span>') !== -1,
+    'the row states the 3 L it packs, not the 6.7 L the trip needs');
+  t.assert(overCap.indexOf('>3.00 kg</span>') !== -1,
+    'and weighs what is packed');
+  t.assert(overCap.indexOf('the trip needs 6.7 L') !== -1,
+    'with the trip total in the figure tooltip');
 });
 
 tester.group('the menu is planned against the people, not the dog', (t) => {

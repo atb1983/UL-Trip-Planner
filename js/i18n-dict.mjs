@@ -1771,6 +1771,7 @@ const TD_ATTR_BRIDGE_DICT = {
     // The carry row itself wears the overflow: what is over the limit on a leg.
     'panel.hydrationNutrition.packGatherChip': '⚠ pack {pack} {unit} · gather {gather} {unit}',
     'panel.hydrationNutrition.packOverLimit': 'Over the {cap} {unit} carry limit — pack {pack} {unit} and gather {gather} {unit} along the way',
+    'panel.hydrationNutrition.packCarryValueHint': '{pack} {unit} packed for the heaviest leg — the trip needs {need} {unit}; gather {gather} {unit} on the way.',
     'panel.hydrationNutrition.packOverLimitNoCap': 'Pack {pack} {unit} and gather {gather} {unit} — more than one leg can carry',
     // FOOD resupply is its own distance: a food cap is kilograms, a water cap is
     // litres, so the meals bar marks where the FOOD runs short.
@@ -15527,6 +15528,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.resupplyGatherHint': 'El tramo más exigente lleva {pack} L; recoges {gather} L por el camino.',
     'panel.hydrationNutrition.packGatherChip': '⚠ lleva {pack} {unit} · recoge {gather} {unit}',
     'panel.hydrationNutrition.packOverLimit': 'Supera el límite de {cap} {unit} — lleva {pack} {unit} y recoge {gather} {unit} por el camino',
+    'panel.hydrationNutrition.packCarryValueHint': '{pack} {unit} es lo que lleva el tramo más pesado — el viaje necesita {need} {unit}; recoge {gather} {unit} por el camino.',
     'panel.hydrationNutrition.packOverLimitNoCap': 'Lleva {pack} {unit} y recoge {gather} {unit} — más de lo que cabe en un tramo',
     'panel.hydrationNutrition.resupplyFoodAriaOne': '1 parada de reavituallamiento de comida marcada',
     'panel.hydrationNutrition.resupplyFoodAria': '{n} paradas de reavituallamiento de comida marcadas',
