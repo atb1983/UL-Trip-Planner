@@ -3093,6 +3093,26 @@
     var hasNotes = !!(ownNotes || prepText || cleanupText);
     var view = (_detailView === 'cook' && hasGuide) ? 'cook'
       : ((_detailView === 'notes' && hasNotes) ? 'notes' : 'view');
+    // ONE MEAL AGAINST THE BAG (user request 2026-12-07: "per-meal hint"). A
+    // 5 kg dinner is over a 1.5 kg carry limit all by itself, and the reader
+    // standing in this pane is the one who can split it into servings or plan a
+    // resupply. Measured on what THIS meal puts in the plan (servings × serving
+    // weight), never on the trip's total — the total is the bar's job below.
+    var mealBagHtml = '';
+    if (picked > 0 && perGrams > 0) {
+      var mealKg = (picked * perGrams) / 1000;
+      var foodCapKg = _foodCapKg();
+      if (foodCapKg > 0 && mealKg > foodCapKg) {
+        var mealKgText = String(Math.round(mealKg * 100) / 100);
+        var capKgText = String(Math.round(foodCapKg * 100) / 100);
+        mealBagHtml = '<div class="hnp-details-block hnp-details-block--limit">' +
+          '<div class="hnp-hint hnp-hint--limit">' +
+          _esc(_t('panel.hydrationNutrition.mealOverFoodCap',
+            '⚠ This meal alone is {kg} kg — over the {cap} kg food carry limit. Pack less of it or plan a resupply.')
+            .split('{kg}').join(mealKgText).split('{cap}').join(capKgText)) +
+          '</div></div>';
+      }
+    }
     var body = '<div class="hnp-details">' +
       // The sub-panel head already names the meal and carries its icon; this
       // line is the taxonomy the head has no room for.
@@ -3167,7 +3187,7 @@
               _detailStat((picked * perKcal).toLocaleString() + ' kcal', _t('panel.hydrationNutrition.total', 'total')) +
             '</div>' +
           '</div>'
-        : '') : '');
+        : '') : '') + (view === 'view' ? mealBagHtml : '');
     if (view === 'view' && ingredients.length) {
       // Each line says whether the trip's shelf already covers it. This is the
       // pane where the decision is made, so "can I cook this tonight?" belongs
@@ -6676,10 +6696,10 @@
       + '<span class="hnp-sec-ico" aria-hidden="true">🍱</span>'
       + '<span class="hnp-sec-label">' + _esc(_t('panel.hydrationNutrition.mealsSecTitle', 'Meals')) + '</span>'
       + '<span class="hnp-sec-count">' + Number(count || 0) + '</span>'
-      // THE FOOD CAP, where the food is listed. The water row carries its own
-      // chip because it is one row; the meals are many, so the section states
-      // the over-limit figure once, beside their count.
-      + _packLimitHtml('food')
+      // NO over-the-cap chip here (user request 2026-12-07: "per-meal hint"):
+      // the section's figure said the bag was over but not WHICH meal put it
+      // there, and the reader had to open rows to find out. The meal's own pane
+      // states it (`_detailHtml`), on the meal they can actually change.
       + '</div>'
       + inner
       // The meals a PACKED trip cannot cook yet: one note, at the foot of the
@@ -8556,6 +8576,14 @@
       perKg = Number(cfg && cfg.consumables && cfg.consumables.kcalPerKg) || perKg;
     } catch (_) { /* the config's default is the fallback */ }
     return Math.round(Math.max(0, Number(kg) || 0) * perKg);
+  }
+
+  /** The plan's food carry cap in kg, or NaN when this trip states none. */
+  function _foodCapKg() {
+    var scen = _currentScenario();
+    var res = (scen && scen.resupply) || {};
+    var cap = Number(res.foodCarryCapacityKg);
+    return isFinite(cap) ? cap : NaN;
   }
 
   function _packLimitHtml(hydKey, figsIn) {

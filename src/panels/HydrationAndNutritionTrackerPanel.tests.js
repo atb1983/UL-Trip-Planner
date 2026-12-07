@@ -10505,8 +10505,11 @@ tester.group('the picked meals cook water is handed to the plan', (t) => {
 
 tester.group('a heavy meal is measured against the food carry limit', (t) => {
   // User report 2026-12-07: a 5 kg meal was picked and nothing said the bag was
-  // over the food cap. The meals bar states the gather line and the Meals head
-  // wears the same chip the water row does.
+  // over the food cap. The meals bar states the gather line, and the meal's own
+  // pane says that THIS meal alone is over the cap — the Meals head used to
+  // wear one whole-section chip, which said the bag was heavy but not which
+  // meal made it so (user request: "per-meal hint, instead of [the head chip]").
+  const heavyMeal = { id: 'heavy', name: 'Very heavy', icon: '🍲', slot: 'dinner', kind: 'hot', kcal: 200, grams: 5000 };
   const plan = mkPlan();
   plan.chosen = { kcalPerDay: 3000, gramsTotal: 5000, gramsPerDay: 2500, coverage: 1, coversDay: true };
   const result = Object.assign(scenarioBridge().calculate(), {
@@ -10528,12 +10531,22 @@ tester.group('a heavy meal is measured against the food carry limit', (t) => {
       totalResupplyPoints: 2,
     },
   });
+  const opened = [];
+  const inspector = {
+    container: { querySelector() { return null; } },
+    openSubPanel(id, opts) { opened.push({ id, opts }); return { addEventListener() {} }; },
+    closeSubPanel() { return true; },
+  };
   const { api } = loadPanel({
     storage: withTrip(),
     bridges: {
-      MealLibrary: mkMealLibrary({ getSelection() { return { heavy: 1 }; } }),
+      MealLibrary: mkMealLibrary({
+        listLibrary() { return LIBRARY.concat([heavyMeal]); },
+        getSelection() { return { heavy: 1 }; },
+      }),
       MealPlanner: mkMealPlanner(() => plan),
       HydrationScenarioCalculator: scenarioBridge(result),
+      globalRightInspector: inspector,
     },
   });
   const slot = mkSlot();
@@ -10542,6 +10555,12 @@ tester.group('a heavy meal is measured against the food carry limit', (t) => {
   t.assert(/data-hnp-gather="food"/.test(html) && html.indexOf('gather 2 kg') !== -1,
     'the Meals bar says how much food is gathered (got '
       + JSON.stringify((html.match(/hnp-coverage-gather[^>]*>[^<]*/) || [])[0]) + ')');
-  t.assert(/hnp-sec--meals[\s\S]*?hnp-row-limit[\s\S]*?gather 2 kg/.test(html),
-    'and the Meals head wears the over-limit chip');
+  t.assert(html.indexOf('hnp-row-limit') === -1,
+    'and the Meals head no longer wears a whole-section chip');
+  clickAttr(slot, '[data-hnp-consume-meal]', 'data-hnp-consume-meal', 'Very heavy');
+  const pane = (opened[0] && opened[0].opts && opened[0].opts.props && opened[0].opts.props.html) || '';
+  t.assert(pane.indexOf('hnp-hint--limit') !== -1 && pane.indexOf('5 kg') !== -1
+    && pane.indexOf('1.5 kg') !== -1,
+    'the meal\u2019s own pane says it alone is over the 1.5 kg cap (got '
+      + JSON.stringify((pane.match(/hnp-hint--limit[^>]*>([^<]*)/) || [])[1] || null) + ')');
 });
