@@ -999,6 +999,12 @@
    sits on, and the warning token is the one the app already uses for "not
    carried here". The dark ring keeps it legible over the green full-fill and
    the empty track alike. */
+/* THE GATHERED PORTION (user instruction 2026-12-07: "paint the resupply
+   portion needed with a different colour"). It is the last share of a leg — the
+   stretch after the carried water runs out — so it sits over the fill, ends at
+   the stop where it is picked up, and is striped rather than solid so it reads
+   as "to collect", not as water already in the bag. */
+.hnp-cov-gather{position:absolute;top:0;bottom:0;left:var(--hnp-gather-start,0%);width:var(--hnp-gather-size,0%);background:repeating-linear-gradient(45deg,color-mix(in srgb,var(--warning,#f59e0b) 68%,transparent) 0 3px,color-mix(in srgb,var(--warning,#f59e0b) 30%,transparent) 3px 6px);border-left:1px solid var(--warning,#f59e0b);z-index:2;cursor:help}
 .hnp-cov-stop{position:absolute;top:-1px;bottom:-1px;left:var(--hnp-stop,50%);width:2px;margin-left:-1px;background:var(--warning,#f59e0b);box-shadow:0 0 0 1px rgba(15,23,42,.75);border-radius:1px;cursor:help;z-index:3}
 .hnp-cov-stop::after{content:"";position:absolute;left:50%;top:1px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--warning,#f59e0b);box-shadow:0 0 0 1px rgba(15,23,42,.75)}
 /* What the bag actually carries when the trip re-supplies, and what is gathered

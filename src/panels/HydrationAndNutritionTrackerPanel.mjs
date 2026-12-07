@@ -6690,14 +6690,13 @@
    * bars' accessible names state the count (the marks themselves are hidden
    * from assistive tech — a mark is a shape, not a second control).
    */
-  function _resupplyStops(scen, kind) {
-    var res = scen && scen.resupply;
-    if (!res) return [];
+  /** THE TRIP'S BOUNDARIES, in the engine's own rule: the user's tagged stops
+   *  when there are any, else `j / numLegs` even legs. Every leg spans two
+   *  consecutive boundaries, and `bounds[last]` is the trip's own end. One
+   *  builder, because the marks and the gather band must sit in the same legs. */
+  function _resupplyBounds(res) {
     var tagged = Array.isArray(res.stops) ? res.stops : [];
     var legCount = Math.max(1, Math.round(Number(res.numLegs) || 0) || 1);
-    // THE TRIP'S BOUNDARIES, in the engine's own rule: the user's tagged stops
-    // when there are any, else `j / numLegs` even legs. Every leg spans two
-    // consecutive boundaries, and boundaries[last] is the trip's own end.
     var bounds = [0];
     var labels = [null];
     for (var t = 0; t < tagged.length; t++) {
@@ -6712,7 +6711,16 @@
     }
     bounds.push(1);
     labels.push(null);
-    legCount = bounds.length - 1;
+    return { bounds: bounds, labels: labels, legCount: bounds.length - 1 };
+  }
+
+  function _resupplyStops(scen, kind) {
+    var res = scen && scen.resupply;
+    if (!res) return [];
+    var bset = _resupplyBounds(res);
+    var bounds = bset.bounds;
+    var labels = bset.labels;
+    var legCount = bset.legCount;
 
     // FOOD AND WATER RUN OUT AT DIFFERENT POINTS — a food cap is KILOGRAMS, a
     // water cap is LITRES — so each bar marks its OWN resource (user instruction
@@ -6762,6 +6770,46 @@
       out.push({ fraction: bounds[oi], label: (lab && lab.label) ? String(lab.label) : '' });
     }
     return out;
+  }
+
+  /**
+   * THE PORTION THAT HAS TO BE GATHERED, painted on the bar itself (user
+   * instruction 2026-12-07: "if resupply paint the resupply portion needed with
+   * a different colour").
+   *
+   * The bar states how much of the trip's water is accounted for; the gathered
+   * part is a SUBSET of it, so it is drawn over the fill rather than beside it:
+   * a leg that needs 6.7 L and is 3.7 L over its cap paints the last 55% of that
+   * leg in the warning tone, ending at the stop where it is picked up. Percent
+   * of the BAR, not litres, so it lines up with the fill and the stop marks.
+   * Water only: the meals bar measures kcal coverage while the food shortfall is
+   * kilograms — painting one scale over the other would be a false proportion.
+   */
+  function _resupplyFillHtml(scen) {
+    var res = scen && scen.resupply;
+    if (!res) return '';
+    var short = Array.isArray(res.legsNeedingResupply) ? res.legsNeedingResupply : [];
+    if (!short.length) return '';
+    var bset = _resupplyBounds(res);
+    var pct = function (f) { return Math.round(f * 1000) / 10; };
+    var html = '';
+    for (var i = 0; i < short.length; i++) {
+      var item = short[i];
+      var need = Math.max(0, Number(item && item.waterNeededL) || 0);
+      var gather = Math.max(0, Number(item && item.waterShortfallL) || 0);
+      var leg = Math.round(Number(item && item.leg) || 0);
+      if (!(need > 0) || !(gather > 0) || !(leg > 0) || leg > bset.legCount) continue;
+      var spanStart = bset.bounds[leg - 1];
+      var spanEnd = bset.bounds[leg];
+      var size = (spanEnd - spanStart) * Math.min(1, gather / need);
+      if (!(size > 0)) continue;
+      var hint = _t('panel.hydrationNutrition.gatherFillHint', 'Gathered on the way: {gather} L')
+        .replace('{gather}', String(Math.round(gather * 10) / 10));
+      html += '<span class="hnp-cov-gather"'
+        + ' style="--hnp-gather-start:' + pct(spanEnd - size) + '%;--hnp-gather-size:' + pct(size) + '%"'
+        + ' title="' + _esc(hint) + '" aria-hidden="true"></span>';
+    }
+    return html;
   }
 
   /** The resupply half of a line: what is packed for the heaviest leg, what is gathered. */
@@ -6867,15 +6915,26 @@
   /** The same stops, said in words, for each bar's accessible name. */
   function _resupplyAriaSuffix(scen, kind) {
     var n = _resupplyStops(scen, kind).length;
-    if (!n) return '';
-    if (kind === 'food') {
-      return ' · ' + (n === 1
-        ? _t('panel.hydrationNutrition.resupplyFoodAriaOne', '1 food resupply stop marked')
-        : _t('panel.hydrationNutrition.resupplyFoodAria', '{n} food resupply stops marked').replace('{n}', String(n)));
+    var out = '';
+    if (n) {
+      out = ' · ' + (kind === 'food'
+        ? (n === 1
+          ? _t('panel.hydrationNutrition.resupplyFoodAriaOne', '1 food resupply stop marked')
+          : _t('panel.hydrationNutrition.resupplyFoodAria', '{n} food resupply stops marked').replace('{n}', String(n)))
+        : (n === 1
+          ? _t('panel.hydrationNutrition.resupplyAriaOne', '1 resupply stop marked')
+          : _t('panel.hydrationNutrition.resupplyAria', '{n} resupply stops marked').replace('{n}', String(n))));
     }
-    return ' · ' + (n === 1
-      ? _t('panel.hydrationNutrition.resupplyAriaOne', '1 resupply stop marked')
-      : _t('panel.hydrationNutrition.resupplyAria', '{n} resupply stops marked').replace('{n}', String(n)));
+    // The painted gather band is a shape; its amount is stated in words here so
+    // colour and position are never the only signal.
+    if (kind === 'water') {
+      var figs = _resupplyFigures(scen, 'water');
+      if (figs) {
+        out += ' · ' + _t('panel.hydrationNutrition.gatherAriaWater', 'gather {gather} L on the way')
+          .replace('{gather}', figs.gather);
+      }
+    }
+    return out;
   }
 
   function _coverageBlockHtml(plan, scen) {
@@ -6993,6 +7052,7 @@
         _esc(_t('panel.hydrationNutrition.waterCoverageAria', '{pct}% of the recommended water carried').replace('{pct}', String(wpct))
           + _resupplyAriaSuffix(scen, 'water')) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + wpct + '%"></span>' +
+        _resupplyFillHtml(scen) +
         _resupplyMarksHtml(scen, 'water') +
         '</div>' +
         '<div class="hnp-coverage-water-meta">' +
