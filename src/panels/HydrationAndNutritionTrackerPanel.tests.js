@@ -2029,6 +2029,16 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
           resupply: resupply };
       },
     });
+    // A pack so the carried ROWS render too (the chip under test lives on the
+    // Water Carry row), shaped like the published bridge.
+    const packBridge = Object.assign(function packProgress() { return { total: 0, packed: 0 }; }, {
+      addMealRow() { return { changed: true }; },
+      hasRow() { return false; },
+      planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
+      setPlanMode(next) { return next; },
+      syncPlanRows() { return { changed: true }; },
+      removeMealRow() { return { changed: true }; },
+    });
     const { api } = loadPanel({
       storage: withTrip(),
       bridges: {
@@ -2036,6 +2046,7 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
         MealPlanner: mkMealPlanner(() => mkPlan()),
         HydrationScenarioCalculator: scen,
         globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: packBridge,
       },
     });
     const slot = mkSlot();
@@ -2067,6 +2078,8 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   // the heaviest leg — 5.7 L, on leg two — and 1.4 L is picked up at the stop.
   const gathered = mk({
     numLegs: 2, totalResupplyPoints: 1, stops: [{ fraction: 0.5 }],
+    // The carried figure is what decides whether the line shows at all.
+    waterCarryCapacityL: 4.8, waterToCarryL: 6.7,
     legs: [{ leg: 1, waterNeededL: 5.8 }, { leg: 2, waterNeededL: 5.7 }],
     legsNeedingResupply: [{ leg: 1, waterNeededL: 5.8, waterShortfallL: 1.4 }],
   });
@@ -2083,6 +2096,8 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   // its own resource, not on a shared boundary.
   const split = mk({
     numLegs: 3, totalResupplyPoints: 2,
+    waterCarryCapacityL: 3, waterToCarryL: 6.7,
+    foodCarryCapacityKg: 2.5, foodToCarryKg: 4.8,
     stops: [{ fraction: 0.4, label: 'A' }, { fraction: 0.8, label: 'B' }],
     legs: [
       { leg: 1, waterNeededL: 4, foodNeededKg: 3.4 },
@@ -2102,6 +2117,48 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
     'the meals line states its own kg figures');
   t.assert(split.indexOf('carry up to 4.8 L · gather 2.2 L') !== -1,
     'and the water line its own litres');
+
+  // …AND THE CARRY ROW SAYS IT TOO (user instruction 2026-12-07: "here too we
+  // need to indicate when the user adds more water than the carrying limit"):
+  // the Water Carry row wears the amber chip, with the limit in its tooltip.
+  t.assert(split.indexOf('hnp-row-limit') !== -1, 'the Water Carry row marks the overflow');
+  t.assert(split.indexOf('gather 2.2 L') !== -1,
+    'with the amount to gather (got ' + JSON.stringify((split.match(/hnp-row-limit[^>]*>([^<]*)/) || [])[1] || null) + ')');
+  t.assert(split.indexOf('Over the 3 L carry limit') !== -1,
+    'and the limit itself in its tooltip');
+  t.assert(none.indexOf('hnp-row-limit') === -1,
+    'a trip that fits inside its limit carries no chip');
+
+  // …AND NOT WHILE WHAT IS CARRIED STILL FITS (user instruction 2026-12-07:
+  // "those carry limits should only shown if we add more food weight than the
+  // limit, otherwise don't show it"). Here a long leg overflows the cap, but the
+  // row's own figure is inside it — so neither the line nor the chip appears.
+  const underCap = mk({
+    numLegs: 2, totalResupplyPoints: 1, stops: [{ fraction: 0.5 }],
+    waterCarryCapacityL: 3, waterToCarryL: 2.4,
+    legs: [{ leg: 1, waterNeededL: 3.2 }, { leg: 2, waterNeededL: 1.2 }],
+    legsNeedingResupply: [{ leg: 1, waterNeededL: 3.2, waterShortfallL: 0.8 }],
+  });
+  t.assert(underCap.indexOf('hnp-coverage-water-gather') === -1,
+    'a carried amount inside the limit shows no gather line');
+  t.assert(underCap.indexOf('hnp-row-limit') === -1,
+    'and the row wears no chip');
+
+  // A DAY TRIP THAT GOES OVER THE LIMIT STILL SHOWS WHERE (user report
+  // 2026-12-07: "we are missing the resupply indicator if we pass the limit").
+  // One leg and no tagged stop, so the mark sits mid-stretch rather than
+  // nowhere, and the row states what has to be gathered.
+  const overCap = mk({
+    numLegs: 1, totalResupplyPoints: 1, stops: [],
+    waterCarryCapacityL: 3, waterToCarryL: 6.7,
+    legs: [{ leg: 1, waterNeededL: 6.7 }],
+    legsNeedingResupply: [{ leg: 1, waterNeededL: 6.7, waterShortfallL: 3.7 }],
+  });
+  t.assert(overCap.indexOf('--hnp-stop:50%') !== -1,
+    'a one-leg trip over its limit marks the bar mid-way (got '
+      + ((overCap.match(/--hnp-stop:[\d.]+%/g) || []).join(', ') || 'none') + ')');
+  t.assert(overCap.indexOf('hnp-row-limit') !== -1 && overCap.indexOf('gather 3.7 L') !== -1,
+    'and the row states what has to be gathered');
 });
 
 tester.group('the menu is planned against the people, not the dog', (t) => {
