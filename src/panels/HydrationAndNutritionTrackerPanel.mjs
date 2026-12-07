@@ -6637,6 +6637,20 @@
     return out;
   }
 
+  /** The resupply half of the water line: what is packed, what is gathered. */
+  function _waterGatherHtml(scen) {
+    var wf = _resupplyWaterFigures(scen);
+    if (!wf) return '';
+    var hint = _t('panel.hydrationNutrition.resupplyGatherHint',
+      'The heaviest leg carries {pack} L; {gather} L is picked up on the way.')
+      .replace('{pack}', wf.pack).replace('{gather}', wf.gather);
+    var label = _t('panel.hydrationNutrition.resupplyGather',
+      'carry up to {pack} L · gather {gather} L')
+      .replace('{pack}', wf.pack).replace('{gather}', wf.gather);
+    return '<span class="hnp-coverage-water-gather" title="' + _esc(hint) + '">'
+      + _esc(label) + '</span>';
+  }
+
   function _resupplyMarksHtml(scen) {
     var stops = _resupplyStops(scen);
     var html = '';
@@ -6650,6 +6664,41 @@
         + ' title="' + _esc(title) + '" aria-hidden="true"></span>';
     }
     return html;
+  }
+
+  /**
+   * WHAT THE BAG CARRIES vs WHAT IS GATHERED (user instruction 2026-12-07: "if
+   * resupply mention how much we will actually pack and how much we need to
+   * gather").
+   *
+   * A leg's `waterNeededL` is what that leg drinks; its `waterShortfallL` is the
+   * part over the carry cap. So the pack carries the difference and the stop
+   * supplies the rest: the figure stated is the HEAVIEST leg's carry (the worst
+   * the bag ever weighs) plus everything gathered along the way. Both come
+   * straight from the engine's own legs — no second derivation of the split.
+   */
+  function _resupplyWaterFigures(scen) {
+    var res = scen && scen.resupply;
+    if (!res) return null;
+    var short = Array.isArray(res.legsNeedingResupply) ? res.legsNeedingResupply : [];
+    if (!short.length) return null;
+    var legs = Array.isArray(res.legs) ? res.legs : [];
+    var gather = 0;
+    for (var i = 0; i < short.length; i++) {
+      gather += Math.max(0, Number(short[i].waterShortfallL) || 0);
+    }
+    var pack = 0;
+    for (var j = 0; j < legs.length; j++) {
+      var need = Math.max(0, Number(legs[j].waterNeededL) || 0);
+      var cut = 0;
+      for (var k = 0; k < short.length; k++) {
+        if (short[k].leg === legs[j].leg) cut = Math.max(0, Number(short[k].waterShortfallL) || 0);
+      }
+      pack = Math.max(pack, need - cut);
+    }
+    if (!(gather > 0) || !(pack > 0)) return null;
+    var one = function (n) { return String(Math.round(n * 10) / 10); };
+    return { pack: one(pack), gather: one(gather) };
   }
 
   /** The same stops, said in words, for the bars' accessible names. */
@@ -6775,6 +6824,7 @@
         '<div class="hnp-coverage-water-meta">' +
         '<span class="hnp-coverage-water-val">' + _esc(Number(waterCarried).toFixed(1)) + ' L</span>' +
         '<span class="hnp-coverage-water-label">' + _esc(_t('panel.hydrationNutrition.waterOfPlan', 'of {target} L planned').replace('{target}', Number(waterTarget).toFixed(1))) + '</span>' +
+        _waterGatherHtml(scen) +
         '</div>';
     }
     return html;

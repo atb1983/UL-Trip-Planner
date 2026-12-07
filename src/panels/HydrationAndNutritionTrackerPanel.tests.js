@@ -1885,6 +1885,12 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   const marks = (html) => (html.match(/data-hnp-stop=/g) || []).length;
   const mk = (resupply) => {
     const scen = Object.assign(scenarioBridge(), {
+      // The water bar reads the engine's own rows, so the scenario has to answer
+      // one: 6.7 L, the trip's Water Carry.
+      deriveHydrationRows() {
+        return [{ name: 'Water Carry 6.7L', item: 'Water Carry', weight: 6700,
+          _derivedHydration: true, _hydKey: 'water' }];
+      },
       calculate() {
         return { humanWater: 6.7, petWater: 4.8, totalWater: 11.5,
           totalCalories: 8150, humanCalories: 8150, petCalories: 0,
@@ -1921,6 +1927,23 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
 
   const none = mk({ stops: [], totalResupplyPoints: 0, numLegs: 1 });
   t.assert(marks(none) === 0, 'a trip that needs no resupply carries no mark');
+  t.assert(none.indexOf('hnp-coverage-water-gather') === -1,
+    'and the water line stays the plain carried/planned pair');
+
+  // WHAT IS PACKED AND WHAT IS GATHERED (user instruction 2026-12-07: "if
+  // resupply mention how much we will actually pack and how much we need to
+  // gather"). Leg one needs 5.8 L and is 1.4 L over the cap, so the bag carries
+  // the heaviest leg — 5.7 L, on leg two — and 1.4 L is picked up at the stop.
+  const gathered = mk({
+    numLegs: 2, totalResupplyPoints: 1, stops: [{ fraction: 0.5 }],
+    legs: [{ leg: 1, waterNeededL: 5.8 }, { leg: 2, waterNeededL: 5.7 }],
+    legsNeedingResupply: [{ leg: 1, waterNeededL: 5.8, waterShortfallL: 1.4 }],
+  });
+  t.assert(gathered.indexOf('hnp-coverage-water-gather') !== -1,
+    'the water line says what is packed and what is gathered');
+  t.assert(gathered.indexOf('carry up to 5.7 L · gather 1.4 L') !== -1,
+    'with the heaviest leg\u2019s carry and the total gathered (got '
+      + ((gathered.match(/hnp-coverage-water-gather[^>]*>([^<]*)/) || [])[1] || 'none') + ')');
 });
 
 tester.group('the menu is planned against the people, not the dog', (t) => {
