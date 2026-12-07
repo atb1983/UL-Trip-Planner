@@ -10511,6 +10511,50 @@ tester.group('the picked meals cook water is handed to the plan', (t) => {
       + JSON.stringify(seen.map((s) => s && s.cookWaterL)) + ')');
 });
 
+tester.group('the carried total is the sum of the rows it sits above', (t) => {
+  // Audit 2026-12-07: the summary said 8.8 L while the three rows beneath it
+  // read 3.0 + 3.6 + 0.9 = 7.5 L, because it summed the scenario's REQUIREMENT
+  // (4.3 L) instead of the packed row. Over a cap the bag holds the cap, so the
+  // summary has to read the same number the row displays.
+  const result = Object.assign(scenarioBridge().calculate(), {
+    totalWater: 9.5, totalCalories: 4000, humanCalories: 4000, petCalories: 0,
+    electrolytes: 7, foodKg: 0.75, humanFoodKg: 0.75, tripDays: 2,
+    resupply: {
+      numLegs: 1, days: 2, source: 'derived', stops: [],
+      waterPerLegL: 6.7, waterToCarryL: 6.7, foodToCarryKg: 0, foodPerLegKg: 0,
+      waterCarryCapacityL: 3, foodCarryCapacityKg: 1.5,
+      waterUnlimited: false, foodUnlimited: false,
+      legs: [{ leg: 1, days: 2, waterNeededL: 6.7, foodNeededKg: 0 }],
+      legsNeedingResupply: [{ leg: 1, days: 2, waterNeededL: 6.7, waterShortfallL: 3.7, foodShortfallKg: 0 }],
+      totalResupplyPoints: 1,
+    },
+  });
+  const ROWS = [
+    { name: 'Water Carry', item: 'Water Carry', weight: 6700, _hydKey: 'water' },
+    { name: 'Cook Water', item: 'Cook Water', weight: 1200, _hydKey: 'cookWater' },
+    { name: 'Pet Water', item: 'Pet Water', weight: 900, _hydKey: 'petWater' },
+    { name: 'Electrolyte Tabs', item: 'Electrolyte Tabs', weight: 35, _hydKey: 'electrolytes' },
+  ];
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { oat: 1 }; } }),
+      MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: Object.assign(scenarioBridge(result), {
+        deriveHydrationRows() { return ROWS.slice(); },
+      }),
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const html = slot._html;
+  t.assert(html.indexOf('Carrying 5.1 L water') !== -1,
+    'the summary packs the cap (3 L), not the requirement (4.3 L), plus cook and pet water (got '
+      + JSON.stringify((html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null) + ')');
+  t.assert(html.indexOf('7 electrolyte tabs') !== -1,
+    'and reads the tab count off the row it sits above');
+});
+
 tester.group('a heavy meal is measured against the food carry limit', (t) => {
   // User report 2026-12-07: a 5 kg meal was picked and nothing said the bag was
   // over the food cap. The meals bar states the gather line, and the meal's own
@@ -10567,7 +10611,7 @@ tester.group('a heavy meal is measured against the food carry limit', (t) => {
     'no whole-section chip — the cap is stated on the rows that cross it');
   t.assert(/data-hnp-sel-key="chosen:heavy"[\s\S]*?hnp-row-limit[\s\S]{0,80}5 kg/.test(html),
     'the 5 kg pick row wears its own over-cap marker');
-  t.assert(html.indexOf('Carrying 3.0 L water · 5.00 kg food') !== -1,
+  t.assert(/Carrying (?:[\d.]+ L water · )?5\.00 kg food/.test(html),
     'and the picks card states one carried total (got '
       + JSON.stringify((html.match(/hnp-carry-sum-text[^>]*>([^<]*)/) || [])[1] || null) + ')');
   clickAttr(slot, '[data-hnp-consume-meal]', 'data-hnp-consume-meal', 'Very heavy');

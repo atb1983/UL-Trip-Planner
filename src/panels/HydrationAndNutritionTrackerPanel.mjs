@@ -3520,6 +3520,14 @@
       var pw = carried('petWater');
       var cw = carried('cookWater');
       var tabs = carried('tabs');
+      // AN OVER-CAP LEG PACKS THE CAP, NOT THE REQUIREMENT: the Water Carry row
+      // states the packed litres, so the tile that adds that row up must too
+      // (3 L + 3.6 + 0.9, not 4.3 + 3.6 + 0.9 beside a row saying 3 L — audited
+      // 2026-12-07). The gather chip states the rest of the need.
+      if (w != null) {
+        var wPack = _resupplyFigures(scen, 'water');
+        if (wPack && isFinite(Number(wPack.pack)) && Number(wPack.pack) > 0) w = Number(wPack.pack);
+      }
       // ONE CARRIED TOTAL: the person's Water Carry, the animal's bottle and the
       // water the meals need all ride the same bag, so the tile adds the three
       // rows beneath it rather than restating the scenario's own split (the
@@ -7603,9 +7611,12 @@
             ' aria-expanded="' + (splitOpen ? 'true' : 'false') + '"' +
             ' aria-controls="hnp-days-' + _esc(id) + '"' +
             ' title="' + _esc(_t('panel.hydrationNutrition.perDayHint', 'These servings are split across the trip’s days, so the day counts add up to the total.')) + '"' +
+            // The accessible name mirrors the visible arithmetic (`2 + 2 = 4`)
+            // instead of restating the numbers as a list: the old copy read
+            // "Per day: 2, 2, 4 in total", which does not say what adds to what.
             ' aria-label="' + _esc(_t('panel.hydrationNutrition.perDayHint', 'These servings are split across the trip’s days, so the day counts add up to the total.')
-              + ' ' + _t('panel.hydrationNutrition.perDayShort', 'Per day: {split}, {total} in total.')
-                .replace('{split}', splitArr.join(', ')).replace('{total}', String(splitTotal))) + '">' +
+              + ' ' + _t('panel.hydrationNutrition.perDayShort', 'Per day: {split} = {total}.')
+                .split('{split}').join(splitArr.join(' + ')).split('{total}').join(String(splitTotal))) + '">' +
             '<span class="hnp-days-label" aria-hidden="true">' + _esc(_t('panel.hydrationNutrition.perDay', 'Per day')) + '</span>' +
             '<span class="hnp-days-split" aria-hidden="true">' + _esc(splitText) + '</span>' +
             '<span class="hnp-days-eq" aria-hidden="true">' + _esc(_t('panel.hydrationNutrition.splitEquals', '= {n}').replace('{n}', String(splitTotal))) + '</span>' +
@@ -7720,22 +7731,52 @@
    */
   function _carriedSummaryHtml(scen, pickedCount) {
     if (!scen || !(Number(pickedCount) > 0)) return '';
-    var fig = _heroFigures(scen);
-    var res = scen.resupply || {};
-    var foodKg = Number(res.foodToCarryKg);
-    if (!isFinite(foodKg) || foodKg <= 0) foodKg = Number(fig.foodKg) || 0;
+    // THE ROWS ARE THE ANSWER, summed as they RENDER — not the scenario's own
+    // requirement figures. A trip over its cap shows the packed litres on the
+    // Water Carry row (3 L) while the scenario still needs 4.3 L; summing the
+    // requirement gave a summary that disagreed with the three rows directly
+    // beneath it (8.8 L beside 3.0 + 3.6 + 0.9 = 7.5 L, audited 2026-12-07).
+    var rows = _derivedPackRows() || [];
+    // The water figure the row displays: the packed cap when a leg overflows,
+    // the row's own amount otherwise.
+    var waterFig = _resupplyFigures(scen, 'water');
+    var waterL = 0;
+    var tabs = 0;
+    var hadWater = false;
+    var hadTabs = false;
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      var key = _adjustKeyForRow(row) || String((row && row._hydKey) || '');
+      var amount = _rowAmount(row);
+      if (amount == null) amount = Number(row && row.weight) / 1000 || 0;
+      if (key === 'water') {
+        if (waterFig && isFinite(Number(waterFig.pack))) amount = Number(waterFig.pack);
+        waterL += Math.max(0, Number(amount) || 0);
+        hadWater = true;
+      } else if (key === 'cookWater' || key === 'petWater') {
+        waterL += Math.max(0, Number(amount) || 0);
+        hadWater = true;
+      } else if (key === 'tabs') {
+        tabs += Math.max(0, Number(amount) || 0);
+        hadTabs = true;
+      }
+    }
+    // Food is the picks' own dry weight — the same grams the rows above state.
+    var foodKg = _pickedFoodKg();
+    if (!(foodKg > 0)) foodKg = Number((scen.resupply || {}).foodToCarryKg) || 0;
+    if (!(foodKg > 0)) foodKg = Number(scen.foodKg) || 0;
     var parts = [];
-    if (fig.water > 0) {
+    if (hadWater && waterL > 0) {
       parts.push(_t('panel.hydrationNutrition.carrySumWater', '{n} L water')
-        .split('{n}').join(Number(fig.water).toFixed(1)));
+        .split('{n}').join(String(Math.round(waterL * 10) / 10)));
     }
     if (foodKg > 0) {
       parts.push(_t('panel.hydrationNutrition.carrySumFood', '{n} kg food')
         .split('{n}').join(foodKg.toFixed(2)));
     }
-    if (fig.tabs > 0) {
+    if (hadTabs && tabs > 0) {
       parts.push(_t('panel.hydrationNutrition.carrySumTabs', '{n} electrolyte tabs')
-        .split('{n}').join(String(Math.round(fig.tabs))));
+        .split('{n}').join(String(Math.round(tabs))));
     }
     if (!parts.length) return '';
     var sentence = _t('panel.hydrationNutrition.carrySummary', 'Carrying {items}')
