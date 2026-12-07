@@ -1877,6 +1877,52 @@ tester.group('a multi-day hero states the day, and keeps the trip total', (t) =>
     'and keeps the trip-total label (got ' + JSON.stringify(needsCells(oneHtml)) + ')');
 });
 
+tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
+  // User instruction 2026-12-07: "if resupply is needed, modify the progressbar
+  // adding some kind of visual indicator with a tooltip". The stop lives ON the
+  // bar it describes, at the engine's own boundary, so the strip needs no
+  // caption under it to say the trip re-supplies.
+  const marks = (html) => (html.match(/data-hnp-stop=/g) || []).length;
+  const mk = (resupply) => {
+    const scen = Object.assign(scenarioBridge(), {
+      calculate() {
+        return { humanWater: 6.7, petWater: 4.8, totalWater: 11.5,
+          totalCalories: 8150, humanCalories: 8150, petCalories: 0,
+          electrolytes: 11, foodKg: 3.06, tripDays: 2, protein: 305,
+          resupply: resupply };
+      },
+    });
+    const { api } = loadPanel({
+      storage: withTrip(),
+      bridges: {
+        MealLibrary: mkMealLibrary(),
+        MealPlanner: mkMealPlanner(() => mkPlan()),
+        HydrationScenarioCalculator: scen,
+        globalIsPluginEnabled() { return true; },
+      },
+    });
+    const slot = mkSlot();
+    api.mount(slot);
+    return String(slot.innerHTML);
+  };
+
+  const tagged = mk({ stops: [{ fraction: 0.5, label: 'Pine Creek' }], totalResupplyPoints: 1, numLegs: 2 });
+  t.assert(marks(tagged) >= 1, 'the tagged stop is drawn on the coverage bars');
+  t.assert(tagged.indexOf('--hnp-stop:50%') !== -1, 'half-way along the trip');
+  t.assert(tagged.indexOf('title="Pine Creek · Resupply stop 1 of 1') !== -1,
+    'and its tooltip names the place and what happens there');
+  t.assert(tagged.indexOf('1 resupply stop marked') !== -1,
+    'the bar states the count for a screen reader (the mark itself is a shape)');
+
+  const derived = mk({ stops: [], totalResupplyPoints: 2, numLegs: 3 });
+  t.assert(derived.indexOf('--hnp-stop:33.3%') !== -1 && derived.indexOf('--hnp-stop:66.7%') !== -1,
+    'a plan that split itself marks the engine\u2019s own even legs (got '
+      + ((derived.match(/--hnp-stop:[\d.]+%/g) || []).join(', ') || 'none') + ')');
+
+  const none = mk({ stops: [], totalResupplyPoints: 0, numLegs: 1 });
+  t.assert(marks(none) === 0, 'a trip that needs no resupply carries no mark');
+});
+
 tester.group('the menu is planned against the people, not the dog', (t) => {
   // A MEAL PLAN IS HUMAN FOOD. The panel used to hand the planner
   // `totalCalories`, which is the human + pet aggregate, so a 2-day walk with one

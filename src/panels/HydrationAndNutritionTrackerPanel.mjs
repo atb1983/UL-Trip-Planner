@@ -6609,6 +6609,58 @@
    * question ("how much of the day do we have?") in one frame instead of two
    * competing progress tracks.
    */
+  /**
+   * WHERE THE TRIP RE-SUPPLIES, as marks on the coverage bars (user instruction
+   * 2026-12-07: "if resupply is needed, modify the progressbar adding some kind
+   * of visual indicator with a tooltip").
+   *
+   * The position is the engine's own boundary rule, not a second derivation:
+   * the user's tagged stops carry their fractions, and a plan that split the
+   * trip itself used `bi / numLegs` even legs. Each mark is a tooltip, and the
+   * bars' accessible names state the count (the marks themselves are hidden
+   * from assistive tech — a mark is a shape, not a second control).
+   */
+  function _resupplyStops(scen) {
+    var res = scen && scen.resupply;
+    if (!res) return [];
+    var tagged = Array.isArray(res.stops) ? res.stops : [];
+    var out = [];
+    for (var i = 0; i < tagged.length; i++) {
+      var f = Number(tagged[i] && tagged[i].fraction);
+      if (!isFinite(f) || f <= 0 || f >= 1) continue;
+      out.push({ fraction: f, label: (tagged[i] && tagged[i].label) ? String(tagged[i].label) : '' });
+    }
+    if (out.length) return out;
+    if (!(Number(res.totalResupplyPoints) > 0)) return [];
+    var legs = Math.max(2, Math.round(Number(res.numLegs) || 0) || 2);
+    for (var j = 1; j < legs; j++) out.push({ fraction: j / legs, label: '' });
+    return out;
+  }
+
+  function _resupplyMarksHtml(scen) {
+    var stops = _resupplyStops(scen);
+    var html = '';
+    for (var i = 0; i < stops.length; i++) {
+      var mark = _t('panel.hydrationNutrition.resupplyStopMark',
+        'Resupply stop {n} of {total} — gather water and food here')
+        .replace('{n}', String(i + 1)).replace('{total}', String(stops.length));
+      var title = (stops[i].label ? stops[i].label + ' · ' : '') + mark;
+      html += '<span class="hnp-cov-stop" data-hnp-stop="' + (i + 1) + '"'
+        + ' style="--hnp-stop:' + (Math.round(stops[i].fraction * 1000) / 10) + '%"'
+        + ' title="' + _esc(title) + '" aria-hidden="true"></span>';
+    }
+    return html;
+  }
+
+  /** The same stops, said in words, for the bars' accessible names. */
+  function _resupplyAriaSuffix(scen) {
+    var n = _resupplyStops(scen).length;
+    if (!n) return '';
+    return ' · ' + (n === 1
+      ? _t('panel.hydrationNutrition.resupplyAriaOne', '1 resupply stop marked')
+      : _t('panel.hydrationNutrition.resupplyAria', '{n} resupply stops marked').replace('{n}', String(n)));
+  }
+
   function _coverageBlockHtml(plan, scen) {
     var rawPct = 0;
     var fillPct = 0;
@@ -6673,8 +6725,10 @@
       html += '<span class="hnp-coverage-tag">'
         + _hnpUiIcon('mealBox', '') + _esc(_t('panel.hydrationNutrition.covMeals', 'Meals')) + '</span>' +
         '<div class="hnp-coverage-block' + tone + '" role="img" aria-label="' +
-        _esc(_t('panel.hydrationNutrition.coverageAria', '{pct}% of the day\'s calories covered').replace('{pct}', String(rawPct))) + '">' +
+        _esc(_t('panel.hydrationNutrition.coverageAria', '{pct}% of the day\'s calories covered').replace('{pct}', String(rawPct))
+          + _resupplyAriaSuffix(scen)) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + fillPct + '%"></span>' +
+        _resupplyMarksHtml(scen) +
         '</div>' +
         '<div class="hnp-coverage-meta">' +
         '<span class="hnp-coverage-pct">' + rawPct + '%</span>' +
@@ -6697,8 +6751,10 @@
       html += '<span class="hnp-coverage-tag hnp-coverage-tag--water">'
         + _hnpUiIcon('water', '') + _esc(_t('panel.hydrationNutrition.covWater', 'Water')) + '</span>' +
         '<div class="hnp-coverage-water hnp-coverage-water--' + (wtone.replace(' is-', '')) + '" role="img" aria-label="' +
-        _esc(_t('panel.hydrationNutrition.waterCoverageAria', '{pct}% of the recommended water carried').replace('{pct}', String(wpct))) + '">' +
+        _esc(_t('panel.hydrationNutrition.waterCoverageAria', '{pct}% of the recommended water carried').replace('{pct}', String(wpct))
+          + _resupplyAriaSuffix(scen)) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + wpct + '%"></span>' +
+        _resupplyMarksHtml(scen) +
         '</div>' +
         '<div class="hnp-coverage-water-meta">' +
         '<span class="hnp-coverage-water-val">' + _esc(Number(waterCarried).toFixed(1)) + ' L</span>' +
