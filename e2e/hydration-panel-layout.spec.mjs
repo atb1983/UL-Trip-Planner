@@ -661,7 +661,10 @@ test.describe('Hydration & Nutrition: panel layout', () => {
     await expect(chosen).toContainText('tap one of the ideas above');
     const footCov = page.locator('.rail-sheet-foot .hnp-gear-foot');
     await expect(footCov, 'the measurement strip states the day').toBeVisible();
-    await expect(footCov).toContainText(/0 \/ [\d,]+ kcal · day/);
+    // TWO days: the strip states the whole trip, the same scope as the water
+    // bar beside it (the hero above is where the day lives).
+    await expect(footCov).toContainText('of the trip');
+    await expect(footCov).toContainText(/0 \/ [\d,]+ kcal · trip/);
     await expect(footCov.locator('.hnp-coverage-pct')).toHaveText('0%');
     // Reset stays on the card even with nothing picked: it is the trip's list
     // control, not a control about the picks (the panel suite pins the same
