@@ -25055,6 +25055,11 @@ function atReviewHazards() {
       _dayGroups[_gIt.dayKey].push(_gIt);
     }
     if (_hasDayItems && _dayOrder.length > 1) {
+      // Chronological day order (YYYY-MM-DD sorts lexicographically). Severity
+      // ordering already happened above; grouping must not reshuffle days by the
+      // order a severity-sorted item happened to be encountered (a HIGH on Dec 8
+      // would otherwise list before a MED on Dec 7).
+      _dayOrder.sort();
       var _grouped = [];
       for (var _di = 0; _di < _dayOrder.length; _di++) {
         var _dk = _dayOrder[_di];
