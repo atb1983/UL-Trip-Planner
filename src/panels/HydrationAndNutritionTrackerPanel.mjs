@@ -160,7 +160,7 @@
     shopGroup: ['aisle', 'meal'],
     logGroup: ['category', 'day'],
     planGroup: ['slot', 'day'],
-    fuel: ['any', 'cold', 'hot'],
+    fuel: ['any', 'cold', 'hot', 'nocook'],
     mode: ['blend', 'myMealsOnly', 'recommendations'],
     sort: ['fit', 'kcal', 'name', 'lightest'],
     // The Meal plan card's fold state. `open` is the default, so a stale or
@@ -255,7 +255,7 @@
   // cold-soak trip (no stove, no fuel), `hot` is a cooked trip. A cold-soak
   // meal is not a lesser hot meal — it is the only kind that works without
   // fuel, so this is a SCOPE like the source mode, not a sort.
-  var _fuel = _readPref('fuel', 'any');   // any | cold | hot
+  var _fuel = _readPref('fuel', 'any');   // any | cold | hot | nocook
   // Plan switches (both persisted, both OFF by default): keep one sweet idea
   // at the top of every list, and admit only ideas that fit the meal time's
   // target. They are INDEPENDENT — the sweet switch wins over the fit filter,
@@ -5186,12 +5186,12 @@
     var h = '<div class="hnp-plan-tools" data-hnp-plan-tools="1">';
     // Cooking mode is the SECOND control: it is a scope (hot meals need a stove
     // and fuel; a cold-soak trip carries neither), so it narrows what the source
-    // admits before search or sort arrange it.
-    var fuelSeg = function (value, label, icon) {
-      var on = _fuel === value;
-      return '<button type="button" class="hnp-seg-btn' + (on ? ' is-active' : '') + '"' +
-        ' data-hnp-fuel="' + value + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
-        (icon ? '<span aria-hidden="true">' + icon + '</span> ' : '') + _esc(label) + '</button>';
+    // admits before search or sort arrange it. It is the SAME dropdown as the
+    // source mode (user request 2026-12-07) — one control family, one chrome,
+    // one dot/chevron — with the no-cook shelf as a fourth option.
+    var fuelLabel = _t('panel.hydrationNutrition.fuelLabel', 'Cooking mode');
+    var fuelOpt = function (value, label) {
+      return '<option value="' + value + '"' + (_fuel === value ? ' selected' : '') + '>' + _esc(label) + '</option>';
     };
     h += '<div class="hnp-plan-row">' +
     // ORDER: scope, then constraint, then the two fields. The source mode is
@@ -5223,16 +5223,22 @@
             _esc(_t('panel.hydrationNutrition.modeRecommendations', 'Recommendations only')) + '</option>' +
         '</select>' +
       '</label>' +
-      '<div class="hnp-seg hnp-seg--fuel" role="group" aria-label="' +
-        _esc(_t('panel.hydrationNutrition.fuelLabel', 'Cooking mode')) + '">' +
-        fuelSeg('any', _t('panel.hydrationNutrition.fuelAny', 'Any'), '') +
-        // The filter's question is "does this trip carry a stove?" — a SCOPE,
-        // not the soaking technique. "Cold soak" listed energy bites and trail
-        // mix under it, none of which is soaked. The meal's own kind label on a
-        // row stays Hot/Cold (a different fact: what the meal is).
-        fuelSeg('cold', _t('panel.hydrationNutrition.fuelCold', 'No stove'), '❄️') +
-        fuelSeg('hot', _t('panel.hydrationNutrition.fuelHot', 'Stove'), '🔥') +
-      '</div>' +
+      '<label class="hnp-plan-mode-wrap hnp-plan-fuel-wrap' + (_fuel === 'any' ? '' : ' is-filtered') + '"' +
+        ' title="' + _esc(fuelLabel) + '">' +
+        '<span class="hnp-plan-field-ico" aria-hidden="true">' + _hnpUiIcon('flame', '🔥') + '</span>' +
+        '<select class="hnp-plan-mode" data-hnp-plan-fuel="1" aria-label="' +
+          _esc(fuelLabel) + '">' +
+          // The filter's question is "does this trip carry a stove?" — a SCOPE,
+          // not the soaking technique. "Cold soak" listed energy bites and trail
+          // mix under it, none of which is soaked. The meal's own kind label on
+          // a row stays Hot/Cold (a different fact: what the meal is). "No-cook
+          // meals" is the shelf that needs neither heat nor soaking.
+          fuelOpt('any', _t('panel.hydrationNutrition.fuelAny', 'Any')) +
+          fuelOpt('cold', _t('panel.hydrationNutrition.fuelCold', 'No stove')) +
+          fuelOpt('hot', _t('panel.hydrationNutrition.fuelHot', 'Stove')) +
+          fuelOpt('nocook', _t('panel.hydrationNutrition.fuelNocook', 'No-cook meals')) +
+        '</select>' +
+      '</label>' +
       // Each filter control carries its own glyph: a search box and two selects
       // with identical grey chrome read as three interchangeable chips. The
       // glyph is the only thing that says which one you type into.
@@ -5414,6 +5420,7 @@
     // be cooked is not an option at all.
     if (_fuel === 'cold' && meal.kind === 'hot') return false;
     if (_fuel === 'hot' && meal.kind !== 'hot') return false;
+    if (_fuel === 'nocook' && meal.kind !== 'nocook') return false;
     if (_mode === 'myMealsOnly') return meal.userOwned === true;
     if (_mode === 'recommendations') return meal.userOwned !== true;
     return true;
@@ -5848,16 +5855,18 @@
   }
 
   function _setFuel(value, slotEl) {
-    _fuel = _writePref('fuel', (value === 'cold' || value === 'hot') ? value : 'any');
-    if (slotEl && typeof slotEl.querySelectorAll === 'function') {
-      var btns = slotEl.querySelectorAll('[data-hnp-fuel]');
-      for (var i = 0; i < btns.length; i++) {
-        var on = btns[i].getAttribute('data-hnp-fuel') === _fuel;
-        if (btns[i].classList && typeof btns[i].classList.toggle === 'function') {
-          btns[i].classList.toggle('is-active', on);
-        }
-        btns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    var next = (value === 'cold' || value === 'hot' || value === 'nocook') ? value : 'any';
+    _fuel = _writePref('fuel', next);
+    // Same in-place contract as the source mode: the select keeps focus and its
+    // own value, and only the lists are rebuilt. The dot + tint say the plan is
+    // filtered whenever the mode is not Any.
+    if (slotEl && typeof slotEl.querySelector === 'function') {
+      var wrap = slotEl.querySelector('.hnp-plan-fuel-wrap');
+      if (wrap && wrap.classList && typeof wrap.classList.toggle === 'function') {
+        wrap.classList.toggle('is-filtered', _fuel !== 'any');
       }
+      var sel = slotEl.querySelector('[data-hnp-plan-fuel]');
+      if (sel && sel.value !== _fuel) sel.value = _fuel;
     }
     _applyPlanFilter(slotEl);
   }
@@ -12130,10 +12139,14 @@ function _packOpenHtml() {
       // is allowed; `focus()` is the fallback that still puts the keyboard on the
       // control. A press ON the select is left to the browser, so the menu never
       // opens twice.
+      // BOTH the source mode and the cooking mode are this same wrapper now, so
+      // the press opens whichever select the wrapper holds.
       var modeWrap = target.closest('.hnp-plan-mode-wrap');
-      if (modeWrap && !target.closest('[data-hnp-plan-mode]')) {
+      if (modeWrap && !target.closest('select')) {
         var modeSel = (typeof modeWrap.querySelector === 'function')
-          ? modeWrap.querySelector('[data-hnp-plan-mode]') : null;
+          ? (modeWrap.querySelector('[data-hnp-plan-mode]')
+            || modeWrap.querySelector('[data-hnp-plan-fuel]')
+            || modeWrap.querySelector('select')) : null;
         if (modeSel) {
           try {
             if (typeof modeSel.showPicker === 'function') modeSel.showPicker();
@@ -12240,11 +12253,7 @@ function _packOpenHtml() {
         _recalculatePlan(refresh);
         return;
       }
-      var fuelBtn = target.closest('[data-hnp-fuel]');
-      if (fuelBtn) {
-        _setFuel(fuelBtn.getAttribute('data-hnp-fuel'), slotEl);
-        return;
-      }
+
       // The packing shortcut: click the "X of your packed meals still need
       // ingredients" note to jump straight to the Shopping tab (user request).
       var shopWarn = target.closest('.hnp-chosen-warn[data-hnp-tab]');
@@ -13574,6 +13583,10 @@ function _packOpenHtml() {
       if (fileEl) { _importMeals(fileEl, refresh); return; }
       var shopListFile = target.closest('[data-hnp-shop-file]');
       if (shopListFile) _importShopList(shopListFile, refresh);
+      // The cooking mode is a SELECT, so its choice answers `change` — the same
+      // in-place repaint the source mode gets, with no button press to fake.
+      var fuelSelect = target.closest('[data-hnp-plan-fuel]');
+      if (fuelSelect) _setFuel(String(fuelSelect.value || 'any'), slotEl);
     };
     var onInput = function (event) {
       var target = event && event.target;
