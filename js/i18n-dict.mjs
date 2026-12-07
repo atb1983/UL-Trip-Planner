@@ -1761,12 +1761,19 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.coverageAriaTrip': '{pct}% of the trip’s calories covered',
     // A resupply stop, marked on the coverage bars: its tooltip, and the count
     // the bars state to a screen reader (the marks themselves are shapes).
-    'panel.hydrationNutrition.resupplyStopMark': 'Resupply stop {n} of {total} — gather water and food here',
+    'panel.hydrationNutrition.resupplyStopMark': 'Resupply stop {n} of {total} — gather water here',
     'panel.hydrationNutrition.resupplyAriaOne': '1 resupply stop marked',
     'panel.hydrationNutrition.resupplyAria': '{n} resupply stops marked',
     // What the bag really carries per leg, and what is picked up on the way.
     'panel.hydrationNutrition.resupplyGather': 'carry up to {pack} L · gather {gather} L',
     'panel.hydrationNutrition.resupplyGatherHint': 'The heaviest leg carries {pack} L; {gather} L is picked up on the way.',
+    // FOOD resupply is its own distance: a food cap is kilograms, a water cap is
+    // litres, so the meals bar marks where the FOOD runs short.
+    'panel.hydrationNutrition.resupplyStopMarkFood': 'Resupply stop {n} of {total} — gather food here',
+    'panel.hydrationNutrition.resupplyFoodAriaOne': '1 food resupply stop marked',
+    'panel.hydrationNutrition.resupplyFoodAria': '{n} food resupply stops marked',
+    'panel.hydrationNutrition.resupplyFoodGather': 'carry up to {pack} kg · gather {gather} kg',
+    'panel.hydrationNutrition.resupplyFoodGatherHint': 'The heaviest food leg carries {pack} kg; {gather} kg is picked up on the way.',
     'panel.hydrationNutrition.sectionRecipe': 'Recipe',
     'panel.hydrationNutrition.sectionMore': 'More details',
     'panel.hydrationNutrition.fieldNameHint': 'e.g. Overnight oats & nut butter',
@@ -15504,11 +15511,16 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.coverageOfTrip': 'del viaje',
     'panel.hydrationNutrition.chosenKcalTrip': '{chosen} / {target} kcal · viaje',
     'panel.hydrationNutrition.coverageAriaTrip': '{pct}% de las calorías del viaje cubiertas',
-    'panel.hydrationNutrition.resupplyStopMark': 'Parada de reavituallamiento {n} de {total} — recoge agua y comida aquí',
+    'panel.hydrationNutrition.resupplyStopMark': 'Parada de reavituallamiento {n} de {total} — recoge agua aquí',
+    'panel.hydrationNutrition.resupplyStopMarkFood': 'Parada de reavituallamiento {n} de {total} — recoge comida aquí',
     'panel.hydrationNutrition.resupplyAriaOne': '1 parada de reavituallamiento marcada',
     'panel.hydrationNutrition.resupplyAria': '{n} paradas de reavituallamiento marcadas',
     'panel.hydrationNutrition.resupplyGather': 'llevas hasta {pack} L · recoges {gather} L',
     'panel.hydrationNutrition.resupplyGatherHint': 'El tramo más exigente lleva {pack} L; recoges {gather} L por el camino.',
+    'panel.hydrationNutrition.resupplyFoodAriaOne': '1 parada de reavituallamiento de comida marcada',
+    'panel.hydrationNutrition.resupplyFoodAria': '{n} paradas de reavituallamiento de comida marcadas',
+    'panel.hydrationNutrition.resupplyFoodGather': 'llevas hasta {pack} kg · recoges {gather} kg',
+    'panel.hydrationNutrition.resupplyFoodGatherHint': 'El tramo más exigente de comida lleva {pack} kg; recoges {gather} kg por el camino.',
     'panel.hydrationNutrition.sectionRecipe': 'Receta',
     'panel.hydrationNutrition.sectionMore': 'Más detalles',
     'panel.hydrationNutrition.fieldNameHint': 'p. ej. Avena nocturna con crema de cacahuete',
