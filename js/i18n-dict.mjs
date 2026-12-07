@@ -1764,6 +1764,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.resupplyStopMark': 'Resupply stop {n} of {total} — gather water and food here',
     'panel.hydrationNutrition.resupplyAriaOne': '1 resupply stop marked',
     'panel.hydrationNutrition.resupplyAria': '{n} resupply stops marked',
+    // What the bag really carries per leg, and what is picked up on the way.
+    'panel.hydrationNutrition.resupplyGather': 'carry up to {pack} L · gather {gather} L',
+    'panel.hydrationNutrition.resupplyGatherHint': 'The heaviest leg carries {pack} L; {gather} L is picked up on the way.',
     'panel.hydrationNutrition.sectionRecipe': 'Recipe',
     'panel.hydrationNutrition.sectionMore': 'More details',
     'panel.hydrationNutrition.fieldNameHint': 'e.g. Overnight oats & nut butter',
@@ -15504,6 +15507,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.resupplyStopMark': 'Parada de reavituallamiento {n} de {total} — recoge agua y comida aquí',
     'panel.hydrationNutrition.resupplyAriaOne': '1 parada de reavituallamiento marcada',
     'panel.hydrationNutrition.resupplyAria': '{n} paradas de reavituallamiento marcadas',
+    'panel.hydrationNutrition.resupplyGather': 'llevas hasta {pack} L · recoges {gather} L',
+    'panel.hydrationNutrition.resupplyGatherHint': 'El tramo más exigente lleva {pack} L; recoges {gather} L por el camino.',
     'panel.hydrationNutrition.sectionRecipe': 'Receta',
     'panel.hydrationNutrition.sectionMore': 'Más detalles',
     'panel.hydrationNutrition.fieldNameHint': 'p. ej. Avena nocturna con crema de cacahuete',
