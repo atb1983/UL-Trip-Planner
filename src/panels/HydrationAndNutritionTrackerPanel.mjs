@@ -6777,35 +6777,43 @@
    * instruction 2026-12-07: "if resupply paint the resupply portion needed with
    * a different colour").
    *
-   * The bar states how much of the trip's water is accounted for; the gathered
-   * part is a SUBSET of it, so it is drawn over the fill rather than beside it:
-   * a leg that needs 6.7 L and is 3.7 L over its cap paints the last 55% of that
-   * leg in the warning tone, ending at the stop where it is picked up. Percent
-   * of the BAR, not litres, so it lines up with the fill and the stop marks.
-   * Water only: the meals bar measures kcal coverage while the food shortfall is
-   * kilograms — painting one scale over the other would be a false proportion.
+   * The bar's AXIS is the trip's own progress, so a band answers "where on this
+   * trip does the resource run out", per leg: a leg that needs 6.7 L and is
+   * 3.7 L over its cap paints the last 55% of THAT leg in the warning tone,
+   * ending at the stop where it is picked up. Two overflowing legs paint two
+   * bands, so a multi-stop plan reads stop by stop instead of as one stretch.
+   * Each bar paints its own resource (water in litres, food in kilograms); the
+   * band's width is the share of the leg that overflows, which is the same
+   * meaning on both, so one builder serves both bars.
    */
-  function _resupplyFillHtml(scen) {
+  function _resupplyFillHtml(scen, kind) {
     var res = scen && scen.resupply;
     if (!res) return '';
     var short = Array.isArray(res.legsNeedingResupply) ? res.legsNeedingResupply : [];
     if (!short.length) return '';
+    var food = kind === 'food';
+    var needField = food ? 'foodNeededKg' : 'waterNeededL';
+    var shortField = food ? 'foodShortfallKg' : 'waterShortfallL';
+    var unit = food ? 'kg' : 'L';
+    var hintTpl = food
+      ? _t('panel.hydrationNutrition.gatherFoodFillHint', 'Gathered on the way: {gather} kg')
+      : _t('panel.hydrationNutrition.gatherFillHint', 'Gathered on the way: {gather} L');
     var bset = _resupplyBounds(res);
     var pct = function (f) { return Math.round(f * 1000) / 10; };
     var html = '';
     for (var i = 0; i < short.length; i++) {
       var item = short[i];
-      var need = Math.max(0, Number(item && item.waterNeededL) || 0);
-      var gather = Math.max(0, Number(item && item.waterShortfallL) || 0);
+      var need = Math.max(0, Number(item && item[needField]) || 0);
+      var gather = Math.max(0, Number(item && item[shortField]) || 0);
       var leg = Math.round(Number(item && item.leg) || 0);
       if (!(need > 0) || !(gather > 0) || !(leg > 0) || leg > bset.legCount) continue;
       var spanStart = bset.bounds[leg - 1];
       var spanEnd = bset.bounds[leg];
       var size = (spanEnd - spanStart) * Math.min(1, gather / need);
       if (!(size > 0)) continue;
-      var hint = _t('panel.hydrationNutrition.gatherFillHint', 'Gathered on the way: {gather} L')
-        .replace('{gather}', String(Math.round(gather * 10) / 10));
+      var hint = hintTpl.replace('{gather}', String(Math.round(gather * 10) / 10));
       html += '<span class="hnp-cov-gather"'
+        + ' data-hnp-gather-band="' + (food ? 'food' : 'water') + '"'
         + ' style="--hnp-gather-start:' + pct(spanEnd - size) + '%;--hnp-gather-size:' + pct(size) + '%"'
         + ' title="' + _esc(hint) + '" aria-hidden="true"></span>';
     }
@@ -6925,14 +6933,14 @@
           ? _t('panel.hydrationNutrition.resupplyAriaOne', '1 resupply stop marked')
           : _t('panel.hydrationNutrition.resupplyAria', '{n} resupply stops marked').replace('{n}', String(n))));
     }
-    // The painted gather band is a shape; its amount is stated in words here so
-    // colour and position are never the only signal.
-    if (kind === 'water') {
-      var figs = _resupplyFigures(scen, 'water');
-      if (figs) {
-        out += ' · ' + _t('panel.hydrationNutrition.gatherAriaWater', 'gather {gather} L on the way')
-          .replace('{gather}', figs.gather);
-      }
+    // The painted gather bands are shapes; their amount is stated in words here
+    // so colour and position are never the only signal.
+    var figs = _resupplyFigures(scen, kind);
+    if (figs) {
+      out += ' · ' + (kind === 'food'
+        ? _t('panel.hydrationNutrition.gatherAriaFood', 'gather {gather} kg on the way')
+        : _t('panel.hydrationNutrition.gatherAriaWater', 'gather {gather} L on the way'))
+        .replace('{gather}', figs.gather);
     }
     return out;
   }
@@ -7020,6 +7028,7 @@
           : _t('panel.hydrationNutrition.coverageAria', '{pct}% of the day\'s calories covered')).replace('{pct}', String(rawPct))
           + _resupplyAriaSuffix(scen, 'food')) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + fillPct + '%"></span>' +
+        _resupplyFillHtml(scen, 'food') +
         _resupplyMarksHtml(scen, 'food') +
         '</div>' +
         '<div class="hnp-coverage-meta">' +
@@ -7052,7 +7061,7 @@
         _esc(_t('panel.hydrationNutrition.waterCoverageAria', '{pct}% of the recommended water carried').replace('{pct}', String(wpct))
           + _resupplyAriaSuffix(scen, 'water')) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + wpct + '%"></span>' +
-        _resupplyFillHtml(scen) +
+        _resupplyFillHtml(scen, 'water') +
         _resupplyMarksHtml(scen, 'water') +
         '</div>' +
         '<div class="hnp-coverage-water-meta">' +
