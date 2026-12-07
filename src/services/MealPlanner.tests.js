@@ -17,8 +17,19 @@ const assert = require('node:assert');
 
 (async () => {
   const { BUNDLED_MEALS } = await import('./MealCatalog.mjs');
-  const { rankIdeas, deriveMealPlan, slotSharesFor, activityKind, suitabilityFor } =
+  const { rankIdeas, deriveMealPlan, dailyTargets, slotSharesFor, activityKind, suitabilityFor } =
     await import('./MealPlanner.mjs');
+
+  // THE PEOPLE'S CALORIES ARE THE TARGET. `totalCalories` is the human + pet
+  // aggregate on every scenario the engine answers, so a menu planned against it
+  // fed a dog trip its kibble a second time as meals: a 2-day walk with one dog
+  // planned 6,113 kcal a day for a walker who needs 4,075, and the picks read
+  // 155% of the day (user report 2026-12-07).
+  assert.strictEqual(
+    dailyTargets({ totalCalories: 12225, humanCalories: 8150, tripDays: 2 }).kcalPerDay, 4075,
+    'a menu covers the people on the trip, not the animals');
+  assert.strictEqual(dailyTargets({ totalCalories: 4700, tripDays: 1 }).kcalPerDay, 4700,
+    'and a caller that states only the aggregate is unchanged');
 
   const ids = (list) => list.map((r) => r.meal.id);
   const bestForOf = (list, i) => (list[i] && list[i].meal && list[i].meal.bestFor) || [];

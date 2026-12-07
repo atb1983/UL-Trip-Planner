@@ -164,7 +164,14 @@ export function fitForSlot(mealKcal, targetKcal, maxServings) {
 export function dailyTargets(input) {
   const in_ = input || {};
   const days = Math.max(1, Math.round(Number(in_.tripDays) || 1));
-  const kcal = Number(in_.totalCalories);
+  // THE PEOPLE'S SHARE FIRST. A meal plan feeds the humans on the trip, and
+  // every scenario the engine returns states `totalCalories` as the HUMAN + PET
+  // aggregate — planning against it fed a trip its dog's kibble a second time
+  // as meals (2-day walk with one dog: 6,113 kcal a day planned for a walker who
+  // needs 4,075). Callers that pass only `totalCalories` are unchanged; the ones
+  // that can split the parties now do.
+  const humanKcal = Number(in_.humanCalories);
+  const kcal = (isFinite(humanKcal) && humanKcal > 0) ? humanKcal : Number(in_.totalCalories);
   const protein = Number(in_.protein);
   return {
     days: days,

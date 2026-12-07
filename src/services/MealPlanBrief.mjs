@@ -106,8 +106,14 @@ export function mealPlanBrief(draft, scenario) {
   // answers a missing nutrition config with zeros and a warning). Those zeros
   // are not a target, so the planner's own defaults are used instead of a
   // coverage of 0% against nothing.
-  var calories = (scen && typeof scen.totalCalories === 'number' && scen.totalCalories > 0)
-    ? scen.totalCalories : undefined;
+  // The PEOPLE'S calories: a menu feeds the walkers, and `totalCalories` is the
+  // human + pet aggregate on every scenario the engine answers, so measuring a
+  // dog trip's menu against it reported a coverage the list could never reach
+  // (or, with the fills, one it overshot).
+  var calories = (scen && typeof scen.humanCalories === 'number' && scen.humanCalories > 0)
+    ? scen.humanCalories
+    : ((scen && typeof scen.totalCalories === 'number' && scen.totalCalories > 0)
+      ? scen.totalCalories : undefined);
 
   var lib = [];
   try { lib = M.listLibrary() || []; } catch (_) { return null; }
@@ -116,6 +122,7 @@ export function mealPlanBrief(draft, scenario) {
   try {
     plan = P.deriveMealPlan({
       totalCalories: calories,
+      humanCalories: scen && scen.humanCalories,
       protein: scen && scen.protein,
       tripDays: (scen && scen.tripDays) || 1,
       library: lib,

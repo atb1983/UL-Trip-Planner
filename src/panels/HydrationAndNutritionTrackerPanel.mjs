@@ -1534,16 +1534,25 @@
     // the builder RESOLVED (the user + the selected crew + companions), not the
     // pill's number — a ticked crew member that grows the party must divide it
     // too, or the plan would feed five people from four portions.
-    var calories = scen && scen.totalCalories;
+    // A MEAL PLAN FEEDS PEOPLE. `totalCalories` is the human + pet aggregate, so
+    // planning the human menu against it fed the trip the dog's kibble a SECOND
+    // time as meals: a 2-day walk with one dog planned 6,113 kcal a day when the
+    // walker needs 4,075, and the picks read 155% of the day (user report
+    // 2026-12-07). `humanCalories` is the people's share, which is what a menu
+    // covers; the animals keep their own Pet Food row.
+    var calories = (scen && Number(scen.humanCalories) > 0)
+      ? Number(scen.humanCalories)
+      : (scen && scen.totalCalories);
     if (sim && scen) {
       var party = (Array.isArray(scen.people) && scen.people.length) ? scen.people.length : _simPeople;
-      if (party > 1) calories = scen.totalCalories / party;
+      if (party > 1 && calories) calories = calories / party;
     }
     try {
       var lib = M.listLibrary();
       var draft = _draft();
       var plan = P.deriveMealPlan({
         totalCalories: calories,
+        humanCalories: scen && scen.humanCalories,
         protein: scen && scen.protein,
         tripDays: days,
         library: lib,
@@ -5460,9 +5469,14 @@
    *     the day is short, then extra servings of what the day already holds top
    *     it up — the old ceiling left a day it could not fit a whole meal into
    *     at 60–95% of its target;
-   *   • VARIATION — a meal time already served on an earlier day draws the next
-   *     best idea, so a five-day trip is not five identical days (user: "try to
-   *     add a bit of variation so the meals aren´t always the same").
+   *   • ONE MEAL PER MEAL TIME, FOR THE WHOLE TRIP — every day it lasts gets the
+   *     same meal for that meal time, so a row is the trip's provisions and its
+   *     per-day split adds up to the trip total (user instruction 2026-12-07:
+   *     "we should add all the meals for the whole trip, that is the reason of
+   *     having that multiday support" — pointing at the row's own split chip).
+   *     The fill used to rotate to the next best idea on each day, so a 2-day
+   *     trip read as six single-day meals (4 + 0, 0 + 3) instead of the food it
+   *     actually carries.
    *
    * @returns {number} meals added
    */
@@ -5611,10 +5625,6 @@
         if (m.slot) daySlot[0][String(m.slot)] = true;
       });
     }
-    // A meal time served on one day is not served by the SAME meal on the next
-    // while the library offers another option (user: "if multiple days, try to
-    // add a bit of variation so the meals aren´t always the same").
-    var usedBySlot = {};
     for (var d = 0; d < days; d++) {
       for (var i = 0; i < slots.length; i++) {
         var slotKey = String((slots[i] && slots[i].key) || '');
@@ -5629,10 +5639,10 @@
         if (perDay > 0 && dayKcal[d] >= perDay) continue;
         var ideas = bestIdeas(slots[i]);
         if (!ideas.length) continue;
-        var used = usedBySlot[slotKey] || (usedBySlot[slotKey] = {});
-        // VARIATION first: the ideas this trip's earlier days have not used yet.
-        var pool = ideas.filter(function (idea) { return !used[idea.meal.id]; });
-        if (!pool.length) pool = ideas;
+        // THE SAME MEAL FOR THIS MEAL TIME ON EVERY DAY (see the rule above):
+        // the row then states the trip total and its split writes the days out
+        // (4 + 4 = 8). Rotating per day made each row a single day's meal.
+        var pool = ideas;
         // THE PICK THAT LANDS NEAREST THE TARGET — from ABOVE when it can, since
         // an underfed day is the worse error (user: "it is worse to not get at
         // that 100%"). Among the ideas that reach it, the LIGHTEST wins so the
@@ -5663,7 +5673,7 @@
         if (!dayPlan[pick.meal.id]) dayPlan[pick.meal.id] = [];
         dayPlan[pick.meal.id][d] = already + n;
         dayKcal[d] += kcal;
-        if (slotKey) { daySlot[d][slotKey] = true; used[pick.meal.id] = true; }
+        if (slotKey) daySlot[d][slotKey] = true;
         added++;
       }
 
@@ -13540,7 +13550,11 @@ function _packOpenHtml() {
         var key = _tripKey() || tripKey;
         var scen = _scenario();
         var days = (scen && scen.tripDays) || 1;
-        var calories = scen && scen.totalCalories;
+        // The PEOPLE'S share — see the note in `_planResult` (a menu is human
+        // food; the animals' kibble is its own pack row).
+        var calories = (scen && Number(scen.humanCalories) > 0)
+          ? Number(scen.humanCalories)
+          : (scen && scen.totalCalories);
         var lib = M.listLibrary();
         var chosen = M.getSelection(key);
         var draft = _draft();
@@ -13548,6 +13562,7 @@ function _packOpenHtml() {
         try {
           plan = P.deriveMealPlan({
             totalCalories: calories,
+            humanCalories: scen && scen.humanCalories,
             protein: scen && scen.protein,
             tripDays: days,
             library: lib,
