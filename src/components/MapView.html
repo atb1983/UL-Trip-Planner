@@ -1454,14 +1454,25 @@
       });
       } else {
         // ── Inline mode: map click sets a pending draft waypoint in MapPanel ──
+        // Delay single-click so a double-tap zoom doesn't also drop a marker.
+        var _pendingClickTimer = null;
         mapInstance.on('click', function (e) {
           // Read-only preview (condensed mini-map or saved-routes preview) — no waypoint drafting.
           // Pick mode never drafts into MapPanel — the dedicated handler owns taps.
           if (_pickMode) return;
           if (_isReadOnlyMap()) return;
-          if (window.MapPanel && typeof window.MapPanel.setPendingWaypoint === 'function') {
-            window.MapPanel.setPendingWaypoint(e.latlng.lat, e.latlng.lng);
-          }
+          if (_pendingClickTimer) { clearTimeout(_pendingClickTimer); _pendingClickTimer = null; }
+          var latlng = { lat: e.latlng.lat, lng: e.latlng.lng };
+          _pendingClickTimer = setTimeout(function () {
+            _pendingClickTimer = null;
+            if (_pickMode || _isReadOnlyMap()) return;
+            if (window.MapPanel && typeof window.MapPanel.setPendingWaypoint === 'function') {
+              window.MapPanel.setPendingWaypoint(latlng.lat, latlng.lng);
+            }
+          }, 250);
+        });
+        mapInstance.on('dblclick', function () {
+          if (_pendingClickTimer) { clearTimeout(_pendingClickTimer); _pendingClickTimer = null; }
         });
       }  // end if (!isInline)
 
