@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "57258fbb73fa6a77",
+      "dest": "dcaae1f401a232c2",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -35,7 +35,7 @@
         "src/components/GearPreviewOverlay.html": "ee2ceecc8c4db9c3",
         "src/components/GearSwapDialog.mjs": "687d22c84312efae",
         "src/components/HeroRing.mjs": "5aa72e40634e8c79",
-        "src/components/ImportDialog.html": "811459e3ab02bdb8",
+        "src/components/ImportDialog.html": "39b44985ce57b256",
         "src/components/Journal.html": "f8696fedc7c3c915",
         "src/components/Loader.html": "0c87b8a93956087d",
         "src/components/LocationInput.html": "0b1782d63e10a541",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "7d12cd4248dec494",
+        "src/utils/ver.html": "9c0dcae0ea06895b",
         "src/views/ActiveTripView.html": "2bdc62e6d8af4f71",
         "src/views/ActiveTripView.mjs": "bc386f805664f7c1",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "07387bc4881c6a29",
+      "dest": "cde4257000a90e62",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -301,7 +301,7 @@
     "public/import-dialog.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "52608b034fd69758",
+      "dest": "960b31a18163ddd5",
       "inputs": {
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
         "fixtures/avatar-assets.json5": "a398d152cde6b781",
@@ -313,7 +313,7 @@
         "fixtures/recommended-gear-catalog.json5": "631dad35afec5a4c",
         "fixtures/score-thresholds.json5": "db88d6b0cbfd5811",
         "fixtures/unsplash-assets.json5": "ce6790cf284be64c",
-        "src/components/ImportDialog.html": "811459e3ab02bdb8"
+        "src/components/ImportDialog.html": "39b44985ce57b256"
       }
     },
     "public/fragments/map-view.html": {
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "7123e90eb994da2f",
+      "dest": "731925b765b6fd01",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"

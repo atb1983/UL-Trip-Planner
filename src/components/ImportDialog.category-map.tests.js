@@ -74,6 +74,10 @@ async function main() {
     // A pack named with its size must import WITH that size (user report
     // 2026-11-23: empty Capacity / Comfort chips after importing this one).
     ['Decathlon', '', '', 'Foldable Bag Backpack Black Decathlon 5L', '360', '', '', '', 'Shelter'],
+    // A CATEGORY CELL HOLDING THE PRODUCT NAME IS NOT A CATEGORY (user report
+    // 2026-12-07: this row imported as Backpack>Pack). The dialog's prefix test
+    // read the whole name as the group because it began with "Backpack".
+    ['AliExpress', 'Backpack Camera Holder Clip', '', 'Backpack Camera Holder Clip', '70', '', '', '', 'Shelter'],
   ];
   const parsedItems = () => ([
     { name: 'Beige Pants 2 in 1', category: 'pants' },
@@ -85,6 +89,7 @@ async function main() {
     { name: 'Running Shirt', category: '1-layer', description: 'Comfort zone: 11º to 6º' },
     { name: 'Beta Jacket', category: '3-layer', description: 'Waterproof hardshell, worn weight' },
     { name: 'Foldable Bag Backpack Black Decathlon 5L' },
+    { name: 'Backpack Camera Holder Clip', category: 'Backpack Camera Holder Clip' },
   ]);
 
   const window = {
@@ -149,7 +154,7 @@ async function main() {
   await window.globalStartProcessImport();
   await new Promise((resolve) => setTimeout(resolve, 0));
 
-  assert.ok(Array.isArray(importedItems) && importedItems.length === 7,
+  assert.ok(Array.isArray(importedItems) && importedItems.length === 8,
     'the dialog hands every row to the bulk import (calls=' + JSON.stringify(calls)
       + ', rows=' + window._successCount + ', items=' + (importedItems && importedItems.length) + ')');
   const byName = {};
@@ -183,7 +188,7 @@ async function main() {
   // from the 2D rows — so the SAME canonical pair and tag must be on those rows,
   // not only on the parsed objects. A file without tags/subcategory columns gets
   // them appended rather than silently dropping the classification.
-  assert.ok(Array.isArray(seededSheet) && seededSheet.length === 9,
+  assert.ok(Array.isArray(seededSheet) && seededSheet.length === 10,
     'the seed payload carries a header + the stored row + every new row (got ' + (seededSheet && seededSheet.length) + ')');
   const headers = seededSheet[0].map((h) => String(h).toLowerCase());
   const col = (name) => headers.indexOf(name);
@@ -208,6 +213,15 @@ async function main() {
   assert.equal(seededPack[col('isbackpack')], '1', 'the sheet row carries the pack flag');
   assert.equal(seededPack[col('capacityl')], '5', 'the stated 5L is the sheet capacity');
   assert.equal(seededPack[col('comfortweightg')], '2000', 'the sheet comfort load derives from the capacity');
+  const clip = byName['Backpack Camera Holder Clip'];
+  assert.equal(clip.category, 'Other 📦',
+    'a product name in the category cell is not a category — the camera clip is Other');
+  assert.equal(clip.subcategory, 'Other 📦>Electronics',
+    'and it files with the personal-electronics accessories, never Backpack>Pack');
+  const seededClip = seededSheet.find((r) => r[headers.indexOf('item')] === 'Backpack Camera Holder Clip');
+  assert.ok(seededClip, 'the seeded matrix contains the clip row');
+  assert.equal(seededClip[col('category')], 'Other 📦', 'and the SHEET row agrees (got '
+    + seededClip[col('category')] + '>' + seededClip[col('subcategory')] + ')');
   const seededPhone = seededSheet.find((r) => r[headers.indexOf('item')] === 'Xiaomi mi 9 Lite');
   assert.equal(seededPhone[col('category')], 'Other 📦', 'an unmatched row is Other in the sheet too');
   // A PackWizard export inlines images as data: URIs. They are unusable once

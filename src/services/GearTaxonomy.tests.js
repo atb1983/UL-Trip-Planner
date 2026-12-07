@@ -529,6 +529,23 @@ function run() {
     assert.equal(pair('Shelter', 'spare socks and a windbreaker'), 'Shelter ⛺|',
       "a description's words never refile the row's own group");
 
+    // AN ACCESSORY THAT HOLDS A DEVICE IS NOT THE THING IT ATTACHES TO (user
+    // report 2026-12-07: a "Backpack Camera Holder Clip" imported as
+    // Backpack>Pack). It is a 70 g clip that carries a camera on a pack strap:
+    // 'backpack' names where it goes and 'clip' used to mean a tent stake, so
+    // both rules claimed it. It files where the name detector already puts it.
+    const ELECT = 'Other 📦|Other 📦>Electronics';
+    assert.equal(pair('', 'Backpack Camera Holder Clip'), ELECT,
+      'a camera clip is not a backpack');
+    assert.equal(pair('', 'Bike Mobile Holder Clip'), ELECT,
+      'and a phone clip is not a tent stake');
+    assert.equal(pair('backpack camera holder clip', 'Backpack Camera Holder Clip'), ELECT,
+      'the same words in the category cell read the same way');
+    assert.equal(pair('Backpack', 'Osprey Aether 60'), 'Backpack 🎒|Backpack 🎒>Pack',
+      'a real pack still files as Pack');
+    assert.equal(pair('', 'Tent stakes'), 'Shelter ⛺|Shelter ⛺>Stakes',
+      'and a bare stake rule is untouched');
+
     // ── classifyItemName — a stored row's own NAME ──────────────────────
     // The name-only half of the same table, used to re-file a row that says
     // "nothing more specific" (Other, no sub). It must not invent a filing
@@ -543,6 +560,8 @@ function run() {
       assert.equal(named('Merino Wool Socks'), CL + '|' + CL + '>Socks', 'and any other garment the table names');
       assert.equal(named('Kindle e-reader'), null, 'a name whose answer is Other declines — nothing to move it to');
       assert.equal(named('Silicone Waterproof Shoe Covers'), null, 'so does a shoe cover');
+      assert.equal(named('Backpack Camera Holder Clip'), null,
+        'and a camera clip — Other Electronics is not a filing it moves a row to');
       assert.equal(named('Something Totally Unknown'), null, 'and a name the table does not know');
       assert.equal(named(''), null, 'an empty name never answers');
     }
