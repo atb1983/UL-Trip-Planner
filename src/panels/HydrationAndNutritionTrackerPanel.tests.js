@@ -2196,6 +2196,21 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
     'and weighs what is packed');
   t.assert(overCap.indexOf('the trip needs 6.7 L') !== -1,
     'with the trip total in the figure tooltip');
+  // THE GATHERED PORTION IS PAINTED (user instruction 2026-12-07: "if resupply
+  // paint the resupply portion needed with a different colour"): 3.7 of the
+  // leg's 6.7 L = 55.2% of the bar, ending at the trip's own end.
+  t.assert(overCap.indexOf('hnp-cov-gather') !== -1,
+    'the water bar paints the part that has to be gathered');
+  t.assert(overCap.indexOf('--hnp-gather-start:44.8%') !== -1
+    && overCap.indexOf('--hnp-gather-size:55.2%') !== -1,
+    'as the share of the bar the shortfall covers (got '
+      + JSON.stringify((overCap.match(/--hnp-gather-(?:start|size):[\d.]+%/g) || []).join(' ')) + ')');
+  t.assert(overCap.indexOf('Gathered on the way: 3.7 L') !== -1,
+    'with the litres in its tooltip');
+  t.assert(overCap.indexOf('gather 3.7 L on the way') !== -1,
+    'and the amount stated in the bar name, so colour is not the only signal');
+  t.assert(none.indexOf('hnp-cov-gather') === -1,
+    'a trip that fits paints no gather band');
 });
 
 tester.group('the menu is planned against the people, not the dog', (t) => {
