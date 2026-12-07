@@ -10790,8 +10790,10 @@ async function runTests() {
     // SOURCE (the same way this suite reads every other style contract).
     t.assert(/\.gp-af-opt--ultralight\s*\{[^}]*rgba\(52,211,153/.test(mjsSrc),
       'and the ultralight option is tinted apart from the recommended one');
-    t.assert(sheet.indexOf('data-gp-af-cancel') !== -1 && sheet.indexOf('>Cancel<') !== -1,
-      'and a Cancel that decides nothing (got ' + sheet + ')');
+    // NO CANCEL ROW (user request 2026-12-07). The sheet decides nothing until
+    // a list is pressed, and the CTA that opened it (or Escape) closes it.
+    t.assert(sheet.indexOf('data-gp-af-cancel') === -1 && sheet.indexOf('>Cancel<') === -1,
+      'and no Cancel row (got ' + sheet + ')');
     t.assert(sheet.indexOf('data-gp-autofill-auto') === -1
       && sheet.indexOf('data-gp-advice-show') === -1
       && sheet.indexOf('data-gp-reset-checklist') === -1,
