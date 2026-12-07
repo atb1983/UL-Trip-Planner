@@ -3039,6 +3039,28 @@ function loadDashboardSandbox(store, extraWindow) {
   const plainRows = sandbox.deriveHydrationRows(drank, (key, fallback) => fallback);
   assert(!plainRows.some((r) => r._hydKey === 'cookWater'),
     'a trip with no cook water gets no phantom row');
+
+  // ── THE DOG'S BOTTLE IS IN THE SAME BAG ────────────────────────────────
+  // User question 2026-12-07: a stated carry is the PERSON's Water Carry row,
+  // so measuring it as the whole bag dropped the animal's share from the load
+  // while its own Pet Water row still said it was carried.
+  const dogBase = {
+    duration: 8, activity: 'hike', intensity: 'moderate', temperature: 'mild',
+    userWeight: 68, resupplyDays: 1,
+    participants: [{ id: 'milo', name: 'Milo', type: 'pet', weight: 25, selected: true }],
+  };
+  const dog = sandbox.calculateScenario(dogBase);
+  assert(dog.petWater > 0, 'precondition: the dog has a water share');
+  const dogCarried = sandbox.calculateScenario(Object.assign({}, dogBase, { carriedWaterL: 8 }));
+  assert(dogCarried.resupply.waterToCarryL === Math.round((8 + dog.petWater) * 10) / 10,
+    'a stepped person carry loads the person and the dog (got '
+      + dogCarried.resupply.waterToCarryL + ' for 8 L + ' + dog.petWater + ' L)');
+  const dogCook = sandbox.calculateScenario(Object.assign({}, dogBase, { carriedWaterL: 8, cookWaterL: 0.6 }));
+  assert(dogCook.resupply.waterToCarryL === Math.round((8 + dog.petWater + 0.6) * 10) / 10,
+    'and the cook water rides on top of both (got ' + dogCook.resupply.waterToCarryL + ')');
+  const dogPlain = sandbox.calculateScenario(dogBase);
+  assert(dogPlain.resupply.waterToCarryL === Math.round(dogPlain.totalWater * 10) / 10,
+    'with no stated carry the bag is still the plan\u2019s total, dog included');
 })();
 
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');

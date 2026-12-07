@@ -1040,7 +1040,16 @@ function calculateScenario(input) {
   // the legs must survive — and the caps they are measured against — include
   // it. A caller that cannot price the meals leaves it at 0.
   var cookWater = Math.max(0, toNumber(input && input.cookWaterL, 0));
-  var waterToCarry = (carriedWater > totalWater ? carriedWater : totalWater) + cookWater;
+  // AND THE ANIMALS' BOTTLES ARE IN THAT BAG TOO (user question 2026-12-07:
+  // "what about water for a dog companion? currently we are counting it
+  // separately"). The stated carry is the PERSON's Water Carry row — the one
+  // the planner and the pack both step — so the load the legs must survive is
+  // that row PLUS the animals' share, not the row measured against a total the
+  // animals already sit inside. Without this, stepping the person's water up to
+  // 8 L priced the bag at 8 L while the rows beside it said 8 L + 0.5 L for the
+  // dog: the dog's bottle was drawn but never counted in the carry.
+  var bagWater = carriedWater > 0 ? carriedWater + petWater : totalWater;
+  var waterToCarry = (bagWater > totalWater ? bagWater : totalWater) + cookWater;
   var waterPerDay = waterToCarry / tripDays;
   var foodPerDay = foodKg / tripDays;
   // THE CAP COMES FROM THE USER'S SETTING (see `readCarryLimits`), unless the
