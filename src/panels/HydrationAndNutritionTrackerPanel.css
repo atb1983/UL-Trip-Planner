@@ -924,7 +924,7 @@
    indicate when the user adds more water than the carrying limit"). An amber
    chip on the Water Carry / Food Rations row, the same colour as the stop mark
    on the bar: how much has to be gathered, with the limit in its tooltip. */
-.hnp-row-limit{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 6px;border-radius:999px;background:rgba(245,158,11,.16);color:var(--warning,#f59e0b);font-size:9.5px;font-weight:850;letter-spacing:.02em;white-space:nowrap;cursor:help}
+.hnp-row-limit{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:2px 7px;border-radius:999px;background:rgba(245,158,11,.16);color:var(--warning,#f59e0b);font-size:10.5px;font-weight:850;letter-spacing:.02em;white-space:nowrap;cursor:help}
 .hnp-pack-adj-val{min-width:58px;padding:3px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.12);background:rgba(0,0,0,.2);color:#38bdf8;font:850 11px/1.45 Sora,Inter,system-ui,sans-serif;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 /* 32px visually, 44px of touch: the ::before is the target, so the row stays
    compact inside the strip without the two steppers landing on each other. */
@@ -975,6 +975,9 @@
    data at all", and the state-box count in the tests stays meaningful. */
 .hnp-hint{padding:9px 10px;border-radius:9px;background:rgba(255,255,255,.02);border:1px dashed rgba(255,255,255,.1);color:var(--text-tertiary,#64748b);font-size:10.5px;line-height:1.45}
 .hnp-hint--limit{border-style:solid;border-color:rgba(245,158,11,.34);background:rgba(245,158,11,.1);color:#fcd34d}
+.hnp-carry-sum{display:flex;align-items:center;gap:6px;margin:2px 0 8px;color:var(--text-secondary,#94a3b8);font-size:11.5px;line-height:1.4}
+.hnp-carry-sum-ico{display:inline-flex;align-items:center;justify-content:center;color:var(--accent,#06b6d4)}
+.hnp-carry-sum-ico .hnp-svg{width:13px;height:13px}
 /* "On this trip": how much of a day the picks cover, as a bar. The fill is
    driven by `--hnp-pct` (set per render); the tone changes at 60% and 100% so a
    short list reads as short before the number is read. */
@@ -1756,15 +1759,16 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 
 /* UI-chrome SVG icons (HNP simulator/detail/actions/forms) */
 .hnp-svg{width:1em;height:1em;display:inline-block;vertical-align:-0.125em;flex-shrink:0}
-.pill-ico{display:inline-flex;align-items:center;justify-content:center}
-.pill-ico .hnp-svg{width:14px;height:14px}
-.pill-caret{display:inline-flex;align-items:center;justify-content:center}
-.pill-caret .hnp-svg{width:12px;height:12px}
-.sim-opt-ico{display:inline-flex;align-items:center;justify-content:center}
-.sim-opt-ico .hnp-svg{width:18px;height:18px}
+.hnp .pill-ico{display:inline-flex;align-items:center;justify-content:center}
+.hnp .pill-ico .hnp-svg{width:14px;height:14px}
+.hnp .pill-caret{display:inline-flex;align-items:center;justify-content:center}
+.hnp .pill-caret .hnp-svg{width:12px;height:12px}
+.hnp .sim-opt-ico{display:inline-flex;align-items:center;justify-content:center}
+.hnp .sim-opt-ico .hnp-svg{width:18px;height:18px}
 .hnp-seg-btn .hnp-svg{width:14px;height:14px}
 .hnp-col-all .hnp-svg{width:14px;height:14px}
-.hnp-more-toggle{display:inline-flex;align-items:center;justify-content:center}
+.hnp-more-toggle{display:inline-flex;align-items:center;justify-content:center;min-height:34px}
+@media (pointer:coarse){.hnp-more-toggle{min-width:44px;min-height:44px}}
 .hnp-more-toggle .hnp-svg{width:14px;height:14px}
 .hnp-menu-item .hnp-svg{width:14px;height:14px;margin-right:2px}
 .hnp-recipe-caret .hnp-svg{width:12px;height:12px;display:block}
