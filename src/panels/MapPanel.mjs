@@ -1146,15 +1146,15 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   }
   var _stepMarkersVisible = _readStepMarkersVisible();
 
-  // Hiking trails overlay (Waymarked Trails, OSM-based, no API key). Off by
-  // default; the user's choice is remembered like other map UI prefs.
+  // Hiking trails overlay (Waymarked Trails, OSM-based, no API key). On by
+  // default for new users; the user's choice is remembered like other map UI prefs.
   var HIKING_TRAILS_KEY = 'td_map_hiking_trails';
   function _readHikingTrailsVisible() {
     try {
       var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
-      if (!st || typeof st.get !== 'function') return false;
-      return st.get(HIKING_TRAILS_KEY, false) === true;
-    } catch (_) { return false; }
+      if (!st || typeof st.get !== 'function') return true;
+      return st.get(HIKING_TRAILS_KEY, true) !== false;
+    } catch (_) { return true; }
   }
   function _persistHikingTrailsVisible(on) {
     try {
