@@ -8896,8 +8896,6 @@ function _packOpenHtml() {
     var sub = '';
     if (!hasTrip) {
       sub = _t('panel.hydrationNutrition.basisNoTrip', 'No trip plan yet — change the scenario below and these targets follow it.');
-    } else if (plan && plan.kcalPerDay > 0) {
-      sub = _t('panel.hydrationNutrition.basis', 'A guide built on this trip’s {kcal} kcal a day. Nothing here changes your estimate.').replace('{kcal}', String(plan.kcalPerDay));
     }
     // Hero banner (Gear Closet shape) with the four targets as pills. In BOTH
     // states they come from the scenario the plan below is built on: this

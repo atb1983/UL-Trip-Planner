@@ -340,8 +340,8 @@ tester.group('the bridges are resolved at call time (the include-order trap)', (
     'and carries no kcal progressbar');
   t.assert(html.indexOf('class="hnp-card-title">Shopping list<') !== -1,
     'and the shopping list card is there');
-  t.assert(html.indexOf('A guide built on this trip') !== -1,
-    'the sub-line states the day the plan is built on');
+  t.assert(html.indexOf('A guide built on this trip') === -1,
+    'the hero sub-line is removed (user request)');
 
   // A module captured at include time would have frozen null on the FIRST call,
   // so the same panel instance must answer the same way after a second render.
