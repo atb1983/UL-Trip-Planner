@@ -18,7 +18,7 @@ const assert = require('node:assert');
 (async () => {
   const { BUNDLED_MEALS } = await import('./MealCatalog.mjs');
   const { rankIdeas, deriveMealPlan, dailyTargets, slotSharesFor, activityKind, suitabilityFor,
-    mealWaterMl, cookWaterForSelection } = await import('./MealPlanner.mjs');
+    mealWaterMl, cookWaterForSelection, pickedFoodKg } = await import('./MealPlanner.mjs');
 
   // THE PEOPLE'S CALORIES ARE THE TARGET. `totalCalories` is the human + pet
   // aggregate on every scenario the engine answers, so a menu planned against it
@@ -224,6 +224,9 @@ const assert = require('node:assert');
       [{ id: 'a', kind: 'hot' }, { id: 'b', kind: 'cold' }, { id: 'c', kind: 'nocook' }],
       { a: 2, b: 1, c: 5 }),
     0.8, 'two hot servings and one cold-soak serving are 0.8 L');
+  assert.strictEqual(pickedFoodKg([{ id: 'heavy', grams: 5000 }, { id: 'oats', grams: 240 }], { heavy: 1, oats: 2 }), 5.48,
+    'the picked meals state their real dry weight (5 kg + 2 x 240 g)');
+  assert.strictEqual(pickedFoodKg([{ id: 'none', grams: 100 }], {}), 0, 'no picks carry no food');
   const hotMeal = BUNDLED_MEALS.filter((m) => m.kind === 'hot')[0];
   const cookPlan = deriveMealPlan({
     totalCalories: 2000, tripDays: 2, activity: 'Hike', durationHours: 6,

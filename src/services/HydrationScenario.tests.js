@@ -3151,5 +3151,30 @@ function loadDashboardSandbox(store, extraWindow) {
     'with no crew animal the simulator still invents its default pet');
 })();
 
+(function heavyFoodMovesTheFoodCarry() {
+  // User report 2026-12-07: a 5 kg meal was picked and no food carry limit was
+  // flagged. `foodKg` is kcal ÷ density, so the meals' REAL weight has to be
+  // stated by the caller that owns the picks.
+  const window = { NUTRITION_CONFIG, localStorage: { getItem: () => null } };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+  const trip = { duration: 8, activity: 'hike', intensity: 'moderate', temperature: 'mild', userWeight: 68, resupplyDays: 2 };
+  const plain = sandbox.calculateScenario(trip);
+  const heavy = sandbox.calculateScenario(Object.assign({}, trip, { foodKgCarried: 5 }));
+  assert(heavy.foodKg === plain.foodKg && heavy.foodKg < 5,
+    'the calorie requirement does not grow because a meal is heavy (got ' + heavy.foodKg + ' kg)');
+  assert(heavy.resupply.foodToCarryKg === 5,
+    'the bag states the meals\u2019 real weight (got ' + heavy.resupply.foodToCarryKg + ')');
+  assert(plain.resupply.foodToCarryKg === Math.round(plain.foodKg * 100) / 100,
+    'and an unstated weight is still the trip\u2019s requirement');
+  const foodShort = heavy.resupply.legsNeedingResupply.filter((l) => l.foodShortfallKg > 0);
+  assert(foodShort.length > 0,
+    'a 5 kg bag over the 1.5 kg cap needs a food stop (got '
+      + JSON.stringify(heavy.resupply.legsNeedingResupply) + ')');
+  assert(heavy.resupply.foodCarryCapacityKg === 1.5,
+    'measured against the default food cap');
+})();
+
 console.log('HydrationScenario tests: ' + passed + ' passed / ' + failed + ' failed');
 process.exit(failed ? 1 : 0);

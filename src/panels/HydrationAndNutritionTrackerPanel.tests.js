@@ -10502,3 +10502,46 @@ tester.group('the picked meals cook water is handed to the plan', (t) => {
     'the scenario states 2 hot servings as 0.6 L of cook water (got '
       + JSON.stringify(seen.map((s) => s && s.cookWaterL)) + ')');
 });
+
+tester.group('a heavy meal is measured against the food carry limit', (t) => {
+  // User report 2026-12-07: a 5 kg meal was picked and nothing said the bag was
+  // over the food cap. The meals bar states the gather line and the Meals head
+  // wears the same chip the water row does.
+  const plan = mkPlan();
+  plan.chosen = { kcalPerDay: 3000, gramsTotal: 5000, gramsPerDay: 2500, coverage: 1, coversDay: true };
+  const result = Object.assign(scenarioBridge().calculate(), {
+    totalWater: 3, totalCalories: 3000, humanCalories: 3000, petCalories: 0,
+    electrolytes: 5, foodKg: 0.75, humanFoodKg: 0.75, tripDays: 2,
+    resupply: {
+      numLegs: 2, days: 2, source: 'derived', stops: [],
+      waterPerLegL: 1.5, waterToCarryL: 3, foodToCarryKg: 5, foodPerLegKg: 2.5,
+      waterCarryCapacityL: 3, foodCarryCapacityKg: 1.5,
+      waterUnlimited: false, foodUnlimited: false,
+      legs: [
+        { leg: 1, days: 1, waterNeededL: 1.5, foodNeededKg: 2.5, overCap: true },
+        { leg: 2, days: 1, waterNeededL: 1.5, foodNeededKg: 2.5, overCap: true },
+      ],
+      legsNeedingResupply: [
+        { leg: 1, days: 1, waterNeededL: 1.5, foodNeededKg: 2.5, waterShortfallL: 0, foodShortfallKg: 1 },
+        { leg: 2, days: 1, waterNeededL: 1.5, foodNeededKg: 2.5, waterShortfallL: 0, foodShortfallKg: 1 },
+      ],
+      totalResupplyPoints: 2,
+    },
+  });
+  const { api } = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary({ getSelection() { return { heavy: 1 }; } }),
+      MealPlanner: mkMealPlanner(() => plan),
+      HydrationScenarioCalculator: scenarioBridge(result),
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  const html = slot._html;
+  t.assert(/data-hnp-gather="food"/.test(html) && html.indexOf('gather 2 kg') !== -1,
+    'the Meals bar says how much food is gathered (got '
+      + JSON.stringify((html.match(/hnp-coverage-gather[^>]*>[^<]*/) || [])[0]) + ')');
+  t.assert(/hnp-sec--meals[\s\S]*?hnp-row-limit[\s\S]*?gather 2 kg/.test(html),
+    'and the Meals head wears the over-limit chip');
+});

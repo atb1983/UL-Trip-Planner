@@ -1081,6 +1081,17 @@ function calculateScenario(input) {
   var waterToCarry = (bagWater > totalWater ? bagWater : totalWater) + cookWater;
   var waterPerDay = waterToCarry / tripDays;
   var foodPerDay = foodKg / tripDays;
+  // WHAT THE FOOD ACTUALLY WEIGHS IS NOT WHAT THE CALORIES SAY (user report
+  // 2026-12-07: a 5 kg meal was added and no food carry limit was flagged).
+  // `foodKg` is the REQUIREMENT — kcal ÷ the packed-density constant — so a
+  // heavy, low-energy meal never moved it: 3,400 kcal is 0.85 kg of food whatever
+  // the bag holds, and the cap compared the estimate against itself. The caller
+  // that owns the picks states their real dry weight here, exactly as the water
+  // row states its litres; the legs then measure the LOAD, and `foodKg` stays the
+  // requirement the meals are chosen against.
+  var carriedFoodKg = Math.max(0, toNumber(input && input.foodKgCarried, 0));
+  var foodToCarry = carriedFoodKg > foodKg ? carriedFoodKg : foodKg;
+  var foodCarryPerDay = foodToCarry / tripDays;
   // THE CAP COMES FROM THE USER'S SETTING (see `readCarryLimits`), unless the
   // caller states its own — the planner's slider is an input, and an input beats
   // a stored default. `null` is UNLIMITED: `Infinity` keeps every comparison
@@ -1106,7 +1117,7 @@ function calculateScenario(input) {
   for (var li = 0; li < numLegs; li++) {
     var legDays = tripDays * (boundaries[li + 1] - boundaries[li]);
     var needWater = waterPerDay * legDays;
-    var needFood = foodPerDay * legDays;
+    var needFood = foodCarryPerDay * legDays;
     resupplyAllLegs.push({
       leg: li + 1,
       days: Math.round(legDays * 10) / 10,
@@ -1132,7 +1143,7 @@ function calculateScenario(input) {
     }
   }
   var waterPerLeg = waterToCarry / numLegs;
-  var foodPerLeg = foodKg / numLegs;
+  var foodPerLeg = foodToCarry / numLegs;
 
   return {
     scenario: scenario,
@@ -1200,6 +1211,9 @@ function calculateScenario(input) {
       // The load the legs were measured against, so a surface can say whether
       // the overflow came from the trip's need or from what the plan carries.
       waterToCarryL: Math.round(waterToCarry * 10) / 10,
+      // The bag's food load (the picked meals' real weight when the surface
+      // states it), which is what every cap and leg above was measured against.
+      foodToCarryKg: Math.round(foodToCarry * 100) / 100,
       foodPerLegKg: Math.round(foodPerLeg * 100) / 100,
       // `null` = UNLIMITED, and that is a different statement from "no cap was
       // measured": a bar is drawn only for an axis that HAS a cap.
@@ -3023,20 +3037,23 @@ function applyPlanAdjust(result, adj) {
  * `applyPlanAdjust` can only restate the totals afterwards, which is why the
  * stepped amount used to move the headline and leave the plan behind.
  */
-function _carriedScenario(scenario, adj, cookWaterL) {
+function _carriedScenario(scenario, adj, cookWaterL, foodKgCarried) {
   try {
     if (!scenario || typeof scenario !== 'object') return scenario;
     var litres = Number(adj && adj.water);
     var cook = Number(cookWaterL);
+    var foodKg = Number(foodKgCarried);
     var hasWater = litres > 0;
     var hasCook = cook > 0;
-    if (!hasWater && !hasCook) return scenario;
+    var hasFood = foodKg > 0;
+    if (!hasWater && !hasCook && !hasFood) return scenario;
     var out = {};
     for (var k in scenario) {
       if (Object.prototype.hasOwnProperty.call(scenario, k)) out[k] = scenario[k];
     }
     if (hasWater) out.carriedWaterL = litres;
     if (hasCook) out.cookWaterL = cook;
+    if (hasFood) out.foodKgCarried = foodKg;
     return out;
   } catch (_) { return scenario; }
 }
@@ -3074,9 +3091,10 @@ function tripPlanResult(draft, store, opts) {
     // that owns the meal list states it, and the plan then prices the bottles
     // and the resupply legs with it. A frozen plan already carries its own.
     var cook = Number(opts && opts.cookWaterL) || 0;
+    var foodKg = Number(opts && opts.foodKgCarried) || 0;
     if (frozen) base = frozen;
-    else if (draft && typeof draft === 'object') base = calculateScenario(_carriedScenario(tripDraftScenario(draft), adj, cook));
-    else base = calculateScenario(_carriedScenario(readTripDraftScenario(), adj, cook));
+    else if (draft && typeof draft === 'object') base = calculateScenario(_carriedScenario(tripDraftScenario(draft), adj, cook, foodKg));
+    else base = calculateScenario(_carriedScenario(readTripDraftScenario(), adj, cook, foodKg));
     // The user's own stepped amounts outrank the engine's requirement and the
     // snapshot alike (see `applyPlanAdjust`): they are the figure every surface
     // has to state, with the planner open or closed.
@@ -3187,9 +3205,10 @@ function recalculateTripPlan(draft, store, opts) {
         || Number(data.v) !== FROZEN_PLAN_VERSION) return null;
     var adj = readPlanAdjust(draft, store);
     var cook = Number(opts && opts.cookWaterL) || 0;
+    var foodKg = Number(opts && opts.foodKgCarried) || 0;
     var next = (draft && typeof draft === 'object')
-      ? calculateScenario(_carriedScenario(tripDraftScenario(draft), adj, cook))
-      : calculateScenario(_carriedScenario(readTripDraftScenario(), adj, cook));
+      ? calculateScenario(_carriedScenario(tripDraftScenario(draft), adj, cook, foodKg))
+      : calculateScenario(_carriedScenario(readTripDraftScenario(), adj, cook, foodKg));
     next = applyPlanAdjust(next, adj);
     if (!next || typeof next !== 'object') return null;
     // `at` stays the freeze's own stamp — when the trip's plan was recorded.
