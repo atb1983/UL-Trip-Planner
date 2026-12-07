@@ -1319,10 +1319,6 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    (the kcal line) — right-aligning inside it floated the short water line away
    from the bar it describes, which read as a third, unrelated statement. */
 .hnp-gf-cov>.hnp-coverage-meta,.hnp-gf-cov>.hnp-coverage-water-meta{grid-column:3;margin-top:0;justify-content:flex-start;white-space:nowrap}
-/* The trip's SHAPE under both bars (multi-day, resupply stops): a caption, not a
-   third bar — it explains what the pair above is measured over. It spans the
-   grid so it can never push either bar narrower. */
-.hnp-gf-cov>.hnp-coverage-basis{grid-column:1/-1;margin-top:0;color:var(--text-tertiary,#64748b);font-size:9.5px;font-weight:700;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hnp-gf-status{display:inline-flex;align-items:center;gap:6px;min-width:0;font:800 11.5px/1.25 Inter,system-ui,sans-serif;color:var(--text-primary,#f8fafc);font-variant-numeric:tabular-nums}
 .hnp-gf-ico{flex:0 0 auto;font-size:13px;line-height:1}
 .hnp-gf-track{flex:1 1 80px;min-width:48px;height:6px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}

@@ -1753,11 +1753,6 @@ const TD_ATTR_BRIDGE_DICT = {
     // meals/nutrition, the second is hydration).
     'panel.hydrationNutrition.covMeals': 'Meals',
     'panel.hydrationNutrition.covWater': 'Water',
-    // What the two bars are measured over: a trip's length, and whether the
-    // plan stops for supplies (shown under them in the strip).
-    'panel.hydrationNutrition.coverageDays': '{n}-day trip',
-    'panel.hydrationNutrition.coverageResupplyOne': 'resupply at 1 stop',
-    'panel.hydrationNutrition.coverageResupply': 'resupply at {n} stops',
     'panel.hydrationNutrition.coverageAria': '{pct}% of the day’s calories covered',
     'panel.hydrationNutrition.sectionRecipe': 'Recipe',
     'panel.hydrationNutrition.sectionMore': 'More details',
@@ -15492,9 +15487,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.hydrationNutrition.coverageOfDay': 'del día',
     'panel.hydrationNutrition.covMeals': 'Comidas',
     'panel.hydrationNutrition.covWater': 'Agua',
-    'panel.hydrationNutrition.coverageDays': '{n} días de viaje',
-    'panel.hydrationNutrition.coverageResupplyOne': 'reavituallamiento en 1 parada',
-    'panel.hydrationNutrition.coverageResupply': 'reavituallamiento en {n} paradas',
     'panel.hydrationNutrition.coverageAria': '{pct}% de las calorías del día cubiertas',
     'panel.hydrationNutrition.sectionRecipe': 'Receta',
     'panel.hydrationNutrition.sectionMore': 'Más detalles',
