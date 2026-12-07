@@ -2097,7 +2097,9 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   const split = mk({
     numLegs: 3, totalResupplyPoints: 2,
     waterCarryCapacityL: 3, waterToCarryL: 6.7,
-    foodCarryCapacityKg: 2.5, foodToCarryKg: 4.8,
+    // The engine states the food load as the scenario's own `foodKg` (3.06 in
+    // this fixture), never as a `foodToCarryKg` field.
+    foodCarryCapacityKg: 2.5,
     stops: [{ fraction: 0.4, label: 'A' }, { fraction: 0.8, label: 'B' }],
     legs: [
       { leg: 1, waterNeededL: 4, foodNeededKg: 3.4 },
@@ -2122,10 +2124,36 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   // need to indicate when the user adds more water than the carrying limit"):
   // the Water Carry row wears the amber chip, with the limit in its tooltip.
   t.assert(split.indexOf('hnp-row-limit') !== -1, 'the Water Carry row marks the overflow');
-  t.assert(split.indexOf('gather 2.2 L') !== -1,
-    'with the amount to gather (got ' + JSON.stringify((split.match(/hnp-row-limit[^>]*>([^<]*)/) || [])[1] || null) + ')');
-  t.assert(split.indexOf('Over the 3 L carry limit') !== -1,
-    'and the limit itself in its tooltip');
+  t.assert(split.indexOf('pack 4.8 L · gather 2.2 L') !== -1,
+    'with what is packed and what is gathered (got '
+      + JSON.stringify((split.match(/hnp-row-limit[^>]*>([^<]*)/) || [])[1] || null) + ')');
+  t.assert(split.indexOf('Over the 3 L carry limit') !== -1
+    && split.indexOf('pack 4.8 L and gather 2.2 L') !== -1,
+    'and the limit, the pack and the gather in its tooltip');
+  t.assert(split.indexOf('{unit}') === -1,
+    'every placeholder is filled — a repeated {unit} is not left behind');
+
+  // MEALS OVER THEIR OWN LIMIT, WATER INSIDE ITS OWN: the meals line and mark
+  // appear on the kg figure while the water line stays out of it. `legs` is
+  // deliberately absent, so the answer's shortfall list alone has to place the
+  // mark (user instruction 2026-12-07: the meal resupply is about the kgs the
+  // user carries and its limit, independent from water).
+  const foodOnly = mk({
+    numLegs: 2, totalResupplyPoints: 1, stops: [{ fraction: 0.5 }],
+    waterCarryCapacityL: 3, waterToCarryL: 2.4,
+    foodCarryCapacityKg: 2.5,
+    legsNeedingResupply: [{ leg: 1, waterShortfallL: 0, foodShortfallKg: 1.2 }],
+  });
+  t.assert(foodOnly.indexOf('hnp-coverage-food-gather') !== -1,
+    'the meals line states its own kg figures without a water shortfall');
+  t.assert(foodOnly.indexOf('carry up to 2.5 kg · gather 1.2 kg') !== -1,
+    'with the kg carry and the kg gathered (got '
+      + JSON.stringify((foodOnly.match(/hnp-coverage-food-gather[^>]*>([^<]*)/) || [])[1] || null) + ')');
+  t.assert(foodOnly.indexOf('hnp-coverage-water-gather') === -1,
+    'and the water line stays out of a food-only overflow');
+  t.assert((foodOnly.match(/--hnp-stop:50%/g) || []).length === 1,
+    'only the meals bar marks the stop (got '
+      + ((foodOnly.match(/--hnp-stop:[\d.]+%/g) || []).join(', ') || 'none') + ')');
   t.assert(none.indexOf('hnp-row-limit') === -1,
     'a trip that fits inside its limit carries no chip');
 
@@ -2893,6 +2921,14 @@ tester.group('plan options: a sweet option is always offered, fit-only narrows t
   const html = api.getContent();
   t.assert(html.indexOf('data-hnp-plan-sweet="1"') !== -1 && html.indexOf('data-hnp-plan-fit-only="1"') !== -1,
     'the plan carries both option switches');
+  const groupAt = html.indexOf('hnp-plan-toggles-group');
+  const autoAt = html.indexOf('data-hnp-plan-autofill="1"');
+  const sweetAt = html.indexOf('data-hnp-plan-sweet="1"');
+  const fitAt = html.indexOf('data-hnp-plan-fit-only="1"');
+  t.assert(groupAt !== -1 && groupAt < autoAt && autoAt < sweetAt && sweetAt < fitAt,
+    'autofill and the sweet guarantee share one group ahead of the list switches');
+  t.assert(/hnp-plan-toggles-group" role="group" aria-label="Autofill options"/.test(html),
+    'the grouped pair is announced as autofill options');
   t.assert(/role="switch" aria-checked="false" data-hnp-plan-sweet="1"/.test(html)
     && /role="switch" aria-checked="false" data-hnp-plan-fit-only="1"/.test(html),
     'both are off by default and expose role=switch + aria-checked');
@@ -2905,6 +2941,24 @@ tester.group('plan options: a sweet option is always offered, fit-only narrows t
     'each switch carries its own tone, so the rows are not identical greys');
   t.assert(/role="switch" aria-checked="true" data-hnp-plan-resupply="1"/.test(html),
     'resupply planning is a switch too, and on by default');
+
+  // The create-the-trip switch belongs to a surface that CREATES trips. In the
+  // dashboard's live simulator it would arm a fill that never runs, so it is
+  // hidden there (user request 2026-12-07), while the sweet guarantee stays.
+  const dash = loadPanel({
+    storage: withTrip(),
+    bridges: {
+      MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalShellMode: { currentMode: 'dashboard' },
+      globalIsPluginEnabled: () => false,
+    },
+  });
+  const dashHtml = dash.api.getContent();
+  t.assert(dashHtml.indexOf('data-hnp-plan-autofill') === -1,
+    'the live simulator hides the create-the-trip autofill switch');
+  t.assert(dashHtml.indexOf('data-hnp-plan-sweet="1"') !== -1,
+    'while the sweet guarantee stays available there');
 
   const slot = mkFilterSlot();
   api.mount(slot);
