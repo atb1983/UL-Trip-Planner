@@ -152,6 +152,8 @@ var TILE_HOST_PATTERNS = [
   /(^|\.)tile\.openstreetmap\.org$/i,
   /(^|\.)tile\.opentopomap\.org$/i,
   /^server\.arcgisonline\.com$/i,
+  /^services\.arcgisonline\.com$/i,
+  /^tile\.waymarkedtrails\.org$/i,
   /(^|\.)openmeteo\.s3\.amazonaws\.com$/i,
   /(^|\.)tilecache\.rainviewer\.com$/i
 ];
