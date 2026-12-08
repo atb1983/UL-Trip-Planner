@@ -599,10 +599,17 @@ export function mtbTrailsLayerState() { return _mtbTrailsEnabled; }
 // viewport and draws them as a vector overlay. Catches mapped paths that
 // Waymarked Trails route overlays miss. Network request only while enabled.
 var LOCAL_PATHS_ATTR = 'Local paths &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (Overpass)';
+// Public Overpass instances are volunteered infrastructure: any one of them can
+// answer 502, serve an HTML queue page with a 200, or (as this network found)
+// refuse an address outright. An endpoint that fails goes on a cooldown instead
+// of being asked again on the next pan.
 var OVERPASS_URLS = [
   'https://overpass-api.de/api/interpreter',
+  'https://lz4.overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter'
 ];
+var OVERPASS_COOLDOWN_MS = 60000;
+var _overpassCooldown = Object.create(null);
 var _localPathsLayer = null;
 var _localPathsMap = null;
 var _localPathsEnabled = false;
@@ -611,6 +618,15 @@ var _localPathsAbort = null;
 var _localPathsLastKey = '';
 var _localPathsMoveHandler = null;
 var _localPathsGeoms = [];
+// Last good answer per view, so panning back is instant and a dead instance
+// does not have to be asked for an area the map already has.
+var _localPathsCache = Object.create(null);
+var _localPathsCacheOrder = [];
+var LOCAL_PATHS_CACHE_MAX = 40;
+// idle | loading | ok | empty | error — published so the panel can tell the
+// user WHY the overlay is blank instead of leaving an empty canvas.
+var _localPathsState = 'idle';
+var _localPathsError = '';
 
 /* Paved / unpaved, read off the OSM tags the way a rider reads Garmin's map:
    a SOLID line is paved ground, a DOTTED line is not. `tracktype` grades a
@@ -670,6 +686,110 @@ function _clearLocalPathsFetch() {
   }
 }
 
+function _setLocalPathsState(state, message) {
+  _localPathsState = state;
+  _localPathsError = message || '';
+  try {
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function'
+        && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('td:local-paths-status', {
+        detail: { state: _localPathsState, message: _localPathsError }
+      }));
+    }
+  } catch (_) { /* a missing Event API cannot break the overlay */ }
+}
+
+/** What the overlay is doing right now: { state, message }. */
+export function localPathsStatus() {
+  return { state: _localPathsState, message: _localPathsError };
+}
+
+function _localPathsCachePut(key, elements) {
+  if (!key) return;
+  if (!_localPathsCache[key]) _localPathsCacheOrder.push(key);
+  _localPathsCache[key] = elements;
+  while (_localPathsCacheOrder.length > LOCAL_PATHS_CACHE_MAX) {
+    delete _localPathsCache[_localPathsCacheOrder.shift()];
+  }
+}
+
+/** Draw one Overpass answer. Shared by the live fetch and the per-view cache. */
+function _renderLocalPaths(elements) {
+  if (!_localPathsLayer || !window.L || !window.L.polyline) return 0;
+  _localPathsLayer.clearLayers();
+  _localPathsGeoms = [];
+  var els = Array.isArray(elements) ? elements : [];
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    if (!el || el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) continue;
+    var latlngs = [];
+    for (var j = 0; j < el.geometry.length; j++) {
+      var g = el.geometry[j];
+      if (g && typeof g.lat === 'number' && typeof g.lon === 'number') latlngs.push([g.lat, g.lon]);
+    }
+    if (latlngs.length < 2) continue;
+    _localPathsGeoms.push(latlngs);
+    var line = window.L.polyline(latlngs, _localPathsStyle(el.tags || {}));
+    var name = el.tags && (el.tags.name || el.tags.ref || '');
+    var hw = el.tags && el.tags.highway || 'path';
+    var surfaceTag = el.tags && el.tags.surface;
+    var detail = hw + (surfaceTag ? ' · ' + surfaceTag : '');
+    if (line.bindTooltip) {
+      try { line.bindTooltip(_lpEscape(name ? String(name) + ' (' + detail + ')' : detail), { sticky: true }); } catch (_) {}
+    }
+    line.addTo(_localPathsLayer);
+  }
+  return _localPathsGeoms.length;
+}
+
+/**
+ * One Overpass request. A 200 is NOT success: a busy or blocked instance
+ * answers with an HTML page, and the canonical instance answers 200 with a JSON
+ * `{ error }` body (a banned address gets exactly that). Both used to be read
+ * as "no paths here", which is why the overlay looked broken rather than
+ * unavailable.
+ */
+function _postOverpassQuery(url, query, controller) {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+    body: 'data=' + encodeURIComponent(query),
+    signal: controller ? controller.signal : undefined
+  }).then(function (resp) {
+    if (!resp) throw new Error('overpass: no response');
+    if (!resp.ok) throw new Error('overpass http ' + resp.status);
+    return resp.text();
+  }).then(function (text) {
+    var data;
+    try { data = JSON.parse(text); }
+    catch (_) { throw new Error('overpass: non-JSON answer (instance busy or blocked)'); }
+    if (data && data.error) throw new Error('overpass: ' + data.error);
+    if (data && data.remark) throw new Error('overpass: ' + data.remark);
+    return data;
+  });
+}
+
+/** Ask the live instances in turn, cooling down whichever one just failed. */
+function _overpassFetch(query, controller) {
+  var order = OVERPASS_URLS.slice().sort(function (a, b) {
+    return (_overpassCooldown[a] || 0) - (_overpassCooldown[b] || 0);
+  });
+  var i = 0;
+  function attempt() {
+    while (i < order.length && (_overpassCooldown[order[i]] || 0) > Date.now()) i++;
+    if (i >= order.length) {
+      return Promise.reject(new Error('every Overpass instance failed recently'));
+    }
+    var url = order[i++];
+    return _postOverpassQuery(url, query, controller).catch(function (err) {
+      if (err && err.name === 'AbortError') throw err;
+      _overpassCooldown[url] = Date.now() + OVERPASS_COOLDOWN_MS;
+      return attempt();
+    });
+  }
+  return attempt();
+}
+
 function _fetchLocalPaths() {
   var map = window.mapLeaflet && window.mapLeaflet.mapInstance;
   if (!_localPathsEnabled || !map || !_localPathsLayer) return;
@@ -688,65 +808,43 @@ function _fetchLocalPaths() {
   // Guard against oversized bbox (Overpass cost/timeout).
   if ((n - s) > 0.45 || (e - w) > 0.45) return;
   _localPathsLastKey = key;
+  // A view already answered paints from memory: no request, and a dead
+  // instance cannot take an area the map already has away from the user.
+  if (_localPathsCache[key]) {
+    var cachedCount = _renderLocalPaths(_localPathsCache[key]);
+    _setLocalPathsState(cachedCount ? 'ok' : 'empty', '');
+    return;
+  }
   _clearLocalPathsFetch();
   var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   _localPathsAbort = controller;
+  _setLocalPathsState('loading', '');
   // Paths/tracks/cycleways of their own, plus the ordinary streets that carry a
   // bike-lane tag — the two halves of what Garmin calls "bike lanes and trails".
+  // The cycleway clauses name the exact keys: a regex-key selector makes the
+  // server scan every highway in the bbox, and that is the load that gets an
+  // address limited or blocked.
   var bbox = s + ',' + w + ',' + n + ',' + e;
   var query = '[out:json][timeout:25];('
     + 'way["highway"~"^(path|footway|track|cycleway|bridleway|steps|pedestrian)$"](' + bbox + ');'
-    + 'way["highway"][~"^cycleway"~"."](' + bbox + ');'
+    + 'way["highway"]["cycleway"](' + bbox + ');'
+    + 'way["highway"]["cycleway:both"](' + bbox + ');'
+    + 'way["highway"]["cycleway:left"](' + bbox + ');'
+    + 'way["highway"]["cycleway:right"](' + bbox + ');'
     + ');out geom tags;';
-  function _postOverpass(url) {
-    return fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-      body: 'data=' + encodeURIComponent(query),
-      signal: controller ? controller.signal : undefined
-    }).then(function (resp) {
-      if (!resp || !resp.ok) throw new Error('overpass ' + (resp ? resp.status : 'no-response'));
-      return resp.json();
-    });
-  }
-  _postOverpass(OVERPASS_URLS[0]).catch(function (err) {
-    if (err && err.name === 'AbortError') throw err;
-    return _postOverpass(OVERPASS_URLS[1]);
-  }).then(function (data) {
+  _overpassFetch(query, controller).then(function (data) {
     if (!_localPathsEnabled || _localPathsAbort !== controller) return;
     _localPathsAbort = null;
-    if (!_localPathsLayer || !window.L || !window.L.polyline) return;
-    _localPathsLayer.clearLayers();
-    _localPathsGeoms = [];
     var els = data && Array.isArray(data.elements) ? data.elements : [];
-    for (var i = 0; i < els.length; i++) {
-      var el = els[i];
-      if (!el || el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) continue;
-      var latlngs = [];
-      for (var j = 0; j < el.geometry.length; j++) {
-        var g = el.geometry[j];
-        if (g && typeof g.lat === 'number' && typeof g.lon === 'number') latlngs.push([g.lat, g.lon]);
-      }
-      if (latlngs.length < 2) continue;
-      _localPathsGeoms.push(latlngs);
-      var line = window.L.polyline(latlngs, _localPathsStyle(el.tags || {}));
-      var name = el.tags && (el.tags.name || el.tags.ref || '');
-      var hw = el.tags && el.tags.highway || 'path';
-      var surfaceTag = el.tags && el.tags.surface;
-      var detail = hw + (surfaceTag ? ' · ' + surfaceTag : '');
-      if (line.bindTooltip) {
-        try { line.bindTooltip(_lpEscape(name ? String(name) + ' (' + detail + ')' : detail), { sticky: true }); } catch (_) {}
-      }
-      line.addTo(_localPathsLayer);
-    }
-    if (_localPathsGeoms.length === 0) {
-      try { console.info('[map] local paths overlay: no OSM paths found in current view'); } catch (_) {}
-    }
+    _localPathsCachePut(key, els);
+    var drawn = _renderLocalPaths(els);
+    _setLocalPathsState(drawn ? 'ok' : 'empty', '');
   }).catch(function (err) {
     if (_localPathsAbort !== controller) return;
     _localPathsAbort = null;
     // Abort/quiet failure: keep previous paths if any.
     if (err && err.name === 'AbortError') return;
+    _setLocalPathsState('error', err && err.message ? err.message : 'overpass unavailable');
     try { console.warn('[map] local paths overlay fetch failed:', err && err.message ? err.message : err); } catch (_) {}
   });
 }
@@ -797,6 +895,7 @@ export function toggleLocalPathsLayer(force) {
     _unbindLocalPathsMap();
     if (_localPathsLayer && map.hasLayer && map.hasLayer(_localPathsLayer)) map.removeLayer(_localPathsLayer);
     _localPathsGeoms = [];
+    _setLocalPathsState('idle', '');
     return false;
   }
   if (!window.L || !window.L.layerGroup) return false;
@@ -974,6 +1073,7 @@ provide({
   mtbTrailsLayerState: mtbTrailsLayerState,
   toggleLocalPathsLayer: toggleLocalPathsLayer,
   localPathsLayerState: localPathsLayerState,
+  localPathsStatus: localPathsStatus,
   snapToLocalPaths: snapToLocalPaths,
   renderGpsTrail: renderGpsTrail,
   clearGpsTrail: clearGpsTrail,

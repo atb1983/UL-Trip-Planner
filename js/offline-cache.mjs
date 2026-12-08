@@ -98,7 +98,7 @@
   // their own device cache (`td-images-…`). The classifier and the worker both
   // changed, so an installed worker has to reinstall for the new fetch branch to
   // exist at all.
-  var CACHE_VERSION = '2026-12-06a';    // bump: gear photos are device-cached
+  var CACHE_VERSION = '2026-12-08a';    // bump: CyclOSM basemap host added to the fetch/cache allowlists
 // (user report: "The requested module '/js/widgets/GearPackCore.mjs' doesn't
 // provide an export named: 'gearPackLighterSwaps'"). The export WAS in the
 // source and in the built mirror — but a `.mjs` widget file matches
@@ -151,6 +151,7 @@ var IMAGE_CACHE = 'td-images-' + CACHE_VERSION;
 var TILE_HOST_PATTERNS = [
   /(^|\.)tile\.openstreetmap\.org$/i,
   /(^|\.)tile\.opentopomap\.org$/i,
+  /(^|\.)tile-cyclosm\.openstreetmap\.fr$/i,
   /^server\.arcgisonline\.com$/i,
   /^services\.arcgisonline\.com$/i,
   /^tile\.waymarkedtrails\.org$/i,

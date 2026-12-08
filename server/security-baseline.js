@@ -134,7 +134,13 @@ const CONNECT_HOSTS = [
   // imports CACHE_VERSION, so bumping it is what changes the bytes.
   'https://*.tile.openstreetmap.org',
   'https://*.tile.opentopomap.org',
+  'https://*.tile-cyclosm.openstreetmap.fr',
   'https://server.arcgisonline.com',
+  // The reference overlays (place labels, roads) are served from services.*,
+  // the basemap imagery from server.* — the worker warm path fetches both.
+  'https://services.arcgisonline.com',
+  // Waymarked Trails raster overlays (Hiking / Cycling / MTB routes).
+  'https://tile.waymarkedtrails.org',
   'https://openmeteo.s3.amazonaws.com',
   'https://*.tilecache.rainviewer.com',
   // Wikipedia thumbnails: WikiService fetches them client-side to inline as
