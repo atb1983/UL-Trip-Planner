@@ -4906,6 +4906,13 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     // on its map (see _renderReadOnlyPois) — never the POI library (which it
     // does not hold) and never an edit affordance.
     if (_readOnlyMode) { _renderReadOnlyStops(); _renderReadOnlyPois(); return; }
+    // The edit toolbar rides the map and must exist BEFORE the first stop: its
+    // undo history begins with the route as it was found, and a toolbar that
+    // only appeared once two stops drew a line could never undo those two.
+    try {
+      var _tbMap = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+      _ensureEditToolbar(_tbMap);
+    } catch (_) { /* no map yet: the next render tries again */ }
     var routeStopsEl = _slotEl ? _slotEl.querySelector('#mp-route-stops') : null;
     var poiListEl = _slotEl ? _slotEl.querySelector('#mp-poi-list') : null;
     // Clean up any orphaned popovers lingering in document.body from previous
@@ -9438,6 +9445,19 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     catch (_) { return []; }
   }
 
+  /**
+   * Make sure the history has a starting point BEFORE the first change.
+   *
+   * Undo used to begin at whatever the route looked like when the toolbar first
+   * appeared — which is when a polyline first exists, i.e. after the second
+   * stop — so the stops already on the map could never be undone (user report
+   * 2026-12-08: "the new toolbar has an undo option but it doesn't let me undo
+   * an added waypoint"). Called at the start of every mutation.
+   */
+  function _ensureRouteHistory() {
+    if (!_routeHistory.length) _pushRouteHistory();
+  }
+
   /** Record the state AFTER a change, so undo has somewhere to go back to. */
   function _pushRouteHistory() {
     var snap = _routeSnapshot();
@@ -9489,6 +9509,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
 
   function _applyRouteShape(shapeFn) {
     if (_readOnlyMode) return false;
+    _ensureRouteHistory();
     var res = null;
     try { res = shapeFn(_panelState.waypoints, _isRoutingWaypoint); } catch (_) { return false; }
     if (!res || !res.changed) {
@@ -9591,6 +9612,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
             pane: pane || undefined
           });
           marker.on('dragend', function () {
+            _ensureRouteHistory();
             var ll = null;
             try { ll = marker.getLatLng(); } catch (_) { return; }
             if (!ll) return;
@@ -9603,6 +9625,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
           // Double-tap / double-click removes it (the drag is the primary use).
           var lastTap = 0;
           marker.on('click', function () {
+            _ensureRouteHistory();
             var now = Date.now();
             if (now - lastTap > 350) { lastTap = now; return; }
             lastTap = 0;
@@ -9632,6 +9655,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
    */
   function _beginLineDrag(mi, ev) {
     if (_readOnlyMode || !mi || !ev || !ev.latlng) return false;
+    _ensureRouteHistory();
     var wps = _panelState.waypoints || [];
     var grab = { lat: ev.latlng.lat, lon: ev.latlng.lng };
     var leg = _routeVias.legIndexForPoint(wps, grab, _isRoutingWaypoint);
@@ -11275,6 +11299,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     addWaypoint: function (lat, lon, name) {
       if (typeof lat !== 'number' || typeof lon !== 'number') return;
       if (_readOnlyMode || _panelState.view === 'condensed') return;  // read-only preview
+      _ensureRouteHistory();   // the added stop must be undoable, even as the first one
       _clearPendingWaypoint();  // clear any pending draft
       var n = _panelState.waypoints.length;
       // Waypoint numbering must match the mp-wp-num badge (1-based list
@@ -11441,6 +11466,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
         if (!_canAddRoutingStop()) { _toast(_t('panel.map.waypointLimitReached', 'Waypoint limit reached for this plan.'), 'warn'); return; }
         var n = _panelState.waypoints.length;
         var traceWp = { lat: lat, lon: lon, name: 'Waypoint ' + (n + 1), type: 'waypt' };
+        _ensureRouteHistory();
         _panelState.waypoints.push(traceWp);
         _syncRouteRoles();
         if (_slotEl) { _renderWaypointList(); _updateStats(); _highlightWaypointSection(); }
