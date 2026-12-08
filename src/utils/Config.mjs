@@ -317,7 +317,7 @@ export const MAP_CONFIG = {
       label: 'Bike',
       icon: '🚲',
       url: 'https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
-      attribution: 'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | Style: <a href="https://www.cyclosm.org/">CyclOSM</a> (CC-BY-SA)',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors · <a href="https://www.cyclosm.org/">CyclOSM</a> (CC BY-SA)',
       maxZoom: 18
     },
     {
