@@ -3209,6 +3209,48 @@ function nextTrailStopName(chain) {
   return '';
 }
 
+// THE PLACE, NOT JUST THE NAME (user request 2026-12-08: "specify what city or
+// coordinates we will check in"). A stop may be a named city ("Ciudad Real") or
+// nothing but a pin on the route, and the check-in writes a POSITION either way
+// — so the card states the name when there is one AND the coordinates it is
+// about to log. Resolution is `trailChainState`'s own id rule, so the card can
+// never point at a stop that count has already logged.
+function trailCoordLabel(lat, lon) {
+  var la = Number(lat), lo = Number(lon);
+  if (!isFinite(la) || !isFinite(lo)) return '';
+  if (la === 0 && lo === 0) return '';
+  return la.toFixed(4) + ', ' + lo.toFixed(4);
+}
+
+function nextTrailStopPlace(chain, locale) {
+  // A loop's last press is the Return stop: it has no waypoint of its own, so
+  // it is named by the store's own id (`RETURN_WP_ID`) and no coordinates —
+  // the walker is standing at the trailhead it started from.
+  if (chain && chain.returnOnly) {
+    var retName = _t(locale, 'dashboard.widget.tripDialer.stopReturn', 'Return');
+    return { name: retName, coord: '', label: retName };
+  }
+  var wps = (chain && chain.waypoints) || [];
+  var logged = (chain && chain.logged) || {};
+  for (var i = 0; i < wps.length; i++) {
+    var wid = '';
+    try {
+      if (typeof window !== 'undefined' && window.WaypointCheckins
+          && typeof window.WaypointCheckins.waypointId === 'function') {
+        wid = window.WaypointCheckins.waypointId(wps[i], i);
+      }
+    } catch (_) { wid = ''; }
+    if (!wid) wid = (wps[i] && wps[i].id != null && String(wps[i].id)) ? String(wps[i].id) : ('wp-' + i);
+    if (logged[String(wid)]) continue;
+    var wp = wps[i] || {};
+    var nm = String(wp.name || wp.label || wp.title || '').trim();
+    var coord = trailCoordLabel(wp.lat, wp.lon);
+    if (!nm && !coord) continue;
+    return { name: nm, coord: coord, label: (nm && coord) ? (nm + ' · ' + coord) : (nm || coord) };
+  }
+  return null;
+}
+
 function readTrailPace(draft) {
   try {
     // PACE NEEDS A LEG. `checkInPace` compares the first and last located
@@ -5558,7 +5600,8 @@ function mountTripDialerWidget(slotEl, props) {
     // the button label"). The check-in card changed its press, but that card
     // lives in a carousel and may not be the visible one; What's-next always
     // is. Same store read (trailChainState), one completion seam.
-    var _chainDone = trailChainState(draft).allLogged;
+    var _wnChain = trailChainState(draft);
+    var _chainDone = _wnChain.allLogged;
     if (_chainDone) {
       whatsNextClass = 'tp-wn-succ';
       whatsNextIcon = '🏁';
@@ -5587,10 +5630,25 @@ function mountTripDialerWidget(slotEl, props) {
     } else {
       whatsNextClass = 'tp-wn-succ';
       whatsNextIcon = '🥾';
-      whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextActive',
-        'Log route check-ins along the trail or finish your trip.');
+      // WHICH PLACE THE PRESS LOGS (user request 2026-12-08: "specify what city
+      // or coordinates we will check in"). "Log route check-ins along the trail"
+      // named no stop at all, so the reader had to open the route to find out
+      // where they were being sent. The name is user data entering an innerHTML
+      // boundary — escaped once, where it enters the sentence (AGENTS.md §3.6).
+      var _wnPlace = nextTrailStopPlace(_wnChain, locale);
+      if (_wnPlace && _wnPlace.label) {
+        whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextActiveAt',
+          'Next check-in: {place} · {done} of {total} logged.',
+          { place: _esc(_wnPlace.label), done: Math.min(_wnChain.done, _wnChain.total), total: _wnChain.total });
+      } else {
+        whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextActive',
+          'Log route check-ins along the trail or finish your trip.');
+      }
+      var _wnCheckinTitle = (_wnPlace && _wnPlace.name)
+        ? _t(locale, 'dashboard.widget.tripDialer.actCheckinAt', 'Check in at {name}', { name: _esc(_wnPlace.name) })
+        : _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In');
       whatsNextActionHtml = '<div class="tp-wn-actions">'
-        + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-checkin" title="' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '">📍 ' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '</button>'
+        + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-checkin" title="' + _wnCheckinTitle + '">📍 ' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '</button>'
         + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '</button>'
         + '</div>';
     }
@@ -6675,8 +6733,21 @@ function mountTripDialerWidget(slotEl, props) {
     scheduleRemount();
   });
 
+  // THE PRESS IS THE ROUTE'S CHECK-IN, NOT THE MAP (user request 2026-12-08:
+  // "make sure it works with the trip route's check-in system"). The
+  // suggestion card's Check In already lands on the Trip Route card's
+  // current-waypoint row — the app's ONE check-in surface, where
+  // `WaypointCheckins.checkIn` writes the position — while this one only opened
+  // a map, so two buttons labelled Check In on one screen went to different
+  // places. Same destination, same fallback.
   wireById('tp-act-wn-checkin', function () {
-    openOnTrailMap();
+    try {
+      var landed = false;
+      if (typeof window !== 'undefined' && typeof window.globalScrollToCheckIn === 'function') {
+        landed = window.globalScrollToCheckIn() === true;
+      }
+      if (!landed) openOnTrailMap();
+    } catch (_) {}
   });
 
   // ONE completion seam for BOTH Finish buttons — the What's-next one and the
