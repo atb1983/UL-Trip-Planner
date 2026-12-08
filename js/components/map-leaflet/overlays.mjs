@@ -668,6 +668,27 @@ var JOIN_FETCH_COOLDOWN_MS = 5 * 60 * 1000;
 var _pathsFailureStreak = 0;
 var _pathsCooldownUntil = 0;
 var _pathsCooldownReason = '';
+// ONE lane, not one budget per caller. The overlay and the join are two
+// consumers of the same services, and each used to be free to start its own
+// 4-tile job the moment it wanted data — so a pan that changed the view while a
+// join was drawing produced EIGHT requests before any refusal came back, and the
+// refusal then arrived too late to stop anything (the 429 storm of 2026-12-08).
+// A request now has the lane exclusively, and the next one waits out a short gap.
+var _pathsInFlight = false;
+var _pathsLastRequestAt = 0;
+var PATHS_MIN_GAP_MS = 1500;
+
+function _pathsRequestAllowed() {
+  if (_pathsCooling()) return false;
+  if (_pathsInFlight) {
+    // A promise that never settles (a killed tab, a hung fetch) must not keep
+    // the overlay switched off for the rest of the session.
+    return (Date.now() - _pathsLastRequestAt) > 90000;
+  }
+  return (Date.now() - _pathsLastRequestAt) >= PATHS_MIN_GAP_MS;
+}
+function _pathsBeginRequest() { _pathsInFlight = true; _pathsLastRequestAt = Date.now(); }
+function _pathsEndRequest() { _pathsInFlight = false; }
 // idle | loading | ok | empty | error — published so the panel can tell the
 // user WHY the overlay is blank instead of leaving an empty canvas.
 var _localPathsState = 'idle';
@@ -1105,6 +1126,11 @@ function _requestLocalPaths(key, s, w, n, e) {
     _setLocalPathsState('error', _pathsCooldownReason || 'rate limited');
     return;
   }
+  // Another path request already owns the lane (or the last one landed a moment
+  // ago): do not stack a second. The view is released so the next move can
+  // retry, and whatever is in flight will announce its geometry when it lands.
+  if (!_pathsRequestAllowed()) { _localPathsLastKey = ''; return; }
+  _pathsBeginRequest();
   _clearLocalPathsFetch();
   var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   _localPathsAbort = controller;
@@ -1135,6 +1161,7 @@ function _requestLocalPaths(key, s, w, n, e) {
   }).then(function (els) {
     if (!_localPathsEnabled || _localPathsAbort !== controller) return;
     _localPathsAbort = null;
+    _pathsEndRequest();
     if (!Array.isArray(els)) {
       // Neither provider answered: keep whatever is drawn and say so.
       _notePathsFailure('overpass and the OSM API both failed');
@@ -1153,6 +1180,7 @@ function _requestLocalPaths(key, s, w, n, e) {
     // Abort/quiet failure: keep previous paths if any. Not a refusal, so it
     // must not spend a backoff.
     if (err && err.name === 'AbortError') return;
+    _pathsEndRequest();
     var msg = (err && err.message) ? err.message : 'overpass unavailable';
     _notePathsFailure(msg);
     _localPathsLastKey = '';
@@ -1332,8 +1360,14 @@ function _joinBbox(points) {
 function _fetchPathsForJoin(points) {
   var b = _joinBbox(points);
   if (!b) return;
-  // Same budget as the overlay: a 429 is the whole address, not one overlay.
-  if (_pathsCooling()) return;
+  // The overlay is already asking for (and drawing) this area, and it announces
+  // what it finds: a join must not become a SECOND requester of the same data.
+  // That duplicate is what doubled every burst in the 2026-12-08 log — the same
+  // city asked for twice, four tiles each, before either answer came back.
+  if (_localPathsEnabled && _localPathsLayer) return;
+  // Same lane and budget as the overlay: a 429 is the whole address.
+  if (!_pathsRequestAllowed()) return;
+  _pathsBeginRequest();
   // The overlay's own guard: one query must stay a reasonable size.
   if ((b.north - b.south) > 0.45 || (b.east - b.west) > 0.45) return;
   var key = 'join:' + b.south.toFixed(3) + ',' + b.west.toFixed(3) + ',' + b.north.toFixed(3) + ',' + b.east.toFixed(3);
@@ -1347,12 +1381,14 @@ function _fetchPathsForJoin(points) {
     if (err && err.name === 'AbortError') throw err;
     return _osmApiPathsFetch(b.south, b.west, b.north, b.east, null);
   }).then(function (els) {
+    _pathsEndRequest();
     if (!Array.isArray(els) || !els.length) return;
     _notePathsSuccess();
     _localPathsCachePut(key, els);
     _notifyPathData('fetch');
   }).catch(function (err) {
     if (err && err.name === 'AbortError') return;
+    _pathsEndRequest();
     var msg = (err && err.message) ? err.message : 'join fetch failed';
     _notePathsFailure(msg);
     try { console.warn('[map] path fetch for a join failed:', msg); } catch (_) {}

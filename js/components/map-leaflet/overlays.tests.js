@@ -191,6 +191,17 @@ check(/if \(state === _localPathsState && nextError === _localPathsError\) retur
   'an unchanged status is not announced (a pan must not re-snap the join)');
 check(/_notifyPathData\(source \|\| 'cache'\)/.test(stackSrc),
   'new geometry announces itself once, from the paint that drew it');
+// ONE lane for both consumers: the storm of 2026-12-08 was the overlay and the
+// join each starting a 4-tile job at the same moment, before any 429 came back.
+check(/var _pathsInFlight = false;/.test(stackSrc) && /function _pathsBeginRequest\(\)/.test(stackSrc)
+  && /function _pathsRequestAllowed\(\)/.test(stackSrc),
+  'path data has one request lane, not one budget per caller');
+check(/if \(!_pathsRequestAllowed\(\)\) \{ _localPathsLastKey = ''; return; \}/.test(stackSrc),
+  'the overlay stands down while another path request is in flight');
+check(/if \(_localPathsEnabled && _localPathsLayer\) return;/.test(stackSrc),
+  'a join does not become a second requester while the overlay is drawing the area');
+check(/_pathsEndRequest\(\);/.test(stackSrc),
+  'the lane is released when a request settles (success or failure)');
 
 // The one async check LAST, so report() sees every synchronous result.
 Promise.all([noMap.toggleOmRainLayer(), noMap.toggleRainViewerLayer()]).then(function (res) {
