@@ -73,6 +73,8 @@ const many = [];
 for (let i = 0; i < 6000; i++) many.push([[0, i / 100000], [0, (i + 1) / 100000]]);
 check(snapPointsToWays(many, [a, b], { maxNodes: 5000 }) === null,
   'a graph past the node cap is refused instead of freezing the map');
+check(Array.isArray(snapPointsToWays(many, [a, b])),
+  'a dense view past the old 5 000-node cap still snaps instead of giving up');
 
 const mixed = snapPointsToWays(CROSS, [a, b, [2, 2]], { maxSnapM: 250 });
 check(mixed.length > 3, 'a later straight pair does not discard the routed part');

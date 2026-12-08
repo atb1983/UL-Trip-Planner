@@ -134,7 +134,47 @@ export function nearestNode(graph, pt, maxM) {
   return best;
 }
 
-/** Shortest walk between two node indices, or null when they are not connected. */
+/** Push onto a binary min-heap of `{ i, d }`. */
+function heapPush(heap, item) {
+  heap.push(item);
+  let i = heap.length - 1;
+  while (i > 0) {
+    const parent = (i - 1) >> 1;
+    if (heap[parent].d <= heap[i].d) break;
+    const t = heap[parent]; heap[parent] = heap[i]; heap[i] = t;
+    i = parent;
+  }
+}
+
+/** Pop the smallest `{ i, d }` off the same heap. */
+function heapPop(heap) {
+  const top = heap[0];
+  const last = heap.pop();
+  if (heap.length) {
+    heap[0] = last;
+    let i = 0;
+    for (;;) {
+      const left = i * 2 + 1;
+      const right = left + 1;
+      let min = i;
+      if (left < heap.length && heap[left].d < heap[min].d) min = left;
+      if (right < heap.length && heap[right].d < heap[min].d) min = right;
+      if (min === i) break;
+      const t = heap[min]; heap[min] = heap[i]; heap[i] = t;
+      i = min;
+    }
+  }
+  return top;
+}
+
+/**
+ * Shortest walk between two node indices, or null when they are not connected.
+ *
+ * The frontier is a binary heap, not the linear scan this used to do: a scan is
+ * O(frontier) per pop, which is why the node cap had to sit at 5 000 — and a
+ * 5 000-node cap is smaller than the path network under any real town at z14,
+ * so the snap refused exactly the views a user is most likely to be looking at.
+ */
 export function shortestWalk(graph, start, goal) {
   const n = graph.nodes.length;
   const dist = new Array(n).fill(Infinity);
@@ -143,9 +183,7 @@ export function shortestWalk(graph, start, goal) {
   dist[start] = 0;
   const pq = [{ i: start, d: 0 }];
   while (pq.length) {
-    let minPos = 0;
-    for (let k = 1; k < pq.length; k++) if (pq[k].d < pq[minPos].d) minPos = k;
-    const cur = pq.splice(minPos, 1)[0];
+    const cur = heapPop(pq);
     const u = cur.i;
     if (used[u]) continue;
     used[u] = true;
@@ -154,7 +192,7 @@ export function shortestWalk(graph, start, goal) {
       const v = edge.to;
       if (used[v]) continue;
       const nd = dist[u] + edge.w;
-      if (nd < dist[v]) { dist[v] = nd; prev[v] = u; pq.push({ i: v, d: nd }); }
+      if (nd < dist[v]) { dist[v] = nd; prev[v] = u; heapPush(pq, { i: v, d: nd }); }
     }
   }
   if (prev[goal] === -1 && start !== goal) return null;
@@ -190,7 +228,9 @@ function pushUnique(out, point) {
 export function snapPointsToWays(geoms, points, opts) {
   const o = opts || {};
   const maxSnapM = Number.isFinite(o.maxSnapM) ? o.maxSnapM : 250;
-  const maxNodes = Number.isFinite(o.maxNodes) ? o.maxNodes : 5000;
+  // The cap is a guard against a continent-sized store, not a budget for a
+  // normal view: a Madrid z14 view's path network is well past 5 000 nodes.
+  const maxNodes = Number.isFinite(o.maxNodes) ? o.maxNodes : 40000;
   if (!Array.isArray(points) || points.length < 2) return null;
   if (!Array.isArray(geoms) || !geoms.length) return null;
 
