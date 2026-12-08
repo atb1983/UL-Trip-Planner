@@ -8894,12 +8894,11 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     }
   }
 
-  // ── Auto-route between waypoints (user request) ──
-  // Waypoints alone are just markers; the path line only appeared after
-  // pressing Calculate Route. Now any waypoint add/remove schedules a quiet
-  // route calculation (debounced) so a real road/path polyline appears on its
-  // own. Skips silently when no ORS key is configured (the demo badge already
-  // explains it) and never auto-routes read-only/condensed previews.
+  // ── Auto-route between waypoints ──
+  // No automatic directions API calls when adding/editing waypoints for now.
+  // Keep a local dashed preview between endpoints so the route shape is still
+  // visible without any external API. Manual Trace mode and explicit Calculate
+  // Route remain available.
   function _scheduleAutoRoute() {
     if (_readOnlyMode || _panelState.view === 'condensed') return;
     if (!_panelState.waypoints || _panelState.waypoints.length < 2) {
@@ -8913,21 +8912,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       if (_readOnlyMode || _panelState.view === 'condensed') return;
       if (!_panelState.waypoints || _panelState.waypoints.length < 2) return;
       if (!_slotEl) return;  // panel torn down while debouncing
-      // Over the router's coordinate cap: say so once instead of failing
-      // silently on every edit (audit F22).
-      if (_routeCoordinateCapExceeded(_panelState.waypoints.length)) {
-        if (!_routeCapNoticeShown) {
-          _routeCapNoticeShown = true;
-          _toast(_tooManyPointsMessage(_panelState.waypoints.length), 'warn');
-        }
-        return;
-      }
-      // No ORS key: keep the dashed preview line and explain once.
-      if (!_hasOrsKey()) {
-        _applyMissingRoutingKey({ quiet: false });
-        return;
-      }
-      _calculateRoute(_currentTransport(), { quiet: true });
+      // No API routing: draw/update the local dashed preview only.
+      _applyMissingRoutingKey({ quiet: true });
     }, 900);
   }
 
