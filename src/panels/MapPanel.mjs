@@ -178,6 +178,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     var p = {
       search: '<circle cx="11" cy="11" r="7"></circle><path d="M21 21l-4.35-4.35"></path>',
       edit: '<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>',
+      copy: '<rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>',
       close: '<path d="M18 6 6 18"></path><path d="M6 6l12 12"></path>',
       trash: '<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path>',
       download: '<path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path>',
@@ -5442,13 +5443,13 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     el.setAttribute('aria-label', label);
     el.innerHTML = '<div class="mp-wp-menu-head">' + _escM(label) + '</div>'
       + '<button type="button" class="mp-wp-ctx-item" role="menuitem" data-mp-wp-menu="type">'
-      + _escM(_t('map.ctx.editType', 'Edit type')) + '</button>'
+      + '<span class="mp-wp-ctx-ico" aria-hidden="true">' + _mpSvg('edit','') + '</span><span class="mp-wp-ctx-label">' + _escM(_t('map.ctx.editType', 'Edit type')) + '</span></button>'
       + '<button type="button" class="mp-wp-ctx-item" role="menuitem" data-mp-wp-menu="copy">'
-      + _escM(_t('map.ctx.copyCoords', 'Copy Coordinates')) + '</button>'
+      + '<span class="mp-wp-ctx-ico" aria-hidden="true">' + _mpSvg('copy','') + '</span><span class="mp-wp-ctx-label">' + _escM(_t('map.ctx.copyCoords', 'Copy Coordinates')) + '</span></button>'
       + '<button type="button" class="mp-wp-ctx-item" role="menuitem" data-mp-wp-menu="maps">'
-      + _escM(_t('map.ctx.googleMaps', 'See on Google Maps')) + '</button>'
+      + '<span class="mp-wp-ctx-ico" aria-hidden="true">' + _mpSvg('external','') + '</span><span class="mp-wp-ctx-label">' + _escM(_t('map.ctx.googleMaps', 'See on Google Maps')) + '</span></button>'
       + '<button type="button" class="mp-wp-ctx-item is-danger" role="menuitem" data-mp-wp-menu="remove">'
-      + _escM(_t('panel.map.removeWaypoint', 'Remove waypoint')) + '</button>';
+      + '<span class="mp-wp-ctx-ico" aria-hidden="true">' + _mpSvg('trash','') + '</span><span class="mp-wp-ctx-label">' + _escM(_t('panel.map.removeWaypoint', 'Remove waypoint')) + '</span></button>';
     // Measured off-screen first so the clamp below uses the real size.
     el.style.left = '-9999px';
     el.style.top = '-9999px';
@@ -8311,19 +8312,22 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         if (_pendingWaypoint && typeof _pendingWaypoint.lat === 'number') {
           if (!_canAddRoutingStop()) return;
           var n = _panelState.waypoints.length;
-          _panelState.waypoints.push({
+          var pendingName = _geocodedName || ('Waypoint ' + (n + 1));
+          var addedWp = {
             lat: _pendingWaypoint.lat, lon: _pendingWaypoint.lon,
-            name: _geocodedName || ('Waypoint ' + (n + 1)),
+            name: pendingName,
             // A plain stop. Its ROLE comes from the routing subset, so adding
             // the second stop is what makes the first the origin and this one
             // the destination — never the array index alone.
             type: 'waypt'
-          });
+          };
+          _panelState.waypoints.push(addedWp);
           _syncRouteRoles();
           _clearPendingWaypoint();
           _renderWaypointList();
           _updateStats();
           _highlightWaypointSection();
+          if (!pendingName || /^Waypoint \d+$/i.test(String(pendingName))) _reverseNameWaypoint(addedWp);
           _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
         } else {
           _toast(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it'), 'info');
@@ -10258,13 +10262,14 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       var autoName = /^Waypoint \d+$/i.test(String(name || ''));
       var wpName = autoName ? ('Waypoint ' + (n + 1)) : (name || _geocodedName || ('Waypoint ' + (n + 1)));
       if (!_canAddRoutingStop()) return;
-      _panelState.waypoints.push({
+      var newWp = {
         lat: lat, lon: lon,
         name: wpName,
         // A plain stop — no pointType — so it joins the route; the endpoint roles
         // are derived from the routing subset below.
         type: 'waypt'
-      });
+      };
+      _panelState.waypoints.push(newWp);
       // A new stop can become the destination — or, as the first stop, the
       // origin — so re-derive the roles before anything renders them.
       _syncRouteRoles();
@@ -10274,6 +10279,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         _highlightWaypointSection();
       }
       _scheduleAutoRoute();
+      if (autoName || !name) _reverseNameWaypoint(newWp);
       _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
     },
     /** Public hook for MapView's right-click "Add as POI". Arms the pending
@@ -10407,11 +10413,13 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         _pendingWaypoint = null;
         if (!_canAddRoutingStop()) { _toast(_t('panel.map.waypointLimitReached', 'Waypoint limit reached for this plan.'), 'warn'); return; }
         var n = _panelState.waypoints.length;
-        _panelState.waypoints.push({ lat: lat, lon: lon, name: 'Waypoint ' + (n + 1), type: 'waypt' });
+        var traceWp = { lat: lat, lon: lon, name: 'Waypoint ' + (n + 1), type: 'waypt' };
+        _panelState.waypoints.push(traceWp);
         _syncRouteRoles();
         if (_slotEl) { _renderWaypointList(); _updateStats(); _highlightWaypointSection(); }
         _scheduleAutoRoute();
         _drawRoutePolyline();
+        _reverseNameWaypoint(traceWp);
         return;
       }
       // Remove previous pending marker from the Leaflet map
@@ -10425,6 +10433,34 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _toast('📍 ' + lat.toFixed(5) + ', ' + lon.toFixed(5), 'info');
     }
   };
+
+  // Best-effort reverse name for a newly added waypoint (no API key).
+  // Updates the waypoint only if it still exists and still has a default name.
+  function _reverseNameWaypoint(wp) {
+    if (!wp || typeof fetch !== 'function') return;
+    if (typeof wp.lat !== 'number' || typeof wp.lon !== 'number') return;
+    var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='
+      + encodeURIComponent(wp.lat) + '&lon=' + encodeURIComponent(wp.lon)
+      + '&zoom=16&addressdetails=1';
+    fetch(url, { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r && r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !_panelState || !Array.isArray(_panelState.waypoints)) return;
+        if (_panelState.waypoints.indexOf(wp) === -1) return;
+        if (!/^Waypoint \d+$/i.test(String(wp.name || ''))) return;
+        var a = data.address || {};
+        var road = a.road || a.pedestrian || a.footway || a.cycleway || a.path || '';
+        var place = a.city || a.town || a.village || a.hamlet || a.suburb || a.neighbourhood || a.locality || '';
+        var name = '';
+        if (road && place && road !== place) name = road + ', ' + place;
+        else name = road || place || a.amenity || a.building || data.name || '';
+        name = String(name || '').trim().replace(/\s+/g, ' ');
+        if (!name) return;
+        wp.name = name.slice(0, 60);
+        if (_slotEl) { try { _renderWaypointList(); _updateStats(); } catch (_) {} }
+      })
+      .catch(function () { /* best-effort */ });
+  }
 
   // ── Pending waypoint helpers (called from setPendingWaypoint & addWpBtn) ──
 

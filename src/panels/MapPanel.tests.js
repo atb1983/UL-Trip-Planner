@@ -6182,7 +6182,7 @@ async function runTests() {
       'the label card\u2019s "More options" button opens that menu\u2026');
     t.assert(/_openWaypointMenu\(this\._mpWpIdx/.test(mpSrcForMenu),
       '\u2026and so does a marker right-click');
-    t.assert(/data-mp-wp-menu="type"[\s\S]{0,600}?data-mp-wp-menu="remove"/.test(mpSrcForMenu),
+    t.assert(/data-mp-wp-menu="type"[\s\S]{0,900}?data-mp-wp-menu="remove"/.test(mpSrcForMenu),
       'the menu runs from type editing to removal\u2014the actions the row exposes');
     t.assert(/_closeWpMenu\(false\);\s*\n\s*_clearPendingWaypoint\(\);/.test(mpSrcForMenu),
       'unmount() drops a menu that would otherwise outlive the panel');
