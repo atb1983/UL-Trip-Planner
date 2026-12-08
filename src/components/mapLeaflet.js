@@ -187,7 +187,16 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       if (!tile) {
         return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
       }
-      return L.tileLayer(tile.url, { maxZoom: tile.maxZoom || 19, attribution: tile.attribution || '' });
+      // The BASEMAP is the one layer that must follow a drag live, so it keeps
+      // the default updateWhenIdle. keepBuffer 3 keeps a little more of the
+      // edge ready (no blank strip when a pan ends a fraction short) without the
+      // two-ring default that spends memory on tiles nobody looked at.
+      return L.tileLayer(tile.url, {
+        maxZoom: tile.maxZoom || 19,
+        attribution: tile.attribution || '',
+        keepBuffer: 3,
+        updateWhenZooming: false
+      });
     }
 
     // ─── Keeping the grid in step with its box ──────────────────────────
