@@ -107,6 +107,15 @@ var WR_CSS = ''
   // only appears once the walk has begun — before departure nothing is consumed,
   // so the pair would state a zero nobody earned.
   + '.wr-fuel-prog{font-size:9.5px;color:var(--text-tertiary,#64748b);line-height:1.25;font-variant-numeric:tabular-nums;}'
+  // WHAT MOVED, IN THE CORNER (user request 2026-12-08: "show a top right coner
+  // badge for when we add water (resupply) or we consume it (red and negative)").
+  // The tile states what is LEFT, which is the answer to "do I have water?"; the
+  // badge states the day's MOVEMENT — green when a refill left more in the pack
+  // than the walk started with, red when the sips came out of it.
+  + '.wr-fuel-tile--water{position:relative;}'
+  + '.wr-fuel-badge{position:absolute;top:6px;right:6px;padding:1px 5px;border-radius:999px;font:850 9px/1.4 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:.2px;border:1px solid transparent;pointer-events:none;}'
+  + '.wr-fuel-badge--in{color:#6ee7b7;background:rgba(16,185,129,.18);border-color:rgba(16,185,129,.45);}'
+  + '.wr-fuel-badge--out{color:#fca5a5;background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.42);}'
   // A TILE THAT OPENS SOMETHING is a real button now (the resupply one, which
   // states a shortfall and opens the resupply plan dialog). Buttons bring their
   // own type, padding and centring, so this restores the tile's own box — and
@@ -1080,7 +1089,13 @@ function _fuelTile(cls, value, label, prog, opts) {
     attrs = ' type="button" class="wr-fuel-tile wr-fuel-tile--' + cls + ' wr-fuel-tile--press"'
       + ' data-wr-resupply-dialog="1" aria-label="' + _esc(ariaTxt) + '"';
   }
+  var badge = (opts && opts.badge && opts.badge.text) ? opts.badge : null;
   return '<' + tag + attrs + '>'
+    + (badge
+      ? '<span class="wr-fuel-badge wr-fuel-badge--' + (badge.dir === 'out' ? 'out' : 'in') + '"'
+        + ' aria-label="' + _esc(String(badge.aria || badge.text)) + '">'
+        + _esc(String(badge.text)) + '</span>'
+      : '')
     + '<span class="wr-fuel-top">'
     + '<span class="wr-fuel-ico" aria-hidden="true">' + glyph + '</span>'
     + '<span class="wr-fuel-val">' + _esc(value) + '</span>'
@@ -1104,12 +1119,20 @@ function _trailIntakeLogged() {
     var J = (typeof window !== 'undefined') ? window.JournalService : null;
     if (!J || typeof J.readIntake !== 'function') return null;
     var entries = J.readIntake() || [];
-    var out = { waterL: 0, foodG: 0, tabs: 0 };
+    var out = { waterL: 0, waterAddedL: 0, foodG: 0, tabs: 0 };
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i] || {};
       if (e.kind === 'water') {
         var ml = Number(e.amountMl);
-        if (isFinite(ml) && ml > 0) out.waterL += ml / 1000;
+        if (isFinite(ml) && ml > 0) {
+          // A REFILL IS NOT A DRINK (user request 2026-12-08: the tile should
+          // badge what was "add[ed] (resupply)" separately from what was
+          // consumed). The on-trail dialog writes both into the same water log —
+          // a fountain is `Water refill` — and this read summed them, so found
+          // water read as drunk water and the remainder was short by it.
+          if (/^water refill$/i.test(String(e.label || '').trim())) out.waterAddedL += ml / 1000;
+          else out.waterL += ml / 1000;
+        }
       }
       var units = Number(e.units);
       if (isFinite(units) && units > 0 && /electrolyt/i.test(String(e.label || ''))) {
@@ -1223,6 +1246,28 @@ function _renderFuelSummary(props) {
       saltProg = _againstPlan(logged.tabs, s.electrolytes, '', 'widget.nearbyTrails.fuelTaken', 'taken');
     }
   }
+  // THE DAY'S MOVEMENT IN THE CORNER (user request 2026-12-08: "show a top right
+  // coner badge for when we add water (resupply) or we consume it (red and
+  // negative)"). Found water is a positive (+0.5 L, green), a sip out of the pack
+  // is a negative (−0.2 L, red), and a day that neither found nor drank anything
+  // gets no badge — a "+0 L" pill is a zero nobody asked about. The figure is NET,
+  // because a day can do both and the pack holds the result.
+  var waterBadge = null;
+  if (logged) {
+    var addedL = Math.max(0, Number(logged.waterAddedL) || 0);
+    var drunkL = Math.max(0, Number(logged.waterL) || 0);
+    var netL = addedL - drunkL;
+    if (Math.abs(netL) >= 0.01) {
+      var netAbs = _fmtTrace(Math.abs(netL));
+      var netSign = netL > 0 ? '+' : '\u2212';
+      waterBadge = {
+        text: netSign + netAbs + ' L',
+        dir: netL > 0 ? 'in' : 'out',
+        aria: _t('widget.nearbyTrails.fuelWaterNet', 'Water in the pack {sign}{n} L since the trip began')
+          .replace('{sign}', netSign).replace('{n}', netAbs)
+      };
+    }
+  }
   var waterVal = (waterLeft != null)
     ? (_fmtTrace(waterLeft) + ' L')
     : (s.waterL > 0 ? _fmtLitres(s.waterL) : dash);
@@ -1285,7 +1330,7 @@ function _renderFuelSummary(props) {
       + (s.electrolyteBreaks > 0
         ? ' · ' + _t('widget.nearbyTrails.electrolyteBreaks', '{n} doses').replace('{n}', String(s.electrolyteBreaks))
         : ''), saltProg)
-    + _fuelTile('water', waterVal, waterLabel, waterProg)
+    + _fuelTile('water', waterVal, waterLabel, waterProg, waterBadge ? { badge: waterBadge } : null)
     // The resupply tile is the PRESS when it states a shortfall: it opens the
     // resupply plan dialog (the same dialog the hydration advisory opens). With
     // no shortfall it states "Not needed" and stays a plain tile — there is

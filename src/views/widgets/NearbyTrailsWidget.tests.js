@@ -1044,6 +1044,82 @@ const tester = new SimpleTester();
       && /<span class="wr-fuel-lbl">Electrolytes left/.test(saltTile)
       && /1 taken \u00b7 2 in plan/.test(saltTile),
       'and the salt tile leads with the tabs left (got ' + saltTile + ')');
+    // WHAT MOVED, IN THE CORNER (user request 2026-12-08: "show a top right coner
+    // badge for when we add water (resupply) or we consume it (red and
+    // negative)"). Drinking is a negative: the badge is red and says so.
+    t.assert(/class="wr-fuel-badge wr-fuel-badge--out"/.test(waterTile)
+      && /\u22120\.8 L/.test(waterTile),
+      'a drank-only day badges the water tile red and negative (got ' + waterTile + ')');
+    t.assert(!/wr-fuel-badge/.test(foodTile) && !/wr-fuel-badge/.test(saltTile),
+      'and only the water tile carries one');
+  });
+
+  // …AND A REFILL IS NOT A DRINK (user request 2026-12-08). The on-trail dialog
+  // writes a fountain into the same water log as a bottle, under its own label;
+  // the tile summed both, so found water read as drunk water and the remainder
+  // came up short by it. The badge states the day's net movement, green when the
+  // pack ends up holding more than it started with.
+  await tester.group('17d. A refill is water added, not water drunk', (t) => {
+    const hsc = {
+      tripDraftScenario: () => ({}),
+      readTripDraftScenario: () => ({}),
+      normalizeScenario: (sc) => sc,
+      calculate: () => ({ totalWater: 1.2, electrolytes: 2, foodKg: 1.5, totalCalories: 1475, people: [] }),
+    };
+    const { sandbox } = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (30 * 60 * 1000),
+      atDeriveTripState: function () { return 'active'; },
+      JournalService: {
+        readIntake: () => ([
+          { kind: 'water', amountMl: 800 },
+          { kind: 'water', amountMl: 500, source: 'onTrail', label: 'Water refill' },
+        ]),
+        readIntakeFoodGrams: () => 0,
+      },
+    });
+    const slot = createMockElement('div');
+    sandbox.mountNearbyTrailsWidget(slot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+    ] });
+    const html = slot.innerHTML;
+    const waterTile = html.slice(html.indexOf('class="wr-fuel-tile wr-fuel-tile--water"'),
+      html.indexOf('class="wr-fuel-tile wr-fuel-tile--resupply"'));
+    t.assert(/0\.8 L drunk/.test(waterTile),
+      'the drunk figure is the sips only, not the fountain (got ' + waterTile + ')');
+    // The badge is the day's NET movement: 0.5 L found, 0.8 L drunk, 0.3 L down.
+    t.assert(/class="wr-fuel-badge wr-fuel-badge--out"/.test(waterTile)
+      && /\u22120\.3 L/.test(waterTile),
+      'and the badge states the net the pack is down (got ' + waterTile + ')');
+    // 1.2 L planned − 0.8 L drunk = 0.4 L left: a refill is in the pack, not in
+    // the plan, so it must not move the remainder either.
+    t.assert(/<span class="wr-fuel-val">0\.4 L<\/span>/.test(waterTile),
+      'the remainder still counts only what the plan carried and what was drunk (got ' + waterTile + ')');
+
+    // …and a day that ONLY found water is green and positive.
+    const gain = runSandbox({
+      HydrationScenarioCalculator: hsc,
+      mission_deployed_at: Date.now() - (30 * 60 * 1000),
+      atDeriveTripState: function () { return 'active'; },
+      JournalService: {
+        readIntake: () => ([
+          { kind: 'water', amountMl: 500, source: 'onTrail', label: 'Water refill' },
+        ]),
+        readIntakeFoodGrams: () => 0,
+      },
+    });
+    const gainSlot = createMockElement('div');
+    gain.sandbox.mountNearbyTrailsWidget(gainSlot, { waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Trailhead', type: 'origin' },
+    ] });
+    const gainHtml = gainSlot.innerHTML;
+    const gainTile = gainHtml.slice(gainHtml.indexOf('class="wr-fuel-tile wr-fuel-tile--water"'),
+      gainHtml.indexOf('class="wr-fuel-tile wr-fuel-tile--resupply"'));
+    t.assert(/class="wr-fuel-badge wr-fuel-badge--in"/.test(gainTile)
+      && /\+0\.5 L/.test(gainTile),
+      'a refill-only day badges the tile green and positive (got ' + gainTile + ')');
+    t.assert(/0 L drunk/.test(gainTile),
+      'and the fountain is not counted as a drink (got ' + gainTile + ')');
   });
 
   // …and before departure it says nothing, because nothing has been consumed.
