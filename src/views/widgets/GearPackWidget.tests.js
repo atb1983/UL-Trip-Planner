@@ -23514,6 +23514,63 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'and states its own family glyph (\uD83D\uDC15), not the category one');
   });
 
+  // THE BAND READS IN THE PLANNER CARD'S ORDER (user request 2026-12-08: "order
+  // this rows in the same order as we have it in the hydration and nutrition on
+  // this trip card"). The rows were appended while the checklist walked its
+  // CATEGORIES, so the pets' rows (Companion) landed above Water Carry and the
+  // tabs (Cook & Hydration) — the band listed a different order than the card it
+  // mirrors. This is the card's order: the water, the tabs, then the animals.
+  await tester.group('the plan band lists its rows in the planner card\u2019s order', (t) => {
+    const WATER = 'Water Carry 1.0L';
+    const TABS = 'Electrolyte Tabs x2';
+    const PETW = 'Pet Water 0.1L';
+    const PETF = 'Pet Food 0.10kg';
+    const stored = {};
+    const ghosts = {};
+    stored[WATER] = false; stored[TABS] = false; stored[PETW] = false; stored[PETF] = false;
+    ghosts[WATER] = { cat: 'Cook & Hydration', sub: 'Hydration', wt: 1000, src: 'plan' };
+    ghosts[TABS] = { cat: 'Cook & Hydration', sub: 'Hydration', wt: 10, src: 'plan' };
+    ghosts[PETW] = { cat: 'Companion', sub: 'Dog Gear', wt: 100, src: 'plan' };
+    ghosts[PETF] = { cat: 'Companion', sub: 'Dog Gear', wt: 100, src: 'plan' };
+    const sb = buildSandbox({
+      storage: {
+        'td_gear_checklist': JSON.stringify(stored),
+        'td_gear_packed_missing': JSON.stringify(ghosts),
+        'td_gear_plan_rows': JSON.stringify([WATER, TABS, PETW, PETF]),
+        // The animals' rows only exist on a trip that carries them: without a
+        // companion the Companion category is gated off entirely (see the
+        // trigger-strip group), so the band would have no pet row to order.
+        'crew_partners_list': JSON.stringify([
+          { memberId: 'prt-1', name: 'Rex', type: 'partner', emoji: '\uD83D\uDC15', weight: 25, isActive: true },
+        ]),
+        'crew_explorers_list': JSON.stringify([
+          { memberId: '__self__', name: 'Alex', type: 'explorer', weight: 82 },
+        ]),
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', activity: 'hike', tempHigh: 25, tempLow: 14, crew: 'prt-1',
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), sb.sandbox);
+    const slot = buildMockSlot();
+    sb.sandbox.window.mountGearPackWidget(slot);
+    const html = String(slot._innerHTML);
+    const band = html.slice(html.indexOf('data-gp-sub-plan="1"'));
+    // The rows' amounts are the PLAN's (the engine re-derives them), so the
+    // assertion is about the ORDER of the families, not their spellings.
+    const bandRows = Array.from(band.matchAll(/data-gp-item="([^"]+)"/g)).map((m) => m[1]);
+    const posOf = (prefix) => bandRows.findIndex((n) => n.indexOf(prefix) === 0);
+    const w = posOf('Water Carry');
+    const el = posOf('Electrolyte Tabs');
+    const pw = posOf('Pet Water');
+    const pf = posOf('Pet Food');
+    t.assert(w !== -1 && el !== -1 && pw !== -1 && pf !== -1,
+      'PRECONDITION: the band carries all four families (got ' + JSON.stringify(bandRows) + ')');
+    t.assert(w < el && el < pw && pw < pf,
+      'water, tabs, then the animals \u2014 whatever order the categories arrive in (got '
+        + JSON.stringify(bandRows) + ')');
+  });
+
   // Backpack specs are CLOSET data: a pack row (the plan/API list) carries no
   // isBackpack/capacityL/comfortWeightG, so the dialog payload has to resolve
   // them from the owned closet row or the form reopens blank every time — and a

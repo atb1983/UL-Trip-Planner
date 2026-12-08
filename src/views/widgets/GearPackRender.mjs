@@ -2215,6 +2215,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     var planHydRows = '';
     var planHydN = 0;
     var planPackedN = 0;
+    // The hydration rows are COLLECTED with their card rank, not concatenated:
+    // the checklist walks its categories while it emits, so appending in place
+    // ordered the band by category instead of by the plan (see the sort below).
+    var planHydList = [];
 
     for (var ci = 0; ci < catNames.length; ci++) {
       var cn = catNames[ci];
@@ -3032,8 +3036,11 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // over two hydration rows listed as meals). `gearPackPlanSectionOrder`
           // is the plan's OWN row order — 0 is a meal, 1..N are the hydration
           // families — which is the split the planner card itself draws.
-          if (g._derivedHydration || gearPackPlanSectionOrder(g) > 0) { planHydRows += gRowHtml; planHydN++; }
-          else { planFoodRows += gRowHtml; planFoodN++; }
+          var planRank = gearPackPlanSectionOrder(g);
+          if (g._derivedHydration || planRank > 0) {
+            planHydList.push({ rank: planRank || 99, html: gRowHtml });
+            planHydN++;
+          } else { planFoodRows += gRowHtml; planFoodN++; }
           if (isPacked) planPackedN++;
         } else if (gSub) {
           if (!subBuckets[gSub]) subBuckets[gSub] = { rows: [], missingN: 0, itemsN: 0 };
@@ -3192,6 +3199,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     // 2026-11-23: "include the hydratation and nutrition pill too (last)").
     // What the pill states is what the band carries — and a band the plan's
     // plugin has stood down carries nothing, so the pill does not exist either.
+    // THE BAND READS IN THE PLANNER CARD'S ORDER (user request 2026-12-08:
+    // "order this rows in the same order as we have it in the hydration and
+    // nutrition on this trip card"). Rows were appended while the checklist
+    // walked its CATEGORIES, so the pets' rows (Companion) landed above Water
+    // Carry and the tabs (Cook & Hydration) and the band listed a different
+    // order than the card it mirrors. `gearPackPlanSectionOrder` is the plan's
+    // own family order; ties keep checklist order (the sort is stable).
+    planHydList.sort(function (a, b) { return a.rank - b.rank; });
+    for (var phl = 0; phl < planHydList.length; phl++) planHydRows += planHydList[phl].html;
     _lastPlanSectionCount = _planRowsVisible() ? (planFoodN + planHydN) : 0;
     var planHtml = _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN, planPackedN);
     if (activeFilter === GEAR_PACK_PLAN_SECTION) {
