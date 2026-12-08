@@ -885,8 +885,22 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       }
       rows += row('🧭', t('panel.map.wpTooltipCoords', 'Coordinates'), esc(coord(values.lat) + ', ' + coord(values.lon)));
       html += '<div class="mp-wp-tip-rows">' + rows + '</div>';
-      // Footer — the surface's own context menu (right-click menu), one tap away.
-      if (values.menu) {
+      // Actions — compact inline actions (replaces the old "More options" hop).
+      if (values.actions) {
+        var aIco = function (paths) {
+          return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + paths + '</svg>';
+        };
+        html += '<div class="mp-wp-tip-actions">'
+          + '<button type="button" class="mp-wp-tip-act" data-mp-wp-tip-action="type" aria-label="' + esc(t('map.ctx.editType', 'Edit type')) + '" title="' + esc(t('map.ctx.editType', 'Edit type')) + '">'
+          + aIco('<path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>') + '</button>'
+          + '<button type="button" class="mp-wp-tip-act" data-mp-wp-tip-action="copy" aria-label="' + esc(t('map.ctx.copyCoords', 'Copy Coordinates')) + '" title="' + esc(t('map.ctx.copyCoords', 'Copy Coordinates')) + '">'
+          + aIco('<rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>') + '</button>'
+          + '<button type="button" class="mp-wp-tip-act" data-mp-wp-tip-action="maps" aria-label="' + esc(t('map.ctx.googleMaps', 'See on Google Maps')) + '" title="' + esc(t('map.ctx.googleMaps', 'See on Google Maps')) + '">'
+          + aIco('<path d="M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path>') + '</button>'
+          + '<button type="button" class="mp-wp-tip-act is-danger" data-mp-wp-tip-action="remove" aria-label="' + esc(t('panel.map.removeWaypoint', 'Remove waypoint')) + '" title="' + esc(t('panel.map.removeWaypoint', 'Remove waypoint')) + '">'
+          + aIco('<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path>') + '</button>'
+          + '</div>';
+      } else if (values.menu) {
         html += '<div class="mp-wp-tip-foot">'
           + '<button type="button" class="mp-wp-tip-menu" data-mp-wp-tip-action="menu">'
           + esc(t('panel.map.wpTooltipMenu', 'More options'))

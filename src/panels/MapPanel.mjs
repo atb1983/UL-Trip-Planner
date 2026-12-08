@@ -5103,7 +5103,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
             type: ptInfo ? ptInfo.label : roleLabel,
             nameIcon: markerIcon,
             typeIcon: ptInfo ? ptInfo.icon : null,
-            menu: !_readOnlyMode,
+            actions: !_readOnlyMode,
             lat: wp.lat,
             lon: wp.lon,
             distanceKm: w > 0 ? _haversineKm(visible[w - 1].lat, visible[w - 1].lon, wp.lat, wp.lon) : null,
@@ -5518,12 +5518,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
    *  second listener. The click is stopped here on purpose: the map's own click
    *  handler would otherwise drop a DRAFT waypoint under the menu. */
   function _wireWaypointTipMenu(marker, idx) {
-    // Hover-close override: the card is interactive now (it carries an action
-    // button), so while it is PINNED the pointer must be allowed to travel onto
-    // it. Leaflet's default mouseout→close shut the card mid-reach (measured
-    // in Chromium: the button was gone before the cursor arrived), and its own
-    // listener is (re)installed whenever a tooltip is bound — hence replacing it
-    // here, right after the card opened.
+    // Hover-close override: the card is interactive now (it carries actions),
+    // so while it is PINNED the pointer must be allowed to travel onto it.
     marker.off('mouseout');
     marker.on('mouseout', function () {
       if (this._mpTipPinned) return;
@@ -5531,21 +5527,54 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     });
     var tip = marker && typeof marker.getTooltip === 'function' ? marker.getTooltip() : null;
     var el = tip && typeof tip.getElement === 'function' ? tip.getElement() : null;
-    if (!el || typeof el.querySelector !== 'function') return;
-    var btn = el.querySelector('[data-mp-wp-tip-action="menu"]');
-    if (!btn || btn._mpMenuWired) return;
-    btn._mpMenuWired = true;
-    btn.addEventListener('click', function (ev) {
-      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
-      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-      // The menu repeats the waypoint name in its own header, so the card steps
-      // aside instead of sitting under the menu.
-      if (typeof marker.closeTooltip === 'function') { try { marker.closeTooltip(); } catch (_) {} }
-      // The panel draws this menu itself: #map-ctx-popover ships in
-      // /fragments/map-view.html, which the workspace shell never injects, so
-      // aiming at it left the button opening nothing.
-      _openWaypointMenu(idx, typeof marker.getElement === 'function' ? marker.getElement() : null);
-    });
+    if (!el || typeof el.querySelectorAll !== 'function') return;
+    var buttons = el.querySelectorAll('[data-mp-wp-tip-action]');
+    for (var i = 0; i < buttons.length; i++) {
+      (function (btn) {
+        if (btn._mpMenuWired) return;
+        btn._mpMenuWired = true;
+        btn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          var action = btn.getAttribute('data-mp-wp-tip-action') || '';
+          var wp = _panelState.waypoints[idx];
+          if (action === 'menu') {
+            if (typeof marker.closeTooltip === 'function') { try { marker.closeTooltip(); } catch (_) {} }
+            _openWaypointMenu(idx, typeof marker.getElement === 'function' ? marker.getElement() : null);
+            return;
+          }
+          if (!wp) return;
+          if (action === 'type') {
+            if (typeof marker.closeTooltip === 'function') { try { marker.closeTooltip(); } catch (_) {} }
+            var anchor = _slotEl && _slotEl.querySelector ? _slotEl.querySelector('.mp-stop[data-wp-idx="' + idx + '"] .mp-stop-name, .mp-poi[data-wp-idx="' + idx + '"] .mp-poi-name') : null;
+            _openPointTypePicker(idx, anchor || (typeof marker.getElement === 'function' ? marker.getElement() : null));
+            return;
+          }
+          if (action === 'copy') {
+            var coords = wp.lat.toFixed(5) + ', ' + wp.lon.toFixed(5);
+            var announce = function () { _toast(_t('toast.map.coordsCopiedText', '{coords}').replace('{coords}', coords), 'success'); };
+            try {
+              if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(coords).then(announce, announce);
+              } else announce();
+            } catch (_) { announce(); }
+            return;
+          }
+          if (action === 'maps') {
+            window.open('https://www.google.com/maps/search/?api=1&query=' + wp.lat + ',' + wp.lon, '_blank', 'noopener');
+            return;
+          }
+          if (action === 'remove') {
+            if (typeof marker.closeTooltip === 'function') { try { marker.closeTooltip(); } catch (_) {} }
+            if (_isRoutingWaypoint(wp) && _routingWaypointCount() <= 2) {
+              _toast(_t('panel.map.waypointLimitReached', 'A route needs at least 2 stops.'), 'warn');
+              return;
+            }
+            _requestWaypointRemoval(idx);
+          }
+        });
+      })(buttons[i]);
+    }
   }
 
   // Open a waypoint's map tooltip by sidebar list index (user request: tapping
@@ -5568,6 +5597,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         if (typeof layer.openTooltip === 'function') {
           try { layer.openTooltip(); } catch (_) { /* label is best-effort */ }
         }
+        _wireWaypointTipMenu(layer, wanted);
       } else if (typeof layer.closeTooltip === 'function') {
         layer._mpTipPinned = false;  // only the card just opened stays pinned
         if (layer._mpHoverTip && typeof layer.setTooltipContent === 'function') {
