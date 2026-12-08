@@ -10722,6 +10722,41 @@
     gap: 2px;
     min-width: 0;
   }
+  /* A LONG ROAD BREAKS INTO ROWS (user request 2026-12-08): one endless strip
+     of stops ran past the panel edge, so the far end of a long trip was
+     invisible. Rows stack, and the seam between two of them is a dashed rule
+     with the word for it — the break says "this road goes on", it never reads
+     as a second journey with its own endpoints. */
+  .td-roadmap-track.is-multi-row {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+  }
+  .td-roadmap-row {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    min-width: 0;
+  }
+  .td-roadmap-break {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 2px;
+    color: var(--text-tertiary, #94a3b8);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+  }
+  .td-roadmap-break-line {
+    flex: 1 1 auto;
+    height: 0;
+    border-top: 1px dashed rgba(148, 163, 184, 0.55);
+  }
+  .td-roadmap-break-text { flex: 0 0 auto; white-space: nowrap; }
   /* A gap between two nodes owns the leg distance (user request 2026-11-19):
      the + sits on the road's line and the km reads under it, between the two
      places it measures. */
