@@ -1804,11 +1804,17 @@
       // redraws this same line when ways arrive.
       try { ml.ensurePathsForJoin(pts); } catch (_) {}
     }
-    var line = L.polyline(path || pts, {
-      color: '#06b6d4', weight: 3, opacity: 0.9,
-      dashArray: routed ? null : '8 8',
+    // The same royal blue the panel's preview uses, in the same pane above the
+    // path overlays, so the two joins read as ONE line whether the user is on
+    // the full-screen map or the panel (user request 2026-12-08).
+    var joinPane = (ml && typeof ml.ensureJoinPane === 'function') ? ml.ensureJoinPane(mapInstance) : null;
+    var joinStyle = {
+      color: '#2563eb', weight: 6, opacity: 1,
+      dashArray: routed ? null : '10 8',
       lineCap: 'round', lineJoin: 'round'
-    }).addTo(mapInstance);
+    };
+    if (joinPane) joinStyle.pane = joinPane;
+    var line = L.polyline(path || pts, joinStyle).addTo(mapInstance);
     // Say WHICH line this is: a routed line and a straight one look different
     // enough here, but the reason a line cuts across a valley is not visible.
     var joinTooltip = '';

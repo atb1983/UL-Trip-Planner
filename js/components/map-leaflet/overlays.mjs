@@ -679,18 +679,37 @@ function _localPathSurface(tags) {
   return '';
 }
 
+/* One colour per path CLASS, and NO class is blue.
+
+   Royal blue is the waypoint join's alone (drawn in its own pane, above these),
+   and a bike lane painted sky blue made the join's own line the same colour as
+   the paths under it (user request 2026-12-08: "the line ... same color as
+   other drawn paths"). The four classes are the ones a walker or cyclist
+   actually distinguishes, not one per `highway` value, so related tags share
+   a colour:
+     bike  — cycleways AND streets carrying any cycleway lane tag: a lane
+             painted on a street is still a bike lane
+     track — farm/forest tracks (the 4x4/gravel roads)
+     walk  — footway, steps, pedestrian (paved walking ground)
+     path  — everything else the overlay asks for (path, bridleway) */
+var LOCAL_PATH_COLORS = {
+  bike: '#a855f7',   // violet
+  track: '#d97706',  // amber
+  walk: '#34d399',   // green
+  path: '#2dd4bf'    // teal
+};
+
 function _localPathsStyle(tags) {
   var t = tags || {};
   var hw = String(t.highway || '');
-  // A bike lane is both a way of its own (highway=cycleway) and a lane tagged
-  // on an ordinary street (`cycleway`, `cycleway:left`, …). Garmin's "bike
-  // lanes" cover both, so both are drawn.
   var laneTag = String(t.cycleway || t['cycleway:left'] || t['cycleway:right'] || t['cycleway:both'] || '');
   var bikeLane = hw === 'cycleway' || (!!laneTag && laneTag !== 'no' && laneTag !== 'none');
-  var color = '#2dd4bf';
-  if (bikeLane) color = '#60a5fa';
-  else if (hw === 'track') color = '#d97706';
-  else if (hw === 'footway' || hw === 'steps' || hw === 'pedestrian') color = '#34d399';
+  var color = LOCAL_PATH_COLORS.path;
+  if (bikeLane) color = LOCAL_PATH_COLORS.bike;
+  else if (hw === 'track') color = LOCAL_PATH_COLORS.track;
+  else if (hw === 'footway' || hw === 'steps' || hw === 'pedestrian') color = LOCAL_PATH_COLORS.walk;
+  // Solid = paved, dotted = not, dashed = the way never says. Weight carries
+  // the same reading, so the surface is legible without the line style.
   var surface = _localPathSurface(t);
   if (surface === 'paved') return { color: color, weight: 3, opacity: 0.9, dashArray: null };
   if (surface === 'unpaved') return { color: color, weight: 2, opacity: 0.9, dashArray: '2 6' };

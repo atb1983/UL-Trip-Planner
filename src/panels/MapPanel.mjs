@@ -588,6 +588,12 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
   var _routeActivity = '';         // activity the user picked in the sidebar header ('' = derive from transport)
   var _routeGuardState = null;     // shared stale-response guard (js/map-router.mjs, audit F23)
   var _fallbackRouteLine = null;   // dashed preview line drawn while the ORS key is missing (audit F19)
+  var _fallbackJoinCasing = null;  // the dark casing under that preview (readability over imagery)
+  // The join's colour. Royal blue is reserved for it: the local-paths overlay
+  // owns violet/amber/green/teal (see LOCAL_PATH_COLORS), a calculated route and
+  // the GPS trail own cyan, so the line the user is drawing is the one hue
+  // nothing else on this map can be (user request 2026-12-08).
+  var JOIN_LINE_COLOR = '#2563eb';
   // What the LINE between the stops actually is, for the list's total: the kind
   // ('routed' follows ways, 'straight' cuts across) and, for the preview, its
   // own length. A route line owns its total (see _routePathCumulativeKm), so
@@ -8956,8 +8962,10 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
     try {
       var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
       if (_fallbackRouteLine && mi && typeof mi.removeLayer === 'function') mi.removeLayer(_fallbackRouteLine);
+      if (_fallbackJoinCasing && mi && typeof mi.removeLayer === 'function') mi.removeLayer(_fallbackJoinCasing);
     } catch (_) { /* best-effort */ }
     _fallbackRouteLine = null;
+    _fallbackJoinCasing = null;
     _fallbackJoinKind = '';
     _fallbackJoinKm = null;
     // The preview carried its own direction arrows. A calculated route clears
@@ -8999,9 +9007,22 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
         // the join redraws itself when ways arrive (`td:local-paths-data`).
         if (!snappedOk && ml && typeof ml.ensurePathsForJoin === 'function') ml.ensurePathsForJoin(pts);
       } catch (_) { /* best-effort snap */ }
-      _fallbackRouteLine = window.L.polyline(drawPts, {
-        color: '#94a3b8', weight: 3, opacity: 0.9, dashArray: '8 8'
-      }).addTo(mi);
+      // Stacking is a pane decision, not an add-order accident: the join lives
+      // above every path overlay (see `ensureJoinPane`), and a wider dark casing
+      // keeps it readable over imagery and over the ways it follows.
+      var joinPane = (window.mapLeaflet && typeof window.mapLeaflet.ensureJoinPane === 'function')
+        ? window.mapLeaflet.ensureJoinPane(mi) : null;
+      if (joinPane) {
+        _fallbackJoinCasing = window.L.polyline(drawPts, {
+          color: '#0b0f19', weight: 10, opacity: 0.45, lineCap: 'round', lineJoin: 'round', pane: joinPane
+        }).addTo(mi);
+        if (_fallbackJoinCasing && _fallbackJoinCasing.bringToBack) _fallbackJoinCasing.bringToBack();
+      }
+      var joinStyle = { color: JOIN_LINE_COLOR, weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round' };
+      if (joinPane) joinStyle.pane = joinPane;
+      // Solid follows mapped ways, dashed cuts across: the dash is the legend.
+      if (!snappedOk) joinStyle.dashArray = '10 8';
+      _fallbackRouteLine = window.L.polyline(drawPts, joinStyle).addTo(mi);
       // The list's total comes from THIS line, and says which kind it is.
       _fallbackJoinKind = snappedOk ? 'routed' : 'straight';
       _fallbackJoinKm = _kmAlongLatLngs(drawPts);

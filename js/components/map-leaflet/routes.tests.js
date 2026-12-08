@@ -49,6 +49,7 @@ const win = loadSeam('js/components/map-leaflet/routes.mjs', coreWindow({}));
 win.window_L = null;
 checkSurface(win, {
   routeCoordsToLatLngs: 'function', createRoutePolyline: 'function',
+  ensureJoinPane: 'function',
   flattenRouteSteps: 'function', buildStepMarkers: 'function',
 }, 'routes.mjs');
 
@@ -77,5 +78,21 @@ const steps = winL.mapLeaflet.buildStepMarkers(
   [[3, 40], [3.5, 40.5], [4, 41]],
   [{ way_points: [0, 1] }, { way_points: [1, 2] }], { maxMarkers: 8 });
 check(steps && steps._layers.length === 2, 'buildStepMarkers builds one numbered marker per step');
+
+// The join has to be visible OVER the path overlays without covering the pins.
+check(winL.mapLeaflet.ensureJoinPane(null) === null,
+  'ensureJoinPane refuses no map (a caller keeps its normal pane)');
+const paneMap = {
+  _panes: Object.create(null),
+  getPane(n) { return this._panes[n] || null; },
+  createPane(n) { this._panes[n] = { style: {} }; },
+};
+const paneName = winL.mapLeaflet.ensureJoinPane(paneMap);
+check(paneName === 'mpJoinPane', 'ensureJoinPane hands back the pane NAME for a polyline option');
+check(paneMap._panes.mpJoinPane.style.zIndex === '460',
+  'the join pane sits above overlayPane (400) and below markerPane (600)');
+check(winL.mapLeaflet.ensureJoinPane(paneMap) === 'mpJoinPane',
+  'a second join reuses the pane');
+check(Object.keys(paneMap._panes).length === 1, 'and creates only one pane');
 
 report('map-leaflet/routes');
