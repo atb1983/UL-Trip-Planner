@@ -162,7 +162,7 @@ const stackSrc = source();
 check(/if \(_localPathsCache\[key\]\) \{\n    _paintLocalPaths/.test(stackSrc),
   'an exact view is painted from memory (no request)');
 check(/var covered = _lpCoveringView\(box\);/.test(stackSrc)
-  && /_paintLocalPaths\(covered\.elements\);/.test(stackSrc),
+  && /_paintLocalPaths\(covered\.elements, 'cache'\);/.test(stackSrc),
   'a view INSIDE an answer we already hold needs no request (panning is free)');
 check(/_loadPathStore\(\)\.then\(function \(\) \{[\s\S]{0,300}_lpCoveringView\(box\)/.test(stackSrc),
   'the device store is consulted before a request, so a previous session counts');
@@ -187,6 +187,10 @@ check(/style\.smoothFactor = 1\.5;/.test(stackSrc),
   'the ways are simplified, so a zoom step has fewer vertices to project');
 check(/_localPathsCanvas = null;/.test(stackSrc),
   'the canvas is dropped with the map it was made on');
+check(/if \(state === _localPathsState && nextError === _localPathsError\) return;/.test(stackSrc),
+  'an unchanged status is not announced (a pan must not re-snap the join)');
+check(/_notifyPathData\(source \|\| 'cache'\)/.test(stackSrc),
+  'new geometry announces itself once, from the paint that drew it');
 
 // The one async check LAST, so report() sees every synchronous result.
 Promise.all([noMap.toggleOmRainLayer(), noMap.toggleRainViewerLayer()]).then(function (res) {
