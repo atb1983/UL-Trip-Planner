@@ -1335,6 +1335,9 @@ function _lpDownloadedElementLists() {
     var v = _pathStoreViews[i];
     if (v && Array.isArray(v.elements)) lists.push(v.elements);
   }
+  // Legs the router answered, kept as Overpass-shaped ways: the snap routes over
+  // them with no request, this session and the next (see _rememberOsrmLeg).
+  if (_osrmStoreElements.length) lists.push(_osrmStoreElements);
   return lists;
 }
 
@@ -1515,6 +1518,13 @@ var _osrmTimer = null;
 var _osrmLastAt = 0;
 var _osrmFailStreak = 0;
 var _osrmCooldownUntil = 0;
+// Every answered leg is kept on the DEVICE as one Overpass-shaped way under ONE
+// store record, so a later session (offline included) can route over it with no
+// request: the snap already reads stored views, and one record costs one slot of
+// the 25 a view list allows instead of one per leg.
+var OSRM_STORE_KEY = 'osrm:legs';
+var OSRM_STORE_MAX_LEGS = 200;
+var _osrmStoreElements = [];
 
 function _osrmRound(n) { return Math.round(n * 1e5) / 1e5; }
 
@@ -1548,6 +1558,47 @@ export function osrmJoinPath(points) {
     }
   }
   return path.length >= 2 ? path : null;
+}
+
+/**
+ * The router's answer for ONE pair, or null.
+ *
+ * What a caller needs when only some spans of a join could be routed locally:
+ * the missing ones are asked for individually and each answer drops straight
+ * into its own place in the line (see `_applyMissingRoutingKey`).
+ */
+export function osrmLegPath(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return null;
+  if (typeof a[0] !== 'number' || typeof b[0] !== 'number') return null;
+  var leg = _osrmLegs[_osrmKey(a, b)];
+  return (leg && leg.length >= 2) ? leg : null;
+}
+
+/**
+ * Keep an answered leg as an Overpass-shaped WAY, in memory and on the device.
+ *
+ * `_lpDownloadedElementLists` includes the stored views, so persisting a leg as
+ * one more way is what lets the NEXT session — offline included — route over it
+ * with no request (user request 2026-12-08).
+ */
+function _rememberOsrmLeg(key, latlngs) {
+  if (!Array.isArray(latlngs) || latlngs.length < 2) return;
+  var geometry = [];
+  for (var i = 0; i < latlngs.length; i++) {
+    geometry.push({ lat: latlngs[i][0], lon: latlngs[i][1] });
+  }
+  var el = { type: 'way', id: 'osrm:' + key, tags: { highway: 'path', osrm: OSRM_PROFILE }, geometry: geometry };
+  var replaced = false;
+  for (var j = 0; j < _osrmStoreElements.length; j++) {
+    if (_osrmStoreElements[j] && _osrmStoreElements[j].id === el.id) {
+      _osrmStoreElements[j] = el;
+      replaced = true;
+      break;
+    }
+  }
+  if (!replaced) _osrmStoreElements.push(el);
+  while (_osrmStoreElements.length > OSRM_STORE_MAX_LEGS) _osrmStoreElements.shift();
+  try { Promise.resolve(savePathView(OSRM_STORE_KEY, _osrmStoreElements.slice())).catch(function () {}); } catch (_) {}
 }
 
 /**
@@ -1628,6 +1679,7 @@ function _osrmDrain() {
     _osrmLegs[job.key] = latlngs;
     _osrmLegOrder.push(job.key);
     while (_osrmLegOrder.length > OSRM_CACHE_MAX) delete _osrmLegs[_osrmLegOrder.shift()];
+    _rememberOsrmLeg(job.key, latlngs);
     done();
     _notifyPathData('osrm');
   }).catch(function () {
@@ -1664,6 +1716,7 @@ provide({
   // The keyless router the join falls back to when the downloads cannot cover
   // a leg (Overpass 502): composed path if every leg is held, request if not.
   osrmJoinPath: osrmJoinPath,
+  osrmLegPath: osrmLegPath,
   ensureJoinRoute: ensureJoinRoute,
   renderGpsTrail: renderGpsTrail,
   clearGpsTrail: clearGpsTrail,

@@ -205,6 +205,11 @@ check(/function splitTrailByGaps\(pts, maxGapM\)/.test(stackSrc)
   && /splitTrailByGaps\(layers\.trail\)/.test(stackSrc)
   && /splitTrailByGaps\(layers\.snapped\)/.test(stackSrc),
   'the trail breaks at a gap instead of drawing a straight jump between fixes');
+// A leg the router answered is kept on the device as an Overpass-shaped way, so
+// the next session routes over it without a request.
+check(/savePathView\(OSRM_STORE_KEY/.test(stackSrc) && /_osrmStoreElements/.test(stackSrc)
+  && /lists\.push\(_osrmStoreElements\)/.test(stackSrc),
+  'an answered leg is persisted (and read back) as path geometry');
 check(/var heldBox = \{/.test(stackSrc) && /if \(_lpCoveringView\(heldBox\)\) return;/.test(stackSrc),
   'a join asks for its corridor unless that exact area is already held (switched-on overlay is not coverage)');
 check(/_pathsEndRequest\(\);/.test(stackSrc),
@@ -251,6 +256,9 @@ const osrmDone = new Promise((resolve) => setTimeout(resolve, 30)).then(() => {
     && osrmCalls[0].indexOf('https://routing.openstreetmap.de/routed-foot/route/v1/driving/'
       + '-3.70000,40.40000;-3.72000,40.42000') === 0,
     'one leg is one keyless request: the foot profile at the leg\u2019s own coordinates');
+  check(Array.isArray(osrmSurface.osrmLegPath(osrmPts[0], osrmPts[1]))
+    && osrmSurface.osrmLegPath(osrmPts[0], [1, 1]) === null,
+    'a cached leg is readable on its own, and an unknown leg is not invented');
   check(Array.isArray(routed) && routed.length === 3
     && routed[0][0] === 40.4 && routed[2][0] === 40.42,
     'the answered geometry composes into the join line, endpoints included');

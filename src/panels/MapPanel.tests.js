@@ -8815,9 +8815,13 @@ async function runTests() {
     // The join's geometry ladder: downloaded ways first (free), then the
     // keyless OSRM fallback for a leg they cannot cover (Overpass 502), then a
     // request for whichever of the two is still missing.
-    t.assert(/ml\.osrmJoinPath\(pts\)[\s\S]{0,600}?ml\.ensureJoinRoute\(pts\)/.test(mpBootSrc)
+    t.assert(/ml\.osrmJoinPath\(pts\)[\s\S]{0,900}?ml\.ensureJoinRoute\(pts\)/.test(mpBootSrc)
       && /if \(!snappedOk && ml && typeof ml\.ensurePathsForJoin === 'function'\) ml\.ensurePathsForJoin\(pts\);/.test(mpBootSrc),
       'the join tries local ways, then the keyless router, and only then asks for more');
+    t.assert(/Array\.isArray\(snap\.legs\)/.test(mpBootSrc)
+      && /ml\.osrmLegPath\(pts\[li\], pts\[li \+ 1\]\)/.test(mpBootSrc)
+      && /ml\.ensureJoinRoute\(\[pts\[missing\[mq\]\], pts\[missing\[mq\] \+ 1\]\]\)/.test(mpBootSrc),
+      'a span with no local way is routed on its own — the rest of the join is never straightened');
     t.assert(/line\.on\('mousedown'/.test(mpBootSrc) && /function _beginLineDrag\(mi, ev\)/.test(mpBootSrc)
       && /mi\.dragging\.disable\(\)/.test(mpBootSrc)
       && /_routeVias\.moveVia\(_panelState\.waypoints, leg, viaIndex/.test(mpBootSrc),

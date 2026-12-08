@@ -68,7 +68,8 @@ Purpose: survey free APIs that can supply water consumables, amenities, landmark
 - **Why it is here:** the join line follows ways the app has already downloaded (`js/local-path-snap.mjs`). When the Overpass mirrors are 502 — a whole network can be refused for hours — there is nothing to snap to and the line fell back to a straight chord (user report 2026-12-08). This covers that hole.
 - **When it is called:** only after the local snap AND the corridor request failed for a leg. Never the first choice, so free local geometry always wins and the fallback costs a request only where it is the only answer.
 - **Courtesy:** one leg per request (a five-stop join is four), one request in flight with a 700 ms gap, answered legs cached for the session, a failure backs off 15 s doubling to five minutes. It is a volunteer service: never batch stops into a burst.
-- **Implementation:** `js/components/map-leaflet/overlays.mjs` (`osrmJoinPath`, `ensureJoinRoute`), drawn by `_applyMissingRoutingKey` in `src/panels/MapPanel.mjs`. The host is in `CONNECT_HOSTS` (`server/security-baseline.js`); the service worker does not cache it (cross-origin, non-tile → `network-only`), so no `CACHE_VERSION` bump is involved.
+- **Implementation:** `js/components/map-leaflet/overlays.mjs` (`osrmJoinPath`, `osrmLegPath`, `ensureJoinRoute`), drawn leg by leg by `_applyMissingRoutingKey` in `src/panels/MapPanel.mjs`.
+- **Offline reuse:** every answered leg is persisted as an Overpass-shaped way under one `osrm:legs` record in the local path store (`js/local-path-store.mjs`), so a later session — offline included — routes over it with no request. The host is in `CONNECT_HOSTS` (`server/security-baseline.js`); the service worker does not cache it (cross-origin, non-tile → `network-only`), so no `CACHE_VERSION` bump is involved.
 - **Attribution:** OSM contributors (ODbL), as with every service above.
 
 ---

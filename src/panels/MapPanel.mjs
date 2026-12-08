@@ -9435,32 +9435,72 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       var snappedOk = false;
       try {
         var ml = window.mapLeaflet;
-        // `routed` is the snap's own answer to "did this follow a way?" — a
-        // line that only has the endpoint stubs is the straight chord, and
-        // reporting it as "via mapped paths" is the lie that hid a join whose
-        // far end had no geometry loaded (user report 2026-12-08).
-        if (ml && typeof ml.snapToLocalPathsReport === 'function') {
-          var snap = ml.snapToLocalPathsReport(pts);
+        // ONE LEG AT A TIME. `routed` is the snap's answer for the WHOLE line and
+        // it is true when ANY pair followed a way — which is exactly how a join
+        // kept a straight chord in the middle while the stops claimed mapped
+        // paths (user report 2026-12-08: "sometimes instead of following the path
+        // it draws a straight line"). So the line is composed leg by leg: the
+        // downloaded ways for that pair, then the router's cached answer for the
+        // same pair, and only then the straight span that is all we have until
+        // one of the two answers.
+        var snap = (ml && typeof ml.snapToLocalPathsReport === 'function')
+          ? ml.snapToLocalPathsReport(pts) : null;
+        var legs = (snap && Array.isArray(snap.legs) && snap.legs.length === pts.length - 1)
+          ? snap.legs : null;
+        if (legs) {
+          var composed = [];
+          var missing = [];
+          for (var li = 0; li < legs.length; li++) {
+            var legPath = (legs[li] && legs[li].routed && Array.isArray(legs[li].path)
+              && legs[li].path.length >= 2) ? legs[li].path : null;
+            if (!legPath && ml && typeof ml.osrmLegPath === 'function') {
+              var routedLeg = ml.osrmLegPath(pts[li], pts[li + 1]);
+              if (Array.isArray(routedLeg) && routedLeg.length >= 2) legPath = routedLeg;
+            }
+            if (!legPath) {
+              legPath = [pts[li], pts[li + 1]];
+              missing.push(li);
+            }
+            for (var pi = 0; pi < legPath.length; pi++) {
+              var lp = legPath[pi];
+              var tail = composed[composed.length - 1];
+              if (tail && tail[0] === lp[0] && tail[1] === lp[1]) continue;
+              composed.push(lp);
+            }
+          }
+          drawPts = composed;
+          snappedOk = missing.length === 0;
+          // Ask for exactly what is missing — the free corridor first, then the
+          // router — never for a leg one of them already holds. Either answer
+          // redraws the line (`td:local-paths-data`).
+          if (missing.length) {
+            if (ml && typeof ml.ensurePathsForJoin === 'function') ml.ensurePathsForJoin(pts);
+            if (ml && typeof ml.ensureJoinRoute === 'function') {
+              for (var mq = 0; mq < missing.length; mq++) {
+                ml.ensureJoinRoute([pts[missing[mq]], pts[missing[mq] + 1]]);
+              }
+            }
+          }
+        } else {
+          // No per-leg report (nothing downloaded near the stops, or an older
+          // surface): the whole line or nothing.
           if (snap && Array.isArray(snap.path) && snap.path.length >= 2) {
             drawPts = snap.path;
             snappedOk = !!snap.routed;
           }
-        }
-        // The downloaded ways could not route the span — the usual case while
-        // the Overpass mirrors answer 502. The keyless OSRM fallback covers it,
-        // and an answer it already holds is reused with no request at all.
-        if (!snappedOk && ml && typeof ml.osrmJoinPath === 'function') {
-          var routedLine = ml.osrmJoinPath(pts);
-          if (Array.isArray(routedLine) && routedLine.length >= 2) {
-            drawPts = routedLine;
-            snappedOk = true;
+          // The keyless OSRM fallback covers the case the downloads cannot —
+          // the usual one while the Overpass mirrors answer 502. An answer it
+          // already holds is reused with no request at all.
+          if (!snappedOk && ml && typeof ml.osrmJoinPath === 'function') {
+            var routedLine = ml.osrmJoinPath(pts);
+            if (Array.isArray(routedLine) && routedLine.length >= 2) {
+              drawPts = routedLine;
+              snappedOk = true;
+            }
           }
+          if (!snappedOk && ml && typeof ml.ensurePathsForJoin === 'function') ml.ensurePathsForJoin(pts);
+          if (!snappedOk && ml && typeof ml.ensureJoinRoute === 'function') ml.ensureJoinRoute(pts);
         }
-        // Nothing to follow for at least one span: ask once for the corridor
-        // (free local ways first), then the router for whatever it cannot
-        // cover. Either answer redraws the line (`td:local-paths-data`).
-        if (!snappedOk && ml && typeof ml.ensurePathsForJoin === 'function') ml.ensurePathsForJoin(pts);
-        if (!snappedOk && ml && typeof ml.ensureJoinRoute === 'function') ml.ensureJoinRoute(pts);
       } catch (_) { /* best-effort snap */ }
       // Stacking is a pane decision, not an add-order accident: the join lives
       // above every path overlay (see `ensureJoinPane`), and a wider dark casing
