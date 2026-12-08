@@ -62,7 +62,12 @@ export function createRoutePolyline(latlngs, opts) {
     color: (opts && opts.color) || '#06b6d4',
     weight: (opts && opts.weight) || 5,
     opacity: (opts && opts.opacity) != null ? opts.opacity : 0.85,
-    lineCap: 'round', lineJoin: 'round'
+    lineCap: 'round', lineJoin: 'round',
+    // A routed line carries thousands of vertices and the join can carry the
+    // same. Leaflet's default tolerance is 1px; at 1.5px the line stays on the
+    // road at every zoom the panel opens at, with a third less to project on
+    // each zoom step (panning/zooming smoothness, user report 2026-12-08).
+    smoothFactor: 1.5
   };
   // Dashed variant (the un-routed / straight-line preview). Only set when
   // asked, so a solid route never carries a stray dash pattern.

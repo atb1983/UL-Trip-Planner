@@ -173,6 +173,21 @@ check(/_notePathsSuccess\(\);/.test(stackSrc) && /_notePathsFailure\(msg\);/.tes
 check(/concurrency: 2,[\s\S]{0,60}maxRequests: 24/.test(stackSrc),
   'the OSM API is asked two tiles at a time, bounded (bursts are what its 429 punishes)');
 
+// ─── Draw cost: one canvas, not one node per way ─────────────────────────
+// "zooming in and out or dragging is not very smooth" (user report
+// 2026-12-08): hundreds of ways were hundreds of SVG paths plus a tooltip node
+// each, and every zoom step re-projected them all.
+check(/var renderer = _localPathsRenderer\(/.test(stackSrc)
+  && /style\.renderer = renderer;/.test(stackSrc),
+  'the ways share ONE canvas renderer instead of a <path> each');
+check(/LOCAL_PATHS_INTERACTIVE_MAX = 250/.test(stackSrc)
+  && /style\.interactive = false;/.test(stackSrc),
+  'a big answer is not hit-tested on every mouse move');
+check(/style\.smoothFactor = 1\.5;/.test(stackSrc),
+  'the ways are simplified, so a zoom step has fewer vertices to project');
+check(/_localPathsCanvas = null;/.test(stackSrc),
+  'the canvas is dropped with the map it was made on');
+
 // The one async check LAST, so report() sees every synchronous result.
 Promise.all([noMap.toggleOmRainLayer(), noMap.toggleRainViewerLayer()]).then(function (res) {
   check(res[0] === false && res[1] === false,
