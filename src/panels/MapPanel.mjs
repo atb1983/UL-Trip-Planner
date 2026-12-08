@@ -8691,9 +8691,18 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       item.classList.toggle('active', !!on);
     }
 
+    /** A preview — a saved route, a shared route, a condensed mini-map — shows
+     *  THAT route. The reference overlays (hiking, cycling, MTB, roads, place
+     *  labels) and the local-path tracing are the tools used to BUILD one, and
+     *  they were painting paths nobody asked for over a saved route (user
+     *  report 2026-12-08). The map is a singleton, so switching them OFF here
+     *  also clears the layer an editable mount left attached. */
+    function _previewNoOverlays() { return !!_readOnlyMode || _panelState.view === 'condensed'; }
+
     function _applyHikingTrailsLayer() {
       if (typeof window === 'undefined' || !window.mapLeaflet
           || typeof window.mapLeaflet.toggleHikingTrailsLayer !== 'function') return false;
+      if (_previewNoOverlays()) return !!window.mapLeaflet.toggleHikingTrailsLayer(false);
       return !!window.mapLeaflet.toggleHikingTrailsLayer(!!_hikingTrailsVisible);
     }
 
@@ -8717,6 +8726,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     function _applyPlaceLabelsLayer() {
       if (typeof window === 'undefined' || !window.mapLeaflet
           || typeof window.mapLeaflet.togglePlaceLabelsLayer !== 'function') return false;
+      if (_previewNoOverlays()) return !!window.mapLeaflet.togglePlaceLabelsLayer(false);
       return !!window.mapLeaflet.togglePlaceLabelsLayer(!!_placeLabelsVisible);
     }
 
@@ -8740,6 +8750,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     function _applyCyclingTrailsLayer() {
       if (typeof window === 'undefined' || !window.mapLeaflet
           || typeof window.mapLeaflet.toggleCyclingTrailsLayer !== 'function') return false;
+      if (_previewNoOverlays()) return !!window.mapLeaflet.toggleCyclingTrailsLayer(false);
       return !!window.mapLeaflet.toggleCyclingTrailsLayer(!!_cyclingTrailsVisible);
     }
 
@@ -8763,6 +8774,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     function _applyMtbTrailsLayer() {
       if (typeof window === 'undefined' || !window.mapLeaflet
           || typeof window.mapLeaflet.toggleMtbTrailsLayer !== 'function') return false;
+      if (_previewNoOverlays()) return !!window.mapLeaflet.toggleMtbTrailsLayer(false);
       return !!window.mapLeaflet.toggleMtbTrailsLayer(!!_mtbTrailsVisible);
     }
 
@@ -8786,6 +8798,10 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     function _applyLocalPathsLayer() {
       if (typeof window === 'undefined' || !window.mapLeaflet
           || typeof window.mapLeaflet.toggleLocalPathsLayer !== 'function') return false;
+      // Local paths are drawn to place a stop ON them: a viewer has no stops to
+      // place, and every switch would be an Overpass request (user report
+      // 2026-12-08).
+      if (_previewNoOverlays()) return !!window.mapLeaflet.toggleLocalPathsLayer(false);
       return !!window.mapLeaflet.toggleLocalPathsLayer(!!_localPathsVisible);
     }
 
@@ -8812,6 +8828,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     function _applyRoadsLayer() {
       if (typeof window === 'undefined' || !window.mapLeaflet
           || typeof window.mapLeaflet.toggleRoadsLayer !== 'function') return false;
+      if (_previewNoOverlays()) return !!window.mapLeaflet.toggleRoadsLayer(false);
       return !!window.mapLeaflet.toggleRoadsLayer(!!_roadsVisible);
     }
 
@@ -8999,14 +9016,18 @@ import * as _routeShapes from '/js/route-shapes.mjs';
           _renderWaypointList();
           _updateStats();
           _highlightWaypointSection();
+          // The sidebar commits the stop the user tapped on the map, so this is
+          // the same FIRST stop as the right-click add and gets the same zoom.
+          _ensureDrawingZoom(addedWp);
           if (!pendingName || /^Waypoint \d+$/i.test(String(pendingName))) _reverseNameWaypoint(addedWp);
           // An added stop must also redraw what CONNECTS the stops. Every other
           // waypoint mutation goes through _scheduleAutoRoute; this button only
           // pushed the waypoint, so two stops sat on the map with no line
           // between them until one was dragged (user report 2026-12-08).
+          // No "Waypoint added" toast: the new row, the pin and the join say
+          // it, and a toast on every stop was noise (user request 2026-12-08).
           _renderWaypointMarkers();
           _scheduleAutoRoute();
-          _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
         } else {
           _toast(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it'), 'info');
         }
@@ -9718,19 +9739,30 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     _syncToolbarButtons();
   }
 
-  /** Drawing needs to SEE the paths it follows: local paths draw from z12 and
-   *  are readable from about z14, so an add far out zooms in to where the line
-   *  can actually be placed (user request 2026-12-08). */
-  function _ensureDrawingZoom() {
+  /** Drawing needs to SEE the paths it follows. The local-path overlay draws
+   *  from z12, but a single trail is only legible from about z16 — so the FIRST
+   *  stop zooms there, centred on the stop itself, and switches the overlay on
+   *  (user request 2026-12-08: "zoom in to the level where we can actually see
+   *  the local paths"). Later stops leave the view alone: the user framed that
+   *  map, and moving it under them on every add loses the route being built. */
+  var DRAWING_ZOOM = 16;
+  function _ensureDrawingZoom(point) {
     var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
-    if (!mi || typeof mi.getZoom !== 'function' || typeof mi.setZoom !== 'function') return;
+    if (!mi || typeof mi.setView !== 'function') return;
+    // Not the first stop: the zoom belongs to the user from here on.
+    if (_panelState.waypoints && _panelState.waypoints.length > 1) return;
+    var lat = (point && typeof point.lat === 'number') ? point.lat : null;
+    var lon = (point && typeof point.lon === 'number') ? point.lon : null;
     var z = 0;
-    try { z = mi.getZoom(); } catch (_) { return; }
-    if (!(z < 14)) return;
-    try { mi.setZoom(14); } catch (_) { /* a stub map has no zoom to set */ }
+    try { z = (typeof mi.getZoom === 'function') ? mi.getZoom() : 0; } catch (_) { z = 0; }
+    // Only ever zoom IN, and only with a known point: setView also centres, so
+    // the stop that was just added cannot end up off-screen after the zoom.
+    if (lat !== null && lon !== null && !(z >= DRAWING_ZOOM)) {
+      try { mi.setView([lat, lon], DRAWING_ZOOM); } catch (_) { /* a stub map has no view to set */ }
+    }
     // Zooming in to a map with the paths switched off would show none of them:
     // the overlay comes on with the first stop, so the second one can be placed
-    // on the path it will actually follow (user request 2026-12-08).
+    // on the path it will actually follow.
     try {
       var ml = window.mapLeaflet;
       if (ml && typeof ml.localPathsLayerState === 'function' && !ml.localPathsLayerState()
@@ -11478,10 +11510,9 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       _scheduleAutoRoute();
       if (autoName || !name) _reverseNameWaypoint(newWp);
       // A stop dropped while zoomed out cannot be placed on a path you cannot
-      // see: move to the zoom the local-path overlay draws at.
-      _ensureDrawingZoom();
+      // see: the FIRST stop frames itself at the zoom single trails are legible.
+      _ensureDrawingZoom({ lat: lat, lon: lon });
       _pushRouteHistory();
-      _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
     },
     /** Public hook for MapView's right-click "Add as POI". Arms the pending
      *  waypoint at the given coordinates and opens the POI type picker directly,
@@ -11599,7 +11630,6 @@ import * as _routeShapes from '/js/route-shapes.mjs';
         _updateStats();
       }
       _scheduleAutoRoute();
-      _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
     },
     /** Called by MapView on map click in inline mode — sets a draft waypoint
      *  that the user can commit via the "+ Add Waypoint" button. */
@@ -11619,6 +11649,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
         _panelState.waypoints.push(traceWp);
         _syncRouteRoles();
         if (_slotEl) { _renderWaypointList(); _updateStats(); _highlightWaypointSection(); }
+        _ensureDrawingZoom({ lat: lat, lon: lon });
         _scheduleAutoRoute();
         _drawRoutePolyline();
         _reverseNameWaypoint(traceWp);
