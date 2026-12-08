@@ -198,6 +198,13 @@ check(/var _pathsInFlight = false;/.test(stackSrc) && /function _pathsBeginReque
   'path data has one request lane, not one budget per caller');
 check(/if \(!_pathsRequestAllowed\(\)\) \{ _localPathsLastKey = ''; return; \}/.test(stackSrc),
   'the overlay stands down while another path request is in flight');
+// A trail is consecutive fixes: a paused track leaves a GAP, not a chord
+// across the map (user report 2026-12-08: a solid straight line drawn beside
+// the route).
+check(/function splitTrailByGaps\(pts, maxGapM\)/.test(stackSrc)
+  && /splitTrailByGaps\(layers\.trail\)/.test(stackSrc)
+  && /splitTrailByGaps\(layers\.snapped\)/.test(stackSrc),
+  'the trail breaks at a gap instead of drawing a straight jump between fixes');
 check(/var heldBox = \{/.test(stackSrc) && /if \(_lpCoveringView\(heldBox\)\) return;/.test(stackSrc),
   'a join asks for its corridor unless that exact area is already held (switched-on overlay is not coverage)');
 check(/_pathsEndRequest\(\);/.test(stackSrc),

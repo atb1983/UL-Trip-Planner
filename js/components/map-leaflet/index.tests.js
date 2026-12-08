@@ -93,6 +93,23 @@ const EXPECTED = {
   // reset every map open calls, so a surface cannot inherit another's layers.
   // It is derived from js/components/map-leaflet/overlay-ownership.mjs.
   clearConsumerOverlays: 'function',
+  // Deliberate ADDITIONS (not split artefacts): the map's own pane + layer
+  // controls. The join gets its OWN pane so it stacks above every path overlay
+  // instead of relying on add order, and each reference overlay is switched by
+  // name from the panel's Map layers dialog — the surface owns the layer and its
+  // state, so no caller keeps a second copy of "is it on?".
+  watchResize: 'function', ensureJoinPane: 'function',
+  toggleHikingTrailsLayer: 'function', hikingTrailsLayerState: 'function',
+  togglePlaceLabelsLayer: 'function', placeLabelsLayerState: 'function',
+  toggleCyclingTrailsLayer: 'function', cyclingTrailsLayerState: 'function',
+  toggleRoadsLayer: 'function', roadsLayerState: 'function',
+  toggleMtbTrailsLayer: 'function', mtbTrailsLayerState: 'function',
+  toggleLocalPathsLayer: 'function', localPathsLayerState: 'function',
+  // The OSM paths the join follows: status for the UI, the two snap entry
+  // points (plain path / path + "did this follow a way?"), and the corridor
+  // request a join makes when nothing it holds covers the span.
+  localPathsStatus: 'function', snapToLocalPaths: 'function',
+  snapToLocalPathsReport: 'function', ensurePathsForJoin: 'function',
   // exporters seam
   buildGpx: 'function', downloadTextFile: 'function', renderPdfMapImage: 'function',
   // core (still in mapLeaflet.js)
