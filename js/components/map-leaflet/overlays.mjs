@@ -640,8 +640,8 @@ function _fetchLocalPaths() {
   var map = window.mapLeaflet && window.mapLeaflet.mapInstance;
   if (!_localPathsEnabled || !map || !_localPathsLayer) return;
   var zoom = typeof map.getZoom === 'function' ? map.getZoom() : 0;
-  if (zoom < 13) {
-    // Too large an area; keep existing layer but don't refetch.
+  if (zoom < 12) {
+    // Too large an area; wait for zoom-in (moveend/zoomend will retry).
     return;
   }
   var key = _localPathsBboxKey(map);
@@ -652,12 +652,12 @@ function _fetchLocalPaths() {
   var n = b.getNorth();
   var e = b.getEast();
   // Guard against oversized bbox (Overpass cost/timeout).
-  if ((n - s) > 0.35 || (e - w) > 0.35) return;
+  if ((n - s) > 0.45 || (e - w) > 0.45) return;
   _localPathsLastKey = key;
   _clearLocalPathsFetch();
   var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   _localPathsAbort = controller;
-  var query = '[out:json][timeout:20];(way["highway"~"^(path|footway|track|cycleway|bridleway|steps)$"]('
+  var query = '[out:json][timeout:25];(way["highway"~"^(path|footway|track|cycleway|bridleway|steps)$"]('
     + s + ',' + w + ',' + n + ',' + e + '););out geom tags;';
   var url = 'https://overpass-api.de/api/interpreter';
   fetch(url, {
@@ -692,6 +692,9 @@ function _fetchLocalPaths() {
         try { line.bindTooltip(String(name) + ' (' + hw + ')', { sticky: true }); } catch (_) {}
       }
       line.addTo(_localPathsLayer);
+    }
+    if (_localPathsGeoms.length === 0) {
+      try { console.info('[map] local paths overlay: no OSM paths found in current view'); } catch (_) {}
     }
   }).catch(function (err) {
     if (_localPathsAbort !== controller) return;
