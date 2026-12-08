@@ -436,6 +436,18 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     _routeTitle = '';
     _routeActivity = '';
     _clearPendingMarker();
+    // A NEW route must not open under the PREVIOUS one's painted line (user
+    // report 2026-12-08). Every layer a route session draws belongs to that
+    // session: the preview line and its casing, its distance markers, its
+    // shape handles, its direction arrows and the routed polyline.
+    try { _clearFallbackRouteLine(); } catch (_) { /* no map yet */ }
+    try { _clearRouteArrows(); } catch (_) { /* decoration only */ }
+    try {
+      var _retireMi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+      if (_retireMi && window.mapLeaflet && typeof window.mapLeaflet.clearRouteOverlays === 'function') {
+        window.mapLeaflet.clearRouteOverlays(_retireMi);
+      }
+    } catch (_) { /* best-effort */ }
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -9279,6 +9291,148 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     try { _renderWaypointList(); } catch (_) { /* list is optional */ }
   }
 
+  // ── The edit toolbar (user request 2026-12-08) ────────────────────────
+  // Loop back to the start · out and back · swap the ends, then undo/redo. The
+  // SHAPES are js/route-shapes.mjs (pure, unit-tested); this block owns only the
+  // buttons and the history they step through.
+  var _routeHistory = [];
+  var _routeHistoryAt = -1;
+
+  function _routeSnapshot() {
+    try { return JSON.parse(JSON.stringify(_panelState.waypoints || [])); }
+    catch (_) { return []; }
+  }
+
+  /** Record the state AFTER a change, so undo has somewhere to go back to. */
+  function _pushRouteHistory() {
+    var snap = _routeSnapshot();
+    _routeHistory = _routeHistory.slice(0, _routeHistoryAt + 1);
+    // A deep history of a long route is memory the map does not need.
+    if (_routeHistory.length >= 40) _routeHistory.shift();
+    _routeHistory.push(snap);
+    _routeHistoryAt = _routeHistory.length - 1;
+    _syncToolbarButtons();
+  }
+
+  function _stepRouteHistory(delta) {
+    var next = _routeHistoryAt + delta;
+    if (next < 0 || next >= _routeHistory.length) return false;
+    _routeHistoryAt = next;
+    _panelState.waypoints = JSON.parse(JSON.stringify(_routeHistory[next]));
+    _syncRouteRoles();
+    if (_slotEl) { _renderWaypointList(); _updateStats(); }
+    _refreshShapedLine();
+    _syncToolbarButtons();
+    return true;
+  }
+
+  function _syncToolbarButtons() {
+    var host = document.getElementById ? document.getElementById('map-inline-container') : null;
+    var bar = host && host.querySelector ? host.querySelector('.mp-edit-toolbar') : null;
+    if (!bar) return;
+    var undo = bar.querySelector('[data-tb="undo"]');
+    var redo = bar.querySelector('[data-tb="redo"]');
+    if (undo) undo.disabled = _routeHistoryAt <= 0;
+    if (redo) redo.disabled = _routeHistoryAt >= _routeHistory.length - 1;
+  }
+
+  var _TB_ICONS = {
+    loop: '<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v5h-5"/>',
+    back: '<path d="M6 20V9a4 4 0 0 1 8 0v11"/><path d="M10 16l4 4 4-4"/>',
+    swap: '<path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/>',
+    undo: '<path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v6h6"/>',
+    redo: '<path d="M20 12a8 8 0 1 1-3-6.2"/><path d="M20 4v6h-6"/>'
+  };
+  var _TB_ITEMS = [
+    ['loop', 'panel.map.tbLoop', 'Loop back to the start'],
+    ['back', 'panel.map.tbBack', 'Out and back'],
+    ['swap', 'panel.map.tbSwap', 'Swap start and end'],
+    ['sep', '', ''],
+    ['undo', 'panel.map.tbUndo', 'Undo'],
+    ['redo', 'panel.map.tbRedo', 'Redo']
+  ];
+
+  function _applyRouteShape(shapeFn) {
+    if (_readOnlyMode) return false;
+    var res = null;
+    try { res = shapeFn(_panelState.waypoints, _isRoutingWaypoint); } catch (_) { return false; }
+    if (!res || !res.changed) {
+      if (res && res.reason === 'fewerThanTwo') {
+        _toast(_t('panel.map.needWaypoints', 'Add at least 2 waypoints to calculate a route'), 'warn');
+      } else if (res && res.reason === 'alreadyLoop') {
+        _toast(_t('panel.map.tbAlreadyLoop', 'This route already ends where it started'), 'info');
+      }
+      return false;
+    }
+    _panelState.waypoints = res.waypoints;
+    _syncRouteRoles();
+    if (_slotEl) { _renderWaypointList(); _updateStats(); }
+    _refreshShapedLine();
+    _pushRouteHistory();
+    return true;
+  }
+
+  /** The toolbar lives IN the map container, so it travels with the map. */
+  function _ensureEditToolbar(mi) {
+    if (_readOnlyMode || !mi || typeof mi.getContainer !== 'function' || !document.createElement) return;
+    var host = null;
+    try { host = mi.getContainer(); } catch (_) { return; }
+    if (!host || !host.appendChild) return;
+    if (host.querySelector && host.querySelector('.mp-edit-toolbar')) { _syncToolbarButtons(); return; }
+    var bar = document.createElement('div');
+    bar.className = 'mp-edit-toolbar';
+    bar.setAttribute('role', 'toolbar');
+    bar.setAttribute('aria-label', _t('panel.map.editToolbar', 'Route edits'));
+    var html = '';
+    for (var i = 0; i < _TB_ITEMS.length; i++) {
+      var key = _TB_ITEMS[i][0];
+      if (key === 'sep') { html += '<span class="mp-edit-tb-sep" aria-hidden="true"></span>'; continue; }
+      var label = _t(_TB_ITEMS[i][1], _TB_ITEMS[i][2]);
+      html += '<button type="button" class="mp-edit-tb" data-tb="' + key + '"'
+        + ' title="' + _escM(label) + '" aria-label="' + _escM(label) + '">'
+        + '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"'
+        + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+        + (_TB_ICONS[key] || '') + '</svg></button>';
+    }
+    bar.innerHTML = html;
+    host.appendChild(bar);
+    bar.addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('[data-tb]') : null;
+      if (!btn) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      var what = btn.getAttribute('data-tb');
+      if (what === 'loop') _applyRouteShape(_routeShapes.loopBack);
+      else if (what === 'back') _applyRouteShape(_routeShapes.outAndBack);
+      else if (what === 'swap') _applyRouteShape(_routeShapes.swapEnds);
+      else if (what === 'undo') _stepRouteHistory(-1);
+      else if (what === 'redo') _stepRouteHistory(1);
+    });
+    // A tap on the bar must not become a map click (which would add a stop).
+    ['mousedown', 'touchstart', 'dblclick', 'wheel'].forEach(function (evt) {
+      bar.addEventListener(evt, function (e) {
+        e.stopPropagation();
+        if (window.L && window.L.DomEvent && typeof window.L.DomEvent.disableClickPropagation === 'function') {
+          try { window.L.DomEvent.disableClickPropagation(bar); } catch (_) {}
+        }
+      });
+    });
+    if (!_routeHistory.length) _pushRouteHistory();
+    _syncToolbarButtons();
+  }
+
+  /** Drawing needs to SEE the paths it follows: local paths draw from z12 and
+   *  are readable from about z14, so an add far out zooms in to where the line
+   *  can actually be placed (user request 2026-12-08). */
+  function _ensureDrawingZoom() {
+    var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+    if (!mi || typeof mi.getZoom !== 'function' || typeof mi.setZoom !== 'function') return;
+    var z = 0;
+    try { z = mi.getZoom(); } catch (_) { return; }
+    if (!(z < 14)) return;
+    try { mi.setZoom(14); } catch (_) { /* a stub map has no zoom to set */ }
+  }
+
   /** One draggable handle per shaping point, in the join's own pane. */
   function _drawViaHandles(mi) {
     if (_joinViaGroup) {
@@ -9309,6 +9463,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
             if (!res.moved) return;
             _panelState.waypoints = res.waypoints;
             _refreshShapedLine();
+            _pushRouteHistory();
           });
           // Double-tap / double-click removes it (the drag is the primary use).
           var lastTap = 0;
@@ -9320,6 +9475,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
             if (!res.removed) return;
             _panelState.waypoints = res.waypoints;
             _refreshShapedLine();
+            _pushRouteHistory();
             _toast(_t('panel.map.viaRemoved', 'Point removed'), 'info');
           });
           group.addLayer(marker);
@@ -9331,6 +9487,9 @@ import * as _routeShapes from '/js/route-shapes.mjs';
 
   /** Click the painted line to drop a shaping point on the leg under it. */
   function _bindJoinPathEditing(mi, line) {
+    // The edit toolbar rides the map, and a route line is exactly when its
+    // actions mean something (loop · out-and-back · swap · undo/redo).
+    _ensureEditToolbar(mi);
     if (!mi || !line || _readOnlyMode || typeof line.on !== 'function') { _drawViaHandles(mi); return; }
     line.on('click', function (ev) {
       var ll = ev && ev.latlng;
@@ -9347,6 +9506,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       }
       _panelState.waypoints = res.waypoints;
       _refreshShapedLine();
+      _pushRouteHistory();
     });
     _drawViaHandles(mi);
   }
@@ -10936,6 +11096,10 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       }
       _scheduleAutoRoute();
       if (autoName || !name) _reverseNameWaypoint(newWp);
+      // A stop dropped while zoomed out cannot be placed on a path you cannot
+      // see: move to the zoom the local-path overlay draws at.
+      _ensureDrawingZoom();
+      _pushRouteHistory();
       _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
     },
     /** Public hook for MapView's right-click "Add as POI". Arms the pending

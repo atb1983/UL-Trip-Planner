@@ -8736,6 +8736,18 @@ async function runTests() {
     t.assert((mpBootSrc.match(/on\('dragend'/g) || []).length === 3
       && /poiMarker\.on\('dragend'[\s\S]{0,600}?_movePoiTo\(poiMarker\._mpPoiId/.test(mpBootSrc),
       'one drop handler per record KIND: a stop moves the route\u2019s stop, a saved place moves the library\u2019s record');
+    // The floating edit toolbar (user request 2026-12-08): loop back · out and
+    // back · swap the ends, then undo/redo — five controls over ONE pure model.
+    t.assert(/'loop', 'panel\.map\.tbLoop'/.test(mpBootSrc) && /_routeShapes\.outAndBack/.test(mpBootSrc)
+      && /_routeShapes\.swapEnds/.test(mpBootSrc)
+      && /_stepRouteHistory\(-1\)/.test(mpBootSrc) && /_stepRouteHistory\(1\)/.test(mpBootSrc),
+      'the map carries loop / out-and-back / swap / undo / redo, driven by the pure route-shape model');
+    t.assert(/function _ensureDrawingZoom\(\)[\s\S]{0,400}?mi\.setZoom\(14\)/.test(mpBootSrc)
+      && /_ensureDrawingZoom\(\);\s*\n\s*_pushRouteHistory\(\);/.test(mpBootSrc),
+      'adding a stop zooms to where the local paths are actually drawable');
+    t.assert(/function _ensureEditToolbar\(mi\)[\s\S]{0,2500}?host\.appendChild\(bar\)/.test(mpBootSrc)
+      && /disableClickPropagation/.test(mpBootSrc),
+      'the toolbar rides IN the map container, and a tap on it is not a map click');
     // User request 2026-12-05: "allow me to move this dragging" — the pin the
     // user grabbed was a saved place, and only stops were created draggable.
     t.assert(/makeWaypointMarker\(L, poi\.lat[\s\S]{0,300}?\}, \{ draggable: _canDragMarkers\(\) \}\)/.test(mpBootSrc),
