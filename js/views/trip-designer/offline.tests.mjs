@@ -329,6 +329,61 @@ test('cache everything copies the anchor forecast to nearby trip places', async 
   delete globalThis.tdEnvAliasNearbyTripForecasts;
 });
 
+test('a ready trip condenses the card again on the next arrival, even after an expansion', async () => {
+  // user request 2026-12-08: "if ready offline . we can auto collapse this".
+  // The automatic condense existed but was gated on "the user has never chosen",
+  // so the ONE time they open a ready card to read it, the preference it stored
+  // ('' = expanded) blocked the condense for good and the card stayed open on
+  // every later visit. Ready is now an ARRIVAL: the paint that first finds the
+  // trip ready condenses it, later ready paints leave it alone so the reader can
+  // still open it (the 2026-11-17 complaint), and the next arrival at ready
+  // condenses it again.
+  const { card, canvas, map } = installBrowser();
+  await import('./offline.mjs');
+  globalThis.tdResolveForecastLocation = LOCATION;
+  globalThis.tdTripCacheBbox = () => [40, -4, 41, -3];
+  globalThis.window.AppCache = { peek: () => ({ ts: Date.now(), ttl: 21600, data: { temp: 18 } }) };
+  globalThis.window.mapLeaflet = { checkCacheCoverage: () => Promise.resolve({ state: 'cached' }) };
+  const settle = async () => {
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  const head = card.querySelector('#td-off-head-toggle');
+  const verdictEl = card.querySelector('[data-bind="td-off-verdict"]');
+
+  // The card element's own id, as the real markup carries it: the collapse
+  // helper resolves the card through this id when it is handed the element.
+  card.id = 'td-canvas-offline';
+  // The remembered expansion: 'true' collapsed / '' expanded.
+  map.set('td_offline_collapsed', '');
+  globalThis.tdWireOfflineReadiness(canvas); // a fresh mount
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_A);
+  await settle();
+  assert.equal(verdictEl.textContent, 'Ready offline', 'PRECONDITION: the trip measures ready');
+  assert.equal(head.getAttribute('aria-expanded'), 'false',
+    'a ready trip condenses the card on arrival, remembered expansion or not');
+
+  head._listeners.click[0]();
+  assert.equal(head.getAttribute('aria-expanded'), 'true', 'the header still opens it');
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_A);
+  await settle();
+  assert.equal(head.getAttribute('aria-expanded'), 'true',
+    'and a ready repaint leaves it open while the reader is reading it');
+
+  // Coming BACK to the surface is an arrival too: the mount clears the memory
+  // of the last verdict, so the first measured ready is allowed to condense the
+  // card again — otherwise the one manual expansion would outlive the visit and
+  // the card would stay open on every later trip.
+  globalThis.tdWireOfflineReadiness(canvas);
+  globalThis.tdRenderOfflineReadiness(canvas, TRIP_A);
+  await settle();
+  assert.equal(verdictEl.textContent, 'Ready offline',
+    'PRECONDITION: still ready on the next mount');
+  assert.equal(head.getAttribute('aria-expanded'), 'false',
+    'coming back to a ready trip condenses it again');
+  delete globalThis.tdTripCacheBbox;
+});
+
 test('the save CTA is told about the cache in edit mode too', async () => {
   // User report 2026-11-19: the bar reading "Update and continue" said nothing
   // about caching, because the hint returned early whenever edit mode was on —

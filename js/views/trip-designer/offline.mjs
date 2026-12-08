@@ -1425,6 +1425,11 @@ var _lastMapState = null;
 // The area that reading belongs to: it is reused only for the SAME bbox, so
 // moving the trip's location re-measures instead of reporting the old area.
 var _lastBboxKey = '';
+// The verdict level of the last paint, so the card condenses on the ARRIVAL at
+// "Ready offline" rather than on every ready paint (see `_paintVerdict`).
+// Cleared by a fresh mount (`tdWireOfflineReadiness`): arriving at a surface is
+// an arrival at ready, same as a verdict that just changed.
+var _lastVerdictLevel = '';
 // Bounded wait for one coverage read before the row reports "Unknown" — a
 // probe that never settles must not leave "Checking…" on screen forever.
 var MAP_PROBE_TIMEOUT_MS = 6000;
@@ -1522,7 +1527,23 @@ function _paintVerdict(card, forecastRead, mapState, stale) {
   // opened (user report 2026-11-17: "I cannot expand this manually"). The
   // default now applies only while the user has never chosen ('true' collapsed
   // / '' expanded is their answer, and the stored state stands).
-  if (!_tdOfflineHasStoredPref()) {
+  // A READY TRIP CONDENSES THE CARD (user request 2026-12-08: "if ready offline
+  // . we can auto collapse this"). The body exists to be READ while something
+  // is still missing; with everything the trip needs on the device the card is
+  // a settled line, and the header already states it — "Offline & freshness ·
+  // Ready offline · Forecast: Saved · Map: Ready".
+  //
+  // It condenses on the ARRIVAL, not as a standing rule: the paint that first
+  // finds the trip ready (or the first paint on a fresh mount —
+  // `tdWireOfflineReadiness` clears the memory) condenses it, and later ready
+  // paints leave the card alone, so a user who opens it to read the rows keeps
+  // it open while they read. It condenses again the next time the trip becomes
+  // ready. Any other verdict never forces the EXPANDED state on someone who
+  // collapsed it: the older default (expanded, so missing pieces stay visible)
+  // applies only while the user has never chosen.
+  var arrivedReady = v.level === 'ready' && _lastVerdictLevel !== 'ready';
+  _lastVerdictLevel = v.level;
+  if (arrivedReady || !_tdOfflineHasStoredPref()) {
     _applyOfflineCardState(card, v.level === 'ready');
   }
   var checked = card.querySelector('[data-bind="td-off-checked"]');
@@ -1651,6 +1672,9 @@ function _wireOfflineCardHead(canvasEl) {
 
 globalThis.tdWireOfflineReadiness = function tdWireOfflineReadiness(canvasEl) {
   if (!canvasEl) return;
+  // A fresh mount is a fresh arrival: the first verdict this surface measures is
+  // allowed to condense a ready card, exactly as a verdict CHANGE is.
+  _lastVerdictLevel = '';
   // The header disclosure: wired here with the card's other controls (this is
   // the function mount calls), guarded per element so a re-wire cannot stack
   // listeners.
