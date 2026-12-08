@@ -5104,6 +5104,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
             nameIcon: markerIcon,
             typeIcon: ptInfo ? ptInfo.icon : null,
             actions: !_readOnlyMode,
+            removeLabel: _isRoutingWaypoint(wp) ? _t('panel.map.removeWaypoint', 'Remove waypoint') : _t('panel.map.removePoi', 'Remove POI'),
             lat: wp.lat,
             lon: wp.lon,
             distanceKm: w > 0 ? _haversineKm(visible[w - 1].lat, visible[w - 1].lon, wp.lat, wp.lon) : null,
