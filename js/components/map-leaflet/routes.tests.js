@@ -74,6 +74,8 @@ winL.L = L;
 const line = winL.mapLeaflet.createRoutePolyline([[40, 3], [41, 4]], { dashArray: '4 4' });
 check(line && line.style.color === '#06b6d4' && line.style.dashArray === '4 4',
   'createRoutePolyline uses the canonical route colour and only sets a dash when asked');
+check(line.style.smoothFactor === 1.5,
+  'a routed line is simplified at 1.5px, so every zoom step re-projects fewer vertices');
 const steps = winL.mapLeaflet.buildStepMarkers(
   [[3, 40], [3.5, 40.5], [4, 41]],
   [{ way_points: [0, 1] }, { way_points: [1, 2] }], { maxMarkers: 8 });

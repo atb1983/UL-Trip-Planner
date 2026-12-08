@@ -246,18 +246,22 @@ export function renderGpsTrail(layers, opts) {
     _trailMap = map;
   }
   _trailGroup.clearLayers();
+  // A recorded walk is thousands of fixes at a 3px weight, so the default
+  // 1px simplification tolerance redraws detail nobody can see on every zoom
+  // frame. 1.5px keeps the line where the walker went and leaves a third of
+  // the path points in the DOM.
   var trail = layers.trail;
   if (Array.isArray(trail) && trail.length >= 2) {
     _trailGroup.addLayer(window.L.polyline(trail, {
       color: opts.color || '#22d3ee',
-      weight: 3, opacity: 0.85, dashArray: '6 6'
+      weight: 3, opacity: 0.85, dashArray: '6 6', smoothFactor: 1.5
     }));
   }
   var snapped = layers.snapped;
   if (Array.isArray(snapped) && snapped.length >= 2) {
     _trailGroup.addLayer(window.L.polyline(snapped, {
       color: opts.snapColor || '#34d399',
-      weight: 2, opacity: 0.6
+      weight: 2, opacity: 0.6, smoothFactor: 1.5
     }));
   }
   var offTrail = layers.offTrail;
@@ -864,12 +868,48 @@ function _localPathsCachePut(key, elements) {
   }
 }
 
+/**
+ * The canvas that draws every way of the overlay.
+ *
+ * Each way used to be an SVG `<path>` of its own, plus a hidden tooltip node
+ * bound to it. A city view is several hundred ways, so a drag or a zoom step
+ * animated a pane holding a few thousand nodes — which is what "zooming and
+ * dragging is not very smooth" was (user report 2026-12-08). One canvas draws
+ * the same lines at a fraction of the cost, and Leaflet scales it during the
+ * zoom animation instead of re-rendering every node.
+ *
+ * Bound to ONE map instance: a canvas belongs to the pane of the map that made
+ * it, exactly like the layer group.
+ */
+var _localPathsCanvas = null;
+var _localPathsCanvasMap = null;
+// Above this many ways the lines are decoration, not targets: hover hit-testing
+// every one of them on mouse move costs more than the tooltip is worth.
+var LOCAL_PATHS_INTERACTIVE_MAX = 250;
+
+function _localPathsRenderer(map) {
+  var L = window.L;
+  if (!map || !L || typeof L.canvas !== 'function') return null;
+  if (_localPathsCanvas && _localPathsCanvasMap === map) return _localPathsCanvas;
+  try {
+    _localPathsCanvas = L.canvas({ padding: 0.5 });
+    _localPathsCanvasMap = map;
+    return _localPathsCanvas;
+  } catch (_) {
+    _localPathsCanvas = null;
+    _localPathsCanvasMap = null;
+    return null;
+  }
+}
+
 /** Draw one Overpass answer. Shared by the live fetch and the per-view cache. */
 function _renderLocalPaths(elements) {
   if (!_localPathsLayer || !window.L || !window.L.polyline) return 0;
   _localPathsLayer.clearLayers();
   _localPathsGeoms = [];
   var els = Array.isArray(elements) ? elements : [];
+  var renderer = _localPathsRenderer(window.mapLeaflet && window.mapLeaflet.mapInstance);
+  var interactive = els.length <= LOCAL_PATHS_INTERACTIVE_MAX;
   for (var i = 0; i < els.length; i++) {
     var el = els[i];
     if (!el || el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) continue;
@@ -880,12 +920,18 @@ function _renderLocalPaths(elements) {
     }
     if (latlngs.length < 2) continue;
     _localPathsGeoms.push(latlngs);
-    var line = window.L.polyline(latlngs, _localPathsStyle(el.tags || {}));
-    var name = el.tags && (el.tags.name || el.tags.ref || '');
-    var hw = el.tags && el.tags.highway || 'path';
-    var surfaceTag = el.tags && el.tags.surface;
-    var detail = hw + (surfaceTag ? ' · ' + surfaceTag : '');
-    if (line.bindTooltip) {
+    var style = _localPathsStyle(el.tags || {});
+    // 1.5px simplification: invisible on a 2–3px line, a third fewer vertices
+    // to project on every zoom step.
+    style.smoothFactor = 1.5;
+    if (renderer) style.renderer = renderer;
+    if (!interactive) style.interactive = false;
+    var line = window.L.polyline(latlngs, style);
+    if (interactive && line.bindTooltip) {
+      var name = el.tags && (el.tags.name || el.tags.ref || '');
+      var hw = el.tags && el.tags.highway || 'path';
+      var surfaceTag = el.tags && el.tags.surface;
+      var detail = hw + (surfaceTag ? ' · ' + surfaceTag : '');
       try { line.bindTooltip(_lpEscape(name ? String(name) + ' (' + detail + ')' : detail), { sticky: true }); } catch (_) {}
     }
     line.addTo(_localPathsLayer);
@@ -1141,9 +1187,12 @@ export function toggleLocalPathsLayer(force) {
   if (!map) return false;
   var wantOn = force === undefined ? !_localPathsEnabled : !!force;
   if (_localPathsLayer && _localPathsMap && _localPathsMap !== map) {
-    // Map instance changed; rebind.
+    // Map instance changed; rebind. The canvas renderer belonged to the old
+    // map's pane, so it goes with it (like the layer group).
     _unbindLocalPathsMap();
     _localPathsLayer = null;
+    _localPathsCanvas = null;
+    _localPathsCanvasMap = null;
   }
   if (!wantOn) {
     _localPathsEnabled = false;
