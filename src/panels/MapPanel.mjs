@@ -2743,19 +2743,23 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       // out of a viewer's menu — as does everything above it that writes
       // (Import, Download map); what a viewer keeps is Export and the
       // open-elsewhere links, which read.
+      // ONE entry for every free set we import from OpenStreetMap (water,
+      // shelters, food, summits/viewpoints, trailheads), for EVERY user: the
+      // five separate rows that only a developer could see were a settings
+      // screen pretending to be a map menu (user request 2026-12-08). The
+      // dialog behind this lists the sets, imports them one at a time and
+      // reports what it found, in place.
+      + (_readOnlyMode ? ''
+        : '<div class="mp-popover-item" data-action="import-public-pois" id="mp-more-import-public-pois" role="menuitem" tabindex="0">'
+          + '<span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span>'
+          + '<span data-i18n="panel.map.publicPois">Public POIs</span></div>')
       + ((isDevUser && !_readOnlyMode)
         ? '<div class="mp-popover-separator" role="separator"></div><div class="mp-popover-label">Developer</div>'
           + '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('trail','') + '</span><span data-i18n="panel.map.gpsTrail">GPS trail</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
           + '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('broom','') + '</span><span data-i18n="panel.map.gpsTrailClear">Clear trail</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
           + '<div class="mp-popover-item" data-action="export-trail" id="mp-more-trail-export" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('trail','') + '</span><span data-i18n="panel.map.gpsTrailExport">Export trail</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
-          // OSM POI imports (js/osm-poi-sets.mjs). One row per set: water used
-          // to be the only one, so the set a walker actually needs (a hut, a
-          // food stop, a summit) had no way in.
-          + '<div class="mp-popover-item" data-action="import-water-osm" id="mp-more-import-water-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('droplet','') + '</span><span data-i18n="panel.map.importWaterOsm">Import water points (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
-          + '<div class="mp-popover-item" data-action="import-shelters-osm" id="mp-more-import-shelters-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.importSheltersOsm">Import shelters &amp; huts (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
-          + '<div class="mp-popover-item" data-action="import-food-osm" id="mp-more-import-food-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.importFoodOsm">Import food stops (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
-          + '<div class="mp-popover-item" data-action="import-views-osm" id="mp-more-import-views-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('mountain','') + '</span><span data-i18n="panel.map.importViewsOsm">Import summits &amp; viewpoints (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
-          + '<div class="mp-popover-item" data-action="import-trailheads-osm" id="mp-more-import-trailheads-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('trail','') + '</span><span data-i18n="panel.map.importTrailheadsOsm">Import trailheads (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
+          // The OSM POI imports moved OUT of this developer block: they now live
+          // behind More → Public POIs, for every user (see the item above).
         : '')
       // A viewer has no pinned Create/Save CTA (see .mp-actions-pin). Map view
       // is view-only, so it does not offer a plan-trip handoff either.
@@ -3735,11 +3739,11 @@ import * as _routeShapes from '/js/route-shapes.mjs';
    *  trailheads). Every run ends with a toast that says how many points it
    *  added, how many were already on the map, and what could not be saved —
    *  "it seemed to work" with no count is not feedback. */
-  async function _importPoisFromOsm(setKey) {
-    try {
-      var isDev = !!(typeof window !== 'undefined' && ((typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) || (window.__userIdentity && window.__userIdentity.isDeveloper)));
-      if (!isDev) return;
-    } catch (_) { return; }
+  async function _importPoisFromOsm(setKey, opts) {
+    // No developer gate: free public data is for everyone (user request
+    // 2026-12-08). The dialog calls this once per set with `quiet` and reports
+    // the counts itself; the per-set menu rows are gone.
+    var o = opts || {};
     if (!_poiStore) {
       _toast(_t('panel.map.poiSaveUnavailable', 'Points of interest need a signed-in account to be saved'), 'warn');
       return;
@@ -3850,7 +3854,133 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       msg += ' ' + _t('panel.map.osmImportFailed', '({n} could not be saved)').replace('{n}', String(failed));
       kind = 'warn';
     }
-    _toast(msg, kind);
+    if (!o.quiet) _toast(msg, kind);
+    return { added: added, skipped: skipped, failed: failed, viaApi: usedFallback };
+  }
+
+  // ── Public POIs: one dialog for every free set (user request 2026-12-08) ──
+  // The five per-set menu rows are gone: one entry, one dialog, one request at
+  // a time (the map's path lane already showed what parallel asks cost).
+  var PUBLIC_POI_SETS = ['water', 'shelters', 'food', 'views', 'trailheads'];
+  var PUBLIC_POI_ICONS = {
+    water: { tint: '#38bdf8', path: '<path d="M12 3s6 6.2 6 10.5a6 6 0 1 1-12 0C6 9.2 12 3 12 3z"/>' },
+    shelters: { tint: '#a78bfa', path: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>' },
+    food: { tint: '#f59e0b', path: '<path d="M4 20h16"/><path d="M8 4v7a2 2 0 0 0 4 0V4"/><path d="M17 4v16"/><path d="M15 4h4"/>' },
+    views: { tint: '#34d399', path: '<path d="M3 20h18"/><path d="M5 20l7-12 7 12"/><path d="M9.5 14.5 12 11l2.5 3.5"/>' },
+    trailheads: { tint: '#f472b6', path: '<path d="M12 21V4"/><path d="M12 5h7l-2 3 2 3h-7"/>' }
+  };
+
+  function _openPublicPoiDialog() {
+    if (_readOnlyMode) return false;
+    var mod = _osmPoiModule();
+    if (!mod || !mod.OSM_POI_SETS) {
+      _toast(_t('panel.map.osmImportUnavailable', 'OSM import is unavailable. Please update the app.'), 'warn');
+      return false;
+    }
+    var host = _slotEl || document.body;
+    if (!host || !document.createElement) return false;
+    var rows = '';
+    for (var i = 0; i < PUBLIC_POI_SETS.length; i++) {
+      var key = PUBLIC_POI_SETS[i];
+      var set = mod.OSM_POI_SETS[key];
+      var meta = PUBLIC_POI_ICONS[key] || { tint: '#94a3b8', path: '' };
+      rows += '<label class="mp-poi-import-row">'
+        + '<input type="checkbox" checked data-poi-set="' + key + '">'
+        + '<span class="mp-poi-import-ico" style="color:' + meta.tint + '" aria-hidden="true">'
+        + '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"'
+        + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + meta.path + '</svg></span>'
+        + '<span class="mp-poi-import-name">' + _escM(_t(set.labelKey, set.fallbackName)) + '</span>'
+        + '<span class="mp-poi-import-result" data-poi-result="' + key + '"></span></label>';
+    }
+    var wrap = document.createElement('div');
+    wrap.className = 'mp-poi-import-overlay';
+    wrap.innerHTML = '<div class="mp-poi-import-dialog" role="dialog" aria-modal="true" aria-labelledby="mp-poi-import-title">'
+      + '<div class="mp-poi-import-title" id="mp-poi-import-title">' + _escM(_t('panel.map.publicPoisTitle', 'Public POIs')) + '</div>'
+      + '<p class="mp-poi-import-sub">' + _escM(_t('panel.map.publicPoisSub', 'Free points from OpenStreetMap for the area on screen. Each type is one request.')) + '</p>'
+      + '<div class="mp-poi-import-list" role="group" aria-label="' + _escM(_t('panel.map.publicPoisTypes', 'Types')) + '">' + rows + '</div>'
+      + '<div class="mp-poi-import-progress" hidden>'
+      + '<div class="mp-poi-import-track"><span class="mp-poi-import-fill" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span></div>'
+      + '<div class="mp-poi-import-status" role="status" aria-live="polite"></div></div>'
+      + '<div class="mp-poi-import-actions">'
+      + '<button type="button" class="mp-poi-import-run">' + _escM(_t('panel.map.publicPoisImport', 'Import')) + '</button>'
+      + '<button type="button" class="mp-poi-import-close">' + _escM(_t('common.close', 'Close')) + '</button></div>'
+      + '</div>';
+    host.appendChild(wrap);
+    var dialog = wrap.querySelector('.mp-poi-import-dialog');
+    var runBtn = wrap.querySelector('.mp-poi-import-run');
+    var closeBtn = wrap.querySelector('.mp-poi-import-close');
+    var progress = wrap.querySelector('.mp-poi-import-progress');
+    var fill = wrap.querySelector('.mp-poi-import-fill');
+    var status = wrap.querySelector('.mp-poi-import-status');
+    var busy = false;
+    function close() {
+      if (busy) return;   // a run must finish; closing mid-way would lose its report
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      document.removeEventListener('keydown', onKey);
+    }
+    function onKey(ev) { if (ev.key === 'Escape') { ev.preventDefault(); close(); } }
+    document.addEventListener('keydown', onKey);
+    closeBtn.addEventListener('click', close);
+    wrap.addEventListener('click', function (ev) { if (ev.target === wrap) close(); });
+    runBtn.addEventListener('click', function () {
+      if (busy) return;
+      var picked = [];
+      var boxes = wrap.querySelectorAll('[data-poi-set]');
+      for (var b = 0; b < boxes.length; b++) if (boxes[b].checked) picked.push(boxes[b].getAttribute('data-poi-set'));
+      if (!picked.length) {
+        status.textContent = _t('panel.map.publicPoisPick', 'Pick at least one type');
+        return;
+      }
+      busy = true;
+      runBtn.disabled = true;
+      closeBtn.disabled = true;
+      progress.hidden = false;
+      var total = picked.length;
+      var done = 0;
+      var sum = { added: 0, skipped: 0 };
+      var step = function () {
+        if (done >= total) {
+          busy = false;
+          closeBtn.disabled = false;
+          runBtn.hidden = true;
+          fill.style.width = '100%';
+          fill.setAttribute('aria-valuenow', '100');
+          status.textContent = _t('panel.map.publicPoisDone', 'Done — added {n} points')
+            .replace('{n}', String(sum.added))
+            + (sum.skipped ? ' ' + _t('panel.map.osmImportSkipped', '({n} already on the map)').replace('{n}', String(sum.skipped)) : '');
+          if (dialog && dialog.classList) dialog.classList.remove('is-busy');
+          return;
+        }
+        var key = picked[done];
+        var set = mod.OSM_POI_SETS[key] || {};
+        var cell = wrap.querySelector('[data-poi-result="' + key + '"]');
+        status.textContent = _t('panel.map.osmImportRunning', 'Importing from OpenStreetMap...')
+          + ' (' + (done + 1) + '/' + total + ')';
+        fill.style.width = Math.round((done / total) * 100) + '%';
+        fill.setAttribute('aria-valuenow', String(Math.round((done / total) * 100)));
+        Promise.resolve(_importPoisFromOsm(key, { quiet: true })).then(function (res) {
+          if (cell) {
+            cell.textContent = (res && typeof res.added === 'number')
+              ? (res.added > 0 ? '+' + res.added : '0') : '—';
+            if (res && res.added > 0) cell.classList.add('is-added');
+          }
+          if (res && typeof res.added === 'number') {
+            sum.added += res.added;
+            sum.skipped += res.skipped || 0;
+          }
+          done++;
+          step();
+        }, function () {
+          if (cell) { cell.textContent = '!'; cell.classList.add('is-failed'); }
+          done++;
+          step();
+        });
+      };
+      if (dialog && dialog.classList) dialog.classList.add('is-busy');
+      step();
+    });
+    if (closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
+    return true;
   }
 
   /** Create the POI the armed draft describes, stamped with the type the user
@@ -8275,6 +8405,11 @@ import * as _routeShapes from '/js/route-shapes.mjs';
           break;
         // One item per OSM POI set (js/osm-poi-sets.mjs). Each is its own
         // action so the switch stays a table of actions, not a lookup.
+        // ONE public-POI entry: the dialog chooses the sets (all of them by
+        // default), imports them sequentially and shows progress + result.
+        case 'import-public-pois':
+          _openPublicPoiDialog();
+          break;
         case 'import-water-osm':
           _importPoisFromOsm('water');
           break;

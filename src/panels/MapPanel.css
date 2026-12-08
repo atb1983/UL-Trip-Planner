@@ -1978,6 +1978,59 @@
   border: 2px solid #fff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
 }
+/* ── Public POIs: one dialog for every importable set ─────────────────── */
+.mp-poi-import-overlay {
+  position: fixed; inset: 0; z-index: 100000;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(2, 4, 10, 0.55); padding: 16px;
+}
+.mp-poi-import-dialog {
+  width: min(420px, 100%); max-height: calc(100vh - 48px); overflow-y: auto;
+  background: rgba(12, 16, 28, 0.98); border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px; padding: 16px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.6);
+}
+.mp-poi-import-title {
+  font-family: Sora, sans-serif; font-weight: 800; font-size: 13px;
+  color: var(--text-primary, #f8fafc); letter-spacing: 0.2px;
+}
+.mp-poi-import-sub {
+  margin: 6px 0 12px; font-size: 10px; line-height: 1.5;
+  color: var(--text-tertiary, #94a3b8);
+}
+.mp-poi-import-list { display: flex; flex-direction: column; gap: 2px; }
+.mp-poi-import-row {
+  display: flex; align-items: center; gap: 10px; min-height: 44px;
+  margin: 0; padding: 0 8px; border-radius: 9px; cursor: pointer;
+  color: var(--text-secondary, #cbd5e1); font-size: 12px; font-weight: 700;
+}
+.mp-poi-import-row:hover { background: rgba(255, 255, 255, 0.06); }
+.mp-poi-import-row input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent, #06b6d4); }
+.mp-poi-import-ico { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+.mp-poi-import-name { flex: 1 1 auto; }
+.mp-poi-import-result { font-size: 11px; font-weight: 800; color: var(--text-tertiary, #94a3b8); }
+.mp-poi-import-result.is-added { color: var(--success, #10b981); }
+.mp-poi-import-result.is-failed { color: var(--critical, #ef4444); }
+.mp-poi-import-progress { margin-top: 12px; }
+.mp-poi-import-track {
+  height: 6px; border-radius: 999px; overflow: hidden;
+  background: rgba(255, 255, 255, 0.1);
+}
+.mp-poi-import-fill {
+  display: block; height: 100%; width: 0; border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent, #06b6d4), var(--success, #10b981));
+  transition: width 0.25s ease;
+}
+.mp-poi-import-status { margin-top: 8px; font-size: 10px; font-weight: 700; color: var(--text-tertiary, #94a3b8); }
+.mp-poi-import-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.mp-poi-import-actions button {
+  min-height: 44px; padding: 0 16px; margin: 0; border-radius: 10px; border: none;
+  font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer;
+}
+.mp-poi-import-run { background: var(--accent, #06b6d4); color: #04121a; }
+.mp-poi-import-run:disabled { opacity: 0.5; cursor: default; }
+.mp-poi-import-close { background: rgba(255, 255, 255, 0.08); color: var(--text-primary, #f8fafc); }
+.mp-poi-import-close:disabled { opacity: 0.5; cursor: default; }
+
 /* ── The floating route-edit toolbar (over the map, bottom centre) ────── */
 /* 44×44 targets: it sits above the map, where a finger is the likeliest
    pointer. The separator splits the three SHAPES from undo/redo. */

@@ -8748,6 +8748,16 @@ async function runTests() {
     t.assert(/function _ensureEditToolbar\(mi\)[\s\S]{0,2500}?host\.appendChild\(bar\)/.test(mpBootSrc)
       && /disableClickPropagation/.test(mpBootSrc),
       'the toolbar rides IN the map container, and a tap on it is not a map click');
+    // Public POIs (user request 2026-12-08): ONE entry for every free set, for
+    // every user, with the dialog doing the choosing, the progress and the result.
+    t.assert(/data-action="import-public-pois"/.test(mpBootSrc)
+      && /function _openPublicPoiDialog\(\)/.test(mpBootSrc)
+      && /_importPoisFromOsm\(key, \{ quiet: true \}\)/.test(mpBootSrc),
+      'one "Public POIs" entry opens a dialog that imports the sets one at a time');
+    t.assert(!/if \(!isDev\) return;/.test(mpBootSrc),
+      'the OSM POI import is no longer gated on a developer account');
+    t.assert(/mp-poi-import-fill/.test(mpBootSrc) && /mp-poi-import-result/.test(mpBootSrc),
+      'the dialog carries a progress bar and a per-type result, in place');
     // User request 2026-12-05: "allow me to move this dragging" — the pin the
     // user grabbed was a saved place, and only stops were created draggable.
     t.assert(/makeWaypointMarker\(L, poi\.lat[\s\S]{0,300}?\}, \{ draggable: _canDragMarkers\(\) \}\)/.test(mpBootSrc),
