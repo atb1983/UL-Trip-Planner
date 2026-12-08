@@ -9464,7 +9464,7 @@
     -webkit-appearance: none;
     appearance: none;
     display: grid;
-    grid-template-columns: minmax(92px, max-content) 14px 1fr;
+    grid-template-columns: minmax(82px, max-content) 14px 1fr;
     align-items: center;
     column-gap: 8px;
     width: 100%;
@@ -9493,7 +9493,7 @@
     -webkit-appearance: none;
     appearance: none;
     display: grid;
-    grid-template-columns: minmax(92px, max-content) 14px 1fr;
+    grid-template-columns: minmax(82px, max-content) 14px 1fr;
     align-items: center;
     column-gap: 8px;
     width: 100%;
@@ -9633,14 +9633,17 @@
   .at-side-tab[hidden] { display: none !important; }
   .at-tl-row {
     display: grid;
-    /* The stamp is 13 characters ("Nov 16 · 13:36"); 78px was narrower than
+    /* The stamp is 13 characters ("Dec 9 · 08:00"); 78px was narrower than
        the text, so it overflowed into the gap and the pending pill sat flush
        against the clock (user report 2026-11: "the cells don't have gap").
-       92px is the FLOOR, not the width: a locale whose stamp is longer
+       82px is the FLOOR, not the width: a locale whose stamp is longer
        ("16 nov · 13:36", or a 12-hour clock with an AM marker) grows its own
        row's column instead of overflowing it — the one case where a glyph
-       steps right of the column rather than the text spilling over it. */
-    grid-template-columns: minmax(92px, max-content) 14px 1fr;
+       steps right of the column rather than the text spilling over it. The
+       floor came down from 92px because a stamp that fits it left its slack on
+       the LEFT — the column is right-aligned, so the gap the reader saw sat
+       before the date (user request 2026-12-08: "reduce a bit the left gap"). */
+    grid-template-columns: minmax(82px, max-content) 14px 1fr;
     align-items: center;
     column-gap: 8px;
     padding: 6px 0;
@@ -10001,7 +10004,7 @@
     -webkit-appearance: none;
     appearance: none;
     display: grid;
-    grid-template-columns: minmax(92px, max-content) 14px 1fr;
+    grid-template-columns: minmax(82px, max-content) 14px 1fr;
     align-items: center;
     justify-content: normal;
     column-gap: 8px;
