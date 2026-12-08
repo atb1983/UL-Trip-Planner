@@ -36,6 +36,53 @@ function nodeKey(lat, lon) {
 }
 
 /**
+ * The way geometry near `points` from Overpass-shaped element lists — the ways
+ * the app has already downloaded, from a live answer or from storage.
+ *
+ * `padDeg` is how far outside the points' own box to look; a way that starts
+ * inside and leaves is kept, because that is the way a line follows out of the
+ * view. Bounded by `maxGeoms` so a long-lived store cannot hand Dijkstra a
+ * continent.
+ */
+export function geomsNearElements(elementLists, points, padDeg, maxGeoms) {
+  const pad = Number.isFinite(padDeg) ? padDeg : 0.02;
+  const cap = Number.isFinite(maxGeoms) ? maxGeoms : 3000;
+  const list = Array.isArray(points) ? points : [];
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  for (const pt of list) {
+    if (!pt || typeof pt[0] !== 'number' || typeof pt[1] !== 'number') continue;
+    if (pt[0] < minLat) minLat = pt[0];
+    if (pt[0] > maxLat) maxLat = pt[0];
+    if (pt[1] < minLon) minLon = pt[1];
+    if (pt[1] > maxLon) maxLon = pt[1];
+  }
+  if (!Number.isFinite(minLat) || !Number.isFinite(minLon)) return [];
+  minLat -= pad; maxLat += pad; minLon -= pad; maxLon += pad;
+
+  const geoms = [];
+  const lists = Array.isArray(elementLists) ? elementLists : [];
+  for (const elements of lists) {
+    if (!Array.isArray(elements)) continue;
+    for (const el of elements) {
+      if (geoms.length >= cap) return geoms;
+      if (!el || el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) continue;
+      const g = el.geometry;
+      let inside = false;
+      for (const q of g) {
+        if (q && q.lat >= minLat && q.lat <= maxLat && q.lon >= minLon && q.lon <= maxLon) { inside = true; break; }
+      }
+      if (!inside) continue;
+      const latlngs = [];
+      for (const q of g) {
+        if (q && typeof q.lat === 'number' && typeof q.lon === 'number') latlngs.push([q.lat, q.lon]);
+      }
+      if (latlngs.length >= 2) geoms.push(latlngs);
+    }
+  }
+  return geoms;
+}
+
+/**
  * Build the walkable graph from a list of ways (`[[[lat,lon], …], …]`).
  *
  * A node is a coordinate; shared coordinates join ways, which is what makes
