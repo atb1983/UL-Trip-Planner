@@ -22,7 +22,7 @@ import { mapSurface, provide } from './surface.mjs';
 import { layerKeysFor, clearersForReset, handlersForReset, keysForReset } from './overlay-ownership.mjs';
 // The fallback provider's reader (js/osm-api-0.6.mjs). The path overlay's usual
 // source is Overpass, which some networks are refused by entirely.
-import { parseOsmApiWays, osmApiMapUrl } from '../../osm-api-0.6.mjs';
+import { parseOsmApiWays, fetchOsmApiTiles } from '../../osm-api-0.6.mjs';
 // Routing a line along the ways we already hold (js/local-path-snap.mjs).
 import { snapPointsToWays, geomsNearElements } from '../../local-path-snap.mjs';
 // Path geometry survives a reload: the same ways are kept on the device so a
@@ -877,18 +877,25 @@ function _localPathsWanted(tags) {
  * silently empty overlay. Answers are the Overpass shape `_renderLocalPaths`
  * already takes (`type:'way'`, `geometry:[{lat,lon}]`).
  */
-function _osmApiPathsFetch(s, w, n, e, controller) {
-  var url = osmApiMapUrl(s, w, n, e);
-  if (!url) return Promise.reject(new Error('osm api: view too large for the fallback'));
-  return fetch(url, {
-    headers: { 'Accept': 'application/xml' },
-    signal: controller ? controller.signal : undefined
-  }).then(function (resp) {
-    if (!resp || !resp.ok) throw new Error('osm api http ' + (resp ? resp.status : '?'));
-    return resp.text();
-  }).then(function (text) {
-    return parseOsmApiWays(text).filter(function (way) { return _localPathsWanted(way.tags); });
-  });
+async function _osmApiPathsFetch(s, w, n, e, controller) {
+  // Tiled: the API refuses any answer over 50,000 nodes, which a city view is,
+  // so `fetchOsmApiTiles` cuts the box until each piece is accepted.
+  var res = await fetchOsmApiTiles(s, w, n, e, { signal: controller ? controller.signal : undefined });
+  if (!res.texts.length) throw new Error('osm api ' + (res.error || 'no answer'));
+  var seen = Object.create(null);
+  var out = [];
+  for (var i = 0; i < res.texts.length; i++) {
+    var ways = parseOsmApiWays(res.texts[i]);
+    for (var j = 0; j < ways.length; j++) {
+      var way = ways[j];
+      // Tiles share borders, so the same way can arrive twice.
+      var id = way.id || ('t' + i + ':' + j);
+      if (seen[id]) continue;
+      seen[id] = true;
+      if (_localPathsWanted(way.tags)) out.push(way);
+    }
+  }
+  return out;
 }
 
 function _fetchLocalPaths() {

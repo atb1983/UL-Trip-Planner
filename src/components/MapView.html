@@ -1320,6 +1320,7 @@
         var join = mapInstance && mapInstance._mvWpJoin;
         if (join && mapInstance) { try { mapInstance.removeLayer(join); } catch (_) {} }
         if (mapInstance) mapInstance._mvWpJoin = null;
+        _mvPublishJoin(0, false, 0);
       }
 
       function _toggleMeasureMode() {
@@ -1810,12 +1811,46 @@
     } catch (_) { joinTooltip = path ? 'Follows mapped paths' : 'Straight line — no mapped path here yet'; }
     try { if (joinTooltip && line.bindTooltip) line.bindTooltip(joinTooltip, { sticky: true }); } catch (_) {}
     mapInstance._mvWpJoin = line;
+    // Publish what the join IS so the panel's waypoint list can show the same
+    // total the line has — and whether it follows paths. The list renders the
+    // stops; only this opener knows the geometry that connects them.
+    try {
+      var km = 0;
+      var lls = (line.getLatLngs && line.getLatLngs()) || [];
+      for (var li = 1; li < lls.length; li++) km += _mvKmBetween(lls[li - 1], lls[li]);
+      _mvPublishJoin(km, !!path, pts.length);
+    } catch (_) {}
+  }
+
+  /** Great-circle km between two Leaflet latlngs (or [lat, lon] pairs). */
+  function _mvKmBetween(a, b) {
+    try {
+      var lat1 = a.lat, lon1 = a.lng !== undefined ? a.lng : a[1];
+      var lat2 = b.lat, lon2 = b.lng !== undefined ? b.lng : b[1];
+      if (lat1 === undefined) { lat1 = a[0]; lon1 = a[1]; }
+      var R = 6371, toRad = Math.PI / 180;
+      var dLat = (lat2 - lat1) * toRad, dLon = (lon2 - lon1) * toRad;
+      var h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+        + Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+    } catch (_) { return 0; }
+  }
+
+  /** One event carries the join's state to whoever lists the waypoints. */
+  function _mvPublishJoin(km, routed, stops) {
+    try {
+      if (typeof window === 'undefined' || typeof CustomEvent !== 'function' || typeof window.dispatchEvent !== 'function') return;
+      window.dispatchEvent(new CustomEvent('td:map-join', {
+        detail: { km: Number(km) || 0, routed: !!routed, stops: Number(stops) || 0 }
+      }));
+    } catch (_) {}
   }
 
   function clearMarkersAndRoute() {
     if (mapInstance && mapInstance._mvWpJoin) {
       try { mapInstance.removeLayer(mapInstance._mvWpJoin); } catch (e) {}
       mapInstance._mvWpJoin = null;
+      _mvPublishJoin(0, false, 0);
     }
     if (leafletMarker && mapInstance) { try { mapInstance.removeLayer(leafletMarker); } catch (e) {} leafletMarker = null; }
     if (leafletOriginMarker && mapInstance) { try { mapInstance.removeLayer(leafletOriginMarker); } catch (e) {} leafletOriginMarker = null; }

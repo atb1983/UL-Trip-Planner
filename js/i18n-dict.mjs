@@ -8556,6 +8556,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // feedback: every import ends with a count, so "it seemed to work" is not
     // the only thing the user has to go on.
     // The join line's tooltip: which line you are looking at, and why.
+    'panel.map.joinRouted': 'via mapped paths',
+    'panel.map.joinStraight': 'straight line',
     'map.join.followsPaths': 'Follows mapped paths',
     'map.join.straightLine': 'Straight line — no mapped path here yet',
     'panel.map.importWaterOsm': 'Import water points (OSM)',
@@ -21932,6 +21934,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.localPaths': 'Senderos locales (OSM)',
     'panel.map.localPathsHint': 'Los senderos locales se cargan para la vista actual (acerca el zoom si hace falta). Las líneas continuas son asfaltadas y las punteadas, sin asfaltar.',
     'panel.map.localPathsUnavailable': 'Los datos de senderos de OpenStreetMap no están disponibles ahora mismo. Prueba el mapa base Bike: muestra carriles y senderos sin depender de ellos.',
+    'panel.map.joinRouted': 'por caminos del mapa',
+    'panel.map.joinStraight': 'línea recta',
     'map.join.followsPaths': 'Sigue los caminos del mapa',
     'map.join.straightLine': 'Línea recta: aún no hay caminos asignados en esta zona',
     'panel.map.importWaterOsm': 'Importar puntos de agua (OSM)',
