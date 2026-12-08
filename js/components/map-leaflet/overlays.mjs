@@ -20,6 +20,9 @@
 
 import { mapSurface, provide } from './surface.mjs';
 import { layerKeysFor, clearersForReset, handlersForReset, keysForReset } from './overlay-ownership.mjs';
+// The fallback provider's reader (js/osm-api-0.6.mjs). The path overlay's usual
+// source is Overpass, which some networks are refused by entirely.
+import { parseOsmApiWays, osmApiMapUrl } from '../../osm-api-0.6.mjs';
 
 /* The classic host owns the surface object; this module only extends it
    (see surface.mjs for the missing-surface + non-clobber rules). */
@@ -607,7 +610,9 @@ export function mtbTrailsLayerState() { return _mtbTrailsEnabled; }
 // Fetches path/track/footway/cycleway ways from Overpass for the current
 // viewport and draws them as a vector overlay. Catches mapped paths that
 // Waymarked Trails route overlays miss. Network request only while enabled.
-var LOCAL_PATHS_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors (Overpass)';
+// No provider is named: the overlay's data can come from Overpass OR from the
+// OSM API fallback (both are OpenStreetMap data under the same credit).
+var LOCAL_PATHS_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors';
 // Public Overpass instances are volunteered infrastructure: any one of them can
 // answer 502, serve an HTML queue page with a 200, or (as this network found)
 // refuse an address outright. An endpoint that fails goes on a cooldown instead
@@ -799,6 +804,42 @@ function _overpassFetch(query, controller) {
   return attempt();
 }
 
+/** The ways this overlay draws: the path types it queries for, plus any street
+ *  carrying a bike-lane tag. The OSM API fallback returns EVERY way in the box,
+ *  so the same filter has to run on its answer (the Overpass query already did
+ *  it server-side). */
+function _localPathsWanted(tags) {
+  var t = tags || {};
+  var hw = String(t.highway || '');
+  if (/^(path|footway|track|cycleway|bridleway|steps|pedestrian)$/.test(hw)) return true;
+  if (!hw) return false;
+  var lane = String(t.cycleway || t['cycleway:both'] || t['cycleway:left'] || t['cycleway:right'] || '');
+  return !!lane && lane !== 'no' && lane !== 'none';
+}
+
+/**
+ * The SAME area from api.openstreetmap.org, for networks every Overpass host
+ * refuses.
+ *
+ * `osmApiMapUrl` enforces the API's own 0.25-square-degree cap and returns null
+ * above it, so an over-large view stays an honest "unavailable" rather than a
+ * silently empty overlay. Answers are the Overpass shape `_renderLocalPaths`
+ * already takes (`type:'way'`, `geometry:[{lat,lon}]`).
+ */
+function _osmApiPathsFetch(s, w, n, e, controller) {
+  var url = osmApiMapUrl(s, w, n, e);
+  if (!url) return Promise.reject(new Error('osm api: view too large for the fallback'));
+  return fetch(url, {
+    headers: { 'Accept': 'application/xml' },
+    signal: controller ? controller.signal : undefined
+  }).then(function (resp) {
+    if (!resp || !resp.ok) throw new Error('osm api http ' + (resp ? resp.status : '?'));
+    return resp.text();
+  }).then(function (text) {
+    return parseOsmApiWays(text).filter(function (way) { return _localPathsWanted(way.tags); });
+  });
+}
+
 function _fetchLocalPaths() {
   var map = window.mapLeaflet && window.mapLeaflet.mapInstance;
   if (!_localPathsEnabled || !map || !_localPathsLayer) return;
@@ -842,9 +883,23 @@ function _fetchLocalPaths() {
     + 'way["highway"]["cycleway:right"](' + bbox + ');'
     + ');out geom tags;';
   _overpassFetch(query, controller).then(function (data) {
+    // A real Overpass answer — even an empty one — is authoritative.
+    return data && Array.isArray(data.elements) ? data.elements : null;
+  }).catch(function (err) {
+    // Every Overpass host is cooling down or refusing this network: ask the OSM
+    // API for the same area instead of leaving the overlay blank (the 502s in
+    // the console are exactly this case — public Overpass instances saying
+    // "at capacity" for an address that is not going to change).
+    if (err && err.name === 'AbortError') throw err;
+    return _osmApiPathsFetch(s, w, n, e, controller);
+  }).then(function (els) {
     if (!_localPathsEnabled || _localPathsAbort !== controller) return;
     _localPathsAbort = null;
-    var els = data && Array.isArray(data.elements) ? data.elements : [];
+    if (!Array.isArray(els)) {
+      // Neither provider answered: keep whatever is drawn and say so.
+      _setLocalPathsState('error', 'overpass and the OSM API both failed');
+      return;
+    }
     _localPathsCachePut(key, els);
     var drawn = _renderLocalPaths(els);
     _setLocalPathsState(drawn ? 'ok' : 'empty', '');
