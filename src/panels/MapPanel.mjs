@@ -589,11 +589,20 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
   var _routeGuardState = null;     // shared stale-response guard (js/map-router.mjs, audit F23)
   var _fallbackRouteLine = null;   // dashed preview line drawn while the ORS key is missing (audit F19)
   var _fallbackJoinCasing = null;  // the dark casing under that preview (readability over imagery)
-  // The join's colour. Royal blue is reserved for it: the local-paths overlay
-  // owns violet/amber/green/teal (see LOCAL_PATH_COLORS), a calculated route and
-  // the GPS trail own cyan, so the line the user is drawing is the one hue
-  // nothing else on this map can be (user request 2026-12-08).
-  var JOIN_LINE_COLOR = '#2563eb';
+  // The join's own look, adjustable in the ⋮ menu's Map section (user request
+  // 2026-12-08) and persisted per device like every other map preference. Royal
+  // blue is the default because the local-paths overlay owns violet/amber/green/
+  // teal (see LOCAL_PATH_COLORS) and the calculated route and GPS trail own cyan,
+  // so this is the one hue nothing else on the map is.
+  //
+  // Two keys rather than one blob: each value is validated on read on its own, so
+  // a junk colour can never discard a good thickness.
+  var JOIN_COLOR_KEY = 'td_map_join_color';
+  var JOIN_WEIGHT_KEY = 'td_map_join_weight';
+  var JOIN_COLOR_DEFAULT = '#2563eb';
+  var JOIN_WEIGHT_DEFAULT = 6;
+  var JOIN_WEIGHT_MIN = 2;
+  var JOIN_WEIGHT_MAX = 12;
   // What the LINE between the stops actually is, for the list's total: the kind
   // ('routed' follows ways, 'straight' cuts across) and, for the preview, its
   // own length. A route line owns its total (see _routePathCumulativeKm), so
@@ -1241,6 +1250,49 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
     } catch (_) { /* storage is best-effort */ }
   }
   var _localPathsVisible = _readLocalPathsVisible();
+
+  // ── The waypoint join's look ──
+  // Anything that is not a plain #rrggbb falls back to the default, and the
+  // weight is clamped into the range the slider offers: a stored value from a
+  // future build (or a hand-edited localStorage) can never paint an invisible
+  // line or a 200px slab.
+  function _normalizeJoinColor(raw) {
+    var v = String(raw == null ? '' : raw).trim().toLowerCase();
+    return /^#[0-9a-f]{6}$/.test(v) ? v : JOIN_COLOR_DEFAULT;
+  }
+  function _normalizeJoinWeight(raw) {
+    var n = Number(raw);
+    if (!isFinite(n)) return JOIN_WEIGHT_DEFAULT;
+    n = Math.round(n);
+    if (n < JOIN_WEIGHT_MIN) return JOIN_WEIGHT_MIN;
+    if (n > JOIN_WEIGHT_MAX) return JOIN_WEIGHT_MAX;
+    return n;
+  }
+  function _readJoinColor() {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (!st || typeof st.get !== 'function') return JOIN_COLOR_DEFAULT;
+      return _normalizeJoinColor(st.get(JOIN_COLOR_KEY, JOIN_COLOR_DEFAULT));
+    } catch (_) { return JOIN_COLOR_DEFAULT; }
+  }
+  function _readJoinWeight() {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (!st || typeof st.get !== 'function') return JOIN_WEIGHT_DEFAULT;
+      return _normalizeJoinWeight(st.get(JOIN_WEIGHT_KEY, JOIN_WEIGHT_DEFAULT));
+    } catch (_) { return JOIN_WEIGHT_DEFAULT; }
+  }
+  var _joinColor = _readJoinColor();
+  var _joinWeight = _readJoinWeight();
+  function _persistJoinStyle() {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (st && typeof st.set === 'function') {
+        st.set(JOIN_COLOR_KEY, _joinColor);
+        st.set(JOIN_WEIGHT_KEY, _joinWeight);
+      }
+    } catch (_) { /* storage is best-effort */ }
+  }
   // The local-paths overlay reports its own state: the public Overpass
   // instances can be busy, blocked, or refuse an address entirely, and an empty
   // map with no word about it reads as "no paths here". One message per mount.
@@ -2688,6 +2740,21 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
       + '<div class="mp-popover-item' + (_mtbTrailsVisible ? ' active' : '') + '" data-action="mtb-trails" id="mp-more-mtb-trails" role="menuitemcheckbox" aria-checked="' + (_mtbTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.mtbTrails">MTB routes</span></div>'
       + '<div class="mp-popover-item' + (_localPathsVisible ? ' active' : '') + '" data-action="local-paths" id="mp-more-local-paths" role="menuitemcheckbox" aria-checked="' + (_localPathsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.localPaths">Local paths (OSM)</span></div>'
       + '<div class="mp-popover-item' + (_roadsVisible ? ' active' : '') + '" data-action="roads" id="mp-more-roads" role="menuitemcheckbox" aria-checked="' + (_roadsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.roads">Roads</span></div>'
+      // The waypoint join's own look. These are FORM CONTROLS, not menu items:
+      // native input type=color + range, each with its own accessible name, so
+      // they are Tab-reachable and need no custom key handling. They sit in a
+      // labelled group because the popover's role="menu" models its command
+      // rows; re-modelling all of them to host two fields would cost more than
+      // the group does.
+      + '<div class="mp-popover-separator" role="separator"></div>'
+      + '<div class="mp-popover-label" data-i18n="panel.map.joinStyleLabel">Waypoint line</div>'
+      + '<div class="mp-join-style" role="group" aria-label="' + _escM(_t('panel.map.joinStyleLabel', 'Waypoint line')) + '">'
+      + '<label class="mp-join-field"><span class="mp-join-field-label" data-i18n="panel.map.joinColour">Colour</span>'
+      + '<input type="color" class="mp-join-color" id="mp-join-color" value="' + _joinColor + '" aria-label="' + _escM(_t('panel.map.joinColour', 'Colour')) + '"></label>'
+      + '<label class="mp-join-field"><span class="mp-join-field-label" data-i18n="panel.map.joinThickness">Thickness</span>'
+      + '<span class="mp-join-weight-wrap"><input type="range" class="mp-join-weight" id="mp-join-weight" min="' + JOIN_WEIGHT_MIN + '" max="' + JOIN_WEIGHT_MAX + '" step="1" value="' + _joinWeight + '" aria-label="' + _escM(_t('panel.map.joinThickness', 'Thickness')) + '">'
+      + '<span class="mp-join-weight-val" id="mp-join-weight-val" aria-hidden="true">' + _joinWeight + '</span></span></label>'
+      + '</div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-label" data-i18n="panel.map.openIn">Open in</div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('external','') + '</span><span data-i18n="panel.map.googleMaps">Google Maps</span></div>'
@@ -7693,11 +7760,41 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); _handleMoreAction(this.getAttribute('data-action')); }
         });
       }
+      _wireJoinStyleControls(slotEl);
       // Reflect the real SW-cache state on the Download-map item (async; flips
       // to "💾 Cached" when the waypoint bbox is already stored offline). An
       // editor-only item, so a viewer spends nothing on it and never attaches
       // the controller.
       if (!_readOnlyMode) _refreshDownloadMapItem();
+    }
+
+    /** Colour + thickness of the waypoint join: persist the choice, then
+     *  repaint the SAME line. A look change is not a waypoint edit, so the
+     *  repaint re-uses the snap already in memory rather than re-routing. */
+    function _wireJoinStyleControls(slotEl) {
+      var root = _headerRoot() || slotEl;
+      var colour = root.querySelector('#mp-join-color');
+      var weight = root.querySelector('#mp-join-weight');
+      var readout = root.querySelector('#mp-join-weight-val');
+      if (colour) {
+        colour.value = _joinColor;
+        colour.addEventListener('input', function () {
+          _joinColor = _normalizeJoinColor(this.value);
+          _persistJoinStyle();
+          try { _applyMissingRoutingKey({ quiet: true }); } catch (_) {}
+        });
+      }
+      if (weight) {
+        weight.value = String(_joinWeight);
+        var onWeight = function () {
+          _joinWeight = _normalizeJoinWeight(this.value);
+          if (readout) readout.textContent = String(_joinWeight);
+          _persistJoinStyle();
+          try { _applyMissingRoutingKey({ quiet: true }); } catch (_) {}
+        };
+        weight.addEventListener('input', onWeight);
+        weight.addEventListener('change', onWeight);
+      }
     }
     // ── Import helpers (shared with the guided route importer) ──
     // ONE import cap for BOTH panels (F6) — the shared importer owns the
@@ -9014,11 +9111,14 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
         ? window.mapLeaflet.ensureJoinPane(mi) : null;
       if (joinPane) {
         _fallbackJoinCasing = window.L.polyline(drawPts, {
-          color: '#0b0f19', weight: 10, opacity: 0.45, lineCap: 'round', lineJoin: 'round', pane: joinPane
+          // The casing scales with the line so a thick join still reads as one
+          // stroke rather than a bar with a hairline of colour.
+          color: '#0b0f19', weight: _joinWeight + 4, opacity: 0.45,
+          lineCap: 'round', lineJoin: 'round', pane: joinPane
         }).addTo(mi);
         if (_fallbackJoinCasing && _fallbackJoinCasing.bringToBack) _fallbackJoinCasing.bringToBack();
       }
-      var joinStyle = { color: JOIN_LINE_COLOR, weight: 6, opacity: 1, lineCap: 'round', lineJoin: 'round' };
+      var joinStyle = { color: _joinColor, weight: _joinWeight, opacity: 1, lineCap: 'round', lineJoin: 'round' };
       if (joinPane) joinStyle.pane = joinPane;
       // Solid follows mapped ways, dashed cuts across: the dash is the legend.
       if (!snappedOk) joinStyle.dashArray = '10 8';

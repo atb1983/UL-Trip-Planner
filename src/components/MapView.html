@@ -1766,6 +1766,25 @@
    * already-loaded data, not a request — and otherwise falls back to a dashed
    * straight line, which is the honest answer with no path data on hand.
    */
+  /** The join's colour + thickness, from the SAME preferences the panel's
+   *  ⋮ → Map controls write (`td_map_join_color` / `td_map_join_weight`), so
+   *  the full-screen map and the panel draw one line, not two looks. Values
+   *  are validated here too: this surface must not inherit a broken
+   *  localStorage and paint nothing. */
+  function _mvJoinPrefs() {
+    var out = { color: '#2563eb', weight: 6 };
+    try {
+      var st = (typeof window !== 'undefined') ? window.TripDialedStorage : null;
+      if (st && typeof st.get === 'function') {
+        var c = String(st.get('td_map_join_color', out.color) || '').toLowerCase();
+        if (/^#[0-9a-f]{6}$/.test(c)) out.color = c;
+        var w = Number(st.get('td_map_join_weight', out.weight));
+        if (isFinite(w)) out.weight = Math.min(12, Math.max(2, Math.round(w)));
+      }
+    } catch (_) { /* the defaults stand */ }
+    return out;
+  }
+
   function _drawDraftWaypointJoin() {
     if (!mapInstance || !window.L) return;
     if (mapInstance._mvWpJoin) {
@@ -1808,8 +1827,9 @@
     // path overlays, so the two joins read as ONE line whether the user is on
     // the full-screen map or the panel (user request 2026-12-08).
     var joinPane = (ml && typeof ml.ensureJoinPane === 'function') ? ml.ensureJoinPane(mapInstance) : null;
+    var joinPrefs = _mvJoinPrefs();
     var joinStyle = {
-      color: '#2563eb', weight: 6, opacity: 1,
+      color: joinPrefs.color, weight: joinPrefs.weight, opacity: 1,
       dashArray: routed ? null : '10 8',
       lineCap: 'round', lineJoin: 'round'
     };
