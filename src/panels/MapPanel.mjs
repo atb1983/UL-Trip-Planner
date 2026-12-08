@@ -8583,6 +8583,12 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
           _updateStats();
           _highlightWaypointSection();
           if (!pendingName || /^Waypoint \d+$/i.test(String(pendingName))) _reverseNameWaypoint(addedWp);
+          // An added stop must also redraw what CONNECTS the stops. Every other
+          // waypoint mutation goes through _scheduleAutoRoute; this button only
+          // pushed the waypoint, so two stops sat on the map with no line
+          // between them until one was dragged (user report 2026-12-08).
+          _renderWaypointMarkers();
+          _scheduleAutoRoute();
           _toast(_t('panel.map.waypointAdded', 'Waypoint added'), 'success');
         } else {
           _toast(_t('panel.map.addWaypointClickFirst', 'Select a point on the map to add it'), 'info');
@@ -9470,18 +9476,21 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
     if (!window.L || !window.mapLeaflet || !window.mapLeaflet.mapInstance) return;
     var L = window.L;
     var mi = window.mapLeaflet.mapInstance;
+    var routeCoords = (feature && feature.geometry && feature.geometry.coordinates) || [];
+    var latlngs = window.mapLeaflet.routeCoordsToLatLngs(routeCoords);
+    if (latlngs.length >= 2) _clearFallbackRouteLine();  // only a real route supersedes the preview
+    // A call carrying no geometry replaces nothing, so it must also delete
+    // nothing: clearing unconditionally here wiped the dashed preview trace
+    // mode had drawn one line earlier, which is how a stop ended up with no
+    // line to the others until one of them was dragged (user report 2026-12-08).
     // Fresh geometry answers for the stops on the map now.
     _routeMovedSinceSave = false;
-    // A real route supersedes the dashed missing-key preview (audit F19).
-    _clearFallbackRouteLine();
     // Remove previous route + step markers + dist markers if any
     if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} }
     if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} }
     if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} }
     if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
     _clearRouteSurface();
-    var routeCoords = (feature.geometry && feature.geometry.coordinates) || [];
-    var latlngs = window.mapLeaflet.routeCoordsToLatLngs(routeCoords);
     if (latlngs.length < 2) return;
     // Shared route polyline (mapLeaflet.js) — same styling as the SavedRoutesPanel preview.
     mi._mpRoute = window.mapLeaflet.createRoutePolyline(latlngs, { weight: 5 });

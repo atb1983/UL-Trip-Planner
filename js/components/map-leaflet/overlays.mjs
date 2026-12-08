@@ -1072,7 +1072,9 @@ export function snapToLocalPaths(latlngs) {
   if (!Array.isArray(latlngs) || latlngs.length < 2) return null;
   var geoms = (_localPathsGeoms && _localPathsGeoms.length) ? _localPathsGeoms : _lpCachedGeomsNear(latlngs);
   if (!geoms || !geoms.length) return null;
-  return snapPointsToWays(geoms, latlngs, { maxSnapM: 250, maxNodes: 5000 });
+  // Geometry here is a whole view's worth of ways, so the node budget has to
+  // cover a dense town (see `snapPointsToWays`).
+  return snapPointsToWays(geoms, latlngs, { maxSnapM: 250, maxNodes: 40000 });
 }
 
 /** The Overpass query for an arbitrary bbox — the one the overlay sends, so a
