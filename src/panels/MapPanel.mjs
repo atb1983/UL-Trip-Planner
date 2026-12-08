@@ -1186,9 +1186,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   function _readCyclingTrailsVisible() {
     try {
       var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
-      if (!st || typeof st.get !== 'function') return false;
-      return st.get(CYCLING_TRAILS_KEY, false) === true;
-    } catch (_) { return false; }
+      if (!st || typeof st.get !== 'function') return true;
+      return st.get(CYCLING_TRAILS_KEY, true) !== false;
+    } catch (_) { return true; }
   }
   function _persistCyclingTrailsVisible(on) {
     try {
@@ -1202,9 +1202,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   function _readRoadsVisible() {
     try {
       var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
-      if (!st || typeof st.get !== 'function') return false;
-      return st.get(ROADS_KEY, false) === true;
-    } catch (_) { return false; }
+      if (!st || typeof st.get !== 'function') return true;
+      return st.get(ROADS_KEY, true) !== false;
+    } catch (_) { return true; }
   }
   function _persistRoadsVisible(on) {
     try {
@@ -2608,6 +2608,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       + '<div class="mp-popover-item' + (_placeLabelsVisible ? ' active' : '') + '" data-action="place-labels" id="mp-more-place-labels" role="menuitemcheckbox" aria-checked="' + (_placeLabelsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.placeLabels">Cities &amp; towns</span></div>'
       + '<div class="mp-popover-item' + (_cyclingTrailsVisible ? ' active' : '') + '" data-action="cycling-trails" id="mp-more-cycling-trails" role="menuitemcheckbox" aria-checked="' + (_cyclingTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.cyclingTrails">Cycling routes</span></div>'
       + '<div class="mp-popover-item' + (_roadsVisible ? ' active' : '') + '" data-action="roads" id="mp-more-roads" role="menuitemcheckbox" aria-checked="' + (_roadsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.roads">Roads</span></div>'
+      + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-item' + (_traceMode ? ' active' : '') + '" data-action="trace-path" id="mp-more-trace-path" role="menuitemcheckbox" aria-checked="' + (_traceMode ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.tracePath">Trace path (click to add points)</span></div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-label" data-i18n="panel.map.openIn">Open in</div>'
