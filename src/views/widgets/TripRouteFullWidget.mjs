@@ -230,6 +230,15 @@
     + '.trf-pois[hidden]{display:none!important}'
     + '.trf-pois-head{display:flex;align-items:center;gap:4px;font-size:8.5px;font-weight:800;letter-spacing:0.3px;text-transform:uppercase;color:var(--text-tertiary,#64748b);margin:0 0 2px;line-height:1.2}'
     + '.trf-pois-list{display:flex;flex-direction:column;gap:2px}'
+    // The tail of the list: a native <details>, so the three-closest rule needs
+    // no control of its own — the summary IS the control, keyboard included.
+    + '.trf-pois-rest{display:flex;flex-direction:column;gap:2px;margin-top:2px}'
+    + '.trf-pois-more{position:relative;display:flex;align-items:center;justify-content:center;min-height:28px;padding:2px 8px;border:1px dashed rgba(167,139,250,0.3);border-radius:8px;background:rgba(167,139,250,0.09);color:var(--text-secondary,#94a3b8);font-size:9.5px;font-weight:800;letter-spacing:0.2px;cursor:pointer;list-style:none}'
+    + '.trf-pois-more::-webkit-details-marker{display:none}'
+    + '.trf-pois-more::after{content:"";position:absolute;inset:-6px}'
+    + '.trf-pois-more:hover{background:rgba(167,139,250,0.16);color:var(--text-primary,#f8fafc)}'
+    + '.trf-pois-more:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+    + '.trf-pois-rest[open]>.trf-pois-more{margin-bottom:2px}'
     + '.trf-pois-row{position:relative;display:flex;align-items:center;gap:6px;width:100%;min-height:36px;padding:2px 8px;border:1px solid rgba(167,139,250,0.22);border-radius:8px;background:rgba(167,139,250,0.07);color:var(--text-primary,#f8fafc);font-family:inherit;font-size:10.5px;font-weight:700;text-align:left;cursor:pointer}'
     + '.trf-pois-row::after{content:"";position:absolute;inset:-4px}'
     + '.trf-pois-row:hover{background:rgba(167,139,250,0.16)}'
@@ -987,6 +996,16 @@
       box.hidden = true;
       return;
     }
+    // CLOSEST FIRST (user request 2026-12-08: "show just the closest and
+    // mention that there are a few more"). The radius is documented as sorted,
+    // but this list is the thing the reader trusts, so the order is stated here
+    // rather than inherited: `km` is what each row prints, so it is what it
+    // sorts on. A place with no measured distance goes last, never first.
+    pois = pois.slice().sort(function (a, b) {
+      var ka = (a.km == null) ? Infinity : a.km;
+      var kb = (b.km == null) ? Infinity : b.km;
+      return ka - kb;
+    });
     // A row OPENS THE MAP on its place (user request 2026-11-27): the same
     // read-only route map the preview opens, framed on the place you pressed —
     // not the Nearby POIs panel, which was a different destination from the one
@@ -994,7 +1013,7 @@
     // place by row index (coordinates in markup would be a second copy).
     slotEl._trfNearbyPoisList = pois;
     var openLbl = _t('widget.tripRouteFull.poisOpenMap', 'Show {name} on the map');
-    var rows = '';
+    var rowHtml = [];
     for (var i = 0; i < pois.length; i++) {
       var nm = pois[i].name || _t('widget.tripRouteFull.poiUnnamed', 'Saved place');
       var kmTxt = '';
@@ -1004,14 +1023,33 @@
           if (dist) kmTxt = _t('widget.tripRouteFull.poiFromStop', '{km} from this stop').replace('{km}', dist);
         } catch (_) { kmTxt = ''; }
       }
-      rows += '<button type="button" class="trf-pois-row" data-trf-poi="' + i + '"'
+      rowHtml.push('<button type="button" class="trf-pois-row" data-trf-poi="' + i + '"'
         + ' aria-label="' + _esc(openLbl.replace('{name}', nm)) + '"'
         + (kmTxt ? ' title="' + _esc(kmTxt) + '"' : '') + '>'
         + '<span class="trf-pois-ico" aria-hidden="true">\uD83D\uDCCD</span>'
         + '<span class="trf-pois-name">' + _esc(nm) + '</span>'
         + (kmTxt ? '<span class="trf-pois-km">' + _esc(kmTxt) + '</span>' : '')
         + '<span class="trf-pois-go" aria-hidden="true">\u2192</span>'
-        + '</button>';
+        + '</button>');
+    }
+    // THE CLOSEST THREE, THEN THE REST ON REQUEST (user request 2026-12-08:
+    // "we have too many POIs nearby … show just the closest and mention that
+    // there are a few more, and click here to see them all"). A stop inside a
+    // town answers with twenty bars, churches and water taps, and that wall
+    // pushed the check-in this row exists for off the card. The tail is the
+    // SAME markup inside a native <details>, so nothing is lost, the rows keep
+    // their indices (the map press reads the cached list), and the disclosure
+    // needs no listener of its own.
+    var visibleRows = 3;
+    var rows = rowHtml.slice(0, visibleRows).join('');
+    if (rowHtml.length > visibleRows) {
+      rows += '<details class="trf-pois-rest">'
+        + '<summary class="trf-pois-more">'
+        + _esc(_t('widget.tripRouteFull.poisMore', 'See all {n} places')
+          .replace('{n}', String(rowHtml.length)))
+        + '</summary>'
+        + rowHtml.slice(visibleRows).join('')
+        + '</details>';
     }
     list.innerHTML = rows;
     box.hidden = false;
