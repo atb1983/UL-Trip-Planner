@@ -2107,6 +2107,13 @@
       if (!Lref) return;
       var fixes = (window.GpsTrail && typeof window.GpsTrail.getFixes === 'function') ? window.GpsTrail.getFixes() : [];
       _mvClearGpsTrail();
+      // The overlay module owns the trail whenever it is loaded: it draws the
+      // same fixes dotted cyan and adds the snapped run and the off-trail fixes.
+      // Drawing it here as well put ONE walk on the map twice — a 3px dashed
+      // cyan line and a 4px solid one over the same path (user report
+      // 2026-12-08: the SVG carried the identical `d` twice). The clear above
+      // still runs, so an already-drawn duplicate goes on the next render.
+      if (window.mapLeaflet && typeof window.mapLeaflet.renderGpsTrail === 'function') return;
       if (!Array.isArray(fixes) || fixes.length < 2) return;
       var latlngs = [];
       for (var i = 0; i < fixes.length; i++) {

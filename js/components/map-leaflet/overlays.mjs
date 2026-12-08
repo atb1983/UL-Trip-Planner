@@ -234,6 +234,44 @@ export function rainViewerLayerState() { return _rvEnabled; }
 var _trailGroup = null;
 var _trailMap = null;
 
+// A trail is consecutive fixes, so a JUMP between two of them is not distance
+// walked — it is the gap left by a paused track (or one bad fix). Joining the
+// two ends drew a long straight chord across the map that read as a route
+// beside the real one (user report 2026-12-08: "it is now drawing both"). Past
+// this gap the trail BREAKS instead: a walk that paused has two lines, not one
+// line that teleports.
+var TRAIL_MAX_GAP_M = 1000;
+
+function _trailGapM(a, b) {
+  var lat1 = a[0] * Math.PI / 180;
+  var lat2 = b[0] * Math.PI / 180;
+  var dLat = lat2 - lat1;
+  var dLon = (b[1] - a[1]) * Math.PI / 180;
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+    + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 6371000 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+/** Split a fix list into runs that never hop more than TRAIL_MAX_GAP_M. */
+export function splitTrailByGaps(pts, maxGapM) {
+  var limit = typeof maxGapM === 'number' && maxGapM > 0 ? maxGapM : TRAIL_MAX_GAP_M;
+  var runs = [];
+  var cur = [];
+  for (var i = 0; i < (pts || []).length; i++) {
+    var p = pts[i];
+    if (!Array.isArray(p) || !isFinite(p[0]) || !isFinite(p[1])) continue;
+    if (!cur.length) { cur = [p]; continue; }
+    if (_trailGapM(cur[cur.length - 1], p) > limit) {
+      if (cur.length >= 2) runs.push(cur);
+      cur = [p];
+      continue;
+    }
+    cur.push(p);
+  }
+  if (cur.length >= 2) runs.push(cur);
+  return runs;
+}
+
 export function renderGpsTrail(layers, opts) {
   var map = window.mapLeaflet.mapInstance;
   if (!map || !window.L) return false;
@@ -250,16 +288,16 @@ export function renderGpsTrail(layers, opts) {
   // 1px simplification tolerance redraws detail nobody can see on every zoom
   // frame. 1.5px keeps the line where the walker went and leaves a third of
   // the path points in the DOM.
-  var trail = layers.trail;
-  if (Array.isArray(trail) && trail.length >= 2) {
-    _trailGroup.addLayer(window.L.polyline(trail, {
+  var trailRuns = splitTrailByGaps(layers.trail);
+  for (var ti = 0; ti < trailRuns.length; ti++) {
+    _trailGroup.addLayer(window.L.polyline(trailRuns[ti], {
       color: opts.color || '#22d3ee',
       weight: 3, opacity: 0.85, dashArray: '6 6', smoothFactor: 1.5
     }));
   }
-  var snapped = layers.snapped;
-  if (Array.isArray(snapped) && snapped.length >= 2) {
-    _trailGroup.addLayer(window.L.polyline(snapped, {
+  var snappedRuns = splitTrailByGaps(layers.snapped);
+  for (var si = 0; si < snappedRuns.length; si++) {
+    _trailGroup.addLayer(window.L.polyline(snappedRuns[si], {
       color: opts.snapColor || '#34d399',
       weight: 2, opacity: 0.6, smoothFactor: 1.5
     }));
