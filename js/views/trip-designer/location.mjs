@@ -1384,31 +1384,24 @@ globalThis.tdRefreshRouteFacts = function tdRefreshRouteFacts(canvasEl, state, r
       }
     } catch (_) { /* no saved places — the tagged counts stand */ }
   }
-  var poiText = '';
-  // The same counts DRAWN with the catalog's stroke glyphs (user report
-  // 2026-11-27: the fact kept the legacy emoji). `poiText` stays the plain
-  // string for aria/title; `poiMarkup` is what the row paints.
-  var poiMarkup = '';
-  for (var oi = 0; oi < order.length; oi++) {
-    poiText += order[oi] + counts[order[oi]] + ' ';
-    var oIco = order[oi];
-    var oKey = '';
-    var oTint = '';
-    if (RU && Array.isArray(RU.POINT_TYPES)) {
-      for (var oti = 0; oti < RU.POINT_TYPES.length; oti++) {
-        if (RU.POINT_TYPES[oti].icon === oIco) { oKey = RU.POINT_TYPES[oti].key; break; }
-      }
-    }
-    if (RU && typeof RU.pointTypeTint === 'function' && oKey) oTint = RU.pointTypeTint(oKey);
-    var oSvg = (RU && typeof RU.pointTypeSvgHtml === 'function' && oKey) ? RU.pointTypeSvgHtml(oKey, 12) : '';
-    poiMarkup += '<span class="td-route-poi-item"'
-      + (oTint ? ' style="color:' + oTint + '"' : '') + '>'
-      + oSvg + '<span>' + counts[oIco] + '</span></span>';
-  }
-  poiText = poiText.trim();
   var poiEl = canvasEl.querySelector('#td-route-fact-pois');
   var nPoiTotal = 0;
   for (var pi = 0; pi < order.length; pi++) nPoiTotal += counts[order[pi]];
+  // ONE badge for everything near by (user request 2026-12-08: a badge per type
+  // turned the chip into a row of numbers — "18 food · 5 water · …" — when the
+  // question the chip answers is simply how much is out there). The per-type
+  // counts still exist above: they decide WHICH places the map frames.
+  var poiMarkup = '';
+  if (nPoiTotal > 0) {
+    poiMarkup = '<span class="td-route-poi-item" style="color:var(--accent, #38bdf8)">'
+      + '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor"'
+      + ' stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"'
+      + ' focusable="false" style="display:block"><path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"/>'
+      + '<circle cx="12" cy="11" r="2.2"/></svg>'
+      + '<span>' + nPoiTotal + '</span></span>';
+  }
+  // The plain string stays the accessible text: the number, then the word.
+  var poiText = nPoiTotal > 0 ? String(nPoiTotal) : '';
   // The chip says WHAT it counted and WHERE (user request 2026-11-26: "it
   // should say POIS near by") — "1 Puntos de interés" read as a broken plural
   // and left out the "near by" the radius now answers.
