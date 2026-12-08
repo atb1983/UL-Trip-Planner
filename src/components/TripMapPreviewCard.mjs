@@ -668,7 +668,19 @@
         : ((typeof route.distance === 'number' && !isNaN(route.distance)) ? route.distance.toFixed(1) : '0');
       if (chainKm && state && state.roundTrip) chainKm = (parseFloat(chainKm) * 2).toFixed(1);
       if (pin) pin.style.display = 'none';
-      if (coords) coords.textContent = routePts.length + ' waypoints' + (chainKm ? ' · ' + chainKm + ' km' : '');
+      // ONE count of the road (user question 2026-12-08: "why it says 4 stops,
+      // but then we have 6 waypoints?"). The bar counted the STOPS and this line
+      // counted every NODE, origin and destination included, so the same road
+      // stated two numbers side by side and read as a contradiction. Both
+      // surfaces now count stops — the number a traveller thinks in — and a bare
+      // start→end route has none, so it states the distance alone rather than
+      // "0 stops".
+      var stopTxt = stopsText(stops);
+      if (coords) {
+        coords.textContent = stopTxt
+          ? stopTxt + (chainKm ? ' · ' + chainKm + ' km' : '')
+          : (chainKm ? chainKm + ' km' : '');
+      }
       if (hint) hint.textContent = chainFromTrip
         ? resolveText('designer.canvas.map.tripChainHint', 'Straight line between your trip\u2019s points')
         : routeName;

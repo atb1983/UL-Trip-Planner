@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "0861af6e2fd9c292",
+      "dest": "225a570b4a82eef0",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -62,7 +62,7 @@
         "src/components/TripDistancePicker.mjs": "b1ff3e8d29a8fc2a",
         "src/components/TripDurationPicker.mjs": "6edd2bb08f65c1fd",
         "src/components/TripElevationPicker.mjs": "1a8e61b9419e9fdc",
-        "src/components/TripMapPreviewCard.mjs": "7a55624a985a4799",
+        "src/components/TripMapPreviewCard.mjs": "ebd12f5f3ee36932",
         "src/components/TripPicker.css": "9446afd3e9d32570",
         "src/components/TripRangePicker.mjs": "3e29bb342b14cf98",
         "src/components/TripSummaryChips.mjs": "7749cbd15ffb59fc",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "d1d68672f2199260",
+        "src/utils/ver.html": "65eec0d22dbb1e06",
         "src/views/ActiveTripView.html": "2bdc62e6d8af4f71",
         "src/views/ActiveTripView.mjs": "bc386f805664f7c1",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "7141b107a63c8192",
+      "dest": "a71f5724019941bb",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -327,7 +327,7 @@
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "8eba501d135b538b",
+      "dest": "96e58f3e9a2c47d6",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
