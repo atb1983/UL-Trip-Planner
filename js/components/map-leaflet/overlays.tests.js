@@ -202,6 +202,11 @@ check(/if \(_localPathsEnabled && _localPathsLayer\) return;/.test(stackSrc),
   'a join does not become a second requester while the overlay is drawing the area');
 check(/_pathsEndRequest\(\);/.test(stackSrc),
   'the lane is released when a request settles (success or failure)');
+// The reference overlays do not load tiles DURING a drag: five raster layers
+// each fetching, decoding and fading a dozen tiles per pan is the pan cost.
+check(/function REFERENCE_TILE_OPTS\(opts\)[\s\S]{0,300}?o\.updateWhenIdle = true;/.test(stackSrc)
+  && (stackSrc.match(/REFERENCE_TILE_OPTS\(/g) || []).length >= 6,
+  'every reference overlay (routes, labels, roads) waits for the drag to settle');
 
 // The one async check LAST, so report() sees every synchronous result.
 Promise.all([noMap.toggleOmRainLayer(), noMap.toggleRainViewerLayer()]).then(function (res) {

@@ -432,6 +432,27 @@ var HIKING_TRAILS_URL = 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png
 // the links (`hiking.`/`cycling.`/`mtb.waymarkedtrails.org` are one site).
 var WAYMARKED_ATTR = '&copy; <a href="https://waymarkedtrails.org/">Waymarked Trails</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA</a> · data &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors';
 var HIKING_TRAILS_ATTR = WAYMARKED_ATTR;
+/*
+ * Every REFERENCE overlay (routes, place labels, roads) is drawn the same way,
+ * and Leaflet's default tile options are wrong for something stacked on top of
+ * a live basemap:
+ *   • `updateWhenIdle: true` — during a drag only the basemap loads tiles; the
+ *     overlays snap in when the gesture settles. Five raster layers each
+ *     loading, decoding and fading a dozen tiles per pan is what "the moving map
+ *     is still a bit slow" cost (user report 2026-12-08): a reference layer
+ *     arriving half a second after the drag stops is worth the smooth pan.
+ *   • `fadeAnimation: false` — no 250ms opacity transition per tile across five
+ *     stacked layers.
+ *   • `keepBuffer: 1` — one tile ring outside the view instead of two.
+ */
+function REFERENCE_TILE_OPTS(opts) {
+  var o = opts || {};
+  o.updateWhenIdle = true;
+  o.fadeAnimation = false;
+  o.keepBuffer = 1;
+  return o;
+}
+
 var _hikingTrailsLayer = null;
 var _hikingTrailsMap = null;
 var _hikingTrailsEnabled = false;
@@ -452,13 +473,13 @@ export function toggleHikingTrailsLayer(force) {
     return true;
   }
   if (!window.L || !window.L.tileLayer) return false;
-  _hikingTrailsLayer = window.L.tileLayer(HIKING_TRAILS_URL, {
+  _hikingTrailsLayer = window.L.tileLayer(HIKING_TRAILS_URL, REFERENCE_TILE_OPTS({
     maxZoom: 18,
     maxNativeZoom: 18,
     opacity: 0.85,
     zIndex: 420,
     attribution: HIKING_TRAILS_ATTR
-  });
+  }));
   _hikingTrailsMap = map;
   _hikingTrailsLayer.addTo(map);
   _hikingTrailsEnabled = true;
@@ -493,13 +514,13 @@ export function togglePlaceLabelsLayer(force) {
     return true;
   }
   if (!window.L || !window.L.tileLayer) return false;
-  _placeLabelsLayer = window.L.tileLayer(PLACE_LABELS_URL, {
+  _placeLabelsLayer = window.L.tileLayer(PLACE_LABELS_URL, REFERENCE_TILE_OPTS({
     maxZoom: 19,
     maxNativeZoom: 19,
     opacity: 1,
     zIndex: 430,
     attribution: PLACE_LABELS_ATTR
-  });
+  }));
   _placeLabelsMap = map;
   _placeLabelsLayer.addTo(map);
   _placeLabelsEnabled = true;
@@ -530,13 +551,13 @@ export function toggleCyclingTrailsLayer(force) {
     return true;
   }
   if (!window.L || !window.L.tileLayer) return false;
-  _cyclingTrailsLayer = window.L.tileLayer(CYCLING_TRAILS_URL, {
+  _cyclingTrailsLayer = window.L.tileLayer(CYCLING_TRAILS_URL, REFERENCE_TILE_OPTS({
     maxZoom: 18,
     maxNativeZoom: 18,
     opacity: 0.85,
     zIndex: 410,
     attribution: CYCLING_TRAILS_ATTR
-  });
+  }));
   _cyclingTrailsMap = map;
   _cyclingTrailsLayer.addTo(map);
   _cyclingTrailsEnabled = true;
@@ -567,13 +588,13 @@ export function toggleRoadsLayer(force) {
     return true;
   }
   if (!window.L || !window.L.tileLayer) return false;
-  _roadsLayer = window.L.tileLayer(ROADS_URL, {
+  _roadsLayer = window.L.tileLayer(ROADS_URL, REFERENCE_TILE_OPTS({
     maxZoom: 19,
     maxNativeZoom: 19,
     opacity: 0.9,
     zIndex: 400,
     attribution: ROADS_ATTR
-  });
+  }));
   _roadsMap = map;
   _roadsLayer.addTo(map);
   _roadsEnabled = true;
@@ -604,13 +625,13 @@ export function toggleMtbTrailsLayer(force) {
     return true;
   }
   if (!window.L || !window.L.tileLayer) return false;
-  _mtbTrailsLayer = window.L.tileLayer(MTB_TRAILS_URL, {
+  _mtbTrailsLayer = window.L.tileLayer(MTB_TRAILS_URL, REFERENCE_TILE_OPTS({
     maxZoom: 18,
     maxNativeZoom: 18,
     opacity: 0.85,
     zIndex: 415,
     attribution: MTB_TRAILS_ATTR
-  });
+  }));
   _mtbTrailsMap = map;
   _mtbTrailsLayer.addTo(map);
   _mtbTrailsEnabled = true;
