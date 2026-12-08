@@ -2932,6 +2932,91 @@ function loadDashboardSandbox(store, extraWindow) {
   assert(sb.recalculateTripPlan() === null, 'an unstarted trip has no plan to re-price');
 })();
 
+// ── A RESUMED TRIP QUOTES THE PLAN IT PACKED ────────────────────────────────
+// User report 2026-12-08: "after restarting the app and resuming a trip these
+// rows had changed, even if I had previously packed them … why the values
+// changed ? it should never happened! resuming a trip doesn't mean recalculate
+// the hydration and nutrition and it doesn't mean to unpack a previously packed
+// element and change the values by itself!".
+//
+// The snapshot is refused when it prices a SHORTER window than the draft it is
+// judged against, and that witness used to be whatever the designer blob held.
+// On a resume the designer blob can be a scratch draft of a longer walk, so the
+// plan the user packed for was refused, re-derived from that other walk — and a
+// row named "Water Carry 1.8L" came back as "Water Carry 2.7L" (a name the
+// checklist no longer holds, so nothing was packed to it). The witness is the
+// trip's OWN record now, and a trip whose record has not landed yet states no
+// length at all: the window recorded at freeze time decides.
+(function aResumedTripQuotesThePlanItPacked() {
+  const memory = new Map();
+  memory.set('mission_deployed_at', String(Date.now()));
+  const TRIP = { activity: 'walk', durationDays: 1, durationHours: 6, startDate: '2026-12-06T08:00', endDate: '2026-12-06T16:00' };
+  // The designer's scratch draft: a four-day hike nobody packed for.
+  const SCRATCH = { activity: 'hike', durationDays: 4, nights: 3, startDate: '2026-12-06T08:00', endDate: '2026-12-10T16:00' };
+  const boot = (createdDraft) => {
+    memory.set('td_shell_designer_draft', JSON.stringify(SCRATCH));
+    const window = {
+      NUTRITION_CONFIG,
+      localStorage: {
+        getItem: (k) => (memory.has(k) ? memory.get(k) : null),
+        setItem: (k, v) => { memory.set(k, String(v)); },
+        removeItem: (k) => { memory.delete(k); },
+      },
+      MealLibrary: { surfaceTripKey: () => 'trip:1' },
+      // The reproduced app: the opened designer holds a scratch draft, and the
+      // trip's own created record sits behind its seam (null until it lands).
+      tdReadCreatedDraft: () => createdDraft,
+      tdTripConfirmState: { tripState: 'active', startedAt: 1 },
+    };
+    const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+    vm.createContext(sandbox);
+    loadScenario(sandbox);
+    return sandbox;
+  };
+
+  // The trip as it started: a one-day walk, frozen.
+  let sb = boot(TRIP);
+  const dayPlan = sb.calculateScenario(sb.tripDraftScenario(TRIP));
+  assert(sb.freezeTripResult(dayPlan) === true, 'precondition: the one-day walk froze its plan');
+  const packedWater = Number(dayPlan.totalWater);
+  const packedTabs = Number(dayPlan.electrolytes);
+
+  // Resume. The designer holds a longer scratch draft; the trip is the same one.
+  sb = boot(TRIP);
+  const resumed = sb.tripPlanResult();
+  assert(resumed && Number(resumed.totalWater) === packedWater,
+    'a resume quotes the plan it packed, not the scratch draft\u2019s (' + packedWater
+      + ' L vs ' + (resumed && resumed.totalWater) + ' L)');
+  assert(resumed && Number(resumed.electrolytes) === packedTabs,
+    'and the tabs it packed (got ' + (resumed && resumed.electrolytes) + ')');
+
+  // …AND IT STILL HOLDS BEFORE THE TRIP'S RECORD LANDS. A resume whose draft is
+  // still arriving has no length to judge the snapshot by, so the window it was
+  // frozen for answers — never the designer's four days.
+  sb = boot(null);
+  const early = sb.tripPlanResult();
+  assert(early && Number(early.totalWater) === packedWater,
+    'the first paint of a resume keeps the same figures (got '
+      + (early && early.totalWater) + ' L)');
+
+  // The control: a trip that really outgrew its plan is still repaired, because
+  // the witness there IS its own record (two days against a one-day plan).
+  const GROWN = { activity: 'walk', durationDays: 2, nights: 1, startDate: '2026-12-06T08:00', endDate: '2026-12-08T06:00' };
+  assert(Number(dayPlan.tripDays) === 1, 'precondition: the frozen plan priced one day');
+  // A record that grew is still the SAME promise: only an explicit re-save
+  // re-prices (the designer's edit calls `recalculateTripPlan`), so the resumed
+  // read states what was packed and the re-save is what moves it.
+  sb = boot(GROWN);
+  const grown = sb.tripPlanResult();
+  assert(grown && Number(grown.totalWater) === packedWater,
+    'a record that grew mid-trip does not move the packed figures on its own (got '
+      + (grown && grown.totalWater) + ' L)');
+  const repriced = sb.recalculateTripPlan();
+  assert(repriced && Number(repriced.tripDays) === 2,
+    'and the explicit re-save does re-price it (got '
+      + (repriced && repriced.tripDays) + ' day(s))');
+})();
+
 // ── ONE COMPOSER, ONE SOURCE OF TRIP (user instruction 2026-12-05) ──────────
 // The Active Trip's conditions card and the engine answered the same question
 // twice: the card read `d.distance` (so it said "Not set") while the engine

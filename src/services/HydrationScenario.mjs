@@ -1774,8 +1774,21 @@ function tripDraftScenario(draft, opts) {
  */
 function readTripDraftScenario() {
   var draft = null;
+  // THE TRIP RUNNING IS THE TRIP PRICED, NOT WHATEVER THE DESIGNER HOLDS.
+  // This read exists for callers that pass no draft (`tripPlanResult()`), and it
+  // took the designer blob — the same key a real trip is stored under, but also
+  // the one a half-started new trip overwrites. A resume that read a scratch
+  // draft priced a different walk (user report 2026-12-08: "after restarting the
+  // app and resuming a trip these rows had changed … why the values changed ? it
+  // should never happened!"). The trip's own CREATED record answers first.
   try {
-    if (typeof window !== 'undefined' && window.localStorage) {
+    if (typeof window !== 'undefined' && typeof window.tdReadCreatedDraft === 'function') {
+      var created = window.tdReadCreatedDraft();
+      if (created && typeof created === 'object') draft = created;
+    }
+  } catch (_) { /* no seam — the stored key below answers */ }
+  try {
+    if (!draft && typeof window !== 'undefined' && window.localStorage) {
       var raw = window.localStorage.getItem('td_shell_designer_draft');
       if (raw) {
         var parsed = JSON.parse(raw);
@@ -2906,6 +2919,23 @@ function _draftForPlanLength(store) {
   try {
     var st = store || ((typeof window !== 'undefined') ? window.localStorage : null);
     if (!st) return null;
+    // A RESUMED TRIP IS MEASURED BY ITS OWN DRAFT OR BY NOTHING (user report
+    // 2026-12-08: resuming "doesn't mean recalculate the hydration and nutrition
+    // … and change the values by itself"). This witness decides whether the
+    // snapshot is refused as "priced for a shorter trip", and it used to fall
+    // through to the designer blob — which on a resume can be a scratch draft of
+    // a longer walk. A longer scratch draft then refused a plan the user had
+    // already packed for, and the re-derivation restated its own amounts (2.7 L
+    // beside a packed 1.8 L). While a trip is running the CREATED record is the
+    // only draft that may speak for it; when it has not landed yet, the answer
+    // is "no witness", and the window recorded at freeze time decides.
+    try {
+      if (tripRunning(st) && typeof window !== 'undefined'
+          && typeof window.tdReadCreatedDraft === 'function') {
+        var own = window.tdReadCreatedDraft();
+        return (own && typeof own === 'object') ? own : null;
+      }
+    } catch (_) { /* no seam → the stored keys below answer */ }
     var keys = [];
     try {
       if (typeof window !== 'undefined' && typeof window.tdDraftKey === 'function') {
