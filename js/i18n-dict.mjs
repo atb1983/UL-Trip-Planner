@@ -8574,6 +8574,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.editToolbar': 'Route edits',
     // Public POIs: one entry, one dialog for every free importable set.
     'panel.map.publicPois': 'Public POIs',
+    // Map layers: one entry, one dialog for the overlay toggles.
+    'panel.map.mapLayers': 'Map layers',
+    'panel.map.mapLayersSub': 'Extra map content for this view. Each one switches on and off as you tap it.',
     'panel.map.publicPoisTitle': 'Public POIs',
     'panel.map.publicPoisSub': 'Free points from OpenStreetMap for the area on screen. Each type is one request.',
     'panel.map.publicPoisTypes': 'Types',
@@ -21973,6 +21976,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.unitMarkerTitle': 'Marcador de distancia',
     'panel.map.editToolbar': 'Ediciones de ruta',
     'panel.map.publicPois': 'POI públicos',
+    'panel.map.mapLayers': 'Capas del mapa',
+    'panel.map.mapLayersSub': 'Contenido extra para esta vista. Cada capa se activa o desactiva al tocarla.',
     'panel.map.publicPoisTitle': 'POI públicos',
     'panel.map.publicPoisSub': 'Puntos gratuitos de OpenStreetMap para la zona en pantalla. Cada tipo es una petición.',
     'panel.map.publicPoisTypes': 'Tipos',

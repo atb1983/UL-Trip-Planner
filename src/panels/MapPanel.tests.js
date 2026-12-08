@@ -6250,9 +6250,19 @@ async function runTests() {
     t.assert(/var JOIN_COLOR_KEY = 'td_map_join_color';/.test(mpSrcForJoin)
       && /var JOIN_WEIGHT_KEY = 'td_map_join_weight';/.test(mpSrcForJoin),
       'the join look has its own two persisted keys (one value cannot clobber the other)');
-    t.assert(/id="mp-join-color" value="' \+ _joinColor \+ '"/.test(mpSrcForJoin)
-      && /id="mp-join-weight" min="' \+ JOIN_WEIGHT_MIN/.test(mpSrcForJoin),
-      'the ⋮ → Map controls are native colour + range inputs, rendered from the stored values');
+    // The FIELDS left the menu (user request 2026-12-08); the LOOK did not: the
+    // join still reads the same two keys, so a preference already stored keeps
+    // drawing exactly as before. Hiding a control is not deleting a value.
+    t.assert(!/id="mp-join-color"/.test(mpSrcForJoin) && !/id="mp-join-weight"/.test(mpSrcForJoin),
+      'the waypoint-line colour and thickness fields are no longer in the ⋮ menu');
+    t.assert(/function _readJoinColor\(/.test(mpSrcForJoin) && /function _readJoinWeight\(/.test(mpSrcForJoin),
+      'the join still reads its stored look, so hiding the fields loses no preference');
+    // …and the six overlay rows became ONE Map layers dialog.
+    t.assert(/data-action="map-layers"/.test(mpSrcForJoin) && /function _openMapLayersDialog\(\)/.test(mpSrcForJoin)
+      && /data-layer="' \+ r\.action \+ '"/.test(mpSrcForJoin),
+      'the map overlays live behind one entry and switch on the spot, each with its icon and tint');
+    t.assert(!/data-action="hiking-trails"/.test(mpSrcForJoin),
+      'the six separate overlay rows are gone from the menu itself');
     t.assert(/function _wireJoinStyleControls\(slotEl\)/.test(mpSrcForJoin)
       && /_wireJoinStyleControls\(slotEl\);/.test(mpSrcForJoin),
       'the menu wires them on every render (the popover markup is rebuilt)');
