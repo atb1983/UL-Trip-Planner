@@ -15,7 +15,8 @@ const {
   buildPathGraph,
   nearestNode,
   shortestWalk,
-  snapPointsToWays
+  snapPointsToWays,
+  geomsNearElements
 } = require('./local-path-snap.mjs');
 
 let pass = 0;
@@ -75,5 +76,20 @@ check(snapPointsToWays(many, [a, b], { maxNodes: 5000 }) === null,
 
 const mixed = snapPointsToWays(CROSS, [a, b, [2, 2]], { maxSnapM: 250 });
 check(mixed.length > 3, 'a later straight pair does not discard the routed part');
+
+console.log('local-path-snap: picking downloaded ways near the stops');
+const way = (id, coords) => ({ type: 'way', id, tags: {}, geometry: coords.map(([lat, lon]) => ({ lat, lon })) });
+const lists = [
+  [way('near', [[0, 0], [0, 0.01]]), way('far', [[40, 40], [40, 40.01]])],
+  [way('stored', [[0.001, 0], [0.001, 0.01]])]
+];
+const near = geomsNearElements(lists, [[0, 0], [0, 0.01]], 0.02);
+check(near.length === 2, 'ways near the stops are collected from every downloaded view');
+check(near.every((g) => g.length === 2), 'geometry comes back as [lat, lon] pairs');
+const capped = geomsNearElements(lists, [[0, 0], [0, 0.01]], 0.02, 1);
+check(capped.length === 1, 'the geometry cap is honoured');
+check(geomsNearElements(lists, [[80, 80]], 0.02).length === 0, 'a stop with nothing near it collects no ways');
+check(geomsNearElements([], [[0, 0]], 0.02).length === 0, 'no downloaded lists is no geometry');
+check(geomsNearElements(lists, null, 0.02).length === 0, 'no stops is no geometry');
 
 report('js/local-path-snap');

@@ -24,7 +24,10 @@ import { layerKeysFor, clearersForReset, handlersForReset, keysForReset } from '
 // source is Overpass, which some networks are refused by entirely.
 import { parseOsmApiWays, osmApiMapUrl } from '../../osm-api-0.6.mjs';
 // Routing a line along the ways we already hold (js/local-path-snap.mjs).
-import { snapPointsToWays } from '../../local-path-snap.mjs';
+import { snapPointsToWays, geomsNearElements } from '../../local-path-snap.mjs';
+// Path geometry survives a reload: the same ways are kept on the device so a
+// join can still follow them without a new request (js/local-path-store.mjs).
+import { savePathView, loadPathViews } from '../../local-path-store.mjs';
 
 /* The classic host owns the surface object; this module only extends it
    (see surface.mjs for the missing-surface + non-clobber rules). */
@@ -639,6 +642,16 @@ var _localPathsGeoms = [];
 var _localPathsCache = Object.create(null);
 var _localPathsCacheOrder = [];
 var LOCAL_PATHS_CACHE_MAX = 40;
+// Views loaded from the device store. Kept in memory after the first read so
+// routing (which is synchronous) can use them without waiting on IndexedDB.
+var _pathStoreViews = [];
+var _pathStoreLoaded = false;
+var _pathStoreLoading = null;
+// One automatic fetch per join area, and not again for a few minutes: dragging
+// a waypoint must not fire a request per mouse move.
+var _joinFetchKey = '';
+var _joinFetchAt = 0;
+var JOIN_FETCH_COOLDOWN_MS = 5 * 60 * 1000;
 // idle | loading | ok | empty | error — published so the panel can tell the
 // user WHY the overlay is blank instead of leaving an empty canvas.
 var _localPathsState = 'idle';
@@ -720,10 +733,46 @@ export function localPathsStatus() {
   return { state: _localPathsState, message: _localPathsError };
 }
 
+/** "New path geometry is in memory" — what the join line re-draws on. Separate
+ *  from the overlay's own status: geometry can arrive (from storage, or from a
+ *  silent join fetch) while the overlay itself is switched off. */
+function _notifyPathData(source) {
+  try {
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function'
+        && typeof window.dispatchEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('td:local-paths-data', { detail: { source: source || '' } }));
+    }
+  } catch (_) { /* a missing Event API cannot break routing */ }
+}
+
+/** Read the device store once. Never rejects. */
+function _loadPathStore() {
+  if (_pathStoreLoaded) return Promise.resolve(_pathStoreViews);
+  if (_pathStoreLoading) return _pathStoreLoading;
+  _pathStoreLoading = Promise.resolve()
+    .then(function () { return loadPathViews(); })
+    .then(function (views) {
+      _pathStoreViews = Array.isArray(views) ? views : [];
+      _pathStoreLoaded = true;
+      _pathStoreLoading = null;
+      if (_pathStoreViews.length) _notifyPathData('storage');
+      return _pathStoreViews;
+    })
+    .catch(function () {
+      _pathStoreLoaded = true;
+      _pathStoreLoading = null;
+      return [];
+    });
+  return _pathStoreLoading;
+}
+
 function _localPathsCachePut(key, elements) {
   if (!key) return;
   if (!_localPathsCache[key]) _localPathsCacheOrder.push(key);
   _localPathsCache[key] = elements;
+  // Persist beside the in-memory copy: the next session must be able to follow
+  // these ways with no request of its own.
+  try { Promise.resolve(savePathView(key, elements)).catch(function () {}); } catch (_) {}
   while (_localPathsCacheOrder.length > LOCAL_PATHS_CACHE_MAX) {
     delete _localPathsCache[_localPathsCacheOrder.shift()];
   }
@@ -987,45 +1036,21 @@ export function localPathsLayerState() { return _localPathsEnabled; }
  * follow paths the app has already downloaded, and the overlay being switched
  * off does not mean the answer was never fetched.
  */
-function _lpCachedGeomsNear(points) {
-  var pad = 0.02;   // ~2 km, enough for the ways between two nearby stops
-  var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
-  var list = Array.isArray(points) ? points : [];
-  for (var p = 0; p < list.length; p++) {
-    var pt = list[p];
-    if (!pt || typeof pt[0] !== 'number' || typeof pt[1] !== 'number') continue;
-    if (pt[0] < minLat) minLat = pt[0];
-    if (pt[0] > maxLat) maxLat = pt[0];
-    if (pt[1] < minLon) minLon = pt[1];
-    if (pt[1] > maxLon) maxLon = pt[1];
-  }
-  if (!isFinite(minLat) || !isFinite(minLon)) return [];
-  minLat -= pad; maxLat += pad; minLon -= pad; maxLon += pad;
-  var geoms = [];
+/** Every downloaded answer this session or a previous one holds. */
+function _lpDownloadedElementLists() {
+  var lists = [];
   for (var key in _localPathsCache) {
-    var els = _localPathsCache[key];
-    if (!Array.isArray(els)) continue;
-    for (var i = 0; i < els.length && geoms.length < 3000; i++) {
-      var el = els[i];
-      if (!el || el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) continue;
-      var g = el.geometry;
-      // One in-box point is enough: a way that starts in the box and leaves it
-      // is exactly the one the line needs to leave the view on.
-      var inside = false;
-      for (var j = 0; j < g.length; j++) {
-        var q = g[j];
-        if (q && q.lat >= minLat && q.lat <= maxLat && q.lon >= minLon && q.lon <= maxLon) { inside = true; break; }
-      }
-      if (!inside) continue;
-      var latlngs = [];
-      for (var k = 0; k < g.length; k++) {
-        var gg = g[k];
-        if (gg && typeof gg.lat === 'number' && typeof gg.lon === 'number') latlngs.push([gg.lat, gg.lon]);
-      }
-      if (latlngs.length >= 2) geoms.push(latlngs);
-    }
+    if (Array.isArray(_localPathsCache[key])) lists.push(_localPathsCache[key]);
   }
-  return geoms;
+  for (var i = 0; i < _pathStoreViews.length; i++) {
+    var v = _pathStoreViews[i];
+    if (v && Array.isArray(v.elements)) lists.push(v.elements);
+  }
+  return lists;
+}
+
+function _lpCachedGeomsNear(points) {
+  return geomsNearElements(_lpDownloadedElementLists(), points, 0.02, 3000);
 }
 
 /**
@@ -1041,6 +1066,83 @@ export function snapToLocalPaths(latlngs) {
   var geoms = (_localPathsGeoms && _localPathsGeoms.length) ? _localPathsGeoms : _lpCachedGeomsNear(latlngs);
   if (!geoms || !geoms.length) return null;
   return snapPointsToWays(geoms, latlngs, { maxSnapM: 250, maxNodes: 5000 });
+}
+
+/** The Overpass query for an arbitrary bbox — the one the overlay sends, so a
+ *  join and the drawn overlay ask the same question of the same data. */
+function _localPathsQueryFor(s, w, n, e) {
+  var bbox = s + ',' + w + ',' + n + ',' + e;
+  return '[out:json][timeout:25];('
+    + 'way["highway"~"^(path|footway|track|cycleway|bridleway|steps|pedestrian)$"](' + bbox + ');'
+    + 'way["highway"]["cycleway"](' + bbox + ');'
+    + 'way["highway"]["cycleway:both"](' + bbox + ');'
+    + 'way["highway"]["cycleway:left"](' + bbox + ');'
+    + 'way["highway"]["cycleway:right"](' + bbox + ');'
+    + ');out geom tags;';
+}
+
+/** The bbox around the join's stops, padded enough to include the ways between
+ *  them (and the ways leaving the ends). Null when the stops are unusable. */
+function _joinBbox(points) {
+  var pad = 0.02;
+  var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  var list = Array.isArray(points) ? points : [];
+  for (var i = 0; i < list.length; i++) {
+    var p = list[i];
+    if (!p || typeof p[0] !== 'number' || typeof p[1] !== 'number') continue;
+    if (p[0] < minLat) minLat = p[0];
+    if (p[0] > maxLat) maxLat = p[0];
+    if (p[1] < minLon) minLon = p[1];
+    if (p[1] > maxLon) maxLon = p[1];
+  }
+  if (!isFinite(minLat) || !isFinite(minLon)) return null;
+  return { south: minLat - pad, west: minLon - pad, north: maxLat + pad, east: maxLon + pad };
+}
+
+/** Fetch the ways a join needs, once per area. Silent: it feeds the line, not a
+ *  spinner, and a failure just leaves the join straight. */
+function _fetchPathsForJoin(points) {
+  var b = _joinBbox(points);
+  if (!b) return;
+  // The overlay's own guard: one query must stay a reasonable size.
+  if ((b.north - b.south) > 0.45 || (b.east - b.west) > 0.45) return;
+  var key = 'join:' + b.south.toFixed(3) + ',' + b.west.toFixed(3) + ',' + b.north.toFixed(3) + ',' + b.east.toFixed(3);
+  if (key === _joinFetchKey && (Date.now() - _joinFetchAt) < JOIN_FETCH_COOLDOWN_MS) return;
+  _joinFetchKey = key;
+  _joinFetchAt = Date.now();
+  var query = _localPathsQueryFor(b.south, b.west, b.north, b.east);
+  _overpassFetch(query, null).then(function (data) {
+    return data && Array.isArray(data.elements) ? data.elements : null;
+  }).catch(function (err) {
+    if (err && err.name === 'AbortError') throw err;
+    return _osmApiPathsFetch(b.south, b.west, b.north, b.east, null);
+  }).then(function (els) {
+    if (!Array.isArray(els) || !els.length) return;
+    _localPathsCachePut(key, els);
+    _notifyPathData('fetch');
+  }).catch(function (err) {
+    try { console.warn('[map] path fetch for a join failed:', err && err.message ? err.message : err); } catch (_) {}
+  });
+}
+
+/**
+ * Make sure a join between these stops HAS geometry to follow — the one place
+ * a join is allowed to ask for data.
+ *
+ * Order: geometry already in memory, then the device store (still no request),
+ * and only then a single fetch of the area they span. Returns true when the
+ * caller can snap right now; false when it should draw its straight line and
+ * wait for the `td:local-paths-data` event. The per-area cooldown keeps a dragged
+ * waypoint from firing a request per move.
+ */
+export function ensurePathsForJoin(points) {
+  if (!Array.isArray(points) || points.length < 2) return false;
+  if (_lpCachedGeomsNear(points).length) return true;
+  _loadPathStore().then(function () {
+    if (_lpCachedGeomsNear(points).length) { _notifyPathData('storage'); return; }
+    _fetchPathsForJoin(points);
+  });
+  return false;
 }
 
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
@@ -1066,6 +1168,7 @@ provide({
   localPathsLayerState: localPathsLayerState,
   localPathsStatus: localPathsStatus,
   snapToLocalPaths: snapToLocalPaths,
+  ensurePathsForJoin: ensurePathsForJoin,
   renderGpsTrail: renderGpsTrail,
   clearGpsTrail: clearGpsTrail,
   renderSightLines: renderSightLines,

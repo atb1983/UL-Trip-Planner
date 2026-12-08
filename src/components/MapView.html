@@ -1113,11 +1113,16 @@
       // no request of its own.
       if (!_mvPathsStatusBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
         _mvPathsStatusBound = true;
-        window.addEventListener('td:local-paths-status', function (ev) {
+        var _mvJoinRedraw = function (ev) {
           try {
-            if (ev && ev.detail && ev.detail.state === 'ok') _drawDraftWaypointJoin();
+            // 'data' = geometry arrived (cache, device store, or the silent join
+            // fetch); 'ok' = the overlay finished drawing. Either way the join
+            // may now be routable, so it is redrawn.
+            if (ev && ev.detail && (ev.detail.state === 'ok' || ev.type === 'td:local-paths-data')) _drawDraftWaypointJoin();
           } catch (_) {}
-        });
+        };
+        window.addEventListener('td:local-paths-status', _mvJoinRedraw);
+        window.addEventListener('td:local-paths-data', _mvJoinRedraw);
       }
       // The ownership registry invokes this hook from clearConsumerOverlays()
       // on every open, so the seam can reset this opener's tool output without
@@ -1777,18 +1782,34 @@
     }
     if (pts.length < 2) return;
     var path = null;
+    var ml = window.mapLeaflet;
     try {
-      var ml = window.mapLeaflet;
       if (ml && typeof ml.snapToLocalPaths === 'function') {
         var snapped = ml.snapToLocalPaths(pts);
         if (Array.isArray(snapped) && snapped.length >= 2) path = snapped;
       }
     } catch (_) { /* no local path data is not an error */ }
-    mapInstance._mvWpJoin = L.polyline(path || pts, {
+    if (!path && ml && typeof ml.ensurePathsForJoin === 'function') {
+      // Nothing to follow YET: ask for the area once (cache and the device
+      // store are tried first inside), and the 'td:local-paths-data' event
+      // redraws this same line when ways arrive.
+      try { ml.ensurePathsForJoin(pts); } catch (_) {}
+    }
+    var line = L.polyline(path || pts, {
       color: '#06b6d4', weight: 3, opacity: 0.9,
       dashArray: path ? null : '8 8',
       lineCap: 'round', lineJoin: 'round'
     }).addTo(mapInstance);
+    // Say WHICH line this is: a routed line and a straight one look different
+    // enough here, but the reason a line cuts across a valley is not visible.
+    var joinTooltip = '';
+    try {
+      var _jk = path ? 'map.join.followsPaths' : 'map.join.straightLine';
+      var _jf = path ? 'Follows mapped paths' : 'Straight line — no mapped path here yet';
+      joinTooltip = (typeof window.globalT === 'function' && window.globalT(_jk)) || _jf;
+    } catch (_) { joinTooltip = path ? 'Follows mapped paths' : 'Straight line — no mapped path here yet'; }
+    try { if (joinTooltip && line.bindTooltip) line.bindTooltip(joinTooltip, { sticky: true }); } catch (_) {}
+    mapInstance._mvWpJoin = line;
   }
 
   function clearMarkersAndRoute() {

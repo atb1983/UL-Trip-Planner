@@ -1231,6 +1231,7 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
   // map with no word about it reads as "no paths here". One message per mount.
   var _localPathsStatusHandler = null;
   var _localPathsErrorNoticed = false;
+  var _localPathsDataHandler = null;
   function _bindLocalPathsStatus() {
     if (typeof window === 'undefined' || _localPathsStatusHandler
         || typeof window.addEventListener !== 'function') return;
@@ -1242,11 +1243,25 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
         'OpenStreetMap path data is unavailable right now. Try the Bike basemap — it shows lanes and trails without it.'), 'warn');
     };
     window.addEventListener('td:local-paths-status', _localPathsStatusHandler);
+    // New path geometry arrived (cache, device store, or the join's own
+    // fetch): a preview drawn straight can now follow it.
+    if (!_localPathsDataHandler) {
+      _localPathsDataHandler = function () {
+        try { _applyMissingRoutingKey({ quiet: true }); } catch (_) {}
+      };
+      window.addEventListener('td:local-paths-data', _localPathsDataHandler);
+    }
   }
   function _unbindLocalPathsStatus() {
-    if (typeof window === 'undefined' || !_localPathsStatusHandler) return;
-    try { window.removeEventListener('td:local-paths-status', _localPathsStatusHandler); } catch (_) {}
-    _localPathsStatusHandler = null;
+    if (typeof window === 'undefined') return;
+    if (_localPathsStatusHandler) {
+      try { window.removeEventListener('td:local-paths-status', _localPathsStatusHandler); } catch (_) {}
+      _localPathsStatusHandler = null;
+    }
+    if (_localPathsDataHandler) {
+      try { window.removeEventListener('td:local-paths-data', _localPathsDataHandler); } catch (_) {}
+      _localPathsDataHandler = null;
+    }
   }
   // Trace mode: each map click commits a routing waypoint immediately so the
   // user can follow a visible path by clicking along it (offline, no routing API).
@@ -8884,12 +8899,16 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
     }
     if (mi && pts.length >= 2 && !_readOnlyMode && typeof window !== 'undefined' && window.L && typeof window.L.polyline === 'function') {
       var drawPts = pts;
+      var snappedOk = false;
       try {
         var ml = window.mapLeaflet;
         if (ml && typeof ml.snapToLocalPaths === 'function') {
           var snapped = ml.snapToLocalPaths(pts);
-          if (Array.isArray(snapped) && snapped.length >= 2) drawPts = snapped;
+          if (Array.isArray(snapped) && snapped.length >= 2) { drawPts = snapped; snappedOk = true; }
         }
+        // No ways in memory: ask once for the area; the join redraws itself
+        // when they arrive (`td:local-paths-data`).
+        if (!snappedOk && ml && typeof ml.ensurePathsForJoin === 'function') ml.ensurePathsForJoin(pts);
       } catch (_) { /* best-effort snap */ }
       _fallbackRouteLine = window.L.polyline(drawPts, {
         color: '#94a3b8', weight: 3, opacity: 0.9, dashArray: '8 8'
@@ -8898,6 +8917,17 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
       // direction arrows a calculated route does: dropping two stops used to
       // leave a dashed line with no way to tell which end is first.
       _drawRouteArrows(drawPts);
+      // A preview that follows mapped paths and one that cuts straight across
+      // look different, but WHY differs is what the tooltip says.
+      try {
+        if (_fallbackRouteLine.bindTooltip) {
+          _fallbackRouteLine.bindTooltip(
+            snappedOk ? _t('map.join.followsPaths', 'Follows mapped paths')
+              : _t('map.join.straightLine', 'Straight line — no mapped path here yet'),
+            { sticky: true }
+          );
+        }
+      } catch (_) { /* decoration only */ }
     } else if (mi && !_readOnlyMode) {
       var r = _mapRouter();
       var ends = _routeEnds();
