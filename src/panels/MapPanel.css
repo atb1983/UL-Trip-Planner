@@ -237,6 +237,43 @@
   background: rgba(6,182,212,0.10); color: var(--accent, #06b6d4);
 }
 
+/* ── Waypoint line: colour + thickness (More → Map) ──────────────────
+   Every control is scoped under .mp-join-style so no bare input/label rule
+   reaches the global cascade (src/styles/styles.tests.js blocks those), and
+   the 44px height keeps both controls at the touch target the popover's
+   command rows already meet. */
+.mp-join-style {
+  display: flex; flex-direction: column; gap: 2px; padding: 2px 8px 4px;
+}
+.mp-join-field {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0;
+  font-size: 11px; font-weight: 700; color: var(--text-secondary, #94a3b8);
+}
+.mp-join-field-label { flex: 0 0 auto; }
+.mp-join-style .mp-join-color {
+  flex: 0 0 auto; width: 44px; height: 44px; margin: 0 0 0 auto; padding: 3px;
+  border: 1px solid rgba(255,255,255,0.16); border-radius: var(--radius-sm, 8px);
+  background: rgba(255,255,255,0.06); cursor: pointer;
+}
+.mp-join-style .mp-join-color:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.mp-join-weight-wrap {
+  display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0;
+}
+.mp-join-style .mp-join-weight {
+  flex: 1 1 auto; width: 100%; min-width: 0; margin: 0; min-height: 44px;
+  accent-color: var(--accent, #06b6d4); cursor: pointer;
+}
+.mp-join-style .mp-join-weight:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.mp-join-weight-val {
+  flex: 0 0 auto; min-width: 16px; text-align: right;
+  font-size: 11px; font-weight: 800; color: var(--text-primary, #f8fafc);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ── More (⋮) button ────────────────────────────────────────────── */
 /* Right padding so the header's last pill isn't flush against the sheet
    edge when the map runs in the inspector rail. */

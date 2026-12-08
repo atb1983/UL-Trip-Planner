@@ -6227,6 +6227,59 @@ async function runTests() {
       'the route painter reads the provider\u2019s surface extras');
   }
 
+  // ── WAYPOINT LINE LOOK: colour + thickness are the user's ────────────────
+  // User request 2026-12-08: "make the waypoint join thickness and colour
+  // adjustable in map settings". Two persisted keys, each validated on read on
+  // its own, and BOTH surfaces that draw the join read them — the panel's
+  // preview and MapView's draft join — or the map and the sheet would show two
+  // different lines.
+  {
+    var mpSrcForJoin = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+    var mpCssForJoin = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
+    t.assert(/var JOIN_COLOR_KEY = 'td_map_join_color';/.test(mpSrcForJoin)
+      && /var JOIN_WEIGHT_KEY = 'td_map_join_weight';/.test(mpSrcForJoin),
+      'the join look has its own two persisted keys (one value cannot clobber the other)');
+    t.assert(/id="mp-join-color" value="' \+ _joinColor \+ '"/.test(mpSrcForJoin)
+      && /id="mp-join-weight" min="' \+ JOIN_WEIGHT_MIN/.test(mpSrcForJoin),
+      'the ⋮ → Map controls are native colour + range inputs, rendered from the stored values');
+    t.assert(/function _wireJoinStyleControls\(slotEl\)/.test(mpSrcForJoin)
+      && /_wireJoinStyleControls\(slotEl\);/.test(mpSrcForJoin),
+      'the menu wires them on every render (the popover markup is rebuilt)');
+    t.assert(/_persistJoinStyle\(\);\s*\n\s*try \{ _applyMissingRoutingKey\(\{ quiet: true \}\); \}/.test(mpSrcForJoin),
+      'a change is persisted AND repaints the line immediately');
+    t.assert(/var joinStyle = \{ color: _joinColor, weight: _joinWeight, opacity: 1,/.test(mpSrcForJoin),
+      'the preview paints with the chosen colour and thickness, not a constant');
+    t.assert(/\.mp-join-style \.mp-join-color \{[^}]*height: 44px/.test(mpCssForJoin)
+      && /\.mp-join-style \.mp-join-weight \{[^}]*min-height: 44px/.test(mpCssForJoin),
+      'both controls carry a 44px touch target');
+
+    // A stored value from a future build (or a hand-edited localStorage) must
+    // never paint an invisible line or a 200px slab.
+    var joinDefaults = (mpSrcForJoin.match(/var JOIN_(?:COLOR|WEIGHT)_(?:DEFAULT|MIN|MAX) = [^;]+;/g) || []).join('\n');
+    var normColorSrc = extractFunction(mpSrcForJoin, '_normalizeJoinColor');
+    var normWeightSrc = extractFunction(mpSrcForJoin, '_normalizeJoinWeight');
+    let normJoin = null;
+    if (joinDefaults && normColorSrc && normWeightSrc) {
+      normJoin = vm.runInNewContext('(function(){' + joinDefaults + '\n' + normColorSrc + '\n'
+        + normWeightSrc + '\nreturn { color: _normalizeJoinColor, weight: _normalizeJoinWeight };})()');
+    }
+    t.assert(!!normJoin, 'the join validators are extractable (the test measures the real code)');
+    if (normJoin) {
+      t.equal(normJoin.color('#ABCDEF'), '#abcdef', 'a colour is normalised to lower-case hex');
+      t.equal(normJoin.color('javascript:alert(1)'), '#2563eb', 'a non-hex colour falls back to the default');
+      t.equal(normJoin.color(null), '#2563eb', 'a missing colour falls back to the default');
+      t.equal(normJoin.weight(99), 12, 'a weight past the slider\u2019s top is clamped');
+      t.equal(normJoin.weight(0), 2, 'and past the bottom is clamped too');
+      t.equal(normJoin.weight('7'), 7, 'a numeric string (JSON round-trip) is accepted');
+      t.equal(normJoin.weight('nope'), 6, 'junk falls back to the default thickness');
+    }
+
+    var mvSrcForJoin = readSrc(path.join(__dirname, '..', 'components', 'MapView.html'), 'utf8');
+    t.assert(/window\.TripDialedStorage/.test(mvSrcForJoin)
+      && /td_map_join_color/.test(mvSrcForJoin) && /td_map_join_weight/.test(mvSrcForJoin),
+      'MapView reads the SAME preferences, so the full-screen join matches the panel\u2019s');
+  }
+
   // ── LOCAL PATHS: a dead Overpass instance must SAY so ────────────────────
   // User report: "Local paths (OSM) doesn't seem to work very well." The
   // overlay asked one instance, parsed its 200-with-an-HTML-error-page as data,
