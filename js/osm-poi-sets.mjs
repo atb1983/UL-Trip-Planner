@@ -17,8 +17,10 @@
  * points the list cannot draw.
  *
  * ONE QUERY PER SET, no routing: the caller runs the string `buildOsmPoiQuery`
- * returns against the Overpass ladder it already has. Nothing here fetches.
+ * returns against the Overpass ladder it already has, and reads the fallback
+ * provider's XML through js/osm-api-0.6.mjs. Nothing here fetches.
  */
+import { parseOsmApiNodes } from './osm-api-0.6.mjs';
 
 /** The sets, keyed by the action suffix the Map panel's menu uses. */
 export const OSM_POI_SETS = {
@@ -108,8 +110,22 @@ export function resolvePointType(tags, key) {
   return set.pointType;
 }
 
-/** Map one Overpass element to POI fields, or null when it is not a place
- *  (no coordinates — a way/relation area) or the set is unknown. */
+/** Does this element's tags match one of the set's selectors? Overpass
+ *  results already do; the OSM API `/map` fallback returns EVERY element in the
+ *  box, so without this filter every bench and waste basket in the area would
+ *  be imported as a water source. */
+export function matchesSet(tags, key) {
+  var set = osmPoiSet(key);
+  if (!set || !tags || typeof tags !== 'object') return false;
+  return set.selectors.some(function (sel) {
+    var m = /^node\["([^"]+)"="([^"]+)"\]$/.exec(sel);
+    return !!m && tags[m[1]] === m[2];
+  });
+}
+
+/** Map one element to POI fields, or null when it is not a place (no
+ *  coordinates — a way/relation area), the set is unknown, or the tags do not
+ *  belong to the set. */
 export function poiFieldsFromElement(el, key) {
   var set = osmPoiSet(key);
   if (!set || !el) return null;
@@ -117,6 +133,7 @@ export function poiFieldsFromElement(el, key) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   if (lat < -90 || lat > 90 || lon < -180 || lon > 180) return null;
   var tags = (el.tags && typeof el.tags === 'object') ? el.tags : {};
+  if (!matchesSet(tags, key)) return null;
   var name = tags.name || tags['name:en'] || set.fallbackName;
   return {
     name: String(name).slice(0, 120),
@@ -124,6 +141,16 @@ export function poiFieldsFromElement(el, key) {
     lon: lon,
     pointType: resolvePointType(tags, key)
   };
+}
+
+/**
+ * Parse the OSM API 0.6 XML the fallback provider answers with into the
+ * `{ lat, lon, tags }` elements `poiFieldsFromElement` takes. The reader itself
+ * lives in js/osm-api-0.6.mjs, which the path overlay also uses — one parser
+ * for the one provider, not a copy per consumer.
+ */
+export function parseOsmApiXml(xml) {
+  return parseOsmApiNodes(xml);
 }
 
 /** The POI-list dedupe key. Five decimals is ~1 m: two OSM nodes closer than

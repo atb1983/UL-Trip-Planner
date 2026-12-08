@@ -17,7 +17,9 @@ const {
   buildOsmPoiQuery,
   resolvePointType,
   poiFieldsFromElement,
-  poiDedupeKey
+  poiDedupeKey,
+  matchesSet,
+  parseOsmApiXml
 } = require('./osm-poi-sets.mjs');
 
 let pass = 0;
@@ -85,13 +87,45 @@ const viewpoint = poiFieldsFromElement({ type: 'node', lat: 46, lon: 7, tags: { 
 check(viewpoint && viewpoint.pointType === 'landmark', 'a viewpoint in the views set is a landmark');
 
 const longName = poiFieldsFromElement(
-  { type: 'node', lat: 46, lon: 7, tags: { name: 'x'.repeat(400) } }, 'water');
+  { type: 'node', lat: 46, lon: 7, tags: { natural: 'spring', name: 'x'.repeat(400) } }, 'water');
 check(longName.name.length === 120, 'an over-long OSM name is bounded');
 
 const hut = poiFieldsFromElement({ type: 'node', lat: 46, lon: 7, tags: { tourism: 'alpine_hut' } }, 'shelters');
 check(hut && hut.pointType === 'shelter', 'an alpine hut is a shelter point');
 
 check(poiFieldsFromElement(spring, 'nope') === null, 'unknown set maps no element');
+
+console.log('osm-poi-sets: set membership (the OSM API fallback filter)');
+check(matchesSet({ amenity: 'drinking_water' }, 'water'), 'a drinking-water tap belongs to the water set');
+check(matchesSet({ natural: 'spring' }, 'water'), 'a spring belongs to the water set');
+check(!matchesSet({ amenity: 'bench' }, 'water'), 'a bench does not become a water source');
+check(!matchesSet({ amenity: 'shelter' }, 'water'), 'another set\u2019s element is refused by this set');
+check(poiFieldsFromElement({ lat: 46, lon: 7, tags: { amenity: 'waste_basket' } }, 'water') === null,
+  'an unrelated element maps to no POI');
+check(matchesSet({ tourism: 'alpine_hut' }, 'shelters'), 'an alpine hut belongs to the shelters set');
+check(matchesSet({ highway: 'trailhead' }, 'trailheads'), 'a trailhead belongs to the trailheads set');
+check(!matchesSet({}, 'water') && !matchesSet(null, 'water'), 'empty tags match nothing');
+
+console.log('osm-poi-sets: OSM API XML reader');
+const xml = '<?xml version="1.0"?>\n<osm version="0.6">'
+  + '<node id="1" lat="46.05" lon="7.05"><tag k="amenity" v="drinking_water"/><tag k="name" v="Brunnen &amp; Bike"/></node>'
+  + '<node id="2" lat="46.06" lon="7.06"/>'
+  + '<node id="3" lat="46.07" lon="7.07"><tag k="amenity" v="bench"/></node>'
+  + '<way id="9"><nd ref="1"/><tag k="natural" v="peak"/></way>'
+  + '</osm>';
+const parsed = parseOsmApiXml(xml);
+check(parsed.length === 3, 'every node is read, ways are skipped');
+check(parsed[0].lat === 46.05 && parsed[0].lon === 7.05, 'coordinates come back as numbers');
+check(parsed[0].tags.amenity === 'drinking_water', 'tag keys and values are read');
+check(parsed[0].tags.name === 'Brunnen & Bike', 'XML entities are decoded');
+check(parseOsmApiXml('<osm><node lat="46"><tag k="amenity" "broken"/></node></osm>').length === 1,
+  'a malformed tag is skipped, the node survives');
+check(parseOsmApiXml('<html>nope</html>').length === 0, 'a non-OSM body reads as no elements');
+check(parseOsmApiXml(null).length === 0, 'a non-string body reads as no elements');
+const fromXml = parseOsmApiXml(xml)
+  .map((el) => poiFieldsFromElement(el, 'water'))
+  .filter(Boolean);
+check(fromXml.length === 1 && fromXml[0].pointType === 'water', 'only the water node survives mapping');
 
 console.log('osm-poi-sets: dedupe key');
 check(poiDedupeKey(46.05, 7.05) === poiDedupeKey(46.0500001, 7.0500001),

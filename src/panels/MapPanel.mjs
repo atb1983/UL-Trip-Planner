@@ -54,6 +54,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
 // set is a table row instead of a second copy of the query. Reached through a
 // resolver because the classic test harness strips import lines.
 import * as _osmPoiSets from '/js/osm-poi-sets.mjs';
+// The fallback provider's reader + its bbox cap (the OSM API, when Overpass is
+// down, busy, or refusing this network). Reached through a resolver for the
+// same reason as the sets module.
+import * as _osmApiMap from '/js/osm-api-0.6.mjs';
 
 (function () {
   'use strict';
@@ -3549,6 +3553,39 @@ import * as _osmPoiSets from '/js/osm-poi-sets.mjs';
     return null;
   }
 
+  /** The OSM API module, or null when the import line is absent (test harness). */
+  function _osmApiModule() {
+    try {
+      if (typeof _osmApiMap !== 'undefined' && _osmApiMap && typeof _osmApiMap.parseOsmApiNodes === 'function') return _osmApiMap;
+    } catch (_) { /* not loaded */ }
+    return null;
+  }
+
+  /** Ask api.openstreetmap.org for the same box — the non-Overpass provider.
+   *  Returns the node list, or null when it cannot be asked (view bigger than
+   *  the API's 0.25 square degrees) or does not answer. Never throws: the caller
+   *  reports the outcome. */
+  async function _osmApiPoiFetch(s, w, n, e) {
+    var mod = _osmApiModule();
+    var url = (mod && typeof mod.osmApiMapUrl === 'function') ? mod.osmApiMapUrl(s, w, n, e) : null;
+    if (!url) return null;
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, _OVERPASS_ATTEMPT_MS) : null;
+    try {
+      var res = await fetch(url, {
+        headers: { 'Accept': 'application/xml' },
+        signal: ctrl ? ctrl.signal : undefined
+      });
+      if (!res || !res.ok) return null;
+      var text = await res.text();
+      return mod.parseOsmApiNodes(text);
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   /** Import one OSM POI set into the POI list, one Overpass query per run.
    *  `setKey` is an OSM_POI_SETS key (water · shelters · food · views ·
    *  trailheads). Every run ends with a toast that says how many points it
@@ -3588,23 +3625,40 @@ import * as _osmPoiSets from '/js/osm-poi-sets.mjs';
     }
     _toast(_t('panel.map.osmImportRunning', 'Importing from OpenStreetMap...'), 'info');
     var out = await _overpassQuery(query);
-    if (!out || !out.data) {
+    var overpassFailed = !out || !out.data;
+    var els = (out && out.data && Array.isArray(out.data.elements)) ? out.data.elements : [];
+    var usedFallback = false;
+    if (!els.length) {
+      // Overpass has nothing for us — down, at capacity, or refusing this
+      // network entirely (the 502s on every mirror). api.openstreetmap.org is a
+      // DIFFERENT service, answers those networks, and carries the same tags; it
+      // also has its own bbox cap, which `osmApiMapUrl` enforces by returning
+      // null so an over-large view is reported instead of read as "no points".
+      var fbEls = await _osmApiPoiFetch(s, w, n, e);
+      if (fbEls) { els = fbEls; usedFallback = true; }
+    }
+    if (overpassFailed && !usedFallback) {
       // Say WHAT went wrong. "Request failed" on a 502 capacity page told the
-      // user nothing; these three are the actionable cases.
+      // user nothing; these are the actionable cases.
       var reason = out && out.error;
+      var failMsg;
       if (reason === 'busy') {
-        _toast(_t('panel.map.osmImportBusy', 'OpenStreetMap is at capacity right now (all Overpass mirrors are busy) — try again in a minute'), 'warn');
+        failMsg = _t('panel.map.osmImportBusy', 'OpenStreetMap is at capacity right now (all Overpass mirrors are busy) — try again in a minute');
       } else if (reason === 'timeout') {
-        _toast(_t('panel.map.osmImportTimeout', 'OpenStreetMap took too long to answer — try again'), 'warn');
+        failMsg = _t('panel.map.osmImportTimeout', 'OpenStreetMap took too long to answer — try again');
       } else if (reason === 'refused') {
-        _toast(_t('panel.map.osmImportRefused', 'OpenStreetMap refused the query (HTTP {status})').replace('{status}', String((out && out.status) || '?')), 'warn');
+        failMsg = _t('panel.map.osmImportRefused', 'OpenStreetMap refused the query (HTTP {status})').replace('{status}', String((out && out.status) || '?'));
       } else {
-        _toast(_t('panel.map.osmImportNetwork', 'Could not reach OpenStreetMap — check your connection and try again'), 'warn');
+        failMsg = _t('panel.map.osmImportNetwork', 'Could not reach OpenStreetMap — check your connection and try again');
       }
+      var apiMod = _osmApiModule();
+      var apiUrl = (apiMod && typeof apiMod.osmApiMapUrl === 'function') ? apiMod.osmApiMapUrl(s, w, n, e) : null;
+      if (!apiUrl) {
+        failMsg += ' ' + _t('panel.map.osmImportFallbackZoom', 'Zoom in to import through the OpenStreetMap API instead');
+      }
+      _toast(failMsg, 'warn');
       return;
     }
-    var data = out.data;
-    var els = (data && Array.isArray(data.elements)) ? data.elements : [];
     var existing = {};
     var allPois = (_panelState && Array.isArray(_panelState.pois)) ? _panelState.pois : [];
     for (var i = 0; i < allPois.length; i++) {
@@ -3632,6 +3686,9 @@ import * as _osmPoiSets from '/js/osm-poi-sets.mjs';
     var msg;
     if (added > 0) {
       msg = _t('panel.map.osmImportAdded', 'Added {n} points to your POIs').replace('{n}', String(added));
+      // Name the provider when Overpass was not the one that answered: the user
+      // is looking at points the "Overpass import" did not fetch.
+      if (usedFallback) msg += ' ' + _t('panel.map.osmImportViaApi', '(via the OpenStreetMap API — Overpass was unavailable)');
     } else if (skipped > 0) {
       msg = _t('panel.map.osmImportNothingNew', 'Nothing new here — every match is already on the map');
     } else {
