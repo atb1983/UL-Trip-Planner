@@ -4826,7 +4826,13 @@ function mountTripDialerWidget(slotEl, props) {
     // writes the same consumption key its row does, so logging here ticks the
     // row there.
     var _tlIntake = [];
-    if (isPluginEnabled('hydrationNutrition')) {
+    // …AND THE CARD HONOURS ITS OWN ✕ (user report 2026-12-08: "it doesn't allow
+    // me to dismiss this suggestion"). This was the ONE card that read the
+    // dismissal store nowhere: the press had no handler AND, once handled, the
+    // next render would have rebuilt the same card over the rule it just
+    // retired. Every other suggestion is guarded this way, so the rule is
+    // retired and restorable like every other one (`restoreAllSuggestions`).
+    if (isPluginEnabled('hydrationNutrition') && !isSuggestionDismissed('next_intake')) {
       try {
         if (typeof window !== 'undefined' && typeof window.atTimelineNextIntake === 'function') {
           _tlIntake = window.atTimelineNextIntake(Date.now(), 3) || [];
@@ -7031,6 +7037,20 @@ function mountTripDialerWidget(slotEl, props) {
     mountTripDialerWidget(slotEl, props);
   });
   wireById('tp-dsm-water', function () { dismissSuggestionId('water_refill'); mountTripDialerWidget(slotEl, props); });
+
+  // EVERY CARD'S ✕ IS WIRED (user report 2026-12-08: "it doesn't allow me to
+  // dismiss this suggestion" on "Next on the Trail"). Six cards rendered a
+  // dismiss button that no handler answered — the on-trail ones and the
+  // plan-side meal/first-aid ones — because the audit fixture only walked the
+  // PRE-DEPARTURE carousel, so their ✕ was never pressed by anything. Each rule
+  // is the one its own card was built with, so the press retires exactly the
+  // card it was drawn on.
+  wireById('tp-dsm-next-intake', function () { dismissSuggestionId('next_intake'); mountTripDialerWidget(slotEl, props); });
+  wireById('tp-dsm-food', function () { dismissSuggestionId('food_checkin'); mountTripDialerWidget(slotEl, props); });
+  wireById('tp-dsm-resupply', function () { dismissSuggestionId('resupply_plan'); mountTripDialerWidget(slotEl, props); });
+  wireById('tp-dsm-mealplan', function () { dismissSuggestionId('meal_plan_check'); mountTripDialerWidget(slotEl, props); });
+  wireById('tp-dsm-shopping', function () { dismissSuggestionId('meal_shopping'); mountTripDialerWidget(slotEl, props); });
+  wireById('tp-dsm-firstaid', function () { dismissSuggestionId('first_aid_kit'); mountTripDialerWidget(slotEl, props); });
 
   // On-trail progress cards (audit 2026-09 D9). Check In takes the user to
   // the Trip Route card's current-waypoint row — the trip's ONE check-in
