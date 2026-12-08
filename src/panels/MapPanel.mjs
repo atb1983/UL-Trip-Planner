@@ -543,6 +543,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   var POI_CTX_SENTINEL = -1;
   var _geocodedName = '';      // persists geocoded subtitle across re-renders
   var _pendingWaypoint = null; // { lat, lon } — draft waypoint placed by map clicks, not yet committed
+  var _pendingWaypointName = ''; // best-effort reverse-geocoded name for the pending waypoint
   // THE POI'S OWN ANCHOR (user report 2026-12-05: a POI added from the map menu
   // landed where the menu sat). `addPoiFromMap` is handed the right-clicked
   // point, but the pending waypoint it arms is shared with plain map clicks —
@@ -10428,12 +10429,14 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // Remove previous pending marker from the Leaflet map
       _clearPendingMarker();
       _pendingWaypoint = { lat: lat, lon: lon };
+      _pendingWaypointName = '';
       // Place a visual pending marker on the map
       _placePendingMarker(lat, lon);
       // Update the button to show active state with coords
       _updateAddWpBtn();
       // Toast: show selected coordinates
       _toast('📍 ' + lat.toFixed(5) + ', ' + lon.toFixed(5), 'info');
+      _reverseNamePending(lat, lon);
     }
   };
 
@@ -10461,6 +10464,32 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         if (!name) return;
         wp.name = name.slice(0, 60);
         if (_slotEl) { try { _renderWaypointList(); _updateStats(); } catch (_) {} }
+      })
+      .catch(function () { /* best-effort */ });
+  }
+
+  function _reverseNamePending(lat, lon) {
+    if (typeof fetch !== 'function') return;
+    if (typeof lat !== 'number' || typeof lon !== 'number') return;
+    var key = lat.toFixed(5) + ',' + lon.toFixed(5);
+    var url = 'https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='
+      + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon)
+      + '&zoom=16&addressdetails=1';
+    fetch(url, { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r && r.ok ? r.json() : null; })
+      .then(function (data) {
+        if (!data || !_pendingWaypoint) return;
+        if ((_pendingWaypoint.lat.toFixed(5) + ',' + _pendingWaypoint.lon.toFixed(5)) !== key) return;
+        var a = data.address || {};
+        var road = a.road || a.pedestrian || a.footway || a.cycleway || a.path || '';
+        var place = a.city || a.town || a.village || a.hamlet || a.suburb || a.neighbourhood || a.locality || '';
+        var name = '';
+        if (road && place && road !== place) name = road + ', ' + place;
+        else name = road || place || a.amenity || a.building || data.name || '';
+        name = String(name || '').trim().replace(/\s+/g, ' ');
+        if (!name) return;
+        _pendingWaypointName = name.slice(0, 60);
+        _updateAddWpBtn();
       })
       .catch(function () { /* best-effort */ });
   }
@@ -10505,6 +10534,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   function _clearPendingWaypoint() {
     _clearPendingMarker();
     _pendingWaypoint = null;
+    _pendingWaypointName = '';
     _poiDraftPoint = null;
     _updateAddWpBtn();
   }
@@ -10727,7 +10757,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       if (armed) {
         routeBtn.classList.add('active');
         var shortCoords = _pendingWaypoint.lat.toFixed(3) + ', ' + _pendingWaypoint.lon.toFixed(3);
-        routeBtn.innerHTML = _addBtnArmedHtml(_t('panel.map.addSelected', 'Add Selected'), shortCoords);
+        var displayPlace = _pendingWaypointName ? _pendingWaypointName : shortCoords;
+        routeBtn.innerHTML = _addBtnArmedHtml(_t('panel.map.addSelected', 'Add Selected'), displayPlace);
+        routeBtn.title = _pendingWaypointName ? shortCoords : '';
       } else {
         routeBtn.classList.remove('active');
         routeBtn.innerHTML = _addBtnIdleHtml('panel.map.addRouteStop', 'Add route stop');
@@ -10754,7 +10786,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       if (armed) {
         poiBtn.classList.add('active');
         var poiCoords = _pendingWaypoint.lat.toFixed(3) + ', ' + _pendingWaypoint.lon.toFixed(3);
-        poiBtn.innerHTML = _addBtnArmedHtml(_t('panel.map.addSelectedPoi', 'Add POI'), poiCoords);
+        var poiDisplay = _pendingWaypointName ? _pendingWaypointName : poiCoords;
+        poiBtn.innerHTML = _addBtnArmedHtml(_t('panel.map.addSelectedPoi', 'Add POI'), poiDisplay);
+        poiBtn.title = _pendingWaypointName ? poiCoords : '';
       } else {
         poiBtn.classList.remove('active');
         poiBtn.innerHTML = _addBtnIdleHtml('panel.map.addPoi', 'Add POI');
