@@ -12532,6 +12532,51 @@ function atRepaintBriefingTimeline() {
   } catch (_) { return false; }
 }
 
+// A LONG ROAD IS ONE LINE, NOT TWENTY-ONE (user request 2026-12-08: "collapse
+// very long roads behind a 'show all stops' control instead of many rows").
+// An imported track can carry dozens of waypoints, and the log then spends its
+// whole column on "Expected at …" rows that all say the same thing: where the
+// walk goes. The nearest few stay — they are what the reader acts on next — and
+// the rest become ONE row that states how many are left and opens Route &
+// Stops, which lists every stop with its leg. This is a RENDERING fold: the
+// summary, the printed report and the row builder still carry every stop, and
+// the fold is skipped for those read-only surfaces.
+var AT_TIMELINE_STOPS_SHOWN = 3;
+// …and it takes a really long road to earn the fold: a trip with a handful of
+// waypoints reads better inline than behind a control that hides four rows.
+var AT_TIMELINE_STOPS_FOLD_MIN = 3;
+
+function atTimelineFoldStops(rows) {
+  var list = Array.isArray(rows) ? rows : [];
+  var total = 0;
+  for (var c = 0; c < list.length; c++) {
+    if (list[c] && list[c].kind === 'eta') total++;
+  }
+  if (total - AT_TIMELINE_STOPS_SHOWN < AT_TIMELINE_STOPS_FOLD_MIN) return list;
+  var out = [];
+  var kept = 0;
+  var hidden = 0;
+  var foldRow = null;
+  for (var i = 0; i < list.length; i++) {
+    var r = list[i];
+    if (r && r.kind === 'eta') {
+      kept++;
+      if (kept <= AT_TIMELINE_STOPS_SHOWN) { out.push(r); continue; }
+      if (!foldRow) {
+        // It sits where the first folded stop belongs, so the log keeps its
+        // clock order and the "You are here" rule still lands correctly.
+        foldRow = { at: Number(r.at) || 0, kind: 'moreStops', vars: { n: 0 }, cat: 'plan' };
+        out.push(foldRow);
+      }
+      hidden++;
+      continue;
+    }
+    out.push(r);
+  }
+  if (foldRow) foldRow.vars.n = hidden;
+  return out;
+}
+
 function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
   try {
     var host = (optsIn && optsIn.host) ? optsIn.host
@@ -12547,6 +12592,18 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
     // …and a row that was ANSWERED takes the place its act time earns, so the
     // printed stamps always climb down the column.
     rows = atTimelineSortByLoggedTime(rows);
+    // A record is not a reading experience: the summary/printed log keeps every
+    // stop inline (see atTimelineFoldStops). And the fold needs a trip under
+    // way: its control is the Route & Stops view, which a plan that has not
+    // started does not offer — before departure the stops are what the reader
+    // is reviewing, so they stay inline.
+    var foldHasStart = false;
+    for (var fhs = 0; fhs < rows.length; fhs++) {
+      if (rows[fhs] && rows[fhs].kind === 'started' && rows[fhs].at) { foldHasStart = true; break; }
+    }
+    if (foldHasStart && !(optsIn && (optsIn.summary === true || optsIn.readOnly === true))) {
+      rows = atTimelineFoldStops(rows);
+    }
     var filtersHtml = atTimelineFiltersHtml(draftNow, rows);
     var showStructure = !(optsIn && optsIn.hideChecks === true);
     // A FINISHED trip's log is a record, so nothing in it is "earlier" — the
@@ -12737,6 +12794,8 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
         label = etaName
           ? _atT('at.timeline.eta', 'Expected at {name}', row.vars)
           : _atT('at.timeline.etaNoName', 'Expected arrival');
+      } else if (row.kind === 'moreStops') {
+        label = _atT('at.timeline.moreStops', 'Show all {n} stops', row.vars || {});
       } else if (row.kind === 'pace') {
         var pv = row.vars || {};
         label = pv.ahead
@@ -13009,6 +13068,14 @@ function atRenderBriefingTimeline(panel, draftIn, csIn, optsIn) {
           && tripHasStarted && !rowCheckedAt) {
         rowDoor = ' data-at-tl-checkin="' + escapeHtml(String((row.vars && row.vars.name) || '')) + '"';
         rowDoorHint = _atT('at.timeline.checkInHint', 'Check in here');
+      }
+      // THE FOLDED STOPS' DOOR IS THE ROUTE VIEW (user request 2026-12-08). It
+      // is the surface that lists every stop with its leg, and the side strip's
+      // own tab attribute already owns that press — the row adds no second
+      // mechanism.
+      if (row.kind === 'moreStops') {
+        rowDoor = ' data-atf-side-tab="route"';
+        rowDoorHint = _atT('at.timeline.moreStopsHint', 'Open the route and its stops');
       }
       if (row.kind === 'intakeAdvice') {
         var _leadSep = label.indexOf(' \u00B7 ');
