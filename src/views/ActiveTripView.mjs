@@ -9121,6 +9121,56 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
       add(rawAt, 'eta', { name: String(rsp.name || '').trim() });
     }
   }
+  // EVERY STOP THE ROUTE HOLDS IS ON THE LOG (user report 2026-12-08: "here it
+  // shows the start and end waypoints but not the other waypoints" — the Trip
+  // Route card said "6 Stops" and listed all six, while the log named only the
+  // two doors). The schedule is the plan's statement and wins where it speaks;
+  // a schedule that states only its endpoints (or is absent) left the middle of
+  // the day unstated. The ACTIVE ROUTE is the source the route card and its
+  // Stops count read, and the arrival is the card's OWN proportion — cumulative
+  // leg distance over the route distance, applied to the route duration — so a
+  // stop cannot carry one time on the card and another in the log. Endpoints are
+  // left to the rows above: this only fills the middle in.
+  if (startMs > 0 && typeof window !== 'undefined') {
+    try {
+      var _RHm = window.RouteUiHelpers;
+      var _routeM = (_RHm && typeof _RHm.resolveActiveRoute === 'function')
+        ? _RHm.resolveActiveRoute(d) : null;
+      var _wpsM = (_routeM && Array.isArray(_routeM.waypoints)) ? _routeM.waypoints : [];
+      var _statsM = (_RHm && typeof _RHm.computeRouteStats === 'function')
+        ? _RHm.computeRouteStats(_routeM) : null;
+      var _distM = Number(_statsM && _statsM.dist);
+      var _secsM = Number(_statsM && _statsM.duration);
+      if (!(_secsM > 0) && _distM > 0) _secsM = (_distM / 4.5) * 3600;
+      if (_wpsM.length > 2 && _distM > 0 && _secsM > 0) {
+        for (var _mi = 1; _mi < _wpsM.length - 1; _mi++) {
+          var _mw = _wpsM[_mi] || {};
+          var _mKm = Number(_statsM && _statsM.legs && _statsM.legs[_mi]);
+          if (!isFinite(_mKm) || _mKm <= 0) continue;
+          var _mName = String(_mw.name || '').trim();
+          // The seam's own placeholders are ids, not names.
+          if (!_mName || /^(start|destination|return to start|stop \d+)$/i.test(_mName)) continue;
+          var _mFrac = Math.max(0, Math.min(1, _mKm / _distM));
+          var _mAt = startMs + _mFrac * _secsM * 1000;
+          // A waypoint whose time already passed is progress, not a promise —
+          // the same rule the schedule's own stops follow.
+          if (_mAt < nowRef) continue;
+          // One statement per place and time: a schedule that already states
+          // this stop (or the fallback rows above) is not repeated here.
+          var _mDup = false;
+          for (var _mui = 0; _mui < out.length; _mui++) {
+            var _mur = out[_mui];
+            if (!_mur || (_mur.kind !== 'eta' && _mur.kind !== 'destination' && _mur.kind !== 'return')) continue;
+            var _mun = (_mur.vars && _mur.vars.name) ? String(_mur.vars.name).trim().toLowerCase() : '';
+            if (_mun && _mun === _mName.toLowerCase()
+                && Math.abs(Number(_mur.at) - _mAt) <= 15 * 60000) { _mDup = true; break; }
+          }
+          if (_mDup) continue;
+          add(_mAt, 'eta', { name: _mName });
+        }
+      }
+    } catch (_) { /* no route seam — the schedule's own stops were all we had */ }
+  }
   // Ahead/behind: the ONE pace seam (`WaypointCheckins.paceSummary` →
   // `PaceEngine.checkInPace`) measured at the last located check-in. Fewer than
   // two located check-ins and there is no row — the log never guesses.

@@ -17957,6 +17957,78 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(coordStartedHost.innerHTML.indexOf('Start \u00b7 40.100, -3.100') !== -1,
     'a started trip states them on its departure row, not the bare placeholder (got '
       + coordStartedHost.innerHTML.slice(0, 900) + ')');
+
+  // EVERY STOP THE ROUTE HOLDS IS A ROW (user report 2026-12-08: "here it shows
+  // the start and end waypoints but not the other waypoints" — the Trip Route
+  // card stated "6 Stops" and listed all six while the log named only the two
+  // doors). The schedule speaks for the plan and wins where it does; one that
+  // states only its endpoints leaves the middle of the day unstated, so the
+  // ACTIVE ROUTE fills it in at the CARD's own proportion of the route.
+  var MID_WPS = [
+    { name: 'Ciudad Real', lat: 38.98, lon: -3.93 },
+    { name: 'Pozuelo', lat: 38.95, lon: -3.90 },
+    { name: 'Miguelturra', lat: 38.93, lon: -3.89 },
+    { name: 'Calle Azorín', lat: 38.91, lon: -3.95 },
+    { name: 'Return to start', lat: 38.98, lon: -3.93 }
+  ];
+  w.TripItinerarySchedule = {
+    readTripItinerarySchedule: function () {
+      return {
+        stops: [
+          { kind: 'start', name: 'Ciudad Real', plannedDepartureAt: '2099-01-01T08:00:00' },
+          { kind: 'destination', name: 'Ciudad Real', plannedArrivalAt: '2099-01-01T17:25:00' }
+        ],
+        overnightCamps: []
+      };
+    },
+    deriveItinerarySchedule: function () { return null; }
+  };
+  w.RouteUiHelpers = {
+    resolveActiveRoute: function () { return { waypoints: MID_WPS, distance: 22, duration: 15840 }; },
+    computeRouteStats: function () {
+      return { dist: 22, duration: 15840, legs: [0, 8.8, 10.7, 13.4, 18.4, 22] };
+    }
+  };
+  var MID_DRAFT = Object.assign({}, DRAFT, { startDate: '2099-01-01T08:00:00', durationDays: 1 });
+  var midRows = w.atBuildTripTimelineRows(MID_DRAFT, UNSTARTED);
+  var midEtas = midRows.filter(function (r) { return r.kind === 'eta'; });
+  var midNames = midEtas.map(function (r) { return r.vars && r.vars.name; });
+  tester.assert(midNames.indexOf('Pozuelo') !== -1 && midNames.indexOf('Miguelturra') !== -1
+    && midNames.indexOf('Calle Azorín') !== -1,
+    'every waypoint between the doors is an expected arrival (got '
+      + JSON.stringify(midNames) + ')');
+  // The last waypoint is the leg home, and its own row is left to the endpoints
+  // above — a second "Return to start" arrival would state home twice.
+  tester.assert(midNames.indexOf('Return to start') === -1,
+    'the closing waypoint is not added as a middle stop');
+  var poz = midEtas.filter(function (r) { return r.vars.name === 'Pozuelo'; })[0];
+  // The card's own proportion: 8,8 km of 22,0 km of a 4h 24m route.
+  var pozExpect = Date.parse('2099-01-01T08:00:00') + (8.8 / 22) * 15840 * 1000;
+  tester.assert(!!poz && Math.abs(Number(poz.at) - pozExpect) < 1000,
+    'and it is reached at the time the route card prints for that leg (got '
+      + (poz ? new Date(Number(poz.at)).toISOString() : 'no row') + ')');
+  tester.assert(midEtas[0].vars.name === 'Pozuelo'
+    && midEtas[midEtas.length - 1].vars.name === 'Calle Azorín',
+    'the stops read in walking order (got ' + JSON.stringify(midNames) + ')');
+  // A schedule that DOES state the stop is not stated twice: the same place at
+  // the same minute is one row.
+  w.TripItinerarySchedule = {
+    readTripItinerarySchedule: function () {
+      return {
+        stops: [
+          { kind: 'start', name: 'Ciudad Real', plannedDepartureAt: '2099-01-01T08:00:00' },
+          { kind: 'stop', name: 'Pozuelo', plannedArrivalAt: '2099-01-01T09:46:00' },
+          { kind: 'destination', name: 'Ciudad Real', plannedArrivalAt: '2099-01-01T17:25:00' }
+        ],
+        overnightCamps: []
+      };
+    },
+    deriveItinerarySchedule: function () { return null; }
+  };
+  var dupRows = w.atBuildTripTimelineRows(MID_DRAFT, UNSTARTED);
+  tester.assert(dupRows.filter(function (r) {
+    return r.kind === 'eta' && r.vars && r.vars.name === 'Pozuelo';
+  }).length === 1, 'the schedule\'s own stop is not repeated by the route fill-in');
   if (typeof prevCoordSched === 'undefined') delete w.TripItinerarySchedule;
   else w.TripItinerarySchedule = prevCoordSched;
 
