@@ -606,6 +606,7 @@ var _localPathsTimer = null;
 var _localPathsAbort = null;
 var _localPathsLastKey = '';
 var _localPathsMoveHandler = null;
+var _localPathsGeoms = [];
 
 function _localPathsStyle(tags) {
   var hw = tags && tags.highway || '';
@@ -672,6 +673,7 @@ function _fetchLocalPaths() {
     _localPathsAbort = null;
     if (!_localPathsLayer || !window.L || !window.L.polyline) return;
     _localPathsLayer.clearLayers();
+    _localPathsGeoms = [];
     var els = data && Array.isArray(data.elements) ? data.elements : [];
     for (var i = 0; i < els.length; i++) {
       var el = els[i];
@@ -682,6 +684,7 @@ function _fetchLocalPaths() {
         if (g && typeof g.lat === 'number' && typeof g.lon === 'number') latlngs.push([g.lat, g.lon]);
       }
       if (latlngs.length < 2) continue;
+      _localPathsGeoms.push(latlngs);
       var line = window.L.polyline(latlngs, _localPathsStyle(el.tags || {}));
       var name = el.tags && (el.tags.name || el.tags.ref || '');
       var hw = el.tags && el.tags.highway || 'path';
@@ -744,6 +747,7 @@ export function toggleLocalPathsLayer(force) {
     _clearLocalPathsFetch();
     _unbindLocalPathsMap();
     if (_localPathsLayer && map.hasLayer && map.hasLayer(_localPathsLayer)) map.removeLayer(_localPathsLayer);
+    _localPathsGeoms = [];
     return false;
   }
   if (!window.L || !window.L.layerGroup) return false;
@@ -760,6 +764,145 @@ export function toggleLocalPathsLayer(force) {
 }
 
 export function localPathsLayerState() { return _localPathsEnabled; }
+
+function _lpDistM(a, b) {
+  var R = 6371000;
+  var toRad = Math.PI / 180;
+  var dLat = (b[0] - a[0]) * toRad;
+  var dLon = (b[1] - a[1]) * toRad;
+  var lat1 = a[0] * toRad;
+  var lat2 = b[0] * toRad;
+  var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
+function _lpNodeKey(lat, lon) {
+  return lat.toFixed(5) + ',' + lon.toFixed(5);
+}
+
+function _lpBuildGraph(geoms) {
+  var nodes = []; // {lat,lon,key}
+  var nodeIndex = Object.create(null);
+  var adj = []; // array of arrays of {to, w}
+  function addNode(lat, lon) {
+    var key = _lpNodeKey(lat, lon);
+    var idx = nodeIndex[key];
+    if (idx === undefined) {
+      idx = nodes.length;
+      nodes.push([lat, lon]);
+      nodeIndex[key] = idx;
+      adj.push([]);
+    }
+    return idx;
+  }
+  for (var i = 0; i < geoms.length; i++) {
+    var g = geoms[i];
+    if (!g || g.length < 2) continue;
+    var prev = -1;
+    for (var j = 0; j < g.length; j++) {
+      var p = g[j];
+      if (!p || typeof p[0] !== 'number' || typeof p[1] !== 'number') continue;
+      var idx = addNode(p[0], p[1]);
+      if (prev !== -1 && prev !== idx) {
+        var w = _lpDistM(nodes[prev], nodes[idx]);
+        adj[prev].push({ to: idx, w: w });
+        adj[idx].push({ to: prev, w: w });
+      }
+      prev = idx;
+    }
+  }
+  return { nodes: nodes, adj: adj };
+}
+
+function _lpNearestNode(graph, pt, maxM) {
+  var best = -1;
+  var bestD = maxM;
+  // Simple linear scan; graph is local bbox only.
+  for (var i = 0; i < graph.nodes.length; i++) {
+    var d = _lpDistM(pt, graph.nodes[i]);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+function _lpDijkstra(graph, start, goal) {
+  var n = graph.nodes.length;
+  var dist = new Array(n);
+  var prev = new Array(n);
+  var used = new Array(n);
+  for (var i = 0; i < n; i++) { dist[i] = Infinity; prev[i] = -1; used[i] = false; }
+  dist[start] = 0;
+  // Tiny binary-less PQ: simple array for small graphs.
+  var pq = [{ i: start, d: 0 }];
+  while (pq.length) {
+    // pop min (small pq)
+    var minPos = 0;
+    for (var k = 1; k < pq.length; k++) if (pq[k].d < pq[minPos].d) minPos = k;
+    var cur = pq.splice(minPos, 1)[0];
+    var u = cur.i;
+    if (used[u]) continue;
+    used[u] = true;
+    if (u === goal) break;
+    var edges = graph.adj[u];
+    for (var e = 0; e < edges.length; e++) {
+      var v = edges[e].to;
+      if (used[v]) continue;
+      var nd = dist[u] + edges[e].w;
+      if (nd < dist[v]) {
+        dist[v] = nd;
+        prev[v] = u;
+        pq.push({ i: v, d: nd });
+      }
+    }
+  }
+  if (prev[goal] === -1 && start !== goal) return null;
+  var path = [];
+  var curN = goal;
+  var guard = 0;
+  while (curN !== -1 && guard++ < n + 5) {
+    path.push(graph.nodes[curN]);
+    if (curN === start) break;
+    curN = prev[curN];
+  }
+  if (!path.length || (path[path.length - 1][0] !== graph.nodes[start][0] || path[path.length - 1][1] !== graph.nodes[start][1])) return null;
+  path.reverse();
+  return path;
+}
+
+// Best-effort: snap a waypoint polyline to fetched local OSM paths.
+// Returns a new latlng array, or null when no usable local path match exists.
+export function snapToLocalPaths(latlngs) {
+  if (!_localPathsEnabled || !_localPathsGeoms || _localPathsGeoms.length === 0) return null;
+  if (!Array.isArray(latlngs) || latlngs.length < 2) return null;
+  var graph = _lpBuildGraph(_localPathsGeoms);
+  if (!graph.nodes.length || graph.nodes.length > 5000) return null;
+  var out = [];
+  var maxSnapM = 120;
+  for (var i = 0; i < latlngs.length - 1; i++) {
+    var a = latlngs[i];
+    var b = latlngs[i + 1];
+    if (!a || !b) continue;
+    var start = _lpNearestNode(graph, a, maxSnapM);
+    var goal = _lpNearestNode(graph, b, maxSnapM);
+    var seg = null;
+    if (start !== -1 && goal !== -1) {
+      seg = _lpDijkstra(graph, start, goal);
+    }
+    if (seg && seg.length >= 2) {
+      // Avoid duplicating join point.
+      for (var j = 0; j < seg.length; j++) {
+        if (out.length && out[out.length - 1][0] === seg[j][0] && out[out.length - 1][1] === seg[j][1]) continue;
+        out.push(seg[j]);
+      }
+    } else {
+      // Fallback: keep straight segment.
+      if (!out.length) out.push(a);
+      if (!out.length || out[out.length - 1][0] !== a[0] || out[out.length - 1][1] !== a[1]) out.push(a);
+      out.push(b);
+    }
+  }
+  return out.length >= 2 ? out : null;
+}
 
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
 provide({
@@ -782,6 +925,7 @@ provide({
   mtbTrailsLayerState: mtbTrailsLayerState,
   toggleLocalPathsLayer: toggleLocalPathsLayer,
   localPathsLayerState: localPathsLayerState,
+  snapToLocalPaths: snapToLocalPaths,
   renderGpsTrail: renderGpsTrail,
   clearGpsTrail: clearGpsTrail,
   renderSightLines: renderSightLines,
