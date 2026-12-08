@@ -1058,3 +1058,31 @@ test('a drink can be taken back, the same way a refill can', () => {
   assert.equal(onTrailSupplyHtml(none, '', none.totalL, none.loggedL).indexOf('data-htot-use-undo'), -1,
     'nothing drunk, nothing to take back');
 });
+
+// User request 2026-12-08: "we don't mention if we need water for cooking and
+// how much we would need". The supply card said how much was in the pack and
+// nothing about how much of it the stove had already spoken for, so a walker
+// reading "2 L left" could not tell whether dinner was still in the bottle.
+test('the water card states the stove’s share of the carry', () => {
+  const supply = { totalL: 2.2, leftL: 2, refillL: 0, usedL: 0.2 };
+  const rows = [{ name: 'Water Carry 2.2L', category: 'water' }];
+  const ctx = { day: {}, progress: {}, unitsMap: {}, gramsMap: {}, partsOn: true, openPart: '' };
+  const line = (cookWaterL) => onTrailSupplyHtml(supply, rows, 2.2, 0.2,
+    Object.assign({}, ctx, cookWaterL === undefined ? {} : { cookWaterL: cookWaterL }));
+
+  const withCook = line(0.3);
+  assert.match(withCook, /data-htot-supply-cook="1"/, 'the card states the cook water');
+  assert.match(withCook, /Cook water 0\.3 L/, 'with the litres the meals need');
+
+  // A bag of no-cook food still answers: "none" is a fact, not a silence.
+  const noCook = line(0);
+  assert.match(noCook, /data-htot-supply-cook="1"/);
+  assert.match(noCook, /No cook water/);
+
+  // …and an unreadable pick list states nothing rather than inventing a zero.
+  assert.doesNotMatch(line(undefined), /htot-supply-cook/);
+
+  // It rides the body the dialog renders, not a private second card.
+  const body = onTrailBodyHtml(rows, {}, { supply: supply, cookWaterL: 0.3, parts: true });
+  assert.match(body, /Cook water 0\.3 L/, 'the dialog body carries the same line');
+});

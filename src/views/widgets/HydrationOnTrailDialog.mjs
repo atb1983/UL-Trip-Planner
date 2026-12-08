@@ -300,6 +300,22 @@
     return 0;
   }
 
+  /**
+   * The water the picked meals need to cook or soak, in litres — or null when
+   * the meal picks cannot be read, so the card states nothing instead of "none".
+   * Asked through the panel's own door (`planCookWaterL`), because the picks are
+   * the planner's: a private sum here would be the second cook-water figure.
+   */
+  function _plannedCookWaterL() {
+    try {
+      var panel = (typeof window !== 'undefined') ? window.HydrationAndNutritionTrackerPanel : null;
+      if (!panel || typeof panel.planCookWaterL !== 'function') return null;
+      var n = Number(panel.planCookWaterL());
+      if (!isFinite(n) || n < 0) return null;
+      return n;
+    } catch (_) { return null; }
+  }
+
   /** Found water: add it to that day's supply. Returns the millilitres added. */
   function logOnTrailRefill(ml, day) {
     return _logLedger(REFILL_LABEL, ml, day);
@@ -580,6 +596,12 @@
         + '<span class="htot-fill" style="--htot-pct:' + pct + '%"></span>'
       + '</div>'
       + (line ? '<div class="htot-supply-sub" data-htot-supply-line="1">' + _esc(line) + '</div>' : '')
+      // HOW MUCH OF THE CARRY IS SPOKEN FOR BY THE STOVE (user request
+      // 2026-12-08: "we don't mention if we need water for cooking and how much
+      // we would need"). A supply card that states only the total cannot answer
+      // whether the bottles are drinking water or dinner; `null` (no meal picks
+      // readable) states nothing rather than a zero nobody measured.
+      + _cookWaterLineHtml(ctx && ctx.cookWaterL)
       // The found/drunk presses belong to a day that carries a pack: a day with
       // no water plan has nothing to refill or spend. ONE press each (user
       // request 2026-12-03: "as simple as possible").
@@ -618,6 +640,28 @@
       h += '<div class="htot-water-rows">' + _rowsHtml(rowList, ctx) + '</div>';
     }
     return h + '</div>';
+  }
+
+  /**
+   * The cook water the picked meals need, as one line under the supply.
+   *
+   * The supply card answers "how much is in the pack"; this answers "how much
+   * of it is the stove's", which the card never said (user request 2026-12-08:
+   * "we don't mention if we need water for cooking and how much we would
+   * need"). Zero is a real answer — a bag of no-cook food needs no pan — so it
+   * is stated too, in words rather than as "0 L".
+   */
+  function _cookWaterLineHtml(cookWaterL) {
+    if (cookWaterL === null || cookWaterL === undefined) return '';
+    var cook = Number(cookWaterL);
+    if (!isFinite(cook) || cook < 0) return '';
+    var txt = cook > 0
+      ? _t('widget.hydration.onTrailCookWater', 'Cook water {n} L — for the hot meals')
+        .replace('{n}', _fmt(cook))
+      : _t('widget.hydration.onTrailCookWaterNone', 'No cook water — these meals need none');
+    return '<div class="htot-supply-cook" data-htot-supply-cook="1">'
+      + '<span aria-hidden="true">\ud83c\udf72</span> '
+      + '<span>' + _esc(txt) + '</span></div>';
   }
 
   /**
@@ -1310,7 +1354,7 @@
       h += onTrailSupplyHtml(options.supply, waterRows,
         totals.waterTotalL, totals.waterLoggedL,
         { day: day, progress: progress, unitsMap: unitsMap, gramsMap: gramsMap,
-          partsOn: partsOn, openPart: openPart });
+          partsOn: partsOn, openPart: openPart, cookWaterL: options.cookWaterL });
     }
 
     // The whole trip, under the day being logged: a multi-day plan states its
@@ -1422,6 +1466,9 @@
       + '.htot-supply-val{color:#e0f2fe;font:900 17px/1.1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}'
       + '.htot-supply-val--over{color:#fbbf24}'
       + '.htot-supply-sub{color:rgba(224,242,254,.72);font:700 10.5px/1.35 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}'
+      // The stove's share of the carry: same weight as the sub-line, on its own
+      // row, so "2 L left" and "0.3 L is for dinner" are not read as one figure.
+      + '.htot-supply-cook{display:flex;gap:6px;align-items:baseline;margin-top:4px;color:rgba(253,224,71,.92);font:700 10.5px/1.35 Inter,system-ui,sans-serif}'
       + '.htot-track{height:9px;border-radius:999px;background:rgba(255,255,255,.1);overflow:hidden}'
       + '.htot-fill{display:block;height:100%;width:var(--htot-pct,0%);border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#60a5fa);transition:width .25s ease}'
       + '.htot-fill--trip{background:linear-gradient(90deg,#fbbf24,#f97316)}'
@@ -2145,6 +2192,7 @@
           parts: true,
           supply: _supplyFor(day),
           openPart: openPart,
+          cookWaterL: _plannedCookWaterL(),
           leg: legFocus
         }),
         closeOnly: true,
@@ -2173,6 +2221,7 @@
               parts: true,
               supply: _supplyFor(day),
               openPart: openPart,
+              cookWaterL: _plannedCookWaterL(),
               leg: legFocus
             });
             if (tmp.firstChild && typeof holder.replaceChild === 'function') {
