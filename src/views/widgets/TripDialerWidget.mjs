@@ -4832,10 +4832,17 @@ function mountTripDialerWidget(slotEl, props) {
     // next render would have rebuilt the same card over the rule it just
     // retired. Every other suggestion is guarded this way, so the rule is
     // retired and restorable like every other one (`restoreAllSuggestions`).
+    // ONE RECOMMENDATION, THE NEXT ONE (user request 2026-12-08: "only show the
+    // next reocmmendation not 3"). The venue handed over one row per kind — a
+    // sip, a bite and a tab, all at different times — and the card listed them
+    // as a plan: three lines where a walker wants the one thing due next. It asks
+    // for ONE now, which is also what makes the Log press honest: with three
+    // rows in hand it had to hide the CTA because logging "it" was ambiguous.
     if (isPluginEnabled('hydrationNutrition') && !isSuggestionDismissed('next_intake')) {
       try {
         if (typeof window !== 'undefined' && typeof window.atTimelineNextIntake === 'function') {
-          _tlIntake = window.atTimelineNextIntake(Date.now(), 3) || [];
+          // …and one is all it draws, whatever a seam hands back.
+          _tlIntake = (window.atTimelineNextIntake(Date.now(), 1) || []).slice(0, 1);
         }
       } catch (_) { _tlIntake = []; }
     }
@@ -4861,12 +4868,10 @@ function mountTripDialerWidget(slotEl, props) {
         action2Id: 'tp-act-intake-timeline',
         dismissId: 'tp-dsm-next-intake', rule: 'next_intake', weight: 92
       };
-      // Multiple intake lines: logging one is ambiguous, so hide the Log CTA.
-      if (_tlIntake.length < 3) {
-        _intakeSug.actionCls = 'tp-btn-action';
-        _intakeSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actIntakeLog', 'Log it');
-        _intakeSug.actionId = 'tp-act-intake-log';
-      }
+      // ONE advice is unambiguous, so the press that logs it is always there.
+      _intakeSug.actionCls = 'tp-btn-action';
+      _intakeSug.actionLabel = _t(locale, 'dashboard.widget.tripDialer.actIntakeLog', 'Log it');
+      _intakeSug.actionId = 'tp-act-intake-log';
       sugs.push(_intakeSug);
     }
     // sunset_pitch: weather + pitch on AND a real sunset within the carry
