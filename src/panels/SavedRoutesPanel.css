@@ -410,7 +410,7 @@
    place keeps the neutral grey. */
 .sr-poi--type-water { --sr-poi-tint: #38bdf8; }
 .sr-poi--type-landmark { --sr-poi-tint: #f59e0b; }
-.sr-poi--type-shelter { --sr-poi-tint: #34d399; }
+.sr-poi--type-shelter { --sr-poi-tint: var(--text-success); }
 .sr-poi--type-food { --sr-poi-tint: #fb923c; }
 .sr-poi--type-summit { --sr-poi-tint: #a78bfa; }
 .sr-poi--type-trailhead { --sr-poi-tint: #a3e635; }
@@ -486,7 +486,7 @@
    chips use (user request 2026-11-27: "stroke svgs and tint colors here too"). */
 .sr-poi-ico.is-tint-accent { color: var(--accent, #06b6d4); background: rgba(6, 182, 212, 0.14); }
 .sr-poi-ico.is-tint-info { color: #38bdf8; background: rgba(56, 189, 248, 0.14); }
-.sr-poi-ico.is-tint-success { color: var(--success, #10b981); background: rgba(16, 185, 129, 0.14); }
+.sr-poi-ico.is-tint-success { color: var(--success); background: rgba(16, 185, 129, 0.14); }
 .sr-poi-ico.is-tint-warning { color: var(--warning, #f59e0b); background: rgba(245, 158, 11, 0.14); }
 .sr-poi-ico.is-tint-purple { color: #a78bfa; background: rgba(167, 139, 250, 0.14); }
 .sr-poi-ico.is-tint-critical { color: var(--critical, #ef4444); background: rgba(239, 68, 68, 0.14); }
@@ -1042,7 +1042,7 @@
 }
 
 .sr-cache-badge.cached {
-  color: var(--success, #10b981);
+  color: var(--success);
   border-color: rgba(16,185,129,0.25);
   background: rgba(16,185,129,0.08);
 }
@@ -1095,7 +1095,7 @@
   box-sizing: border-box;
 }
 .sr-route-status-item.is-calc {
-  color: var(--success, #10b981);
+  color: var(--success);
   background: rgba(16, 185, 129, 0.12);
 }
 .sr-route-status-item.is-cache {
@@ -1117,7 +1117,7 @@
 
 /* Left-accent colors per activity */
 .sr-course-item.hiking { border-left-color: rgba(16,185,129,0.25); }
-.sr-course-item.hiking.selected { border-left-color: var(--success, #10b981); }
+.sr-course-item.hiking.selected { border-left-color: var(--success); }
 .sr-course-item.cycling { border-left-color: rgba(6,182,212,0.25); }
 .sr-course-item.cycling.selected { border-left-color: var(--accent, #06b6d4); }
 .sr-course-item.running { border-left-color: rgba(245,158,11,0.25); }
@@ -1170,7 +1170,7 @@
   white-space: nowrap; text-transform: uppercase; letter-spacing: 0.3px;
 }
 .sr-intensity .sr-intensity-ico { font-size: 9px; }
-.sr-intensity.easy { color: var(--text-success, #34d399); border-color: rgba(16,185,129,0.25); background: rgba(16,185,129,0.08); }
+.sr-intensity.easy { color: var(--text-success); border-color: rgba(16,185,129,0.25); background: rgba(16,185,129,0.08); }
 .sr-intensity.moderate { color: var(--text-warning, #fbbf24); border-color: rgba(245,158,11,0.25); background: rgba(245,158,11,0.08); }
 .sr-intensity.strenuous { color: var(--critical, #ef4444); border-color: rgba(239,68,68,0.25); background: rgba(239,68,68,0.08); }
 
@@ -1179,7 +1179,7 @@
   font-size: 7px; font-weight: 800; padding: 2px 6px; border-radius: 4px;
   text-transform: uppercase; letter-spacing: 0.4px;
 }
-.sr-badge.hiking { background: rgba(16,185,129,0.12); color: var(--success, #10b981); border: 1px solid rgba(16,185,129,0.25); }
+.sr-badge.hiking { background: rgba(16,185,129,0.12); color: var(--success); border: 1px solid rgba(16,185,129,0.25); }
 .sr-badge.cycling { background: rgba(6,182,212,0.12); color: var(--accent, #06b6d4); border: 1px solid rgba(6,182,212,0.25); }
 .sr-badge.running { background: rgba(245,158,11,0.12); color: var(--warning, #f59e0b); border: 1px solid rgba(245,158,11,0.25); }
 
@@ -1276,7 +1276,7 @@
   display: flex; align-items: center; gap: 6px;
 }
 .sr-map-overlay-info .dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-.sr-map-overlay-info .dot.origin { background: var(--success, #10b981); }
+.sr-map-overlay-info .dot.origin { background: var(--success); }
 .sr-map-overlay-info .dot.dest { background: var(--accent, #06b6d4); }
 
 /* Map tools — none live here. The preview rides the SHARED map's own chrome:
@@ -1388,7 +1388,7 @@
 
 .sr-cache-btn--cached {
   border-color: rgba(16,185,129,0.35) !important;
-  color: var(--success, #10b981) !important;
+  color: var(--success) !important;
   background: rgba(16,185,129,0.08) !important;
 }
 .sr-cache-btn--cached:hover, .sr-cache-btn--cached:focus-visible {
@@ -1443,7 +1443,7 @@
 }
 .sr-stat:hover .sr-stat-val { color: var(--accent, #06b6d4); }
 .sr-stat-val.accent { color: var(--accent, #06b6d4); }
-.sr-stat-val.green { color: var(--success, #10b981); }
+.sr-stat-val.green { color: var(--success); }
 .sr-stat-val.purple { color: var(--accent-purple, #a78bfa); }
 /* Descent — the markup shipped a `pink` modifier with no rule, so the value
    rendered in the default white beside its coloured siblings. Rose reads as
@@ -1539,7 +1539,7 @@
 .sr-actions-overflow-menu .ul-cta.sr-overflow-tint-edit:hover { background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.28); }
 .sr-actions-overflow-menu .ul-cta.sr-overflow-tint-dup { color: var(--text-secondary, #94a3b8); }
 .sr-actions-overflow-menu .ul-cta.sr-overflow-tint-dup:hover { color: var(--text-primary, #f8fafc); background: rgba(148,163,184,0.12); border-color: rgba(148,163,184,0.24); }
-.sr-actions-overflow-menu .ul-cta.sr-overflow-tint-export { color: var(--success, #10b981); }
+.sr-actions-overflow-menu .ul-cta.sr-overflow-tint-export { color: var(--success); }
 .sr-actions-overflow-menu .ul-cta.sr-overflow-tint-export:hover { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.28); }
 .sr-actions-overflow-menu .ul-cta.sr-overflow-tint-trip { color: var(--accent-purple, #8b5cf6); }
 .sr-actions-overflow-menu .ul-cta.sr-overflow-tint-trip:hover { background: rgba(139,92,246,0.12); border-color: rgba(139,92,246,0.28); }

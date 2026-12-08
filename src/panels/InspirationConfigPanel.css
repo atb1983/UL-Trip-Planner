@@ -80,7 +80,7 @@
 }
 .insp-cfg-row .insp-cfg-switch[aria-checked="true"]::after {
   content: '✓';
-  background: #10b981;
+  background: var(--success);
   transform: translateX(20px);
   box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
   color: #0f1225;

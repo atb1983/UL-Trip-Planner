@@ -28,7 +28,7 @@
   matches the mockup. Mockup design tokens are re-declared SCOPED to
   .tripdesigner-view (--td-accent, --td-success, etc.) so they don't leak
   into the shell — this guards against the palette drift between the mockup
-  (:root with #a78bfa / #06b6d4 / #10b981) and proposal/styles/theme.css
+  (:root with #a78bfa / #06b6d4 / var(--success)) and proposal/styles/theme.css
   (#a29bfe / #4faafb / #2ecc71). See src/views/TripDesignerView.html and the
   P3.x roadmap row in proposal/implementation_roadmap.md for the full diff.
 
@@ -792,7 +792,7 @@
     overflow: hidden;
   }
   .td-env-see-fill { display: block; height: 100%; border-radius: 2px; }
-  .td-env-see-fill.excellent { background: linear-gradient(90deg, #10b981, #34d399); }
+  .td-env-see-fill.excellent { background: linear-gradient(90deg, var(--success), #34d399); }
   .td-env-see-fill.good { background: linear-gradient(90deg, #22d3ee, #67e8f9); }
   .td-env-see-fill.moderate { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
   .td-env-see-fill.poor { background: linear-gradient(90deg, #ef4444, #f87171); }
@@ -4414,7 +4414,7 @@
   .td-int-opt[data-intensity="low"].td-active {
     --td-active-bg: linear-gradient(135deg, color-mix(in srgb, var(--td-success, #10b981) 22%, transparent), color-mix(in srgb, var(--td-success, #10b981) 8%, transparent));
     --td-active-border: color-mix(in srgb, var(--td-success, #10b981) 55%, transparent);
-    --td-active-text: #10b981;
+    --td-active-text: var(--success);
     --td-active-shadow: 0 0 16px color-mix(in srgb, var(--td-success, #10b981) 25%, transparent);
     background: var(--td-active-bg);
     border-color: var(--td-active-border);
@@ -6106,7 +6106,7 @@
     display: inline-block;
   }
 
-  .td-custom-intensity-reskinned .td-is-opt .dot.low { background: #10b981; }
+  .td-custom-intensity-reskinned .td-is-opt .dot.low { background: var(--success); }
   .td-custom-intensity-reskinned .td-is-opt .dot.mod { background: #f59e0b; }
   .td-custom-intensity-reskinned .td-is-opt .dot.high { background: #ef4444; }
 

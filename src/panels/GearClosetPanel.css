@@ -262,7 +262,7 @@
 .gc-hero-stat--fit {
   font-family: 'Sora', sans-serif;
   font-weight: 850;
-  color: var(--text-success, #34d399); /* soft green, fits */
+  color: var(--text-success); /* soft green, fits */
 }
 .gc-hero-stat--ul {
   font-family: 'Sora', sans-serif;
@@ -369,7 +369,7 @@
 
 /* ── Badge pills ────────────────────────────────────────────────── */
 .gc-badge { font-size: 10.5px; font-weight: 700; letter-spacing: 0.2px; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
-.gc-badge--super { background: color-mix(in srgb, var(--success, #10b981) 18%, transparent); color: var(--text-success, #34d399); border: 1px solid color-mix(in srgb, var(--success, #10b981) 35%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--text-success, #34d399) 30%, transparent); }
+.gc-badge--super { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--text-success); border: 1px solid color-mix(in srgb, var(--success) 35%, transparent); text-shadow: 0 0 8px color-mix(in srgb, var(--text-success) 30%, transparent); }
 .gc-badge--light { background: color-mix(in srgb, var(--warning, #f59e0b) 16%, transparent); color: var(--text-warning, #fbbf24); border: 1px solid color-mix(in srgb, var(--warning, #f59e0b) 35%, transparent); }
 .gc-badge--heavy { background: color-mix(in srgb, var(--critical, #ef4444) 16%, transparent); color: var(--critical, #f87171); border: 1px solid color-mix(in srgb, var(--critical, #ef4444) 35%, transparent); }
 .gc-badge--cat { background: rgba(255,255,255,0.06); color: var(--text-secondary, #e2e8f0); border: 1px solid rgba(255,255,255,0.14); display: inline-flex; align-items: center; gap: 6px; }
@@ -902,7 +902,7 @@
 }
 /* The ACTIVITY ribbon's active chip tints with ITS OWN activity hue
    (--act-c, set inline from GearKit ACT_BASE_COLORS). "All Activities"
-   carries #10b981 so it stays green (the established active-all look).
+   carries var(--success) so it stays green (the established active-all look).
    Scoped to the activity row so the category rail below keeps its
    per-category tint (--cat-c).
 
@@ -1723,7 +1723,7 @@
   line-height: 1;
   cursor: pointer;
 }
-.gc-inline-editor-act--ok:hover { color: var(--success, #10b981); border-color: var(--success, #10b981); }
+.gc-inline-editor-act--ok:hover { color: var(--success); border-color: var(--success); }
 .gc-inline-editor-act--x:hover { color: var(--critical, #ef4444); border-color: var(--critical, #ef4444); }
 
 /* ── GROUP-BY headers (grid + table) ───────────────────────────────
@@ -2146,7 +2146,7 @@
 .import-step:hover { border-color: color-mix(in srgb, var(--accent, #06b6d4) 30%, transparent); }
 .import-step-h { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-family: 'Sora', sans-serif; font-weight: 850; font-size: 15px; color: var(--text-primary, #ffffff); }
 .import-step-h .step-num { width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, var(--accent, #06b6d4), var(--text-accent, #22d3ee)); color: #000; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; flex-shrink: 0; }
-.import-step-h .step-num.done { background: linear-gradient(135deg, var(--success, #10b981), var(--text-success, #34d399)); }
+.import-step-h .step-num.done { background: linear-gradient(135deg, var(--success), var(--text-success)); }
 .import-step-h .step-num.pending { background: rgba(255,255,255,0.08); color: var(--text-tertiary, #64748b); }
 .import-dropzone { font-size: 12px; color: var(--text-secondary, #cbd5e1); background: color-mix(in srgb, var(--accent, #06b6d4) 6%, transparent); border: 2px dashed color-mix(in srgb, var(--accent, #06b6d4) 35%, transparent); border-radius: 12px; padding: 28px 18px; text-align: center; cursor: pointer; transition: all 0.2s ease; }
 .import-dropzone:hover { background: color-mix(in srgb, var(--accent, #06b6d4) 12%, transparent); border-color: var(--text-accent, #22d3ee); }
@@ -2385,9 +2385,9 @@
 }
 
 .gc-detail-badge--consumable {
-  background: color-mix(in srgb, var(--success, #10b981) 12%, transparent);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--text-success, #6ee7b7);
-  border: 1px solid color-mix(in srgb, var(--success, #10b981) 30%, transparent);
+  border: 1px solid color-mix(in srgb, var(--success) 30%, transparent);
 }
 
 /* Detail Body & Cards */
@@ -3325,7 +3325,7 @@
   color: var(--text-secondary, #94a3b8);
 }
 .gcr-finding strong { font-family: 'Sora', sans-serif; font-weight: 850; color: var(--text-primary, #f8fafc); }
-.gcr-finding--ok strong { color: var(--text-success, #34d399); }
+.gcr-finding--ok strong { color: var(--text-success); }
 .gcr-finding--mid strong { color: var(--text-accent, #22d3ee); }
 .gcr-finding--warn strong { color: var(--text-warning, #fbbf24); }
 .gcr-find-pill {
@@ -3427,7 +3427,7 @@
   background: rgba(255,255,255,0.03); color: var(--text-secondary, #94a3b8);
 }
 .gcr-kit-item strong { font-weight: 800; }
-.gcr-kit-ok { color: #34d399; border-color: rgba(52,211,153,0.3); }
+.gcr-kit-ok { color: var(--text-success); border-color: rgba(52,211,153,0.3); }
 .gcr-kit-warn { color: #fbbf24; border-color: rgba(245,158,11,0.3); }
 
 /* Gaps */
@@ -3454,10 +3454,10 @@
 }
 .gcr-dup-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .gcr-dup-reason { font-size: 12.5px; font-weight: 600; color: var(--text-primary, #f8fafc); }
-.gcr-dup-drop { font-size: 11px; font-weight: 700; color: #34d399; margin-right: auto; }
+.gcr-dup-drop { font-size: 11px; font-weight: 700; color: var(--text-success); margin-right: auto; }
 .gcr-dup-item { font-size: 12.5px; color: var(--text-secondary, #94a3b8); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .gcr-dup-item strong { color: var(--text-primary, #f8fafc); font-weight: 600; }
-.gcr-dup-keep { color: #34d399; }
+.gcr-dup-keep { color: var(--text-success); }
 .gcr-dup-sell { padding-left: 14px; }
 
 /* Empty / ok empty: the 🎉 line already says it is good news — green type on
@@ -3516,7 +3516,7 @@
 }
 .gcr-sec-ico svg { width: 15px; height: 15px; }
 .gcr-sec[data-gcr-sec="gaps"] .gcr-sec-ico { color: #fbbf24; background: rgba(245,158,11,0.10); border-color: rgba(245,158,11,0.22); }
-.gcr-sec[data-gcr-sec="dupes"] .gcr-sec-ico { color: #34d399; background: rgba(52,211,153,0.10); border-color: rgba(52,211,153,0.22); }
+.gcr-sec[data-gcr-sec="dupes"] .gcr-sec-ico { color: var(--text-success); background: rgba(52,211,153,0.10); border-color: rgba(52,211,153,0.22); }
 .gcr-sec-name { min-width: 0; }
 .gcr-sec-sub { margin-left: 2px; }
 
@@ -3547,7 +3547,7 @@
   background: rgba(255,255,255,0.06);
 }
 .gcr-find-ico svg { width: 13px; height: 13px; }
-.gcr-finding--ok .gcr-find-ico { color: #34d399; background: rgba(52,211,153,0.12); }
+.gcr-finding--ok .gcr-find-ico { color: var(--text-success); background: rgba(52,211,153,0.12); }
 .gcr-finding--mid .gcr-find-ico { color: #22d3ee; background: rgba(34,211,238,0.12); }
 .gcr-finding--warn .gcr-find-ico { color: #fbbf24; background: rgba(245,158,11,0.14); }
 .gcr-find-txt { display: inline-flex; align-items: baseline; gap: 4px; }
@@ -3563,14 +3563,14 @@
 }
 .gcr-cell-mark svg { width: 13px; height: 13px; }
 .gcr-m-covered { background: transparent; }
-.gcr-m-covered .gcr-cell-mark { color: #34d399; background: rgba(52,211,153,0.10); opacity: 1; }
+.gcr-m-covered .gcr-cell-mark { color: var(--text-success); background: rgba(52,211,153,0.10); opacity: 1; }
 .gcr-m-partial .gcr-cell-mark { color: #fbbf24; background: rgba(245,158,11,0.14); }
 .gcr-m-gap .gcr-cell-mark { color: #f87171; background: rgba(248,113,113,0.16); }
 .gcr-legend { gap: 10px; }
 .gcr-legend-marks { gap: 12px; }
 .gcr-legend-key { display: inline-flex; align-items: center; gap: 4px; }
 .gcr-legend-key svg { width: 12px; height: 12px; }
-.gcr-legend-key--covered { color: #34d399; }
+.gcr-legend-key--covered { color: var(--text-success); }
 .gcr-legend-key--partial { color: #fbbf24; }
 .gcr-legend-key--gap { color: #f87171; }
 
@@ -3591,7 +3591,7 @@
 .gcr-dup-reason svg { width: 13px; height: 13px; color: var(--text-tertiary, #94a3b8); flex-shrink: 0; }
 .gcr-dup-drop {
   display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px;
-  padding: 3px 8px; border-radius: 999px; background: rgba(52,211,153,0.12); color: #34d399;
+  padding: 3px 8px; border-radius: 999px; background: rgba(52,211,153,0.12); color: var(--text-success);
 }
 .gcr-dup-drop svg { width: 12px; height: 12px; }
 .gcr-dup-list { display: flex; flex-direction: column; }
@@ -3600,7 +3600,7 @@
 .gcr-dup-ico { width: 20px; height: 20px; border-radius: 6px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; }
 .gcr-dup-ico svg { width: 13px; height: 13px; }
 .gcr-dup-keep { background: rgba(52,211,153,0.06); }
-.gcr-dup-keep .gcr-dup-ico { color: #34d399; background: rgba(52,211,153,0.12); }
+.gcr-dup-keep .gcr-dup-ico { color: var(--text-success); background: rgba(52,211,153,0.12); }
 .gcr-dup-sell { padding-left: 12px; color: var(--text-secondary, #94a3b8); }
 .gcr-dup-sell .gcr-dup-ico { color: #f87171; background: rgba(248,113,113,0.10); }
 .gcr-dup-name { flex: 1; min-width: 0; }

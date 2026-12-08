@@ -62,7 +62,7 @@
 .text-accent    { color: var(--accent, #06b6d4); }
 .text-white     { color: #fff; }
 .text-muted     { color: #888; }
-.text-success   { color: var(--success, #10b981); }
+.text-success   { color: var(--success); }
 .text-warning   { color: var(--warning, #f59e0b); }
 .text-critical  { color: var(--critical, #ef4444); }
 

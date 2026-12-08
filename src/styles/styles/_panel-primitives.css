@@ -184,7 +184,7 @@
 .panel-hero-tint--amber { --panel-hero-tint: #f59e0b; }
 .panel-hero-tint--pink { --panel-hero-tint: #ec4899; }
 .panel-hero-tint--orange { --panel-hero-tint: #f97316; }
-.panel-hero-tint--emerald { --panel-hero-tint: #10b981; }
+.panel-hero-tint--emerald { --panel-hero-tint: var(--success); }
 .panel-hero-tint--red { --panel-hero-tint: #ef4444; }
 .panel-hero-tint--purple { --panel-hero-tint: #a855f7; }
 .panel-hero-tint--navy { --panel-hero-tint: #1e3a8a; }
@@ -1923,7 +1923,7 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .trip-detail-stat-v { font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-primary, #f8fafc); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .trip-detail-stat-v--accent { color: var(--accent, #06b6d4); }
 .trip-detail-stat-v--warn { color: var(--warning, #f59e0b); }
-.trip-detail-stat-v--success { color: var(--success, #10b981); }
+.trip-detail-stat-v--success { color: var(--success); }
 .trip-detail-stat-l { font-size: 10px; color: var(--text-secondary, #94a3b8); margin-top: 1px; text-transform: uppercase; letter-spacing: 0.45px; }
 .trip-detail-body { display: flex; flex-direction: column; gap: 8px; }
 .trip-detail-chip-grid {

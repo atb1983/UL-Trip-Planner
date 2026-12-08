@@ -672,7 +672,7 @@
 .mp-stop-bar:not(.mp-stop-bar--handle) {
   display: none;
 }
-.mp-stop.is-origin .mp-stop-bar { background: var(--success, #10b981); box-shadow: 0 0 8px rgba(16,185,129,0.35); }
+.mp-stop.is-origin .mp-stop-bar { background: var(--success); box-shadow: 0 0 8px rgba(16,185,129,0.35); }
 .mp-stop.is-dest .mp-stop-bar { background: #e67e22; box-shadow: 0 0 8px rgba(230,126,34,0.35); }
 .mp-stop.is-mid .mp-stop-bar { background: var(--accent, #06b6d4); }
 /* Intermediate stops' bar doubles as the drag handle: it is the visual grip the
@@ -805,7 +805,7 @@
 /* The start row's pennant takes the role colour (user request 2026-11-27): the
    glyph draws with `currentColor`, so one line tints the whole mark. */
 .mp-stop.is-origin .mp-stop-icon {
-  color: var(--success, #10b981);
+  color: var(--success);
   filter: drop-shadow(0 0 4px rgba(16,185,129,0.35));
 }
 .mp-stop.is-dest .mp-stop-icon {
@@ -1433,7 +1433,7 @@
    back it — so ascent rendered in the default white beside a coloured Distance.
    Green with the rose Descent below gives the pair the same up/down reading the
    saved-route strip uses, without inventing a token. */
-.mp-stat-val.green { color: var(--success, #10b981); }
+.mp-stat-val.green { color: var(--success); }
 .mp-stat-val.pink { color: var(--rose, #f472b6); }
 
 /* The standalone transport badge went with the v2 sidebar — the transport
@@ -1693,7 +1693,7 @@
   font-size: 9px; font-weight: 900; font-family: 'Sora', sans-serif;
   color: #0b0f19; line-height: 1;
 }
-.mp-wp-num.origin { background: #10b981; }
+.mp-wp-num.origin { background: var(--success); }
 .mp-wp-num.dest   { background: #e67e22; }
 .mp-wp-num.waypt  { background: #3b82f6; }
 .mp-wp-name { flex: 1; min-width: 0; color: var(--text-primary, #f8fafc); font-weight: 600; cursor: text; }
@@ -2019,7 +2019,7 @@
 }
 .mp-layer-legend span { display: inline-flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; color: var(--text-secondary, #cbd5e1); }
 .mp-poi-import-result { font-size: 11px; font-weight: 800; color: var(--text-tertiary, #94a3b8); }
-.mp-poi-import-result.is-added { color: var(--success, #10b981); }
+.mp-poi-import-result.is-added { color: var(--success); }
 .mp-poi-import-result.is-failed { color: var(--critical, #ef4444); }
 /* A ROW is the action (user request 2026-12-08): one tap = that type's request,
    so the row is a button and the bar that spins belongs to the row, not to a

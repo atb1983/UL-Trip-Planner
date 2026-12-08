@@ -190,7 +190,7 @@
 /* Badge modifier states */
 .widget .w-h .w-meta.success {
     background: rgba(16, 185, 129, 0.14);
-    color: var(--text-success, #34d399);
+    color: var(--text-success);
 }
 .widget .w-h .w-meta.warning {
     background: rgba(245, 158, 11, 0.14);
@@ -1345,7 +1345,7 @@
 }
 
 .wp-item-status--active {
-    color: var(--success, #10b981);
+    color: var(--success);
 }
 
 .wp-item-status--hidden {
@@ -1525,7 +1525,7 @@
 }
 
 .wg-detail-badge--active {
-    color: var(--success, #10b981);
+    color: var(--success);
 }
 
 .wg-detail-badge--type {

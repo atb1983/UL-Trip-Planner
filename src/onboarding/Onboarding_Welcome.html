@@ -1,6 +1,6 @@
 <style>
   /* ── Welcome preset cards (Basic / Pro) ───────────────────────────────
-     Color coding: Basic = green (#10b981), Pro = gold (#f59e0b).        */
+     Color coding: Basic = green (var(--success)), Pro = gold (#f59e0b).        */
   .preset-card {
     position: relative;
     flex: 1;
@@ -41,7 +41,7 @@
   }
 
   .preset-selected-basic {
-    border-color: #10b981;
+    border-color: var(--success);
     background: linear-gradient(160deg, rgba(16, 185, 129, 0.1) 0%, rgba(255, 255, 255, 0.02) 100%);
     box-shadow: 0 0 24px rgba(16, 185, 129, 0.22);
   }
@@ -86,7 +86,7 @@
 
   .preset-card-badge-basic {
     background: rgba(16, 185, 129, 0.15);
-    color: #10b981;
+    color: var(--success);
     border: 1px solid rgba(16, 185, 129, 0.25);
   }
 
@@ -123,7 +123,7 @@
 
   .preset-card-features li::before {
     content: '✓';
-    color: #10b981;
+    color: var(--success);
     font-weight: 900;
     flex-shrink: 0;
     font-size: 11px;
@@ -297,7 +297,7 @@
   }
 
   .ob-step-dot.done {
-    background: #10b981;
+    background: var(--success);
     box-shadow: 0 0 6px rgba(16, 185, 129, 0.35);
   }
 
@@ -466,7 +466,7 @@
 
   .ob-gear-badge {
     margin-left: auto;
-    background: #10b981;
+    background: var(--success);
     color: #fff;
     font-size: 9px;
     padding: 2px 6px;
@@ -499,7 +499,7 @@
   }
 
   .ob-success-title {
-    color: #10b981;
+    color: var(--success);
     font-family: 'Sora', sans-serif;
     font-weight: 900;
     font-size: 20px;
