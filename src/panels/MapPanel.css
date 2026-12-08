@@ -1967,6 +1967,20 @@
    so the old wrapper + inline profile pill + its corner demo badge are gone.
    The route profile is chosen in the transport dialog at Calculate time. */
 
+/* ── Shaping handles on the painted route line ──────────────────────── */
+/* The divIcon is 44×44 so a finger finds the point (AGENTS.md §5.2); the dot
+   is drawn inside it, so the hit area never covers the line it edits. */
+.mp-via-handle { background: transparent; border: none; cursor: grab; }
+.mp-via-handle::after {
+  content: ''; position: absolute; left: 50%; top: 50%;
+  width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%;
+  background: var(--accent, #06b6d4);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+.mp-via-handle:active { cursor: grabbing; }
+.mp-via-handle:active::after { transform: scale(1.15); }
+
 /* ── Transport mode popover (header pill, drops below the pill) ── */
 .mp-transport-popover {
   position: absolute; top: calc(100% + 8px); left: 0; right: auto; min-width: 158px;

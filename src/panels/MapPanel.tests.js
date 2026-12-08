@@ -227,7 +227,15 @@ function loadMapPanel(mockWindow) {
     + ' _rdBuildHtml = buildRouteDetailsHtml, _rdAttach = attachRouteDetails,'
     + ' _rdPaintStats = paintRouteStats, _rdPaintElevation = paintElevationProfile,'
     + ' _rdShowCursor = showElevationCursor, _rdHideCursor = hideElevationCursor;\n';
-  vm.runInContext(roleShim + detailsShim + poiShim + stripEsm(src), sandbox);
+  // The shaping points of a painted line (js/route-vias.mjs) are imported by
+  // the panel too. Load the REAL module, export-stripped, and bind the
+  // namespace the import provides — a stub here would let a wrong via model pass
+  // its own consumer's tests.
+  const viasSrc = stripEsm(readSrc(path.join(__dirname, '..', '..', 'js', 'route-vias.mjs'), 'utf8'));
+  const viasShim = viasSrc + '\nvar _routeVias = { normalizeVias: normalizeVias, viaCount: viaCount,'
+    + ' joinPoints: joinPoints, legIndexForPoint: legIndexForPoint, insertVia: insertVia,'
+    + ' moveVia: moveVia, removeVia: removeVia, hasVias: hasVias };\n';
+  vm.runInContext(roleShim + detailsShim + viasShim + poiShim + stripEsm(src), sandbox);
   return sandbox.window;
 }
 
@@ -8720,7 +8728,9 @@ async function runTests() {
       'one guard decides who may drag, for the creation option AND the enable step');
     t.assert(/layer\.on\('dragend', function \(\) \{ _moveStopTo\(this, this\.getLatLng\(\)\); \}\)/.test(mpBootSrc),
       'a stop\u2019s drop lands in the existing _moveStopTo path');
-    t.assert((mpBootSrc.match(/on\('dragend'/g) || []).length === 2
+    // Three KINDS of draggable record: a stop chip, a saved place, and (user
+    // request 2026-12-08) a SHAPING point on the painted line. One each.
+    t.assert((mpBootSrc.match(/on\('dragend'/g) || []).length === 3
       && /poiMarker\.on\('dragend'[\s\S]{0,600}?_movePoiTo\(poiMarker\._mpPoiId/.test(mpBootSrc),
       'one drop handler per record KIND: a stop moves the route\u2019s stop, a saved place moves the library\u2019s record');
     // User request 2026-12-05: "allow me to move this dragging" — the pin the
