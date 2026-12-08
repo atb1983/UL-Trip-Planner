@@ -8686,33 +8686,45 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     } catch (_) { /* best-effort */ }
     _fallbackRouteLine = null;
   }
-  // ONE missing-key behaviour, shared with MapView (audit F19): keep the
-  // dashed preview between the endpoints and explain the key once per
-  // session. No blocking dialog, no silent failure.
+  // Local dashed preview (no APIs): connect routing waypoints in order so the
+  // user sees a path without calling the directions service. Explicit/manual
+  // no-key actions may still show the missing-key notice once per session.
   function _applyMissingRoutingKey(opts) {
     var o = opts || {};
-    var wps = _panelState.waypoints;
-    var r = _mapRouter();
     _clearFallbackRouteLine();
-    if (!r || typeof r.applyMissingKeyPolicy !== 'function') {
-      if (!o.quiet) {
+    var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+    var pts = [];
+    var wps = _panelState.waypoints || [];
+    for (var i = 0; i < wps.length; i++) {
+      if (_isRoutingWaypoint(wps[i]) && typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') {
+        pts.push([wps[i].lat, wps[i].lon]);
+      }
+    }
+    if (mi && pts.length >= 2 && !_readOnlyMode && typeof window !== 'undefined' && window.L && typeof window.L.polyline === 'function') {
+      _fallbackRouteLine = window.L.polyline(pts, {
+        color: '#94a3b8', weight: 3, opacity: 0.9, dashArray: '8 8'
+      }).addTo(mi);
+    } else if (mi && !_readOnlyMode) {
+      var r = _mapRouter();
+      var ends = _routeEnds();
+      if (r && typeof r.applyMissingKeyPolicy === 'function') {
+        var res = r.applyMissingKeyPolicy({
+          map: mi, origin: ends.origin, destination: ends.destination,
+          draw: !!mi && !!ends.origin && !!ends.destination,
+          quiet: true,
+          notify: function () {}
+        });
+        if (res && res.layer) _fallbackRouteLine = res.layer;
+      }
+    }
+    if (!o.quiet) {
+      var r2 = _mapRouter();
+      if (r2 && typeof r2.applyMissingKeyPolicy === 'function') {
+        r2.applyMissingKeyPolicy({ draw: false, quiet: false, notify: function (level, key, fallback) { _toast(_t(key, fallback), level); } });
+      } else {
         _toast(_t('panel.map.needApiKey', 'Only the route line needs a key — add a free OpenRouteService key in Preferences → API Keys. The map, tiles and saved routes work without one.'), 'warn');
       }
-      return;
     }
-    var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
-    // The dashed preview connects the route's ENDPOINTS — the role-derived
-    // origin/destination, so a POI sitting first or last is not an end of it.
-    var ends = _routeEnds();
-    var res = r.applyMissingKeyPolicy({
-      map: mi,
-      origin: ends.origin,
-      destination: ends.destination,
-      draw: !_readOnlyMode && !!mi && !!ends.origin && !!ends.destination,
-      quiet: !!o.quiet,
-      notify: function (level, key, fallback) { _toast(_t(key, fallback), level); }
-    });
-    if (res && res.layer) _fallbackRouteLine = res.layer;
   }
 
   // Transport selection dialog — shown when the user clicks "Get directions".
