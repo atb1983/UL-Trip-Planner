@@ -9286,8 +9286,17 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
         if (isFinite(kAt) && kAt > 0) {
           if (kid) checkedWpIds[kid] = kAt;
           var kName = String(wpNames[kid] || '').trim().toLowerCase();
-          if (kName && (!checkedPlaces[kName] || kAt < checkedPlaces[kName].at)) {
-            checkedPlaces[kName] = { at: kAt };
+          if (kName) {
+            // EVERY STAMP THE PLACE HAS, not only the earliest (user report
+            // 2026-12-08). A round trip walks into the same place twice, and the
+            // start's check-in there is what the earliest-wins rule kept — so the
+            // day's destination wore that stamp as if it had been reached hours
+            // before the walker set off. `atTimelineCheckInAnswersAt` decides
+            // which of them can answer a row.
+            var kCell = checkedPlaces[kName]
+              || (checkedPlaces[kName] = { at: 0, stamps: [] });
+            kCell.stamps.push(kAt);
+            if (!kCell.at || kAt < kCell.at) kCell.at = kAt;
           }
           if (isReturn && (!checkedReturnAt || kAt < checkedReturnAt)) checkedReturnAt = kAt;
         }
@@ -10183,7 +10192,8 @@ function atBuildTripTimelineRows(draft, cs, nowIn, opts) {
     if (!cpr) continue;
     if (cpr.kind !== 'destination' && cpr.kind !== 'return' && cpr.kind !== 'eta') continue;
     var cpn = (cpr.vars && cpr.vars.name) ? String(cpr.vars.name).trim().toLowerCase() : '';
-    var cpHit = (cpn && checkedPlaces[cpn]) ? checkedPlaces[cpn] : null;
+    var cpAt = atTimelineCheckInAnswersAt(cpn ? checkedPlaces[cpn] : null, cpr.at);
+    var cpHit = cpAt > 0 ? { at: cpAt } : null;
     if (!cpHit && cpr.kind === 'return' && checkedReturnAt > 0) cpHit = { at: checkedReturnAt };
     if (!cpHit) continue;
     cpr.vars = cpr.vars || {};
@@ -12296,6 +12306,37 @@ function atTimelineSummaryRows(draft, cs, sources) {
 // renderer decides it when a row is drawn, and the log's clock re-decides it
 // while the panel sits open (see `atPatchTimelineClock`).
 var AT_TIMELINE_MISSED_MS = 20 * 60000;
+
+// HOW EARLY A CHECK-IN CAN ANSWER A PLANNED ROW.
+//
+// The plan rows are matched to records by PLACE NAME, and a round trip names the
+// same place at its start and at its end: the start's check-in pre-marked the
+// day's destination as reached, twelve hours before the walker got there (user
+// report 2026-12-08: "this is also checked in instead of treat them
+// individually"). A record can only answer a row it could have happened for —
+// you cannot have arrived before you set off — so the earliest stamp within this
+// window of the row's own time answers it, and a stamp hours ahead of the row
+// leaves the destination its door. Six hours is the "arrived well before the
+// plan said" allowance, not a guess at the route's speed.
+var AT_TL_CHECKIN_EARLY_GRACE_MS = 6 * 3600 * 1000;
+
+/** The earliest check-in at this place that can answer a row at `rowAt`.
+ *
+ * 0 when none can. A row with no clock (a record row, a check row) is answered
+ *  by any stamp: the name is all either of them has. */
+function atTimelineCheckInAnswersAt(cell, rowAt) {
+  var list = (cell && Array.isArray(cell.stamps)) ? cell.stamps
+    : (cell && Number(cell.at) > 0 ? [cell.at] : []);
+  var at = Number(rowAt) || 0;
+  var best = 0;
+  for (var i = 0; i < list.length; i++) {
+    var stamp = Number(list[i]) || 0;
+    if (!(stamp > 0)) continue;
+    if (at > 0 && (stamp + AT_TL_CHECKIN_EARLY_GRACE_MS) < at) continue;
+    if (!best || stamp < best) best = stamp;
+  }
+  return best;
+}
 
 // ── The log's own clock ─────────────────────────────────────────────────────
 // Rows are drawn once and then left alone, so a recommendation due at 18:00 still

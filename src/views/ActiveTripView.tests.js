@@ -16756,6 +16756,59 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     'the rendered log names both live events');
   w.WaypointCheckins = prevWC;
 
+  // A CHECK-IN ANSWERS ONLY THE ROW IT COULD HAVE HAPPENED FOR (user report
+  // 2026-12-08: "this is also checked in instead of treat them individually").
+  // Plan rows are matched to records BY PLACE NAME, and a round trip names the
+  // same place at its start and at its end — so the start's 20:41 check-in
+  // marked the next afternoon's destination as reached, hours before the walker
+  // set off. A record may only answer a row at or after it (with an allowance
+  // for arriving early), and a later arrival at the same place answers its own.
+  (function aCheckInAnswersItsOwnRow() {
+    var startAt = Date.parse('2026-12-08T20:41:00');
+    var destAt = Date.parse('2026-12-09T17:25:00');
+    // The rule itself lives in the builder (it is not a window global), so the
+    // case below is the one that measures it: the ROWS the log draws.
+    void destAt;
+    var prevLoopWc = w.WaypointCheckins;
+    var prevLoopRu = w.RouteUiHelpers;
+    w.WaypointCheckins = {
+      loadCheckins: function () { return [{ wpId: 'wp-0', routeKey: 'default', timestamp: startAt }]; },
+      loadBreaks: function () { return []; },
+      tripStartMs: function () { return Date.parse('2026-12-08T20:35:00'); },
+      waypointId: function (wp, i) { return (wp && wp.id) || ('wp-' + i); },
+      RETURN_WP_ID: 'wp-return'
+    };
+    w.RouteUiHelpers = {
+      resolveActiveRoute: function () {
+        return { waypoints: [{ id: 'wp-0', name: 'Ciudad Real' }, { id: 'wp-1', name: 'Pozuelo' }] };
+      }
+    };
+    try {
+      var LOOP = {
+        startDate: '2026-12-09T08:00', durationDays: 1, roundTrip: true,
+        origin: 'Ciudad Real', originName: 'Ciudad Real',
+        destination: 'Ciudad Real', destinationName: 'Ciudad Real',
+        createdAt: '2026-12-08T19:32:00'
+      };
+      var loopRows = w.atBuildTripTimelineRows(LOOP,
+        { startedAt: startAt }, Date.parse('2026-12-08T20:40:00'));
+      var latePlaceRows = loopRows.filter(function (r) {
+        return (r.kind === 'destination' || r.kind === 'eta' || r.kind === 'return')
+          && r.vars && String(r.vars.name || '').toLowerCase().indexOf('ciudad real') !== -1
+          && Number(r.at) > startAt;
+      });
+      tester.assert(latePlaceRows.length > 0,
+        'precondition: the loop has a later row at the same place (got '
+          + JSON.stringify(loopRows.map(function (r) { return [r.kind, r.vars && r.vars.name, new Date(r.at).toISOString()]; })) + ')');
+      tester.assert(latePlaceRows.every(function (r) { return !r.vars.checkedAt; }),
+        'and the start’s check-in does not mark it reached (got '
+          + JSON.stringify(latePlaceRows.map(function (r) { return r.vars.checkedAt; })) + ')');
+    } finally {
+      w.WaypointCheckins = prevLoopWc;
+      w.RouteUiHelpers = prevLoopRu;
+    }
+  })();
+
   // The summary/PDF bridge reads the SAME builder and states a label per row —
   // no relative countdown (a finished trip is history, not a countdown).
   var summaryRows = w.atTimelineSummaryRows(DRAFT, CS);
