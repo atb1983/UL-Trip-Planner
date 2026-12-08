@@ -1418,15 +1418,22 @@
    * sum), never from `_planResult`: the plan is what this figure is handed TO,
    * so asking it back would be the loop this avoids.
    */
-  function _cookWaterL() {
+  function _cookWaterKnownL() {
     try {
       var M = _meals();
       var P = _planner();
-      if (!M || !P || typeof P.cookWaterForSelection !== 'function') return 0;
+      if (!M || !P || typeof P.cookWaterForSelection !== 'function') return null;
       var chosen = M.getSelection(_tripKey()) || {};
       var lib = M.listLibrary() || [];
-      return Math.max(0, Number(P.cookWaterForSelection(lib, chosen)) || 0);
-    } catch (_) { return 0; }
+      var n = Number(P.cookWaterForSelection(lib, chosen));
+      return isFinite(n) && n >= 0 ? n : null;
+    } catch (_) { return null; }
+  }
+
+  /** The same figure as a number, 0 when nobody can answer (see above). */
+  function _cookWaterL() {
+    var known = _cookWaterKnownL();
+    return known == null ? 0 : Math.max(0, known);
   }
 
   /**
@@ -14282,6 +14289,16 @@ function _packOpenHtml() {
         }
       } catch (_) { /* no pack → no figure */ }
       return null;
+    };
+    // …AND THE COOK WATER THE MEALS ASK FOR (user request 2026-12-08: "we don't
+    // mention if we need water for cooking and how much we would need"). The
+    // supply card states how much is in the pack; this is how much of it is
+    // spoken for, so drinking water and cooking water are not one figure. `0` is
+    // a real answer (nothing to cook), so it is stated; `null` means no meal
+    // picks could be read, and then the card says nothing at all.
+    HydrationAndNutritionTrackerPanel.planCookWaterL = function planCookWaterL() {
+      var known = _cookWaterKnownL();
+      return known == null ? null : Math.round(known * 100) / 100;
     };
     HydrationAndNutritionTrackerPanel.packWaterL = function packWaterL() {
       try {
