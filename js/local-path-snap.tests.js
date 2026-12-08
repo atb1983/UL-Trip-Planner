@@ -16,6 +16,7 @@ const {
   nearestNode,
   shortestWalk,
   snapPointsToWays,
+  snapPointsToWaysReport,
   geomsNearElements
 } = require('./local-path-snap.mjs');
 
@@ -62,6 +63,28 @@ check(snapped.some((p) => p[0] === 0 && p[1] === 0.01), 'the walk passes through
 
 const tooFar = snapPointsToWays(CROSS, [[2, 2], [2, 3]], { maxSnapM: 250 });
 check(tooFar.length === 2, 'stops nowhere near a way keep the straight segment (no invented path)');
+
+// The straight fallback is a LINE but not a ROUTED one, and callers must be able
+// to tell: the stop list said "via mapped paths" over a straight chord while the
+// far stop's ways were simply not loaded (user report 2026-12-08).
+console.log('local-path-snap: saying whether the line followed anything');
+const routedReport = snapPointsToWaysReport(CROSS, [a, b], { maxSnapM: 250 });
+check(routedReport.routed === true, 'a walk along connected ways reports routed');
+check(Array.isArray(routedReport.path) && routedReport.path.length > 2,
+  'and carries the geometry that followed them');
+const straightReport = snapPointsToWaysReport(CROSS, [[2, 2], [2, 3]], { maxSnapM: 250 });
+check(straightReport.routed === false, 'stubs-only spans report NOT routed');
+check(Array.isArray(straightReport.path) && straightReport.path.length === 2,
+  'while still handing back the straight line to paint');
+const emptyReport = snapPointsToWaysReport([], [a, b]);
+check(emptyReport.path === null && emptyReport.routed === false,
+  'no ways is no line and no routing claim');
+// Two ways 1 km apart: both stops snap, nothing connects them.
+const disconnected = [[[0, 0], [0, 0.01]], [[0, 0.02], [0, 0.03]]];
+const disconnectedReport = snapPointsToWaysReport(disconnected, [[0, 0.0001], [0, 0.0299]], { maxSnapM: 250 });
+check(disconnectedReport.routed === false && Array.isArray(disconnectedReport.path)
+  && disconnectedReport.path.length === 2,
+  'geometry on the device that does not CONNECT the stops is not a routed line');
 
 const noWays = snapPointsToWays([], [a, b]);
 check(noWays === null, 'no downloaded ways means no snapped line (caller keeps its straight one)');

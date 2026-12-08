@@ -8984,12 +8984,19 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
       var snappedOk = false;
       try {
         var ml = window.mapLeaflet;
-        if (ml && typeof ml.snapToLocalPaths === 'function') {
-          var snapped = ml.snapToLocalPaths(pts);
-          if (Array.isArray(snapped) && snapped.length >= 2) { drawPts = snapped; snappedOk = true; }
+        // `routed` is the snap's own answer to "did this follow a way?" — a
+        // line that only has the endpoint stubs is the straight chord, and
+        // reporting it as "via mapped paths" is the lie that hid a join whose
+        // far end had no geometry loaded (user report 2026-12-08).
+        if (ml && typeof ml.snapToLocalPathsReport === 'function') {
+          var snap = ml.snapToLocalPathsReport(pts);
+          if (snap && Array.isArray(snap.path) && snap.path.length >= 2) {
+            drawPts = snap.path;
+            snappedOk = !!snap.routed;
+          }
         }
-        // No ways in memory: ask once for the area; the join redraws itself
-        // when they arrive (`td:local-paths-data`).
+        // Nothing to follow for at least one span: ask once for the corridor;
+        // the join redraws itself when ways arrive (`td:local-paths-data`).
         if (!snappedOk && ml && typeof ml.ensurePathsForJoin === 'function') ml.ensurePathsForJoin(pts);
       } catch (_) { /* best-effort snap */ }
       _fallbackRouteLine = window.L.polyline(drawPts, {

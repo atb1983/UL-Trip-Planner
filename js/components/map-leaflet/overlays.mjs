@@ -24,7 +24,7 @@ import { layerKeysFor, clearersForReset, handlersForReset, keysForReset } from '
 // source is Overpass, which some networks are refused by entirely.
 import { parseOsmApiWays, fetchOsmApiTiles } from '../../osm-api-0.6.mjs';
 // Routing a line along the ways we already hold (js/local-path-snap.mjs).
-import { snapPointsToWays, geomsNearElements } from '../../local-path-snap.mjs';
+import { snapPointsToWaysReport, geomsNearElements } from '../../local-path-snap.mjs';
 // Path geometry survives a reload: the same ways are kept on the device so a
 // join can still follow them without a new request (js/local-path-store.mjs).
 import { savePathView, loadPathViews } from '../../local-path-store.mjs';
@@ -1061,20 +1061,44 @@ function _lpCachedGeomsNear(points) {
 }
 
 /**
- * Best-effort: snap a waypoint polyline to OSM ways the app already holds.
+ * Every way a join may follow: the drawn overlay's geometry PLUS every answer
+ * already downloaded near the stops.
  *
- * Uses the drawn overlay's geometry when it is on, and otherwise the per-view
- * answers in the cache — both are data already on this device. Returns null
- * when there are no ways at all, so a caller keeps its own straight line rather
- * than pretending to follow a path it does not have.
+ * The overlay only holds the CURRENT view, and a join routinely runs past its
+ * edge — the far stop is off-screen, so the view's ways cover one end of the
+ * span and stop. Using the view alone is what made a 6 km join between two
+ * stops draw dead straight while hundreds of ways sat in the downloads
+ * (user report 2026-12-08): nearestNode found nothing within 250 m of the far
+ * pin, so that pair was a straight stub.
  */
+function _lpJoinGeoms(points) {
+  var geoms = [];
+  if (Array.isArray(_localPathsGeoms) && _localPathsGeoms.length) geoms = geoms.concat(_localPathsGeoms);
+  var near = _lpCachedGeomsNear(points);
+  if (near.length) geoms = geoms.concat(near);
+  return geoms;
+}
+
+/**
+ * Snap a waypoint line to the downloaded ways, and say whether it followed.
+ *
+ * Returns `{ path, routed }`. `path` is the line to paint (the straight spans
+ * included); `routed` says whether ANY of it followed a way, so a caller never
+ * labels a straight chord "via mapped paths".
+ *
+ * The node budget covers a view's worth of ways plus the corridor's cached
+ * answers, so it must clear a dense town (see `snapPointsToWaysReport`).
+ */
+export function snapToLocalPathsReport(latlngs) {
+  if (!Array.isArray(latlngs) || latlngs.length < 2) return { path: null, routed: false };
+  var geoms = _lpJoinGeoms(latlngs);
+  if (!geoms.length) return { path: null, routed: false };
+  return snapPointsToWaysReport(geoms, latlngs, { maxSnapM: 250, maxNodes: 120000 });
+}
+
+/** The join's line only — callers that paint the geometry, nothing more. */
 export function snapToLocalPaths(latlngs) {
-  if (!Array.isArray(latlngs) || latlngs.length < 2) return null;
-  var geoms = (_localPathsGeoms && _localPathsGeoms.length) ? _localPathsGeoms : _lpCachedGeomsNear(latlngs);
-  if (!geoms || !geoms.length) return null;
-  // Geometry here is a whole view's worth of ways, so the node budget has to
-  // cover a dense town (see `snapPointsToWays`).
-  return snapPointsToWays(geoms, latlngs, { maxSnapM: 250, maxNodes: 40000 });
+  return snapToLocalPathsReport(latlngs).path;
 }
 
 /** The Overpass query for an arbitrary bbox — the one the overlay sends, so a
@@ -1146,9 +1170,14 @@ function _fetchPathsForJoin(points) {
  */
 export function ensurePathsForJoin(points) {
   if (!Array.isArray(points) || points.length < 2) return false;
-  if (_lpCachedGeomsNear(points).length) return true;
+  // "Some ways are near" is not "this line can follow them". Geometry already
+  // on the device often covers ONE end of the span (the drawn view) and stops,
+  // so the earlier check answered "have data" and the corridor between the
+  // stops was never fetched. Ask the same question the caller asked — can this
+  // line follow ways? — and fetch only when the answer is no.
+  if (snapToLocalPathsReport(points).routed) return true;
   _loadPathStore().then(function () {
-    if (_lpCachedGeomsNear(points).length) { _notifyPathData('storage'); return; }
+    if (snapToLocalPathsReport(points).routed) { _notifyPathData('storage'); return; }
     _fetchPathsForJoin(points);
   });
   return false;
@@ -1177,6 +1206,7 @@ provide({
   localPathsLayerState: localPathsLayerState,
   localPathsStatus: localPathsStatus,
   snapToLocalPaths: snapToLocalPaths,
+  snapToLocalPathsReport: snapToLocalPathsReport,
   ensurePathsForJoin: ensurePathsForJoin,
   renderGpsTrail: renderGpsTrail,
   clearGpsTrail: clearGpsTrail,
