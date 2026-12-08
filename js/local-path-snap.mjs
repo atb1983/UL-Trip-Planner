@@ -1,0 +1,172 @@
+/**
+ * local-path-snap.mjs — route a line along path geometry the app ALREADY has.
+ * ==========================================================================
+ *
+ * A straight line between two waypoints is not a path, but following the real
+ * path normally means a routing service. This does it with no request: it
+ * treats the OSM ways the local-paths overlay has already downloaded as a graph
+ * and runs Dijkstra between the two stops, so the join follows tracks, bike
+ * lanes and footways instead of crossing a field.
+ *
+ * The data is the constraint, not the algorithm: with no downloaded ways there
+ * is nothing to follow, and the caller keeps its honest straight line. That is
+ * why the results are only as good as the area's coverage.
+ *
+ * Each end of the line keeps a short STRAIGHT stub from the waypoint to the
+ * nearest node: the waypoint is where the user clicked, not a point on a way,
+ * and a line that simply starts somewhere else reads as a gap.
+ */
+
+const EARTH_R = 6371000;
+const toRad = Math.PI / 180;
+
+/** Metres between two `[lat, lon]` points (haversine). */
+export function pathDistM(a, b) {
+  const dLat = (b[0] - a[0]) * toRad;
+  const dLon = (b[1] - a[1]) * toRad;
+  const lat1 = a[0] * toRad;
+  const lat2 = b[0] * toRad;
+  const s = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+    + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * EARTH_R * Math.asin(Math.min(1, Math.sqrt(s)));
+}
+
+function nodeKey(lat, lon) {
+  return lat.toFixed(5) + ',' + lon.toFixed(5);
+}
+
+/**
+ * Build the walkable graph from a list of ways (`[[[lat,lon], …], …]`).
+ *
+ * A node is a coordinate; shared coordinates join ways, which is what makes
+ * turns possible. Consecutive points of one way are one edge each, weighted by
+ * their true length, so the shortest path is the shortest walk.
+ */
+export function buildPathGraph(geoms) {
+  const nodes = [];
+  const nodeIndex = Object.create(null);
+  const adj = [];
+
+  function addNode(lat, lon) {
+    const key = nodeKey(lat, lon);
+    let idx = nodeIndex[key];
+    if (idx === undefined) {
+      idx = nodes.length;
+      nodes.push([lat, lon]);
+      nodeIndex[key] = idx;
+      adj.push([]);
+    }
+    return idx;
+  }
+
+  for (const g of (Array.isArray(geoms) ? geoms : [])) {
+    if (!g || g.length < 2) continue;
+    let prev = -1;
+    for (const p of g) {
+      if (!p || typeof p[0] !== 'number' || typeof p[1] !== 'number') continue;
+      const idx = addNode(p[0], p[1]);
+      if (prev !== -1 && prev !== idx) {
+        const w = pathDistM(nodes[prev], nodes[idx]);
+        adj[prev].push({ to: idx, w });
+        adj[idx].push({ to: prev, w });
+      }
+      prev = idx;
+    }
+  }
+  return { nodes, adj };
+}
+
+/** The graph node nearest `pt`, or -1 when nothing is within `maxM`. */
+export function nearestNode(graph, pt, maxM) {
+  let best = -1;
+  let bestD = maxM;
+  for (let i = 0; i < graph.nodes.length; i++) {
+    const d = pathDistM(pt, graph.nodes[i]);
+    if (d < bestD) { bestD = d; best = i; }
+  }
+  return best;
+}
+
+/** Shortest walk between two node indices, or null when they are not connected. */
+export function shortestWalk(graph, start, goal) {
+  const n = graph.nodes.length;
+  const dist = new Array(n).fill(Infinity);
+  const prev = new Array(n).fill(-1);
+  const used = new Array(n).fill(false);
+  dist[start] = 0;
+  const pq = [{ i: start, d: 0 }];
+  while (pq.length) {
+    let minPos = 0;
+    for (let k = 1; k < pq.length; k++) if (pq[k].d < pq[minPos].d) minPos = k;
+    const cur = pq.splice(minPos, 1)[0];
+    const u = cur.i;
+    if (used[u]) continue;
+    used[u] = true;
+    if (u === goal) break;
+    for (const edge of graph.adj[u]) {
+      const v = edge.to;
+      if (used[v]) continue;
+      const nd = dist[u] + edge.w;
+      if (nd < dist[v]) { dist[v] = nd; prev[v] = u; pq.push({ i: v, d: nd }); }
+    }
+  }
+  if (prev[goal] === -1 && start !== goal) return null;
+  const path = [];
+  let cur = goal;
+  let guard = 0;
+  while (cur !== -1 && guard++ < n + 5) {
+    path.push(graph.nodes[cur]);
+    if (cur === start) break;
+    cur = prev[cur];
+  }
+  if (!path.length) return null;
+  path.reverse();
+  return path;
+}
+
+function pushUnique(out, point) {
+  if (!point) return;
+  const last = out[out.length - 1];
+  if (last && last[0] === point[0] && last[1] === point[1]) return;
+  out.push(point);
+}
+
+/**
+ * Follow the ways between each consecutive pair of `points`.
+ *
+ * Returns a continuous lat/lng list, or null when there is nothing usable
+ * (no graph, too many nodes, or fewer than two points). A pair whose ends are
+ * more than `maxSnapM` from any way keeps a straight segment — that is not a
+ * failure to hide, it is the truth about that pair, and the rest of the line is
+ * still routed.
+ */
+export function snapPointsToWays(geoms, points, opts) {
+  const o = opts || {};
+  const maxSnapM = Number.isFinite(o.maxSnapM) ? o.maxSnapM : 250;
+  const maxNodes = Number.isFinite(o.maxNodes) ? o.maxNodes : 5000;
+  if (!Array.isArray(points) || points.length < 2) return null;
+  if (!Array.isArray(geoms) || !geoms.length) return null;
+
+  const graph = buildPathGraph(geoms);
+  if (!graph.nodes.length || graph.nodes.length > maxNodes) return null;
+
+  const out = [];
+  for (let i = 0; i < points.length - 1; i++) {
+    const a = points[i];
+    const b = points[i + 1];
+    if (!a || !b) continue;
+    const start = nearestNode(graph, a, maxSnapM);
+    const goal = nearestNode(graph, b, maxSnapM);
+    const walk = (start !== -1 && goal !== -1) ? shortestWalk(graph, start, goal) : null;
+    if (walk && walk.length >= 2) {
+      // Pin → path, then the path itself, then path → pin.
+      pushUnique(out, a);
+      for (const p of walk) pushUnique(out, p);
+      pushUnique(out, b);
+    } else {
+      pushUnique(out, a);
+      pushUnique(out, b);
+    }
+  }
+  return out.length >= 2 ? out : null;
+}

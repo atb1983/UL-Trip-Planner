@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "af418645b181797c",
+      "dest": "f9a6345226f2b918",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -39,7 +39,7 @@
         "src/components/Journal.html": "f8696fedc7c3c915",
         "src/components/Loader.html": "0c87b8a93956087d",
         "src/components/LocationInput.html": "0b1782d63e10a541",
-        "src/components/MapView.html": "2a15f38ac85b259b",
+        "src/components/MapView.html": "133788708dc2b477",
         "src/components/NetworkStats.html": "3622035ee1b5f5f6",
         "src/components/NotificationCenter.html": "a75367e9895cf74b",
         "src/components/OfflineMapAction.mjs": "262d4f1c53abf02f",
@@ -234,7 +234,7 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "59af208f63e64dc5",
+        "src/utils/ver.html": "1810e9af49473d01",
         "src/views/ActiveTripView.html": "2bdc62e6d8af4f71",
         "src/views/ActiveTripView.mjs": "bc386f805664f7c1",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "1c711b96c51e41e8",
+      "dest": "6a2d3432cc350b63",
       "inputs": {
         "src/views/Landing.html": "c5592d9e4e7c5e73"
       }
@@ -319,15 +319,15 @@
     "public/fragments/map-view.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "1098af94e31cb9a2",
+      "dest": "4053a2521142a50e",
       "inputs": {
-        "src/components/MapView.html": "2a15f38ac85b259b"
+        "src/components/MapView.html": "133788708dc2b477"
       }
     },
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "39d8c6fd32c5fd7e",
+      "dest": "97870367e076e0cb",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
