@@ -2768,28 +2768,16 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       // Export button moved into this menu, which left the items reading as
       // one flat list.
       + '<div class="mp-popover-separator" role="separator"></div>'
-      + '<div class="mp-popover-label" data-i18n="panel.map.layers">Map</div>'
-      + '<div class="mp-popover-item' + (_hikingTrailsVisible ? ' active' : '') + '" data-action="hiking-trails" id="mp-more-hiking-trails" role="menuitemcheckbox" aria-checked="' + (_hikingTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.hikingTrails">Hiking trails</span></div>'
-      + '<div class="mp-popover-item' + (_placeLabelsVisible ? ' active' : '') + '" data-action="place-labels" id="mp-more-place-labels" role="menuitemcheckbox" aria-checked="' + (_placeLabelsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.placeLabels">Cities &amp; towns</span></div>'
-      + '<div class="mp-popover-item' + (_cyclingTrailsVisible ? ' active' : '') + '" data-action="cycling-trails" id="mp-more-cycling-trails" role="menuitemcheckbox" aria-checked="' + (_cyclingTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.cyclingTrails">Cycling routes</span></div>'
-      + '<div class="mp-popover-item' + (_mtbTrailsVisible ? ' active' : '') + '" data-action="mtb-trails" id="mp-more-mtb-trails" role="menuitemcheckbox" aria-checked="' + (_mtbTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.mtbTrails">MTB routes</span></div>'
-      + '<div class="mp-popover-item' + (_localPathsVisible ? ' active' : '') + '" data-action="local-paths" id="mp-more-local-paths" role="menuitemcheckbox" aria-checked="' + (_localPathsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.localPaths">Local paths (OSM)</span></div>'
-      + '<div class="mp-popover-item' + (_roadsVisible ? ' active' : '') + '" data-action="roads" id="mp-more-roads" role="menuitemcheckbox" aria-checked="' + (_roadsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.roads">Roads</span></div>'
-      // The waypoint join's own look. These are FORM CONTROLS, not menu items:
-      // native input type=color + range, each with its own accessible name, so
-      // they are Tab-reachable and need no custom key handling. They sit in a
-      // labelled group because the popover's role="menu" models its command
-      // rows; re-modelling all of them to host two fields would cost more than
-      // the group does.
-      + '<div class="mp-popover-separator" role="separator"></div>'
-      + '<div class="mp-popover-label" data-i18n="panel.map.joinStyleLabel">Waypoint line</div>'
-      + '<div class="mp-join-style" role="group" aria-label="' + _escM(_t('panel.map.joinStyleLabel', 'Waypoint line')) + '">'
-      + '<label class="mp-join-field"><span class="mp-join-field-label" data-i18n="panel.map.joinColour">Colour</span>'
-      + '<input type="color" class="mp-join-color" id="mp-join-color" value="' + _joinColor + '" aria-label="' + _escM(_t('panel.map.joinColour', 'Colour')) + '"></label>'
-      + '<label class="mp-join-field"><span class="mp-join-field-label" data-i18n="panel.map.joinThickness">Thickness</span>'
-      + '<span class="mp-join-weight-wrap"><input type="range" class="mp-join-weight" id="mp-join-weight" min="' + JOIN_WEIGHT_MIN + '" max="' + JOIN_WEIGHT_MAX + '" step="1" value="' + _joinWeight + '" aria-label="' + _escM(_t('panel.map.joinThickness', 'Thickness')) + '">'
-      + '<span class="mp-join-weight-val" id="mp-join-weight-val" aria-hidden="true">' + _joinWeight + '</span></span></label>'
-      + '</div>'
+      // ONE entry for the map's own overlays (user request 2026-12-08): six
+      // toggle rows plus the join's colour/weight fields were a settings page
+      // living inside a menu. The dialog behind this toggles them, each with
+      // its icon and tint, and applies the change on the spot.
+      + '<div class="mp-popover-item" data-action="map-layers" id="mp-more-map-layers" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.mapLayers">Map layers</span></div>'
+      // The waypoint line's colour and thickness are NOT in the menu any more
+      // (user request 2026-12-08): the join keeps its royal blue and its
+      // weight, both still read from `td_map_join_color` / `td_map_join_weight`
+      // so an existing preference survives — there is simply no field to
+      // fiddle with in a menu that is about the map's content.
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-label" data-i18n="panel.map.openIn">Open in</div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('external','') + '</span><span data-i18n="panel.map.googleMaps">Google Maps</span></div>'
@@ -3979,6 +3967,77 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       if (dialog && dialog.classList) dialog.classList.add('is-busy');
       step();
     });
+    if (closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
+    return true;
+  }
+
+  // ── Map layers: one dialog for the overlays (user request 2026-12-08) ──
+  // Same shape as the Public POIs dialog, because they are the same kind of
+  // thing: a list of things you can switch on for this map, each with an icon
+  // and a tint. These apply IMMEDIATELY (a layer is a view choice, not a job),
+  // so there is no Import button and no progress — just switches and Close.
+  var MAP_LAYER_ROWS = [
+    { action: 'hiking-trails', on: function () { return _hikingTrailsVisible; }, toggle: function () { _toggleHikingTrails(); }, labelKey: 'panel.map.hikingTrails', fallback: 'Hiking trails', tint: '#f472b6', path: '<path d="M4 19c4-2 4-10 8-12s4 8 8 10"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/>' },
+    { action: 'place-labels', on: function () { return _placeLabelsVisible; }, toggle: function () { _togglePlaceLabels(); }, labelKey: 'panel.map.placeLabels', fallback: 'Cities and towns', tint: '#38bdf8', path: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"/><circle cx="12" cy="11" r="2"/>' },
+    { action: 'cycling-trails', on: function () { return _cyclingTrailsVisible; }, toggle: function () { _toggleCyclingTrails(); }, labelKey: 'panel.map.cyclingTrails', fallback: 'Cycling routes', tint: '#a78bfa', path: '<circle cx="6" cy="17" r="4"/><circle cx="18" cy="17" r="4"/><path d="M6 17l4-6h6l2 6"/><path d="M10 11 8 8"/>' },
+    { action: 'mtb-trails', on: function () { return _mtbTrailsVisible; }, toggle: function () { _toggleMtbTrails(); }, labelKey: 'panel.map.mtbTrails', fallback: 'MTB routes', tint: '#f59e0b', path: '<path d="M3 20h18"/><path d="M5 20l5-9 4 5 2-3 3 7"/>' },
+    { action: 'local-paths', on: function () { return _localPathsVisible; }, toggle: function () { _toggleLocalPaths(); }, labelKey: 'panel.map.localPaths', fallback: 'Local paths (OSM)', tint: '#2dd4bf', path: '<path d="M5 20c0-6 14-6 14-16"/><path d="M3 20h4"/><path d="M16 3l3 1-1 3"/>' },
+    { action: 'roads', on: function () { return _roadsVisible; }, toggle: function () { _toggleRoads(); }, labelKey: 'panel.map.roads', fallback: 'Roads', tint: '#94a3b8', path: '<path d="M4 21 9 3"/><path d="M20 21 15 3"/><path d="M12 6v3"/><path d="M12 13v3"/>' }
+  ];
+
+  function _openMapLayersDialog() {
+    if (_readOnlyMode) return false;
+    var host = _slotEl || document.body;
+    if (!host || !document.createElement) return false;
+    var rows = '';
+    for (var i = 0; i < MAP_LAYER_ROWS.length; i++) {
+      var r = MAP_LAYER_ROWS[i];
+      var on = false;
+      try { on = !!r.on(); } catch (_) { on = false; }
+      rows += '<label class="mp-poi-import-row">'
+        + '<input type="checkbox" role="switch" data-layer="' + r.action + '"' + (on ? ' checked' : '') + '>'
+        + '<span class="mp-poi-import-ico" style="color:' + r.tint + '" aria-hidden="true">'
+        + '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"'
+        + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + r.path + '</svg></span>'
+        + '<span class="mp-poi-import-name">' + _escM(_t(r.labelKey, r.fallback)) + '</span></label>';
+    }
+    var wrap = document.createElement('div');
+    wrap.className = 'mp-poi-import-overlay';
+    wrap.innerHTML = '<div class="mp-poi-import-dialog" role="dialog" aria-modal="true" aria-labelledby="mp-map-layers-title">'
+      + '<div class="mp-poi-import-title" id="mp-map-layers-title">' + _escM(_t('panel.map.mapLayers', 'Map layers')) + '</div>'
+      + '<p class="mp-poi-import-sub">' + _escM(_t('panel.map.mapLayersSub', 'Extra map content for this view. Each one switches on and off as you tap it.')) + '</p>'
+      + '<div class="mp-poi-import-list" role="group" aria-label="' + _escM(_t('panel.map.publicPoisTypes', 'Types')) + '">' + rows + '</div>'
+      + '<div class="mp-poi-import-actions">'
+      + '<button type="button" class="mp-poi-import-close">' + _escM(_t('common.close', 'Close')) + '</button></div>'
+      + '</div>';
+    host.appendChild(wrap);
+    var closeBtn = wrap.querySelector('.mp-poi-import-close');
+    function close() {
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      document.removeEventListener('keydown', onKey);
+    }
+    function onKey(ev) { if (ev.key === 'Escape') { ev.preventDefault(); close(); } }
+    document.addEventListener('keydown', onKey);
+    closeBtn.addEventListener('click', close);
+    wrap.addEventListener('click', function (ev) { if (ev.target === wrap) close(); });
+    var boxes = wrap.querySelectorAll('[data-layer]');
+    for (var b = 0; b < boxes.length; b++) {
+      (function (box) {
+        box.addEventListener('change', function () {
+          var action = box.getAttribute('data-layer');
+          var row = null;
+          for (var k = 0; k < MAP_LAYER_ROWS.length; k++) {
+            if (MAP_LAYER_ROWS[k].action === action) { row = MAP_LAYER_ROWS[k]; break; }
+          }
+          if (!row) return;
+          try { row.toggle(); } catch (_) { /* a dead map leaves the box alone */ }
+          // The switch states what ACTUALLY happened, not what was clicked.
+          var now = false;
+          try { now = !!row.on(); } catch (_) { now = false; }
+          box.checked = now;
+        });
+      })(boxes[b]);
+    }
     if (closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
     return true;
   }
@@ -8382,6 +8441,10 @@ import * as _routeShapes from '/js/route-shapes.mjs';
         case 'plan-trip':
           if (_viewerRouteId) _planTripWithRoute(_viewerRouteId);
           break;
+        // ONE map-layers entry: the dialog owns the six toggles.
+        case 'map-layers':
+          _openMapLayersDialog();
+          break;
         case 'hiking-trails':
           _toggleHikingTrails();
           break;
@@ -9587,6 +9650,14 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     try { z = mi.getZoom(); } catch (_) { return; }
     if (!(z < 14)) return;
     try { mi.setZoom(14); } catch (_) { /* a stub map has no zoom to set */ }
+    // Zooming in to a map with the paths switched off would show none of them:
+    // the overlay comes on with the first stop, so the second one can be placed
+    // on the path it will actually follow (user request 2026-12-08).
+    try {
+      var ml = window.mapLeaflet;
+      if (ml && typeof ml.localPathsLayerState === 'function' && !ml.localPathsLayerState()
+          && typeof ml.toggleLocalPathsLayer === 'function') ml.toggleLocalPathsLayer(true);
+    } catch (_) { /* the overlay is optional */ }
   }
 
   /** One draggable handle per shaping point, in the join's own pane. */
