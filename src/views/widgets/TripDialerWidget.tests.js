@@ -6189,6 +6189,36 @@ async function runTests() {
       'a sip already due keeps the first slot (got the check-in? '
         + (sipDue.slot._innerHTML.indexOf('id="tp-sug-checkin"') !== -1) + ')');
 
+    // ONE RECOMMENDATION, NOT THREE (user request 2026-12-08: "only show the next
+    // reocmmendation not 3"). The seam hands over one row per kind — a sip, a
+    // bite and a tab at three different times — and the card listed them as a
+    // plan, hiding its Log press because logging "it" was ambiguous with three
+    // in hand. It asks for the next one and draws only that one.
+    let askedFor = null;
+    const manyIntake = {
+      WaypointCheckins: { loadCheckins: function () { return []; } },
+      atTimelineNextIntake: function (now, limit) {
+        askedFor = limit;
+        return [
+          { at: Date.now() - 60000, label: 'Recommended · Drink 230 ml' },
+          { at: Date.now() - 50000, label: 'Recommended · Eat flapjack' },
+          { at: Date.now() - 40000, label: 'Recommended · Take an electrolyte tab' },
+        ];
+      },
+    };
+    const oneAdvice = mountActive(manyIntake);
+    t.assert(askedFor === 1,
+      'the dialer asks the timeline for ONE recommendation (asked for ' + askedFor + ')');
+    const drawnLines = oneAdvice.slot._innerHTML.match(/class="tp-sug-line"/g) || [];
+    t.assert(oneAdvice.slot._innerHTML.indexOf('id="tp-sug-next-intake"') !== -1
+      && drawnLines.length === 1,
+      'and draws only the next one (' + drawnLines.length + ' lines)');
+    t.assert(oneAdvice.slot._innerHTML.indexOf('Drink 230 ml') !== -1
+      && oneAdvice.slot._innerHTML.indexOf('flapjack') === -1,
+      'the line is the earliest advice, not the others behind it');
+    t.assert(oneAdvice.slot._innerHTML.indexOf('id="tp-act-intake-log"') !== -1,
+      'and one advice carries the press that logs it');
+
     // …AND ITS ✕ ACTUALLY DISMISSES IT (user report 2026-12-08: "it doesn't
     // allow me to dismiss this suggestion"). The button rendered with no
     // handler behind it, so the press did nothing at all: the on-trail cards
