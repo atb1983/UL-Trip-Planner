@@ -599,6 +599,10 @@ export function mtbTrailsLayerState() { return _mtbTrailsEnabled; }
 // viewport and draws them as a vector overlay. Catches mapped paths that
 // Waymarked Trails route overlays miss. Network request only while enabled.
 var LOCAL_PATHS_ATTR = 'Local paths &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (Overpass)';
+var OVERPASS_URLS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter'
+];
 var _localPathsLayer = null;
 var _localPathsMap = null;
 var _localPathsEnabled = false;
@@ -659,15 +663,20 @@ function _fetchLocalPaths() {
   _localPathsAbort = controller;
   var query = '[out:json][timeout:25];(way["highway"~"^(path|footway|track|cycleway|bridleway|steps)$"]('
     + s + ',' + w + ',' + n + ',' + e + '););out geom tags;';
-  var url = 'https://overpass-api.de/api/interpreter';
-  fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
-    body: 'data=' + encodeURIComponent(query),
-    signal: controller ? controller.signal : undefined
-  }).then(function (resp) {
-    if (!resp || !resp.ok) throw new Error('overpass ' + (resp ? resp.status : 'no-response'));
-    return resp.json();
+  function _postOverpass(url) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: 'data=' + encodeURIComponent(query),
+      signal: controller ? controller.signal : undefined
+    }).then(function (resp) {
+      if (!resp || !resp.ok) throw new Error('overpass ' + (resp ? resp.status : 'no-response'));
+      return resp.json();
+    });
+  }
+  _postOverpass(OVERPASS_URLS[0]).catch(function (err) {
+    if (err && err.name === 'AbortError') throw err;
+    return _postOverpass(OVERPASS_URLS[1]);
   }).then(function (data) {
     if (!_localPathsEnabled || _localPathsAbort !== controller) return;
     _localPathsAbort = null;
