@@ -2335,6 +2335,28 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('id="tp-act-wn-finish"'),
       'active phase: Finish Trip button renders in What\'s next');
 
+    // ONE BUTTON LANGUAGE WITH THE ROUTE PANE'S FOOTER (user request
+    // 2026-12-08: "unify style stroke svg and tint"). That footer ends a live
+    // trip with a neutral rgba surface whose only colour is a tinted 1em stroke
+    // glyph; this card printed emoji inside filled pills, so two surfaces on one
+    // screen read as two systems.
+    const wnStart = slot._innerHTML.indexOf('<div class="tp-whats-next');
+    const wnHtml = wnStart === -1 ? '' : slot._innerHTML.slice(wnStart, wnStart + 2600);
+    t.assert(/class="tp-wn-btn tp-wn-btn--checkin" id="tp-act-wn-checkin"[^>]*><span class="tp-wn-ico"/.test(wnHtml),
+      'the Check In press is a neutral sub-button with its glyph in a tinted span (got '
+        + (wnHtml.match(/<button[^>]*tp-act-wn-checkin[^>]*>/) || [''])[0] + ')');
+    t.assert(/class="tp-wn-btn tp-wn-btn--finish" id="tp-act-wn-finish"[^>]*><span class="tp-wn-ico"/.test(wnHtml),
+      '…and so is Finish Trip');
+    t.assert((wnHtml.match(/class="tp-wn-ico" aria-hidden="true"><svg class="ul-ico-svg"/g) || []).length >= 3,
+      'every glyph in the card is the same stroke svg (label icon + two presses)');
+    t.assert(!/[\u{1F97E}\u{1F4CD}\u{1F3C1}\u23F0\u{1F3C6}\u{1F680}]/u.test(wnHtml),
+      'and no emoji is left in the card (got ' + wnHtml.slice(0, 260) + ')');
+    t.assert(wnHtml.indexOf('tp-btn-ghost') === -1 && wnHtml.indexOf('tp-btn-action tp-btn-succ') === -1,
+      'the filled pills are gone from this card');
+    t.assert(/\.tp-wn-btn\{[^}]*background:rgba\(255,255,255,0\.05\)[^}]*border:1px solid rgba\(255,255,255,0\.1\)/.test(mjsSrc)
+      && /\.tp-wn-ico \.ul-ico-svg\{[^}]*width:1em;height:1em;stroke:currentColor/.test(mjsSrc),
+      'the surface and the 1em stroke glyph are the footer\'s own values (not look-alikes)');
+
     // Click Check In -> the route's check-in row first, and the Map only as the
     // fallback when no seam answers (user request 2026-12-08: "make sure it works
     // with the trip route's check-in system" — this press used to open the map
