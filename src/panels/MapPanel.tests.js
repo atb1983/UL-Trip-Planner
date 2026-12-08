@@ -8804,6 +8804,22 @@ async function runTests() {
     t.assert(/function _previewNoOverlays\(\) \{ return !!_readOnlyMode \|\| _panelState\.view === 'condensed'; \}/.test(mpBootSrc)
       && (mpBootSrc.match(/if \(_previewNoOverlays\(\)\) return !!window\.mapLeaflet\.toggle/g) || []).length === 6,
       'every reference overlay and the local-path tracing are off in a preview');
+    // The switches must reach the mount's own toggles: a module-level reference
+    // to a closure function throws, the handler swallowed it, and the checkbox
+    // reverted — a layer could never be switched OFF (user report 2026-12-08).
+    t.assert(/var _layerControls = null;/.test(mpBootSrc)
+      && /_layerControls = \{/.test(mpBootSrc)
+      && /function _layerControl\(action\)/.test(mpBootSrc)
+      && /var control = _layerControl\(box\.getAttribute\('data-layer'\)\);/.test(mpBootSrc)
+      && !/toggle: function \(\) \{ _toggleHikingTrails\(\); \}, labelKey/.test(mpBootSrc),
+      'the layer dialog drives the mount\u2019s live toggles, so a switch can go OFF');
+    // A linetype legend: every row shows the line it draws, and the local-path
+    // dashes are explained once under the list.
+    t.assert(/function _mpLayerSwatch\(row\)/.test(mpBootSrc)
+      && (mpBootSrc.match(/swatch: \{ color: '#/g) || []).length === 6
+      && /class="mp-layer-legend"/.test(mpBootSrc)
+      && /_mpLegendSwatch\('2 4'\)/.test(mpBootSrc) && /_mpLegendSwatch\('6 4'\)/.test(mpBootSrc),
+      'each layer row carries a stroke sample, with a dash legend for local paths');
     // The line is draggable (user request 2026-12-08): grab it anywhere, drag,
     // release — and the leg re-snaps along the paths through the new point.
     // Undo covers an ADDED STOP (user report 2026-12-08): the history must be

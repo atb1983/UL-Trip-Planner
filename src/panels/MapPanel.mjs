@@ -4039,14 +4039,56 @@ import * as _routeShapes from '/js/route-shapes.mjs';
   // thing: a list of things you can switch on for this map, each with an icon
   // and a tint. These apply IMMEDIATELY (a layer is a view choice, not a job),
   // so there is no Import button and no progress — just switches and Close.
+  // The rows are DATA — a label, a tint, and a sample of the line the option
+  // draws. Their state and their switch live in `_layerControls`, filled by the
+  // mount: these toggles run in the mount's closure, and referring to them from
+  // here resolved to nothing at all, so every tap threw, the checkbox reverted
+  // and a layer could never be switched OFF (user report 2026-12-08: "I cannot
+  // uncheck elements").
+  var _layerControls = null;
+
   var MAP_LAYER_ROWS = [
-    { action: 'hiking-trails', on: function () { return _hikingTrailsVisible; }, toggle: function () { _toggleHikingTrails(); }, labelKey: 'panel.map.hikingTrails', fallback: 'Hiking trails', tint: '#f472b6', path: '<path d="M4 19c4-2 4-10 8-12s4 8 8 10"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/>' },
-    { action: 'place-labels', on: function () { return _placeLabelsVisible; }, toggle: function () { _togglePlaceLabels(); }, labelKey: 'panel.map.placeLabels', fallback: 'Cities and towns', tint: '#38bdf8', path: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"/><circle cx="12" cy="11" r="2"/>' },
-    { action: 'cycling-trails', on: function () { return _cyclingTrailsVisible; }, toggle: function () { _toggleCyclingTrails(); }, labelKey: 'panel.map.cyclingTrails', fallback: 'Cycling routes', tint: '#a78bfa', path: '<circle cx="6" cy="17" r="4"/><circle cx="18" cy="17" r="4"/><path d="M6 17l4-6h6l2 6"/><path d="M10 11 8 8"/>' },
-    { action: 'mtb-trails', on: function () { return _mtbTrailsVisible; }, toggle: function () { _toggleMtbTrails(); }, labelKey: 'panel.map.mtbTrails', fallback: 'MTB routes', tint: '#f59e0b', path: '<path d="M3 20h18"/><path d="M5 20l5-9 4 5 2-3 3 7"/>' },
-    { action: 'local-paths', on: function () { return _localPathsVisible; }, toggle: function () { _toggleLocalPaths(); }, labelKey: 'panel.map.localPaths', fallback: 'Local paths (OSM)', tint: '#2dd4bf', path: '<path d="M5 20c0-6 14-6 14-16"/><path d="M3 20h4"/><path d="M16 3l3 1-1 3"/>' },
-    { action: 'roads', on: function () { return _roadsVisible; }, toggle: function () { _toggleRoads(); }, labelKey: 'panel.map.roads', fallback: 'Roads', tint: '#94a3b8', path: '<path d="M4 21 9 3"/><path d="M20 21 15 3"/><path d="M12 6v3"/><path d="M12 13v3"/>' }
+    // The raster overlays are vendor tiles; the swatch is the colour and dash
+    // they read as on the map (a legend, not a pixel-exact reproduction).
+    { action: 'hiking-trails', labelKey: 'panel.map.hikingTrails', fallback: 'Hiking trails', tint: '#f472b6', swatch: { color: '#f97316', weight: 3 }, path: '<path d="M4 19c4-2 4-10 8-12s4 8 8 10"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="6" r="2"/>' },
+    { action: 'place-labels', labelKey: 'panel.map.placeLabels', fallback: 'Cities and towns', tint: '#38bdf8', swatch: { color: '#38bdf8' }, path: '<path d="M12 21s6-5.3 6-10a6 6 0 1 0-12 0c0 4.7 6 10 6 10z"/><circle cx="12" cy="11" r="2"/>' },
+    { action: 'cycling-trails', labelKey: 'panel.map.cyclingTrails', fallback: 'Cycling routes', tint: '#a78bfa', swatch: { color: '#a855f7', weight: 3 }, path: '<circle cx="6" cy="17" r="4"/><circle cx="18" cy="17" r="4"/><path d="M6 17l4-6h6l2 6"/><path d="M10 11 8 8"/>' },
+    { action: 'mtb-trails', labelKey: 'panel.map.mtbTrails', fallback: 'MTB routes', tint: '#f59e0b', swatch: { color: '#b45309', weight: 3, dash: '6 4' }, path: '<path d="M3 20h18"/><path d="M5 20l5-9 4 5 2-3 3 7"/>' },
+    // The one layer this app draws itself: teal ways, and the dash says the surface.
+    { action: 'local-paths', labelKey: 'panel.map.localPaths', fallback: 'Local paths (OSM)', tint: '#2dd4bf', swatch: { color: '#2dd4bf', weight: 2 }, path: '<path d="M5 20c0-6 14-6 14-16"/><path d="M3 20h4"/><path d="M16 3l3 1-1 3"/>' },
+    { action: 'roads', labelKey: 'panel.map.roads', fallback: 'Roads', tint: '#94a3b8', swatch: { color: '#94a3b8', weight: 3 }, path: '<path d="M4 21 9 3"/><path d="M20 21 15 3"/><path d="M12 6v3"/><path d="M12 13v3"/>' }
   ];
+
+  /** The live switch for one row, or null when the panel is not mounted. */
+  function _layerControl(action) {
+    if (!_layerControls) return null;
+    var c = _layerControls[action];
+    return (c && typeof c.on === 'function' && typeof c.toggle === 'function') ? c : null;
+  }
+
+  /** A 40×8 stroke sample of the line this option puts on the map — a linetype
+   *  legend beside the icon (user request 2026-12-08). */
+  function _mpLayerSwatch(row) {
+    var sw = row.swatch || {};
+    var color = sw.color || row.tint || '#94a3b8';
+    if (row.action === 'place-labels') {
+      return '<svg class="mp-layer-swatch" viewBox="0 0 40 8" width="40" height="8" aria-hidden="true">'
+        + '<circle cx="20" cy="4" r="3" fill="' + color + '"/></svg>';
+    }
+    var weight = sw.weight || 3;
+    var dash = sw.dash ? ' stroke-dasharray="' + sw.dash + '"' : '';
+    return '<svg class="mp-layer-swatch" viewBox="0 0 40 8" width="40" height="8" aria-hidden="true">'
+      + '<line x1="2" y1="4" x2="38" y2="4" stroke="' + color + '" stroke-width="' + weight + '"'
+      + ' stroke-linecap="round"' + dash + '/></svg>';
+  }
+
+  /** One dash sample for the local-path legend (solid / dotted / dashed). */
+  function _mpLegendSwatch(dash) {
+    var d = dash ? ' stroke-dasharray="' + dash + '"' : '';
+    return '<svg class="mp-layer-swatch" viewBox="0 0 24 8" width="24" height="8" aria-hidden="true">'
+      + '<line x1="1" y1="4" x2="23" y2="4" stroke="#2dd4bf" stroke-width="2"'
+      + ' stroke-linecap="round"' + d + '/></svg>';
+  }
 
   function _openMapLayersDialog() {
     if (_readOnlyMode) return false;
@@ -4055,21 +4097,33 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     var rows = '';
     for (var i = 0; i < MAP_LAYER_ROWS.length; i++) {
       var r = MAP_LAYER_ROWS[i];
+      var control = _layerControl(r.action);
       var on = false;
-      try { on = !!r.on(); } catch (_) { on = false; }
+      try { on = !!(control && control.on()); } catch (_) { on = false; }
       rows += '<label class="mp-poi-import-row">'
         + '<input type="checkbox" role="switch" data-layer="' + r.action + '"' + (on ? ' checked' : '') + '>'
         + '<span class="mp-poi-import-ico" style="color:' + r.tint + '" aria-hidden="true">'
         + '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"'
         + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + r.path + '</svg></span>'
-        + '<span class="mp-poi-import-name">' + _escM(_t(r.labelKey, r.fallback)) + '</span></label>';
+        + '<span class="mp-poi-import-name">' + _escM(_t(r.labelKey, r.fallback)) + '</span>'
+        + _mpLayerSwatch(r) + '</label>';
     }
+    // Local paths are the one layer drawn here, and their dash IS the surface
+    // reading: a legend explains the three strokes once, under the list.
+    var legend = '<div class="mp-layer-legend" role="group" aria-label="'
+      + _escM(_t('panel.map.legendTitle', 'Local path lines')) + '">'
+      + '<span class="mp-layer-legend-title">' + _escM(_t('panel.map.legendTitle', 'Local path lines')) + '</span>'
+      + '<span>' + _mpLegendSwatch('') + _escM(_t('panel.map.legendPaved', 'Paved')) + '</span>'
+      + '<span>' + _mpLegendSwatch('2 4') + _escM(_t('panel.map.legendUnpaved', 'Unpaved')) + '</span>'
+      + '<span>' + _mpLegendSwatch('6 4') + _escM(_t('panel.map.legendUnknown', 'Surface unknown')) + '</span>'
+      + '</div>';
     var wrap = document.createElement('div');
     wrap.className = 'mp-poi-import-overlay';
     wrap.innerHTML = '<div class="mp-poi-import-dialog" role="dialog" aria-modal="true" aria-labelledby="mp-map-layers-title">'
       + '<div class="mp-poi-import-title" id="mp-map-layers-title">' + _escM(_t('panel.map.mapLayers', 'Map layers')) + '</div>'
       + '<p class="mp-poi-import-sub">' + _escM(_t('panel.map.mapLayersSub', 'Extra map content for this view. Each one switches on and off as you tap it.')) + '</p>'
       + '<div class="mp-poi-import-list" role="group" aria-label="' + _escM(_t('panel.map.publicPoisTypes', 'Types')) + '">' + rows + '</div>'
+      + legend
       + '<div class="mp-poi-import-actions">'
       + '<button type="button" class="mp-poi-import-close">' + _escM(_t('common.close', 'Close')) + '</button></div>'
       + '</div>';
@@ -4087,16 +4141,13 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     for (var b = 0; b < boxes.length; b++) {
       (function (box) {
         box.addEventListener('change', function () {
-          var action = box.getAttribute('data-layer');
-          var row = null;
-          for (var k = 0; k < MAP_LAYER_ROWS.length; k++) {
-            if (MAP_LAYER_ROWS[k].action === action) { row = MAP_LAYER_ROWS[k]; break; }
-          }
-          if (!row) return;
-          try { row.toggle(); } catch (_) { /* a dead map leaves the box alone */ }
-          // The switch states what ACTUALLY happened, not what was clicked.
+          var control = _layerControl(box.getAttribute('data-layer'));
+          if (!control) { box.checked = false; return; }
+          try { control.toggle(); } catch (_) { /* a dead map leaves the box alone */ }
+          // The switch states what ACTUALLY happened, not what was clicked — so a
+          // layer that refused to switch back cannot look switched.
           var now = false;
-          try { now = !!row.on(); } catch (_) { now = false; }
+          try { now = !!control.on(); } catch (_) { now = false; }
           box.checked = now;
         });
       })(boxes[b]);
@@ -8839,6 +8890,18 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       _setRoadsToggleItem(slotEl, _roadsVisible);
       _applyRoadsLayer();
     }
+
+    // The seam the Map layers dialog calls through (see `_layerControl`). These
+    // toggles live HERE, in the mount's closure: a module-level reference to
+    // them is a ReferenceError, which is why every switch used to snap back.
+    _layerControls = {
+      'hiking-trails': { on: function () { return !!_hikingTrailsVisible; }, toggle: function () { _toggleHikingTrails(); } },
+      'place-labels': { on: function () { return !!_placeLabelsVisible; }, toggle: function () { _togglePlaceLabels(); } },
+      'cycling-trails': { on: function () { return !!_cyclingTrailsVisible; }, toggle: function () { _toggleCyclingTrails(); } },
+      'mtb-trails': { on: function () { return !!_mtbTrailsVisible; }, toggle: function () { _toggleMtbTrails(); } },
+      'local-paths': { on: function () { return !!_localPathsVisible; }, toggle: function () { _toggleLocalPaths(); } },
+      'roads': { on: function () { return !!_roadsVisible; }, toggle: function () { _toggleRoads(); } }
+    };
 
 
     function _setTrailToggleItem(hostEl, on) {
