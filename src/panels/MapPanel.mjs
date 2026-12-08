@@ -8908,6 +8908,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     if (_readOnlyMode || _panelState.view === 'condensed') return;
     if (!_panelState.waypoints || _panelState.waypoints.length < 2) {
       if (_autoRouteTimer) { clearTimeout(_autoRouteTimer); _autoRouteTimer = null; }
+      _clearFallbackRouteLine();
       return;
     }
     if (typeof setTimeout !== 'function') return;  // test sandbox without timers
@@ -8916,7 +8917,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _autoRouteTimer = null;
       if (_readOnlyMode || _panelState.view === 'condensed') return;
       if (!_panelState.waypoints || _panelState.waypoints.length < 2) return;
-      if (!_slotEl) return;  // panel torn down while debouncing
+      if (!_mounted) return;  // panel torn down while debouncing
       // No API routing: draw/update the local dashed preview only.
       _applyMissingRoutingKey({ quiet: true });
     }, 900);
