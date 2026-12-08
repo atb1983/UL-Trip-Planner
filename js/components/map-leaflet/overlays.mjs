@@ -28,6 +28,10 @@ import { snapPointsToWaysReport, geomsNearElements } from '../../local-path-snap
 // Path geometry survives a reload: the same ways are kept on the device so a
 // join can still follow them without a new request (js/local-path-store.mjs).
 import { savePathView, loadPathViews } from '../../local-path-store.mjs';
+// "Do we already have this box, and how long should we stay quiet after a
+// refusal?" — the policy that keeps the overlay off the network
+// (js/local-path-cache.mjs).
+import { findCoveringView, backoffMs } from '../../local-path-cache.mjs';
 
 /* The classic host owns the surface object; this module only extends it
    (see surface.mjs for the missing-surface + non-clobber rules). */
@@ -652,6 +656,14 @@ var _pathStoreLoading = null;
 var _joinFetchKey = '';
 var _joinFetchAt = 0;
 var JOIN_FETCH_COOLDOWN_MS = 5 * 60 * 1000;
+// ONE request budget for BOTH consumers of OSM path data (the overlay and a
+// join), because they hit the same services: a refusal by one is a refusal for
+// the other. api.openstreetmap.org answers 429 to an address that keeps asking
+// and stays unhappy for a while, so the streak is remembered per session and
+// each consecutive refusal buys a longer silence (see backoffMs).
+var _pathsFailureStreak = 0;
+var _pathsCooldownUntil = 0;
+var _pathsCooldownReason = '';
 // idle | loading | ok | empty | error — published so the panel can tell the
 // user WHY the overlay is blank instead of leaving an empty canvas.
 var _localPathsState = 'idle';
@@ -785,6 +797,61 @@ function _loadPathStore() {
   return _pathStoreLoading;
 }
 
+/** Are we currently forbidden from asking again? */
+function _pathsCooling() { return _pathsCooldownUntil > Date.now(); }
+
+/** Remember a failure: a 429 buys minutes, anything else a short pause. */
+function _notePathsFailure(reason) {
+  _pathsFailureStreak += 1;
+  _pathsCooldownReason = String(reason == null ? '' : reason);
+  var ms = backoffMs(_pathsCooldownReason, _pathsFailureStreak);
+  if (ms > 0) _pathsCooldownUntil = Date.now() + ms;
+}
+
+/** A real answer resets the budget: the next view may ask immediately. */
+function _notePathsSuccess() {
+  _pathsFailureStreak = 0;
+  _pathsCooldownUntil = 0;
+  _pathsCooldownReason = '';
+}
+
+/** Every answer already on the device, in memory or in the store. */
+function _lpViewEntries() {
+  var out = [];
+  for (var key in _localPathsCache) {
+    if (Array.isArray(_localPathsCache[key])) out.push({ key: key, elements: _localPathsCache[key] });
+  }
+  for (var i = 0; i < _pathStoreViews.length; i++) {
+    var v = _pathStoreViews[i];
+    if (v && Array.isArray(v.elements)) out.push(v);
+  }
+  return out;
+}
+
+/** The tightest answer we hold that CONTAINS this view, or null. */
+function _lpCoveringView(box) {
+  return findCoveringView(_lpViewEntries(), box);
+}
+
+/** Paint an answer we already have (never asks the network).
+ *
+ * Repainting the SAME answer is skipped: with coverage hits, a pan inside a
+ * loaded area repaints a whole view's worth of polylines on every moveend for
+ * no visible change. The layer is already on the map, so the answer's identity
+ * is all that has to be remembered.
+ */
+var _localPathsPainted = null;
+function _paintLocalPaths(elements) {
+  if (elements === _localPathsPainted && _localPathsGeoms.length) {
+    _setLocalPathsState('ok', '');
+    return _localPathsGeoms.length;
+  }
+  var drawn = _renderLocalPaths(elements);
+  _localPathsPainted = drawn ? elements : null;
+  _setLocalPathsState(drawn ? 'ok' : 'empty', '');
+  return drawn;
+}
+
 function _localPathsCachePut(key, elements) {
   if (!key) return;
   if (!_localPathsCache[key]) _localPathsCacheOrder.push(key);
@@ -898,8 +965,15 @@ function _localPathsWanted(tags) {
  */
 async function _osmApiPathsFetch(s, w, n, e, controller) {
   // Tiled: the API refuses any answer over 50,000 nodes, which a city view is,
-  // so `fetchOsmApiTiles` cuts the box until each piece is accepted.
-  var res = await fetchOsmApiTiles(s, w, n, e, { signal: controller ? controller.signal : undefined });
+  // so `fetchOsmApiTiles` cuts the box until each piece is accepted. Two at a
+  // time, at most 24 tiles: this is a volunteer API that answers 429 when a
+  // client asks in bursts, and a partial area drawn today is worth more than a
+  // refused address for the rest of the session.
+  var res = await fetchOsmApiTiles(s, w, n, e, {
+    signal: controller ? controller.signal : undefined,
+    concurrency: 2,
+    maxRequests: 24
+  });
   if (!res.texts.length) throw new Error('osm api ' + (res.error || 'no answer'));
   var seen = Object.create(null);
   var out = [];
@@ -935,11 +1009,43 @@ function _fetchLocalPaths() {
   // Guard against oversized bbox (Overpass cost/timeout).
   if ((n - s) > 0.45 || (e - w) > 0.45) return;
   _localPathsLastKey = key;
-  // A view already answered paints from memory: no request, and a dead
-  // instance cannot take an area the map already has away from the user.
+  var box = { south: s, west: w, north: n, east: e, zoom: zoom };
+  // 1. This exact view, from memory: no request, and a dead instance cannot
+  //    take an area the map already has away from the user.
   if (_localPathsCache[key]) {
-    var cachedCount = _renderLocalPaths(_localPathsCache[key]);
-    _setLocalPathsState(cachedCount ? 'ok' : 'empty', '');
+    _paintLocalPaths(_localPathsCache[key]);
+    return;
+  }
+  // 2. An answer we hold that CONTAINS this view. Panning inside a loaded
+  //    area, zooming out one notch, or reopening the panel on the same place
+  //    is the common case, and every one of these used to be a fresh request
+  //    (which is how a few pans became a 429 for the whole session).
+  var covered = _lpCoveringView(box);
+  if (covered) {
+    _paintLocalPaths(covered.elements);
+    return;
+  }
+  // 3. The device store may hold it from a previous session — read it once,
+  //    then ask the same question again before spending a request.
+  if (!_pathStoreLoaded) {
+    _loadPathStore().then(function () {
+      if (!_localPathsEnabled || _localPathsLastKey !== key) return;
+      var fromStore = _lpCoveringView(box);
+      if (fromStore) { _paintLocalPaths(fromStore.elements); return; }
+      _requestLocalPaths(key, s, w, n, e);
+    });
+    return;
+  }
+  _requestLocalPaths(key, s, w, n, e);
+}
+
+/** The one place the overlay ASKS for a view (Overpass, then the OSM API). */
+function _requestLocalPaths(key, s, w, n, e) {
+  // Refused recently: say so instead of spending the refusal again. The key is
+  // released so the view can be retried once the pause is over.
+  if (_pathsCooling()) {
+    _localPathsLastKey = '';
+    _setLocalPathsState('error', _pathsCooldownReason || 'rate limited');
     return;
   }
   _clearLocalPathsFetch();
@@ -974,19 +1080,28 @@ function _fetchLocalPaths() {
     _localPathsAbort = null;
     if (!Array.isArray(els)) {
       // Neither provider answered: keep whatever is drawn and say so.
+      _notePathsFailure('overpass and the OSM API both failed');
+      _localPathsLastKey = '';   // a later pan may retry once we are allowed to
       _setLocalPathsState('error', 'overpass and the OSM API both failed');
       return;
     }
+    _notePathsSuccess();
     _localPathsCachePut(key, els);
-    var drawn = _renderLocalPaths(els);
-    _setLocalPathsState(drawn ? 'ok' : 'empty', '');
+    _paintLocalPaths(els);
+    // New geometry for THIS view is also new geometry for a join that was
+    // drawn straight because it had none.
+    _notifyPathData('fetch');
   }).catch(function (err) {
     if (_localPathsAbort !== controller) return;
     _localPathsAbort = null;
-    // Abort/quiet failure: keep previous paths if any.
+    // Abort/quiet failure: keep previous paths if any. Not a refusal, so it
+    // must not spend a backoff.
     if (err && err.name === 'AbortError') return;
-    _setLocalPathsState('error', err && err.message ? err.message : 'overpass unavailable');
-    try { console.warn('[map] local paths overlay fetch failed:', err && err.message ? err.message : err); } catch (_) {}
+    var msg = (err && err.message) ? err.message : 'overpass unavailable';
+    _notePathsFailure(msg);
+    _localPathsLastKey = '';
+    _setLocalPathsState('error', msg);
+    try { console.warn('[map] local paths overlay fetch failed:', msg); } catch (_) {}
   });
 }
 
@@ -1036,6 +1151,8 @@ export function toggleLocalPathsLayer(force) {
     _unbindLocalPathsMap();
     if (_localPathsLayer && map.hasLayer && map.hasLayer(_localPathsLayer)) map.removeLayer(_localPathsLayer);
     _localPathsGeoms = [];
+    // The layer is empty, so whichever answer was painted is no longer on it.
+    _localPathsPainted = null;
     _setLocalPathsState('idle', '');
     return false;
   }
@@ -1156,6 +1273,8 @@ function _joinBbox(points) {
 function _fetchPathsForJoin(points) {
   var b = _joinBbox(points);
   if (!b) return;
+  // Same budget as the overlay: a 429 is the whole address, not one overlay.
+  if (_pathsCooling()) return;
   // The overlay's own guard: one query must stay a reasonable size.
   if ((b.north - b.south) > 0.45 || (b.east - b.west) > 0.45) return;
   var key = 'join:' + b.south.toFixed(3) + ',' + b.west.toFixed(3) + ',' + b.north.toFixed(3) + ',' + b.east.toFixed(3);
@@ -1170,10 +1289,14 @@ function _fetchPathsForJoin(points) {
     return _osmApiPathsFetch(b.south, b.west, b.north, b.east, null);
   }).then(function (els) {
     if (!Array.isArray(els) || !els.length) return;
+    _notePathsSuccess();
     _localPathsCachePut(key, els);
     _notifyPathData('fetch');
   }).catch(function (err) {
-    try { console.warn('[map] path fetch for a join failed:', err && err.message ? err.message : err); } catch (_) {}
+    if (err && err.name === 'AbortError') return;
+    var msg = (err && err.message) ? err.message : 'join fetch failed';
+    _notePathsFailure(msg);
+    try { console.warn('[map] path fetch for a join failed:', msg); } catch (_) {}
   });
 }
 

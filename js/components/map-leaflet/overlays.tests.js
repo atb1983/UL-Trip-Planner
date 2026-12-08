@@ -152,6 +152,27 @@ check(prefs.every((k) => prefMap[k] !== null),
 check(surface.clearRouteOverlays(Object.assign({ removeLayer() {} }, {})) === 0,
   'clearRouteOverlays is a no-op on a clean map (idempotent redraws)');
 
+// ─── The request budget: serve what we hold, remember a refusal ─────────
+// User report 2026-12-08: "the local path seems to work but only once or
+// twice". Every view change asked Overpass and then the OSM API (4 tiles a
+// time), and the third area got 429 for every tile — including the join's. The
+// overlay must therefore answer from what it already holds, and a refusal must
+// cost a pause rather than another request.
+const stackSrc = source();
+check(/if \(_localPathsCache\[key\]\) \{\n    _paintLocalPaths/.test(stackSrc),
+  'an exact view is painted from memory (no request)');
+check(/var covered = _lpCoveringView\(box\);/.test(stackSrc)
+  && /_paintLocalPaths\(covered\.elements\);/.test(stackSrc),
+  'a view INSIDE an answer we already hold needs no request (panning is free)');
+check(/_loadPathStore\(\)\.then\(function \(\) \{[\s\S]{0,300}_lpCoveringView\(box\)/.test(stackSrc),
+  'the device store is consulted before a request, so a previous session counts');
+check(/if \(_pathsCooling\(\)\) \{[\s\S]{0,200}_localPathsLastKey = '';/.test(stackSrc),
+  'a refusal is remembered AND the view released, so it can be retried after the pause');
+check(/_notePathsSuccess\(\);/.test(stackSrc) && /_notePathsFailure\(msg\);/.test(stackSrc),
+  'a real answer resets the budget and a failure spends it');
+check(/concurrency: 2,[\s\S]{0,60}maxRequests: 24/.test(stackSrc),
+  'the OSM API is asked two tiles at a time, bounded (bursts are what its 429 punishes)');
+
 // The one async check LAST, so report() sees every synchronous result.
 Promise.all([noMap.toggleOmRainLayer(), noMap.toggleRainViewerLayer()]).then(function (res) {
   check(res[0] === false && res[1] === false,
