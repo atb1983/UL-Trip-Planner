@@ -3421,6 +3421,55 @@ tester.group('Group 13-D — canvas-head badges neutralize the legacy button mar
     'CSS: activetrip side panel shares the briefing slate glass + chroma border');
   tester.assert(!/\n\s*\.at-side-activetrip \{[^}]*rgba\(7, 10, 19/.test(htmlSrc),
     'CSS: activetrip side panel no longer uses the near-black fill');
+
+  // EVERY CATEGORY TINT IS ITS OWN COLOUR (user request 2026-12-08: "make all
+  // the tints distinct. the live and hydratation ones are too similar. and the
+  // blue needs to be a bit different because it is not enough with distinct
+  // with the green ones"). Four entries sat in the blue-green quarter — cyan
+  // plan, teal intake, emerald live, lime pitch — and the filter switches read
+  // as shades of one colour. Measured in RGB, not by hex string: #06b6d4 and
+  // #2dd4bf are different hexes and 52 apart, which is the similarity the report
+  // is about. 60 is the floor where a 13px mark stops being a shade of its
+  // neighbour.
+  var tintAt = {};
+  var tintRe = /--at-cat: (#[0-9a-fA-F]{6})/g;
+  var tintMatch;
+  while ((tintMatch = tintRe.exec(htmlSrc))) {
+    var hex = tintMatch[1].toLowerCase();
+    tintAt[hex] = (tintAt[hex] || 0) + 1;
+  }
+  var tints = Object.keys(tintAt);
+  tester.assert(tints.length >= 8,
+    'every category states its own tint (got ' + tints.join(', ') + ')');
+  var rgbOf = function (hex) {
+    return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+  };
+  var closest = null;
+  for (var ti = 0; ti < tints.length; ti++) {
+    for (var tj = ti + 1; tj < tints.length; tj++) {
+      var a = rgbOf(tints[ti]);
+      var b = rgbOf(tints[tj]);
+      var d = Math.sqrt(Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2));
+      if (!closest || d < closest.d) closest = { a: tints[ti], b: tints[tj], d: d };
+    }
+  }
+  tester.assert(closest && closest.d >= 60,
+    'and no two are close enough to read as one (closest: ' + (closest && closest.a)
+      + ' vs ' + (closest && closest.b) + ' = ' + (closest && Math.round(closest.d)) + ', floor 60)');
+  // The named pair, stated plainly: hydration is a CYAN, live is an EMERALD,
+  // and the plan is a BLUE — not three entries in the same quarter.
+  var intakeTint = (htmlSrc.match(/\.at-tl-filter-pill\[data-at-tl-filter="intake"\] \{\s*--at-cat: (#[0-9a-fA-F]{6})/) || [])[1] || '';
+  var liveTint = (htmlSrc.match(/\.at-tl-filter-pill\[data-at-tl-filter="live"\] \{\s*--at-cat: (#[0-9a-fA-F]{6})/) || [])[1] || '';
+  var planTint = (htmlSrc.match(/\.at-tl-filter-pill\[data-at-tl-filter="plan"\] \{\s*--at-cat: (#[0-9a-fA-F]{6})/) || [])[1] || '';
+  tester.assert(/^#[0-9a-f]{6}$/.test(intakeTint) && /^#[0-9a-f]{6}$/.test(liveTint)
+    && /^#[0-9a-f]{6}$/.test(planTint),
+    'the intake, live and plan switches all state a tint (got '
+      + intakeTint + ', ' + liveTint + ', ' + planTint + ')');
+  var intakeRgb = rgbOf(intakeTint);
+  var bluePlan = rgbOf(planTint);
+  tester.assert(intakeRgb[0] < 60 && intakeRgb[1] > 190 && bluePlan[2] > 230 && bluePlan[0] > 70,
+    'intake is a cyan (little red, strong blue) and plan is a blue (red lifted, full blue) — '
+      + intakeTint + ' vs ' + planTint);
 });
 
 tester.group('Group 13-B — hero row-2 stats are badged + hide when empty', function () {
