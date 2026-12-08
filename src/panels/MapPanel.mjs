@@ -2645,8 +2645,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       + '<div class="mp-popover-item' + (_localPathsVisible ? ' active' : '') + '" data-action="local-paths" id="mp-more-local-paths" role="menuitemcheckbox" aria-checked="' + (_localPathsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.localPaths">Local paths (OSM)</span></div>'
       + '<div class="mp-popover-item' + (_roadsVisible ? ' active' : '') + '" data-action="roads" id="mp-more-roads" role="menuitemcheckbox" aria-checked="' + (_roadsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.roads">Roads</span></div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
-      + '<div class="mp-popover-item' + (_traceMode ? ' active' : '') + '" data-action="trace-path" id="mp-more-trace-path" role="menuitemcheckbox" aria-checked="' + (_traceMode ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.tracePath">Trace path (click to add points)</span></div>'
-      + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-label" data-i18n="panel.map.openIn">Open in</div>'
       + '<div class="mp-popover-item" data-action="google-maps" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('external','') + '</span><span data-i18n="panel.map.googleMaps">Google Maps</span></div>'
       + '<div class="mp-popover-item" data-action="openstreetmap" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('external','') + '</span><span data-i18n="panel.map.openstreetmap">OpenStreetMap</span></div>'
@@ -7947,9 +7945,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         case 'roads':
           _toggleRoads();
           break;
-        case 'trace-path':
-          _toggleTracePath();
-          break;
         // PR-TF.2 slices 2–3: GPS breadcrumb trail — record on/off + clear.
         case 'gps-trail':
           _toggleGpsTrail();
@@ -8213,28 +8208,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _applyRoadsLayer();
     }
 
-    function _setTracePathToggleItem(hostEl, on) {
-      var root = _headerRoot() || hostEl;
-      var item = root && root.querySelector ? root.querySelector('#mp-more-trace-path') : null;
-      if (!item && hostEl && hostEl.querySelector) item = hostEl.querySelector('#mp-more-trace-path');
-      if (!item) return;
-      item.setAttribute('aria-checked', String(!!on));
-      item.classList.toggle('active', !!on);
-    }
-
-    function _toggleTracePath(force) {
-      var wantOn = force === undefined ? !_traceMode : !!force;
-      _traceMode = !!wantOn;
-      _setTracePathToggleItem(slotEl, _traceMode);
-      if (_traceMode) {
-        _clearPendingMarker();
-        _pendingWaypoint = null;
-        _updateAddWpBtn();
-        _toast(_t('panel.map.tracePathOn', 'Trace mode on — click the map to add points along the path.'), 'info');
-      } else {
-        _toast(_t('panel.map.tracePathOff', 'Trace mode off.'), 'info');
-      }
-    }
 
     function _setTrailToggleItem(hostEl, on) {
       var item = hostEl && hostEl.querySelector ? hostEl.querySelector('#mp-more-trail') : null;
