@@ -71,6 +71,30 @@ export function createRoutePolyline(latlngs, opts) {
 }
 
 /**
+ * The pane the WAYPOINT JOIN draws in, returned as a Leaflet `pane` name (or
+ * null when the instance cannot make panes — a stub map).
+ *
+ * Leaflet paints every path in `overlayPane` (z 400) in ADD order, so a join
+ * added before the local-paths overlay was silently buried under it, and one
+ * added after it was buried by the next fetch. A pane fixes the stacking once:
+ * z 460 is above every overlay path and below the waypoint chips
+ * (`markerPane`, z 600), so the line being drawn is never hidden and never
+ * covers the pins it connects (user request 2026-12-08).
+ */
+export function ensureJoinPane(map) {
+  if (!map) return null;
+  var name = 'mpJoinPane';
+  try {
+    if (typeof map.getPane === 'function' && map.getPane(name)) return name;
+    if (typeof map.createPane !== 'function') return null;
+    map.createPane(name);
+    var pane = typeof map.getPane === 'function' ? map.getPane(name) : null;
+    if (pane && pane.style) pane.style.zIndex = '460';
+    return name;
+  } catch (_) { return null; }
+}
+
+/**
  * Flatten ORS route segments into one ordered list of steps.
  * feature: { properties: { segments: [{ steps: [...] }] } }
  */
@@ -129,6 +153,7 @@ export function buildStepMarkers(routeCoords, steps, opts) {
 provide({
   routeCoordsToLatLngs: routeCoordsToLatLngs,
   createRoutePolyline: createRoutePolyline,
+  ensureJoinPane: ensureJoinPane,
   flattenRouteSteps: flattenRouteSteps,
   buildStepMarkers: buildStepMarkers,
 });
