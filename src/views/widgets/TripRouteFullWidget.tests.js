@@ -797,6 +797,50 @@ async function runTests() {
       'the box names the stop whose surroundings it lists');
   });
 
+  // User request 2026-12-08: "we have too many POIs nearby … show just the
+  // closest and mention that there are a few more, and click here to see them
+  // all". A stop in a town answers with twenty bars and taps, and that wall
+  // pushed the check-in the row exists for off the card. The list now states the
+  // three CLOSEST and keeps the tail behind one native disclosure — nothing is
+  // dropped, and the rows keep their indices for the map press.
+  await tester.group('5e. The nearest places are listed, the rest sit behind one disclosure', (t) => {
+    const base = ROUTE.waypoints[0];
+    // Five places north of the hosting stop, ~100 m apart, so "closest" is a
+    // fact the test can name: A is nearest, E is furthest.
+    const names = ['A camp', 'B tap', 'C shelter', 'D bar', 'E church'];
+    const store = {
+      _d: { td_poi_places: JSON.stringify({ pois: names.map((name, i) => ({
+        id: 'p' + i, name, pointType: 'water',
+        lat: base.lat + 0.0009 * (i + 1), lon: base.lon
+      })) }) },
+      getItem(k) { return this._d[k] || null; },
+      setItem(k, v) { this._d[k] = String(v); },
+      removeItem(k) { delete this._d[k]; }
+    };
+    const win = runSandbox({ localStorage: store });
+    const slot = makeNode();
+    win.mountTripRouteFull(slot, { routeData: ROUTE });
+    const rowsHost = slot.querySelector('[data-bind="trf-wps"]');
+    const list = rowsHost.querySelector('[data-bind="trf-pois-list"]').innerHTML;
+
+    const head = list.indexOf('<details');
+    t.assert(head !== -1, 'the tail is one disclosure element, not more rows (got '
+      + list.slice(0, 400) + ')');
+    const shown = list.slice(0, head);
+    const rest = list.slice(head);
+    t.assert((shown.match(/data-trf-poi=/g) || []).length === 3,
+      'three rows are listed outright (got ' + (shown.match(/data-trf-poi=/g) || []).length + ')');
+    t.assert((rest.match(/data-trf-poi=/g) || []).length === 2,
+      'and the other two are inside it, not dropped');
+    t.assert(shown.indexOf('A camp') !== -1 && shown.indexOf('B tap') !== -1
+      && shown.indexOf('C shelter') !== -1,
+      'the closest three are the ones named (got ' + shown.slice(0, 300) + ')');
+    t.assert(shown.indexOf('D bar') === -1 && rest.indexOf('D bar') !== -1,
+      'and a further place waits behind the disclosure');
+    t.assert(/class="trf-pois-more">See all 5 places</.test(rest),
+      'the disclosure states how many places there are (got ' + rest.slice(0, 200) + ')');
+  });
+
   // User report 2026-11-27: "here it is showing the route and the POIs. but if
   // I tap it shows the map full modal … but the POIs are not showing". The
   // drill-in travels with the SAME places the preview drew — as `focusPois`,
