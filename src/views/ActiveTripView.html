@@ -9373,12 +9373,21 @@
   }
   /* ONE tint per category (user request 2026-11-17): the row's mark, and the
      filter pill that hides that category, both read --at-cat, so a switch and
-     the rows it governs cannot be two different colours. */
+     the rows it governs cannot be two different colours.
+
+     EVERY HUE IS ITS OWN (user request 2026-12-08: "make all the tints distinct.
+     the live and hydratation ones are too similar. and the blue needs to be a
+     bit different because it is not enough with distinct with the green ones").
+     The set had four entries in the blue-green quarter — a cyan plan beside a
+     teal intake beside an emerald live beside a lime pitch — so the switches and
+     the rows they gate read as shades of one colour. Plan is a real BLUE now and
+     intake is a brighter CYAN: blue / cyan / emerald / lime / violet / indigo /
+     pink / amber / red, no two adjacent enough to be mistaken at 13px. */
   .at-tl-row[data-at-tl-cat="plan"],
   .at-tl-filter-pill[data-at-tl-filter="plan"] {
-    --at-cat: #06b6d4;
-    --at-cat-bg: rgba(6, 182, 212, 0.10);
-    --at-cat-bd: rgba(6, 182, 212, 0.28);
+    --at-cat: #60a5fa;
+    --at-cat-bg: rgba(96, 165, 250, 0.10);
+    --at-cat-bd: rgba(96, 165, 250, 0.30);
   }
   .at-tl-row[data-at-tl-cat="live"],
   .at-tl-filter-pill[data-at-tl-filter="live"] {
@@ -9416,15 +9425,15 @@
      plugin, a plain trip note is not, so one switch cannot govern both. */
   .at-tl-row[data-at-tl-cat="journal"],
   .at-tl-filter-pill[data-at-tl-filter="journal"] {
-    --at-cat: #818cf8;
-    --at-cat-bg: rgba(129, 140, 248, 0.10);
-    --at-cat-bd: rgba(129, 140, 248, 0.28);
+    --at-cat: #94a3b8;
+    --at-cat-bg: rgba(148, 163, 184, 0.10);
+    --at-cat-bd: rgba(148, 163, 184, 0.30);
   }
   .at-tl-row[data-at-tl-cat="intake"],
   .at-tl-filter-pill[data-at-tl-filter="intake"] {
-    --at-cat: #2dd4bf;
-    --at-cat-bg: rgba(45, 212, 191, 0.10);
-    --at-cat-bd: rgba(45, 212, 191, 0.28);
+    --at-cat: #22d3ee;
+    --at-cat-bg: rgba(34, 211, 238, 0.12);
+    --at-cat-bd: rgba(34, 211, 238, 0.32);
   }
   /* Pitch advice has its own switch (user request 2026-11-18): the best time to
      camp and to break camp, kept apart from the weather timeline's own times. */
