@@ -6095,6 +6095,26 @@ async function runTests() {
       'dashboard mini-preview carries the summary stroke icon + text (no blank body)');
   });
 
+  // NOTHING TO SUGGEST IS NOT A SUGGESTION (user request 2026-12-08: "remove
+  // [the] Steady on trail. All systems nominal."). A running trip with every rule
+  // satisfied printed an all-clear in the column the next action lives in, so the
+  // card grew a status line where it had nothing to offer. Asserted on the render
+  // source, not a mount: reaching `totalSugs === 0` on the active surface means
+  // silencing forty-odd rules (each with its own data gate), which would measure
+  // the fixture rather than the branch.
+  await tester.group('a quiet on-trail card states no all-clear line', (t) => {
+    // (The render comment quotes the removed copy, so the assertion is on the
+    // assignment that USED to print it, not on the phrase.)
+    t.assert(!/phase === 'active' \? 'Steady on trail/.test(mjsSrc),
+      'the on-trail all-clear copy is gone, and its branch with it');
+    t.assert(/if \(phase === 'prep' \|\| phase === 'active'\) \{\s*sugHtml = '';/.test(mjsSrc),
+      'prep AND active both render an empty suggestion column when nothing fires');
+    t.assert(/data-i18n="dashboard\.widget\.tripDialer\.allClearWrap">Journey complete/.test(mjsSrc),
+      'the wrap line survives — that one ends the trip, it is not a quiet minute');
+    t.assert(mjsSrc.indexOf('allClearActive') === -1,
+      'and the retired active-phase key is not referenced');
+  });
+
   await tester.group('on-trail progress rules: waypoint check-ins + real pace (audit 2026-09 D9)', (t) => {
     const i18n = minimalI18nDict();
     // Only the two new on-trail rules remain eligible.
