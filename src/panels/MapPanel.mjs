@@ -9446,9 +9446,21 @@ import * as _routeShapes from '/js/route-shapes.mjs';
             snappedOk = !!snap.routed;
           }
         }
-        // Nothing to follow for at least one span: ask once for the corridor;
-        // the join redraws itself when ways arrive (`td:local-paths-data`).
+        // The downloaded ways could not route the span — the usual case while
+        // the Overpass mirrors answer 502. The keyless OSRM fallback covers it,
+        // and an answer it already holds is reused with no request at all.
+        if (!snappedOk && ml && typeof ml.osrmJoinPath === 'function') {
+          var routedLine = ml.osrmJoinPath(pts);
+          if (Array.isArray(routedLine) && routedLine.length >= 2) {
+            drawPts = routedLine;
+            snappedOk = true;
+          }
+        }
+        // Nothing to follow for at least one span: ask once for the corridor
+        // (free local ways first), then the router for whatever it cannot
+        // cover. Either answer redraws the line (`td:local-paths-data`).
         if (!snappedOk && ml && typeof ml.ensurePathsForJoin === 'function') ml.ensurePathsForJoin(pts);
+        if (!snappedOk && ml && typeof ml.ensureJoinRoute === 'function') ml.ensureJoinRoute(pts);
       } catch (_) { /* best-effort snap */ }
       // Stacking is a pane decision, not an add-order accident: the join lives
       // above every path overlay (see `ensureJoinPane`), and a wider dark casing

@@ -59,6 +59,18 @@ Purpose: survey free APIs that can supply water consumables, amenities, landmark
 - **Features:** Nearby amenities ranked by distance or travel time, filters (accessibility, open-now, facets), gap detection, walkability score
 - **Usage notes:** Zero-config CLI and library; useful if the project wants computed rankings and travel-time reachability rather than raw POI lists.
 
+## 6. OSRM (keyless routing for the map join)
+
+- **Base:** `https://routing.openstreetmap.de` — the FOSSGIS instances behind openstreetmap.org's own router.
+- **Auth:** None. No key, no account, no registration.
+- **Profiles:** `routed-foot`, `routed-bike`, `routed-car`. The join uses `routed-foot`, because a join is a walking line.
+- **Endpoint used:** `GET /routed-foot/route/v1/driving/{lon},{lat};{lon},{lat}?overview=full&geometries=geojson&alternatives=false&steps=false`
+- **Why it is here:** the join line follows ways the app has already downloaded (`js/local-path-snap.mjs`). When the Overpass mirrors are 502 — a whole network can be refused for hours — there is nothing to snap to and the line fell back to a straight chord (user report 2026-12-08). This covers that hole.
+- **When it is called:** only after the local snap AND the corridor request failed for a leg. Never the first choice, so free local geometry always wins and the fallback costs a request only where it is the only answer.
+- **Courtesy:** one leg per request (a five-stop join is four), one request in flight with a 700 ms gap, answered legs cached for the session, a failure backs off 15 s doubling to five minutes. It is a volunteer service: never batch stops into a burst.
+- **Implementation:** `js/components/map-leaflet/overlays.mjs` (`osrmJoinPath`, `ensureJoinRoute`), drawn by `_applyMissingRoutingKey` in `src/panels/MapPanel.mjs`. The host is in `CONNECT_HOSTS` (`server/security-baseline.js`); the service worker does not cache it (cross-origin, non-tile → `network-only`), so no `CACHE_VERSION` bump is involved.
+- **Attribution:** OSM contributors (ODbL), as with every service above.
+
 ---
 
 ## Recommended approach for Trip Dialer

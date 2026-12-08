@@ -108,6 +108,11 @@ const CONNECT_HOSTS = [
   'https://earthquake.usgs.gov',
   'https://maps.googleapis.com',
   'https://nominatim.openstreetmap.org',
+  // OSRM: the join line's keyless router fallback (the FOSSGIS instances behind
+  // openstreetmap.org's own router). Asked only when the ways the app already
+  // downloaded cannot route a leg — the normal case while the Overpass mirrors
+  // answer 502 — so it is the hole-filler, not a second routing path.
+  'https://routing.openstreetmap.de',
   'https://www.google.com',
   'https://www.gstatic.com',
   'https://www.openstreetmap.org',

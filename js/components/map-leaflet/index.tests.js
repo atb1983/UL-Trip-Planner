@@ -110,6 +110,9 @@ const EXPECTED = {
   // request a join makes when nothing it holds covers the span.
   localPathsStatus: 'function', snapToLocalPaths: 'function',
   snapToLocalPathsReport: 'function', ensurePathsForJoin: 'function',
+  // …and the keyless router the join falls back to when the downloads cannot
+  // route a leg (Overpass 502): a composed path, or the request that fills it.
+  osrmJoinPath: 'function', ensureJoinRoute: 'function',
   // exporters seam
   buildGpx: 'function', downloadTextFile: 'function', renderPdfMapImage: 'function',
   // core (still in mapLeaflet.js)

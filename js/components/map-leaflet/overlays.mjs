@@ -1486,6 +1486,156 @@ export function ensurePathsForJoin(points) {
   return false;
 }
 
+/* ── OSRM: the keyless router a join falls back to ──────────────────────
+   The snap above can only follow ways the app already HOLDS, and the Overpass
+   mirrors that supply them answer 502 for a whole network (user log
+   2026-12-08: overpass-api.de and lz4.overpass-api.de, 502 on every query).
+   A join with nothing to snap to then drew dead straight. This covers that
+   hole: the FOSSGIS OSRM instances behind openstreetmap.org's own router
+   answer a two-point query with real road/trail geometry and need no key. It
+   is asked ONLY when the downloaded ways could not route the leg, so the free
+   local data always wins and the fallback costs a request only where it is
+   the only answer.
+
+   One leg, one request: a five-stop join is four legs, cached for the session
+   and paced one at a time. The line is composed only when EVERY leg is held —
+   a half-routed line would mix a real path with a straight chord and read as
+   broken. */
+var OSRM_HOST = 'https://routing.openstreetmap.de';
+var OSRM_PROFILE = 'routed-foot';     // a join is a walking line, so foot paths
+var OSRM_MIN_GAP_MS = 700;            // one leg at a time, with a breath between
+var OSRM_TIMEOUT_MS = 12000;
+var OSRM_CACHE_MAX = 120;
+var OSRM_MAX_QUEUE = 8;
+var _osrmLegs = Object.create(null);  // key -> [[lat, lon], …]
+var _osrmLegOrder = [];
+var _osrmQueued = [];                 // { key, a, b } waiting their turn
+var _osrmInFlight = false;
+var _osrmTimer = null;
+var _osrmLastAt = 0;
+var _osrmFailStreak = 0;
+var _osrmCooldownUntil = 0;
+
+function _osrmRound(n) { return Math.round(n * 1e5) / 1e5; }
+
+function _osrmKey(a, b) {
+  return OSRM_PROFILE + ':' + _osrmRound(a[0]) + ',' + _osrmRound(a[1])
+    + '|' + _osrmRound(b[0]) + ',' + _osrmRound(b[1]);
+}
+
+/**
+ * The line the router already answered for these points, or null while ANY leg
+ * is still missing.
+ *
+ * Synchronous and request-free: the caller paints what is held NOW. A stop that
+ * was dragged has new coordinates, hence new legs, so the old answer is simply
+ * not found — never stretched over the new span.
+ */
+export function osrmJoinPath(points) {
+  if (!Array.isArray(points) || points.length < 2) return null;
+  var path = [];
+  for (var i = 0; i < points.length - 1; i++) {
+    var a = points[i];
+    var b = points[i + 1];
+    if (!a || !b) return null;
+    var leg = _osrmLegs[_osrmKey(a, b)];
+    if (!leg || leg.length < 2) return null;
+    for (var j = 0; j < leg.length; j++) {
+      var p = leg[j];
+      var last = path[path.length - 1];
+      if (last && last[0] === p[0] && last[1] === p[1]) continue;
+      path.push(p);
+    }
+  }
+  return path.length >= 2 ? path : null;
+}
+
+/**
+ * Ask the router for every leg of this join that is not cached yet.
+ *
+ * Returns true when something was queued. Never blocks and never throws: the
+ * answer arrives through `td:local-paths-data`, which is the event the join
+ * already redraws on.
+ */
+export function ensureJoinRoute(points) {
+  if (!Array.isArray(points) || points.length < 2) return false;
+  if (typeof fetch !== 'function') return false;
+  var queued = 0;
+  for (var i = 0; i < points.length - 1; i++) {
+    var a = points[i];
+    var b = points[i + 1];
+    if (!a || !b || typeof a[0] !== 'number' || typeof b[0] !== 'number') continue;
+    var key = _osrmKey(a, b);
+    if (_osrmLegs[key]) continue;
+    var dup = false;
+    for (var q = 0; q < _osrmQueued.length; q++) if (_osrmQueued[q].key === key) { dup = true; break; }
+    if (dup || _osrmQueued.length >= OSRM_MAX_QUEUE) continue;
+    _osrmQueued.push({ key: key, a: a, b: b });
+    queued++;
+  }
+  if (queued) _osrmDrain();
+  return queued > 0;
+}
+
+function _osrmNoteFailure() {
+  _osrmFailStreak++;
+  // A refusal is a decision: every stop being dragged must not re-ask a service
+  // that already said no. 15 s, doubling, capped at five minutes.
+  _osrmCooldownUntil = Date.now() + Math.min(5 * 60 * 1000, 15000 * Math.pow(2, _osrmFailStreak - 1));
+}
+
+function _osrmDrain() {
+  if (_osrmInFlight || _osrmTimer) return;
+  if (!_osrmQueued.length) return;
+  if (Date.now() < _osrmCooldownUntil) return;
+  var wait = OSRM_MIN_GAP_MS - (Date.now() - _osrmLastAt);
+  if (wait > 0) {
+    _osrmTimer = setTimeout(function () { _osrmTimer = null; _osrmDrain(); }, wait);
+    return;
+  }
+  var job = _osrmQueued.shift();
+  _osrmInFlight = true;
+  _osrmLastAt = Date.now();
+  var url = OSRM_HOST + '/' + OSRM_PROFILE + '/route/v1/driving/'
+    + job.a[1].toFixed(5) + ',' + job.a[0].toFixed(5) + ';'
+    + job.b[1].toFixed(5) + ',' + job.b[0].toFixed(5)
+    + '?overview=full&geometries=geojson&alternatives=false&steps=false';
+  var controller = (typeof AbortController === 'function') ? new AbortController() : null;
+  var timer = controller ? setTimeout(function () { try { controller.abort(); } catch (_) {} }, OSRM_TIMEOUT_MS) : null;
+  var done = function () {
+    if (timer) clearTimeout(timer);
+    _osrmInFlight = false;
+    _osrmDrain();
+  };
+  var opts = { headers: { Accept: 'application/json' } };
+  if (controller) opts.signal = controller.signal;
+  fetch(url, opts).then(function (res) {
+    if (!res || !res.ok) { _osrmNoteFailure(); return null; }
+    return res.json();
+  }).then(function (data) {
+    var route = (data && Array.isArray(data.routes)) ? data.routes[0] : null;
+    var coords = (route && route.geometry && Array.isArray(route.geometry.coordinates))
+      ? route.geometry.coordinates : null;
+    if (!coords || coords.length < 2) return done();
+    var latlngs = [];
+    for (var i = 0; i < coords.length; i++) {
+      var c = coords[i];
+      if (!c || typeof c[0] !== 'number' || typeof c[1] !== 'number') continue;
+      latlngs.push([c[1], c[0]]);   // GeoJSON is [lng, lat]
+    }
+    if (latlngs.length < 2) return done();
+    _osrmFailStreak = 0;
+    _osrmLegs[job.key] = latlngs;
+    _osrmLegOrder.push(job.key);
+    while (_osrmLegOrder.length > OSRM_CACHE_MAX) delete _osrmLegs[_osrmLegOrder.shift()];
+    done();
+    _notifyPathData('osrm');
+  }).catch(function () {
+    _osrmNoteFailure();
+    done();
+  });
+}
+
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
 provide({
   toggleOmRainLayer: toggleOmRainLayer,
@@ -1511,6 +1661,10 @@ provide({
   snapToLocalPaths: snapToLocalPaths,
   snapToLocalPathsReport: snapToLocalPathsReport,
   ensurePathsForJoin: ensurePathsForJoin,
+  // The keyless router the join falls back to when the downloads cannot cover
+  // a leg (Overpass 502): composed path if every leg is held, request if not.
+  osrmJoinPath: osrmJoinPath,
+  ensureJoinRoute: ensureJoinRoute,
   renderGpsTrail: renderGpsTrail,
   clearGpsTrail: clearGpsTrail,
   renderSightLines: renderSightLines,

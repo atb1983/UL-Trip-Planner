@@ -215,8 +215,51 @@ check(/function REFERENCE_TILE_OPTS\(opts\)[\s\S]{0,300}?o\.updateWhenIdle = tru
   && (stackSrc.match(/REFERENCE_TILE_OPTS\(/g) || []).length >= 6,
   'every reference overlay (routes, labels, roads) waits for the drag to settle');
 
+// ── OSRM: the join's keyless router fallback ─────────────────────────────
+// Asked ONLY when the downloaded ways cannot route a leg (the case while the
+// Overpass mirrors answer 502), so the free local geometry always wins. Loaded
+// in its own sandbox with a stub fetch: the request path is exercised with no
+// network, and the composed line is read back synchronously.
+const osrmCalls = [];
+const osrmWin = loadSeam('js/components/map-leaflet/overlays.mjs',
+  coreWindow({ mapInstance: fakeMap }), {
+    L,
+    fetch: (url) => {
+      osrmCalls.push(url);
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({
+          routes: [{ geometry: { coordinates: [[-3.7, 40.4], [-3.71, 40.41], [-3.72, 40.42]] } }],
+        }),
+      });
+    },
+    AbortController: function AbortController() { this.signal = {}; this.abort = function () {}; },
+  });
+const osrmSurface = osrmWin.mapLeaflet;
+const osrmPts = [[40.4, -3.7], [40.42, -3.72]];
+check(typeof osrmSurface.osrmJoinPath === 'function'
+  && typeof osrmSurface.ensureJoinRoute === 'function',
+  'the surface exposes the router fallback the join asks for');
+check(osrmSurface.osrmJoinPath(osrmPts) === null,
+  'a leg the router has not answered is not invented');
+check(osrmSurface.ensureJoinRoute(osrmPts) === true
+  && osrmSurface.osrmJoinPath(osrmPts) === null,
+  'queueing a leg starts the request without answering the paint that needs the line');
+const osrmDone = new Promise((resolve) => setTimeout(resolve, 30)).then(() => {
+  const routed = osrmSurface.osrmJoinPath(osrmPts);
+  check(osrmCalls.length === 1
+    && osrmCalls[0].indexOf('https://routing.openstreetmap.de/routed-foot/route/v1/driving/'
+      + '-3.70000,40.40000;-3.72000,40.42000') === 0,
+    'one leg is one keyless request: the foot profile at the leg\u2019s own coordinates');
+  check(Array.isArray(routed) && routed.length === 3
+    && routed[0][0] === 40.4 && routed[2][0] === 40.42,
+    'the answered geometry composes into the join line, endpoints included');
+  check(osrmSurface.ensureJoinRoute(osrmPts) === false && osrmCalls.length === 1,
+    'a cached leg is never asked for twice');
+});
+
 // The one async check LAST, so report() sees every synchronous result.
-Promise.all([noMap.toggleOmRainLayer(), noMap.toggleRainViewerLayer()]).then(function (res) {
+Promise.all([noMap.toggleOmRainLayer(), noMap.toggleRainViewerLayer(), osrmDone]).then(function (res) {
   check(res[0] === false && res[1] === false,
     'rain toggles resolve false when there is no live map instance');
   report('map-leaflet/overlays');
