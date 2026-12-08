@@ -219,25 +219,34 @@ function pushUnique(out, point) {
 /**
  * Follow the ways between each consecutive pair of `points`.
  *
- * Returns a continuous lat/lng list, or null when there is nothing usable
- * (no graph, too many nodes, or fewer than two points). A pair whose ends are
- * more than `maxSnapM` from any way keeps a straight segment — that is not a
- * failure to hide, it is the truth about that pair, and the rest of the line is
- * still routed.
+ * Returns `{ path, routed }`: the continuous lat/lng list (or null when there
+ * is nothing usable — no graph, too many nodes, or fewer than two points), and
+ * whether ANY pair actually followed ways.
+ *
+ * `routed` is the part callers must not guess at. A pair whose ends are more
+ * than `maxSnapM` from any way — or whose nearest nodes sit in two disconnected
+ * pieces of the network — keeps a straight segment. The returned `path` then
+ * still spans the stops, so a caller that paints it gets a line either way; but
+ * only `routed` says whether that line follows anything, and a UI that reports
+ * "via mapped paths" on `path` alone tells the user its straight chord is a
+ * path (user report 2026-12-08: a 6 km join drew straight while the stop list
+ * said "via mapped paths").
  */
-export function snapPointsToWays(geoms, points, opts) {
+export function snapPointsToWaysReport(geoms, points, opts) {
   const o = opts || {};
   const maxSnapM = Number.isFinite(o.maxSnapM) ? o.maxSnapM : 250;
   // The cap is a guard against a continent-sized store, not a budget for a
   // normal view: a Madrid z14 view's path network is well past 5 000 nodes.
   const maxNodes = Number.isFinite(o.maxNodes) ? o.maxNodes : 40000;
-  if (!Array.isArray(points) || points.length < 2) return null;
-  if (!Array.isArray(geoms) || !geoms.length) return null;
+  const none = { path: null, routed: false };
+  if (!Array.isArray(points) || points.length < 2) return none;
+  if (!Array.isArray(geoms) || !geoms.length) return none;
 
   const graph = buildPathGraph(geoms);
-  if (!graph.nodes.length || graph.nodes.length > maxNodes) return null;
+  if (!graph.nodes.length || graph.nodes.length > maxNodes) return none;
 
   const out = [];
+  let followed = false;
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i];
     const b = points[i + 1];
@@ -247,6 +256,7 @@ export function snapPointsToWays(geoms, points, opts) {
     const walk = (start !== -1 && goal !== -1) ? shortestWalk(graph, start, goal) : null;
     if (walk && walk.length >= 2) {
       // Pin → path, then the path itself, then path → pin.
+      followed = true;
       pushUnique(out, a);
       for (const p of walk) pushUnique(out, p);
       pushUnique(out, b);
@@ -255,5 +265,13 @@ export function snapPointsToWays(geoms, points, opts) {
       pushUnique(out, b);
     }
   }
-  return out.length >= 2 ? out : null;
+  return out.length >= 2 ? { path: out, routed: followed } : none;
+}
+
+/**
+ * The line only — `snapPointsToWaysReport().path`, for callers that paint the
+ * geometry and have no claim to make about it.
+ */
+export function snapPointsToWays(geoms, points, opts) {
+  return snapPointsToWaysReport(geoms, points, opts).path;
 }
