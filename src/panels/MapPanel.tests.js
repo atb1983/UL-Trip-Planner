@@ -2903,9 +2903,9 @@ async function runTests() {
   // Auto-route between waypoints (user request): adding/removing waypoints
   // schedules a debounced, quiet route calculation so a real road/path
   // polyline appears without pressing Calculate Route. Read-only/condensed
-  // previews never auto-route; a missing ORS key skips silently (the demo
-  // badge explains it); the manual button still routes through
-  // _attemptCalculate unchanged.
+  // previews never auto-route; a missing ORS key shows the existing hint once
+  // and keeps the dashed preview (no silent no-op); the manual button still
+  // routes through _attemptCalculate unchanged.
   t.assert(/function _scheduleAutoRoute/.test(mpBootSrc)
     && /_calculateRoute\(_currentTransport\(\), \{ quiet: true \}\)/.test(mpBootSrc)
     && /900\)/.test(mpBootSrc),
@@ -2921,8 +2921,8 @@ async function runTests() {
     'addWaypoint / removeWaypoint / insertWaypoint all schedule the auto-route (' + autoRouteCalls + ' call sites)');
   t.assert(/if \(_routeCoordinateCapExceeded\(_panelState\.waypoints\.length\)\) \{[\s\S]{0,400}?if \(!_routeCapNoticeShown\) \{[\s\S]{0,200}?_routeCapNoticeShown = true;[\s\S]{0,200}?_toast\(_tooManyPointsMessage/.test(mpBootSrc),
     'the quiet auto-route explains the coordinate cap once instead of failing silently (audit F22)');
-  t.assert(/if \(!_hasOrsKey\(\)\) \{\s*_applyMissingRoutingKey\(\{ quiet: true \}\);\s*return;\s*\}/.test(mpBootSrc),
-    'the quiet auto-route draws the dashed preview when the key is missing (no silent no-op, audit F19)');
+  t.assert(/if \(!_hasOrsKey\(\)\) \{\s*_applyMissingRoutingKey\(\{ quiet: false \}\);\s*return;\s*\}/.test(mpBootSrc),
+    'auto-route shows the missing ORS key hint once and keeps the dashed preview (no silent no-op, audit F19)');
 
   // Preview stats inside the bottom Details section (user request): distance,
   // est. duration, and elevation render from the drafted waypoints BEFORE any
