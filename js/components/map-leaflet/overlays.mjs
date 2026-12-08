@@ -594,6 +594,173 @@ export function toggleMtbTrailsLayer(force) {
 
 export function mtbTrailsLayerState() { return _mtbTrailsEnabled; }
 
+// ─── Local OSM paths overlay (Overpass, on-demand) ────────────────────
+// Fetches path/track/footway/cycleway ways from Overpass for the current
+// viewport and draws them as a vector overlay. Catches mapped paths that
+// Waymarked Trails route overlays miss. Network request only while enabled.
+var LOCAL_PATHS_ATTR = 'Local paths &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (Overpass)';
+var _localPathsLayer = null;
+var _localPathsMap = null;
+var _localPathsEnabled = false;
+var _localPathsTimer = null;
+var _localPathsAbort = null;
+var _localPathsLastKey = '';
+var _localPathsMoveHandler = null;
+
+function _localPathsStyle(tags) {
+  var hw = tags && tags.highway || '';
+  var color = '#2dd4bf';
+  var dash = '6 4';
+  if (hw === 'cycleway') { color = '#60a5fa'; dash = '8 4'; }
+  else if (hw === 'track') { color = '#d97706'; dash = null; }
+  else if (hw === 'footway' || hw === 'steps') { color = '#34d399'; dash = '4 4'; }
+  return { color: color, weight: 2, opacity: 0.85, dashArray: dash };
+}
+
+function _localPathsBboxKey(map) {
+  try {
+    var b = map.getBounds();
+    var z = map.getZoom ? map.getZoom() : 0;
+    // Round to reduce refetch jitter.
+    var r = function (n) { return Math.round(n * 200) / 200; };
+    return [z, r(b.getSouth()), r(b.getWest()), r(b.getNorth()), r(b.getEast())].join(',');
+  } catch (_) { return ''; }
+}
+
+function _clearLocalPathsFetch() {
+  if (_localPathsTimer) { clearTimeout(_localPathsTimer); _localPathsTimer = null; }
+  if (_localPathsAbort) {
+    try { _localPathsAbort.abort(); } catch (_) {}
+    _localPathsAbort = null;
+  }
+}
+
+function _fetchLocalPaths() {
+  var map = window.mapLeaflet && window.mapLeaflet.mapInstance;
+  if (!_localPathsEnabled || !map || !_localPathsLayer) return;
+  var zoom = typeof map.getZoom === 'function' ? map.getZoom() : 0;
+  if (zoom < 13) {
+    // Too large an area; keep existing layer but don't refetch.
+    return;
+  }
+  var key = _localPathsBboxKey(map);
+  if (!key || key === _localPathsLastKey) return;
+  var b = map.getBounds();
+  var s = b.getSouth();
+  var w = b.getWest();
+  var n = b.getNorth();
+  var e = b.getEast();
+  // Guard against oversized bbox (Overpass cost/timeout).
+  if ((n - s) > 0.35 || (e - w) > 0.35) return;
+  _localPathsLastKey = key;
+  _clearLocalPathsFetch();
+  var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  _localPathsAbort = controller;
+  var query = '[out:json][timeout:20];(way["highway"~"^(path|footway|track|cycleway|bridleway|steps)$"]('
+    + s + ',' + w + ',' + n + ',' + e + '););out geom tags;';
+  var url = 'https://overpass-api.de/api/interpreter';
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+    body: 'data=' + encodeURIComponent(query),
+    signal: controller ? controller.signal : undefined
+  }).then(function (resp) {
+    if (!resp || !resp.ok) throw new Error('overpass ' + (resp ? resp.status : 'no-response'));
+    return resp.json();
+  }).then(function (data) {
+    if (!_localPathsEnabled || _localPathsAbort !== controller) return;
+    _localPathsAbort = null;
+    if (!_localPathsLayer || !window.L || !window.L.polyline) return;
+    _localPathsLayer.clearLayers();
+    var els = data && Array.isArray(data.elements) ? data.elements : [];
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (!el || el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) continue;
+      var latlngs = [];
+      for (var j = 0; j < el.geometry.length; j++) {
+        var g = el.geometry[j];
+        if (g && typeof g.lat === 'number' && typeof g.lon === 'number') latlngs.push([g.lat, g.lon]);
+      }
+      if (latlngs.length < 2) continue;
+      var line = window.L.polyline(latlngs, _localPathsStyle(el.tags || {}));
+      var name = el.tags && (el.tags.name || el.tags.ref || '');
+      var hw = el.tags && el.tags.highway || 'path';
+      if (name && line.bindTooltip) {
+        try { line.bindTooltip(String(name) + ' (' + hw + ')', { sticky: true }); } catch (_) {}
+      }
+      line.addTo(_localPathsLayer);
+    }
+  }).catch(function (err) {
+    if (_localPathsAbort !== controller) return;
+    _localPathsAbort = null;
+    // Abort/quiet failure: keep previous paths if any.
+    if (err && err.name === 'AbortError') return;
+    try { console.warn('[map] local paths overlay fetch failed:', err && err.message ? err.message : err); } catch (_) {}
+  });
+}
+
+function _scheduleLocalPathsFetch() {
+  if (!_localPathsEnabled) return;
+  if (_localPathsTimer) clearTimeout(_localPathsTimer);
+  _localPathsTimer = setTimeout(function () {
+    _localPathsTimer = null;
+    _fetchLocalPaths();
+  }, 500);
+}
+
+function _bindLocalPathsMap(map) {
+  if (_localPathsMap === map) return;
+  _unbindLocalPathsMap();
+  _localPathsMap = map;
+  _localPathsMoveHandler = function () { _scheduleLocalPathsFetch(); };
+  if (map && typeof map.on === 'function') {
+    map.on('moveend', _localPathsMoveHandler);
+    map.on('zoomend', _localPathsMoveHandler);
+  }
+}
+
+function _unbindLocalPathsMap() {
+  if (_localPathsMap && _localPathsMoveHandler && typeof _localPathsMap.off === 'function') {
+    try {
+      _localPathsMap.off('moveend', _localPathsMoveHandler);
+      _localPathsMap.off('zoomend', _localPathsMoveHandler);
+    } catch (_) {}
+  }
+  _localPathsMoveHandler = null;
+  _localPathsMap = null;
+}
+
+export function toggleLocalPathsLayer(force) {
+  var map = window.mapLeaflet && window.mapLeaflet.mapInstance;
+  if (!map) return false;
+  var wantOn = force === undefined ? !_localPathsEnabled : !!force;
+  if (_localPathsLayer && _localPathsMap && _localPathsMap !== map) {
+    // Map instance changed; rebind.
+    _unbindLocalPathsMap();
+    _localPathsLayer = null;
+  }
+  if (!wantOn) {
+    _localPathsEnabled = false;
+    _clearLocalPathsFetch();
+    _unbindLocalPathsMap();
+    if (_localPathsLayer && map.hasLayer && map.hasLayer(_localPathsLayer)) map.removeLayer(_localPathsLayer);
+    return false;
+  }
+  if (!window.L || !window.L.layerGroup) return false;
+  if (!_localPathsLayer) _localPathsLayer = window.L.layerGroup();
+  if (!map.hasLayer || !map.hasLayer(_localPathsLayer)) _localPathsLayer.addTo(map);
+  _localPathsEnabled = true;
+  _bindLocalPathsMap(map);
+  // Reset key so enabling refetches current view.
+  _localPathsLastKey = '';
+  _scheduleLocalPathsFetch();
+  // Expose attribution through the layer.
+  try { _localPathsLayer.getAttribution = function () { return LOCAL_PATHS_ATTR; }; } catch (_) {}
+  return true;
+}
+
+export function localPathsLayerState() { return _localPathsEnabled; }
+
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
 provide({
   toggleOmRainLayer: toggleOmRainLayer,
@@ -613,6 +780,8 @@ provide({
   roadsLayerState: roadsLayerState,
   toggleMtbTrailsLayer: toggleMtbTrailsLayer,
   mtbTrailsLayerState: mtbTrailsLayerState,
+  toggleLocalPathsLayer: toggleLocalPathsLayer,
+  localPathsLayerState: localPathsLayerState,
   renderGpsTrail: renderGpsTrail,
   clearGpsTrail: clearGpsTrail,
   renderSightLines: renderSightLines,

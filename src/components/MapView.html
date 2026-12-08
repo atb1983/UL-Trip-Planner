@@ -1098,11 +1098,13 @@
         var _labelsOn = !(_st && typeof _st.get === 'function') ? true : _st.get('td_map_place_labels', true) !== false;
         var _cyclingOn = !(_st && typeof _st.get === 'function') ? true : _st.get('td_map_cycling_trails', true) !== false;
         var _mtbOn = !(_st && typeof _st.get === 'function') ? false : _st.get('td_map_mtb_trails', false) === true;
+        var _localPathsOn = !(_st && typeof _st.get === 'function') ? false : _st.get('td_map_local_paths', false) === true;
         var _roadsOn = !(_st && typeof _st.get === 'function') ? true : _st.get('td_map_roads', true) !== false;
         if (_ml && typeof _ml.toggleHikingTrailsLayer === 'function') _ml.toggleHikingTrailsLayer(_trailsOn);
         if (_ml && typeof _ml.togglePlaceLabelsLayer === 'function') _ml.togglePlaceLabelsLayer(_labelsOn);
         if (_ml && typeof _ml.toggleCyclingTrailsLayer === 'function') _ml.toggleCyclingTrailsLayer(_cyclingOn);
         if (_ml && typeof _ml.toggleMtbTrailsLayer === 'function') _ml.toggleMtbTrailsLayer(_mtbOn);
+        if (_ml && typeof _ml.toggleLocalPathsLayer === 'function') _ml.toggleLocalPathsLayer(_localPathsOn);
         if (_ml && typeof _ml.toggleRoadsLayer === 'function') _ml.toggleRoadsLayer(_roadsOn);
       } catch (_) {}
       // The ownership registry invokes this hook from clearConsumerOverlays()
