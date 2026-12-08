@@ -751,8 +751,16 @@ function _clearLocalPathsFetch() {
 }
 
 function _setLocalPathsState(state, message) {
+  var nextError = message || '';
+  // A state that did not change is not news: the event's consumers redo real
+  // work (the join re-snaps over the path graph), and a pan that repaints the
+  // area it is already showing used to announce 'ok' again on every moveend —
+  // hundreds of milliseconds of recomputation after every drag and zoom
+  // (user report 2026-12-08: "zooming in and out or dragging is not very
+  // smooth").
+  if (state === _localPathsState && nextError === _localPathsError) return;
   _localPathsState = state;
-  _localPathsError = message || '';
+  _localPathsError = nextError;
   try {
     if (typeof window !== 'undefined' && typeof CustomEvent === 'function'
         && typeof window.dispatchEvent === 'function') {
@@ -845,7 +853,7 @@ function _lpCoveringView(box) {
  * is all that has to be remembered.
  */
 var _localPathsPainted = null;
-function _paintLocalPaths(elements) {
+function _paintLocalPaths(elements, source) {
   if (elements === _localPathsPainted && _localPathsGeoms.length) {
     _setLocalPathsState('ok', '');
     return _localPathsGeoms.length;
@@ -853,6 +861,9 @@ function _paintLocalPaths(elements) {
   var drawn = _renderLocalPaths(elements);
   _localPathsPainted = drawn ? elements : null;
   _setLocalPathsState(drawn ? 'ok' : 'empty', '');
+  // New geometry on the map — and only then — is what a straight join line
+  // waits for. Announcing on every paint made each pan re-snap the join.
+  if (drawn) _notifyPathData(source || 'cache');
   return drawn;
 }
 
@@ -1059,7 +1070,7 @@ function _fetchLocalPaths() {
   // 1. This exact view, from memory: no request, and a dead instance cannot
   //    take an area the map already has away from the user.
   if (_localPathsCache[key]) {
-    _paintLocalPaths(_localPathsCache[key]);
+    _paintLocalPaths(_localPathsCache[key], 'cache');
     return;
   }
   // 2. An answer we hold that CONTAINS this view. Panning inside a loaded
@@ -1068,7 +1079,7 @@ function _fetchLocalPaths() {
   //    (which is how a few pans became a 429 for the whole session).
   var covered = _lpCoveringView(box);
   if (covered) {
-    _paintLocalPaths(covered.elements);
+    _paintLocalPaths(covered.elements, 'cache');
     return;
   }
   // 3. The device store may hold it from a previous session — read it once,
@@ -1077,7 +1088,7 @@ function _fetchLocalPaths() {
     _loadPathStore().then(function () {
       if (!_localPathsEnabled || _localPathsLastKey !== key) return;
       var fromStore = _lpCoveringView(box);
-      if (fromStore) { _paintLocalPaths(fromStore.elements); return; }
+      if (fromStore) { _paintLocalPaths(fromStore.elements, 'storage'); return; }
       _requestLocalPaths(key, s, w, n, e);
     });
     return;
@@ -1133,10 +1144,9 @@ function _requestLocalPaths(key, s, w, n, e) {
     }
     _notePathsSuccess();
     _localPathsCachePut(key, els);
-    _paintLocalPaths(els);
-    // New geometry for THIS view is also new geometry for a join that was
-    // drawn straight because it had none.
-    _notifyPathData('fetch');
+    // New geometry for THIS view is also new geometry for a join that was drawn
+    // straight because it had none (the paint announces it, once).
+    _paintLocalPaths(els, 'fetch');
   }).catch(function (err) {
     if (_localPathsAbort !== controller) return;
     _localPathsAbort = null;
