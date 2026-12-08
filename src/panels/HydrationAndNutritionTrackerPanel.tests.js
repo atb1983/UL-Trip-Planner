@@ -6753,16 +6753,17 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
       'No stove, Stove and No-cook meals are each one choice');
     t.assert(html.indexOf('hnp-idea-cook is-hot') !== -1 && html.indexOf('hnp-idea-cook is-cold') !== -1,
       'every row states hot or cold');
-    // The ROW's own word is Hot/Cold — the meal, not the trip's gear. "Cold
-    // soak" is a technique the filter no longer claims (it is "No stove").
+    // The ROW's own word is Hot/Cold — the meal, not the trip's gear.
     t.assert(html.indexOf('</span> Cold soak</span>') !== -1 && html.indexOf('</span> Hot</span>') !== -1,
       'in words, not colour alone');
 
     const pick = (value) => slot.handlers.change({ target: { closest: (sel) => (sel === '[data-hnp-plan-fuel]'
       ? { value } : null) } });
     pick('cold');
-    t.assert(planBody.innerHTML.indexOf('Miso noodles') === -1 && planBody.innerHTML.indexOf('Overnight oats') !== -1,
-      'No stove drops the meal that needs a stove');
+    t.assert(planBody.innerHTML.indexOf('Miso noodles') === -1
+      && planBody.innerHTML.indexOf('Trail mix') === -1
+      && planBody.innerHTML.indexOf('Overnight oats') !== -1,
+      'Cold soak keeps only cold-soak meals (no hot, no no-cook)');
     pick('hot');
     t.assert(planBody.innerHTML.indexOf('Miso noodles') !== -1 && planBody.innerHTML.indexOf('Overnight oats') === -1,
       'Stove keeps only the cooked meal');
