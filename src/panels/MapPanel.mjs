@@ -1229,6 +1229,22 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     } catch (_) { /* storage is best-effort */ }
   }
   var _mtbTrailsVisible = _readMtbTrailsVisible();
+
+  var LOCAL_PATHS_KEY = 'td_map_local_paths';
+  function _readLocalPathsVisible() {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (!st || typeof st.get !== 'function') return false;
+      return st.get(LOCAL_PATHS_KEY, false) === true;
+    } catch (_) { return false; }
+  }
+  function _persistLocalPathsVisible(on) {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (st && typeof st.set === 'function') st.set(LOCAL_PATHS_KEY, on === true);
+    } catch (_) { /* storage is best-effort */ }
+  }
+  var _localPathsVisible = _readLocalPathsVisible();
   // Trace mode: each map click commits a routing waypoint immediately so the
   // user can follow a visible path by clicking along it (offline, no routing API).
   var _traceMode = false;
@@ -2624,6 +2640,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       + '<div class="mp-popover-item' + (_placeLabelsVisible ? ' active' : '') + '" data-action="place-labels" id="mp-more-place-labels" role="menuitemcheckbox" aria-checked="' + (_placeLabelsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.placeLabels">Cities &amp; towns</span></div>'
       + '<div class="mp-popover-item' + (_cyclingTrailsVisible ? ' active' : '') + '" data-action="cycling-trails" id="mp-more-cycling-trails" role="menuitemcheckbox" aria-checked="' + (_cyclingTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.cyclingTrails">Cycling routes</span></div>'
       + '<div class="mp-popover-item' + (_mtbTrailsVisible ? ' active' : '') + '" data-action="mtb-trails" id="mp-more-mtb-trails" role="menuitemcheckbox" aria-checked="' + (_mtbTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.mtbTrails">MTB routes</span></div>'
+      + '<div class="mp-popover-item' + (_localPathsVisible ? ' active' : '') + '" data-action="local-paths" id="mp-more-local-paths" role="menuitemcheckbox" aria-checked="' + (_localPathsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.localPaths">Local paths (OSM)</span></div>'
       + '<div class="mp-popover-item' + (_roadsVisible ? ' active' : '') + '" data-action="roads" id="mp-more-roads" role="menuitemcheckbox" aria-checked="' + (_roadsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.roads">Roads</span></div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-item' + (_traceMode ? ' active' : '') + '" data-action="trace-path" id="mp-more-trace-path" role="menuitemcheckbox" aria-checked="' + (_traceMode ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.tracePath">Trace path (click to add points)</span></div>'
@@ -6947,6 +6964,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           try { _setCyclingTrailsToggleItem(_slotEl, _cyclingTrailsVisible); } catch (_) {}
           try { _applyMtbTrailsLayer(); } catch (_) {}
           try { _setMtbTrailsToggleItem(_slotEl, _mtbTrailsVisible); } catch (_) {}
+          try { _applyLocalPathsLayer(); } catch (_) {}
+          try { _setLocalPathsToggleItem(_slotEl, _localPathsVisible); } catch (_) {}
           try { _applyRoadsLayer(); } catch (_) {}
           try { _setRoadsToggleItem(_slotEl, _roadsVisible); } catch (_) {}
           if (window.mapLeaflet && window.mapLeaflet.mapInstance && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
@@ -7837,6 +7856,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         case 'mtb-trails':
           _toggleMtbTrails();
           break;
+        case 'local-paths':
+          _toggleLocalPaths();
+          break;
         case 'roads':
           _toggleRoads();
           break;
@@ -8055,6 +8077,32 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _persistMtbTrailsVisible(_mtbTrailsVisible);
       _setMtbTrailsToggleItem(slotEl, _mtbTrailsVisible);
       _applyMtbTrailsLayer();
+    }
+
+    function _setLocalPathsToggleItem(hostEl, on) {
+      var root = _headerRoot() || hostEl;
+      var item = root && root.querySelector ? root.querySelector('#mp-more-local-paths') : null;
+      if (!item && hostEl && hostEl.querySelector) item = hostEl.querySelector('#mp-more-local-paths');
+      if (!item) return;
+      item.setAttribute('aria-checked', String(!!on));
+      item.classList.toggle('active', !!on);
+    }
+
+    function _applyLocalPathsLayer() {
+      if (typeof window === 'undefined' || !window.mapLeaflet
+          || typeof window.mapLeaflet.toggleLocalPathsLayer !== 'function') return false;
+      return !!window.mapLeaflet.toggleLocalPathsLayer(!!_localPathsVisible);
+    }
+
+    function _toggleLocalPaths(force) {
+      var wantOn = force === undefined ? !_localPathsVisible : !!force;
+      _localPathsVisible = !!wantOn;
+      _persistLocalPathsVisible(_localPathsVisible);
+      _setLocalPathsToggleItem(slotEl, _localPathsVisible);
+      _applyLocalPathsLayer();
+      if (_localPathsVisible) {
+        _toast(_t('panel.map.localPathsHint', 'Local paths load for the current view (zoom in if needed).'), 'info');
+      }
     }
 
     function _setRoadsToggleItem(hostEl, on) {
