@@ -8829,10 +8829,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         }
         return;
       }
-      // No ORS key: keep the dashed preview line present (quiet — the demo
-      // badge already explains the key). Never a silent no-op (audit F19).
+      // No ORS key: keep the dashed preview line and explain once.
       if (!_hasOrsKey()) {
-        _applyMissingRoutingKey({ quiet: true });
+        _applyMissingRoutingKey({ quiet: false });
         return;
       }
       _calculateRoute(_currentTransport(), { quiet: true });
