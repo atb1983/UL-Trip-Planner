@@ -9620,28 +9620,100 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     _joinViaGroup = group;
   }
 
-  /** Click the painted line to drop a shaping point on the leg under it. */
+  /**
+   * Grab the painted line and drag it (user request 2026-12-08).
+   *
+   * A press on the line drops a shaping point where the finger is and takes
+   * over the gesture: the line stops panning the map, a dashed ghost previews
+   * the new leg, and on release the real line re-snaps along the downloaded
+   * paths THROUGH the point — no API call, the same snap the join always uses.
+   * Re-snapping on every mousemove would rebuild the path graph dozens of
+   * times a second, which is why the drag previews and the release routes.
+   */
+  function _beginLineDrag(mi, ev) {
+    if (_readOnlyMode || !mi || !ev || !ev.latlng) return false;
+    var wps = _panelState.waypoints || [];
+    var grab = { lat: ev.latlng.lat, lon: ev.latlng.lng };
+    var leg = _routeVias.legIndexForPoint(wps, grab, _isRoutingWaypoint);
+    if (leg < 0) return false;
+    var ins = _routeVias.insertVia(wps, leg, grab, _isRoutingWaypoint);
+    if (!ins.added) {
+      if (ins.reason === 'leg' || ins.reason === 'total') {
+        _toast(_t('panel.map.viaLimit', 'This route has as many shaping points as it can hold'), 'warn');
+      }
+      return false;
+    }
+    _panelState.waypoints = ins.waypoints;
+    // Which of the leg's points did the insert add? It is the one at the grab.
+    var vias = _routeVias.normalizeVias(_panelState.waypoints[leg].vias);
+    var target = { lat: Math.round(grab.lat * 1e6) / 1e6, lon: Math.round(grab.lon * 1e6) / 1e6 };
+    var viaIndex = -1;
+    for (var vi = 0; vi < vias.length; vi++) {
+      if (vias[vi].lat === target.lat && vias[vi].lon === target.lon) { viaIndex = vi; break; }
+    }
+    if (viaIndex < 0) return false;
+    var prev = _panelState.waypoints[leg];
+    var next = null;
+    for (var ni = leg + 1; ni < _panelState.waypoints.length; ni++) {
+      if (_isRoutingWaypoint(_panelState.waypoints[ni])) { next = _panelState.waypoints[ni]; break; }
+    }
+    var L = window.L;
+    var pane = (window.mapLeaflet && typeof window.mapLeaflet.ensureJoinPane === 'function')
+      ? window.mapLeaflet.ensureJoinPane(mi) : null;
+    var ghost = null;
+    if (L && typeof L.polyline === 'function' && prev && next) {
+      var ghostStyle = { color: _joinColor, weight: _joinWeight, opacity: 0.75, dashArray: '8 6', lineCap: 'round' };
+      if (pane) ghostStyle.pane = pane;
+      try { ghost = L.polyline([[prev.lat, prev.lon], [grab.lat, grab.lon], [next.lat, next.lon]], ghostStyle).addTo(mi); } catch (_) { ghost = null; }
+    }
+    // The map must not pan while the line is being dragged.
+    var draggingWasOn = false;
+    try { if (mi.dragging && mi.dragging.enabled && mi.dragging.enabled()) { draggingWasOn = true; mi.dragging.disable(); } } catch (_) {}
+    var container = null;
+    try { container = mi.getContainer(); } catch (_) { container = null; }
+    var onMove = function (e) {
+      if (!e) return;
+      var ll = e.latlng || null;
+      if (!ll && container) return;
+      if (!ll) return;
+      var moved = _routeVias.moveVia(_panelState.waypoints, leg, viaIndex, { lat: ll.lat, lon: ll.lng });
+      if (moved.moved) _panelState.waypoints = moved.waypoints;
+      if (ghost && ghost.setLatLngs) {
+        try { ghost.setLatLngs([[prev.lat, prev.lon], [ll.lat, ll.lng], [next.lat, next.lon]]); } catch (_) {}
+      }
+    };
+    var finish = function () {
+      try { mi.off('mousemove', onMove); mi.off('mouseup', finish); } catch (_) {}
+      try { if (container && container.removeEventListener) container.removeEventListener('mouseup', finish); } catch (_) {}
+      if (ghost && typeof mi.removeLayer === 'function') { try { mi.removeLayer(ghost); } catch (_) {} }
+      if (draggingWasOn) { try { mi.dragging.enable(); } catch (_) {} }
+      // Now the expensive part, once: follow the paths through the new point.
+      _refreshShapedLine();
+      _pushRouteHistory();
+    };
+    try {
+      mi.on('mousemove', onMove);
+      mi.on('mouseup', finish);
+      // A release outside the map still ends the drag.
+      if (container && container.addEventListener) container.addEventListener('mouseup', finish);
+    } catch (_) { finish(); }
+    return true;
+  }
+
+  /** Press the painted line to shape the leg under it (drag to place the point). */
   function _bindJoinPathEditing(mi, line) {
     // The edit toolbar rides the map, and a route line is exactly when its
     // actions mean something (loop · out-and-back · swap · undo/redo).
     _ensureEditToolbar(mi);
     if (!mi || !line || _readOnlyMode || typeof line.on !== 'function') { _drawViaHandles(mi); return; }
-    line.on('click', function (ev) {
-      var ll = ev && ev.latlng;
-      if (!ll) return;
-      var wps = _panelState.waypoints || [];
-      var leg = _routeVias.legIndexForPoint(wps, { lat: ll.lat, lon: ll.lng }, _isRoutingWaypoint);
-      if (leg < 0) return;
-      var res = _routeVias.insertVia(wps, leg, { lat: ll.lat, lon: ll.lng }, _isRoutingWaypoint);
-      if (!res.added) {
-        if (res.reason === 'leg' || res.reason === 'total') {
-          _toast(_t('panel.map.viaLimit', 'This route has as many shaping points as it can hold'), 'warn');
-        }
-        return;
+    // mousedown, not click: the gesture is a DRAG of the line, and a click is
+    // simply a drag that did not move. Stopping propagation here is what keeps
+    // the map from panning out from under it.
+    line.on('mousedown', function (ev) {
+      if (ev && ev.originalEvent && window.L && window.L.DomEvent && typeof window.L.DomEvent.stopPropagation === 'function') {
+        try { window.L.DomEvent.stopPropagation(ev.originalEvent); } catch (_) {}
       }
-      _panelState.waypoints = res.waypoints;
-      _refreshShapedLine();
-      _pushRouteHistory();
+      _beginLineDrag(mi, ev);
     });
     _drawViaHandles(mi);
   }
