@@ -5298,16 +5298,18 @@ function mountTripDialerWidget(slotEl, props) {
       + '<span data-i18n="dashboard.widget.tripDialer.idleSubtitle">No active trip draft loaded. Open Trip Designer to begin.</span>'
       + '</div>';
   } else if (totalSugs === 0 && surface !== 'dashboard') {
-    if (phase === 'prep') {
+    // NOTHING TO SUGGEST IS NOT A SUGGESTION (user request 2026-12-08: "remove
+    // [the] Steady on trail. All systems nominal."). A running trip with every
+    // rule satisfied said so in the column the next action lives in, so the
+    // card grew a status line where it had nothing to offer — the trail is
+    // either asking something of the walker or it is not. The wrap keeps its
+    // line: that one is the end of the trip, not a quiet minute on it.
+    if (phase === 'prep' || phase === 'active') {
       sugHtml = '';
     } else {
-      var clearKey = phase === 'active' ? 'dashboard.widget.tripDialer.allClearActive'
-        : 'dashboard.widget.tripDialer.allClearWrap';
-      var clearText = phase === 'active' ? 'Steady on trail. All systems nominal.'
-        : 'Journey complete. Data synchronized with Lifetime Stats.';
       sugHtml = '<div class="tp-all-clear">'
-        + '<span aria-hidden="true">' + (phase === 'wrap' ? '🏆' : '🥾') + '</span>'
-        + '<span data-i18n="' + clearKey + '">' + clearText + '</span>'
+        + '<span aria-hidden="true">🏆</span>'
+        + '<span data-i18n="dashboard.widget.tripDialer.allClearWrap">Journey complete. Data synchronized with Lifetime Stats.</span>'
         + '</div>';
     }
   } else if (totalSugs === 0 && surface === 'dashboard') {
