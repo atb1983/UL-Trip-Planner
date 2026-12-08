@@ -409,7 +409,13 @@ export function clearConsumerOverlays(map) {
 // Transparent raster overlay (OSM-based) toggled above the base map. Free,
 // no key; attribution required and added by Leaflet when the layer is on.
 var HIKING_TRAILS_URL = 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png';
-var HIKING_TRAILS_ATTR = 'Trails: &copy; <a href="https://hiking.waymarkedtrails.org/">Waymarked Trails</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>), data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+// ONE credit for all three Waymarked layers. Leaflet keys the attribution
+// control by the exact string, so three identical credits collapse into one
+// line — and CC BY-SA asks for the source and the licence to be named, not for
+// the sentence to be repeated once per style. The full provider names stay in
+// the links (`hiking.`/`cycling.`/`mtb.waymarkedtrails.org` are one site).
+var WAYMARKED_ATTR = '&copy; <a href="https://waymarkedtrails.org/">Waymarked Trails</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA</a> · data &copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors';
+var HIKING_TRAILS_ATTR = WAYMARKED_ATTR;
 var _hikingTrailsLayer = null;
 var _hikingTrailsMap = null;
 var _hikingTrailsEnabled = false;
@@ -448,7 +454,10 @@ export function hikingTrailsLayerState() { return _hikingTrailsEnabled; }
 // ─── Esri place labels overlay (no API key) ───────────────────────────
 // Transparent reference tiles (cities/towns/place names) over the basemap.
 var PLACE_LABELS_URL = 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}';
-var PLACE_LABELS_ATTR = 'Labels &copy; <a href="https://www.esri.com/">Esri</a>';
+// The two Esri reference layers credit the same source, so they share one
+// string and Leaflet shows it once.
+var ESRI_ATTR = '&copy; <a href="https://www.esri.com/">Esri</a>';
+var PLACE_LABELS_ATTR = ESRI_ATTR;
 var _placeLabelsLayer = null;
 var _placeLabelsMap = null;
 var _placeLabelsEnabled = false;
@@ -485,7 +494,7 @@ export function placeLabelsLayerState() { return _placeLabelsEnabled; }
 
 // ─── Waymarked Trails cycling overlay (no API key) ────────────────────
 var CYCLING_TRAILS_URL = 'https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png';
-var CYCLING_TRAILS_ATTR = 'Cycling routes: &copy; <a href="https://cycling.waymarkedtrails.org/">Waymarked Trails</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>), data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+var CYCLING_TRAILS_ATTR = WAYMARKED_ATTR;
 var _cyclingTrailsLayer = null;
 var _cyclingTrailsMap = null;
 var _cyclingTrailsEnabled = false;
@@ -522,7 +531,7 @@ export function cyclingTrailsLayerState() { return _cyclingTrailsEnabled; }
 
 // ─── Esri roads/transport overlay (no API key) ────────────────────────
 var ROADS_URL = 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}';
-var ROADS_ATTR = 'Roads &copy; <a href="https://www.esri.com/">Esri</a>';
+var ROADS_ATTR = ESRI_ATTR;
 var _roadsLayer = null;
 var _roadsMap = null;
 var _roadsEnabled = false;
@@ -559,7 +568,7 @@ export function roadsLayerState() { return _roadsEnabled; }
 
 // ─── Waymarked Trails MTB overlay (no API key) ────────────────────────
 var MTB_TRAILS_URL = 'https://tile.waymarkedtrails.org/mtb/{z}/{x}/{y}.png';
-var MTB_TRAILS_ATTR = 'MTB routes: &copy; <a href="https://mtb.waymarkedtrails.org/">Waymarked Trails</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>), data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+var MTB_TRAILS_ATTR = WAYMARKED_ATTR;
 var _mtbTrailsLayer = null;
 var _mtbTrailsMap = null;
 var _mtbTrailsEnabled = false;
@@ -598,7 +607,7 @@ export function mtbTrailsLayerState() { return _mtbTrailsEnabled; }
 // Fetches path/track/footway/cycleway ways from Overpass for the current
 // viewport and draws them as a vector overlay. Catches mapped paths that
 // Waymarked Trails route overlays miss. Network request only while enabled.
-var LOCAL_PATHS_ATTR = 'Local paths &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors (Overpass)';
+var LOCAL_PATHS_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> contributors (Overpass)';
 // Public Overpass instances are volunteered infrastructure: any one of them can
 // answer 502, serve an HTML queue page with a 200, or (as this network found)
 // refuse an address outright. An endpoint that fails goes on a cooldown instead
