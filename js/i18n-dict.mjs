@@ -8564,6 +8564,11 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.joinStyleLabel': 'Waypoint line',
     'panel.map.joinColour': 'Colour',
     'panel.map.joinThickness': 'Thickness',
+    // Shaping points: the line between two stops can be dragged onto the
+    // ground the user means, and the joined walk needs no extra keys.
+    'panel.map.viaHandleTitle': 'Drag to move this point · double-tap to remove',
+    'panel.map.viaLimit': 'This route has as many shaping points as it can hold',
+    'panel.map.viaRemoved': 'Point removed',
     'panel.map.importWaterOsm': 'Import water points (OSM)',
     'panel.map.importSheltersOsm': 'Import shelters & huts (OSM)',
     'panel.map.importFoodOsm': 'Import food stops (OSM)',
@@ -21945,6 +21950,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.joinStyleLabel': 'Línea entre paradas',
     'panel.map.joinColour': 'Color',
     'panel.map.joinThickness': 'Grosor',
+    'panel.map.viaHandleTitle': 'Arrastra para mover este punto · doble toque para quitarlo',
+    'panel.map.viaLimit': 'Esta ruta ya tiene todos los puntos de trazado que admite',
+    'panel.map.viaRemoved': 'Punto eliminado',
     'panel.map.importWaterOsm': 'Importar puntos de agua (OSM)',
     'panel.map.importSheltersOsm': 'Importar refugios y cabañas (OSM)',
     'panel.map.importFoodOsm': 'Importar dónde comer (OSM)',

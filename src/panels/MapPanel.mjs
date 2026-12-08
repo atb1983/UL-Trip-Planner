@@ -58,6 +58,9 @@ import * as _osmPoiSets from '/js/osm-poi-sets.mjs';
 // down, busy, or refusing this network). Reached through a resolver for the
 // same reason as the sets module.
 import * as _osmApiMap from '/js/osm-api-0.6.mjs';
+// The shaping points a painted line passes through (js/route-vias.mjs): a
+// dragged line is stored on the waypoints, so it saves and loads with them.
+import * as _routeVias from '/js/route-vias.mjs';
 
 (function () {
   'use strict';
@@ -313,7 +316,10 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
     return wps.map(function (wp) {
       return {
         lat: wp.lat, lon: wp.lon, name: wp.name || '', type: wp.type || 'waypt',
-        pointType: wp.pointType || null, customPointType: wp.customPointType || null
+        pointType: wp.pointType || null, customPointType: wp.customPointType || null,
+        // A shaped line is an EDIT of the route, so dragging a point has to
+        // leave the session dirty (the close guard asks this snapshot).
+        vias: _routeVias.normalizeVias(wp.vias)
       };
     });
   }
@@ -325,6 +331,12 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
       if (a[i].lat !== b[i].lat || a[i].lon !== b[i].lon || a[i].name !== b[i].name) return false;
       if ((a[i].pointType || null) !== (b[i].pointType || null)) return false;
       if ((a[i].customPointType || null) !== (b[i].customPointType || null)) return false;
+      var av = _routeVias.normalizeVias(a[i].vias);
+      var bv = _routeVias.normalizeVias(b[i].vias);
+      if (av.length !== bv.length) return false;
+      for (var vi = 0; vi < av.length; vi++) {
+        if (av[vi].lat !== bv[vi].lat || av[vi].lon !== bv[vi].lon) return false;
+      }
     }
     return true;
   }
@@ -1510,6 +1522,10 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
     }
     if (src.customPointType && String(src.customPointType).trim()) wp.customPointType = String(src.customPointType);
     if (src.routing === true || src.routing === false) wp.routing = src.routing;
+    // Shaping points ride the waypoint: reopening a saved route redraws the
+    // line the user shaped, not the straight chord it started as.
+    var vias = _routeVias.normalizeVias(src.vias);
+    if (vias.length) wp.vias = vias;
     return wp;
   }
 
@@ -8849,7 +8865,12 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
         descent: _deriveRouteDescent(),
         transportMode: transport,
         activity: activity,
-        routeFeature: _routeFeature || null
+        // A real router's geometry wins. Without one, the line the user has
+        // just shaped/followed IS the route: saving only the stops meant
+        // reopening the route drew a straight chord over work that was
+        // visible a second earlier (user request 2026-12-08: "save them as
+        // part of the route and load it too").
+        routeFeature: _routeFeature || _paintedRouteFeature()
       });
       if (_saved && _saved.id) {
         // The save SUCCEEDED — adopt the persisted route as this panel's
@@ -9061,6 +9082,14 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
       if (_fallbackRouteLine && mi && typeof mi.removeLayer === 'function') mi.removeLayer(_fallbackRouteLine);
       if (_fallbackJoinCasing && mi && typeof mi.removeLayer === 'function') mi.removeLayer(_fallbackJoinCasing);
     } catch (_) { /* best-effort */ }
+    // The shaping handles belong to the line being replaced.
+    if (_joinViaGroup) {
+      try {
+        var vmi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+        if (vmi && typeof vmi.removeLayer === 'function') vmi.removeLayer(_joinViaGroup);
+      } catch (_) { /* best-effort */ }
+      _joinViaGroup = null;
+    }
     _fallbackRouteLine = null;
     _fallbackJoinCasing = null;
     _fallbackJoinKind = '';
@@ -9077,13 +9106,9 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
     var o = opts || {};
     _clearFallbackRouteLine();
     var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
-    var pts = [];
-    var wps = _panelState.waypoints || [];
-    for (var i = 0; i < wps.length; i++) {
-      if (_isRoutingWaypoint(wps[i]) && typeof wps[i].lat === 'number' && typeof wps[i].lon === 'number') {
-        pts.push([wps[i].lat, wps[i].lon]);
-      }
-    }
+    // The stops AND the shaping points between them — a line the user dragged
+    // has to be the line that gets painted back (js/route-vias.mjs).
+    var pts = _routeVias.joinPoints(_panelState.waypoints, _isRoutingWaypoint);
     if (mi && pts.length >= 2 && !_readOnlyMode && typeof window !== 'undefined' && window.L && typeof window.L.polyline === 'function') {
       var drawPts = pts;
       var snappedOk = false;
@@ -9123,6 +9148,11 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
       // Solid follows mapped ways, dashed cuts across: the dash is the legend.
       if (!snappedOk) joinStyle.dashArray = '10 8';
       _fallbackRouteLine = window.L.polyline(drawPts, joinStyle).addTo(mi);
+      // The line can be SHAPED: click it to drop a point, drag a point to move
+      // it, and the next paint follows the paths through it (user request
+      // 2026-12-08: "allow me to modify the drawing path between waypoints"
+      // ... "it should try to follow the path too of course").
+      _bindJoinPathEditing(mi, _fallbackRouteLine);
       // The list's total comes from THIS line, and says which kind it is.
       _fallbackJoinKind = snappedOk ? 'routed' : 'straight';
       _fallbackJoinKm = _kmAlongLatLngs(drawPts);
@@ -9167,6 +9197,111 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
         _toast(_t('panel.map.needApiKey', 'Only the route line needs a key — add a free OpenRouteService key in Preferences → API Keys. The map, tiles and saved routes work without one.'), 'warn');
       }
     }
+  }
+
+  // ── Shaping the painted line between stops ─────────────────────────────
+  // The model is js/route-vias.mjs (pure, unit-tested): a via is a point the
+  // line must pass through, stored ON the stop it leaves from, so it rides the
+  // waypoint through save → account → load with no second store. The snap
+  // already follows ways between consecutive points, so more points is all the
+  // routing this needs — and it costs no API call.
+  var _joinViaGroup = null;
+
+  /** The painted line as a minimal GeoJSON LineString. */
+  function _paintedRouteFeature() {
+    if (!_fallbackRouteLine || typeof _fallbackRouteLine.getLatLngs !== 'function') return null;
+    var latlngs = [];
+    try { latlngs = _fallbackRouteLine.getLatLngs() || []; } catch (_) { return null; }
+    if (!Array.isArray(latlngs) || latlngs.length < 2) return null;
+    var coords = [];
+    for (var i = 0; i < latlngs.length; i++) {
+      var p = latlngs[i];
+      if (!p || typeof p.lat !== 'number' || typeof p.lng !== 'number') continue;
+      coords.push([Math.round(p.lng * 1e6) / 1e6, Math.round(p.lat * 1e6) / 1e6]);
+    }
+    if (coords.length < 2) return null;
+    return {
+      type: 'Feature',
+      geometry: { type: 'LineString', coordinates: coords },
+      properties: { source: 'local-paths', routed: _fallbackJoinKind === 'routed' }
+    };
+  }
+
+  function _refreshShapedLine() {
+    try { _applyMissingRoutingKey({ quiet: true }); } catch (_) { /* best-effort */ }
+    try { _renderWaypointList(); } catch (_) { /* list is optional */ }
+  }
+
+  /** One draggable handle per shaping point, in the join's own pane. */
+  function _drawViaHandles(mi) {
+    if (_joinViaGroup) {
+      try { if (mi && typeof mi.removeLayer === 'function') mi.removeLayer(_joinViaGroup); } catch (_) {}
+      _joinViaGroup = null;
+    }
+    if (!mi || _readOnlyMode || !window.L || typeof window.L.marker !== 'function'
+        || typeof window.L.divIcon !== 'function' || typeof window.L.layerGroup !== 'function') return;
+    var pane = (window.mapLeaflet && typeof window.mapLeaflet.ensureJoinPane === 'function')
+      ? window.mapLeaflet.ensureJoinPane(mi) : null;
+    var group = window.L.layerGroup().addTo(mi);
+    var wps = _panelState.waypoints || [];
+    var icon = window.L.divIcon({ className: 'mp-via-handle', iconSize: [44, 44], iconAnchor: [22, 22] });
+    for (var i = 0; i < wps.length; i++) {
+      var vias = _routeVias.normalizeVias(wps[i].vias);
+      for (var vi = 0; vi < vias.length; vi++) {
+        (function (legIndex, viaIndex, via) {
+          var marker = window.L.marker([via.lat, via.lon], {
+            draggable: true, icon: icon, zIndexOffset: 1200,
+            title: _t('panel.map.viaHandleTitle', 'Drag to move this point · double-tap to remove'),
+            pane: pane || undefined
+          });
+          marker.on('dragend', function () {
+            var ll = null;
+            try { ll = marker.getLatLng(); } catch (_) { return; }
+            if (!ll) return;
+            var res = _routeVias.moveVia(_panelState.waypoints, legIndex, viaIndex, { lat: ll.lat, lon: ll.lng });
+            if (!res.moved) return;
+            _panelState.waypoints = res.waypoints;
+            _refreshShapedLine();
+          });
+          // Double-tap / double-click removes it (the drag is the primary use).
+          var lastTap = 0;
+          marker.on('click', function () {
+            var now = Date.now();
+            if (now - lastTap > 350) { lastTap = now; return; }
+            lastTap = 0;
+            var res = _routeVias.removeVia(_panelState.waypoints, legIndex, viaIndex);
+            if (!res.removed) return;
+            _panelState.waypoints = res.waypoints;
+            _refreshShapedLine();
+            _toast(_t('panel.map.viaRemoved', 'Point removed'), 'info');
+          });
+          group.addLayer(marker);
+        })(i, vi, vias[vi]);
+      }
+    }
+    _joinViaGroup = group;
+  }
+
+  /** Click the painted line to drop a shaping point on the leg under it. */
+  function _bindJoinPathEditing(mi, line) {
+    if (!mi || !line || _readOnlyMode || typeof line.on !== 'function') { _drawViaHandles(mi); return; }
+    line.on('click', function (ev) {
+      var ll = ev && ev.latlng;
+      if (!ll) return;
+      var wps = _panelState.waypoints || [];
+      var leg = _routeVias.legIndexForPoint(wps, { lat: ll.lat, lon: ll.lng }, _isRoutingWaypoint);
+      if (leg < 0) return;
+      var res = _routeVias.insertVia(wps, leg, { lat: ll.lat, lon: ll.lng }, _isRoutingWaypoint);
+      if (!res.added) {
+        if (res.reason === 'leg' || res.reason === 'total') {
+          _toast(_t('panel.map.viaLimit', 'This route has as many shaping points as it can hold'), 'warn');
+        }
+        return;
+      }
+      _panelState.waypoints = res.waypoints;
+      _refreshShapedLine();
+    });
+    _drawViaHandles(mi);
   }
 
   // Transport selection dialog — shown when the user clicks "Get directions".
