@@ -1688,8 +1688,13 @@
   }
 
   /* ── Everything-else secondary grid ────────────────────────── */
+  /* The grid pulled up 4px against the head's own 6px bottom margin, which
+     left the "Everything else" header sitting on the first row of cards as if
+     they were one block (user request 2026-12-08: "add a very small bottom
+     gap"). The pull is halved, so the gap is small but real — the head still
+     reads as the section's label, not as another card. */
   .ov-grid.ov-secondary-grid {
-    margin-top: -4px;
+    margin-top: -2px;
   }
   .ov-grid.ov-secondary-grid .slot-placeholder {
     opacity: 0.55;
