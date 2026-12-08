@@ -23,6 +23,8 @@ import { layerKeysFor, clearersForReset, handlersForReset, keysForReset } from '
 // The fallback provider's reader (js/osm-api-0.6.mjs). The path overlay's usual
 // source is Overpass, which some networks are refused by entirely.
 import { parseOsmApiWays, osmApiMapUrl } from '../../osm-api-0.6.mjs';
+// Routing a line along the ways we already hold (js/local-path-snap.mjs).
+import { snapPointsToWays } from '../../local-path-snap.mjs';
 
 /* The classic host owns the surface object; this module only extends it
    (see surface.mjs for the missing-surface + non-clobber rules). */
@@ -977,143 +979,68 @@ export function toggleLocalPathsLayer(force) {
 
 export function localPathsLayerState() { return _localPathsEnabled; }
 
-function _lpDistM(a, b) {
-  var R = 6371000;
-  var toRad = Math.PI / 180;
-  var dLat = (b[0] - a[0]) * toRad;
-  var dLon = (b[1] - a[1]) * toRad;
-  var lat1 = a[0] * toRad;
-  var lat2 = b[0] * toRad;
-  var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-  return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
-}
-
-function _lpNodeKey(lat, lon) {
-  return lat.toFixed(5) + ',' + lon.toFixed(5);
-}
-
-function _lpBuildGraph(geoms) {
-  var nodes = []; // {lat,lon,key}
-  var nodeIndex = Object.create(null);
-  var adj = []; // array of arrays of {to, w}
-  function addNode(lat, lon) {
-    var key = _lpNodeKey(lat, lon);
-    var idx = nodeIndex[key];
-    if (idx === undefined) {
-      idx = nodes.length;
-      nodes.push([lat, lon]);
-      nodeIndex[key] = idx;
-      adj.push([]);
-    }
-    return idx;
+/**
+ * Ways from answers already in memory, near these points — no request.
+ *
+ * The per-view cache exists so panning back is instant. It is also FREE routing
+ * data: a join line between two stops must not need a network round-trip to
+ * follow paths the app has already downloaded, and the overlay being switched
+ * off does not mean the answer was never fetched.
+ */
+function _lpCachedGeomsNear(points) {
+  var pad = 0.02;   // ~2 km, enough for the ways between two nearby stops
+  var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  var list = Array.isArray(points) ? points : [];
+  for (var p = 0; p < list.length; p++) {
+    var pt = list[p];
+    if (!pt || typeof pt[0] !== 'number' || typeof pt[1] !== 'number') continue;
+    if (pt[0] < minLat) minLat = pt[0];
+    if (pt[0] > maxLat) maxLat = pt[0];
+    if (pt[1] < minLon) minLon = pt[1];
+    if (pt[1] > maxLon) maxLon = pt[1];
   }
-  for (var i = 0; i < geoms.length; i++) {
-    var g = geoms[i];
-    if (!g || g.length < 2) continue;
-    var prev = -1;
-    for (var j = 0; j < g.length; j++) {
-      var p = g[j];
-      if (!p || typeof p[0] !== 'number' || typeof p[1] !== 'number') continue;
-      var idx = addNode(p[0], p[1]);
-      if (prev !== -1 && prev !== idx) {
-        var w = _lpDistM(nodes[prev], nodes[idx]);
-        adj[prev].push({ to: idx, w: w });
-        adj[idx].push({ to: prev, w: w });
+  if (!isFinite(minLat) || !isFinite(minLon)) return [];
+  minLat -= pad; maxLat += pad; minLon -= pad; maxLon += pad;
+  var geoms = [];
+  for (var key in _localPathsCache) {
+    var els = _localPathsCache[key];
+    if (!Array.isArray(els)) continue;
+    for (var i = 0; i < els.length && geoms.length < 3000; i++) {
+      var el = els[i];
+      if (!el || el.type !== 'way' || !Array.isArray(el.geometry) || el.geometry.length < 2) continue;
+      var g = el.geometry;
+      // One in-box point is enough: a way that starts in the box and leaves it
+      // is exactly the one the line needs to leave the view on.
+      var inside = false;
+      for (var j = 0; j < g.length; j++) {
+        var q = g[j];
+        if (q && q.lat >= minLat && q.lat <= maxLat && q.lon >= minLon && q.lon <= maxLon) { inside = true; break; }
       }
-      prev = idx;
-    }
-  }
-  return { nodes: nodes, adj: adj };
-}
-
-function _lpNearestNode(graph, pt, maxM) {
-  var best = -1;
-  var bestD = maxM;
-  // Simple linear scan; graph is local bbox only.
-  for (var i = 0; i < graph.nodes.length; i++) {
-    var d = _lpDistM(pt, graph.nodes[i]);
-    if (d < bestD) { bestD = d; best = i; }
-  }
-  return best;
-}
-
-function _lpDijkstra(graph, start, goal) {
-  var n = graph.nodes.length;
-  var dist = new Array(n);
-  var prev = new Array(n);
-  var used = new Array(n);
-  for (var i = 0; i < n; i++) { dist[i] = Infinity; prev[i] = -1; used[i] = false; }
-  dist[start] = 0;
-  // Tiny binary-less PQ: simple array for small graphs.
-  var pq = [{ i: start, d: 0 }];
-  while (pq.length) {
-    // pop min (small pq)
-    var minPos = 0;
-    for (var k = 1; k < pq.length; k++) if (pq[k].d < pq[minPos].d) minPos = k;
-    var cur = pq.splice(minPos, 1)[0];
-    var u = cur.i;
-    if (used[u]) continue;
-    used[u] = true;
-    if (u === goal) break;
-    var edges = graph.adj[u];
-    for (var e = 0; e < edges.length; e++) {
-      var v = edges[e].to;
-      if (used[v]) continue;
-      var nd = dist[u] + edges[e].w;
-      if (nd < dist[v]) {
-        dist[v] = nd;
-        prev[v] = u;
-        pq.push({ i: v, d: nd });
+      if (!inside) continue;
+      var latlngs = [];
+      for (var k = 0; k < g.length; k++) {
+        var gg = g[k];
+        if (gg && typeof gg.lat === 'number' && typeof gg.lon === 'number') latlngs.push([gg.lat, gg.lon]);
       }
+      if (latlngs.length >= 2) geoms.push(latlngs);
     }
   }
-  if (prev[goal] === -1 && start !== goal) return null;
-  var path = [];
-  var curN = goal;
-  var guard = 0;
-  while (curN !== -1 && guard++ < n + 5) {
-    path.push(graph.nodes[curN]);
-    if (curN === start) break;
-    curN = prev[curN];
-  }
-  if (!path.length || (path[path.length - 1][0] !== graph.nodes[start][0] || path[path.length - 1][1] !== graph.nodes[start][1])) return null;
-  path.reverse();
-  return path;
+  return geoms;
 }
 
-// Best-effort: snap a waypoint polyline to fetched local OSM paths.
-// Returns a new latlng array, or null when no usable local path match exists.
+/**
+ * Best-effort: snap a waypoint polyline to OSM ways the app already holds.
+ *
+ * Uses the drawn overlay's geometry when it is on, and otherwise the per-view
+ * answers in the cache — both are data already on this device. Returns null
+ * when there are no ways at all, so a caller keeps its own straight line rather
+ * than pretending to follow a path it does not have.
+ */
 export function snapToLocalPaths(latlngs) {
-  if (!_localPathsEnabled || !_localPathsGeoms || _localPathsGeoms.length === 0) return null;
   if (!Array.isArray(latlngs) || latlngs.length < 2) return null;
-  var graph = _lpBuildGraph(_localPathsGeoms);
-  if (!graph.nodes.length || graph.nodes.length > 5000) return null;
-  var out = [];
-  var maxSnapM = 120;
-  for (var i = 0; i < latlngs.length - 1; i++) {
-    var a = latlngs[i];
-    var b = latlngs[i + 1];
-    if (!a || !b) continue;
-    var start = _lpNearestNode(graph, a, maxSnapM);
-    var goal = _lpNearestNode(graph, b, maxSnapM);
-    var seg = null;
-    if (start !== -1 && goal !== -1) {
-      seg = _lpDijkstra(graph, start, goal);
-    }
-    if (seg && seg.length >= 2) {
-      // Avoid duplicating join point.
-      for (var j = 0; j < seg.length; j++) {
-        if (out.length && out[out.length - 1][0] === seg[j][0] && out[out.length - 1][1] === seg[j][1]) continue;
-        out.push(seg[j]);
-      }
-    } else {
-      // Fallback: keep straight segment.
-      if (!out.length) out.push(a);
-      if (!out.length || out[out.length - 1][0] !== a[0] || out[out.length - 1][1] !== a[1]) out.push(a);
-      out.push(b);
-    }
-  }
-  return out.length >= 2 ? out : null;
+  var geoms = (_localPathsGeoms && _localPathsGeoms.length) ? _localPathsGeoms : _lpCachedGeomsNear(latlngs);
+  if (!geoms || !geoms.length) return null;
+  return snapPointsToWays(geoms, latlngs, { maxSnapM: 250, maxNodes: 5000 });
 }
 
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */

@@ -1,0 +1,79 @@
+/**
+ * local-path-snap.mjs — following downloaded OSM ways with no request
+ * ==================================================================
+ * Pairs with js/local-path-snap.mjs. Pins the graph, the shortest walk, the
+ * endpoint stubs and — most importantly — the cases where it must REFUSE to
+ * pretend: no ways, disconnected ways, or stops too far from any way.
+ *
+ * Run: node js/local-path-snap.tests.js
+ */
+
+'use strict';
+
+const {
+  pathDistM,
+  buildPathGraph,
+  nearestNode,
+  shortestWalk,
+  snapPointsToWays
+} = require('./local-path-snap.mjs');
+
+let pass = 0;
+const failures = [];
+function check(cond, msg) { if (cond) pass++; else failures.push(msg); }
+function report(label) {
+  console.log(`\n${label}: ${pass} passed, ${failures.length} failed`);
+  failures.forEach((f) => console.log('  ✗ ' + f));
+  process.exitCode = failures.length ? 1 : 0;
+}
+
+// A north-south way and an east-west way that MEET at [0, 0.01].
+const NORTH_SOUTH = [[0, 0], [0, 0.01], [0, 0.02]];
+const EAST_WEST = [[0, 0.01], [0.01, 0.01]];
+const CROSS = [NORTH_SOUTH, EAST_WEST];
+
+console.log('local-path-snap: distances and graph');
+check(Math.abs(pathDistM([0, 0], [0, 0.01]) - 1113.2) < 5, 'one hundredth of a degree of longitude at the equator is ~1113 m');
+check(pathDistM([46, 7], [46, 7]) === 0, 'a point is zero metres from itself');
+
+const graph = buildPathGraph(CROSS);
+check(graph.nodes.length === 4, 'the shared meeting point is ONE node, not two');
+check(nearestNode(graph, [0, 0.0005], 250) === 0, 'the nearest node is found');
+check(nearestNode(graph, [5, 5], 250) === -1, 'nothing is returned when the point is out of range');
+
+const walk = shortestWalk(graph, 0, 3);
+check(Array.isArray(walk) && walk.length === 3, 'the walk crosses the shared node (0,0 → 0,0.01 → 0.01,0.01)');
+check(walk[0][0] === 0 && walk[0][1] === 0, 'the walk starts at the start node');
+check(walk[2][0] === 0.01, 'the walk ends at the goal node');
+
+const isolated = buildPathGraph([[[0, 0], [0, 0.001]], [[1, 1], [1, 1.001]]]);
+check(shortestWalk(isolated, 0, 3) === null, 'ways that do not touch are not connected');
+
+console.log('local-path-snap: following the ways');
+const a = [0.0001, 0.0001];
+const b = [0.0001, 0.0199];
+const snapped = snapPointsToWays(CROSS, [a, b], { maxSnapM: 250 });
+check(Array.isArray(snapped) && snapped.length > 2, 'the line gains the way\\u2019s intermediate points (it follows, not cuts)');
+check(snapped[0][0] === a[0] && snapped[0][1] === a[1], 'the line still starts at the exact waypoint (stub)');
+check(snapped[snapped.length - 1][0] === b[0] && snapped[snapped.length - 1][1] === b[1],
+  'and still ends at the exact waypoint (stub)');
+check(snapped.some((p) => p[0] === 0 && p[1] === 0.01), 'the walk passes through the shared node');
+
+const tooFar = snapPointsToWays(CROSS, [[2, 2], [2, 3]], { maxSnapM: 250 });
+check(tooFar.length === 2, 'stops nowhere near a way keep the straight segment (no invented path)');
+
+const noWays = snapPointsToWays([], [a, b]);
+check(noWays === null, 'no downloaded ways means no snapped line (caller keeps its straight one)');
+check(snapPointsToWays(CROSS, [a]) === null, 'one point is not a line');
+check(snapPointsToWays(CROSS, null) === null, 'missing points are not a line');
+
+console.log('local-path-snap: bounds');
+const many = [];
+for (let i = 0; i < 6000; i++) many.push([[0, i / 100000], [0, (i + 1) / 100000]]);
+check(snapPointsToWays(many, [a, b], { maxNodes: 5000 }) === null,
+  'a graph past the node cap is refused instead of freezing the map');
+
+const mixed = snapPointsToWays(CROSS, [a, b, [2, 2]], { maxSnapM: 250 });
+check(mixed.length > 3, 'a later straight pair does not discard the routed part');
+
+report('js/local-path-snap');

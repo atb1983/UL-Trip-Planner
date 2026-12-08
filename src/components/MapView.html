@@ -1107,6 +1107,18 @@
         if (_ml && typeof _ml.toggleLocalPathsLayer === 'function') _ml.toggleLocalPathsLayer(_localPathsOn);
         if (_ml && typeof _ml.toggleRoadsLayer === 'function') _ml.toggleRoadsLayer(_roadsOn);
       } catch (_) {}
+      // A join line drawn before the path data arrived stays straight until
+      // something redraws it. The overlay publishes its status, so the join
+      // re-runs on the FIRST answer — following paths already downloaded, with
+      // no request of its own.
+      if (!_mvPathsStatusBound && typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        _mvPathsStatusBound = true;
+        window.addEventListener('td:local-paths-status', function (ev) {
+          try {
+            if (ev && ev.detail && ev.detail.state === 'ok') _drawDraftWaypointJoin();
+          } catch (_) {}
+        });
+      }
       // The ownership registry invokes this hook from clearConsumerOverlays()
       // on every open, so the seam can reset this opener's tool output without
       // knowing anything about it (the closures below are private here).
@@ -1735,6 +1747,8 @@
     setTimeout(() => { if (mapInstance) mapInstance.invalidateSize(); }, 100);
     _mvSyncActiveTripTracking();
   }
+
+  var _mvPathsStatusBound = false;
 
   /**
    * Join the standalone waypoint drafts with ONE line — no routing call.
