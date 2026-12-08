@@ -434,6 +434,7 @@ export function toggleHikingTrailsLayer(force) {
     maxZoom: 18,
     maxNativeZoom: 18,
     opacity: 0.85,
+    zIndex: 420,
     attribution: HIKING_TRAILS_ATTR
   });
   _hikingTrailsMap = map;
@@ -471,6 +472,7 @@ export function togglePlaceLabelsLayer(force) {
     maxZoom: 19,
     maxNativeZoom: 19,
     opacity: 1,
+    zIndex: 430,
     attribution: PLACE_LABELS_ATTR
   });
   _placeLabelsMap = map;
@@ -507,6 +509,7 @@ export function toggleCyclingTrailsLayer(force) {
     maxZoom: 18,
     maxNativeZoom: 18,
     opacity: 0.85,
+    zIndex: 410,
     attribution: CYCLING_TRAILS_ATTR
   });
   _cyclingTrailsMap = map;
@@ -543,6 +546,7 @@ export function toggleRoadsLayer(force) {
     maxZoom: 19,
     maxNativeZoom: 19,
     opacity: 0.9,
+    zIndex: 400,
     attribution: ROADS_ATTR
   });
   _roadsMap = map;
