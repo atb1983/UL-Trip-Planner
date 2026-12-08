@@ -2335,11 +2335,67 @@ async function runTests() {
     t.assert(slot._innerHTML.includes('id="tp-act-wn-finish"'),
       'active phase: Finish Trip button renders in What\'s next');
 
-    // Click Check In -> opens Map panel
+    // Click Check In -> the route's check-in row first, and the Map only as the
+    // fallback when no seam answers (user request 2026-12-08: "make sure it works
+    // with the trip route's check-in system" — this press used to open the map
+    // directly while its sibling card went to the route row).
     const checkinBtn = slot.querySelector('#tp-act-wn-checkin');
     (checkinBtn._handlers.click || []).forEach(function (fn) { fn({}); });
     t.assert(sb.sandbox.window._openedFullPanels.indexOf('Map') !== -1,
-      'Check In button opens Map panel');
+      'with no route seam, Check In still lands somewhere (Map fallback)');
+
+    // …AND THE CARD NAMES THE PLACE (user request 2026-12-08: "specify what city
+    // or coordinates we will check in"). "Log route check-ins along the trail"
+    // named no stop, so the reader had to open the route to learn where the
+    // press would send them.
+    const lsPlaces = {
+      _store: {
+        mission_deployed_at: new Date().toISOString(),
+        // ...and the check-in card, so the What's-next box is the one that
+        // renders (the box only stands in when no card does).
+        td_guide_dismissed_suggestions: JSON.stringify(['sunset_pitch', 'water_refill', 'waypoint_checkin']),
+      },
+      getItem(k) { return this._store[k] || null; },
+      setItem(k, v) { this._store[k] = String(v); },
+      removeItem(k) { delete this._store[k]; },
+    };
+    const sbPlaces = buildSandbox({ overrides: { i18nDict: i18n, localStorage: lsPlaces } });
+    sbPlaces.sandbox.window.isMissionLocked = true;
+    const scrollCalls = [];
+    vm.runInContext(stripEsm(mjsSrc), sbPlaces.sandbox);
+    Object.assign(sbPlaces.sandbox.window, {
+      globalScrollToCheckIn: function () { scrollCalls.push(1); return true; },
+    });
+    const slotP = buildMockSlot('slot-trip-dialer-at');
+    sbPlaces.sandbox.window.mountTripDialerWidget(slotP, {
+      draft: {
+        origin: 'Ciudad Real',
+        destination: 'Puerto Lapice',
+        waypoints: [
+          { name: 'Ciudad Real', lat: 38.9863, lon: -3.9291 },
+          { name: 'Puerto Lápice', lat: 39.3231, lon: -3.4822 },
+        ],
+      },
+      span: 2,
+    });
+    const placesMsg = slotP.querySelector('[data-bind="tp-whats-next"]');
+    const placesText = placesMsg ? String(placesMsg.textContent) : '';
+    t.assert(placesText.indexOf('Ciudad Real') !== -1
+      && placesText.indexOf('38.9863, -3.9291') !== -1,
+      'the hint names the next stop AND the coordinates the check-in writes (got '
+        + placesText + ')');
+    t.assert(placesText.indexOf('0 of 2 logged') !== -1,
+      '…and says where the trip stands (got ' + placesText + ')');
+    const placesBtn = slotP.querySelector('#tp-act-wn-checkin');
+    t.assert(/Check in at Ciudad Real/.test(slotP._innerHTML),
+      'the press is titled with the place it logs (got '
+        + (slotP._innerHTML.match(/id="tp-act-wn-checkin"[^>]*/) || [''])[0] + ')');
+    // …and the press goes to the ROUTE's check-in row, not a map.
+    (placesBtn._handlers.click || []).forEach(function (fn) { fn({}); });
+    t.assert(scrollCalls.length === 1,
+      'Check In asks the route check-in seam first');
+    t.assert(sbPlaces.sandbox.window._openedFullPanels.indexOf('Map') === -1,
+      '…and does not fall back to the map when the route seam answered');
   });
 
   await tester.group('active phase: window-end awareness (30-min warning + overdue)', (t) => {
@@ -6505,8 +6561,12 @@ async function runTests() {
     //      source: the behind-pace card only renders behind live pace data).
     t.assert(/tp-act-behind-pace'([\s\S]{0,220}?)openOnTrailMap\(\)/.test(mjsSrc),
       'the behind-pace card routes through the same deployed-aware opener');
-    t.assert(/tp-act-wn-checkin'([\s\S]{0,160}?)openOnTrailMap\(\)/.test(mjsSrc),
-      'the window check-in card routes through the same opener');
+    // The window's Check In asks the route's own check-in seam FIRST and only
+    // falls back to this opener, so its hop can sit further from the wire
+    // (user request 2026-12-08: "make sure it works with the trip route's
+    // check-in system").
+    t.assert(/tp-act-wn-checkin'([\s\S]{0,400}?)globalScrollToCheckIn\(\)[\s\S]{0,200}?openOnTrailMap\(\)/.test(mjsSrc),
+      'the window check-in card asks the route seam, then routes through the same opener');
 
     // (k3) ONE owner: the generic map open lives inside openOnTrailMap only, so
     //      a future card cannot quietly reintroduce the editable canvas.
