@@ -8774,9 +8774,12 @@ async function runTests() {
       && /_routeShapes\.swapEnds/.test(mpBootSrc)
       && /_stepRouteHistory\(-1\)/.test(mpBootSrc) && /_stepRouteHistory\(1\)/.test(mpBootSrc),
       'the map carries loop / out-and-back / swap / undo / redo, driven by the pure route-shape model');
-    t.assert(/function _ensureDrawingZoom\(\)[\s\S]{0,400}?mi\.setZoom\(14\)/.test(mpBootSrc)
-      && /_ensureDrawingZoom\(\);\s*\n\s*_pushRouteHistory\(\);/.test(mpBootSrc),
-      'adding a stop zooms to where the local paths are actually drawable');
+    t.assert(/var DRAWING_ZOOM = 16;/.test(mpBootSrc)
+      && /function _ensureDrawingZoom\(point\)[\s\S]{0,1200}?mi\.setView\(\[lat, lon\], DRAWING_ZOOM\)/.test(mpBootSrc)
+      && /if \(_panelState\.waypoints && _panelState\.waypoints\.length > 1\) return;/.test(mpBootSrc)
+      && /_ensureDrawingZoom\(addedWp\);/.test(mpBootSrc)
+      && /_ensureDrawingZoom\(\{ lat: lat, lon: lon \}\);/.test(mpBootSrc),
+      'the FIRST stop zooms to where single local paths are legible; later stops leave the view alone');
     t.assert(/function _ensureEditToolbar\(mi\)[\s\S]{0,2500}?host\.appendChild\(bar\)/.test(mpBootSrc)
       && /disableClickPropagation/.test(mpBootSrc),
       'the toolbar rides IN the map container, and a tap on it is not a map click');
@@ -8795,6 +8798,12 @@ async function runTests() {
       && /function _drainPoiImports\(\)/.test(mpBootSrc)
       && !/mp-poi-import-run/.test(mpBootSrc),
       'a tap starts ONE type on the shared one-at-a-time lane — no batch Import step');
+    // A preview (saved route / condensed mini-map) shows the ROUTE: the layers
+    // used to build one (hiking, cycling, MTB, roads, place labels, local-path
+    // tracing) stand down instead of painting over it.
+    t.assert(/function _previewNoOverlays\(\) \{ return !!_readOnlyMode \|\| _panelState\.view === 'condensed'; \}/.test(mpBootSrc)
+      && (mpBootSrc.match(/if \(_previewNoOverlays\(\)\) return !!window\.mapLeaflet\.toggle/g) || []).length === 6,
+      'every reference overlay and the local-path tracing are off in a preview');
     // The line is draggable (user request 2026-12-08): grab it anywhere, drag,
     // release — and the leg re-snaps along the paths through the new point.
     // Undo covers an ADDED STOP (user report 2026-12-08): the history must be
