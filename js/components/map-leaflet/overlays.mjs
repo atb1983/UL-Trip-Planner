@@ -481,6 +481,78 @@ export function togglePlaceLabelsLayer(force) {
 
 export function placeLabelsLayerState() { return _placeLabelsEnabled; }
 
+// ─── Waymarked Trails cycling overlay (no API key) ────────────────────
+var CYCLING_TRAILS_URL = 'https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png';
+var CYCLING_TRAILS_ATTR = 'Cycling routes: &copy; <a href="https://cycling.waymarkedtrails.org/">Waymarked Trails</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>), data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+var _cyclingTrailsLayer = null;
+var _cyclingTrailsMap = null;
+var _cyclingTrailsEnabled = false;
+
+export function toggleCyclingTrailsLayer(force) {
+  var map = window.mapLeaflet.mapInstance;
+  if (!map) return false;
+  var wantOn = force === undefined ? !_cyclingTrailsEnabled : !!force;
+  if (_cyclingTrailsLayer && _cyclingTrailsMap !== map) { _cyclingTrailsLayer = null; _cyclingTrailsMap = null; }
+  if (!wantOn) {
+    if (_cyclingTrailsLayer && map.hasLayer && map.hasLayer(_cyclingTrailsLayer)) map.removeLayer(_cyclingTrailsLayer);
+    _cyclingTrailsEnabled = false;
+    return false;
+  }
+  if (_cyclingTrailsLayer && map.hasLayer && map.hasLayer(_cyclingTrailsLayer)) {
+    _cyclingTrailsEnabled = true;
+    return true;
+  }
+  if (!window.L || !window.L.tileLayer) return false;
+  _cyclingTrailsLayer = window.L.tileLayer(CYCLING_TRAILS_URL, {
+    maxZoom: 18,
+    maxNativeZoom: 18,
+    opacity: 0.85,
+    attribution: CYCLING_TRAILS_ATTR
+  });
+  _cyclingTrailsMap = map;
+  _cyclingTrailsLayer.addTo(map);
+  _cyclingTrailsEnabled = true;
+  return true;
+}
+
+export function cyclingTrailsLayerState() { return _cyclingTrailsEnabled; }
+
+// ─── Esri roads/transport overlay (no API key) ────────────────────────
+var ROADS_URL = 'https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}';
+var ROADS_ATTR = 'Roads &copy; <a href="https://www.esri.com/">Esri</a>';
+var _roadsLayer = null;
+var _roadsMap = null;
+var _roadsEnabled = false;
+
+export function toggleRoadsLayer(force) {
+  var map = window.mapLeaflet.mapInstance;
+  if (!map) return false;
+  var wantOn = force === undefined ? !_roadsEnabled : !!force;
+  if (_roadsLayer && _roadsMap !== map) { _roadsLayer = null; _roadsMap = null; }
+  if (!wantOn) {
+    if (_roadsLayer && map.hasLayer && map.hasLayer(_roadsLayer)) map.removeLayer(_roadsLayer);
+    _roadsEnabled = false;
+    return false;
+  }
+  if (_roadsLayer && map.hasLayer && map.hasLayer(_roadsLayer)) {
+    _roadsEnabled = true;
+    return true;
+  }
+  if (!window.L || !window.L.tileLayer) return false;
+  _roadsLayer = window.L.tileLayer(ROADS_URL, {
+    maxZoom: 19,
+    maxNativeZoom: 19,
+    opacity: 0.9,
+    attribution: ROADS_ATTR
+  });
+  _roadsMap = map;
+  _roadsLayer.addTo(map);
+  _roadsEnabled = true;
+  return true;
+}
+
+export function roadsLayerState() { return _roadsEnabled; }
+
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
 provide({
   toggleOmRainLayer: toggleOmRainLayer,
@@ -494,6 +566,10 @@ provide({
   hikingTrailsLayerState: hikingTrailsLayerState,
   togglePlaceLabelsLayer: togglePlaceLabelsLayer,
   placeLabelsLayerState: placeLabelsLayerState,
+  toggleCyclingTrailsLayer: toggleCyclingTrailsLayer,
+  cyclingTrailsLayerState: cyclingTrailsLayerState,
+  toggleRoadsLayer: toggleRoadsLayer,
+  roadsLayerState: roadsLayerState,
   renderGpsTrail: renderGpsTrail,
   clearGpsTrail: clearGpsTrail,
   renderSightLines: renderSightLines,

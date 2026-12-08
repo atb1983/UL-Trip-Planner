@@ -1181,6 +1181,38 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     } catch (_) { /* storage is best-effort */ }
   }
   var _placeLabelsVisible = _readPlaceLabelsVisible();
+
+  var CYCLING_TRAILS_KEY = 'td_map_cycling_trails';
+  function _readCyclingTrailsVisible() {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (!st || typeof st.get !== 'function') return false;
+      return st.get(CYCLING_TRAILS_KEY, false) === true;
+    } catch (_) { return false; }
+  }
+  function _persistCyclingTrailsVisible(on) {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (st && typeof st.set === 'function') st.set(CYCLING_TRAILS_KEY, on === true);
+    } catch (_) { /* storage is best-effort */ }
+  }
+  var _cyclingTrailsVisible = _readCyclingTrailsVisible();
+
+  var ROADS_KEY = 'td_map_roads';
+  function _readRoadsVisible() {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (!st || typeof st.get !== 'function') return false;
+      return st.get(ROADS_KEY, false) === true;
+    } catch (_) { return false; }
+  }
+  function _persistRoadsVisible(on) {
+    try {
+      var st = typeof window !== 'undefined' ? window.TripDialedStorage : null;
+      if (st && typeof st.set === 'function') st.set(ROADS_KEY, on === true);
+    } catch (_) { /* storage is best-effort */ }
+  }
+  var _roadsVisible = _readRoadsVisible();
   // Trace mode: each map click commits a routing waypoint immediately so the
   // user can follow a visible path by clicking along it (offline, no routing API).
   var _traceMode = false;
@@ -2574,6 +2606,8 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       + '<div class="mp-popover-label" data-i18n="panel.map.layers">Map</div>'
       + '<div class="mp-popover-item' + (_hikingTrailsVisible ? ' active' : '') + '" data-action="hiking-trails" id="mp-more-hiking-trails" role="menuitemcheckbox" aria-checked="' + (_hikingTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.hikingTrails">Hiking trails</span></div>'
       + '<div class="mp-popover-item' + (_placeLabelsVisible ? ' active' : '') + '" data-action="place-labels" id="mp-more-place-labels" role="menuitemcheckbox" aria-checked="' + (_placeLabelsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.placeLabels">Cities &amp; towns</span></div>'
+      + '<div class="mp-popover-item' + (_cyclingTrailsVisible ? ' active' : '') + '" data-action="cycling-trails" id="mp-more-cycling-trails" role="menuitemcheckbox" aria-checked="' + (_cyclingTrailsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.cyclingTrails">Cycling routes</span></div>'
+      + '<div class="mp-popover-item' + (_roadsVisible ? ' active' : '') + '" data-action="roads" id="mp-more-roads" role="menuitemcheckbox" aria-checked="' + (_roadsVisible ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('route','') + '</span><span data-i18n="panel.map.roads">Roads</span></div>'
       + '<div class="mp-popover-item' + (_traceMode ? ' active' : '') + '" data-action="trace-path" id="mp-more-trace-path" role="menuitemcheckbox" aria-checked="' + (_traceMode ? 'true' : 'false') + '" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.tracePath">Trace path (click to add points)</span></div>'
       + '<div class="mp-popover-separator" role="separator"></div>'
       + '<div class="mp-popover-label" data-i18n="panel.map.openIn">Open in</div>'
@@ -6891,6 +6925,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           try { _setHikingTrailsToggleItem(_slotEl, _hikingTrailsVisible); } catch (_) {}
           try { _applyPlaceLabelsLayer(); } catch (_) {}
           try { _setPlaceLabelsToggleItem(_slotEl, _placeLabelsVisible); } catch (_) {}
+          try { _applyCyclingTrailsLayer(); } catch (_) {}
+          try { _setCyclingTrailsToggleItem(_slotEl, _cyclingTrailsVisible); } catch (_) {}
+          try { _applyRoadsLayer(); } catch (_) {}
+          try { _setRoadsToggleItem(_slotEl, _roadsVisible); } catch (_) {}
           if (window.mapLeaflet && window.mapLeaflet.mapInstance && typeof window.mapLeaflet.mapInstance.invalidateSize === 'function') {
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 50);
             setTimeout(function () { try { window.mapLeaflet.mapInstance.invalidateSize(); } catch (_) {} }, 200);
@@ -7773,6 +7811,12 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         case 'place-labels':
           _togglePlaceLabels();
           break;
+        case 'cycling-trails':
+          _toggleCyclingTrails();
+          break;
+        case 'roads':
+          _toggleRoads();
+          break;
         case 'trace-path':
           _toggleTracePath();
           break;
@@ -7942,6 +7986,52 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _persistPlaceLabelsVisible(_placeLabelsVisible);
       _setPlaceLabelsToggleItem(slotEl, _placeLabelsVisible);
       _applyPlaceLabelsLayer();
+    }
+
+    function _setCyclingTrailsToggleItem(hostEl, on) {
+      var root = _headerRoot() || hostEl;
+      var item = root && root.querySelector ? root.querySelector('#mp-more-cycling-trails') : null;
+      if (!item && hostEl && hostEl.querySelector) item = hostEl.querySelector('#mp-more-cycling-trails');
+      if (!item) return;
+      item.setAttribute('aria-checked', String(!!on));
+      item.classList.toggle('active', !!on);
+    }
+
+    function _applyCyclingTrailsLayer() {
+      if (typeof window === 'undefined' || !window.mapLeaflet
+          || typeof window.mapLeaflet.toggleCyclingTrailsLayer !== 'function') return false;
+      return !!window.mapLeaflet.toggleCyclingTrailsLayer(!!_cyclingTrailsVisible);
+    }
+
+    function _toggleCyclingTrails(force) {
+      var wantOn = force === undefined ? !_cyclingTrailsVisible : !!force;
+      _cyclingTrailsVisible = !!wantOn;
+      _persistCyclingTrailsVisible(_cyclingTrailsVisible);
+      _setCyclingTrailsToggleItem(slotEl, _cyclingTrailsVisible);
+      _applyCyclingTrailsLayer();
+    }
+
+    function _setRoadsToggleItem(hostEl, on) {
+      var root = _headerRoot() || hostEl;
+      var item = root && root.querySelector ? root.querySelector('#mp-more-roads') : null;
+      if (!item && hostEl && hostEl.querySelector) item = hostEl.querySelector('#mp-more-roads');
+      if (!item) return;
+      item.setAttribute('aria-checked', String(!!on));
+      item.classList.toggle('active', !!on);
+    }
+
+    function _applyRoadsLayer() {
+      if (typeof window === 'undefined' || !window.mapLeaflet
+          || typeof window.mapLeaflet.toggleRoadsLayer !== 'function') return false;
+      return !!window.mapLeaflet.toggleRoadsLayer(!!_roadsVisible);
+    }
+
+    function _toggleRoads(force) {
+      var wantOn = force === undefined ? !_roadsVisible : !!force;
+      _roadsVisible = !!wantOn;
+      _persistRoadsVisible(_roadsVisible);
+      _setRoadsToggleItem(slotEl, _roadsVisible);
+      _applyRoadsLayer();
     }
 
     function _setTracePathToggleItem(hostEl, on) {
