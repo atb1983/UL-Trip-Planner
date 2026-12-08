@@ -8857,8 +8857,18 @@ async function runTests() {
   // The client's abort and the query's own server budget have to be ordered the
   // right way round: a 20 s abort beside `[timeout:25]` gave up on a query the
   // server was still allowed to finish, and reported it as "took too long".
-  t.assert(/\[out:json\]\[timeout:15\]/.test(mpTypeSrc),
+  // The query itself moved to js/osm-poi-sets.mjs (one table row per import
+  // set), so the ordering is asserted where the query is BUILT, plus that the
+  // panel builds it there instead of carrying a string of its own.
+  var poiSetSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'osm-poi-sets.mjs'), 'utf8');
+  t.assert(/\[out:json\]\[timeout:15\]/.test(poiSetSrc),
     'the query budget (15 s) sits INSIDE the client abort (20 s)');
+  t.assert(/buildOsmPoiQuery\(setKey/.test(mpTypeSrc)
+    && !/drinking_water"\]\('/.test(mpTypeSrc),
+    'the import builds its query through the shared set table (no inline copy left)');
+  t.assert(/'panel\.map\.osmImportAdded': 'Added \{n\} points/.test(hdDict)
+    && /'panel\.map\.osmImportAdded': 'Añadidos \{n\} puntos/.test(hdDict),
+    'the import result count is announced, with EN + ES copy');
   t.assert(/_OVERPASS_ATTEMPT_MS = 20000/.test(mpTypeSrc)
     && /_OVERPASS_TOTAL_MS = 45000/.test(mpTypeSrc)
     && /Math\.min\(_OVERPASS_ATTEMPT_MS, deadline - Date\.now\(\)\)/.test(waterSrc),
