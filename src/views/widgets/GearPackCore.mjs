@@ -3171,7 +3171,15 @@ function _ghostRow(name, entry) {
   // states it beside the drinking carry, and a row nothing recognised was the
   // one plan row the pack could not count, dedupe or file (user report
   // 2026-12-07: "add an extra line with the water that is for food").
-  var HYDRATION_PLAN_BASES = ['water carry', 'electrolyte tabs', 'pet water', 'pet food', 'food rations', 'cook soak water'];
+  // THE ORDER IS THE PLANNER CARD'S ORDER (user request 2026-12-08: "order this
+  // rows in the same order as we have it in the hydration and nutrition on
+  // this trip card"). This table is what ranks a plan row inside the pack's
+  // plan band (`gearPackPlanSectionOrder`), so it has to read exactly as
+  // `deriveHydrationRows` pushes its rows: the people's water, the meals'
+  // water, the tabs, then the animals' water and food. It used to put the
+  // animals' rows before Cook & Hydration's, and the band listed Pet Water /
+  // Pet Food above Water Carry for a card that states the opposite.
+  var HYDRATION_PLAN_BASES = ['water carry', 'cook soak water', 'electrolyte tabs', 'pet water', 'pet food', 'food rations'];
   // The same families in the language a row was STORED in. A checklist row is a
   // NAME in `td_gear_checklist`, so the plan's row written while the app was in
   // Spanish reads 'Agua para llevar 0.3L'. Comparing only the English constants
@@ -3181,13 +3189,15 @@ function _ghostRow(name, entry) {
   // 2026-11-28: 'Agua para llevar 0.2L' and '0.3L' listed as two rows, count
   // 26/27). Identity here is LANGUAGE-NEUTRAL on purpose: the labels join the
   // constants, they do not replace them.
+  // Index-aligned with HYDRATION_PLAN_BASES: same families, same order, and
+  // the Spanish spelling each was STORED under.
   var HYDRATION_PLAN_BASE_LABELS = [
     ['widget.gearPack.waterCarry', 'Water Carry'],
+    ['widget.gearPack.cookWater', 'Cook & soak water'],
     ['widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'],
     ['widget.gearPack.petWater', 'Pet Water'],
     ['widget.gearPack.petFood', 'Pet Food'],
-    ['widget.gearPack.foodRations', 'Food Rations'],
-    ['widget.gearPack.cookWater', 'Cook & soak water']
+    ['widget.gearPack.foodRations', 'Food Rations']
   ];
   function _hydPlanBaseAt(i) {
     var def = HYDRATION_PLAN_BASE_LABELS[i] || [];
@@ -3225,7 +3235,9 @@ function _ghostRow(name, entry) {
   function gearPackHydrationKeyForName(name) {
     var idx = _hydPlanBaseIndex(name);
     if (idx === -1) return '';
-    return ['water', 'electrolytes', 'petWater', 'petFood', 'food', 'cookWater'][idx] || '';
+    // Index-aligned with HYDRATION_PLAN_BASES — reordered with it, so a family's
+    // key never drifts from the family it was matched to.
+    return ['water', 'cookWater', 'electrolytes', 'petWater', 'petFood', 'food'][idx] || '';
   }
 
   // ── THE PLAN'S SECTION: one key, one name, one glyph, one predicate ───────
