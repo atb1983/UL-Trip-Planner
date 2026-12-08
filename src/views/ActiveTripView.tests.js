@@ -15125,8 +15125,13 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   // ONE marker per row (user request 2026-11-17: "remove the pills and use the
   // stroke svg only"): the dot column and every dot rule are gone; the stroke
   // icon occupies its own column and states done / pending / past by colour.
+  // The stamp's FLOOR came down from 92px to 82px (user request 2026-12-08:
+  // "reduce a bit the left gap"): the column is right-aligned, so a floor wider
+  // than the stamp spends its slack on the LEFT, in front of the date. The floor
+  // still exists — a longer locale stamp must not spill into the gap — it is
+  // just tight to the 13-character stamp it holds.
   tester.assert(!/\.at-tl-dot\s*\{/.test(timelineCss)
-    && /\.at-tl-row\s*\{[^}]*grid-template-columns: minmax\(92px, max-content\) 14px 1fr/.test(timelineCss),
+    && /\.at-tl-row\s*\{[^}]*grid-template-columns: minmax\(82px, max-content\) 14px 1fr/.test(timelineCss),
     'rows carry no state pill \u2014 the stroke icon is the only marker');
   tester.assert(/\.at-tl-ico\s*\{[^}]*justify-self: center/.test(timelineCss)
     && /\.at-tl-row\.is-past \.at-tl-text\s*\{[^}]*text-tertiary/.test(timelineCss),
@@ -17198,7 +17203,7 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
     // host/legacy button rule that slips in wins a property nobody declared
     // (user report 2026-11: the gear row still looked like a native button).
     tester.assert(/display:\s*grid/.test(doorRule)
-      && /grid-template-columns:\s*minmax\(92px, max-content\) 14px 1fr/.test(doorRule),
+      && /grid-template-columns:\s*minmax\(82px, max-content\) 14px 1fr/.test(doorRule),
       'the door is laid out as the checklist grid row, not a button');
     tester.assert(/border-radius:\s*0/.test(doorRule) && /box-shadow:\s*none/.test(doorRule),
       'and declares the corner/shadow a native button would otherwise keep');
