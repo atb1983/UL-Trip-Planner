@@ -49,6 +49,11 @@ import {
 // centre, and the ONE check-in writer (`WaypointCheckins.checkIn`).
 import { attachRouteLiveHud, routeLiveDistanceM } from '/js/route-live.mjs';
 import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
+// The OSM POI import sets (Menu → More → Developer → Import …). The selectors,
+// the Overpass query and the element→POI mapping live in the module so a new
+// set is a table row instead of a second copy of the query. Reached through a
+// resolver because the classic test harness strips import lines.
+import * as _osmPoiSets from '/js/osm-poi-sets.mjs';
 
 (function () {
   'use strict';
@@ -2612,7 +2617,14 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           + '<div class="mp-popover-item" data-action="gps-trail" id="mp-more-trail" role="menuitemcheckbox" aria-checked="false" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('trail','') + '</span><span data-i18n="panel.map.gpsTrail">GPS trail</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
           + '<div class="mp-popover-item" data-action="gps-trail-clear" id="mp-more-trail-clear" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('broom','') + '</span><span data-i18n="panel.map.gpsTrailClear">Clear trail</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
           + '<div class="mp-popover-item" data-action="export-trail" id="mp-more-trail-export" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('trail','') + '</span><span data-i18n="panel.map.gpsTrailExport">Export trail</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
-          + '<div class="mp-popover-item" data-action="import-water-osm" id="mp-more-import-water-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('droplet','') + '</span><span>Import water points (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
+          // OSM POI imports (js/osm-poi-sets.mjs). One row per set: water used
+          // to be the only one, so the set a walker actually needs (a hut, a
+          // food stop, a summit) had no way in.
+          + '<div class="mp-popover-item" data-action="import-water-osm" id="mp-more-import-water-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('droplet','') + '</span><span data-i18n="panel.map.importWaterOsm">Import water points (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
+          + '<div class="mp-popover-item" data-action="import-shelters-osm" id="mp-more-import-shelters-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.importSheltersOsm">Import shelters &amp; huts (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
+          + '<div class="mp-popover-item" data-action="import-food-osm" id="mp-more-import-food-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('pin','') + '</span><span data-i18n="panel.map.importFoodOsm">Import food stops (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
+          + '<div class="mp-popover-item" data-action="import-views-osm" id="mp-more-import-views-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('mountain','') + '</span><span data-i18n="panel.map.importViewsOsm">Import summits &amp; viewpoints (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
+          + '<div class="mp-popover-item" data-action="import-trailheads-osm" id="mp-more-import-trailheads-osm" role="menuitem" tabindex="0"><span class="mp-item-ico" aria-hidden="true">' + _mpSvg('trail','') + '</span><span data-i18n="panel.map.importTrailheadsOsm">Import trailheads (OSM)</span><span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span></div>'
         : '')
       // A viewer has no pinned Create/Save CTA (see .mp-actions-pin). Map view
       // is view-only, so it does not offer a plan-trip handoff either.
@@ -3528,7 +3540,21 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     return { error: lastError, status: lastStatus };
   }
 
-  async function _importWaterPoisFromOsm(slotEl) {
+  /** The OSM POI import module, or null when the import line is absent (the
+   *  classic test harness runs this file with imports stripped). */
+  function _osmPoiModule() {
+    try {
+      if (typeof _osmPoiSets !== 'undefined' && _osmPoiSets && _osmPoiSets.OSM_POI_SETS) return _osmPoiSets;
+    } catch (_) { /* not loaded */ }
+    return null;
+  }
+
+  /** Import one OSM POI set into the POI list, one Overpass query per run.
+   *  `setKey` is an OSM_POI_SETS key (water · shelters · food · views ·
+   *  trailheads). Every run ends with a toast that says how many points it
+   *  added, how many were already on the map, and what could not be saved —
+   *  "it seemed to work" with no count is not feedback. */
+  async function _importPoisFromOsm(setKey) {
     try {
       var isDev = !!(typeof window !== 'undefined' && ((typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) || (window.__userIdentity && window.__userIdentity.isDeveloper)));
       if (!isDev) return;
@@ -3538,32 +3564,42 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       return;
     }
     var map = (typeof window !== 'undefined' && window.mapLeaflet && window.mapLeaflet.mapInstance) ? window.mapLeaflet.mapInstance : null;
-    if (!map || typeof map.getBounds !== 'function') { _toast('Map is not ready', 'warn'); return; }
+    if (!map || typeof map.getBounds !== 'function') { _toast(_t('panel.map.mapNotReady', 'The map is still loading — try again in a moment'), 'warn'); return; }
     var b = map.getBounds();
-    if (!b || typeof b.getSouth !== 'function') { _toast('Map bounds unavailable', 'warn'); return; }
+    if (!b || typeof b.getSouth !== 'function') { _toast(_t('panel.map.mapBoundsUnavailable', 'The map area is not available yet — pan the map and try again'), 'warn'); return; }
     var s = b.getSouth(), w = b.getWest(), n = b.getNorth(), e = b.getEast();
     if ((Math.abs(n - s) * Math.abs(e - w)) > 1.5) {
-      _toast('Zoom in closer before importing water points', 'warn');
+      _toast(_t('panel.map.osmImportZoomIn', 'Zoom in closer before importing points'), 'warn');
+      return;
+    }
+    var mod = _osmPoiModule();
+    var set = mod ? mod.osmPoiSet(setKey) : null;
+    if (!set) {
+      _toast(_t('panel.map.osmImportUnavailable', 'OSM import is unavailable. Please update the app.'), 'warn');
       return;
     }
     // `[timeout:15]` is the SERVER's budget and it must be shorter than the
     // client's 20 s abort (see _OVERPASS_ATTEMPT_MS), or the client gives up on
     // a query the server is still entitled to answer.
-    var query = '[out:json][timeout:15];(node["amenity"="drinking_water"](' + s + ',' + w + ',' + n + ',' + e + ');node["natural"="spring"](' + s + ',' + w + ',' + n + ',' + e + '););out body;';
-    _toast('Importing water points from OSM...', 'info');
+    var query = mod.buildOsmPoiQuery(setKey, { south: s, west: w, north: n, east: e });
+    if (!query) {
+      _toast(_t('panel.map.osmImportBadArea', 'That map area could not be read — pan the map and try again'), 'warn');
+      return;
+    }
+    _toast(_t('panel.map.osmImportRunning', 'Importing from OpenStreetMap...'), 'info');
     var out = await _overpassQuery(query);
     if (!out || !out.data) {
       // Say WHAT went wrong. "Request failed" on a 502 capacity page told the
       // user nothing; these three are the actionable cases.
       var reason = out && out.error;
       if (reason === 'busy') {
-        _toast('OpenStreetMap is at capacity right now (all Overpass mirrors are busy) — try again in a minute', 'warn');
+        _toast(_t('panel.map.osmImportBusy', 'OpenStreetMap is at capacity right now (all Overpass mirrors are busy) — try again in a minute'), 'warn');
       } else if (reason === 'timeout') {
-        _toast('OpenStreetMap took too long to answer — try again', 'warn');
+        _toast(_t('panel.map.osmImportTimeout', 'OpenStreetMap took too long to answer — try again'), 'warn');
       } else if (reason === 'refused') {
-        _toast('OpenStreetMap refused the water-point query (HTTP ' + ((out && out.status) || '?') + ')', 'warn');
+        _toast(_t('panel.map.osmImportRefused', 'OpenStreetMap refused the query (HTTP {status})').replace('{status}', String((out && out.status) || '?')), 'warn');
       } else {
-        _toast('Could not reach OpenStreetMap — check your connection and try again', 'warn');
+        _toast(_t('panel.map.osmImportNetwork', 'Could not reach OpenStreetMap — check your connection and try again'), 'warn');
       }
       return;
     }
@@ -3578,23 +3614,39 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     }
     var added = 0;
     var skipped = 0;
+    var failed = 0;
     for (var j = 0; j < els.length && added < 200; j++) {
-      var el = els[j];
-      if (!el) continue;
-      var lat = Number(el.lat), lon = Number(el.lon);
-      if (!isFinite(lat) || !isFinite(lon)) continue;
-      var k = lat.toFixed(5) + ',' + lon.toFixed(5);
+      var fields = mod.poiFieldsFromElement(els[j], setKey);
+      if (!fields) continue;
+      var k = mod.poiDedupeKey(fields.lat, fields.lon);
+      if (!k) continue;
       if (existing[k]) { skipped++; continue; }
-      var tags = (el.tags && typeof el.tags === 'object') ? el.tags : {};
-      var name = tags.name || tags['name:en'] || (tags.natural === 'spring' ? 'Spring' : 'Drinking water');
-      _addGlobalPoi({ name: String(name), lat: lat, lon: lon, pointType: 'water' });
-      existing[k] = true;
-      added++;
+      // Only a POI the store ACCEPTED counts: `_addGlobalPoi` returns null when
+      // the write is refused, and a count that included it would report points
+      // the list does not have.
+      if (_addGlobalPoi(fields)) { existing[k] = true; added++; } else { failed++; }
     }
     try { _renderWaypointList(); } catch (_) {}
     try { _renderPoiMarkers(); } catch (_) {}
     try { _renderWaypointMarkers(); } catch (_) {}
-    _toast('Imported ' + added + ' water point' + (added === 1 ? '' : 's') + (skipped ? (' (' + skipped + ' already on map)') : ''), added ? 'success' : 'info');
+    var msg;
+    if (added > 0) {
+      msg = _t('panel.map.osmImportAdded', 'Added {n} points to your POIs').replace('{n}', String(added));
+    } else if (skipped > 0) {
+      msg = _t('panel.map.osmImportNothingNew', 'Nothing new here — every match is already on the map');
+    } else {
+      msg = _t('panel.map.osmImportNoneFound', 'No matching points in this map area');
+    }
+    if (added > 0 && skipped > 0) {
+      msg += ' ' + _t('panel.map.osmImportSkipped', '({n} already on the map)').replace('{n}', String(skipped));
+    }
+    var kind = 'info';
+    if (added > 0) kind = 'success';
+    if (failed > 0) {
+      msg += ' ' + _t('panel.map.osmImportFailed', '({n} could not be saved)').replace('{n}', String(failed));
+      kind = 'warn';
+    }
+    _toast(msg, kind);
   }
 
   /** Create the POI the armed draft describes, stamped with the type the user
@@ -7941,8 +7993,22 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         case 'export-trail':
           _exportRecordedTrail();
           break;
+        // One item per OSM POI set (js/osm-poi-sets.mjs). Each is its own
+        // action so the switch stays a table of actions, not a lookup.
         case 'import-water-osm':
-          _importWaterPoisFromOsm();
+          _importPoisFromOsm('water');
+          break;
+        case 'import-shelters-osm':
+          _importPoisFromOsm('shelters');
+          break;
+        case 'import-food-osm':
+          _importPoisFromOsm('food');
+          break;
+        case 'import-views-osm':
+          _importPoisFromOsm('views');
+          break;
+        case 'import-trailheads-osm':
+          _importPoisFromOsm('trailheads');
           break;
       }
     }
