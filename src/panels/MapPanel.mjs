@@ -588,6 +588,15 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
   var _routeActivity = '';         // activity the user picked in the sidebar header ('' = derive from transport)
   var _routeGuardState = null;     // shared stale-response guard (js/map-router.mjs, audit F23)
   var _fallbackRouteLine = null;   // dashed preview line drawn while the ORS key is missing (audit F19)
+  // What the LINE between the stops actually is, for the list's total: the kind
+  // ('routed' follows ways, 'straight' cuts across) and, for the preview, its
+  // own length. A route line owns its total (see _routePathCumulativeKm), so
+  // these only matter when no route exists.
+  var _fallbackJoinKind = '';
+  var _fallbackJoinKm = null;
+  // The standalone map's join (MapView publishes it): the list must total the
+  // line the user is looking at, not the straight hops between the stops.
+  var _mapJoinInfo = null;
   var _routeCapNoticeShown = false; // one-time "too many route points" notice per panel session (audit F22)
   var _originalWaypoints = null;   // snapshot of waypoints when entering edit mode (for unsaved-changes guard)
   // True when the session that just ended was LEFT WITH UNSAVED WORK.
@@ -1232,6 +1241,7 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
   var _localPathsStatusHandler = null;
   var _localPathsErrorNoticed = false;
   var _localPathsDataHandler = null;
+  var _mapJoinHandler = null;
   function _bindLocalPathsStatus() {
     if (typeof window === 'undefined' || _localPathsStatusHandler
         || typeof window.addEventListener !== 'function') return;
@@ -1251,6 +1261,15 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
       };
       window.addEventListener('td:local-paths-data', _localPathsDataHandler);
     }
+    // The standalone map publishes its join line; the list totals THAT line.
+    if (!_mapJoinHandler) {
+      _mapJoinHandler = function (ev) {
+        var d = (ev && ev.detail) || {};
+        _mapJoinInfo = (d.km > 0) ? { km: d.km, routed: !!d.routed, stops: d.stops || 0 } : null;
+        try { _renderWaypointList(); } catch (_) {}
+      };
+      window.addEventListener('td:map-join', _mapJoinHandler);
+    }
   }
   function _unbindLocalPathsStatus() {
     if (typeof window === 'undefined') return;
@@ -1261,6 +1280,10 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
     if (_localPathsDataHandler) {
       try { window.removeEventListener('td:local-paths-data', _localPathsDataHandler); } catch (_) {}
       _localPathsDataHandler = null;
+    }
+    if (_mapJoinHandler) {
+      try { window.removeEventListener('td:map-join', _mapJoinHandler); } catch (_) {}
+      _mapJoinHandler = null;
     }
   }
   // Trace mode: each map click commits a routing waypoint immediately so the
@@ -3582,18 +3605,20 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
    *  reports the outcome. */
   async function _osmApiPoiFetch(s, w, n, e) {
     var mod = _osmApiModule();
-    var url = (mod && typeof mod.osmApiMapUrl === 'function') ? mod.osmApiMapUrl(s, w, n, e) : null;
-    if (!url) return null;
+    if (!mod || typeof mod.fetchOsmApiTiles !== 'function') return null;
     var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { try { ctrl.abort(); } catch (_) {} }, _OVERPASS_ATTEMPT_MS) : null;
     try {
-      var res = await fetch(url, {
-        headers: { 'Accept': 'application/xml' },
-        signal: ctrl ? ctrl.signal : undefined
-      });
-      if (!res || !res.ok) return null;
-      var text = await res.text();
-      return mod.parseOsmApiNodes(text);
+      // Tiled: `/map` refuses any answer over 50,000 nodes, so a city view has
+      // to be asked for in pieces (see fetchOsmApiTiles).
+      var res = await mod.fetchOsmApiTiles(s, w, n, e, { signal: ctrl ? ctrl.signal : undefined });
+      if (!res || !res.texts || !res.texts.length) return null;
+      var nodes = [];
+      for (var i = 0; i < res.texts.length; i++) {
+        var part = mod.parseOsmApiNodes(res.texts[i]);
+        for (var j = 0; j < part.length; j++) nodes.push(part[j]);
+      }
+      return nodes;
     } catch (_) {
       return null;
     } finally {
@@ -3669,6 +3694,9 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
       var apiMod = _osmApiModule();
       var apiUrl = (apiMod && typeof apiMod.osmApiMapUrl === 'function') ? apiMod.osmApiMapUrl(s, w, n, e) : null;
       if (!apiUrl) {
+        // Only the API's own bbox cap lands here; a dense view is tiled, not
+        // refused, so "zoom in" is now genuinely about a big area.
+
         failMsg += ' ' + _t('panel.map.osmImportFallbackZoom', 'Zoom in to import through the OpenStreetMap API instead');
       }
       _toast(failMsg, 'warn');
@@ -4786,8 +4814,10 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
           } else if (pathKm != null) {
             totalD = pathKm;
           }
+          var joinTotalKm = isLast ? _mpJoinTotalKm() : null;
+          if (joinTotalKm != null) totalD = joinTotalKm;
           segDist = '<div class="mp-stop-meta"><span class="mp-stop-leg">→ ' + _fmtUnitDist(d) + '</span>'
-            + (isLast ? '<span class="mp-stop-total">' + _fmtUnitDist(totalD) + ' total</span>' : '')
+            + (isLast ? '<span class="mp-stop-total">' + _fmtUnitDist(totalD) + ' total</span>' + _mpJoinKindBadge() : '')
             + '</div>';
         } else if (isFirst) {
           segDist = _mpStartTimeMeta();
@@ -5872,6 +5902,50 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
   // (an imported GPX/KML track, an ORS line) each stop is mapped to its nearest
   // vertex and the cumulative distance along the line is read there; with no
   // line the caller keeps the straight hop it has always used.
+  /** Km along a list of [lat, lon] points (or Leaflet latlngs). */
+  function _kmAlongLatLngs(points) {
+    var list = Array.isArray(points) ? points : [];
+    var km = 0;
+    for (var i = 1; i < list.length; i++) {
+      var a = list[i - 1], b = list[i];
+      var alat = (a && typeof a.lat === 'number') ? a.lat : (a ? a[0] : NaN);
+      var alon = (a && typeof a.lng === 'number') ? a.lng : (a ? a[1] : NaN);
+      var blat = (b && typeof b.lat === 'number') ? b.lat : (b ? b[0] : NaN);
+      var blon = (b && typeof b.lng === 'number') ? b.lng : (b ? b[1] : NaN);
+      if (![alat, alon, blat, blon].every(function (v) { return typeof v === 'number' && isFinite(v); })) continue;
+      km += _haversineKm(alat, alon, blat, blon);
+    }
+    return km;
+  }
+
+  /** Which kind of line the list is describing right now, or '' when there is
+   *  no line at all (nothing to say about a total that is only straight hops). */
+  function _mpJoinKind() {
+    if (_routeFeature) return 'routed';
+    if (_fallbackJoinKind) return _fallbackJoinKind;
+    if (_mapJoinInfo && _mapJoinInfo.km > 0) return _mapJoinInfo.routed ? 'routed' : 'straight';
+    return '';
+  }
+
+  /** The total the LAST stop row shows, measured along the drawn line when one
+   *  exists. Null means "use the route/straight arithmetic as before". */
+  function _mpJoinTotalKm() {
+    if (_routeFeature) return null;          // the route line owns its total
+    if (_fallbackJoinKm != null) return _fallbackJoinKm;
+    if (_mapJoinInfo && _mapJoinInfo.km > 0) return _mapJoinInfo.km;
+    return null;
+  }
+
+  /** The little "via mapped paths" / "straight line" chip beside the total. */
+  function _mpJoinKindBadge() {
+    var kind = _mpJoinKind();
+    if (!kind) return '';
+    var label = kind === 'routed'
+      ? _t('panel.map.joinRouted', 'via mapped paths')
+      : _t('panel.map.joinStraight', 'straight line');
+    return '<span class="mp-stop-join mp-stop-join--' + kind + '">' + _escM(label) + '</span>';
+  }
+
   function _routePathCumulativeKm() {
     var coords = (_routeFeature && _routeFeature.geometry
       && Array.isArray(_routeFeature.geometry.coordinates))
@@ -8878,6 +8952,8 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
       if (_fallbackRouteLine && mi && typeof mi.removeLayer === 'function') mi.removeLayer(_fallbackRouteLine);
     } catch (_) { /* best-effort */ }
     _fallbackRouteLine = null;
+    _fallbackJoinKind = '';
+    _fallbackJoinKm = null;
     // The preview carried its own direction arrows. A calculated route clears
     // the preview and then draws ITS arrows, so dropping the preview's set here
     // is both safe and the correct order.
@@ -8913,6 +8989,9 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
       _fallbackRouteLine = window.L.polyline(drawPts, {
         color: '#94a3b8', weight: 3, opacity: 0.9, dashArray: '8 8'
       }).addTo(mi);
+      // The list's total comes from THIS line, and says which kind it is.
+      _fallbackJoinKind = snappedOk ? 'routed' : 'straight';
+      _fallbackJoinKm = _kmAlongLatLngs(drawPts);
       // A preview is still a route-shaped line, so it carries the same
       // direction arrows a calculated route does: dropping two stops used to
       // leave a dashed line with no way to tell which end is first.

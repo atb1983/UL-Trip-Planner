@@ -155,3 +155,107 @@ export function osmApiMapUrl(south, west, north, east) {
   return 'https://api.openstreetmap.org/api/0.6/map?bbox='
     + [west, south, east, north].map(function (v) { return Number(v); }).join(',');
 }
+
+/** Split a box into four quadrants (the children of a refused tile). */
+function _quadrants(box) {
+  const midLat = (box.s + box.n) / 2;
+  const midLon = (box.w + box.e) / 2;
+  return [
+    { s: box.s, w: box.w, n: midLat, e: midLon, depth: box.depth + 1 },
+    { s: box.s, w: midLon, n: midLat, e: box.e, depth: box.depth + 1 },
+    { s: midLat, w: box.w, n: box.n, e: midLon, depth: box.depth + 1 },
+    { s: midLat, w: midLon, n: box.n, e: box.e, depth: box.depth + 1 }
+  ];
+}
+
+/**
+ * Fetch a whole area from the OSM API, splitting it until the API accepts it.
+ *
+ * The 0.25-square-degree cap is not the one that bites in practice: `map` also
+ * refuses any answer with more than 50,000 nodes, and a city block at map zoom
+ * is already over that (Madrid's centre answers `400 You requested too many
+ * nodes`, whatever the file size). So a refused box is cut into quadrants and
+ * the accepted pieces are returned together; a box that is still refused at
+ * `maxDepth` leaves the result `complete: false` instead of silently dropping
+ * that part of the map.
+ *
+ * `texts` are the raw XML documents — the caller parses them with the reader it
+ * needs (nodes for a POI import, ways for the path overlay). `fetchImpl` is
+ * injectable so the splitting can be tested without a network.
+ */
+export async function fetchOsmApiTiles(south, west, north, east, opts) {
+  const o = opts || {};
+  const texts = [];
+  let requests = 0;
+  let complete = true;
+  let error = '';
+  const fetchImpl = o.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+  if (!fetchImpl) return { texts: texts, complete: false, error: 'no-fetch' };
+  if (!osmApiBboxFits(south, west, north, east)) return { texts: texts, complete: false, error: 'bbox' };
+
+  const maxDepth = Number.isFinite(o.maxDepth) ? o.maxDepth : 3;
+  const concurrency = Number.isFinite(o.concurrency) ? o.concurrency : 4;
+  const maxRequests = Number.isFinite(o.maxRequests) ? o.maxRequests : 64;
+  // Start from cells small enough to be a sane download. Measured: a 0.0024°²
+  // tile of a city centre is 8.5 MB of XML, so asking for the whole view first
+  // and waiting for a refusal downloads the same megabytes only to throw them
+  // away. ~0.0008°² keeps a cell in the few-hundred-KB range.
+  const maxCellArea = Number.isFinite(o.maxCellArea) ? o.maxCellArea : 0.0008;
+  const areaOf = (b) => Math.max(0, (b.n - b.s)) * Math.max(0, (b.e - b.w));
+  let cells = [{ s: Number(south), w: Number(west), n: Number(north), e: Number(east), depth: 0 }];
+  for (let pass = 0; pass <= maxDepth; pass++) {
+    if (!cells.some((c) => areaOf(c) > maxCellArea && c.depth < maxDepth)) break;
+    const next = [];
+    for (const c of cells) {
+      if (areaOf(c) > maxCellArea && c.depth < maxDepth) _quadrants(c).forEach((q) => next.push(q));
+      else next.push(c);
+    }
+    cells = next;
+  }
+  const queue = cells;
+  let active = 0;
+
+  await new Promise((resolve) => {
+    function pump() {
+      if (!queue.length && active === 0) { resolve(); return; }
+      while (active < concurrency && queue.length) {
+        const box = queue.shift();
+        const url = osmApiMapUrl(box.s, box.w, box.n, box.e);
+        if (!url || requests >= maxRequests) { complete = false; continue; }
+        requests++;
+        active++;
+        fetchImpl(url, { headers: { Accept: 'application/xml' }, signal: o.signal })
+          .then((res) => res.text().then((text) => ({ ok: res.ok, status: res.status, text })))
+          .then((r) => {
+            if (r.ok && typeof r.text === 'string' && r.text.indexOf('<osm') !== -1) {
+              texts.push(r.text);
+              return;
+            }
+            const body = String(r.text || '').toLowerCase();
+            // The two refusals that mean "ask for less", not "you are wrong".
+            const splittable = r.status === 400
+              && (body.indexOf('too many nodes') !== -1
+                || body.indexOf('maximum bbox size') !== -1
+                || body.indexOf('too large') !== -1);
+            if (splittable && box.depth < maxDepth) {
+              _quadrants(box).forEach((child) => queue.push(child));
+              return;
+            }
+            complete = false;
+            if (!error) error = r.status ? ('http ' + r.status) : 'bad-answer';
+          })
+          .catch((err) => {
+            complete = false;
+            if (!error) error = (err && err.name === 'AbortError') ? 'aborted' : 'network';
+          })
+          .then(() => { active--; pump(); });
+      }
+    }
+    pump();
+  });
+
+  // Nothing accepted at all is a failure the caller reports; a partial result
+  // is still worth drawing.
+  if (!texts.length && !error) error = 'empty';
+  return { texts: texts, complete: complete && !error, error: error, requests: requests };
+}

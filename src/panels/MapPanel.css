@@ -705,6 +705,21 @@
 }
 .mp-stop-leg { color: var(--text-tertiary, #64748b); opacity: 0.8; }
 .mp-stop-total { color: var(--accent, #06b6d4); opacity: 0.9; }
+/* Which line the total was measured along: "via mapped paths" vs "straight
+   line". Text, not colour alone: the chip says it in words, the tint is only a
+   second cue. */
+.mp-stop-join {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  opacity: .85;
+}
+.mp-stop-join--routed { color: var(--accent, #06b6d4); }
+.mp-stop-join--straight { color: var(--text-tertiary, #94a3b8); }
 /* The terminal role chip (Start / End) was REMOVED from the stop row (user
    request). The row's own position-based bubble (⛳ / 🏁) plus the first stop's
    "Start" meta already say which end is which, and dropping the chip returns

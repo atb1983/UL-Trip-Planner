@@ -6197,6 +6197,20 @@ async function runTests() {
     t.assert(/_fallbackRouteLine = window\.L\.polyline\([\s\S]{0,800}?_drawRouteArrows\(drawPts\);/.test(mpSrcForArrows)
       && /if \(hadPreview\) _clearRouteArrows\(\);/.test(mpSrcForArrows),
       'the dashed waypoint preview carries direction arrows and clears them with the line');
+    // The list's total is measured along the drawn LINE, and says which kind of
+    // line it was measured along (user request: distance + routed/straight in
+    // the waypoint list).
+    t.assert(/function _mpJoinTotalKm\(\)/.test(mpSrcForArrows)
+      && /_mpJoinTotalKm\(\)/.test(mpSrcForArrows),
+      'the last stop totals the join line, not only the straight hops');
+    t.assert(/function _mpJoinKindBadge\(\)/.test(mpSrcForArrows)
+      && /_mpJoinKindBadge\(\)/.test(mpSrcForArrows),
+      'and the row carries a via-paths / straight-line chip');
+    t.assert(/window\.addEventListener\('td:map-join'/.test(mpSrcForArrows),
+      'the list hears the standalone map\u2019s join line');
+    const joinChipCss = readSrc(path.join(__dirname, 'MapPanel.css'), 'utf8');
+    t.assert(/\.mp-stop-join--routed/.test(joinChipCss) && /\.mp-stop-join--straight/.test(joinChipCss),
+      'both join kinds are styled');
     // Paved vs unpaved: only the NOT-paved ORS surface ranges are over-painted.
     const unpavedConst = (mpSrcForArrows.match(/var UNPAVED_SURFACE_CODES = \{[^}]*\};/) || [])[0] || '';
     const unpavedFnSrc = extractFunction(mpSrcForArrows, '_unpavedSurfaceRanges');
