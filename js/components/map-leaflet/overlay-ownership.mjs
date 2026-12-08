@@ -104,6 +104,9 @@ export var SHARED_MAP_LAYER_OWNERSHIP = [
   { key: '_mvMeasureGroup', owner: 'MapView', kind: 'layer', reset: 'open' },
   { key: '_mvLocateGroup', owner: 'MapView', kind: 'layer', reset: 'open' },
   { key: '_mvDraftGroup', owner: 'MapView', kind: 'layer', reset: 'open' },
+  // The line joining the standalone waypoint drafts (drawn from local path
+  // data only). Tool output of this opener, cleared with the drafts.
+  { key: '_mvWpJoin', owner: 'MapView', kind: 'layer', reset: 'open' },
   // The opener's own reset hook: the open-time reset invokes it so the
   // tool layers kept in MapView closures (measurement, locate, drafts) go away
   // without the seam having to know anything about them.
