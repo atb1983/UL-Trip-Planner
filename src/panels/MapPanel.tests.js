@@ -6263,6 +6263,11 @@ async function runTests() {
       'the map overlays live behind one entry and switch on the spot, each with its icon and tint');
     t.assert(!/data-action="hiking-trails"/.test(mpSrcForJoin),
       'the six separate overlay rows are gone from the menu itself');
+    // Removing a stop must take its painted segment with it (user report
+    // 2026-12-08): nothing redraws a join on its own without a router key.
+    t.assert(/_clearFallbackRouteLine\(\); \} catch \(_\) \{ \/\* no map yet \*\/ \}[\s\S]{0,400}?_applyMissingRoutingKey\(\{ quiet: true \}\)/.test(mpSrcForJoin)
+      && /_ensureRouteHistory\(\);\s*\/\/ a removed stop is undoable/.test(mpSrcForJoin),
+      'removing a stop drops the line drawn to it, repaints the rest, and stays undoable');
     t.assert(/function _wireJoinStyleControls\(slotEl\)/.test(mpSrcForJoin)
       && /_wireJoinStyleControls\(slotEl\);/.test(mpSrcForJoin),
       'the menu wires them on every render (the popover markup is rebuilt)');

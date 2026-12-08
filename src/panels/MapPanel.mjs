@@ -4134,6 +4134,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     if (_readOnlyMode || _panelState.view === 'condensed') return false;  // read-only preview
     var wasRouting = _isRoutingWaypoint(wps[idx]);
     var name = wps[idx].name || ('Waypoint ' + (idx + 1));
+    _ensureRouteHistory();   // a removed stop is undoable, like every other edit
     wps.splice(idx, 1);
     // Removing a ROUTING stop can promote its neighbour into an endpoint role.
     // A POI sits outside the routing subset (see _isRoutingWaypoint), so it
@@ -4145,8 +4146,20 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     }
     if (wasRouting) {
       if (_routingSlots(wps).length < 2) _clearRoute({ quiet: true });
-      else _scheduleAutoRoute();
+      else {
+        // The painted line still runs to the stop that was just removed, and
+        // nothing redraws a join on its own when there is no router key to ask
+        // — so the segment stayed on the map pointing at a stop that no longer
+        // exists (user report 2026-12-08). Drop what was drawn and paint the
+        // remaining stops immediately; a calculated route is then rebuilt by
+        // the scheduler (which replaces its own line when the answer lands).
+        try { _clearFallbackRouteLine(); } catch (_) { /* no map yet */ }
+        try { _clearRouteArrows(); } catch (_) { /* decoration only */ }
+        try { _applyMissingRoutingKey({ quiet: true }); } catch (_) { /* best-effort */ }
+        _scheduleAutoRoute();
+      }
     }
+    _pushRouteHistory();
     // The bin rides the dictionary value (`panel.map.itemRemoved`) with its
     // U+FE0F selector: bare, U+1F5D1 asks the platform for a TEXT glyph and the
     // removal toast drew a boxed hex code instead of a bin (user report).
