@@ -3759,7 +3759,9 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       _toast(_t('panel.map.osmImportBadArea', 'That map area could not be read — pan the map and try again'), 'warn');
       return;
     }
-    _toast(_t('panel.map.osmImportRunning', 'Importing from OpenStreetMap...'), 'info');
+    // The per-type row carries its own bar, so the dialog asks for silence and
+    // toasts only the finished result.
+    if (!o.quiet) _toast(_t('panel.map.osmImportRunning', 'Importing from OpenStreetMap...'), 'info');
     var out = await _overpassQuery(query);
     var overpassFailed = !out || !out.data;
     var els = (out && out.data && Array.isArray(out.data.elements)) ? out.data.elements : [];
@@ -3846,9 +3848,11 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     return { added: added, skipped: skipped, failed: failed, viaApi: usedFallback };
   }
 
-  // ── Public POIs: one dialog for every free set (user request 2026-12-08) ──
-  // The five per-set menu rows are gone: one entry, one dialog, one request at
-  // a time (the map's path lane already showed what parallel asks cost).
+  // ── Public POIs: one dialog, one import PER TYPE (user request 2026-12-08) ──
+  // A batch waited for every set before it showed anything, so one slow mirror
+  // held the whole job ("takes forever"). Each type is now its own button: tap
+  // it, that single request runs in the background behind its own bar, and the
+  // result arrives as a toast — the dialog does not have to stay open.
   var PUBLIC_POI_SETS = ['water', 'shelters', 'food', 'views', 'trailheads'];
   var PUBLIC_POI_ICONS = {
     water: { tint: '#38bdf8', path: '<path d="M12 3s6 6.2 6 10.5a6 6 0 1 1-12 0C6 9.2 12 3 12 3z"/>' },
@@ -3857,6 +3861,83 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     views: { tint: '#34d399', path: '<path d="M3 20h18"/><path d="M5 20l7-12 7 12"/><path d="M9.5 14.5 12 11l2.5 3.5"/>' },
     trailheads: { tint: '#f472b6', path: '<path d="M12 21V4"/><path d="M12 5h7l-2 3 2 3h-7"/>' }
   };
+
+  // Import state lives on the module, not in the dialog closure: a request keeps
+  // running after the dialog closes and reports through a toast.
+  var _poiImportStates = {};   // setKey -> { state: 'queued'|'running'|'done'|'failed', added }
+  var _poiImportQueue = [];    // setKeys waiting their turn
+  var _poiImportBusy = false;  // ONE request on the wire at a time
+  var _poiImportLast = '';     // last result line, for a dialog that reopens
+  var _poiImportSync = null;   // repaint hook of the OPEN dialog, null when closed
+
+  function _poiImportLabel(key) {
+    var mod = _osmPoiModule();
+    var set = (mod && mod.OSM_POI_SETS) ? mod.OSM_POI_SETS[key] : null;
+    return set ? _t(set.labelKey, set.fallbackName) : key;
+  }
+
+  function _poiImportNotify() {
+    if (!_poiImportSync) return;
+    try { _poiImportSync(); } catch (_) {}
+  }
+
+  function _startPoiImport(key) {
+    if (_readOnlyMode) return false;
+    var cur = _poiImportStates[key];
+    // A second tap on a type already waiting or running is a no-op, not a
+    // second request for the same points.
+    if (cur && (cur.state === 'queued' || cur.state === 'running')) return false;
+    _poiImportStates[key] = { state: 'queued' };
+    _poiImportQueue.push(key);
+    _poiImportLast = '';
+    _drainPoiImports();
+    return true;
+  }
+
+  // One at a time across every type: a burst of five asks is what the Overpass
+  // mirrors answer with 429 — the same lesson the local-path lane learned.
+  function _drainPoiImports() {
+    if (_poiImportBusy) return;
+    var key = _poiImportQueue.shift();
+    if (!key) return;
+    _poiImportBusy = true;
+    _poiImportStates[key] = { state: 'running' };
+    _poiImportNotify();
+    var next = function () {
+      _poiImportBusy = false;
+      _poiImportNotify();
+      _drainPoiImports();
+    };
+    Promise.resolve(_importPoisFromOsm(key, { quiet: true })).then(function (res) {
+      if (!res || typeof res.added !== 'number') {
+        // A pre-flight refusal (no account, map not ready, area too large) has
+        // already said why; the row returns to idle so it can be tapped again.
+        delete _poiImportStates[key];
+        return next();
+      }
+      var added = res.added || 0;
+      var skipped = res.skipped || 0;
+      var msg;
+      if (added > 0) {
+        msg = _t('panel.map.publicPoisResult', '{type}: added {n} points')
+          .replace('{type}', _poiImportLabel(key)).replace('{n}', String(added));
+        if (skipped > 0) msg += ' ' + _t('panel.map.osmImportSkipped', '({n} already on the map)').replace('{n}', String(skipped));
+      } else {
+        msg = _t('panel.map.publicPoisResultNone', '{type}: no new points in this area')
+          .replace('{type}', _poiImportLabel(key));
+      }
+      _poiImportStates[key] = { state: 'done', added: added };
+      _poiImportLast = msg;
+      _toast(msg, added > 0 ? 'success' : 'info');
+      next();
+    }, function () {
+      _poiImportStates[key] = { state: 'failed' };
+      _poiImportLast = _t('panel.map.publicPoisResultFailed', '{type}: import failed — try again')
+        .replace('{type}', _poiImportLabel(key));
+      _toast(_poiImportLast, 'warn');
+      next();
+    });
+  }
 
   function _openPublicPoiDialog() {
     if (_readOnlyMode) return false;
@@ -3872,101 +3953,83 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       var key = PUBLIC_POI_SETS[i];
       var set = mod.OSM_POI_SETS[key];
       var meta = PUBLIC_POI_ICONS[key] || { tint: '#94a3b8', path: '' };
-      rows += '<label class="mp-poi-import-row">'
-        + '<input type="checkbox" checked data-poi-set="' + key + '">'
+      // A ROW is the action: a button, not a checkbox in a batch.
+      rows += '<button type="button" class="mp-poi-import-row mp-poi-import-go" data-poi-set="' + key + '">'
         + '<span class="mp-poi-import-ico" style="color:' + meta.tint + '" aria-hidden="true">'
         + '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"'
         + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + meta.path + '</svg></span>'
         + '<span class="mp-poi-import-name">' + _escM(_t(set.labelKey, set.fallbackName)) + '</span>'
-        + '<span class="mp-poi-import-result" data-poi-result="' + key + '"></span></label>';
+        + '<span class="mp-poi-import-rowbar" data-poi-bar="' + key + '" hidden aria-hidden="true"><span></span></span>'
+        + '<span class="mp-poi-import-result" data-poi-result="' + key + '"></span></button>';
     }
     var wrap = document.createElement('div');
     wrap.className = 'mp-poi-import-overlay';
     wrap.innerHTML = '<div class="mp-poi-import-dialog" role="dialog" aria-modal="true" aria-labelledby="mp-poi-import-title">'
       + '<div class="mp-poi-import-title" id="mp-poi-import-title">' + _escM(_t('panel.map.publicPoisTitle', 'Public POIs')) + '</div>'
-      + '<p class="mp-poi-import-sub">' + _escM(_t('panel.map.publicPoisSub', 'Free points from OpenStreetMap for the area on screen. Each type is one request.')) + '</p>'
+      + '<p class="mp-poi-import-sub">' + _escM(_t('panel.map.publicPoisSub', 'Free points from OpenStreetMap for the area on screen. Tap a type to import it — you can keep working while it loads.')) + '</p>'
       + '<div class="mp-poi-import-list" role="group" aria-label="' + _escM(_t('panel.map.publicPoisTypes', 'Types')) + '">' + rows + '</div>'
-      + '<div class="mp-poi-import-progress" hidden>'
-      + '<div class="mp-poi-import-track"><span class="mp-poi-import-fill" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></span></div>'
-      + '<div class="mp-poi-import-status" role="status" aria-live="polite"></div></div>'
+      + '<div class="mp-poi-import-status" role="status" aria-live="polite"></div>'
       + '<div class="mp-poi-import-actions">'
-      + '<button type="button" class="mp-poi-import-run">' + _escM(_t('panel.map.publicPoisImport', 'Import')) + '</button>'
       + '<button type="button" class="mp-poi-import-close">' + _escM(_t('common.close', 'Close')) + '</button></div>'
       + '</div>';
     host.appendChild(wrap);
-    var dialog = wrap.querySelector('.mp-poi-import-dialog');
-    var runBtn = wrap.querySelector('.mp-poi-import-run');
+    var list = wrap.querySelector('.mp-poi-import-list');
     var closeBtn = wrap.querySelector('.mp-poi-import-close');
-    var progress = wrap.querySelector('.mp-poi-import-progress');
-    var fill = wrap.querySelector('.mp-poi-import-fill');
     var status = wrap.querySelector('.mp-poi-import-status');
-    var busy = false;
+
+    // The dialog only REPAINTS the shared state; it never owns the request, so
+    // closing it mid-import costs nothing.
+    function paint() {
+      var runningKey = '';
+      for (var j = 0; j < PUBLIC_POI_SETS.length; j++) {
+        var k = PUBLIC_POI_SETS[j];
+        var st = _poiImportStates[k] || null;
+        var state = st ? st.state : '';
+        var row = wrap.querySelector('[data-poi-set="' + k + '"]');
+        var bar = wrap.querySelector('[data-poi-bar="' + k + '"]');
+        var cell = wrap.querySelector('[data-poi-result="' + k + '"]');
+        if (row) {
+          row.classList.toggle('is-running', state === 'running');
+          row.classList.toggle('is-queued', state === 'queued');
+          row.classList.toggle('is-done', state === 'done');
+          row.classList.toggle('is-failed', state === 'failed');
+          row.setAttribute('aria-busy', state === 'running' ? 'true' : 'false');
+        }
+        if (bar) bar.hidden = !(state === 'running' || state === 'queued');
+        if (cell) {
+          var added = (st && typeof st.added === 'number') ? st.added : 0;
+          cell.textContent = (state === 'done' && added > 0) ? '+' + added : (state === 'failed' ? '!' : '');
+          cell.classList.toggle('is-added', state === 'done' && added > 0);
+          cell.classList.toggle('is-failed', state === 'failed');
+        }
+        if (state === 'running') runningKey = k;
+      }
+      if (runningKey) {
+        status.textContent = _t('panel.map.publicPoisRunningOne', 'Importing {type}…').replace('{type}', _poiImportLabel(runningKey))
+          + (_poiImportQueue.length ? ' ' + _t('panel.map.publicPoisQueued', '{n} waiting').replace('{n}', String(_poiImportQueue.length)) : '');
+      } else {
+        status.textContent = _poiImportLast || '';
+      }
+    }
+
     function close() {
-      if (busy) return;   // a run must finish; closing mid-way would lose its report
+      // Closing never cancels: a request on the wire finishes and reports as a toast.
       if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
       document.removeEventListener('keydown', onKey);
+      if (_poiImportSync === paint) _poiImportSync = null;
     }
     function onKey(ev) { if (ev.key === 'Escape') { ev.preventDefault(); close(); } }
     document.addEventListener('keydown', onKey);
     closeBtn.addEventListener('click', close);
     wrap.addEventListener('click', function (ev) { if (ev.target === wrap) close(); });
-    runBtn.addEventListener('click', function () {
-      if (busy) return;
-      var picked = [];
-      var boxes = wrap.querySelectorAll('[data-poi-set]');
-      for (var b = 0; b < boxes.length; b++) if (boxes[b].checked) picked.push(boxes[b].getAttribute('data-poi-set'));
-      if (!picked.length) {
-        status.textContent = _t('panel.map.publicPoisPick', 'Pick at least one type');
-        return;
-      }
-      busy = true;
-      runBtn.disabled = true;
-      closeBtn.disabled = true;
-      progress.hidden = false;
-      var total = picked.length;
-      var done = 0;
-      var sum = { added: 0, skipped: 0 };
-      var step = function () {
-        if (done >= total) {
-          busy = false;
-          closeBtn.disabled = false;
-          runBtn.hidden = true;
-          fill.style.width = '100%';
-          fill.setAttribute('aria-valuenow', '100');
-          status.textContent = _t('panel.map.publicPoisDone', 'Done — added {n} points')
-            .replace('{n}', String(sum.added))
-            + (sum.skipped ? ' ' + _t('panel.map.osmImportSkipped', '({n} already on the map)').replace('{n}', String(sum.skipped)) : '');
-          if (dialog && dialog.classList) dialog.classList.remove('is-busy');
-          return;
-        }
-        var key = picked[done];
-        var set = mod.OSM_POI_SETS[key] || {};
-        var cell = wrap.querySelector('[data-poi-result="' + key + '"]');
-        status.textContent = _t('panel.map.osmImportRunning', 'Importing from OpenStreetMap...')
-          + ' (' + (done + 1) + '/' + total + ')';
-        fill.style.width = Math.round((done / total) * 100) + '%';
-        fill.setAttribute('aria-valuenow', String(Math.round((done / total) * 100)));
-        Promise.resolve(_importPoisFromOsm(key, { quiet: true })).then(function (res) {
-          if (cell) {
-            cell.textContent = (res && typeof res.added === 'number')
-              ? (res.added > 0 ? '+' + res.added : '0') : '—';
-            if (res && res.added > 0) cell.classList.add('is-added');
-          }
-          if (res && typeof res.added === 'number') {
-            sum.added += res.added;
-            sum.skipped += res.skipped || 0;
-          }
-          done++;
-          step();
-        }, function () {
-          if (cell) { cell.textContent = '!'; cell.classList.add('is-failed'); }
-          done++;
-          step();
-        });
-      };
-      if (dialog && dialog.classList) dialog.classList.add('is-busy');
-      step();
+    list.addEventListener('click', function (ev) {
+      var node = ev.target;
+      while (node && node !== list && !(node.getAttribute && node.getAttribute('data-poi-set'))) node = node.parentNode;
+      if (!node || node === list) return;
+      if (_startPoiImport(node.getAttribute('data-poi-set'))) paint();
     });
+    _poiImportSync = paint;
+    paint();
     if (closeBtn.focus) { try { closeBtn.focus(); } catch (_) {} }
     return true;
   }
@@ -5497,14 +5560,15 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     // to update the polyline … and the distances info, elevation etc"). The
     // calculated geometry described the old position: left in place it kept
     // claiming a road the stop had just left, with the old distance, ascent and
-    // turn list beside it, and the only thing that moved was a dashed line
-    // between endpoints. So the stale route is retired here and the map states
-    // what the stops state NOW — a straight line and a per-stop distance —
-    // while the quiet recalculation below replaces both with real path geometry
-    // and a measured profile once the router answers.
+    // turn list beside it. So the stale route is retired here and the JOIN is
+    // repainted through the new point by the `_scheduleAutoRoute()` below —
+    // snapped to the cached local paths, with the corridor requested for any
+    // span it does not hold yet — before the quiet recalculation replaces it
+    // with routed geometry and a measured profile. The straight viewer chord is
+    // deliberately NOT drawn: it painted a cyan line across the map that claimed
+    // a path the stop never took (user report 2026-12-08).
     if (wasRouting) _dropStaleRouteGeometry();
     if (_slotEl) {
-      if (wasRouting) _drawWaypointPolyline(true);
       _renderWaypointList();
       _updateStats();
     }
@@ -11566,10 +11630,10 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       _pendingWaypointName = '';
       // Place a visual pending marker on the map
       _placePendingMarker(lat, lon);
-      // Update the button to show active state with coords
+      // Update the button to show active state with coords. No toast: the pin,
+      // the armed buttons and the sidebar row already say a point is selected
+      // (user request 2026-12-08: "we add a marker but we also show a toast").
       _updateAddWpBtn();
-      // Toast: show selected coordinates
-      _toast('📍 ' + lat.toFixed(5) + ', ' + lon.toFixed(5), 'info');
       _reverseNamePending(lat, lon);
     }
   };

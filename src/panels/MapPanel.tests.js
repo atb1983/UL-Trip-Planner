@@ -4307,8 +4307,10 @@ async function runTests() {
   t.assert(/Add POI \(40\.023, -3\.046\)/.test(String(poiAddBtn.innerHTML))
     && /Add Selected \(40\.023, -3\.046\)/.test(String(stopAddBtn.innerHTML)),
     'both buttons show the SELECTED coordinates, not a generic label');
-  t.assert(draftToasts.some(function (s) { return /40\.0234/.test(s); }),
-    'and the tap still announces the picked coordinates');
+  // The pin, the armed buttons and their coordinate labels already report the
+  // selection; a toast on every tap was noise (user request 2026-12-08).
+  t.assert(!draftToasts.some(function (s) { return /40\.0234/.test(s); }),
+    'the tap places the pin WITHOUT a toast');
 
   // Committing from the POI button saves the place in the GLOBAL library. The
   // ROUTE is deliberately untouched: a POI used to be a routing:false waypoint
@@ -6123,11 +6125,22 @@ async function runTests() {
     ]);
     await flushMap();
     var lineMi = lineSetup.win.mapLeaflet.mapInstance;
-    var lines = [];
+    // Two DIFFERENT lines could answer for the drop, and only one may: the JOIN
+    // (snapped, over the paths) is the route-shaped line, while the straight
+    // viewer chord painted a cyan line the stop never walked (user report
+    // 2026-12-08). `joins` records the first, `chords` the second.
+    var joins = [];
+    var chords = [];
     lineSetup.win.mapLeaflet.createRoutePolyline = function (latlngs) {
-      var layer = { _latlngs: latlngs, addTo: function () { return this; },
+      chords.push(latlngs);
+      return { _latlngs: latlngs, addTo: function () { return this; },
         getBounds: function () { return { _b: true }; } };
-      lines.push(layer);
+    };
+    lineSetup.win.L.polyline = function (pts, style) {
+      var layer = { _latlngs: pts, _style: style, on: function () { return this; },
+        off: function () {}, addTo: function () { return this; },
+        bringToBack: function () { return this; }, bindTooltip: function () { return this; } };
+      joins.push(layer);
       return layer;
     };
     var removed = [];
@@ -6141,12 +6154,16 @@ async function runTests() {
     lineMarkers[0].getLatLng = function () { return { lat: 42.25, lng: -5.5 }; };
     lineMarkers[0]._handlers.dragend.call(lineMarkers[0]);
 
-    t.assert(lines.length === 1,
-      'a dragged routing stop draws the line again at once (got ' + lines.length + ')');
-    var drawnLine = lines[0] && lines[0]._latlngs;
-    t.assert(drawnLine && drawnLine.length === 2 && drawnLine[0][0] === 42.25,
-      '…from where it was dropped (got ' + JSON.stringify(drawnLine) + ')');
-    t.assert(drawnLine && drawnLine[1][0] === 41.5,
+    // The join draws a dark casing plus the line itself; the line is the one
+    // carrying the join's own colour.
+    var drawn = joins.filter(function (l) { return l._style && l._style.color !== '#0b0f19'; });
+    t.assert(drawn.length === 1 && chords.length === 0,
+      'a dragged stop repaints the JOIN at once and draws no straight chord (joins '
+      + drawn.length + ', chords ' + chords.length + ')');
+    var joinPts = drawn[0] && drawn[0]._latlngs;
+    t.assert(joinPts && joinPts.length === 2 && joinPts[0][0] === 42.25,
+      '…from where it was dropped (got ' + JSON.stringify(joinPts) + ')');
+    t.assert(joinPts && joinPts[1][0] === 41.5,
       '…to the next ROUTING stop, not through the POI-tagged one the router skips');
     t.assert(removed.indexOf(staleDist) !== -1 && removed.indexOf(staleSteps) !== -1,
       'the kilometre dots and turn markers measured on the old line are removed with it');
@@ -8771,8 +8788,13 @@ async function runTests() {
       'one "Public POIs" entry opens a dialog that imports the sets one at a time');
     t.assert(!/if \(!isDev\) return;/.test(mpBootSrc),
       'the OSM POI import is no longer gated on a developer account');
-    t.assert(/mp-poi-import-fill/.test(mpBootSrc) && /mp-poi-import-result/.test(mpBootSrc),
-      'the dialog carries a progress bar and a per-type result, in place');
+    t.assert(/class="mp-poi-import-row mp-poi-import-go" data-poi-set="/.test(mpBootSrc)
+      && /mp-poi-import-rowbar/.test(mpBootSrc) && /mp-poi-import-result/.test(mpBootSrc),
+      'every type is its own button with its own bar and its own result');
+    t.assert(/function _startPoiImport\(key\)/.test(mpBootSrc)
+      && /function _drainPoiImports\(\)/.test(mpBootSrc)
+      && !/mp-poi-import-run/.test(mpBootSrc),
+      'a tap starts ONE type on the shared one-at-a-time lane — no batch Import step');
     // The line is draggable (user request 2026-12-08): grab it anywhere, drag,
     // release — and the leg re-snaps along the paths through the new point.
     // Undo covers an ADDED STOP (user report 2026-12-08): the history must be
