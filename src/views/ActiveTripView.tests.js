@@ -18029,6 +18029,65 @@ tester.group('Trip timeline — the briefing tab logs what happened, with times'
   tester.assert(dupRows.filter(function (r) {
     return r.kind === 'eta' && r.vars && r.vars.name === 'Pozuelo';
   }).length === 1, 'the schedule\'s own stop is not repeated by the route fill-in');
+
+  // A VERY LONG ROAD IS ONE LINE (user request 2026-12-08: "collapse very long
+  // roads behind a 'show all stops' control instead of many rows"). An
+  // imported track can carry dozens of waypoints; the log keeps the nearest few
+  // and folds the rest into ONE row that opens Route & Stops, which lists every
+  // stop. The record itself (summary / printed report) still carries them all.
+  var LONG_WPS = [{ name: 'Trailhead', lat: 38.98, lon: -3.93 }];
+  for (var lw = 1; lw <= 8; lw++) {
+    LONG_WPS.push({ name: 'WP' + lw, lat: 38.98 - lw * 0.005, lon: -3.93 });
+  }
+  LONG_WPS.push({ name: 'Trailhead', lat: 38.98, lon: -3.93 });
+  var LONG_LEGS = [0];
+  for (var lg = 1; lg < LONG_WPS.length; lg++) LONG_LEGS.push(Math.round((20 / (LONG_WPS.length - 1)) * lg * 100) / 100);
+  w.RouteUiHelpers = {
+    resolveActiveRoute: function () { return { waypoints: LONG_WPS, distance: 20, duration: 14400 }; },
+    computeRouteStats: function () { return { dist: 20, duration: 14400, legs: LONG_LEGS }; }
+  };
+  var LONG_DRAFT = Object.assign({}, DRAFT, { startDate: '2099-01-01T08:00:00', durationDays: 1 });
+  // …on a trip UNDER WAY: its control is the Route & Stops view, which has no
+  // view before departure, so a plan still under review keeps its stops inline.
+  var LONG_CS = Object.assign({}, CS, { startedAt: Date.parse('2099-01-01T08:00:00') });
+  var longEtaCount = w.atBuildTripTimelineRows(LONG_DRAFT, UNSTARTED).filter(function (r) {
+    return r.kind === 'eta';
+  }).length;
+  var longHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? longHost : null; } },
+    LONG_DRAFT, LONG_CS);
+  var longHtml = String(longHost.innerHTML || '');
+  tester.assert((longHtml.match(/Expected at /g) || []).length === 3,
+    'a long route states the nearest three stops, not all eight (got '
+      + (longHtml.match(/Expected at /g) || []).length + ')');
+  var foldCount = Number((longHtml.match(/Show all (\d+) stops/) || [])[1] || -1);
+  tester.assert(foldCount === longEtaCount - 3,
+    'and the rest are one control naming exactly the stops it folded (kept '
+      + foldCount + ' of ' + longEtaCount + ')');
+  tester.assert(/<button[^>]*data-atf-side-tab="route"[^>]*>[\s\S]{0,600}Show all \d+ stops/.test(longHtml),
+    'the control is the Route & Stops door, so it lists every stop with its leg');
+  // …and a plan with only a handful of waypoints reads better inline than behind
+  // a control that hides three rows.
+  var longPlanHost = { innerHTML: '' };
+  w.atRenderBriefingTimeline(
+    { querySelector: function (sel) { return sel === '#at-briefing-timeline' ? longPlanHost : null; } },
+    LONG_DRAFT, UNSTARTED);
+  tester.assert((String(longPlanHost.innerHTML || '').match(/Expected at /g) || []).length === longEtaCount,
+    'a plan still under review keeps every stop inline, since it has no Route view to open');
+  var shortRows = w.atTimelineFoldStops
+    ? w.atTimelineFoldStops([{ at: 1, kind: 'eta', vars: { name: 'A' }, cat: 'plan' },
+      { at: 2, kind: 'eta', vars: { name: 'B' }, cat: 'plan' },
+      { at: 3, kind: 'eta', vars: { name: 'C' }, cat: 'plan' }])
+    : null;
+  tester.assert(!shortRows || shortRows.length === 3,
+    'a short plan keeps its few stops inline');
+  // The RECORD keeps every stop: the fold is a rendering decision, not a
+  // statement about the trip.
+  var longSummary = w.atTimelineSummaryRows(LONG_DRAFT, UNSTARTED);
+  tester.assert(longSummary.filter(function (r) {
+    return String(r.label || '').indexOf('Expected at WP') === 0;
+  }).length === 8, 'the summary/printed log still carries every stop');
   if (typeof prevCoordSched === 'undefined') delete w.TripItinerarySchedule;
   else w.TripItinerarySchedule = prevCoordSched;
 
