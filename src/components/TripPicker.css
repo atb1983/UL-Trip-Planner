@@ -808,7 +808,7 @@ font-size: 11px;
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.5px;
-  background: linear-gradient(135deg, #fff 0%, #10b981 100%);
+  background: linear-gradient(135deg, #fff 0%, var(--success) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -840,7 +840,7 @@ font-size: 11px;
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #10b981;
+  background: var(--success);
   cursor: pointer;
   box-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
   border: 2px solid #fff;
@@ -850,7 +850,7 @@ font-size: 11px;
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: #10b981;
+  background: var(--success);
   cursor: pointer;
   box-shadow: 0 0 10px rgba(16, 185, 129, 0.3);
   border: 2px solid #fff;
@@ -906,8 +906,8 @@ font-size: 11px;
 .tdist-preset.active,
 .tdist-preset[aria-pressed="true"] {
   background: rgba(16, 185, 129, 0.15);
-  border-color: #10b981;
-  color: #10b981;
+  border-color: var(--success);
+  color: var(--success);
   box-shadow: 0 0 10px rgba(16, 185, 129, 0.25);
 }
 
@@ -972,7 +972,7 @@ font-size: 11px;
   font-size: 11px;
   font-weight: 700;
   color: #000;
-  background: #10b981;
+  background: var(--success);
   border: none;
   padding: 6px 14px;
   border-radius: 6px;
@@ -1645,7 +1645,7 @@ font-size: 11px;
   top: 50%;
   transform: translateY(-50%);
   height: 6px;
-  background: linear-gradient(90deg, #10b981, #f59e0b);
+  background: linear-gradient(90deg, var(--success), #f59e0b);
   border-radius: 3px;
   pointer-events: none;
 }
@@ -1667,7 +1667,7 @@ font-size: 11px;
 .trng-handle:active { cursor: grabbing; }
 
 .trng-handle-start {
-  background: #10b981;
+  background: var(--success);
   box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
 }
 
@@ -1786,8 +1786,8 @@ font-size: 11px;
 .trng-preset.active,
 .trng-preset[aria-pressed="true"] {
   background: rgba(16, 185, 129, 0.15);
-  border-color: #10b981;
-  color: #10b981;
+  border-color: var(--success);
+  color: var(--success);
 }
 
 .trng-custom.active,
@@ -1830,7 +1830,7 @@ font-size: 11px;
   font-size: 11px;
   font-weight: 700;
   color: #000;
-  background: #10b981;
+  background: var(--success);
   border: none;
   padding: 6px 14px;
   border-radius: 6px;

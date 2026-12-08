@@ -282,7 +282,7 @@ input.location-input {
      :root token is ever dropped or renamed — falls back to the literal
      color rather than the inherited initial value (which would lose color
      entirely). Cost: ~30 chars. Cheap defensive insurance. */
-  .trend.up { color: var(--success, #10b981); }
+  .trend.up { color: var(--success); }
   .trend.down { color: var(--critical, #ef4444); }
 
   .unit-text {

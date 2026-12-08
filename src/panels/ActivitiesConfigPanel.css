@@ -214,7 +214,7 @@
 .act-cfg-int-opt[data-intensity="low"].active {
   background: linear-gradient(135deg, rgba(16,185,129,0.22), rgba(16,185,129,0.08));
   border-color: rgba(16,185,129,0.55);
-  color: #10b981;
+  color: var(--success);
   box-shadow: 0 0 14px rgba(16,185,129,0.25);
 }
 .act-cfg-int-opt[data-intensity="mod"].active {
@@ -285,7 +285,7 @@
 .act-cfg-save.is-saved {
   border-color: rgba(16,185,129,0.55);
   background: rgba(16,185,129,0.16);
-  color: var(--success, #10b981);
+  color: var(--success);
 }
 
 @media (prefers-reduced-motion: reduce) {

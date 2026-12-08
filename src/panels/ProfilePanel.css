@@ -47,7 +47,7 @@
 .prof-mini-stat--green { background: linear-gradient(180deg, rgba(16,185,129,0.10), rgba(16,185,129,0.03)); border-color: rgba(16,185,129,0.20); }
 .prof-mini-val { font-size: 18px; font-weight: 800; color: var(--text-primary,#f8fafc); font-family: 'Sora',sans-serif; }
 .prof-mini-val--accent { color: var(--accent,#06b6d4); }
-.prof-mini-val--green { color: var(--success,#10b981); }
+.prof-mini-val--green { color: var(--success,var(--success)); }
 .prof-mini-lbl { font-size: 10px; color: var(--text-secondary,#94a3b8); margin-top: 2px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
 
 /* ── Condensed bio ──────────────────────────────────────────────── */
@@ -228,8 +228,8 @@ button.prof-pill,
 }
 .prof-pill:hover { background: rgba(255,255,255,0.09); color: var(--text-primary,#f8fafc); }
 .prof-pill:focus-visible { outline: 2px solid var(--accent,#06b6d4); outline-offset: 2px; }
-.prof-pill--success { background: rgba(16,185,129,0.13); border-color: rgba(16,185,129,0.30); color: var(--success,#10b981); }
-.prof-pill--success:hover { background: rgba(16,185,129,0.22); color: #34d399; }
+.prof-pill--success { background: rgba(16,185,129,0.13); border-color: rgba(16,185,129,0.30); color: var(--success,var(--success)); }
+.prof-pill--success:hover { background: rgba(16,185,129,0.22); color: var(--text-success); }
 .prof-pill--accent { background: rgba(6,182,212,0.13); border-color: rgba(6,182,212,0.30); color: var(--accent,#06b6d4); }
 .prof-pill--accent:hover { background: rgba(6,182,212,0.22); color: #22d3ee; }
 
@@ -271,7 +271,7 @@ button.prof-pill,
   box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
 }
 .prof-plugin-name { font-size: 9px; color: var(--text-primary,#f8fafc); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.prof-plugin-status { font-size: 8px; color: var(--success,#10b981); margin-top: 3px; font-weight: 800; letter-spacing: 0.3px; text-transform: uppercase; }
+.prof-plugin-status { font-size: 8px; color: var(--success,var(--success)); margin-top: 3px; font-weight: 800; letter-spacing: 0.3px; text-transform: uppercase; }
 .prof-plugin-status--off { color: var(--text-tertiary,#64748b); }
 .prof-plugins-placeholder {
   padding: 12px 0; font-size: 11px; color: var(--text-tertiary,#64748b);

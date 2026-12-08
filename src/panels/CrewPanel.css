@@ -628,7 +628,7 @@
   font-size:11px;font-weight:700
 }
 .cv2-detail-status.active{
-  background:rgba(16,185,129,0.12);color:#34d399;
+  background:rgba(16,185,129,0.12);color:var(--text-success);
   border:1px solid rgba(16,185,129,0.25)
 }
 .cv2-detail-status.away{
@@ -738,7 +738,7 @@
   padding:0;flex-shrink:0
 }
 .cv2-detail-toggle-btn.on{
-  background:#10b981;
+  background:var(--success);
   box-shadow:0 0 8px rgba(16,185,129,0.35)
 }
 .cv2-detail-toggle-btn:focus-visible{
@@ -825,7 +825,7 @@
   background:rgba(100,116,139,0.5);
   transition:background .2s
 }
-.cv2-cs-dot.on{background:#10b981;box-shadow:0 0 4px rgba(16,185,129,0.5)}
+.cv2-cs-dot.on{background:var(--success);box-shadow:0 0 4px rgba(16,185,129,0.5)}
 .cv2-cs-crown{
   position:absolute;top:-6px;left:50%;transform:translateX(-50%);
   font-size:12px;filter:drop-shadow(0 2px 4px rgba(241,196,15,0.5));
@@ -858,7 +858,7 @@
 .cv2-cs-status-pill{
   font-size:8px;display:block
 }
-.cv2-cs-status-pill.active{color:#10b981}
+.cv2-cs-status-pill.active{color:var(--success)}
 .cv2-cs-status-pill.away{color:var(--text-tertiary,#64748b)}
 .cv2-cs-more-icon{
   font-size:12px;font-weight:800;

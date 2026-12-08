@@ -255,12 +255,12 @@
      glyph sat directly on the column edges (user request: "add some left and
      right padding"). */
   padding:0 5px}
-.hnp-idea-cart.is-ready{opacity:1;color:#34d399}
+.hnp-idea-cart.is-ready{opacity:1;color:var(--text-success)}
 /* ONE cart glyph, with the tick as an OVERLAY on its corner.
    "🛒✅" was two emoji and their own spacing: the tick floated beside the cart
    at the emoji's baseline instead of marking it, and its size could not be
    controlled. The badge is drawn here, pinned to the cart's bottom-right. */
-.hnp-idea-cart.is-ready::after,span.hnp-row-ready.is-ready::after{content:'✓';position:absolute;right:-4px;bottom:-3px;display:grid;place-items:center;width:9px;height:9px;border-radius:50%;background:#34d399;color:#04231a;font:850 7px/1 Inter,system-ui,sans-serif;box-shadow:0 0 0 1px rgba(5,10,20,.6)}
+.hnp-idea-cart.is-ready::after,span.hnp-row-ready.is-ready::after{content:'✓';position:absolute;right:-4px;bottom:-3px;display:grid;place-items:center;width:9px;height:9px;border-radius:50%;background:var(--text-success);color:#04231a;font:850 7px/1 Inter,system-ui,sans-serif;box-shadow:0 0 0 1px rgba(5,10,20,.6)}
 /* The cart carries 5px of side padding, so its tick's `right` is measured from
    the padded box: 0 keeps the badge on the GLYPH's corner exactly where the
    unpadded box put it at -4px. (.hnp-row-ready has no padding and keeps -4px.) */
@@ -340,7 +340,7 @@
    sibling of the select button (a label inside it would become part of the
    control's accessible name). */
 .hnp-fit{flex:0 0 auto;display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;border:1px solid transparent;font:800 8px/1.5 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap}
-.hnp-fit--spot{color:#34d399;background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.3)}
+.hnp-fit--spot{color:var(--text-success);background:rgba(52,211,153,.12);border-color:rgba(52,211,153,.3)}
 .hnp-fit--close{color:#fbbf24;background:rgba(251,191,36,.12);border-color:rgba(251,191,36,.3)}
 .hnp-fit--stretch{color:var(--text-tertiary,#64748b);background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.1)}
 /* ── The merged meal row: origin badge, row menu, hidden note ──────────────
@@ -567,7 +567,7 @@
 .hnp-ing-toggle:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-ing-line{flex:1;min-width:0}
 .hnp-ing-state{flex:0 0 auto;font:800 8px/1.6 Inter,system-ui,sans-serif;letter-spacing:.4px;text-transform:uppercase;padding:1px 5px;border-radius:999px;white-space:nowrap}
-.hnp-ing.is-have::before{background:#34d399;box-shadow:0 0 8px rgba(52,211,153,.7)}
+.hnp-ing.is-have::before{background:var(--text-success);box-shadow:0 0 8px rgba(52,211,153,.7)}
 .hnp-ing.is-have .hnp-ing-state{border:1px solid rgba(52,211,153,.3);background:rgba(52,211,153,.1);color:#a7f3d0}
 .hnp-ing.is-buy .hnp-ing-state{border:1px solid rgba(148,163,184,.26);background:rgba(148,163,184,.1);color:#cbd5e1}
 .hnp-ing:hover{background:rgba(255,255,255,.04)}
@@ -652,7 +652,7 @@
 .hnp-cook-t-ring{flex:0 0 auto;width:52px;height:52px}
 .hnp-cook-t-bg{fill:none;stroke:rgba(255,255,255,.1);stroke-width:5}
 .hnp-cook-t-fill{fill:none;stroke:var(--hnp-cook-acc);stroke-width:5;stroke-linecap:round;stroke-dasharray:163.4;stroke-dashoffset:calc(163.4 - 163.4 * var(--hnp-cook-t,100) / 100);transform:rotate(-90deg);transform-origin:32px 32px;transition:stroke-dashoffset 1s linear}
-.hnp-cook-timer.is-up .hnp-cook-t-fill{stroke:#34d399}
+.hnp-cook-timer.is-up .hnp-cook-t-fill{stroke:var(--text-success)}
 .hnp-cook-t-copy{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
 .hnp-cook-clock{font:800 21px/1.1 Sora,Inter,sans-serif;font-variant-numeric:tabular-nums;color:var(--hnp-cook-txt)}
 .hnp-cook-timer.is-up .hnp-cook-clock{color:#a7f3d0}
@@ -664,7 +664,7 @@
 .hnp-cook-done{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;background:rgba(52,211,153,.09);border:1px solid rgba(52,211,153,.32)}
 .hnp-cook-tick{flex:0 0 auto;width:38px;height:38px}
 .hnp-cook-tick-ring{fill:none;stroke:rgba(52,211,153,.55);stroke-width:2.5;stroke-dasharray:132;stroke-dashoffset:132;animation:hnpCookDraw .6s ease forwards}
-.hnp-cook-tick-mark{fill:none;stroke:#34d399;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:hnpCookDraw .45s ease .18s forwards}
+.hnp-cook-tick-mark{fill:none;stroke:var(--text-success);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:hnpCookDraw .45s ease .18s forwards}
 @keyframes hnpCookDraw{to{stroke-dashoffset:0}}
 .hnp-cook-done-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
 .hnp-cook-done-copy strong{font:800 12.5px/1.25 Inter,system-ui,sans-serif;color:#a7f3d0}
@@ -987,7 +987,7 @@
 .hnp-progress{position:relative;height:8px;margin-bottom:2px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.06);overflow:hidden}
 .hnp-progress-fill{position:absolute;left:0;top:0;bottom:0;width:var(--hnp-pct,0%);border-radius:999px;background:linear-gradient(90deg,#fbbf24,#38bdf8);box-shadow:0 0 10px rgba(56,189,248,.45);transition:width .3s ease}
 .hnp-progress.is-low .hnp-progress-fill{background:linear-gradient(90deg,#f59e0b,#fbbf24);box-shadow:0 0 10px rgba(251,191,36,.4)}
-.hnp-progress.is-full .hnp-progress-fill{background:linear-gradient(90deg,#34d399,#22c55e);box-shadow:0 0 10px rgba(52,211,153,.45)}
+.hnp-progress.is-full .hnp-progress-fill{background:linear-gradient(90deg,var(--text-success),#22c55e);box-shadow:0 0 10px rgba(52,211,153,.45)}
 /* The shopping list's bar and its caption share ONE line: the caption is the
    bar's label, not a paragraph under it. The track takes whatever width the
    caption leaves (it shrinks, so a narrow card keeps the pair on one line
@@ -1027,8 +1027,8 @@
    covered figure, then what is packed and what is gathered. It may shrink, and
    the tooltip keeps the long form. */
 .hnp-coverage-gather{flex:0 1 auto;min-width:0;color:var(--warning,#f59e0b);font-size:9.5px;font-weight:850;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
-.hnp-coverage-block .hnp-progress-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#34d399);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left;transition:width .25s ease}
-.hnp-coverage-block.is-full .hnp-progress-fill{background:linear-gradient(90deg,#34d399,#a3e635)}
+.hnp-coverage-block .hnp-progress-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,var(--text-success));box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left;transition:width .25s ease}
+.hnp-coverage-block.is-full .hnp-progress-fill{background:linear-gradient(90deg,var(--text-success),#a3e635)}
 .hnp-coverage-meta{display:flex;align-items:baseline;gap:6px;margin-top:5px}
 .hnp-coverage-pct{font:850 13px/1 Sora,Inter,sans-serif;color:#e0f2fe}
 .hnp-coverage-label{color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700}
@@ -1041,7 +1041,7 @@
 .hnp-cook.is-nocook{border-color:rgba(255,255,255,.08)}
 .hnp-coverage-water{margin-top:6px;width:100%;height:11px;border-radius:99px;background:rgba(0,0,0,.23);border:1px solid rgba(255,255,255,.08);overflow:hidden;position:relative}
 .hnp-coverage-water .hnp-progress-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#38bdf8,#67e8f9);box-shadow:0 0 16px rgba(56,189,248,.3);transform-origin:left;transition:width .25s ease}
-.hnp-coverage-water.is-full .hnp-progress-fill{background:linear-gradient(90deg,#34d399,#a3e635)}
+.hnp-coverage-water.is-full .hnp-progress-fill{background:linear-gradient(90deg,var(--text-success),#a3e635)}
 .hnp-coverage-water-meta{display:flex;align-items:baseline;gap:6px;margin-top:3px;font-size:9.5px;opacity:.9}
 .hnp-coverage-water-val{font:850 13px/1 Sora,Inter,sans-serif;color:#e0f2fe}
 .hnp-coverage-water-label{color:var(--text-tertiary,#64748b);font-size:10px;font-weight:700}
@@ -1080,7 +1080,7 @@
    seems broken"). An element qualifier makes that mistake impossible to ship
    again: only the dot element can match. */
 span.hnp-row-ready{position:relative;flex:0 0 auto;width:14px;height:14px;opacity:.45;color:var(--text-tertiary,#64748b);display:inline-flex;align-items:center;justify-content:center;font-size:11px;line-height:1}
-span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
+span.hnp-row-ready.is-ready{opacity:1;color:var(--text-success)}
 .hnp-row-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:700 11.5px/1.25 Inter,system-ui,sans-serif}
 /* A row's own weight, inside its name cell: a quiet chip so "360 g" reads as a
    measurement beside the meal rather than as part of its name. A very long name
@@ -1178,7 +1178,7 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-shop-col--have{background:rgba(52,211,153,.05);border-color:rgba(52,211,153,.18)}
 .hnp-shop-col-head{display:flex;align-items:center;gap:6px;padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.07);color:var(--text-secondary,#94a3b8);font:800 9.5px/1 Inter,system-ui,sans-serif;letter-spacing:.7px;text-transform:uppercase}
 .hnp-shop-col-ico{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px;line-height:1;color:var(--accent,#06b6d4)}
-.hnp-shop-col--have .hnp-shop-col-ico{color:#34d399}
+.hnp-shop-col--have .hnp-shop-col-ico{color:var(--text-success)}
 .hnp-shop-col-ico .hnp-svg{width:1em;height:1em;display:block}
 .hnp-shop-col-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hnp-shop-col-n{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:16px;margin-left:auto;padding:0 5px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--text-primary,#f8fafc);font:800 9px/1 Sora,Inter,sans-serif;letter-spacing:0}
@@ -1230,7 +1230,7 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-row--shop span.hnp-shop-main{cursor:default}
 .hnp-shop-main:hover .hnp-row-name{color:#bae6fd}
 .hnp-shop-main:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
-.hnp-shop-box{display:grid;place-items:center;flex-shrink:0;width:23px;height:23px;border-radius:7px;border:1.5px solid rgba(148,163,184,.4);background:rgba(255,255,255,.03);color:#34d399;font-size:12px;font-weight:900;line-height:1;transition:background .15s ease,border-color .15s ease}
+.hnp-shop-box{display:grid;place-items:center;flex-shrink:0;width:23px;height:23px;border-radius:7px;border:1.5px solid rgba(148,163,184,.4);background:rgba(255,255,255,.03);color:var(--text-success);font-size:12px;font-weight:900;line-height:1;transition:background .15s ease,border-color .15s ease}
 .hnp-shop-box--owned{border-style:dashed;border-color:rgba(255,255,255,.16);font-size:11px}
 /* Past 100% the bar reads as covered (same tone as the picks card). */
 .hnp-progress-of{font:700 10px/1 Sora,Inter,sans-serif;color:var(--text-tertiary,#64748b)}
@@ -1371,7 +1371,7 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-gf-track{flex:1 1 80px;min-width:48px;height:6px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden}
 .hnp-gf-fill{height:100%;border-radius:inherit;background:var(--accent,#06b6d4);transition:width .2s ease}
 .hnp-gf-fill.warn{background:var(--warning,#f59e0b)}
-.hnp-gf-fill.is-done{background:var(--success,#34d399)}
+.hnp-gf-fill.is-done{background:var(--success,var(--text-success))}
 @media (prefers-reduced-motion:reduce){.hnp-gf-fill{transition:none}}
 /* The sync switch LEADS the state line on the Meals tab (user request: "the
    pack sync … should be the first one") and renders nowhere else: it decides
@@ -1411,7 +1411,7 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    caps (user request 2026-11). text-transform, not an upper-cased string: the
    label stays the translatable sentence it is, and Spanish keeps its accents. */
 .hnp-gf-confirm{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;margin:0 0 0 auto;padding:9px 12px;border-radius:10px;border:1px solid rgba(16,185,129,.55);background:linear-gradient(135deg,#10b981 0%,#059669 100%);color:#fff;font:800 11.5px/1.2 Inter,system-ui,sans-serif;letter-spacing:.5px;text-transform:uppercase;cursor:pointer;box-shadow:0 4px 14px rgba(16,185,129,.35)}
-.hnp-gf-confirm:hover{border-color:#34d399;box-shadow:0 6px 20px rgba(16,185,129,.5);filter:brightness(1.06)}
+.hnp-gf-confirm:hover{border-color:var(--text-success);box-shadow:0 6px 20px rgba(16,185,129,.5);filter:brightness(1.06)}
 .hnp-gf-confirm:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 /* Confirmed is still the same action, one step darker: the green stays the
    colour of "done here" instead of switching palettes. */
@@ -1592,7 +1592,7 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
 .hnp-consume-all:focus-visible,.hnp-col-all:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}
 .hnp-consume-all.is-all,.hnp-col-all.is-all{border-color:rgba(52,211,153,.42);background:rgba(52,211,153,.14);color:#d1fae5}
 .hnp-consume-track{height:4px;margin:0 0 7px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
-.hnp-consume-track-fill{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--success,#10b981),#a3e635);transition:width .3s ease}
+.hnp-consume-track-fill{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--success,var(--success)),#a3e635);transition:width .3s ease}
 /* Each section tints its own rule, so the card reads as four lanes rather than
    four copies of one bar (colour is never the only signal: the emoji, the name
    and the n/m count all say which lane it is). */
@@ -1639,7 +1639,7 @@ span.hnp-row-ready.is-ready{opacity:1;color:#34d399}
    and baseline on every platform, and it cannot carry a transition. */
 .hnp-consume-check{position:relative;flex:0 0 auto;width:15px;height:15px;border-radius:5px;border:1.5px solid rgba(148,163,184,.55);background:rgba(255,255,255,.03);transition:background .15s ease,border-color .15s ease}
 .hnp-consume-check::after{content:"";position:absolute;top:1px;left:4px;width:4px;height:8px;border:solid #04240f;border-width:0 2px 2px 0;transform:rotate(45deg) scale(.5);opacity:0;transition:opacity .15s ease,transform .15s ease}
-.hnp-consumption-item.is-done .hnp-consume-check{border-color:var(--success,#10b981);background:var(--success,#10b981)}
+.hnp-consumption-item.is-done .hnp-consume-check{border-color:var(--success,var(--success));background:var(--success,var(--success))}
 .hnp-consumption-item.is-done .hnp-consume-check::after{opacity:1;transform:rotate(45deg) scale(1)}
 .hnp-consume-emoji{flex:0 0 auto;font-size:13px;line-height:1}
 .hnp-consume-emoji:hover{filter:drop-shadow(0 0 2px rgba(56,189,248,.5))}
@@ -1707,7 +1707,7 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 /* The done mark sits BESIDE the label and never replaces the number, so the
    order survives a finished stage (the gear checklist's strip reads the same
    way). It is decorative: the `sr-only` word and the green are the carriers. */
-.hnp-jstep-mark{flex:0 0 auto;font:900 9px/1 Inter,system-ui,sans-serif;color:#34d399}
+.hnp-jstep-mark{flex:0 0 auto;font:900 9px/1 Inter,system-ui,sans-serif;color:var(--text-success)}
 .hnp-jstep.is-current .hnp-jstep-btn{border-color:rgba(56,189,248,.38);background:linear-gradient(135deg,rgba(56,189,248,.12),rgba(167,139,250,.07));color:#e0f2fe}
 .hnp-jstep.is-current .hnp-jstep-no{border-color:rgba(56,189,248,.55);background:rgba(56,189,248,.22);color:#e0f2fe}
 .hnp-jstep.is-current .hnp-jstep-meta{color:#bae6fd}
@@ -1736,14 +1736,14 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
   background-repeat:no-repeat;background-position:center;background-size:12px 12px;
 }
 .hnp-idea-pick input[type="checkbox"]:checked{
-  border-color:var(--success,#10b981);background-color:var(--success,#10b981);
+  border-color:var(--success,var(--success));background-color:var(--success,var(--success));
   background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M5 13l4 4 10-10' fill='none' stroke='%2304240f' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
 }
 .hnp-idea-pick input[type="checkbox"]:hover{border-color:rgba(56,189,248,.6)}
 /* The drawn tick, re-anchored for the shared 18px box. */
 .hnp-consume-check::after{top:2px;left:5.5px;width:4px;height:9px}
 /* The shelf's row keeps its 🏠 for "already have it", in the same box. */
-.hnp-shop-box{display:grid;place-items:center;color:#34d399;font-size:11px;font-weight:900;line-height:1}
+.hnp-shop-box{display:grid;place-items:center;color:var(--text-success);font-size:11px;font-weight:900;line-height:1}
 .hnp-shop-box--owned{border-style:dashed;border-color:rgba(255,255,255,.16)}
 /* ONE row surface for the shopping list, the shelf and the consumption list. */
 .hnp-row,.hnp-consumption-item{border-radius:10px;border:1px solid rgba(255,255,255,.06);background:rgba(255,255,255,.025)}
@@ -1941,7 +1941,7 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .hnp-panel .pref-detail-tier--pro,
 .insp-subpanel-body .pref-detail-tier--pro { background: rgba(245,158,11,0.15); color: #f59e0b; }
 .hnp-panel .pref-detail-tier--basic,
-.insp-subpanel-body .pref-detail-tier--basic { background: rgba(16,185,129,0.15); color: #10b981; }
+.insp-subpanel-body .pref-detail-tier--basic { background: rgba(16,185,129,0.15); color: var(--success); }
 .hnp-panel .pref-detail-description,
 .insp-subpanel-body .pref-detail-description { margin: 0 0 10px; color: var(--text-secondary, #cbd5e1); font-size: 0.9rem; line-height: 1.5; }
 .hnp-panel .pref-detail-offline-status,
@@ -2036,7 +2036,7 @@ button.hnp-jstep-btn:hover{background:rgba(56,189,248,.1);border-color:rgba(56,1
 .hnp-toggle--sweet{--hnp-toggle-tint:#f59e0b}
 .hnp-toggle--fit{--hnp-toggle-tint:#a78bfa}
 .hnp-toggle--multiday{--hnp-toggle-tint:#38bdf8}
-.hnp-toggle--autofill{--hnp-toggle-tint:#34d399}
+.hnp-toggle--autofill{--hnp-toggle-tint:var(--text-success)}
 .hnp-toggle--resupply{--hnp-toggle-tint:#2dd4bf}
 .hnp-toggle-ico{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:14px;height:14px;line-height:1;opacity:.95}
 .hnp-toggle-ico svg{width:13px;height:13px;display:block}

@@ -57,8 +57,8 @@
     transform: scale(1.1);
   }
   .mission-step.completed .step-circle {
-    background: #10b981;
-    border-color: #10b981;
+    background: var(--success);
+    border-color: var(--success);
     box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
   }
   .step-label {

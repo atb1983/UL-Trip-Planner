@@ -215,7 +215,7 @@
 .br-tp-pill.success {
   background: rgba(16, 185, 129, 0.14);
   border-color: rgba(16, 185, 129, 0.4);
-  color: var(--text-success, #34d399);
+  color: var(--text-success);
 }
 .br-tp-pill.warn {
   background: rgba(245, 158, 11, 0.14);
@@ -255,7 +255,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--success, #10b981);
+  background: var(--success);
   box-shadow: 0 0 5px rgba(16, 185, 129, 0.4);
 }
 .br-dot.warn {
@@ -313,7 +313,7 @@
   .br-tp-blocker--action { padding-top: 11px; padding-bottom: 11px; }
 }
 .br-tp-blocker.ok {
-  color: var(--text-success, #34d399);
+  color: var(--text-success);
   background: rgba(16, 185, 129, 0.09);
   border-color: rgba(16, 185, 129, 0.28);
 }
@@ -414,7 +414,7 @@
   position: absolute;
   top: 0; bottom: 0; left: 0;
   border-radius: var(--radius-full, 9999px);
-  background: linear-gradient(90deg, var(--br-accent, #818cf8), var(--success, #10b981));
+  background: linear-gradient(90deg, var(--br-accent, #818cf8), var(--success));
 }
 .br-ot-route b {
   position: absolute;
@@ -456,7 +456,7 @@
 .br-ot-sun.ok {
   background: rgba(16, 185, 129, 0.09);
   border-color: rgba(16, 185, 129, 0.28);
-  color: var(--text-success, #34d399);
+  color: var(--text-success);
 }
 .br-ot-sun.crit {
   background: rgba(239, 68, 68, 0.12);
@@ -607,7 +607,7 @@
   font-family: 'Sora', sans-serif;
   font-size: 12px;
   font-weight: 850;
-  color: var(--text-success, #34d399);
+  color: var(--text-success);
   font-variant-numeric: tabular-nums;
 }
 /* The next stop, laid out like the route pane's own stop row (user request
@@ -907,7 +907,7 @@
 
 /* ── Go/No-Go Radar (.br-card--gonogo) ───────────────────────────── */
 .br-card--gonogo {
-  --br-accent: var(--success, #10b981);
+  --br-accent: var(--success);
 }
 .gonogo-pillars {
   display: grid;
@@ -969,7 +969,7 @@
   position: absolute;
   top: 0; left: 0; right: 0;
   height: 2px;
-  background: linear-gradient(90deg, #f59e0b, #06b6d4, #10b981, #a855f7);
+  background: linear-gradient(90deg, #f59e0b, #06b6d4, var(--success), #a855f7);
 }
 
 .solar-timeline-track-wrap {
@@ -994,7 +994,7 @@
 .time-band-departure {
   width: 16%;
   background: linear-gradient(90deg, rgba(16, 185, 129, 0.35), rgba(16, 185, 129, 0.2));
-  border-right: 1px solid var(--success, #10b981);
+  border-right: 1px solid var(--success);
   box-shadow: 0 0 14px rgba(16, 185, 129, 0.25) inset;
 }
 .time-band-daylight {
@@ -1057,7 +1057,7 @@
 .adv-card-departure .adv-badge-chip {
   background: rgba(16, 185, 129, 0.25);
   color: #6ee7b7;
-  border: 1px solid var(--success, #10b981);
+  border: 1px solid var(--success);
 }
 .adv-card-arrival .adv-badge-chip {
   background: rgba(245, 158, 11, 0.25);
@@ -1143,7 +1143,7 @@
   font-weight: 800;
   color: #ffffff;
   background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  border: 1px solid #34d399;
+  border: 1px solid var(--text-success);
   box-shadow: 0 4px 20px rgba(16, 185, 129, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.15) inset;
   display: flex;
   align-items: center;

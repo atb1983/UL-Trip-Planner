@@ -185,7 +185,7 @@
 .notif-feed-item-icon.is-tint-accent,
 .notif-feed-upcoming-ico.is-tint-accent { color: var(--accent, #06b6d4); background: rgba(6,182,212,0.12); border-color: rgba(6,182,212,0.2); }
 .notif-feed-item-icon.is-tint-success,
-.notif-feed-upcoming-ico.is-tint-success { color: var(--success, #10b981); background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.2); }
+.notif-feed-upcoming-ico.is-tint-success { color: var(--success); background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.2); }
 .notif-feed-item-icon.is-tint-warning,
 .notif-feed-upcoming-ico.is-tint-warning { color: var(--warning, #f59e0b); background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.2); }
 .notif-feed-item-icon.is-tint-critical,

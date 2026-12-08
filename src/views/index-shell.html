@@ -280,7 +280,29 @@
       --bg-dark: #050507;
       --bg-mid: #0a0a0d;
       --bg-card: #0d0d10;
-      --success: #059669;
+      /* ── Status colours at night (user request 2026-12-08: "greens are too
+         bright … do a pass overall") ─────────────────────────────────────
+         The day palette was tuned against --bg #0b0f19; on near-black the same
+         greens glare (--text-success read 10.6:1, --warning 9.5:1) and every
+         status chip out-shouted the text it sat beside. Each pair is now a
+         depth, not a hue: the FILL token carries the shape (border, bar, dot)
+         and the TEXT token carries glyphs, and both are measured against
+         --bg #050507:
+           --success      var(--success) 8.0:1 → #0f9068 5.1:1
+           --text-success #34d399 10.6:1 → #2f9a76 5.8:1 (AA for text)
+           --warning      #f59e0b 9.5:1 → #c98a0c 6.9:1
+           --text-warning #fbbf24 12.2:1 → #d9a521 9.1:1 (amber is the one
+                          colour that must still stop a reader, so it keeps
+                          more of its weight than green does)
+         --critical stays #ef4444: red at night is the no-tint identity and is
+         already at 5.4:1, so dimming it would cost the alarm.
+         The component layer resolves its greens through these two tokens
+         (`var(--success)` / `var(--text-success)`), so one pair of values moves
+         every checklist tick, hydration bar and "saved" chip at once. */
+      --success: #0f9068;
+      --text-success: #2f9a76;
+      --warning: #c98a0c;
+      --text-warning: #d9a521;
     }
     html[data-night-mode]:not([data-color-tint]),
     html[data-night-mode][data-color-tint="default"] {
@@ -298,6 +320,33 @@
       --surface: rgba(239, 68, 68, 0.07);
       --shadow-hover: 0 12px 30px rgba(239, 68, 68, 0.16);
     }
+    /* The GREEN accent of every tint, muted for the night (same user request).
+       A tint keeps its hue — moss stays lime, rose stays mint — but the accent
+       family is what the widget chrome paints its bars, rings and "ready"
+       states with, and the day values were chosen against a #0b0f19 page: on
+       near-black they glow. Each is the tint's own hue at lower lightness and
+       saturation, held to ≥3.4:1 against --bg #050507 so a bar still reads as
+       a shape even at night (the ratio is stated beside it). One selector per
+       tint because the hue differs; the fill, border and dot uses all read
+       --accent-green, so this is where "too bright" is actually fixed. */
+    html[data-night-mode][data-color-tint="default"] { --accent-green: #16835f; } /* 4.3:1 */
+    html[data-night-mode][data-color-tint="forest"] { --accent-green: #1f7e42; } /* 4.0:1 */
+    html[data-night-mode][data-color-tint="ocean"] { --accent-green: #26887c; } /* 4.8:1 */
+    html[data-night-mode][data-color-tint="teal"] { --accent-green: #188175; } /* 4.3:1 */
+    html[data-night-mode][data-color-tint="slate"] { --accent-green: #496a97; } /* 3.7:1 */
+    html[data-night-mode][data-color-tint="warm"] { --accent-green: #868640; } /* 5.3:1 */
+    html[data-night-mode][data-color-tint="moss"] { --accent-green: #568415; } /* 4.6:1 */
+    html[data-night-mode][data-color-tint="violet"] { --accent-green: #288a67; } /* 4.8:1 */
+    html[data-night-mode][data-color-tint="midnight"] { --accent-green: #288a67; } /* 4.8:1 */
+    html[data-night-mode][data-color-tint="rose"] { --accent-green: #28b976; } /* 8.0:1 */
+    html[data-night-mode][data-color-tint="golden"] { --accent-green: #70a020; } /* 6.5:1 */
+    html[data-night-mode][data-color-tint="ember"] { --accent-green: #b28512; } /* 6.1:1 */
+    html[data-night-mode][data-color-tint="sunset"] { --accent-green: #c06113; } /* 4.8:1 */
+    html[data-night-mode][data-color-tint="magenta"] { --accent-green: #4252e5; } /* 3.5:1 */
+    html[data-night-mode][data-color-tint="coral"] { --accent-green: #b28512; } /* 6.1:1 */
+    html[data-night-mode][data-color-tint="terra"] { --accent-green: #5a7425; } /* 3.8:1 */
+    html[data-night-mode][data-color-tint="fog"] { --accent-green: #49976c; } /* 5.8:1 */
+
     /* Night mode also re-chromes the shell accent (--shell-chroma is
        green by default in dashboard mode). Higher specificity than the
        mode-class override in Shell.html, so it wins. Derived from

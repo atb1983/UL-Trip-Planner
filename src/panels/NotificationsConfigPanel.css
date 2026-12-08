@@ -48,7 +48,7 @@
 }
 .cfg-save-badge[data-state="saved"] {
   background: rgba(16, 185, 129, 0.12);
-  color: var(--text-success, #34d399);
+  color: var(--text-success);
   border-color: rgba(16, 185, 129, 0.28);
 }
 .cfg-save-badge[hidden] {
@@ -90,7 +90,7 @@
 .notif-quiet-hours-icon .ul-ico-svg,
 .cfg-save-badge-ico .ul-ico-svg { display: block; }
 .notif-cfg .is-tint-accent { color: var(--accent, #06b6d4); }
-.notif-cfg .is-tint-success { color: var(--success, #10b981); }
+.notif-cfg .is-tint-success { color: var(--success); }
 .notif-cfg .is-tint-warning { color: var(--warning, #f59e0b); }
 .notif-cfg .is-tint-critical { color: var(--critical, #ef4444); }
 .notif-cfg .is-tint-info { color: #38bdf8; }
@@ -146,7 +146,7 @@
   height: 7px;
   flex-shrink: 0;
   border-radius: 50%;
-  background: var(--success, #10b981);
+  background: var(--success);
   box-shadow: 0 0 8px rgba(16, 185, 129, 0.6);
 }
 .notif-cfg-summary[data-state="paused"] {
@@ -417,7 +417,7 @@
   font-weight: 900;
   line-height: 18px;
   text-align: center;
-  background: #10b981;
+  background: var(--success);
   transform: translateX(20px);
   box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
 }
@@ -758,7 +758,7 @@
   font-weight: 900;
   line-height: 18px;
   text-align: center;
-  background: #10b981;
+  background: var(--success);
   transform: translateX(20px);
   box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
 }

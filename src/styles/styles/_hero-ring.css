@@ -33,8 +33,8 @@
 }
 
 .hr-complete .hr-fill {
-  stroke: var(--hr-color, var(--success, #10b981));
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--success, #10b981) 60%, transparent));
+  stroke: var(--hr-color, #10b981);
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--success) 60%, transparent));
 }
 
 .hr-num {
@@ -96,7 +96,7 @@
 }
 
 .hr-complete .hr-label {
-  color: var(--success, #10b981);
-  border-color: color-mix(in srgb, var(--success, #10b981) 35%, transparent);
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 35%, transparent);
   background: rgba(6, 24, 15, 0.6);
 }

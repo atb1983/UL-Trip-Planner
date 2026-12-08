@@ -1605,7 +1605,7 @@
   }
 
   .ov-hstep.done:not(:last-child)::after {
-    background: linear-gradient(90deg, #10b981, rgba(16, 185, 129, 0.4));
+    background: linear-gradient(90deg, var(--success), rgba(16, 185, 129, 0.4));
     box-shadow: 0 0 6px rgba(16, 185, 129, 0.3);
   }
 
@@ -1625,7 +1625,7 @@
   }
 
   .ov-hstep.done .ov-hstep-dot {
-    background: #10b981;
+    background: var(--success);
     color: #fff;
     box-shadow: 0 0 8px rgba(16, 185, 129, 0.4);
     border: 1px solid rgba(16, 185, 129, 0.3);
@@ -1925,7 +1925,7 @@
   /* active: green, pulsing dot, non-interactive */
   .deploy-btn.active {
     background: rgba(16, 185, 129, 0.15);
-    color: #10b981;
+    color: var(--success);
     border: 1px solid rgba(16, 185, 129, 0.30);
     cursor: default;
   }
@@ -1935,7 +1935,7 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: #10b981;
+    background: var(--success);
     flex-shrink: 0;
     animation: deployPulse 2s ease-in-out infinite;
   }
@@ -2150,7 +2150,7 @@
   }
 
   .ov-insight-count .low {
-    color: #10b981;
+    color: var(--success);
   }
 
   .ov-insight-sub {
@@ -2221,13 +2221,13 @@
   }
 
   .ov-advice-item.advisory-low {
-    border-left-color: #10b981;
+    border-left-color: var(--success);
     background: rgba(16, 185, 129, 0.06);
     box-shadow: inset 3px 0 0 rgba(16, 185, 129, 0.12);
   }
 
   .ov-advice-item.opportunity {
-    border-left-color: #10b981;
+    border-left-color: var(--success);
     background: linear-gradient(135deg, rgba(16, 185, 129, 0.10) 0%, rgba(16, 185, 129, 0.03) 100%);
     box-shadow: inset 3px 0 0 rgba(16, 185, 129, 0.25);
   }
@@ -2340,9 +2340,9 @@
     animation: at-score-flash 1.3s ease-out;
   }
   @keyframes at-score-flash {
-    0% { box-shadow: 0 0 0 0 color-mix(in srgb, #10b981 60%, transparent); }
-    55% { box-shadow: 0 0 0 7px color-mix(in srgb, #10b981 0%, transparent); }
-    100% { box-shadow: 0 0 0 0 color-mix(in srgb, #10b981 0%, transparent); }
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 60%, transparent); }
+    55% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--success) 0%, transparent); }
+    100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 0%, transparent); }
   }
 
   /* Current-location band tap → scroll to the check-in widget + ring it
@@ -3020,7 +3020,7 @@
   }
 
   .ov-catbar .cat-fill.full {
-    background: linear-gradient(90deg, #10b981, #34d399);
+    background: linear-gradient(90deg, var(--success), #34d399);
   }
 
   .ov-catbar .cat-count {
@@ -3108,7 +3108,7 @@
 
   /* ── AT-19: Debrief / Trip Summary card ─────────────────────── */
   #ov-debrief-card {
-    --card-accent: #10b981;
+    --card-accent: var(--success);
   }
 
   .ov-debrief-hero {
@@ -3190,7 +3190,7 @@
   }
 
   .ov-debrief-compare .delta.up {
-    color: #10b981;
+    color: var(--success);
   }
 
   .ov-debrief-actions {
@@ -3221,7 +3221,7 @@
   .ov-debrief-actions button.primary {
     background: rgba(16, 185, 129, 0.2);
     border-color: rgba(16, 185, 129, 0.3);
-    color: #10b981;
+    color: var(--success);
   }
 
   @media (max-width: 720px) {
@@ -4486,7 +4486,7 @@
 
   .at-insp-score-ring {
     --ring-pct: 0;
-    --ring-color: #10b981;
+    --ring-color: var(--success);
     width: 80px;
     height: 80px;
     border-radius: 50%;
@@ -4619,7 +4619,7 @@
   .at-insp-score-subrow .sfill {
     height: 100%;
     border-radius: 999px;
-    background: linear-gradient(90deg, #f59e0b, #10b981);
+    background: linear-gradient(90deg, #f59e0b, var(--success));
   }
 
   .at-insp-score-deductions {
@@ -10772,7 +10772,7 @@
     border-color: rgba(34, 211, 238, 0.5);
     color: var(--accent, #22d3ee);
   }
-  .at-fp-finish { background: linear-gradient(135deg, #10b981, #047857); color: #fff; }
+  .at-fp-finish { background: linear-gradient(135deg, var(--success), #047857); color: #fff; }
   .at-fp-btn:focus-visible { outline: 2px solid var(--accent, #22d3ee); outline-offset: 2px; }
   .at-fp-chips {
     display: flex;

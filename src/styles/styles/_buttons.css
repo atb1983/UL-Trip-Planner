@@ -146,7 +146,7 @@
   .ul-cta--success {
     background: rgba(16, 185, 129, 0.14);
     border-color: rgba(16, 185, 129, 0.35);
-    color: var(--text-success, #34d399);
+    color: var(--text-success);
   }
   .ul-cta--success:hover {
     background: rgba(16, 185, 129, 0.22);

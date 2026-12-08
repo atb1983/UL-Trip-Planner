@@ -9,7 +9,7 @@
     2. Run: node scripts/rebuild-styles.mjs
     3. Verify: npm run build
 
-  Generated: 2026-12-08T15:57:29.484Z
+  Generated: 2026-12-08T19:05:35.873Z
   ──────────────────────────────────────────────────────────────
 -->
 <!-- ── preamble ──────────────────────────────────── -->
@@ -1263,7 +1263,7 @@ button, input, select, textarea, label, form { margin: 0; }
   .ul-cta--success {
     background: rgba(16, 185, 129, 0.14);
     border-color: rgba(16, 185, 129, 0.35);
-    color: var(--text-success, #34d399);
+    color: var(--text-success);
   }
   .ul-cta--success:hover {
     background: rgba(16, 185, 129, 0.22);
@@ -2728,7 +2728,7 @@ button, input, select, textarea, label, form { margin: 0; }
 .ach-progress-track .fill {
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, #f59e0b, #10b981);
+  background: linear-gradient(90deg, #f59e0b, var(--success));
 }
 
 .ach-badge-strip {
@@ -2993,8 +2993,8 @@ button, input, select, textarea, label, form { margin: 0; }
     transform: scale(1.1);
   }
   .mission-step.completed .step-circle {
-    background: #10b981;
-    border-color: #10b981;
+    background: var(--success);
+    border-color: var(--success);
     box-shadow: 0 0 8px rgba(16, 185, 129, 0.3);
   }
   .step-label {
@@ -3089,8 +3089,8 @@ button, input, select, textarea, label, form { margin: 0; }
 }
 
 .hr-complete .hr-fill {
-  stroke: var(--hr-color, var(--success, #10b981));
-  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--success, #10b981) 60%, transparent));
+  stroke: var(--hr-color, #10b981);
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--success) 60%, transparent));
 }
 
 .hr-num {
@@ -3152,8 +3152,8 @@ button, input, select, textarea, label, form { margin: 0; }
 }
 
 .hr-complete .hr-label {
-  color: var(--success, #10b981);
-  border-color: color-mix(in srgb, var(--success, #10b981) 35%, transparent);
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 35%, transparent);
   background: rgba(6, 24, 15, 0.6);
 }
 </style>
@@ -4581,7 +4581,7 @@ button, input, select, textarea, label, form { margin: 0; }
 /* Badge modifier states */
 .widget .w-h .w-meta.success {
     background: rgba(16, 185, 129, 0.14);
-    color: var(--text-success, #34d399);
+    color: var(--text-success);
 }
 .widget .w-h .w-meta.warning {
     background: rgba(245, 158, 11, 0.14);
@@ -5735,7 +5735,7 @@ button, input, select, textarea, label, form { margin: 0; }
 }
 
 .wp-item-status--active {
-    color: var(--success, #10b981);
+    color: var(--success);
 }
 
 .wp-item-status--hidden {
@@ -5915,7 +5915,7 @@ button, input, select, textarea, label, form { margin: 0; }
 }
 
 .wg-detail-badge--active {
-    color: var(--success, #10b981);
+    color: var(--success);
 }
 
 .wg-detail-badge--type {
@@ -7906,7 +7906,7 @@ input.location-input {
      :root token is ever dropped or renamed — falls back to the literal
      color rather than the inherited initial value (which would lose color
      entirely). Cost: ~30 chars. Cheap defensive insurance. */
-  .trend.up { color: var(--success, #10b981); }
+  .trend.up { color: var(--success); }
   .trend.down { color: var(--critical, #ef4444); }
 
   .unit-text {
@@ -9160,7 +9160,7 @@ input.location-input {
 .panel-hero-tint--amber { --panel-hero-tint: #f59e0b; }
 .panel-hero-tint--pink { --panel-hero-tint: #ec4899; }
 .panel-hero-tint--orange { --panel-hero-tint: #f97316; }
-.panel-hero-tint--emerald { --panel-hero-tint: #10b981; }
+.panel-hero-tint--emerald { --panel-hero-tint: var(--success); }
 .panel-hero-tint--red { --panel-hero-tint: #ef4444; }
 .panel-hero-tint--purple { --panel-hero-tint: #a855f7; }
 .panel-hero-tint--navy { --panel-hero-tint: #1e3a8a; }
@@ -10899,7 +10899,7 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 .trip-detail-stat-v { font-family: 'Sora', sans-serif; font-size: 16px; font-weight: 800; color: var(--text-primary, #f8fafc); font-variant-numeric: tabular-nums; line-height: 1.2; }
 .trip-detail-stat-v--accent { color: var(--accent, #06b6d4); }
 .trip-detail-stat-v--warn { color: var(--warning, #f59e0b); }
-.trip-detail-stat-v--success { color: var(--success, #10b981); }
+.trip-detail-stat-v--success { color: var(--success); }
 .trip-detail-stat-l { font-size: 10px; color: var(--text-secondary, #94a3b8); margin-top: 1px; text-transform: uppercase; letter-spacing: 0.45px; }
 .trip-detail-body { display: flex; flex-direction: column; gap: 8px; }
 .trip-detail-chip-grid {
@@ -11366,7 +11366,7 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
 }
 
 .bar-row .bar-fill.g {
-  background: #10b981;
+  background: var(--success);
 }
 
 .bar-row .bv {
@@ -11827,11 +11827,11 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
    font-weight: 800;
    color: var(--text-secondary, #94a3b8);
  }
- .prep-step.done { color: var(--success, #10b981); }
+ .prep-step.done { color: var(--success); }
  .prep-step.done .prep-num {
-   background: color-mix(in srgb, var(--success, #10b981) 18%, transparent);
-   border-color: color-mix(in srgb, var(--success, #10b981) 45%, transparent);
-   color: var(--success, #10b981);
+   background: color-mix(in srgb, var(--success) 18%, transparent);
+   border-color: color-mix(in srgb, var(--success) 45%, transparent);
+   color: var(--success);
  }
  /* The non-colour half of "done": a glyph anyone can see (the .sr-only word
     beside it is the other half). Sized to the label, not to the number. */
@@ -11839,7 +11839,7 @@ textarea.panel-field-input { resize: vertical; min-height: 80px; }
    font-size: 10px;
    line-height: 1;
    font-weight: 800;
-   color: var(--success, #10b981);
+   color: var(--success);
  }
  .prep-step[aria-current="step"] { color: var(--accent, #06b6d4); }
  .prep-step[aria-current="step"] .prep-num {

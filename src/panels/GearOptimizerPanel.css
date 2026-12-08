@@ -478,7 +478,7 @@
 .gop-compact-layer-row {
   display: grid; grid-template-columns: 160px 1fr; align-items: center; gap: 14px;
   background: rgba(255,255,255,0.02); border: 1px solid var(--gop-border);
-  border-left: 3px solid var(--row-color, var(--success, #10b981));
+  border-left: 3px solid var(--row-color, #10b981);
   border-radius: 8px; padding: 8px 14px; transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 @media (max-width: 650px) { .gop-compact-layer-row { grid-template-columns: 1fr; gap: 6px; } }
@@ -628,7 +628,7 @@
 }
 .gop-heat-seg-lbl { white-space: nowrap; }
 .gop-heat-seg-mark { font-size: 9px; font-family: var(--font-mono, monospace); font-weight: 800; }
-.gop-heat-seg--covered { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.45); color: var(--success, #10b981); }
+.gop-heat-seg--covered { background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.45); color: var(--success); }
 .gop-heat-seg--partial { background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.45); color: var(--warning, #f59e0b); }
 .gop-heat-seg--gap { background: rgba(244,63,94,0.08); border-color: rgba(244,63,94,0.45); color: #fda4af; border-style: dashed; }
 /* The heatstrip's "not band-specific" band. It wears the SAME purple/any
@@ -644,7 +644,7 @@
   display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
   border-radius: 6px; font-size: 10px; font-weight: 900; flex-shrink: 0; margin-right: 6px; vertical-align: middle;
 }
-.gop-row-state--covered { background: rgba(16,185,129,0.14); color: var(--success, #10b981); border: 1px solid rgba(16,185,129,0.4); }
+.gop-row-state--covered { background: rgba(16,185,129,0.14); color: var(--success); border: 1px solid rgba(16,185,129,0.4); }
 .gop-row-state--partial { background: rgba(245,158,11,0.14); color: var(--warning, #f59e0b); border: 1px solid rgba(245,158,11,0.4); }
 .gop-row-state--gap { background: rgba(244,63,94,0.10); color: var(--gop-red); border: 1px dashed rgba(244,63,94,0.45); }
 
@@ -806,7 +806,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-combo-temp { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-display, 'Sora', sans-serif); font-weight: 600; font-size: 11.5px; color: var(--tg-c, var(--text-primary, #f8fafc)); white-space: nowrap; }
 .gop-combo-act { display: inline-flex; }
 .gop-act-badge { display: inline-flex; align-items: center; justify-content: center; gap: 3px; font-size: 9.5px; font-weight: 600; padding: 2px 8px; border-radius: 5px; border: 1px solid; width: 84px; box-sizing: border-box; }
-.gop-act-badge.gop-ab-hike { background: var(--gop-green-soft); color: var(--success, #10b981); border-color: rgba(16,185,129,0.35); }
+.gop-act-badge.gop-ab-hike { background: var(--gop-green-soft); color: var(--success); border-color: rgba(16,185,129,0.35); }
 .gop-act-badge.gop-ab-run { background: var(--gop-red-soft); color: var(--gop-red); border-color: rgba(244,63,94,0.35); }
 .gop-act-badge.gop-ab-cyc { background: var(--gop-cyan-soft); color: var(--accent, #22d3ee); border-color: rgba(34,211,238,0.35); }
 .gop-act-badge.gop-ab-walk { background: rgba(96,165,250,0.12); color: var(--gop-accent-2); border-color: rgba(96,165,250,0.35); }
@@ -1149,7 +1149,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 .gop-mcp-btn--edit:hover { border-color: rgba(245,158,11,0.5); color: #fcd34d; }
 .gop-mcp-btn--danger { color: #ff7675; border-color: rgba(239,68,68,0.35); }
 .gop-mcp-btn--danger:hover { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.55); }
-.gop-mcp-btn--primary { background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-color: #34d399; color: #fff; }
+.gop-mcp-btn--primary { background: linear-gradient(135deg, #10b981 0%, #059669 100%); border-color: var(--text-success); color: #fff; }
 .gop-mcp-btn--primary:hover { filter: brightness(1.1); }
 /* ── Assign gear dialog (empty-cell ＋) — the .gop-swap-overlay modal hosts
    ONLY the assign flow now; the Swap Item action opens the SHARED
@@ -1194,7 +1194,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 /* ── Legend items inside the unified badge-legend strip ── */
 .gop-lg { display: inline-flex; align-items: center; gap: 6px; }
 .gop-sw { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
-.gop-sw.gop-sw-ok { border: 1.5px solid var(--success, #10b981); background: var(--gop-green-soft); }
+.gop-sw.gop-sw-ok { border: 1.5px solid var(--success); background: var(--gop-green-soft); }
 .gop-sw.gop-sw-par { border: 1.5px solid var(--warning, #f59e0b); background: var(--gop-amber-soft); }
 .gop-sw.gop-sw-gap { border: 1.5px dashed var(--gop-red); background: var(--gop-red-soft); }
 /* The ⓘ key. The swatch renders the SAME inline SVG the cell control uses
@@ -1593,7 +1593,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   display: flex; width: 100%; height: 100%; border-radius: 99px; overflow: hidden;
 }
 .swb-seg { height: 100%; transition: width 0.3s ease; }
-.swb-seg.swb-base { background: #10b981; }
+.swb-seg.swb-base { background: var(--success); }
 .swb-seg.swb-worn { background: #38bdf8; }
 .swb-seg.swb-cons { background: #f59e0b; }
 .sim-weight-legend {
@@ -1602,7 +1602,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 .swb-leg-item { display: flex; align-items: center; gap: 4px; }
 .swb-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
-.swb-dot.swb-base { background: #10b981; }
+.swb-dot.swb-base { background: var(--success); }
 .swb-dot.swb-worn { background: #38bdf8; }
 .swb-dot.swb-cons { background: #f59e0b; }
 .sim-total-load-line {
@@ -1638,7 +1638,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 
 .ul-badge {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
-  font-size: 10.5px; font-weight: 750; background: var(--gop-green-soft); border: 1px solid rgba(16, 185, 129, 0.35); color: #34d399;
+  font-size: 10.5px; font-weight: 750; background: var(--gop-green-soft); border: 1px solid rgba(16, 185, 129, 0.35); color: var(--text-success);
 }
 .ul-badge.ul-light { background: var(--gop-amber-soft); border-color: rgba(245, 158, 11, 0.35); color: #fbbf24; }
 .ul-badge.ul-heavy { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.4); color: #f87171; }
@@ -1869,7 +1869,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
 }
 .sim-cap-ok {
   background: rgba(16, 185, 129, 0.10); border: 1px solid rgba(16, 185, 129, 0.38);
-  color: var(--success, #10b981);
+  color: var(--success);
 }
 .sim-opt-card {
   background: var(--gop-bg-surface, #141b26); border: 1px solid var(--gop-border); border-radius: 8px;
@@ -2198,13 +2198,13 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   overflow-wrap: anywhere; word-break: break-word;
   border: 1px solid transparent; vertical-align: middle;
 }
-.ana-chip--base { background: rgba(16, 185, 129, 0.14); color: #34d399; border-color: rgba(16, 185, 129, 0.35); }
+.ana-chip--base { background: rgba(16, 185, 129, 0.14); color: var(--text-success); border-color: rgba(16, 185, 129, 0.35); }
 .ana-chip--mid { background: rgba(251, 191, 36, 0.14); color: #fbbf24; border-color: rgba(251, 191, 36, 0.35); }
 .ana-chip--shell { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border-color: rgba(56, 189, 248, 0.35); }
 .ana-chip--gloves { background: rgba(232, 121, 249, 0.14); color: #e879f9; border-color: rgba(232, 121, 249, 0.35); }
 .ana-chip--acc { background: rgba(167, 139, 250, 0.14); color: #a78bfa; border-color: rgba(167, 139, 250, 0.35); }
 .ana-chip--bottom { background: rgba(96, 165, 250, 0.14); color: #60a5fa; border-color: rgba(96, 165, 250, 0.35); }
-.ana-chip--feet { background: rgba(52, 211, 153, 0.14); color: #34d399; border-color: rgba(52, 211, 153, 0.35); }
+.ana-chip--feet { background: rgba(52, 211, 153, 0.14); color: var(--text-success); border-color: rgba(52, 211, 153, 0.35); }
 .ana-chip--none {
   background: rgba(148, 163, 184, 0.12); color: var(--text-secondary, #94a3b8);
   border-color: rgba(148, 163, 184, 0.3); font-style: italic;
@@ -2354,7 +2354,7 @@ table.gop-matrix { width: 100%; border-collapse: separate; border-spacing: 0; }
   font-size: 8px; font-weight: 800; padding: 2px 5px; border-radius: 3px; text-transform: uppercase; letter-spacing: 0.4px;
 }
 .sum-role-badge.role-packed { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
-.sum-role-badge.role-worn { background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.35); }
+.sum-role-badge.role-worn { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.35); }
 .sum-role-badge.role-consumable { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.35); }
 /* A row marked UNUSED in the pack's dead-weight audit. It reuses the role
    badge's box because it IS the row's second verdict, not a new cell in the
