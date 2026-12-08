@@ -1300,6 +1300,9 @@
         userLocationMarker = null; userLocationCircle = null;
         var draft = mapInstance && mapInstance._mvDraftGroup;
         if (draft && typeof draft.clearLayers === 'function') { try { draft.clearLayers(); } catch (_) {} }
+        var join = mapInstance && mapInstance._mvWpJoin;
+        if (join && mapInstance) { try { mapInstance.removeLayer(join); } catch (_) {} }
+        if (mapInstance) mapInstance._mvWpJoin = null;
       }
 
       function _toggleMeasureMode() {
@@ -1468,6 +1471,9 @@
         }).addTo(mapInstance._mvDraftGroup || mapInstance)
           .bindPopup(`<b>${name}</b><br>Coordinates: ${lat.toFixed(4)}, ${lon.toFixed(4)}`)
           .openPopup();
+        landmarksCount++;
+        // Two drafted waypoints must read as a line, not two lonely flags.
+        _drawDraftWaypointJoin();
       });
       } else {
         // ── Inline mode: map click sets a pending draft waypoint in MapPanel ──
@@ -1630,10 +1636,12 @@
               }).addTo(mapInstance._mvDraftGroup || mapInstance)
                 .bindPopup('<b>' + name + '</b><br>Coordinates: ' + _ctxLat.toFixed(4) + ', ' + _ctxLon.toFixed(4))
                 .openPopup();
+              landmarksCount++;
               // Bridge to MapPanel waypoints list when running inline
               if (window.MapPanel && typeof window.MapPanel.addWaypoint === 'function') {
                 window.MapPanel.addWaypoint(_ctxLat, _ctxLon, name);
               }
+              _drawDraftWaypointJoin();
             } else if (action === 'add-poi') {
               if (!_mapIsInline && _standaloneReadOnly) return;
               if (window.MapPanel && typeof window.MapPanel.addPoiFromMap === 'function') {
@@ -1728,7 +1736,52 @@
     _mvSyncActiveTripTracking();
   }
 
+  /**
+   * Join the standalone waypoint drafts with ONE line — no routing call.
+   *
+   * Waypoints added on the full-screen map used to be pins with nothing between
+   * them (a line existed only in route mode), so adding A and B gave two flags
+   * and no path. The join runs through `mapLeaflet.snapToLocalPaths` when the
+   * local OSM overlay already HOLDS path geometry for this view — that is
+   * already-loaded data, not a request — and otherwise falls back to a dashed
+   * straight line, which is the honest answer with no path data on hand.
+   */
+  function _drawDraftWaypointJoin() {
+    if (!mapInstance || !window.L) return;
+    if (mapInstance._mvWpJoin) {
+      try { mapInstance.removeLayer(mapInstance._mvWpJoin); } catch (_) {}
+      mapInstance._mvWpJoin = null;
+    }
+    var pts = [];
+    var group = mapInstance._mvDraftGroup;
+    if (group && typeof group.eachLayer === 'function') {
+      group.eachLayer(function (layer) {
+        if (!layer || typeof layer.getLatLng !== 'function') return;
+        var ll = layer.getLatLng();
+        if (ll && typeof ll.lat === 'number' && typeof ll.lng === 'number') pts.push([ll.lat, ll.lng]);
+      });
+    }
+    if (pts.length < 2) return;
+    var path = null;
+    try {
+      var ml = window.mapLeaflet;
+      if (ml && typeof ml.snapToLocalPaths === 'function') {
+        var snapped = ml.snapToLocalPaths(pts);
+        if (Array.isArray(snapped) && snapped.length >= 2) path = snapped;
+      }
+    } catch (_) { /* no local path data is not an error */ }
+    mapInstance._mvWpJoin = L.polyline(path || pts, {
+      color: '#06b6d4', weight: 3, opacity: 0.9,
+      dashArray: path ? null : '8 8',
+      lineCap: 'round', lineJoin: 'round'
+    }).addTo(mapInstance);
+  }
+
   function clearMarkersAndRoute() {
+    if (mapInstance && mapInstance._mvWpJoin) {
+      try { mapInstance.removeLayer(mapInstance._mvWpJoin); } catch (e) {}
+      mapInstance._mvWpJoin = null;
+    }
     if (leafletMarker && mapInstance) { try { mapInstance.removeLayer(leafletMarker); } catch (e) {} leafletMarker = null; }
     if (leafletOriginMarker && mapInstance) { try { mapInstance.removeLayer(leafletOriginMarker); } catch (e) {} leafletOriginMarker = null; }
     if (leafletMarkerGroup && mapInstance) { try { mapInstance.removeLayer(leafletMarkerGroup); } catch (e) {} leafletMarkerGroup = null; }
