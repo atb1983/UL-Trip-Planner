@@ -517,6 +517,21 @@ var TP_CSS = ''
   + '.tp-whats-next.tp-wn-stack{flex-direction:column;align-items:stretch}'
   + '.tp-wn-below{display:flex;width:100%}'
   + '.tp-wn-below .tp-btn-action{width:100%;justify-content:center}'
+  // ONE BUTTON LANGUAGE WITH THE TRIP ROUTE'S FOOTER (user request 2026-12-08:
+  // "unify style stroke svg and tint"). The route pane ends a live trip with
+  // `.atf-sub-btn`: a neutral rgba surface whose only colour is a tinted 1em
+  // `ul-ico-svg` stroke glyph. This card printed EMOJI inside filled pills, so
+  // two surfaces offering Check In / Finish / Take a break on one screen read as
+  // two systems. Same surface, same glyph, tint on the icon.
+  + '.tp-wn-btn{min-height:44px;padding:7px 10px;border-radius:8px;font-family:inherit;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--text-secondary,#94a3b8);margin:0}'
+  + '.tp-wn-btn:hover{background:rgba(255,255,255,0.1);color:#fff}'
+  + '.tp-wn-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
+  + '.tp-wn-ico{display:inline-flex;align-items:center;flex:0 0 auto;color:#fbbf24}'
+  + '.tp-wn-ico .ul-ico-svg{width:1em;height:1em;stroke:currentColor}'
+  + '.tp-wn-btn--checkin .tp-wn-ico,.tp-wn-btn--confirm .tp-wn-ico{color:#7dd3fc}'
+  + '.tp-wn-btn--finish .tp-wn-ico,.tp-wn-btn--start .tp-wn-ico{color:#86efac}'
+  // (The hazard-review press is deliberately NOT a .tp-wn-btn: it keeps the
+  // app's filled red CTA, because a hazard review is not a routine next step.)
   // The RUNNING BREAK bar (audit 2026-11): the state the dial names has a press
   // of its own, so closing a pause never depends on a dismissible card.
   + '.tp-break-live{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:8px 0 0;padding:7px 10px;border-radius:10px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35)}'
@@ -5501,21 +5516,57 @@ function mountTripDialerWidget(slotEl, props) {
   var showWhatsNext = totalSugs === 0 && (surface === 'active' || surface === 'dashboard');
   var whatsNext = '';
   var whatsNextClass = '';
-  var whatsNextIcon = '💡';
+  var whatsNextIcon = '';
   var whatsNextActionHtml = '';
+  // ONE GLYPH AND ONE TINT WITH THE ROUTE PANE'S FOOTER (user request
+  // 2026-12-08: "unify style stroke svg and tint"). The trip route's footer
+  // ends a live trip with `.atf-sub-btn` buttons — a neutral rgba surface whose
+  // only colour is a tinted 1em `ul-ico-svg` stroke glyph — while this card
+  // printed EMOJI inside filled pills, so two surfaces that both offer
+  // Check In / Finish / Take a break read as two design systems on one screen.
+  // Same surface, same glyph, tint carried by the icon (never by the bubble).
+  var WN_ICO = {
+    sparkle: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v4"></path><path d="M12 17v4"></path><path d="M5 12H3"></path><path d="M21 12h-2"></path><path d="m6.6 6.6-1.4-1.4"></path><path d="m18.8 18.8-1.4-1.4"></path><path d="m6.6 17.4-1.4 1.4"></path><path d="m18.8 5.2-1.4 1.4"></path></svg>',
+    clock: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>',
+    pack: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 8h12v11a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z"></path><path d="M9 8V6a3 3 0 0 1 6 0v2"></path><path d="M9 13h6"></path></svg>',
+    cloud: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3v2"></path><path d="M5.6 5.6 7 7"></path><path d="m18.4 5.6-1.4 1.4"></path><path d="M4 11H2"></path><path d="M17 12a4 4 0 0 1 0 8H8a4 4 0 0 1-1-7.9"></path></svg>',
+    check: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"></path></svg>',
+    boot: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19h16"></path><path d="M6 19V9l3-3 3 3 3-2 3 4v8"></path></svg>',
+    pin: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>',
+    flag: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 21V4"></path><path d="M5 4h14l-3 4.5 3 4.5H5z"></path></svg>',
+    calendar: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M8 3v4"></path><path d="M16 3v4"></path><path d="M3 11h18"></path></svg>',
+    bolt: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M13 2 4 14h6l-1 8 9-12h-6z"></path></svg>',
+    start: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 15c3.5 0 9-5.5 9-10 0 0 4 0 4 4 0 4-5.5 9.5-9 9.5"></path><path d="m5 15 4 4"></path></svg>',
+    trophy: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 4h8v5a4 4 0 0 1-8 0z"></path><path d="M8 5H5v2a3 3 0 0 0 3 3"></path><path d="M16 5h3v2a3 3 0 0 1-3 3"></path><path d="M12 13v5"></path><path d="M9 21h6"></path></svg>',
+    compass: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"></circle><path d="m15 9-2 4-4 2 2-4z"></path></svg>',
+    chart: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 20V10"></path><path d="M10 20V4"></path><path d="M16 20v-7"></path><path d="M22 20H2"></path></svg>'
+  };
+  // One builder for every press in this card, so the surface cannot drift
+  // button by button. `variant` only chooses the ICON's tint.
+  var wnBtn = function (variant, icon, id, title, label) {
+    return '<button type="button" class="tp-wn-btn' + (variant ? ' tp-wn-btn--' + variant : '') + '" id="' + id + '"'
+      + ' title="' + title + '">'
+      + '<span class="tp-wn-ico" aria-hidden="true">' + icon + '</span>'
+      + '<span>' + label + '</span>'
+      + '</button>';
+  };
   if (surface === 'dashboard') {
-    whatsNextIcon = '✨';
+    whatsNextIcon = WN_ICO.sparkle;
     whatsNext = _t(locale, 'dashboard.widget.tripDialerDash.allClearDashboard',
       'All set on the dashboard. Ready to plan your next adventure?');
   } else if (phase === 'prep') {
     if (startPassed) {
       whatsNextClass = 'tp-wn-warn';
-      whatsNextIcon = '⏰';
+      whatsNextIcon = WN_ICO.clock;
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextStart',
         'Update your start date to continue.');
       whatsNextActionHtml = '<div class="tp-wn-actions">'
-        + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-designer" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.actEditDateTitle', 'Open Trip Designer')) + '">🗓️ ' + _esc(_t(locale, 'dashboard.widget.tripDialer.actEditDate', 'Edit Date')) + '</button>'
-        + '<button type="button" class="tp-btn-action tp-btn-warn" id="tp-act-wn-start" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.actSetToNowTitle', 'Set trip start to now')) + '">⚡ ' + _esc(_t(locale, 'dashboard.widget.tripDialer.actSetToNow', 'Set to Now')) + '</button>'
+        + wnBtn('checkin', WN_ICO.calendar, 'tp-act-wn-designer',
+          _esc(_t(locale, 'dashboard.widget.tripDialer.actEditDateTitle', 'Open Trip Designer')),
+          _esc(_t(locale, 'dashboard.widget.tripDialer.actEditDate', 'Edit Date')))
+        + wnBtn('start', WN_ICO.bolt, 'tp-act-wn-start',
+          _esc(_t(locale, 'dashboard.widget.tripDialer.actSetToNowTitle', 'Set trip start to now')),
+          _esc(_t(locale, 'dashboard.widget.tripDialer.actSetToNow', 'Set to Now')))
         + '</div>';
     } else if (needsAttention > 0 && isPluginEnabled('gearManager')) {
       // The pack count comes from the gear checklist, so with the GEAR PLUGIN
@@ -5524,14 +5575,16 @@ function mountTripDialerWidget(slotEl, props) {
       // switched off (user report 2026-11: "don't show if gear manager
       // extension is disabled"). The fall-through is the briefing hint, which
       // is also the true next step then.
-      whatsNextIcon = '🎒';
+      whatsNextIcon = WN_ICO.pack;
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextGear',
         'Pack {n} remaining gear item(s).', { n: needsAttention });
       whatsNextActionHtml = '<div class="tp-wn-actions">'
-        + '<button type="button" class="tp-btn-action" id="tp-act-wn-pack" title="' + _t(locale, 'dashboard.widget.tripDialer.packAllTitle', 'Pack all items') + '">⚡ ' + _t(locale, 'dashboard.widget.tripDialer.packAll', 'Pack All') + '</button>'
+        + wnBtn('start', WN_ICO.bolt, 'tp-act-wn-pack',
+          _t(locale, 'dashboard.widget.tripDialer.packAllTitle', 'Pack all items'),
+          _t(locale, 'dashboard.widget.tripDialer.packAll', 'Pack All'))
         + '</div>';
     } else {
-      whatsNextIcon = '🌤️';
+      whatsNextIcon = WN_ICO.cloud;
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextBrief',
         'Review the weather briefing and confirm your forecast.');
       // Hazard-review mode (hero CTA is warn-red "REVIEW HAZARDS &
@@ -5539,15 +5592,20 @@ function mountTripDialerWidget(slotEl, props) {
       // explicitly acknowledged, so the shortcut Start Trip button is
       // hidden (no bypassing the review gate) and the confirm action
       // adopts the CTA's tint + wording so both surfaces agree (user
-      // request 2026-08).
+      // request 2026-08). This is the ONE mode that keeps a filled button:
+      // a hazard review is not a neutral next step.
       var ctaMode = readCtaHazardMode();
       if (ctaMode.red) {
         whatsNextClass = 'tp-wn-warn tp-wn-stack';
         var hazardsLabel = ctaMode.label || _t(locale, 'dashboard.widget.tripDialer.actReviewHazards', 'REVIEW HAZARDS & CONTINUE');
         // Red CTA renders BELOW the "What's next?" text as a full-width row
         // (user request) — the single action in this mode.
+        // This press keeps the app's filled red CTA (its own classes and its
+        // flag glyph): the neutral sub-button language unifies the ROUTINE
+        // steps, and a hazard review is not routine (AGENTS §5.1 tokens, the
+        // same `tp-btn-red` the hero and the hazard card wear).
         whatsNextActionHtml = '<div class="tp-wn-below">'
-          + '<button type="button" class="tp-btn-action tp-btn-red" id="tp-act-wn-confirm-weather" title="' + _esc(hazardsLabel) + '">🚩 ' + _esc(hazardsLabel) + '</button>'
+          + '<button type="button" class="tp-btn-action tp-btn-red" id="tp-act-wn-confirm-weather" title="' + _esc(hazardsLabel) + '">' + '\u{1F6A9} ' + _esc(hazardsLabel) + '</button>'
           + '</div>';
       } else {
         // Briefing confirmed? The Active Trip's weather step is satisfied
@@ -5566,17 +5624,23 @@ function mountTripDialerWidget(slotEl, props) {
         } catch (_) {}
         if (wxSatisfied) {
           whatsNextClass = 'tp-wn-succ';
-          whatsNextIcon = '✅';
+          whatsNextIcon = WN_ICO.check;
           whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextReady',
             'Briefing confirmed — ready to start when you are.');
           whatsNextActionHtml = '<div class="tp-wn-actions">'
-            + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-start-trip" title="' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '">🚀 ' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '</button>'
+            + wnBtn('start', WN_ICO.start, 'tp-act-wn-start-trip',
+              _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip'),
+              _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip'))
             + '</div>';
         } else {
           whatsNextClass = 'tp-wn-succ';
           whatsNextActionHtml = '<div class="tp-wn-actions">'
-            + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-confirm-weather" title="' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '">🌤️ ' + _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast') + '</button>'
-            + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-start-trip" title="' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '">🚀 ' + _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip') + '</button>'
+            + wnBtn('confirm', WN_ICO.cloud, 'tp-act-wn-confirm-weather',
+              _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast'),
+              _t(locale, 'dashboard.widget.tripDialer.actConfirmWeather', 'Confirm Forecast'))
+            + wnBtn('start', WN_ICO.start, 'tp-act-wn-start-trip',
+              _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip'),
+              _t(locale, 'dashboard.widget.tripDialer.actStartTrip', 'Start Trip'))
             + '</div>';
         }
       }
@@ -5604,32 +5668,40 @@ function mountTripDialerWidget(slotEl, props) {
     var _chainDone = _wnChain.allLogged;
     if (_chainDone) {
       whatsNextClass = 'tp-wn-succ';
-      whatsNextIcon = '🏁';
+      whatsNextIcon = WN_ICO.flag;
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextFinish',
         'Every stop is logged — finish the trip to close it out.');
       whatsNextActionHtml = '<div class="tp-wn-actions">'
-        + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _esc(_t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip')) + '">🏁 ' + _esc(_t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip')) + '</button>'
+        + wnBtn('finish', WN_ICO.flag, 'tp-act-wn-finish',
+          _esc(_t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip')),
+          _esc(_t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip')))
         + '</div>';
     } else if (winEnd && winEnd.overdue) {
       whatsNextClass = 'tp-wn-warn';
-      whatsNextIcon = '⏰';
+      whatsNextIcon = WN_ICO.clock;
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextOverdue',
         'Trip planned end passed {ago} — the window is over.', { ago: winEnd.overdue.label });
       whatsNextActionHtml = '<div class="tp-wn-actions">'
-        + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '</button>'
+        + wnBtn('finish', WN_ICO.flag, 'tp-act-wn-finish',
+          _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip'),
+          _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip'))
         + '</div>';
     } else if (winEnd && winEnd.endingSoon) {
       whatsNextClass = 'tp-wn-warn';
-      whatsNextIcon = '⏰';
+      whatsNextIcon = WN_ICO.clock;
       whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextEndingSoon',
         'Trip window ends in about {n} min — wrap up or finish.', { n: Math.max(1, winEnd.minsLeft) });
       whatsNextActionHtml = '<div class="tp-wn-actions">'
-        + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-checkin" title="' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '">📍 ' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '</button>'
-        + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '</button>'
+        + wnBtn('checkin', WN_ICO.pin, 'tp-act-wn-checkin',
+          _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'),
+          _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'))
+        + wnBtn('finish', WN_ICO.flag, 'tp-act-wn-finish',
+          _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip'),
+          _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip'))
         + '</div>';
     } else {
       whatsNextClass = 'tp-wn-succ';
-      whatsNextIcon = '🥾';
+      whatsNextIcon = WN_ICO.boot;
       // WHICH PLACE THE PRESS LOGS (user request 2026-12-08: "specify what city
       // or coordinates we will check in"). "Log route check-ins along the trail"
       // named no stop at all, so the reader had to open the route to find out
@@ -5648,18 +5720,25 @@ function mountTripDialerWidget(slotEl, props) {
         ? _t(locale, 'dashboard.widget.tripDialer.actCheckinAt', 'Check in at {name}', { name: _esc(_wnPlace.name) })
         : _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In');
       whatsNextActionHtml = '<div class="tp-wn-actions">'
-        + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-checkin" title="' + _wnCheckinTitle + '">📍 ' + _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In') + '</button>'
-        + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-finish" title="' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '">🏁 ' + _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip') + '</button>'
+        + wnBtn('checkin', WN_ICO.pin, 'tp-act-wn-checkin', _wnCheckinTitle,
+          _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'))
+        + wnBtn('finish', WN_ICO.flag, 'tp-act-wn-finish',
+          _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip'),
+          _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip'))
         + '</div>';
     }
   } else if (phase === 'wrap') {
     whatsNextClass = 'tp-wn-succ';
-    whatsNextIcon = '🏆';
+    whatsNextIcon = WN_ICO.trophy;
     whatsNext = _t(locale, 'dashboard.widget.tripDialer.whatsNextWrap',
       'View your trip debrief summary or start a new adventure.');
     whatsNextActionHtml = '<div class="tp-wn-actions">'
-      + '<button type="button" class="tp-btn-ghost" id="tp-act-wn-newtrip" title="' + _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip') + '">🧭 ' + _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip') + '</button>'
-      + '<button type="button" class="tp-btn-action tp-btn-succ" id="tp-act-wn-summary" title="' + _t(locale, 'dashboard.widget.tripDialer.actViewSummary', 'View Summary') + '">📊 ' + _t(locale, 'dashboard.widget.tripDialer.actViewSummary', 'View Summary') + '</button>'
+      + wnBtn('checkin', WN_ICO.compass, 'tp-act-wn-newtrip',
+        _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip'),
+        _t(locale, 'dashboard.widget.tripDialer.actNewTrip', 'New Trip'))
+      + wnBtn('finish', WN_ICO.chart, 'tp-act-wn-summary',
+        _t(locale, 'dashboard.widget.tripDialer.actViewSummary', 'View Summary'),
+        _t(locale, 'dashboard.widget.tripDialer.actViewSummary', 'View Summary'))
       + '</div>';
   }
   // The "What's next?" hint lives in the suggestion column (sibling of the
@@ -5674,7 +5753,7 @@ function mountTripDialerWidget(slotEl, props) {
     // the message strings stay prefix-free.
     var whatsNextTitle = _esc(_t(locale, 'dashboard.widget.tripDialer.whatsNextLabel', 'What\u2019s next?'));
     whatsNextHtml = '<div class="tp-whats-next ' + whatsNextClass + '">'
-      + '<div class="tp-wn-left"><span aria-hidden="true">' + whatsNextIcon + '</span><span class="tp-wn-title">' + whatsNextTitle + '</span></div>'
+      + '<div class="tp-wn-left"><span class="tp-wn-ico" aria-hidden="true">' + whatsNextIcon + '</span><span class="tp-wn-title">' + whatsNextTitle + '</span></div>'
       + '<div class="tp-wn-msg" data-bind="tp-whats-next">' + whatsNext + '</div>'
       + whatsNextActionHtml
       + '</div>';
