@@ -3956,9 +3956,17 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     mi._mpPoiGroup.eachLayer(function (layer) {
       if (!layer || layer._mpPoiId == null) return;
       if (String(layer._mpPoiId) === String(id)) {
+        if (layer._mpRichTip && typeof layer.setTooltipContent === 'function') {
+          try { layer.setTooltipContent(layer._mpRichTip); } catch (_) {}
+        }
+        layer._mpTipPinned = true;
         if (typeof layer.openTooltip === 'function') { try { layer.openTooltip(); } catch (_) {} }
+        _wirePoiTipMenu(layer, id);
       } else if (typeof layer.closeTooltip === 'function') {
         layer._mpTipPinned = false;
+        if (layer._mpHoverTip && typeof layer.setTooltipContent === 'function') {
+          try { layer.setTooltipContent(layer._mpHoverTip); } catch (_) {}
+        }
         try { layer.closeTooltip(); } catch (_) {}
       }
     });
@@ -4052,29 +4060,31 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       drawn = true;
       seen[poi.lat.toFixed(5) + ',' + poi.lon.toFixed(5)] = true;
       var info = _pointTypeInfo(poi);
-      var tip = window.mapLeaflet.waypointTooltipHtml({
-        name: poi.name || _t('panel.map.poiLabel', 'POI'),
-        type: info ? info.label : _t('panel.map.poiLabel', 'POI'),
-        nameIcon: info ? info.icon : '📍',
-        typeIcon: info ? info.icon : null,
-        // The card's footer button opens the popover that is keyed on a WAYPOINT
-        // index; a POI is keyed by id, so the button is wired through the POI
-        // branch of _wirePoiTipMenu instead — see below.
-        menu: !_readOnlyMode,
-        lat: poi.lat,
-        lon: poi.lon,
-        // How far this saved place is from home — the first question a POI card
-        // raises (user request). Straight line, so it also answers for a POI
-        // that is not on this route at all.
-        fromHomeKm: _homeDistanceKm(poi.lat, poi.lon),
-        elev: typeof poi.elev === 'number' ? poi.elev : null
-      });
+      var poiName = poi.name || _t('panel.map.poiLabel', 'POI');
+      var poiTypeLabel = info ? info.label : _t('panel.map.poiLabel', 'POI');
+      var hoverTip = _escM(poiName) + (poiTypeLabel && poiTypeLabel !== poiName ? '<span class="mp-wp-hover-type"> · ' + _escM(poiTypeLabel) + '</span>' : '');
+      var tip = (window.mapLeaflet && typeof window.mapLeaflet.waypointTooltipHtml === 'function')
+        ? window.mapLeaflet.waypointTooltipHtml({
+            name: poiName,
+            type: poiTypeLabel,
+            nameIcon: info ? info.icon : '📍',
+            typeIcon: info ? info.icon : null,
+            actions: !_readOnlyMode,
+            removeLabel: _t('panel.map.removePoi', 'Remove POI'),
+            lat: poi.lat,
+            lon: poi.lon,
+            fromHomeKm: _homeDistanceKm(poi.lat, poi.lon),
+            elev: typeof poi.elev === 'number' ? poi.elev : null
+          })
+        : hoverTip;
       // The PIN draws the catalog's stroke glyph, not the legacy emoji (user
       // report 2026-11-27: the water POI "is not using our canonical way"): the
       // same droplet the rail and the type picker show.
       var marker = window.mapLeaflet.makeWaypointMarker(L, poi.lat, poi.lon, i + 1,
-        info ? info.tint : 'var(--mp-poi, #a78bfa)', _mpTypeSvg(poi.pointType || '', 12), tip,
+        info ? info.tint : 'var(--mp-poi, #a78bfa)', _mpTypeSvg(poi.pointType || '', 12), hoverTip,
         { permanent: false, direction: 'top', offset: [0, -10] }, { draggable: _canDragMarkers() });
+      marker._mpHoverTip = hoverTip;
+      marker._mpRichTip = tip;
       marker._mpPoiId = poi.id;
       poiMarkers.push(marker);
       marker.on('click', function (e) {
@@ -4086,7 +4096,12 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         _selectPoiInSidebar(clickId);
         _openPoiMarkerTooltip(clickId);
       });
-      marker.on('tooltipclose', function () { this._mpTipPinned = false; });
+      marker.on('tooltipclose', function () {
+        if (this._mpHoverTip && typeof this.setTooltipContent === 'function') {
+          try { this.setTooltipContent(this._mpHoverTip); } catch (_) {}
+        }
+        this._mpTipPinned = false;
+      });
       marker.on('contextmenu', function (e) {
         L.DomEvent.preventDefault(e);
         L.DomEvent.stopPropagation(e);
@@ -4108,23 +4123,31 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       drawn = true;
       var pInfo = _pointTypeInfo(pp);
       var pLabel = pp.name || _t('panel.map.poiLabel', 'POI');
+      var pTypeLabel = pInfo ? pInfo.label : _t('panel.map.poiLabel', 'POI');
+      var pHoverTip = _escM(pLabel) + (pTypeLabel && pTypeLabel !== pLabel ? '<span class="mp-wp-hover-type"> · ' + _escM(pTypeLabel) + '</span>' : '');
       var pTip = (typeof window.mapLeaflet.waypointTooltipHtml === 'function')
         ? window.mapLeaflet.waypointTooltipHtml({
           name: pLabel,
-          type: pInfo ? pInfo.label : _t('panel.map.poiLabel', 'POI'),
+          type: pTypeLabel,
           nameIcon: pInfo ? pInfo.icon : '📍',
           typeIcon: pInfo ? pInfo.icon : null,
-          // A viewer edits nothing, so the card carries no menu button.
-          menu: false,
+          actions: false,
           lat: pp.lat,
           lon: pp.lon,
           fromHomeKm: _homeDistanceKm(pp.lat, pp.lon),
           elev: null
         })
-        : pLabel;
+        : pHoverTip;
       var pMarker = window.mapLeaflet.makeWaypointMarker(L, pp.lat, pp.lon, fp + 1,
-        pInfo ? pInfo.tint : 'var(--mp-poi, #a78bfa)', _mpTypeSvg(pp.pointType || '', 12), pTip,
+        pInfo ? pInfo.tint : 'var(--mp-poi, #a78bfa)', _mpTypeSvg(pp.pointType || '', 12), pHoverTip,
         { permanent: false, direction: 'top', offset: [0, -10] });
+      pMarker._mpHoverTip = pHoverTip;
+      pMarker._mpRichTip = pTip;
+      pMarker.on('tooltipclose', function () {
+        if (this._mpHoverTip && typeof this.setTooltipContent === 'function') {
+          try { this.setTooltipContent(this._mpHoverTip); } catch (_) {}
+        }
+      });
       group.addLayer(pMarker);
     }
     if (!drawn) return;   // every saved POI is filtered out — nothing to add
@@ -4182,16 +4205,49 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     });
     var tip = marker && typeof marker.getTooltip === 'function' ? marker.getTooltip() : null;
     var el = tip && typeof tip.getElement === 'function' ? tip.getElement() : null;
-    if (!el || typeof el.querySelector !== 'function') return;
-    var btn = el.querySelector('[data-mp-wp-tip-action="menu"]');
-    if (!btn || btn._mpPoiMenuWired) return;
-    btn._mpPoiMenuWired = true;
-    btn.addEventListener('click', function (ev) {
-      if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
-      if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
-      if (typeof marker.closeTooltip === 'function') { try { marker.closeTooltip(); } catch (_) {} }
-      _openPoiCtxPopover(id, null);
-    });
+    if (!el || typeof el.querySelectorAll !== 'function') return;
+    var buttons = el.querySelectorAll('[data-mp-wp-tip-action]');
+    for (var i = 0; i < buttons.length; i++) {
+      (function (btn) {
+        if (btn._mpPoiMenuWired) return;
+        btn._mpPoiMenuWired = true;
+        btn.addEventListener('click', function (ev) {
+          if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation();
+          var action = btn.getAttribute('data-mp-wp-tip-action') || '';
+          var poi = _findPoi(id);
+          if (action === 'menu') {
+            if (typeof marker.closeTooltip === 'function') { try { marker.closeTooltip(); } catch (_) {} }
+            _openPoiCtxPopover(id, null);
+            return;
+          }
+          if (!poi) return;
+          if (action === 'type') {
+            if (typeof marker.closeTooltip === 'function') { try { marker.closeTooltip(); } catch (_) {} }
+            _editPoiType(id);
+            return;
+          }
+          if (action === 'copy') {
+            var coords = poi.lat.toFixed(5) + ', ' + poi.lon.toFixed(5);
+            var announce = function () { _toast(_t('toast.map.coordsCopiedText', '{coords}').replace('{coords}', coords), 'success'); };
+            try {
+              if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(coords).then(announce, announce);
+              } else announce();
+            } catch (_) { announce(); }
+            return;
+          }
+          if (action === 'maps') {
+            window.open('https://www.google.com/maps/search/?api=1&query=' + poi.lat + ',' + poi.lon, '_blank', 'noopener');
+            return;
+          }
+          if (action === 'remove') {
+            if (typeof marker.closeTooltip === 'function') { try { marker.closeTooltip(); } catch (_) {} }
+            _requestDeletePoi(id);
+          }
+        });
+      })(buttons[i]);
+    }
   }
 
   /**
