@@ -897,7 +897,7 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
           + aIco('<rect x="9" y="9" width="11" height="11" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>') + '</button>'
           + '<button type="button" class="mp-wp-tip-act" data-mp-wp-tip-action="maps" aria-label="' + esc(t('map.ctx.googleMaps', 'See on Google Maps')) + '" title="' + esc(t('map.ctx.googleMaps', 'See on Google Maps')) + '">'
           + aIco('<path d="M18 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path>') + '</button>'
-          + '<button type="button" class="mp-wp-tip-act is-danger" data-mp-wp-tip-action="remove" aria-label="' + esc(t('panel.map.removeWaypoint', 'Remove waypoint')) + '" title="' + esc(t('panel.map.removeWaypoint', 'Remove waypoint')) + '">'
+          + '<button type="button" class="mp-wp-tip-act is-danger" data-mp-wp-tip-action="remove" aria-label="' + esc(values.removeLabel || t('panel.map.removeWaypoint', 'Remove waypoint')) + '" title="' + esc(values.removeLabel || t('panel.map.removeWaypoint', 'Remove waypoint')) + '">'
           + aIco('<path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M19 6l-1 14H6L5 6"></path>') + '</button>'
           + '</div>';
       } else if (values.menu) {
