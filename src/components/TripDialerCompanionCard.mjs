@@ -924,8 +924,75 @@ function _trailTempTail(ev, which) {
  *  third cell with the food/electrolytes related info"). Read from the ONE
  *  scenario the Water cell reads, so the two cells cannot state two plans; an
  *  absent engine or an empty plan answers null, and the cell says —. */
-function _trailFood(draft) {
+/** WHAT IS IN THE BAG, not what the plan asks for (user request 2026-12-08: "if
+ *  ON trail mode, we need to show how many liters we have left for water and
+ *  something similar for food. we don't care about what is planned but what it
+ *  is packed in the gear backpack"). Read through the pack's ONE published seam
+ *  (`gearPackChecklistProgress.snapshotRows()` — the PACKED rows with the weight
+ *  the pack itself resolves, the derived Water Carry / Food Rations rows
+ *  included), so this card states the bag the gear list shows and never opens
+ *  `td_gear_checklist` a second time. Answers null when the pack cannot be read:
+ *  a card that cannot see the bag says nothing rather than claiming an empty
+ *  one. */
+function _trailPackedLoad() {
   try {
+    if (typeof window === 'undefined') return null;
+    var bridge = window.gearPackChecklistProgress;
+    if (!bridge || typeof bridge.snapshotRows !== 'function') return null;
+    var rows = bridge.snapshotRows();
+    if (!Array.isArray(rows) || !rows.length) return null;
+    var waterG = 0;
+    var foodG = 0;
+    var tabs = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i] || {};
+      var sid = String(row.syncId || '');
+      var g = Number(row.g) || 0;
+      // The water you CARRY is one bag: the drinking carry plus the cook water.
+      // The pet bottle is the animal's, and stays out of the person's figure.
+      if (sid === 'hyd:water' || sid === 'hyd:cookWater') { waterG += g; continue; }
+      // Food is the rations row AND the meals: both are things you can eat.
+      if (sid === 'hyd:food' || sid.indexOf('meal:') === 0) { foodG += g; continue; }
+      if (sid === 'hyd:electrolyte') {
+        // A tab has no useful weight; the row's own name carries the count
+        // ("Electrolyte Tabs x3"), which is the number the plan cell stated.
+        var m = /x\s*(\d+)/i.exec(String(row.name || ''));
+        if (m) tabs += Number(m[1]) || 0;
+      }
+    }
+    return {
+      waterL: waterG > 0 ? Math.round(waterG / 100) / 10 : 0,
+      foodKg: foodG > 0 ? Math.round(foodG / 100) / 10 : 0,
+      tabs: tabs
+    };
+  } catch (_) { return null; }
+}
+
+function _trailFood(draft, packed) {
+  try {
+    // The intake log's own reader, so a logged figure here and the Hydration &
+    // Nutrition panel cannot report two different amounts.
+    var loggedG = 0;
+    try {
+      var J = (typeof window !== 'undefined') ? window.JournalService : null;
+      if (J && typeof J.readIntakeFoodGrams === 'function') loggedG = Number(J.readIntakeFoodGrams()) || 0;
+    } catch (_) { loggedG = 0; }
+    // The PACK answers first (user request 2026-12-08): on trail the bag is the
+    // fact, and the plan is only what it was drawn against.
+    if (packed) {
+      var pParts = [];
+      if (packed.foodKg > 0) {
+        pParts.push(_tdccT('dashboard.widget.tripDialerCompanion.cellFoodKg', '{kg} kg', { kg: packed.foodKg }));
+      }
+      if (packed.tabs > 0) {
+        pParts.push(_tdccT('dashboard.widget.tripDialerCompanion.cellFoodTabs', '{n} tabs', { n: Math.round(packed.tabs) }));
+      }
+      var pHint = _tdccT('dashboard.widget.tripDialerCompanion.cellFoodHintPacked', 'in your pack', {});
+      if (loggedG > 0) {
+        pHint += ' \u00b7 ' + _tdccT('dashboard.widget.tripDialerCompanion.cellFoodLogged', '{n} g logged', { n: Math.round(loggedG) });
+      }
+      return { txt: pParts.length ? pParts.join(' \u00b7 ') : '\u2014', hint: pHint };
+    }
     if (typeof window === 'undefined' || !window.HydrationScenarioCalculator) return null;
     var calc = window.HydrationScenarioCalculator;
     if (typeof calc.tripDraftScenario !== 'function' || typeof calc.calculate !== 'function') return null;
@@ -947,11 +1014,6 @@ function _trailFood(draft) {
     // log's own reader, so this cell and the Hydration & Nutrition panel cannot
     // report two different amounts.
     var hint = _tdccT('dashboard.widget.tripDialerCompanion.cellFoodHint', 'planned', {});
-    var loggedG = 0;
-    try {
-      var J = (typeof window !== 'undefined') ? window.JournalService : null;
-      if (J && typeof J.readIntakeFoodGrams === 'function') loggedG = Number(J.readIntakeFoodGrams()) || 0;
-    } catch (_) { loggedG = 0; }
     if (loggedG > 0) {
       hint += ' \u00b7 ' + _tdccT('dashboard.widget.tripDialerCompanion.cellFoodLogged', '{n} g logged', { n: Math.round(loggedG) });
     }
@@ -1466,8 +1528,18 @@ function _renderOnTrailCard(params, phase) {
   // The temperature cell is GONE (user request): on trail the question is not
   // how warm it is — the Conditions card answers that — it is how fast to walk,
   // so the first cell is the RECOMMENDED PACE for this activity.
+  // WHAT IS IN THE BAG BEATS WHAT WAS PLANNED (user request 2026-12-08: "if ON
+  // trail mode … we don't care about what is planned but what it is packed in the
+  // gear backpack"). This body IS the on-trail card — the prep card is a
+  // different render — so the bag is the figure whenever it can be read; a pack
+  // that cannot be read leaves the plan in place rather than claiming an empty
+  // one.
+  var packedLoad = _trailPackedLoad();
   var waterVal = '—';
-  if (water) {
+  if (packedLoad) {
+    waterVal = _tdccT('dashboard.widget.tripDialerCompanion.trailWaterPacked',
+      '{l} L in your pack', { l: packedLoad.waterL });
+  } else if (water) {
     waterVal = (water.left != null)
       ? _tdccT('dashboard.widget.tripDialerCompanion.trailWaterLeft', '{l} L left', { l: water.left })
       : _tdccT('dashboard.widget.tripDialerCompanion.trailWaterPlanned', '{l} L planned', { l: water.planned });
@@ -1516,7 +1588,7 @@ function _renderOnTrailCard(params, phase) {
     // electrolytes, from the scenario the water cell already reads. It is a
     // statement, not a control — nothing here has a target worth opening, and
     // the panel is one tap away through the water cell.
-    var food = _trailFood(draft);
+    var food = _trailFood(draft, packedLoad);
     cells += '<div class="br-ot-cell br-ot-cell--food">'
       + '<span class="br-ot-cell-lbl"><span class="br-tp-ico" aria-hidden="true">\uD83C\uDF7D</span> '
       + _tdccEsc(_tdccT('dashboard.widget.tripDialerCompanion.cellFood', 'Food & electrolytes')) + '</span>'

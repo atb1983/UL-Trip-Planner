@@ -1489,6 +1489,48 @@ test('TripDialerCompanionCard: the Water cell carries the real estimate (regress
     "the plan's stepped litres win over the engine's estimate");
 });
 
+test('TripDialerCompanionCard: on trail the cells state the bag, not the plan', () => {
+  // User request 2026-12-08: "if ON trail mode, we need to show how many liters
+  // we have left for water and something similar for food. we don't care about
+  // what is planned but what it is packed in the gear backpack". The pack's own
+  // seam (snapshotRows — the PACKED rows with the weight it resolves) answers,
+  // so the card states the bag the gear list shows.
+  const w = onTrailWindow(); // the plan says 9.4 L
+  w.gearPackChecklistProgress = {
+    snapshotRows: () => ([
+      { name: 'Water Carry 2.2L', syncId: 'hyd:water', g: 2200 },
+      { name: 'Cook Water 0.4L', syncId: 'hyd:cookWater', g: 400 },
+      { name: 'Food Rations 0.6 kg', syncId: 'hyd:food', g: 600 },
+      { name: 'Electrolyte Tabs x3', syncId: 'hyd:electrolyte', g: 15 },
+      { name: 'Tent 2p', syncId: '', g: 1250 },
+    ]),
+  };
+  const html = withWindow(w, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
+    env: { ...FULL_ENV, onTrail: true, weatherData: null },
+  }));
+  const waterCell = (html.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-ot-cell-val" title="([^"]*)"/) || [])[1];
+  assert.equal(waterCell, '2.6 L in your pack',
+    'the water cell states the litres actually in the pack (drinking + cook water), not the plan\u2019s 9.4 L');
+  const foodCell = (html.match(/br-ot-cell--food[\s\S]*?class="br-ot-cell-val"[^>]*>([^<]*)</) || [])[1];
+  assert.equal(foodCell, '0.6 kg \u00b7 3 tabs',
+    'and the food cell states the packed rations and tabs');
+  assert.match(html, /br-ot-cell--food[\s\S]{0,400}br-ot-cell-hint">in your pack/,
+    'the hint says which figure it is, so packed cannot read as planned');
+
+  // An empty bag is a fact, not a gap: it states 0 rather than falling back to
+  // the plan the walker did not pack.
+  const emptyWin = onTrailWindow();
+  emptyWin.gearPackChecklistProgress = { snapshotRows: () => ([]) };
+  const empty = withWindow(emptyWin, () => renderCompanionCardHtml({
+    draft: { ...READY_DRAFT }, gear: PACKED_GEAR, phase: 'active',
+    env: { ...FULL_ENV, onTrail: true, weatherData: null },
+  }));
+  const emptyWater = (empty.match(/data-br-trail-action="trail-water"[\s\S]*?class="br-ot-cell-val" title="([^"]*)"/) || [])[1];
+  assert.equal(emptyWater, '9.4 L planned',
+    'a pack that cannot be read leaves the plan in place instead of claiming an empty bag');
+});
+
 // ── Sun windows ────────────────────────────────────────────────────────
 // User request: "if we are detecting that it is almost sunrise… we could
 // mention when, the temp etc. something useful about it like best way to
