@@ -612,14 +612,44 @@ var _localPathsLastKey = '';
 var _localPathsMoveHandler = null;
 var _localPathsGeoms = [];
 
+/* Paved / unpaved, read off the OSM tags the way a rider reads Garmin's map:
+   a SOLID line is paved ground, a DOTTED line is not. `tracktype` grades a
+   track that never names a `surface` (grade1 is the firm one), and anything
+   silent falls back to a dashed line — the honest answer. */
+// Tooltip content is HTML in Leaflet, and a way's name is external data (OSM),
+// so it is escaped before it reaches that boundary.
+function _lpEscape(value) {
+  return String(value)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function _localPathSurface(tags) {
+  var surface = String((tags && tags.surface) || '').toLowerCase();
+  var tracktype = String((tags && tags.tracktype) || '').toLowerCase();
+  if (/^(asphalt|chipseal|concrete|concrete:lanes|concrete:plates|paving_stones|paved|metal|wood|sett|cobblestone)$/.test(surface)) return 'paved';
+  if (/^(gravel|fine_gravel|compacted|dirt|earth|ground|grass|grass_paver|sand|mud|unpaved|pebblestone|woodchips|rock|stone)$/.test(surface)) return 'unpaved';
+  if (tracktype === 'grade1') return 'paved';
+  if (tracktype) return 'unpaved';
+  return '';
+}
+
 function _localPathsStyle(tags) {
-  var hw = tags && tags.highway || '';
+  var t = tags || {};
+  var hw = String(t.highway || '');
+  // A bike lane is both a way of its own (highway=cycleway) and a lane tagged
+  // on an ordinary street (`cycleway`, `cycleway:left`, …). Garmin's "bike
+  // lanes" cover both, so both are drawn.
+  var laneTag = String(t.cycleway || t['cycleway:left'] || t['cycleway:right'] || t['cycleway:both'] || '');
+  var bikeLane = hw === 'cycleway' || (!!laneTag && laneTag !== 'no' && laneTag !== 'none');
   var color = '#2dd4bf';
-  var dash = '6 4';
-  if (hw === 'cycleway') { color = '#60a5fa'; dash = '8 4'; }
-  else if (hw === 'track') { color = '#d97706'; dash = null; }
-  else if (hw === 'footway' || hw === 'steps') { color = '#34d399'; dash = '4 4'; }
-  return { color: color, weight: 2, opacity: 0.85, dashArray: dash };
+  if (bikeLane) color = '#60a5fa';
+  else if (hw === 'track') color = '#d97706';
+  else if (hw === 'footway' || hw === 'steps' || hw === 'pedestrian') color = '#34d399';
+  var surface = _localPathSurface(t);
+  if (surface === 'paved') return { color: color, weight: 3, opacity: 0.9, dashArray: null };
+  if (surface === 'unpaved') return { color: color, weight: 2, opacity: 0.9, dashArray: '2 6' };
+  return { color: color, weight: 2, opacity: 0.85, dashArray: '6 4' };
 }
 
 function _localPathsBboxKey(map) {
@@ -661,8 +691,13 @@ function _fetchLocalPaths() {
   _clearLocalPathsFetch();
   var controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
   _localPathsAbort = controller;
-  var query = '[out:json][timeout:25];(way["highway"~"^(path|footway|track|cycleway|bridleway|steps)$"]('
-    + s + ',' + w + ',' + n + ',' + e + '););out geom tags;';
+  // Paths/tracks/cycleways of their own, plus the ordinary streets that carry a
+  // bike-lane tag — the two halves of what Garmin calls "bike lanes and trails".
+  var bbox = s + ',' + w + ',' + n + ',' + e;
+  var query = '[out:json][timeout:25];('
+    + 'way["highway"~"^(path|footway|track|cycleway|bridleway|steps|pedestrian)$"](' + bbox + ');'
+    + 'way["highway"][~"^cycleway"~"."](' + bbox + ');'
+    + ');out geom tags;';
   function _postOverpass(url) {
     return fetch(url, {
       method: 'POST',
@@ -697,8 +732,10 @@ function _fetchLocalPaths() {
       var line = window.L.polyline(latlngs, _localPathsStyle(el.tags || {}));
       var name = el.tags && (el.tags.name || el.tags.ref || '');
       var hw = el.tags && el.tags.highway || 'path';
-      if (name && line.bindTooltip) {
-        try { line.bindTooltip(String(name) + ' (' + hw + ')', { sticky: true }); } catch (_) {}
+      var surfaceTag = el.tags && el.tags.surface;
+      var detail = hw + (surfaceTag ? ' · ' + surfaceTag : '');
+      if (line.bindTooltip) {
+        try { line.bindTooltip(_lpEscape(name ? String(name) + ' (' + detail + ')' : detail), { sticky: true }); } catch (_) {}
       }
       line.addTo(_localPathsLayer);
     }

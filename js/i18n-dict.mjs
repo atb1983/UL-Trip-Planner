@@ -8296,7 +8296,6 @@ const TD_ATTR_BRIDGE_DICT = {
     // Announced in the stops live region after a marker drag — the gesture is
     // invisible to assistive tech, so the new position has to be said.
     'panel.map.stopDragged': '{name} moved to {coords}',
-    'panel.map.weatherForecast': 'Weather forecast',
     'panel.map.addRouteStop': 'Add route stop',
     'panel.map.addPoi': 'Add POI',
     'panel.map.poiAdded': 'Point of interest added',
@@ -8551,7 +8550,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.cyclingTrails': 'Cycling routes',
     'panel.map.mtbTrails': 'MTB routes',
     'panel.map.localPaths': 'Local paths (OSM)',
-    'panel.map.localPathsHint': 'Local paths load for the current view (zoom in if needed).',
+    'panel.map.localPathsHint': 'Local paths load for the current view (zoom in if needed). Solid lines are paved, dotted are unpaved.',
     'panel.map.roads': 'Roads',
     'panel.map.tracePath': 'Trace path (click to add points)',
     'panel.map.tracePathOn': 'Trace mode on — click the map to add points along the path.',
@@ -21681,7 +21680,6 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.returnToStart': 'Regreso al inicio',
     'panel.map.stopMoved': '{name} movido a la posición {n} de {total}',
     'panel.map.stopDragged': '{name} movido a {coords}',
-    'panel.map.weatherForecast': 'Previsión meteorológica',
     'panel.map.addRouteStop': 'Añadir parada',
     'panel.map.addPoi': 'Añadir punto de interés',
     'panel.map.poiAdded': 'Punto de interés añadido',
@@ -21903,7 +21901,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.cyclingTrails': 'Rutas ciclistas',
     'panel.map.mtbTrails': 'Rutas BTT',
     'panel.map.localPaths': 'Senderos locales (OSM)',
-    'panel.map.localPathsHint': 'Los senderos locales se cargan para la vista actual (acerca el zoom si hace falta).',
+    'panel.map.localPathsHint': 'Los senderos locales se cargan para la vista actual (acerca el zoom si hace falta). Las líneas continuas son asfaltadas y las punteadas, sin asfaltar.',
     'panel.map.roads': 'Carreteras',
     'panel.map.tracePath': 'Trazar ruta (clic para añadir puntos)',
     'panel.map.tracePathOn': 'Modo trazo activado — haz clic en el mapa para añadir puntos por el camino.',

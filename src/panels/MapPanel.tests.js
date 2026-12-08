@@ -2119,9 +2119,9 @@ async function runTests() {
     && !/@media[^{]*\{[\s\S]{0,400}?\.mp-route-step-instr\s*\{[^}]*white-space:\s*normal/.test(mapPanelCss),
     'the narrow step-row layout is a container query, not a viewport media query');
   const narrowBlock = (/@container mp-route-page \(max-width: 272px\) \{([\s\S]*?)\n\}/.exec(mapPanelCss) || [])[1] || '';
-  t.assert(/grid-template-areas:[\s\S]{0,80}?"num icon \. dist"[\s\S]{0,80}?"instr instr instr forecast"/.test(narrowBlock),
+  t.assert(/grid-template-areas:[\s\S]{0,80}?"num icon \. dist"[\s\S]{0,80}?"instr instr instr instr"/.test(narrowBlock),
     'narrow rows are a two-row grid: identity line, then the instruction line');
-  for (const [area, owner] of [['num', 'mp-route-step-num'], ['icon', 'mp-route-step-icon'], ['dist', 'mp-route-step-dist'], ['instr', 'mp-route-step-instr'], ['forecast', 'mp-step-forecast']]) {
+  for (const [area, owner] of [['num', 'mp-route-step-num'], ['icon', 'mp-route-step-icon'], ['dist', 'mp-route-step-dist'], ['instr', 'mp-route-step-instr']]) {
     t.assert(new RegExp('\\.' + owner + '\\s*\\{[^}]*grid-area:\\s*' + area).test(narrowBlock),
       'the ' + owner + ' sits in its own grid area (' + area + ')');
   }
@@ -2377,8 +2377,8 @@ async function runTests() {
   // use but is no longer rendered as a popover menu item.
   t.assert(/mp-stop-actions/.test(mpTypeSrc) && /mp-poi-actions/.test(mpTypeSrc),
     'route stops and POIs render direct action buttons (edit / delete)');
-  t.assert(!/mp-weather-btn/.test(mpTypeSrc) && /_openWeather/.test(mpTypeSrc) && /mp-step-forecast/.test(mpTypeSrc),
-    'stop/POI rows have no weather button (removed); step forecast still uses _openWeather');
+  t.assert(!/mp-weather-btn|_openWeather|_weatherUrl|mp-step-forecast/.test(mpTypeSrc),
+    'no row carries a weather button (removed per UI request)');
   t.assert(/function _buildPointTypePicker/.test(mpTypeSrc)
     && /data-point-type-key/.test(mpTypeSrc)
     && /data-point-type-custom-input/.test(mpTypeSrc)
@@ -3581,9 +3581,8 @@ async function runTests() {
     && /'panel\.map\.routingSoftCap': 'Muchas paradas[^']*',/.test(i18nDict)
     && /'panel\.map\.routingHardCap': 'Máximo \{n\} paradas[^']*',/.test(i18nDict),
     'both cap strings exist in EN + ES (the {n} placeholder is interpolated)');
-  t.assert(/class=\"mp-step-forecast\"[\s\S]{0,300}?data-step-forecast-lat/.test(mpBootSrc)
-    && /body\.querySelectorAll\('\.mp-step-forecast'\)[\s\S]{0,400}?_openWeather\(parseFloat\(this\.getAttribute\('data-step-forecast-lat'\)\)/.test(mpBootSrc),
-    'every ORS step row carries a 🌤️ forecast button wired to OpenWeather');
+  t.assert(!/mp-step-forecast|data-step-forecast/.test(mpBootSrc),
+    'a step row carries no forecast button (removed per UI request)');
   t.assert(/class="mp-toggle-pois' \+ \(_poisVisible \? ' on' : ''\) \+ '" id="mp-toggle-pois" aria-pressed="/.test(mpBootSrc)
     && /_setPoisVisible\(!_poisVisible, slotEl\);/.test(mpBootSrc)
     && /if \(!_poisVisible && !_isRoutingWaypoint\(wp\)\) continue;/.test(mpBootSrc),
@@ -3598,17 +3597,16 @@ async function runTests() {
   // The weather glyph's inner markup is concatenated across lines (sun, rays,
   // cloud), so it is matched as one `_icoSvg(...)` call rather than a lone
   // literal; edit/trash stay single-literal.
-  t.assert(/var ICO_WEATHER = _icoSvg\('[\s\S]{0,500}?'\)/.test(mpBootSrc)
-    && /var ICO_EDIT = _icoSvg\('[^']+'\)/.test(mpBootSrc)
+  t.assert(/var ICO_EDIT = _icoSvg\('[^']+'\)/.test(mpBootSrc)
     && /var ICO_TRASH = _icoSvg\('[^']+'\)/.test(mpBootSrc),
-    'the panel defines its action icons as inline SVG (weather / edit / delete)');
+    'the panel defines its action icons as inline SVG (edit / delete)');
   t.assert(/function _icoSvg\(inner, size\)[\s\S]{0,300}?stroke="currentColor"/.test(mpBootSrc),
     'the SVG icons stroke with currentColor so the button primitive drives their colour');
   t.assert(/mp-delete-btn[\s\S]{0,200}?>' \+ ICO_TRASH \+ '</.test(mpBootSrc)
     && /data-wp-idx="' \+ rIdx \+ '">' \+ ICO_EDIT \+ '<\/button>/.test(mpBootSrc),
     'the stop row buttons render the SVG icons (delete + edit)');
-  t.assert(/mp-step-forecast[\s\S]{0,420}?ICO_WEATHER/.test(mpBootSrc),
-    'the step forecast button renders the SVG icon');
+  t.assert(!/ICO_WEATHER/.test(mpBootSrc) && !/_openWeather|_weatherUrl/.test(mpBootSrc),
+    'the removed forecast button took its glyph and its OpenWeather helper with it');
   // The emoji must not come back. Scoped to the ICON-ONLY buttons
   // (.mp-icon-btn family + the two forecast chips) — text CTAs like
   // "✏️ Edit route stops" legitimately keep an emoji prefix in their label.
@@ -6194,6 +6192,25 @@ async function runTests() {
       'clearing the route clears its arrows too');
     t.assert(/interactive: false,[\s\S]{0,240}zIndexOffset: -1000/.test(mpSrcForArrows),
       'arrows never steal a tap from the line and sit under every waypoint chip');
+    // A waypoint edit with no routing key draws the dashed preview; it still
+    // has to say which end is first.
+    t.assert(/_fallbackRouteLine = window\.L\.polyline\([\s\S]{0,800}?_drawRouteArrows\(drawPts\);/.test(mpSrcForArrows)
+      && /if \(hadPreview\) _clearRouteArrows\(\);/.test(mpSrcForArrows),
+      'the dashed waypoint preview carries direction arrows and clears them with the line');
+    // Paved vs unpaved: only the NOT-paved ORS surface ranges are over-painted.
+    const unpavedConst = (mpSrcForArrows.match(/var UNPAVED_SURFACE_CODES = \{[^}]*\};/) || [])[0] || '';
+    const unpavedFnSrc = extractFunction(mpSrcForArrows, '_unpavedSurfaceRanges');
+    let rangesOf = function () { return []; };
+    if (unpavedConst && unpavedFnSrc) {
+      rangesOf = vm.runInNewContext('(function(){' + unpavedConst + '\n' + unpavedFnSrc
+        + '\nreturn _unpavedSurfaceRanges;})()');
+    }
+    t.deepEqual(rangesOf([0, 4, 3, 4, 9, 10, 9, 12, 1, 12, 12, 12]), [[4, 9]],
+      'the surface overlay keeps only the unpaved ranges (asphalt and paved legs stay solid)');
+    t.deepEqual(rangesOf(null), [], 'a route with no surface extras paints nothing');
+    t.assert(/_drawRouteSurface\(feature, latlngs\);/.test(mpSrcForArrows)
+      && /var extras = feature && feature\.properties && feature\.properties\.extras;/.test(mpSrcForArrows),
+      'the route painter reads the provider\u2019s surface extras');
   }
 
   // A single bucket is not a filter, and the markers master switch owns the row.
@@ -7261,14 +7278,13 @@ async function runTests() {
     'the toggle and both actions are named in EN + ES');
 
   console.log('\n32. A step row stands for the step\u2019s OWN point — the stop when it is one');
-  // User report: "class=\"mp-step-forecast\" weather button doesn't use the
-  // coordinates of the POI". The row resolved its coordinate as the MIDPOINT of
-  // the step's geometry index range — a spot in the middle of the leg, which is
-  // neither the turn it describes nor the stop the leg ends at. Two things have
-  // to hold, and both are driven here through the real renderer: the anchor is
-  // the step's own point (its start; its END for the arrival step), and when
-  // that point is a route stop the STOP's own coordinates win over the geometry
-  // vertex ORS snapped it to.
+  // User report: a step row's coordinate was the MIDPOINT of the step's
+  // geometry index range — a spot in the middle of the leg, which is neither the
+  // turn it describes nor the stop the leg ends at. Two things have to hold, and
+  // both are driven here through the real renderer: the anchor is the step's own
+  // point (its start; its END for the arrival step), and when that point is a
+  // route stop the STOP's own coordinates win over the geometry vertex ORS
+  // snapped it to.
   var anchorStops = [
     // Deliberately OFF the geometry vertices (ORS snaps a waypoint to the
     // nearest routable edge), so "the stop wins" is observable.
@@ -7288,7 +7304,7 @@ async function runTests() {
     if (wayPointIndices) props.way_points = wayPointIndices;
     return { geometry: { coordinates: anchorCoords }, properties: props };
   }
-  /** The rendered rows, one chunk each (the forecast button lives inside its row). */
+  /** The rendered rows, one chunk each. */
   function stepRowChunks(slot) {
     var body = slot._els['#mp-route-details-body'];
     return String(body ? body.innerHTML : '').split('class="mp-route-step"').slice(1);
@@ -7300,12 +7316,8 @@ async function runTests() {
   t.equal(anchoredChunks.length, 3, 'the route renders a row per ORS step');
   t.assert(/data-step-lat="40\.001100" data-step-lon="-3\.002200" data-step-idx="0"/.test(anchoredChunks[0]),
     'the departure step stands at the STOP it leaves from, not on the snapped vertex');
-  t.assert(/data-step-forecast-lat="40\.001100" data-step-forecast-lon="-3\.002200"/.test(anchoredChunks[0]),
-    '...and its 🌤️ button uses that same point');
   t.assert(/data-step-lat="40\.300000" data-step-lon="-3\.300000" data-step-idx="1"/.test(anchoredChunks[1]),
     'a mid-leg turn stands where the turn IS (its start vertex), not at the range midpoint (40.45/-3.45)');
-  t.assert(/data-step-forecast-lat="40\.501100" data-step-forecast-lon="-3\.502200"/.test(anchoredChunks[2]),
-    'the arrival step opens the forecast for the STOP\u2019s own coordinates (the user\u2019s pin, not the track vertex)');
   t.assert(/data-step-lat="40\.501100" data-step-lon="-3\.502200" data-step-idx="2"/.test(anchoredChunks[2]),
     '...and the row flies to that same point');
 
@@ -7456,58 +7468,17 @@ async function runTests() {
     && /'panel\.map\.exportDetails': 'Exportar detalles de la ruta',/.test(i18nDict),
     'the CTA is named in EN + ES');
 
-  console.log('\n34. The weather button: its glyph, and the OpenWeather link');
-  // ── 34. Weather button: the glyph, and the OpenWeather link ────────────
+  console.log('\n34. The step row has no forecast button');
+  // ── 34. The step row has no forecast button ────────────────────────────
   //
-  // Two user reports, one button. (a) The glyph was a sun ring welded to a cloud
-  // whose arcs ran the wrong way, so at the 14-15px these controls render it read
-  // as one blob — an icon is only as good as its geometry at the size it ships.
-  // (b) The OpenWeather link carried only `lat`/`lon`, which the site's search
-  // page does not resolve, so "check the weather" did not land on the stop. The
-  // coordinate now rides in the QUERY the search engine reads (`q=lat,lon`).
-  const icoStart = mpBootSrc.indexOf('var ICO_WEATHER = _icoSvg(');
-  const icoSrc = extractFunction(mpBootSrc, '_icoSvg');
-  const icoEnd = mpBootSrc.indexOf("');", icoStart);
-  const icoConst = (icoStart === -1 || icoEnd === -1) ? '' : mpBootSrc.slice(icoStart, icoEnd + 3);
-  t.assert(icoStart !== -1 && icoSrc !== '' && icoConst.indexOf('_icoSvg(') !== -1,
-    'the weather glyph is inline stroke SVG through the shared _icoSvg builder');
-  const sun = /<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"\/>/.exec(icoConst);
-  t.assert(!!sun, '...with the sun drawn as a circle (a platform emoji glyph was the reported "weird icon")');
-  t.assert((icoConst.match(/<path d="([^"]*)"\/>/g) || []).length === 2,
-    '...a rays path and one cloud path (no welded shape)');
-  const raysD = (/<path d="([^"]*)"\/>/.exec(icoConst) || [])[1] || '';
-  t.assert((raysD.match(/[MVLlhH]/g) || []).length >= 8,
-    '...four round-capped rays (8 endpoints), so the sun reads as a sun at 14px');
-  const cloudM = /<path d="(M6 [^"]*)"\/>/.exec(icoConst);
-  const cloudD = cloudM ? cloudM[1] : '';
-  // The cloud's highest ABSOLUTE point (the left hump's top), read off the path
-  // rather than guessed: the arcs' relative dy values are not y coordinates.
-  const cloudTopM = /A[\d.]+ [\d.]+ 0 0 0 ([\d.]+) ([\d.]+)/.exec(cloudD);
-  const cloudTop = cloudTopM ? Number(cloudTopM[2]) : 0;
-  const sunBottom = sun ? Number(sun[2]) + Number(sun[3]) : 0;
-  t.assert(/^M6 20h12a[-\d. ]+A[-\d. ]+A[-\d. ]+Z$/.test(cloudD),
-    '...and a closed cloud (flat bottom, right bump, left hump)');
-  t.assert(sunBottom > 0 && cloudTop - sunBottom >= 2,
-    'the cloud starts clear of the sun — a >=2 unit gap, so the pair never merges into a blob at the shipping size');
-  t.assert(mpTypeSrc.indexOf('ICO_WEATHER') !== -1
-    && !/ICO_WEATHER_ALT|ICO_FORECAST/.test(mpBootSrc),
-    'ONE weather glyph serves the remaining step forecast buttons (no second copy to drift)');
-
-  const weatherUrlSrc = extractFunction(mpBootSrc, '_weatherUrl');
-  t.assert(weatherUrlSrc !== '', 'the panel builds the OpenWeather link in one named function');
-  const weatherUrl = weatherUrlSrc ? vm.runInNewContext('(' + weatherUrlSrc + ')') : function () { return ''; };
-  t.equal(weatherUrl(38.97589, -3.91903),
-    'https://openweathermap.org/find?q=38.97589%2C-3.91903&lat=38.97589&lon=-3.91903',
-    'the link carries the place COORDINATES in the query its search engine resolves (plus lat/lon)');
-  t.equal(weatherUrl(40.1, -3.2), 'https://openweathermap.org/find?q=40.10000%2C-3.20000&lat=40.10000&lon=-3.20000',
-    '...formatted to 5 decimals, the precision the map rows carry');
-  t.equal(weatherUrl(NaN, -3.9), '', 'a non-finite coordinate opens nothing');
-  t.equal(weatherUrl(null, 1), '', '...nor does a missing one (parseFloat(null) is a number — it used to ship lat=NaN)');
-  t.equal(weatherUrl(0, 0), '', 'the (0,0) placeholder is not a place (same rule the step flyTo guard uses)');
-  t.assert(/function _openWeather\(lat, lon\) \{[\s\S]{0,200}?var url = _weatherUrl\(lat, lon\);/.test(mpBootSrc),
-    'every weather button opens through that one builder');
-  t.assert(/body\.querySelectorAll\('\.mp-step-forecast'\)[\s\S]{0,300}?_openWeather\(parseFloat\(this\.getAttribute\('data-step-forecast-lat'\)\)[\s\S]{0,120}?data-step-forecast-lon/.test(mpBootSrc),
-    'a step row forecasts the step\'s own point');
+  // The 🌤️ chip was removed from turn-by-turn rows (user request). The row's
+  // own coordinates are still the step's anchor (test 32 above); what must not
+  // come back is the button, its glyph, and the OpenWeather helper that existed
+  // only to open it.
+  t.assert(!/mp-step-forecast|data-step-forecast/.test(mpBootSrc),
+    'no step row renders a forecast button');
+  t.assert(!/ICO_WEATHER/.test(mpBootSrc) && !/_openWeather|_weatherUrl/.test(mpBootSrc),
+    'the removed button took its glyph and its OpenWeather helper with it');
 
   console.log('\n35. The Route Details link says what is behind it');
   // ── 35. The Route Details link says what is behind it ──────────────────
