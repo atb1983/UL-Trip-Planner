@@ -964,6 +964,52 @@ if (typeof document !== 'undefined' && typeof document.addEventListener === 'fun
   });
 }
 
+// ── A long road breaks into rows (user request 2026-12-08) ────────────────
+// One endless strip of stops runs off the panel: the tenth waypoint sits past
+// the edge, so the route's far end is invisible and a long trip reads as a
+// short one. The road is capped at this many nodes per row, and the seam
+// between two rows is drawn as a BREAK — a dashed rule with the word for it —
+// so the break reads as "this road goes on", never as a second journey.
+var TD_ROADMAP_ROW_MAX = 5;
+
+/** How many nodes each row of the road carries, in order. Never leaves a
+ *  single node stranded on its own row: a row of one reads as a new route. */
+function _tdRoadmapRowSizes(total, max) {
+  var cap = (Number.isFinite(max) && max >= 2) ? Math.floor(max) : TD_ROADMAP_ROW_MAX;
+  var n = Math.max(0, Math.floor(Number(total) || 0));
+  var out = [];
+  while (n > 0) {
+    var take = Math.min(cap, n);
+    if (n - take === 1 && take > 2) take -= 1;
+    out.push(take);
+    n -= take;
+  }
+  return out;
+}
+
+/** The seam between two rows: two dashed runs around the word for it. */
+function _tdRoadmapBreak(doc) {
+  var brk = doc.createElement('span');
+  brk.className = 'td-roadmap-break';
+  brk.setAttribute('role', 'presentation');
+  var label = (typeof tdResolveBadgeText === 'function')
+    ? tdResolveBadgeText('designer.where.roadmap.continues', 'Route continues')
+    : 'Route continues';
+  var txt = doc.createElement('span');
+  txt.className = 'td-roadmap-break-text';
+  txt.textContent = label;
+  var a = doc.createElement('span');
+  a.className = 'td-roadmap-break-line';
+  a.setAttribute('aria-hidden', 'true');
+  var b = doc.createElement('span');
+  b.className = 'td-roadmap-break-line';
+  b.setAttribute('aria-hidden', 'true');
+  brk.appendChild(a);
+  brk.appendChild(txt);
+  brk.appendChild(b);
+  return brk;
+}
+
 globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmByPoint) {
   var root = (canvasEl && typeof canvasEl.querySelector === 'function')
     ? canvasEl.querySelector('#td-route-roadmap') : null;
@@ -1096,7 +1142,25 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
   // Only the TRACK is rebuilt: the road's line and its Add-stop node are static
   // markup, so a re-render can neither drop the control nor duplicate it.
   while (track.firstChild) track.removeChild(track.firstChild);
+  // Every node renders into a ROW, row by row, with a break between two rows.
+  // The + and the leg km stay with the node they belong to, so nothing is lost
+  // at the seam; a one-row road simply has one row in it.
+  var rowSizes = _tdRoadmapRowSizes(slots.length, TD_ROADMAP_ROW_MAX);
+  if (track.classList && typeof track.classList.toggle === 'function') {
+    track.classList.toggle('is-multi-row', rowSizes.length > 1);
+  }
+  var parentBySlot = [];
+  var rowCursor = 0;
+  for (var rowIdx = 0; rowIdx < rowSizes.length; rowIdx++) {
+    if (rowIdx > 0) track.appendChild(_tdRoadmapBreak(doc));
+    var rowEl = doc.createElement('div');
+    rowEl.className = 'td-roadmap-row';
+    track.appendChild(rowEl);
+    for (var rs = 0; rs < rowSizes[rowIdx]; rs++) parentBySlot[rowCursor + rs] = rowEl;
+    rowCursor += rowSizes[rowIdx];
+  }
   slots.forEach(function (slot, idx) {
+    var parent = parentBySlot[idx] || track;
     // INSERT A STOP HERE (user request 2026-11-18: "allow me to add stops in
     // between start and destination as well"): every gap between two placed
     // points gets its own +, so a waypoint can be added where it belongs
@@ -1147,7 +1211,7 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
         leg.setAttribute('title', _tdDistFmt(legKm) + ' km from ' + prevName);
         gap.appendChild(leg);
       }
-      if (gap.childNodes && gap.childNodes.length) track.appendChild(gap);
+      if (gap.childNodes && gap.childNodes.length) parent.appendChild(gap);
     }
     var btn = doc.createElement('button');
     btn.type = 'button';
@@ -1207,7 +1271,7 @@ globalThis.tdRenderRouteRoadmap = function tdRenderRouteRoadmap(canvasEl, legKmB
       var target = slot.target;
       if (target && typeof target.focus === 'function') { try { target.focus(); } catch (_) { /* no focus */ } }
     });
-    track.appendChild(btn);
+    parent.appendChild(btn);
   });
   // The cap follows the road it lives on: disabled state, name and hint are one
   // owner (tdRefreshAddStopCap), so the node can never advertise an action it
