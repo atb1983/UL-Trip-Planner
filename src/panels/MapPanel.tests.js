@@ -8758,6 +8758,12 @@ async function runTests() {
       'the OSM POI import is no longer gated on a developer account');
     t.assert(/mp-poi-import-fill/.test(mpBootSrc) && /mp-poi-import-result/.test(mpBootSrc),
       'the dialog carries a progress bar and a per-type result, in place');
+    // The line is draggable (user request 2026-12-08): grab it anywhere, drag,
+    // release — and the leg re-snaps along the paths through the new point.
+    t.assert(/line\.on\('mousedown'/.test(mpBootSrc) && /function _beginLineDrag\(mi, ev\)/.test(mpBootSrc)
+      && /mi\.dragging\.disable\(\)/.test(mpBootSrc)
+      && /_routeVias\.moveVia\(_panelState\.waypoints, leg, viaIndex/.test(mpBootSrc),
+      'the painted line is grabbed and dragged without panning the map, and the point follows the finger');
     // User request 2026-12-05: "allow me to move this dragging" — the pin the
     // user grabbed was a saved place, and only stops were created draggable.
     t.assert(/makeWaypointMarker\(L, poi\.lat[\s\S]{0,300}?\}, \{ draggable: _canDragMarkers\(\) \}\)/.test(mpBootSrc),
