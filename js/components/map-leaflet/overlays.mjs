@@ -557,6 +557,43 @@ export function toggleRoadsLayer(force) {
 
 export function roadsLayerState() { return _roadsEnabled; }
 
+// ─── Waymarked Trails MTB overlay (no API key) ────────────────────────
+var MTB_TRAILS_URL = 'https://tile.waymarkedtrails.org/mtb/{z}/{x}/{y}.png';
+var MTB_TRAILS_ATTR = 'MTB routes: &copy; <a href="https://mtb.waymarkedtrails.org/">Waymarked Trails</a> (<a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a>), data &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+var _mtbTrailsLayer = null;
+var _mtbTrailsMap = null;
+var _mtbTrailsEnabled = false;
+
+export function toggleMtbTrailsLayer(force) {
+  var map = window.mapLeaflet.mapInstance;
+  if (!map) return false;
+  var wantOn = force === undefined ? !_mtbTrailsEnabled : !!force;
+  if (_mtbTrailsLayer && _mtbTrailsMap !== map) { _mtbTrailsLayer = null; _mtbTrailsMap = null; }
+  if (!wantOn) {
+    if (_mtbTrailsLayer && map.hasLayer && map.hasLayer(_mtbTrailsLayer)) map.removeLayer(_mtbTrailsLayer);
+    _mtbTrailsEnabled = false;
+    return false;
+  }
+  if (_mtbTrailsLayer && map.hasLayer && map.hasLayer(_mtbTrailsLayer)) {
+    _mtbTrailsEnabled = true;
+    return true;
+  }
+  if (!window.L || !window.L.tileLayer) return false;
+  _mtbTrailsLayer = window.L.tileLayer(MTB_TRAILS_URL, {
+    maxZoom: 18,
+    maxNativeZoom: 18,
+    opacity: 0.85,
+    zIndex: 415,
+    attribution: MTB_TRAILS_ATTR
+  });
+  _mtbTrailsMap = map;
+  _mtbTrailsLayer.addTo(map);
+  _mtbTrailsEnabled = true;
+  return true;
+}
+
+export function mtbTrailsLayerState() { return _mtbTrailsEnabled; }
+
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
 provide({
   toggleOmRainLayer: toggleOmRainLayer,
@@ -574,6 +611,8 @@ provide({
   cyclingTrailsLayerState: cyclingTrailsLayerState,
   toggleRoadsLayer: toggleRoadsLayer,
   roadsLayerState: roadsLayerState,
+  toggleMtbTrailsLayer: toggleMtbTrailsLayer,
+  mtbTrailsLayerState: mtbTrailsLayerState,
   renderGpsTrail: renderGpsTrail,
   clearGpsTrail: clearGpsTrail,
   renderSightLines: renderSightLines,
