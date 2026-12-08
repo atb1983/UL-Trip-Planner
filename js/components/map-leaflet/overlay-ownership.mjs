@@ -62,6 +62,12 @@ export var SHARED_MAP_LAYER_OWNERSHIP = [
   { key: '_mpStepMarkers', owner: 'MapPanel', kind: 'layer', reset: 'route' },
   { key: '_mpDistMarkers', owner: 'MapPanel', kind: 'layer', reset: 'route' },
   { key: '_mpStepTooltip', owner: 'MapPanel', kind: 'layer', reset: 'route' },
+  { key: '_mpRouteArrows', owner: 'MapPanel', kind: 'layer', reset: 'route' },
+  { key: '_mpRouteUnpaved', owner: 'MapPanel', kind: 'layer', reset: 'route' },
+  // Arrows are decoration held in map members, not layers: the geometry they
+  // were last drawn for, and the one-time zoom listener flag.
+  { key: '_mpRouteLatLngs', owner: 'MapPanel', kind: 'flag', reset: 'n/a' },
+  { key: '_mpArrowZoomBound', owner: 'MapPanel', kind: 'flag', reset: 'n/a' },
   { key: '_mpPendingMarker', owner: 'MapPanel', kind: 'layer', reset: 'route' },
   { key: '_mpElevHoverMarker', owner: 'MapPanel', kind: 'layer', reset: 'route' },
   // The user's GLOBAL POI pins (src/services/PoiStore.mjs). Route-reset like the
@@ -112,6 +118,14 @@ export var SHARED_MAP_LAYER_OWNERSHIP = [
   { key: '_sightGroup', owner: 'overlays', kind: 'layer', reset: 'open', clearer: 'clearSightLines' },
   { key: '_omLayer', owner: 'overlays', kind: 'layer', reset: 'preference' },
   { key: '_rvLayer', owner: 'overlays', kind: 'layer', reset: 'preference' },
+  // The user's own layer choices (trails, labels, roads, local OSM paths).
+  // Deliberate inheritance like the basemap: they survive every open.
+  { key: '_hikingTrailsLayer', owner: 'overlays', kind: 'layer', reset: 'preference' },
+  { key: '_placeLabelsLayer', owner: 'overlays', kind: 'layer', reset: 'preference' },
+  { key: '_cyclingTrailsLayer', owner: 'overlays', kind: 'layer', reset: 'preference' },
+  { key: '_roadsLayer', owner: 'overlays', kind: 'layer', reset: 'preference' },
+  { key: '_mtbTrailsLayer', owner: 'overlays', kind: 'layer', reset: 'preference' },
+  { key: '_localPathsLayer', owner: 'overlays', kind: 'layer', reset: 'preference' },
 ];
 
 /** Every registered key (any kind). */

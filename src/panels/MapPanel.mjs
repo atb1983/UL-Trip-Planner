@@ -909,36 +909,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     return TRANSPORT_SPEED_KPH[mode] || WALK_SPEED_KPH;
   }
 
-  // The OpenWeather page opened for a coordinate. The site's search engine
-  // resolves a COORDINATE QUERY — `?q=<lat>,<lon>`, its "search by any
-  // coordinates" form — so the page lands on the place the user asked about;
-  // `lat`/`lon` ride along in the clear as well. Coordinates are part of the
-  // link on purpose: a stop's forecast has to open THAT stop, and the numbers
-  // in the URL are also the receipt the user can read back.
-  //
-  // Empty string for anything that is not a real coordinate, so the caller opens
-  // nothing. `parseFloat(null)` is NaN — which a bare `typeof === 'number'`
-  // check accepts, and that is how `lat=NaN` used to reach the site — and the
-  // (0, 0) placeholder means "no location" in this panel, the same rule the step
-  // flyTo guard uses.
-  function _weatherUrl(lat, lon) {
-    if (typeof lat !== 'number' || typeof lon !== 'number') return '';
-    if (!isFinite(lat) || !isFinite(lon)) return '';
-    if (lat === 0 && lon === 0) return '';
-    var latS = lat.toFixed(5);
-    var lonS = lon.toFixed(5);
-    return 'https://openweathermap.org/find?q=' + encodeURIComponent(latS + ',' + lonS)
-      + '&lat=' + latS + '&lon=' + lonS;
-  }
-
-  // Open the OpenWeather forecast for a coordinate in a new tab.
-  function _openWeather(lat, lon) {
-    var url = _weatherUrl(lat, lon);
-    if (url && typeof window !== 'undefined' && window.open) {
-      window.open(url, '_blank', 'noopener,noreferrer');
-    }
-  }
-
   // Waypoint routing cap (user request): routing waypoints are the ones sent
   // to ORS for route calculation. POI waypoints (water, camp, food, …) are
   // excluded from the coordinate list. Origin/destination always route.
@@ -2383,14 +2353,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       + ' fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"'
       + ' stroke-linejoin="round" aria-hidden="true" focusable="false">' + inner + '</svg>';
   }
-  // Sun + cloud (forecast). The previous glyph drew a sun ring whose arcs ran
-  // the wrong way and a cloud welded onto it, so at the 14-15px these buttons
-  // render it read as one blob. This one is built for that size: a sun with four
-  // round-capped rays, and a separate flat-bottomed cloud (right bump + left
-  // hump) with a real gap between them.
-  var ICO_WEATHER = _icoSvg('<circle cx="7.4" cy="5.8" r="2.7"/>'
-    + '<path d="M7.4 2.5V1.1M4.1 5.8H2.7M5.5 3.9l-1-1M9.3 3.9l1-1"/>'
-    + '<path d="M6 20h12a2.9 2.9 0 0 0 0-5.8A4.4 4.4 0 0 0 9.7 13.4A4.2 4.2 0 0 0 6 20Z"/>');
   // Pencil (edit).
   var ICO_EDIT = _icoSvg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>');
   // Wastebasket (delete).
@@ -8748,11 +8710,16 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   // The dashed preview line is a route-shaped placeholder, never a route:
   // remove it as soon as a real route (or a cleared route) takes over.
   function _clearFallbackRouteLine() {
+    var hadPreview = !!_fallbackRouteLine;
     try {
       var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
       if (_fallbackRouteLine && mi && typeof mi.removeLayer === 'function') mi.removeLayer(_fallbackRouteLine);
     } catch (_) { /* best-effort */ }
     _fallbackRouteLine = null;
+    // The preview carried its own direction arrows. A calculated route clears
+    // the preview and then draws ITS arrows, so dropping the preview's set here
+    // is both safe and the correct order.
+    if (hadPreview) _clearRouteArrows();
   }
   // Local dashed preview (no APIs): connect routing waypoints in order so the
   // user sees a path without calling the directions service. Explicit/manual
@@ -8780,6 +8747,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       _fallbackRouteLine = window.L.polyline(drawPts, {
         color: '#94a3b8', weight: 3, opacity: 0.9, dashArray: '8 8'
       }).addTo(mi);
+      // A preview is still a route-shaped line, so it carries the same
+      // direction arrows a calculated route does: dropping two stops used to
+      // leave a dashed line with no way to tell which end is first.
+      _drawRouteArrows(drawPts);
     } else if (mi && !_readOnlyMode) {
       var r = _mapRouter();
       var ends = _routeEnds();
@@ -8790,7 +8761,12 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           quiet: true,
           notify: function () {}
         });
-        if (res && res.layer) _fallbackRouteLine = res.layer;
+        if (res && res.layer) {
+          _fallbackRouteLine = res.layer;
+          if (typeof res.layer.getLatLngs === 'function') {
+            try { _drawRouteArrows(res.layer.getLatLngs()); } catch (_) { /* decoration only */ }
+          }
+        }
       }
     }
     if (!o.quiet) {
@@ -9170,12 +9146,68 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
     }
     _clearRouteArrows();
+    _clearRouteSurface();
     _clearFallbackRouteLine();
     if (_slotEl) {
       _renderElevationChart();   // the old series is gone; stops are the fallback
       _renderRouteDetails();     // no feature → the step page closes itself
       _updateFooterState();
     }
+  }
+
+  /* ── Paved / unpaved surface of the calculated route ─────────────────────
+     The route adapter asks ORS for `extra_info: ['surface']`, which answers
+     with triples of [fromVertex, toVertex, surfaceCode] over the route's own
+     geometry. A gravel or dirt leg is what changes the plan — the same
+     distance ridden on 28 mm tyres is a different ride — so those ranges are
+     re-drawn over the route as a dotted white trace: solid means paved, dotted
+     means not, the same reading the local-paths overlay uses. A response with
+     no `extras` (driving profiles, an imported feature) paints nothing. */
+  var UNPAVED_SURFACE_CODES = { 2: 1, 8: 1, 9: 1, 10: 1, 11: 1, 12: 1, 15: 1, 16: 1, 17: 1, 18: 1 };
+
+  /** ORS surface triples → the vertex ranges that are NOT paved. */
+  function _unpavedSurfaceRanges(values) {
+    var out = [];
+    if (!Array.isArray(values)) return out;
+    for (var i = 0; i + 2 < values.length; i += 3) {
+      var from = values[i];
+      var to = values[i + 1];
+      if (typeof from !== 'number' || typeof to !== 'number' || to <= from) continue;
+      if (!UNPAVED_SURFACE_CODES[values[i + 2]]) continue;
+      out.push([from, to]);
+    }
+    return out;
+  }
+
+  function _clearRouteSurface() {
+    var mi = (typeof window !== 'undefined' && window.mapLeaflet)
+      ? window.mapLeaflet.mapInstance : null;
+    if (!mi || !mi._mpRouteUnpaved) return;
+    try { mi.removeLayer(mi._mpRouteUnpaved); } catch (_) { /* already gone */ }
+    mi._mpRouteUnpaved = null;
+  }
+
+  /** Paint the route's unpaved ranges over the line (replaces any previous set). */
+  function _drawRouteSurface(feature, latlngs) {
+    _clearRouteSurface();
+    var mi = window.mapLeaflet && window.mapLeaflet.mapInstance;
+    var L = window.L;
+    if (!mi || !L || typeof L.layerGroup !== 'function' || typeof L.polyline !== 'function') return;
+    var extras = feature && feature.properties && feature.properties.extras;
+    var ranges = _unpavedSurfaceRanges(extras && extras.surface && extras.surface.values);
+    if (!ranges.length) return;
+    var group = L.layerGroup();
+    for (var r = 0; r < ranges.length; r++) {
+      var end = Math.min(ranges[r][1] + 1, latlngs.length);
+      var seg = latlngs.slice(ranges[r][0], end);
+      if (seg.length < 2) continue;
+      group.addLayer(L.polyline(seg, {
+        color: '#f8fafc', weight: 5, opacity: 0.95,
+        dashArray: '1 7', lineCap: 'round'
+      }));
+    }
+    group.addTo(mi);
+    mi._mpRouteUnpaved = group;
   }
 
   function _drawRoutePolyline(feature) {
@@ -9191,6 +9223,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} }
     if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} }
     if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
+    _clearRouteSurface();
     var routeCoords = (feature.geometry && feature.geometry.coordinates) || [];
     var latlngs = window.mapLeaflet.routeCoordsToLatLngs(routeCoords);
     if (latlngs.length < 2) return;
@@ -9198,8 +9231,10 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     mi._mpRoute = window.mapLeaflet.createRoutePolyline(latlngs, { weight: 5 });
     if (!mi._mpRoute) return;
     mi._mpRoute.addTo(mi);
-    // The same geometry carries the direction arrows (see _drawRouteArrows).
+    // The same geometry carries the direction arrows (see _drawRouteArrows)
+    // and the unpaved trace (see _drawRouteSurface).
     _drawRouteArrows(latlngs);
+    _drawRouteSurface(feature, latlngs);
     // Boot-time fit runs while the fullscreen container may still be settling
     // at a stale/zero size, so the immediate fit can land off the route. The
     // staggered invalidateSize retries re-measure WITHOUT re-fitting, so a
@@ -9586,14 +9621,18 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // Clean HTML entities from ORS instruction
       var instr = String(step.instruction || 'Continue').replace(/<[^>]*>/g, '');
       var icon = _routeStepIcon(step.type);
-      // Resolve the step's own point (user report: the 🌤️ button opened the
-      // weather for a spot in the middle of the LEG rather than for the place
-      // the step is about). The anchor is the maneuver point — the step's start,
-      // or its END for the arrival step — instead of the midpoint of its
-      // geometry range. And when that point IS a route stop, the STOP's own
-      // coordinates win: a stop is where the user put it, not the vertex ORS
-      // snapped it to, so an arrival step at "Camp Spring" opens the forecast
-      // for Camp Spring.
+      // Resolve the step's own point: the maneuver point (the step's start, or
+      // its END for the arrival step) instead of the midpoint of its geometry
+      // range, and a route stop's own coordinates win over the vertex ORS
+      // snapped it to — a stop is where the user put it, so tapping the row
+      // flies to the place the step is ABOUT.
+      //
+      // NOTE: the numbered markers the map draws for these same steps
+      // (mapLeaflet.buildStepMarkers) deliberately keep their per-step MIDPOINT
+      // — they spread the numbers along the route for legibility, where anchors
+      // at every turn would bunch the first eight steps into one corner. The two
+      // are different jobs: a row is about a PLACE, a marker is an index along
+      // the line.
       var anchorIdx = _stepAnchorIndex(step);
       var stepLat = 0, stepLon = 0;
       if (anchorIdx >= 0) {
@@ -9604,25 +9643,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           stepLat = routeCoords[anchorIdx][1];
         }
       }
-      // Per-step forecast (Map sidebar v2 mockup): a 🌤️ button opens
-      // OpenWeather for the step's own point (above) — never for the leg's
-      // middle. The app fetches nothing — the forecast is the provider's own
-      // page (same contract as the route stop / POI rows), and stopPropagation
-      // keeps a forecast tap from also flying the map to the step.
-      //
-      // NOTE: the numbered markers the map draws for these same steps
-      // (mapLeaflet.buildStepMarkers) deliberately keep their per-step MIDPOINT
-      // — they spread the numbers along the route for legibility, where anchors
-      // at every turn would bunch the first eight steps into one corner. The two
-      // are different jobs: a row/forecast is about a PLACE, a marker is an
-      // index along the line.
-      var stepForecast = (stepLat || stepLon)
-        ? '<button type="button" class="mp-step-forecast" tabindex="0"'
-          + ' title="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '"'
-          + ' aria-label="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '"'
-          + ' data-step-forecast-lat="' + stepLat.toFixed(6) + '"'
-          + ' data-step-forecast-lon="' + stepLon.toFixed(6) + '">' + ICO_WEATHER + '</button>'
-        : '';
       h += '<div class="mp-route-step" role="button" tabindex="0"'
         + ' data-step-lat="' + stepLat.toFixed(6) + '" data-step-lon="' + stepLon.toFixed(6) + '"'
         + ' data-step-idx="' + i + '" title="' + _escM(_t('panel.map.viewOnMap', 'Click to view on map')) + '">'
@@ -9630,7 +9650,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
         + '<span class="mp-route-step-icon" aria-hidden="true">' + icon + '</span>'
         + '<span class="mp-route-step-instr">' + _escM(instr) + '</span>'
         + '<span class="mp-route-step-dist">' + distStr + '</span>'
-        + stepForecast
         + '</div>';
     }
     if (allSteps.length > maxSteps) {
@@ -9659,15 +9678,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); }
         });
       })(stepEls[se]);
-    }
-    // Per-step forecast buttons → OpenWeather for the step's midpoint.
-    var fcEls = body.querySelectorAll('.mp-step-forecast');
-    for (var fc = 0; fc < fcEls.length; fc++) {
-      fcEls[fc].addEventListener('click', function (e) {
-        e.stopPropagation();
-        _openWeather(parseFloat(this.getAttribute('data-step-forecast-lat')),
-          parseFloat(this.getAttribute('data-step-forecast-lon')));
-      });
     }
   }
 
@@ -10667,6 +10677,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       var mi = window.mapLeaflet.mapInstance;
       if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} mi._mpRoute = null; }
       _clearRouteArrows();
+      _clearRouteSurface();
       if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} mi._mpStepMarkers = null; }
       if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
       if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
@@ -10695,6 +10706,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       if (mi._mpPoiGroup) { try { mi.removeLayer(mi._mpPoiGroup); } catch (_) {} mi._mpPoiGroup = null; }
       if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} mi._mpRoute = null; }
       _clearRouteArrows();
+      _clearRouteSurface();
       if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} mi._mpStepMarkers = null; }
       if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} mi._mpDistMarkers = null; }
       if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }

@@ -383,6 +383,11 @@ export function createProvidersRouter({
         body: JSON.stringify({
           coordinates: parsed.data.coordinates,
           elevation: parsed.data.elevation,
+          // Paved vs unpaved is what decides whether a leg is rideable as
+          // planned; the map panel paints the unpaved ranges as a dotted trace.
+          // Asking for it here keeps the provider call server-owned. A profile
+          // that does not model surface simply answers without `extras`.
+          extra_info: ['surface'],
         }),
         timeoutMs: 15000,
         maxBytes: 2 * 1024 * 1024,

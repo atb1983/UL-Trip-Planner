@@ -2181,21 +2181,21 @@
   font-variant-numeric: tabular-nums;
 }
 /* ── Narrow columns: the row lays out in two lines ────────────────────
-   One line needs ~145px of fixed parts (number, icon, distance, forecast and
-   their gaps) before the instruction gets a single pixel, and the phone split
-   hands the sidebar ~150px — where the instruction collapsed to 0px wide and
-   the row still overflowed. Below a 272px column the row becomes a two-row
-   grid: the identity line (number, icon, distance) and the reading line
-   (instruction + forecast). The instruction WRAPS instead of ellipsizing,
-   because on a phone the instruction is the page. `dist` sits in an auto track
-   so a long "125.0 km" cannot push the row either. */
+   One line needs ~125px of fixed parts (number, icon, distance and their gaps)
+   before the instruction gets a single pixel, and the phone split hands the
+   sidebar ~150px — where the instruction collapsed to 0px wide and the row
+   still overflowed. Below a 272px column the row becomes a two-row grid: the
+   identity line (number, icon, distance) and the reading line (instruction).
+   The instruction WRAPS instead of ellipsizing, because on a phone the
+   instruction is the page. `dist` sits in an auto track so a long "125.0 km"
+   cannot push the row either. */
 @container mp-route-page (max-width: 272px) {
   .mp-route-step {
     display: grid;
     grid-template-columns: 18px 18px minmax(0, 1fr) auto;
     grid-template-areas:
       "num icon . dist"
-      "instr instr instr forecast";
+      "instr instr instr instr";
     align-items: center;
     column-gap: 6px; row-gap: 4px;
   }
@@ -2207,7 +2207,6 @@
     white-space: normal; overflow: visible; text-overflow: clip;
     overflow-wrap: anywhere;
   }
-  .mp-step-forecast { grid-area: forecast; justify-self: end; }
   /* The head is a 44px back target (the phone tap-target floor) plus the
      title, and one line of what is left truncated BOTH the label and the
      transport chip. Give the title its own line and stop shouting it —
@@ -2228,22 +2227,6 @@
   opacity: 0.5; font-style: italic;
   background: transparent; border: none; border-left-color: transparent;
 }
-/* Per-step forecast (Map sidebar v2 mockup): the 🌤️ affordance the stop and
-   POI rows carry, mirrored onto turn-by-turn steps. Without a rule the button
-   fell back to the browser's native control (light UA background + border)
-   inside the dark sidebar. Sized for the step row, not the POI row. */
-.mp-step-forecast {
-  flex-shrink: 0;
-  display: inline-flex; align-items: center; justify-content: center;
-  padding: 3px 5px; border-radius: 4px;
-  background: rgba(6,182,212,0.08);
-  border: 1px solid rgba(6,182,212,0.18);
-  color: var(--accent, #06b6d4);
-  cursor: pointer; transition: all 0.12s;
-}
-.mp-step-forecast:hover { background: rgba(6,182,212,0.18); }
-.mp-step-forecast:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px; }
-
 /* ── Step markers on route polyline ─────────────────────────────── */
 .mp-step-map-marker {
   transition: box-shadow 0.2s ease;

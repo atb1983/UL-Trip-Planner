@@ -160,6 +160,8 @@ function request(port, options, body) {
     // instead of in the user's route calculation.
     assert.equal(calls[0].url, 'https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson');
     assert.equal(calls[1].url, 'https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson');
+    assert.deepEqual(JSON.parse(calls[1].options.body || '{}').extra_info, ['surface'],
+      'the route request asks ORS for the surface extra info the map paints');
     assert.ok(!JSON.stringify(valid.body).includes('user-secret-route-key'));
     assert.ok(!JSON.stringify(verification.body).includes('user-secret-route-key'));
 
