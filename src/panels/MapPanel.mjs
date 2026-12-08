@@ -5094,32 +5094,9 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       var markerIcon = roleIcon || (ptInfo ? ptInfo.svg : null);
       var markerColor = (!roleIcon && ptInfo && ptInfo.tint) ? ptInfo.tint : color;
       var wpLabel = wp.name || roleLabel;
-      // Captioned label body from the SHARED builder (mapLeaflet.js) — the
-      // Saved Routes preview renders the same label from the same definition,
-      // so the two surfaces can never drift (and escaping lives in one place).
-      var markerTip = window.mapLeaflet.waypointTooltipHtml({
-        name: wpLabel,
-        type: ptInfo ? ptInfo.label : roleLabel,
-        // Icons for the card: the marker's own glyph next to the name (role
-        // emoji when the waypoint is an end, otherwise its point type) and the
-        // point type's glyph inside the type badge.
-        nameIcon: markerIcon,
-        typeIcon: ptInfo ? ptInfo.icon : null,
-        // The card's footer button opens the map's waypoint context menu — the
-        // Map panel's own right-click menu. A read-only viewer has no menu (its
-        // contextmenu handler is a no-op), so it never renders the button.
-        menu: !_readOnlyMode,
-        lat: wp.lat,
-        lon: wp.lon,
-        // Leg distance from the PREVIOUS waypoint — the same number the sidebar
-        // row shows (→ X km). The start has no leg, so the line is omitted.
-        distanceKm: w > 0 ? _haversineKm(visible[w - 1].lat, visible[w - 1].lon, wp.lat, wp.lon) : null,
-        // …and how far it is from home, the same row a POI card carries, so the
-        // two cards answer the same questions.
-        fromHomeKm: _homeDistanceKm(wp.lat, wp.lon),
-        elev: typeof wp.elev === 'number' ? wp.elev : null,
-        prevElev: (w > 0 && typeof visible[w - 1].elev === 'number') ? visible[w - 1].elev : null
-      });
+      // Hover tooltip: name + type only (tap/click keeps its own detail UI).
+      var hoverType = ptInfo ? ptInfo.label : ((isFirstWp || isLastWp) ? roleLabel : '');
+      var markerTip = _escM(wpLabel) + (hoverType && hoverType !== wpLabel ? '<span class="mp-wp-hover-type"> · ' + _escM(hoverType) + '</span>' : '');
       // Label is tap/hover-only (user request): a pinned chip sat over the map
       // next to every marker.
       // DRAGGABLE AT CREATION. Leaflet only builds `marker.dragging` for a marker

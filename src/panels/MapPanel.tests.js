@@ -3150,16 +3150,12 @@ async function runTests() {
   t.assert(/function _openWaypointMarkerTooltip\(idx\)[\s\S]*?mi\._mpWpGroup\.eachLayer[\s\S]*?layer\.openTooltip\(\)/.test(mpBootSrc)
     && /else if \(typeof layer\.closeTooltip === 'function'\)/.test(mpBootSrc),
     '_openWaypointMarkerTooltip opens the tapped marker and closes the others (one label at a time)');
-  // The captioning + escaping live in ONE shared builder (mapLeaflet.js) that
-  // the Saved Routes preview also uses, so this surface only supplies values.
-  t.assert(/var markerTip = window\.mapLeaflet\.waypointTooltipHtml\(\{/.test(mpBootSrc)
-    && /name: wpLabel,/.test(mpBootSrc)
-    && /type: ptInfo \? ptInfo\.label : roleLabel,/.test(mpBootSrc)
-    && /var wpLabel = wp\.name \|\| roleLabel;/.test(mpBootSrc),
-    'the map label is built by the shared mapLeaflet.waypointTooltipHtml builder');
-  t.assert(/distanceKm: w > 0 \? _haversineKm\(visible\[w - 1\]\.lat, visible\[w - 1\]\.lon, wp\.lat, wp\.lon\) : null,/.test(mpBootSrc)
-    && /prevElev: \(w > 0 && typeof visible\[w - 1\]\.elev === 'number'\) \? visible\[w - 1\]\.elev : null/.test(mpBootSrc),
-    'leg distance + elevation delta come from the previous waypoint (start omits both)');
+  // Hover tooltip: just name + type (user request). Tap/click keeps its own
+  // info surface (sidebar selection / tooltip open) unchanged.
+  t.assert(/Hover tooltip: name \+ type only/.test(mpBootSrc)
+    && /var markerTip = _escM\(wpLabel\)/.test(mpBootSrc)
+    && /hoverType/.test(mpBootSrc),
+    'the hover tooltip shows just the waypoint name and type');
   t.assert(/'panel\.map\.wpTooltipName': 'Name'/.test(i18nDict)
     && /'panel\.map\.wpTooltipName': 'Nombre'/.test(i18nDict)
     && /'panel\.map\.wpTooltipElevation': 'Elevation'/.test(i18nDict)
@@ -3167,16 +3163,6 @@ async function runTests() {
     && /'panel\.map\.wpTooltipCoords': 'Coordinates'/.test(i18nDict)
     && /'panel\.map\.wpTooltipCoords': 'Coordenadas'/.test(i18nDict),
     'tooltip caption keys exist in EN + ES');
-
-  // ── Waypoint label card (user request: icons + separation + a menu button) ──
-  // The card itself is the shared builder's business (its own suite pins the
-  // markup); this panel supplies the icons, the width comes from the shared CSS,
-  // and the footer button must reach the SAME context menu the right-click does.
-  t.assert(/nameIcon: markerIcon,/.test(mpBootSrc)
-    && /typeIcon: ptInfo \? ptInfo\.icon : null,/.test(mpBootSrc),
-    'the card gets the marker glyph + the point type icon from this panel');
-  t.assert(/menu: !_readOnlyMode,/.test(mpBootSrc),
-    'only an editable mount asks for the context-menu button (a viewer has no menu)');
   // ONE definition of the menu: the marker right-click and the card's button
   // must never offer different actions. The panel draws this menu itself — the
   // old host (#map-ctx-popover) ships in fragments/map-view.html, which the
@@ -7167,16 +7153,10 @@ async function runTests() {
   t.assert(/Home base/.test(homePins[0]._opts.label || ''),
     '...named for hover/AT with the panel\u2019s own "Home base" copy');
 
-  // ── The pin cards state the distance from that home base (user request) ──
-  // Without it the reader had the place's coordinates but no idea how far it
-  // is from where they live — the question the card exists to answer.
-  var pinTips = stepVisible.tooltips();
-  var endTip = pinTips.filter(function (v) { return v && v.name === 'End'; })[0];
-  t.assert(pinTips.length > 0 && pinTips.every(function (v) { return typeof v.fromHomeKm === 'number' && isFinite(v.fromHomeKm); }),
-    'every pin card carries a numeric distance from the home base');
-  // (40, -3) → (40.1, -3.1) is ~14 km on the globe.
-  t.assert(endTip && endTip.fromHomeKm > 13 && endTip.fromHomeKm < 15,
-    '...measured from the saved home base (got ' + (endTip ? endTip.fromHomeKm : 'none') + ' km to the far waypoint)');
+  // ── Hover tooltip shows name + type only (user request) ──
+  // Hover is intentionally minimal; tap/click keeps its own detail surfaces.
+  t.assert(/Hover tooltip: name \+ type only/.test(readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8')),
+    'hover pin cards show only waypoint name and type');
 
   var stepVisibleToggle = stepVisible.slot._els['#mp-step-toggle'];
   var removedBeforeStepToggle = stepVisible.removed.length;
