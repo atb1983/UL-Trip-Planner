@@ -8760,6 +8760,12 @@ async function runTests() {
       'the dialog carries a progress bar and a per-type result, in place');
     // The line is draggable (user request 2026-12-08): grab it anywhere, drag,
     // release — and the leg re-snaps along the paths through the new point.
+    // Undo covers an ADDED STOP (user report 2026-12-08): the history must be
+    // seeded before the first change, and the toolbar must exist to press it.
+    t.assert(/function _ensureRouteHistory\(\)/.test(mpBootSrc)
+      && /_ensureRouteHistory\(\);[^\n]*\n\s*_clearPendingWaypoint\(\);/.test(mpBootSrc)
+      && /_ensureEditToolbar\(_tbMap\)/.test(mpBootSrc),
+      'undo has a starting point before the FIRST stop, and the toolbar exists to press it');
     t.assert(/line\.on\('mousedown'/.test(mpBootSrc) && /function _beginLineDrag\(mi, ev\)/.test(mpBootSrc)
       && /mi\.dragging\.disable\(\)/.test(mpBootSrc)
       && /_routeVias\.moveVia\(_panelState\.waypoints, leg, viaIndex/.test(mpBootSrc),
