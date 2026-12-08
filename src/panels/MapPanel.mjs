@@ -5094,9 +5094,24 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       var markerIcon = roleIcon || (ptInfo ? ptInfo.svg : null);
       var markerColor = (!roleIcon && ptInfo && ptInfo.tint) ? ptInfo.tint : color;
       var wpLabel = wp.name || roleLabel;
-      // Hover tooltip: name + type only (tap/click keeps its own detail UI).
+      // Hover tooltip: name + type only. Tap/click opens the full rich card.
       var hoverType = ptInfo ? ptInfo.label : ((isFirstWp || isLastWp) ? roleLabel : '');
       var markerTip = _escM(wpLabel) + (hoverType && hoverType !== wpLabel ? '<span class="mp-wp-hover-type"> · ' + _escM(hoverType) + '</span>' : '');
+      var richTip = (window.mapLeaflet && typeof window.mapLeaflet.waypointTooltipHtml === 'function')
+        ? window.mapLeaflet.waypointTooltipHtml({
+            name: wpLabel,
+            type: ptInfo ? ptInfo.label : roleLabel,
+            nameIcon: markerIcon,
+            typeIcon: ptInfo ? ptInfo.icon : null,
+            menu: !_readOnlyMode,
+            lat: wp.lat,
+            lon: wp.lon,
+            distanceKm: w > 0 ? _haversineKm(visible[w - 1].lat, visible[w - 1].lon, wp.lat, wp.lon) : null,
+            fromHomeKm: _homeDistanceKm(wp.lat, wp.lon),
+            elev: typeof wp.elev === 'number' ? wp.elev : null,
+            prevElev: (w > 0 && typeof visible[w - 1].elev === 'number') ? visible[w - 1].elev : null
+          })
+        : markerTip;
       // Label is tap/hover-only (user request): a pinned chip sat over the map
       // next to every marker.
       // DRAGGABLE AT CREATION. Leaflet only builds `marker.dragging` for a marker
@@ -5106,6 +5121,14 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       // group wiring — one path, `_moveStopTo`.
       var marker = window.mapLeaflet.makeWaypointMarker(L, wp.lat, wp.lon, markerNum, markerColor, markerIcon, markerTip, { permanent: false, direction: 'top', offset: [0, -10] }, { draggable: _canDragMarkers() });
       marker._mpWpIdx = wpOrigIdx;  // ORIGINAL waypoints index for right-click delete (visible array is filtered)
+      marker._mpHoverTip = markerTip;
+      marker._mpRichTip = richTip;
+      marker.on('tooltipclose', function () {
+        if (this._mpHoverTip && typeof this.setTooltipContent === 'function') {
+          try { this.setTooltipContent(this._mpHoverTip); } catch (_) {}
+        }
+        this._mpTipPinned = false;
+      });
       // Click on an EXISTING waypoint marker → highlight that waypoint in the
       // sidebar list so it can be edited (rename/type), instead of letting the
       // click bubble to the map and placing a NEW draft waypoint on top of the
@@ -5538,11 +5561,18 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     mi._mpWpGroup.eachLayer(function (layer) {
       if (!layer || layer._mpWpIdx == null) return;
       if (String(layer._mpWpIdx) === String(wanted)) {
+        if (layer._mpRichTip && typeof layer.setTooltipContent === 'function') {
+          try { layer.setTooltipContent(layer._mpRichTip); } catch (_) { /* best-effort */ }
+        }
+        layer._mpTipPinned = true;
         if (typeof layer.openTooltip === 'function') {
           try { layer.openTooltip(); } catch (_) { /* label is best-effort */ }
         }
       } else if (typeof layer.closeTooltip === 'function') {
         layer._mpTipPinned = false;  // only the card just opened stays pinned
+        if (layer._mpHoverTip && typeof layer.setTooltipContent === 'function') {
+          try { layer.setTooltipContent(layer._mpHoverTip); } catch (_) {}
+        }
         try { layer.closeTooltip(); } catch (_) { /* nothing to close */ }
       }
     });
