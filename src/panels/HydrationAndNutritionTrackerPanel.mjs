@@ -5342,13 +5342,11 @@
         '<span class="hnp-plan-field-ico" aria-hidden="true">' + _hnpUiIcon('flame', '🔥') + '</span>' +
         '<select class="hnp-plan-mode" data-hnp-plan-fuel="1" aria-label="' +
           _esc(fuelLabel) + '">' +
-          // The filter's question is "does this trip carry a stove?" — a SCOPE,
-          // not the soaking technique. "Cold soak" listed energy bites and trail
-          // mix under it, none of which is soaked. The meal's own kind label on
-          // a row stays Hot/Cold (a different fact: what the meal is). "No-cook
-          // meals" is the shelf that needs neither heat nor soaking.
+          // "Cold soak" means meals that need soaking (kind=cold). "No-cook meals"
+          // means no heat and no soaking (kind=nocook). Kept separate so "No stove"
+          // doesn't confusingly mix soaked and no-prep foods.
           fuelOpt('any', _t('panel.hydrationNutrition.fuelAny', 'Any')) +
-          fuelOpt('cold', _t('panel.hydrationNutrition.fuelCold', 'No stove')) +
+          fuelOpt('cold', _t('panel.hydrationNutrition.fuelCold', 'Cold soak')) +
           fuelOpt('hot', _t('panel.hydrationNutrition.fuelHot', 'Stove')) +
           fuelOpt('nocook', _t('panel.hydrationNutrition.fuelNocook', 'No-cook meals')) +
         '</select>' +
@@ -5532,7 +5530,7 @@
     // Cooking mode first: it is the harder constraint of the two (a cold-soak
     // trip cannot use a hot meal however well it fits), and a meal that cannot
     // be cooked is not an option at all.
-    if (_fuel === 'cold' && meal.kind === 'hot') return false;
+    if (_fuel === 'cold' && meal.kind !== 'cold') return false;
     if (_fuel === 'hot' && meal.kind !== 'hot') return false;
     if (_fuel === 'nocook' && meal.kind !== 'nocook') return false;
     if (_mode === 'myMealsOnly') return meal.userOwned === true;
@@ -6386,7 +6384,7 @@
           : (_fuel === 'cold'
             ? _t('panel.hydrationNutrition.planNoCold', 'No cold-soak meals for this meal time — switch to Hot or Any.')
             : (_fuel === 'hot'
-              ? _t('panel.hydrationNutrition.planNoHot', 'No hot meals for this meal time — switch to No stove or Any.')
+              ? _t('panel.hydrationNutrition.planNoHot', 'No hot meals for this meal time — switch to Cold soak or Any.')
               : (_mode === 'myMealsOnly'
                 ? _t('panel.hydrationNutrition.planNoOwnMeals', 'No meals of your own for this meal time yet.')
                 : (_mode === 'recommendations'
