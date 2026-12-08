@@ -1137,6 +1137,18 @@ function _loggedPair(eaten, plan, unit, keyEaten, wordEaten) {
     + ' · ' + withUnit(Math.max(0, total - done)) + ' ' + _t('widget.nearbyTrails.fuelLeft', 'left');
 }
 
+/** "0.8 L drunk · 1.2 L in plan" — the pair that sits UNDER a remainder
+ *  headline, so the total is stated as context instead of as the answer. */
+function _againstPlan(taken, plan, unit, keyTaken, wordTaken) {
+  var done = Math.max(0, Number(taken) || 0);
+  var total = Math.max(0, Number(plan) || 0);
+  if (!(total > 0)) return '';
+  var u = String(unit || '');
+  var withUnit = function (n) { return _fmtTrace(n) + (u ? ' ' + u : ''); };
+  return withUnit(done) + ' ' + _t(keyTaken, wordTaken || 'taken')
+    + ' \u00b7 ' + withUnit(total) + ' ' + _t('widget.nearbyTrails.fuelInPlan', 'in plan');
+}
+
 /** A tile figure: one decimal at most, and no trailing ".0" on a whole number. */
 function _fmtTrace(n) {
   var v = Number(n);
@@ -1174,18 +1186,60 @@ function _renderFuelSummary(props) {
       + '<div class="wr-fuel-head"><span class="wr-fuel-title">' + _esc(title) + '</span></div>'
       + '<div class="wr-empty-cat" role="status">' + _esc(_t('widget.nearbyTrails.fuelNoPlan', 'No water or food plan yet')) + '</div></div>';
   }
-  var waterVal = s.waterL > 0 ? _fmtLitres(s.waterL) : dash;
+  // WHICH SUMMARY THIS IS (user report 2026-12-02: on a started trip the block
+  // still read "Before you leave"). The sub was a literal, so no amount of
+  // state could change it — it now asks the same pre-departure seam the card's
+  // next-intake CTAs use, so the label and the CTAs can never disagree about
+  // whether the walk has begun.
+  var preStart = _tripPreStart();
+  // CONSUMED AND LEFT, on trail only (user request 2026-12-04: "if on trail we
+  // need to mention also how many are consumed and left").
+  // AND THE LEFT FIGURE LEADS (user request 2026-12-08: "if ON trail mode. we
+  // need to make easier to read what it is left for water and food and
+  // electrolites"). The remainder is the headline in the tile's own unit, the
+  // caption says "left" in words, and the small line states what has been taken
+  // against the plan — the total moves down there, because on the trail it is the
+  // context and not the answer. Before departure nothing is left, so the plan
+  // keeps the figure; a log seam that cannot be read leaves the plan figure too,
+  // rather than inventing a zero.
+  var logged = preStart ? null : _trailIntakeLogged();
+  var waterLeft = null;
+  var foodLeft = null;
+  var saltLeft = null;
+  var waterProg = '';
+  var foodProg = '';
+  var saltProg = '';
+  if (logged) {
+    if (s.waterL > 0) {
+      waterLeft = Math.max(0, s.waterL - (Number(logged.waterL) || 0));
+      waterProg = _againstPlan(logged.waterL, s.waterL, 'L', 'widget.nearbyTrails.fuelDrunk', 'drunk');
+    }
+    if (s.foodKg > 0) {
+      foodLeft = Math.max(0, s.foodKg * 1000 - (Number(logged.foodG) || 0));
+      foodProg = _againstPlan(logged.foodG, s.foodKg * 1000, 'g', 'widget.nearbyTrails.fuelEaten', 'eaten');
+    }
+    if (s.electrolytes > 0) {
+      saltLeft = Math.max(0, s.electrolytes - (Number(logged.tabs) || 0));
+      saltProg = _againstPlan(logged.tabs, s.electrolytes, '', 'widget.nearbyTrails.fuelTaken', 'taken');
+    }
+  }
+  var waterVal = (waterLeft != null)
+    ? (_fmtTrace(waterLeft) + ' L')
+    : (s.waterL > 0 ? _fmtLitres(s.waterL) : dash);
   // Water: the drinks the timeline plans, else the sources on the route (a trip
   // with no timeline yet still knows where the water is).
-  var waterLabel = _t('widget.nearbyTrails.fuelWater', 'Water to carry')
+  var waterLabel = _t(waterLeft != null ? 'widget.nearbyTrails.fuelWaterLeft' : 'widget.nearbyTrails.fuelWater',
+    waterLeft != null ? 'Water left' : 'Water to carry')
     + (s.waterBreaks > 0
       ? ' · ' + _t('widget.nearbyTrails.waterBreaksCount', '{n} drink breaks').replace('{n}', String(s.waterBreaks))
       : (waterStops > 0
         ? ' · ' + _t('widget.nearbyTrails.waterStopsCount', '{n} water stops').replace('{n}', String(waterStops))
         : ''));
-  var saltVal = s.electrolytes > 0
-    ? _t('widget.nearbyTrails.electrolyteTabs', '{n} tabs').replace('{n}', String(s.electrolytes))
-    : dash;
+  var saltVal = (saltLeft != null)
+    ? _fmtTrace(saltLeft)
+    : (s.electrolytes > 0
+      ? _t('widget.nearbyTrails.electrolyteTabs', '{n} tabs').replace('{n}', String(s.electrolytes))
+      : dash);
   // Meal breaks when the plan states them; otherwise the number of food stops it
   // plans (or the route offers). A bare count beside the "Food stops" label, so
   // singular/plural never needs a second string.
@@ -1200,41 +1254,25 @@ function _renderFuelSummary(props) {
   // timeline's meal rows first, then the plan's per-person meals, then the food
   // places on the route — so the caption never disagrees with the plan.
   var foodCount = foodBreaks ? s.foodBreaks : (s.meals > 0 ? s.meals : foodStops);
-  var mealVal = s.foodKcal > 0
-    ? (String(s.foodKcal) + ' kcal')
-    : (s.foodKg > 0
-      ? (s.foodKg + ' kg')
-      : (foodCount > 0 ? String(foodCount) : dash));
-  var mealLabel = _t(foodBreaks ? 'widget.nearbyTrails.fuelMealBreaks' : 'widget.nearbyTrails.fuelMeals', 'Meal breaks')
+  var mealVal = (foodLeft != null)
+    ? (_fmtTrace(foodLeft) + ' g')
+    : (s.foodKcal > 0
+      ? (String(s.foodKcal) + ' kcal')
+      : (s.foodKg > 0
+        ? (s.foodKg + ' kg')
+        : (foodCount > 0 ? String(foodCount) : dash)));
+  var mealLabel = _t(foodLeft != null ? 'widget.nearbyTrails.fuelFoodLeft'
+    : (foodBreaks ? 'widget.nearbyTrails.fuelMealBreaks' : 'widget.nearbyTrails.fuelMeals'),
+    foodLeft != null ? 'Food left' : 'Meal breaks')
     + (foodCount > 0 ? ' · ' + String(foodCount) : '');
   var resupplyVal = s.resupplyNeeded
     ? (s.resupplyText || _t('widget.nearbyTrails.resupplyNeeded', 'Resupply needed'))
     : (s.hasPlan ? _t('widget.nearbyTrails.fuelNone', 'Not needed') : dash);
   var resupplyLabel = _t('widget.nearbyTrails.fuelResupply', 'Resupply')
     + (s.resupplyShortfall ? ' · ' + s.resupplyShortfall : '');
-  // WHICH SUMMARY THIS IS (user report 2026-12-02: on a started trip the block
-  // still read "Before you leave"). The sub was a literal, so no amount of
-  // state could change it — it now asks the same pre-departure seam the card's
-  // next-intake CTAs use, so the label and the CTAs can never disagree about
-  // whether the walk has begun.
-  var preStart = _tripPreStart();
   var fuelSub = preStart
     ? _t('widget.nearbyTrails.fuelBeforeLeave', 'Before you leave')
     : _t('widget.nearbyTrails.fuelOnTrail', 'On the trail');
-  // CONSUMED AND LEFT, on trail only (user request 2026-12-04: "if on trail we
-  // need to mention also how many are consumed and left"). The headline figure
-  // stays the plan; the third line states what the log has taken against it, and
-  // a seam that cannot read the log leaves the line off rather than inventing a
-  // zero.
-  var logged = preStart ? null : _trailIntakeLogged();
-  var foodProg = '';
-  var saltProg = '';
-  var waterProg = '';
-  if (logged) {
-    if (s.foodKg > 0) foodProg = _loggedPair(logged.foodG, s.foodKg * 1000, 'g', 'widget.nearbyTrails.fuelEaten', 'eaten');
-    if (s.electrolytes > 0) saltProg = _loggedPair(logged.tabs, s.electrolytes, '', 'widget.nearbyTrails.fuelTaken', 'taken');
-    if (s.waterL > 0) waterProg = _loggedPair(logged.waterL, s.waterL, 'L', 'widget.nearbyTrails.fuelDrunk', 'drunk');
-  }
   return '<div class="wr-fuel" role="group" aria-label="' + _esc(title) + '">'
     + '<div class="wr-fuel-head"><span class="wr-fuel-title">' + _esc(title) + '</span>'
     + '<span class="wr-fuel-sub">' + _esc(fuelSub) + '</span></div>'
@@ -1242,7 +1280,8 @@ function _renderFuelSummary(props) {
     // FOOD FIRST, WATER LAST (user request 2026-11-26: "swap the meal cell for
     // the water cell and viceversa") — food, electrolytes, water, resupply.
     + _fuelTile('food', mealVal, mealLabel, foodProg)
-    + _fuelTile('salt', saltVal, _t('widget.nearbyTrails.fuelElectrolytes', 'Electrolytes')
+    + _fuelTile('salt', saltVal, _t(saltLeft != null ? 'widget.nearbyTrails.fuelSaltLeft'
+      : 'widget.nearbyTrails.fuelElectrolytes', saltLeft != null ? 'Electrolytes left' : 'Electrolytes')
       + (s.electrolyteBreaks > 0
         ? ' · ' + _t('widget.nearbyTrails.electrolyteBreaks', '{n} doses').replace('{n}', String(s.electrolyteBreaks))
         : ''), saltProg)
