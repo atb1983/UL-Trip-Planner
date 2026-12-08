@@ -6213,6 +6213,32 @@ async function runTests() {
       'the route painter reads the provider\u2019s surface extras');
   }
 
+  // ── LOCAL PATHS: a dead Overpass instance must SAY so ────────────────────
+  // User report: "Local paths (OSM) doesn't seem to work very well." The
+  // overlay asked one instance, parsed its 200-with-an-HTML-error-page as data,
+  // and left the map empty with no explanation. The seam now reports its state
+  // and the panel surfaces a failure once per mount, naming the basemap that
+  // does not need Overpass at all.
+  {
+    var mpSrcForPaths = readSrc(path.join(__dirname, 'MapPanel.mjs'), 'utf8');
+    t.assert(/window\.addEventListener\('td:local-paths-status'/.test(mpSrcForPaths)
+      && /_unbindLocalPathsStatus\(\);/.test(mpSrcForPaths),
+      'the panel listens for the local-paths state and unbinds it on unmount');
+    t.assert(/detail\.state !== 'error'[\s\S]{0,400}?panel\.map\.localPathsUnavailable/.test(mpSrcForPaths),
+      'a failed Overpass fetch explains itself once, instead of leaving a blank map');
+    var overlaysSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'components', 'map-leaflet', 'overlays.mjs'), 'utf8');
+    t.assert(/overpass: non-JSON answer/.test(overlaysSrc)
+      && /if \(data && data\.error\) throw/.test(overlaysSrc)
+      && /if \(data && data\.remark\) throw/.test(overlaysSrc),
+      'an Overpass error body / HTML queue page is a failure, not an empty result');
+    t.assert(/OVERPASS_COOLDOWN_MS/.test(overlaysSrc)
+      && /_overpassCooldown\[url\] = Date\.now\(\) \+ OVERPASS_COOLDOWN_MS/.test(overlaysSrc),
+      'a mirror that just failed is cooled down instead of being asked again on every pan');
+    t.assert(/way\["highway"\]\["cycleway"\]/.test(overlaysSrc)
+      && !/\[~"\^cycleway"/.test(overlaysSrc),
+      'bike lanes are asked for by exact key (a regex-key scan is what gets an address blocked)');
+  }
+
   // A single bucket is not a filter, and the markers master switch owns the row.
   var oneTypeSetup = makeFilterWindow(
     [{ id: 'q-1', name: 'Only spring', lat: 42.0, lon: -6.0, pointType: 'water' }],

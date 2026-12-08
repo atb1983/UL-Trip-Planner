@@ -312,6 +312,15 @@ export const MAP_CONFIG = {
       maxZoom: 17
     },
     {
+      id: 'cyclosm',
+      name: 'CyclOSM (Bike lanes & trails)',
+      label: 'Bike',
+      icon: '🚲',
+      url: 'https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
+      attribution: 'Map data: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors | Style: <a href="https://www.cyclosm.org/">CyclOSM</a> (CC-BY-SA)',
+      maxZoom: 18
+    },
+    {
       id: 'satellite',
       name: 'Esri World Imagery',
       label: 'Satellite',

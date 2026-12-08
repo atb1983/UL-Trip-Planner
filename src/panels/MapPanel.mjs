@@ -1217,6 +1217,28 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     } catch (_) { /* storage is best-effort */ }
   }
   var _localPathsVisible = _readLocalPathsVisible();
+  // The local-paths overlay reports its own state: the public Overpass
+  // instances can be busy, blocked, or refuse an address entirely, and an empty
+  // map with no word about it reads as "no paths here". One message per mount.
+  var _localPathsStatusHandler = null;
+  var _localPathsErrorNoticed = false;
+  function _bindLocalPathsStatus() {
+    if (typeof window === 'undefined' || _localPathsStatusHandler
+        || typeof window.addEventListener !== 'function') return;
+    _localPathsStatusHandler = function (ev) {
+      var detail = (ev && ev.detail) || {};
+      if (detail.state !== 'error' || !_localPathsVisible || _localPathsErrorNoticed) return;
+      _localPathsErrorNoticed = true;
+      _toast(_t('panel.map.localPathsUnavailable',
+        'OpenStreetMap path data is unavailable right now. Try the Bike basemap — it shows lanes and trails without it.'), 'warn');
+    };
+    window.addEventListener('td:local-paths-status', _localPathsStatusHandler);
+  }
+  function _unbindLocalPathsStatus() {
+    if (typeof window === 'undefined' || !_localPathsStatusHandler) return;
+    try { window.removeEventListener('td:local-paths-status', _localPathsStatusHandler); } catch (_) {}
+    _localPathsStatusHandler = null;
+  }
   // Trace mode: each map click commits a routing waypoint immediately so the
   // user can follow a visible path by clicking along it (offline, no routing API).
   var _traceMode = false;
@@ -6870,6 +6892,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
     if (_sheetObserver) { try { _sheetObserver.disconnect(); } catch (_) {} _sheetObserver = null; }
     clearTimeout(_sheetRefitTimer);
     _sheetRefitTimer = null;
+    _unbindLocalPathsStatus();
     _locationUnsub();
     _locationUnsub = function () {};
     _connectionUnsub();
@@ -7009,6 +7032,7 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           try { _setCyclingTrailsToggleItem(_slotEl, _cyclingTrailsVisible); } catch (_) {}
           try { _applyMtbTrailsLayer(); } catch (_) {}
           try { _setMtbTrailsToggleItem(_slotEl, _mtbTrailsVisible); } catch (_) {}
+          try { _bindLocalPathsStatus(); } catch (_) {}
           try { _applyLocalPathsLayer(); } catch (_) {}
           try { _setLocalPathsToggleItem(_slotEl, _localPathsVisible); } catch (_) {}
           try { _applyRoadsLayer(); } catch (_) {}

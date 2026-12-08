@@ -71,8 +71,10 @@ checkSurface(win, {
   toggleOmRainLayer: 'function', omRainLayerState: 'function', toggleRainViewerLayer: 'function',
   rainViewerLayerState: 'function', renderGpsTrail: 'function', clearGpsTrail: 'function',
   renderSightLines: 'function', clearSightLines: 'function', clearRouteOverlays: 'function',
-  clearConsumerOverlays: 'function',
+  clearConsumerOverlays: 'function', localPathsStatus: 'function',
 }, 'overlays.mjs');
+check(surface.localPathsStatus().state === 'idle',
+  'localPathsStatus reports the overlay idle before it is enabled');
 check(typeof surface.omRainUrl === 'string'
   && surface.omRainUrl.indexOf('om://https://openmeteo.s3.amazonaws.com/') === 0,
   'omRainUrl exposes the Open-Meteo overlay template (the original surface name)');
