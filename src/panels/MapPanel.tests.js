@@ -8812,6 +8812,12 @@ async function runTests() {
       && /_ensureRouteHistory\(\);[^\n]*\n\s*_clearPendingWaypoint\(\);/.test(mpBootSrc)
       && /_ensureEditToolbar\(_tbMap\)/.test(mpBootSrc),
       'undo has a starting point before the FIRST stop, and the toolbar exists to press it');
+    // The join's geometry ladder: downloaded ways first (free), then the
+    // keyless OSRM fallback for a leg they cannot cover (Overpass 502), then a
+    // request for whichever of the two is still missing.
+    t.assert(/ml\.osrmJoinPath\(pts\)[\s\S]{0,600}?ml\.ensureJoinRoute\(pts\)/.test(mpBootSrc)
+      && /if \(!snappedOk && ml && typeof ml\.ensurePathsForJoin === 'function'\) ml\.ensurePathsForJoin\(pts\);/.test(mpBootSrc),
+      'the join tries local ways, then the keyless router, and only then asks for more');
     t.assert(/line\.on\('mousedown'/.test(mpBootSrc) && /function _beginLineDrag\(mi, ev\)/.test(mpBootSrc)
       && /mi\.dragging\.disable\(\)/.test(mpBootSrc)
       && /_routeVias\.moveVia\(_panelState\.waypoints, leg, viaIndex/.test(mpBootSrc),
