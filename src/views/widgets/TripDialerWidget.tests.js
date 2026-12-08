@@ -6189,6 +6189,26 @@ async function runTests() {
       'a sip already due keeps the first slot (got the check-in? '
         + (sipDue.slot._innerHTML.indexOf('id="tp-sug-checkin"') !== -1) + ')');
 
+    // …AND ITS ✕ ACTUALLY DISMISSES IT (user report 2026-12-08: "it doesn't
+    // allow me to dismiss this suggestion"). The button rendered with no
+    // handler behind it, so the press did nothing at all: the on-trail cards
+    // were never pressed by the audit, which only walks the pre-departure set.
+    const dsmIntake = sipDue.slot.querySelector('#tp-dsm-next-intake');
+    t.assert(dsmIntake && dsmIntake._handlers && dsmIntake._handlers.click
+      && dsmIntake._handlers.click.length > 0,
+      'the Next-on-the-Trail ✕ is wired');
+    if (dsmIntake && dsmIntake._handlers && dsmIntake._handlers.click) {
+      dsmIntake._handlers.click[0]({ stopPropagation: function () {} });
+      t.assert(sipDue.slot._innerHTML.indexOf('id="tp-sug-next-intake"') === -1,
+        'and the card is gone after the press');
+      let dismissedNow = [];
+      try {
+        dismissedNow = JSON.parse(sipDue.sb.sandbox.window.localStorage.getItem('td_guide_dismissed_suggestions') || '[]');
+      } catch (_) { dismissedNow = []; }
+      t.assert(dismissedNow.indexOf('next_intake') !== -1,
+        'with the rule persisted, so it cannot return on the next render');
+    }
+
     // (a2) A RUNNING break is stated AND closable on the dialer itself (audit
     //      2026-11: dismissing the suggestion card took the only End-break press
     //      with it, leaving a dial that said ON BREAK with no way out).
