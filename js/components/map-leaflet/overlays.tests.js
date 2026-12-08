@@ -198,8 +198,8 @@ check(/var _pathsInFlight = false;/.test(stackSrc) && /function _pathsBeginReque
   'path data has one request lane, not one budget per caller');
 check(/if \(!_pathsRequestAllowed\(\)\) \{ _localPathsLastKey = ''; return; \}/.test(stackSrc),
   'the overlay stands down while another path request is in flight');
-check(/if \(_localPathsEnabled && _localPathsLayer\) return;/.test(stackSrc),
-  'a join does not become a second requester while the overlay is drawing the area');
+check(/var heldBox = \{/.test(stackSrc) && /if \(_lpCoveringView\(heldBox\)\) return;/.test(stackSrc),
+  'a join asks for its corridor unless that exact area is already held (switched-on overlay is not coverage)');
 check(/_pathsEndRequest\(\);/.test(stackSrc),
   'the lane is released when a request settles (success or failure)');
 // The reference overlays do not load tiles DURING a drag: five raster layers

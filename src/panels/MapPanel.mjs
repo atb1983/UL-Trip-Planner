@@ -6236,14 +6236,15 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     return null;
   }
 
-  /** The little "via mapped paths" / "straight line" chip beside the total. */
+  /** The little "via mapped paths" / "straight line" chip beside the total —
+   *  now HIDDEN (user request 2026-12-08). It described how the line was
+   *  derived rather than anything the walker can act on, and in an area with no
+   *  path geometry it read as a promise the line did not keep. The line itself
+   *  still says the same thing where it matters: solid follows ways, dashed
+   *  cuts across. `_mpJoinKind()` is unchanged for the callers that need the
+   *  distinction (the dash, the tooltip, the total). */
   function _mpJoinKindBadge() {
-    var kind = _mpJoinKind();
-    if (!kind) return '';
-    var label = kind === 'routed'
-      ? _t('panel.map.joinRouted', 'via mapped paths')
-      : _t('panel.map.joinStraight', 'straight line');
-    return '<span class="mp-stop-join mp-stop-join--' + kind + '">' + _escM(label) + '</span>';
+    return '';
   }
 
   function _routePathCumulativeKm() {

@@ -1381,11 +1381,18 @@ function _joinBbox(points) {
 function _fetchPathsForJoin(points) {
   var b = _joinBbox(points);
   if (!b) return;
-  // The overlay is already asking for (and drawing) this area, and it announces
-  // what it finds: a join must not become a SECOND requester of the same data.
-  // That duplicate is what doubled every burst in the 2026-12-08 log — the same
-  // city asked for twice, four tiles each, before either answer came back.
-  if (_localPathsEnabled && _localPathsLayer) return;
+  // Do not ask for an area we ALREADY HOLD — not "do not ask because the overlay
+  // is switched on". Those are different questions, and answering the second
+  // made the join draw straight forever: the overlay's answer covers the VIEW,
+  // while the corridor between two stops is usually outside it, so the ways the
+  // join needs were never requested (user report 2026-12-08: "it is still
+  // drawing a straight line between 2 points"). A request for a corridor we
+  // really lack still goes through the one lane below, so it cannot become the
+  // duplicate burst of the 429 log.
+  var heldBox = {
+    south: b.south, west: b.west, north: b.north, east: b.east, zoom: 0
+  };
+  if (_lpCoveringView(heldBox)) return;
   // Same lane and budget as the overlay: a 429 is the whole address.
   if (!_pathsRequestAllowed()) return;
   _pathsBeginRequest();
