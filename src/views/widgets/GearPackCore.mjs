@@ -7926,6 +7926,16 @@ function _scanTripTemps(dayArr, draft) {
     // bare "liner" is NOT enough — a glove liner is worn — so every token here
     // names the sleep system it belongs to.
     if (/\b(sleeping bags?|bag liners?|quilts?|top quilts?|sleeping pads?|sleep pads?|sleep systems?|bivy bags?)\b/.test(nm)) return 'carry';
+    // SHELTER PITCHING GEAR IS NOT EATEN. The same imported consumable default
+    // lands on a "Bag - Tent Stakes + Spade" (user report 2026-12-08: "this
+    // was imported as a consumible item, but it is not") and its grams left the
+    // packable base. Stakes, pegs and guylines are carried shelter gear, never
+    // food — and neither is anything else filed under Shelter or Sleep.
+    if (/\b(stakes?|pegs?|guylines?|guy lines?|tensioners?)\b/.test(nm)) return 'carry';
+    if (item) {
+      var _bagCat = String((_catOfItem && _catOfItem(item)) || item.category || item.categoryType || '').toLowerCase();
+      if (/shelter|sleep/.test(_bagCat)) return 'carry';
+    }
     if (/\b(chest (?:bags?|packs?)|waist (?:bags?|belts?|packs?)|sport belts?|fanny packs?|bumbags?|hip (?:bags?|packs?|belts?)|lumbar (?:packs?|belts?)|pouches?|holsters?|satchels?)\b/.test(nm)) return 'worn';
     if (/\b(backpacks?|rucksacks?|daypacks?|fastpacks?|packs?)\b/.test(nm)) return 'carry';
     if (item && _catOfItem(item) === 'Backpack') return 'carry';
