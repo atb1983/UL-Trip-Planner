@@ -86,6 +86,22 @@ check(disconnectedReport.routed === false && Array.isArray(disconnectedReport.pa
   && disconnectedReport.path.length === 2,
   'geometry on the device that does not CONNECT the stops is not a routed line');
 
+// A MIXED line must say WHICH span is straight: `routed` alone is true when any
+// pair followed a way, which is how a join kept a straight chord in the middle
+// while the list said "via mapped paths" (user report 2026-12-08).
+console.log('local-path-snap: per-leg verdicts');
+const oneLeg = snapPointsToWaysReport(CROSS, [a, b], { maxSnapM: 250 });
+check(Array.isArray(oneLeg.legs) && oneLeg.legs.length === 1, 'one pair is one leg');
+check(oneLeg.legs[0].routed === true && oneLeg.legs[0].path.length > 2,
+  'a routed leg carries its own geometry');
+const mixedLegs = snapPointsToWaysReport(CROSS, [a, b, [2, 2]], { maxSnapM: 250 });
+check(mixedLegs.legs.length === 2
+  && mixedLegs.legs[0].routed === true && mixedLegs.legs[1].routed === false,
+  'a mixed line says WHICH leg is straight, so the caller routes just that one');
+check(mixedLegs.legs[1].path.length === 2 && mixedLegs.legs[1].path[0][0] === b[0],
+  'the straight leg still spans its own pair, endpoints included');
+check(emptyReport.legs.length === 0, 'no ways is no leg to report');
+
 const noWays = snapPointsToWays([], [a, b]);
 check(noWays === null, 'no downloaded ways means no snapped line (caller keeps its straight one)');
 check(snapPointsToWays(CROSS, [a]) === null, 'one point is not a line');

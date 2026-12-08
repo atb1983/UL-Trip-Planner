@@ -219,9 +219,10 @@ function pushUnique(out, point) {
 /**
  * Follow the ways between each consecutive pair of `points`.
  *
- * Returns `{ path, routed }`: the continuous lat/lng list (or null when there
- * is nothing usable — no graph, too many nodes, or fewer than two points), and
- * whether ANY pair actually followed ways.
+ * Returns `{ path, routed, legs }`: the continuous lat/lng list (or null when
+ * there is nothing usable — no graph, too many nodes, or fewer than two points),
+ * whether ANY pair actually followed ways, and one `{ routed, path }` entry per
+ * consecutive pair so a caller can route JUST the span that failed.
  *
  * `routed` is the part callers must not guess at. A pair whose ends are more
  * than `maxSnapM` from any way — or whose nearest nodes sit in two disconnected
@@ -238,7 +239,7 @@ export function snapPointsToWaysReport(geoms, points, opts) {
   // The cap is a guard against a continent-sized store, not a budget for a
   // normal view: a Madrid z14 view's path network is well past 5 000 nodes.
   const maxNodes = Number.isFinite(o.maxNodes) ? o.maxNodes : 40000;
-  const none = { path: null, routed: false };
+  const none = { path: null, routed: false, legs: [] };
   if (!Array.isArray(points) || points.length < 2) return none;
   if (!Array.isArray(geoms) || !geoms.length) return none;
 
@@ -246,6 +247,7 @@ export function snapPointsToWaysReport(geoms, points, opts) {
   if (!graph.nodes.length || graph.nodes.length > maxNodes) return none;
 
   const out = [];
+  const legs = [];
   let followed = false;
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i];
@@ -254,18 +256,27 @@ export function snapPointsToWaysReport(geoms, points, opts) {
     const start = nearestNode(graph, a, maxSnapM);
     const goal = nearestNode(graph, b, maxSnapM);
     const walk = (start !== -1 && goal !== -1) ? shortestWalk(graph, start, goal) : null;
+    const leg = [];
     if (walk && walk.length >= 2) {
       // Pin → path, then the path itself, then path → pin.
       followed = true;
-      pushUnique(out, a);
-      for (const p of walk) pushUnique(out, p);
-      pushUnique(out, b);
+      pushUnique(leg, a);
+      for (const p of walk) pushUnique(leg, p);
+      pushUnique(leg, b);
+      legs.push({ routed: true, path: leg });
     } else {
-      pushUnique(out, a);
-      pushUnique(out, b);
+      pushUnique(leg, a);
+      pushUnique(leg, b);
+      legs.push({ routed: false, path: leg });
     }
+    for (const p of leg) pushUnique(out, p);
   }
-  return out.length >= 2 ? { path: out, routed: followed } : none;
+  // `legs` is what makes a MIXED line legible: `routed` is true when ANY pair
+  // followed a way, so a caller that only reads it keeps a straight chord in the
+  // middle of a route that claims to follow paths (user report 2026-12-08:
+  // "sometimes instead of following the path it draws a straight line"). One
+  // entry per consecutive pair, in order, each with its own verdict.
+  return out.length >= 2 ? { path: out, routed: followed, legs } : { path: null, routed: false, legs: [] };
 }
 
 /**
