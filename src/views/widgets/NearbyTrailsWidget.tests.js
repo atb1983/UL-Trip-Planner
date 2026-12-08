@@ -1026,12 +1026,24 @@ const tester = new SimpleTester();
     const waterTile = html.slice(at('water'), at('resupply'));
     const foodTile = html.slice(at('food'), at('salt'));
     const saltTile = html.slice(at('salt'), at('water'));
-    t.assert(/0\.8 L drunk \u00b7 0\.4 L left/.test(waterTile),
-      'the water tile states drunk and left (got ' + waterTile + ')');
-    t.assert(/120 g eaten \u00b7 1380 g left/.test(foodTile),
-      'the food tile states eaten and left in grams (got ' + foodTile + ')');
-    t.assert(/1 taken \u00b7 1 left/.test(saltTile),
-      'the salt tile states the tab taken and the one left (got ' + saltTile + ')');
+    // …AND WHAT IS LEFT IS THE FIGURE (user request 2026-12-08: "if ON trail mode.
+    // we need to make easier to read what it is left for water and food and
+    // electrolites"). The remainder leads, the caption says "left", and the plan
+    // total moves to the small line as the context the remainder is measured
+    // against.
+    t.assert(/<span class="wr-fuel-val">0\.4 L<\/span>/.test(waterTile),
+      'the water tile leads with the litres left (got ' + waterTile + ')');
+    t.assert(/<span class="wr-fuel-lbl">Water left/.test(waterTile)
+      && /0\.8 L drunk \u00b7 1\.2 L in plan/.test(waterTile),
+      'and says left in words, with the plan total beneath it (got ' + waterTile + ')');
+    t.assert(/<span class="wr-fuel-val">1380 g<\/span>/.test(foodTile)
+      && /<span class="wr-fuel-lbl">Food left/.test(foodTile)
+      && /120 g eaten \u00b7 1500 g in plan/.test(foodTile),
+      'the food tile leads with the grams left and keeps the eaten figure (got ' + foodTile + ')');
+    t.assert(/<span class="wr-fuel-val">1<\/span>/.test(saltTile)
+      && /<span class="wr-fuel-lbl">Electrolytes left/.test(saltTile)
+      && /1 taken \u00b7 2 in plan/.test(saltTile),
+      'and the salt tile leads with the tabs left (got ' + saltTile + ')');
   });
 
   // …and before departure it says nothing, because nothing has been consumed.
