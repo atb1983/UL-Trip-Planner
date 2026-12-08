@@ -4646,7 +4646,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
           + segDist
           + '</div>'
           + '<div class="mp-stop-actions">'
-          + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-weather-btn" title="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" aria-label="' + _escM(_t('panel.map.weatherForecast', 'Weather forecast')) + '" data-weather-lat="' + rWp.lat + '" data-weather-lon="' + rWp.lon + '">' + ICO_WEATHER + '</button>'
           + '<button type="button" class="panel-icon-btn-sm mp-icon-btn mp-edit-btn" title="' + _escM(_t('common.edit', 'Edit')) + '" aria-label="' + _escM(_t('common.edit', 'Edit')) + '" data-wp-idx="' + rIdx + '">' + ICO_EDIT + '</button>'
           // EVERY stop row can be deleted, the origin included (user report:
           // the start row shipped without the button). The origin is not
@@ -4848,16 +4847,6 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       poiNames[pn].addEventListener('dblclick', function (e) {
         e.stopPropagation();
         _startStopRename(this, parseInt(this.getAttribute('data-wp-idx'), 10));
-      });
-    }
-    // Weather buttons
-    var weatherBtns = routeStopsEl ? routeStopsEl.querySelectorAll('.mp-weather-btn') : [];
-    for (var wb = 0; wb < weatherBtns.length; wb++) {
-      weatherBtns[wb].addEventListener('click', function (e) {
-        e.stopPropagation();
-        var lat = parseFloat(this.getAttribute('data-weather-lat'));
-        var lon = parseFloat(this.getAttribute('data-weather-lon'));
-        _openWeather(lat, lon);
       });
     }
     // Edit buttons

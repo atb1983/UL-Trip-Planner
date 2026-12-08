@@ -2376,9 +2376,9 @@ async function runTests() {
   // context menu (⋮). The point-type picker submenu still exists for programmatic
   // use but is no longer rendered as a popover menu item.
   t.assert(/mp-stop-actions/.test(mpTypeSrc) && /mp-poi-actions/.test(mpTypeSrc),
-    'route stops and POIs render direct action buttons (edit / delete / weather)');
-  t.assert(/mp-weather-btn/.test(mpTypeSrc) && /_openWeather/.test(mpTypeSrc),
-    'each stop and POI has a weather forecast button opening OpenWeather');
+    'route stops and POIs render direct action buttons (edit / delete)');
+  t.assert(!/mp-weather-btn/.test(mpTypeSrc) && /_openWeather/.test(mpTypeSrc) && /mp-step-forecast/.test(mpTypeSrc),
+    'stop/POI rows have no weather button (removed); step forecast still uses _openWeather');
   t.assert(/function _buildPointTypePicker/.test(mpTypeSrc)
     && /data-point-type-key/.test(mpTypeSrc)
     && /data-point-type-custom-input/.test(mpTypeSrc)
@@ -3621,8 +3621,8 @@ async function runTests() {
   t.assert(/mp-delete-btn[\s\S]{0,200}?>' \+ ICO_TRASH \+ '</.test(mpBootSrc)
     && /data-wp-idx="' \+ rIdx \+ '">' \+ ICO_EDIT \+ '<\/button>/.test(mpBootSrc),
     'the stop row buttons render the SVG icons (delete + edit)');
-  t.assert(/data-weather-lat="' \+ rWp\.lat \+ '" data-weather-lon="' \+ rWp\.lon \+ '">' \+ ICO_WEATHER/.test(mpBootSrc),
-    'the stop row forecast button renders the SVG icon');
+  t.assert(/mp-step-forecast[\s\S]{0,420}?ICO_WEATHER/.test(mpBootSrc),
+    'the step forecast button renders the SVG icon');
   // The emoji must not come back. Scoped to the ICON-ONLY buttons
   // (.mp-icon-btn family + the two forecast chips) — text CTAs like
   // "✏️ Edit route stops" legitimately keep an emoji prefix in their label.
@@ -7509,12 +7509,9 @@ async function runTests() {
     '...and a closed cloud (flat bottom, right bump, left hump)');
   t.assert(sunBottom > 0 && cloudTop - sunBottom >= 2,
     'the cloud starts clear of the sun — a >=2 unit gap, so the pair never merges into a blob at the shipping size');
-  t.assert(/\.mp-weather-btn svg \{ width: 15px; height: 15px; \}/.test(stopCss),
-    'the stop-row weather icon keeps its 15px chrome size');
   t.assert(mpTypeSrc.indexOf('ICO_WEATHER') !== -1
-    && (mpTypeSrc.match(/ICO_WEATHER/g) || []).length + (mpBootSrc.match(/ICO_WEATHER/g) || []).length >= 5
     && !/ICO_WEATHER_ALT|ICO_FORECAST/.test(mpBootSrc),
-    'ONE weather glyph serves the stop, POI and step forecast buttons (no second copy to drift)');
+    'ONE weather glyph serves the remaining step forecast buttons (no second copy to drift)');
 
   const weatherUrlSrc = extractFunction(mpBootSrc, '_weatherUrl');
   t.assert(weatherUrlSrc !== '', 'the panel builds the OpenWeather link in one named function');
@@ -7529,10 +7526,8 @@ async function runTests() {
   t.equal(weatherUrl(0, 0), '', 'the (0,0) placeholder is not a place (same rule the step flyTo guard uses)');
   t.assert(/function _openWeather\(lat, lon\) \{[\s\S]{0,200}?var url = _weatherUrl\(lat, lon\);/.test(mpBootSrc),
     'every weather button opens through that one builder');
-  t.assert(/mp-weather-btn[\s\S]{0,420}?data-weather-lat="' \+ rWp\.lat/.test(mpTypeSrc),
-    'the stop row carries the coordinates of THAT row into the weather button');
   t.assert(/body\.querySelectorAll\('\.mp-step-forecast'\)[\s\S]{0,300}?_openWeather\(parseFloat\(this\.getAttribute\('data-step-forecast-lat'\)\)[\s\S]{0,120}?data-step-forecast-lon/.test(mpBootSrc),
-    '...and a step row forecasts the step\'s own point');
+    'a step row forecasts the step\'s own point');
 
   console.log('\n35. The Route Details link says what is behind it');
   // ── 35. The Route Details link says what is behind it ──────────────────
