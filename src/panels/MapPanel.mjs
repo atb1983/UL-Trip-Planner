@@ -8701,7 +8701,15 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
       }
     }
     if (mi && pts.length >= 2 && !_readOnlyMode && typeof window !== 'undefined' && window.L && typeof window.L.polyline === 'function') {
-      _fallbackRouteLine = window.L.polyline(pts, {
+      var drawPts = pts;
+      try {
+        var ml = window.mapLeaflet;
+        if (ml && typeof ml.snapToLocalPaths === 'function') {
+          var snapped = ml.snapToLocalPaths(pts);
+          if (Array.isArray(snapped) && snapped.length >= 2) drawPts = snapped;
+        }
+      } catch (_) { /* best-effort snap */ }
+      _fallbackRouteLine = window.L.polyline(drawPts, {
         color: '#94a3b8', weight: 3, opacity: 0.9, dashArray: '8 8'
       }).addTo(mi);
     } else if (mi && !_readOnlyMode) {
