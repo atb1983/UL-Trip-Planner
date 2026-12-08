@@ -61,6 +61,9 @@ import * as _osmApiMap from '/js/osm-api-0.6.mjs';
 // The shaping points a painted line passes through (js/route-vias.mjs): a
 // dragged line is stored on the waypoints, so it saves and loads with them.
 import * as _routeVias from '/js/route-vias.mjs';
+// The edit toolbar's arithmetic and the every-whole-unit markers
+// (js/route-shapes.mjs) — pure, so the panel only paints.
+import * as _routeShapes from '/js/route-shapes.mjs';
 
 (function () {
   'use strict';
@@ -9090,6 +9093,8 @@ import * as _routeVias from '/js/route-vias.mjs';
       } catch (_) { /* best-effort */ }
       _joinViaGroup = null;
     }
+    // The distance markers belong to the line being replaced.
+    _clearDistanceMarkers();
     _fallbackRouteLine = null;
     _fallbackJoinCasing = null;
     _fallbackJoinKind = '';
@@ -9160,6 +9165,9 @@ import * as _routeVias from '/js/route-vias.mjs';
       // direction arrows a calculated route does: dropping two stops used to
       // leave a dashed line with no way to tell which end is first.
       _drawRouteArrows(drawPts);
+      // …and a marker at every whole km/mile, so the line can be read as a
+      // distance without measuring it (user request 2026-12-08).
+      _drawDistanceMarkers(drawPts);
       // A preview that follows mapped paths and one that cuts straight across
       // look different, but WHY differs is what the tooltip says.
       try {
@@ -9206,6 +9214,45 @@ import * as _routeVias from '/js/route-vias.mjs';
   // already follows ways between consecutive points, so more points is all the
   // routing this needs — and it costs no API call.
   var _joinViaGroup = null;
+
+  // A marker at every whole unit along the painted line. The unit is the user's
+  // own (pref_dist_unit via the canonical Units module), and the count is
+  // bounded so a 300 km line does not paper the map.
+  var _distanceMarkerGroup = null;
+  function _clearDistanceMarkers() {
+    if (!_distanceMarkerGroup) return;
+    try {
+      var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+      if (mi && typeof mi.removeLayer === 'function') mi.removeLayer(_distanceMarkerGroup);
+    } catch (_) { /* best-effort */ }
+    _distanceMarkerGroup = null;
+  }
+  function _drawDistanceMarkers(latlngs) {
+    _clearDistanceMarkers();
+    if (_readOnlyMode || !window.L || typeof window.L.marker !== 'function'
+        || typeof window.L.divIcon !== 'function' || typeof window.L.layerGroup !== 'function') return;
+    var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+    if (!mi) return;
+    var unit = _routeShapes.distanceUnit(window.Units);
+    var marks = _routeShapes.distanceMarkersAlong(latlngs, { unit: unit });
+    if (!marks.length) return;
+    var group = window.L.layerGroup().addTo(mi);
+    for (var i = 0; i < marks.length; i++) {
+      var m = marks[i];
+      var icon = window.L.divIcon({
+        className: 'mp-km-marker', iconSize: [1, 1], iconAnchor: [0, 0],
+        html: '<span>' + _escM(String(m.value)) + '</span>'
+      });
+      try {
+        var marker = window.L.marker([m.lat, m.lon], {
+          icon: icon, interactive: false, keyboard: false,
+          title: _t('panel.map.unitMarkerTitle', 'Distance marker')
+        });
+        group.addLayer(marker);
+      } catch (_) { /* decoration only */ }
+    }
+    _distanceMarkerGroup = group;
+  }
 
   /** The painted line as a minimal GeoJSON LineString. */
   function _paintedRouteFeature() {

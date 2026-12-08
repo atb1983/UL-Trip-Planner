@@ -235,7 +235,10 @@ function loadMapPanel(mockWindow) {
   const viasShim = viasSrc + '\nvar _routeVias = { normalizeVias: normalizeVias, viaCount: viaCount,'
     + ' joinPoints: joinPoints, legIndexForPoint: legIndexForPoint, insertVia: insertVia,'
     + ' moveVia: moveVia, removeVia: removeVia, hasVias: hasVias };\n';
-  vm.runInContext(roleShim + detailsShim + viasShim + poiShim + stripEsm(src), sandbox);
+  const shapesSrc = stripEsm(readSrc(path.join(__dirname, '..', '..', 'js', 'route-shapes.mjs'), 'utf8'));
+  const shapesShim = shapesSrc + '\nvar _routeShapes = { loopBack: loopBack, outAndBack: outAndBack,'
+    + ' swapEnds: swapEnds, distanceMarkersAlong: distanceMarkersAlong, distanceUnit: distanceUnit };\n';
+  vm.runInContext(roleShim + detailsShim + viasShim + shapesShim + poiShim + stripEsm(src), sandbox);
   return sandbox.window;
 }
 
