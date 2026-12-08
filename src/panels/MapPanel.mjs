@@ -8906,21 +8906,14 @@ import { buildTrailProgress } from '/js/services/TrailProgress.mjs';
   // Route remain available.
   function _scheduleAutoRoute() {
     if (_readOnlyMode || _panelState.view === 'condensed') return;
+    if (_autoRouteTimer) { clearTimeout(_autoRouteTimer); _autoRouteTimer = null; }
     if (!_panelState.waypoints || _panelState.waypoints.length < 2) {
-      if (_autoRouteTimer) { clearTimeout(_autoRouteTimer); _autoRouteTimer = null; }
       _clearFallbackRouteLine();
       return;
     }
-    if (typeof setTimeout !== 'function') return;  // test sandbox without timers
-    if (_autoRouteTimer) clearTimeout(_autoRouteTimer);
-    _autoRouteTimer = setTimeout(function () {
-      _autoRouteTimer = null;
-      if (_readOnlyMode || _panelState.view === 'condensed') return;
-      if (!_panelState.waypoints || _panelState.waypoints.length < 2) return;
-      if (!_mounted) return;  // panel torn down while debouncing
-      // No API routing: draw/update the local dashed preview only.
-      _applyMissingRoutingKey({ quiet: true });
-    }, 900);
+    if (!_mounted) return;
+    // No API routing: draw/update the local dashed preview only.
+    _applyMissingRoutingKey({ quiet: true });
   }
 
   // Re-fit the map to the route content once the container has reached its

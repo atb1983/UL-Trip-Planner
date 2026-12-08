@@ -2906,8 +2906,8 @@ async function runTests() {
   // now). Manual Calculate Route still uses the explicit ORS path.
   t.assert(/function _scheduleAutoRoute/.test(mpBootSrc)
     && /_applyMissingRoutingKey\(\{ quiet: true \}\)/.test(mpBootSrc)
-    && /900\)/.test(mpBootSrc),
-    'waypoint changes schedule a debounced (900ms) local dashed preview (no auto directions API)');
+    && /_clearFallbackRouteLine\(\)/.test(mpBootSrc),
+    'waypoint changes draw a local dashed preview immediately (no auto directions API)');
   t.assert(!/function _scheduleAutoRoute\(\)[\s\S]*?_calculateRoute\(_currentTransport\(\)/.test(mpBootSrc),
     'auto-route does not call the directions API');
   t.assert(/function _calculateRoute\(mode, opts\)/.test(mpBootSrc)
