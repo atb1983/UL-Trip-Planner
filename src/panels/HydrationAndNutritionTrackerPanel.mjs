@@ -7251,7 +7251,7 @@
         _esc((multiDay
           ? _t('panel.hydrationNutrition.coverageAriaTrip', '{pct}% of the trip\u2019s calories covered')
           : _t('panel.hydrationNutrition.coverageAria', '{pct}% of the day\'s calories covered')).replace('{pct}', String(rawPct))
-          + _resupplyAriaSuffix(scen, 'food')) + '">' +
+          + _esc(_resupplyAriaSuffix(scen, 'food'))) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + fillPct + '%"></span>' +
         _resupplyFillHtml(scen, 'food') +
         _resupplyMarksHtml(scen, 'food') +
@@ -7286,7 +7286,7 @@
         + _hnpUiIcon('water', '') + _esc(_t('panel.hydrationNutrition.covWater', 'Water')) + '</span>' +
         '<div class="hnp-coverage-water hnp-coverage-water--' + (wtone.replace(' is-', '')) + '" role="img" aria-label="' +
         _esc(_t('panel.hydrationNutrition.waterCoverageAria', '{pct}% of the recommended water carried').replace('{pct}', String(wpct))
-          + _resupplyAriaSuffix(scen, 'water')) + '">' +
+          + _esc(_resupplyAriaSuffix(scen, 'water'))) + '">' +
         '<span class="hnp-progress-fill" style="--hnp-pct:' + wpct + '%"></span>' +
         _resupplyFillHtml(scen, 'water') +
         _resupplyMarksHtml(scen, 'water') +
