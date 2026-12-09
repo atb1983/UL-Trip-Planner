@@ -6031,8 +6031,8 @@ async function runTests() {
   filterHtml = String(filterRow.innerHTML);
   t.assert(/data-poi-type-filter="water"[^>]*aria-pressed="false"/.test(filterHtml),
     '...and the chip reports itself unpressed (not colour-only)');
-  t.assert(filterSetup.slot._els['#mp-poi-list'].innerHTML.indexOf('Spring') !== -1,
-    'the sidebar ROW stays listed, so a filtered place is still reachable for editing');
+  t.assert(filterSetup.slot._els['#mp-poi-list'].innerHTML.indexOf('Spring') === -1,
+    'the sidebar ROW is hidden with its pin (user request 2026-12-09: a type switched off leaves the list too)');
 
   filterDrawn.length = 0;
   pressFilterChip(filterSetup, 'water');
@@ -6044,6 +6044,8 @@ async function runTests() {
     'the All chip clears every filter at once');
   t.assert(/data-poi-type-filter="\*"[^>]*aria-pressed="true"/.test(String(filterRow.innerHTML)),
     '...and reports everything shown');
+  t.assert(filterSetup.slot._els['#mp-poi-list'].innerHTML.indexOf('Spring') !== -1,
+    '...and the All chip brings the rows it hid back into the list');
 
   // A DELETE of the last marker of a type must not leave a stale hidden bucket
   // behind: the chip disappears with its markers, and re-adding that type later
@@ -6380,8 +6382,8 @@ async function runTests() {
   // A persisted pill that narrows the saved-place library to the places the
   // SHARED proximity rule counts, so this tab and the Saved Routes detail row
   // cannot disagree about what is near. It is offered only when the route has a
-  // line to be near (two points), filters ROWS and pins (unlike the type chips,
-  // which only hide pins), and remembers the choice.
+  // line to be near (two points), filters ROWS and pins (the type chips do too
+  // now — they hide a TYPE, this hides a DISTANCE), and remembers the choice.
   var nearSetup = makeFilterWindow(
     [
       { id: 'n-1', name: 'Spring by start', lat: 41.1005, lon: -4.1, pointType: 'water' },
@@ -8909,8 +8911,9 @@ async function runTests() {
       'a route-tagged place is a PLACE: the pill hides its pin, while no routing stop ever moves');
     t.assert(/_readOnlyMode && Array\.isArray\(_focusPois\)[\s\S]{0,200}?count\(_focusPois\[i\]\)/.test(mpBootSrc),
       'the chip row counts the places a viewer was handed (it used to vanish for want of a library)');
-    t.assert(/if \(_readOnlyMode\) _renderWaypointList\(\);/.test(mpBootSrc),
-      'a viewer\u2019s list repaints with the chips (the editor keeps its rows so a type can be changed there)');
+    t.assert(/else _hiddenPoiTypes\[key\] = true;[\s\S]{0,900}?_renderWaypointList\(\);/.test(mpBootSrc)
+      && !/if \(_readOnlyMode\) _renderWaypointList\(\);/.test(mpBootSrc),
+      'a chip press repaints the LIST in every mount (a type switched off leaves the rows too)');
   }
 
   // ── An added place the toggles hide says so (user report) ───────────────

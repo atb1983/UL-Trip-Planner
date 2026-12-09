@@ -8751,6 +8751,10 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.poiUserDistance': '{d} from you',
     'panel.map.poiNearEmpty': 'No places within {m} m of this route',
     'panel.map.poiNearEmptyDesc': 'Turn off Near route to see every point of interest.',
+    // The type chips hide rows as well as pins, so a tab whose every type is
+    // switched off needs its own explanation (not the search one).
+    'panel.map.poiTypeEmpty': 'No places of the shown types',
+    'panel.map.poiTypeEmptyDesc': 'Turn a type back on, or press All types, to see every place again.',
     'panel.map.filterUntyped': 'Untyped',
     'panel.map.filterShown': 'Shown on the map',
     'panel.map.filterHidden': 'Hidden on the map',
@@ -22168,6 +22172,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.poiUserDistance': 'a {d} de ti',
     'panel.map.poiNearEmpty': 'No hay lugares a menos de {m} m de esta ruta',
     'panel.map.poiNearEmptyDesc': 'Desactiva Cerca de la ruta para ver todos los puntos de interés.',
+    'panel.map.poiTypeEmpty': 'No hay lugares de los tipos mostrados',
+    'panel.map.poiTypeEmptyDesc': 'Vuelve a activar un tipo, o pulsa Todos los tipos, para ver todos los lugares.',
     'panel.map.filterUntyped': 'Sin tipo',
     'panel.map.filterShown': 'Visible en el mapa',
     'panel.map.filterHidden': 'Oculto en el mapa',

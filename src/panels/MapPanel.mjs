@@ -1992,10 +1992,10 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     }
     row.hidden = false;
     var anyHidden = Object.keys(_hiddenPoiTypes).length > 0;
-    // "All TYPES" — this row chooses which TYPES are drawn, never which places
-    // are listed (user report 2026-11-26: "we have the ALL filter, but it doesn't
-    // show ALL the available POIS"). The place count is the proximity scope's
-    // job, on its own row above (see _renderPoiNearControl).
+    // "All TYPES" — this row chooses which TYPES are drawn AND listed (a type
+    // switched off leaves the list too, user request 2026-12-09). The place
+    // COUNT is the proximity scope's job, on its own row above (see
+    // _renderPoiNearControl): "All types" restores every type, not every place.
     var h = '<button type="button" class="mp-poi-filter mp-poi-filter--all' + (anyHidden ? ' off' : ' active') + '"'
       + ' data-poi-type-filter="*" aria-pressed="' + (anyHidden ? 'false' : 'true') + '"'
       + ' title="' + _escM(_t('panel.map.filterShowAll', 'Show every type')) + '">'
@@ -2107,11 +2107,13 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     else if (_hiddenPoiTypes[key]) delete _hiddenPoiTypes[key];
     else _hiddenPoiTypes[key] = true;
     _renderPoiTypeFilters();
-    // A VIEWER's list IS the map's legend: it lists what the map draws, and its
-    // library rows have always followed the type chips. The editor is the other
-    // way round on purpose (the row stays so the type can be changed there), so
-    // only the viewer repaints its rows here.
-    if (_readOnlyMode) _renderWaypointList();
+    // The chips narrow the LIST as well as the pins (user request 2026-12-09:
+    // "if some POI is disabled because we toggle off the pill we need to hide
+    // those from the list as well"). A row whose type is switched off is not
+    // shown on the map, so leaving it in the list made the tab disagree with
+    // the map beside it. The All-types chip is the way back, and the empty
+    // state names the chips when they hide everything.
+    _renderWaypointList();
     // The row was rewritten, so the node the user pressed is gone: hand focus
     // back to the equivalent chip or a keyboard user loses their place. Matched
     // by attribute VALUE (a custom type is free text — never a CSS selector).
@@ -5184,8 +5186,12 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     // The badge counts what the tab is SHOWING, so it can never disagree with
     // the rows beneath it while a query is active; the un-narrowed total moves
     // to the live region instead ("2 of 7 POIs shown").
+    // A hidden TYPE narrows the rows too, so the badge counts what is shown in
+    // that case as well — a badge that says 38 over 12 rows is the same lie as
+    // a row the map does not draw.
+    var typeFiltered = Object.keys(_hiddenPoiTypes).length > 0;
     if (poiCountEl) {
-      poiCountEl.textContent = String((searching || (_nearRouteOnly && _canFilterNearRoute()))
+      poiCountEl.textContent = String((searching || typeFiltered || (_nearRouteOnly && _canFilterNearRoute()))
         ? (shownGlobal.length + shownPoiWps.length)
         : (_panelState.pois.length + poiWps.length));
     }
@@ -5320,6 +5326,13 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       poiH = '<div class="mp-empty mp-search-empty"><div class="mp-empty-ico">' + ICO_SEARCH + '</div>'
         + '<div class="mp-empty-title">' + _escM(_t('panel.map.poiNearEmpty', 'No places within {m} m of this route').replace('{m}', String(Math.round(_poiNearRadiusKm() * 1000)))) + '</div>'
         + '<div class="mp-empty-desc">' + _escM(_t('panel.map.poiNearEmptyDesc', 'Turn off Near route to see every point of interest.')) + '</div>'
+        + '</div>';
+    } else if (!shownGlobal.length && !shownPoiWps.length && typeFiltered) {
+      // The TYPE chips hid every row: name the chips and the way out (All
+      // types) instead of blaming a search nobody typed.
+      poiH = '<div class="mp-empty mp-search-empty"><div class="mp-empty-ico">' + ICO_EYE_OFF + '</div>'
+        + '<div class="mp-empty-title">' + _escM(_t('panel.map.poiTypeEmpty', 'No places of the shown types')) + '</div>'
+        + '<div class="mp-empty-desc">' + _escM(_t('panel.map.poiTypeEmptyDesc', 'Turn a type back on, or press All types, to see every place again.')) + '</div>'
         + '</div>';
     } else if (!shownGlobal.length && !shownPoiWps.length) {
       // Non-empty tab, nothing matching the query: say WHICH query, and point at
