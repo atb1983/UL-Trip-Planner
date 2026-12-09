@@ -90,22 +90,29 @@ class SimpleTester {
 
   await tester.group('step 2 never steals a non-backpack', (t) => {
     for (const item of [
-      { category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack Liner' },
       { category: 'Companion 🐕', subcategory: 'Companion 🐕>Dog Pack' },
       { category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Headlamp' },
       { category: 'Shelter ⛺', subcategory: 'Shelter ⛺>Tent' },
-      { category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer' },
     ]) {
-      const out = migrateItemFields(item);
-      // The Clothing row is the RENAME's own case: it may change its sub, but
-      // its category must not move.
-      if (out) {
-        t.assert(out.category === undefined, `${item.name || item.subcategory}: category untouched`);
-        t.assert(out.subcategory === 'Clothing 🧥>Static', 'the Clothing token still renames');
-      } else {
-        t.assert(true, `${item.subcategory}: untouched`);
-      }
+      t.assert(migrateItemFields(item) === null, `${item.subcategory}: untouched`);
     }
+    // The Clothing row is the RENAME's own case: it may change its sub, but its
+    // category must not move.
+    const renamed = migrateItemFields({ category: 'Clothing 🧥', subcategory: 'Clothing 🧥>Camp Layer' });
+    t.assert(renamed && renamed.category === undefined
+      && renamed.subcategory === 'Clothing 🧥>Static',
+      'the Clothing token still renames and keeps its category');
+  });
+
+  await tester.group('step 2 files a pack liner with the pack — without eating its sub', (t) => {
+    // Since the pack was split into pack / liner / cover / other (2026-12), a
+    // liner is a subcategory OF the Backpack category: the row follows the pack.
+    // It is not the pack ITSELF, so the redundant-'Pack' drop must not run.
+    const liner = migrateItemFields({ category: 'Essentials 🧭', subcategory: 'Essentials 🧭>Pack Liner' });
+    t.assert(liner && liner.category === 'Backpack 🎒',
+      'a Pack Liner moves to the Backpack category');
+    t.assert(liner.subcategory === undefined,
+      '…and keeps its liner sub (only the redundant Pack token is dropped)');
   });
 
   await tester.group('both steps together, and one owner for both rules', (t) => {
