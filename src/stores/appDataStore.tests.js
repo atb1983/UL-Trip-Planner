@@ -466,8 +466,12 @@ function loadStore(storage, returnSandbox) {
     t.assert(items[1].category === 'Backpack 🎒', 'the explicit isBackpack flag relocates too');
     t.assert(items[2].category === 'Backpack 🎒' && items[2].subcategory === 'Backpack 🎒>Pack',
       'an already-Backpack item keeps its stored data (nothing to relocate)');
-    t.assert(items[3].category === 'Essentials 🧭' && items[3].subcategory === 'Essentials 🧭>Pack Liner',
-      'a Pack Liner is an Essentials item, not a backpack');
+    // Since the pack was split into pack / liner / cover / other (2026-12),
+    // 'Pack Liner' is a subcategory OF the Backpack category: a liner is pack
+    // GEAR, so the row moves with the pack. It is NOT the pack itself, so the
+    // redundant-'Pack' drop must not run — the liner keeps its own sub.
+    t.assert(items[3].category === 'Backpack 🎒' && items[3].subcategory === 'Essentials 🧭>Pack Liner',
+      'a Pack Liner is pack gear: it files under Backpack and keeps its liner sub');
     t.assert(items[4].category === 'Companion 🐕' && items[4].subcategory === 'Companion 🐕>Dog Pack',
       'a Dog Pack stays Companion gear');
     t.assert(items[5].category === 'Essentials 🧭' && items[5].subcategory === 'Essentials 🧭>Headlamp',
