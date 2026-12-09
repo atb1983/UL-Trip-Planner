@@ -5237,9 +5237,14 @@
     row('panel.hydrationNutrition.devBasisDistance', 'Distance',
       priced(ownDistance, Number(plan && plan.distanceKm) || 0, ' km'));
     var tempBand = scenKey('temperature') || asText(plan && plan.temperature);
-    var tempC = (plan && plan.temperature && Number(plan.temperature.tempC)) || 0;
+    var tempC = (plan && Number(plan.temperatureC)) || (plan && plan.temperature && Number(plan.temperature.tempC)) || 0;
+    // THE MULTIPLIER IS THE ANSWER, not the band: the heat tiers start at 25 °C,
+    // so a cool trip is priced ×1 — and a reader who saw "(priced)" beside 12 °C
+    // had no way to know the band added nothing (user report 2026-12-09).
+    var tempMult = (plan && Number(plan.temperatureMultiplier)) || 1;
+    var tempBandText = tempBand + (tempC > 0 && tempBand.indexOf('°') === -1 ? ' · ' + tempC + '°C' : '');
     row('panel.hydrationNutrition.devBasisTemp', 'Temperature band (priced)',
-      tempBand + (tempC > 0 && tempBand.indexOf('°') === -1 ? ' · ' + tempC + '°C' : ''));
+      [tempBandText, '×' + tempMult + (tempMult === 1 ? ' (no heat adjustment)' : '')].filter(Boolean).join(' · '));
     var routeBits = [];
     if (plan && Number(plan.distanceKm) > 0) routeBits.push(Number(plan.distanceKm) + ' km');
     if (plan && Number(plan.altitudeM) > 0) routeBits.push(Number(plan.altitudeM) + ' m ↑' + (Number(plan.altitudeMultiplier) > 1 ? ' ×' + plan.altitudeMultiplier : ''));
@@ -5247,9 +5252,15 @@
     row('panel.hydrationNutrition.devBasisRoute', 'Route', routeBits.join(' · '));
     row('panel.hydrationNutrition.devBasisCalories', 'Calories priced from', (plan && plan.caloriesSource) || '');
     if (plan && Number(plan.waterFloorPerDayL) > 0 || (plan && plan.waterFloorMult)) {
+      // NAME the factor behind the multiplier. A bare "×1.1" read as a pet
+      // modifier (user report 2026-12-09); it is the no-resupply stretch (a
+      // second day with no refill). Heat and altitude are named by their own
+      // rows above when they apply.
+      var floorNoResupply = Number(plan && plan.waterFloorNoResupplyMult) || 1;
       row('panel.hydrationNutrition.devBasisWaterFloor', 'Water floor',
-        Number(plan.waterFloorPerDayL || 0).toFixed(2) + ' L/day ×' + (plan.waterFloorMult || 1) +
-        (plan.waterFloorApplied ? ' (applied)' : ' (not applied)'));
+        Number(plan.waterFloorPerDayL || 0).toFixed(2) + ' L/day ×' + (plan.waterFloorMult || 1)
+        + (floorNoResupply > 1 ? ' (no resupply ×' + floorNoResupply + ')' : '')
+        + (plan.waterFloorApplied ? ' (applied)' : ' (not applied)'));
     }
     var adjust = {};
     try { adjust = (typeof calc.readPlanAdjust === 'function') ? (calc.readPlanAdjust() || {}) : {}; } catch (_) { adjust = {}; }

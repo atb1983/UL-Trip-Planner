@@ -746,11 +746,44 @@ function calculateScenario(input) {
   var split = _durationSplit(durationConfig, scenario.duration, _statedTripDays(input));
   var activeHours = split.activeHours;
   var restHours = split.restHours;
+  // A STATED WINDOW IS THE HOURS THE TRIP SPANS (user report 2026-12-09: a
+  // 24.6 h window across midnight is two CALENDAR days, and the day model
+  // charged two full 24 h clocks — 48 h of intake and 16 h of walking for an
+  // 11.5 km trip). The day model still gives the active/rest SHAPE; the window
+  // bounds the total, so the plan cannot price hours the user is not out.
+  // `tripWindowHours` is the TRIP's own start→end span, not the single-day
+  // `windowHours` (which a day out uses for its resting hours). Only the draft
+  // mapper states it, and only for a multi-day trip.
+  var statedWindow = toNumber(input && input.tripWindowHours, 0);
+  if (split.days >= 2 && statedWindow > 0) {
+    var modeledHours = activeHours + restHours;
+    if (modeledHours > statedWindow) {
+      var windowScale = statedWindow / modeledHours;
+      activeHours = Math.max(0.5, Math.round(activeHours * windowScale * 10) / 10);
+      restHours = Math.max(0, Math.round((statedWindow - activeHours) * 10) / 10);
+    }
+  }
   // A route-priced duration states the EFFORT itself: see tripDraftScenario.
-  var statedActive = (split.days < 2) ? toNumber(input && input.activeHours, 0) : 0;
-  if (statedActive > 0 && statedActive <= scenario.duration) {
-    activeHours = statedActive;
-    restHours = Math.max(0, scenario.duration - activeHours);
+  // Single-day, the moving time replaces the window's walking hours. MULTI-DAY,
+  // it replaces the day model's walking-per-day ASSUMPTION, capped by it — the
+  // route is evidence and may only LOWER a walking estimate, never invent more
+  // (user report 2026-12-09: an 11.5 km two-day trip priced as 16 h of hiking).
+  var statedActive = toNumber(input && input.activeHours, 0);
+  if (statedActive > 0) {
+    if (split.days < 2) {
+      if (statedActive <= scenario.duration) {
+        activeHours = statedActive;
+        restHours = Math.max(0, scenario.duration - activeHours);
+      }
+    } else {
+      var pricedActive = Math.min(statedActive, activeHours);
+      if (pricedActive > 0) {
+        // The hours the route does not walk are still hours out, at the rest
+        // rate: the body does not stop existing when the legs do.
+        restHours = Math.max(0, Math.round((restHours + (activeHours - pricedActive)) * 10) / 10);
+        activeHours = pricedActive;
+      }
+    }
   }
   // THE HOURS YOU ARE OUT ARE NOT THE HOURS YOU MOVE (user request 2026-11-21:
   // "an 8h day trip but only 1h of a walk ... we need a baseline of consumption
@@ -888,6 +921,8 @@ function calculateScenario(input) {
   if (noResupplyMaxMult > 0 && noResupplyMult > noResupplyMaxMult) noResupplyMult = noResupplyMaxMult;
   if (!(noResupplyMult >= 1)) noResupplyMult = 1;
   var floorMult = temperatureMultiplier * altitudeMultiplier * noResupplyMult;
+  // Exposed beside the total so a surface can SAY which factor raised the floor
+  // (a "×1.1" with no source read as a pet modifier — user report 2026-12-09).
   var minDayWaterScaledL = Math.round(minDayWaterL * floorMult * 10) / 10;
   var waterFloorApplied = false;
   if (minDayWaterScaledL > 0 && dayAwakeHours >= (minDayHours > 0 ? minDayHours : 6)) {
@@ -1170,6 +1205,11 @@ function calculateScenario(input) {
     // The trip's shape, so a surface can say "7 days" instead of showing the
     // day window (12h) as though it were the trip.
     tripDays: split.days,
+    // The temperature the plan was priced at, and the multiplier the heat tiers
+    // gave it (1 = no heat adjustment — the tiers start at 25 °C), so a "priced"
+    // band can state its own contribution instead of implying one.
+    temperatureC: Number(temperature && temperature.tempC) || 0,
+    temperatureMultiplier: Math.round(temperatureMultiplier * 100) / 100,
     // PER-DAY targets. `totalWater` is a TRIP total, so a check-in card that
     // compares one day's log against it would report "behind" for every day of
     // a five-day trip. These are the same locals the resupply legs use.
@@ -1191,6 +1231,7 @@ function calculateScenario(input) {
     // person's share. A surface can explain the number instead of asserting it.
     waterFloorPerDayL: minDayWaterScaledL,
     waterFloorMult: Math.round(floorMult * 100) / 100,
+    waterFloorNoResupplyMult: Math.round(noResupplyMult * 100) / 100,
     waterFloorApplied: waterFloorApplied,
     warning: warning,
     resupply: {
@@ -1665,9 +1706,12 @@ function tripDraftScenario(draft, opts) {
     }
   }
   // THE ROUTE'S OWN TIME BEATS THE WINDOW (user report 2026-11-19): a 15.1 km
-  // run in an 8h window is a ~2h effort, not eight hours of running. Only for a
-  // single outing — a multi-day trip keeps the day model, where the window IS
-  // the trip's shape — and never over an explicitly stated duration.
+  // run in an 8h window is a ~2h effort, not eight hours of running. A multi-day
+  // trip keeps the day model for its SHAPE (days, nights, rest) but not for its
+  // walking hours: a known route states the effort there too (user report
+  // 2026-12-09 — 11.5 km priced as 16 h of hiking). A single outing still never
+  // prices over an explicitly stated duration; a multi-day draft's stated length
+  // is the trip's shape, not an effort claim, so it does not block this.
   var routeActiveHours = 0;
   var routeKm = 0;
   var routeAscent = 0;
@@ -1682,13 +1726,42 @@ function tripDraftScenario(draft, opts) {
   // for the whole day out (user report 2026-11-23: "the water calculation is
   // not realistic — it is dangerously low for a full day out without resupply").
   var windowHrs = durationHrs;
-  if (!durationStated && !(tripDayCount(draft) >= 2)) {
+  var daysForPricing = tripDayCount(draft);
+  if (!durationStated || daysForPricing >= 2) {
     var priced = draftRoutePricing(draft);
-    if (priced && priced.hours > 0 && priced.hours < durationHrs) {
-      routeActiveHours = clamp(halfHours(priced.hours), 0.5, 24);
-      durationHrs = routeActiveHours;
-      routeKm = priced.km;
-      routeAscent = priced.ascent;
+    if (priced && priced.hours > 0) {
+      // A multi-day route's moving time is the WHOLE trip's effort, so it is not
+      // clamped to one day. The window stays the trip's shape (see below); the
+      // engine caps the route hours at the day model's walking sum, because the
+      // route is evidence and may only lower an estimate (user report
+      // 2026-12-09: an 11.5 km two-day trip priced as 16 h of hiking).
+      var routeHours = clamp(halfHours(priced.hours), 0.5, daysForPricing >= 2 ? 24 * 60 : 24);
+      if (daysForPricing >= 2) {
+        routeActiveHours = routeHours;
+        routeKm = priced.km;
+        routeAscent = priced.ascent;
+      } else if (priced.hours < durationHrs) {
+        routeActiveHours = routeHours;
+        durationHrs = routeActiveHours;
+        routeKm = priced.km;
+        routeAscent = priced.ascent;
+      }
+    }
+  }
+  // A MULTI-DAY TRIP'S WINDOW IS ITS DATES, not `days × 8`: the day model charges
+  // whole 24 h clocks, and only the draft's own start→end says how many hours the
+  // trip really spans (a 24.6 h window across midnight is two calendar days —
+  // 48 charged hours, user report 2026-12-09).
+  var tripWindowStatedHrs = 0;
+  if (daysForPricing >= 2) {
+    var statedWindowHrs = draftWindowHours(draft);
+    if (statedWindowHrs > 0) {
+      // ONLY a real start→end is a window. `durationHrs` for a multi-day draft
+      // is the day model's `days × 8` guess, and treating that as the span is
+      // what made a two-day trip price as twelve hours (caught by the two- and
+      // three-day part-day tests).
+      windowHrs = clamp(statedWindowHrs, 1, 24 * 40);
+      tripWindowStatedHrs = windowHrs;
     }
   }
   var activityRaw = String(draft.activity || '').toLowerCase();
@@ -1762,7 +1835,12 @@ function tripDraftScenario(draft, opts) {
   // 11 h day out with 1 h of walking is still eleven hours of breathing, eating
   // dry rations and carrying a pack). A multi-day trip models its nights in
   // `_durationSplit`, so it states no window here.
-  if (windowHrs > 0 && tripDayCount(draft) < 2) scenario.windowHours = windowHrs;
+  if (tripWindowStatedHrs > 0) {
+    // Multi-day: the hours the trip spans, for the day model's window bound.
+    scenario.tripWindowHours = tripWindowStatedHrs;
+  } else if (daysForPricing < 2 && windowHrs > 0) {
+    scenario.windowHours = windowHrs;
+  }
   return scenario;
 }
 
