@@ -293,3 +293,59 @@ export function snapPointsToWaysReport(geoms, points, opts) {
 export function snapPointsToWays(geoms, points, opts) {
   return snapPointsToWaysReport(geoms, points, opts).path;
 }
+
+/**
+ * Snap ONE point onto the nearest place on a way.
+ *
+ * The join above has two ends to walk between; a picked location has none, so
+ * the answer is the closest point ON A SEGMENT — not the closest graph node,
+ * which can sit hundreds of metres away on the far side of a long way. A pick
+ * becomes a waypoint, and a waypoint belongs on the trail the reader tapped
+ * beside rather than on the rooftop next door (user request 2026-12-09).
+ *
+ * Returns `{ lat, lon, distM, snapped }`; the raw point with `snapped: false`
+ * when nothing is within `maxSnapM` (default 60 m — the width of a finger's
+ * offset at hiking zooms, not a teleport into the trees). The nearest point is
+ * CLAMPED to a segment's ends, so a way that stops short never extrapolates.
+ */
+export function snapPointToWays(geoms, point, opts) {
+  const o = opts || {};
+  const maxM = Number.isFinite(o.maxSnapM) ? o.maxSnapM : 60;
+  const lat = Number(point && point.lat);
+  const lon = Number(point && point.lon);
+  const raw = { lat: lat, lon: lon, distM: Infinity, snapped: false };
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return raw;
+
+  // Local metre plane around the picked point: offsets here are tens of metres,
+  // so the equirectangular projection is exact enough and needs no trig per
+  // segment. The two scales are WGS84's metres-per-degree at this latitude.
+  const latRad = lat * toRad;
+  const mPerDegLat = 111132.92 - 559.82 * Math.cos(2 * latRad) + 1.175 * Math.cos(4 * latRad);
+  const mPerDegLon = 111412.84 * Math.cos(latRad) - 93.5 * Math.cos(3 * latRad);
+  let best = null;
+  for (const g of (Array.isArray(geoms) ? geoms : [])) {
+    if (!g || g.length < 2) continue;
+    for (let i = 0; i < g.length - 1; i++) {
+      const a = g[i];
+      const b = g[i + 1];
+      if (!a || !b) continue;
+      const ax = (a[1] - lon) * mPerDegLon;
+      const ay = (a[0] - lat) * mPerDegLat;
+      const bx = (b[1] - lon) * mPerDegLon;
+      const by = (b[0] - lat) * mPerDegLat;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const len2 = dx * dx + dy * dy;
+      let t = len2 > 0 ? -(ax * dx + ay * dy) / len2 : 0;
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      const px = ax + dx * t;
+      const py = ay + dy * t;
+      const d = Math.sqrt(px * px + py * py);
+      if (!best || d < best.distM) {
+        best = { lat: a[0] + (b[0] - a[0]) * t, lon: a[1] + (b[1] - a[1]) * t, distM: d };
+      }
+    }
+  }
+  if (!best || best.distM > maxM) return raw;
+  return { lat: best.lat, lon: best.lon, distM: best.distM, snapped: true };
+}

@@ -117,6 +117,9 @@ const EXPECTED = {
   // request a join makes when nothing it holds covers the span.
   localPathsStatus: 'function', snapToLocalPaths: 'function',
   snapToLocalPathsReport: 'function', ensurePathsForJoin: 'function',
+  // A picked location becomes a waypoint, so the pick map snaps ONE point onto
+  // a nearby path (and can ask for the ways around it).
+  snapPointToLocalPaths: 'function', ensurePathsNearPoint: 'function',
   // …and the keyless router the join falls back to when the downloads cannot
   // route a leg (Overpass 502): a composed path, or the request that fills it.
   osrmJoinPath: 'function', osrmLegPath: 'function', ensureJoinRoute: 'function',

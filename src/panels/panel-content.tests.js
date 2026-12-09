@@ -2691,7 +2691,7 @@ async function runTests() {
     t.assert(/id="map-view-confirm"/.test(mapViewSrc)
       && /confirmEl\.hidden = !_pickMode;/.test(mapViewSrc),
       'fullscreen header has a ✓ Confirm button shown only in pick mode');
-    t.assert(/function _pickClickHandler\(e\) \{[\s\S]*?_placePickMarker\(window\.L \|\| _lastL, e\.latlng\.lat, e\.latlng\.lng\);\n    _setPickConfirmState\(true\);/.test(mapViewSrc)
+    t.assert(/function _pickClickHandler\(e\) \{[\s\S]*?_placePickedTap\(window\.L \|\| _lastL, e\.latlng\.lat, e\.latlng\.lng\);\n    _setPickConfirmState\(true\);/.test(mapViewSrc)
       && /mapInstance\.off\('click', _pickClickHandler\);\n      mapInstance\.on\('click', _pickClickHandler\);/.test(mapViewSrc),
       'dedicated pick tap handler is rebound on every open (works even when the singleton map was first opened inline)');
     t.assert(/#map-view-modal \.map-confirm-btn\[hidden\] \{\n    display: none;/.test(mapViewSrc),
@@ -2717,6 +2717,34 @@ async function runTests() {
       'noArgsFallback returns; pick mode FALLS THROUGH the coords gate (map opens without coords — GPS centering reachable)');
     t.assert(/opts\.lat !== undefined && !isNaN\(opts\.lat\) && opts\.lon !== undefined && !isNaN\(opts\.lon\)\) \{[\s\S]*?_placePickMarker\(L, opts\.lat, opts\.lon\);/.test(mapViewSrc),
       'pick mode with coords seeds the pin; with none it tries the live GPS position');
+
+    // ── Picking FOLLOWS PATHS (user request 2026-12-09) ──
+    // A picked location becomes a waypoint, so a tap beside a trail must land ON
+    // that trail. The reach is a finger's offset (60 m), never a teleport: with
+    // no way that close the picked point keeps its exact coordinates.
+    t.assert(/var PICK_SNAP_M = 60;/.test(mapViewSrc)
+      && /function _mvSnapPickPoint\(lat, lon\) \{[\s\S]{0,500}?snapPointToLocalPaths\(\[lat, lon\], \{ maxSnapM: PICK_SNAP_M \}\)/.test(mapViewSrc),
+      'the pick map snaps a tap onto a nearby downloaded way, within 60 m');
+    t.assert(/function _placePickedTap\(Lib, lat, lon\) \{[\s\S]{0,400}?_pickRawPoint = \{ lat: lat, lon: lon \};[\s\S]{0,400}?_setPickPin\(Lib, snap \? snap\.lat : lat, snap \? snap\.lon : lon, !!snap\)/.test(mapViewSrc),
+      'the pin lands on the path, and the RAW tap is what every later re-snap measures from');
+    // A SEED is not a tap: the pin the modal opens with (a stored location
+    // being edited) and the GPS fix must land exactly where they already are,
+    // or merely opening the picker would move a saved place onto a path.
+    t.assert(/function _placePickMarker\(Lib, lat, lon\) \{[\s\S]{0,300}?_pickRawPoint = null;\n    _setPickPin\(Lib, lat, lon, false\);/.test(mapViewSrc),
+      'a seeded pin (stored coords / GPS fix) is placed exactly, never snapped');
+    t.assert(/if \(!snap\) \{[\s\S]{0,300}?ensurePathsNearPoint\(\[lat, lon\]\)/.test(mapViewSrc)
+      && /function _mvResnapPickPin\(\)[\s\S]{0,600}?_setPickPin\(window\.L \|\| _lastL, snap\.lat, snap\.lon, true\);/.test(mapViewSrc)
+      && /_mvResnapPickPin\(\)/.test(mapViewSrc),
+      'when the ways are not held yet, the arriving answer re-snaps the pin in place (no second tap)');
+    t.assert(/_pickPoint = \{ lat: lat, lon: lon \};/.test(mapViewSrc)
+      && /_fireMapPickCallback\(_pickPoint\)/.test(mapViewSrc),
+      'the ✓ delivers the SNAPPED point — the one the readout already shows');
+    t.assert(/bindTooltip\(tip, \{ direction: 'top', offset: \[0, -12\] \}\)/.test(mapViewSrc),
+      'a pin that moved says it snapped, so the waypoint is not a silent surprise');
+    const pickDict = readSrc(path.join(__dirname, '..', '..', 'js', 'i18n-dict.mjs'), 'utf8');
+    t.assert(/'map\.pick\.snappedPath': 'Snapped to the nearest path',/.test(pickDict)
+      && /'map\.pick\.snappedPath': 'Ajustado al sendero más cercano',/.test(pickDict),
+      'that notice exists in EN + ES');
 
     // No favourite/home WRITE knowledge in the component (hierarchy
     // guard). It READS favourite/discovery places for suggestion chips

@@ -506,7 +506,13 @@
   var _pickMode = false;               // true when the map is a location picker ({ pick: true }): click drops the pick pin,
                                        // the header shows a ✓ Confirm button, and closing via ✕/Escape cancels instead of
                                        // delivering the map center. Never drafted as waypoints, never read-only-blocked.
-  var _pickPoint = null;               // the user's tapped point in pick mode ({ lat, lon }), null until they click (or GPS seeds it)
+  var _pickPoint = null;               // the point the ✓ Confirm will deliver ({ lat, lon }) — the tap SNAPPED onto a nearby path when one is close
+  var _pickRawPoint = null;            // the exact tapped/GPS point, kept so an arriving path answer can re-snap the pin in place
+  // A picked location becomes a WAYPOINT, and a waypoint belongs on the trail it
+  // was tapped beside. The snap is deliberately short: 60 m corrects a finger's
+  // offset at hiking zooms, while a pick in a car park or a town square has no
+  // path that close and keeps its exact coordinates (user request 2026-12-09).
+  var PICK_SNAP_M = 60;
   var _pickMarker = null;              // the pick pin layer (separate from leafletMarker so pick mode never clashes with single-mode rendering)
   var _lastL = null;                   // cached Leaflet lib (used by the async GPS recenter, which may fire after ensureMap)
 
@@ -699,6 +705,7 @@
     _pickMode = !!(pick === true);
     // Fresh pick state on every open (the singleton persists across opens).
     _pickPoint = null;
+    _pickRawPoint = null;
     _pickMarker = null;
     var mEl = document.getElementById('map-view-modal');
     // The ✓ Confirm button is a pick-mode-only affordance in the fullscreen
@@ -857,17 +864,76 @@
    *  disabled). Rebinding here on every ensureMap call fixes that. */
   function _pickClickHandler(e) {
     if (!_pickMode || !mapInstance || !e || !e.latlng) return;
-    _placePickMarker(window.L || _lastL, e.latlng.lat, e.latlng.lng);
+    _placePickedTap(window.L || _lastL, e.latlng.lat, e.latlng.lng);
     _setPickConfirmState(true);
   }
 
-  /** Drop (or move) the pick pin. Uses the passed Leaflet lib so it works
-   *  from both the ensureMap dispatch and the standalone click handler. */
-  function _placePickMarker(Lib, lat, lon) {
+  /** The nearest downloaded way within `PICK_SNAP_M` of this tap, or null.
+   *  Only geometry the device already holds is consulted — the request that
+   *  fills a gap is `ensurePathsNearPoint`, and its answer re-snaps the pin. */
+  function _mvSnapPickPoint(lat, lon) {
+    try {
+      var ml = window.mapLeaflet;
+      if (!ml || typeof ml.snapPointToLocalPaths !== 'function') return null;
+      var s = ml.snapPointToLocalPaths([lat, lon], { maxSnapM: PICK_SNAP_M });
+      if (!s || !s.snapped) return null;
+      if (!Number.isFinite(s.lat) || !Number.isFinite(s.lon)) return null;
+      return s;
+    } catch (_) { return null; }
+  }
+  /** Draw the pick pin at exactly these coordinates (no further snapping). */
+  function _setPickPin(Lib, lat, lon, snapped) {
     if (!mapInstance || !Lib) return;
     if (_pickMarker) { try { mapInstance.removeLayer(_pickMarker); } catch (_) {} }
     _pickMarker = Lib.marker([lat, lon], { icon: buildMarkerIcon(Lib, '#06b6d4') }).addTo(mapInstance);
+    // Say it when the point MOVED: a pin that silently lands somewhere other
+    // than the finger is a surprise, so the snapped pin explains itself.
+    if (snapped && _pickMarker && typeof _pickMarker.bindTooltip === 'function') {
+      var tip = 'Snapped to the nearest path';
+      try { if (typeof window.globalT === 'function') tip = window.globalT('map.pick.snappedPath') || tip; } catch (_) {}
+      try { _pickMarker.bindTooltip(tip, { direction: 'top', offset: [0, -12] }); } catch (_) {}
+    }
     _pickPoint = { lat: lat, lon: lon };
+  }
+  /** Drop (or move) the pick pin at EXACTLY these coordinates.
+   *
+   *  Used for the pin the modal opens with and for the GPS seed: those are
+   *  places the user already chose (a stored location being edited, their own
+   *  position), and moving them onto a path before anything was tapped would
+   *  silently change a saved place. Only a TAP snaps — see _placePickedTap. */
+  function _placePickMarker(Lib, lat, lon) {
+    if (!mapInstance || !Lib) return;
+    _pickRawPoint = null;
+    _setPickPin(Lib, lat, lon, false);
+  }
+
+  /** A TAP in pick mode: drop the pin ON the path it was tapped beside when one
+   *  is within reach, so the waypoint the ✓ delivers sits on the trail. */
+  function _placePickedTap(Lib, lat, lon) {
+    if (!mapInstance || !Lib) return;
+    _pickRawPoint = { lat: lat, lon: lon };
+    var snap = _mvSnapPickPoint(lat, lon);
+    _setPickPin(Lib, snap ? snap.lat : lat, snap ? snap.lon : lon, !!snap);
+    // Nothing held near the tap: ask for the ways once. The answer arrives
+    // through `td:local-paths-data`, which re-snaps this pin in place.
+    if (!snap) {
+      try {
+        var ml = window.mapLeaflet;
+        if (ml && typeof ml.ensurePathsNearPoint === 'function') ml.ensurePathsNearPoint([lat, lon]);
+      } catch (_) {}
+    }
+  }
+  /** The path answer landed: move the pin onto the way the user tapped beside
+   *  (never onto nothing — no way within reach leaves it exactly as placed). */
+  function _mvResnapPickPin() {
+    if (!_pickMode || !_pickRawPoint) return;
+    var modalEl = document.getElementById('map-view-modal');
+    if (!modalEl || modalEl.classList.contains('hidden')) return;
+    var snap = _mvSnapPickPoint(_pickRawPoint.lat, _pickRawPoint.lon);
+    if (!snap) return;
+    if (_pickPoint && Math.abs(_pickPoint.lat - snap.lat) < 1e-7 && Math.abs(_pickPoint.lon - snap.lon) < 1e-7) return;
+    _setPickPin(window.L || _lastL, snap.lat, snap.lon, true);
+    _setPickConfirmState(true);
   }
   /** Pick mode with no coords yet: try the user's live position to center
    *  the map and seed the pin. Permission/timeout failures fall back to the
@@ -1140,6 +1206,8 @@
             // fetch); 'ok' = the overlay finished drawing. Either way the join
             // may now be routable, so it is redrawn.
             if (ev && ev.detail && (ev.detail.state === 'ok' || ev.type === 'td:local-paths-data')) _drawDraftWaypointJoin();
+            // …and a pick waiting for these ways lands its pin ON them.
+            try { _mvResnapPickPin(); } catch (_) {}
           } catch (_) {}
         };
         window.addEventListener('td:local-paths-status', _mvJoinRedraw);
