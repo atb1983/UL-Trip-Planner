@@ -550,6 +550,16 @@ function trimImageCache(cache) {
  * the device is ONLINE disables the whole strategy: every later photo is left to
  * the browser (native `<img>`, page policy, exactly as before this cache).
  * Offline photos already in the cache keep working in the next session.
+ *
+ * That refusal is a POLICY answer and the policy now says yes: `/sw.js` is served
+ * with the worker-scoped CSP (`applyCspHeaders(res, env, { workerPhotoFetch:
+ * true })` in server/security-baseline.js), whose `connect-src` carries
+ * `https:` so a retailer CDN the app cannot enumerate can actually be fetched.
+ * Without it every product photo came back `504 Offline (photo not cached)` in
+ * 0 ms while online (user report 2026-12-09) — the fallback below only stopped
+ * the bleeding after the first batch had already failed. Keep the flag: it is
+ * what keeps a policy regression from breaking pictures rather than caching
+ * them.
  */
 let photoCachingUsable = true;
 
