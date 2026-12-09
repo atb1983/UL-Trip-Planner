@@ -102,6 +102,24 @@ check(surface.countTilesForBbox(bbox, { ...opts, maxZoom: 12 })
   < surface.countTilesForBbox(bbox, opts),
   'a narrower zoom window costs fewer tiles');
 
+// ── The MANUAL download is one URL per tile too ──────────────────────────
+// It used to enumerate a/b/c so "the area is complete whatever the layer
+// asks", storing the same image three times (2026-12-09). Leaflet's
+// `_getSubdomain()` is `subdomains[abs(x + y) % n]`, so two of those three were
+// never requested by the map: pure waste in bytes and cache entries.
+const manualOpts = { tileId: 'osm', minZoom: 13, maxZoom: 13 };
+const manualUrls = surface.tilesForBbox(bbox, manualOpts);
+check(manualUrls.length === surface.countTilesForBbox(bbox, manualOpts),
+  'the manual list is one URL per tile (got ' + manualUrls.length + ' URLs for '
+  + surface.countTilesForBbox(bbox, manualOpts) + ' tiles)');
+check(new Set(manualUrls.map((u) => String(u).replace(/^https:\/\/[^/]+\//, ''))).size === manualUrls.length,
+  'no tile is listed twice under another {s} subdomain');
+check(manualUrls.every((u) => {
+  const m = String(u).match(/^https:\/\/([a-c])\.tile\.openstreetmap\.org\/13\/(\d+)\/(\d+)\.png$/);
+  if (!m) return false;
+  return m[1] === 'abc'[Math.abs(Number(m[2]) + Number(m[3])) % 3];
+}), 'each stored URL is the host the layer will actually request');
+
 check(JSON.stringify(surface.routeBbox({ waypoints: [{ lat: 40, lon: -3 }, { lat: 41, lon: -4 }] }).length)
   === '4', 'routeBbox derives the area from a route transport of waypoints');
 check(surface.routeBbox({ waypoints: [] }) === null, 'routeBbox reports no area for an empty route');
