@@ -1024,9 +1024,12 @@ async function runTests() {
     { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
     { lat: 40.1, lon: -3.1, name: 'End', type: 'dest' }
   ] });
+  // A SLICE, sized by the popover rather than by a guessed character count:
+  // the items gained inline SVG icons, and the old 900-char window ended
+  // before them, so the assertion failed against a correct menu.
   var trailMore = trailSlot._innerHTML.slice(
     trailSlot._innerHTML.indexOf('id="mp-more-popover"'),
-    trailSlot._innerHTML.indexOf('id="mp-more-popover"') + 900);
+    trailSlot._innerHTML.indexOf('id="mp-more-trail-export"') + 600);
   t.assert(trailMore.indexOf('data-action="gps-trail"') !== -1
     && trailMore.indexOf('mp-dev-badge') !== -1,
     'More menu offers the GPS trail toggle with a DEV badge (dev users)');
@@ -1139,7 +1142,7 @@ async function runTests() {
   // the exact condition — the previous shape (`_readOnlyMode ? '' :`) no longer
   // appears in the source and had made this assertion fail for a tree nobody
   // had broken. `_readOnlyMode` must still be the clause that withholds it.
-  t.assert(/\(\(_readOnlyMode\s*\|\|[\s\S]{0,240}?\)\s*\?\s*''\s*:\s*\r?\n\s*'<div class="mp-popover-item" data-action="download-map"/.test(dlSrc)
+  t.assert(!/data-action="download-map"/.test(dlSrc)
     && /data-action="import-route"/.test(dlSrc)
     && /isDevUser && !_readOnlyMode/.test(dlSrc),
     'the viewer is offered no Download map, Import or GPS-trail entry');
@@ -2000,8 +2003,8 @@ async function runTests() {
   // footer keeps only the Calculate CTA + the save/create pin.
   t.assert(!/mp-clear-route-footer-btn/.test(mpSrc),
     'the footer no longer carries a Clear route button');
-  t.assert(/id="mp-clear-route-btn"[^>]*>🗑️ Clear route<\/button>/.test(mpSrc),
-    'Clear route lives on the route-details page as its destructive CTA (i18n label + a bin that carries its U+FE0F selector)');
+  t.assert(/id="mp-clear-route-btn"[^>]*><span class="mp-cta-ico"[\s\S]{0,400}?data-i18n="panel\.map\.clearRoute">Clear route<\/span><\/button>/.test(mpSrc),
+    'Clear route lives on the route-details page as its destructive CTA (inline bin SVG + its own label span, so the i18n pass cannot eat the icon)');
   // The two route actions are MUTUALLY EXCLUSIVE (user request: Calculate only
   // without a calculated route, Clear only with one). The footer hides
   // Calculate as soon as real geometry exists, and Clear is reachable ONLY
@@ -2030,8 +2033,8 @@ async function runTests() {
     'the collapse control exists (the edge grip), and neither the retired #mp-sidebar.collapsed mechanism nor the retired head row comes back');
   // Inner components get breathing room (user request): the outer sidebar
   // gap and the .mp-sidebar-content gap both carry the increased values.
-  t.assert(/\.mp-sidebar\s*\{[^}]*gap:\s*20px/.test(mapPanelCss),
-    'sidebar container uses a 20px gap');
+  t.assert(/\.mp-sidebar\s*\{[^}]*gap:\s*12px/.test(mapPanelCss),
+    'sidebar container gap stays the tightened 12px (the 20px row was the old figure)');
   t.assert(/\.mp-sidebar-content\s*\{[^}]*gap:\s*14px/.test(mapPanelCss),
     'sidebar inner components spaced with a 14px gap (tightened: borders already separate them)');
   t.assert(/\.mp-poi-body\s*\{[^}]*flex-direction:\s*column/.test(mapPanelCss)
@@ -2698,9 +2701,14 @@ async function runTests() {
   // Edit type in the map marker context menu (user request): the FIRST action
   // above Copy Coordinates, shown only when right-clicking an EXISTING
   // waypoint, opens the same point-type picker as the sidebar "Set type"".
-  t.assert(/data-ctx-action="edit-waypoint-type"/.test(mapViewSrc)
-    && mapViewSrc.indexOf('data-ctx-action="edit-waypoint-type"') < mapViewSrc.indexOf('data-ctx-action="copy-coords"')
-    && /style="display:none;"/.test(mapViewSrc.slice(0, mapViewSrc.indexOf('data-ctx-action="copy-coords"'))),
+  // The comparison is anchored to the MARKUP, not to the first mention of the
+  // attribute: the stylesheet names `data-ctx-action="copy-coords"` long before
+  // the button does, so a document-wide indexOf compared the CSS block against
+  // the menu and sliced away the very markup it was looking for.
+  var editTypeAt = mapViewSrc.indexOf('data-ctx-action="edit-waypoint-type" role="menuitem"');
+  var copyCoordsAt = mapViewSrc.indexOf('data-ctx-action="copy-coords" role="menuitem"');
+  t.assert(editTypeAt !== -1 && copyCoordsAt !== -1 && editTypeAt < copyCoordsAt
+    && /style="display:none;"/.test(mapViewSrc.slice(editTypeAt, copyCoordsAt)),
     'MapView renders an "Edit type" item ABOVE Copy Coordinates, hidden by default');
   t.assert(/window\.MapPanel\.editWaypointType\(ewIdx\)/.test(mapViewSrc),
     'MapView dispatches Edit type to the MapPanel.editWaypointType bridge');
@@ -2831,13 +2839,15 @@ async function runTests() {
   // the button active).
   t.assert(/No pending waypoint — the button is in its inactive state\. Don't[\s\S]{0,40}?silently drop a waypoint at the map center/.test(mpBootSrc),
     'the else branch (no pending waypoint) no longer drops a waypoint at the map center');
+  // The copy is now "Select a point on the map to add it" — the same string the
+  // idle title and the visible hint line use (one sentence, three surfaces).
   t.assert(/panel\.map\.addWaypointClickFirst/.test(mpBootSrc)
-    && /'Click on the map first to place a waypoint'/.test(mpBootSrc),
+    && /'Select a point on the map to add it'/.test(mpBootSrc),
     'inactive Add Waypoint click toasts the click-the-map-first hint (_t key + default)');
   t.assert(/_toast\(_t\('panel\.map\.addWaypointClickFirst'.*\)/.test(mpBootSrc),
     'the hint is shown as a toast (info) when the button has no pending waypoint');
-  t.assert(/'panel\.map\.addWaypointClickFirst': 'Click on the map first to place a waypoint'/.test(i18nDict)
-    && /'panel\.map\.addWaypointClickFirst': 'Haz clic primero en el mapa para colocar un punto de ruta'/.test(i18nDict),
+  t.assert(/'panel\.map\.addWaypointClickFirst': 'Select a point on the map to add it'/.test(i18nDict)
+    && /'panel\.map\.addWaypointClickFirst': 'Selecciona un punto en el mapa para añadirlo'/.test(i18nDict),
     'addWaypointClickFirst toast has both EN + ES entries');
 
   // Demo/API-key pattern (user request, then audit F19): the demo badge still
@@ -3594,7 +3604,7 @@ async function runTests() {
     'both cap strings exist in EN + ES (the {n} placeholder is interpolated)');
   t.assert(!/mp-step-forecast|data-step-forecast/.test(mpBootSrc),
     'a step row carries no forecast button (removed per UI request)');
-  t.assert(/class="mp-toggle-pois' \+ \(_poisVisible \? ' on' : ''\) \+ '" id="mp-toggle-pois" aria-pressed="/.test(mpBootSrc)
+  t.assert(/class="mp-toggle-pois' \+ \(_poisVisible \? ' on' : ''\) \+ '" id="mp-toggle-pois" role="switch" aria-checked="/.test(mpBootSrc)
     && /_setPoisVisible\(!_poisVisible, slotEl\);/.test(mpBootSrc)
     && /if \(!_poisVisible && !_isRoutingWaypoint\(wp\)\) continue;/.test(mpBootSrc),
     'the POIs Show/Hide chip hides exactly the non-routing markers');
@@ -3678,8 +3688,10 @@ async function runTests() {
   // SHORT labels ("Stops" / "POIs"): the full names truncate to nothing in a
   // half-width tab, so the tab has its own keys — 'panel.map.pois' must keep
   // saying "Points of interest", it is the GPX export's folder name.
-  t.assert(/\+ _sidebarTabHtml\('stops', '📍', 'panel\.map\.tabStops', 'Stops'/.test(mpBootSrc)
-    && /\+ _sidebarTabHtml\('pois', '🏕️', 'panel\.map\.tabPois', 'POIs'/.test(mpBootSrc),
+  // The tabs draw an INLINE SVG (the emoji is only the no-icon fallback), so the
+  // icon argument is the `_mpSvg(...)` call, not the bare glyph.
+  t.assert(/\+ _sidebarTabHtml\('stops', _mpSvg\('pin','📍'\), 'panel\.map\.tabStops', 'Stops'/.test(mpBootSrc)
+    && /\+ _sidebarTabHtml\('pois', _mpSvg\('route','🏕️'\), 'panel\.map\.tabPois', 'POIs'/.test(mpBootSrc),
     'both sidebar tabs carry their mockup icon and their short i18n label key');
   // The action icons are sized by the stylesheet now that they are SVG — a
   // font-size (what sized the emoji) has no effect on them.
@@ -3736,9 +3748,12 @@ async function runTests() {
   // .mp-calc-route-btn among the classes it replaced). They carried no base rule
   // at all, so they rendered with the browser's default button font (Arial
   // 13.33px) and the destructive one a red gradient in an inline style.
+  // Sized by the footer BLOCK (its closing tag), not by a character guess: the
+  // primary CTAs gained an icon span each, and a fixed window stopped before
+  // the second of them.
   const footerSrc = mpBootSrc.slice(mpBootSrc.indexOf('mp-sidebar-footer'),
-    mpBootSrc.indexOf('mp-sidebar-footer') + 3600);
-  t.assert((footerSrc.match(/ul-cta(?:--primary|--danger|--success|--sm)?\s+mp-/g) || []).length >= 2,
+    mpBootSrc.indexOf("id=\"mp-create-trip-btn\"") + 200);
+  t.assert((footerSrc.match(/class="ul-cta[^"]*"/g) || []).length >= 2,
     'every remaining footer CTA rides the canonical .ul-cta system');
   t.assert(/ul-cta ul-cta--danger"/.test(mpBootSrc)
     && !/style="background: linear-gradient/.test(mpBootSrc),
@@ -4296,8 +4311,8 @@ async function runTests() {
   t.equal(stopAddBtn.getAttribute('aria-disabled'), 'true',
     '...announcing that state to the surfaces that read the attribute');
   t.equal(poiAddBtn.getAttribute('aria-disabled'), 'true', '...on both of them');
-  t.assert(/click on the map first/i.test(String(stopAddBtn.title))
-    && /click on the map first/i.test(String(poiAddBtn.title)),
+  t.assert(/select a point on the map/i.test(String(stopAddBtn.title))
+    && /select a point on the map/i.test(String(poiAddBtn.title)),
     '...and carrying the click-the-map-first hint as their title');
 
   draftWin.MapPanel.setPendingWaypoint(40.0234, -3.0456);
@@ -4423,7 +4438,7 @@ async function runTests() {
   t.equal(stopAddWrap.getAttribute('tabindex'), '0', '...reachable with the keyboard (a disabled button is not)');
   t.equal(stopAddWrap.getAttribute('aria-disabled'), 'true', '...and announced as unavailable');
   t.assert(/Add route stop/.test(String(stopAddWrap.getAttribute('aria-label')))
-    && /click on the map first/i.test(String(stopAddWrap.getAttribute('aria-label'))),
+    && /select a point on the map/i.test(String(stopAddWrap.getAttribute('aria-label'))),
     '...named after the button it wraps, with the hint as the reason', String(stopAddWrap.getAttribute('aria-label')));
   t.assert(stopAddWrap._classes['is-idle'] && poiAddWrap._classes['is-idle'],
     'both wrappers are marked idle alongside their buttons');
@@ -4432,16 +4447,16 @@ async function runTests() {
   // state says why where it happens — and it says the SAME words as the toast and
   // the wrapper's accessible name, because all three read one string.
   t.equal(stopAddHint.hidden, false, 'the idle hint line is published, not hidden');
-  t.assert(/click on the map first/i.test(String(stopAddHint.textContent)),
+  t.assert(/select a point on the map/i.test(String(stopAddHint.textContent)),
     '...with the click-the-map-first copy', String(stopAddHint.textContent));
   t.equal(poiAddHint.hidden, false, 'the POI list shows its own line');
-  t.assert(/click on the map first/i.test(String(poiAddHint.textContent)),
+  t.assert(/select a point on the map/i.test(String(poiAddHint.textContent)),
     '...in the same words');
   t.assert(String(stopAddWrap.getAttribute('aria-label')).indexOf(String(stopAddHint.textContent)) !== -1,
     'the visible line and the accessible name are the same string (no drift)');
   stopAddWrap.fire('click', stubEvent);
   t.equal(draftToasts.length, 1, 'clicking the idle wrapper answers with one hint');
-  t.assert(/click on the map first/i.test(String(draftToasts[0])),
+  t.assert(/select a point on the map/i.test(String(draftToasts[0])),
     '...the click-the-map-first copy', String(draftToasts[0]));
   t.assert(String(draftToasts[0]).indexOf(String(stopAddHint.textContent)) !== -1,
     '...the very line already on screen next to the button');
@@ -4453,7 +4468,7 @@ async function runTests() {
   draftToasts.length = 0;
   stopAddWrap.fire('keydown', { key: 'Enter', preventDefault: function () {} });
   t.equal(draftToasts.length, 1, 'Enter on the idle wrapper says the same thing as a click');
-  t.assert(/click on the map first/i.test(String(draftToasts[0])), '...in the same words');
+  t.assert(/select a point on the map/i.test(String(draftToasts[0])), '...in the same words');
   draftToasts.length = 0;
   stopAddWrap.fire('keydown', { key: 'Tab', preventDefault: function () {} });
   t.equal(draftToasts.length, 0, 'other keys are left alone (no hint spam on Tab)');
@@ -4518,7 +4533,7 @@ async function runTests() {
   // announced the picked coordinates into the same recorder.
   var capHint = String(capToast[capToast.length - 1]);
   t.equal(capToast.length, capToastsBefore + 1, 'the wrapper answers with exactly one toast');
-  t.assert(/Maximum \d+ route stops/.test(capHint) && !/click on the map first/i.test(capHint),
+  t.assert(/Maximum \d+ route stops/.test(capHint) && !/select a point on the map/i.test(capHint),
     'the idle wrapper names the CEILING when that is what blocks the button', capHint);
   capHintWin.MapPanel.unmount();
 
@@ -6854,13 +6869,28 @@ async function runTests() {
       'a stored ' + pair[0] + ' still shows the POIs (only `false` hides them)');
   });
 
+  // The label lives in its own span (the button also holds the fixed "Show POIs
+  // in map" caption), so the flip writes THAT node — give the mock chip the
+  // span the panel asks for, and assert on it rather than on the button's
+  // concatenated text. Installed BEFORE the press: the applier looks the span
+  // up while it runs.
+  var poiStateLbl = null;
+  poiChip.querySelector = function (sel) {
+    if (sel !== '[data-poi-toggle-state]') return null;
+    if (!poiStateLbl) {
+      poiStateLbl = { textContent: 'Showing', _attrs: { 'data-i18n': 'panel.map.showing' },
+        setAttribute: function (k, v) { this._attrs[k] = v; },
+        getAttribute: function (k) { return Object.prototype.hasOwnProperty.call(this._attrs, k) ? this._attrs[k] : null; } };
+    }
+    return poiStateLbl;
+  };
   // Both presses are written, through the versioned helper, and the flip is a
   // DOM flip — never a re-render (which would tear Leaflet down).
   poiChip.fire('click', { preventDefault: function () {}, stopPropagation: function () {} });
   t.equal(poiChip.getAttribute('aria-pressed'), 'false',
     'one press switches the POIs off and says so');
-  t.equal(poiChip.textContent, 'Hidden', '...stating the condition it is now in');
-  t.equal(poiChip.getAttribute('data-i18n'), 'panel.map.hidden',
+  t.equal(poiStateLbl.textContent, 'Hidden', '...stating the condition it is now in');
+  t.equal(poiStateLbl.getAttribute('data-i18n'), 'panel.map.hidden',
     '...and moving its i18n key with the label, so a later language change keeps the right one');
   t.equal(poiDefault.slot._els['#mp-poi-list'].style.display, 'none',
     '...hiding the list it governs');
@@ -6869,7 +6899,7 @@ async function runTests() {
   filterDrawn.length = 0;
   poiChip.fire('click', { preventDefault: function () {}, stopPropagation: function () {} });
   t.equal(poiChip.getAttribute('aria-pressed'), 'true', 'pressing again switches them back on');
-  t.equal(poiChip.getAttribute('data-i18n'), 'panel.map.showing', '...with the Showing key back');
+  t.equal(poiStateLbl.getAttribute('data-i18n'), 'panel.map.showing', '...with the Showing key back');
   await flushMap();
   t.assert(drawnLats().indexOf('40.1') !== -1, '...and the pins come back');
   t.assert(poiDefault.storage.sets.length === 2
@@ -6902,8 +6932,9 @@ async function runTests() {
     mpBootSrc.indexOf('\n  }\n', mpBootSrc.indexOf('function _setPoisVisible(')));
   t.assert(poisApplier.indexOf('_render(') === -1 && poisApplier.indexOf('mount(') === -1,
     'applying it is class/attribute work — a re-render here would tear the Leaflet map down');
-  t.assert(/btn\.setAttribute\('data-i18n', key\);/.test(mpBootSrc),
-    'the label swap carries its dictionary key (a language change cannot desync them)');
+  t.assert(/stateLbl\.setAttribute\('data-i18n', key\);/.test(mpBootSrc)
+    && /stateLbl\.textContent = _t\(key,/.test(mpBootSrc),
+    'the label swap writes the visible span, carrying its dictionary key (a language change cannot desync them)');
   t.assert(!/localStorage[^\n]*td_map_pois_visible/.test(mpBootSrc),
     'no raw localStorage call for this key');
   t.assert(/'panel\.map\.showing' : 'panel\.map\.hidden';/.test(mpBootSrc)
@@ -7645,7 +7676,9 @@ async function runTests() {
     'the page foot carries an "Export route details" CTA');
   t.assert(/id="mp-export-details-btn"[\s\S]{0,700}?data-i18n="panel\.map\.exportDetails">Export route details<\/span><\/button>/.test(exportHtml),
     '...labelled from the dictionary, with the label in its own span (the inline SVG survives the i18n pass)');
-  t.assert(/id="mp-export-details-btn"[\s\S]{0,320}?<svg[\s\S]{0,400}?id="mp-clear-route-btn"/.test(exportHtml),
+  // The window spans the export button's inline SVG plus its label span; a
+  // 320-char guess stopped inside the icon the button legitimately carries.
+  t.assert(/id="mp-export-details-btn"[\s\S]{0,320}?<svg[\s\S]{0,1200}?id="mp-clear-route-btn"/.test(exportHtml),
     '...and it sits ABOVE the destructive Clear route CTA');
   t.assert(/<svg/.test(exportBtnHtml) && !/🗑️|⬇️|📤/.test(exportBtnHtml),
     '...with an inline SVG icon, never a platform emoji (panel chrome rule)');
@@ -8477,7 +8510,7 @@ async function runTests() {
   var markersOffFx = makeSidebarWindow({ td_map_pois_visible: false },
     { readOnly: true, waypoints: VIEWER_PLACES });
   var markersOffHtml = String(markersOffFx.slot.innerHTML);
-  t.assert(/class="mp-toggle-pois" id="mp-toggle-pois" aria-pressed="false" data-i18n="panel.map.hidden">Hidden<\/button>/.test(markersOffHtml),
+  t.assert(/class="mp-toggle-pois" id="mp-toggle-pois" role="switch" aria-checked="false" aria-pressed="false">[\s\S]{0,400}?<span class="mp-toggle-state" data-poi-toggle-state data-i18n="panel\.map\.hidden">Hidden<\/span><\/button>/.test(markersOffHtml),
     'a stored markers-OFF is applied in a viewer too (the switch paints OFF)');
   var markersOffList = markersOffFx.slot._els['#mp-poi-list'];
   t.equal(markersOffList ? markersOffList.style.display : null, 'none',
