@@ -733,7 +733,14 @@ export function clearRouteCache(route, opts) {
 // This is a background accelerator, never a gate on the map. It is bounded on
 // every axis so "auto" can never turn a map open into a bandwidth bill:
 //   • ONE pass per settled view, debounced (a drag mid-flight queues nothing);
-//   • current zoom level + ONE deeper level, at most autoCacheMaxTiles (§4);
+//   • current zoom level + ONE deeper level (the level a pinch or a double-tap
+//     is about to ask for), at most autoCacheMaxTiles (§4);
+//   • a LOOK-AHEAD box shifted along the pan — the leader, not the viewport
+//     already stored. Warming only what is on screen means a pan reveals a
+//     strip that was never fetched; shifting the padded box by a fraction of
+//     itself in the direction of travel stores that strip while the reader is
+//     still looking at the old one. Its next zoom level comes with it, and the
+//     tile cap bounds the pair (current box first, leader second);
 //   • ONE URL per tile — the subdomain Leaflet itself picks. The manual area
 //     download stores the same URL (see `_bboxTileUrls`): a tile layer's
 //     `_getSubdomain()` is `subdomains[abs(x + y) % n]`, so the other two
@@ -752,6 +759,10 @@ var AUTO_CACHE = {
   areaCooldownMs: 10 * 60 * 1000,
   sessionTileCap: 5000,
   concurrency: 3,
+  // How far ahead to lead, in viewport widths, on a pan. 0.6 leaves a healthy
+  // overlap with what is already stored (40%) so only the leading strip is new,
+  // and reaches far enough that a normal drag lands inside warmed tiles.
+  lookAheadFraction: 0.6,
 };
 
 var _autoCacheRecords = (typeof WeakMap === 'function') ? new WeakMap() : null;
@@ -824,6 +835,40 @@ function _autoCacheBbox(map) {
   ];
 }
 
+/**
+ * The box the reader is heading toward: the padded viewport SHIFTED along the
+ * pan by `fraction` of its own size.
+ *
+ * Shifted, not extended: the overlap with what was just stored is free (the
+ * session Set skips it), and shifting is what reaches the NEXT screenful rather
+ * than a margin around this one. Null when there is no direction to trust — no
+ * previous view, a first settle, a jump of more than four viewports (that is a
+ * search or a place lookup, not a drag), or movement under 1% of a viewport
+ * (rounding, not intent).
+ */
+function _autoLookAheadBbox(bbox, prev, fraction) {
+  if (!bbox || !prev || bbox.length < 4 || prev.length < 4) return null;
+  var height = bbox[2] - bbox[0];
+  var width = bbox[3] - bbox[1];
+  if (!(height > 0) || !(width > 0)) return null;
+  var dLat = ((bbox[0] + bbox[2]) - (prev[0] + prev[2])) / 2;
+  var dLon = ((bbox[1] + bbox[3]) - (prev[1] + prev[3])) / 2;
+  if (Math.abs(dLat) > height * 4 || Math.abs(dLon) > width * 4) return null;
+  var ny = dLat / height;
+  var nx = dLon / width;
+  var len = Math.sqrt(nx * nx + ny * ny);
+  if (!(len > 0.01)) return null;
+  var lead = (Number.isFinite(fraction) ? fraction : 0.6);
+  var shiftLat = (ny / len) * height * lead;
+  var shiftLon = (nx / len) * width * lead;
+  return [
+    Math.max(-85, bbox[0] + shiftLat),
+    Math.max(-180, bbox[1] + shiftLon),
+    Math.min(85, bbox[2] + shiftLat),
+    Math.min(180, bbox[3] + shiftLon),
+  ];
+}
+
 function _autoCacheResult(rec, extra) {
   return Object.assign({
     state: rec.state,
@@ -831,6 +876,7 @@ function _autoCacheResult(rec, extra) {
     attempted: 0,
     skipped: 0,
     urls: 0,
+    predicted: 0,
     cached: 0,
     sessionTiles: _autoTouchedCount,
   }, extra || {});
@@ -868,6 +914,12 @@ function _autoWarm(rec, force) {
     rec.reason = 'no-zoom';
     return Promise.resolve(_autoCacheResult(rec));
   }
+  // The direction, read BEFORE this view becomes the last one. Only a pan has
+  // one: the same zoom level, moved by more than noise but less than a jump.
+  var ahead = (rec.lastZoom === zoom)
+    ? _autoLookAheadBbox(bbox, rec.lastBbox, AUTO_CACHE.lookAheadFraction) : null;
+  rec.lastBbox = bbox;
+  rec.lastZoom = zoom;
   var tileId = activeTileId();
   var tile = tileConfig(tileId);
   var zoomMax = Math.min(tile.maxZoom || 19, zoom + AUTO_CACHE.extraZoomLevels);
@@ -887,6 +939,21 @@ function _autoWarm(rec, force) {
     return Promise.resolve(_autoCacheResult(rec));
   }
   var urls = _autoTileUrls(bbox, tile.url, zoom, zoomMax, AUTO_CACHE.maxTiles, tile.subdomains);
+  // The leader comes SECOND, inside the same cap: the viewport the reader is
+  // looking at (and the level they are about to zoom to) must never lose tiles
+  // to a guess, so on a big view the look-ahead is simply what still fits.
+  var predicted = 0;
+  if (ahead) {
+    var lookUrls = _autoTileUrls(ahead, tile.url, zoom, zoomMax, AUTO_CACHE.maxTiles, tile.subdomains);
+    var seen = Object.create(null);
+    for (var u0 = 0; u0 < urls.length; u0++) seen[urls[u0]] = 1;
+    for (var u1 = 0; u1 < lookUrls.length && urls.length < AUTO_CACHE.maxTiles; u1++) {
+      if (seen[lookUrls[u1]]) continue;
+      seen[lookUrls[u1]] = 1;
+      urls.push(lookUrls[u1]);
+      predicted++;
+    }
+  }
   var fresh = [];
   for (var i = 0; i < urls.length; i++) {
     if (!_autoTouched[urls[i]]) fresh.push(urls[i]);
@@ -897,7 +964,7 @@ function _autoWarm(rec, force) {
   if (!fresh.length) {
     rec.state = 'skipped';
     rec.reason = 'already-warmed';
-    return Promise.resolve(_autoCacheResult(rec, { skipped: skipped, urls: urls.length }));
+    return Promise.resolve(_autoCacheResult(rec, { skipped: skipped, urls: urls.length, predicted: predicted }));
   }
   for (var j = 0; j < fresh.length; j++) {
     _autoTouched[fresh[j]] = 1;
@@ -920,13 +987,16 @@ function _autoWarm(rec, force) {
     var stored = (result && typeof result.cached === 'number') ? result.cached : 0;
     rec.warmed += stored;
     return _autoCacheResult(rec, {
-      attempted: fresh.length, skipped: skipped, urls: urls.length, cached: stored,
+      attempted: fresh.length, skipped: skipped, urls: urls.length, predicted: predicted,
+      cached: stored,
     });
   }, function (err) {
     rec.busy = false;
     rec.state = 'error';
     rec.reason = (err && err.message) ? String(err.message) : 'warm-failed';
-    return _autoCacheResult(rec, { attempted: fresh.length, skipped: skipped, urls: urls.length });
+    return _autoCacheResult(rec, {
+      attempted: fresh.length, skipped: skipped, urls: urls.length, predicted: predicted,
+    });
   });
 }
 
@@ -952,6 +1022,8 @@ export function autoCacheViewport(map, opts) {
   rec = {
     map: map, busy: false, pending: false,
     state: 'idle', reason: '', warmed: 0, lastSig: '', lastAt: 0,
+    // The previous settled view, for the pan-direction look-ahead.
+    lastBbox: null, lastZoom: 0,
   };
   var timer = null;
   var waiters = [];

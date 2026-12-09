@@ -276,6 +276,76 @@ check(surface.routeBbox({ waypoints: [] }) === null, 'routeBbox reports no area 
   check(again.attempted === 0 && (again.reason === 'area-fresh' || again.reason === 'already-warmed'),
     'a repeat over the same view is skipped, not re-fetched: ' + JSON.stringify(again));
 
+  // ── Predictive warming: next zoom + the direction of the pan ──────────
+  // Warming only the viewport stores exactly the tiles the reader has finished
+  // looking at: the first pan reveals a strip that was never fetched. The warm
+  // therefore leads the gesture — the padded box shifted along the movement —
+  // and always includes the next zoom level, which is the one a pinch asks for.
+  const dirStore = new Map();
+  const dirFetches = [];
+  const dirWin = loadSeam('js/components/map-leaflet/tile-cache.mjs',
+    coreWindow({ getConfig: () => ({ tiles: TILES }) }),
+    Object.assign(browserGlobals([]), {
+      caches: { open: () => Promise.resolve({
+        match: (u) => Promise.resolve(dirStore.has(String(u)) ? { ok: true } : undefined),
+        put: (u) => { dirStore.set(String(u), 1); return Promise.resolve(); },
+        delete: (u) => Promise.resolve(dirStore.delete(String(u))),
+      }) },
+      fetch: (url) => {
+        dirFetches.push(String(url));
+        return Promise.resolve({ ok: true, status: 200, headers: { get: () => 'image/png' },
+          arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) });
+      },
+    }));
+  const view = { s: 40.0, w: -3.0, n: 40.2, e: -2.8 };
+  let viewZoom = 13;
+  const panMap = {
+    getZoom: () => viewZoom,
+    getBounds: () => ({ getSouth: () => view.s, getWest: () => view.w,
+      getNorth: () => view.n, getEast: () => view.e }),
+    on() {}, off() {},
+  };
+  const panHandle = dirWin.mapLeaflet.autoCacheViewport(panMap, { delayMs: 0 });
+  const firstPass = await panHandle.warmNow(0);
+  check(firstPass.predicted === 0,
+    'a first settle predicts no direction (there is no previous view)');
+  check(dirFetches.some((u) => /\/14\//.test(u)),
+    'the settle warms the NEXT zoom level (what a pinch is about to request)');
+  check([...dirStore.keys()].every((u) => dirFetches.indexOf(u) !== -1),
+    'everything stored came from a URL the warm actually fetched');
+
+  const beforePan = dirFetches.length;
+  view.w = -2.6; view.e = -2.4;   // drag east, ~2 viewports
+  const panPass = await panHandle.warmNow(0);
+  const panUrls = dirFetches.slice(beforePan);
+  const tileX = (lon, z) => Math.floor((lon + 180) / 360 * Math.pow(2, z));
+  const eastX = tileX(view.e, 13);
+  const westX = tileX(view.w, 13);
+  const xOf = (u) => {
+    const m = String(u).match(/^https:\/\/[a-c]\.tile\.openstreetmap\.org\/(\d+)\/(\d+)\//);
+    return m ? { z: Number(m[1]), x: Number(m[2]) } : null;
+  };
+  check(panPass.predicted > 0 && panUrls.some((u) => {
+    const p = xOf(u);
+    return p && p.z === 13 && p.x > eastX;
+  }), 'a pan warms the tiles BEYOND the leading edge — where the reader is heading');
+  check(panUrls.every((u) => {
+    const p = xOf(u);
+    return !p || p.x >= westX;
+  }), '...and nothing behind the pan (the leader shifts, it does not widen both ways)');
+  check(panUrls.some((u) => {
+    const p = xOf(u);
+    return p && p.z === 14 && p.x > eastX;
+  }), 'the leader carries its next zoom level too, at the same cap');
+
+  const beforeZoom = dirFetches.length;
+  viewZoom = 14;
+  const zoomPass = await panHandle.warmNow(0);
+  check(zoomPass.predicted === 0,
+    'a zoom is not a pan: no sideways guess is stored for it');
+  check(dirFetches.slice(beforeZoom).some((u) => /\/15\//.test(u)),
+    '...but the new level still warms its own next zoom');
+
   const saveWin = loadSeam('js/components/map-leaflet/tile-cache.mjs',
     coreWindow({ getConfig: () => ({ tiles: TILES }) }),
     autoGlobals({ navigator: { serviceWorker: {}, onLine: true, connection: { saveData: true } } }));
