@@ -3855,6 +3855,21 @@ import * as _routeShapes from '/js/route-shapes.mjs';
   // it, that single request runs in the background behind its own bar, and the
   // result arrives as a toast — the dialog does not have to stay open.
   var PUBLIC_POI_SETS = ['water', 'shelters', 'food', 'views', 'trailheads'];
+  // Imports that are BUILT but do not deliver yet stay out of reach for end
+  // users: `trailheads` asks OSM for `highway=trailhead` + `information=trailhead`,
+  // which the database carries in ~19k nodes worldwide but in none of the
+  // hiking areas this app is used in (measured 2026-12-09: 0 matches in
+  // Chamonix, the Black Forest, the Dolomites and Zakopane; 1 in Prague), so
+  // every tap answered "no new points". DEV keeps the row — with its DEV badge
+  // — for the day the tagging lands; everyone else is not offered a button that
+  // cannot work. Same seam as the GPS trail (see _isDevUser, fails closed).
+  var PUBLIC_POI_SETS_DEV_ONLY = ['trailheads'];
+  function _publicPoiSetsVisible() {
+    var dev = _isDevUser();
+    return PUBLIC_POI_SETS.filter(function (key) {
+      return dev || PUBLIC_POI_SETS_DEV_ONLY.indexOf(key) === -1;
+    });
+  }
   var PUBLIC_POI_ICONS = {
     water: { tint: '#38bdf8', path: '<path d="M12 3s6 6.2 6 10.5a6 6 0 1 1-12 0C6 9.2 12 3 12 3z"/>' },
     shelters: { tint: '#a78bfa', path: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>' },
@@ -3884,6 +3899,12 @@ import * as _routeShapes from '/js/route-shapes.mjs';
 
   function _startPoiImport(key) {
     if (_readOnlyMode) return false;
+    // A stale dialog (opened as DEV, then the identity changed) must not be
+    // able to run a set the current user is not shown.
+    if (PUBLIC_POI_SETS_DEV_ONLY.indexOf(key) !== -1 && !_isDevUser()) {
+      _toast(_t('panel.map.osmImportUnavailable', 'OSM import is unavailable. Please update the app.'), 'warn');
+      return false;
+    }
     var cur = _poiImportStates[key];
     // A second tap on a type already waiting or running is a no-op, not a
     // second request for the same points.
@@ -3950,16 +3971,21 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     var host = _slotEl || document.body;
     if (!host || !document.createElement) return false;
     var rows = '';
-    for (var i = 0; i < PUBLIC_POI_SETS.length; i++) {
-      var key = PUBLIC_POI_SETS[i];
+    var visibleSets = _publicPoiSetsVisible();
+    for (var i = 0; i < visibleSets.length; i++) {
+      var key = visibleSets[i];
       var set = mod.OSM_POI_SETS[key];
+      if (!set) continue;
       var meta = PUBLIC_POI_ICONS[key] || { tint: '#94a3b8', path: '' };
+      var devBadge = PUBLIC_POI_SETS_DEV_ONLY.indexOf(key) !== -1
+        ? '<span class="mp-dev-badge" data-i18n="preferences.developer.devBadge">DEV</span>' : '';
       // A ROW is the action: a button, not a checkbox in a batch.
       rows += '<button type="button" class="mp-poi-import-row mp-poi-import-go" data-poi-set="' + key + '">'
         + '<span class="mp-poi-import-ico" style="color:' + meta.tint + '" aria-hidden="true">'
         + '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"'
         + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + meta.path + '</svg></span>'
         + '<span class="mp-poi-import-name">' + _escM(_t(set.labelKey, set.fallbackName)) + '</span>'
+        + devBadge
         + '<span class="mp-poi-import-rowbar" data-poi-bar="' + key + '" hidden aria-hidden="true"><span></span></span>'
         + '<span class="mp-poi-import-result" data-poi-result="' + key + '"></span></button>';
     }
@@ -3982,8 +4008,9 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     // closing it mid-import costs nothing.
     function paint() {
       var runningKey = '';
-      for (var j = 0; j < PUBLIC_POI_SETS.length; j++) {
-        var k = PUBLIC_POI_SETS[j];
+      var painted = _publicPoiSetsVisible();
+      for (var j = 0; j < painted.length; j++) {
+        var k = painted[j];
         var st = _poiImportStates[k] || null;
         var state = st ? st.state : '';
         var row = wrap.querySelector('[data-poi-set="' + k + '"]');

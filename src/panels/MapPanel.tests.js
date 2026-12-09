@@ -8919,6 +8919,24 @@ async function runTests() {
       && /function _drainPoiImports\(\)/.test(mpBootSrc)
       && !/mp-poi-import-run/.test(mpBootSrc),
       'a tap starts ONE type on the shared one-at-a-time lane — no batch Import step');
+    // MEASURED reliability, not a guess: `trailheads` asks OSM for
+    // `highway=trailhead` / `information=trailhead`, and on 2026-12-09 those
+    // tags matched 0 nodes in Chamonix, the Black Forest, the Dolomites and
+    // Zakopane (1 in Prague) — every tap answered "no new points". A row that
+    // cannot deliver is DEV-only, with its badge; everyone else is not offered
+    // it. The four sets that DO return points (water, shelters, food,
+    // views) stay for every user.
+    t.assert(/var PUBLIC_POI_SETS_DEV_ONLY = \['trailheads'\]/.test(mpBootSrc)
+      && /function _publicPoiSetsVisible\(\)[\s\S]{0,300}?_isDevUser\(\)/.test(mpBootSrc),
+      'an importer that returns nothing in real hiking areas is a DEV-only row');
+    t.assert((mpBootSrc.match(/_publicPoiSetsVisible\(\)/g) || []).length >= 2
+      && /for \(var i = 0; i < visibleSets\.length; i\+\+\)/.test(mpBootSrc)
+      && /var painted = _publicPoiSetsVisible\(\);/.test(mpBootSrc)
+      && (mpBootSrc.match(/PUBLIC_POI_SETS\.length/g) || []).length === 0,
+      'the dialog RENDERS and REPAINTS only the sets the user may see — no loop walks the unfiltered list');
+    t.assert(/PUBLIC_POI_SETS_DEV_ONLY\.indexOf\(key\) !== -1 && !_isDevUser\(\)/.test(mpBootSrc)
+      && /PUBLIC_POI_SETS_DEV_ONLY\.indexOf\(key\) !== -1\s*\? '<span class="mp-dev-badge"/.test(mpBootSrc),
+      'a stale dialog cannot run a hidden set, and a DEV row says DEV');
     // A preview (saved route / condensed mini-map) shows the ROUTE: the layers
     // used to build one (hiking, cycling, MTB, roads, place labels, local-path
     // tracing) stand down instead of painting over it.
