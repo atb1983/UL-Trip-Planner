@@ -1180,8 +1180,12 @@ function assert(condition, message) {
     const quickPlain = longDay(NUTRITION_CONFIG, 8, { duration: 1.5, activeHours: 1.5 });
     assert(quick.petWater === quickPlain.petWater && quick.petWater < 0.4,
       'a quick outing is priced by its effort, not the floor (got ' + quick.petWater + ')');
-    const tripDay = longDay(dogFloorConfig, 8, { resupplyDays: 2 });
-    const tripDayPlain = longDay(NUTRITION_CONFIG, 8, { resupplyDays: 2 });
+    // `activeHours: 0` keeps the MULTI-DAY day model's own walking hours: a
+    // scenario that states one active hour across two days is taken literally
+    // now (the route may lower a multi-day estimate), which would let the floor
+    // decide this case without testing it.
+    const tripDay = longDay(dogFloorConfig, 8, { resupplyDays: 2, activeHours: 0 });
+    const tripDayPlain = longDay(NUTRITION_CONFIG, 8, { resupplyDays: 2, activeHours: 0 });
     assert(tripDay.tripDays >= 2,
       'precondition: the scenario is a multi-day trip (got ' + tripDay.tripDays + ' days)');
     assert(tripDay.petWater === tripDayPlain.petWater,
@@ -2662,10 +2666,18 @@ function loadDashboardSandbox(store, extraWindow) {
   const leftOnOneDay = Object.assign({}, weekend, { durationDays: 1, durationHours: 7.75 });
   const priced = sandbox.calculateScenario(sandbox.tripDraftScenario(leftOnOneDay));
   assert(priced.tripDays === 2, 'the plan prices both days (got ' + priced.tripDays + ')');
-  assert(priced.totalWater >= 4, 'two days out needs litres, not one (got ' + priced.totalWater + ')');
-  assert(priced.electrolytes >= 6, 'and the tabs follow the water (got ' + priced.electrolytes + ')');
-  assert(priced.totalCalories >= 4500, 'and two days of food energy (got ' + priced.totalCalories + ')');
-  assert(priced.foodKg >= 1, 'which is a carried kilogram, not 0.37 (got ' + priced.foodKg + ')');
+  // THE WINDOW BOUNDS THE DAY MODEL (user report 2026-12-09): two calendar days
+  // are not necessarily 48 hours, so a 33 h window is priced as 33 h — the old
+  // figures here (4.7 L / 12,850 kcal) charged two whole 24 h clocks. The point
+  // of the assertions is unchanged: this is a trip, not the 1.2 L single outing
+  // the report was about.
+  assert(priced.totalWater >= 2.5, 'two days out needs litres, not one (got ' + priced.totalWater + ')');
+  assert(priced.electrolytes >= 4, 'and the tabs follow the water (got ' + priced.electrolytes + ')');
+  assert(priced.totalCalories >= 3000, 'and two days of food energy (got ' + priced.totalCalories + ')');
+  assert(priced.foodKg >= 0.7, 'which is a carried kilogram, not 0.37 (got ' + priced.foodKg + ')');
+  assert(priced.activeHours + priced.restHours <= 33.5,
+    'and the plan prices the 33 h it spans, not two full 24 h days (got '
+      + (priced.activeHours + priced.restHours) + ' h)');
 
   // A DAY OUT IS STILL ONE DAY, and the window never invents a night.
   const dayOut = { activity: 'walk', startDate: '2026-12-04', startTime: '08:00', endDate: '2026-12-04', endTime: '17:34' };
@@ -2680,6 +2692,64 @@ function loadDashboardSandbox(store, extraWindow) {
     'a three-day control over a one-day window stays three days');
   // …and a draft with no window at all still answers "no length stated".
   assert(sandbox.tripDayCount({}) === 0, 'no dates and no length is still no answer');
+})();
+
+// A KNOWN ROUTE PRICES A MULTI-DAY TRIP TOO, AND THE WINDOW BOUNDS ITS HOURS
+// (user report 2026-12-09: an 11.5 km two-day trip — 24.6 h, 07:00 → 07:36 —
+// was priced as 16 h of hiking and 9,175 kcal, and the "cool · 12°C" band
+// looked like it had been priced when the heat tiers make it a no-op).
+(function aRoutePricesTheTripItIsOn() {
+  const window = {
+    NUTRITION_CONFIG,
+    localStorage: { getItem: () => null },
+    tdTripEndDate: (d) => new Date(String(d.endDate) + 'T' + (d.endTime || '00:00') + ':00'),
+    // The route's moving time at a hiker's pace: 3.6 km/h, priced by the one
+    // estimator the app's route UI uses.
+    RouteUiHelpers: {
+      estimateRouteDurationSec: (route) => ({ sec: ((Number(route && route.distance) || 0) / 3.6) * 3600, source: 'pace' }),
+      resolveActiveRoute: () => null,
+    },
+  };
+  const sandbox = { window, console, isFinite, isNaN, Math, String, Number, Object, Array, JSON, Date };
+  vm.createContext(sandbox);
+  loadScenario(sandbox);
+
+  const draft = {
+    activity: 'hike', intensity: 'moderate', temperature: 'cool',
+    startDate: '2026-12-10', startTime: '07:00',
+    endDate: '2026-12-11', endTime: '07:36',
+    durationDays: 2, distance: 11.5,
+  };
+  assert(sandbox.tripDayCount(draft) === 2, 'precondition: the draft spans two calendar days');
+  const scen = sandbox.tripDraftScenario(draft);
+  assert(scen.activeHours > 2 && scen.activeHours < 5,
+    'the ROUTE states the effort — 11.5 km is ~3 h of walking, not the day model\u2019s 16 (got '
+      + scen.activeHours + ' h)');
+  assert(scen.tripWindowHours > 24 && scen.tripWindowHours < 25,
+    'and the hours the trip spans ride beside it (got ' + scen.tripWindowHours + ' h)');
+
+  const plan = sandbox.calculateScenario(scen);
+  assert(plan.activeHours > 2 && plan.activeHours < 5,
+    'the plan prices that effort (got ' + plan.activeHours + ' h active)');
+  assert(Math.abs((plan.activeHours + plan.restHours) - 24.6) < 0.6,
+    'and the hours it prices are the hours the trip spans, not two 24 h clocks (got '
+      + (plan.activeHours + plan.restHours) + ' h)');
+  assert(plan.totalCalories < 5500,
+    'so the fuel is the trip\u2019s, not the 9,175 kcal the day model charged (got ' + plan.totalCalories + ')');
+  assert(plan.distanceKm === 0 && plan.caloriesSource === 'rate',
+    'a multi-day trip keeps the hourly calorie model (distance pricing is a single-outing rule)');
+
+  // THE BAND IS NOT THE MULTIPLIER. The heat tiers start at 25 °C, so a cool
+  // trip is priced at 1.0 — and the result says so instead of leaving the reader
+  // to guess whether 12 °C was accounted for.
+  assert(plan.temperatureC === 12 && plan.temperatureMultiplier === 1,
+    'a cool 12 °C trip states its band AND its ×1 multiplier (got '
+      + plan.temperatureC + ' °C ×' + plan.temperatureMultiplier + ')');
+  const hotPlan = sandbox.calculateScenario(sandbox.tripDraftScenario(Object.assign({}, draft, { temperature: 'hot' })));
+  assert(hotPlan.temperatureMultiplier === 1.5,
+    'and a hot trip carries the tier\u2019s real multiplier (got ×' + hotPlan.temperatureMultiplier + ')');
+  assert(hotPlan.totalWater > plan.totalWater,
+    'which is what makes heat cost water (hot ' + hotPlan.totalWater + ' L vs cool ' + plan.totalWater + ' L)');
 })();
 
 // A SNAPSHOT PRICED FOR A SHORTER TRIP IS NOT THIS TRIP'S PLAN (user report

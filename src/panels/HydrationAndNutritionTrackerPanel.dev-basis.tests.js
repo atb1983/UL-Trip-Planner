@@ -246,8 +246,11 @@ console.log('\n7. THE DIALOG\u2019S VALUES — behaviour, on the shapes the engi
   };
   ok(cell('Activity') === 'hike', 'Activity shows the key the user picked (got ' + JSON.stringify(cell('Activity')) + ')');
   ok(cell('Intensity') === 'moderate', 'Intensity too (got ' + JSON.stringify(cell('Intensity')) + ')');
-  ok(cell('Temperature band (priced)') === 'mild · 22°C',
-    'the band keeps its resolved °C, and says it is the PRICED band (got '
+  // THE MULTIPLIER IS THE ANSWER: the heat tiers start at 25 °C, so a mild 22 °C
+  // trip is priced ×1 and the row must say that rather than leave "(priced)"
+  // implying a contribution (user report 2026-12-09).
+  ok(cell('Temperature band (priced)') === 'mild · 22°C · ×1 (no heat adjustment)',
+    'the band keeps its resolved °C, and states the multiplier it was priced at (got '
     + JSON.stringify(cell('Temperature band (priced)')) + ')');
   ok(cell('Trip') === 'Puerta de Alcalá → Ridge camp',
     'the trip reads as PLACES, not map coordinates (got ' + JSON.stringify(cell('Trip')) + ')');

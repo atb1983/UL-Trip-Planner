@@ -29,14 +29,18 @@ Sex and age have **no** effect on water. Only the optional Mifflin refinement of
 
 ## 2. Duration, active time and the night
 
-Single outing (`durationDays < 2`) uses the window; a trip of two or more days uses the day model.
+Single outing (`durationDays < 2`) uses the window; a trip of two or more days uses the day model, then two bounds apply to it — in this order:
+
+1. **A known route states the effort, on any number of days.** A draft with a distance (and/or a resolved route) is priced from the route's moving hours; on a multi-day trip those hours replace the day model's walking estimate and may only LOWER the active hours. The difference becomes rest, so the body is still fed for the whole trip.
+2. **A stated start → end bounds the hours priced.** `tripWindowHours` (the draft's real span, via `draftWindowHours`) scales a multi-day split that would otherwise charge `days × 24 h`: a 24.6 h window is priced as 24.6 h, not as two 48 h clocks. No stated end ⇒ no bound (and no `tripWindowHours`), so a draft that only says "2 days" keeps the day model.
 
 | Case | Active hours | Rest hours |
 |---|---|---|
 | Window ≤ 6 h | `max(1, window − 1)` | 0 |
 | Window 6–18 h | `min(window, 10)` | `window − active` |
-| Route priced (distance known, no stated duration, 1 day) | route ETA hours, 0.5 h steps | `window − active`, less the night, capped at the awake day |
+| Route priced (distance known, no stated duration, any day count) | route ETA hours, 0.5 h steps — capped by the day model | the day model's rest + the hours the route does not walk |
 | ≥ 2 days | `8×2 + 10×(days − 2)` | `(14+2)×2 + 14×(days − 2)` |
+| ≥ 2 days with a stated window | the above, scaled to `tripWindowHours` | `tripWindowHours − active` |
 
 **A window longer than an awake day contains a night.** `singleDayAwakeMaxHrs: 16`, `singleDaySleepHrs: 8`: the night comes out of the window before the remainder is priced as rest, and rest never exceeds the awake day. A 24 h window with 2 h of walking is therefore ~14 h of awake rest, not 22 h — sleep is not resting intake. A normal day out (window ≤ 16 h) is unchanged.
 
@@ -64,6 +68,7 @@ Single outing (`durationDays < 2`) uses the window; a trip of two or more days u
 | `dog.restWater` | 1.5 ml/kg/h (≈36 ml/kg/day) | under the 50–60 ml/kg/day maintenance figure on purpose: the trip is not the dog's whole day |
 | `dog.minAwakeDayMlPerKg` | 45 ml/kg on a single day of ≥ `dog.minAwakeDayHours` (6) awake | the dog's version of the human floor, stated per **kilogram** because the human one is litres per person; it follows each animal's own weight, rounds **up** to 0.1 L, and never lowers a figure |
 | Rate shown | `humanWater / people / rateHours` | `rateHours` = the window (multi-day: active + rest); a warning string appears above 1 L/h |
+| Temperature | `environment.tiers` — 25 / 28 / 35 °C → ×1.1 / ×1.3 / ×1.5, **heat only** | a cool or cold trip is ×1.0. There are no cold tiers: 12 °C is priced as a no-op, and the result states `temperatureC` + `temperatureMultiplier` so the dev basis can show that instead of implying a contribution |
 
 ---
 
@@ -175,6 +180,8 @@ Any change to a constant must come with an assertion that fails at the old value
 
 | Date | Change |
 |---|---|
+| 2026-12-09 | **A multi-day trip is priced as the trip it is** (user report: an 11.5 km two-day trip, 24.6 h — 07:00 → 07:36 — read "16 h active" and 9,175 kcal). Two defects: (a) route pricing was skipped entirely for `days >= 2`, so the day model's `8×2` walking hours priced an 11.5 km outing as 16 h of hiking; a known route now states the active hours on any day count (capped by the day model, may only lower it). (b) the split charged `days × 24 h` regardless of the stated span; a multi-day draft with a real start → end now passes `tripWindowHours` and the split is scaled to it, so 24.6 h is priced as 24.6 h (`active + rest = window`). A draft with no end states no window and keeps the old figures — `durationDays` alone is still "days × the day model". A scenario-level `activeHours` is honoured for multi-day trips too (the route's hours, or a caller's own). |
+| 2026-12-09 | The dev basis states the multipliers it used instead of leaving them implied: the temperature row ends `· ×1 (no heat adjustment)` (the heat tiers start at 25 °C), and the water-floor row names the un-resupplied stretch (`(no resupply ×1.1)`) — the `×1.1` a reader could mistake for the pets. `calculateScenario` now publishes `temperatureC`, `temperatureMultiplier` and `waterFloorNoResupplyMult`. |
 | 2026-11-22 | `tripPlanResult` added as the ONE plan answer; Active Trip, Trip Dialer, Water Radar and journal prefill moved onto it. Gear Pack's trip-list/closet amount fallback removed. |
 | 2026-11-22 | The dashboard hydration card states a deployed trip's frozen plan instead of the dialled dashboard scenario, so the card and the trip share one scenario. |
 | 2026-11-22 | The card's trip branch and the planner's hero both ask `tripPlanResult` — one temperature resolution of one draft. They used to answer `tripDraftScenario(draft, { weatherPrimary: true })` and `readTripDraftScenario()` respectively, so the same day out read 1.1 L beside 0.4 L. |
