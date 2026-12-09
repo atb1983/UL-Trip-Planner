@@ -5153,12 +5153,16 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     var shownPoiWps = [];
     var sg, spw;
     for (sg = 0; sg < _panelState.pois.length; sg++) {
+      if (_isPoiTypeHidden(_panelState.pois[sg])) continue;
       if (!_poiNameMatches(_panelState.pois[sg].name || _t('panel.map.poiLabel', 'POI'))) continue;
       if (!_poiPassesNearRoute(_panelState.pois[sg])) continue;
       shownGlobal.push(_panelState.pois[sg]);
     }
     for (spw = 0; spw < poiWps.length; spw++) {
-      if (_poiNameMatches(poiWps[spw].wp.name || 'Waypoint')) shownPoiWps.push(poiWps[spw]);
+      if (_isPoiTypeHidden(poiWps[spw].wp)) continue;
+      if (!_poiNameMatches(poiWps[spw].wp.name || 'Waypoint')) continue;
+      if (!_poiPassesNearRoute(poiWps[spw].wp)) continue;
+      shownPoiWps.push(poiWps[spw]);
     }
     // The POIs tab shows BOTH lifetimes: the global library (this account's
     // places, which survive discarding the route) and route stops tagged with a
