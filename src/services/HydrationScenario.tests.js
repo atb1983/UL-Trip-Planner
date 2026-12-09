@@ -1458,6 +1458,17 @@ function assert(condition, message) {
     'the pet water row states the animals\' share (got ' + petWaterRow.name + ')');
   assert(petWaterRow.weightType === 'consumable' && petWaterRow._derivedHydration === true && petWaterRow._badge === 'auto',
     'pet rows are AUTO consumables like the human rows');
+  // PET WATER RIDES DIRECTLY UNDER THE COOK WATER (user request 2026-12-09):
+  // one bag holds the person's water, the meals' water and the animal's
+  // bottle, so the two shares that are not the drinking row are listed as a
+  // pair under Water Carry — ahead of the electrolyte tabs.
+  const withCookKeys = sandbox.deriveHydrationRows({
+    totalWater: 3.4, humanWater: 3.4, petWater: 0.8, cookWaterL: 1, electrolytes: 6, foodKg: 0,
+  }, null).map((r) => r._hydKey);
+  assert(withCookKeys.indexOf('petWater') === withCookKeys.indexOf('cookWater') + 1,
+    'pet water follows the cook water row (got ' + JSON.stringify(withCookKeys) + ')');
+  assert(withCookKeys.indexOf('petWater') < withCookKeys.indexOf('electrolytes'),
+    'and both sit ahead of the electrolyte tabs');
   const waterGrams = petRows.reduce((s, r) => s + (r._hydKey === 'water' || r._hydKey === 'petWater' ? r.weight : 0), 0);
   const petFoodGrams = petRows.reduce((s, r) => s + (r._hydKey === 'petFood' ? r.weight : 0), 0);
   assert(Math.abs(waterGrams - withPet.totalWater * 1000) < 60,

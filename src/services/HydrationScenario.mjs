@@ -3496,6 +3496,27 @@ function deriveHydrationRows(result, t) {
       _badge: 'auto'
     });
   }
+  // THE ANIMALS' WATER RIDES UNDER THE COOK WATER (user request 2026-12-09:
+  // "place the pet water below the cook / cook water row"). One bag holds the
+  // person's water, the meals' water and the animal's bottles, so the two
+  // shares that are not the drinking row sit together under Water Carry, ahead
+  // of the tabs. Filed with the animal gear, ONE row for the whole party of
+  // pets (their total): a pack line per animal would be the per-animal
+  // backpack the plan deliberately does not model.
+  if (split.petWaterL > 0) {
+    rows.push({
+      name: t('widget.gearPack.petWater', 'Pet Water') + ' ' + _litresTxt(split.petWaterL),
+      item: t('widget.gearPack.petWater', 'Pet Water'),
+      weight: Math.round(split.petWaterL * 1000),
+      category: 'Companion',
+      subcategory: 'Companion>Dog Gear',
+      sub: 'Dog Gear',
+      weightType: 'consumable',
+      _derivedHydration: true,
+      _hydKey: 'petWater',
+      _badge: 'auto'
+    });
+  }
   // Electrolytes are HUMAN-only (the config has no pet electrolyte rate), so
   // this row is already the people's share and must not be split.
   if ((result.electrolytes || 0) > 0) {
@@ -3515,24 +3536,6 @@ function deriveHydrationRows(result, t) {
       weightType: 'consumable',
       _derivedHydration: true,
       _hydKey: 'electrolytes',
-      _badge: 'auto'
-    });
-  }
-  // The animals' own water and food, filed with their gear. ONE row each for
-  // the whole party of pets (their total), because a pack line per animal would
-  // be the per-animal backpack the plan deliberately does not model — the card
-  // names each animal individually instead.
-  if (split.petWaterL > 0) {
-    rows.push({
-      name: t('widget.gearPack.petWater', 'Pet Water') + ' ' + _litresTxt(split.petWaterL),
-      item: t('widget.gearPack.petWater', 'Pet Water'),
-      weight: Math.round(split.petWaterL * 1000),
-      category: 'Companion',
-      subcategory: 'Companion>Dog Gear',
-      sub: 'Dog Gear',
-      weightType: 'consumable',
-      _derivedHydration: true,
-      _hydKey: 'petWater',
       _badge: 'auto'
     });
   }
