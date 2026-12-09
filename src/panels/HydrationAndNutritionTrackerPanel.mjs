@@ -5470,7 +5470,7 @@
         autoFillToggle +
         toggle('data-hnp-plan-sweet="1"', _sweet,
           _t('panel.hydrationNutrition.planSweet', 'Always include something sweet'),
-          _t('panel.hydrationNutrition.planSweetHint', 'Keeps one sweet option at the top of each meal time.'), 'sweet', _hnpUiIcon('fruit')) +
+          _t('panel.hydrationNutrition.planSweetHint', 'Adds at least one sweet to each day when autofill runs.'), 'sweet', _hnpUiIcon('fruit')) +
       '</div>' +
       toggle('data-hnp-plan-fit-only="1"', _fitOnly,
         _t('panel.hydrationNutrition.planFitOnly', 'Show only food that fits the trip'),
@@ -5899,12 +5899,31 @@
       var lacking = [];
       for (var dl = 0; dl < days; dl++) if (!(sweetPerDay[dl] > 0)) lacking.push(dl);
       if (lacking.length) {
+        // THE GUARANTEE SEARCHES EVERY MEAL TIME, not the fill's narrowed pool:
+        // a short outing fills from `trail` only, so a plan whose one sweet is a
+        // breakfast found none and the switch that says "always" added nothing
+        // (user report 2026-12-09). `bestIdeas` still applies the mode, the
+        // dismissals and the fit verdict — this only widens WHERE it looks.
+        var allSlots = Array.isArray(plan.slots) && plan.slots.length ? plan.slots : slots;
         var sweetIdea = null;
-        for (var si = 0; si < slots.length && !sweetIdea; si++) {
-          var sIdeas = bestIdeas(slots[si]);
+        for (var si = 0; si < allSlots.length && !sweetIdea; si++) {
+          var sIdeas = bestIdeas(allSlots[si]);
           for (var sj = 0; sj < sIdeas.length; sj++) {
             var sm = sIdeas[sj] && sIdeas[sj].meal;
             if (sm && _isSweet(sm)) { sweetIdea = sIdeas[sj]; break; }
+          }
+        }
+        // …AND THE TRIP'S OWN MEALS ARE THE LAST RESORT: a plan that offers no
+        // sweet idea at all can still have one the trip is allowed to eat, and
+        // "always" is the promise the switch makes.
+        if (!sweetIdea) {
+          var libMeals = [];
+          try { libMeals = M.listLibrary() || []; } catch (_) { libMeals = []; }
+          for (var lb = 0; lb < libMeals.length && !sweetIdea; lb++) {
+            var lm = libMeals[lb];
+            if (!lm || !lm.id || off[lm.id] || !_isSweet(lm)) continue;
+            if (!_modeAllows(lm)) continue;
+            sweetIdea = { meal: lm, servings: 1 };
           }
         }
         if (sweetIdea) {
@@ -5981,6 +6000,12 @@
       btn.setAttribute('aria-checked', on ? 'true' : 'false');
       if (btn.classList && typeof btn.classList.toggle === 'function') btn.classList.toggle('is-on', on);
     }
+    // THE SWEET SWITCH IS AN AUTOFILL INSTRUCTION, NOT A VIEW (user report
+    // 2026-12-09: "this option should include sweet … it shouldn't change the
+    // plan card"). It shapes what the next fill writes; repainting the plan body
+    // here rebuilt the card the reader was working in, so the switch answers by
+    // repainting nothing.
+    if (kind === 'sweet') return;
     // TWO SWITCHES PAINT THE PICKS CARD, not just the idea list: the day split
     // and every resupply figure live below it. Repainting only the plan body
     // left the card stating gather lines the switch had just turned off until
@@ -8830,6 +8855,19 @@
       : fill(_t('panel.hydrationNutrition.packOverLimitNoCap',
         'Pack {pack} {unit} and gather {gather} {unit} — more than one leg can carry'),
         { pack: figs.pack, gather: figs.gather, unit: unit });
+    // WHAT THE LIMIT COUNTS, SAID OUT LOUD (user report 2026-12-09: "the water
+    // for the pet and cooking should be counted as the water weight limit").
+    // They are: the engine measures the whole bag — drinking, cooking and the
+    // animals' bottles — against the cap. The row only ever stated the drinking
+    // figure and the cap, so the reader could not see the other litres counted.
+    if (kind === 'water') {
+      var cookL = Math.round((Number(scen && scen.cookWaterL) || 0) * 100) / 100;
+      var petL = Math.round((Number(scen && scen.petWater) || 0) * 100) / 100;
+      if (cookL > 0 || petL > 0) {
+        hint += ' ' + _t('panel.hydrationNutrition.packLimitCoversCookPet',
+          'This limit covers the whole water load — cooking and pet water included.');
+      }
+    }
     var chip = fill(_t('panel.hydrationNutrition.packGatherChip', '⚠ pack {pack} {unit} · gather {gather} {unit}'),
       { pack: figs.pack, gather: figs.gather, unit: unit });
     return '<span class="hnp-row-limit" title="' + _esc(hint) + '" aria-label="' + _esc(hint) + '">'
