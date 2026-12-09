@@ -644,6 +644,39 @@ function _planRowQty(g) {
  * where the bag is packed, so it has to state both halves — asked from the
  * owner through the bridge, like the glyph and the count above.
  */
+/**
+ * One informational LINE under Water Carry: the cooking water or the animals'
+ * bottles, which ride in the same bag rather than being rows of their own.
+ *
+ * It is a note, not a control: no checkbox, no pack action, no popover — the
+ * amount is the plan's and the only place to change it is the planner's own
+ * row (user request 2026-12-09: "they don't need to be packed or anything. it
+ * is just an indication for the user to know").
+ */
+function _planShareLineHtml(kind, entry) {
+  var isCook = kind === 'cook';
+  var label = isCook
+    ? _gprT('widget.gearpack.cookShareLine', 'Cooking & soaking water')
+    : _gprT('widget.gearpack.petShareLine', 'Pet water');
+  var tip = isCook
+    ? _gprT('widget.gearpack.cookShareTip', 'Part of Water Carry — the plan carries this water for the meals, so there is nothing to pack separately')
+    : _gprT('widget.gearpack.petShareTip', 'Part of Water Carry — the plan carries this water for the animals, so there is nothing to pack separately');
+  var grams = Math.max(0, Number(entry && entry.grams) || 0);
+  var litres = grams / 1000;
+  var amount = litres > 0 ? (litres.toFixed(2) + ' L') : '';
+  return '<div class="gp-item gp-item--share" data-gp-plan-share="' + _esc(kind)
+    + '" role="note" title="' + _esc(tip)
+    + '" aria-label="' + _esc(label + (amount ? ' ' + amount : '') + ' — ' + tip) + '">'
+    // The FAMILY glyph, not a generic arrow: the pets' line wears the paw and
+    // the cooking line the water drop, so a share is still recognisable as the
+    // family it belongs to (the row itself no longer draws one).
+    + '<span class="gp-share-mark" aria-hidden="true">' + _esc(_derivedHydrationGlyph(isCook ? 'cookWater' : 'petWater')) + '</span>'
+    + '<div class="gp-info"><span class="gp-name"><span class="gp-name-txt">' + _esc(label) + '</span></span>'
+    + '<span class="gp-sub">' + _esc(_gprT('widget.gearpack.partOfWaterCarry', 'Part of Water Carry')) + '</span></div>'
+    + (amount ? '<span class="gp-weight">' + _esc(amount) + '</span>' : '')
+    + '</div>';
+}
+
 function _planRowGather(g) {
   if (!g) return null;
   try {
@@ -3073,7 +3106,15 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           // families — which is the split the planner card itself draws.
           var planRank = gearPackPlanSectionOrder(g);
           if (g._derivedHydration || planRank > 0) {
-            planHydList.push({ rank: planRank || 99, html: gRowHtml });
+            planHydList.push({
+              rank: planRank || 99,
+              html: gRowHtml,
+              // Named so the water shares can be turned into LINES under Water
+              // Carry below (see the note at the sort).
+              name: String(g._name || g.name || g.item || ''),
+              item: String(g.item || g.name || ''),
+              grams: Math.round(Number(g.weight != null ? g.weight : (g.wt != null ? g.wt : g.grams)) || 0)
+            });
             planHydN++;
           } else { planFoodRows += gRowHtml; planFoodN++; }
           if (isPacked) planPackedN++;
@@ -3242,6 +3283,33 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     // order than the card it mirrors. `gearPackPlanSectionOrder` is the plan's
     // own family order; ties keep checklist order (the sort is stable).
     planHydList.sort(function (a, b) { return a.rank - b.rank; });
+    // THE WATER SHARES ARE LINES UNDER WATER CARRY, NOT ROWS (user request
+    // 2026-12-09: "add 2 more lines, 1 if we carry water for cooking and soak
+    // wet and another if we carry water for the pet — those are sub rows from
+    // the total water carry row. so they don't need to be packed or anything.
+    // it is just an indication"). One bag holds the person's water, the meals'
+    // water and the animals' bottles, so the two shares read as what makes up
+    // the row above them: no checkbox, no pack action, nothing to tick.
+    (function () {
+      var wAt = -1;
+      var shares = { cookWater: null, petWater: null };
+      for (var wi2 = 0; wi2 < planHydList.length; wi2++) {
+        var hk = '';
+        try { hk = gearPackHydrationKeyForName(planHydList[wi2].name) || ''; } catch (_) { hk = ''; }
+        if (hk === 'water' && wAt === -1) wAt = wi2;
+        if (hk === 'cookWater' || hk === 'petWater') shares[hk] = planHydList[wi2];
+      }
+      if (wAt === -1 || (!shares.cookWater && !shares.petWater)) return;
+      var lines = (shares.cookWater ? _planShareLineHtml('cook', shares.cookWater) : '')
+        + (shares.petWater ? _planShareLineHtml('pet', shares.petWater) : '');
+      planHydList[wAt].html += lines;
+      var kept = [];
+      for (var ki = 0; ki < planHydList.length; ki++) {
+        if (planHydList[ki] === shares.cookWater || planHydList[ki] === shares.petWater) continue;
+        kept.push(planHydList[ki]);
+      }
+      planHydList = kept;
+    })();
     for (var phl = 0; phl < planHydList.length; phl++) planHydRows += planHydList[phl].html;
     _lastPlanSectionCount = _planRowsVisible() ? (planFoodN + planHydN) : 0;
     var planHtml = _planSectionHtml(planFoodRows, planFoodN, _tt, planHydRows, planHydN, planPackedN);

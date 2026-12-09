@@ -15178,8 +15178,13 @@ async function runTests() {
     t.assert(planList['Food Rations 0.5kg'] === true && planList['Food Rations 0.76kg'] === undefined,
       'a row the user TICKED is renamed to the plan\u2019s amount and keeps its tick (got '
         + JSON.stringify(Object.keys(planList)) + ')');
-    t.assert(planList['Pet Water 0.6L'] === false,
-      'and a row the plan asks for that the checklist lacks lands unpacked');
+    // …EXCEPT A WATER SHARE, which rides with the bag (user request 2026-12-09:
+    // the animals' water is a line under Water Carry, so there is no tick to
+    // give it). It lands packed and never parks a row nobody can tick in the
+    // pack's own "n of m packed".
+    t.assert(planList['Pet Water 0.6L'] === true,
+      'a water share the plan asks for lands with the bag it rides in (got '
+        + JSON.stringify(planList) + ')');
     t.assert(planList['Pet Food 0.13kg'] === undefined,
       'while an unticked derived row the plan no longer asks for is dropped (got '
         + JSON.stringify(Object.keys(planList)) + ')');
@@ -22020,6 +22025,60 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       'the capped row states the part gathered on the way (got ' + gwRow.slice(0, 340) + ')');
     t.assert(gwRow.indexOf('pick up 7.7 L at the next resupply stop') !== -1,
       'and the tooltip says what the figure is for (got ' + gwRow.slice(0, 340) + ')');
+
+    // THE WATER SHARES ARE LINES UNDER WATER CARRY (user request 2026-12-09):
+    // the meals' water and the animals' bottles ride in the same bag, so they
+    // are stated under the row that carries them — no checkbox, nothing to
+    // pack — instead of two more plan rows.
+    // The animals' rows only exist on a trip that carries them (Companion is
+    // gated off otherwise), so the fixture is a trip with a dog on it.
+    const gs = buildSandbox({
+      gear: [],
+      storage: {
+        'crew_partners_list': JSON.stringify([
+          { memberId: 'prt-1', name: 'Rex', type: 'partner', emoji: '\uD83D\uDC15', weight: 25, isActive: true },
+        ]),
+        'crew_explorers_list': JSON.stringify([
+          { memberId: '__self__', name: 'Alex', type: 'explorer', weight: 82 },
+        ]),
+        'td_shell_designer_draft': JSON.stringify({
+          origin: 'Sierra', activity: 'hike', tempHigh: 25, tempLow: 14, crew: 'prt-1',
+        }),
+      },
+    });
+    vm.runInContext(stripEsm(mjsSrc), gs.sandbox);
+    gs.sandbox.window.gearPackChecklistProgress = { isPlanRow: () => true, planRowQty: () => 1 };
+    const gsCat = gs.sandbox.LAYERS || {};
+    const DERIVED = (name, weight, cat, layer) => ({
+      _name: name, name: name, category: cat, weight: weight, _derivedHydration: true, _layer: layer,
+    });
+    const gsHtml = gs.sandbox._buildItems(
+      {
+        'Cook & Hydration': [
+          DERIVED('Water Carry 3.0L', 3000, 'Cook & Hydration', gsCat.food),
+          DERIVED('Cook & soak water 1.00L', 1000, 'Cook & Hydration', gsCat.food),
+          DERIVED('Electrolyte Tabs x6', 30, 'Cook & Hydration', gsCat.food),
+        ],
+        Companion: [DERIVED('Pet Water 0.80L', 800, 'Companion', gsCat.dog)],
+      },
+      ['Water Carry 3.0L', 'Cook & soak water 1.00L', 'Electrolyte Tabs x6', 'Pet Water 0.80L'],
+      {}, [], null, false, null, {});
+    const waterAt2 = gsHtml.indexOf('data-gp-item="Water Carry 3.0L"');
+    const cookLine = gsHtml.indexOf('data-gp-plan-share="cook"');
+    const petLine = gsHtml.indexOf('data-gp-plan-share="pet"');
+    const tabsAt2 = gsHtml.indexOf('data-gp-item="Electrolyte Tabs x6"');
+    t.assert(waterAt2 !== -1 && cookLine > waterAt2 && petLine > cookLine && tabsAt2 > petLine,
+      'cooking water and pet water are lines under Water Carry, ahead of the tabs (got '
+        + JSON.stringify([waterAt2, cookLine, petLine, tabsAt2])
+        + ' rows=' + JSON.stringify(gsHtml.match(/data-gp-item="[^"]+"/g)) + ')');
+    t.assert(gsHtml.indexOf('data-gp-item="Cook &amp; soak water 1.00L"') === -1
+      && gsHtml.indexOf('data-gp-item="Pet Water 0.80L"') === -1,
+      'and neither is a checklist row of its own any more');
+    const shareSlice = gsHtml.slice(cookLine, tabsAt2);
+    t.assert(shareSlice.indexOf('data-gp-cb') === -1,
+      'the lines carry no checkbox — there is nothing to pack (got ' + shareSlice.slice(0, 260) + ')');
+    t.assert(gsHtml.indexOf('1.00 L') !== -1 && gsHtml.indexOf('0.80 L') !== -1,
+      'each line states the water it accounts for');
   });
 
   await tester.group('the aggregate Food Rations row never survives the pack', (t) => {
@@ -23553,9 +23612,14 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const hydAt = band.indexOf('gp-plan-block-label\">Hydration &amp; essentials');
     const petAt = band.indexOf('data-gp-item="' + PET + '"');
     const bandRows = Array.from(band.matchAll(/data-gp-item="([^"]+)"/g)).map((m) => m[1]);
-    t.assert(hydAt !== -1 && petAt > hydAt,
-      'the stored hydration row sits in the Hydration & essentials block (pet ' + petAt
+    // …and since 2026-12-09 it is stated as a LINE under Water Carry rather
+    // than a row of its own (the animals' water rides in the same bag).
+    const petLineAt = band.indexOf('data-gp-plan-share="pet"');
+    t.assert(hydAt !== -1 && petLineAt > hydAt,
+      'the stored hydration row sits in the Hydration & essentials block (pet line ' + petLineAt
         + ', block ' + hydAt + ', rows ' + JSON.stringify(bandRows) + ')');
+    t.assert(petAt === -1,
+      'as a line under Water Carry, not a checklist row (got ' + petAt + ')');
     t.assert(band.indexOf('\uD83D\uDC15') !== -1,
       'and states its own family glyph (\uD83D\uDC15), not the category one');
   });
@@ -23604,17 +23668,24 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const band = html.slice(html.indexOf('data-gp-sub-plan="1"'));
     // The rows' amounts are the PLAN's (the engine re-derives them), so the
     // assertion is about the ORDER of the families, not their spellings.
+    // Pet water is no longer a ROW: it is a line under Water Carry (user request
+    // 2026-12-09), so the band's rows are water, tabs, pet food.
     const bandRows = Array.from(band.matchAll(/data-gp-item="([^"]+)"/g)).map((m) => m[1]);
     const posOf = (prefix) => bandRows.findIndex((n) => n.indexOf(prefix) === 0);
     const w = posOf('Water Carry');
     const el = posOf('Electrolyte Tabs');
-    const pw = posOf('Pet Water');
     const pf = posOf('Pet Food');
-    t.assert(w !== -1 && el !== -1 && pw !== -1 && pf !== -1,
-      'PRECONDITION: the band carries all four families (got ' + JSON.stringify(bandRows) + ')');
-    t.assert(w < el && el < pw && pw < pf,
-      'water, tabs, then the animals \u2014 whatever order the categories arrive in (got '
+    t.assert(w !== -1 && el !== -1 && pf !== -1,
+      'PRECONDITION: the band carries the water, the tabs and the animals\u2019 food (got '
         + JSON.stringify(bandRows) + ')');
+    t.assert(w < el && el < pf,
+      'water, tabs, then the animals\u2019 food \u2014 whatever order the categories arrive in (got '
+        + JSON.stringify(bandRows) + ')');
+    const petLineAt = band.indexOf('data-gp-plan-share="pet"');
+    t.assert(petLineAt !== -1 && petLineAt > band.indexOf('data-gp-item="Water Carry')
+      && petLineAt < band.indexOf('data-gp-item="Electrolyte Tabs'),
+      'and the pets\u2019 water is a line under Water Carry, ahead of the tabs (got '
+        + JSON.stringify(petLineAt) + ')');
   });
 
   // Backpack specs are CLOSET data: a pack row (the plan/API list) carries no
@@ -23919,15 +23990,17 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       return String(slot._innerHTML || '');
     };
     const withWater = renderWith(250);
-    t.assert(withWater.indexOf('data-gp-item="Cook &amp; soak water 0.5L"') !== -1,
-      'the food\u2019s water is listed as its own row at the picks\u2019 own figure');
-    t.assert(withWater.indexOf('data-sync-id="hyd:cookWater"') !== -1,
-      'and it is a PLAN row (one sync id, not a hand-made item)');
+    // The meals' water is a LINE UNDER WATER CARRY (user request 2026-12-09),
+    // not a row of its own: one bag holds both, and only the bag is packed.
+    t.assert(withWater.indexOf('data-gp-plan-share="cook"') !== -1,
+      'the food\u2019s water is stated under Water Carry at the picks\u2019 own figure');
+    t.assert(withWater.indexOf('0.50 L') !== -1 && withWater.indexOf('data-gp-item="Cook &amp; soak water') === -1,
+      'and it states that figure without becoming a checklist row');
     t.assert(withWater.indexOf('data-gp-item="Water Carry') !== -1,
       'beside the drinking carry, which stays its own figure rather than absorbing it');
     const dry = renderWith(0);
-    t.assert(dry.indexOf('Cook &amp; soak water') === -1,
-      'a pick that needs no water adds no water row (0 L is not a line item)');
+    t.assert(dry.indexOf('Cook &amp; soak water') === -1 && dry.indexOf('data-gp-plan-share="cook"') === -1,
+      'a pick that needs no water adds no water line (0 L is not a line item)');
   });
 
   // ONE PLAN, ONE LIST (user report 2026-12-01: the plan band drew the card's
@@ -24694,15 +24767,16 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
     const band = at === -1 ? '' : html.slice(at);
     const bandRows = [...band.matchAll(/data-gp-item="([^"]+)"/g)].map((m) => m[1]);
     t.assert(bandRows.length > 0, 'precondition: the band draws rows (' + JSON.stringify(bandRows) + ')');
-    t.assert(bandRows.indexOf('Pet Water 0.1L') !== -1,
+    // The animals' water is a LINE under Water Carry (user request 2026-12-09).
+    t.assert(band.indexOf('data-gp-plan-share="pet"') !== -1,
       'the row the card states and the engine missed is drawn here too (rows '
         + JSON.stringify(bandRows) + ')');
-    t.assert(/data-gp-item="Pet Water 0\.1L"[\s\S]*?100 g/.test(band),
-      'and it carries the CARD\u2019s figure (100 g), not a re-derived one');
+    t.assert(/data-gp-plan-share="pet"[\s\S]*?0\.10 L/.test(band),
+      'and it carries the CARD\u2019s figure (100 g \u2192 0.10 L), not a re-derived one');
     t.assert(/gp-plan-block-label">Hydration &amp; essentials<\/span><span class="gp-plan-block-count">4</.test(band),
       'the block counts the same rows the card lists (4)');
-    t.assert(/data-gp-derived-hydration="1"[^>]*data-gp-item="Pet Water 0\.1L"|data-gp-item="Pet Water 0\.1L"[^>]*data-gp-derived-hydration="1"/.test(band),
-      'and the added row is marked as the plan\u2019s, so it files in the plan block');
+    t.assert(band.indexOf('data-gp-plan-share="pet"') !== -1,
+      'and the added line is marked as the plan\u2019s, so it files in the plan block');
     // …AND WITHOUT THAT SEAM NOTHING IS INVENTED: the band is the plan's own
     // derivation, and a row no surface stated must not appear.
     const lone = buildSandbox({ storage: {
