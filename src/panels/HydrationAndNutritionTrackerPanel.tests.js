@@ -1952,6 +1952,51 @@ tester.group('the sweet switch puts a sweet in every day the fill builds', (t) =
     'and with the switch off the fill adds none (got ' + JSON.stringify(off.s_choc || null) + ')');
 });
 
+tester.group('the sweet guarantee looks past a short trip\'s narrowed fill pool', (t) => {
+  // User report 2026-12-09: the switch was on and the autofill still came back
+  // without a sweet. A short outing fills from `trail` only, so a sweet that
+  // lives in breakfast was never looked at — the guarantee now searches every
+  // meal time the plan offers.
+  const brekSweet = { id: 'q_choc', name: 'Chocolate oats', slot: 'breakfast', kcal: 300, grams: 70, icon: '🍫', tags: ['sweet'] };
+  const trail = { id: 'q_bars', name: 'Bars', slot: 'trail', kcal: 400, grams: 90, icon: '🍫' };
+  const plan = {
+    days: 1,
+    kcalPerDay: 900,
+    chosen: { kcalPerDay: 0, coversDay: false, grams: 0 },
+    slots: [
+      { key: 'breakfast', kcalTarget: 300, ideas: [{ meal: brekSweet, fit: 'spot', servings: 1 }] },
+      { key: 'trail', kcalTarget: 600, ideas: [{ meal: trail, fit: 'spot', servings: 1 }] },
+    ],
+  };
+  const sel = {};
+  const store = mkMealLibrary({
+    // The plan OFFERS the sweet from its breakfast idea while the library this
+    // surface lists holds only the trail meal, so the widened meal-time search
+    // is what has to find it (the library fallback cannot).
+    listLibrary: () => [trail],
+    getSelection: () => Object.assign({}, sel),
+    getDayPlan: () => ({}),
+    setDayServings(trip, id, day, count) { sel[id] = count; return true; },
+    setSelectionCount(trip, id, count) { sel[id] = count; return true; },
+  });
+  const { api } = loadPanel({
+    storage: withTrip({ td_hnp_plan_sweet: 'on' }),
+    bridges: {
+      MealLibrary: store,
+      MealPlanner: mkMealPlanner(() => plan),
+      HydrationScenarioCalculator: scenarioBridge(),
+      globalIsPluginEnabled: () => false,
+    },
+  });
+  const slot = mkSlot();
+  api.mount(slot);
+  slot.clickHandler({
+    target: { closest: (s) => (s === '[data-hnp-autofill]' ? { disabled: false } : null) },
+  });
+  t.assert(Number(sel.q_choc) >= 1,
+    'the breakfast sweet is added even though the fill only drew from trail (got ' + JSON.stringify(sel) + ')');
+});
+
 tester.group('"only food that fits" binds the fill as well as the list', (t) => {
   // The switch hides off-target ideas from the list; the fill used to place one
   // anyway, so the trip could carry a meal the reader cannot see (user question
@@ -3022,8 +3067,8 @@ tester.group('plan options: a sweet option is always offered, fit-only narrows t
   t.assert(/role="switch" aria-checked="false" data-hnp-plan-sweet="1"/.test(html)
     && /role="switch" aria-checked="false" data-hnp-plan-fit-only="1"/.test(html),
     'both are off by default and expose role=switch + aria-checked');
-  t.assert(/data-hnp-plan-sweet="1"[^>]*title="Keeps one sweet option at the top of each meal time\.[^"]*"/.test(html),
-    'the sweet switch states what it does in its own hint');
+  t.assert(/data-hnp-plan-sweet="1"[^>]*title="Adds at least one sweet to each day when autofill runs\.[^"]*"/.test(html),
+    'the sweet switch states what it does in its own hint (the promise it keeps is autofill, not a sorted list)');
   t.assert(/role="switch" aria-checked="true" data-hnp-plan-multiday="1"/.test(html),
     'multi-day support is a switch of its own (got none on by default)');
   t.assert(/hnp-toggle hnp-toggle--multiday is-on/.test(html) && /hnp-toggle--sweet/.test(html)
