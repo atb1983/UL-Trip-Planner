@@ -26,7 +26,7 @@
  */
 export const VIEW_KEY_TOLERANCE_DEG = 0.0055;
 
-/** How long to stop asking after a refusal (429 / "too many requests"). */
+/** How long to stop asking after a refusal or an instance at capacity. */
 export const BACKOFF_RATE_LIMIT_MS = 2 * 60 * 1000;
 /** How long to stop asking after any other failure (502, network, bad answer). */
 export const BACKOFF_FAILURE_MS = 60 * 1000;
@@ -103,16 +103,21 @@ export function findCoveringView(entries, box, opts) {
  * How long to stop asking, given why the last attempt failed and how many
  * attempts have failed in a row. Zero means "go ahead".
  *
- * A 429 is the one that matters: the OSM API is a volunteer service that will
- * keep refusing an address that keeps asking, so each consecutive refusal backs
- * off twice as far, up to ten minutes. Any other failure cools down far more
- * briefly, because it is usually one busy mirror rather than this device.
+ * A 429 is one shape of the same answer a public instance gives when it is
+ * loaded: Overpass's 502 page says, in as many words, "all query workers are
+ * busy and the request queue is full — retry with exponential backoff, then
+ * double it". So capacity is classified WITH rate limiting, not with the
+ * generic 60-second pause: a congested service needs minutes, and asking it
+ * again in a minute is how a client stays refused. `50[234]` plus the wording
+ * an Overpass queue page uses ("at capacity", "too busy", "queue is full",
+ * "all workers are busy") all land here. Anything else keeps the short pause,
+ * because it is usually one broken answer rather than a loaded service.
  */
 export function backoffMs(reason, failures) {
   const n = Math.max(1, Math.floor(Number(failures) || 1));
   const text = String(reason == null ? '' : reason);
-  const rateLimited = /429|too many requests|rate.?limit/i.test(text);
-  const base = rateLimited ? BACKOFF_RATE_LIMIT_MS : BACKOFF_FAILURE_MS;
-  const cap = rateLimited ? BACKOFF_RATE_LIMIT_MAX_MS : BACKOFF_FAILURE_MAX_MS;
+  const backedOff = /429|too many requests|rate.?limit|50[234]|at capacity|too busy|queue is full|all (?:query )?workers are busy/i.test(text);
+  const base = backedOff ? BACKOFF_RATE_LIMIT_MS : BACKOFF_FAILURE_MS;
+  const cap = backedOff ? BACKOFF_RATE_LIMIT_MAX_MS : BACKOFF_FAILURE_MAX_MS;
   return Math.min(cap, base * Math.pow(2, n - 1));
 }

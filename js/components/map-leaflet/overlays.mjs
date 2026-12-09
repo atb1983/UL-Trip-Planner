@@ -688,14 +688,27 @@ var LOCAL_PATHS_ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright"
 // Public Overpass instances are volunteered infrastructure: any one of them can
 // answer 502, serve an HTML queue page with a 200, or (as this network found)
 // refuse an address outright. An endpoint that fails goes on a cooldown instead
-// of being asked again on the next pan.
+// of being asked again on the next pan — and that cooldown DOUBLES per
+// consecutive failure, because the answer is usually the instance saying it is
+// loaded ("all query workers are busy and the request queue is full … retry
+// with exponential backoff", user log 2026-12-09 from both overpass-api.de
+// mirrors). A flat minute per failure re-asks a congested service four times an
+// hour for nothing; a host that keeps refusing is left alone for longer, and a
+// Retry-After header, when it sends one, is honoured instead of guessed at.
 var OVERPASS_URLS = [
   'https://overpass-api.de/api/interpreter',
   'https://lz4.overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter'
 ];
 var OVERPASS_COOLDOWN_MS = 60000;
+var OVERPASS_COOLDOWN_MAX_MS = 15 * 60 * 1000;
 var _overpassCooldown = Object.create(null);
+// Consecutive failures per host, reset by a real answer. The streak is what
+// makes the second 502 from the same mirror cost twice the first.
+var _overpassFailStreak = Object.create(null);
+// The last host's own words, carried into the family-level failure so the
+// session backoff can tell "at capacity" (minutes) from "bad answer" (a minute).
+var _overpassLastReason = '';
 var _localPathsLayer = null;
 var _localPathsMap = null;
 var _localPathsEnabled = false;
@@ -892,12 +905,38 @@ function _loadPathStore() {
 /** Are we currently forbidden from asking again? */
 function _pathsCooling() { return _pathsCooldownUntil > Date.now(); }
 
-/** Remember a failure: a 429 buys minutes, anything else a short pause. */
+/**
+ * Remember a failure: capacity and rate limits buy minutes, anything else a
+ * short pause. Then ASK AGAIN when that pause ends — once — instead of waiting
+ * for the user to pan. The instances tell a client to retry with exponential
+ * backoff; a client that retries only when someone moves the map is not backing
+ * off, it is just refusing to come back.
+ */
+var _pathsRetryTimer = null;
 function _notePathsFailure(reason) {
   _pathsFailureStreak += 1;
   _pathsCooldownReason = String(reason == null ? '' : reason);
   var ms = backoffMs(_pathsCooldownReason, _pathsFailureStreak);
   if (ms > 0) _pathsCooldownUntil = Date.now() + ms;
+  _schedulePathsRetry();
+}
+
+/** One retry, on the backoff's own clock, for the view still on screen. */
+function _schedulePathsRetry() {
+  if (_pathsRetryTimer || !_localPathsEnabled) return;
+  if (_pathsCooldownUntil <= Date.now()) return;
+  var wait = (_pathsCooldownUntil - Date.now()) + 500;
+  _pathsRetryTimer = setTimeout(function () {
+    _pathsRetryTimer = null;
+    if (!_localPathsEnabled) return;
+    // The pause is over: release the view key so the fetch below is allowed to
+    // ask for the same area again.
+    _localPathsLastKey = '';
+    _scheduleLocalPathsFetch();
+  }, wait);
+  // A browser tab has nothing to keep alive; under Node (tests) a two-minute
+  // timer must not hold the process open.
+  if (_pathsRetryTimer && typeof _pathsRetryTimer.unref === 'function') _pathsRetryTimer.unref();
 }
 
 /** A real answer resets the budget: the next view may ask immediately. */
@@ -905,6 +944,7 @@ function _notePathsSuccess() {
   _pathsFailureStreak = 0;
   _pathsCooldownUntil = 0;
   _pathsCooldownReason = '';
+  if (_pathsRetryTimer) { clearTimeout(_pathsRetryTimer); _pathsRetryTimer = null; }
 }
 
 /** Every answer already on the device, in memory or in the store. */
@@ -1037,6 +1077,17 @@ function _renderLocalPaths(elements) {
  * as "no paths here", which is why the overlay looked broken rather than
  * unavailable.
  */
+/** A server's `Retry-After`, in ms, capped. 0 when absent or unreadable. */
+function _retryAfterMs(resp) {
+  try {
+    var raw = (resp && resp.headers && typeof resp.headers.get === 'function')
+      ? resp.headers.get('Retry-After') : '';
+    var secs = Number(raw);
+    return (Number.isFinite(secs) && secs > 0)
+      ? Math.min(secs * 1000, OVERPASS_COOLDOWN_MAX_MS) : 0;
+  } catch (_) { return 0; }
+}
+
 function _postOverpassQuery(url, query, controller) {
   return fetch(url, {
     method: 'POST',
@@ -1045,16 +1096,41 @@ function _postOverpassQuery(url, query, controller) {
     signal: controller ? controller.signal : undefined
   }).then(function (resp) {
     if (!resp) throw new Error('overpass: no response');
-    if (!resp.ok) throw new Error('overpass http ' + resp.status);
+    if (!resp.ok) {
+      // The status and the server's own retry hint travel with the error: the
+      // cooldown below is decided from them, not from a guess.
+      var err = new Error('overpass http ' + resp.status);
+      err.status = resp.status;
+      err.retryAfterMs = _retryAfterMs(resp);
+      throw err;
+    }
     return resp.text();
   }).then(function (text) {
     var data;
     try { data = JSON.parse(text); }
-    catch (_) { throw new Error('overpass: non-JSON answer (instance busy or blocked)'); }
+    catch (_) {
+      // A 200 carrying HTML is the same queue page with a friendlier status:
+      // the instance is at capacity, so it is classified by that wording.
+      throw new Error('overpass: instance at capacity (non-JSON answer)');
+    }
     if (data && data.error) throw new Error('overpass: ' + data.error);
     if (data && data.remark) throw new Error('overpass: ' + data.remark);
     return data;
   });
+}
+
+/** Jitter, so two consumers and two tabs do not retry in lockstep. */
+function _overpassJitter() { return 0.85 + Math.random() * 0.3; }
+
+/** Put one host to sleep for longer each time it refuses. */
+function _coolOverpassHost(url, err) {
+  var streak = (_overpassFailStreak[url] || 0) + 1;
+  _overpassFailStreak[url] = streak;
+  var wait = Math.min(OVERPASS_COOLDOWN_MAX_MS, OVERPASS_COOLDOWN_MS * Math.pow(2, streak - 1))
+    * _overpassJitter();
+  var hinted = (err && Number.isFinite(err.retryAfterMs)) ? err.retryAfterMs : 0;
+  if (hinted > wait) wait = hinted;
+  _overpassCooldown[url] = Date.now() + wait;
 }
 
 /** Ask the live instances in turn, cooling down whichever one just failed. */
@@ -1066,12 +1142,21 @@ function _overpassFetch(query, controller) {
   function attempt() {
     while (i < order.length && (_overpassCooldown[order[i]] || 0) > Date.now()) i++;
     if (i >= order.length) {
-      return Promise.reject(new Error('every Overpass instance failed recently'));
+      // Say WHY the last one refused. The caller turns this into the session
+      // backoff, and "at capacity" must not read there as "a bad answer" or a
+      // congested service gets asked again in a minute.
+      return Promise.reject(new Error('every Overpass instance failed recently'
+        + (_overpassLastReason ? ' (' + _overpassLastReason + ')' : '')));
     }
     var url = order[i++];
-    return _postOverpassQuery(url, query, controller).catch(function (err) {
+    return _postOverpassQuery(url, query, controller).then(function (data) {
+      // A real answer clears the streak: this host is healthy again.
+      _overpassFailStreak[url] = 0;
+      return data;
+    }, function (err) {
       if (err && err.name === 'AbortError') throw err;
-      _overpassCooldown[url] = Date.now() + OVERPASS_COOLDOWN_MS;
+      _overpassLastReason = (err && err.message) ? err.message : 'overpass failed';
+      _coolOverpassHost(url, err);
       return attempt();
     });
   }
@@ -1216,7 +1301,16 @@ function _requestLocalPaths(key, s, w, n, e) {
     // the console are exactly this case — public Overpass instances saying
     // "at capacity" for an address that is not going to change).
     if (err && err.name === 'AbortError') throw err;
-    return _osmApiPathsFetch(s, w, n, e, controller);
+    var overpassWhy = (err && err.message) ? err.message : 'no answer';
+    // Keep BOTH refusals in the reason. Only the wording is used later, and the
+    // "at capacity" part is what tells the session backoff to wait minutes
+    // instead of a minute (2026-12-09: two 502s from the same operator's
+    // mirrors, then the OSM API timing out — the reason said neither).
+    return _osmApiPathsFetch(s, w, n, e, controller).catch(function (osmErr) {
+      if (osmErr && osmErr.name === 'AbortError') throw osmErr;
+      var osmWhy = (osmErr && osmErr.message) ? osmErr.message : 'no answer';
+      throw new Error('overpass (' + overpassWhy + ') and the OSM API (' + osmWhy + ') both failed');
+    });
   }).then(function (els) {
     if (!_localPathsEnabled || _localPathsAbort !== controller) return;
     _localPathsAbort = null;
@@ -1293,6 +1387,7 @@ export function toggleLocalPathsLayer(force) {
   }
   if (!wantOn) {
     _localPathsEnabled = false;
+    if (_pathsRetryTimer) { clearTimeout(_pathsRetryTimer); _pathsRetryTimer = null; }
     _clearLocalPathsFetch();
     _unbindLocalPathsMap();
     if (_localPathsLayer && map.hasLayer && map.hasLayer(_localPathsLayer)) map.removeLayer(_localPathsLayer);

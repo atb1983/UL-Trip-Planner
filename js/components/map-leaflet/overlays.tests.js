@@ -172,6 +172,23 @@ check(/_notePathsSuccess\(\);/.test(stackSrc) && /_notePathsFailure\(msg\);/.tes
   'a real answer resets the budget and a failure spends it');
 check(/concurrency: 2,[\s\S]{0,60}maxRequests: 24/.test(stackSrc),
   'the OSM API is asked two tiles at a time, bounded (bursts are what its 429 punishes)');
+// Public Overpass instances answer 502 with "all query workers are busy and the
+// request queue is full … retry with exponential backoff" (user log
+// 2026-12-09, both overpass-api.de mirrors). A flat minute per failure re-asks a
+// congested service; the cooldown doubles per host and honours its own hint.
+check(/_overpassFailStreak\[url\] = 0/.test(stackSrc) && /_coolOverpassHost\(url, err\)/.test(stackSrc),
+  'a real answer resets a host\u2019s streak and a refusal cools it down');
+check(/OVERPASS_COOLDOWN_MS \* Math\.pow\(2, streak - 1\)/.test(stackSrc)
+  && /OVERPASS_COOLDOWN_MAX_MS/.test(stackSrc),
+  'repeated refusals from one host wait twice as long each time, capped');
+check(/_retryAfterMs\(resp\)/.test(stackSrc) && /headers\.get\('Retry-After'\)/.test(stackSrc),
+  'the host\u2019s own Retry-After is honoured instead of guessed at');
+check(/every Overpass instance failed recently[\s\S]{0,140}_overpassLastReason/.test(stackSrc),
+  'the family refusal carries the last host\u2019s words, so capacity is not read as a bad answer');
+check(/function _schedulePathsRetry/.test(stackSrc) && /_schedulePathsRetry\(\);/.test(stackSrc),
+  'the overlay asks again once its backoff expires, instead of waiting for a pan');
+check(/if \(_pathsRetryTimer && typeof _pathsRetryTimer\.unref === 'function'\) _pathsRetryTimer\.unref\(\);/.test(stackSrc),
+  'the retry timer cannot keep a Node process (tests) alive');
 
 // ─── Draw cost: one canvas, not one node per way ─────────────────────────
 // "zooming in and out or dragging is not very smooth" (user report
