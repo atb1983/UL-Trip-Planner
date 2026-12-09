@@ -4615,7 +4615,15 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       var info = _pointTypeInfo(poi);
       var poiName = poi.name || _t('panel.map.poiLabel', 'POI');
       var poiTypeLabel = info ? info.label : _t('panel.map.poiLabel', 'POI');
-      var hoverTip = _escM(poiName) + (poiTypeLabel && poiTypeLabel !== poiName ? '<span class="mp-wp-hover-type"> · ' + _escM(poiTypeLabel) + '</span>' : '');
+      // A summit/viewpoint place states its elevation on the HOVER label too,
+      // not only in the tap card: a read-only viewer never opens the rich card
+      // (its pins are not editable), so the hover label is the only place an
+      // elevation could ever appear there. Same `mp-wp-hover-type` styling as
+      // the type suffix so the two read as one line.
+      var poiElev = (typeof poi.elev === 'number' && isFinite(poi.elev)) ? poi.elev : null;
+      var hoverTip = _escM(poiName)
+        + (poiTypeLabel && poiTypeLabel !== poiName ? '<span class="mp-wp-hover-type"> · ' + _escM(poiTypeLabel) + '</span>' : '')
+        + (poiElev != null ? '<span class="mp-wp-hover-type"> · ' + _escM(Math.round(poiElev) + ' m') + '</span>' : '');
       var tip = (window.mapLeaflet && typeof window.mapLeaflet.waypointTooltipHtml === 'function')
         ? window.mapLeaflet.waypointTooltipHtml({
             name: poiName,
@@ -4627,7 +4635,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
             lat: poi.lat,
             lon: poi.lon,
             fromHomeKm: _homeDistanceKm(poi.lat, poi.lon),
-            elev: typeof poi.elev === 'number' ? poi.elev : null
+            elev: poiElev
           })
         : hoverTip;
       // The PIN draws the catalog's stroke glyph, not the legacy emoji (user
@@ -4677,7 +4685,13 @@ import * as _routeShapes from '/js/route-shapes.mjs';
       var pInfo = _pointTypeInfo(pp);
       var pLabel = pp.name || _t('panel.map.poiLabel', 'POI');
       var pTypeLabel = pInfo ? pInfo.label : _t('panel.map.poiLabel', 'POI');
-      var pHoverTip = _escM(pLabel) + (pTypeLabel && pTypeLabel !== pLabel ? '<span class="mp-wp-hover-type"> · ' + _escM(pTypeLabel) + '</span>' : '');
+      // The caller's record carries its own elevation too (an OSM summit
+      // import stores the `ele` tag): the viewer used to hardcode null here,
+      // so the same place lost its elevation in a read-only map view.
+      var pElev = (typeof pp.elev === 'number' && isFinite(pp.elev)) ? pp.elev : null;
+      var pHoverTip = _escM(pLabel)
+        + (pTypeLabel && pTypeLabel !== pLabel ? '<span class="mp-wp-hover-type"> · ' + _escM(pTypeLabel) + '</span>' : '')
+        + (pElev != null ? '<span class="mp-wp-hover-type"> · ' + _escM(Math.round(pElev) + ' m') + '</span>' : '');
       var pTip = (typeof window.mapLeaflet.waypointTooltipHtml === 'function')
         ? window.mapLeaflet.waypointTooltipHtml({
           name: pLabel,
@@ -4688,7 +4702,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
           lat: pp.lat,
           lon: pp.lon,
           fromHomeKm: _homeDistanceKm(pp.lat, pp.lon),
-          elev: null
+          elev: pElev
         })
         : pHoverTip;
       var pMarker = window.mapLeaflet.makeWaypointMarker(L, pp.lat, pp.lon, fp + 1,

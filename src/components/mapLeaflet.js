@@ -54,7 +54,8 @@
  *   tile-cache.mjs  activeTileId · tileOptions · routeBbox · bboxForPoints ·
  *                   tilesForBbox · countTilesForBbox · checkCacheCoverage ·
  *                   warmTilesForBbox · warmRouteTiles · isRouteCached ·
- *                   deleteTilesForBbox · clearRouteCache
+ *                   deleteTilesForBbox · clearRouteCache ·
+ *                   autoCacheViewport (background viewport warm)
  *                   (tileOptions() is the configured basemap list every tile
  *                    picker renders from — MAP_CONFIG.tiles, in config order)
  *   overlays.mjs    toggleOmRainLayer · omRainLayerState · omRainUrl ·
@@ -187,14 +188,21 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       if (!tile) {
         return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
       }
-      // The BASEMAP is the one layer that must follow a drag live, so it keeps
-      // the default updateWhenIdle. keepBuffer 4 preloads an extra tile ring
-      // around the viewport to reduce blank edges during fast pans/zooms while
-      // avoiding the old two-ring-everywhere cost on overlay layers.
+      // The BASEMAP is the one layer that must follow a drag live
+      // (`updateWhenIdle: false` loads during the pan instead of after it), and
+      // `updateWhenZooming: false` keeps the whole animation from spawning a
+      // tile wave per frame — the settled view fetches once.
+      //
+      // keepBuffer stays at 3: one ring past the viewport is what covers a pan
+      // that ends a fraction short of the grid. A 4th ring was measured at
+      // ~35% more held tiles (16×13 vs 14×11 on a laptop viewport) for a ring
+      // the viewport almost never reveals; the viewport auto-cache (see
+      // tile-cache.mjs `autoCacheViewport`) is the cheaper way to make the
+      // NEXT pan instant, because it stores tiles instead of holding them.
       return L.tileLayer(tile.url, {
         maxZoom: tile.maxZoom || 19,
         attribution: tile.attribution || '',
-        keepBuffer: 4,
+        keepBuffer: 3,
         updateWhenIdle: false,
         updateWhenZooming: false
       });
@@ -301,6 +309,17 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
       if (mi._mpRoute && mi.hasLayer(mi._mpRoute)) _mpBringToFrontSafe(mi._mpRoute);
       if (mi._mpStepMarkers && mi.hasLayer(mi._mpStepMarkers)) _mpBringToFrontSafe(mi._mpStepMarkers);
       if (mi._mpDistMarkers && mi.hasLayer(mi._mpDistMarkers)) _mpBringToFrontSafe(mi._mpDistMarkers);
+      // A new basemap means a new tile population for the SAME view. Ask the
+      // viewport auto-cache to warm it (idempotent: it binds once per map and
+      // then warms the current view). Guarded — a missing/stub seam must never
+      // break a layer switch.
+      try {
+        var autoCache = window.mapLeaflet && window.mapLeaflet.autoCacheViewport;
+        if (typeof autoCache === 'function') {
+          var autoHandle = autoCache(mi);
+          if (autoHandle && typeof autoHandle.warmNow === 'function') autoHandle.warmNow(250);
+        }
+      } catch (_) { /* best-effort accelerator */ }
     }
 
     // ─── Shared panel helpers (MapPanel · SavedRoutesPanel) ───────────────

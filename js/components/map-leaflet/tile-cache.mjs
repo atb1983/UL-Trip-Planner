@@ -388,6 +388,11 @@ export function checkCacheCoverage(bbox, opts, onProgress) {
 // is re-read before success is declared.
 export function warmTilesForBbox(bbox, opts) {
   opts = opts || {};
+  // `quiet: true` (viewport auto-cache) suppresses every diagnostic line:
+  // a background warm runs on each settle of a pan, and one console.warn per
+  // pan-stop is noise, not a phase change. The manual download flow keeps its
+  // loud diagnostics.
+  var quiet = opts.quiet === true;
   var onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : function () {};
   var onComplete = typeof opts.onComplete === 'function' ? opts.onComplete : function () {};
   var concurrency = opts.concurrency || 8;
@@ -410,7 +415,7 @@ export function warmTilesForBbox(bbox, opts) {
     return rNc;
   }
   if (!canStoreTiles(cacheName)) {
-    _diag('warm aborted — Cache Storage is not usable here (cache "' + cacheName + '")');
+    if (!quiet) _diag('warm aborted — Cache Storage is not usable here (cache "' + cacheName + '")');
     return Promise.resolve(noStore());
   }
   return caches.open(cacheName).then(function (cache) {
@@ -428,8 +433,10 @@ export function warmTilesForBbox(bbox, opts) {
         // Diagnostic for the tail stall: name how far the warm got so the
         // console shows why it bailed instead of silently flipping to
         // Retry (console.warn is a sanctioned seam, AGENTS §4.5).
-        console.warn('[mapLeaflet] tile warm timed out after ' + totalTimeoutMs + 'ms — '
-          + (loaded + failedC) + ' settled, ' + active + ' still in flight');
+        if (!quiet) {
+          console.warn('[mapLeaflet] tile warm timed out after ' + totalTimeoutMs + 'ms — '
+            + (loaded + failedC) + ' settled, ' + active + ' still in flight');
+        }
         finalize({ attempted: loaded + failedC, skipped: skipped, failed: failedC, cached: 0,
           total: covRef ? covRef.total : 0, capped: false, timedOut: true, swControlled: swControlled,
           coverage: covRef && covRef.total ? Math.round((covRef.cached / covRef.total) * 100) : 0 });
@@ -440,8 +447,10 @@ export function warmTilesForBbox(bbox, opts) {
         if (settled) return;
         settled = true;
         if (watchdog) { clearTimeout(watchdog); watchdog = null; }
-        _diag('warm done ' + JSON.stringify(result)
-          + (failedC > _failShown ? ' (' + (failedC - _failShown) + ' further tile failures not shown)' : ''));
+        if (!quiet) {
+          _diag('warm done ' + JSON.stringify(result)
+            + (failedC > _failShown ? ' (' + (failedC - _failShown) + ' further tile failures not shown)' : ''));
+        }
         onComplete(loaded, failedC, result);
         resolve(result);
       }
@@ -467,15 +476,17 @@ export function warmTilesForBbox(bbox, opts) {
         covRef = cov;
         var queue = (cov.missingUrls || []).slice(0, maxTiles);
         skipped = cov.total - queue.length;
-        _diag('coverage read ' + JSON.stringify({ state: cov.state, cached: cov.cached,
-          missing: (cov.missingUrls || []).length, total: cov.total, cacheUnavailable: !!cov.cacheUnavailable }));
-        var nonWeb = _firstNonWebUrl(cov.missingUrls);
-        if (nonWeb) {
-          _diag('NON-WEB TILE URL — this is the "may not load or link to file:///" cause: ' + nonWeb);
+        if (!quiet) {
+          _diag('coverage read ' + JSON.stringify({ state: cov.state, cached: cov.cached,
+            missing: (cov.missingUrls || []).length, total: cov.total, cacheUnavailable: !!cov.cacheUnavailable }));
+          var nonWeb = _firstNonWebUrl(cov.missingUrls);
+          if (nonWeb) {
+            _diag('NON-WEB TILE URL — this is the "may not load or link to file:///" cause: ' + nonWeb);
+          }
+          _diag('warm queue ' + JSON.stringify({ queued: queue.length, alreadyCached: cov.cached,
+            skipped: skipped, capped: (cov.missingUrls || []).length > maxTiles, maxTiles: maxTiles,
+            tileId: opts.tileId || activeTileId(), swControlled: swControlled }));
         }
-        _diag('warm queue ' + JSON.stringify({ queued: queue.length, alreadyCached: cov.cached,
-          skipped: skipped, capped: (cov.missingUrls || []).length > maxTiles, maxTiles: maxTiles,
-          tileId: opts.tileId || activeTileId(), swControlled: swControlled }));
         function finishTile(ok) {
           if (ok) loaded++; else failedC++;
           active--;
@@ -667,6 +678,289 @@ export function clearRouteCache(route, opts) {
   return deleteTilesForBbox(bbox, opts);
 }
 
+// ═══ Viewport auto-cache (background tile pre-warm) ══════════════════════
+//
+// The service worker answers a map tile cache-first, so a tile that is already
+// stored paints with no network round-trip. Warming therefore does not need to
+// be a user action: every settle of a pan/zoom can quietly store the tiles the
+// reader is looking at, and the NEXT visit to that area (and the whole offline
+// transition) is instant.
+//
+// This is a background accelerator, never a gate on the map. It is bounded on
+// every axis so "auto" can never turn a map open into a bandwidth bill:
+//   • ONE pass per settled view, debounced (a drag mid-flight queues nothing);
+//   • current zoom level + ONE deeper level, at most autoCacheMaxTiles (§4);
+//   • ONE URL per tile — the subdomain Leaflet itself picks. The manual route
+//     download enumerates all three {s} subdomains so a saved area is complete
+//     whatever the layer requests; the viewport warm does not need to: a tile
+//     layer's `_getSubdomain()` is `subdomains[abs(x + y) % n]`, so two of the
+//     three URLs are never requested by the map and would be pure waste.
+//   • a session-wide Set of attempted URLs + a per-area cooldown, so a pan back
+//     and forth does not re-warm the same tiles;
+//   • skipped entirely on save-data, a 2G-class link, offline, a hidden
+//     document, offline support being switched off, or with no Cache Storage.
+// Nothing here is user-visible: no toast, no diagnostic (the warm runs quiet).
+var AUTO_CACHE = {
+  debounceMs: 1400,
+  bootDelayMs: 1200,
+  extraZoomLevels: 1,
+  maxTiles: 240,
+  areaCooldownMs: 10 * 60 * 1000,
+  sessionTileCap: 5000,
+  concurrency: 3,
+};
+
+var _autoCacheRecords = (typeof WeakMap === 'function') ? new WeakMap() : null;
+// Attempted tile URLs for this page session. Marked BEFORE the warm runs: a
+// tile that failed upstream (404, throttled) must not be hammered on every
+// later pan — the manual download's "↻ Retry" is the deliberate way back.
+var _autoTouched = {};
+var _autoTouchedCount = 0;
+
+/** Why this page may NOT auto-warm right now, or null when it may. */
+function _autoCacheBlocked() {
+  if (typeof window === 'undefined') return 'no-window';
+  try {
+    if (typeof window.isOfflineSupportAllowed === 'function' && !window.isOfflineSupportAllowed()) {
+      return 'offline-support-off';
+    }
+  } catch (_) { /* an unreadable gate is not a reason to refuse */ }
+  try {
+    if (typeof document !== 'undefined' && document && document.hidden) return 'hidden';
+  } catch (_) { /* no document (worker/test) — carry on */ }
+  try {
+    if (typeof navigator !== 'undefined' && navigator) {
+      if (navigator.onLine === false) return 'offline';
+      var conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+      if (conn && conn.saveData) return 'save-data';
+      if (conn && /^(slow-2g|2g)$/i.test(String(conn.effectiveType || ''))) return 'slow-network';
+    }
+  } catch (_) { /* best-effort */ }
+  return null;
+}
+
+/** The Web-Mercator tile URLs for `bbox`, ONE per tile, at zoomMin..zoomMax. */
+function _autoTileUrls(bbox, template, zoomMin, zoomMax, limit) {
+  var templates = _tileSubdomains(template);
+  var urls = [];
+  for (var z = zoomMin; z <= zoomMax && urls.length < limit; z++) {
+    var r = _bboxTileRange(bbox, z);
+    for (var x = r.x0; x <= r.x1 && urls.length < limit; x++) {
+      for (var y = r.y0; y <= r.y1 && urls.length < limit; y++) {
+        // Leaflet's TileLayer._getSubdomain(): the layer asks for exactly this
+        // host for this tile, every time — so this is the URL a cache-first
+        // answer will be looked up under.
+        var tpl = templates[Math.abs(x + y) % templates.length];
+        urls.push(_fillTileUrl(tpl, z, x, y));
+      }
+    }
+  }
+  return urls;
+}
+
+/** The padded bbox of what the reader can currently see. */
+function _autoCacheBbox(map) {
+  if (!map || typeof map.getBounds !== 'function') return null;
+  var b = map.getBounds();
+  if (!b) return null;
+  var south = Number(b.getSouth());
+  var west = Number(b.getWest());
+  var north = Number(b.getNorth());
+  var east = Number(b.getEast());
+  if (!isFinite(south) || !isFinite(west) || !isFinite(north) || !isFinite(east)) return null;
+  if (south > north || west > east) return null;
+  // A small margin so a pan that ends a few pixels short still has tiles at
+  // the edge ready (the same reason the base layer keeps a buffer ring).
+  var padLat = Math.max(0.002, (north - south) * 0.08);
+  var padLon = Math.max(0.002, (east - west) * 0.08);
+  return [
+    Math.max(-85, south - padLat),
+    west - padLon,
+    Math.min(85, north + padLat),
+    east + padLon,
+  ];
+}
+
+function _autoCacheResult(rec, extra) {
+  return Object.assign({
+    state: rec.state,
+    reason: rec.reason,
+    attempted: 0,
+    skipped: 0,
+    urls: 0,
+    cached: 0,
+    sessionTiles: _autoTouchedCount,
+  }, extra || {});
+}
+
+/**
+ * One auto-warm pass for a map record. Never rejects: this runs on a settle of
+ * the view, and a failure is a skipped pass, not a broken map.
+ */
+function _autoWarm(rec, force) {
+  var blocked = _autoCacheBlocked();
+  if (blocked) {
+    rec.state = 'skipped';
+    rec.reason = blocked;
+    return Promise.resolve(_autoCacheResult(rec));
+  }
+  if (!canStoreTiles(_tileCacheName())) {
+    rec.state = 'skipped';
+    rec.reason = 'cache-unavailable';
+    return Promise.resolve(_autoCacheResult(rec));
+  }
+  if (rec.busy) {
+    rec.reason = 'warm-in-flight';
+    return Promise.resolve(_autoCacheResult(rec));
+  }
+  var bbox = _autoCacheBbox(rec.map);
+  if (!bbox) {
+    rec.state = 'skipped';
+    rec.reason = 'no-bounds';
+    return Promise.resolve(_autoCacheResult(rec));
+  }
+  var zoom = Math.floor(Number(rec.map.getZoom && rec.map.getZoom()) || 0);
+  if (!(zoom > 0)) {
+    rec.state = 'skipped';
+    rec.reason = 'no-zoom';
+    return Promise.resolve(_autoCacheResult(rec));
+  }
+  var tileId = activeTileId();
+  var tile = tileConfig(tileId);
+  var zoomMax = Math.min(tile.maxZoom || 19, zoom + AUTO_CACHE.extraZoomLevels);
+  // Identity of the AREA (not of the gesture): panning a few pixels inside the
+  // same rounded box is the same work, so the cooldown holds.
+  var sig = tileId + '|' + zoom + '-' + zoomMax + '|'
+    + bbox.map(function (n) { return n.toFixed(2); }).join(',');
+  var now = Date.now();
+  if (!force && rec.lastSig === sig && (now - rec.lastAt) < AUTO_CACHE.areaCooldownMs) {
+    rec.state = 'skipped';
+    rec.reason = 'area-fresh';
+    return Promise.resolve(_autoCacheResult(rec));
+  }
+  if (_autoTouchedCount >= AUTO_CACHE.sessionTileCap) {
+    rec.state = 'skipped';
+    rec.reason = 'session-cap';
+    return Promise.resolve(_autoCacheResult(rec));
+  }
+  var urls = _autoTileUrls(bbox, tile.url, zoom, zoomMax, AUTO_CACHE.maxTiles);
+  var fresh = [];
+  for (var i = 0; i < urls.length; i++) {
+    if (!_autoTouched[urls[i]]) fresh.push(urls[i]);
+  }
+  var skipped = urls.length - fresh.length;
+  rec.lastSig = sig;
+  rec.lastAt = now;
+  if (!fresh.length) {
+    rec.state = 'skipped';
+    rec.reason = 'already-warmed';
+    return Promise.resolve(_autoCacheResult(rec, { skipped: skipped, urls: urls.length }));
+  }
+  for (var j = 0; j < fresh.length; j++) {
+    _autoTouched[fresh[j]] = 1;
+    _autoTouchedCount++;
+  }
+  rec.busy = true;
+  rec.state = 'warming';
+  rec.reason = '';
+  return warmTilesForBbox(bbox, {
+    tileId: tileId,
+    urls: fresh,
+    minZoom: zoom,
+    maxZoom: zoomMax,
+    maxTiles: fresh.length,
+    concurrency: AUTO_CACHE.concurrency,
+    quiet: true,
+  }).then(function (result) {
+    rec.busy = false;
+    rec.state = 'done';
+    var stored = (result && typeof result.cached === 'number') ? result.cached : 0;
+    rec.warmed += stored;
+    return _autoCacheResult(rec, {
+      attempted: fresh.length, skipped: skipped, urls: urls.length, cached: stored,
+    });
+  }, function (err) {
+    rec.busy = false;
+    rec.state = 'error';
+    rec.reason = (err && err.message) ? String(err.message) : 'warm-failed';
+    return _autoCacheResult(rec, { attempted: fresh.length, skipped: skipped, urls: urls.length });
+  });
+}
+
+/**
+ * Keep one map's viewport warm in the background. Idempotent per map: the
+ * second call returns the handle bound by the first (that is what lets the
+ * opener and a basemap switch both ask without binding twice).
+ *
+ * opts: { force?: boolean, delayMs?: number }
+ * Returns null when the map cannot be watched (no event API / no WeakMap).
+ * The handle is `{ warmNow(delayMs) → Promise, stop(), state(), info() }`;
+ * `warmNow` resolves with the pass's outcome, so a test can await it.
+ */
+export function autoCacheViewport(map, opts) {
+  opts = opts || {};
+  if (!_autoCacheRecords || !map || typeof map.on !== 'function'
+      || typeof map.getBounds !== 'function') return null;
+  var rec = _autoCacheRecords.get(map);
+  if (rec) {
+    if (opts.force) rec.handle.warmNow(0);
+    return rec.handle;
+  }
+  rec = {
+    map: map, busy: false, pending: false,
+    state: 'idle', reason: '', warmed: 0, lastSig: '', lastAt: 0,
+  };
+  var timer = null;
+  var waiters = [];
+  var handle = null;
+
+  function run() {
+    timer = null;
+    var settle = waiters.splice(0);
+    var pass = _autoWarm(rec, opts.force === true);
+    for (var i = 0; i < settle.length; i++) {
+      try { settle[i](pass); } catch (_) { /* a waiter must not stop the pass */ }
+    }
+    pass.then(function () {
+      // A pan that landed WHILE the pass was running could not schedule (the
+      // record was busy); it is warmed on the next tick instead of being lost.
+      if (rec.pending && !rec.busy) {
+        rec.pending = false;
+        schedule(AUTO_CACHE.debounceMs * 2);
+      }
+    });
+  }
+
+  function schedule(delay) {
+    var promise = new Promise(function (resolve) { waiters.push(resolve); });
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(run, Math.max(0, delay || 0));
+    return promise;
+  }
+
+  function onMove() {
+    if (rec.busy) { rec.pending = true; return; }
+    schedule(AUTO_CACHE.debounceMs);
+  }
+
+  handle = {
+    warmNow: function (delay) { return schedule(delay != null ? delay : 0); },
+    stop: function () {
+      if (timer) { clearTimeout(timer); timer = null; }
+      waiters = [];
+      try { map.off('moveend zoomend', onMove); } catch (_) { /* detached map */ }
+      _autoCacheRecords.delete(map);
+    },
+    state: function () { return rec.state; },
+    info: function () { return _autoCacheResult(rec); },
+  };
+  rec.handle = handle;
+  _autoCacheRecords.set(map, rec);
+  try { map.on('moveend zoomend', onMove); } catch (_) { /* not a Leaflet map */ }
+  schedule(opts.delayMs != null ? opts.delayMs : AUTO_CACHE.bootDelayMs);
+  return handle;
+}
+
 /* ── window.mapLeaflet surface (existing members, unchanged) ───────────── */
 provide({
   activeTileId: activeTileId,
@@ -681,4 +975,5 @@ provide({
   isRouteCached: isRouteCached,
   deleteTilesForBbox: deleteTilesForBbox,
   clearRouteCache: clearRouteCache,
+  autoCacheViewport: autoCacheViewport,
 });

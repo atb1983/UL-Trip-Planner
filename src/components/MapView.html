@@ -1054,16 +1054,25 @@
         touchRotate: true,
         zoomSnap: 0.25,             // quarter levels: no half-screen jumps
         zoomDelta: 0.5,             // the +/- buttons move half a level
+        // Route line, GPS trail and measure line are Leaflet PATHS. Under SVG
+        // every path is a DOM node the browser restyles on each frame of a
+        // drag/zoom; the canvas renderer paints them all into one surface,
+        // which is what keeps a long route smooth. `padding` sizes the canvas
+        // beyond the viewport so a small pan does not re-render the paths at
+        // the edge on every frame.
+        preferCanvas: true,
+        renderer: (typeof L.canvas === 'function') ? L.canvas({ padding: 0.5 }) : undefined,
         // Wheel/trackpad: more travel per level and a short debounce, so a
         // two-finger scroll eases through the zoom instead of snapping a level
         // per flick (user request 2026-11-29: smoother zoom in/out).
         wheelPxPerZoomLevel: 120,
         wheelDebounceTime: 20,
         inertia: true,
-        // Drag: a lower ease follows the finger more closely, and a longer,
-        // capped glide keeps a flick from overshooting the target.
-        inertiaDeceleration: 2600,
-        inertiaMaxSpeed: 1700,
+        // Drag: `easeLinearity` keeps the map under the finger while dragging;
+        // the glide then stops crisply (`inertiaDeceleration`, higher = sooner)
+        // instead of drifting past the place the user aimed at.
+        inertiaDeceleration: 3000,
+        inertiaMaxSpeed: 1500,
         easeLinearity: 0.2,
         bounceAtZoomLimits: true,
         zoomAnimation: true,
@@ -1079,6 +1088,18 @@
       mapInstance._fitAllWaypoints = _fitAllWaypoints;
       mapInstance._baseLayer = createBaseLayer(L, initialTileId);
       mapInstance._baseLayer.addTo(mapInstance);
+      // ── Background tile pre-cache ──────────────────────────────────────
+      // The service worker answers a tile cache-first, so a viewport whose
+      // tiles are already stored pans and zooms with no network wait. Ask the
+      // shared seam to keep THIS view warm (bounded: one pass per settled
+      // view, one zoom level deeper, skipped on save-data/2G/offline). It is a
+      // background accelerator, never a gate — without the seam or the Cache
+      // API the map behaves exactly as it did.
+      try {
+        if (typeof window.mapLeaflet.autoCacheViewport === 'function') {
+          window.mapLeaflet.autoCacheViewport(mapInstance);
+        }
+      } catch (_) { /* best-effort accelerator */ }
       // This opener's OWN tool layers, as three named groups with one reset
       // policy ('open' — see js/components/map-leaflet/overlay-ownership.mjs):
       // the distance measurement, the "locate me" marker + accuracy circle, and

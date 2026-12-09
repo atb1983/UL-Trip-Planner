@@ -123,6 +123,22 @@ export function matchesSet(tags, key) {
   });
 }
 
+/**
+ * OSM `ele` tag → metres, or null. OSM defines `ele` in metres, so only a
+ * bare number (optionally suffixed `m`) is read: a `ft` value is a tagging
+ * error and is NOT converted — inventing a unit conversion would turn one bad
+ * tag into a wrong number shown as fact. Rounded to 0.1 m, the precision OSM
+ * itself carries.
+ */
+export function parseOsmElevation(value) {
+  if (value == null) return null;
+  var m = /^\s*(-?\d+(?:\.\d+)?)\s*m?\s*$/i.exec(String(value));
+  if (!m) return null;
+  var n = Number(m[1]);
+  if (!Number.isFinite(n) || n < -500 || n > 9000) return null;
+  return Math.round(n * 10) / 10;
+}
+
 /** Map one element to POI fields, or null when it is not a place (no
  *  coordinates — a way/relation area), the set is unknown, or the tags do not
  *  belong to the set. */
@@ -135,12 +151,19 @@ export function poiFieldsFromElement(el, key) {
   var tags = (el.tags && typeof el.tags === 'object') ? el.tags : {};
   if (!matchesSet(tags, key)) return null;
   var name = tags.name || tags['name:en'] || set.fallbackName;
-  return {
+  var fields = {
     name: String(name).slice(0, 120),
     lat: lat,
     lon: lon,
     pointType: resolvePointType(tags, key)
   };
+  // A peak carries its height as `ele`; imported summits used to arrive with
+  // no elevation at all, so their map tooltip could never state one even
+  // though the source data had it. Absent/invalid tag → no key (never null),
+  // so the stored record stays exactly what the store already expects.
+  var elev = parseOsmElevation(tags.ele);
+  if (elev != null) fields.elev = elev;
+  return fields;
 }
 
 /**
