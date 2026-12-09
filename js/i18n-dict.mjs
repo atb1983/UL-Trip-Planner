@@ -3607,6 +3607,8 @@ const TD_ATTR_BRIDGE_DICT = {
     // strings say it in words — a bare × 2 is a symbol, not a sentence.
     'widget.gearpack.qtyChipAria': '{n} servings',
     'widget.gearpack.qtyChipTip': 'This row carries {n} servings — change the amount in the meal planner',
+    'widget.gearpack.gatherChip': 'gather {n} {unit}',
+    'widget.gearpack.gatherChipTip': 'The bag carries what one leg can — pick up {n} {unit} at the next resupply stop',
     // The stepper beside the count (plan meals only): each press is one serving,
     // and the plan writes it — the checklist never invents an amount.
     'widget.gearpack.qtyIncAria': 'One serving more',
@@ -17621,6 +17623,8 @@ const TD_ATTR_BRIDGE_DICT = {
     'widget.gearpack.badge.planAddedTip': 'Añadido por tu plan de Hidratación y Nutrición — todavía no está en tu armario de equipo',
     'widget.gearpack.qtyChipAria': '{n} raciones',
     'widget.gearpack.qtyChipTip': 'Esta fila lleva {n} raciones — cambia la cantidad en el planificador de comidas',
+    'widget.gearpack.gatherChip': 'recoger {n} {unit}',
+    'widget.gearpack.gatherChipTip': 'La mochila lleva lo que cabe en un tramo — recoge {n} {unit} en la próxima parada de avituallamiento',
     'widget.gearpack.qtyIncAria': 'Una ración más',
     'widget.gearpack.qtyDecAria': 'Una ración menos',
     'widget.gearPack.advisory.toggleAria': 'Contraer o expandir el aviso de la mochila',
