@@ -162,6 +162,11 @@ function request(port, options, body) {
     assert.equal(calls[1].url, 'https://api.heigit.org/openrouteservice/v2/directions/foot-hiking/geojson');
     assert.deepEqual(JSON.parse(calls[1].options.body || '{}').extra_info, ['surface'],
       'the route request asks ORS for the surface extra info the map paints');
+    // ORS defaults to `recommended` (scenic), so a route the app states a
+    // distance and ETA for was not the quickest walkable line unless the
+    // preference is sent. Pinned here because the request body is the contract.
+    assert.equal(JSON.parse(calls[1].options.body || '{}').preference, 'fastest',
+      'the route asks for the quickest walkable line, not the provider default');
     assert.ok(!JSON.stringify(valid.body).includes('user-secret-route-key'));
     assert.ok(!JSON.stringify(verification.body).includes('user-secret-route-key'));
 

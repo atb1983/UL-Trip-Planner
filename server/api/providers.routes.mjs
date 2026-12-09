@@ -13,6 +13,17 @@ const routeSchema = z.object({
   profile: z.enum(['foot-hiking', 'cycling-regular', 'driving-car']).default('foot-hiking'),
   coordinates: coordinatesSchema,
   elevation: z.boolean().optional().default(true),
+  // QUICKEST, not prettiest. ORS's own default for the directions endpoint is
+  // `recommended`, which trades time for scenic/trail ways, so a route the app
+  // printed a distance and ETA for was not the fastest walkable line. The
+  // preference is explicit now. There is no "no roads" switch to set with it:
+  // `avoid_features` offers `highways` for driving-* only, and foot-* accepts
+  // just ferries/fords/steps. What keeps a walking route off roads is the
+  // foot profile's own waytype table, where trunk/primary/secondary/tertiary
+  // are the "better avoided (but still allowed)" class and footway/path/
+  // steps/pedestrian/track are the safe class — so `fastest` on foot-hiking is
+  // the quickest PATH line, not the quickest asphalt line.
+  preference: z.enum(['fastest', 'shortest', 'recommended']).default('fastest'),
 });
 
 // Per-waypoint elevation lookup (Open-Meteo, keyless). The MapPanel draws a
@@ -383,6 +394,9 @@ export function createProvidersRouter({
         body: JSON.stringify({
           coordinates: parsed.data.coordinates,
           elevation: parsed.data.elevation,
+          // The profile decides which ways are walkable; the preference decides
+          // whether the answer is the quickest of them or a scenic detour.
+          preference: parsed.data.preference,
           // Paved vs unpaved is what decides whether a leg is rideable as
           // planned; the map panel paints the unpaved ranges as a dotted trace.
           // Asking for it here keeps the provider call server-owned. A profile
