@@ -113,7 +113,7 @@ function _gpRoleKey(row, cls) {
 // on the bridge below: a name the SANDBOX resolves as a global (this suite
 // injects the Core source) but the module forgot to import fails only in the
 // browser, where the ReferenceError was swallowed by the bridge's own catch.
-import { GP_LAYER_SUB, _accessorySubForName, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
+import { GP_LAYER_SUB, _accessorySubForName, _getPackExcluded, _excludePackRow, _includePackRow, gearPackSyncPackExclusions, gearPackClearPackExclusions, _capturePackSnapshot, _catIcon, _catKey, _catLabel, _catOrder, _catRank, _checklistSubRank, _catOfItem, _statedCategory, _checklistPresentSet, _checklistKeyFor, _detectMissingMandatory, _esc, _fmtWt, _ghostWeight, _getAllClosetItems, _getGearItems, _getGhostPacked, _getOwnedClosetItems, _getPackedState, gearPackChecklistMutation, gearPackDropOutOfShapePlanRows, gearPackPlanSyncState, gearPackVisibleRecommendations, gearPackOnePerSub, _rowSub, _roleCaption, _subDisplayLabel, gearPackRecommendationLock, gearPackRememberRecommendationInputs, gearPackRecordedRecommendationInputs, gearPackRequestNewRecommendations, gearPackTakeRecommendationBypass, gearPackIsPlanRow, gearPackHydrationKeyForName, gearPackIsHydrationPlanName, gearPackIsPlanSectionRow, gearPackPlanSectionOrder, GEAR_PACK_PLAN_SECTION, GEAR_PACK_PLAN_SECTION_LABEL_KEY, GEAR_PACK_PLAN_SECTION_LABEL, GEAR_PACK_PLAN_ICON_SVG, gearPackPruneSimulatedRows, gearPackPlanRowNames, gearPackPlanRowIcon, gearPackPlanRowQty, gearPackPlanRowGather, gearPackPickTier, _getPackPicks, strategyPickRows, onPackListChanged, _getUsedState, _getWeather, _getWeightOverrides, _getWornState, _gk, _insertAtCategoryStart, _insertAtCategorySub, _invalidateGearConfirmation, _clearGhostPacked, _setGearMode, _gearMode, _setPackPreApply, _hasPackPreApply, _restorePackPreApply, _clearTripScopedPackState, _resetTripPack, gearPackIsSimulatorSurface, _isAnyTempSleepAccessory, _normGearName, _packedKeyHas, _packedKeySet, _planBaseKeyOf, _parseGrams, _isCategoryAllowed, _isCarryItem, _isOvernightTrip, _isPluginEnabled, _isCookHydrationPluginEnabled, _layer, _satisfiesLayer, _mergeGhostRows, _nightsTxt, _persistConfirm, _readConfirmState, _gearPackFrozen, _readDraft, _readHydrationPackMode, _writeHydrationPackMode, _setGhostPacked, _setUsedState, _toggleUsedState, _setRenderedExtraRows, _setRenderedSubjectRows, _setWeightOverrides, _setWornState, _countsAs, _rowCountsAs, _isWornLayer, _isConsumedLayer, _setCountsAs, _subCaption, _suggestForName, _tagItem, _thumb, _tripActivityKey, _triggerStrip, _typicalWeight, _weatherContext, _weatherDemoBadge, _wtType, _itemVisual, gearPackCheckClosetDrift, gearPackPurgeRemovedClosetItems, gearPackChecklistProgress, gearPackChecklistSignature, gearPackListGeneration, gearPackPackedExtraRows, gearPackSurfaceDriftToasts, gearResolvedWeight, gearTagLowUtilization, gearItemNote, gearSetItemNote, _tripShape, _strategyModeWeights } from '/js/widgets/GearPackCore.mjs';
 import { _recBadge, _packedRowBadges, _buildDriftReviewHtml, _buildFilterBar, _lastPlanCount, _buildItems, _buildPackSummaryModalHtml, _packSummaryModel, _buildQuickAddBar, _buildBackpackAdvisory, _buildQaDetailHtml, _getGearShortcutsHtml, _gpGhostSummaryHtml, _gpGhostDetailsSnapshot, _gpSummaryFrame, gpMiniPreviewHtml, _wirePackSummaryActions, buildGearPackSummaryV2Model, _buildGearPackSummaryV2Html, _hexA, _locSuggestName } from '/js/widgets/GearPackRender.mjs';
 // The Pack advice companion card's own owner (markup + wiring). It is a modal
 // companion, not a registry widget — see GearAdviceWidget's header.
@@ -13740,6 +13740,15 @@ function mountGearPackWidget(slotEl, props) {
       // uses for the same fact: the bag holds what one leg can carry, and this is
       // what the next stop supplies.
       '.gp-gather { display:inline-flex; align-items:center; margin-left:4px; padding:0 5px; border-radius:6px; background:rgba(251,191,36,0.16); color:#fbbf24; font:800 10px/1.7 Sora,Inter,sans-serif; font-variant-numeric:tabular-nums; letter-spacing:.2px; vertical-align:middle; white-space:nowrap; } ' +
+      // A WATER SHARE under Water Carry (the meals' water, the animals' bottles):
+      // a line of the row above it, so no frame, no hover, and the indent says
+      // which row it belongs to (user request 2026-12-09).
+      '.gp-item--share { margin:1px 0 1px 20px; padding:1px 8px; border:0; background:transparent; box-shadow:none; min-height:0; } ' +
+      '.gp-item--share:hover { background:transparent; } ' +
+      '.gp-item--share .gp-share-mark { flex:0 0 auto; color:#64748b; font:700 11px/1 Inter,system-ui,sans-serif; } ' +
+      '.gp-item--share .gp-name-txt { color:var(--text-secondary,#94a3b8); font-weight:700; } ' +
+      '.gp-item--share .gp-sub { color:var(--text-tertiary,#64748b); } ' +
+      '.gp-item--share .gp-weight { color:var(--text-tertiary,#64748b); font-weight:700; } ' +
       // …and the tick it cannot take back: the same green, cursor and hover gone,
       // so the row reads as a state rather than as an unused checkbox.
       '.gp-item.gp-hyd-sync { background:rgba(56,189,248,0.16); border-color:rgba(56,189,248,0.85); box-shadow:0 0 0 2px rgba(56,189,248,0.35), 0 0 18px rgba(56,189,248,0.25); } ' +
@@ -14925,6 +14934,18 @@ function mountGearPackWidget(slotEl, props) {
           }
           return null;
         }
+        // THE WATER SHARES RIDE WITH THE BAG (user request 2026-12-09: the
+        // meals' water and the animals' bottles are "sub rows from the total
+        // water carry row … they don't need to be packed or anything"). The
+        // checklist states them as lines under Water Carry, so a share has no
+        // tick to give — it is already inside the container that row stands
+        // for. Written PACKED at the plan's own create: leaving them unticked
+        // would park two rows nobody can tick in "n of m packed" forever.
+        function isWaterShare(nm) {
+          var k = '';
+          try { k = gearPackHydrationKeyForName(nm) || ''; } catch (_) { k = ''; }
+          return k === 'cookWater' || k === 'petWater';
+        }
         var counts = { added: 0, renamed: 0, removed: 0, changed: false };
         var state = _getPackedState() || {};
         var byBase = {};
@@ -14948,7 +14969,8 @@ function mountGearPackWidget(slotEl, props) {
           if (!now) {
             if (window.gearPackChecklistProgress.addMealRow({
               name: want.name, grams: want.grams, category: want.category, sub: want.sub,
-              gather: want.gather, gatherUnit: want.gatherUnit
+              gather: want.gather, gatherUnit: want.gatherUnit,
+              packed: isWaterShare(want.name)
             })) { counts.added++; counts.changed = true; }
             continue;
           }
@@ -14968,7 +14990,8 @@ function mountGearPackWidget(slotEl, props) {
           // own name moves its ghost weight and leaves the tick alone.
           window.gearPackChecklistProgress.addMealRow({
             name: want.name, grams: want.grams, category: want.category, sub: want.sub,
-            gather: want.gather, gatherUnit: want.gatherUnit
+            gather: want.gather, gatherUnit: want.gatherUnit,
+            packed: isWaterShare(want.name)
           });
         }
         // Duplicate spellings of a base the plan still asks for: keep exactly

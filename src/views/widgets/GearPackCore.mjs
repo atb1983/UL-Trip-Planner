@@ -3208,7 +3208,7 @@ function _ghostRow(name, entry) {
   // water, the tabs, then the animals' water and food. It used to put the
   // animals' rows before Cook & Hydration's, and the band listed Pet Water /
   // Pet Food above Water Carry for a card that states the opposite.
-  var HYDRATION_PLAN_BASES = ['water carry', 'cook soak water', 'electrolyte tabs', 'pet water', 'pet food', 'food rations'];
+  var HYDRATION_PLAN_BASES = ['water carry', 'cook soak water', 'pet water', 'electrolyte tabs', 'pet food', 'food rations'];
   // The same families in the language a row was STORED in. A checklist row is a
   // NAME in `td_gear_checklist`, so the plan's row written while the app was in
   // Spanish reads 'Agua para llevar 0.3L'. Comparing only the English constants
@@ -3223,8 +3223,8 @@ function _ghostRow(name, entry) {
   var HYDRATION_PLAN_BASE_LABELS = [
     ['widget.gearPack.waterCarry', 'Water Carry'],
     ['widget.gearPack.cookWater', 'Cook & soak water'],
-    ['widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'],
     ['widget.gearPack.petWater', 'Pet Water'],
+    ['widget.gearPack.electrolyteTabs', 'Electrolyte Tabs'],
     ['widget.gearPack.petFood', 'Pet Food'],
     ['widget.gearPack.foodRations', 'Food Rations']
   ];
@@ -3266,7 +3266,7 @@ function _ghostRow(name, entry) {
     if (idx === -1) return '';
     // Index-aligned with HYDRATION_PLAN_BASES — reordered with it, so a family's
     // key never drifts from the family it was matched to.
-    return ['water', 'cookWater', 'electrolytes', 'petWater', 'petFood', 'food'][idx] || '';
+    return ['water', 'cookWater', 'petWater', 'electrolytes', 'petFood', 'food'][idx] || '';
   }
 
   // ── THE PLAN'S SECTION: one key, one name, one glyph, one predicate ───────
