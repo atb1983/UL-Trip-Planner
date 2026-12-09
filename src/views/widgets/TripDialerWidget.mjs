@@ -528,8 +528,7 @@ var TP_CSS = ''
   + '.tp-wn-btn:focus-visible{outline:2px solid var(--accent,#06b6d4);outline-offset:2px}'
   + '.tp-wn-ico{display:inline-flex;align-items:center;flex:0 0 auto;color:#fbbf24}'
   + '.tp-wn-ico .ul-ico-svg{width:1em;height:1em;stroke:currentColor}'
-  + '.tp-wn-btn--checkin .tp-wn-ico,.tp-wn-btn--confirm .tp-wn-ico{color:#7dd3fc}'
-  + '.tp-wn-btn--finish .tp-wn-ico,.tp-wn-btn--start .tp-wn-ico{color:#86efac}'
+  + '.tp-wn-btn--checkin .tp-wn-ico,.tp-wn-btn--confirm .tp-wn-ico,.tp-wn-btn--finish .tp-wn-ico,.tp-wn-btn--start .tp-wn-ico{color:#86efac}'
   // (The hazard-review press is deliberately NOT a .tp-wn-btn: it keeps the
   // app's filled red CTA, because a hazard review is not a routine next step.)
   // The RUNNING BREAK bar (audit 2026-11): the state the dial names has a press
@@ -5695,9 +5694,6 @@ function mountTripDialerWidget(slotEl, props) {
         + wnBtn('checkin', WN_ICO.pin, 'tp-act-wn-checkin',
           _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'),
           _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'))
-        + wnBtn('finish', WN_ICO.flag, 'tp-act-wn-finish',
-          _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip'),
-          _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip'))
         + '</div>';
     } else {
       whatsNextClass = 'tp-wn-succ';
@@ -5722,9 +5718,6 @@ function mountTripDialerWidget(slotEl, props) {
       whatsNextActionHtml = '<div class="tp-wn-actions">'
         + wnBtn('checkin', WN_ICO.pin, 'tp-act-wn-checkin', _wnCheckinTitle,
           _t(locale, 'dashboard.widget.tripDialer.actCheckin', 'Check In'))
-        + wnBtn('finish', WN_ICO.flag, 'tp-act-wn-finish',
-          _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip'),
-          _t(locale, 'dashboard.widget.tripDialer.actFinishTrip', 'Finish Trip'))
         + '</div>';
     }
   } else if (phase === 'wrap') {

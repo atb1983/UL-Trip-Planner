@@ -49,6 +49,7 @@ let _offBannerVisible = false;
 let _offDismissed = false;    // dismissed within the current offline period
 let _offlineEpoch = 0;        // bumps on every online transition — guards stale async
 let _offWired = false;
+let _offMode = 'offline';     // 'offline' | 'db' — which notice the single banner shows
 
 // Monitor status — falls back to navigator.onLine when the monitor isn't
 // booted (test sandbox, pre-boot), failing open to ONLINE.
@@ -72,7 +73,7 @@ function _offHideBanner() {
 
 function _offShowBanner() {
   if (_offDismissed) return; // dismissed this offline period — no nagging
-  const el = _offEnsureBanner();
+  const el = _offApplyMode('offline');
   if (!el) return;
   _offBannerVisible = true;
   try { el.hidden = false; } catch (_) { /* best-effort */ }
@@ -81,6 +82,56 @@ function _offShowBanner() {
 // Create the banner element once and wire its Retry + dismiss controls.
 // Static markup only — every dynamic label is set via textContent, never
 // string interpolation into HTML (AGENTS.md §3.6 output-escaping rule).
+function _offApplyMode(mode) {
+  const el = _offEnsureBanner();
+  if (!el) return null;
+  _offMode = mode === 'db' ? 'db' : 'offline';
+  try { el.setAttribute('data-state', _offMode); } catch (_) { /* best-effort */ }
+
+  const iconEl = el.querySelector('.offline-mode-banner-icon');
+  const titleEl = el.querySelector('.offline-mode-banner-title');
+  const msgEl = el.querySelector('.offline-mode-banner-msg');
+  const retryBtn = el.querySelector('.offline-mode-banner-retry');
+  const dismissBtn = el.querySelector('.offline-mode-banner-dismiss');
+
+  if (_offMode === 'db') {
+    if (iconEl) iconEl.textContent = '\u21BB';
+    if (titleEl) titleEl.textContent = _offT('shell.dbReconnect.title', 'Reconnecting to your data');
+    if (msgEl) msgEl.textContent = _offT('shell.dbReconnect.msg',
+      'The database is not answering right now. Your trip is safe — this notice clears as soon as the connection is back.');
+    if (retryBtn) {
+      const retryAria = _offT('shell.dbReconnect.retryAria', 'Check the database connection again');
+      retryBtn.textContent = _offT('shell.dbReconnect.retry', '\u21BB Retry now');
+      retryBtn.setAttribute('aria-label', retryAria);
+      retryBtn.setAttribute('title', retryAria);
+    }
+    if (dismissBtn) {
+      dismissBtn.hidden = true;
+      dismissBtn.setAttribute('aria-hidden', 'true');
+      dismissBtn.tabIndex = -1;
+    }
+  } else {
+    if (iconEl) iconEl.textContent = '📡';
+    if (titleEl) titleEl.textContent = _offT('shell.offline.title', "You're offline");
+    if (msgEl) msgEl.textContent = _offT('shell.offline.bannerMsg',
+      'Read-only offline mode — showing cached data and local drafts. Changes are saved on this device and upload when you reconnect.');
+    if (retryBtn) {
+      const retryLabel = _offT('shell.offline.retry', '↻ Retry');
+      retryBtn.textContent = retryLabel;
+      retryBtn.setAttribute('aria-label', retryLabel);
+      retryBtn.removeAttribute('title');
+    }
+    if (dismissBtn) {
+      dismissBtn.hidden = false;
+      dismissBtn.removeAttribute('aria-hidden');
+      dismissBtn.tabIndex = 0;
+      dismissBtn.textContent = '✕';
+      dismissBtn.setAttribute('aria-label', _offT('shell.offline.dismissAria', 'Dismiss offline notice'));
+    }
+  }
+  return el;
+}
+
 function _offEnsureBanner() {
   if (_offBanner && _offBanner.isConnected) return _offBanner;
   if (typeof document === 'undefined' || typeof document.createElement !== 'function' ||
@@ -93,6 +144,7 @@ function _offEnsureBanner() {
     el.className = 'offline-mode-banner';
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
+    el.setAttribute('aria-atomic', 'true');
     el.hidden = true;
     el.innerHTML =
       '<div class="offline-mode-banner-inner">' +
@@ -108,27 +160,24 @@ function _offEnsureBanner() {
       '</div>';
     document.body.appendChild(el);
 
-    const titleEl = el.querySelector('.offline-mode-banner-title');
-    const msgEl = el.querySelector('.offline-mode-banner-msg');
     const retryBtn = el.querySelector('.offline-mode-banner-retry');
     const dismissBtn = el.querySelector('.offline-mode-banner-dismiss');
-    if (titleEl) titleEl.textContent = _offT('shell.offline.title', "You're offline");
-    if (msgEl) msgEl.textContent = _offT('shell.offline.bannerMsg',
-      'Read-only offline mode — showing cached data and local drafts. Changes are saved on this device and upload when you reconnect.');
     if (retryBtn) {
-      retryBtn.textContent = _offT('shell.offline.retry', '↻ Retry');
-      retryBtn.addEventListener('click', function () { _offRetry(_offlineEpoch); });
+      retryBtn.addEventListener('click', function () {
+        if (_offMode === 'db') _dbProbe();
+        else _offRetry(_offlineEpoch);
+      });
     }
     if (dismissBtn) {
-      dismissBtn.textContent = '✕';
-      dismissBtn.setAttribute('aria-label', _offT('shell.offline.dismissAria', 'Dismiss offline notice'));
       dismissBtn.addEventListener('click', function () {
+        if (_offMode === 'db') return; // DB notice clears only when DB is back
         _offDismissed = true;
         _offHideBanner();
       });
     }
 
     _offBanner = el;
+    _offApplyMode(_offMode);
     return el;
   } catch (_) { return null; /* no DOM (test sandbox without body) */ }
 }
@@ -199,6 +248,8 @@ function _offHandleSnapshot(snap) {
     if (typeof window.hideOfflineBlockedModal === 'function') {
       try { window.hideOfflineBlockedModal(); } catch (_) {}
     }
+    // If DB was known down while we were offline, surface the DB notice now.
+    if (_dbKnownDown) _dbShowBanner();
   }
 }
 
@@ -271,66 +322,27 @@ let _dbInFlight = false;
 let _dbWired = false;
 
 function _dbShowBanner() {
-  const el = _dbEnsureBanner();
+  // Browser-offline takes precedence (it's the more specific user action state).
+  if (!_offIsOnline()) {
+    _dbVisible = true; // remember DB is down; render will apply when back online
+    return;
+  }
+  const el = _offApplyMode('db');
   if (!el) return;
   _dbVisible = true;
+  _offBannerVisible = true;
   try { el.hidden = false; } catch (_) { /* best-effort */ }
 }
 
 function _dbHideBanner() {
   _dbVisible = false;
-  if (_dbBanner) {
-    try { _dbBanner.hidden = true; } catch (_) { /* already gone */ }
-  }
-}
-
-// Static markup only; every label is assigned through textContent (AGENTS.md
-// §3.6). The structure mirrors the offline banner so the two notices share the
-// same placement rules (the database one sits one slot higher).
-function _dbEnsureBanner() {
-  if (_dbBanner && _dbBanner.isConnected) return _dbBanner;
-  if (typeof document === 'undefined' || typeof document.createElement !== 'function' ||
-      !document.body || typeof document.body.appendChild !== 'function') {
-    return null;
-  }
-  try {
-    const el = document.createElement('div');
-    el.id = 'db-reconnect-banner';
-    el.className = 'db-reconnect-banner';
-    el.setAttribute('role', 'status');
-    el.setAttribute('aria-live', 'polite');
-    el.setAttribute('aria-atomic', 'true');
-    el.hidden = true;
-    el.innerHTML =
-      '<div class="db-reconnect-banner-inner">' +
-        '<span class="db-reconnect-banner-icon" aria-hidden="true">\u21BB</span>' +
-        '<div class="db-reconnect-banner-copy">' +
-          '<span class="db-reconnect-banner-title"></span>' +
-          '<span class="db-reconnect-banner-msg"></span>' +
-        '</div>' +
-        '<div class="db-reconnect-banner-actions">' +
-          '<button type="button" class="db-reconnect-banner-retry"></button>' +
-        '</div>' +
-      '</div>';
-    document.body.appendChild(el);
-
-    const titleEl = el.querySelector('.db-reconnect-banner-title');
-    const msgEl = el.querySelector('.db-reconnect-banner-msg');
-    const retryBtn = el.querySelector('.db-reconnect-banner-retry');
-    if (titleEl) titleEl.textContent = _offT('shell.dbReconnect.title', 'Reconnecting to your data');
-    if (msgEl) msgEl.textContent = _offT('shell.dbReconnect.msg',
-      'The database is not answering right now. Your trip is safe — this notice clears as soon as the connection is back.');
-    if (retryBtn) {
-      const retryAria = _offT('shell.dbReconnect.retryAria', 'Check the database connection again');
-      retryBtn.textContent = _offT('shell.dbReconnect.retry', '\u21BB Retry now');
-      retryBtn.setAttribute('aria-label', retryAria);
-      retryBtn.setAttribute('title', retryAria);
-      retryBtn.addEventListener('click', function () { _dbProbe(); });
+  // Only hide the shared banner when it's currently showing the DB notice.
+  if (_offMode === 'db') {
+    _offBannerVisible = false;
+    if (_offBanner) {
+      try { _offBanner.hidden = true; } catch (_) { /* already gone */ }
     }
-
-    _dbBanner = el;
-    return el;
-  } catch (_) { return null; /* no DOM (test sandbox without body) */ }
+  }
 }
 
 /** The probe's own answer: true/false when the body states it, null when it doesn't. */

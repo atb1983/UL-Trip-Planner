@@ -500,7 +500,7 @@
    the slack instead, and the row wraps as a unit on a narrow card. */
 .br-ot-top {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 6px 10px;
   flex-wrap: wrap;
 }
@@ -510,7 +510,7 @@
   font-size: 20px;
   font-weight: 850;
   letter-spacing: -0.5px;
-  line-height: 1.1;
+  line-height: 1;
   color: var(--text-primary, #f8fafc);
   font-variant-numeric: tabular-nums;
   appearance: none;
@@ -522,6 +522,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 28px;
+  align-self: center;
 }
 .br-ot-clock:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; border-radius: 6px; }
 /* The clock's glyph is a quiet companion to the number, not a second colour in
@@ -530,15 +532,18 @@
 .br-ot-back {
   font-size: 10px;
   font-weight: 700;
+  line-height: 1.2;
   color: var(--text-secondary, #94a3b8);
   white-space: nowrap;
   /* The projected return and its delta ride this same line; when the card is
      narrow they wrap under the plan instead of shoving it off the row. */
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: flex-end;
+  align-self: center;
   flex-wrap: wrap;
-  gap: 0 4px;
+  gap: 2px 4px;
+  min-height: 28px;
   text-align: right;
 }
 /* ── Lap cluster (dev diagnostics that share the clock's row) ──────────
@@ -550,8 +555,14 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.2px;
-  padding: 4px 8px;
+  line-height: 1;
+  padding: 0 8px;
   margin: 0;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
   border-radius: 8px;
   border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
   background: rgba(255, 255, 255, 0.04);
@@ -575,9 +586,14 @@
 .atf-lap-counter {
   font-size: 11px;
   font-weight: 700;
+  line-height: 1;
   color: var(--text-tertiary, #94a3b8);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  align-self: center;
 }
 /* ONE lap reading at a time: with the clock switched to LAP it already states
    the lap, so the counter beside it printed the same number twice. The row

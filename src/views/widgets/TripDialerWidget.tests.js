@@ -2332,8 +2332,8 @@ async function runTests() {
 
     t.assert(slot._innerHTML.includes('id="tp-act-wn-checkin"'),
       'active phase: Check In button renders in What\'s next');
-    t.assert(slot._innerHTML.includes('id="tp-act-wn-finish"'),
-      'active phase: Finish Trip button renders in What\'s next');
+    t.assert(slot._innerHTML.includes('id="tp-act-wn-finish"') === false,
+      'active phase: Finish Trip stays hidden until the last waypoint is logged');
 
     // ONE BUTTON LANGUAGE WITH THE ROUTE PANE'S FOOTER (user request
     // 2026-12-08: "unify style stroke svg and tint"). That footer ends a live
@@ -2345,10 +2345,8 @@ async function runTests() {
     t.assert(/class="tp-wn-btn tp-wn-btn--checkin" id="tp-act-wn-checkin"[^>]*><span class="tp-wn-ico"/.test(wnHtml),
       'the Check In press is a neutral sub-button with its glyph in a tinted span (got '
         + (wnHtml.match(/<button[^>]*tp-act-wn-checkin[^>]*>/) || [''])[0] + ')');
-    t.assert(/class="tp-wn-btn tp-wn-btn--finish" id="tp-act-wn-finish"[^>]*><span class="tp-wn-ico"/.test(wnHtml),
-      '…and so is Finish Trip');
-    t.assert((wnHtml.match(/class="tp-wn-ico" aria-hidden="true"><svg class="ul-ico-svg"/g) || []).length >= 3,
-      'every glyph in the card is the same stroke svg (label icon + two presses)');
+    t.assert((wnHtml.match(/class="tp-wn-ico" aria-hidden="true"><svg class="ul-ico-svg"/g) || []).length >= 2,
+      'every glyph in the card is the same stroke svg (label icon + check-in press)');
     t.assert(!/[\u{1F97E}\u{1F4CD}\u{1F3C1}\u23F0\u{1F3C6}\u{1F680}]/u.test(wnHtml),
       'and no emoji is left in the card (got ' + wnHtml.slice(0, 260) + ')');
     t.assert(wnHtml.indexOf('tp-btn-ghost') === -1 && wnHtml.indexOf('tp-btn-action tp-btn-succ') === -1,
@@ -2442,13 +2440,15 @@ async function runTests() {
       sb.sandbox.window.mountTripDialerWidget(slot, { draft: { origin: 'Trailhead', destination: 'Summit' }, span: 2 });
       return slot;
     }
-    // 20 min before the planned end → warning copy + finish action.
+    // 20 min before the planned end → warning copy + check-in action (no finish until last waypoint).
     const soon = mountActiveWin({ plannedEndMs: Date.now() + 20 * 60000, minsLeft: 20, endingSoon: true, overdue: null });
     t.assert(soon._innerHTML.indexOf('window ends in about') !== -1
       && soon._innerHTML.indexOf('tp-wn-warn') !== -1,
       'dialer warns when the trip window ends within 30 min');
-    t.assert(soon._innerHTML.indexOf('id="tp-act-wn-finish"') !== -1,
-      'ending-soon warning keeps the Finish Trip action');
+    t.assert(soon._innerHTML.indexOf('id="tp-act-wn-checkin"') !== -1,
+      'ending-soon warning keeps the Check In action');
+    t.assert(soon._innerHTML.indexOf('id="tp-act-wn-finish"') === -1,
+      'ending-soon warning hides Finish Trip until the last waypoint is logged');
     // Past the planned end (+grace) → overdue copy.
     const late = mountActiveWin({ plannedEndMs: Date.now() - 120 * 60000, minsLeft: -120, endingSoon: false, overdue: { label: '2h', minsPast: 120, plannedEndMs: Date.now() - 120 * 60000, overdueAtMs: Date.now() - 60 * 60000 } });
     t.assert(late._innerHTML.indexOf('planned end passed') !== -1

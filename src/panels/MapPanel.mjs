@@ -4056,7 +4056,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     { action: 'mtb-trails', labelKey: 'panel.map.mtbTrails', fallback: 'MTB routes', tint: '#f59e0b', swatch: { color: '#b45309', weight: 3, dash: '6 4' }, path: '<path d="M3 20h18"/><path d="M5 20l5-9 4 5 2-3 3 7"/>' },
     // The one layer this app draws itself: teal ways, and the dash says the surface.
     { action: 'local-paths', labelKey: 'panel.map.localPaths', fallback: 'Local paths (OSM)', tint: '#2dd4bf', swatch: { color: '#2dd4bf', weight: 2 }, path: '<path d="M5 20c0-6 14-6 14-16"/><path d="M3 20h4"/><path d="M16 3l3 1-1 3"/>' },
-    { action: 'roads', labelKey: 'panel.map.roads', fallback: 'Roads', tint: '#94a3b8', swatch: { color: '#94a3b8', weight: 3 }, path: '<path d="M4 21 9 3"/><path d="M20 21 15 3"/><path d="M12 6v3"/><path d="M12 13v3"/>' }
+    { action: 'roads', labelKey: 'panel.map.roads', fallback: 'Roads', tint: '#f97316', swatch: { color: '#f97316', weight: 3 }, path: '<path d="M4 21 9 3"/><path d="M20 21 15 3"/><path d="M12 6v3"/><path d="M12 13v3"/>' }
   ];
 
   /** The live switch for one row, or null when the panel is not mounted. */

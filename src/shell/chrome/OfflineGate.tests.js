@@ -74,8 +74,10 @@ function makeEl(tag, doc) {
     _listeners: {},
     style: {},
     textContent: '',
-    setAttribute(k, v) { this._attrs[k] = String(v); },
+    tabIndex: 0,
+    setAttribute(k, v) { this._attrs[k] = String(v); if (k === 'data-state') { this.dataset = this.dataset || {}; this.dataset.state = String(v); } },
     getAttribute(k) { return this._attrs[k] !== undefined ? this._attrs[k] : null; },
+    removeAttribute(k) { delete this._attrs[k]; if (k === 'data-state' && this.dataset) delete this.dataset.state; },
     appendChild(c) {
       c.parentNode = this;
       c.isConnected = true;
@@ -89,6 +91,7 @@ function makeEl(tag, doc) {
       (this._listeners['click'] || []).forEach((fn) => { try { fn({ target: this }); } catch (_) {} });
     },
     querySelector(sel) { return querySel(this, sel); },
+    dataset: {},
   };
   // innerHTML is a write-only seam: the module sets static markup on the
   // banner then queries its known children — mirror the fixed structure.
@@ -105,15 +108,7 @@ function makeEl(tag, doc) {
         actions.appendChild(mk('button', 'offline-mode-banner-retry'));
         actions.appendChild(mk('button', 'offline-mode-banner-dismiss'));
       }
-      if (this.id === 'db-reconnect-banner') {
-        mk('div', 'db-reconnect-banner-inner');
-        mk('span', 'db-reconnect-banner-icon');
-        const copy = mk('div', 'db-reconnect-banner-copy');
-        copy.appendChild(mk('span', 'db-reconnect-banner-title'));
-        copy.appendChild(mk('span', 'db-reconnect-banner-msg'));
-        const actions = mk('div', 'db-reconnect-banner-actions');
-        actions.appendChild(mk('button', 'db-reconnect-banner-retry'));
-      }
+
     },
     get() { return ''; },
   });
@@ -188,15 +183,26 @@ function bannerEl(sb, cls) {
 
 // ── Database reconnect banner helpers ────────────────────────────────────
 function findDbBanner(sb) {
-  return sb.__doc.body.children.find((c) => c.id === 'db-reconnect-banner') || null;
+  // Combined banner: DB state is shown on the same #offline-mode-banner element.
+  const b = findBanner(sb);
+  if (!b) return null;
+  const st = b.dataset && b.dataset.state;
+  return st === 'db' ? b : null;
 }
 function dbVisible(sb) {
   const b = findDbBanner(sb);
   return !!(b && b.hidden === false);
 }
 function dbEl(sb, cls) {
+  // Map old db-specific selectors to the combined banner's selectors.
+  const map = {
+    '.db-reconnect-banner-title': '.offline-mode-banner-title',
+    '.db-reconnect-banner-msg': '.offline-mode-banner-msg',
+    '.db-reconnect-banner-retry': '.offline-mode-banner-retry',
+    '.db-reconnect-banner-dismiss': '.offline-mode-banner-dismiss',
+  };
   const b = findDbBanner(sb);
-  return b ? b.querySelector(cls) : null;
+  return b ? b.querySelector(map[cls] || cls) : null;
 }
 function dbReply(body) {
   return { ok: true, status: 200, json: () => Promise.resolve(body) };
@@ -364,7 +370,8 @@ function waitFor(predicate, ms) {
       'the message names the outage and the safety of the data');
     assert(dbEl(sb, '.db-reconnect-banner-retry').getAttribute('aria-label')
       === 'Check the database connection again', 'the one control has an accessible name');
-    assert(dbEl(sb, '.db-reconnect-banner-dismiss') === null,
+    const dismiss = dbEl(sb, '.db-reconnect-banner-dismiss');
+    assert(dismiss && dismiss.hidden === true,
       'no dismiss control: the notice must clear itself when the database answers');
   });
 
