@@ -111,9 +111,9 @@ assert.equal(envDevelopment.headers.get('Content-Security-Policy').includes('upg
 // Read per-environment off applyCspHeaders rather than parsing a response that
 // went through applySecurityHeaders, so a change to one cannot quietly change
 // the other.
-function cspFor(nodeEnv) {
+function cspFor(nodeEnv, options) {
   const res = responseStub();
-  applyCspHeaders(res, { NODE_ENV: nodeEnv });
+  applyCspHeaders(res, { NODE_ENV: nodeEnv }, options);
   return res.headers.get('Content-Security-Policy');
 }
 
@@ -222,6 +222,32 @@ assert.deepEqual(
   [directive(prod, 'font-src')],
   'exactly ONE font-src line (the old policy emitted two, the second overriding the first)'
 );
+
+// ── The worker's photo policy ───────────────────────────────────────────────
+// A gear item's picture comes from a retailer CDN the app cannot enumerate
+// (`contents.mediadecathlon.com`, `cdn.barrabes.com`, `cdn.blazimg.com`, …), and
+// the worker caches it by FETCHING it — a fetch governed by the /sw.js
+// response's own connect-src, not by the page's `img-src https:`. With the page
+// list alone every product photo was answered `504 Offline (photo not cached)`
+// in 0 ms on a machine that was online (user report 2026-12-09).
+const workerProd = cspFor('production', { workerPhotoFetch: true });
+const workerDev = cspFor('development', { workerPhotoFetch: true });
+assert.ok(sources(workerProd, 'connect-src').includes('https:'),
+  'the /sw.js policy lets the worker fetch a photo from any https host'
+    + ' — retailer CDNs cannot be enumerated');
+assert.ok(sources(workerDev, 'connect-src').includes('https:'),
+  'and the dev worker policy has it too, or photos break only in development');
+assert.ok(!sources(prod, 'connect-src').includes('https:'),
+  'the PAGE keeps its enumerated connect-src: the widening is the worker response only');
+assert.ok(!sources(dev, 'connect-src').includes('https:'),
+  'and development\u2019s page policy is unchanged');
+const workerResponse = responseStub();
+applySecurityHeaders(workerResponse, { NODE_ENV: 'production' }, { workerPhotoFetch: true });
+assert.ok(workerResponse.headers.get('Content-Security-Policy').includes('https:'),
+  'applySecurityHeaders forwards the option, so the /sw.js route sets the same policy');
+assert.ok(workerResponse.headers.get('Content-Security-Policy')
+  .includes("default-src 'self'"),
+  '…and the rest of the baseline is untouched');
 
 // ── The tile-host mirror ────────────────────────────────────────────────────
 // `connect-src` is what lets the service worker FETCH a map tile.

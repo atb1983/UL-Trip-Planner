@@ -25,6 +25,7 @@ const {
   SESSION_MAX_AGE_MS,
   applyPrivateCacheHeaders,
   applySecurityHeaders,
+  applyCspHeaders,
   getSessionCookieOptions,
 } = require('../security-baseline');
 const { createRequestIdMiddleware } = require('../request-context');
@@ -241,8 +242,15 @@ export function setupMiddleware(app, runtimeConfig, mongoClientPromise, passport
   // (mirrored from src/sw.js by vite.config.mjs; module worker that imports
   // the tested classifier at /js/offline-cache.mjs). No-cache headers: the
   // worker must always revalidate so version bumps take effect promptly.
+  //
+  // The CSP is the WORKER-SCOPED variant: a worker inherits the policy of its own
+  // script response, so the product-photo cache's cross-origin fetch is governed
+  // here rather than by the page's `img-src https:`. Without `https:` in this
+  // response's `connect-src` every retailer photo came back `504 Offline (photo
+  // not cached)` in 0 ms while online (user report 2026-12-09).
   app.get('/sw.js', (req, res) => {
     res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+    applyCspHeaders(res, env, { workerPhotoFetch: true });
     res.sendFile(path.join(__dirname, '..', '..', 'public', 'sw.js'), (err) => {
       if (err) res.status(err.status || 404).end();
     });

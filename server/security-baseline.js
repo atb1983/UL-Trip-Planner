@@ -193,10 +193,24 @@ function isProduction(env = process.env) {
  * so that prod and dev cannot drift by being written in two places.
  *
  * @param {boolean} production
+ * @param {Object} [options] - `workerPhotoFetch`: the WORKER-scoped variant (see /sw.js)
  * @returns {string[]}
  */
-function buildCspDirectives(production) {
+function buildCspDirectives(production, options) {
   const connect = ["'self'"].concat(CONNECT_HOSTS);
+  // ── The worker's photo cache needs `https:` ──
+  // A gear item's picture can live on ANY retailer CDN (`contents.mediadecathlon.com`,
+  // `cdn.barrabes.com`, `cdn.blazimg.com`, …), and the worker caches a photo by
+  // fetching it itself: that fetch is governed by THIS worker's `connect-src`,
+  // not by the page's `img-src https:`. With the page list alone every product
+  // photo was answered `504 Offline (photo not cached)` in 0 ms on a machine that
+  // was online — the exact shape of the tile-host bug above, and the
+  // `photoCachingUsable` fallback only stopped the bleeding after the first
+  // batch had already failed (user report 2026-12-09). Retailer hosts cannot be
+  // enumerated — the URL is the user's — so the worker is allowed to fetch an
+  // https image. This is scoped to the /sw.js response (`workerPhotoFetch`);
+  // the page's own policy is unchanged.
+  if (options && options.workerPhotoFetch) connect.push('https:');
   const script = ["'self'", "'unsafe-inline'"].concat(SCRIPT_HOSTS);
   const style = ["'self'", "'unsafe-inline'"].concat(STYLE_HOSTS);
   const font = ["'self'", 'data:'].concat(FONT_HOSTS);
@@ -267,10 +281,11 @@ function buildCspDirectives(production) {
  * Apply the Content-Security-Policy header for one environment.
  * @param {Object} res - Express response object
  * @param {Object} env - Environment variables
+ * @param {Object} [options] - `workerPhotoFetch`: the /sw.js variant (see buildCspDirectives)
  * @returns {Object} The response, with the header set
  */
-function applyCspHeaders(res, env = process.env) {
-  const csp = buildCspDirectives(isProduction(env)).join('; ');
+function applyCspHeaders(res, env = process.env, options) {
+  const csp = buildCspDirectives(isProduction(env), options).join('; ');
   return res.setHeader('Content-Security-Policy', csp);
 }
 
@@ -330,9 +345,10 @@ function applyPrivateCacheHeaders(res) {
  *
  * @param {Object} res - Express response object
  * @param {Object} env - Environment variables
+ * @param {Object} [options] - passed through to applyCspHeaders
  * @returns {Object} The response, with the headers set
  */
-function applySecurityHeaders(res, env = process.env) {
+function applySecurityHeaders(res, env = process.env, options) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -342,7 +358,7 @@ function applySecurityHeaders(res, env = process.env) {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
 
-  applyCspHeaders(res, env);
+  applyCspHeaders(res, env, options);
 
   return res;
 }
