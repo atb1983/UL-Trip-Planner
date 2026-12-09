@@ -88,6 +88,13 @@ export function geomsNearElements(elementLists, points, padDeg, maxGeoms) {
  * A node is a coordinate; shared coordinates join ways, which is what makes
  * turns possible. Consecutive points of one way are one edge each, weighted by
  * their true length, so the shortest path is the shortest walk.
+ *
+ * Weight is LENGTH, and that is the quickest answer here — not an oversight.
+ * The graph only ever holds the join's path waytypes (`_localPathsQueryFor`:
+ * path, footway, track, cycleway, bridleway, steps, pedestrian) plus router
+ * answers remembered as `highway=path`, so a road is never an edge that could
+ * win on distance. On foot, length is time at a near-constant speed, which is
+ * why the shortest walk between two pins is also the quickest road-free one.
  */
 export function buildPathGraph(geoms) {
   const nodes = [];

@@ -1829,21 +1829,82 @@
     // solid and tooltipped as following mapped paths.
     var routed = false;
     var ml = window.mapLeaflet;
+    // What the composition below could not route, so the ask afterwards is for
+    // those pairs only — never for a leg one of the two sources already holds.
+    var missingPairs = [];
     try {
       if (ml && typeof ml.snapToLocalPathsReport === 'function') {
         var snap = ml.snapToLocalPathsReport(pts);
-        if (snap && Array.isArray(snap.path) && snap.path.length >= 2) {
+        var legs = (snap && Array.isArray(snap.legs) && snap.legs.length === pts.length - 1)
+          ? snap.legs : null;
+        if (legs) {
+          // ONE LEG AT A TIME, the Map panel's contract: the snap's `routed` is
+          // true when ANY pair followed a way, so painting the whole line on
+          // that flag leaves a straight chord in the middle of a line the
+          // tooltip calls a path (user report 2026-12-08). Each leg comes from
+          // the downloaded ways, then the keyless router's answer for the same
+          // pair, and only then the straight pin-to-pin chord that is all we
+          // have until one of the two answers arrives.
+          var composed = [];
+          for (var li = 0; li < legs.length; li++) {
+            var legPath = (legs[li] && legs[li].routed && Array.isArray(legs[li].path)
+              && legs[li].path.length >= 2) ? legs[li].path : null;
+            if (!legPath && typeof ml.osrmLegPath === 'function') {
+              var cachedLeg = ml.osrmLegPath(pts[li], pts[li + 1]);
+              if (Array.isArray(cachedLeg) && cachedLeg.length >= 2) legPath = cachedLeg;
+            }
+            if (!legPath) {
+              legPath = [pts[li], pts[li + 1]];
+              missingPairs.push(li);
+            }
+            for (var pi = 0; pi < legPath.length; pi++) {
+              var lp = legPath[pi];
+              var tail = composed[composed.length - 1];
+              if (tail && tail[0] === lp[0] && tail[1] === lp[1]) continue;
+              composed.push(lp);
+            }
+          }
+          if (composed.length >= 2) {
+            path = composed;
+            routed = missingPairs.length === 0;
+          }
+        } else if (snap && Array.isArray(snap.path) && snap.path.length >= 2) {
+          // No per-leg report (nothing downloaded near the stops, or an older
+          // surface): the whole line or nothing.
           path = snap.path;
           routed = !!snap.routed;
         }
       }
+      if (!routed && ml && typeof ml.osrmJoinPath === 'function') {
+        var routedLine = ml.osrmJoinPath(pts);
+        if (Array.isArray(routedLine) && routedLine.length >= 2) {
+          path = routedLine;
+          routed = true;
+          missingPairs = [];
+        }
+      }
+      if (!routed) {
+        // Nothing to follow YET: ask for the corridor's free ways first, then
+        // the keyless router for exactly the pairs still missing — the ladder
+        // the Map panel already walks. Without the second rung this line stayed
+        // straight for good whenever the Overpass mirrors refused the area,
+        // while the panel drew a real path from the same router. Each answer
+        // arrives through 'td:local-paths-data', which redraws this line.
+        if (ml && typeof ml.ensurePathsForJoin === 'function') {
+          try { ml.ensurePathsForJoin(pts); } catch (_) {}
+        }
+        if (ml && typeof ml.ensureJoinRoute === 'function') {
+          try {
+            if (!missingPairs.length) ml.ensureJoinRoute(pts);
+            else {
+              for (var mq = 0; mq < missingPairs.length; mq++) {
+                ml.ensureJoinRoute([pts[missingPairs[mq]], pts[missingPairs[mq] + 1]]);
+              }
+            }
+          } catch (_) {}
+        }
+      }
     } catch (_) { /* no local path data is not an error */ }
-    if (!routed && ml && typeof ml.ensurePathsForJoin === 'function') {
-      // Nothing to follow YET: ask for the area once (cache and the device
-      // store are tried first inside), and the 'td:local-paths-data' event
-      // redraws this same line when ways arrive.
-      try { ml.ensurePathsForJoin(pts); } catch (_) {}
-    }
     // The same royal blue the panel's preview uses, in the same pane above the
     // path overlays, so the two joins read as ONE line whether the user is on
     // the full-screen map or the panel (user request 2026-12-08).
