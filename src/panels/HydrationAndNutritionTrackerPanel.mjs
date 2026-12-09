@@ -9027,35 +9027,6 @@
       // the limit itself in the tooltip. Water and food only — the animals'
       // rows are not measured against the walker's carry caps.
       var limitHtml = _packLimitHtml(hydKey, figs);
-      // THE WATER ROW STATES THE WHOLE LOAD, not only the drinking share (user
-      // request 2026-12-09: "make the water row itself show the whole water load
-      // (drinking + cooking + pet) next to the cap"). The stepper moves the
-      // DRINKING figure — that is what a person decides — while the bag also
-      // holds the meal picks' water and the animals' bottles, and the cap was
-      // measuring a total the row never showed. The note names that total and
-      // its parts; the tooltip spells the arithmetic out.
-      var totalHtml = '';
-      if (hydKey === 'water') {
-        var scenW = _currentScenario();
-        var resW = (scenW && scenW.resupply) || {};
-        var wholeL = Number(resW.waterToCarryL);
-        var cookShareL = Math.round((Number(scenW && scenW.cookWaterL) || 0) * 100) / 100;
-        var petShareL = Math.round((Number(scenW && scenW.petWater) || 0) * 100) / 100;
-        if (isFinite(wholeL) && wholeL > 0 && (cookShareL > 0 || petShareL > 0)) {
-          var drinkL = Math.round(Math.max(0, wholeL - cookShareL - petShareL) * 100) / 100;
-          var parts = [];
-          if (drinkL > 0) parts.push(_t('panel.hydrationNutrition.waterShareDrink', '{n} L drinking').split('{n}').join(String(drinkL)));
-          if (cookShareL > 0) parts.push(_t('panel.hydrationNutrition.waterShareCook', '{n} L cooking').split('{n}').join(String(cookShareL)));
-          if (petShareL > 0) parts.push(_t('panel.hydrationNutrition.waterSharePet', '{n} L pet').split('{n}').join(String(petShareL)));
-          var totalNote = _t('panel.hydrationNutrition.waterTotalLoad', '{total} L total')
-            .split('{total}').join(String(Math.round(wholeL * 10) / 10));
-          var totalHint = _t('panel.hydrationNutrition.waterTotalLoadHint',
-            'The whole water load: {parts} — the figure the carry limit measures.')
-            .split('{parts}').join(parts.join(' + '));
-          totalHtml = '<span class="hnp-row-total" title="' + _esc(totalHint)
-            + '" aria-label="' + _esc(totalHint) + '">' + _esc(totalNote) + '</span>';
-        }
-      }
       // NOT `.hnp-row-ready`: that is the pick row's ready DOT (a 14px box with
       // its own opacity), so a row wearing the class was drawn as a 14×14 dot
       // and the whole "Carried with the pack" block collapsed (user report:
@@ -9076,7 +9047,7 @@
         // button onto its own line (user request: "it should try to keep it in
         // 1 row"). The name cell already truncates, so a long label loses its
         // tail rather than the row losing its shape.
-        + '<span class="hnp-row-name">' + _esc(label) + wand + rowWeightHtml + limitHtml + totalHtml + '</span>'
+        + '<span class="hnp-row-name">' + _esc(label) + wand + rowWeightHtml + limitHtml + '</span>'
         + '<span class="hnp-row-acts">'
         + (adjustable
           ? '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
