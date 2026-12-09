@@ -9651,6 +9651,12 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     var o = opts || {};
     _clearFallbackRouteLine();
     var mi = (typeof window !== 'undefined' && window.mapLeaflet) ? window.mapLeaflet.mapInstance : null;
+    // The straight chord the mount painted as a placeholder is superseded the
+    // moment a route-shaped line exists: leaving it beside the shaped one drew
+    // TWO lines between the same stops (user report 2026-12-09: "one that
+    // follows the path … and another cyan that is a straight line between
+    // waypoints. why do we have both?").
+    _clearWaypointPlaceholder(mi);
     // The stops AND the shaping points between them — a line the user dragged
     // has to be the line that gets painted back (js/route-vias.mjs).
     var pts = _routeVias.joinPoints(_panelState.waypoints, _isRoutingWaypoint);
@@ -10512,6 +10518,21 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     }
   }
 
+  /** Retire the straight chord `_drawWaypointPolyline` drew as a placeholder.
+   *
+   *  It marks the line it created (`mi._mpWaypointPlaceholder`) so a route that
+   *  already replaced `mi._mpRoute` is never mistaken for it — the shaped line
+   *  and the real calculated route write that same property.
+   */
+  function _clearWaypointPlaceholder(mi) {
+    if (!mi || !mi._mpWaypointPlaceholder) return;
+    try {
+      if (typeof mi.removeLayer === 'function') mi.removeLayer(mi._mpWaypointPlaceholder);
+    } catch (_) { /* already gone */ }
+    if (mi._mpRoute === mi._mpWaypointPlaceholder) mi._mpRoute = null;
+    mi._mpWaypointPlaceholder = null;
+  }
+
   // ── Draw route polyline on the Leaflet map ──
   // Straight line through the current waypoints — the viewer's route when no
   // routed geometry exists. Mirrors _drawRoutePolyline's polyline creation
@@ -10521,6 +10542,10 @@ import * as _routeShapes from '/js/route-shapes.mjs';
         || !window.mapLeaflet.mapInstance) return;
     if (typeof window.mapLeaflet.createRoutePolyline !== 'function') return;
     var mi = window.mapLeaflet.mapInstance;
+    // A line that already follows the paths IS the route. This chord exists for
+    // its ABSENCE (a viewer with no geometry), so it must never be drawn beside
+    // it — whichever of the two painted first.
+    if (_fallbackRouteLine) return;
     var wps = _panelState.waypoints || [];
     var latlngs = [];
     for (var i = 0; i < wps.length; i++) {
@@ -10538,8 +10563,12 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     try {
       mi._mpRoute = window.mapLeaflet.createRoutePolyline(latlngs, { weight: 5 });
       if (mi._mpRoute && typeof mi._mpRoute.addTo === 'function') mi._mpRoute.addTo(mi);
+      // Remember it as the PLACEHOLDER (see _clearWaypointPlaceholder): the same
+      // `mi._mpRoute` property holds the calculated route later, and only this
+      // mark says which of the two may be retired by a shaped preview.
+      mi._mpWaypointPlaceholder = mi._mpRoute;
       _drawRouteArrows(latlngs);
-    } catch (_) { mi._mpRoute = null; _clearRouteArrows(); }
+    } catch (_) { mi._mpRoute = null; mi._mpWaypointPlaceholder = null; _clearRouteArrows(); }
   }
 
   /** Retire every trace of the route that ran through a stop's OLD position.
@@ -10643,8 +10672,10 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     // line to the others until one of them was dragged (user report 2026-12-08).
     // Fresh geometry answers for the stops on the map now.
     _routeMovedSinceSave = false;
-    // Remove previous route + step markers + dist markers if any
+    // Remove previous route + step markers + dist markers if any. The chord the
+    // mount left as a placeholder goes with them, and the mark goes with it.
     if (mi._mpRoute) { try { mi.removeLayer(mi._mpRoute); } catch (_) {} }
+    mi._mpWaypointPlaceholder = null;
     if (mi._mpStepMarkers) { try { mi.removeLayer(mi._mpStepMarkers); } catch (_) {} }
     if (mi._mpDistMarkers) { try { mi.removeLayer(mi._mpDistMarkers); } catch (_) {} }
     if (mi._mpStepTooltip) { try { mi.removeLayer(mi._mpStepTooltip); } catch (_) {} mi._mpStepTooltip = null; }
