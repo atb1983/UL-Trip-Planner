@@ -94,9 +94,23 @@ check(backoffMs('429', 99) === BACKOFF_RATE_LIMIT_MAX_MS,
   'and it is capped, so a long outage cannot park the overlay for an hour');
 check(backoffMs('too many requests', 1) === BACKOFF_RATE_LIMIT_MS,
   'the refusal is recognised by meaning, not only by its number');
-check(backoffMs('http 502', 1) === BACKOFF_FAILURE_MS,
-  'a busy mirror cools down far more briefly than a rate limit');
-check(backoffMs('http 502', 99) === 5 * 60 * 1000, 'other failures are capped too');
+// Overpass's 502 page says "all query workers are busy and the request queue
+// is full — retry with exponential backoff". That is the same class of answer
+// as a 429: the service is loaded, so asking again in a minute is how a client
+// stays refused (user log 2026-12-09: 502 from both overpass-api.de mirrors).
+check(backoffMs('overpass http 502', 1) === BACKOFF_RATE_LIMIT_MS,
+  'an instance at capacity buys the long pause, not the short one');
+check(backoffMs('overpass http 503', 3) === BACKOFF_RATE_LIMIT_MS * 4,
+  'and a streak of capacity answers doubles it');
+check(backoffMs('overpass: instance at capacity (non-JSON answer)', 1) === BACKOFF_RATE_LIMIT_MS,
+  'the queue page served with a 200 is recognised by its wording');
+check(backoffMs('overpass: all query workers are busy', 2) === BACKOFF_RATE_LIMIT_MS * 2,
+  'and so is the sentence on that page');
+check(backoffMs('overpass http 502', 99) === BACKOFF_RATE_LIMIT_MAX_MS,
+  'capacity is capped too, so a long outage cannot park the overlay for an hour');
+check(backoffMs('osm api: bad answer', 1) === BACKOFF_FAILURE_MS,
+  'a broken answer that is not congestion keeps the short pause');
+check(backoffMs('osm api: bad answer', 99) === 5 * 60 * 1000, 'other failures are capped too');
 check(backoffMs('', 0) === BACKOFF_FAILURE_MS, 'a missing streak still backs off the minimum');
 
 report('js/local-path-cache');
