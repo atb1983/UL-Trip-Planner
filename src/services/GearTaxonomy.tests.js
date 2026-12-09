@@ -175,6 +175,25 @@ function run() {
   assert.equal(t.normalizeSubcategory('Clothing 🧥>Static'), 'Clothing 🧥>Static', 'Static is idempotent');
   assert.equal(t.normalizeSubcategory('Clothing 🧥>Shell'), 'Clothing 🧥>Shell',
     'a subcategory this taxonomy does not rename is untouched');
+  // SPELLINGS the shelves publish under another case/number (user report
+  // 2026-12-09: "we are missing the bottoms and pad subcategories"). The value
+  // is DATA — an imported CSV column or an older build writes the singular —
+  // and an unmatched value files the row into a group no surface lists, which
+  // is exactly what a missing Bottoms/Pad shelf looks like while the closet
+  // holds the items.
+  assert.equal(t.normalizeSubcategory('Clothing 🧥>Bottom'), 'Clothing 🧥>Bottoms',
+    'a singular Bottom files under the canonical Bottoms');
+  assert.equal(t.normalizeSubcategory('Clothing 🧥>bottoms'), 'Clothing 🧥>Bottoms',
+    'case alone never invents a second shelf');
+  assert.equal(t.normalizeSubcategory('Sleep 🛌>Sleeping Pad'), 'Sleep 🛌>Pad',
+    '"Sleeping Pad" is the Pad shelf, not a shelf of its own');
+  assert.equal(t.normalizeSubcategory('Sleep 🛌>pad'), 'Sleep 🛌>Pad', '...and so is a lowercase pad');
+  assert.equal(t.normalizeSubcategory('Sleep 🛌>Bottoms'), 'Sleep 🛌>Bottoms',
+    'the parent decides a word two categories own — Sleep keeps its own Bottoms');
+  assert.equal(t.normalizeSubcategory('Bottoms'), 'Bottoms',
+    'a bare Bottoms is already canonical');
+  assert.equal(t.normalizeSubcategory('Sleep 🛌>Mattress'), 'Sleep 🛌>Mattress',
+    'a name this taxonomy does not publish still passes through unchanged');
   assert.equal(t.normalizeSubcategory(''), '', 'empty stays empty');
   assert.equal(t.normalizeSubcategoryValue(['Clothing 🧥>Camp Layer', 'Clothing 🧥>Shell']).join('|'),
     'Clothing 🧥>Static|Clothing 🧥>Shell', 'the array shape is preserved');

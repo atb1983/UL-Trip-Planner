@@ -396,6 +396,18 @@ const SUBCATEGORY_ALIASES = Object.freeze({
   // An item saved while the sub was published as 'Phone' therefore still opens
   // on a pill the dialog draws, and the one-pass heals rewrite it in place.
   'phone': 'Mobile',
+  // SPELLINGS, not retirements. A stored subcategory is DATA — it arrives from
+  // an imported CSV, an older build or a person typing — and "Bottom" /
+  // "Sleeping Pad" named the same two shelves in the singular. They stay as
+  // written and no surface lists them, so the Bottoms and Pad rows looked
+  // missing while the closet held the items (user report 2026-12-09). Both
+  // canonical values are the same inside either parent that owns them
+  // (Clothing and Sleep each publish 'Bottoms'), so one bare alias is enough.
+  'bottom': 'Bottoms',
+  'sleeping pad': 'Pad',
+  'sleep pad': 'Pad',
+  'air pad': 'Pad',
+  'sleeping mat': 'Pad',
 });
 
 // A subcategory RETIRED FROM ONE CATEGORY, keyed by its canonical parent. It
@@ -414,6 +426,29 @@ const CATEGORY_SUBCATEGORY_ALIASES = Object.freeze({
   clothing: Object.freeze({ accessories: 'Head' }),
 });
 
+/** The category a stored parent segment names, compared on its letters only
+ *  (the segment carries the emoji suffix: 'Cook & Hydration 🍳>'). */
+function _categoryByBareKey(bareKey) {
+  if (!bareKey) return '';
+  for (const key of Object.keys(CATEGORIES)) {
+    if (key.replace(/[^A-Za-z]/g, '').toLowerCase() === bareKey) return key;
+  }
+  return '';
+}
+
+/** The category's OWN spelling of `token`, case- and space-insensitive, or ''.
+ *  A stored name is DATA: a CSV column, an older build or a person typing
+ *  "sleeping pad" produced a value the shelf does not publish, so the item
+ *  filed into a group no surface lists and the canonical shelf read as empty. */
+function _canonicalOwnedSub(catKey, token) {
+  const want = String(token == null ? '' : token).trim().toLowerCase();
+  if (!want || !catKey) return '';
+  const cat = CATEGORIES[catKey];
+  const subs = (cat && cat.subs) || [];
+  for (const s of subs) if (String(s).toLowerCase() === want) return s;
+  return '';
+}
+
 /** Canonical subcategory for a stored sub name (single token, bare or
  *  'Parent>Sub'). Unknown names pass through unchanged — a value this taxonomy
  *  does not own must never be rewritten. */
@@ -425,10 +460,24 @@ function normalizeSubcategory(sub) {
   const last = (gt >= 0 ? raw.slice(gt + 1) : raw).trim();
   const canon = SUBCATEGORY_ALIASES[last.toLowerCase()];
   if (canon) return parent + canon;
-  // Category-scoped retirement (only Clothing dropped 'Accessories'). The parent
-  // segment carries the emoji suffix ('Clothing 🧥>'), so it is compared on its
-  // letters only — the same id every read seam stores.
+  // The parent's OWN canonical spelling ('bottoms' → 'Bottoms'), asked first
+  // because a word two categories own must be decided by the parent it came
+  // with. The parent segment carries the emoji suffix ('Clothing 🧥>'), so it is
+  // compared on its letters only — the same id every read seam stores.
   const parentKey = parent.replace(/[^A-Za-z]/g, '').toLowerCase();
+  const ownedHere = _canonicalOwnedSub(_categoryByBareKey(parentKey), last);
+  if (ownedHere) return parent + ownedHere;
+  // A BARE token has no parent to decide it, so it is only corrected when
+  // exactly one category owns the name; an ambiguous one stays as written.
+  if (!parent) {
+    const owners = [];
+    for (const key of Object.keys(CATEGORIES)) {
+      const hit = _canonicalOwnedSub(key, last);
+      if (hit) owners.push(hit);
+    }
+    if (owners.length === 1) return owners[0];
+  }
+  // Category-scoped retirement (only Clothing dropped 'Accessories').
   const scoped = CATEGORY_SUBCATEGORY_ALIASES[parentKey];
   const scopedCanon = scoped ? scoped[last.toLowerCase()] : '';
   return scopedCanon ? (parent + scopedCanon) : raw;
