@@ -4441,6 +4441,104 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     input.addEventListener('blur', function () { commit(); });
   }
 
+  /** Does this place's TYPE carry a height? Only `summit` does: every other
+   *  catalog type describes what a place IS, while a summit's elevation is the
+   *  fact the user added it for (user request 2026-12-09). A place with an
+   *  existing value shows it whichever type it is — an imported number is still
+   *  true, and the chip is also how it gets corrected. */
+  function _poiTakesElevation(poi) {
+    return !!(poi && poi.pointType === 'summit');
+  }
+
+  /** The row's elevation chip: the stored value as a control (so a typo can be
+   *  fixed or the number cleared), "Add elevation" on a summit without one, and
+   *  nothing otherwise. */
+  function _poiElevHtml(poi) {
+    if (!poi || !poi.id) return '';
+    var elev = (typeof poi.elev === 'number' && isFinite(poi.elev)) ? poi.elev : null;
+    var name = poi.name || _t('panel.map.poiLabel', 'POI');
+    var idAttr = ' data-poi-elev-id="' + _escM(poi.id) + '"';
+    if (elev != null) {
+      var editLabel = _t('panel.map.poiElevEdit', 'Edit elevation: {name}').replace('{name}', name);
+      return '<button type="button" class="mp-poi-elev mp-poi-elev-btn"' + idAttr
+        + ' title="' + _escM(editLabel) + '" aria-label="' + _escM(editLabel) + '">'
+        + _escM(_fmtUnitElev(elev)) + '</button>';
+    }
+    if (!_poiTakesElevation(poi)) return '';
+    var addLabel = _t('panel.map.poiElevAdd', 'Add elevation');
+    return '<button type="button" class="mp-poi-elev mp-poi-elev-add"' + idAttr
+      + ' title="' + _escM(addLabel) + '" aria-label="' + _escM(addLabel) + '">'
+      + '<span aria-hidden="true">+</span> ' + _escM(addLabel) + '</button>';
+  }
+
+  /** Inline elevation editor for a saved place. The value is stored in METRES
+   *  (the canonical unit everywhere else in the app) but TYPED in the reader's
+   *  own unit — an imperial hiker knows their summit in feet — so the number
+   *  typed and the chip that replaces it agree. Empty clears the height. */
+  function _startPoiElevation(chipEl, poi) {
+    if (!chipEl || !poi || !_poiStore) return;
+    var imperial = false;
+    try { imperial = !!(window.Units && typeof window.Units.isImperial === 'function' && window.Units.isImperial()); } catch (_) {}
+    var hadElev = typeof poi.elev === 'number' && isFinite(poi.elev);
+    var input = document.createElement('input');
+    input.type = 'number';
+    input.step = '1';
+    input.className = 'mp-poi-elev-input';
+    input.setAttribute('inputmode', 'numeric');
+    input.setAttribute('aria-label', _t(imperial ? 'panel.map.poiElevFeet' : 'panel.map.poiElevMeters',
+      imperial ? 'Elevation in feet' : 'Elevation in metres'));
+    input.setAttribute('placeholder', _t('panel.map.poiElevPlaceholder', 'e.g. 1240'));
+    if (hadElev) input.value = String(Math.round(imperial ? poi.elev / 0.3048 : poi.elev));
+    // The chip steps aside so the field takes its own line; the row's click
+    // (fly to the place) must not fire while the reader is typing a number.
+    chipEl.hidden = true;
+    if (chipEl.parentNode && typeof chipEl.parentNode.appendChild === 'function') {
+      chipEl.parentNode.appendChild(input);
+    }
+    input.focus();
+    if (input.select) input.select();
+    var done = false;
+    function commit() {
+      if (done) return;
+      done = true;
+      var raw = String(input.value == null ? '' : input.value).trim().replace(',', '.');
+      var next = null;
+      if (raw) {
+        var num = Number(raw);
+        var metres = imperial ? num * 0.3048 : num;
+        // Dead Sea shore (−430 m) to Everest (8,849 m): outside that range the
+        // number is a typo, not a place, and storing it would poison the
+        // route's elevation profile.
+        if (!isFinite(metres) || metres < -500 || metres > 9000) {
+          _toast(_t('panel.map.poiElevInvalid', 'Enter a number for the elevation'), 'warn');
+          _renderWaypointList();
+          return;
+        }
+        next = Math.round(metres);
+      }
+      try {
+        var pending = _poiStore.update(poi.id, { elev: next });
+        if (pending && typeof pending.then === 'function') pending.then(function () {}, function () {});
+        if (next != null) _toast('⛰️ ' + _t('panel.map.poiElevSaved', 'Elevation saved'), 'success');
+      } catch (_) { /* store refused — the row redraws with the stored value */ }
+      _renderWaypointList();
+    }
+    function cancel() {
+      if (done) return;
+      done = true;
+      _renderWaypointList();
+    }
+    input.addEventListener('keydown', function (ev) {
+      // Same contract as the rename field: keys typed here belong to the field,
+      // never to the row (whose activation re-highlights the route).
+      if (ev.stopPropagation) ev.stopPropagation();
+      if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
+      if (ev.key === 'Escape') { ev.preventDefault(); cancel(); }
+    });
+    input.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); });
+    input.addEventListener('blur', function () { commit(); });
+  }
+
   /** Inline rename for a global POI's row. The commit goes through the store,
    *  which applies it locally first — so the new name is durable the moment it
    *  is typed, online or not, instead of only after a successful round-trip. */
@@ -5362,6 +5460,10 @@ import * as _routeShapes from '/js/route-shapes.mjs';
           + '<div class="mp-poi-body">'
           + '<div class="mp-poi-name" data-poi-id="' + gId + '" title="' + _escM(_t('panel.map.renameHint', 'Double-click to rename')) + '">' + _escM(gPoi.name || _t('panel.map.poiLabel', 'POI')) + '</div>'
           + '<span class="mp-poi-label">' + _escM(gInfo ? gInfo.label : _t('panel.map.poiLabel', 'POI')) + '</span>'
+          // A place's HEIGHT, when it has one (a summit's number is the user's
+          // to state — the map knows every other type's position, not its
+          // elevation). Avoids a fourth line for the ~300px sidebar.
+          + _poiElevHtml(gPoi)
           + (gUser ? '<span class="mp-poi-dist mp-poi-dist-user">' + _escM(gUser) + '</span>' : '')
           + (gGap ? '<span class="mp-poi-dist">' + _escM(gGap) + '</span>' : '')
           + '</div>'
@@ -5383,6 +5485,10 @@ import * as _routeShapes from '/js/route-shapes.mjs';
           + '<div class="mp-poi-body">'
           + '<div class="mp-poi-name" data-wp-idx="' + pIdx + '">' + _escM(pWp.name || 'Waypoint') + '</div>'
           + '<span class="mp-poi-label">' + _escM(ptInfo ? ptInfo.label : 'poi') + '</span>'
+          // Read-only here: a route-tagged stop's elevation came with the OSM
+          // import (`elev` tag) and is edited on the stop, not the library row.
+          + ((typeof pWp.elev === 'number' && isFinite(pWp.elev))
+            ? '<span class="mp-poi-elev mp-poi-elev-read">' + _escM(_fmtUnitElev(pWp.elev)) + '</span>' : '')
           + (pUser ? '<span class="mp-poi-dist mp-poi-dist-user">' + _escM(pUser) + '</span>' : '')
           + '</div>'
           + '<div class="mp-poi-actions">'
@@ -5559,7 +5665,7 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     var globalPoiRows = poiListEl ? poiListEl.querySelectorAll('.mp-poi.is-global[data-poi-id]') : [];
     for (var gpr = 0; gpr < globalPoiRows.length; gpr++) {
       globalPoiRows[gpr].addEventListener('click', function (e) {
-        if (e.target && e.target.closest && (e.target.closest('.mp-poi-actions') || e.target.closest('.mp-poi-icon-btn'))) return;
+        if (e.target && e.target.closest && (e.target.closest('.mp-poi-actions') || e.target.closest('.mp-poi-icon-btn') || e.target.closest('.mp-poi-elev'))) return;
         var id = this.getAttribute('data-poi-id');
         var lat = parseFloat(this.getAttribute('data-poi-lat'));
         var lon = parseFloat(this.getAttribute('data-poi-lon'));
@@ -5569,6 +5675,16 @@ import * as _routeShapes from '/js/route-shapes.mjs';
         }
         _selectPoiInSidebar(id);
         _openPoiMarkerTooltip(id);
+      });
+    }
+    // The elevation chip: a summit's height is data the map does not have, and
+    // an existing number is correctable from the same chip.
+    var poiElevBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi-elev-btn, .mp-poi-elev-add') : [];
+    for (var peb = 0; peb < poiElevBtns.length; peb++) {
+      poiElevBtns[peb].addEventListener('click', function (e) {
+        e.stopPropagation();
+        var poi = _findPoi(this.getAttribute('data-poi-elev-id'));
+        if (poi) _startPoiElevation(this, poi);
       });
     }
     var poiRenameBtns = poiListEl ? poiListEl.querySelectorAll('.mp-poi-rename-btn') : [];
