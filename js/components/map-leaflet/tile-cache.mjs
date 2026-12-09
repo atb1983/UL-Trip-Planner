@@ -51,16 +51,37 @@ function _firstNonWebUrl(urls) {
 
 // ─── Public API ───────────────────────────────────────────────────────
 // ═══ Offline tile warming & coverage (offline-map proposal) ══════════
-// Pure, unit-testable helpers: bbox → tile URL expansion (with {s}
-// subdomain enumeration, §0.2), real-cache coverage checks (cache truth,
-// not metadata, §0.5), and verified page-side warming (fetch → image check →
-// cache.put into the SAME cache the worker reads — §0.3). Exposed via the
-// window.mapLeaflet bridge so SavedRoutesPanel and the trip designer share one
-// implementation.
-function _tileSubdomains(template) {
+// Pure, unit-testable helpers: bbox → tile URL expansion (§0.2), real-cache
+// coverage checks (cache truth, not metadata, §0.5), and verified page-side
+// warming (fetch → image check → cache.put into the SAME cache the worker
+// reads — §0.3). Exposed via the window.mapLeaflet bridge so SavedRoutesPanel
+// and the trip designer share one implementation.
+//
+// ONE URL PER TILE, including for a `{s}` template. The manual download used to
+// enumerate every subdomain (a/b/c) so "a saved area is complete whatever the
+// layer requests", which stored the SAME image three times: an area cost 3× the
+// bytes and 3× the cache entries for one picture (2026-12-09). It was also
+// unnecessary — `L.TileLayer._getSubdomain(tilePoint)` is
+// `subdomains[abs(x + y) % n]` (verified against the vendored Leaflet build), so
+// the map requests the same host for the same tile on every mount. The warm
+// stores exactly that URL, coverage probes the same list, and the offline read
+// finds the entry because the request is deterministic, not lucky.
+var TILE_SUBDOMAINS = 'abc';
+
+function _tileSubdomains(template, subdomains) {
   if (template.indexOf('{s}') === -1) return [template];
-  // Leaflet's default subdomains for {s} templates (OSM/OpenTopoMap).
-  return ['a', 'b', 'c'].map(function (s) { return template.replace('{s}', s); });
+  // Leaflet's default subdomains for {s} templates (OSM/OpenTopoMap); a tile
+  // config may state its own as a string ('abc') or an array, exactly as the
+  // layer's `subdomains` option accepts them.
+  var list = Array.isArray(subdomains) ? subdomains
+    : (typeof subdomains === 'string' && subdomains ? subdomains.split('') : TILE_SUBDOMAINS.split(''));
+  return list.map(function (s) { return template.replace('{s}', s); });
+}
+
+/** The subdomain host Leaflet will ask for this tile — the one owner of that
+ *  rule for every warm/coverage/delete path here. */
+function _tileTemplateFor(templates, x, y) {
+  return templates[Math.abs(x + y) % templates.length];
 }
 
 function _fillTileUrl(template, z, x, y) {
@@ -92,18 +113,17 @@ function _bboxTileRange(bbox, z) {
   };
 }
 
-// Expand a bbox [south, west, north, east] into the full tile URL list
-// for zoomMin..zoomMax using a tile template (subdomains expanded).
-function _bboxTileUrls(bbox, template, zoomMin, zoomMax) {
+// Expand a bbox [south, west, north, east] into the tile URL list for
+// zoomMin..zoomMax: ONE URL per tile, on the subdomain Leaflet itself picks
+// (see `_tileTemplateFor`).
+function _bboxTileUrls(bbox, template, zoomMin, zoomMax, subdomains) {
   var urls = [];
-  var templates = _tileSubdomains(template);
+  var templates = _tileSubdomains(template, subdomains);
   for (var z = zoomMin; z <= zoomMax; z++) {
     var r = _bboxTileRange(bbox, z);
-    for (var t = 0; t < templates.length; t++) {
-      for (var x = r.x0; x <= r.x1; x++) {
-        for (var y = r.y0; y <= r.y1; y++) {
-          urls.push(_fillTileUrl(templates[t], z, x, y));
-        }
+    for (var x = r.x0; x <= r.x1; x++) {
+      for (var y = r.y0; y <= r.y1; y++) {
+        urls.push(_fillTileUrl(_tileTemplateFor(templates, x, y), z, x, y));
       }
     }
   }
@@ -121,11 +141,12 @@ export function countTilesForBbox(bbox, opts) {
   var zoomMin = opts.minZoom != null ? opts.minZoom : 12;
   var zoomMax = opts.maxZoom != null ? opts.maxZoom : 16;
   zoomMax = Math.min(zoomMax, tile.maxZoom || 19);
-  var perZoom = _tileSubdomains(tile.url).length;
   var total = 0;
   for (var z = zoomMin; z <= zoomMax; z++) {
     var r = _bboxTileRange(bbox, z);
-    total += (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1) * perZoom;
+    // One URL per tile (see _bboxTileUrls): the count is the tile count, so the
+    // "~N tiles" a download action shows is what it stores, not three times it.
+    total += (r.x1 - r.x0 + 1) * (r.y1 - r.y0 + 1);
   }
   return total;
 }
@@ -275,7 +296,7 @@ export function tilesForBbox(bbox, opts) {
   var zoomMin = opts.minZoom != null ? opts.minZoom : 12;
   var zoomMax = opts.maxZoom != null ? opts.maxZoom : 16;
   zoomMax = Math.min(zoomMax, tile.maxZoom || 19);
-  return _bboxTileUrls(bbox, tile.url, zoomMin, zoomMax);
+  return _bboxTileUrls(bbox, tile.url, zoomMin, zoomMax, tile.subdomains);
 }
 
 // Coverage against the REAL SW tile cache (cache truth, §0.5). Resolves
@@ -283,9 +304,9 @@ export function tilesForBbox(bbox, opts) {
 //
 // Matching runs with bounded concurrency (COVERAGE_CONCURRENCY in flight)
 // — the previous one-at-a-time promise chain issued a `cache.match` per
-// tile serially, so a zoom 12–16 bbox (thousands of URLs, ×{s} subdomains)
-// left the "Caching…" state frozen for minutes with no error surfaced
-// (user report: "download map / caching is stuck, no error").
+// tile serially, so a zoom 12–16 bbox (thousands of URLs) left the
+// "Caching…" state frozen for minutes with no error surfaced (user report:
+// "download map / caching is stuck, no error").
 var COVERAGE_CONCURRENCY = 32;
 // A bbox counts as "cached" once this share of its tiles is stored. Some
 // tiles are simply unavailable upstream (404, host throttling, sub-domain
@@ -646,11 +667,34 @@ export function isRouteCached(route, opts) {
 // (the inverse of warmTilesForBbox — cache truth, §0.5). Resolves
 // { deleted, total } — callers surface a toast. No-op on the network;
 // only removes entries already stored in the versioned tile cache.
+//
+// It removes EVERY host of each tile, not just the one a download stores now:
+// an area warmed before 2026-12-09 holds a/b/c for every tile, and deleting only
+// the deterministic host would leave two orphaned entries behind — the ~3× this
+// change exists to stop, stuck in the cache until its version bumps. `total` is
+// the TILE count (what coverage reports); `entries` is how many cache keys were
+// tried, which is 3× on a `{s}` template.
 export function deleteTilesForBbox(bbox, opts) {
-  var urls = tilesForBbox(bbox, opts);
+  opts = opts || {};
+  var tile = tileConfig(opts.tileId);
+  var zoomMin = opts.minZoom != null ? opts.minZoom : 12;
+  var zoomMax = opts.maxZoom != null ? opts.maxZoom : 16;
+  zoomMax = Math.min(zoomMax, tile.maxZoom || 19);
+  var templates = _tileSubdomains(tile.url, tile.subdomains);
+  var urls = [];
+  var tiles = 0;
+  for (var z = zoomMin; z <= zoomMax; z++) {
+    var r = _bboxTileRange(bbox, z);
+    for (var x = r.x0; x <= r.x1; x++) {
+      for (var y = r.y0; y <= r.y1; y++) {
+        tiles++;
+        for (var t = 0; t < templates.length; t++) urls.push(_fillTileUrl(templates[t], z, x, y));
+      }
+    }
+  }
   var cacheName = _tileCacheName();
   if (!cacheName || typeof caches === 'undefined' || typeof caches.open !== 'function') {
-    return Promise.resolve({ deleted: 0, total: urls.length, cacheUnavailable: true });
+    return Promise.resolve({ deleted: 0, total: tiles, entries: urls.length, cacheUnavailable: true });
   }
   return caches.open(cacheName).then(function (cache) {
     return Promise.all(urls.map(function (u) {
@@ -658,10 +702,10 @@ export function deleteTilesForBbox(bbox, opts) {
     })).then(function (results) {
       var deleted = 0;
       for (var i = 0; i < results.length; i++) if (results[i]) deleted++;
-      return { deleted: deleted, total: urls.length };
+      return { deleted: deleted, total: tiles, entries: urls.length };
     });
   }).catch(function () {
-    return { deleted: 0, total: urls.length, cacheUnavailable: true };
+    return { deleted: 0, total: tiles, entries: urls.length, cacheUnavailable: true };
   });
 }
 
@@ -690,11 +734,11 @@ export function clearRouteCache(route, opts) {
 // every axis so "auto" can never turn a map open into a bandwidth bill:
 //   • ONE pass per settled view, debounced (a drag mid-flight queues nothing);
 //   • current zoom level + ONE deeper level, at most autoCacheMaxTiles (§4);
-//   • ONE URL per tile — the subdomain Leaflet itself picks. The manual route
-//     download enumerates all three {s} subdomains so a saved area is complete
-//     whatever the layer requests; the viewport warm does not need to: a tile
-//     layer's `_getSubdomain()` is `subdomains[abs(x + y) % n]`, so two of the
-//     three URLs are never requested by the map and would be pure waste.
+//   • ONE URL per tile — the subdomain Leaflet itself picks. The manual area
+//     download stores the same URL (see `_bboxTileUrls`): a tile layer's
+//     `_getSubdomain()` is `subdomains[abs(x + y) % n]`, so the other two
+//     hosts are never requested by the map and would be pure waste — which is
+//     exactly the ~3× a saved area used to cost (2026-12-09).
 //   • a session-wide Set of attempted URLs + a per-area cooldown, so a pan back
 //     and forth does not re-warm the same tiles;
 //   • skipped entirely on save-data, a 2G-class link, offline, a hidden
@@ -740,8 +784,8 @@ function _autoCacheBlocked() {
 }
 
 /** The Web-Mercator tile URLs for `bbox`, ONE per tile, at zoomMin..zoomMax. */
-function _autoTileUrls(bbox, template, zoomMin, zoomMax, limit) {
-  var templates = _tileSubdomains(template);
+function _autoTileUrls(bbox, template, zoomMin, zoomMax, limit, subdomains) {
+  var templates = _tileSubdomains(template, subdomains);
   var urls = [];
   for (var z = zoomMin; z <= zoomMax && urls.length < limit; z++) {
     var r = _bboxTileRange(bbox, z);
@@ -750,8 +794,7 @@ function _autoTileUrls(bbox, template, zoomMin, zoomMax, limit) {
         // Leaflet's TileLayer._getSubdomain(): the layer asks for exactly this
         // host for this tile, every time — so this is the URL a cache-first
         // answer will be looked up under.
-        var tpl = templates[Math.abs(x + y) % templates.length];
-        urls.push(_fillTileUrl(tpl, z, x, y));
+        urls.push(_fillTileUrl(_tileTemplateFor(templates, x, y), z, x, y));
       }
     }
   }
@@ -843,7 +886,7 @@ function _autoWarm(rec, force) {
     rec.reason = 'session-cap';
     return Promise.resolve(_autoCacheResult(rec));
   }
-  var urls = _autoTileUrls(bbox, tile.url, zoom, zoomMax, AUTO_CACHE.maxTiles);
+  var urls = _autoTileUrls(bbox, tile.url, zoom, zoomMax, AUTO_CACHE.maxTiles, tile.subdomains);
   var fresh = [];
   for (var i = 0; i < urls.length; i++) {
     if (!_autoTouched[urls[i]]) fresh.push(urls[i]);

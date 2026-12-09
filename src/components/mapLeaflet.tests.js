@@ -1120,15 +1120,22 @@ function run() {
       t.assert(tileChoices[2].label === 'Relief' && tileChoices[2].icon === '\u26F0\uFE0F',
         'a config-only tile carries its configured label + icon to the picker');
 
-      // tilesForBbox: {s} enumeration (a/b/c) + Esri {z}/{y}/{x} order.
+      // tilesForBbox: ONE URL per tile, on the host Leaflet itself picks
+      // (`_getSubdomain()` = `subdomains[abs(x + y) % n]`), + Esri {z}/{y}/{x}.
+      // Enumerating a/b/c stored the same image three times (2026-12-09).
       const small = [40, -3.1, 40.1, -3];
       const osmUrls = ml.tilesForBbox(small, { tileId: 'osm', minZoom: 12, maxZoom: 12 });
-      t.assert(osmUrls.length === 3 * 4, 'osm {s} expands to a/b/c × tile count (got ' + osmUrls.length + ')');
+      t.assert(osmUrls.length === 4,
+        'osm {s} yields ONE URL per tile, not a/b/c × tile count (got ' + osmUrls.length + ')');
       t.assert(osmUrls.every((u) => u.indexOf('{s}') === -1 && u.indexOf('{z}') === -1 && u.indexOf('{x}') === -1 && u.indexOf('{y}') === -1),
         'tile URLs are fully substituted (no template placeholders left)');
-      t.assert(osmUrls.some((u) => u.indexOf('a.tile.openstreetmap.org') !== -1)
-        && osmUrls.some((u) => u.indexOf('c.tile.openstreetmap.org') !== -1),
-        'subdomains a..c all enumerated');
+      // The URL must be the one the LAYER will request, or the tile is stored and
+      // then not found offline. Pin Leaflet's own rule: abs(x + y) % 3 over 'abc'.
+      t.assert(osmUrls.every((u) => {
+        const m = String(u).match(/^https:\/\/([a-c])\.tile\.openstreetmap\.org\/12\/(\d+)\/(\d+)\.png$/);
+        if (!m) return false;
+        return m[1] === 'abc'[Math.abs(Number(m[2]) + Number(m[3])) % 3];
+      }), 'each tile carries the subdomain Leaflet\u2019s _getSubdomain() picks (abs(x + y) % 3)');
       const esriUrls = ml.tilesForBbox(small, { tileId: 'satellite', minZoom: 12, maxZoom: 12 });
       t.assert(esriUrls.length === 4 && esriUrls[0].indexOf('{s}') === -1
         && /\/tile\/12\/\d+\/\d+$/.test(esriUrls[0]),
@@ -1215,18 +1222,20 @@ function run() {
       // High-coverage threshold (user report: a usable download was branded
       // "partial" forever because a handful of tiles are unavailable
       // upstream). Zoom 13 keeps this URL set disjoint from the zoom-12
-      // assertions above/below.
+      // assertions above/below, and the box is widened because one URL per tile
+      // (not three) leaves the old one too small for a 3% slack to mean anything.
+      const bigBbox = [40, -3.2, 40.2, -3];
       const bigCov = { tileId: 'osm', minZoom: 13, maxZoom: 13 };
-      const bigUrls = ml.tilesForBbox(small, bigCov);
+      const bigUrls = ml.tilesForBbox(bigBbox, bigCov);
       t.assert(bigUrls.length >= 20, 'zoom 13 gives a multi-tile set for the coverage ratio (' + bigUrls.length + ')');
       bigUrls.forEach((u) => { h.cacheStore[u] = true; });
       const dropFew = Math.max(1, Math.round(bigUrls.length * 0.03));
       bigUrls.slice(0, dropFew).forEach((u) => { delete h.cacheStore[u]; });
-      const covHigh = await ml.checkCacheCoverage(small, bigCov);
+      const covHigh = await ml.checkCacheCoverage(bigBbox, bigCov);
       t.assert(covHigh.state === 'cached',
         'a few unavailable tiles still report cached (' + covHigh.cached + '/' + covHigh.total + ')');
       bigUrls.slice(dropFew, dropFew + Math.ceil(bigUrls.length * 0.2)).forEach((u) => { delete h.cacheStore[u]; });
-      const covLow = await ml.checkCacheCoverage(small, bigCov);
+      const covLow = await ml.checkCacheCoverage(bigBbox, bigCov);
       t.assert(covLow.state === 'partial',
         'a real coverage gap still reports partial (' + covLow.cached + '/' + covLow.total + ')');
       t.assert((await ml.isRouteCached({ waypoints: [{ lat: 40, lon: -3 }, { lat: 40.1, lon: -3.1 }] })) !== 'missing',
@@ -1261,9 +1270,10 @@ function run() {
       // tile of each batch released its `active` slot: the queue drained one
       // tile per round-trip and the final batch's leaked slots meant
       // `active === 0` never became true, so the warm hung until the watchdog
-      // (the reported "stuck at 353/360"). A zoom level nothing else touches
-      // keeps the URL set disjoint from the coverage assertions above.
-      const drainBbox = [40, -3.01, 40.01, -3];
+      // (the reported "stuck at 353/360"). A zoom level and box nothing else
+      // touches keeps the URL set disjoint from the coverage assertions above;
+      // the box is wide enough for >1 concurrency batch at one URL per tile.
+      const drainBbox = [40, -3.02, 40.02, -3];
       const drainOpts = { tileId: 'osm', minZoom: 16, maxZoom: 16 };
       const drainUrls = ml.tilesForBbox(drainBbox, drainOpts);
       t.assert(drainUrls.length > 8,

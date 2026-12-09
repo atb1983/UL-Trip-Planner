@@ -78,9 +78,9 @@ export const AREA_TOO_LARGE_BYTES = 200 * 1024 * 1024;
  * The split of responsibility matters: this function decides WHICH zoom levels
  * an area needs (policy, pure, unit-testable in Node), while
  * `mapLeaflet.countTilesForBbox` remains the authority on what those levels
- * COST (the tile math, including per-host subdomains). Pricing, probing and
- * warming must all resolve their window here, or the card and the download
- * disagree.
+ * COST (the tile math; one URL per tile since 2026-12-09, matching what the
+ * warm stores). Pricing, probing and warming must all resolve their window
+ * here, or the card and the download disagree.
  */
 /** Never price below this — a continental context level. */
 export const FIT_MIN_ZOOM = 6;
@@ -94,7 +94,10 @@ export const FIT_SCREEN_TILES_Y = 2;
 export const FIT_BAND_LEVELS = 4;
 /** The download path's own cap (warmTilesForBbox's default `maxTiles`, in tile
  *  URLS) with a little headroom, converted to screen tiles for the app's
- *  default 3-subdomain tile hosts: the deepest window a download can store. */
+ *  default 3-subdomain tile hosts. The warm stores ONE URL per tile now, so the
+ *  divisor no longer describes what it costs — it is kept deliberately: the
+ *  priced window stays the size it has always been instead of tripling
+ *  overnight, and the spare headroom is simply not spent. */
 export const FIT_WARM_URL_CAP = 1800;
 export const FIT_TILE_HOST_SUBDOMAINS = 3;
 export const FIT_TILE_BUDGET = Math.floor(FIT_WARM_URL_CAP / FIT_TILE_HOST_SUBDOMAINS);
