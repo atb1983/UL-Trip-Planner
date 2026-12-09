@@ -58,6 +58,7 @@ checkSurface(win, {
   tilesForBbox: 'function', countTilesForBbox: 'function', checkCacheCoverage: 'function',
   warmTilesForBbox: 'function', warmRouteTiles: 'function', isRouteCached: 'function',
   deleteTilesForBbox: 'function', clearRouteCache: 'function',
+  autoCacheViewport: 'function',
 }, 'tile-cache.mjs');
 
 check(surface.activeTileId() === 'osm', 'activeTileId falls back to the configured default basemap');
@@ -193,6 +194,90 @@ check(surface.routeBbox({ waypoints: [] }) === null, 'routeBbox reports no area 
     + JSON.stringify(htmlLines));
   check(htmlResult.cached === 0 && htmlResult.failed > 0,
     'HTML answers never count as cached tiles (the poisoned-cache rule)');
+
+  // ── Viewport auto-cache (background tile pre-warm) ──────────────────────
+  // The feature's whole point is that it is CHEAP: one URL per tile (the host
+  // Leaflet itself picks), deduped across the session, quiet, and off on a
+  // metered/slow/offline device. These pin those four properties.
+  const tileStore = new Map();
+  const autoFetches = [];
+  const autoWarn = [];
+  const autoCaches = {
+    open: () => Promise.resolve({
+      match: (u) => Promise.resolve(tileStore.has(String(u)) ? { ok: true } : undefined),
+      put: (u) => { tileStore.set(String(u), 1); return Promise.resolve(); },
+      delete: (u) => Promise.resolve(tileStore.delete(String(u))),
+    }),
+  };
+  const autoGlobals = (over) => Object.assign(browserGlobals(autoWarn), {
+    caches: autoCaches,
+    fetch: (url) => {
+      autoFetches.push(String(url));
+      return Promise.resolve({
+        ok: true, status: 200, headers: { get: () => 'image/png' },
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+      });
+    },
+  }, over || {});
+  const fakeMap = () => {
+    const handlers = {};
+    return {
+      handlers,
+      getZoom: () => 13,
+      getBounds: () => ({
+        getSouth: () => 40.0, getWest: () => -3.0,
+        getNorth: () => 40.2, getEast: () => -2.8,
+      }),
+      on: (ev, fn) => { String(ev).split(' ').forEach((e) => { handlers[e] = fn; }); },
+      off: (ev) => { String(ev).split(' ').forEach((e) => { delete handlers[e]; }); },
+    };
+  };
+  const autoWin = loadSeam('js/components/map-leaflet/tile-cache.mjs',
+    coreWindow({ getConfig: () => ({ tiles: TILES }) }), autoGlobals());
+  const autoMap = fakeMap();
+  const autoHandle = autoWin.mapLeaflet.autoCacheViewport(autoMap, { delayMs: 0 });
+  check(autoHandle && typeof autoHandle.warmNow === 'function',
+    'autoCacheViewport binds a map and returns a handle');
+  check(autoWin.mapLeaflet.autoCacheViewport(autoMap) === autoHandle,
+    'a second call for the same map returns the SAME handle (no double bind)');
+  check(!!autoMap.handlers.moveend && !!autoMap.handlers.zoomend,
+    'the handle listens to moveend + zoomend (a settled view is what warms)');
+
+  const autoPass = await autoHandle.warmNow(0);
+  check(autoPass && autoPass.state === 'done' && autoPass.attempted > 0,
+    'the first settle warms the viewport: ' + JSON.stringify(autoPass));
+  check(tileStore.size === autoPass.attempted,
+    'every warmed tile landed in the shared tile cache (' + tileStore.size + '/' + autoPass.attempted + ')');
+  const tileKeys = [...tileStore.keys()].map((u) => u.replace(/^https:\/\/[^/]+\//, ''));
+  check(new Set(tileKeys).size === tileKeys.length,
+    'ONE URL per tile — the viewport warm never stores the same tile under every {s} subdomain');
+  check(autoWarn.length === 0,
+    'the background warm is quiet (no diagnostic lines): ' + JSON.stringify(autoWarn));
+
+  const again = await autoHandle.warmNow(0);
+  check(again.attempted === 0 && (again.reason === 'area-fresh' || again.reason === 'already-warmed'),
+    'a repeat over the same view is skipped, not re-fetched: ' + JSON.stringify(again));
+
+  const saveWin = loadSeam('js/components/map-leaflet/tile-cache.mjs',
+    coreWindow({ getConfig: () => ({ tiles: TILES }) }),
+    autoGlobals({ navigator: { serviceWorker: {}, onLine: true, connection: { saveData: true } } }));
+  const savePass = await saveWin.mapLeaflet.autoCacheViewport(fakeMap(), { delayMs: 0 }).warmNow(0);
+  check(savePass.state === 'skipped' && savePass.reason === 'save-data',
+    'Save-Data switches the background warm off: ' + JSON.stringify(savePass));
+
+  const slowWin = loadSeam('js/components/map-leaflet/tile-cache.mjs',
+    coreWindow({ getConfig: () => ({ tiles: TILES }) }),
+    autoGlobals({ navigator: { serviceWorker: {}, onLine: true, connection: { effectiveType: '2g' } } }));
+  const slowPass = await slowWin.mapLeaflet.autoCacheViewport(fakeMap(), { delayMs: 0 }).warmNow(0);
+  check(slowPass.state === 'skipped' && slowPass.reason === 'slow-network',
+    'a 2G-class link is not warmed: ' + JSON.stringify(slowPass));
+
+  const offWin = loadSeam('js/components/map-leaflet/tile-cache.mjs',
+    coreWindow({ getConfig: () => ({ tiles: TILES }) }),
+    autoGlobals({ isOfflineSupportAllowed: () => false }));
+  const offPass = await offWin.mapLeaflet.autoCacheViewport(fakeMap(), { delayMs: 0 }).warmNow(0);
+  check(offPass.state === 'skipped' && offPass.reason === 'offline-support-off',
+    'offline support switched off also switches the warm off: ' + JSON.stringify(offPass));
 
   // Policy (AGENTS §4.5): a diagnostic may name a public tile URL, never the
   // user's coordinates.

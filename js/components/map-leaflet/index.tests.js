@@ -84,6 +84,13 @@ const EXPECTED = {
   tilesForBbox: 'function', countTilesForBbox: 'function', checkCacheCoverage: 'function',
   warmTilesForBbox: 'function', warmRouteTiles: 'function', isRouteCached: 'function',
   deleteTilesForBbox: 'function', clearRouteCache: 'function',
+  // Deliberate ADDITION (not a split artefact): the background viewport warm.
+  // A map open used to fetch only the tiles it painted; the service worker can
+  // answer those cache-first, so every settled pan/zoom now quietly stores what
+  // the reader is looking at (bounded, idle, skipped on save-data/2G/offline).
+  // It lives in the tile-cache seam because it is the same cache-truth math and
+  // the same verified-image store rule as the manual download.
+  autoCacheViewport: 'function',
   // overlays seam
   toggleOmRainLayer: 'function', omRainLayerState: 'function', omRainUrl: 'string',
   toggleRainViewerLayer: 'function', rainViewerLayerState: 'function',

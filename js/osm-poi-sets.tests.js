@@ -17,6 +17,7 @@ const {
   buildOsmPoiQuery,
   resolvePointType,
   poiFieldsFromElement,
+  parseOsmElevation,
   poiDedupeKey,
   matchesSet,
   parseOsmApiXml
@@ -83,6 +84,23 @@ check(way === null, 'an element with no coordinates is skipped');
 
 const peak = poiFieldsFromElement({ type: 'node', lat: 46, lon: 7, tags: { natural: 'peak', name: 'Dent' } }, 'views');
 check(peak && peak.pointType === 'summit', 'a peak in the views set becomes a summit');
+check(!('elev' in peak), 'a peak with no `ele` tag carries NO elevation (never a 0/invented one)');
+
+// A summit's height is part of what makes it a summit: the `ele` tag has to
+// survive the import, because the map tooltip can only state an elevation the
+// stored POI actually carries.
+const peakWithEle = poiFieldsFromElement(
+  { type: 'node', lat: 46, lon: 7, tags: { natural: 'peak', name: 'Dent', ele: '1234.5 m' } }, 'views');
+check(peakWithEle.elev === 1234.5, 'an OSM `ele` tag becomes the POI elevation in metres'
+  + ' (got ' + JSON.stringify(peakWithEle.elev) + ')');
+check(parseOsmElevation('1234') === 1234, 'a bare number is metres');
+check(parseOsmElevation('1234m') === 1234 && parseOsmElevation('1234 M') === 1234,
+  'a metric suffix is accepted, case-insensitively');
+check(parseOsmElevation('1234 ft') === null && parseOsmElevation('1,234') === null,
+  'an ambiguous/imperial value is refused rather than converted');
+check(parseOsmElevation('') === null && parseOsmElevation(null) === null
+  && parseOsmElevation('abc') === null && parseOsmElevation('99999') === null,
+  'empty/garbage/out-of-range values yield no elevation');
 const viewpoint = poiFieldsFromElement({ type: 'node', lat: 46, lon: 7, tags: { tourism: 'viewpoint' } }, 'views');
 check(viewpoint && viewpoint.pointType === 'landmark', 'a viewpoint in the views set is a landmark');
 
