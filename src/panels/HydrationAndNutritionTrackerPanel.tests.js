@@ -2067,13 +2067,13 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   const fedPlan = () => Object.assign({}, mkPlan(), {
     chosen: { kcalPerDay: 2100, coversDay: false, grams: 500 },
   });
-  const mk = (resupply, plan) => {
+  const mk = (resupply, plan, extraRows) => {
     const scen = Object.assign(scenarioBridge(), {
       // The water bar reads the engine's own rows, so the scenario has to answer
       // one: 6.7 L, the trip's Water Carry.
       deriveHydrationRows() {
         return [{ name: 'Water Carry 6.7L', item: 'Water Carry', weight: 6700,
-          _derivedHydration: true, _hydKey: 'water' }];
+          _derivedHydration: true, _hydKey: 'water' }].concat(extraRows || []);
       },
       calculate() {
         return { humanWater: 6.7, petWater: 4.8, totalWater: 11.5,
@@ -2261,6 +2261,9 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   // The row states its amount ONCE: "3.0 L" beside the stepper is already the
   // packed figure, so it is no longer repeated as "3.00 kg/L" on the same line
   // (audit 2026-12-07). Cook & soak water, which has no stepper, keeps its litres.
+  // There are no water SHARES on this trip, so no whole-load chip either — that
+  // chip belongs to a bag whose cooking/pet lines are drawn (see the group
+  // below).
   t.assert(!/data-sync-id="hyd:water"[\s\S]*?hnp-row-wt/.test(overCap),
     'and does not restate the packed litres as a weight beside the stepper');
   // …AND NOTHING ELSE: the row states the packed figure and the resupply chip,
@@ -2286,6 +2289,51 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
     'and the amount stated in the bar name, so colour is not the only signal');
   t.assert(none.indexOf('hnp-cov-gather') === -1,
     'a trip that fits paints no gather band');
+
+  // ONE BAG, ONE TOTAL, AND EACH SHARE SAID ONCE (user request 2026-12-09: "we
+  // repeat data and we just need to make sure the user understands that there
+  // is a total water carry but included it is the water for cooking and the
+  // water for pet and how much of each is"). The water row states the whole
+  // load — the figure the carry limit measures — and each share states its part
+  // of it once, worded as included rather than as another bottle.
+  const rowOf = (html, key) => {
+    const at = html.indexOf('data-sync-id="hyd:' + key + '"');
+    if (at === -1) return '';
+    const end = html.indexOf('<div class="hnp-row ', at + 10);
+    return html.slice(at, end === -1 ? undefined : end);
+  };
+  const shared = mk({
+    numLegs: 2, totalResupplyPoints: 1, stops: [{ fraction: 0.5 }],
+    waterCarryCapacityL: 3, waterToCarryL: 5.8,
+    legs: [{ leg: 1, waterNeededL: 5.8 }, { leg: 2, waterNeededL: 2 }],
+    legsNeedingResupply: [{ leg: 1, waterNeededL: 5.8, waterShortfallL: 2.8 }],
+  }, null, [
+    { name: 'Cook & soak water 0.6L', item: 'Cook & soak water', weight: 600,
+      _derivedHydration: true, _hydKey: 'cookWater' },
+    { name: 'Pet Water 0.9L', item: 'Pet Water', weight: 900,
+      _derivedHydration: true, _hydKey: 'petWater' },
+  ]);
+  const sharedWater = rowOf(shared, 'water');
+  t.assert(sharedWater.indexOf('hnp-row-wt') !== -1 && sharedWater.indexOf('>total<') !== -1,
+    'the water row states the WHOLE load, worded as the total (got '
+      + JSON.stringify(sharedWater.slice(0, 320)) + ')');
+  t.assert(sharedWater.indexOf('5.80 L') !== -1,
+    'the total is the trip\u2019s whole water load (5.8 L), not the 3 L the bag packs');
+  t.assert(/The whole water load: 4\.30 L drinking \+ 0\.60 L cooking \+ 0\.90 L pet/.test(sharedWater),
+    'and its tooltip breaks that total into drinking, cooking and the animals\u2019 bottles (got '
+      + JSON.stringify((sharedWater.match(/title="The whole[^"]*/) || [])[0] || null) + ')');
+  const sharedCook = rowOf(shared, 'cookWater');
+  const sharedPet = rowOf(shared, 'petWater');
+  t.assert(sharedCook.indexOf('hnp-row-inc') !== -1 && sharedCook.indexOf('>included<') !== -1,
+    'the cooking water says it is included in that total (got '
+      + JSON.stringify(sharedCook.slice(0, 260)) + ')');
+  t.assert(sharedPet.indexOf('hnp-row-inc') !== -1 && sharedPet.indexOf('>included<') !== -1,
+    'and so does the animals\u2019 water');
+  t.assert(/not a separate bottle/.test(sharedCook) && /not a separate bottle/.test(sharedPet),
+    'each share explains it is not a second bottle to carry');
+  t.assert((sharedPet.match(/0\.9 /g) || []).length === 1,
+    'a share states its litres ONCE \u2014 no 0.9 L beside 0.90 L (got '
+      + JSON.stringify(sharedPet.slice(0, 320)) + ')');
 
   // TWO OVERFLOWING LEGS, TWO BANDS — a multi-stop plan reads stop by stop
   // rather than as one long stretch.
