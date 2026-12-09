@@ -24324,6 +24324,15 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   // the stores rather than patching a cached copy.
   window.addEventListener('td:hnp-consumption-changed', window.__atRefreshTimelineChecks);
   window.addEventListener('td:hydration-changed', window.__atRefreshTimelineChecks);
+  // THE INTAKE LOG ITSELF (user report 2026-12-09: "I logged some water but it
+  // is not shown in the timeline"). A drink logged in the Hydration & Nutrition
+  // panel's own quick-add writes the day's log through `JournalService`
+  // (`appendIntake`), which announces `td:intake-changed` — while only the
+  // CONSUMPTION-FLAG event above was bound. The panel's card repainted; the
+  // open log did not, so the same drink was visible in one surface and missing
+  // from the other until the view remounted. Both events are the same fact, so
+  // both re-render from the stores.
+  window.addEventListener('td:intake-changed', window.__atRefreshTimelineChecks);
 }
 if (typeof window !== 'undefined') {
   window.atRenderBriefingTimeline = atRenderBriefingTimeline;

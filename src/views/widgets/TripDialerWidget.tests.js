@@ -6535,6 +6535,26 @@ async function runTests() {
     t.assert(lands.sb.sandbox.window._openedFullPanels.indexOf('Map') === -1,
       'no fallback panel opens while the card is on screen');
 
+    // (h2) THE PRESS IS THE CHECK-IN (user request 2026-12-09): with the store's
+    //      one check-in seam present, the card's CTA writes the NEXT unlogged
+    //      stop itself instead of only pointing at another card.
+    const writes = [];
+    const writesCard = mountActive(Object.assign({}, withCheckins, {
+      WaypointCheckins: Object.assign({}, withCheckins.WaypointCheckins, {
+        checkIn: function (store, draft, opts) {
+          writes.push(opts);
+          return { ok: true, skipped: false, returned: false, wpId: 'w2' };
+        },
+      }),
+      globalScrollToCheckIn: function () { return true; },
+    }));
+    writesCard.slot._nodeHandlers['id="tp-act-checkin"'].click[0]({ stopPropagation: function () {} });
+    t.assert(writes.length === 1, 'Check In writes through the store\u2019s ONE check-in seam');
+    t.assert(writes[0] && writes[0].index === 1,
+      '...for the NEXT unlogged stop (w1 is already logged, so w2 is index 1)');
+    t.assert(writes[0] && Array.isArray(writes[0].waypoints) && writes[0].waypoints.length === 3,
+      '...carrying the route the chain counted');
+
     // (i) Card not on screen (the seam reports false) → the Map fallback, so
     //     the CTA is never a silent no-op.
     const gone = mountActive(Object.assign({}, withCheckins, {

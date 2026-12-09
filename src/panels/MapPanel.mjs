@@ -4468,34 +4468,22 @@ import * as _routeShapes from '/js/route-shapes.mjs';
     input.addEventListener('blur', function () { commit(); });
   }
 
-  /** Does this place's TYPE carry a height? Only `summit` does: every other
-   *  catalog type describes what a place IS, while a summit's elevation is the
-   *  fact the user added it for (user request 2026-12-09). A place with an
-   *  existing value shows it whichever type it is — an imported number is still
-   *  true, and the chip is also how it gets corrected. */
-  function _poiTakesElevation(poi) {
-    return !!(poi && poi.pointType === 'summit');
-  }
-
-  /** The row's elevation chip: the stored value as a control (so a typo can be
-   *  fixed or the number cleared), "Add elevation" on a summit without one, and
-   *  nothing otherwise. */
+  /** The row's elevation chip: the STORED value as a control (so a typo can be
+   *  corrected or the number cleared), and nothing otherwise (user request
+   *  2026-12-09: the "Add elevation" chip was removed — a row that has no height
+   *  states no control, rather than growing a second button next to the row's
+   *  own actions). An imported number still shows whichever type the place is;
+   *  it is a fact the record carries. */
   function _poiElevHtml(poi) {
     if (!poi || !poi.id) return '';
     var elev = (typeof poi.elev === 'number' && isFinite(poi.elev)) ? poi.elev : null;
+    if (elev == null) return '';
     var name = poi.name || _t('panel.map.poiLabel', 'POI');
     var idAttr = ' data-poi-elev-id="' + _escM(poi.id) + '"';
-    if (elev != null) {
-      var editLabel = _t('panel.map.poiElevEdit', 'Edit elevation: {name}').replace('{name}', name);
-      return '<button type="button" class="mp-poi-elev mp-poi-elev-btn"' + idAttr
-        + ' title="' + _escM(editLabel) + '" aria-label="' + _escM(editLabel) + '">'
-        + _escM(_fmtUnitElev(elev)) + '</button>';
-    }
-    if (!_poiTakesElevation(poi)) return '';
-    var addLabel = _t('panel.map.poiElevAdd', 'Add elevation');
-    return '<button type="button" class="mp-poi-elev mp-poi-elev-add"' + idAttr
-      + ' title="' + _escM(addLabel) + '" aria-label="' + _escM(addLabel) + '">'
-      + '<span aria-hidden="true">+</span> ' + _escM(addLabel) + '</button>';
+    var editLabel = _t('panel.map.poiElevEdit', 'Edit elevation: {name}').replace('{name}', name);
+    return '<button type="button" class="mp-poi-elev mp-poi-elev-btn"' + idAttr
+      + ' title="' + _escM(editLabel) + '" aria-label="' + _escM(editLabel) + '">'
+      + _escM(_fmtUnitElev(elev)) + '</button>';
   }
 
   /** Inline elevation editor for a saved place. The value is stored in METRES

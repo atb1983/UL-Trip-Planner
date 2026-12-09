@@ -989,19 +989,18 @@
   color: var(--text-secondary, #94a3b8);
   white-space: nowrap;
 }
-.mp-poi-elev-btn, .mp-poi-elev-add {
+.mp-poi-elev-btn {
   cursor: pointer; font-family: inherit;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
-.mp-poi-elev-btn:hover, .mp-poi-elev-add:hover {
+.mp-poi-elev-btn:hover {
   background: color-mix(in srgb, var(--mp-poi-tint, #94a3b8) 22%, transparent);
   border-color: var(--mp-poi-tint, #94a3b8);
   color: var(--text-primary, #f8fafc);
 }
-.mp-poi-elev-btn:focus-visible, .mp-poi-elev-add:focus-visible {
+.mp-poi-elev-btn:focus-visible {
   outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
 }
-.mp-poi-elev-add { color: var(--text-tertiary, #64748b); }
 .mp-poi-elev-input {
   width: 96px; min-height: 24px; padding: 2px 6px;
   border-radius: var(--radius-sm, 8px);
@@ -1023,7 +1022,21 @@
    just the ones that forward a click from a disabled control). While the button
    is armed the wrapper is inert: `is-idle` is dropped in JS, taking the role,
    the tab stop and this rule with it, so the real button owns the interaction. */
-.mp-add-wrap { display: block; }
+/* ALWAYS IN REACH (user request 2026-12-09): the add button is the LAST thing
+   after the rows, and the sidebar column is the one scroll container — so once
+   the list outgrew the column the button scrolled away with it, and adding the
+   next stop/place meant scrolling to find it. It now sticks to the bottom of
+   the visible column while the rows scroll under it, so the affordance is
+   present at every row count. Two wrappers never fight: the tab panels are
+   mutually exclusive, so only one is painted at a time. */
+.mp-add-wrap {
+  display: block;
+  position: sticky; bottom: 0; z-index: 3;
+  padding-top: 6px;
+  border-radius: var(--radius-sm, 8px);
+  background: rgba(9,10,15,0.92);
+  backdrop-filter: blur(6px);
+}
 .mp-add-wrap.is-idle { cursor: not-allowed; border-radius: var(--radius-sm, 8px); }
 .mp-add-wrap.is-idle > .mp-add-btn { pointer-events: none; }
 .mp-add-wrap.is-idle:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px; }

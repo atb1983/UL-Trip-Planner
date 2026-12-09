@@ -4762,8 +4762,10 @@ async function runTests() {
     ]
   });
   var elevHtml = elevSlot._els['#mp-poi-list'].innerHTML;
-  t.assert(/class="mp-poi-elev mp-poi-elev-add" data-poi-elev-id="s-1"/.test(elevHtml),
-    'a summit with no height offers "Add elevation" on its row');
+  t.assert(/mp-poi-elev-add/.test(elevHtml) === false,
+    'a place without a height grows no elevation control (the "Add elevation" chip is gone — user request)');
+  t.assert(elevHtml.indexOf('data-poi-elev-id="s-1"') === -1,
+    '...so a summit with no height states nothing about one');
   t.assert(/class="mp-poi-elev mp-poi-elev-btn" data-poi-elev-id="s-2"/.test(elevHtml)
     && elevHtml.indexOf('>' + (1240).toLocaleString() + ' m<') !== -1,
     'a stored height is rendered on the row, formatted for the reader');
@@ -4772,62 +4774,44 @@ async function runTests() {
 
   // The chip edits the RECORD (the store applies locally first, so the number
   // survives offline), never a route copy.
-  var elevChips = elevSlot._els['#mp-poi-list'].querySelectorAll('.mp-poi-elev-btn, .mp-poi-elev-add');
-  var addChip = null;
-  for (var ec = 0; ec < elevChips.length; ec++) {
-    if (elevChips[ec].getAttribute('data-poi-elev-id') === 's-1') addChip = elevChips[ec];
-  }
   var elevEvent = { stopPropagation: function () {}, preventDefault: function () {} };
-  t.assert(!!addChip, 'the create chip is a live control, not decoration');
-  if (addChip) addChip.fire('click', elevEvent);
-  var elevCreated = elevWin.__createdEls || [];
-  var elevInput = elevCreated[elevCreated.length - 1];
-  t.equal(elevInput && elevInput.className, 'mp-poi-elev-input',
+  function elevChipFor(id) {
+    // The harness' fake querySelectorAll answers this one selector pair.
+    var chips = elevSlot._els['#mp-poi-list'].querySelectorAll('.mp-poi-elev-btn, .mp-poi-elev-add');
+    for (var i = 0; i < chips.length; i++) {
+      if (chips[i].getAttribute('data-poi-elev-id') === id) return chips[i];
+    }
+    return null;
+  }
+  var badChip = elevChipFor('s-2');
+  t.assert(!!badChip, 'the stored height is a live control, not decoration');
+  if (badChip) badChip.fire('click', elevEvent);
+  var badCreated = elevWin.__createdEls || [];
+  var badInput = badCreated[badCreated.length - 1];
+  t.equal(badInput && badInput.className, 'mp-poi-elev-input',
     'the chip opens an inline elevation field');
-  if (elevInput) {
-    elevInput.value = '1840';
-    elevInput.fire('keydown', { key: 'Enter', preventDefault: function () {} });
+  if (badInput) {
+    badInput.value = '999999';
+    badInput.fire('keydown', { key: 'Enter', preventDefault: function () {} });
   }
-  t.deepEqual(elevStore.calls.update, [['s-1', { elev: 1840 }]],
-    'committing writes the elevation through the store, in metres');
-  t.assert(elevToasts.some(function (m) { return /Elevation saved/.test(m); }),
-    '...and confirms it');
-  t.assert(elevSlot._els['#mp-poi-list'].innerHTML.indexOf('>' + (1840).toLocaleString() + ' m<') !== -1,
-    '...the row now states the height');
+  t.equal(elevStore.calls.update.length, 0,
+    'a height outside −500…9000 m is refused, so nothing is written');
+  t.assert(elevToasts.some(function (m) { return /Enter a number/.test(m); }),
+    '...with an honest message');
 
-  // Clearing removes a wrong number without deleting the place; an impossible
-  // one never reaches the store (it would poison the route's profile).
-  var editChips = elevSlot._els['#mp-poi-list'].querySelectorAll('.mp-poi-elev-btn, .mp-poi-elev-add');
-  var editChip = null;
-  for (var ec2 = 0; ec2 < editChips.length; ec2++) {
-    if (editChips[ec2].getAttribute('data-poi-elev-id') === 's-1') editChip = editChips[ec2];
-  }
-  if (editChip) editChip.fire('click', elevEvent);
+  // Clearing removes a wrong number without deleting the place.
+  var clearChip = elevChipFor('s-2');
+  if (clearChip) clearChip.fire('click', elevEvent);
   var clearCreated = elevWin.__createdEls || [];
   var clearInput = clearCreated[clearCreated.length - 1];
   if (clearInput) {
     clearInput.value = '';
     clearInput.fire('keydown', { key: 'Enter', preventDefault: function () {} });
   }
-  t.deepEqual(elevStore.calls.update[elevStore.calls.update.length - 1], ['s-1', { elev: null }],
+  t.deepEqual(elevStore.calls.update[elevStore.calls.update.length - 1], ['s-2', { elev: null }],
     'emptying the field clears the stored height');
-
-  var reopenChips = elevSlot._els['#mp-poi-list'].querySelectorAll('.mp-poi-elev-btn, .mp-poi-elev-add');
-  var reopenChip = null;
-  for (var ec3 = 0; ec3 < reopenChips.length; ec3++) {
-    if (reopenChips[ec3].getAttribute('data-poi-elev-id') === 's-2') reopenChip = reopenChips[ec3];
-  }
-  if (reopenChip) reopenChip.fire('click', elevEvent);
-  var badCreated = elevWin.__createdEls || [];
-  var badInput = badCreated[badCreated.length - 1];
-  if (badInput) {
-    badInput.value = '999999';
-    badInput.fire('keydown', { key: 'Enter', preventDefault: function () {} });
-  }
-  t.equal(elevStore.calls.update.length, 2,
-    'a height outside −500…9000 m is refused, so nothing is written');
-  t.assert(elevToasts.some(function (m) { return /Enter a number/.test(m); }),
-    '...with an honest message');
+  t.assert(elevChipFor('s-2') === null,
+    '...and the row stops stating a height (no control returns)');
 
   elevWin.MapPanel.unmount();
 
