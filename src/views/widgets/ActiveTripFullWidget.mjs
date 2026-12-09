@@ -7172,7 +7172,6 @@ function mountActiveTripFull(slotEl, props) {
     var prefix = _atClockMode === 'lap' ? '◷ ' : '⏱ ';
     return prefix + (txt || _t('widget.activeTrip.status.liveNow', 'Live'));
   }
-  var _atLapEl = null;
   function _atRenderClock() {
     if (!statusBigEl) return;
     var nextBig = _atClockText();
@@ -7187,11 +7186,6 @@ function mountActiveTripFull(slotEl, props) {
     var topRow = statusBigEl.parentNode;
     if (topRow && topRow.classList && typeof topRow.classList.toggle === 'function') {
       topRow.classList.toggle('br-ot-lap-mode', _atClockMode === 'lap');
-    }
-    if (_atLapEl) {
-      var lapSecs = (state === 'active') ? _atLapElapsedSecs() : null;
-      _atLapEl.textContent = lapSecs != null ? ('Lap ' + _fmtClock(lapSecs)) : '';
-      _atLapEl.hidden = lapSecs == null;
     }
   }
   function _atLapLogs() {
@@ -7250,20 +7244,6 @@ function mountActiveTripFull(slotEl, props) {
       _atClockMode = (_atClockMode === 'lap') ? 'total' : 'lap';
       _atRenderClock();
     });
-    // Current lap elapsed counter.
-    try {
-      if (state === 'active' && statusBigEl.parentNode && !statusBigEl.parentNode.querySelector('[data-at-lap-counter]')) {
-        _atLapEl = document.createElement('span');
-        // Class only — the counter's type, colour and spacing are the row's
-        // CSS (`.atf-lap-counter` in BriefingPanel.css), so it can be themed
-        // and cannot drift from the clock beside it.
-        _atLapEl.className = 'atf-lap-counter';
-        _atLapEl.setAttribute('data-at-lap-counter', '1');
-        statusBigEl.parentNode.insertBefore(_atLapEl, statusBigEl.nextSibling);
-      } else {
-        _atLapEl = statusBigEl.parentNode ? statusBigEl.parentNode.querySelector('[data-at-lap-counter]') : null;
-      }
-    } catch (_) {}
     // Dev-only lap logs CTA.
     try {
       var isDev = !!(typeof window !== 'undefined' && ((typeof window.globalIsUserDeveloper === 'function' && window.globalIsUserDeveloper()) || (window.__userIdentity && window.__userIdentity.isDeveloper)));

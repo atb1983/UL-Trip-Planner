@@ -188,13 +188,14 @@ if (typeof window !== 'undefined' && !window.mapLeaflet) {
         return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' });
       }
       // The BASEMAP is the one layer that must follow a drag live, so it keeps
-      // the default updateWhenIdle. keepBuffer 3 keeps a little more of the
-      // edge ready (no blank strip when a pan ends a fraction short) without the
-      // two-ring default that spends memory on tiles nobody looked at.
+      // the default updateWhenIdle. keepBuffer 4 preloads an extra tile ring
+      // around the viewport to reduce blank edges during fast pans/zooms while
+      // avoiding the old two-ring-everywhere cost on overlay layers.
       return L.tileLayer(tile.url, {
         maxZoom: tile.maxZoom || 19,
         attribution: tile.attribution || '',
-        keepBuffer: 3,
+        keepBuffer: 4,
+        updateWhenIdle: false,
         updateWhenZooming: false
       });
     }
