@@ -8390,6 +8390,40 @@
       }
       out.push(copy);
     }
+    // A CAP PACKS THE CAP — IN THE CHECKLIST TOO (user report 2026-12-09: the
+    // plan card read "⚠ pack 3 L · gather 7.7 L" beside a gear checklist
+    // carrying "Water Carry 6.7L" — the trip's REQUIREMENT, written into the bag
+    // as if one leg could carry it). These rows are the one place the card and
+    // the checklist meet, so the resupply split renames the row it applies to:
+    // the bag states the litres it holds, and the amount picked up on the way
+    // travels on the row. A STEPPED amount is the person's own figure and is
+    // never overruled; the plan's own figure is.
+    try {
+      var scenNow = _currentScenario();
+      for (var ri = 0; ri < out.length; ri++) {
+        var rr = out[ri];
+        var rkey = String((rr && rr._hydKey) || '');
+        if (rkey !== 'water' && rkey !== 'food') continue;
+        var stepKeyR = _adjustKeyForRow(rr);
+        if (stepKeyR && _packAdjust[stepKeyR] != null) continue;
+        var figsR = _resupplyFigures(scenNow, rkey);
+        if (!figsR) continue;
+        var packL = Number(figsR.pack);
+        if (!(packL > 0)) continue;
+        var baseR = _rowBaseLabel(rr);
+        if (!baseR) continue;
+        var capped = {};
+        for (var ck in rr) {
+          if (Object.prototype.hasOwnProperty.call(rr, ck)) capped[ck] = rr[ck];
+        }
+        capped.item = baseR;
+        capped.name = baseR + ' ' + (rkey === 'water' ? packL.toFixed(1) + 'L' : packL.toFixed(2) + 'kg');
+        capped.weight = Math.round(packL * 1000);
+        capped._gather = figsR.gather;
+        capped._gatherUnit = rkey === 'water' ? 'L' : 'kg';
+        out[ri] = capped;
+      }
+    } catch (_) { /* the plan's own rows stand */ }
     return out.length ? out : null;
   }
 
@@ -8622,7 +8656,11 @@
           sub: r && r.sub,
           // The row's OWN hydration key, so the quick-add path below can ask
           // the pack which spelling of this base it is carrying (see `oldName`).
-          hydKey: r && r._hydKey
+          hydKey: r && r._hydKey,
+          // The part of a capped row that is PICKED UP on the way (see
+          // `_adjustedDerivedRows`), stated beside the amount the bag holds.
+          gather: r && r._gather,
+          gatherUnit: r && r._gatherUnit
         };
       });
       // The plan's OWN reconcile when the pack publishes one…
@@ -8989,6 +9027,35 @@
       // the limit itself in the tooltip. Water and food only — the animals'
       // rows are not measured against the walker's carry caps.
       var limitHtml = _packLimitHtml(hydKey, figs);
+      // THE WATER ROW STATES THE WHOLE LOAD, not only the drinking share (user
+      // request 2026-12-09: "make the water row itself show the whole water load
+      // (drinking + cooking + pet) next to the cap"). The stepper moves the
+      // DRINKING figure — that is what a person decides — while the bag also
+      // holds the meal picks' water and the animals' bottles, and the cap was
+      // measuring a total the row never showed. The note names that total and
+      // its parts; the tooltip spells the arithmetic out.
+      var totalHtml = '';
+      if (hydKey === 'water') {
+        var scenW = _currentScenario();
+        var resW = (scenW && scenW.resupply) || {};
+        var wholeL = Number(resW.waterToCarryL);
+        var cookShareL = Math.round((Number(scenW && scenW.cookWaterL) || 0) * 100) / 100;
+        var petShareL = Math.round((Number(scenW && scenW.petWater) || 0) * 100) / 100;
+        if (isFinite(wholeL) && wholeL > 0 && (cookShareL > 0 || petShareL > 0)) {
+          var drinkL = Math.round(Math.max(0, wholeL - cookShareL - petShareL) * 100) / 100;
+          var parts = [];
+          if (drinkL > 0) parts.push(_t('panel.hydrationNutrition.waterShareDrink', '{n} L drinking').split('{n}').join(String(drinkL)));
+          if (cookShareL > 0) parts.push(_t('panel.hydrationNutrition.waterShareCook', '{n} L cooking').split('{n}').join(String(cookShareL)));
+          if (petShareL > 0) parts.push(_t('panel.hydrationNutrition.waterSharePet', '{n} L pet').split('{n}').join(String(petShareL)));
+          var totalNote = _t('panel.hydrationNutrition.waterTotalLoad', '{total} L total')
+            .split('{total}').join(String(Math.round(wholeL * 10) / 10));
+          var totalHint = _t('panel.hydrationNutrition.waterTotalLoadHint',
+            'The whole water load: {parts} — the figure the carry limit measures.')
+            .split('{parts}').join(parts.join(' + '));
+          totalHtml = '<span class="hnp-row-total" title="' + _esc(totalHint)
+            + '" aria-label="' + _esc(totalHint) + '">' + _esc(totalNote) + '</span>';
+        }
+      }
       // NOT `.hnp-row-ready`: that is the pick row's ready DOT (a 14px box with
       // its own opacity), so a row wearing the class was drawn as a 14×14 dot
       // and the whole "Carried with the pack" block collapsed (user report:
@@ -9006,7 +9073,7 @@
         // button onto its own line (user request: "it should try to keep it in
         // 1 row"). The name cell already truncates, so a long label loses its
         // tail rather than the row losing its shape.
-        + '<span class="hnp-row-name">' + _esc(label) + wand + rowWeightHtml + limitHtml + '</span>'
+        + '<span class="hnp-row-name">' + _esc(label) + wand + rowWeightHtml + limitHtml + totalHtml + '</span>'
         + '<span class="hnp-row-acts">'
         + (adjustable
           ? '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'

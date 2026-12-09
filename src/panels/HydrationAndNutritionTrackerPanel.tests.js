@@ -2067,7 +2067,7 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   const fedPlan = () => Object.assign({}, mkPlan(), {
     chosen: { kcalPerDay: 2100, coversDay: false, grams: 500 },
   });
-  const mk = (resupply, plan) => {
+  const mk = (resupply, plan, calcExtra) => {
     const scen = Object.assign(scenarioBridge(), {
       // The water bar reads the engine's own rows, so the scenario has to answer
       // one: 6.7 L, the trip's Water Carry.
@@ -2076,10 +2076,10 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
           _derivedHydration: true, _hydKey: 'water' }];
       },
       calculate() {
-        return { humanWater: 6.7, petWater: 4.8, totalWater: 11.5,
+        return Object.assign({ humanWater: 6.7, petWater: 4.8, totalWater: 11.5,
           totalCalories: 8150, humanCalories: 8150, petCalories: 0,
           electrolytes: 11, foodKg: 3.06, tripDays: 2, protein: 305,
-          resupply: resupply };
+          resupply: resupply }, calcExtra || {});
       },
     });
     // A pack so the carried ROWS render too (the chip under test lives on the
@@ -2263,6 +2263,25 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   // (audit 2026-12-07). Cook & soak water, which has no stepper, keeps its litres.
   t.assert(!/data-sync-id="hyd:water"[\s\S]*?hnp-row-wt/.test(overCap),
     'and does not restate the packed litres as a weight beside the stepper');
+  // …BUT IT DOES STATE THE WHOLE LOAD (user request 2026-12-09: "make the water
+  // row itself show the whole water load (drinking + cooking + pet) next to the
+  // cap"). The stepper moves the drinking figure; the bag also holds the meal
+  // picks' water and the animals' bottles, and the cap measures that total.
+  t.assert(overCap.indexOf('hnp-row-total') !== -1 && overCap.indexOf('6.7 L total') !== -1,
+    'the row states the whole water load beside the packed figure (got '
+      + JSON.stringify((overCap.match(/hnp-row-total[^>]*>([^<]*)/) || [])[1] || null) + ')');
+  t.assert(overCap.indexOf('1.9 L drinking + 4.8 L pet') !== -1,
+    'with the drinking and pet shares spelled out in its tooltip');
+  const loadWithCook = mk({
+    numLegs: 1, totalResupplyPoints: 1, stops: [],
+    waterCarryCapacityL: 3, waterToCarryL: 5.2,
+    legs: [{ leg: 1, waterNeededL: 5.2 }],
+    legsNeedingResupply: [{ leg: 1, waterNeededL: 5.2, waterShortfallL: 2.2 }],
+  }, null, { petWater: 0.8, cookWaterL: 1 });
+  t.assert(loadWithCook.indexOf('5.2 L total') !== -1
+    && loadWithCook.indexOf('3.4 L drinking + 1 L cooking + 0.8 L pet') !== -1,
+    'and the cooking water is named as one of its parts (got '
+      + JSON.stringify((loadWithCook.match(/hnp-row-total[^>]*>([^<]*)/) || [])[1] || null) + ')');
   // The tooltip states the resupply split only. It used to add "the trip needs
   // 6.7 L", which contradicted the 3.7 L it says to gather (audit 2026-12-07).
   t.assert(/packed for the heaviest leg; gather 3\.7 L on the way/.test(overCap),
@@ -5859,6 +5878,69 @@ tester.group('meals export AS CSV only, and that file imports back', (t) => {
     trip.api.mount(tripSlot);
     t.assert(tripSynced.length >= 1,
       'while a trip still reconciles its plan rows (got ' + tripSynced.length + ' call(s))');
+  });
+
+  // ── A CAP PACKS THE CAP, IN THE CHECKLIST TOO ─────────────────────────────
+  // User report 2026-12-09: the plan card read "⚠ pack 3 L · gather 7.7 L"
+  // beside a gear checklist carrying "Water Carry 6.7L" — the trip's
+  // REQUIREMENT, written into the bag as though one leg could hold it. The rows
+  // handed to the pack are where the two surfaces meet, so they carry the
+  // packed litres, and the gathered part rides along on the row.
+  tester.group('the checklist packs what the card says the bag carries', (t) => {
+    const ROWS = [
+      { name: 'Water Carry 6.7L', item: 'Water Carry', weight: 6700, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'water' },
+      { name: 'Electrolyte Tabs x11', item: 'Electrolyte Tabs', weight: 55, category: 'Cook & Hydration', sub: 'Hydration', _derivedHydration: true, _hydKey: 'electrolytes' },
+    ];
+    // The user's reported arithmetic: two days, 10.7 L drunk on the leg, a 3 L
+    // cap — so the bag carries 3 L and 7.7 L is gathered on the way.
+    const plan = {
+      totalWater: 6.7, electrolytes: 11, tripDays: 2,
+      resupply: {
+        waterCarryCapacityL: 3, waterToCarryL: 6.7,
+        legs: [{ leg: 1, waterNeededL: 10.7 }],
+        legsNeedingResupply: [{ leg: 1, waterNeededL: 10.7, waterShortfallL: 7.7 }],
+      },
+    };
+    const synced = [];
+    const added = [];
+    const { api } = loadPanel({
+      // A step on ANOTHER row is what makes the mount hand its rows over (the
+      // sync runs for a stepped amount); the water row is deliberately unstepped.
+      storage: withTrip({ td_hnp_plan_adjust: JSON.stringify({ hike: { tabs: 4 } }) }),
+      bridges: {
+        MealLibrary: packStore({}), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: Object.assign(scenarioBridge(), {
+          deriveHydrationRows() { return ROWS; },
+          tripPlanResult() { return plan; },
+        }),
+        globalIsPluginEnabled() { return true; },
+        gearPackChecklistProgress: Object.assign(function () { return { total: 0, packed: 0 }; }, {
+          addMealRow(row) { added.push(row); return { changed: true }; },
+          hasRow() { return false; },
+          carriedRowFor() { return null; },
+          planSyncState(rows) { return { mode: 'AUTO', total: rows.length, present: 0, packed: 0, added: false }; },
+          setPlanMode(next) { return next; },
+          syncPlanRows(rows) { synced.push(rows); return { changed: true }; },
+        }),
+      },
+    });
+    api.mount(mkSlot());
+    const handed = synced.length ? synced[synced.length - 1] : added;
+    const water = (handed || []).filter((r) => r && r.hydKey === 'water')[0] || {};
+    t.assert(String(water.name || '') === 'Water Carry 3.0L',
+      'the bag carries the cap, not the trip\u2019s requirement (got ' + JSON.stringify(water.name) + ')');
+    t.assert(Number(water.weight) === 3000,
+      'and the row weighs the litres it holds (got ' + JSON.stringify(water.weight) + ' g)');
+    t.assert(String(water.gather || '') === '7.7' && String(water.gatherUnit || '') === 'L',
+      'while the part picked up on the way travels with the row (got '
+        + JSON.stringify([water.gather, water.gatherUnit]) + ')');
+    // The rows this card hands over are the STEPPED ones when a step exists, and
+    // that rule predates this fix (see `_adjustedDerivedRows`' first branch), so
+    // this group asserts only the capping: a trip with no step on the water row
+    // cannot quietly write its requirement into the bag.
+    const tabs = (handed || []).filter((r) => r && r.hydKey === 'electrolytes')[0] || {};
+    t.assert(Number(tabs.weight) === 55,
+      'and the other rows keep their plan amounts (got ' + JSON.stringify(tabs.weight) + ' g)');
   });
 
   tester.group('the simulator never stores what it is dialling', (t) => {
