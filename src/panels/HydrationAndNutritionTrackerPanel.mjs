@@ -8913,7 +8913,7 @@
   }
 
   function _packRowsHtml(rows, canStep) {
-    var icons = { water: _hnpUiIcon('water','💧'), food: _hnpUiIcon('fruit','🍎'), electrolytes: _hnpUiIcon('salt','🧂'), petWater: _hnpUiIcon('paw','🐕'), petFood: _hnpUiIcon('bone','🦴') };
+    var icons = { water: _hnpUiIcon('water','💧'), cookWater: _hnpUiIcon('flame','🍲'), food: _hnpUiIcon('fruit','🍎'), electrolytes: _hnpUiIcon('salt','🧂'), petWater: _hnpUiIcon('paw','🐕'), petFood: _hnpUiIcon('bone','🦴') };
     var steps = { water: 'water', food: 'food', electrolytes: 'tabs', petWater: 'petWater', petFood: 'petFood' };
     // One snapshot of today's consumption so every row shares the same read.
     var consumedMap = _consumedTodayMap();
@@ -8951,6 +8951,43 @@
         ? _resupplyFigures(_currentScenario(), hydKey) : null;
       var packAmount = figs ? Number(figs.pack) : NaN;
       var overPack = (isFinite(packAmount) && packAmount > 0) ? packAmount : null;
+      // THE WHOLE LOAD, AND WHAT IS INSIDE IT (user request 2026-12-09: "there is
+      // a total water carry but included it is the water for cooking and the
+      // water for pet and how much of each is"). One bag holds the person's
+      // drinking water, the meals' water and the animals' bottles, so the water
+      // row states the TOTAL — the figure the carry limit actually measures —
+      // and each share states its part of it once.
+      var waterShares = null;
+      if (hydKey === 'water') {
+        // The shares are the ROWS below this one — not the scenario's own
+        // numbers, which state a pet's litres even on a trip that carries no
+        // animal. A row that is not on screen is not part of the total.
+        var cookShareL = 0, petShareL = 0;
+        for (var si = 0; si < (rows || []).length; si++) {
+          var srow = rows[si] || {};
+          var skey = String(srow._hydKey || '');
+          // The row's OWN litres: a share has no stepper of its own, so
+          // `_rowAmount` (which answers through the adjust keys) states nothing
+          // for it — its weight is the figure the line prints.
+          var shareGrams = Math.max(0, Number(srow.weight != null ? srow.weight : srow.wt) || 0);
+          if (skey === 'cookWater') cookShareL = Math.round(shareGrams) / 1000;
+          else if (skey === 'petWater') petShareL = Math.round(shareGrams) / 1000;
+        }
+        if (cookShareL > 0 || petShareL > 0) {
+          // THE WHOLE LOAD is the trip's requirement, which on an overflowing
+          // leg is the pack plus the part gathered on the way — not the capped
+          // figure on the row beside it.
+          var wholeL = (overPack != null)
+            ? Number(overPack) + Math.max(0, Number(figs && figs.gather) || 0)
+            : Math.max(0, Number(_rowAmount(row)) || 0);
+          if (!(wholeL > 0)) wholeL = cookShareL + petShareL;
+          var drinkShareL = Math.max(0, wholeL - cookShareL - petShareL);
+          waterShares = {
+            drink: drinkShareL, cook: cookShareL, pet: petShareL,
+            total: Math.round(wholeL * 100) / 100
+          };
+        }
+      }
       var valueText = stepKey ? _fmtAdjustValue(stepKey, overPack != null ? overPack : _rowAmount(row)) : '';
       var valueTitle = '';
       if (overPack != null) {
@@ -8965,6 +9002,14 @@
           '{pack} {unit} packed for the heaviest leg; gather {gather} {unit} on the way.')
           .split('{pack}').join(figs.pack)
           .split('{gather}').join(figs.gather).split('{unit}').join(unit)) + '"';
+      }
+      // …and when the row states the whole load, the number beside − / + is the
+      // DRINKING part the steps move — it has to say so, or the two figures on
+      // one line look like a contradiction.
+      if (waterShares && adjustable && !valueTitle) {
+        valueTitle = ' title="' + _esc(_t('panel.hydrationNutrition.packCarryDrinkHint',
+          '{pack} L drinking water beside the − / +; the rest of the total is cooking and the animals\u2019 bottles.')
+          .split('{pack}').join(valueText)) + '"';
       }
       var dec = _t('widget.hydration.packDecreaseAria', 'Decrease {item}').replace('{item}', label);
       var inc = _t('widget.hydration.packIncreaseAria', 'Increase {item}').replace('{item}', label);
@@ -8999,7 +9044,26 @@
         // need it again as a weight — "3.00 L" and "3.0 L" were the same
         // number twice on the same line (audit 2026-12-07). The weight stays
         // where it is the ONLY figure (Cook & soak water has no stepper).
-        if ((hydKey === 'water' || hydKey === 'petWater') && adjustable) return '';
+        // …EXCEPT THE TOTAL, which is the one figure the row is about: it stays
+        // whether or not the row is editable, and it is the only place the whole
+        // bag is stated.
+        if (hydKey === 'water' && waterShares) {
+          var totalHint = _t('panel.hydrationNutrition.waterTotalHint',
+            'The whole water load: {drink} L drinking + {cook} L cooking + {pet} L pet — the figure the carry limit measures.')
+            .split('{drink}').join(waterShares.drink.toFixed(2))
+            .split('{cook}').join(waterShares.cook.toFixed(2))
+            .split('{pet}').join(waterShares.pet.toFixed(2));
+          return '<span class="hnp-row-wt" tabindex="0" title="' + _esc(totalHint)
+            + '" aria-label="' + _esc(totalHint) + '">'
+            + _esc(waterShares.total.toFixed(2) + ' L')
+            + '<span class="hnp-row-inc">' + _esc(_t('panel.hydrationNutrition.waterTotalWord', 'total')) + '</span>'
+            + '</span>';
+        }
+        // A SHARE'S LITRES ARE STATED ONCE. Whether the row is editable or not,
+        // the number lives in one slot: beside − / + when there are steps, in the
+        // name when there are not — never both (the row read "0.90 L" and
+        // "0.9 L" on the same line).
+        if ((hydKey === 'water' || hydKey === 'cookWater' || hydKey === 'petWater') && adjustable) return '';
         if (hydKey === 'water' || hydKey === 'cookWater' || hydKey === 'petWater') {
           var litres = grams / 1000;
           return litres > 0
@@ -9038,6 +9102,21 @@
       // style"). Pet Water keeps its own paw glyph — it is the dog's share, not
       // a second row of the person's.
       var subRow = hydKey === 'cookWater' || hydKey === 'petWater';
+      // …AND THE SHARE SAYS SO. A '0.60 L' row indented under 'Water Carry 5.8 L
+      // total' still reads as another bottle unless it says where it belongs, so
+      // the chip carries the word the request named ("included").
+      var shareHint = !subRow ? '' : _t(hydKey === 'petWater'
+        ? 'panel.hydrationNutrition.waterShareHintPet'
+        : 'panel.hydrationNutrition.waterShareHintCook',
+        hydKey === 'petWater'
+          ? 'Included in the Water Carry above — this is what your pet drinks, not a separate bottle.'
+          : 'Included in the Water Carry above — this is the water your meals need, not a separate bottle.');
+      var shareIncHtml = !subRow ? ''
+        : '<span class="hnp-row-inc" title="' + _esc(shareHint) + '">'
+          + _esc(_t('panel.hydrationNutrition.waterShareWord', 'included')) + '</span>';
+      // A share with no steps keeps its litres beside its name; the acts slot
+      // repeated them (0.9 L beyond 0.90 L), so it stays empty for that row.
+      if (subRow && !adjustable) valueText = '';
       html += '<div class="hnp-row hnp-row--pack' + (planRec ? ' is-auto' : '') + (subRow ? ' is-sub' : '') + '"'
         + (hydKey ? ' data-sync-id="hyd:' + _esc(hydKey) + '"' : '')
         + (adjustable ? ' data-hnp-adj="' + stepKey + '"' : '') + '>'
@@ -9047,7 +9126,7 @@
         // button onto its own line (user request: "it should try to keep it in
         // 1 row"). The name cell already truncates, so a long label loses its
         // tail rather than the row losing its shape.
-        + '<span class="hnp-row-name">' + _esc(label) + wand + rowWeightHtml + limitHtml + '</span>'
+        + '<span class="hnp-row-name">' + _esc(label) + wand + rowWeightHtml + shareIncHtml + limitHtml + '</span>'
         + '<span class="hnp-row-acts">'
         + (adjustable
           ? '<button type="button" class="hnp-step hnp-pack-adj-btn" data-hnp-adj="' + stepKey + '" data-hnp-adj-dir="-1" aria-label="' + _esc(dec) + '">−</button>'
