@@ -13915,10 +13915,25 @@ function _packOpenHtml() {
       scheduleRefresh();
     };
     var onGearChanged = function () { scheduleRefresh(); };
+    // A PLAN INPUT MOVED, SO THE CHECKLIST'S ROW MOVES WITH IT (user report
+    // 2026-12-09: "it is not updating when adding or removing food or water").
+    // A duration, activity or resupply change moves the plan's water and food,
+    // and `mount` hands a drifted plan over — but a panel that is ALREADY OPEN
+    // only repainted: the card stated the new figure while the checklist kept
+    // the one it was opened with. This is the mount's own guard, so it writes
+    // nothing when the two already agree, and `_syncDerivedRowsToPack` fails
+    // closed on a surface with no trip (the simulator never leaves the
+    // dashboard).
+    var _reconcilePlanToPack = function () {
+      try {
+        if (!_hasTrip() || !_planDriftedFromPack()) return;
+        _syncDerivedRowsToPack(_derivedPackRows());
+      } catch (_) { /* the pack owns the write */ }
+    };
     // The shared dashboard scenario changed (this panel wrote it, or another
     // surface did): re-read the patch and repaint. The panel never dispatches
     // this event, which is what keeps the signal loop-free.
-    var onScenarioChanged = function () { _syncSim(); scheduleRefresh(); };
+    var onScenarioChanged = function () { _syncSim(); _reconcilePlanToPack(); scheduleRefresh(); };
     // THE TRIP'S OWN INPUTS MOVE THE PLAN (user instruction 2026-12-05: the
     // checklist must autosync "when the user adds more water via resupply"). A
     // resupply stop is tagged on the route card, which only SAVES THE DRAFT — no
@@ -13928,6 +13943,11 @@ function _packOpenHtml() {
     var onDraftChanged = function () {
       if (writing) return;
       _syncSim();
+      // A resupply stop is tagged on the route card, which only saves the
+      // draft — so this is the signal that carries the new plan into the pack
+      // (the reconcile is idempotent, so our own gate write echoing back here
+      // finds nothing drifted and writes nothing).
+      _reconcilePlanToPack();
       scheduleRefresh();
     };
 
