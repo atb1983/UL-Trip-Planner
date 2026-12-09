@@ -24,7 +24,7 @@ import { layerKeysFor, clearersForReset, handlersForReset, keysForReset } from '
 // source is Overpass, which some networks are refused by entirely.
 import { parseOsmApiWays, fetchOsmApiTiles } from '../../osm-api-0.6.mjs';
 // Routing a line along the ways we already hold (js/local-path-snap.mjs).
-import { snapPointsToWaysReport, geomsNearElements } from '../../local-path-snap.mjs';
+import { snapPointsToWaysReport, snapPointToWays, geomsNearElements } from '../../local-path-snap.mjs';
 // Path geometry survives a reload: the same ways are kept on the device so a
 // join can still follow them without a new request (js/local-path-store.mjs).
 import { savePathView, loadPathViews } from '../../local-path-store.mjs';
@@ -1481,6 +1481,49 @@ export function snapToLocalPaths(latlngs) {
   return snapToLocalPathsReport(latlngs).path;
 }
 
+/**
+ * Snap a SINGLE picked location onto the downloaded ways.
+ *
+ * The pick map turns a tap into a waypoint, and a waypoint belongs on the trail
+ * the reader tapped beside (user request 2026-12-09). `maxSnapM` is passed by
+ * the caller and stays small: a tap 40 m off a path is a tap ON that path, while
+ * a pick in a car park with no path nearby must keep its exact coordinates.
+ * Only geometry the device already holds is used — no request happens here.
+ */
+export function snapPointToLocalPaths(latlng, opts) {
+  var pt = Array.isArray(latlng) ? { lat: latlng[0], lon: latlng[1] } : latlng;
+  if (!pt || typeof pt.lat !== 'number' || typeof pt.lon !== 'number') {
+    return { lat: NaN, lon: NaN, distM: Infinity, snapped: false };
+  }
+  return snapPointToWays(_lpJoinGeoms([[pt.lat, pt.lon]]), pt, opts);
+}
+
+/**
+ * Make sure the ways around a picked location are HELD, so a pick can snap.
+ *
+ * True when geometry near the point is already available. False when a fetch
+ * was started (or was refused by the same lane/budget/cooldown the overlay
+ * uses) — the answer arrives through `td:local-paths-data`, which the pick map
+ * already listens to, and the pin re-snaps then. Silent either way: this feeds
+ * a pin, not a spinner.
+ */
+export function ensurePathsNearPoint(latlng) {
+  var pt = Array.isArray(latlng) ? { lat: latlng[0], lon: latlng[1] } : latlng;
+  if (!pt || typeof pt.lat !== 'number' || typeof pt.lon !== 'number') return false;
+  if (snapPointToLocalPaths([pt.lat, pt.lon], { maxSnapM: 60 }).snapped) return true;
+  // Same order as a join: what is in memory, then the device store (still no
+  // request), and only then one fetch of the area — a pick in a place whose
+  // paths were downloaded in an earlier session must not re-ask for them.
+  _loadPathStore().then(function () {
+    if (snapPointToLocalPaths([pt.lat, pt.lon], { maxSnapM: 60 }).snapped) {
+      _notifyPathData('storage');
+      return;
+    }
+    _fetchPathsForJoin([[pt.lat, pt.lon]]);
+  });
+  return false;
+}
+
 /** The Overpass query for an arbitrary bbox — the one the overlay sends, so a
  *  join and the drawn overlay ask the same question of the same data. */
 function _localPathsQueryFor(s, w, n, e) {
@@ -1808,6 +1851,10 @@ provide({
   snapToLocalPaths: snapToLocalPaths,
   snapToLocalPathsReport: snapToLocalPathsReport,
   ensurePathsForJoin: ensurePathsForJoin,
+  // A single picked location, not a span: the pick map's tap lands ON the path
+  // it was tapped beside (and asks for the ways when it holds none).
+  snapPointToLocalPaths: snapPointToLocalPaths,
+  ensurePathsNearPoint: ensurePathsNearPoint,
   // The keyless router the join falls back to when the downloads cannot cover
   // a leg (Overpass 502): composed path if every leg is held, request if not.
   osrmJoinPath: osrmJoinPath,

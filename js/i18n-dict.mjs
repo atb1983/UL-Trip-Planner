@@ -8575,6 +8575,9 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.joinRouted': 'via mapped paths',
     'panel.map.joinStraight': 'straight line',
     'map.join.followsPaths': 'Follows mapped paths',
+    // A picked location becomes a waypoint, so the pin lands ON the trail it was
+    // tapped beside — and says so when it moves (user request 2026-12-09).
+    'map.pick.snappedPath': 'Snapped to the nearest path',
     'map.join.straightLine': 'Straight line — no mapped path here yet',
     // The join's own look, in the More menu's Map section.
     'panel.map.joinStyleLabel': 'Waypoint line',
@@ -22020,6 +22023,7 @@ const TD_ATTR_BRIDGE_DICT = {
     'panel.map.joinRouted': 'por caminos del mapa',
     'panel.map.joinStraight': 'línea recta',
     'map.join.followsPaths': 'Sigue los caminos del mapa',
+    'map.pick.snappedPath': 'Ajustado al sendero más cercano',
     'map.join.straightLine': 'Línea recta: aún no hay caminos asignados en esta zona',
     'panel.map.joinStyleLabel': 'Línea entre paradas',
     'panel.map.joinColour': 'Color',

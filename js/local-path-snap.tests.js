@@ -17,6 +17,7 @@ const {
   shortestWalk,
   snapPointsToWays,
   snapPointsToWaysReport,
+  snapPointToWays,
   geomsNearElements
 } = require('./local-path-snap.mjs');
 
@@ -132,5 +133,30 @@ check(capped.length === 1, 'the geometry cap is honoured');
 check(geomsNearElements(lists, [[80, 80]], 0.02).length === 0, 'a stop with nothing near it collects no ways');
 check(geomsNearElements([], [[0, 0]], 0.02).length === 0, 'no downloaded lists is no geometry');
 check(geomsNearElements(lists, null, 0.02).length === 0, 'no stops is no geometry');
+
+console.log('local-path-snap: snapping ONE picked point onto a way');
+// A pick becomes a waypoint, so the tap has to land ON the trail it was tapped
+// beside — not on the closest graph NODE, which can sit hundreds of metres away
+// on the far side of a long way (user request 2026-12-09).
+const eastWest = [[[0, 0], [0, 0.01]]];   // ~1.1 km of way along the equator
+const thirtyOff = { lat: 0.00027, lon: 0.005 };  // ≈30 m north of its middle
+const onePick = snapPointToWays(eastWest, thirtyOff);
+check(onePick.snapped === true, 'a tap ~30 m off a way snaps onto it');
+check(Math.abs(onePick.lat) < 1e-9 && Math.abs(onePick.lon - 0.005) < 1e-9,
+  'the snapped point is the nearest place ON the segment, not a node at either end');
+check(Math.abs(onePick.distM - 30) < 2, 'and it reports how far it moved (≈30 m)');
+const tooFarPick = snapPointToWays(eastWest, { lat: 0.001, lon: 0.005 });
+check(tooFarPick.snapped === false && tooFarPick.lat === 0.001,
+  'a tap ~111 m from the way keeps its exact coordinates (a pick is not teleported)');
+const pastEndPick = snapPointToWays(eastWest, { lat: 0.0002, lon: 0.0101 });
+check(pastEndPick.snapped === true && Math.abs(pastEndPick.lon - 0.01) < 1e-9,
+  'past a way\u2019s end the snap CLAMPS to that end — it never extrapolates');
+check(snapPointToWays([], thirtyOff).snapped === false
+  && snapPointToWays([], thirtyOff).distM === Infinity,
+  'no downloaded ways is no snap (the caller keeps the raw tap)');
+check(snapPointToWays(eastWest, { lat: NaN, lon: 0 }).snapped === false,
+  'a non-finite tap is never snapped');
+check(snapPointToWays(eastWest, { lat: 0.0001, lon: 0.005 }, { maxSnapM: 5 }).snapped === false,
+  'the caller owns the reach: a tighter maxSnapM refuses an ~11 m offset');
 
 report('js/local-path-snap');
