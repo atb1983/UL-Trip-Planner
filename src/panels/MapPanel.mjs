@@ -2969,10 +2969,9 @@ import * as _routeShapes from '/js/route-shapes.mjs';
         // The result count is announced, not just drawn: the badge in the tab and
         // the rows are visual, so a screen-reader user gets the same answer here.
         + '<span class="sr-only" id="mp-poi-search-status" role="status" aria-live="polite"></span>')
-      // Map-markers toggle: it is about the MAP, not just this list — hiding
-      // the POIs drops their pins too (see the toggle's handler), which is why
-      // it keeps its own labelled row instead of riding the removed header.
-      + '<div class="mp-toggle-row">'
+      // Map-markers toggle is rendered hidden in the POIs tab (visibility is
+      // controlled elsewhere); keep the element for existing state wiring/tests.
+      + '<div class="mp-toggle-row" hidden>'
       + '<button type="button" class="mp-toggle-pois' + (_poisVisible ? ' on' : '') + '" id="mp-toggle-pois" role="switch" aria-checked="' + String(_poisVisible) + '" aria-pressed="' + String(_poisVisible) + '">'
       + '<span class="mp-toggle-row-label" data-i18n="panel.map.showPoisInMap">' + _escM(_t('panel.map.showPoisInMap', 'Show POIs in map')) + '</span>'
       + '<span class="mp-toggle-state" data-poi-toggle-state data-i18n="' + (_poisVisible ? 'panel.map.showing' : 'panel.map.hidden') + '">' + _escM(_poisVisible ? _t('panel.map.showing', 'Showing') : _t('panel.map.hidden', 'Hidden')) + '</span>'
