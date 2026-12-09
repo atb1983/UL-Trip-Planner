@@ -10,7 +10,7 @@
     "public/index.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "9543919a177754fa",
+      "dest": "dde571f45428ee3d",
       "inputs": {
         "Utils/Cache.mjs": "bebda78a3564dbf2",
         "fixtures/advice-content.json5": "0aaa537b7d22eb8e",
@@ -39,7 +39,7 @@
         "src/components/Journal.html": "f8696fedc7c3c915",
         "src/components/Loader.html": "0c87b8a93956087d",
         "src/components/LocationInput.html": "0b1782d63e10a541",
-        "src/components/MapView.html": "f51875e0ee209ecc",
+        "src/components/MapView.html": "b748f52f76faafc6",
         "src/components/NetworkStats.html": "3622035ee1b5f5f6",
         "src/components/NotificationCenter.html": "a75367e9895cf74b",
         "src/components/OfflineMapAction.mjs": "262d4f1c53abf02f",
@@ -118,15 +118,15 @@
         "src/panels/GearOptimizerPanel.mjs": "0aad308187f7f80e",
         "src/panels/HistoryPanel.css": "313a107d153d97dc",
         "src/panels/HistoryPanel.mjs": "ea89a2aeb45b6fd6",
-        "src/panels/HydrationAndNutritionTrackerPanel.css": "68c2f21247e15f8b",
-        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "272077a50f62b9bf",
+        "src/panels/HydrationAndNutritionTrackerPanel.css": "b29aa23342743696",
+        "src/panels/HydrationAndNutritionTrackerPanel.mjs": "1d764f452b655eee",
         "src/panels/InspirationConfigPanel.css": "81b17466629e9738",
         "src/panels/InspirationConfigPanel.mjs": "8107591c1fae1a4e",
         "src/panels/LanguagePanel.css": "9a040f08f201e3e1",
         "src/panels/LanguagePanel.mjs": "ab56081aa0e723c0",
         "src/panels/LunarForecastPanel.css": "8f02c9a8de2cd522",
         "src/panels/LunarForecastPanel.mjs": "d0de7084dc392dc6",
-        "src/panels/MapPanel.css": "4e89224d8fe74234",
+        "src/panels/MapPanel.css": "4c017621eda5281c",
         "src/panels/NetworkConfigPanel.css": "40fb079cf96e2b2a",
         "src/panels/NetworkConfigPanel.mjs": "aef6bf7dbf818f08",
         "src/panels/NotificationFeedPanel.css": "280ab9f12abea11d",
@@ -234,16 +234,16 @@
         "src/utils/UiKit.html": "f970a750578bfe50",
         "src/utils/UiRenderers.html": "0b34a677a3f6455e",
         "src/utils/offline-support-gate.mjs": "663d19ec8bb766f8",
-        "src/utils/ver.html": "4ce16d294d51438d",
+        "src/utils/ver.html": "9c3a2fca371ee154",
         "src/views/ActiveTripView.html": "30da77818d2734df",
-        "src/views/ActiveTripView.mjs": "84582f1f0070b39d",
+        "src/views/ActiveTripView.mjs": "5bcb9a2a73d5c1b0",
         "src/views/DashboardCustomizeMenu.mjs": "efc5074b5a85829b",
         "src/views/DashboardView.html": "d7f7e22597601ee6",
         "src/views/DashboardView.mjs": "33364fef35511695",
         "src/views/EnvironmentView.html": "dbb643fa5ac1012a",
         "src/views/JournalView.html": "0ff491c7e691fe70",
         "src/views/PackingView.html": "441112ead5402d17",
-        "src/views/TripDesignerView.html": "4f682a149d999277",
+        "src/views/TripDesignerView.html": "10cf30817bfc77dc",
         "src/views/active-trip/calculations.mjs": "a4379e1259a4e161",
         "src/views/active-trip/state.mjs": "57f39c96a5f6362c",
         "src/views/index-shell.html": "f53967005df7be2f",
@@ -257,7 +257,7 @@
     "public/landing.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "109960e824e73193",
+      "dest": "4b96586bc7c1400e",
       "inputs": {
         "src/views/Landing.html": "645011295865cd9d"
       }
@@ -319,15 +319,15 @@
     "public/fragments/map-view.html": {
       "kind": "composed",
       "fix": "npm run build",
-      "dest": "01c2d89140c0b667",
+      "dest": "92078ecf924827d0",
       "inputs": {
-        "src/components/MapView.html": "f51875e0ee209ecc"
+        "src/components/MapView.html": "b748f52f76faafc6"
       }
     },
     "public/styles/theme.css": {
       "kind": "composed",
       "fix": "npm run build:theme && npm run build",
-      "dest": "4d18b2a4e07bdecd",
+      "dest": "a26d70daf566c81b",
       "inputs": {
         "scripts/build-theme-css.mjs": "2f073b24a12e3209",
         "src/utils/Theme.mjs": "6e852df271749c76"
