@@ -9217,6 +9217,26 @@ async function runTests() {
     && /Math\.min\(_OVERPASS_ATTEMPT_MS, deadline - Date\.now\(\)\)/.test(waterSrc),
     'the ladder has a total deadline, so the import cannot sit for two minutes');
 
+  console.log('\n42. One route line: the straight chord never sits beside a path line');
+  // User report 2026-12-09: "in the map view 2 routes linking waypoints, one
+  // that follows the path … and another cyan that is a straight line between
+  // waypoints. why do we have both? we only need the former". The chord IS the
+  // mount's placeholder for a route with no geometry; the shaped line (the
+  // missing-key preview, or a calculated route) supersedes it, and neither
+  // order of the two may leave both on the map.
+  t.assert(/if \(_fallbackRouteLine\) return;/.test(mpBootSrc),
+    'the chord refuses to draw when a path-following line already exists');
+  t.assert(/mi\._mpWaypointPlaceholder = mi\._mpRoute;/.test(mpBootSrc),
+    'the chord marks the line it created, so the calculated route cannot be mistaken for it');
+  t.assert(/function _clearWaypointPlaceholder\(mi\) \{[\s\S]{0,600}?mi\._mpRoute === mi\._mpWaypointPlaceholder[\s\S]{0,120}?mi\._mpRoute = null;/.test(mpBootSrc)
+    && /mi\._mpWaypointPlaceholder = null;/.test(mpBootSrc),
+    'retiring it only removes the chord (never the route that took its place), and clears the mark');
+  var missingKeySrc = mpBootSrc.slice(mpBootSrc.indexOf('function _applyMissingRoutingKey(opts)'));
+  t.assert(/_clearFallbackRouteLine\(\);[\s\S]{0,900}?_clearWaypointPlaceholder\(mi\);/.test(missingKeySrc.slice(0, 1600)),
+    'painting the shaped preview retires the chord drawn before it');
+  t.assert(/if \(mi\._mpRoute\) \{ try \{ mi\.removeLayer\(mi\._mpRoute\); \} catch \(_\) \{\} \}\r?\n\s*mi\._mpWaypointPlaceholder = null;/.test(mpBootSrc),
+    'a real route takes the placeholder mark with the line it replaces');
+
   // ── Done ──
   const ok = t.report();
   process.exit(ok ? 0 : 1);
