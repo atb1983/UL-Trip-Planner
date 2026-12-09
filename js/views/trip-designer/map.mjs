@@ -2814,6 +2814,22 @@ globalThis.tdLeafletOriginIcon = function tdLeafletOriginIcon(L) {
   return L.divIcon({ className: 'td-leaflet-origin-icon', html: '📍', iconSize: [24, 24], iconAnchor: [12, 24] });
 };
 
+/** Does this preview already carry a multi-point route? When it does, the
+ *  shared loaded-route card owns the map AND the line between the points; the
+ *  legacy start/destination thumbnail must not paint a second one. */
+function _tdPreviewHasChainRoute(state) {
+  try {
+    var RU = (typeof window !== 'undefined' && window.RouteUiHelpers) || null;
+    if (!RU || typeof RU.orderedTripPoints !== 'function') return false;
+    var pts = RU.orderedTripPoints(state) || [];
+    var n = 0;
+    for (var i = 0; i < pts.length; i++) {
+      if (pts[i] && typeof pts[i].lat === 'number' && typeof pts[i].lon === 'number') n++;
+    }
+    return n >= 2;
+  } catch (_) { return false; }
+}
+
 globalThis.tdTryInitLeafletMap = function tdTryInitLeafletMap(rootEl, state) {
   if (!rootEl || typeof window === "undefined") return;
   // Need origin with coordinates.
@@ -2855,6 +2871,27 @@ globalThis.tdTryInitLeafletMap = function tdTryInitLeafletMap(rootEl, state) {
       }
       // Update destination marker + polyline on existing map.
       var destCoords = _resolveDestCoords(state);
+      // ONE LINE PER JOURNEY (user report 2026-12-09: "two routes linking
+      // waypoints — one dark blue that follows the path with the kilometres,
+      // another cyan that is a straight line"). A chain route is drawn by the
+      // shared loaded-route preview on its own host; this legacy thumbnail's
+      // straight cyan chord is a SECOND line for the same trip, so it is
+      // retired as soon as the chain owns the card.
+      if (_tdPreviewHasChainRoute(state)) {
+        if (mapContainer._leafletPolyline) {
+          try { mapContainer._leafletPolyline.remove(); } catch (_) {}
+          mapContainer._leafletPolyline = null;
+        }
+        // …and its destination pin goes with it: the route preview draws the
+        // card's own start/end markers, so this thumbnail's flag would stand
+        // beside them pointing at the same place.
+        if (mapContainer._leafletDestMarker) {
+          try { mapContainer._leafletDestMarker.remove(); } catch (_) {}
+          mapContainer._leafletDestMarker = null;
+        }
+        tdMarkPreviewTappable(mapContainer, lat, lon, destCoords);
+        return;
+      }
       if (destCoords) {
         if (mapContainer._leafletDestMarker) mapContainer._leafletDestMarker.remove();
         if (mapContainer._leafletPolyline) mapContainer._leafletPolyline.remove();

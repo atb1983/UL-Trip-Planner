@@ -2348,6 +2348,19 @@
     line-height: 1;
     transition: background 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.12s;
   }
+  /* THE HEADER'S TWO CONTROLS ARE ONE HEIGHT (user request 2026-12-09: the
+     Stale/refresh pill stood 2px taller than the ⛶ opener beside it). Their
+     copy differs — the pill carries an 8.5px label next to a 12px glyph, the
+     opener a 12px glyph alone — so neither padding nor font-size can agree on
+     a height by itself. One declared height, border-box (both already are),
+     makes them line up whatever their contents are. Block padding is dropped
+     so the height is the whole story, not height + padding. */
+  .td-env-stale-badge,
+  .td-env-forecast-btn {
+    height: 20px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
   /* ONE hover language for the whole header cluster (the merged ↻ chip and the
      ⛅ opener beside it). It lives here, once, for both selectors: per-control
      rules left the two neighbours in different languages — the ⛅ lifted 1px

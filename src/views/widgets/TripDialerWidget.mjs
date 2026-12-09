@@ -3204,6 +3204,26 @@ function trailChainState(draft) {
 // check in (user request: "the check in should mention what location we are
 // checking in"). It resolves through the same id rule `trailChainState` counts
 // with, so the card can never name a stop that count has already logged.
+// THE INDEX the chain's next press is about. Same id rule as
+// `nextTrailStopName`, so the stop a card NAMES and the stop a press LOGS can
+// never disagree. -1 when every route stop is already checked in.
+function nextTrailStopIndex(chain) {
+  var wps = (chain && chain.waypoints) || [];
+  var logged = (chain && chain.logged) || {};
+  for (var i = 0; i < wps.length; i++) {
+    var wid = '';
+    try {
+      if (typeof window !== 'undefined' && window.WaypointCheckins
+          && typeof window.WaypointCheckins.waypointId === 'function') {
+        wid = window.WaypointCheckins.waypointId(wps[i], i);
+      }
+    } catch (_) { wid = ''; }
+    if (!wid) wid = (wps[i] && wps[i].id != null && String(wps[i].id)) ? String(wps[i].id) : ('wp-' + i);
+    if (!logged[String(wid)]) return i;
+  }
+  return -1;
+}
+
 function nextTrailStopName(chain) {
   var wps = (chain && chain.waypoints) || [];
   var logged = (chain && chain.logged) || {};
@@ -7202,24 +7222,64 @@ function mountTripDialerWidget(slotEl, props) {
   wireById('tp-dsm-shopping', function () { dismissSuggestionId('meal_shopping'); mountTripDialerWidget(slotEl, props); });
   wireById('tp-dsm-firstaid', function () { dismissSuggestionId('first_aid_kit'); mountTripDialerWidget(slotEl, props); });
 
-  // On-trail progress cards (audit 2026-09 D9). Check In takes the user to
-  // the Trip Route card's current-waypoint row — the trip's ONE check-in
-  // surface since the standalone Waypoint Check-In widget was merged into it
-  // (user request 2026-09). Trip Route is a grid card with no full-panel
-  // variant, so the honest target is the scroll+ring seam the AT hero band's
-  // current-location chip already uses; if the card is not on screen (or the
-  // AT seam is missing) the Map opens as the fallback. Review Route opens the
-  // Map.
+  // On-trail progress cards (audit 2026-09 D9). THE PRESS IS THE CHECK-IN (user
+  // request 2026-12-09: tapping the card's CTA "should do the same as when we
+  // tap" the Trip Route card's row). It used to only scroll to that row, so the
+  // card said "Check in at X" and the act still belonged to another card — the
+  // reader pressed the same button twice. It now writes through the store's ONE
+  // check-in seam (`WaypointCheckins.checkIn`), the same call the row makes, and
+  // then lands on that card so the press shows the tick it just recorded.
   wireById('tp-act-checkin', function () {
-    dismissSuggestionId('waypoint_checkin');
+    var wrote = false;
+    var stopName = '';
     try {
-      var landed = false;
-      if (typeof window !== 'undefined' && typeof window.globalScrollToCheckIn === 'function') {
-        landed = window.globalScrollToCheckIn() === true;
+      if (typeof window !== 'undefined' && window.localStorage) {
+        var WCi = window.WaypointCheckins;
+        var chainI = trailChainState(draft);
+        var idxI = nextTrailStopIndex(chainI);
+        if (WCi && typeof WCi.checkIn === 'function' && idxI >= 0) {
+          stopName = nextTrailStopName(chainI);
+          var sinceI = 0;
+          try { sinceI = (typeof WCi.tripStartMs === 'function') ? Number(WCi.tripStartMs(draft)) : 0; } catch (_) { sinceI = 0; }
+          if (!isFinite(sinceI) || sinceI <= 0) sinceI = 0;
+          var resI = WCi.checkIn(window.localStorage, draft || {}, {
+            waypoints: (chainI && chainI.waypoints) || [],
+            index: idxI,
+            roundTrip: !!(draft && draft.roundTrip),
+            since: sinceI
+          });
+          wrote = !!(resI && resI.ok && !resI.skipped);
+        }
       }
-      if (!landed) openOnTrailMap();
-    } catch (_) {}
+    } catch (_) { wrote = false; }
+    if (wrote) {
+      // The same confirmation the Trip Route card gives: a sound (when enabled)
+      // and a toast naming the stop the press just logged.
+      try {
+        if (typeof window !== 'undefined' && window.NotificationCenter
+            && typeof window.NotificationCenter.playSound === 'function') {
+          window.NotificationCenter.playSound('checkin');
+        }
+      } catch (_) { /* sound is best-effort */ }
+      try {
+        if (typeof window !== 'undefined' && typeof window.globalShowToast === 'function' && stopName) {
+          window.globalShowToast(_t(locale, 'widget.tripRoute.checkInDone', 'Checked in \u00b7 {name}')
+            .replace('{name}', stopName), 'success');
+        }
+      } catch (_) { /* a toast is never worth a failed press */ }
+    }
+    dismissSuggestionId('waypoint_checkin');
     mountTripDialerWidget(slotEl, props);
+    // Land on the trip's one check-in surface so the press shows its own result;
+    // with no such seam (or when nothing could be written) the Map is the honest
+    // fallback the card always had.
+    try {
+      var landedI = false;
+      if (typeof window !== 'undefined' && typeof window.globalScrollToCheckIn === 'function') {
+        landedI = window.globalScrollToCheckIn() === true;
+      }
+      if (!landedI && !wrote) openOnTrailMap();
+    } catch (_) {}
   });
   // The last check-in is the END of the chain (user request 2026-11: "if
   // detecting that no more check-ins (locations) are left we should say finish
