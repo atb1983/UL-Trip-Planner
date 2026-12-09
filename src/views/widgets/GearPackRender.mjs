@@ -637,6 +637,26 @@ function _planRowQty(g) {
 }
 
 /**
+ * The part of a plan row that is PICKED UP on the way (`{ g, u }`), or null.
+ *
+ * A capped row states the litres the bag holds (`Water Carry 3.0L`) and the
+ * amount the next resupply stop supplies (`gather 2.2 L`). The checklist is
+ * where the bag is packed, so it has to state both halves — asked from the
+ * owner through the bridge, like the glyph and the count above.
+ */
+function _planRowGather(g) {
+  if (!g) return null;
+  try {
+    var bridge = (typeof window !== 'undefined') ? window.gearPackChecklistProgress : null;
+    if (bridge && typeof bridge.planRowGather === 'function') {
+      var gv = bridge.planRowGather(g._name || g.name || g.item);
+      if (gv && gv.g) return { g: String(gv.g), u: String(gv.u || 'L') };
+    }
+  } catch (_) { /* no bridge → no gather */ }
+  return null;
+}
+
+/**
  * The COUNT a derived row states in its own name (`Electrolyte Tabs x2`), or 0.
  *
  * A derived row's amount IS its name — the planner rewrites both together — so
@@ -2740,6 +2760,21 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
         // its OWN NAME ("Electrolyte Tabs x2"), so a chip beside it said the same
         // number twice (user report: "we are repeating the x2 twice").
         var planQtyHtml = (!g._derivedHydration && planQty > 0) ? planQtyChip : '';
+        // …AND WHAT THE NEXT STOP SUPPLIES (user request 2026-12-09: the
+        // checklist carried "Water Carry 6.7L" while the planner said "pack 3 L
+        // · gather 7.7 L"). The row now carries the packed figure, so the
+        // gathered half rides beside the name rather than only in the planner.
+        var planGather = planOwned ? _planRowGather(g) : null;
+        var gatherHtml = '';
+        if (planGather) {
+          var gatherTxt = _tt('widget.gearpack.gatherChip', 'gather {n} {unit}')
+            .replace('{n}', planGather.g).split('{unit}').join(planGather.u);
+          var gatherTip = _tt('widget.gearpack.gatherChipTip',
+            'The bag carries what one leg can — pick up {n} {unit} at the next resupply stop')
+            .replace('{n}', planGather.g).split('{unit}').join(planGather.u);
+          gatherHtml = '<span class="gp-gather" title="' + _esc(gatherTip)
+            + '" aria-label="' + _esc(gatherTip) + '">' + _esc(gatherTxt) + '</span>';
+        }
         if (g._derivedHydration) {
           badgeHtml = _hydrationBadgeHtml();
           // `gp-item-auto` is the derived-row selector in the DOM (alongside
@@ -2890,7 +2925,7 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
               (isPacked ? '<span class="gp-cb-check">&#10003;</span>' : '') +
             '</div>') +
           '<div class="gp-info">' +
-            '<span class="gp-name"><span class="gp-name-txt">' + _esc(gDispName) + '</span> ' + ((planOwned || g._derivedHydration) ? '' : badgeHtml) + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + '</span>' +
+            '<span class="gp-name"><span class="gp-name-txt">' + _esc(gDispName) + '</span> ' + ((planOwned || g._derivedHydration) ? '' : badgeHtml) + _rowFitBadgeHtml(g, wxCtx, draft) + planQtyHtml + gatherHtml + '</span>' +
             '<span class="gp-sub">' + _esc(_subDisplayLabel(subTxt)) + '</span>' +
           '</div>' +
           wornBtnHtml +

@@ -15189,6 +15189,30 @@ async function runTests() {
     t.assert(counts && counts.changed === true && counts.renamed === 2 && counts.added === 1 && counts.removed === 1,
       'and the answer states what it did (got ' + JSON.stringify(counts) + ')');
 
+    // …AND THE GATHERED HALF TRAVELS WITH THE ROW (user request 2026-12-09: the
+    // checklist carried "Water Carry 6.7L" while the planner said "pack 3 L ·
+    // gather 7.7 L"). The row now states the packed litres, so the gathered
+    // part rides beside its name in the plan's authorship record.
+    planBridge.syncPlanRows([
+      { name: 'Water Carry 3.0L', item: 'Water Carry', weight: 3000,
+        category: 'Cook & Hydration', sub: 'Hydration', gather: '7.7', gatherUnit: 'L' },
+    ]);
+    const planRowsStored = JSON.parse(sbPlan.storage['td_gear_plan_rows'] || '[]');
+    const waterRec = planRowsStored.filter(function (e) { return e && e.n === 'watercarry30l'; })[0] || null;
+    t.assert(waterRec && waterRec.g === '7.7' && waterRec.u === 'L',
+      'the gathered litres are recorded beside the plan row (got ' + JSON.stringify(planRowsStored) + ')');
+    const gatherRead = planBridge.planRowGather('Water Carry 3.0L');
+    t.assert(gatherRead && gatherRead.g === '7.7' && gatherRead.u === 'L',
+      'and the row asks the owner for them (got ' + JSON.stringify(gatherRead) + ')');
+    // A plan that no longer overflows clears it again: the row states one bag,
+    // not a gather that stopped existing.
+    planBridge.syncPlanRows([
+      { name: 'Water Carry 3.0L', item: 'Water Carry', weight: 3000,
+        category: 'Cook & Hydration', sub: 'Hydration' },
+    ]);
+    t.assert(planBridge.planRowGather('Water Carry 3.0L') === null,
+      'and a row inside its cap records no gathered part');
+
     // DUPLICATE SPELLINGS OF ONE BASE. Older builds added a fresh row on every
     // water change, so a checklist can hold two amounts of one base. The
     // reconcile keeps the plan's current name, drops the unticked leftovers and
@@ -21974,6 +21998,28 @@ await tester.group('opening the weight picker does NOT jump the checklist scroll
       && row.indexOf('data-gp-plan-inc') === -1
       && row.indexOf('data-gp-plan-dec') === -1,
       'and offers no stepper — the amount is edited in the planner (got ' + row.slice(0, 340) + ')');
+
+    // …AND THE GATHERED HALF (user request 2026-12-09: the checklist carried
+    // "Water Carry 6.7L" while the planner said "pack 3 L · gather 7.7 L"). A
+    // capped plan row now carries what the bag holds in its NAME and the part
+    // picked up on the way beside it, so the two surfaces state one split.
+    const gw = buildSandbox({ gear: [] });
+    vm.runInContext(stripEsm(mjsSrc), gw.sandbox);
+    gw.sandbox.window.gearPackChecklistProgress = {
+      isPlanRow: (n) => n === 'Water Carry 3.0L',
+      planRowQty: () => 1,
+      planRowGather: (n) => (n === 'Water Carry 3.0L' ? { g: '7.7', u: 'L' } : null),
+    };
+    const gwCat = gw.sandbox.LAYERS || {};
+    const gwHtml = gw.sandbox._buildItems(
+      { 'Cook & Hydration': [{ _name: 'Water Carry 3.0L', name: 'Water Carry 3.0L', category: 'Cook & Hydration', weight: 3000, _layer: gwCat.food }] },
+      ['Water Carry 3.0L'], {}, [], null, false, null, {});
+    const gwAt = gwHtml.indexOf('data-gp-item="Water Carry 3.0L"');
+    const gwRow = gwAt === -1 ? '' : gwHtml.slice(gwAt, gwHtml.indexOf('class="gp-item', gwAt + 10));
+    t.assert(gwRow.indexOf('gp-gather') !== -1 && gwRow.indexOf('gather 7.7 L') !== -1,
+      'the capped row states the part gathered on the way (got ' + gwRow.slice(0, 340) + ')');
+    t.assert(gwRow.indexOf('pick up 7.7 L at the next resupply stop') !== -1,
+      'and the tooltip says what the figure is for (got ' + gwRow.slice(0, 340) + ')');
   });
 
   await tester.group('the aggregate Food Rations row never survives the pack', (t) => {
