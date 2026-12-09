@@ -3889,6 +3889,10 @@ async function runTests() {
       if (sel === '.mp-poi-delete-btn') return has('mp-poi-delete-btn');
       if (sel === '.mp-poi-name[data-poi-id]') return has('mp-poi-name') && attr('data-poi-id');
       if (sel === '.mp-poi:not(.is-global)') return has('mp-poi') && !has('is-global');
+      // The elevation chip is wired as ONE query covering both kinds ("add"
+      // and "edit"): the chip writes the store, so the test drives it rather
+      // than matching its markup from outside.
+      if (sel === '.mp-poi-elev-btn, .mp-poi-elev-add') return has('mp-poi-elev-btn') || has('mp-poi-elev-add');
       return false;
     }
     function withRows(stub) {
@@ -4731,6 +4735,115 @@ async function runTests() {
     && /'panel\.map\.pendingCommitHint': 'Tap Add Selected or Add POI in the sidebar',/.test(i18nDict)
     && /'panel\.map\.pendingCommitHint': 'Toca Añadir seleccionado o Añadir punto de interés en la barra lateral',/.test(i18nDict),
     'the pending-pin hint names the real buttons and is translated (EN + ES)');
+
+  console.log('\n22b. A summit place carries an elevation, and the places list shows it');
+
+  // A summit's height is the one fact the map cannot derive: the type says what
+  // a place IS, not how high it sits. It is stored in metres on the record's
+  // `elev` field (the same one OSM imports and the marker tooltip already use)
+  // and rendered in the reader's own unit.
+  var elevToasts = [];
+  var elevStore = makeFakePoiStore([
+    { id: 's-1', name: 'Cerro sin altura', lat: 40.5, lon: -3.5, pointType: 'summit' },
+    { id: 's-2', name: 'Cerro Alto', lat: 40.6, lon: -3.6, pointType: 'summit', elev: 1240 },
+    { id: 'w-1', name: 'Spring', lat: 40.7, lon: -3.7, pointType: 'water' }
+  ]);
+  var elevWin = loadMapPanel({
+    addEventListener: function () {}, removeEventListener: function () {},
+    globalShowToast: function (msg, type) { elevToasts.push(msg + '|' + type); },
+    __poiStoreFactory: function () { return elevStore; }
+  });
+  var elevSlot = createTabSlotEl();
+  elevWin.MapPanel.mount(elevSlot, {
+    newRoute: true,
+    waypoints: [
+      { lat: 40.0, lon: -3.0, name: 'Start', type: 'origin' },
+      { lat: 40.05, lon: -3.05, name: 'End', type: 'dest' }
+    ]
+  });
+  var elevHtml = elevSlot._els['#mp-poi-list'].innerHTML;
+  t.assert(/class="mp-poi-elev mp-poi-elev-add" data-poi-elev-id="s-1"/.test(elevHtml),
+    'a summit with no height offers "Add elevation" on its row');
+  t.assert(/class="mp-poi-elev mp-poi-elev-btn" data-poi-elev-id="s-2"/.test(elevHtml)
+    && elevHtml.indexOf('>' + (1240).toLocaleString() + ' m<') !== -1,
+    'a stored height is rendered on the row, formatted for the reader');
+  t.assert(elevHtml.indexOf('data-poi-elev-id="w-1"') === -1,
+    'a type that has no height claims nothing about one');
+
+  // The chip edits the RECORD (the store applies locally first, so the number
+  // survives offline), never a route copy.
+  var elevChips = elevSlot._els['#mp-poi-list'].querySelectorAll('.mp-poi-elev-btn, .mp-poi-elev-add');
+  var addChip = null;
+  for (var ec = 0; ec < elevChips.length; ec++) {
+    if (elevChips[ec].getAttribute('data-poi-elev-id') === 's-1') addChip = elevChips[ec];
+  }
+  var elevEvent = { stopPropagation: function () {}, preventDefault: function () {} };
+  t.assert(!!addChip, 'the create chip is a live control, not decoration');
+  if (addChip) addChip.fire('click', elevEvent);
+  var elevCreated = elevWin.__createdEls || [];
+  var elevInput = elevCreated[elevCreated.length - 1];
+  t.equal(elevInput && elevInput.className, 'mp-poi-elev-input',
+    'the chip opens an inline elevation field');
+  if (elevInput) {
+    elevInput.value = '1840';
+    elevInput.fire('keydown', { key: 'Enter', preventDefault: function () {} });
+  }
+  t.deepEqual(elevStore.calls.update, [['s-1', { elev: 1840 }]],
+    'committing writes the elevation through the store, in metres');
+  t.assert(elevToasts.some(function (m) { return /Elevation saved/.test(m); }),
+    '...and confirms it');
+  t.assert(elevSlot._els['#mp-poi-list'].innerHTML.indexOf('>' + (1840).toLocaleString() + ' m<') !== -1,
+    '...the row now states the height');
+
+  // Clearing removes a wrong number without deleting the place; an impossible
+  // one never reaches the store (it would poison the route's profile).
+  var editChips = elevSlot._els['#mp-poi-list'].querySelectorAll('.mp-poi-elev-btn, .mp-poi-elev-add');
+  var editChip = null;
+  for (var ec2 = 0; ec2 < editChips.length; ec2++) {
+    if (editChips[ec2].getAttribute('data-poi-elev-id') === 's-1') editChip = editChips[ec2];
+  }
+  if (editChip) editChip.fire('click', elevEvent);
+  var clearCreated = elevWin.__createdEls || [];
+  var clearInput = clearCreated[clearCreated.length - 1];
+  if (clearInput) {
+    clearInput.value = '';
+    clearInput.fire('keydown', { key: 'Enter', preventDefault: function () {} });
+  }
+  t.deepEqual(elevStore.calls.update[elevStore.calls.update.length - 1], ['s-1', { elev: null }],
+    'emptying the field clears the stored height');
+
+  var reopenChips = elevSlot._els['#mp-poi-list'].querySelectorAll('.mp-poi-elev-btn, .mp-poi-elev-add');
+  var reopenChip = null;
+  for (var ec3 = 0; ec3 < reopenChips.length; ec3++) {
+    if (reopenChips[ec3].getAttribute('data-poi-elev-id') === 's-2') reopenChip = reopenChips[ec3];
+  }
+  if (reopenChip) reopenChip.fire('click', elevEvent);
+  var badCreated = elevWin.__createdEls || [];
+  var badInput = badCreated[badCreated.length - 1];
+  if (badInput) {
+    badInput.value = '999999';
+    badInput.fire('keydown', { key: 'Enter', preventDefault: function () {} });
+  }
+  t.equal(elevStore.calls.update.length, 2,
+    'a height outside −500…9000 m is refused, so nothing is written');
+  t.assert(elevToasts.some(function (m) { return /Enter a number/.test(m); }),
+    '...with an honest message');
+
+  elevWin.MapPanel.unmount();
+
+  // Stylesheet + copy contract: the chip is a real control, and both locales
+  // carry every string the flow can show.
+  t.assert(/input\.setAttribute\('aria-label', _t\(imperial \? 'panel\.map\.poiElevFeet' : 'panel\.map\.poiElevMeters'/.test(mpBootSrc),
+    'the field is named for assistive tech, in the unit it accepts');
+  t.assert(/\.mp-poi-elev \{[^}]*min-height/.test(stopCss)
+    && /\.mp-poi-elev-btn:focus-visible/.test(stopCss)
+    && /\.mp-poi-elev-input \{/.test(stopCss),
+    'the chip and its field are styled, with a visible focus ring');
+  t.assert(/'panel\.map\.poiElevAdd': 'Add elevation',/.test(i18nDict)
+    && /'panel\.map\.poiElevAdd': 'Añadir altitud',/.test(i18nDict)
+    && /'panel\.map\.poiElevSaved': 'Elevation saved',/.test(i18nDict)
+    && /'panel\.map\.poiElevSaved': 'Altitud guardada',/.test(i18nDict),
+    'the elevation copy exists in EN + ES');
 
   console.log('\n23. The sidebar tab is remembered across sessions');
 
@@ -6339,12 +6452,18 @@ async function runTests() {
     t.assert(/detail\.state !== 'error'[\s\S]{0,400}?panel\.map\.localPathsUnavailable/.test(mpSrcForPaths),
       'a failed Overpass fetch explains itself once, instead of leaving a blank map');
     var overlaysSrc = readSrc(path.join(__dirname, '..', '..', 'js', 'components', 'map-leaflet', 'overlays.mjs'), 'utf8');
-    t.assert(/overpass: non-JSON answer/.test(overlaysSrc)
+    t.assert(/overpass: instance at capacity \(non-JSON answer\)/.test(overlaysSrc)
       && /if \(data && data\.error\) throw/.test(overlaysSrc)
       && /if \(data && data\.remark\) throw/.test(overlaysSrc),
       'an Overpass error body / HTML queue page is a failure, not an empty result');
+    // The cooldown DOUBLES per consecutive failure on the same host (capped),
+    // which is what keeps a capacity-limited mirror from being retried on every
+    // pan — so the assertion is about the backoff, not just a constant.
     t.assert(/OVERPASS_COOLDOWN_MS/.test(overlaysSrc)
-      && /_overpassCooldown\[url\] = Date\.now\(\) \+ OVERPASS_COOLDOWN_MS/.test(overlaysSrc),
+      && /OVERPASS_COOLDOWN_MAX_MS/.test(overlaysSrc)
+      && /_coolOverpassHost\(url, err\)/.test(overlaysSrc)
+      && /Math\.pow\(2, streak - 1\)/.test(overlaysSrc)
+      && /_overpassCooldown\[url\] = Date\.now\(\) \+ wait/.test(overlaysSrc),
       'a mirror that just failed is cooled down instead of being asked again on every pan');
     t.assert(/way\["highway"\]\["cycleway"\]/.test(overlaysSrc)
       && !/\[~"\^cycleway"/.test(overlaysSrc),

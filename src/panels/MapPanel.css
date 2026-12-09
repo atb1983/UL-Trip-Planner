@@ -974,6 +974,43 @@
   text-transform: none;
   letter-spacing: normal;
 }
+/* A place's elevation — the height a summit's row states, and the chip that
+   adds or corrects it (user request 2026-12-09). Stored in metres, shown in the
+   reader's own unit by `Units.formatElevation`. The 24px inline height is the
+   documented exception to the 44px target: this is a value inside a 44px row
+   (the row keeps the full tap area), not a standalone action. */
+.mp-poi-elev {
+  max-width: 100%; min-height: 20px; padding: 1px 7px;
+  display: inline-flex; align-items: center; gap: 4px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--mp-poi-tint, #94a3b8) 30%, transparent);
+  background: color-mix(in srgb, var(--mp-poi-tint, #94a3b8) 12%, transparent);
+  font-size: 9px; font-weight: 700;
+  color: var(--text-secondary, #94a3b8);
+  white-space: nowrap;
+}
+.mp-poi-elev-btn, .mp-poi-elev-add {
+  cursor: pointer; font-family: inherit;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.mp-poi-elev-btn:hover, .mp-poi-elev-add:hover {
+  background: color-mix(in srgb, var(--mp-poi-tint, #94a3b8) 22%, transparent);
+  border-color: var(--mp-poi-tint, #94a3b8);
+  color: var(--text-primary, #f8fafc);
+}
+.mp-poi-elev-btn:focus-visible, .mp-poi-elev-add:focus-visible {
+  outline: 2px solid var(--accent, #06b6d4); outline-offset: 2px;
+}
+.mp-poi-elev-add { color: var(--text-tertiary, #64748b); }
+.mp-poi-elev-input {
+  width: 96px; min-height: 24px; padding: 2px 6px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--accent, #06b6d4);
+  background: rgba(6, 182, 212, 0.08);
+  color: var(--text-primary, #f8fafc);
+  font: 600 11px/1.2 Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.mp-poi-elev-input:focus-visible { outline: 2px solid var(--accent, #06b6d4); outline-offset: 1px; }
 .mp-poi-actions {
   display: flex; gap: 2px; flex-shrink: 0;
 }
