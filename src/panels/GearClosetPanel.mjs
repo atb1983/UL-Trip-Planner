@@ -1010,6 +1010,7 @@
     }
     return '<div class="vis-card" data-idx="' + idx + '" data-cat="' + _esc(_catLabel(item.category || 'Other')) + '" data-activity="' + _esc(_actDataAttr(item)) + '" data-temp="' + _esc(item.bestForTemp || 'any') + '" data-type="' + t.label + '" data-weight-class="' + (t.cls === 'worn' ? 'worn' : (t.cls === 'cons' ? 'consumable' : 'carry')) + '" data-photo="' + (_itemPhoto(item) ? '1' : '0') + '" data-name="' + _esc(item.name || item.displayName || '') + '" data-weight="' + w + '" data-search="' + _esc(_searchHaystack(item)) + '">'
       + '<div class="vis-photo' + (img ? '' : ' vis-photo--fallback') + '"' + (img ? '' : ' style="background:' + _catGradient(item.category) + '"') + '>'
+      +   '<input type="checkbox" class="gc-item-checkbox vis-card-checkbox" data-idx="' + idx + '" aria-label="' + _esc(_t('panel.gearCloset.selectItem', 'Select item')) + '" />'
       +   photo
       +   '<div class="vis-chip-row">'
       +     '<span class="vis-type-chip vis-type-chip--' + t.cls + '">' + t.label + '</span>'
@@ -5226,10 +5227,12 @@
         if (cb.classList && cb.classList.contains('gc-group-checkbox')) continue;
         var idxAttr = cb.getAttribute('data-idx');
         var card = cb.closest('.gc-card');
+        var visCard = cb.closest('.vis-card');
         var tr = cb.closest('tr');
 
         if (cb.checked) {
           if (card) card.classList.add('selected');
+          if (visCard) visCard.classList.add('selected');
           if (tr) tr.classList.add('selected');
           if (idxAttr !== null && !selectedMap[idxAttr]) {
             selectedMap[idxAttr] = true;
@@ -5238,6 +5241,7 @@
           }
         } else {
           if (card) card.classList.remove('selected');
+          if (visCard) visCard.classList.remove('selected');
           if (tr) tr.classList.remove('selected');
         }
       }
