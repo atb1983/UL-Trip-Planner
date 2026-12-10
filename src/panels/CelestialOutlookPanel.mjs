@@ -618,6 +618,25 @@ function _resolveMissionContext() {
       };
     }
   } catch (_) { /* lastApiResult missing — fine */ }
+  // The app's own home location, BEFORE the legacy localStorage pair: a reader
+  // who set their base through Set Location must get passes for it even when
+  // `user_location_coords` was never written. Without this the tracked fetch
+  // (and every other consumer of this context) silently did nothing — no chip,
+  // no ISS rows, no error (user report 2026-12-10: "I still don't see any").
+  try {
+    if (typeof window !== 'undefined' && window.appDataStore &&
+        typeof window.appDataStore.getHomeLocation === 'function') {
+      var home = window.appDataStore.getHomeLocation();
+      if (home && typeof home.lat === 'number' && typeof home.lon === 'number') {
+        return {
+          name: home.name || '',
+          lat: home.lat,
+          lon: home.lon,
+          elevation: typeof home.elevation === 'number' ? home.elevation : null
+        };
+      }
+    }
+  } catch (_) { /* no store — fall through to the legacy pair */ }
   try {
     var raw = window.localStorage && window.localStorage.getItem('user_location_coords');
     if (raw && raw !== 'null') {
