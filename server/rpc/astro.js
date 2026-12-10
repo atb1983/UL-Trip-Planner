@@ -12,6 +12,7 @@
  *   - getAstroEventsData: celestial-events data via AstroEventsPresenter
  *   - getStarlinkData: Starlink fleet stats / re-entries / passes via
  *     server/services/StarlinkDataService.js (CelesTrak + SGP4)
+ *   - getTrackedSatellites: pass predictions for selected tracked satellites
  *
  * The dialog HTML render bridge (showLunarPhaseDialog)
  * is claimed by server/rpc/render.js — the render
@@ -22,16 +23,18 @@ const ASTRO_METHODS = new Set([
   'getLunarForecastData',
   'getAstroEventsData',
   'getStarlinkData',
+  'getTrackedSatellites',
 ]);
 
 const DEFAULT_COORDS = { lat: 40.41, lon: -3.70 };
 
-function createAstroHandler({ getLunarPresenter, getAstroPresenter, getStarlinkService, logger = console }) {
+function createAstroHandler({ getLunarPresenter, getAstroPresenter, getStarlinkService, getTrackedSatellitesService, logger = console }) {
   if (typeof getLunarPresenter !== 'function') {
     throw new Error('createAstroHandler requires getLunarPresenter().');
   }
 
   const starlinkService = () => (typeof getStarlinkService === 'function' ? getStarlinkService() : null);
+  const trackedSatellitesService = () => (typeof getTrackedSatellitesService === 'function' ? getTrackedSatellitesService() : null);
 
   const lunarPresenter = () => getLunarPresenter();
   const astroPresenter = () => (typeof getAstroPresenter === 'function' ? getAstroPresenter() : null);
@@ -73,6 +76,23 @@ function createAstroHandler({ getLunarPresenter, getAstroPresenter, getStarlinkS
         } catch (e) {
           logger.warn('[astro] getStarlinkData failed:', e && e.message);
           return { error: 'Could not load Starlink data.' };
+        }
+      }
+
+      if (method === 'getTrackedSatellites') {
+        const [lat = null, lon = null] = args;
+        const service = trackedSatellitesService();
+        if (!service || typeof service.getTrackedSatellites !== 'function') {
+          throw Object.assign(
+            new Error("RPC Method 'getTrackedSatellites' not available on the server runtime"),
+            { code: 'METHOD_NOT_REGISTERED' }
+          );
+        }
+        try {
+          return await service.getTrackedSatellites({ lat, lon });
+        } catch (e) {
+          logger.warn('[astro] getTrackedSatellites failed:', e && e.message);
+          return { error: 'Could not load tracked satellite data.' };
         }
       }
 

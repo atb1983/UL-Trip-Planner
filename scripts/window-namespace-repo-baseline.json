@@ -1319,7 +1319,11 @@
       "SkyDataService"
     ],
     "src/services/StarlinkDataService.mjs": [
-      "StarlinkDataService"
+      "StarlinkDataService",
+      "TrackedSatellitesService"
+    ],
+    "src/services/TrackedSatellitesService.mjs": [
+      "TrackedSatellitesService"
     ],
     "src/services/travel-helper-first-aid-bridge.mjs": [
       "TravelHelperFirstAidKit"
@@ -2505,6 +2509,7 @@
     ],
     "src/views/widgets/InsightsWidget.tests.js": [
       "StarlinkDataService",
+      "TrackedSatellitesService",
       "WeatherHazards",
       "atAggregateWeather",
       "atComputeLunarPhase",
