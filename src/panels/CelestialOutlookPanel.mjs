@@ -2450,7 +2450,7 @@ function _celestialPanelBuildBodyHtml(props) {
   var tonightTitle = isTodayFocus
     ? S.t('panel.celestial.tonightContext', 'Tonight')
     : S.t('panel.celestial.nightOf', 'Night of {date}').replace('{date}', _celDayFocusLabel(dayFocusDate));
-  html += '<details class="cel-solar-context"' + (_celTonightContextOpen() ? ' open' : '') + ' aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">' + '<summary class="cel-solar-context-summary-toggle"><span class="cel-solar-context-icon" aria-hidden="true">' + _celSvg('svgSun', '☀️') + '</span><span class="cel-solar-context-toggle-body"><span class="cel-solar-context-toggle-title"><b>' + _escCele(tonightTitle) + '</b></span><span class="cel-solar-context-toggle-sub">' + tonightPeekSummary + '</span><span class="cel-solar-context-daynav-inline">' + _celDayNavHtml(S) + '</span></span><span class="cel-solar-context-chevron" aria-hidden="true">' + _celSvg('svgChevronDown', '⌄') + '</span></summary>'
+  html += '<details class="cel-solar-context"' + (_celTonightContextOpen() ? ' open' : '') + ' aria-label="' + _escCele(S.t('panel.celestial.currentNext', 'Current & next events')) + '">' + '<summary class="cel-solar-context-summary-toggle"><span class="cel-solar-context-icon" aria-hidden="true">' + _celSvg('svgSun', '☀️') + '</span><span class="cel-solar-context-toggle-body"><span class="cel-solar-context-toggle-title"><b>' + _escCele(tonightTitle) + '</b></span><span class="cel-solar-context-toggle-sub">' + tonightPeekSummary + '</span></span><span class="cel-solar-context-daynav-inline">' + _celDayNavHtml(S) + '</span><span class="cel-solar-context-chevron" aria-hidden="true">' + _celSvg('svgChevronDown', '⌄') + '</span></summary>'
     + '<div class="cel-solar-context-body">'
     + (nextEv ? '<div class="cel-hero-spotlight cel-solar-context-next" data-mode="' + _escCele(nextEvMode) + '" role="button" tabindex="0" aria-label="' + _escCele(S.t('panel.celestial.nextUp', 'Next Up')) + ': ' + _escCele(nextEv.name) + '">'
         + '<span class="cel-hero-spot-ico" aria-hidden="true">' + _celTypeIconSvg(nextEv.type, nextEv) + '</span>'
@@ -3765,8 +3765,8 @@ function celestialPanelMount(slotEl, props) {
     _celDayOffset = next;
     try { celestialPanelRefresh(slotEl, props); } catch (_) { /* keep the current day */ }
   }
-  if (dayPrev) dayPrev.addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); _shiftDay(-1); });
-  if (dayNext) dayNext.addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); _shiftDay(1); });
+  if (dayPrev) dayPrev.addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); if (ev && ev.stopPropagation) ev.stopPropagation(); _shiftDay(-1); });
+  if (dayNext) dayNext.addEventListener('click', function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); if (ev && ev.stopPropagation) ev.stopPropagation(); _shiftDay(1); });
 
   // Hero next-event spotlight → the SAME event the banner names. It opened
   // events[0] (the list's head) rather than the soonest event, so the spotlight
