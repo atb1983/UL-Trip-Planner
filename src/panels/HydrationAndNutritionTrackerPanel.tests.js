@@ -2331,9 +2331,17 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
     'and so does the animals\u2019 water');
   t.assert(/not a separate bottle/.test(sharedCook) && /not a separate bottle/.test(sharedPet),
     'each share explains it is not a second bottle to carry');
-  t.assert((sharedPet.match(/0\.9 /g) || []).length === 1,
-    'a share states its litres ONCE \u2014 no 0.9 L beside 0.90 L (got '
+  t.assert((sharedPet.match(/0\.90 L/g) || []).length === 1 && !/0\.9 L/.test(sharedPet),
+    'a share states its litres ONCE \u2014 one 0.90 L figure, no second 0.9 L (got '
       + JSON.stringify(sharedPet.slice(0, 320)) + ')');
+  // THE ANIMALS' WATER IS NOT A KNOB (user request 2026-12-10: "don't allow to
+  // change this hide the - and +"). It is part of Water Carry exactly like the
+  // cooking water: a line under the total, not a bottle the reader sets.
+  t.assert(sharedPet.indexOf('data-hnp-adj') === -1 && sharedPet.indexOf('hnp-pack-adj-btn') === -1,
+    'the animals\u2019 water carries no stepper (got '
+      + JSON.stringify(sharedPet.slice(0, 320)) + ')');
+  t.assert(sharedPet.indexOf('hnp-row-wt') !== -1 && sharedPet.indexOf('data-hnp-adj') === -1,
+    'and states its litres as a static figure, the way cooking water does');
 
   // TWO OVERFLOWING LEGS, TWO BANDS — a multi-stop plan reads stop by stop
   // rather than as one long stretch.
