@@ -1139,6 +1139,7 @@
       caretRight: '<path d="m9 6 6 6-6 6"></path>',
       book: '<path d="M5 4.5h9a3 3 0 0 1 3 3V20a2.5 2.5 0 0 0-2.5-2.5H5z"></path><path d="M5 4.5v13H14.5A2.5 2.5 0 0 1 17 20V7.5"></path>',
       steps: '<circle cx="7" cy="17" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="17" cy="7" r="2"></circle><path d="M8.4 15.6 10.6 13.4"></path><path d="M13.4 10.6 15.6 8.4"></path>',
+      clock: '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>',
       notes: '<path d="M7 4h7l3 3v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"></path><path d="M14 4v3h3"></path><path d="M9 13h6"></path><path d="M9 17h4"></path>',
       check: '<path d="M5 12.5 9.5 17 19 7.5"></path>',
       undo: '<path d="M20 11a8 8 0 1 0-2.2 5.5"></path><path d="M20 4v7h-7"></path>',
@@ -6987,9 +6988,9 @@
     // — meals told to gather at a stop where only water ran short (user report
     // 2026-12-07). A bar whose resource has no shortfall carries no mark.
     var short = Array.isArray(res.legsNeedingResupply) ? res.legsNeedingResupply : null;
+    var found = [];
     if (short) {
       var field = kind === 'food' ? 'foodShortfallKg' : 'waterShortfallL';
-      var found = [];
       for (var i = 0; i < short.length; i++) {
         if (!(Number(short[i] && short[i][field]) > 0)) continue;
         var leg = Math.round(Number(short[i].leg) || 0);
@@ -7009,19 +7010,52 @@
         if (!isFinite(at) || at <= 0 || at >= 1) continue;
         found.push({ fraction: at, label: (stop && stop.label) ? String(stop.label) : '' });
       }
-      // An answer with a shortfall list is AUTHORITATIVE: this resource may
-      // genuinely need nothing, and then this bar carries no mark while the
-      // other one does.
-      return found;
+      // An answer with a shortfall list is AUTHORITATIVE for the OVERFLOW marks:
+      // this resource may genuinely need nothing, and then this bar carries no
+      // shortfall band while the other one does.
+    } else {
+      // No per-leg record at all (an older answer, or a surface that only
+      // states stops): the trip's own boundaries are all the placement there
+      // is.
+      for (var oi = 1; oi < bounds.length - 1; oi++) {
+        var lab = labels[oi];
+        found.push({ fraction: bounds[oi], label: (lab && lab.label) ? String(lab.label) : '' });
+      }
     }
-    // No per-leg record at all (an older answer, or a surface that only states
-    // stops): the trip's own boundaries are all the placement there is.
-    var out = [];
-    for (var oi = 1; oi < bounds.length - 1; oi++) {
-      var lab = labels[oi];
-      out.push({ fraction: bounds[oi], label: (lab && lab.label) ? String(lab.label) : '' });
+
+    // …AND A LEG THAT LANDS EXACTLY ON THE CAP CARRIES THE MARK TOO (user
+    // request 2026-12-10: "the resupply marker should be shown when we hit the
+    // limit. in this case 3l"). No litre is SHORT on paper — the leg's need
+    // equals the cap — but the bag is empty at the end of that leg, so the next
+    // stretch starts with nothing and that is exactly where it has to be topped
+    // up. The overflow path above cannot say this (its shortfall is 0), so the
+    // boundary case is stated by the leg's own need against the engine's cap.
+    var cap = Number(kind === 'food' ? res.foodCarryCapacityKg : res.waterCarryCapacityL);
+    if (isFinite(cap) && cap > 0) {
+      var needField = kind === 'food' ? 'foodNeededKg' : 'waterNeededL';
+      var allLegs = Array.isArray(res.legs) ? res.legs : [];
+      for (var cj = 0; cj < allLegs.length; cj++) {
+        var legRec = allLegs[cj] || {};
+        var needL = Number(legRec[needField]);
+        // Compared at the precision the panels PRINT (one decimal for water,
+        // two for food): "3.0 L of a 3 L bag" is the reader's fact, and the
+        // engine's numbers were already rounded that way.
+        if (!(needL > 0) || Math.abs(needL - cap) > (kind === 'food' ? 0.005 : 0.05)) continue;
+        var legNo = Math.round(Number(legRec.leg) || 0);
+        if (!(legNo > 0) || legNo > legCount) continue;
+        var legHasStop = legNo < bounds.length - 1;
+        var markAt = legHasStop ? bounds[legNo] : (bounds[legNo - 1] + bounds[legNo]) / 2;
+        if (!isFinite(markAt) || markAt <= 0 || markAt >= 1) continue;
+        var dup = false;
+        for (var fi = 0; fi < found.length; fi++) {
+          if (Math.abs(found[fi].fraction - markAt) < 1e-9) { dup = true; break; }
+        }
+        if (dup) continue;
+        var legLabel = legHasStop ? labels[legNo] : null;
+        found.push({ fraction: markAt, label: (legLabel && legLabel.label) ? String(legLabel.label) : '', limit: true });
+      }
     }
-    return out;
+    return found;
   }
 
   /**
@@ -7101,14 +7135,22 @@
     var stops = _resupplyStops(scen, kind);
     var html = '';
     for (var i = 0; i < stops.length; i++) {
-      var mark = (kind === 'food'
-        ? _t('panel.hydrationNutrition.resupplyStopMarkFood',
-          'Resupply stop {n} of {total} — gather food here')
-        : _t('panel.hydrationNutrition.resupplyStopMark',
-          'Resupply stop {n} of {total} — gather water here'))
-        .replace('{n}', String(i + 1)).replace('{total}', String(stops.length));
-      var title = (stops[i].label ? stops[i].label + ' · ' : '') + mark;
-      html += '<span class="hnp-cov-stop" data-hnp-stop="' + (i + 1) + '"'
+      // An AT-LIMIT mark is not a gathering stop (nothing is short): it states
+      // where the bag runs out and has to be topped up.
+      var mark = stops[i].limit
+        ? (kind === 'food'
+          ? _t('panel.hydrationNutrition.resupplyLimitMarkFood', 'Food limit reached — restock here')
+          : _t('panel.hydrationNutrition.resupplyLimitMark', 'Water limit reached — top up here'))
+        : (kind === 'food'
+          ? _t('panel.hydrationNutrition.resupplyStopMarkFood',
+            'Resupply stop {n} of {total} — gather food here')
+          : _t('panel.hydrationNutrition.resupplyStopMark',
+            'Resupply stop {n} of {total} — gather water here'))
+          .replace('{n}', String(i + 1)).replace('{total}', String(stops.length));
+      var title = (stops[i].label ? stops[i].label + ' \u00b7 ' : '') + mark;
+      html += '<span class="hnp-cov-stop' + (stops[i].limit ? ' hnp-cov-stop--limit' : '') + '"'
+        + (stops[i].limit ? ' data-hnp-stop-limit="1"' : '')
+        + ' data-hnp-stop="' + (i + 1) + '"'
         + ' style="--hnp-stop:' + (Math.round(stops[i].fraction * 1000) / 10) + '%"'
         + ' title="' + _esc(title) + '" aria-hidden="true"></span>';
     }
@@ -9941,6 +9983,28 @@ function _packOpenHtml() {
     // targets (and follows every dial), so a second pair of figures for the same
     // scenario would be the same fact in two labels (user request: "remove
     // this"). The card is the dials, nothing else.
+    // WHAT THE CALCULATION ASSUMED (user request 2026-12-10): the pills state the
+    // scenario's inputs, but the engine also prices the day at an ACTIVE-HOUR
+    // count the dials never show — so the targets could not be checked against
+    // anything. It is the engine's own answer (`activeHours`), read from the
+    // same scenario the plan below is derived from, not a second estimate.
+    var simHours = (function () {
+      var sc = _simScenario();
+      var hrs = sc && Number(sc.activeHours);
+      return (isFinite(hrs) && hrs > 0) ? Math.round(hrs * 10) / 10 : null;
+    })();
+    var hoursHoursTxt = _t('panel.hydrationNutrition.simActiveHoursUnit', '{n} h/day').replace('{n}', String(simHours));
+    var hoursHint = _t('panel.hydrationNutrition.simActiveHoursHint',
+      'Active hours per day this scenario is priced at — the water and calorie targets come from it.');
+    // A FACT, not a control: it is a span with the pill's own anatomy, so it reads
+    // as one of the scenario's parameters without pretending to open a picker.
+    var hoursFact = simHours == null ? ''
+      : '<span class="sim-param-fact" id="hnp-sim-active-hours" title="' + _esc(hoursHint) + '">' +
+        '<span class="pill-ico" aria-hidden="true">' + _hnpUiIcon('clock', '') + '</span>' +
+        '<span class="pill-lbl">' + _esc(_t('panel.hydrationNutrition.simActiveHours', 'Active')) + ':</span>' +
+        '<span class="pill-val">' + _esc(hoursHoursTxt) + '</span>' +
+        '</span>';
+
     var body = '<div class="hnp-sim">' +
       // The fallback is the dictionary's own English line, and it states the
       // CONTRACT, not a convenience: this card is the simulator, whose bucket
@@ -9952,6 +10016,7 @@ function _packOpenHtml() {
         'No trip yet? Change the scenario and the targets and the plan below follow it. What you pick here stays in the simulator — it is never added to a trip.')) + '</p>' +
       '<div class="sim-pills-row">' +
         simPill('days', _hnpUiIcon('calendar','📅'), _t('panel.hydrationNutrition.simLength', 'Length'), daysValue, dayOpts) +
+        hoursFact +
         simPill('temp', tempIco, _t('panel.hydrationNutrition.simWeather', 'Weather'), tempValue, tempOpts) +
         simPill('activity', actIco, _t('panel.hydrationNutrition.simActivity', 'Activity'), actValue, actOpts) +
         simPill('people', _simPets > 0 ? _hnpUiIcon('dog','🐕') : _hnpUiIcon('users','👥'), _t('panel.hydrationNutrition.simPeople', 'Crew'), peopleValue, peopleOpts) +

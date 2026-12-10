@@ -648,6 +648,33 @@ tester.group('the scenario controls are the Gear Optimizer pills', (t) => {
     'the old chip rows are gone: the app has ONE behaviour for this control');
   t.assert(/id="hnp-pill-days-val">2 days</.test(html),
     'the length pill states the current value in words, not a bare number');
+  // WHAT THE CALCULATION ASSUMED (user request 2026-12-10): the engine prices
+  // the day at an active-hour count the dials never show. It states that figure
+  // beside the pills — as a FACT, so it opens nothing.
+  t.assert(html.indexOf('id="hnp-sim-active-hours"') === -1,
+    'no active-hour fact when the scenario does not state one');
+  {
+    const withHours = loadPanel({
+      storage: {},
+      bridges: {
+        MealLibrary: mkMealLibrary(), MealPlanner: mkMealPlanner(),
+        HydrationScenarioCalculator: scenarioBridge({
+          totalWater: 2.1, totalCalories: 2350, electrolytes: 4, foodKg: 0.59,
+          tripDays: 1, protein: 90, activeHours: 5.25, restHours: 7.5,
+        }),
+      },
+    });
+    const hoursSlot = mkPickerSlot();
+    withHours.api.mount(hoursSlot);
+    const hoursHtml = withHours.api.getContent();
+    t.assert(/id="hnp-sim-active-hours"/.test(hoursHtml),
+      'the simulator states the active hours the targets were priced at');
+    t.assert(/5\.3 h\/day/.test(hoursHtml),
+      'rounded to the tenth a walker can read (got '
+        + JSON.stringify((hoursHtml.match(/hnp-sim-active-hours[\s\S]{0,260}/) || [''])[0]) + ')');
+    t.assert(!/<button[^>]*id="hnp-sim-active-hours"/.test(hoursHtml),
+      'and it is a fact, not a control: no picker, no button');
+  }
 
   // Clicking a pill opens the picker it owns.
   slot.clickHandler({
@@ -2369,8 +2396,11 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
     numLegs: 2, totalResupplyPoints: 1, stops: [{ fraction: 0.5 }],
     waterCarryCapacityL: 3, waterToCarryL: 6.7,
     foodCarryCapacityKg: 1.5,
+    // The water leg stays UNDER the cap on purpose: this fixture is about the
+    // empty meal list, and a leg that lands exactly on the limit is marked now
+    // (see the at-limit case below), which would put a stop in this markup.
     legsNeedingResupply: [
-      { leg: 1, waterNeededL: 3, foodNeededKg: 2.2, waterShortfallL: 0, foodShortfallKg: 0.7 },
+      { leg: 1, waterNeededL: 2.4, foodNeededKg: 2.2, waterShortfallL: 0, foodShortfallKg: 0.7 },
     ],
   }, mkPlan());
   t.assert(noFoodPicked.indexOf('hnp-cov-stop') === -1,
@@ -2382,6 +2412,33 @@ tester.group('a resupply stop is marked on the bars, with a tooltip', (t) => {
   t.assert(noFoodPicked.indexOf('hnp-coverage-water-gather') === -1
     && noFoodPicked.indexOf('hnp-cov-gather') === -1,
     'nor does the water bar invent one');
+
+  // A LEG THAT LANDS EXACTLY ON THE CAP IS MARKED (user request 2026-12-10:
+  // "the resupply marker should be shown when we hit the limit. in this case
+  // 3l"). No litre is short, but the bag is empty at the end of that leg — the
+  // next stretch starts with nothing — so that is where it has to be topped up.
+  const atLimit = mk({
+    numLegs: 1, totalResupplyPoints: 0, stops: [],
+    waterCarryCapacityL: 3, waterToCarryL: 3,
+    legs: [{ leg: 1, waterNeededL: 3 }],
+    legsNeedingResupply: [],
+  });
+  t.assert(/data-hnp-stop-limit="1"/.test(atLimit),
+    'a leg that lands exactly on the carry limit carries the marker (got '
+      + JSON.stringify((atLimit.match(/data-hnp-stop[^>]*/g) || []).join(' | ')) + ')');
+  t.assert(atLimit.indexOf('hnp-cov-gather') === -1
+    && atLimit.indexOf('hnp-coverage-water-gather') === -1,
+    'and no gather band or gather line — nothing is short on paper');
+  // Under the cap there is no marker: the boundary is the statement, not any
+  // leg that merely fits inside the bag.
+  const underLimit = mk({
+    numLegs: 1, totalResupplyPoints: 0, stops: [],
+    waterCarryCapacityL: 3, waterToCarryL: 2.4,
+    legs: [{ leg: 1, waterNeededL: 2.4 }],
+    legsNeedingResupply: [],
+  });
+  t.assert(underLimit.indexOf('hnp-cov-stop') === -1,
+    'a leg that fits inside the limit carries no marker');
 });
 
 tester.group('the menu is planned against the people, not the dog', (t) => {
