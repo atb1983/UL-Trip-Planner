@@ -93,6 +93,60 @@ const OVERPASS_ENDPOINTS = [
 // fan-out could spend 120 s here and guarantee that timeout.
 const OVERPASS_TIMEOUT_MS = 7000;
 
+// ── Mirror cooldown (the budget, not the clock) ───────────────────────
+// The public Overpass instances rate-limit per IP, and answering that with
+// another three parallel requests on the NEXT scan is how a throttled client
+// stays throttled (the reported "Limited scan — the map provider is
+// unavailable" toast). A mirror that REFUSED us is benched instead of being
+// asked again: the remaining mirrors take the scan, and a single healthy mirror
+// means a single request instead of a full fan-out. Only a throttle/outage is
+// benched — a 400 is our query's fault and a network blip is the route's, and
+// cooling those would take a working mirror out of service.
+const OVERPASS_COOLDOWN_MS = 5 * 60 * 1000;
+const OVERPASS_THROTTLE_COOLDOWN_MS = 15 * 60 * 1000;
+const _mirrorCooldownUntil = new Map();
+
+/** Why this attempt should bench the mirror for a while, or '' for "do not". */
+function _mirrorCooldownReason(err) {
+  const code = String((err && (err.code || err.name)) || '');
+  const status = Number(err && err.status) || 0;
+  if (status === 429 || code === 'HTTP_429') return 'throttled';
+  if (code === 'HTTP_5XX' || status >= 500) return 'outage';
+  if (code === 'TIMEOUT' || code === 'TOO_LARGE') return 'outage';
+  return '';
+}
+
+/** Bench a mirror after a refused attempt (no-op for our own bad queries). */
+function _noteMirrorFailure(endpoint, err) {
+  const reason = _mirrorCooldownReason(err);
+  if (!reason) return '';
+  const ms = reason === 'throttled' ? OVERPASS_THROTTLE_COOLDOWN_MS : OVERPASS_COOLDOWN_MS;
+  const until = Date.now() + ms;
+  const was = _mirrorCooldownUntil.get(endpoint) || 0;
+  if (until > was) _mirrorCooldownUntil.set(endpoint, until);
+  return reason;
+}
+
+/** A mirror that answered is healthy again — clear its bench at once. */
+function _noteMirrorSuccess(endpoint) {
+  if (_mirrorCooldownUntil.delete(endpoint)) return true;
+  return false;
+}
+
+/**
+ * The mirrors this scan may ask. Every one of them while all are healthy; the
+ * healthy subset while some are benched; ALL of them when nothing is (a scan
+ * with no provider would be worse than one extra request — the bench is a
+ * budget hint, not a hard gate).
+ */
+function _healthyEndpoints(now) {
+  const at = Number(now) || Date.now();
+  const ok = OVERPASS_ENDPOINTS.filter(function (endpoint) {
+    return (_mirrorCooldownUntil.get(endpoint) || 0) <= at;
+  });
+  return ok.length ? ok : OVERPASS_ENDPOINTS.slice();
+}
+
 // Wide scans are TILED. One query over a ~200 km square does not come back
 // inside the provider cap, which is why the 100 km radius option used to spin
 // until the 60 s RPC client gave up and then answered nothing (measured: a
@@ -251,7 +305,14 @@ export {
   _searchWikipediaTitle,
   _enrichWithWikipedia,
   _resetCacheForTesting,
-  _cacheSize
+  _cacheSize,
+  OVERPASS_COOLDOWN_MS,
+  OVERPASS_THROTTLE_COOLDOWN_MS,
+  _mirrorCooldownUntil,
+  _mirrorCooldownReason,
+  _noteMirrorFailure,
+  _noteMirrorSuccess,
+  _healthyEndpoints
 };
 
 // ── Helpers ─────────────────────────────────────────────────────────
@@ -289,8 +350,19 @@ function _buildQuery(qSelectors, bbox) {
  */
 async function _fetchSingleElements(qSelectors, bbox) {
   const query = _buildQuery(qSelectors, bbox);
+  // ONLY THE MIRRORS THAT ARE STILL ANSWERING US (see the cooldown block): the
+  // fan-out is one request per mirror, so a bench is a request not spent against
+  // a provider that already refused this client.
   const attempts = await Promise.allSettled(
-    OVERPASS_ENDPOINTS.map(function (endpoint) { return _fetchOverpassQuery(endpoint, query); })
+    _healthyEndpoints().map(function (endpoint) {
+      return _fetchOverpassQuery(endpoint, query).then(function (elements) {
+        _noteMirrorSuccess(endpoint);
+        return elements;
+      }, function (err) {
+        _noteMirrorFailure(endpoint, err);
+        throw err;
+      });
+    })
   );
   const picked = _firstNonEmptyResult(attempts);
   return { elements: picked.elements, error: picked.error, tileCount: 1 };
@@ -328,10 +400,20 @@ async function _fetchTiledElements(lat, lon, radius, qSelectors) {
   var answeredTiles = 0;
   for (var i = 0; i < tiles.length; i += OVERPASS_TILE_CONCURRENCY) {
     var wave = tiles.slice(i, i + OVERPASS_TILE_CONCURRENCY);
+    // One mirror per tile, drawn from the mirrors still answering (see the
+    // cooldown block) — a 16-tile scan must not become 48 requests, and a
+    // throttled mirror must not be handed the next wave.
+    var endpointsNow = _healthyEndpoints();
     var results = await Promise.allSettled(wave.map(function (tile, k) {
-      var endpoint = OVERPASS_ENDPOINTS[(i + k) % OVERPASS_ENDPOINTS.length];
+      var endpoint = endpointsNow[(i + k) % endpointsNow.length];
       return _fetchOverpassQuery(endpoint, _buildQuery(qSelectors, tile.bbox))
-        .then(function (elements) { return { elements: elements || [] }; });
+        .then(function (elements) {
+          _noteMirrorSuccess(endpoint);
+          return { elements: elements || [] };
+        }, function (err) {
+          _noteMirrorFailure(endpoint, err);
+          throw err;
+        });
     }));
     for (var wi = 0; wi < results.length; wi++) {
       var result = results[wi];
