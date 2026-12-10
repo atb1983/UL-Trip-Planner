@@ -248,6 +248,24 @@ panel rendered no tracked block at all. Correct idioms: one `FORMAT=TLE` request
 `topocentricToLookAngles()` with `gstimeFromDate(...)` (never `gstime(date)` — that takes a
 Julian date). Locked by `server/services/TrackedSatellitesService.tests.js`.
 
+### Tonight card — one satellites row, Next Up by soonest
+
+`_celestialPanelSatellitesHtml` renders ONE `Satellites` row for both satellite kinds
+(`data-cel-satellites-open`) carrying `{s} Starlink · {t} tracked · {n} in orbit` plus the
+soonest pass of EITHER kind (`_celSatNextPass`). `_openSatellitesDetail` opens one
+`satellites-detail` sheet — tracked objects, then fleet stats, Starlink passes, re-entries —
+from the `window._celSatellitesDetailData` bundle the row published, so the sheet cannot
+contradict the row. The placeholder ships `hidden` until a snapshot can fill it, and `mount()`
+runs ONE async pass over whichever snapshot is missing, then refreshes once
+(`_celSatellitesPromoted`); the clients write their caches before resolving, so the refresh
+renders from the snapshot instead of fetching again.
+
+`Next Up` is `_celNextUpEvent(events)` — the soonest event still ahead, never `events[0]`. The
+event list is grouped for reading (provider events, locally derived objects, satellite
+passes), so its head could be hours away while an ISS pass left sooner (2026-12-10).
+`Visible Tonight` likewise covers tracked passes (`tracked-satellite`, 3 max) beside Starlink
+passes, deep-sky objects and solar-system bodies.
+
 ### Starlink — as built
 
 Server `server/services/StarlinkDataService.js`, all fetches through `server/external-http.js`:
