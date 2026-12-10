@@ -6289,7 +6289,7 @@ function _gpRunPackAll(names, opts) {
       onUnpackAll: function () {
         gearPackChecklistMutation('unpackAll');
         _gpRefreshSideStackCards();
-        if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.unpackAll', '🔄 Unpack All'), _tGp('widget.gearpack.modal.packCleared', 'Pack cleared.'));
+        if (window.globalShowToast) window.globalShowToast(_tGp('widget.gearpack.modal.unpackAll', '🔄 Unpack All'), _tGp('widget.gearpack.modal.packCleared', 'Every row unticked — your checklist is unchanged.'));
       },
       onSummary: function () {
         try {

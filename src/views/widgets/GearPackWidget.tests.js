@@ -4182,17 +4182,21 @@ async function runTests() {
       'a ghosted row is packed under its OWN name, not a placeholder ('
         + anyGhost + ' → ' + packed[anyGhost] + ')');
 
-    // Unpack All clears both maps, so the row comes back UNPACKED rather than
-    // stuck on — plan rows included (user request: "we allow to pack and unpack
-    // hydration & nutrition items as normal items"). Nothing is kept behind.
+    // UNPACK IS NOT DELETE (user report 2026-12-10: "unpack all mean just
+    // unpack, do not remove the gear from the gear checklist"). Every row stays
+    // on the list — plan rows and "not in closet" rows alike — and only its tick
+    // is cleared; the ghost that carries an unowned row stays as a placeholder.
     foot.querySelector('[data-gw-unpack-all]').fire('click', { stopPropagation() {} });
     const cleared = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
     const leftNames = Object.keys(cleared);
-    t.assert(leftNames.length === 0,
-      'Unpack All clears every row, plan rows and "not in closet" rows alike (left: '
-        + JSON.stringify(leftNames) + ')');
-    t.assert((JSON.parse(sb.storage['td_gear_packed_missing'] || '{}'))[anyGhost] === undefined,
-      'and the ghost goes with it (' + anyGhost + ')');
+    t.assert(leftNames.length === ownedRows + missingRows,
+      'Unpack All keeps every row — plan rows and "not in closet" rows alike ('
+        + leftNames.length + ' of ' + (ownedRows + missingRows) + ')');
+    t.assert(leftNames.every((n) => cleared[n] === false),
+      'and none of them still claims to be packed');
+    const ghostAfter = JSON.parse(sb.storage['td_gear_packed_missing'] || '{}')[anyGhost];
+    t.assert(!!ghostAfter && ghostAfter.list === true,
+      'the unowned row keeps its placeholder, marked as a list row (' + anyGhost + ')');
   });
 
   // The reported duplication: one press of Pack All rendered each plan-derived

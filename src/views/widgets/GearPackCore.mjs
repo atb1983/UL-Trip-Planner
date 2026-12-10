@@ -11647,25 +11647,41 @@ function _scanTripTemps(dayArr, draft) {
         result.count = Object.keys(state).length;
       }
     } else if (action === 'unpackAll' || action === 'clear') {
-      // EVERY row is unpacked, plan rows included: the sync writes their NAMES
-      // and amounts, not their tick, so a plan row is packed and unpacked with
-      // the same press as the user's own gear (user request: "we allow to pack
-      // and unpack hydration & nutrition items as normal items"). `clear` is the
-      // nuclear path (a fresh trip / a reset) and has always emptied everything.
-      // A MODE SWITCH IS NOT THE USER UNPACKING THE PLAN (user report 2026-11:
-      // "I have the cheese meal … if I switch to ultralight mode, that meal
-      // disappears"). The switch empty the BAG, but a plan row has no closet
-      // item and, when unpacked, no ghost either — the checklist entry IS its
-      // presence — so wiping the map deleted the meal from "From your meal
-      // plan" while the planner still listed it. With `keepPlanRows` those
-      // entries stay at `false`, which is exactly the unpack a switch means.
-      // The user's own Unpack All button keeps its documented rule (plan rows
-      // unpack like any other row); `clear` stays the nuclear path.
+      // UNPACK IS NOT DELETE (user report 2026-12-10: "unpack all mean just
+      // unpack, do not remove the gear from the gear checklist"). The verb
+      // clears the TICKS; the rows are the list and stay exactly where they
+      // are. This used to rebuild the map as `{}`, and in MANUAL — the default
+      // mode — the checklist's KEY SET *is* the list (`_checklistPresentSet`
+      // is what `currentStrategy === 'manual'` narrows the pack to), so pressing
+      // Unpack All emptied the list itself and left the footer offering Pack All
+      // on a pack with nothing in it.
+      //
+      // `false` is the row that is on the list and not in the bag — the same
+      // state an Apply writes, and the state a plan row has always kept
+      // (`keepPlanRows`): the entry's VALUE is the tick, so stating `false`
+      // preserves the row without ever claiming it is packed. `clear` (a fresh
+      // trip / a reset) is the nuclear path and still empties everything.
       var _keptState = {};
-      if (action === 'unpackAll' && opts.keepPlanRows) {
-        for (var psk in state) {
-          if (!Object.prototype.hasOwnProperty.call(state, psk)) continue;
-          if (gearPackIsPlanRow(psk)) _keptState[psk] = false;
+      if (action === 'unpackAll') {
+        for (var usk in state) {
+          if (!Object.prototype.hasOwnProperty.call(state, usk)) continue;
+          _keptState[usk] = false;
+        }
+        // A PLACEHOLDER'S ROW NEEDS ITS `false` TOO. A ghost with no checklist
+        // entry carries its own claim to be packed (`_mergeGhostRows` reads the
+        // tick from the checklist and falls back to the ghost's presence), so a
+        // row the user packed WITHOUT owning it would keep painting ticked after
+        // the unpack. The explicit `false` is what the renderer's `ghostCkStated`
+        // reads — the same statement an Apply writes for a row the closet cannot
+        // answer.
+        var _stated = {};
+        for (var stk in _keptState) {
+          if (Object.prototype.hasOwnProperty.call(_keptState, stk)) _stated[_normGearName(stk)] = true;
+        }
+        for (var ghk in ghosts) {
+          if (!Object.prototype.hasOwnProperty.call(ghosts, ghk) || !ghosts[ghk]) continue;
+          if (_stated[_normGearName(ghk)]) continue;
+          _keptState[ghk] = false;
         }
       }
       state = _keptState;
@@ -11688,14 +11704,14 @@ function _scanTripTemps(dayArr, draft) {
       // reset drops it (`_resetTripPack`): "used on this trip" is a claim about
       // gear that was in the bag, so an empty bag has no used rows. Left, they
       // make the dead-weight card report items the user no longer carries.
-      // Ghost entries go with it — EXCEPT the plan's own. A ghost normally
-      // means "packed and not in your closet", so an unpacked pack has none.
-      // A PLAN row is the exception: the planner writes no closet item, so its
-      // ghost is the row's only record, and clearing it deleted the ROW rather
-      // than its tick. Measured on the reported pack: choosing Ultralight
-      // emptied "From your meal plan" (the meals vanished with the ghost map)
-      // while the plan still listed them. Keep those placeholders and drop only
-      // their claim to be packed — which the emptied checklist already states.
+      // Ghost entries are NOT dropped either, for the same reason as the rows:
+      // a ghost is a row's only record when the closet does not hold it, so
+      // deleting it removed the row rather than its tick. Every entry is KEPT
+      // and its claim to be packed is dropped — which the checklist's `false`
+      // already states for the count — and a custom placeholder is marked
+      // `list` so `_mergeGhostRows` draws it UNTICKED (the marker it already
+      // uses for "a row on the list, not in the bag"; a plain stale ghost has
+      // no tick of its own to show). A plan row keeps its shape untouched.
       // `clear` stays the nuclear path and still empties everything.
       var _keptGhosts = {};
       if (action === 'unpackAll') {
@@ -11703,7 +11719,11 @@ function _scanTripTemps(dayArr, draft) {
           if (!Object.prototype.hasOwnProperty.call(ghosts, pgk)) continue;
           var pEnt = ghosts[pgk];
           if (!pEnt) continue;
-          if (_planOwnedRow(pgk, pEnt)) _keptGhosts[pgk] = pEnt;
+          if (_planOwnedRow(pgk, pEnt) || pEnt.list === true) {
+            _keptGhosts[pgk] = pEnt;
+          } else {
+            _keptGhosts[pgk] = Object.assign({}, pEnt, { list: true });
+          }
         }
       }
       ghosts = _keptGhosts;
