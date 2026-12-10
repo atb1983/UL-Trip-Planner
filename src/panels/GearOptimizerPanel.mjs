@@ -2177,9 +2177,10 @@
   //                column silently refilled itself the moment reuse stopped.
   //                `isReq` decides the risk ⚠ on top of the scope. (An
   //                alternative-group role — Shelter's tent/tarp/bivy — is not
-  //                `req`, but Shelter is a KIT category rendered by `_kitHtml`
-  //                and never reaches a matrix column or a compact row, so
-  //                nothing here has to speak for it.)
+  //                `req`. Shelter's group is the same idea, and Shelter DOES
+  //                reach this resolver's matrix columns once its rows carry
+  //                band ratings — so the one-system-per-row gate below speaks
+  //                for it (see `shelterPick`).
   //   • `covered`— the ONE boolean every surface states. A cell that renders
   //                no chip still reports covered when a wildcard or a reuse
   //                satisfies the layer, so the badge can never contradict
@@ -2193,6 +2194,43 @@
     var anyOnly = !!opts.anyOnly;
     var cat = CATS[catKey] || NO_ENTRY;
     var pool = opts.pool || _searchFiltered(cat.items);
+    // ═══ ONE SHELTER SYSTEM PER ROW ═══
+    // A tent, a tarp and a bivy are ONE role with three answers, and the row's
+    // band is the condition that picks between them — that is what
+    // `GearKit.shelterSystemForBand(band, mode)` answers (Tent through the mild
+    // bands, Tarp for Ultralight at 15–18 °C, Bivy above 18 °C), and it is what
+    // the kit card and the Active Trip list already read. The matrix ignored it:
+    // because the three layers are an any-of GROUP, every member admitted a
+    // reuse/suggestion, so Recommended and Ultralight drew a bivy AND a tarp AND
+    // a tent at every band — "we cannot recommend a bivvy, a tarp and a tent at
+    // the same time ! depending on the weather conditions we can recommend the
+    // best fit" (user report 2026-12-10). The losing columns answer nothing
+    // here: no chip, no catalogue advice, and no coverage credit — the row's
+    // chosen system is the trip's shelter answer, and an owned tarp does not
+    // cover the band that asks for a tent.
+    //
+    // The pinned ANY-temperature row is exempt: it is the wildcard row, so a
+    // system's rating is not a band question there and an any-temp tarp is real
+    // information. Manual is exempt too — that mode is the closet itself, not
+    // advice, so nothing may be hidden from it. And with no GearKit loaded there
+    // is no table to read, so the gate stands down rather than guess a system.
+    if (!anyOnly && catKey === 'Shelter' && _mode !== 'manual'
+        && (layer === 'tent' || layer === 'tarp' || layer === 'bivy')
+        && GK && typeof GK.shelterSystemForBand === 'function') {
+      var shelterPick = GK.shelterSystemForBand(tempKey, _mode);
+      if (shelterPick && layer !== shelterPick) {
+        return {
+          catKey: catKey, layer: layer, tempKey: tempKey, actKey: actKey, anyOnly: false,
+          hits: [], reuse: [], xReuse: [], sugs: [], withheldSugs: [],
+          ultraCands: [], cellCands: [],
+          reuseRisky: false, reuseRiskAxes: '', blockingReuse: false,
+          anyCovered: false, promotedSocks: null, suppressedWildcard: null,
+          isReq: false, reqTier: _tierRec(), reqReason: null,
+          scopeAdmits: false, covered: false,
+          renderInCell: function () { return false; },
+        };
+      }
+    }
     // SUN-ONLY OWNED GEAR — the owned half of the catalog's `sunOnly` gate.
     // An owned pair of sunglasses classifies into the ALWAYS-required `acc`
     // role, so without this the closet out-voted the forecast: a cold, clear
