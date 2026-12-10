@@ -164,6 +164,32 @@ function run() {
     assert.equal(det.repairTextRefiledRows(null), false, 'non-array input returns false');
   }
 
+  // ── 1e-ii. A pack accessory stored as the pack itself ────────────────
+  // The stored rows the old rule order wrote: same CATEGORY, wrong sub (Pack),
+  // plus the backpack-only facts that came with it. Only the generic Pack sub is
+  // repaired, and only to the two accessory subs the misfiled rule claimed — a
+  // reader's own filing is never moved.
+  {
+    const items = [
+      { name: 'Backpack Naturehike - Rain Cover', category: 'Backpack 🎒',
+        subcategory: 'Backpack 🎒>Pack', isBackpack: true, comfortWeightG: 12000, weight: 30 },
+      { name: 'Some Cover I filed myself', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Other', weight: 40 },
+      { name: 'Osprey Exos 58 Backpack', category: 'Backpack 🎒', subcategory: 'Backpack 🎒>Pack', isBackpack: true, capacityL: 58 },
+    ];
+    assert.equal(det.repairTextRefiledRows(items), true, 'the repair moved the misfiled accessory');
+    assert.equal(items[0].subcategory, 'Backpack 🎒>Waterproof Cover',
+      'the rain cover leaves Pack for Waterproof Cover (got ' + items[0].subcategory + ')');
+    assert.equal(items[0].category, 'Backpack 🎒', 'and stays in the pack category');
+    assert.equal(items[0].weight, 30, 'its own weight is untouched');
+    assert.equal(items[0].isBackpack, undefined, 'the backpack flag leaves with the filing');
+    assert.equal(items[0].comfortWeightG, undefined, 'and so does the comfort load it never had');
+    assert.equal(items[1].subcategory, 'Backpack 🎒>Other',
+      'a sub the reader chose is never rewritten, even for a cover');
+    assert.equal(items[2].subcategory, 'Backpack 🎒>Pack', 'a real pack keeps Pack');
+    assert.equal(items[2].capacityL, 58, 'and its capacity');
+    assert.equal(det.repairTextRefiledRows(items), false, 'a second pass is a no-op');
+  }
+
   // ── 1f. A short word may not fire from inside a longer one ──────────
   // User report 2026-12-06: "this is a long sleeve t shirt, and it should be
   // imported as such" — a Reebok ACTIVCHILL long-sleeve thumbhole tee imported
@@ -396,6 +422,19 @@ function run() {
     assert.equal(det.detect('Osprey Rain Cover 35L').subCategory, 'Waterproof Cover', 'rain cover → Backpack>Waterproof Cover');
     assert.equal(det.detect('Osprey Rain Cover 35L').category, 'Backpack 🎒', 'rain cover files under Backpack');
     assert.equal(det.detect('Packable Daypack').isBackpack, true, 'packable DAYPACK still a backpack (name keyword wins)');
+    // A PRODUCT NAMED AFTER THE PACK IT BELONGS TO IS NOT THE PACK (user report
+    // 2026-12-10: "it shows that it is in the PACK subcategory but it is not
+    // true; it is in the pack liner subcategory"). The backpack rule ran first,
+    // so the word "Backpack" at the front claimed a rain cover — and with
+    // `isBackpack` came a comfort load the cover does not have.
+    assert.equal(det.detect('Backpack Naturehike - Rain Cover').subCategory, 'Waterproof Cover',
+      'a rain cover that names its pack is still a cover');
+    assert.ok(!det.detect('Backpack Naturehike - Rain Cover').isBackpack,
+      'and it is not a backpack, so it gets no Specs drawer');
+    assert.equal(det.detect('Backpack Naturehike - Pack Liner').subCategory, 'Pack Liner',
+      'the same for a liner that names its pack');
+    assert.equal(det.detect('Backpack Naturehike 40L').subCategory, 'Pack',
+      'while a real pack still files as the pack');
   }
 
   // ── 7. Best-For Temp & Activity auto-inference ───────────────────────
