@@ -217,6 +217,25 @@ computed and unread: `sunStatus`, `moonStatus`, `midnight`, `night.start/end/isN
 The only reachable reads are the panel's `localStorage` fallback (`:437-447`), which covers just
 `sunrise/sunset/goldenHour/moonPhase/moonIllum`. Fix B-1 before re-auditing this.
 
+### Tracked satellites (ISS, CSS, HST, BlueWalker 3, ACS 3) — as built
+
+Server `server/services/TrackedSatellitesService.js`, RPC `getTrackedSatellites(lat, lon)`,
+browser client `src/services/TrackedSatellitesService.mjs` (snapshot `td_tracked_satellites_v1`,
+30 min client TTL, 30 min per-cell server pass cache). Passes are ≥10° elevation in the next
+24 h; the panel promotes them into the event list as `tracked-satellite` (chip, rows) and the
+tracked block, and the config panel's per-object toggles (`cel_visibility_v1` ids such as
+`tracked-sat:25544`) hide them.
+
+This surface was dead until 2026-12-10: the CelesTrak query asked for several catalog numbers
+in one `CATNR` (rejected: *"Invalid query … is not an integer"*) and for `FORMAT=JSON`, whose
+current projection carries GP fields but **no TLE lines**; and the SGP4 calls used the
+`satellite.js` spellings (`twoline2satrec`, `propagate(satrec, date)`, `topocentric().elevation`)
+that this `sgp4` build does not have. Every row became `null`, `passes` was always `[]`, and the
+panel rendered no tracked block at all. Correct idioms: one `FORMAT=TLE` request per object,
+`twoline2rv(l1, l2, wgs84())`, `propogate(satrec, y, m, d, h, min, sec)`, and look angles from
+`topocentricToLookAngles()` with `gstimeFromDate(...)` (never `gstime(date)` — that takes a
+Julian date). Locked by `server/services/TrackedSatellitesService.tests.js`.
+
 ### Starlink — as built
 
 Server `server/services/StarlinkDataService.js`, all fetches through `server/external-http.js`:
