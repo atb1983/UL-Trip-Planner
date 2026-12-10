@@ -1266,7 +1266,7 @@
   margin-top: auto; padding-top: 6px;
   border-top: 1px solid rgba(255,255,255,0.05);
 }
-.gc-card-footer .gc-card-edit { margin-left: auto; }
+.gc-card-footer .gc-card-wt { margin-left: auto; }
 /* The weight is a NUMBER, not an accent: primary text + tabular figures, so a
    column of cards reads as an aligned column of weights (was cyan + glow). */
 .gc-card-wt {
