@@ -224,11 +224,11 @@
   border-radius: 6px;
 }
 .cel-solar-context-summary-toggle b { color: var(--text-primary, #f8fafc); }
-.cel-solar-context-toggle-body { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.cel-solar-context-toggle-title { flex: 0 0 auto; }
-.cel-solar-context-toggle-sub { flex: 0 1 auto; min-width: 0; }
-.cel-solar-context-daynav-inline { display: inline-flex; align-items: center; margin-left: auto; }
-.cel-solar-context-daynav-inline .cel-day-nav { display: inline-flex; align-items: center; gap: 4px; }
+.cel-solar-context-toggle-body { display: flex; flex: 1 1 auto; min-width: 0; flex-wrap: nowrap; align-items: center; gap: 6px; overflow: hidden; }
+.cel-solar-context-toggle-title { flex: 0 0 auto; white-space: nowrap; }
+.cel-solar-context-toggle-sub { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cel-solar-context-daynav-inline { display: inline-flex; align-items: center; margin-left: auto; flex: 0 0 auto; }
+.cel-solar-context-daynav-inline .cel-day-nav { display: inline-flex; align-items: center; gap: 2px; }
 .cel-solar-context-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; color: #fbbf24; }
 .cel-solar-context-icon .ul-ico-svg,
 .cel-solar-context-icon svg { width: 16px; height: 16px; }
