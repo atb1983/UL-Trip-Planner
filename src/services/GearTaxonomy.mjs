@@ -638,7 +638,7 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   { re: /\bpack liners?\b/, category: 'Backpack', sub: 'Pack Liner' },
   { re: /\b(rain covers?|pack covers?|backpack covers?|waterproof covers?)\b/, category: 'Backpack', sub: 'Waterproof Cover' },
   // Backpack accessories (holders/pockets/pouches) are not the pack itself.
-  { re: /\b(water bottle holders?|bottle holders?|bottle pockets?|shoulder pouches?|hip pockets?|pack pockets?|accessory pouches?)\b/, category: 'Backpack', sub: 'Other' },
+  { re: /\b(water bottle holders?|bottle holders?|bottle pockets?|shoulder pouch(?:es)?|hip pockets?|pack pockets?|accessory pouch(?:es)?)\b/, category: 'Backpack', sub: 'Other' },
   { re: /\b(backpacks?|rucksacks?|daypacks?|fastpacks?)\b/, category: 'Backpack', sub: 'Pack' },
   { re: /^\s*packs?\s*$/, category: 'Backpack', sub: 'Pack' },
   // Bags and belts worn on the body while moving carry the pack's load, so
@@ -648,7 +648,7 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
   { re: /\bhip belts?\b/, category: 'Backpack', sub: 'Other' },
   // Cook & Hydration
   { re: /\b(water filters?|filters?|purifiers?)\b/, category: 'Cook & Hydration', sub: 'Filter' },
-  { re: /\b(water bottles?|bottles?|water bladders?|bladders?|water pouches?|flasks?|canteens?|hydration)\b/, category: 'Cook & Hydration', sub: 'Bottle' },
+  { re: /\b(water bottles?|bottles?|water bladders?|bladders?|water pouch(?:es)?|flasks?|canteens?|hydration)\b/, category: 'Cook & Hydration', sub: 'Bottle' },
   { re: /\b(pots?|pans?|cups?|mugs?|sporks?|spoons?|forks?|bowls?|cookware|teapots?|kettles?|containers?|cutlery)\b/, category: 'Cook & Hydration', sub: 'Cookware' },
   { re: /\b(stoves?|burners?|fuel|canisters?)\b/, category: 'Cook & Hydration', sub: 'Stove' },
   { re: /\b(foods?|meals?|snacks?|rations?)\b/, category: 'Cook & Hydration', sub: 'Food' },
@@ -676,6 +676,26 @@ const IMPORT_CATEGORY_RULES = Object.freeze([
 // function.
 const ACCESSORY_NECK_RE = /\b(buffs?|neck gaiters?|neck warmers?|neck tubes?|bandanas?|scarves?|scarfs?|snoods?|bragas?(?:\s+de\s+cuello)?|cuellos?|pañuelos?)\b/i;
 const ACCESSORY_HEAD_RE = /\b(hats?|beanies?|bennies?|caps?|balaclavas?|headbands?|visors?|toques?|sombreros?|gorros?|cubreorejas|pasamonta\u00f1as|helmets?|sunglass(?:es)?|goggles?|eyewear|shades?|gafas?(?:\s+de\s+sol)?)\b/i;
+/** A DEVICE'S MOUNT IS NOT THE THING IT MOUNTS ON — the name names a device
+ *  (camera, phone, GPS, bottle…) AND the accessory that carries it (holder,
+ *  clip, mount…). "Backpack Camera Holder Clip" is a 70 g clip that hangs on a
+ *  pack strap: 'backpack' says where it goes, not what it is.
+ *
+ *  ONE owner, because four surfaces ask it and each one that kept its own copy
+ *  got it wrong: the import table files these rows Other > Electronics, the
+ *  pack must not read one as the trip's PACK, and the closet's edit dialog must
+ *  not derive `isBackpack` from the word (user report 2026-12-10: "this is an
+ *  other → electronics. why it was added in gear checklist as a recommendation
+ *  as a PACK subcategory").
+ */
+const DEVICE_WORD_RE = /\b(?:cameras?|gopro|cams?|phones?|smartphones?|mobiles?|gps|radios?|tripods?|bottles?|flasks?|keys?)\b/i;
+const DEVICE_ACCESSORY_RE = /\b(?:holders?|clips?|clamps?|mounts?|cradles?|brackets?|adapters?|attachments?|pouch(?:es)?|pockets?)\b/i;
+function isDeviceAccessoryName(name) {
+  const s = String(name == null ? '' : name);
+  if (!s) return false;
+  return DEVICE_WORD_RE.test(s) && DEVICE_ACCESSORY_RE.test(s);
+}
+
 function accessorySubForName(name) {
   const s = String(name == null ? '' : name);
   if (!s) return '';
@@ -1059,7 +1079,18 @@ function resolveCategory(item) {
   // Backpack-as-gear: the explicit flag wins, then a standalone Backpack
   // category, then the legacy `Essentials 🧭>Pack` sub — all four answer the
   // same category, so a viewer never sees a pack under Essentials.
-  if (item.isBackpack === true) return BACKPACK.key;
+  //
+  // …EXCEPT for a device MOUNT. The flag is derived from the name by the edit
+  // dialog, so "Backpack Camera Holder Clip" carried `isBackpack: true` and
+  // answered Backpack here long after it was filed Other > Electronics — it
+  // is a 70 g clip, not the trip's pack (user report 2026-12-10). A name that
+  // names a device AND the accessory that carries it never answers the pack.
+  // A row FILED as the pack keeps the flag: "Osprey Backpack with bottle
+  // holder" names a device and an accessory word and is still a pack.
+  if (item.isBackpack === true
+    && !(isDeviceAccessoryName(item.name || item.item)
+      && key !== BACKPACK.key && key.indexOf('🎒') === -1
+      && !isBackpackSubcategory(item.subcategory))) return BACKPACK.key;
   if (key === BACKPACK.key || key.indexOf('🎒') !== -1) return BACKPACK.key;
   if (key === 'Essentials' && isBackpackSubcategory(item.subcategory)) return BACKPACK.key;
   // 'Hygiene' moved from Essentials to Other (user request 2026-11-26). The
@@ -1313,6 +1344,7 @@ const GearTaxonomy = {
   classifyImportCategory,
   classifyItemName,
   accessorySubForName,
+  isDeviceAccessoryName,
   retargetSubcategoryValue,
   resolveCategory,
   isCanonical,

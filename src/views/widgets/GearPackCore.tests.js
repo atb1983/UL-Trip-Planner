@@ -5531,6 +5531,31 @@ async function runTests() {
     t.assert(a.api._catOfItem({ name: 'Pack Liner', category: 'Essentials', subcategory: 'Essentials>Pack Liner' }) === 'Backpack',
       'and a pack liner follows its pack into Backpack (Pack / Pack Liner / Waterproof Cover are the pack subs now)');
 
+    // A DEVICE'S MOUNT IS NOT THE PACK (user report 2026-12-10: "this is an
+    // other → electronics. why it was added in gear checklist as a
+    // recommendation as a PACK subcategory"). The edit dialog DERIVES
+    // `isBackpack` from the name, so the word 'backpack' in a 70 g camera clip
+    // wrote the flag onto a row filed Other > Electronics — and the flag then
+    // answered Backpack and the carry role for it, which is how a clip came to
+    // stand in for the trip's pack at 70 g.
+    const camClip = { name: 'Backpack Camera Holder Clip', category: 'Other 📦', subcategory: 'Other 📦>Electronics', isBackpack: true, weight: 70 };
+    t.assert(a.api._isBackpackItem(camClip) === false,
+      'a camera holder clip is not the pack, even carrying the stale isBackpack flag');
+    t.assert(a.api._isCarryItem(camClip) === false,
+      'and it never answers the carry role (the flag is derived, not evidence)');
+    t.assert(a.api._catOfItem(camClip) === 'Other',
+      'it keeps its own category — got ' + a.api._catOfItem(camClip));
+    t.assert(a.api._layer(camClip).cls === 'other',
+      'and its own layer: the name rule no longer reads "pack" in the name as the pack');
+    t.assert(a.api._isCarryItem({ name: 'Bike Mobile Holder Clip', category: 'Other', subcategory: 'Other>Electronics' }) === false,
+      'a phone mount is an Other accessory too');
+    // …while a row FILED as the pack keeps it even when its name names an
+    // accessory: the filing outranks the words.
+    t.assert(a.api._isCarryItem({ name: 'Osprey Backpack with bottle holder', category: 'Backpack', subcategory: 'Backpack>Pack', isBackpack: true }) === true,
+      'a real pack whose NAME mentions a bottle holder is still the pack');
+    t.assert(a.api._catOfItem({ name: 'Osprey Backpack with bottle holder', category: 'Backpack', subcategory: 'Backpack>Pack' }) === 'Backpack',
+      'and keeps its Backpack category');
+
     const order = a.api._catOrder();
     t.assert(order['Backpack'] === -1,
       'the shared rank map puts Backpack FIRST (before every canonical category)');

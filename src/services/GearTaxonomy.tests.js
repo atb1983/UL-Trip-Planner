@@ -718,6 +718,38 @@ function run() {
     // ordered table (never the description alone).
     assert.equal(pair('', 'Merino Socks'), CL + '|' + CL + '>Socks', 'a nameless category still classifies a named pair of socks');
     assert.equal(pair('', ''), null, 'nothing to classify → null');
+
+  // ── A device's mount is not the pack ───────────────────────────────────
+  // User report 2026-12-10: a "Backpack Camera Holder Clip" filed Other >
+  // Electronics was listed as the trip's PACK in the gear checklist. The pack
+  // read the stale `isBackpack` flag the edit dialog derives FROM THE NAME —
+  // 'backpack' in that name says where the clip hangs, not what it is — and
+  // resolveCategory answered Backpack for it. ONE predicate now says what
+  // those names are, and the flag cannot outvote it.
+  {
+    assert.equal(t.isDeviceAccessoryName('Backpack Camera Holder Clip'), true,
+      'a camera holder clip is a device mount');
+    assert.equal(t.isDeviceAccessoryName('Bike Mobile Holder Clip'), true,
+      'so is a phone clip');
+    assert.equal(t.isDeviceAccessoryName('Water Bottle Pouch'), true,
+      'and a bottle pouch');
+    assert.equal(t.isDeviceAccessoryName('Osprey Exos 58 Backpack'), false,
+      'a pack is not — no device word');
+    assert.equal(t.isDeviceAccessoryName('Camera'), false,
+      'a bare device is not a mount');
+    assert.equal(t.isDeviceAccessoryName(''), false, 'and nothing is nothing');
+
+    assert.equal(t.resolveCategory({
+      name: 'Backpack Camera Holder Clip', category: 'Other 📦',
+      subcategory: 'Other 📦>Electronics', isBackpack: true,
+    }), 'Other', 'the stale flag no longer answers Backpack for a device mount');
+    assert.equal(t.resolveCategory({
+      name: 'Osprey Backpack with bottle holder', category: 'Backpack 🎒',
+      subcategory: 'Backpack 🎒>Pack', isBackpack: true,
+    }), 'Backpack', 'a row FILED as the pack keeps it, even naming a bottle holder');
+    assert.equal(t.resolveCategory({ name: 'Osprey Exos 58', category: 'Backpack 🎒', isBackpack: true }),
+      'Backpack', 'and a plain pack is untouched');
+  }
   }
 }
 

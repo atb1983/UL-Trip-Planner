@@ -7124,6 +7124,10 @@ function _scanTripTemps(dayArr, draft) {
       if (name.indexOf('sleep') >= 0 || name.indexOf('bed') >= 0 || name.indexOf('blanket') >= 0 || name.indexOf('pad') >= 0) return LAYERS['dog-sleep'];
       return LAYERS.dog;
     }
+    // …and a mount that names the pack is not the pack (see
+    // `_isDeviceAccessoryName`): 'Backpack Camera Holder Clip' reached this
+    // line on the word 'pack' and became the trip's carry row.
+    if (_isDeviceAccessoryItem(item)) return LAYERS.other;
     if (name.indexOf('pack') >= 0 || name.indexOf('backpack') >= 0) return LAYERS.carry;
     return LAYERS.accessory;
   }
@@ -7170,8 +7174,58 @@ function _scanTripTemps(dayArr, draft) {
     return null;
   }
 
+  // ── A DEVICE'S MOUNT IS NOT THE THING IT MOUNTS ON ─────────────────────
+  // ONE predicate for the whole module: the name names a DEVICE (camera, phone,
+  // GPS, bottle…) AND an accessory that carries it (holder, clip, mount…). The
+  // idiom is the taxonomy's import rule — 'backpack' in
+  // "Backpack Camera Holder Clip" says where it hangs, not what it is — and the
+  // pack read the same words as a PACK itself: the item filled the trip's
+  // carry role, wore the pack recommendation, and its 70 g stood in for a
+  // backpack (user report 2026-12-10).
+  var GP_DEVICE_WORD_RE = /\b(?:cameras?|gopro|cams?|phones?|smartphones?|mobiles?|gps|radios?|tripods?|bottles?|flasks?|keys?)\b/;
+  var GP_DEVICE_ACCESSORY_RE = /\b(?:holders?|clips?|clamps?|mounts?|cradles?|brackets?|adapters?|attachments?|pouch(?:es)?|pockets?)\b/;
+  function _isDeviceAccessoryName(name) {
+    var tx = _tax();
+    try {
+      if (tx && typeof tx.isDeviceAccessoryName === 'function') return !!tx.isDeviceAccessoryName(name);
+    } catch (_) { /* the local copy answers */ }
+    var n = String(name == null ? '' : name).toLowerCase();
+    return GP_DEVICE_WORD_RE.test(n) && GP_DEVICE_ACCESSORY_RE.test(n);
+  }
+
+  /** Filed AS the pack itself (its own Backpack category, or the `Pack` sub
+   *  token) — which outranks the name. "Osprey Backpack with bottle holder"
+   *  names a device AND an accessory word and is still a pack; the shape this
+   *  refuses is a row filed somewhere else whose name merely mentions a pack.
+   */
+  function _isFiledAsPack(it) {
+    if (!it) return false;
+    var cat = String(it.category || '').toLowerCase();
+    if (cat.indexOf('backpack') === 0 || cat.indexOf('🎒') !== -1) return true;
+    var subs = Array.isArray(it.subcategory) ? it.subcategory.join('>') : String(it.subcategory || '');
+    return /(^|>)\s*pack\s*$/i.test(subs);
+  }
+
+  function _isDeviceAccessoryItem(it) {
+    if (!it || _isFiledAsPack(it)) return false;
+    return _isDeviceAccessoryName(it.name || it.item || it._name);
+  }
+
   function _isCarryItem(it) {
     if (!it) return false;
+    // A PRODUCT THAT NAMES THE PACK IS NOT THE PACK (user report 2026-12-10:
+    // "this is an other → electronics … why it was added in gear checklist as a
+    // recommendation as a PACK subcategory"): a 70 g "Backpack Camera Holder
+    // Clip", filed Other > Electronics, was listed as the trip's pack and wore
+    // the pack recommendation — and 70 g stood in for a role the trip states.
+    // 'backpack' in that name says where the clip hangs. The same shape the
+    // import table refuses (GearTaxonomy's device-holder rule) and the phone
+    // rule here refuses for a "Bike Mobile Holder Clip".
+    //
+    // It is checked BEFORE the flag: the flag is DERIVED from that same name by
+    // the edit dialog, so `isBackpack: true` on this row is the bug, not the
+    // evidence (see `_isBackpackItem`, which ignores it for the same reason).
+    if (_isDeviceAccessoryItem(it)) return false;
     if (it.isBackpack === true) return true;
     // Backpack is also the CATEGORY that owns the pack's liner and cover. Those
     // are gear IN the pack, not the pack itself: treating the category alone as
@@ -7187,7 +7241,7 @@ function _scanTripTemps(dayArr, draft) {
     // group showed only an empty "✚ Pack" slot (user report 2026-11-23:
     // "what it is not recommending me a backpack?").
     var accText = String(it.name || it.item || '') + ' ' + String(it.subcategory || '');
-    if (/\b(belts?|pouches?|hip bags?|waist bags?|chest bags?|sport belts?|fanny packs?|bumbags?|holsters?)\b/i.test(accText)) return false;
+    if (/\b(belts?|pouch(?:es)?|hip bags?|waist bags?|chest bags?|sport belts?|fanny packs?|bumbags?|holsters?)\b/i.test(accText)) return false;
     var tx = _tax();
     if (tx) {
       try {
@@ -8032,7 +8086,7 @@ function _scanTripTemps(dayArr, draft) {
       var _bagCat = String((_catOfItem && _catOfItem(item)) || item.category || item.categoryType || '').toLowerCase();
       if (/shelter|sleep/.test(_bagCat)) return 'carry';
     }
-    if (/\b(chest (?:bags?|packs?)|waist (?:bags?|belts?|packs?)|sport belts?|fanny packs?|bumbags?|hip (?:bags?|packs?|belts?)|lumbar (?:packs?|belts?)|pouches?|holsters?|satchels?)\b/.test(nm)) return 'worn';
+    if (/\b(chest (?:bags?|packs?)|waist (?:bags?|belts?|packs?)|sport belts?|fanny packs?|bumbags?|hip (?:bags?|packs?|belts?)|lumbar (?:packs?|belts?)|pouch(?:es)?|holsters?|satchels?)\b/.test(nm)) return 'worn';
     if (/\b(backpacks?|rucksacks?|daypacks?|fastpacks?|packs?)\b/.test(nm)) return 'carry';
     if (item && _catOfItem(item) === 'Backpack') return 'carry';
     return '';
@@ -8222,13 +8276,20 @@ function _scanTripTemps(dayArr, draft) {
   // backpack filter should be shown first"). The RULE is the optimizer's rule,
   // mirrored rather than imported because that one is private to its panel.
   function _isBackpackItem(item) {
-    if (item && item.isBackpack === true) return true;
+    // The FLAG is not evidence when the name says the row is a mount for a
+    // device (see `_isDeviceAccessoryName`): the flag is what the edit dialog
+    // derives from the name, so a "Backpack Camera Holder Clip" carried
+    // `isBackpack: true` from the day the name rule matched the word backpack
+    // and stayed the trip's pack even after it was filed Other > Electronics.
+    if (item && item.isBackpack === true
+        && !_isDeviceAccessoryItem(item)) return true;
     var cat = String((item && item.category) || '').toLowerCase();
     if (cat.indexOf('🎒') !== -1 || cat.indexOf('backpack') !== -1
       || cat.indexOf('daypack') !== -1 || cat.indexOf('rucksack') !== -1) return true;
     var nm = String((item && (item.name || item.item)) || '').toLowerCase();
     if (/\b(backpack|daypack|rucksack|fastpack|framepack|haul pack|hiking pack|day pack|trekking pack|overnight pack)\b/.test(nm)
-      && !/(pack liner|packable|packing)/.test(nm)) return true;
+      && !/(pack liner|packable|packing)/.test(nm)
+      && !_isDeviceAccessoryItem(item)) return true;
     var subs = Array.isArray(item && item.subcategory)
       ? item.subcategory.join(' ')
       : String((item && item.subcategory) || '');

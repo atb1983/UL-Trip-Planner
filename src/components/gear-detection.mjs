@@ -1200,6 +1200,28 @@
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
       if (!item || !item.name) continue;
+      // A DEVICE'S MOUNT IS NOT THE PACK (user report 2026-12-10: a "Backpack
+      // Camera Holder Clip", filed Other > Electronics, was listed as the
+      // trip's PACK). The flag is DERIVED from the name by the edit dialog, so
+      // the word 'backpack' wrote `isBackpack: true` onto a 70 g clip and the
+      // row kept answering the carry role after it was filed elsewhere. The
+      // category was already correct, which is why the refile below never ran:
+      // the stale flag has to be cleared on its own. `isDeviceAccessoryName`
+      // is the taxonomy's ONE predicate for this shape.
+      if (item.isBackpack === true) {
+        var mountName = String(item.name || '');
+        var isMount = false;
+        try {
+          isMount = !!(tax && typeof tax.isDeviceAccessoryName === 'function'
+            && tax.isDeviceAccessoryName(mountName));
+        } catch (_) { isMount = false; }
+        if (isMount) {
+          try { delete item.isBackpack; } catch (_) { item.isBackpack = false; }
+          try { delete item.capacityL; } catch (_) { /* noop */ }
+          try { delete item.comfortWeightG; } catch (_) { /* noop */ }
+          changed = true;
+        }
+      }
       var stored = String(item.category == null ? '' : item.category);
       if (!stored) continue;
       // WHAT THE NAME SAYS, on its own.
