@@ -275,12 +275,22 @@
      view: each one only moves the camera, so neither can mutate the route and
      both are safe on a viewer. The ONE editing tool (📏 measure, which draws
      tool layers on the shared map) and the right-click context popover stay
-     hidden there, so the map reads as a picture of the route. */
+     hidden there, so the map reads as a picture of the route.
+
+     The route-edit toolbar (loop / back / swap / undo / redo) is mounted by
+     MapPanel into the SHARED map container, so it rides the singleton modal
+     into whatever host shows that map. A small preview has nothing to edit and
+     the bar would float over an inert thumbnail (user report: "don't show the
+     map toolbar if we are just showing a small preview map in the right
+     panel"), so it is hidden for both preview flavours — and comes back by
+     itself in the editable panel, whose host carries neither class. */
   #map-inline-container.mp-cond-map #map-view-modal .leaflet-control-zoom,
   #map-inline-container.mp-cond-map #map-view-modal .map-actions-ctrl,
   #map-inline-container.mp-cond-map #map-view-modal .map-compass-rose,
+  #map-inline-container.mp-cond-map #map-view-modal .mp-edit-toolbar,
   #map-inline-container.mp-cond-map #map-view-modal .map-ctx-popover,
   #map-inline-container.map-readonly #map-view-modal .map-action-measure,
+  #map-inline-container.map-readonly #map-view-modal .mp-edit-toolbar,
   #map-inline-container.map-readonly #map-view-modal .map-ctx-popover {
     display: none !important;
   }
