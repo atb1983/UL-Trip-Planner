@@ -693,6 +693,13 @@ assert.match(panelSrc,
 assert.match(panelSrc,
   /var _celTrackedPromoted = false;/,
   'the promotion is latched, so a rebuild cannot re-arm the fetch on every pass');
+// The fetch asks _resolveMissionContext() for coordinates and silently does
+// nothing without them. That context now reads the app's own home location
+// first — a reader whose base lives only in appDataStore must still get passes
+// instead of a panel that never fetches (and never says why).
+assert.match(panelSrc,
+  /function _resolveMissionContext\(\)[\s\S]+?window\.appDataStore\.getHomeLocation\(\)/,
+  'the mission context resolves the stored home location, not only user_location_coords');
 
 assert.match(panelSrc,
   /function _celOpenVisibilityConfig\(\)[\s\S]+?globalShowToast\([\s\S]+?'warn'/,
