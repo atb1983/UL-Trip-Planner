@@ -2465,12 +2465,17 @@ function _celestialPanelBuildBodyHtml(props) {
     + '<button class="chip cel-filter-chip active" data-cat="all" aria-pressed="true"><span aria-hidden="true">' + _celSvg('svgSparkle', '🌌') + '</span> ' + S.t('panel.celestial.all', 'All') + ' (' + events.length + ')</button>';
   for (var ct = 0; ct < CEL_TYPES.length; ct++) {
     var ctype = CEL_TYPES[ct];
+    if (ctype.id === 'tracked-satellite') continue; // combined into Satellites chip
+    if (ctype.id === 'satellite') {
+      var satCombined = (typeCounts['satellite'] || 0) + (typeCounts['tracked-satellite'] || 0);
+      var showSat = ctype.chip === 'always' || satCombined > 0 || starlinkAvailable;
+      if (showSat) {
+        html += '<button class="chip cel-filter-chip" data-cat="satellites" aria-pressed="false"><span aria-hidden="true">' + _celTypeIconSvg('satellite', null, ctype.icon) + '</span> ' + _escCele(S.t('panel.celestial.satellites', 'Satellites')) + ' (' + satCombined + ')</button>';
+      }
+      continue;
+    }
     var ccount = typeCounts[ctype.id] || 0;
-    // The Starlink chip is conditional on entry count, but is also shown
-    // whenever Starlink data exists at all (user request) so the category is
-    // discoverable next to the Starlink disclosure even with 0 passes ahead.
-    var satelliteChip = ctype.id === 'satellite' && starlinkAvailable;
-    if (ctype.chip === 'always' || ccount > 0 || satelliteChip) {
+    if (ctype.chip === 'always' || ccount > 0) {
       html += '<button class="chip cel-filter-chip" data-cat="' + ctype.id + '" aria-pressed="false"><span aria-hidden="true">' + _celTypeIconSvg(ctype.id, null, ctype.icon) + '</span> ' + S.t(ctype.chipKey, ctype.chipLabel) + ' (' + ccount + ')</button>';
     }
   }
@@ -3637,7 +3642,15 @@ function celestialPanelMount(slotEl, props) {
       if (!typeHidden && icat === 'tracked-satellite' && satId) {
         typeHidden = _celIsTypeHidden('tracked-sat:' + satId);
       }
-      var catHidden = typeHidden || (!isTonightTile && !allCats && !selected[icat]);
+      var catShownByFilter = true;
+      if (!isTonightTile && !allCats) {
+        if (icat === 'satellite' || icat === 'tracked-satellite') {
+          catShownByFilter = !!selected['satellites'];
+        } else {
+          catShownByFilter = !!selected[icat];
+        }
+      }
+      var catHidden = typeHidden || (!isTonightTile && !allCats && !catShownByFilter);
       var searchHidden = !!(!isTonightTile && q && _celFold(items[i].textContent).indexOf(q) === -1);
       var hidden = catHidden || searchHidden;
       items[i].classList.toggle('cel-filter-hidden', hidden);
@@ -3702,8 +3715,14 @@ function celestialPanelMount(slotEl, props) {
   // Drop any categories no longer present as chips.
   if (_celActiveCats && _celActiveCats.length) {
     var kept = [];
+    var sawSat = false;
     for (var ki = 0; ki < _celActiveCats.length; ki++) {
-      if (slotEl.querySelector('.cel-filter-chip[data-cat="' + _celActiveCats[ki] + '"]')) kept.push(_celActiveCats[ki]);
+      var kcat = _celActiveCats[ki];
+      if (kcat === 'satellite' || kcat === 'tracked-satellite') { sawSat = true; continue; }
+      if (slotEl.querySelector('.cel-filter-chip[data-cat="' + kcat + '"]')) kept.push(kcat);
+    }
+    if (sawSat && !kept.includes('satellites') && slotEl.querySelector('.cel-filter-chip[data-cat="satellites"]')) {
+      kept.push('satellites');
     }
     _celActiveCats = kept.length ? kept : null;
   }
