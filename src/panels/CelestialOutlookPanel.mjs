@@ -247,15 +247,29 @@ function _celCalendarReady() {
   } catch (_) { return true; }
 }
 
+var _CEL_SVGS = {
+  star: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l2.1 6.5H21l-5.2 3.8 2 6.2L12 15.8 6.2 19.5l2-6.2L3 9.5h6.9L12 3z"></path></svg>',
+  galaxy: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3c4.5 0 8.2 3.3 8.2 7.4 0 3-2 5.6-5.1 6.7"></path><path d="M12 21c-4.5 0-8.2-3.3-8.2-7.4 0-3 2-5.6 5.1-6.7"></path><path d="M9.2 8.6c1-.7 2.3-1.1 3.6-1.1 3.2 0 5.8 2.2 5.8 4.9"></path><path d="M14.8 15.4c-1 .7-2.3 1.1-3.6 1.1-3.2 0-5.8-2.2-5.8-4.9"></path><circle cx="12" cy="12" r="1.6"></circle></svg>',
+  nebula: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.5 17.5c-2.2 0-4-1.6-4-3.6 0-1.8 1.4-3.3 3.3-3.6.3-2.5 2.5-4.4 5.2-4.4 2.4 0 4.4 1.5 5 3.6 2.5.2 4.5 2.1 4.5 4.5 0 2.5-2.2 4.5-5 4.5H7.5z"></path></svg>',
+  cluster: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="7" cy="8" r="1.4"></circle><circle cx="12" cy="6.5" r="1.4"></circle><circle cx="17" cy="8.5" r="1.4"></circle><circle cx="9" cy="13" r="1.4"></circle><circle cx="15" cy="13.5" r="1.4"></circle><circle cx="12" cy="17.5" r="1.4"></circle></svg>',
+  constellation: '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="6" cy="7" r="1.5"></circle><circle cx="12" cy="5" r="1.5"></circle><circle cx="18" cy="8" r="1.5"></circle><circle cx="8" cy="15" r="1.5"></circle><circle cx="16" cy="16" r="1.5"></circle><path d="M6 7l6-2 6 3-4 8-8-1z"></path></svg>',
+  'milky-way': '<svg class="ul-ico-svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 12c2.5-4 6.5-6 10.5-6S20 8 20 12s-2.5 6-6.5 6S6.5 16 4 12z"></path><path d="M7 10h.01M10 8.5h.01M14 9h.01M17 11h.01M9 13.5h.01M13 14h.01M16 13h.01"></path></svg>'
+};
 function _celSvg(name, fallback) {
   var fb = fallback || '';
+  // Local distinct SVGs for certain types
+  if (name === 'svgCelStar') return _CEL_SVGS.star || fb;
+  if (name === 'svgCelGalaxy') return _CEL_SVGS.galaxy || fb;
+  if (name === 'svgCelNebula') return _CEL_SVGS.nebula || fb;
+  if (name === 'svgCelCluster') return _CEL_SVGS.cluster || fb;
+  if (name === 'svgCelConstellation') return _CEL_SVGS.constellation || fb;
+  if (name === 'svgCelMilkyWay') return _CEL_SVGS['milky-way'] || fb;
   try {
     if (typeof window !== 'undefined' && name) {
       if (window.UL_ICONS && window.UL_ICONS[name]) return window.UL_ICONS[name];
       if (typeof window.globalIconSpan === 'function') {
         var span = window.globalIconSpan(name);
         if (span && typeof span === 'string') {
-          // globalIconSpan may return an empty placeholder span for unknown icons.
           if (span.indexOf('<svg') !== -1) return span;
           if (!/\bul-ico\b/.test(span)) return span;
         }
@@ -271,8 +285,12 @@ function _celSvgNameForType(type, event) {
   if (type === 'meteor') return 'svgSparkle';
   if (type === 'eclipse') return 'svgMoon';
   if (type === 'planet') return 'svgGlobe';
-  if (type === 'constellation' || type === 'star') return 'svgStar';
-  if (type === 'milky-way' || type === 'galaxy' || type === 'nebula' || type === 'cluster') return 'svgSparkle';
+  if (type === 'constellation') return 'svgCelConstellation';
+  if (type === 'star') return 'svgCelStar';
+  if (type === 'milky-way') return 'svgCelMilkyWay';
+  if (type === 'galaxy') return 'svgCelGalaxy';
+  if (type === 'nebula') return 'svgCelNebula';
+  if (type === 'cluster') return 'svgCelCluster';
   if (type === 'neo') return 'svgRadio';
   if (type === 'satellite' || type === 'tracked-satellite') return (event && event.reEntry) ? 'svgAlert' : 'svgRadio';
   return 'svgTelescope';
