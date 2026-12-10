@@ -366,6 +366,25 @@ function assert(condition, message) {
   const hilly = load().tripDraftScenario({ activity: 'run', durationDays: 1, durationHours: 8, distance: 15.1, ascent: 900 });
   assert(hilly.duration === 3, '900 m of climb is priced into the route\u2019s time (got ' + hilly.duration + ')');
 
+  // A ROUTE LONGER THAN THE WINDOW IS STATED, NOT DROPPED (user report
+  // 2026-12-10: "10 h active inside a 12.3 h window" — the plan priced the day
+  // model's ceiling while the basis printed it as the route's own figure, and
+  // the route's estimate had been discarded for running past the window).
+  const over = load().tripDraftScenario({ activity: 'hike', durationDays: 1, durationHours: 2, routeId: 'r-over' });
+  assert(over.routeEstimateHours > over.duration,
+    'the route\u2019s own estimate rides on the scenario even when the window overrides it (got '
+      + over.routeEstimateHours + 'h against a ' + over.duration + 'h window)');
+  assert(over.routeEstimateKm === 18, 'with the route\u2019s own length (got ' + over.routeEstimateKm + ')');
+  assert(over.routePriced === false, 'and the priced hours are marked as the model\u2019s, not the route\u2019s');
+  const overRes = load().calculateScenario(over);
+  assert(overRes.routeEstimateHours > 0 && overRes.routePriced === false,
+    'the result echoes both facts for the basis dialog');
+  assert(overRes.caloriesSource === 'rate',
+    'and the calories say they are rate-priced (got ' + overRes.caloriesSource + ')');
+  const inside = load().tripDraftScenario({ activity: 'hike', durationDays: 1, durationHours: 8, distance: 18, routeId: 'r-inside' });
+  assert(inside.routePriced === true && inside.distanceKm === 18,
+    'a route that fits the window is the one that prices the effort');
+
   // A SAVED ROUTE is priced at the TRIP's activity, not the route's own label:
   // 18 km as a run is 2h, not the 3.5h a walking profile would answer.
   const saved = load().tripDraftScenario({ routeId: 'r1', activity: 'run', durationDays: 1, durationHours: 8 });

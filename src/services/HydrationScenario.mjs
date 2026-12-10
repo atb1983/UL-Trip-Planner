@@ -1217,6 +1217,14 @@ function calculateScenario(input) {
     foodPerDay: Math.round(foodPerDay * 100) / 100,
     activeHours: Math.round(activeHours * 10) / 10,
     restHours: Math.round(restHours * 10) / 10,
+    // The ROUTE's own claim, when it made one (0 = no route): the priced hours
+    // can be lower because the trip's window overrides a longer route, so a
+    // surface that prints one as the other is lying about its source.
+    // Read from the INPUT: `normalizeScenario` keeps the normalized vocabulary,
+    // and these ride beside it (the same reason `resupplyDays` is read raw).
+    routeEstimateHours: Math.round(toNumber(input && input.routeEstimateHours, 0) * 10) / 10,
+    routeEstimateKm: Math.round(toNumber(input && input.routeEstimateKm, 0) * 10) / 10,
+    routePriced: !!(input && input.routePriced),
     // The route the estimate was priced from, and which model produced the
     // calories — so a surface can state the source instead of implying one.
     distanceKm: Math.round(distKm * 10) / 10,
@@ -1715,6 +1723,13 @@ function tripDraftScenario(draft, opts) {
   var routeActiveHours = 0;
   var routeKm = 0;
   var routeAscent = 0;
+  // WHAT THE ROUTE SAYS, independent of what the window allows (user report
+  // 2026-12-10): a route whose estimate ran past the trip's own window was
+  // dropped, so the plan priced the day-model ceiling and the basis still said
+  // "Route · 10 h active" — the ceiling, printed as the route's figure. The
+  // estimate is carried either way so the dialog can state both.
+  var routeEstimateHours = 0;
+  var routeEstimateKm = 0;
   // The window the trip OCCUPIES, kept beside the effort it prices: the route
   // answers how long the walking takes, the window answers how long the person
   // is out (see `calculateScenario` — a short walk in a long day still rests).
@@ -1736,6 +1751,8 @@ function tripDraftScenario(draft, opts) {
       // route is evidence and may only lower an estimate (user report
       // 2026-12-09: an 11.5 km two-day trip priced as 16 h of hiking).
       var routeHours = clamp(halfHours(priced.hours), 0.5, daysForPricing >= 2 ? 24 * 60 : 24);
+      routeEstimateHours = routeHours;
+      routeEstimateKm = priced.km > 0 ? Math.round(priced.km * 10) / 10 : 0;
       if (daysForPricing >= 2) {
         routeActiveHours = routeHours;
         routeKm = priced.km;
@@ -1823,6 +1840,15 @@ function tripDraftScenario(draft, opts) {
   // fields do: it is not part of the normalized vocabulary, but the split must
   // not discount it again (the quick-outing offset subtracts an hour of prep
   // from a WINDOW, and that hour is already gone from a MOVING time).
+  if (routeEstimateHours > 0) {
+    scenario.routeEstimateHours = routeEstimateHours;
+    if (routeEstimateKm > 0) scenario.routeEstimateKm = routeEstimateKm;
+    // Whether the EFFORT was priced from the route or from the day model. The
+    // two can differ: a route longer than the stated window is evidence the
+    // window overrides, so the hours are the model's while the route's own
+    // estimate stays readable (see the basis dialog).
+    scenario.routePriced = routeActiveHours > 0;
+  }
   if (routeActiveHours > 0) {
     scenario.activeHours = routeActiveHours;
     // The route's own length and climb, so the calorie model can be priced per
