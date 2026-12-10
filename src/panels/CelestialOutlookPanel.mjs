@@ -1882,36 +1882,47 @@ function _openSatPassDetail(kind, idx) {
   if (kind === 'tracked') pass = data.tracked[idx];
   else if (kind === 'starlink') pass = data.starlink[idx];
   if (!pass) return;
-  var when = '';
-  try { when = new Date(_celPassMs(pass)).toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch (_) { when = ''; }
-  var html = '<div class="cel-detail-body">'
-    + '<div class="cel-detail-title">' + _escCele(pass.name || '') + '</div>'
-    + (when ? '<div class="cel-detail-desc">' + _escCele(when) + '</div>' : '')
-    + '<div class="cel-detail-desc">Max elevation: ' + _escCele(String(pass.maxElev != null ? pass.maxElev : '—')) + '° · Direction: ' + _escCele(_celCompassDir(pass.azimuth) || '—')
-    + ' (az ' + _escCele(String(pass.azimuth != null ? Math.round(pass.azimuth) : '—')) + '°) · Duration: ' + _escCele(String(pass.durationMin != null ? pass.durationMin : '—')) + ' min'
-    + (kind === 'tracked' ? ' · ' + (pass.visible ? _escCele(_celT(S, 'panel.celestial.passVisible', 'Visible pass')) : _escCele(_celT(S, 'panel.celestial.passNotVisible', 'Not visible'))) : '')
-    + '</div>'
-    + '</div>';
-  try {
-    if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-      window.globalRightInspector.openSubPanel('satellite-pass-detail', { title: pass.name || _celT(S, 'panel.celestial.satellites', 'Satellites'), icon: '🛰️', props: { html: html } });
-    }
-  } catch (_) {}
+  var passMs = _celPassMs(pass);
+  var passDate = isFinite(passMs) ? _celDate(passMs) : null;
+  var evObj;
+  if (kind === 'tracked') {
+    evObj = {
+      name: pass.name || 'Tracked satellite',
+      type: 'tracked-satellite',
+      satPass: true,
+      date: passDate,
+      maxElev: (typeof pass.maxElev === 'number') ? pass.maxElev : null,
+      durationMin: (typeof pass.durationMin === 'number') ? pass.durationMin : null,
+      azimuth: (typeof pass.azimuth === 'number') ? pass.azimuth : null,
+      noradId: pass.noradId || '',
+      visible: pass.visible === true
+    };
+  } else {
+    evObj = {
+      name: pass.name || 'Starlink',
+      type: 'satellite',
+      satPass: true,
+      date: passDate,
+      maxElev: (typeof pass.maxElev === 'number') ? pass.maxElev : null,
+      durationMin: (typeof pass.durationMin === 'number') ? pass.durationMin : null,
+      azimuth: (typeof pass.azimuth === 'number') ? pass.azimuth : null
+    };
+  }
+  try { _openCelestialEventDetail(evObj, { closeParent: true }); } catch (_) {}
 }
 function _openSatReentryDetail(idx) {
   var S = window._sharedPanel;
   var data = window._celSatellitesDetailSorted || { reEntries: [] };
   var re = data.reEntries[idx];
   if (!re) return;
-  var html = '<div class="cel-detail-body">'
-    + '<div class="cel-detail-title">' + _escCele(re.name || 'Re-entry') + '</div>'
-    + '<div class="cel-detail-desc">' + _escCele(_celT(S, 'panel.celestial.starlinkReentry', 'Re-entry')) + (re.epoch ? ' · ' + _escCele(String(re.epoch).slice(0, 10)) : '') + '</div>'
-    + '</div>';
-  try {
-    if (window.globalRightInspector && typeof window.globalRightInspector.openSubPanel === 'function') {
-      window.globalRightInspector.openSubPanel('satellite-reentry-detail', { title: re.name || 'Re-entry', icon: '🔥', props: { html: html } });
-    }
-  } catch (_) {}
+  var reDate = _celDate(re && re.epoch ? re.epoch : null);
+  var evObj = {
+    name: (re && re.name) || 'Starlink',
+    type: 'satellite',
+    reEntry: true,
+    date: reDate || null
+  };
+  try { _openCelestialEventDetail(evObj, { closeParent: true }); } catch (_) {}
 }
 
 if (typeof document !== 'undefined' && document.addEventListener) {
