@@ -248,6 +248,15 @@ panel rendered no tracked block at all. Correct idioms: one `FORMAT=TLE` request
 `topocentricToLookAngles()` with `gstimeFromDate(...)` (never `gstime(date)` — that takes a
 Julian date). Locked by `server/services/TrackedSatellitesService.tests.js`.
 
+### Tile detail — an up-now object is not "upcoming"
+
+`_celTonightTileEvent(t, S)` builds the object a Visible Tonight tile opens: no date (it
+is observable now), `visibleTonight: true`, and a localized description
+(`panel.celestial.visibleTonightDesc`, type localized through `_celTypeOne`).
+`_openCelestialEventDetail` keys its header on that flag, so the date line reads
+**Visible Tonight** instead of **UPCOMING** — an undated event is only "upcoming"
+when it is genuinely a future appointment.
+
 ### Hero day stepper — one focus for the card
 
 The hero carries the Sky panel's inline stepper (`_celDayNavHtml`, the shared

@@ -1850,13 +1850,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (isNaN(idx) || !targets || !targets[idx]) return;
     if (ev.preventDefault) ev.preventDefault();
     var t = targets[idx];
-    _openCelestialEventDetail({
-      name: t.name, type: t.type, date: null,
-      magnitude: t.magnitude, constellation: t.constellation,
-      bestAlt: t.bestAlt, altitude: t.bestAlt,
-      visibleTonight: t.visibleTonight, moonIllumPct: t.moonIllumPct,
-      description: t.name + (t.type ? ' (' + t.type + ')' : '') + ' — visible tonight'
-    });
+    _openCelestialEventDetail(_celTonightTileEvent(t, window._sharedPanel));
   });
   document.addEventListener('keydown', function (ev) {
     if (!ev || (ev.key !== 'Enter' && ev.key !== ' ')) return;
@@ -1867,13 +1861,7 @@ if (typeof document !== 'undefined' && document.addEventListener) {
     if (isNaN(idx) || !targets || !targets[idx]) return;
     ev.preventDefault();
     var t = targets[idx];
-    _openCelestialEventDetail({
-      name: t.name, type: t.type, date: null,
-      magnitude: t.magnitude, constellation: t.constellation,
-      bestAlt: t.bestAlt, altitude: t.bestAlt,
-      visibleTonight: t.visibleTonight, moonIllumPct: t.moonIllumPct,
-      description: t.name + (t.type ? ' (' + t.type + ')' : '') + ' — visible tonight'
-    });
+    _openCelestialEventDetail(_celTonightTileEvent(t, window._sharedPanel));
   });
 }
 
@@ -2605,6 +2593,41 @@ function _celDetailBodyHtml(S, eventObj, peakTime, flags) {
   return html;
 }
 
+/**
+ * The event object a Visible Tonight tile opens with.
+ *
+ * A tile is an object that is UP NOW, not a dated appointment: it carries no
+ * date, so the detail must not label it "UPCOMING". `visibleTonight` is what
+ * tells the detail header to say so. The description is localized here (it used
+ * to be an English literal concatenated at three call sites).
+ */
+function _celTonightTileEvent(t, S) {
+  var typeLabel = (t && t.type) ? String(t.type) : '';
+  // The type inside the sentence is the same localized singular the type pill
+  // uses, so the detail never mixes "Galaxy" with a raw `galaxy` id.
+  var tOne = _celTypeOne(typeLabel);
+  var typeName = (tOne && S && typeof S.t === 'function')
+    ? S.t(tOne.key, tOne.fallback)
+    : (tOne ? tOne.fallback : typeLabel);
+  var desc = (S && typeof S.t === 'function')
+    ? S.t('panel.celestial.visibleTonightDesc', '{name} ({type}) — visible tonight')
+      .replace('{name}', String((t && t.name) || ''))
+      .replace('{type}', typeName)
+    : String((t && t.name) || '') + (typeName ? ' (' + typeName + ')' : '') + ' — visible tonight';
+  return {
+    name: t.name,
+    type: t.type,
+    date: null,
+    magnitude: t.magnitude,
+    constellation: t.constellation,
+    bestAlt: t.bestAlt,
+    altitude: t.bestAlt,
+    visibleTonight: true,
+    moonIllumPct: t.moonIllumPct,
+    description: desc
+  };
+}
+
 function _openCelestialEventDetail(eventObj, opts) {
   opts = opts || {};
   if (!eventObj) return;
@@ -2620,7 +2643,14 @@ function _openCelestialEventDetail(eventObj, opts) {
   var S = window._sharedPanel;
   var title = eventObj.name;
   var icon = _celIcon(eventObj.type, eventObj);
-  var dateStr = eventObj.date ? _celDateLabel(eventObj.date) : (S && typeof S.t === 'function' ? S.t('panel.celestial.upcoming', 'UPCOMING') : 'Upcoming');
+  // An object that is up tonight is not "upcoming": it has no date because it is
+  // observable RIGHT NOW (a Visible Tonight tile), so the header says so
+  // (user report 2026-12-10: M31 read UPCOMING beside its own "visible tonight").
+  var dateStr = eventObj.date
+    ? _celDateLabel(eventObj.date)
+    : (eventObj.visibleTonight && S && typeof S.t === 'function')
+      ? S.t('panel.celestial.visibleTonight', 'Visible Tonight')
+      : (S && typeof S.t === 'function' ? S.t('panel.celestial.upcoming', 'UPCOMING') : 'Upcoming');
   var typeLabel = eventObj.type || 'other';
 
   // Type pill + icon resolve from the canonical taxonomy, so the pill is
@@ -3954,14 +3984,7 @@ function celestialPanelMount(slotEl, props) {
             ev.stopPropagation();
             var idx = parseInt(el.getAttribute('data-target-idx'), 10);
             if (!isNaN(idx) && tonightTargets[idx]) {
-              var t = tonightTargets[idx];
-              _openCelestialEventDetail({
-                name: t.name, type: t.type, date: null,
-                magnitude: t.magnitude, constellation: t.constellation,
-                bestAlt: t.bestAlt, altitude: t.bestAlt,
-                visibleTonight: t.visibleTonight, moonIllumPct: t.moonIllumPct,
-                description: t.name + (t.type ? ' (' + t.type + ')' : '') + ' — visible tonight'
-              });
+              _openCelestialEventDetail(_celTonightTileEvent(tonightTargets[idx], S));
             }
           }
           el.addEventListener('click', openTile);
