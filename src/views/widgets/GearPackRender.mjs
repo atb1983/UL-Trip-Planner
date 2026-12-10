@@ -3302,7 +3302,13 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       if (wAt === -1 || (!shares.cookWater && !shares.petWater)) return;
       var lines = (shares.cookWater ? _planShareLineHtml('cook', shares.cookWater) : '')
         + (shares.petWater ? _planShareLineHtml('pet', shares.petWater) : '');
-      planHydList[wAt].html += lines;
+      // Wrap the carry row + its share lines as one bordered block so the row
+      // border extends around the water total and its cooking/pet sub-lines.
+      var mainHtml = String(planHydList[wAt].html || '');
+      var layerMatch = mainHtml.match(/--gp-layer-color\s*:\s*([^;"']+)/i);
+      var layerColor = layerMatch ? layerMatch[1].trim() : '';
+      var groupStyle = layerColor ? ' style="--gp-layer-color:' + _esc(layerColor) + '"' : '';
+      planHydList[wAt].html = '<div class="gp-plan-water-group"' + groupStyle + '>' + mainHtml + lines + '</div>';
       var kept = [];
       for (var ki = 0; ki < planHydList.length; ki++) {
         if (planHydList[ki] === shares.cookWater || planHydList[ki] === shares.petWater) continue;

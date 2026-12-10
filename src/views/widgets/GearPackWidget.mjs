@@ -13749,6 +13749,12 @@ function mountGearPackWidget(slotEl, props) {
       '.gp-item--share .gp-name-txt { color:var(--text-secondary,#94a3b8); font-weight:700; } ' +
       '.gp-item--share .gp-sub { color:var(--text-tertiary,#64748b); } ' +
       '.gp-item--share .gp-weight { color:var(--text-tertiary,#64748b); font-weight:700; } ' +
+      // Water Carry + its share lines render as one bordered block (user request:
+      // extend the main row border to include pet/cook water share lines).
+      '.gp-plan-water-group { margin:1px 4px; border:1px solid var(--gp-layer-color,#f472b6); border-radius:8px; overflow:visible; } ' +
+      '.gp-plan-water-group > .gp-item { margin:0 !important; border:0 !important; border-radius:8px 8px 0 0 !important; box-shadow:none !important; } ' +
+      '.gp-plan-water-group > .gp-item--share { margin:0 !important; padding:2px 10px 6px 28px; border:0; border-top:1px dashed rgba(148,163,184,0.18); border-radius:0; background:transparent; min-height:0; } ' +
+      '.gp-plan-water-group > .gp-item--share:last-child { border-radius:0 0 8px 8px; } ' +
       // …and the tick it cannot take back: the same green, cursor and hover gone,
       // so the row reads as a state rather than as an unused checkbox.
       '.gp-item.gp-hyd-sync { background:rgba(56,189,248,0.16); border-color:rgba(56,189,248,0.85); box-shadow:0 0 0 2px rgba(56,189,248,0.35), 0 0 18px rgba(56,189,248,0.25); } ' +
