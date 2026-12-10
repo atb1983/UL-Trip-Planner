@@ -174,7 +174,8 @@ var CEL_TYPES = [
   { id: 'nebula',        icon: '\uD83C\uDF2B\uFE0F', avatar: 'cel-ava-nebula',        accent: '#f472b6', chipKey: 'panel.celestial.type.nebula',    chipLabel: 'Nebulae',        oneKey: 'panel.celestial.one.nebula',        one: 'Nebula',               chip: 'conditional' },
   { id: 'cluster',       icon: '\u2728', avatar: 'cel-ava-cluster',       accent: '#34d399', chipKey: 'panel.celestial.type.cluster',   chipLabel: 'Clusters',       oneKey: 'panel.celestial.one.cluster',       one: 'Cluster',              chip: 'conditional' },
   { id: 'star',          icon: '\u2B50', avatar: 'cel-ava-star',          accent: '#facc15', chipKey: 'panel.celestial.type.star',      chipLabel: 'Stars',          oneKey: 'panel.celestial.one.star',          one: 'Star',                 chip: 'conditional' },
-  { id: 'satellite',     icon: '\uD83D\uDEF0\uFE0F', avatar: 'cel-ava-satellite',     accent: '#22d3ee', chipKey: 'panel.celestial.starlink',       chipLabel: 'Starlink',       oneKey: 'panel.celestial.one.satellite',     one: 'Starlink pass',        chip: 'conditional' }
+  { id: 'satellite',     icon: '\uD83D\uDEF0\uFE0F', avatar: 'cel-ava-satellite',     accent: '#22d3ee', chipKey: 'panel.celestial.starlink',       chipLabel: 'Starlink',       oneKey: 'panel.celestial.one.satellite',     one: 'Starlink pass',        chip: 'conditional' },
+  { id: 'tracked-satellite', icon: '\uD83D\uDEF0\uFE0F', avatar: 'cel-ava-tracked-satellite', accent: '#38bdf8', chipKey: 'panel.celestial.trackedSatellites', chipLabel: 'Tracked satellites', oneKey: 'panel.celestial.one.trackedSatellite', one: 'Tracked satellite', chip: 'conditional' }
 ];
 
 /** Singular, localized label for an event type (detail pill + table cells). */
@@ -270,7 +271,7 @@ function _celSvgNameForType(type, event) {
   if (type === 'constellation' || type === 'star') return 'svgStar';
   if (type === 'milky-way' || type === 'galaxy' || type === 'nebula' || type === 'cluster') return 'svgSparkle';
   if (type === 'neo') return 'svgRadio';
-  if (type === 'satellite') return (event && event.reEntry) ? 'svgAlert' : 'svgRadio';
+  if (type === 'satellite' || type === 'tracked-satellite') return (event && event.reEntry) ? 'svgAlert' : 'svgRadio';
   return 'svgTelescope';
 }
 
@@ -308,7 +309,7 @@ function _celIcon(type, event) {
   }
   // Starlink passes / re-entries promoted from the cached snapshot — the only
   // context-aware override left for the promoted deep-sky/satellite types.
-  if (type === 'satellite') return event && event.reEntry ? '🔥' : '🛰️';
+  if (type === 'satellite' || type === 'tracked-satellite') return event && event.reEntry ? '🔥' : '🛰️';
   if (type === 'sun' || type === 'moon' || type === 'planet') return event && event.icon ? event.icon : '🔭';
   // Everything else (milky-way, constellation, galaxy, nebula, star, cluster)
   // resolves from the canonical taxonomy.
@@ -556,6 +557,7 @@ function _celDesc(ev) {
   if (ev.type === 'constellation') return 'Constellation · visible from this location';
   if (ev.type === 'galaxy' || ev.type === 'nebula' || ev.type === 'star' || ev.type === 'cluster') return 'Deep-sky object';
   if (ev.type === 'satellite') return ev.reEntry ? 'Deorbiting — re-entry fireball possible' : 'Starlink pass';
+  if (ev.type === 'tracked-satellite') return 'Tracked satellite pass';
   if (ev.type === 'milky-way') return 'Milky Way core · dark-sky target';
   if (ev.type === 'sun') return 'Sun · altitude ' + (ev.altitude || '—') + '°';
   if (ev.type === 'moon') return 'Moon · altitude ' + (ev.altitude || '—') + '°';
@@ -579,7 +581,7 @@ function _celDescTranslated(S, ev) {
     var dsBase = S.t('panel.celestial.eventDeepSky', 'Deep-sky object');
     return dsParts.length ? dsBase + ' · ' + dsParts.join(' · ') : dsBase;
   }
-  if (ev.type === 'satellite') {
+  if (ev.type === 'satellite' || ev.type === 'tracked-satellite') {
     if (ev.reEntry) return S.t('panel.celestial.eventReentry', 'Deorbiting — re-entry fireball possible');
     return S.t('panel.celestial.eventSatellitePass', 'Pass · {d} peak · {m} min')
       .replace('{d}', (ev.maxElev != null ? ev.maxElev + '\u00B0' : '—'))
@@ -1522,7 +1524,7 @@ function _openCelVisibilityDialog() {
       label: _celT(S, 'panel.celestial.visibilitySatellites', 'Satellites'),
       items: [
         { id: 'satellite', label: _celT(S, 'panel.celestial.starlink', 'Starlink'), icon: _celSvg('svgRadio','🛰️'), tint: '#22d3ee' },
-        { id: 'tracked-satellites', label: _celT(S, 'panel.celestial.trackedSatellites', 'Tracked satellites (ISS, HST…)'), icon: _celSvg('svgRadio','🛰️'), tint: '#38bdf8', sub: 'ISS · CSS (Tianhe) · HST · BlueWalker 3 · ACS 3' }
+        { id: 'tracked-satellite', label: _celT(S, 'panel.celestial.trackedSatellites', 'Tracked satellites (ISS, HST…)'), icon: _celSvg('svgRadio','🛰️'), tint: '#38bdf8', sub: 'ISS · CSS (Tianhe) · HST · BlueWalker 3 · ACS 3' }
       ]
     }
   ];
@@ -1985,6 +1987,31 @@ function _celestialPanelBuildBodyHtml(props) {
         type: 'satellite',
         reEntry: true,
         date: slReDate
+      });
+    }
+  }
+  // Tracked satellites (ISS/HST/CSS/BlueWalker 3/ACS 3) — cached snapshot.
+  var trackedCachedForEvents = null;
+  try {
+    if (typeof window !== 'undefined' && window.TrackedSatellitesService && typeof window.TrackedSatellitesService.getCached === 'function') {
+      trackedCachedForEvents = window.TrackedSatellitesService.getCached();
+    }
+  } catch (_) {}
+  if (trackedCachedForEvents && Array.isArray(trackedCachedForEvents.passes)) {
+    var nowMsTs = Date.now();
+    for (var tsp = 0; tsp < trackedCachedForEvents.passes.length; tsp++) {
+      var tPass = trackedCachedForEvents.passes[tsp];
+      var tPassDate = _celDate(tPass.timeMs != null ? tPass.timeMs : tPass.time);
+      if (!tPassDate || tPassDate.getTime() < nowMsTs) continue;
+      events.push({
+        name: tPass.name || 'Tracked satellite',
+        type: 'tracked-satellite',
+        satPass: true,
+        date: tPassDate,
+        maxElev: (typeof tPass.maxElev === 'number') ? tPass.maxElev : null,
+        durationMin: (typeof tPass.durationMin === 'number') ? tPass.durationMin : null,
+        azimuth: (typeof tPass.azimuth === 'number') ? tPass.azimuth : null,
+        noradId: tPass.noradId || ''
       });
     }
   }
@@ -3357,7 +3384,7 @@ function celestialPanelMount(slotEl, props) {
     }
     var trackedMount = slotEl.querySelector('#cel-tracked-mount');
     if (trackedMount) {
-      var trackedHiddenByType = _celIsTypeHidden('tracked-satellites');
+      var trackedHiddenByType = _celIsTypeHidden('tracked-satellite');
       if (trackedHiddenByType) trackedMount.hidden = true;
       else if (trackedMount.getAttribute('data-tracked-rendered') === '1') trackedMount.hidden = false;
     }
