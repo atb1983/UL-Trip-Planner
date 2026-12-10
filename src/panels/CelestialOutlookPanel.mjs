@@ -2923,6 +2923,13 @@ function celestialPanelMount(slotEl, props) {
           if (!slHtml) return;
           starlinkMountEl.setAttribute('data-starlink-rendered', '1');
           starlinkMountEl.innerHTML = slHtml;
+          var starlinkOpenBtn = starlinkMountEl.querySelector('[data-cel-starlink-open]');
+          if (starlinkOpenBtn) {
+            starlinkOpenBtn.addEventListener('click', function (ev) {
+              if (ev && ev.preventDefault) ev.preventDefault();
+              _openStarlinkDetail();
+            });
+          }
           // Reveal the placeholder now that it has content (it shipped hidden
           // so an empty Starlink block is never visible).
           if (starlinkMountEl.removeAttribute) starlinkMountEl.removeAttribute('hidden');
@@ -3377,13 +3384,13 @@ function celestialPanelMount(slotEl, props) {
       });
     }
 
-    var starlinkOpen = slotEl.querySelector('[data-cel-starlink-open]');
-    if (starlinkOpen) {
-      starlinkOpen.addEventListener('click', function (ev) {
-        if (ev && ev.preventDefault) ev.preventDefault();
+    slotEl.addEventListener('click', function (ev) {
+      var starlinkOpen = ev && ev.target && ev.target.closest ? ev.target.closest('[data-cel-starlink-open]') : null;
+      if (starlinkOpen) {
+        if (ev.preventDefault) ev.preventDefault();
         _openStarlinkDetail();
-      });
-    }
+      }
+    });
 
     // Wire Visible Tonight tiles + Starlink rows: tap to open detail sub-panel.
     // tonightTargets is computed from the same data the body HTML used.
