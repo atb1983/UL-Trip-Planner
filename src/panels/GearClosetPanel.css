@@ -1263,7 +1263,7 @@
 .gc-card-footer {
   display: flex; align-items: center;
   gap: 8px;
-  margin-top: auto; padding-top: 6px;
+  margin-top: auto; padding-top: 8px;
   border-top: 1px solid rgba(255,255,255,0.05);
 }
 .gc-card-footer .gc-card-wt { margin-left: auto; }
