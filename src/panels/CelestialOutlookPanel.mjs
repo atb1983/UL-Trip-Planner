@@ -1376,8 +1376,6 @@ function _celestialPanelTonightTargets(ctx, enrichedSky, starlinkCached) {
  */
 function _celestialPanelTonightHtml(targets, S) {
   if (!targets || !targets.length) return '';
-  var previewLimit = 6;
-  var showAll = targets.length > previewLimit;
   var html = '<div class="cel-deepsky-section">'
     + '<div class="cel-deepsky-toggle cel-deepsky-heading">'
     +   '<span class="cel-deepsky-toggle-ico" aria-hidden="true">' + _celSvg('svgTelescope', '🔭') + '</span>'
@@ -1399,8 +1397,7 @@ function _celestialPanelTonightHtml(targets, S) {
     var alt = d.bestAlt != null ? d.bestAlt + '°' : '';
     var typeLabel = tmeta ? S.t(tmeta.chipKey, tmeta.chipLabel) : '';
     var meta = [typeLabel, mag, alt, d.constellation ? _escCele(d.constellation) : ''].filter(Boolean).join(' · ');
-    var isExtra = showAll && i >= previewLimit;
-    html += '<div class="cel-deepsky-tile cel-item-clickable" data-cat="' + _escCele(d.type || '') + '" data-target-idx="' + i + '" role="button" tabindex="0"' + (isExtra ? ' data-cel-extra="1" hidden' : '') + '>'
+    html += '<div class="cel-deepsky-tile cel-item-clickable" data-cat="' + _escCele(d.type || '') + '" data-target-idx="' + i + '" role="button" tabindex="0">'
       + '<div class="cel-deepsky-tile-top">'
         + '<span class="cel-deepsky-icon" aria-hidden="true">' + _celTypeIconSvg(d.type, d, (tmeta ? tmeta.icon : '🔭')) + '</span>'
         + '<span class="cel-deepsky-name">' + _escCele(d.name) + '</span>'
@@ -1410,11 +1407,6 @@ function _celestialPanelTonightHtml(targets, S) {
       + '</div>';
   }
   html += '</div>';
-  if (showAll) {
-    html += '<button type="button" class="cel-deepsky-showall" data-cel-deepsky-showall="1" aria-expanded="false">'
-      + _escCele(S.t('panel.celestial.showAllObjects', 'Show all {n} objects').replace('{n}', String(targets.length)))
-      + '</button>';
-  }
   html += '<div class="cel-deepsky-empty" hidden>' + _escCele(S.t('panel.celestial.noTonightTargets', 'No objects for this filter tonight')) + '</div>'
     + '</div>';
   return html;
