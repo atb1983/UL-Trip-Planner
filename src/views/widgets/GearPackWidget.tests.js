@@ -11877,10 +11877,14 @@ async function runTests() {
       'after save the fresh item appears in the candidates (same-category filter)');
   });
 
-  await tester.group('Gear Picker: quick-add Swap opens the picker pre-seeded with the candidate', (t) => {
-    // Mockup parity: the quick-add collision button ('Swap out X (+340 g)')
-    // opens the Gear Picker with the candidate PRE-SELECTED instead of
-    // swapping inline — the user confirms in the full picker (Replace armed).
+  await tester.group('quick-add Swap swaps DIRECTLY — the row already names the candidate', (t) => {
+    // User request 2026-12-10: "it should swap directly without showing the
+    // swap dialog". The result row states both halves of the edit — the row it
+    // replaces (`data-gp-qa-swap`) and the candidate the user picked
+    // (`data-gp-qa-swap-new`) — so opening the Gear Picker with that candidate
+    // pre-selected asked the same question twice. The press now commits the
+    // picker's own transition; the picker still exists for a search from a pack
+    // row, where nothing has been chosen yet.
     const sb = buildSandbox({
       packedItems: { 'Puffy Jacket': true },
       storage: {
@@ -11913,20 +11917,25 @@ async function runTests() {
       },
     };
     card.fire('click', { target: qaSwapTarget });
-    t.assert(overlay.hidden === false, 'QA swap opens the Gear Picker (no inline swap)');
-    t.assert(tbody.innerHTML.indexOf('Down jacket') !== -1, 'candidate listed in the picker table');
-    t.assert(tbody.innerHTML.indexOf('picked') !== -1, 'candidate row pre-selected');
-    t.assert(applyBtn.disabled === false, 'Replace armed with the pre-seeded candidate');
+    t.assert(overlay.hidden === true,
+      'the press does NOT open the Gear Picker (the row already named the candidate)');
+    t.assert(tbody.innerHTML === '', 'and no candidate table is painted');
     const names = sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item);
-    t.assert(names.indexOf('Puffy Jacket') !== -1 && names.indexOf('Down jacket') === -1,
-      'pack unchanged until the user confirms Replace');
-    const applyTarget = {
-      closest: function (sel) { return sel === '[data-gp-apply]' ? { getAttribute: function () { return null; } } : null; },
+    t.assert(names.indexOf('Down jacket') !== -1 && names.indexOf('Puffy Jacket') === -1,
+      'the swap is applied on the press itself (got ' + JSON.stringify(names) + ')');
+    const checklist = JSON.parse(sb.storage['td_gear_checklist'] || '{}');
+    t.assert(checklist['Down jacket'] === true && checklist['Puffy Jacket'] !== true,
+      'the checklist records the same edit (got ' + JSON.stringify(checklist) + ')');
+    // A press with no candidate name cannot invent one: nothing happens.
+    const noNameTarget = {
+      closest: function (sel) {
+        return sel === '[data-gp-qa-swap]' ? { getAttribute: function () { return null; } } : null;
+      },
     };
-    card.fire('click', { target: applyTarget });
-    const names2 = sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item);
-    t.assert(names2.indexOf('Down jacket') !== -1 && names2.indexOf('Puffy Jacket') === -1,
-      'Replace applies the swap through the picker');
+    const beforeNoop = JSON.stringify(sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item));
+    card.fire('click', { target: noNameTarget });
+    const afterNoop = JSON.stringify(sb.sandbox.window.lastApiResult.totalList.map((it) => it.name || it.item));
+    t.assert(beforeNoop === afterNoop, 'a button that names no candidate changes nothing');
   });
 
   await tester.group('the strategy menu is three preferences, and the sheet owns the lists', async (t) => {

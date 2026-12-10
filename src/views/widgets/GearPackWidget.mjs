@@ -2999,6 +2999,20 @@ import { openGearLoadMap, injectGearLoadMapStyles, mountGearLoadMapView } from '
     var newWt = Number(optBtn.getAttribute('data-gp-swap-wt') || 0);
     var isTempWarn = optBtn.getAttribute('data-gp-temp-warn') === '1';
     if (!newName) return;
+    _swapPackRow(slotEl, props, src, newName, newCat, newWt, seedItems, isTempWarn);
+  }
+
+  /** THE SWAP ITSELF, one transition, whichever control asked for it.
+   *
+   *  The Gear Picker's Replace and the quick-add row's 🔄 Swap are the SAME
+   *  edit: the picker only adds the act of choosing. Keeping the write here is
+   *  what lets the quick-add row commit it directly — the row already names the
+   *  candidate the user picked, so making them confirm it in a second dialog was
+   *  asking the same question twice (user request 2026-12-10: "it should swap
+   *  directly without showing the swap dialog").
+   */
+  function _swapPackRow(slotEl, props, src, newName, newCat, newWt, seedItems, isTempWarn) {
+    if (!src || !newName) return;
     var srcName = src._name || src.name || '';
     try {
       // Checklist, plan list, ghost, worn and weight-override state are one
@@ -10498,32 +10512,41 @@ function mountGearPackWidget(slotEl, props) {
         return;
       }
 
-      // Quick add swap click → open the Gear Picker PRE-SEEDED with the
-      // candidate (mockup parity: "clicking opens the Gear Picker pre-seeded
-      // with that candidate") instead of swapping inline — the user confirms
-      // the replacement in the full picker, with the candidate already
-      // selected so Replace is armed.
+      // Quick add swap click → SWAP NOW (user request 2026-12-10: "it should
+      // swap directly without showing the swap dialog"). The row already names
+      // both halves — the row it replaces and the candidate the user picked — so
+      // opening the Gear Picker only asked the same question a second time. The
+      // edit is the picker's own transition (`_swapPackRow`), so the checklist,
+      // the ghost/worn state and the toast cannot differ between the two paths.
       var qaSwapBtn = e.target.closest('[data-gp-qa-swap]');
       if (qaSwapBtn) {
         var oldItemName = qaSwapBtn.getAttribute('data-gp-qa-swap');
         var newItemName = qaSwapBtn.getAttribute('data-gp-qa-swap-new');
         var newCat = qaSwapBtn.getAttribute('data-gp-qa-cat') || 'Essentials';
         var newWt = Number(qaSwapBtn.getAttribute('data-gp-qa-wt') || 0);
+        if (!newItemName) return;
         var oldItem = _findFilteredItem(oldItemName, filtered)
           || { name: oldItemName, _name: oldItemName, category: newCat, weight: 0 };
-        _openSwapDrawer(slotEl, oldItem, allItems, wxCtx);
-        var candidate = null;
+        // The CLOSET row is the candidate when there is one: its own category and
+        // weight are what the row will carry, exactly as the picker would use.
+        var candidateQ = null;
         try {
           var closetQ = _getAllClosetItems();
           for (var qsi = 0; qsi < closetQ.length; qsi++) {
-            if ((closetQ[qsi].name || closetQ[qsi].item || '') === newItemName) { candidate = closetQ[qsi]; break; }
+            if ((closetQ[qsi].name || closetQ[qsi].item || '') === newItemName) { candidateQ = closetQ[qsi]; break; }
           }
         } catch (_) {}
-        if (!candidate) candidate = { name: newItemName, category: newCat, weight: newWt };
-        _gpPicked = candidate;
-        _gpUpdateSelected(slotEl, candidate, oldItemName);
-        var ovQ = _findSwapOverlay(slotEl);
-        if (ovQ) _renderSwapPicker(slotEl, ovQ, oldItem, allItems, wxCtx);
+        var qaSwapWt = Number(candidateQ && candidateQ.weight) || newWt;
+        var qaSwapCat = (candidateQ && candidateQ.category) || newCat;
+        // The search has done its job — close it as the row is replaced, so the
+        // pack shows the swap instead of a dropdown listing what is now gone.
+        try {
+          var qaInpSwap = slotEl.querySelector('.gp-qa-input');
+          var qaResSwap = slotEl.querySelector('.gp-qa-results');
+          var qaClrSwap = slotEl.querySelector('.gp-qa-clear');
+          if (typeof _dismissGearSearch === 'function') _dismissGearSearch(qaInpSwap, qaResSwap, qaClrSwap);
+        } catch (_) { /* the re-mount below repaints the bar anyway */ }
+        _swapPackRow(slotEl, props, oldItem, newItemName, qaSwapCat, qaSwapWt, allItems, false);
         return;
       }
 
