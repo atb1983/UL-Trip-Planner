@@ -689,6 +689,30 @@ assert.ok(!/_openCelVisibilityDialog|cel-vis-dialog|cel-vis-check/.test(panelSrc
 // try/catch swallowed. No tile was ever wired, and `_celTonightTargets` (the
 // document-level fallback) was never published either. The body now publishes
 // the list it rendered and the wiring reads that one.
+// The Starlink fleet chip and the tracked-satellites chip both open a sheet id
+// that no panel owns, so openSubPanel() needs `props.html` to build the body. It
+// got `content:` — not a recognised option — so it returned null and the chips
+// opened nothing (user report 2026-12-10).
+function _callBlock(src, at) {
+  const ends = ['\n      });', '\n    });', '\n  });', '\n});']
+    .map((s) => src.indexOf(s, at + 10)).filter((i) => i !== -1);
+  return src.slice(at, Math.min(...ends) + 10);
+}
+['starlink-detail', 'tracked-satellites-detail'].forEach((id) => {
+  const re = new RegExp("openSubPanel\\('" + id + "'", 'g');
+  let m;
+  let seen = 0;
+  while ((m = re.exec(panelSrc)) !== null) {
+    seen++;
+    const block = _callBlock(panelSrc, m.index);
+    assert(/props:\s*\{\s*html:/.test(block),
+      id + ' passes its body as props.html (openSubPanel refuses an unknown id without one)');
+    assert(block.indexOf('content:') === -1,
+      id + ' does not pass the unrecognised `content:` option');
+  }
+  assert(seen > 0, id + ' is opened from this panel');
+});
+
 const wireStart = panelSrc.indexOf('function _wireInteractiveRows()');
 assert(wireStart !== -1, 'the Visible Tonight tap-through wiring exists');
 assert(panelSrc.indexOf('enrichedSky', wireStart) === -1,

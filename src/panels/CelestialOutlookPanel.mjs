@@ -1586,11 +1586,15 @@ function _openTrackedSatellitesDetail() {
     data = { passes: fp, lastUpdated: data.lastUpdated, tracked: data.tracked };
   }
   if (!data || !Array.isArray(data.passes)) {
+    // `props.html` is how an id WITHOUT a registered panel gets a body:
+    // openSubPanel() refuses to build an overlay for an unknown panel unless
+    // one is supplied. Passing `content:` instead (as this and the Starlink
+    // sheet did) is not a recognised option, so the call returned null and the
+    // chip opened nothing at all (user report 2026-12-10).
     window.globalRightInspector.openSubPanel('tracked-satellites-detail', {
       title: _celT(S, 'panel.celestial.trackedSatellites', 'Tracked satellites'),
       icon: '🛰️',
-      content: '<div class="cel-detail-body"><div class="cel-detail-desc">' + _escCele(_celT(S, 'panel.celestial.trackedNoData', 'Tracked satellite data is not available right now.')) + '</div></div>',
-      nav: { scope: 'celestial' }
+      props: { html: '<div class="cel-detail-body"><div class="cel-detail-desc">' + _escCele(_celT(S, 'panel.celestial.trackedNoData', 'Tracked satellite data is not available right now.')) + '</div></div>' }
     });
     return;
   }
@@ -1616,8 +1620,7 @@ function _openTrackedSatellitesDetail() {
   window.globalRightInspector.openSubPanel('tracked-satellites-detail', {
     title: _celT(S, 'panel.celestial.trackedSatellites', 'Tracked satellites'),
     icon: '🛰️',
-    content: html,
-    nav: { scope: 'celestial' }
+    props: { html: html }
   });
 }
 
@@ -1689,8 +1692,7 @@ function _openStarlinkDetail() {
     window.globalRightInspector.openSubPanel('starlink-detail', {
       title: _celT(S, 'panel.celestial.starlinkFleet', 'Starlink fleet'),
       icon: '🛰️',
-      content: '<div class="cel-detail-body"><div class="cel-detail-desc">' + _escCele(_celT(S, 'panel.celestial.starlinkNoData', 'Starlink data is not available right now.')) + '</div></div>',
-      nav: { scope: 'celestial' }
+      props: { html: '<div class="cel-detail-body"><div class="cel-detail-desc">' + _escCele(_celT(S, 'panel.celestial.starlinkNoData', 'Starlink data is not available right now.')) + '</div></div>' }
     });
     return;
   }
@@ -1733,11 +1735,12 @@ function _openStarlinkDetail() {
     html += '</div>';
   }
   html += '</div>';
+  // The fleet + passes sheet: an id with no registered panel, so its body MUST
+  // arrive as `props.html` (the `celestial-detail` sheet already does this).
   window.globalRightInspector.openSubPanel('starlink-detail', {
     title: _celT(S, 'panel.celestial.starlinkFleet', 'Starlink fleet'),
     icon: '🛰️',
-    content: html,
-    nav: { scope: 'celestial' }
+    props: { html: html }
   });
 }
 
