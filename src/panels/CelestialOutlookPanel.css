@@ -183,8 +183,8 @@
    spotlight (next) share one coherent surface below the sky bar. */
 .cel-solar-context {
   display: block;
-  margin: 0 0 10px;
-  padding: 10px 12px;
+  margin: 0 0 8px;
+  padding: 8px 10px;
   border: 1px solid rgba(251, 191, 36, .22);
   border-radius: 12px;
   background: rgba(251, 191, 36, .05);
@@ -193,16 +193,16 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
+  gap: 6px;
   width: 100%;
   min-width: 0;
-  min-height: 40px;
-  padding: 2px 0;
+  min-height: 28px;
+  padding: 0;
   margin: 0;
   font: inherit;
   font-size: 11px;
   font-weight: 700;
-  line-height: 1.35;
+  line-height: 1.2;
   text-align: left;
   color: var(--text-secondary, #cbd5e1);
   cursor: pointer;
