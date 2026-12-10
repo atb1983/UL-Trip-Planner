@@ -727,6 +727,17 @@ function _callBlock(src, at) {
   assert(seen > 0, id + ' is opened from this panel');
 });
 
+// A grid card is role="button" on the card itself, so the card must open its
+// detail the way its Inspect button does. The generic pass skips cards that hold
+// an Inspect button (`:not(:has(...))`), and only the button was wired — tapping
+// the card body did nothing (user report 2026-12-10).
+assert(panelSrc.indexOf('#cel-view-grid-container .cel-card[data-event-idx]') !== -1,
+  'grid cards are wired as their own tap target');
+assert(/card\.addEventListener\('click', openGridCard\);\s*\n\s*card\.addEventListener\('keydown', openGridCard\);/.test(panelSrc),
+  'a grid card opens on click and on Enter/Space, like its role="button" promises');
+assert(/\.closest\('button, a'\)\) return;/.test(panelSrc),
+  'the card defers a tap that landed on its own Inspect button');
+
 const wireStart = panelSrc.indexOf('function _wireInteractiveRows()');
 assert(wireStart !== -1, 'the Visible Tonight tap-through wiring exists');
 assert(panelSrc.indexOf('enrichedSky', wireStart) === -1,
