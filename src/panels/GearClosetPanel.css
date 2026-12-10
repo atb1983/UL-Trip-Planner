@@ -1753,6 +1753,10 @@
 .gc-temp-popover .btn-ghost { margin:0; border:1px solid rgba(255,255,255,0.12); background:transparent; color:var(--text-secondary,#94a3b8); border-radius:8px; padding:7px 10px; font-size:11px; cursor:pointer; }
 .gc-temp-popover .btn-primary { margin:0; border:1px solid rgba(6,182,212,0.5); background:rgba(6,182,212,0.18); color:#67e8f9; border-radius:8px; padding:7px 12px; font-size:11px; cursor:pointer; }
 
+.gc-td-also.gc-act-trigger { cursor:pointer; text-decoration: underline dotted rgba(148,163,184,0.45); text-underline-offset: 2px; }
+.gc-td-also.gc-act-trigger:hover,
+.gc-td-also.gc-act-trigger:focus { color: var(--accent, #06b6d4); text-decoration-color: rgba(6,182,212,0.7); }
+
 /* ── GROUP-BY headers (grid + table) ───────────────────────────────
    A group header is a SECTION LABEL, not a banner. The tint survives as one
    small mark plus the label's own weight, the gradient band and uppercase

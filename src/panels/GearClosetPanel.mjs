@@ -1153,7 +1153,7 @@
       +   ((sub || alsoTxt) ? '<span class="gc-td-meta">'
       +     (sub ? '<span class="gc-td-sub">' + _esc(sub) + '</span>' : '')
       +     (sub && alsoTxt ? '<span class="gc-td-meta-sep" aria-hidden="true">·</span>' : '')
-      +     (alsoTxt ? '<span class="gc-td-also">' + _esc(alsoTxt) + '</span>' : '')
+      +     (alsoTxt ? '<span class="gc-td-also gc-act-trigger" data-gc-act-trigger="1" title="' + _esc(_t('panel.gearCloset.editActivities', 'Edit activities')) + '">' + _esc(alsoTxt) + '</span>' : '')
       +   '</span>' : '')
       +   '</span></button>'
       +   '</span></td>'
@@ -5943,6 +5943,12 @@
     for (var ile = 0; ile < inlineBtns.length; ile++) {
       inlineBtns[ile].addEventListener('click', function (e) {
         e.stopPropagation();
+        var target = e && e.target;
+        var act = (target && target.closest) ? target.closest('[data-gc-act-trigger]') : null;
+        if (act && this.getAttribute('data-gc-inline') === 'name') {
+          _beginActivityInlineEdit(slotEl, this);
+          return;
+        }
         _beginInlineEdit(slotEl, this);
       });
     }
@@ -6217,6 +6223,10 @@
       vocab.bestForTemp = patch.bestForTemp;
       merged.bestForTemp = patch.bestForTemp;
     }
+    if ('bestForActivity' in patch) {
+      vocab.bestForActivity = patch.bestForActivity;
+      merged.bestForActivity = patch.bestForActivity;
+    }
     items[idx] = merged;
     window.cachedGearItems = items;
     try {
@@ -6280,6 +6290,141 @@
   // Swap a Name/Brand/Weight cell into a small inline editor (input + ✓/✕)
   // with Enter-commits / Esc-cancels. Commit builds a closet-key patch and
   // persists; cancel re-renders to restore the original cell.
+  function _beginActivityInlineEdit(slotEl, buttonEl) {
+    if (!slotEl || !buttonEl) return;
+    var idx = parseInt(buttonEl.getAttribute('data-idx'), 10);
+    var items = _readItems();
+    var item = items[idx];
+    if (!item) return;
+    var cell = buttonEl.closest ? buttonEl.closest('td') : (buttonEl.parentElement || buttonEl.parentNode);
+    if (!cell) return;
+    var old = slotEl.querySelector('.gc-temp-popover');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    var selected = {};
+    var toks = _actTokens(item && item.bestForActivity);
+    for (var ti = 0; ti < toks.length; ti++) selected[String(toks[ti])] = true;
+    if (!Object.keys(selected).length) selected.any = true;
+
+    var doc = (typeof window !== 'undefined' && window.document) ? window.document : null;
+    if (!doc) return;
+
+    var wrap = doc.createElement('div');
+    wrap.className = 'gc-temp-popover gc-act-popover popover-box emc-picker-popover emc-picker-popover--multi open';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-label', _t('panel.gearCloset.editActivities', 'Best for activity'));
+
+    var head = doc.createElement('div');
+    head.className = 'popover-header';
+    var title = doc.createElement('span');
+    title.textContent = _t('panel.gearCloset.editActivities', 'Best for activity');
+    var closeBtn = doc.createElement('button');
+    closeBtn.type = 'button'; closeBtn.className = 'popover-close-btn';
+    closeBtn.setAttribute('aria-label', _t('common.close', 'Close')); closeBtn.textContent = '✕';
+    head.appendChild(title); head.appendChild(closeBtn);
+
+    var help = doc.createElement('div');
+    help.className = 'emc-picker-help';
+    help.textContent = _t('panel.gearCloset.actHelp', 'Select all that apply. Choosing a specific activity clears Any.');
+
+    var grid = doc.createElement('div');
+    grid.className = 'activity-pills-row emc-picker-options gc-temp-pills-grid';
+    grid.setAttribute('role', 'group');
+
+    var options = [
+      { key: 'any', label: '🌟 ' + _t('panel.gearCloset.anyActivity', 'Any Activity') },
+      { key: 'walk', label: '🚶 ' + _t('dashboard.widget.inspiration.activity.walking', 'Walking') },
+      { key: 'hiking', label: '🏔️ ' + _t('dashboard.widget.inspiration.activity.hiking', 'Hiking') },
+      { key: 'cycling', label: '🚴 ' + _t('dashboard.widget.inspiration.activity.cycling', 'Cycling') },
+      { key: 'running', label: '🏃 ' + _t('dashboard.widget.inspiration.activity.running', 'Running') }
+    ];
+
+    function syncPills() {
+      var btns = grid.querySelectorAll('[data-multi-val]');
+      for (var bi = 0; bi < btns.length; bi++) {
+        var k = btns[bi].getAttribute('data-multi-val');
+        var on = !!selected[k];
+        btns[bi].classList.toggle('active', on);
+        btns[bi].setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    }
+    for (var oi = 0; oi < options.length; oi++) {
+      (function (opt) {
+        var b = doc.createElement('button');
+        b.type = 'button';
+        b.className = 'act-pill temp-pill' + (selected[opt.key] ? ' active' : '');
+        b.setAttribute('data-act', opt.key);
+        b.setAttribute('data-multi-val', opt.key);
+        b.setAttribute('aria-pressed', selected[opt.key] ? 'true' : 'false');
+        b.textContent = opt.label;
+        b.addEventListener('click', function (e) {
+          if (e) e.stopPropagation();
+          if (opt.key === 'any') { selected = { any: true }; }
+          else {
+            delete selected.any;
+            if (selected[opt.key]) delete selected[opt.key]; else selected[opt.key] = true;
+            if (!Object.keys(selected).length) selected.any = true;
+          }
+          syncPills();
+        });
+        grid.appendChild(b);
+      })(options[oi]);
+    }
+
+    var footer = doc.createElement('div');
+    footer.className = 'emc-picker-footer emc-picker-footer--split';
+    var clearBtn = doc.createElement('button');
+    clearBtn.type = 'button'; clearBtn.className = 'btn-ghost emc-picker-clear';
+    clearBtn.textContent = _t('panel.gearCloset.clearToAny', 'Clear to Any');
+    clearBtn.addEventListener('click', function (e) { if (e) e.stopPropagation(); selected = { any: true }; syncPills(); });
+    var doneBtn = doc.createElement('button');
+    doneBtn.type = 'button'; doneBtn.className = 'btn-primary popover-done-btn';
+    doneBtn.textContent = _t('common.done', 'Done');
+    footer.appendChild(clearBtn); footer.appendChild(doneBtn);
+    wrap.appendChild(head); wrap.appendChild(help); wrap.appendChild(grid); wrap.appendChild(footer);
+
+    var closed = false;
+    function closePopover() {
+      if (closed) return; closed = true;
+      if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      doc.removeEventListener('mousedown', onDocDown, true);
+      doc.removeEventListener('keydown', onKey, true);
+    }
+    function commitAct() {
+      if (closed) return;
+      var keys = [];
+      for (var k in selected) if (selected[k]) keys.push(k);
+      if (!keys.length) keys = ['any'];
+      var order = { any: 0, walk: 1, hiking: 2, cycling: 3, running: 4 };
+      keys.sort(function (a,b) { return (order[a] == null ? 50 : order[a]) - (order[b] == null ? 50 : order[b]); });
+      var val = (keys.indexOf('any') !== -1 && keys.length === 1) ? 'any' : keys.filter(function (x) { return x !== 'any'; }).join(';');
+      if (!val) val = 'any';
+      closePopover();
+      _persistInlineEdit(slotEl, idx, { bestForActivity: val });
+    }
+    closeBtn.addEventListener('click', function (e) { if (e) e.stopPropagation(); closePopover(); });
+    doneBtn.addEventListener('click', function (e) { if (e) e.stopPropagation(); commitAct(); });
+    wrap.addEventListener('click', function (e) { if (e) e.stopPropagation(); });
+    function onDocDown(e) {
+      if (!wrap.parentNode) return;
+      if (wrap.contains(e.target)) return;
+      if (buttonEl && buttonEl.contains && buttonEl.contains(e.target)) return;
+      closePopover();
+    }
+    function onKey(e) { if (e && e.key === 'Escape') { e.preventDefault(); closePopover(); } }
+    doc.addEventListener('mousedown', onDocDown, true);
+    doc.addEventListener('keydown', onKey, true);
+
+    var r = (buttonEl && buttonEl.getBoundingClientRect) ? buttonEl.getBoundingClientRect() : { left: 8, bottom: 40 };
+    var vw = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 1200;
+    var vh = (typeof window !== 'undefined' && window.innerHeight) ? window.innerHeight : 800;
+    wrap.style.position = 'fixed';
+    wrap.style.top = Math.max(8, Math.min((r.bottom || 0) + 6, vh - 320)) + 'px';
+    wrap.style.left = Math.max(8, Math.min((r.left || 0), vw - 360)) + 'px';
+    wrap.style.zIndex = '9999';
+    (doc.body || cell).appendChild(wrap);
+  }
+
   function _beginTempInlineEdit(slotEl, buttonEl) {
     if (!slotEl || !buttonEl) return;
     var idx = parseInt(buttonEl.getAttribute('data-idx'), 10);
