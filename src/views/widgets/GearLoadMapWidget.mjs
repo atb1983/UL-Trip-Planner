@@ -214,7 +214,7 @@ function canonicalLayer(key) {
 /** ONE row builder, so both populations produce the SAME row shape and the zone
  *  and shape vocabulary below is applied exactly once. The two callers differ
  *  only in where the numbers came from — never in what a row IS. */
-function _mapRow(name, cat, layerKey, weightG, packZone, ghost) {
+function _mapRow(name, cat, layerKey, weightG, packZone, ghost, hydKey) {
   var layer = canonicalLayer(layerKey);
   var w = Number(weightG);
   if (!isFinite(w) || w < 0) w = 0;
@@ -227,7 +227,10 @@ function _mapRow(name, cat, layerKey, weightG, packZone, ghost) {
     layer: layer,
     packZone: packZone || '',
     zone: assignPackZone({ layer: layer, packZone: packZone }),
-    source: packZoneSource({ layer: layer, packZone: packZone })
+    source: packZoneSource({ layer: layer, packZone: packZone }),
+    // The plan's own key when the row is one of its derived rows — the BAG a
+    // water row is, versus the SHARES that ride inside it (see `foldWaterShares`).
+    hydKey: String(hydKey || '')
   };
 }
 
@@ -253,6 +256,39 @@ function _wornRow(name, cat, layerKey, weightG, ghost) {
     ghost: !!ghost,
     layer: canonicalLayer(layerKey)
   };
+}
+
+/* THE COOKING AND PET WATER ARE PART OF WATER CARRY, NOT THINGS BESIDE IT (user
+   request 2026-12-10: "water carry and pet water is usually carried together …
+   water carry 3.0l total, including some water for cooking and other for pet
+   water. but it is 3.0l total").
+
+   The plan states the water row as the WHOLE LOAD — the figure the carry limit
+   measures — and the cooking and animals' rows as SHARES of it. The map drew all
+   three as items, so a 3.0 L carry was placed as 3.5 kg + 1.8 kg + 0.8 kg of
+   water: the shares were counted twice, and the bag was drawn heavier than the
+   trip. They are lines inside the one bag here, exactly as the checklist already
+   draws them (nothing to pack separately), so the shares name what the total
+   holds and add no grams of their own.
+
+   With no water row there is nothing to be a share OF: a plan carrying only the
+   animals' bottles keeps those bottles, and they are placed on their own. */
+function foldWaterShares(rows) {
+  var water = null;
+  for (var wi = 0; wi < rows.length; wi++) {
+    if (rows[wi] && rows[wi].hydKey === 'water') { water = rows[wi]; break; }
+  }
+  if (!water) return rows;
+  var shares = [];
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (r !== water && (r.hydKey === 'cookWater' || r.hydKey === 'petWater')) shares.push(r);
+    else out.push(r);
+  }
+  if (!shares.length) return rows;
+  water.shares = shares.map(function (r) { return r.name; });
+  return out;
 }
 
 /* FOOD IS CARRIED IN ONE BAG (user request 2026-12-10: "food is usually carried
@@ -332,7 +368,7 @@ function buildModel(over) {
         if (isFinite(projectedPackG) && projectedPackG > 0) packWeightG += projectedPackG;
         continue;
       }
-      rows.push(_mapRow(orow.name, orow.cat, orow.layer, orow.weightG, orow.packZone, orow.ghost));
+      rows.push(_mapRow(orow.name, orow.cat, orow.layer, orow.weightG, orow.packZone, orow.ghost, orow._hydKey));
     }
   } else {
     try { items = _getGearItems() || []; } catch (_) { items = []; }
@@ -415,11 +451,12 @@ function buildModel(over) {
           worn.push(_wornRow(entry.name, entry.cat, layer, gearRowWeight(item), ghost));
           return;
         }
-        rows.push(_mapRow(entry.name, entry.cat, layer, gearRowWeight(item), item.packZone, ghost));
+        rows.push(_mapRow(entry.name, entry.cat, layer, gearRowWeight(item), item.packZone, ghost, item._hydKey));
       });
     });
   }
   packedWt = summary.packedWt;
+  rows = foldWaterShares(rows);
   rows = foldFoodBag(rows);
   rows.sort(function (a, b) { return b.weightG - a.weightG || String(a.name).localeCompare(String(b.name)); });
   // Heaviest worn item first, for the same reason the bag list does it: the
@@ -1611,6 +1648,10 @@ function itemHtml(c, state, col) {
     lbl += ', ' + _t('widget.gearPack.loadmap.foodBagContents', 'Holds {n} items: {names}',
       { n: c.row.parts.length, names: c.row.parts.join(', ') });
   }
+  if (c.row.shares && c.row.shares.length) {
+    lbl += ', ' + _t('widget.gearPack.loadmap.waterShares', 'Includes {names}',
+      { names: c.row.shares.join(', ') });
+  }
   /* FILL-IN ORDER + HEAT (audit follow-up: "packing order is implied, not
      shown", and "a weight heatmap toggle"). The delay is the box's own HEIGHT in
      the bag — the base fills first because the base is packed first — so the
@@ -1635,8 +1676,14 @@ function itemHtml(c, state, col) {
     ? _t('widget.gearPack.loadmap.foodBagContents', 'Holds {n} items: {names}',
       { n: c.row.parts.length, names: c.row.parts.join(', ') })
     : '';
+  /* A WATER CARRY STATES THE SHARES INSIDE ITS OWN TOTAL — the cooking water and
+     the animals' bottles are part of the figure on the box, not extra litres. */
+  var sharesTxt = (c.row.shares && c.row.shares.length)
+    ? _t('widget.gearPack.loadmap.waterShares', 'Includes {names}', { names: c.row.shares.join(', ') })
+    : '';
   var itemTitle = chipTitle(c.row.name, weight, c.zone)
     + (contents ? ' \u00b7 ' + contents : '')
+    + (sharesTxt ? ' \u00b7 ' + sharesTxt : '')
     + (heavyHigh ? ' \u00b7 ' + _t('widget.gearPack.loadmap.heavyHigh', 'Heavy for the crown — move it down to the core or the base.') : '');
   /* THE ITEM IS A BOX, not a card \u2014 and a box has FOUR walls.
      Two left/right faces left every item a shell open at the top and bottom, so
