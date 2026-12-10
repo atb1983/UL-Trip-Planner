@@ -689,6 +689,20 @@ assert.ok(!/_openCelVisibilityDialog|cel-vis-dialog|cel-vis-check/.test(panelSrc
 // try/catch swallowed. No tile was ever wired, and `_celTonightTargets` (the
 // document-level fallback) was never published either. The body now publishes
 // the list it rendered and the wiring reads that one.
+// A Starlink pass and a tracked satellite (ISS, HST) are different things and
+// sit on adjacent chips; they used to wear the same satellite glyph (user
+// request 2026-12-10). Read the taxonomy icons rather than matching the
+// escaped literals the source stores them as.
+const typeIcons = {};
+panelSrc.replace(/\{ id: '([a-z-]+)',\s+icon: '([^']*)'/g, (m, id, icon) => { typeIcons[id] = icon; return m; });
+assert(typeIcons.satellite && typeIcons['tracked-satellite'],
+  'both satellite types declare an icon');
+assert(typeIcons.satellite !== typeIcons['tracked-satellite'],
+  'Starlink and tracked satellites use distinct icons');
+assert(/if \(type === 'satellite'\) return event && event\.reEntry \? '🔥' : '📡';/.test(panelSrc) &&
+  /if \(type === 'tracked-satellite'\) return event && event\.reEntry \? '🔥' : '🛰️';/.test(panelSrc),
+  'the fallback glyph resolver keeps them distinct too');
+
 // The Starlink fleet chip and the tracked-satellites chip both open a sheet id
 // that no panel owns, so openSubPanel() needs `props.html` to build the body. It
 // got `content:` — not a recognised option — so it returned null and the chips
