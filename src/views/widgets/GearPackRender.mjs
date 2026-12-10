@@ -137,6 +137,7 @@ var _GI_ICONS = {
   tag: '<path d="M20.6 13.4 12 22l-9-9V4h9l8.6 8.6a1.4 1.4 0 0 1 0 2z"></path><circle cx="7.5" cy="7.5" r="1.5"></circle>',
   alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path>',
   box: '<path d="M12 3 3 8l9 5 9-5-9-5z"></path><path d="M3 13l9 5 9-5"></path><path d="M12 8v10"></path>',
+  undo: '<path d="M9 14 4 9l5-5"></path><path d="M4 9h10a6 6 0 0 1 0 12h-3"></path>',
   // The two PACK FACTS (see `_packSpecHtml`): a pack body for the capacity, a
   // balance scale for the comfort load — the same subject the shell's weight
   // glyph draws, so the dialog does not invent a third vocabulary for grams.
@@ -2208,6 +2209,39 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
       '</div>';
   }
 
+  /**
+   * A RECOMMENDATION THIS TRIP REMOVED — stated in the section it belongs to.
+   *
+   * The ✕ records the row in `td_gear_pack_excluded`, so the engine's own
+   * requirement vanished from the list with no trace: the Sleep group read
+   * "bag, pad, top, accessories" beside an EMPTY "✚ Bottoms" chip, as though an
+   * overnight at 0 °C required no sleep bottom (user report 2026-12-10). The
+   * decision is the user's, so it stays — but it is a fact about the pack, not
+   * an absence, and it gets a row that says so with the way back.
+   *
+   * NOT a pack row: no checkbox, no weight, not in Pack All and not in any
+   * counter (`_buildItems` only buckets the markup; the counts come from the
+   * `missingItems` list this row was split out of).
+   */
+  function _removedRecRowHtml(row, sub) {
+    var nm = String((row && (row._name || row.name || row.item)) || '');
+    if (!nm) return '';
+    var disp = _locSuggestName(nm);
+    var note = _gprT('widget.gearpack.removedRec', 'Removed from this trip');
+    var undo = _gprT('widget.gearpack.removedRecUndo', 'Undo');
+    var undoAria = _gprT('widget.gearpack.removedRecUndoAria', 'Bring back {name}').replace('{name}', disp);
+    var subTxt = sub ? _subDisplayLabel(sub) : '';
+    var layerColor = (row && row._layer && row._layer.color) || 'var(--text-tertiary)';
+    return '<div class="gp-item gp-item-removed" data-gp-removed-rec="' + _esc(nm) + '" style="--gp-layer-color:' + _esc(layerColor) + ';">' +
+      '<span class="gp-item-removed-ico" aria-hidden="true">' + _giIco('undo') + '</span>' +
+      '<span class="gp-item-removed-main">' +
+        '<span class="gp-name"><span class="gp-name-txt">' + _esc(disp) + '</span></span>' +
+        '<span class="gp-item-removed-note">' + _esc(note) + (subTxt ? ' \u00b7 ' + _esc(subTxt) : '') + '</span>' +
+      '</span>' +
+      '<button type="button" class="gp-removed-undo" data-gp-restore-rec="' + _esc(nm) + '" title="' + _esc(undoAria) + '" aria-label="' + _esc(undoAria) + '">' + _giIco('undo') + ' ' + _esc(undo) + '</button>' +
+    '</div>';
+  }
+
   function _buildItems(categorized, packed, wxCtx, missingItems, draft, isManual, activeFilter, opts) {
     // GP-6/GP-8: `opts` carries the closet hand-off's two runtime facts — the
     // i18n resolver for the `+ Add to Closet` copy, and whether creation is
@@ -2215,6 +2249,10 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
     // direct model/HTML call keeps rendering the action.
     opts = opts || {};
     var _tt = opts.t || function (_k, fb) { return fb; };
+    // Rows this trip removed, split out by the caller BEFORE it dropped them:
+    // they are drawn as a stated decision in their own subcategory (see
+    // `_removedRecRowHtml`), never as pack rows.
+    var _removedRecs = Array.isArray(opts.removedItems) ? opts.removedItems : [];
     var packedKeys = _packedKeySet(packed);
     var wornState = _getWornState();
     var html = '';
@@ -3124,6 +3162,27 @@ function _buildFilterBar(categorized, rowCounts, totalRows, activeFilter, planCo
           subBuckets[gSub].itemsN++;
         } else {
           flatRows += gRowHtml;
+        }
+      }
+
+      // A section whose ONLY answer is a row this trip removed is not an empty
+      // section: state the decision where the row would have been. Only where
+      // nothing else answers the subcategory — a user who packed their own
+      // sleep bottom does not need a note about the catalogue's.
+      if (canonSubs.length && _removedRecs.length) {
+        for (var rri = 0; rri < _removedRecs.length; rri++) {
+          var rrow = _removedRecs[rri];
+          if (!rrow || _catOfItem(rrow) !== cn) continue;
+          var rsub = _rowSub(rrow, true, canonSubs);
+          if (!rsub) continue;
+          if (subBuckets[rsub] && subBuckets[rsub].rows && subBuckets[rsub].rows.length) continue;
+          if (!subBuckets[rsub]) subBuckets[rsub] = { rows: [], missingN: 0, itemsN: 0 };
+          subBuckets[rsub].rows.push({
+            k: _normGearName(rrow._name) || _esc(rrow._name),
+            html: _removedRecRowHtml(rrow, rsub),
+            missing: false,
+            disp: ''
+          });
         }
       }
 

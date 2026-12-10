@@ -1524,6 +1524,16 @@ removed — an empty closet showing four suggestions beside a sheet offering
 nineteen (2026-12-01). **"Remove all items" writes no veto at all**: it switches
 the pack to `manual`, and that mode is what keeps an empty list empty.
 
+**A removal is DRAWN, not an absence.** `_gpExcludedRows` splits the rows this
+trip removed out of the recommendation list before `_gpDropExcluded` takes them
+away, and `_buildItems` draws each one in its own subcategory as a stated
+decision — `gp-item-removed`, "Removed from this trip · <Sub>", with an Undo
+(`data-gp-restore-rec` → `_includePackRow`). It is not a pack row: no checkbox,
+no grams, invisible to Pack All and to every counter. Before this, a removed
+sleep bottom left the Sleep group with an empty "✚ Bottoms" chip, which reads
+as a requirement the engine never made rather than a choice the user made
+(2026-12-10, overnight at 0 °C).
+
 ### 16.2b Every filter between the engine's answer and the drawn row
 
 One question — "what does this trip recommend?" — is answered by the engine, and
