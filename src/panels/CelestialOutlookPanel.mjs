@@ -1380,7 +1380,7 @@ function _celestialPanelTonightHtml(targets, S) {
     + '<div class="cel-deepsky-toggle cel-deepsky-heading">'
     +   '<span class="cel-deepsky-toggle-ico" aria-hidden="true">' + _celSvg('svgTelescope', '🔭') + '</span>'
     +   '<span class="cel-deepsky-toggle-body">'
-    +     '<span class="cel-deepsky-toggle-title">' + _escCele(S.t('panel.celestial.visibleTonight', 'Visible Tonight')) + ' <span class="cel-deepsky-toggle-sub">· ' + _escCele(String(targets.length)) + ' ' + _escCele(S.t('panel.celestial.objectsVisibleTonight', 'objects visible tonight')) + '</span></span>'
+    +     '<span class="cel-deepsky-toggle-title">' + _escCele(S.t('panel.celestial.visibleTonight', 'Visible Tonight')) + ' <span class="cel-deepsky-toggle-sub">· ' + _escCele(String(targets.length)) + '</span></span>'
     +   '</span>'
     + '</div>'
     + '<div class="cel-deepsky-grid">';
