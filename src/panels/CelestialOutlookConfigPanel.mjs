@@ -84,7 +84,7 @@ var _NEAR_EVENTS_CATEGORIES = [
  */
 var _NEAR_EVENTS_GROUPS = [
   { key: 'major', iconKey: 'planet', titleKey: 'widget.celestialOutlook.config.group.major', title: 'Major Solar System', descKey: 'widget.celestialOutlook.config.group.majorDesc', desc: 'The Sun, the Moon, the golden hours and the planets.' },
-  { key: 'events', iconKey: 'meteor', titleKey: 'widget.celestialOutlook.config.group.events', title: 'Events & Watches', descKey: 'widget.celestialOutlook.config.group.eventsDesc', desc: 'Meteor showers, eclipses, near-Earth objects and seasonal markers.' },
+  { key: 'events', iconKey: 'meteor', titleKey: 'widget.celestialOutlook.config.group.events', title: 'Sky & events', descKey: 'widget.celestialOutlook.config.group.eventsDesc', desc: 'Meteor showers, eclipses, near-Earth objects, seasonal markers and the objects visible tonight.' },
   { key: 'satellites', iconKey: 'satellite', titleKey: 'widget.celestialOutlook.config.group.satellites', title: 'Satellites', descKey: 'widget.celestialOutlook.config.group.satellitesDesc', desc: 'Starlink passes, re-entry fireballs and the tracked objects you follow.' }
 ];
 
@@ -286,7 +286,14 @@ function _nearEventsConfigTotalOn() {
  */
 var _NECFG_PANEL_VIS_GROUPS = [
   {
+    // Also rendered INSIDE a widget group (`mergeInto: 'events'`): a reader
+    // filtering what the sky shows tonight was being asked two different
+    // questions in two places — "which upcoming events?" here and "which
+    // tonight objects?" in a section of its own — for one list in the panel
+    // (user request 2026-12-10). They now share the Sky & events group, and its
+    // master switch covers both halves.
     key: 'visible-objects',
+    mergeInto: 'events',
     iconKey: 'planet',
     title: 'Visible tonight objects',
     desc: 'Objects shown in Visible Tonight and sky lists.',

@@ -116,13 +116,13 @@ const html = loadPanel({}).win.CelestialOutlookConfigPanel.getContent();
 assert(typeof html === 'string' && html.length > 0, 'getContent returns non-empty markup');
 assert.equal((html.match(/class="pref-switch necfg-switch necfg-gswitch"/g) || []).length, 3,
   'one master switch per group, carrying the switch class that draws its track/knob');
-assert.equal((html.match(/class="necfg-gexpand"/g) || []).length, 4,
-  'one disclosure toggle per group (three event groups + Visible tonight objects)');
+assert.equal((html.match(/class="necfg-gexpand"/g) || []).length, 3,
+  'one disclosure toggle per group (Major Solar System, Sky & events, Satellites)');
 assert.equal((html.match(/data-necat-key="/g) || []).length, 9,
   'all nine member switches still render (inside the group disclosures)');
-assert.equal((html.match(/class="necfg-group-items"/g) || []).length, 4,
+assert.equal((html.match(/class="necfg-group-items"/g) || []).length, 3,
   'each group ships its members in a disclosure container (all groups collapsible)');
-assert.equal((html.match(/id="necfg-items-[^"]+" hidden/g) || []).length, 4,
+assert.equal((html.match(/id="necfg-items-[^"]+" hidden/g) || []).length, 3,
   'group disclosures start collapsed');
 assert(/class="necfg-row necfg-ghead"/.test(html),
   'group headers reuse the canonical .necfg-row switch styling (no duplicated switch CSS)');
@@ -154,15 +154,29 @@ assert.ok(html.indexOf('necfg-gswitch') < html.indexOf('necfg-gexpand'),
 // Groups list alphabetically by their displayed name (user request).
 const renderedGroups = [];
 html.replace(/class="necfg-group" data-neg-key="([a-z-]+)"/g, function (m, key) { renderedGroups.push(key); return m; });
-assert.equal(renderedGroups.join(','), 'events,major,satellites,visible-objects',
-  'group sections render alphabetically by name, across both catalogs');
+assert.equal(renderedGroups.join(','), 'major,satellites,events',
+  'group sections render alphabetically by name (Major Solar System, Satellites, Sky & events)');
+
+// The tonight-object rows and the dated events share ONE group (user request
+// 2026-12-10): the panel lists both in one sky list, so the sheet asked the same
+// question twice under two heads. The merged rows sit in the Sky & events
+// disclosure and the group master covers them, exactly like the Satellites merge.
+const eventsBlock = html.slice(html.indexOf('id="necfg-items-events"'));
+assert(eventsBlock.indexOf('data-necat-key="meteor"') !== -1
+  && eventsBlock.indexOf('data-nevis-key="galaxy"') !== -1
+  && eventsBlock.indexOf('data-nevis-key="milky-way"') !== -1,
+  'Sky & events holds the dated categories and the tonight objects in one list');
+assert(html.indexOf('data-neg-key="visible-objects"') === -1,
+  'Visible tonight objects no longer renders a group head of its own');
+assert(/data-neg-count="events">10 of 10 on/.test(html),
+  'Sky & events counts 4 dated categories + 6 tonight object classes');
 
 // Starlink and the tracked objects are ONE group (user request 2026-12-10): to a
 // reader they are the same thing — hardware crossing the sky — and two heads
 // made them look like two systems. The tracked rows render inside the Satellites
 // disclosure, and the redundant "All tracked satellites" master row is gone:
 // the group master already means "all of them".
-const satBlock = html.slice(html.indexOf('id="necfg-items-satellites"'), html.indexOf('id="necfg-items-visible-objects"'));
+const satBlock = html.slice(html.indexOf('id="necfg-items-satellites"'), html.indexOf('class="necfg-group" data-neg-key="events"'));
 assert(satBlock.indexOf('data-necat-key="satellite"') !== -1
   && satBlock.indexOf('data-nevis-key="tracked-sat:25544"') !== -1
   && satBlock.indexOf('data-nevis-key="tracked-sat:59588"') !== -1,
