@@ -162,6 +162,7 @@
   "widget.activeTrip.status.kcal",
   "widget.catalogue.TripDialer",
   "widget.celestialOutlook.cat.eclipse",
+  "widget.celestialOutlook.cat.satellite",
   "widget.forecast.demo.badge",
   "widget.forecast.demo.badgeLabel",
   "widget.forecastFull.demoBadge",
