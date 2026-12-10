@@ -996,7 +996,9 @@ astroPromise = Promise.resolve(
           else if (ev.type === 'neo') typeEmoji = '☄️';
           else if (ev.type === 'planet') typeEmoji = '🪐';
           else if (ev.type === 'moon') typeEmoji = '🌙';
-          else if (ev.type === 'satellite') typeEmoji = ev.reEntry ? '🔥' : '🛰️';
+          // 📡 for a Starlink pass, so it never matches the satellite glyph a
+          // tracked satellite (ISS, HST) wears in the panel (user request).
+          else if (ev.type === 'satellite') typeEmoji = ev.reEntry ? '🔥' : '📡';
 
           events.push({
             name: ev.name,
@@ -1053,7 +1055,7 @@ astroPromise = Promise.resolve(
           var slDays = daysUntil(slWhen);
           events.push({
             name: slPass.name,
-            emoji: '🛰️',
+            emoji: '📡',
             type: 'satellite',
             date: slWhen,
             urgency: slDays <= 0 ? 'today' : (slDays === 1 ? 'tomorrow' : 'future'),

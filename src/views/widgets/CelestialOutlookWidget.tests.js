@@ -192,8 +192,8 @@ async function runTests() {
     're-entry rows reuse the existing localized re-entry detail key');
   assert(/spi < slPasses\.length && spi < 3/.test(mjsSrc) && /sri < slReEntries\.length && sri < 2/.test(mjsSrc),
     'pass/re-entry counts are capped so the card stays calm');
-  assert(/ev\.type === 'satellite'\) typeEmoji = ev\.reEntry \? '🔥' : '🛰️'/.test(mjsSrc),
-    'satellite events get a re-entry-aware emoji');
+  assert(/ev\.type === 'satellite'\) typeEmoji = ev\.reEntry \? '🔥' : '📡'/.test(mjsSrc),
+    'satellite events get a re-entry-aware emoji, distinct from the tracked-satellite glyph');
 
   // Regression (2026-08): every widget re-mount (dashboard render/arrange,
   // config toggles) used to re-fire getCurrentWeather + getAstroEventsData.

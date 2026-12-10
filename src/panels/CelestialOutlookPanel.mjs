@@ -174,7 +174,10 @@ var CEL_TYPES = [
   { id: 'nebula',        icon: '\uD83C\uDF2B\uFE0F', avatar: 'cel-ava-nebula',        accent: '#f472b6', chipKey: 'panel.celestial.type.nebula',    chipLabel: 'Nebulae',        oneKey: 'panel.celestial.one.nebula',        one: 'Nebula',               chip: 'conditional' },
   { id: 'cluster',       icon: '\u2728', avatar: 'cel-ava-cluster',       accent: '#34d399', chipKey: 'panel.celestial.type.cluster',   chipLabel: 'Clusters',       oneKey: 'panel.celestial.one.cluster',       one: 'Cluster',              chip: 'conditional' },
   { id: 'star',          icon: '\u2B50', avatar: 'cel-ava-star',          accent: '#facc15', chipKey: 'panel.celestial.type.star',      chipLabel: 'Stars',          oneKey: 'panel.celestial.one.star',          one: 'Star',                 chip: 'conditional' },
-  { id: 'satellite',     icon: '\uD83D\uDEF0\uFE0F', avatar: 'cel-ava-satellite',     accent: '#22d3ee', chipKey: 'panel.celestial.starlink',       chipLabel: 'Starlink',       oneKey: 'panel.celestial.one.satellite',     one: 'Starlink pass',        chip: 'conditional' },
+  // 📡 (not the satellite glyph) so a Starlink pass never wears the same icon as
+  // a tracked satellite — the chips sit side by side and looked identical
+  // (user request 2026-12-10).
+  { id: 'satellite',     icon: '\uD83D\uDCE1', avatar: 'cel-ava-satellite',     accent: '#22d3ee', chipKey: 'panel.celestial.starlink',       chipLabel: 'Starlink',       oneKey: 'panel.celestial.one.satellite',     one: 'Starlink pass',        chip: 'conditional' },
   { id: 'tracked-satellite', icon: '\uD83D\uDEF0\uFE0F', avatar: 'cel-ava-tracked-satellite', accent: '#38bdf8', chipKey: 'panel.celestial.trackedSatellites', chipLabel: 'Tracked satellites', oneKey: 'panel.celestial.one.trackedSatellite', one: 'Tracked satellite', chip: 'conditional' }
 ];
 
@@ -309,7 +312,8 @@ function _celIcon(type, event) {
   }
   // Starlink passes / re-entries promoted from the cached snapshot — the only
   // context-aware override left for the promoted deep-sky/satellite types.
-  if (type === 'satellite' || type === 'tracked-satellite') return event && event.reEntry ? '🔥' : '🛰️';
+  if (type === 'satellite') return event && event.reEntry ? '🔥' : '📡';
+  if (type === 'tracked-satellite') return event && event.reEntry ? '🔥' : '🛰️';
   if (type === 'sun' || type === 'moon' || type === 'planet') return event && event.icon ? event.icon : '🔭';
   // Everything else (milky-way, constellation, galaxy, nebula, star, cluster)
   // resolves from the canonical taxonomy.
@@ -1470,7 +1474,7 @@ function _celestialPanelStarlinkHtml(data, S) {
     ? (_escCele(S.t('panel.celestial.starlinkNextPass', 'Next pass')) + ': ' + _escCele(nextPassWhen) + ' · ' + _escCele(String(nextPass.maxElev || '')) + '°')
     : '';
   return '<button type="button" class="cel-starlink-summary cel-starlink-open-detail" data-cel-starlink-open="1" aria-label="' + _escCele(S.t('panel.celestial.starlinkFleet', 'Starlink fleet')) + '">'
-    + '<span class="cel-starlink-toggle-ico" aria-hidden="true">' + _celSvg('svgRadio', '🛰️') + '</span>'
+    + '<span class="cel-starlink-toggle-ico" aria-hidden="true">' + _celSvg('svgRadio', '📡') + '</span>'
     + '<span class="cel-starlink-toggle-body">'
     +   '<span class="cel-starlink-toggle-title">' + _escCele(S.t('panel.celestial.starlinkFleet', 'Starlink fleet')) + '</span>'
     +   '<span class="cel-starlink-toggle-sub">' + summary + (nextLine ? ' · ' + nextLine : '') + '</span>'
@@ -1691,7 +1695,7 @@ function _openStarlinkDetail() {
   if (!data || !data.fleet) {
     window.globalRightInspector.openSubPanel('starlink-detail', {
       title: _celT(S, 'panel.celestial.starlinkFleet', 'Starlink fleet'),
-      icon: '🛰️',
+      icon: '📡',
       props: { html: '<div class="cel-detail-body"><div class="cel-detail-desc">' + _escCele(_celT(S, 'panel.celestial.starlinkNoData', 'Starlink data is not available right now.')) + '</div></div>' }
     });
     return;
@@ -1739,7 +1743,7 @@ function _openStarlinkDetail() {
   // arrive as `props.html` (the `celestial-detail` sheet already does this).
   window.globalRightInspector.openSubPanel('starlink-detail', {
     title: _celT(S, 'panel.celestial.starlinkFleet', 'Starlink fleet'),
-    icon: '🛰️',
+    icon: '📡',
     props: { html: html }
   });
 }
