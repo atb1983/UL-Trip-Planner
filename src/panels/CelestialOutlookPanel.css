@@ -1673,3 +1673,7 @@
 .cel-tonight-peek-value { color: var(--text-tertiary, #94a3b8); min-width:0; }
 .cel-solar-context-toggle-body { flex-direction: column; align-items: flex-start; gap: 2px; }
 .cel-solar-context-toggle-sub { font-size: 10px; color: var(--text-tertiary, #94a3b8); font-weight: 600; line-height: 1.3; }
+.cel-vis-children { display:flex; flex-direction:column; gap:6px; margin: -2px 0 0 18px; padding-left: 10px; border-left: 1px solid rgba(255,255,255,0.08); }
+.cel-vis-row--child { padding: 8px 10px; background: rgba(255,255,255,0.02); }
+.cel-vis-row--child .cel-vis-label { font-size: 11px; font-weight: 600; }
+.cel-vis-row--child .cel-vis-sub { font-size: 9px; }
